@@ -12,6 +12,8 @@ import {
   type DropEdge,
 } from "@/lib/sessionDrag";
 import { TerminalView } from "@/features/terminal";
+import { ChatPanel } from "@/features/chat";
+import { useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
 
 export function PaneLeaf({
@@ -28,6 +30,7 @@ export function PaneLeaf({
   const rootRef = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState<Exclude<DropEdge, "center"> | null>(null);
   const [dragArmed, setDragArmed] = useState(false);
+  const chatView = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.view === "chat");
 
   const clear = useCallback(() => setEdge(null), []);
 
@@ -83,7 +86,11 @@ export function PaneLeaf({
         trafficInset={trafficInset}
       />
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <TerminalView sessionId={sessionId} paneId={paneId} />
+        {chatView ? (
+          <ChatPanel sessionId={sessionId} />
+        ) : (
+          <TerminalView sessionId={sessionId} paneId={paneId} />
+        )}
         {edge ? <DropIndicator edge={edge} /> : null}
         {dragArmed ? (
           <div

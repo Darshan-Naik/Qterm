@@ -1,0 +1,1 @@
+export { ManagedBar } from "./ManagedBar";

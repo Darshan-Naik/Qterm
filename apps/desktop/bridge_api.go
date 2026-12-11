@@ -50,6 +50,7 @@ func (a *App) startAgentBridge() {
 			return
 		}
 		a.trySlashAutoTitle(intent.SessionID)
+		a.observeHarnessIntent(intent.Type, intent.SessionID, intent.Payload)
 		if a.ctx == nil {
 			return
 		}
@@ -356,7 +357,8 @@ func (b *bridgeAPI) WriteTerminal(id, data string, submit bool) error {
 	if submit && !strings.HasSuffix(data, "\r") && !strings.HasSuffix(data, "\n") {
 		data += "\r"
 	}
-	return b.app.WriteSession(id, data)
+	// Agent MCP path: bypass user managed locks (owner/control drives workers).
+	return b.app.WriteSessionInternal(id, data)
 }
 
 func (b *bridgeAPI) NotifyUser(title, body, sessionID string, focus bool) error {

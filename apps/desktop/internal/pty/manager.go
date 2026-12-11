@@ -38,6 +38,7 @@ type Manager struct {
 	shell      string
 	integDir   string
 	pathPrefix string // prepended to PATH so `q-term` resolves inside panes
+	extraEnv   map[string]string
 	onData     DataHandler
 	onExit     ExitHandler
 }
@@ -85,6 +86,26 @@ func (m *Manager) SetPathPrefix(dir string) {
 	m.pathPrefix = strings.TrimSpace(dir)
 }
 
+// SetExtraEnv merges key/value pairs into every new session environment
+// (for example the control-plane socket path).
+func (m *Manager) SetExtraEnv(env map[string]string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if env == nil {
+		m.extraEnv = nil
+		return
+	}
+	cp := make(map[string]string, len(env))
+	for k, v := range env {
+		k = strings.TrimSpace(k)
+		if k == "" {
+			continue
+		}
+		cp[k] = v
+	}
+	m.extraEnv = cp
+}
+
 type CreateOpts struct {
 	ID        string
 	Name      string
@@ -119,6 +140,7 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 	shell := m.shell
 	integDir := m.integDir
 	pathPrefix := m.pathPrefix
+	extraEnv := m.extraEnv
 	m.mu.RUnlock()
 
 	cmd := exec.Command(shell)
@@ -144,6 +166,9 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 			path = pathPrefix + string(os.PathListSeparator) + cur
 		}
 		env = append(env, "PATH="+path)
+	}
+	for k, v := range extraEnv {
+		env = append(env, k+"="+v)
 	}
 	cmd.Env = env
 	if len(extra) > 0 {

@@ -7,6 +7,7 @@ import { persistUIPrefs, collectSessionIds, uiStore, useUI } from "@/store/ui";
 import { createDefaultTerminal, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { handleTitlebarDoubleClick } from "@/lib/window";
+import { BotsSection } from "@/features/bots";
 import { SessionRow } from "./SessionRow";
 import { ProjectsSection } from "./ProjectsSection";
 import { SidebarFooter } from "./SidebarFooter";
@@ -86,6 +87,9 @@ export function AppSidebar() {
               )}
 
               <ProjectsSection />
+              <div className="mt-3 border-t border-sidebar-border/50 pt-2">
+                <BotsSection />
+              </div>
             </div>
             <SidebarUpdateOverlay />
           </div>

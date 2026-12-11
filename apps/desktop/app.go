@@ -14,7 +14,9 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appmode"
+	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/control"
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
 	"qterm/internal/hooks"
@@ -42,6 +44,10 @@ type App struct {
 	scrollback       *scrollback.Store
 	ptyOut           *ptyemit.Coalescer
 	bridge           *bridge.Server
+	control          *control.Server
+	status           *control.StatusProjection
+	handoffs         *control.HandoffStore
+	chat             *chat.Manager
 	shuttingDown     bool
 	focusedSessionID string
 	agentMu          sync.Mutex
@@ -105,6 +111,7 @@ func (a *App) startup(ctx context.Context) {
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
 	a.startAgentBridge()
+	a.startHarness()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
@@ -190,6 +197,7 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.ptyOut != nil {
 		a.ptyOut.FlushAll()
 	}
+	a.stopHarness()
 	if a.bridge != nil {
 		_ = a.bridge.Stop(ctx)
 	}
@@ -789,20 +797,44 @@ func (a *App) GitPruneWorktrees(path string) git.Result {
 // --- Sessions / PTY ---
 
 type SessionDTO struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	ProjectID string    `json:"projectId"`
-	Cwd       string    `json:"cwd"`
-	Pinned    bool      `json:"pinned"`
-	CreatedAt time.Time `json:"createdAt"`
-	AgentCLI  string    `json:"agentCli,omitempty"`
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	ProjectID       string    `json:"projectId"`
+	Cwd             string    `json:"cwd"`
+	Pinned          bool      `json:"pinned"`
+	CreatedAt       time.Time `json:"createdAt"`
+	AgentCLI        string    `json:"agentCli,omitempty"`
+	Kind            string    `json:"kind,omitempty"`
+	View            string    `json:"view,omitempty"`
+	AdapterID       string    `json:"adapterId,omitempty"`
+	ParentSessionID string    `json:"parentSessionId,omitempty"`
+	CreatedBy       string    `json:"createdBy,omitempty"`
+	BotID           string    `json:"botId,omitempty"`
 }
 
 func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
-	return SessionDTO{
+	dto := SessionDTO{
 		ID: s.ID, Name: s.Name, ProjectID: s.ProjectID, Cwd: s.Cwd, Pinned: s.Pinned, CreatedAt: s.CreatedAt,
 		AgentCLI: a.sessionAgentCLI(s.ID),
 	}
+	if meta, ok := a.sessionMeta(s.ID); ok {
+		dto.Kind = meta.Kind
+		dto.View = meta.View
+		dto.AdapterID = meta.AdapterID
+		dto.ParentSessionID = meta.ParentSessionID
+		dto.CreatedBy = meta.CreatedBy
+		dto.BotID = meta.BotID
+		if dto.AgentCLI == "" {
+			dto.AgentCLI = meta.AgentCLI
+		}
+		if dto.AdapterID == "" {
+			dto.AdapterID = meta.AdapterID
+			if dto.AdapterID == "" {
+				dto.AdapterID = meta.AgentCLI
+			}
+		}
+	}
+	return dto
 }
 
 func (a *App) ListSessions() []SessionDTO {
@@ -852,10 +884,16 @@ func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
 }
 
 func (a *App) WriteSession(id, data string) error {
+	if err := a.guardUserInput(id); err != nil {
+		return err
+	}
 	return a.pty.Write(id, []byte(data))
 }
 
 func (a *App) WriteSessionBytes(id string, b64 string) error {
+	if err := a.guardUserInput(id); err != nil {
+		return err
+	}
 	raw, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil {
 		return err
@@ -868,11 +906,26 @@ func (a *App) ResizeSession(id string, cols, rows int) error {
 }
 
 func (a *App) KillSession(id string) error {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return err
+	}
+	return a.killSessionUnchecked(id)
+}
+
+func (a *App) killSessionUnchecked(id string) error {
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
 	a.removeSessionMeta(id)
 	a.cancelConnectNudgeChecks(id)
+	if a.chat != nil {
+		a.chat.Clear(id)
+	}
+	if a.status != nil {
+		a.status.Clear(id)
+	}
 	err := a.pty.Kill(id)
-	runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	}
 	return err
 }
 
@@ -894,6 +947,9 @@ func (a *App) AckSessionAttention(id string) {
 }
 
 func (a *App) PromoteSession(id, projectID string) error {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return err
+	}
 	sess, ok := a.pty.Get(id)
 	if !ok {
 		return os.ErrNotExist

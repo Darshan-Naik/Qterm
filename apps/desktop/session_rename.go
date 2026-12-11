@@ -36,6 +36,9 @@ const (
 
 // RenameSession is the Wails entrypoint for a user (UI) rename.
 func (a *App) RenameSession(id, name string) bool {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return false
+	}
 	return a.renameSession(id, name, renameUser)
 }
 

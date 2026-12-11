@@ -42,12 +42,44 @@ export function CopyLastCommandOutput(arg1) {
   return window['go']['main']['App']['CopyLastCommandOutput'](arg1);
 }
 
+export function AttachBotJob(arg1, arg2, arg3, arg4, arg5) {
+  return window['go']['main']['App']['AttachBotJob'](arg1, arg2, arg3, arg4, arg5);
+}
+
+export function ChatInterrupt(arg1) {
+  return window['go']['main']['App']['ChatInterrupt'](arg1);
+}
+
+export function ChatSend(arg1, arg2) {
+  return window['go']['main']['App']['ChatSend'](arg1, arg2);
+}
+
+export function ConversationBrief(arg1) {
+  return window['go']['main']['App']['ConversationBrief'](arg1);
+}
+
+export function CreateAgentSession(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['CreateAgentSession'](arg1, arg2, arg3, arg4);
+}
+
+export function CreateBot(arg1) {
+  return window['go']['main']['App']['CreateBot'](arg1);
+}
+
 export function CreateSession(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateSession'](arg1, arg2, arg3);
 }
 
+export function DeleteBot(arg1) {
+  return window['go']['main']['App']['DeleteBot'](arg1);
+}
+
 export function FetchAppReleaseNotes(arg1) {
   return window['go']['main']['App']['FetchAppReleaseNotes'](arg1);
+}
+
+export function GetChatState(arg1) {
+  return window['go']['main']['App']['GetChatState'](arg1);
 }
 
 export function GetAgentToolsCaps(arg1) {
@@ -178,6 +210,14 @@ export function ListAgentTools(arg1) {
   return window['go']['main']['App']['ListAgentTools'](arg1);
 }
 
+export function ListBotJobs() {
+  return window['go']['main']['App']['ListBotJobs']();
+}
+
+export function ListBots() {
+  return window['go']['main']['App']['ListBots']();
+}
+
 export function ListGitBranches(arg1) {
   return window['go']['main']['App']['ListGitBranches'](arg1);
 }
@@ -298,6 +338,14 @@ export function SearchScrollback(arg1, arg2) {
   return window['go']['main']['App']['SearchScrollback'](arg1, arg2);
 }
 
+export function SessionManager(arg1) {
+  return window['go']['main']['App']['SessionManager'](arg1);
+}
+
+export function SessionViewLocked(arg1) {
+  return window['go']['main']['App']['SessionViewLocked'](arg1);
+}
+
 export function SetAgentToolEnabled(arg1, arg2, arg3, arg4) {
   return window['go']['main']['App']['SetAgentToolEnabled'](arg1, arg2, arg3, arg4);
 }
@@ -312,6 +360,10 @@ export function SetSessionName(arg1, arg2) {
 
 export function SetSessionPinned(arg1, arg2) {
   return window['go']['main']['App']['SetSessionPinned'](arg1, arg2);
+}
+
+export function SetSessionView(arg1, arg2) {
+  return window['go']['main']['App']['SetSessionView'](arg1, arg2);
 }
 
 export function SkipAppUpdate(arg1) {
