@@ -1,0 +1,145 @@
+package main
+
+import (
+	"qterm/internal/fsx"
+	"qterm/internal/git"
+	"qterm/internal/symbols"
+)
+
+func (a *App) projectPath(projectID string) (string, bool) {
+	if a.projects == nil {
+		return "", false
+	}
+	p, ok := a.projects.Get(projectID)
+	if !ok || p.Path == "" {
+		return "", false
+	}
+	return p.Path, true
+}
+
+func (a *App) FsReadDir(projectID, path string) []fsx.DirEntry {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return []fsx.DirEntry{}
+	}
+	return fsx.ReadDir(root, path)
+}
+
+func (a *App) FsReadFile(projectID, path string) fsx.FileRead {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.FileRead{Path: path, Kind: "error", Error: "Project not found"}
+	}
+	return fsx.ReadFile(root, path)
+}
+
+func (a *App) FsReadAbsolute(path string) fsx.FileRead {
+	return fsx.ReadAbsolute(path)
+}
+
+func (a *App) FsWriteFile(projectID, path, content string) fsx.WriteResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.WriteResult{Error: "Project not found"}
+	}
+	return fsx.WriteFile(root, path, content)
+}
+
+func (a *App) FsWriteAbsolute(path, content string) fsx.WriteResult {
+	return fsx.WriteAbsolute(path, content)
+}
+
+func (a *App) FsListFiles(projectID string) []string {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return []string{}
+	}
+	return fsx.ListFiles(root)
+}
+
+func (a *App) FsSearchInFiles(projectID, query string, opts fsx.SearchOptions) []fsx.SearchMatch {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return []fsx.SearchMatch{}
+	}
+	return fsx.Search(root, query, opts)
+}
+
+func (a *App) FsRename(projectID, fromPath, toPath string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.Rename(root, fromPath, toPath)
+}
+
+func (a *App) FsDelete(projectID, path string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.Delete(root, path)
+}
+
+func (a *App) FsCreateFile(projectID, parentPath, name string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.CreateFile(root, parentPath, name)
+}
+
+func (a *App) FsCreateDir(projectID, parentPath, name string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.CreateDir(root, parentPath, name)
+}
+
+func (a *App) FsCopy(projectID, fromPath, toParentPath, newName string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.Copy(root, fromPath, toParentPath, newName)
+}
+
+func (a *App) FsImportExternal(projectID, parentPath, externalAbsPath string) fsx.MutateResult {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.ImportExternal(root, parentPath, externalAbsPath)
+}
+
+func (a *App) FsReveal(projectID, path string) fsx.MutateResult {
+	if projectID == "" {
+		return fsx.RevealAbsolute(path)
+	}
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MutateResult{Error: "Project not found"}
+	}
+	return fsx.Reveal(root, path)
+}
+
+func (a *App) FsResolveExisting(cwd string, paths []string) []string {
+	return fsx.ResolveExisting(cwd, paths)
+}
+
+func (a *App) ListProjectSymbols(projectID string) []symbols.Symbol {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return []symbols.Symbol{}
+	}
+	return symbols.List(root)
+}
+
+func (a *App) GetGitReviewDiff(path string, scope git.ReviewScope) git.ReviewDiff {
+	return git.GetReviewDiff(path, scope)
+}
+
+func (a *App) GetGitFileVersions(path, filePath string, staged bool, commit, oldPath, base string) git.FileVersions {
+	return git.GetFileVersions(path, filePath, staged, commit, oldPath, base)
+}
