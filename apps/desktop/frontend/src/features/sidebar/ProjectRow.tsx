@@ -26,7 +26,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
-import { collectSessionIds, toggleProjectCollapsed, useUI, type SessionInfo } from "@/store/ui";
+import { collectSessionIds, toggleProjectCollapsed, useUI } from "@/store/ui";
 import { OpenInFinder } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
@@ -38,24 +38,10 @@ import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuA
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
-import { SessionRow } from "./SessionRow";
+import { groupProjectSessions } from "./groupProjectSessions";
+import { SessionTree } from "./SessionTree";
+import { WorktreeGroup } from "./WorktreeGroup";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
-
-function SessionList({
-  sessions,
-  openIds,
-}: {
-  sessions: SessionInfo[];
-  openIds: Set<string>;
-}) {
-  return (
-    <div className="ml-4 mt-0.5 space-y-0.5">
-      {sessions.map((s) => (
-        <SessionRow key={s.id} session={s} openInPane={openIds.has(s.id)} />
-      ))}
-    </div>
-  );
-}
 
 export function ProjectRow({ id, name, path }: { id: string; name: string; path: string }) {
   const allSessions = useUI((s) => s.sessions);
@@ -78,6 +64,9 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
     () => sessions.filter((s) => !peekIds.has(s.id)),
     [sessions, peekIds]
   );
+  const tree = useMemo(() => groupProjectSessions(sessions, path), [sessions, path]);
+  const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
+  const extraTree = useMemo(() => groupProjectSessions(extraSessions, path), [extraSessions, path]);
 
   const { data: gitData } = useGitStatus(path);
   const git = gitData as { isRepo?: boolean; branch?: string; dirty?: boolean } | undefined;
@@ -341,9 +330,17 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
           </ContextMenuContent>
         </ContextMenu>
       </div>
-      {/* Peek only when collapsed — when expanded keep stable session order. */}
+      {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
       {collapsed && peekSessions.length > 0 && (
-        <SessionList sessions={peekSessions} openIds={openSessionIds} />
+        <>
+          <SessionTree roots={peekTree.roots} openIds={openSessionIds} />
+          {peekTree.worktrees.map((wt) => (
+            <div key={wt.cwd}>
+              <WorktreeGroup label={wt.label} path={wt.cwd} />
+              <SessionTree roots={wt.roots} openIds={openSessionIds} />
+            </div>
+          ))}
+        </>
       )}
       {!collapsed && sessions.length === 0 ? (
         <button
@@ -358,10 +355,16 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
       {(!collapsed ? sessions.length > 0 : extraSessions.length > 0) && (
         <Collapsible open={!collapsed}>
           <CollapsibleContent>
-            <SessionList
-              sessions={collapsed ? extraSessions : sessions}
+            <SessionTree
+              roots={collapsed ? extraTree.roots : tree.roots}
               openIds={openSessionIds}
             />
+            {(collapsed ? extraTree.worktrees : tree.worktrees).map((wt) => (
+              <div key={wt.cwd}>
+                <WorktreeGroup label={wt.label} path={wt.cwd} />
+                <SessionTree roots={wt.roots} openIds={openSessionIds} />
+              </div>
+            ))}
           </CollapsibleContent>
         </Collapsible>
       )}

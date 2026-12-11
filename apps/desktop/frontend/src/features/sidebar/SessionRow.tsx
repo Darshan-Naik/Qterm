@@ -34,10 +34,13 @@ import { SessionFlowTitle } from "./SessionFlowTitle";
 export function SessionRow({
   session,
   openInPane: openInPaneProp,
+  depth = 0,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
   openInPane?: boolean;
+  /** Nest indent for sub-sessions under a parent in the project rail. */
+  depth?: number;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const splitTree = useUI((s) => s.splitTree);
@@ -158,6 +161,7 @@ export function SessionRow({
             rowActive && !focused && "bg-sidebar-accent/35 text-sidebar-foreground",
             dragging && "opacity-50"
           )}
+          style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 12 } : undefined}
         >
           <div
             role="button"

@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { CreateBot, DeleteBot, ListBots } from "../../../wailsjs/go/main/App";
 import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import {
+  SIDEBAR_PROJECTS_STICKY_H,
+  SIDEBAR_STICKY_SEAL,
+} from "@/features/sidebar/sidebarLayout";
 
 type BotRow = {
   id: string;
@@ -33,55 +40,76 @@ export function BotsSection() {
       name: name.trim(),
       purpose: "",
       soul: "",
-      adapterId: "claude",
+      adapterId: "",
     });
     if (bot?.sessionId) focusSession(bot.sessionId);
     refresh();
   };
 
-  if (bots.length === 0) {
-    return (
-      <div className="px-3 py-2">
-        <Button variant="ghost" size="sm" className="h-7 w-full justify-start text-[12px]" onClick={() => void onCreate()}>
-          New bot
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-0.5 px-2 py-1">
-      <div className="flex items-center justify-between px-1 pb-1">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Bots</span>
-        <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => void onCreate()}>
-          New
-        </Button>
-      </div>
-      {bots.map((bot) => (
-        <div
-          key={bot.id}
-          className="group flex items-center gap-2 rounded-md px-2 py-1.5 text-[12.5px] hover:bg-muted/40"
-        >
-          <button
-            type="button"
-            className="min-w-0 flex-1 truncate text-left"
-            onClick={() => focusSession(bot.sessionId)}
-          >
-            <span
-              className="mr-2 inline-block h-2 w-2 rounded-full"
-              style={{ background: bot.color || "#5B8DEF" }}
-            />
-            {bot.name}
-          </button>
-          <button
-            type="button"
-            className="hidden text-[11px] text-muted-foreground group-hover:inline hover:text-destructive"
-            onClick={() => void DeleteBot(bot.id).then(refresh)}
-          >
-            Remove
-          </button>
+    <div className="mt-1">
+      <div
+        className={cn(
+          "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
+          SIDEBAR_PROJECTS_STICKY_H,
+          SIDEBAR_STICKY_SEAL
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
+          <div className="min-w-0 flex-1 px-1.5 text-[12px] leading-none text-muted-foreground">
+            Bots
+          </div>
+          <WithTooltip label="New bot">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7 shrink-0 text-muted-foreground opacity-75"
+              onClick={() => void onCreate()}
+            >
+              <Plus className="size-4" />
+            </Button>
+          </WithTooltip>
         </div>
-      ))}
+      </div>
+      {bots.length === 0 ? (
+        <button
+          type="button"
+          className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+          onClick={() => void onCreate()}
+        >
+          <Plus className="size-4 shrink-0 opacity-60" />
+          <span>New bot</span>
+        </button>
+      ) : (
+        <div className="mt-0.5 space-y-0.5">
+          {bots.map((bot) => (
+            <div
+              key={bot.id}
+              className="group relative flex w-full items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
+            >
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
+                onClick={() => focusSession(bot.sessionId)}
+              >
+                <span
+                  className="size-2.5 shrink-0 rounded-[3px]"
+                  style={{ background: bot.color || "#5B8DEF" }}
+                  aria-hidden
+                />
+                <span className="min-w-0 truncate">{bot.name}</span>
+              </button>
+              <button
+                type="button"
+                className="absolute right-1 top-1/2 hidden -translate-y-1/2 px-1.5 text-[11px] text-muted-foreground group-hover:inline hover:text-destructive"
+                onClick={() => void DeleteBot(bot.id).then(refresh)}
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

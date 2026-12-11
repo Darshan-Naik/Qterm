@@ -87,9 +87,7 @@ export function AppSidebar() {
               )}
 
               <ProjectsSection />
-              <div className="mt-3 border-t border-sidebar-border/50 pt-2">
-                <BotsSection />
-              </div>
+              <BotsSection />
             </div>
             <SidebarUpdateOverlay />
           </div>

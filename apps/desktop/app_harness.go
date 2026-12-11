@@ -347,7 +347,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	}
 	adapter := strings.TrimSpace(input.AdapterID)
 	if adapter == "" {
-		adapter = "claude"
+		adapter = "agent"
 	}
 	color := strings.TrimSpace(input.Color)
 	if color == "" {
