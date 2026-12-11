@@ -1,0 +1,75 @@
+package acp
+
+import (
+	"strings"
+
+	"qterm/internal/agentcli/core"
+	"qterm/internal/chat"
+)
+
+// Agent configures one CLI that speaks the Agent Client Protocol.
+// Nothing here names a specific product; callers fill bin/args/modes.
+type Agent struct {
+	Bin  string
+	Args []string
+	Env  map[string]string
+	// FallbackPath is used when Bin is not on PATH.
+	FallbackPath func() string
+	// Modes maps app permission modes to the agent's own mode ids (best first).
+	Modes map[string][]string
+	// UnsupportedVersion returns why a version will not work, or "".
+	UnsupportedVersion func(version string) string
+	// InstructionsMeta builds session/new _meta for standing instructions.
+	// Nil or returning nil sends instructions with the first user message.
+	InstructionsMeta func(capabilities map[string]any, instructions string) map[string]any
+	// IsQuestion reports whether a permission toolCallId is really a user question.
+	IsQuestion func(toolCallID string) bool
+	// Steers means a mid-turn prompt joins the turn in progress.
+	Steers bool
+	// HiddenCommands are slash commands not offered in the chat view.
+	HiddenCommands []string
+}
+
+const (
+	protocolVersion = 1
+	authRequired    = -32000
+	stallMS         = 15 * 60 * 1000
+	stallCheckMS    = 30 * 1000
+	historyTimeout  = 20 * 1000
+)
+
+// ErrNotInstalled is returned when the agent binary is missing.
+const ErrNotInstalled = "The agent’s command-line tool isn’t installed or isn’t on your PATH."
+
+// ErrSignIn is returned when the agent needs authentication.
+const ErrSignIn = "Sign in to the agent to continue."
+
+// NewChat builds a ChatProvider for the given agent.
+func NewChat(agent Agent) core.ChatProvider {
+	if agent.Modes == nil {
+		agent.Modes = map[string][]string{
+			chat.ModeAsk:         {"ask", "default"},
+			chat.ModeAcceptEdits: {"accept-edits", "acceptEdits"},
+			chat.ModeAuto:        {"auto"},
+			chat.ModePlan:        {"plan"},
+			chat.ModeFullAccess:  {"full-access", "bypassPermissions"},
+		}
+	}
+	return &provider{agent: agent}
+}
+
+type provider struct {
+	agent Agent
+}
+
+func (p *provider) resolveBin() (string, bool) {
+	if path, ok := core.LookPath([]string{p.agent.Bin}); ok {
+		return path, true
+	}
+	if p.agent.FallbackPath != nil {
+		if path := strings.TrimSpace(p.agent.FallbackPath()); path != "" {
+			return path, true
+		}
+	}
+	return "", false
+}

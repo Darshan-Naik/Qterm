@@ -60,6 +60,10 @@ type App struct {
 	nudgeMu          sync.Mutex
 	nudgeSeen        map[string]struct{}      // sessionID\0cli — already nudged
 	nudgeTimers      map[string][]*time.Timer // sessionID → 10s/20s/50s checks
+	acpMu            sync.Mutex
+	acpSessions      map[string]*acpSession
+	approvalMu       sync.Mutex
+	approvals        map[string]chan agentcli.ChatApprovalResponse
 	ready            bool
 	pluginRefreshMu  sync.Mutex
 	pluginRefresh    []string
@@ -980,6 +984,7 @@ func (a *App) KillSession(id string) error {
 
 func (a *App) killSessionUnchecked(id string) error {
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
+	a.closeACP(id)
 	a.removeSessionMeta(id)
 	a.cancelConnectNudgeChecks(id)
 	if a.chat != nil {
