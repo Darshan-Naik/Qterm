@@ -1,17 +1,28 @@
 import type { ChatItem } from "./types";
 import { ChatAssistantCard } from "./ChatAssistantCard";
+import { ChatFormCard } from "./ChatFormCard";
+import { ChatMermaidCard } from "./ChatMermaidCard";
+import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { ChatPlanCard } from "./ChatPlanCard";
+import { ChatRecoveryCard } from "./ChatRecoveryCard";
+import { ChatShellCard } from "./ChatShellCard";
 import { ChatToolCard } from "./ChatToolCard";
 
 export function ChatItemView({
   item,
   disabled,
   onPermission,
+  onRecovery,
+  onForm,
+  onRunShell,
 }: {
   item: ChatItem;
   disabled?: boolean;
   onPermission?: (itemId: string, approved: boolean) => void;
+  onRecovery?: (itemId: string, action: string) => void;
+  onForm?: (itemId: string, approved: boolean) => void;
+  onRunShell?: (command: string) => void | Promise<void>;
 }) {
   if (item.kind === "user") {
     return (
@@ -26,10 +37,10 @@ export function ChatItemView({
     );
   }
   if (item.kind === "assistant" || item.kind === "thinking") {
-    return <ChatAssistantCard item={item} />;
+    return <ChatAssistantCard item={item} disabled={disabled} onRunShell={onRunShell} />;
   }
   if (item.kind === "tool") {
-    return <ChatToolCard item={item} />;
+    return <ChatToolCard item={item} disabled={disabled} onRunShell={onRunShell} />;
   }
   if (item.kind === "plan") {
     return <ChatPlanCard item={item} />;
@@ -42,6 +53,33 @@ export function ChatItemView({
         onRespond={onPermission ? (approved) => onPermission(item.id, approved) : undefined}
       />
     );
+  }
+  if (item.kind === "shell") {
+    return <ChatShellCard item={item} disabled={disabled} onRun={onRunShell} />;
+  }
+  if (item.kind === "mermaid") {
+    return <ChatMermaidCard item={item} />;
+  }
+  if (item.kind === "recovery") {
+    return (
+      <ChatRecoveryCard
+        item={item}
+        disabled={disabled}
+        onAction={onRecovery ? (action) => onRecovery(item.id, action) : undefined}
+      />
+    );
+  }
+  if (item.kind === "form") {
+    return (
+      <ChatFormCard
+        item={item}
+        disabled={disabled}
+        onRespond={onForm ? (approved) => onForm(item.id, approved) : undefined}
+      />
+    );
+  }
+  if (item.kind === "nextstep") {
+    return <ChatNextStepCard item={item} />;
   }
   if (item.kind === "error") {
     return (

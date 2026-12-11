@@ -39,7 +39,8 @@ export type ShortcutId =
   | "browserPanel"
   | "newAutomation"
   | "toggleZenMode"
-  | "openUsage";
+  | "openUsage"
+  | "toggleSideChat";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

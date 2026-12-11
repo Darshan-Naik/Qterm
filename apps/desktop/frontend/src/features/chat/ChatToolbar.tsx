@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
+import { MessagesSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
+import { ChatContextMeter } from "./ChatContextMeter";
 import type { ChatModeOption, ChatModelOption } from "./types";
 
 export function ChatToolbar({
@@ -8,8 +12,12 @@ export function ChatToolbar({
   modes,
   models,
   disabled,
+  contextUsed,
+  contextMax,
+  sideOpen,
   onPermissionMode,
   onModel,
+  onToggleSide,
   trailing,
 }: {
   permissionMode?: string;
@@ -17,8 +25,12 @@ export function ChatToolbar({
   modes: ChatModeOption[];
   models: ChatModelOption[];
   disabled?: boolean;
+  contextUsed?: number;
+  contextMax?: number;
+  sideOpen?: boolean;
   onPermissionMode: (mode: string) => void;
   onModel: (model: string) => void;
+  onToggleSide?: () => void;
   trailing?: ReactNode;
 }) {
   return (
@@ -41,8 +53,24 @@ export function ChatToolbar({
           options={models.map((m) => ({ value: m.id, label: m.label }))}
         />
       </label>
+      <ChatContextMeter used={contextUsed} max={contextMax} />
       {disabled ? <span className="text-[11px] text-muted-foreground">Read-only</span> : null}
-      {trailing ? <div className="ml-auto flex shrink-0 items-center gap-1">{trailing}</div> : null}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {onToggleSide ? (
+          <WithTooltip label={sideOpen ? "Close side chat" : "Open side chat"}>
+            <Button
+              type="button"
+              size="icon"
+              variant={sideOpen ? "secondary" : "ghost"}
+              className="size-7 text-muted-foreground"
+              onClick={onToggleSide}
+            >
+              <MessagesSquare className="size-3.5" />
+            </Button>
+          </WithTooltip>
+        ) : null}
+        {trailing}
+      </div>
     </div>
   );
 }

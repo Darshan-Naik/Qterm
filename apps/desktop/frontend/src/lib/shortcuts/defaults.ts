@@ -260,6 +260,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Agents",
     whenSettings: "allow",
   },
+  {
+    id: "toggleSideChat",
+    label: "Toggle side chat",
+    description: "Open or close the lookup side chat for the focused session",
+    group: "Agents",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -332,6 +339,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   newAutomation: [modShift("m")],
   toggleZenMode: [mod("z", { alt: true })],
   openUsage: [mod("u", { alt: true })],
+  toggleSideChat: [mod("s", { alt: true })],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

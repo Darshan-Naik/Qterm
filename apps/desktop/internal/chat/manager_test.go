@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,3 +147,107 @@ func TestNormalizePermissionMode(t *testing.T) {
 		t.Fatal("bypass")
 	}
 }
+
+func TestContextRecoveryRewindAndSideChat(t *testing.T) {
+	var delivered []string
+	m := NewManager(nil, func(sessionID, prompt string) error {
+		delivered = append(delivered, prompt)
+		return nil
+	})
+
+	m.SetContext("s1", 40_000, 200_000)
+	st := m.Snapshot("s1")
+	if st.ContextUsed != 40_000 || st.ContextMax != 200_000 {
+		t.Fatalf("context: %+v", st)
+	}
+
+	if err := m.Send("s1", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(60 * time.Millisecond)
+	m.MarkInterrupted("s1")
+	time.Sleep(60 * time.Millisecond)
+	st = m.Snapshot("s1")
+	var recoverID string
+	for _, it := range st.Items {
+		if it.Kind == "recovery" && it.Status == "pending" {
+			recoverID = it.ID
+		}
+	}
+	if recoverID == "" {
+		t.Fatalf("recovery missing: %+v", st.Items)
+	}
+
+	if err := m.RespondRecovery("s1", recoverID, "rewind"); err != nil {
+		t.Fatal(err)
+	}
+	st = m.Snapshot("s1")
+	for _, it := range st.Items {
+		if it.Kind == "user" && it.Text == "hello" {
+			t.Fatalf("user turn should be rewound: %+v", st.Items)
+		}
+	}
+
+	if err := m.SideSend("s1", "What does AuthService do?"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(60 * time.Millisecond)
+	side := m.SideSnapshot("s1")
+	if len(side.Items) < 1 || side.Items[0].Kind != "user" {
+		t.Fatalf("side items: %+v", side.Items)
+	}
+	if len(delivered) == 0 || !strings.Contains(delivered[len(delivered)-1], "lookup only") {
+		t.Fatalf("framed deliver: %v", delivered)
+	}
+
+	form, err := m.ProposeSideChange("s1", "Rename AuthService", "Rename AuthService to SessionAuth")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.RespondForm("s1", form.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(60 * time.Millisecond)
+	st = m.Snapshot("s1")
+	foundUser := false
+	for _, it := range st.Items {
+		if it.Kind == "user" && it.Text == "Rename AuthService to SessionAuth" {
+			foundUser = true
+		}
+	}
+	if !foundUser {
+		t.Fatalf("approved form did not send: %+v", st.Items)
+	}
+
+	id := m.UpsertShellCard("s1", "", "echo hi", "bash", "pending")
+	if id == "" {
+		t.Fatal("shell id")
+	}
+	_ = m.UpsertShellCard("s1", id, "echo hi", "bash", "done")
+	st = m.Snapshot("s1")
+	shellCount := 0
+	for _, it := range st.Items {
+		if it.Kind == "shell" {
+			shellCount++
+			if it.Status != "done" {
+				t.Fatalf("shell status: %+v", it)
+			}
+		}
+	}
+	if shellCount != 1 {
+		t.Fatalf("shell cards: %d", shellCount)
+	}
+
+	m.UpsertMermaidCard("s1", "", "flowchart TD\n  A-->B")
+	st = m.Snapshot("s1")
+	foundMermaid := false
+	for _, it := range st.Items {
+		if it.Kind == "mermaid" {
+			foundMermaid = true
+		}
+	}
+	if !foundMermaid {
+		t.Fatalf("mermaid missing: %+v", st.Items)
+	}
+}
+

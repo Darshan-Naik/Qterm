@@ -6,11 +6,63 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * RecoveryAction is one button on a recovery card.
+ */
+export class RecoveryAction {
+    /**
+     * retry | continue | rewind | dismiss
+     */
+    "id": string;
+    "label": string;
+
+    constructor($$source: Partial<RecoveryAction> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        Object.assign(this, $$source);
+    }
+
+    static createFrom($$source: any = {}): RecoveryAction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RecoveryAction($$parsedSource as Partial<RecoveryAction>);
+    }
+}
+
+/**
+ * FormField is one field on a confirmation / ask-before-change card.
+ */
+export class FormField {
+    "id": string;
+    "label": string;
+    "value"?: string;
+    "options"?: string[];
+    "required"?: boolean;
+
+    constructor($$source: Partial<FormField> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        Object.assign(this, $$source);
+    }
+
+    static createFrom($$source: any = {}): FormField {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FormField($$parsedSource as Partial<FormField>);
+    }
+}
+
+/**
  * Item is one timeline entry. Id is stable while streaming updates replace it.
  */
 export class Item {
     /**
-     * user | assistant | thinking | tool | plan | permission | notice | error
+     * user | assistant | thinking | tool | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
      */
     "kind": string;
     "id": string;
@@ -23,10 +75,18 @@ export class Item {
      */
     "status"?: string;
     "result"?: string;
+
+    /**
+     * shell | mermaid | …
+     */
+    "language"?: string;
+    "code"?: string;
     "imageCount"?: number;
     "answers"?: { [_ in string]?: string };
     "durationMs"?: number;
     "steps"?: PlanStep[];
+    "actions"?: RecoveryAction[];
+    "fields"?: FormField[];
     "streaming"?: boolean;
 
     /** Creates a new Item instance. */
@@ -47,12 +107,20 @@ export class Item {
     static createFrom($$source: any = {}): Item {
         const $$createField8_0 = $$createType0;
         const $$createField10_0 = $$createType2;
+        const $$createField11_0 = $Create.Array(RecoveryAction.createFrom);
+        const $$createField12_0 = $Create.Array(FormField.createFrom);
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("answers" in $$parsedSource) {
             $$parsedSource["answers"] = $$createField8_0($$parsedSource["answers"]);
         }
         if ("steps" in $$parsedSource) {
             $$parsedSource["steps"] = $$createField10_0($$parsedSource["steps"]);
+        }
+        if ("actions" in $$parsedSource) {
+            $$parsedSource["actions"] = $$createField11_0($$parsedSource["actions"]);
+        }
+        if ("fields" in $$parsedSource) {
+            $$parsedSource["fields"] = $$createField12_0($$parsedSource["fields"]);
         }
         return new Item($$parsedSource as Partial<Item>);
     }
@@ -165,6 +233,9 @@ export class State {
      * thinking | tool_use | editing | …
      */
     "activity"?: string;
+    "contextUsed"?: number;
+    "contextMax"?: number;
+    "nextStep"?: string;
 
     /** Creates a new State instance. */
     constructor($$source: Partial<State> = {}) {

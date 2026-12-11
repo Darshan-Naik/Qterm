@@ -238,6 +238,9 @@ func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
 }
 
 func (h *chatHostBridge) SetContext(used, max int) {
+	if h.app.chat != nil {
+		h.app.chat.SetContext(h.sessionID, used, max)
+	}
 	h.app.emit("chat:context", map[string]any{
 		"sessionId": h.sessionID,
 		"used":      used,

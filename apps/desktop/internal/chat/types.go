@@ -12,19 +12,38 @@ type PlanStep struct {
 	Status  string `json:"status,omitempty"` // pending | in_progress | completed | cancelled
 }
 
+// RecoveryAction is one button on a recovery card.
+type RecoveryAction struct {
+	ID    string `json:"id"` // retry | continue | rewind | dismiss
+	Label string `json:"label"`
+}
+
+// FormField is one field on a confirmation / ask-before-change card.
+type FormField struct {
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Value    string   `json:"value,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Required bool     `json:"required,omitempty"`
+}
+
 // Item is one timeline entry. Id is stable while streaming updates replace it.
 type Item struct {
-	Kind       string            `json:"kind"` // user | assistant | thinking | tool | plan | permission | notice | error
+	Kind       string            `json:"kind"` // user | assistant | thinking | tool | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
 	ID         string            `json:"id"`
 	Text       string            `json:"text,omitempty"`
 	Name       string            `json:"name,omitempty"`
 	Summary    string            `json:"summary,omitempty"`
 	Status     string            `json:"status,omitempty"` // running | done | error | pending | approved | denied
 	Result     string            `json:"result,omitempty"`
+	Language   string            `json:"language,omitempty"` // shell | mermaid | …
+	Code       string            `json:"code,omitempty"`
 	ImageCount int               `json:"imageCount,omitempty"`
 	Answers    map[string]string `json:"answers,omitempty"`
 	DurationMs int64             `json:"durationMs,omitempty"`
 	Steps      []PlanStep        `json:"steps,omitempty"`
+	Actions    []RecoveryAction  `json:"actions,omitempty"`
+	Fields     []FormField       `json:"fields,omitempty"`
 	Streaming  bool              `json:"streaming,omitempty"`
 }
 
@@ -39,11 +58,14 @@ type State struct {
 	Error          string `json:"error,omitempty"`
 	CanRetry       bool   `json:"canRetry,omitempty"`
 	Activity       string `json:"activity,omitempty"` // thinking | tool_use | editing | …
+	ContextUsed    int    `json:"contextUsed,omitempty"`
+	ContextMax     int    `json:"contextMax,omitempty"`
+	NextStep       string `json:"nextStep,omitempty"`
 }
 
 // Event is a coalesced push to the UI.
 type Event struct {
-	Type      string `json:"type"` // state | item | working | error | cleared
+	Type      string `json:"type"` // state | item | working | error | cleared | side-item | side-working
 	SessionID string `json:"sessionId"`
 	State     *State `json:"state,omitempty"`
 	Item      *Item  `json:"item,omitempty"`

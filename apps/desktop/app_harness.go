@@ -423,6 +423,94 @@ func (a *App) ChatModels() []chat.ModelOption {
 	return chat.DefaultModels()
 }
 
+// ChatRewind drops the last user turn from the chat timeline.
+func (a *App) ChatRewind(sessionID string) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.chat.Rewind(sessionID)
+}
+
+// ChatRespondRecovery runs a recovery card action (retry / continue / rewind / dismiss).
+func (a *App) ChatRespondRecovery(sessionID, itemID, action string) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.chat.RespondRecovery(sessionID, itemID, action)
+}
+
+// ChatRunShell types a shell command into the session PTY (runnable chat card).
+func (a *App) ChatRunShell(sessionID, command string) error {
+	command = strings.TrimSpace(command)
+	if command == "" {
+		return fmt.Errorf("Need a command to run.")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	shellID := ""
+	if a.chat != nil {
+		shellID = a.chat.UpsertShellCard(sessionID, "", command, "shell", "running")
+	}
+	if err := a.WriteSession(sessionID, command+"\r"); err != nil {
+		if a.chat != nil {
+			a.chat.UpsertShellCard(sessionID, shellID, command, "shell", "error")
+		}
+		return err
+	}
+	if a.chat != nil {
+		a.chat.UpsertShellCard(sessionID, shellID, command, "shell", "done")
+	}
+	return nil
+}
+
+// GetChatSideState returns the side (lookup) chat timeline.
+func (a *App) GetChatSideState(sessionID string) chat.State {
+	if a.chat == nil {
+		return chat.State{SessionID: sessionID, Items: []chat.Item{}}
+	}
+	return a.chat.SideSnapshot(sessionID)
+}
+
+// ChatSideSend sends a lookup-only prompt on the side chat timeline.
+func (a *App) ChatSideSend(sessionID, prompt string) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.chat.SideSend(sessionID, prompt)
+}
+
+// ChatProposeSideChange creates an ask-before-change form on the main timeline.
+func (a *App) ChatProposeSideChange(sessionID, summary, prompt string) (chat.Item, error) {
+	if a.chat == nil {
+		return chat.Item{}, fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return chat.Item{}, err
+	}
+	return a.chat.ProposeSideChange(sessionID, summary, prompt)
+}
+
+// ChatRespondForm answers an ask-before-change form card.
+func (a *App) ChatRespondForm(sessionID, itemID string, approved bool) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.chat.RespondForm(sessionID, itemID, approved)
+}
+
 // deliverChatControl writes a slash/control command without adding a user bubble.
 func (a *App) deliverChatControl(sessionID, prompt string) error {
 	prompt = strings.TrimSpace(prompt)

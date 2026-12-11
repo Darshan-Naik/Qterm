@@ -283,10 +283,33 @@ export function ChatPermissionModes(): $CancellablePromise<chat$0.PermissionMode
 }
 
 /**
+ * ChatProposeSideChange creates an ask-before-change form on the main timeline.
+ */
+export function ChatProposeSideChange(sessionID: string, summary: string, prompt: string): $CancellablePromise<chat$0.Item> {
+    return $Call.ByID(1338193428, sessionID, summary, prompt).then(($result: any) => {
+        return $$createTypeChatItem($result);
+    });
+}
+
+/**
+ * ChatRespondForm answers an ask-before-change form card.
+ */
+export function ChatRespondForm(sessionID: string, itemID: string, approved: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2321279558, sessionID, itemID, approved);
+}
+
+/**
  * ChatRespondPermission answers a pending permission card in chat.
  */
 export function ChatRespondPermission(sessionID: string, itemID: string, approved: boolean): $CancellablePromise<void> {
     return $Call.ByID(3859328711, sessionID, itemID, approved);
+}
+
+/**
+ * ChatRespondRecovery runs a recovery card action (retry / continue / rewind / dismiss).
+ */
+export function ChatRespondRecovery(sessionID: string, itemID: string, action: string): $CancellablePromise<void> {
+    return $Call.ByID(1200446151, sessionID, itemID, action);
 }
 
 /**
@@ -296,8 +319,29 @@ export function ChatRetry(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(4274445915, sessionID);
 }
 
+/**
+ * ChatRewind drops the last user turn from the chat timeline.
+ */
+export function ChatRewind(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(1871126784, sessionID);
+}
+
+/**
+ * ChatRunShell types a shell command into the session PTY (runnable chat card).
+ */
+export function ChatRunShell(sessionID: string, command: string): $CancellablePromise<void> {
+    return $Call.ByID(278725654, sessionID, command);
+}
+
 export function ChatSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(3711275189, sessionID, prompt);
+}
+
+/**
+ * ChatSideSend sends a lookup-only prompt on the side chat timeline.
+ */
+export function ChatSideSend(sessionID: string, prompt: string): $CancellablePromise<void> {
+    return $Call.ByID(966715734, sessionID, prompt);
 }
 
 /**
@@ -615,6 +659,15 @@ export function GetAgentInstructions(): $CancellablePromise<config$0.AgentInstru
 export function GetAgentToolsCaps(cliID: string): $CancellablePromise<agentcli$0.ToolsCaps> {
     return $Call.ByID(2466333730, cliID).then(($result: any) => {
         return $$createType39($result);
+    });
+}
+
+/**
+ * GetChatSideState returns the side (lookup) chat timeline.
+ */
+export function GetChatSideState(sessionID: string): $CancellablePromise<chat$0.State> {
+    return $Call.ByID(1098318479, sessionID).then(($result: any) => {
+        return $$createType19($result);
     });
 }
 
@@ -1745,6 +1798,7 @@ const $$createType15 = chat$0.ModelOption.createFrom;
 const $$createType16 = $Create.Array($$createType15);
 const $$createType17 = chat$0.PermissionModeOption.createFrom;
 const $$createType18 = $Create.Array($$createType17);
+const $$createTypeChatItem = chat$0.Item.createFrom;
 const $$createType19 = chat$0.State.createFrom;
 const $$createType20 = update$0.Status.createFrom;
 const $$createType21 = account$0.Result.createFrom;

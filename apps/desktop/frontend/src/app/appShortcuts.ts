@@ -225,6 +225,12 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   openUsage: () => {
     uiStore.set({ usageModalOpen: true });
   },
+  toggleSideChat: () => {
+    const id = uiStore.get().focusedSessionId;
+    window.dispatchEvent(
+      new CustomEvent("qterm:toggle-side-chat", { detail: id ? { sessionId: id } : {} }),
+    );
+  },
 };
 
 /**
