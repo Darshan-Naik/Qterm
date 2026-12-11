@@ -171,6 +171,24 @@ type AppConfig struct {
 	NotifyCommandMinSec int `json:"notifyCommandMinSec,omitempty"`
 	// GlobalHotkey shows or hides the window from any app. Nil means Control+`.
 	GlobalHotkey *KeyChord `json:"globalHotkey,omitempty"`
+	// AppExtensions stores enable/grant records for installed app extensions.
+	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
+}
+
+// AppExtensionSource is where an installed extension lives.
+type AppExtensionSource struct {
+	Kind     string `json:"kind"` // builtin | user | link | zip | folder
+	Location string `json:"location"`
+}
+
+// AppExtensionRecord is persisted enable/grant state for one extension.
+type AppExtensionRecord struct {
+	ID                string             `json:"id"`
+	Enabled           bool               `json:"enabled"`
+	Source            AppExtensionSource `json:"source"`
+	InstalledAt       int64              `json:"installedAt"`
+	Granted           []string           `json:"granted"`
+	BackgroundGranted bool               `json:"backgroundGranted"`
 }
 
 // UIPrefs is the subset of config written by the frontend chrome (sidebar/zoom/collapse).

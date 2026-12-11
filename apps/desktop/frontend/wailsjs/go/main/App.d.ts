@@ -173,6 +173,32 @@ export function UninstallAgentTool(arg1:string,arg2:string,arg3:string):Promise<
 
 export function UpdateAgentTool(arg1:string,arg2:string,arg3:string):Promise<void>;
 
+export function ApproveAppExtension(arg1:string):Promise<void>;
+
+export function AppExtensionLogs(arg1:string):Promise<Array<Record<string, any>>>;
+
+export function AppExtensionsAssetBase():Promise<{url:string; token:string}>;
+
+export function CallAppExtension(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
+
+export function InstallAppExtension():Promise<Record<string, any>>;
+
+export function InstallMcpExtension():Promise<{ok:boolean; draft?:Record<string, any>|null; error?:string}>;
+
+export function ListAppExtensions():Promise<Array<Record<string, any>>>;
+
+export function ReloadAppExtension(arg1:string):Promise<void>;
+
+export function RemoveMcpServer(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
+
+export function SaveMcpServer(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string):Promise<void>;
+
+export function SearchMcpDirectory(arg1:string):Promise<{ok:boolean; entries?:Array<Record<string, any>>; error?:string}>;
+
+export function SetAppExtensionEnabled(arg1:string,arg2:boolean):Promise<void>;
+
+export function UninstallAppExtension(arg1:string):Promise<void>;
+
 export function WriteSession(arg1:string,arg2:string):Promise<void>;
 
 export function WriteSessionBytes(arg1:string,arg2:string):Promise<void>;

@@ -341,3 +341,56 @@ export function WriteSession(arg1, arg2) {
 export function WriteSessionBytes(arg1, arg2) {
   return window['go']['main']['App']['WriteSessionBytes'](arg1, arg2);
 }
+
+export function ApproveAppExtension(arg1) {
+  return window['go']['main']['App']['ApproveAppExtension'](arg1);
+}
+
+export function AppExtensionLogs(arg1) {
+  return window['go']['main']['App']['AppExtensionLogs'](arg1);
+}
+
+export function AppExtensionsAssetBase() {
+  return window['go']['main']['App']['AppExtensionsAssetBase']();
+}
+
+export function CallAppExtension(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CallAppExtension'](arg1, arg2, arg3);
+}
+
+export function InstallAppExtension() {
+  return window['go']['main']['App']['InstallAppExtension']();
+}
+
+export function InstallMcpExtension() {
+  return window['go']['main']['App']['InstallMcpExtension']();
+}
+
+export function ListAppExtensions() {
+  return window['go']['main']['App']['ListAppExtensions']();
+}
+
+export function ReloadAppExtension(arg1) {
+  return window['go']['main']['App']['ReloadAppExtension'](arg1);
+}
+
+export function RemoveMcpServer(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['RemoveMcpServer'](arg1, arg2, arg3, arg4);
+}
+
+export function SaveMcpServer(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['SaveMcpServer'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function SearchMcpDirectory(arg1) {
+  return window['go']['main']['App']['SearchMcpDirectory'](arg1);
+}
+
+export function SetAppExtensionEnabled(arg1, arg2) {
+  return window['go']['main']['App']['SetAppExtensionEnabled'](arg1, arg2);
+}
+
+export function UninstallAppExtension(arg1) {
+  return window['go']['main']['App']['UninstallAppExtension'](arg1);
+}
+

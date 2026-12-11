@@ -16,6 +16,7 @@ import {
   subscribeSessionDrag,
   trackSessionDragPoint,
 } from "@/lib/sessionDrag";
+import { ExtensionBarItems } from "@/features/extensions";
 import { OpenSessionGrid } from "./OpenSessionGrid";
 import { WorkspaceStart } from "./WorkspaceStart";
 import { WorkspaceActions } from "./WorkspaceActions";
@@ -65,7 +66,7 @@ export function OpenWorkspace() {
     <div className="flex h-full flex-col">
       {!sidebarOpen && (
         <div
-          className="flex h-[var(--titlebar-height)] shrink-0 items-center titlebar-drag"
+          className="flex h-[var(--titlebar-height)] shrink-0 items-center gap-1.5 pr-3 titlebar-drag"
           style={{ paddingLeft: "var(--traffic-inset)" }}
           onDoubleClick={handleTitlebarDoubleClick}
         >
@@ -82,6 +83,9 @@ export function OpenWorkspace() {
               <PanelLeft className="size-3.5" />
             </Button>
           </WithTooltip>
+          <div className="ml-auto flex min-w-0 items-center">
+            <ExtensionBarItems />
+          </div>
         </div>
       )}
       <div

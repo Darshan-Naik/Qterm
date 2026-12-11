@@ -13,8 +13,8 @@
   "info": {
     "companyName": "Darshan Naik",
     "productName": "Qterm",
-    "productVersion": "1.9.11",
-    "copyright": "Copyright © Darshan Naik",
+    "productVersion": "1.10.0",
+    "copyright": "Copyright \u00a9 Darshan Naik",
     "comments": "A fast terminal with project groups and agent hooks."
   }
 }

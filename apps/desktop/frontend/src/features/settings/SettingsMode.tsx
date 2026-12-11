@@ -5,6 +5,7 @@ import { UpdatesPage } from "@/features/updates";
 import { uiStore, useUI } from "@/store/ui";
 import { NAV } from "./nav";
 import { SettingsSidebar } from "./SettingsSidebar";
+import { ExtensionsPage } from "@/features/extensions";
 import { AppearancePage } from "./pages/AppearancePage";
 import { TerminalPage } from "./pages/TerminalPage";
 import { AgentPage } from "./pages/AgentPage";
@@ -42,6 +43,7 @@ export function SettingsMode() {
             {page === "shortcuts" && <ShortcutsPage />}
             {page === "snippets" && <SnippetsPage />}
             {page === "agent" && <AgentPage />}
+            {page === "extensions" && <ExtensionsPage />}
             {page === "updates" && <UpdatesPage />}
           </div>
         </ScrollArea>

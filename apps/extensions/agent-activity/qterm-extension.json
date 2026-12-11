@@ -1,0 +1,15 @@
+{
+  "manifestVersion": 1,
+  "id": "agent-activity",
+  "name": "Agent activity",
+  "version": "1.0.0",
+  "description": "Sessions that need input, are done or are running, across every project, in the title bar.",
+  "author": "Qterm",
+  "main": "main.mjs",
+  "capabilities": ["workspace:read"],
+  "contributes": {
+    "titleBar": [
+      { "id": "activity", "title": "Agent activity", "entry": "popover.html", "width": 288, "height": 120, "hidden": true }
+    ]
+  }
+}

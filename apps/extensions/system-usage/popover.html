@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script src="/__sdk.js"></script>
+<style>
+  body { font-size: 12px; padding: 10px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
+  .line { margin: 4px 0; }
+  .muted { color: var(--muted-foreground); font-size: 11px; }
+</style>
+<div id="root">Loading…</div>
+<script>
+  const bytes = (n) => {
+    const gb = n / 1024 ** 3;
+    return gb >= 1 ? gb.toFixed(gb >= 10 ? 0 : 1) + ' GB' : Math.round(n / 1024 ** 2) + ' MB';
+  };
+
+  const draw = async () => {
+    const root = document.getElementById('root');
+    try {
+      const usage = await qterm.system.usage({ breakdown: true });
+      root.replaceChildren();
+      const cpu = document.createElement('div');
+      cpu.className = 'line';
+      cpu.textContent = 'CPU ' + Math.round(usage.cpuPercent) + '%';
+      const mem = document.createElement('div');
+      mem.className = 'line';
+      mem.textContent = 'Memory ' + bytes(usage.memoryUsedBytes) + ' / ' + bytes(usage.memoryTotalBytes);
+      root.append(cpu, mem);
+      if (usage.memoryPressure) {
+        const p = document.createElement('div');
+        p.className = 'muted';
+        p.textContent = 'Pressure: ' + usage.memoryPressure;
+        root.append(p);
+      }
+    } catch (err) {
+      root.textContent = err && err.message ? err.message : String(err);
+    }
+    qterm.resize();
+  };
+
+  qterm.ready.then(draw);
+  setInterval(draw, 5000);
+</script>

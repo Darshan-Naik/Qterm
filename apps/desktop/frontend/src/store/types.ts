@@ -20,7 +20,14 @@ export type AnimateState =
   | "connecting"
   | "action_required"
   | "task_complete";
-export type SettingsPage = "appearance" | "terminal" | "agent" | "shortcuts" | "snippets" | "updates";
+export type SettingsPage =
+  | "appearance"
+  | "terminal"
+  | "agent"
+  | "shortcuts"
+  | "snippets"
+  | "extensions"
+  | "updates";
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
 

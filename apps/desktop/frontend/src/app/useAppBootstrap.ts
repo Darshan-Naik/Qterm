@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useExtensionRuntime } from "@/features/extensions";
 import { applyTheme, useUI } from "@/store/ui";
 import { hydrateWorkspace } from "./hydrateWorkspace";
 import { splitFocused } from "./splitActions";
@@ -8,6 +9,7 @@ import { subscribeFileDrop } from "./subscribeFileDrop";
 /** App shell bootstrap: hydrate store, subscribe to backend events, keep theme in sync. */
 export function useAppBootstrap() {
   const theme = useUI((s) => s.theme);
+  useExtensionRuntime();
 
   useEffect(() => {
     const onSplit = (e: Event) => {

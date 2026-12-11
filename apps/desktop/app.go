@@ -13,6 +13,7 @@ import (
 
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
+	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/git"
@@ -65,6 +66,7 @@ type App struct {
 	oscNotes         *oscnotify.Tracker
 	windowMu         sync.Mutex
 	windowHidden     bool
+	appext           *appext.Manager
 }
 
 func NewApp() *App {
@@ -105,6 +107,7 @@ func (a *App) startup(ctx context.Context) {
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
 	a.startAgentBridge()
+	a.startAppExtensions()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
@@ -192,6 +195,9 @@ func (a *App) shutdown(ctx context.Context) {
 	}
 	if a.bridge != nil {
 		_ = a.bridge.Stop(ctx)
+	}
+	if a.appext != nil {
+		a.appext.Stop()
 	}
 	if a.scrollback != nil {
 		a.scrollback.Close()
