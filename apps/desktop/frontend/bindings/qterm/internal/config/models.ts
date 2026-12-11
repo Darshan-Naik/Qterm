@@ -5,6 +5,32 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+/**
+ * AgentInstructions are standing notes for every agent and for one agent.
+ */
+export class AgentInstructions {
+    "shared"?: string;
+    "byAgent"?: { [_ in string]?: string };
+
+    /** Creates a new AgentInstructions instance. */
+    constructor($$source: Partial<AgentInstructions> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AgentInstructions instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AgentInstructions {
+        const $$createField1_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("byAgent" in $$parsedSource) {
+            $$parsedSource["byAgent"] = $$createField1_0($$parsedSource["byAgent"]);
+        }
+        return new AgentInstructions($$parsedSource as Partial<AgentInstructions>);
+    }
+}
+
 export class AppConfig {
     "projects": ProjectMeta[];
     "sessions": SessionMeta[];
@@ -125,6 +151,16 @@ export class AppConfig {
     "automations"?: AutomationMeta[];
 
     /**
+     * AgentInstructions are standing notes added to new agent sessions.
+     */
+    "agentInstructions"?: AgentInstructions | null;
+
+    /**
+     * ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
+     */
+    "computerUse"?: boolean | null;
+
+    /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
      */
     "tasks"?: TeamMeta[];
@@ -168,12 +204,12 @@ export class AppConfig {
      * Creates a new AppConfig instance from a string or object.
      */
     static createFrom($$source: any = {}): AppConfig {
-        const $$createField0_0 = $$createType1;
-        const $$createField1_0 = $$createType3;
-        const $$createField2_0 = $$createType4;
-        const $$createField11_0 = $$createType7;
-        const $$createField12_0 = $$createType8;
-        const $$createField13_0 = $$createType9;
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
+        const $$createField2_0 = $$createType5;
+        const $$createField11_0 = $$createType8;
+        const $$createField12_0 = $$createType9;
+        const $$createField13_0 = $$createType0;
         const $$createField14_0 = $$createType10;
         const $$createField15_0 = $$createType15;
         const $$createField23_0 = $$createType16;
@@ -183,8 +219,9 @@ export class AppConfig {
         const $$createField28_0 = $$createType24;
         const $$createField30_0 = $$createType26;
         const $$createField31_0 = $$createType28;
-        const $$createField32_0 = $$createType22;
-        const $$createField33_0 = $$createType24;
+        const $$createField32_0 = $$createType30;
+        const $$createField34_0 = $$createType22;
+        const $$createField35_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField0_0($$parsedSource["projects"]);
@@ -231,11 +268,14 @@ export class AppConfig {
         if ("automations" in $$parsedSource) {
             $$parsedSource["automations"] = $$createField31_0($$parsedSource["automations"]);
         }
+        if ("agentInstructions" in $$parsedSource) {
+            $$parsedSource["agentInstructions"] = $$createField32_0($$parsedSource["agentInstructions"]);
+        }
         if ("tasks" in $$parsedSource) {
-            $$parsedSource["tasks"] = $$createField32_0($$parsedSource["tasks"]);
+            $$parsedSource["tasks"] = $$createField34_0($$parsedSource["tasks"]);
         }
         if ("taskMembers" in $$parsedSource) {
-            $$parsedSource["taskMembers"] = $$createField33_0($$parsedSource["taskMembers"]);
+            $$parsedSource["taskMembers"] = $$createField35_0($$parsedSource["taskMembers"]);
         }
         return new AppConfig($$parsedSource as Partial<AppConfig>);
     }
@@ -280,8 +320,8 @@ export class AppExtensionRecord {
      * Creates a new AppExtensionRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): AppExtensionRecord {
-        const $$createField2_0 = $$createType29;
-        const $$createField4_0 = $$createType8;
+        const $$createField2_0 = $$createType31;
+        const $$createField4_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField2_0($$parsedSource["source"]);
@@ -392,8 +432,8 @@ export class AutomationMeta {
      * Creates a new AutomationMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): AutomationMeta {
-        const $$createField4_0 = $$createType30;
-        const $$createField15_0 = $$createType32;
+        const $$createField4_0 = $$createType32;
+        const $$createField15_0 = $$createType34;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("schedule" in $$parsedSource) {
             $$parsedSource["schedule"] = $$createField4_0($$parsedSource["schedule"]);
@@ -609,9 +649,9 @@ export class BotMeta {
      * Creates a new BotMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): BotMeta {
-        const $$createField9_0 = $$createType8;
-        const $$createField10_0 = $$createType8;
-        const $$createField12_0 = $$createType34;
+        const $$createField9_0 = $$createType9;
+        const $$createField10_0 = $$createType9;
+        const $$createField12_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktreeIds" in $$parsedSource) {
             $$parsedSource["worktreeIds"] = $$createField9_0($$parsedSource["worktreeIds"]);
@@ -650,7 +690,7 @@ export class KeyChord {
      * Creates a new KeyChord instance from a string or object.
      */
     static createFrom($$source: any = {}): KeyChord {
-        const $$createField1_0 = $$createType8;
+        const $$createField1_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("codes" in $$parsedSource) {
             $$parsedSource["codes"] = $$createField1_0($$parsedSource["codes"]);
@@ -884,7 +924,7 @@ export class SplitNode {
      * Creates a new SplitNode instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitNode {
-        const $$createField5_0 = $$createType35;
+        const $$createField5_0 = $$createType37;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("children" in $$parsedSource) {
             $$parsedSource["children"] = $$createField5_0($$parsedSource["children"]);
@@ -1009,8 +1049,8 @@ export class UIPrefs {
      * Creates a new UIPrefs instance from a string or object.
      */
     static createFrom($$source: any = {}): UIPrefs {
-        const $$createField3_0 = $$createType7;
-        const $$createField4_0 = $$createType8;
+        const $$createField3_0 = $$createType8;
+        const $$createField4_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("collapsedProjects" in $$parsedSource) {
             $$parsedSource["collapsedProjects"] = $$createField3_0($$parsedSource["collapsedProjects"]);
@@ -1023,21 +1063,21 @@ export class UIPrefs {
 }
 
 // Private type creation functions
-const $$createType0 = ProjectMeta.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = SessionMeta.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-var $$createType4 = (function $$initCreateType4(...args: any[]): any {
-    if ($$createType4 === $$initCreateType4) {
-        $$createType4 = $$createType6;
+const $$createType0 = $Create.Map($Create.Any, $Create.Any);
+const $$createType1 = ProjectMeta.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = SessionMeta.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+var $$createType5 = (function $$initCreateType5(...args: any[]): any {
+    if ($$createType5 === $$initCreateType5) {
+        $$createType5 = $$createType7;
     }
-    return $$createType4(...args);
+    return $$createType5(...args);
 });
-const $$createType5 = SplitNode.createFrom;
-const $$createType6 = $Create.Map($Create.Any, $$createType5);
-const $$createType7 = $Create.Map($Create.Any, $Create.Any);
-const $$createType8 = $Create.Array($Create.Any);
-const $$createType9 = $Create.Map($Create.Any, $Create.Any);
+const $$createType6 = SplitNode.createFrom;
+const $$createType7 = $Create.Map($Create.Any, $$createType6);
+const $$createType8 = $Create.Map($Create.Any, $Create.Any);
+const $$createType9 = $Create.Array($Create.Any);
 var $$createType10 = (function $$initCreateType10(...args: any[]): any {
     if ($$createType10 === $$initCreateType10) {
         $$createType10 = $$createType13;
@@ -1062,10 +1102,12 @@ const $$createType25 = AppExtensionRecord.createFrom;
 const $$createType26 = $Create.Array($$createType25);
 const $$createType27 = AutomationMeta.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = AppExtensionSource.createFrom;
-const $$createType30 = AutomationSchedule.createFrom;
-const $$createType31 = AutomationRunMeta.createFrom;
-const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = BotExpression.createFrom;
-const $$createType34 = $Create.Nullable($$createType33);
-const $$createType35 = $Create.Array($$createType5);
+const $$createType29 = AgentInstructions.createFrom;
+const $$createType30 = $Create.Nullable($$createType29);
+const $$createType31 = AppExtensionSource.createFrom;
+const $$createType32 = AutomationSchedule.createFrom;
+const $$createType33 = AutomationRunMeta.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = BotExpression.createFrom;
+const $$createType36 = $Create.Nullable($$createType35);
+const $$createType37 = $Create.Array($$createType6);

@@ -28,6 +28,9 @@ export type SettingsPage =
   | "snippets"
   | "extensions"
   | "memory"
+  | "instructions"
+  | "permissions"
+  | "account"
   | "updates";
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";

@@ -202,6 +202,21 @@ export function CommandPalette() {
         },
       },
       {
+        id: "settings-instructions",
+        label: "Settings: Instructions",
+        run: async () => openSettings("instructions"),
+      },
+      {
+        id: "settings-permissions",
+        label: "Settings: Permissions",
+        run: async () => openSettings("permissions"),
+      },
+      {
+        id: "settings-account",
+        label: "Settings: Account",
+        run: async () => openSettings("account"),
+      },
+      {
         id: "review-changes",
         label: "Review changes",
         run: async () => {
