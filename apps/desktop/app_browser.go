@@ -2,8 +2,6 @@ package main
 
 import (
 	"qterm/internal/browser"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) startBrowser() {
@@ -12,11 +10,10 @@ func (a *App) startBrowser() {
 	}
 	hist := browser.NewHistory(a.store.DataDir())
 	a.browser = browser.NewManager(hist, func(url string) error {
-		if a.ctx == nil {
+		if a.app == nil {
 			return &browserError{msg: "App is not ready."}
 		}
-		runtime.BrowserOpenURL(a.ctx, url)
-		return nil
+		return a.app.Browser.OpenURL(url)
 	})
 }
 
@@ -29,13 +26,11 @@ func (a *App) BrowserOpen(projectID, url string, focus bool) (browser.Tab, error
 	if err != nil {
 		return browser.Tab{}, err
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "browser:changed", nil)
-		if focus {
-			runtime.EventsEmit(a.ctx, "browser:open-panel", map[string]any{
-				"projectId": projectID, "tabId": tab.ID,
-			})
-		}
+	a.emit("browser:changed", nil)
+	if focus {
+		a.emit("browser:open-panel", map[string]any{
+			"projectId": projectID, "tabId": tab.ID,
+		})
 	}
 	return tab, nil
 }
@@ -49,9 +44,7 @@ func (a *App) BrowserNavigate(tabID, url string) (browser.Tab, error) {
 	if err != nil {
 		return browser.Tab{}, err
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "browser:changed", nil)
-	}
+	a.emit("browser:changed", nil)
 	return tab, nil
 }
 
@@ -63,9 +56,7 @@ func (a *App) BrowserClose(tabID string) error {
 	if err := a.browser.Close(tabID); err != nil {
 		return err
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "browser:changed", nil)
-	}
+	a.emit("browser:changed", nil)
 	return nil
 }
 
@@ -89,9 +80,7 @@ func (a *App) BrowserFocus(tabID string) error {
 	if err := a.browser.Focus(tabID); err != nil {
 		return err
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "browser:changed", nil)
-	}
+	a.emit("browser:changed", nil)
 	return nil
 }
 

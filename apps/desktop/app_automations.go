@@ -9,8 +9,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/notify"
 	"qterm/internal/sessionlaunch"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type automationHost struct{ app *App }
@@ -62,8 +60,8 @@ func (h *automationHost) Notify(a automations.Automation, title, body string) {
 			ID: "automation-" + a.ID, Title: title, Body: body, SessionID: a.SessionID,
 		})
 	}
-	if h.app.ctx != nil && a.SessionID != "" {
-		runtime.EventsEmit(h.app.ctx, "app:focus-session", a.SessionID)
+	if a.SessionID != "" {
+		h.app.emit("app:focus-session", a.SessionID)
 	}
 }
 
@@ -81,8 +79,8 @@ func (h *automationHost) Persist(list []automations.Automation) {
 }
 
 func (h *automationHost) EmitChanged() {
-	if h.app.ctx != nil && !h.app.shuttingDown {
-		runtime.EventsEmit(h.app.ctx, "automations:changed", nil)
+	if !h.app.shuttingDown {
+		h.app.emit("automations:changed", nil)
 	}
 }
 

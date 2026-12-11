@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Qterm.app (Wails) and package a macOS DMG for Apple Silicon.
+# Build Qterm.app (Wails v3) and package a macOS DMG for Apple Silicon.
 #
 # Usage (from apps/desktop):
 #   ./scripts/build-dmg.sh
@@ -14,8 +14,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-if ! command -v wails >/dev/null 2>&1; then
-  echo "error: wails CLI not found (install: go install github.com/wailsapp/wails/v2/cmd/wails@latest)" >&2
+if ! command -v wails3 >/dev/null 2>&1; then
+  echo "error: wails3 CLI not found (install: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0)" >&2
   exit 1
 fi
 
@@ -37,19 +37,67 @@ fi
 
 VERSION="$(python3 -c "import json; print(json.load(open('wails.json'))['info']['productVersion'])")"
 APP_NAME="Qterm"
+BIN_NAME="q-term"
 BIN_DIR="$ROOT/build/bin"
 DMG_DOWNLOAD="$BIN_DIR/${APP_NAME}-macos-arm64.dmg"
+APP_BUNDLE="$BIN_DIR/${APP_NAME}.app"
+
+# Keep Info.plist short version aligned with wails.json on each release build.
+python3 - "$VERSION" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+version = sys.argv[1]
+path = Path("build/darwin/Info.plist")
+text = path.read_text()
+text = re.sub(
+    r"(<key>CFBundleVersion</key>\s*<string>)[^<]+",
+    rf"\g<1>{version}",
+    text,
+)
+text = re.sub(
+    r"(<key>CFBundleShortVersionString</key>\s*<string>)[^<]+",
+    rf"\g<1>{version}",
+    text,
+)
+path.write_text(text)
+PY
+
+echo "==> Frontend"
+(cd frontend && npm run build)
+
+echo "==> Bindings"
+wails3 generate bindings -ts -i -d frontend/bindings -clean >/dev/null
+
+echo "==> Icons"
+mkdir -p build/darwin
+if [[ ! -f build/darwin/icons.icns ]]; then
+  wails3 generate icons -input build/appicon.png -macfilename build/darwin/icons.icns -windowsfilename build/windows/icon.ico || true
+fi
 
 echo "==> Building ${APP_NAME} v${VERSION} (darwin/arm64)"
-wails build -clean -platform "darwin/arm64" -v 1
+mkdir -p "$BIN_DIR"
+wails3 tool prepare-macos-output --dir "$BIN_DIR" || true
+CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
+  go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" \
+  -o "$BIN_DIR/$BIN_NAME" .
 
-shopt -s nullglob
-apps=("$BIN_DIR"/*.app)
-APP="${apps[0]-}"
-if [[ -z "$APP" || ! -d "$APP" ]]; then
-  echo "error: expected app bundle missing under $BIN_DIR" >&2
-  ls -la "$BIN_DIR" >&2 || true
-  exit 1
+echo "==> Assembling .app"
+rm -rf "$APP_BUNDLE"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+cp "$BIN_DIR/$BIN_NAME" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
+cp build/darwin/Info.plist "$APP_BUNDLE/Contents/Info.plist"
+if [[ -f build/darwin/icons.icns ]]; then
+  cp build/darwin/icons.icns "$APP_BUNDLE/Contents/Resources/icons.icns"
+fi
+if [[ -f build/darwin/Assets.car ]]; then
+  cp build/darwin/Assets.car "$APP_BUNDLE/Contents/Resources/Assets.car"
+fi
+chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
+if command -v codesign >/dev/null 2>&1; then
+  xattr -cr "$APP_BUNDLE" || true
+  codesign --force --deep --sign - "$APP_BUNDLE" || true
 fi
 
 echo "==> Packaging DMG"
@@ -57,7 +105,7 @@ STAGE="$(mktemp -d "${TMPDIR:-/tmp}/qterm-dmg.XXXXXX")"
 cleanup() { rm -rf "$STAGE"; }
 trap cleanup EXIT
 
-cp -R "$APP" "$STAGE/${APP_NAME}.app"
+cp -R "$APP_BUNDLE" "$STAGE/${APP_NAME}.app"
 ln -s /Applications "$STAGE/Applications"
 
 rm -f "$DMG_DOWNLOAD"
@@ -70,6 +118,6 @@ hdiutil create \
 
 echo
 echo "Done."
-echo "  App:  $APP"
+echo "  App:  $APP_BUNDLE"
 echo "  DMG:  $DMG_DOWNLOAD"
-ls -lh "$DMG_DOWNLOAD" "$APP/Contents/MacOS/"* 2>/dev/null | sed 's/^/  /'
+ls -lh "$DMG_DOWNLOAD" "$APP_BUNDLE/Contents/MacOS/"* 2>/dev/null | sed 's/^/  /'

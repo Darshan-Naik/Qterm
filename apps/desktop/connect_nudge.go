@@ -2,11 +2,8 @@ package main
 
 import (
 	"time"
-
 	"qterm/internal/agentcli"
 	"qterm/internal/procs"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // Connect nudges cannot use agent hooks: hooks only exist after Connect, so an
@@ -65,7 +62,7 @@ func (a *App) cancelConnectNudgeChecks(sessionID string) {
 }
 
 func (a *App) scanConnectNudgeSession(sessionID string) {
-	if a.ctx == nil || a.shuttingDown || a.pty == nil || sessionID == "" {
+	if a.app == nil || a.shuttingDown || a.pty == nil || sessionID == "" {
 		return
 	}
 
@@ -114,7 +111,7 @@ func (a *App) scanConnectNudgeSession(sessionID string) {
 			continue
 		}
 		a.nudgeSeen[key] = struct{}{}
-		runtime.EventsEmit(a.ctx, "agent:connect-nudge", ConnectNudge{
+		a.emit("agent:connect-nudge", ConnectNudge{
 			CLI:       ad.ID(),
 			CLIName:   ad.Name(),
 			SessionID: sessionID,

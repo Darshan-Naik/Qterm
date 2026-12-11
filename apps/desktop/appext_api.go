@@ -4,13 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/mcp"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type appextPersist struct {
@@ -168,18 +165,18 @@ func (c *appextCallbacks) GetActivity() appext.Activity {
 }
 
 func (c *appextCallbacks) RevealSession(sessionID string) error {
-	if c.app.ctx == nil {
+	if c.app.app == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
-	runtime.EventsEmit(c.app.ctx, "session:focus", map[string]any{"id": sessionID})
+	c.app.emit("session:focus", map[string]any{"id": sessionID})
 	return nil
 }
 
 func (c *appextCallbacks) NotifyToast(extensionID, message, description, tone string) error {
-	if c.app.ctx == nil {
+	if c.app.app == nil {
 		return nil
 	}
-	runtime.EventsEmit(c.app.ctx, "appext:toast", map[string]any{
+	c.app.emit("appext:toast", map[string]any{
 		"extensionId": extensionID,
 		"message":     message,
 		"description": description,
@@ -189,10 +186,10 @@ func (c *appextCallbacks) NotifyToast(extensionID, message, description, tone st
 }
 
 func (c *appextCallbacks) UIRequest(extensionID, action string, params map[string]any) error {
-	if c.app.ctx == nil {
+	if c.app.app == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
-	runtime.EventsEmit(c.app.ctx, "appext:ui", map[string]any{
+	c.app.emit("appext:ui", map[string]any{
 		"extensionId": extensionID,
 		"action":      action,
 		"params":      params,
@@ -201,10 +198,10 @@ func (c *appextCallbacks) UIRequest(extensionID, action string, params map[strin
 }
 
 func (c *appextCallbacks) OpenURL(url string) error {
-	if c.app.ctx == nil {
+	if c.app.app == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
-	runtime.BrowserOpenURL(c.app.ctx, url)
+	_ = c.app.app.Browser.OpenURL(url)
 	return nil
 }
 
@@ -260,10 +257,10 @@ func (a *App) startAppExtensions() {
 		return
 	}
 	mgr.OnChanged = func(list []appext.Info) {
-		if a.ctx == nil || a.shuttingDown {
+		if a.app == nil || a.shuttingDown {
 			return
 		}
-		runtime.EventsEmit(a.ctx, "appext:changed", list)
+		a.emit("appext:changed", list)
 	}
 	if err := mgr.Start(); err != nil {
 		println("app extensions:", err.Error())
@@ -286,14 +283,11 @@ func (a *App) SearchMcpDirectory(query string) mcp.DirectorySearchResult {
 }
 
 func (a *App) InstallMcpExtension() mcp.ExtensionInstallResult {
-	if a.ctx == nil {
+	if a.app == nil {
 		return mcp.ExtensionInstallResult{OK: false, Error: "The app is not ready."}
 	}
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Install MCP extension",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "Desktop extensions", Pattern: "*.mcpb;*.dxt"},
-		},
+	path, err := a.openFileDialog("Install MCP extension", []fileDialogFilter{
+		{DisplayName: "Desktop extensions", Pattern: "*.mcpb;*.dxt"},
 	})
 	if err != nil {
 		return mcp.ExtensionInstallResult{OK: false, Error: err.Error()}
@@ -378,14 +372,11 @@ func (a *App) UninstallAppExtension(id string) error {
 }
 
 func (a *App) InstallAppExtension() map[string]any {
-	if a.appext == nil || a.ctx == nil {
+	if a.appext == nil || a.app == nil {
 		return map[string]any{"ok": false, "error": "Extensions are not ready."}
 	}
-	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Install extension",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "Extension zip", Pattern: "*.zip"},
-		},
+	path, err := a.openFileDialog("Install extension", []fileDialogFilter{
+		{DisplayName: "Extension zip", Pattern: "*.zip"},
 	})
 	if err != nil {
 		return map[string]any{"ok": false, "error": err.Error()}

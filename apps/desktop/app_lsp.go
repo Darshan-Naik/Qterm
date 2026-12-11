@@ -2,10 +2,7 @@ package main
 
 import (
 	"path/filepath"
-
 	"qterm/internal/lsp"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) ensureLSP() {
@@ -18,10 +15,10 @@ func (a *App) ensureLSP() {
 	}
 	a.lsp = lsp.NewManager(dataDir)
 	a.lsp.SetEmit(func(name string, data ...interface{}) {
-		if a.ctx == nil {
+		if a.app == nil {
 			return
 		}
-		runtime.EventsEmit(a.ctx, name, data...)
+		a.emit(name, data...)
 	})
 }
 

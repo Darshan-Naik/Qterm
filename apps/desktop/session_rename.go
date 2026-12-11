@@ -4,11 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	"qterm/internal/agentcli/core"
 	"qterm/internal/config"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const slashAutoTitleWait = 90 * time.Second
@@ -269,9 +266,9 @@ func (a *App) renameSession(id, name string, mode renameMode) bool {
 				}
 			}
 		})
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "session:renamed", map[string]any{"id": id, "name": name})
-			runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+		if a.app != nil {
+			a.emit("session:renamed", map[string]any{"id": id, "name": name})
+			a.emit("sessions:changed")
 		}
 	}
 	return ok

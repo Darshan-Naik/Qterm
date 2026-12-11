@@ -16,7 +16,11 @@ function sessionIdAtPoint(x: number, y: number): string {
  * (fallback: focused session), same as iTerm / Ghostty / VS Code.
  */
 export function subscribeFileDrop(): () => void {
-  OnFileDrop((x, y, paths) => {
+  // Wails v3 only delivers drops that hit a marked drop target.
+  const root = document.documentElement;
+  root.setAttribute("data-file-drop-target", "");
+
+  const off = OnFileDrop((x: number, y: number, paths: string[]) => {
     // Sidebar→pane session drags can also fire Wails file-drop with empty paths.
     if (isSessionDragActive()) return;
     if (!paths?.length) return;
@@ -43,6 +47,8 @@ export function subscribeFileDrop(): () => void {
   }, false);
 
   return () => {
+    root.removeAttribute("data-file-drop-target");
+    off();
     OnFileDropOff();
   };
 }

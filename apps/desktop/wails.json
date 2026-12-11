@@ -16,5 +16,6 @@
     "productVersion": "1.10.0",
     "copyright": "Copyright © Darshan Naik",
     "comments": "A fast terminal with project groups and agent hooks."
-  }
+  },
+  "wails": "v3.1.0"
 }

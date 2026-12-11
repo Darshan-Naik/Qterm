@@ -115,6 +115,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
           sessionMode,
           notify,
           adapterId,
+          expiresAt: editing.expiresAt ?? null,
         });
       } else {
         const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;

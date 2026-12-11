@@ -4,13 +4,10 @@ import (
 	"fmt"
 	"os"
 	"strings"
-
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/config"
 	"qterm/internal/notify"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) startAgentBridge() {
@@ -51,7 +48,7 @@ func (a *App) startAgentBridge() {
 		}
 		a.trySlashAutoTitle(intent.SessionID)
 		a.observeHarnessIntent(intent.Type, intent.SessionID, intent.Payload)
-		if a.ctx == nil {
+		if a.app == nil {
 			return
 		}
 		a.emitHookIntent(intent)
@@ -188,8 +185,8 @@ func (a *App) notePluginRefresh(names []string) {
 	a.pluginRefreshMu.Lock()
 	a.pluginRefresh = cp
 	a.pluginRefreshMu.Unlock()
-	if a.ctx != nil && !a.shuttingDown {
-		runtime.EventsEmit(a.ctx, "app:plugins-refreshed", cp)
+	if a.app != nil && !a.shuttingDown {
+		a.emit("app:plugins-refreshed", cp)
 	}
 }
 
@@ -286,8 +283,8 @@ func (b *bridgeAPI) SetTheme(theme string) error {
 	if err := b.app.SaveTheme(theme); err != nil {
 		return err
 	}
-	if b.app.ctx != nil {
-		runtime.EventsEmit(b.app.ctx, "app:theme", theme)
+	if b.app.app != nil {
+		b.app.emit("app:theme", theme)
 	}
 	return nil
 }
@@ -305,8 +302,8 @@ func (b *bridgeAPI) FocusSession(id string) error {
 		return fmt.Errorf("session not found")
 	}
 	b.app.SetFocusedSession(id)
-	if b.app.ctx != nil {
-		runtime.EventsEmit(b.app.ctx, "app:focus-session", id)
+	if b.app.app != nil {
+		b.app.emit("app:focus-session", id)
 	}
 	return nil
 }
@@ -331,8 +328,8 @@ func (b *bridgeAPI) SplitTerminal(id, direction, name string) (map[string]any, e
 	if err != nil {
 		return nil, err
 	}
-	if b.app.ctx != nil {
-		runtime.EventsEmit(b.app.ctx, "app:split-session", map[string]any{
+	if b.app.app != nil {
+		b.app.emit("app:split-session", map[string]any{
 			"besideId":  id,
 			"newId":     sess.ID,
 			"name":      sess.Name,
@@ -380,8 +377,8 @@ func (b *bridgeAPI) NotifyUser(title, body, sessionID string, focus bool) error 
 	}
 	if focus {
 		b.app.revealWindow()
-		if sessionID != "" && b.app.ctx != nil {
-			runtime.EventsEmit(b.app.ctx, "app:focus-session", sessionID)
+		if sessionID != "" && b.app.app != nil {
+			b.app.emit("app:focus-session", sessionID)
 		}
 	}
 	return nil
