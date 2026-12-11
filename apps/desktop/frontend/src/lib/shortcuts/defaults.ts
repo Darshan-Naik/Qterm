@@ -246,6 +246,20 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Agents",
     whenSettings: "block",
   },
+  {
+    id: "toggleZenMode",
+    label: "Toggle zen mode",
+    description: "Hide sidebar and chrome for a focus layout",
+    group: "View",
+    whenSettings: "allow",
+  },
+  {
+    id: "openUsage",
+    label: "Usage",
+    description: "Show token usage and live limits per agent",
+    group: "Agents",
+    whenSettings: "allow",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -253,6 +267,13 @@ export const DEFAULT_GLOBAL_HOTKEY: KeyChord = {
   key: "`",
   codes: ["Backquote"],
   ctrlOnly: true,
+};
+
+/** System-wide Quick Entry. Option+Space. Not in the in-app binding catalog. */
+export const DEFAULT_QUICK_ENTRY_HOTKEY: KeyChord = {
+  key: " ",
+  codes: ["Space"],
+  alt: true,
 };
 
 const mod = (key: string, extra?: Partial<KeyChord>): KeyChord => ({
@@ -309,6 +330,8 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   scriptRunner: [modShift(";")],
   browserPanel: [modShift("b")],
   newAutomation: [modShift("m")],
+  toggleZenMode: [mod("z", { alt: true })],
+  openUsage: [mod("u", { alt: true })],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

@@ -1,7 +1,18 @@
 import { refreshExtensions } from "@/features/extensions";
 import { focusSession } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
-import { applyTheme, openAbout, openSettings, splitPane, uiStore, isThemeMode, findLeafBySession, listLeaves, leaf } from "@/store/ui";
+import {
+  applyTheme,
+  openAbout,
+  openSettings,
+  splitPane,
+  toggleZenMode,
+  uiStore,
+  isThemeMode,
+  findLeafBySession,
+  listLeaves,
+  leaf,
+} from "@/store/ui";
 import { ListSessions, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
@@ -99,6 +110,18 @@ export function subscribeAppEvents(): () => void {
 
     on("app:focus-session", (sessionId?: string) => {
       if (sessionId) void focusSession(sessionId);
+    }),
+
+    on("app:toggle-zen", () => {
+      toggleZenMode();
+    }),
+
+    on("app:open-usage", () => {
+      uiStore.set({ usageModalOpen: true });
+    }),
+
+    on("app:jump-unread", () => {
+      void import("@/lib/jumpUnread").then((m) => m.jumpToUnread());
     }),
 
     on("app:split-session", (payload?: {

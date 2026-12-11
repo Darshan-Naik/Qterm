@@ -78,6 +78,7 @@ type App struct {
 	appext           *appext.Manager
 	browser          *browser.Manager
 	automations      *automations.Service
+	tray             *appTray
 }
 
 func NewApp() *App {
@@ -113,6 +114,7 @@ func (a *App) startup() {
 	a.initNotify()
 	a.initShellTracker()
 	a.initGlobalHotkey()
+	a.initQuickEntryHotkey()
 	// Finder-launched apps miss Homebrew/nvm PATH — enrich before CLI detection.
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
@@ -163,12 +165,23 @@ func (a *App) setupMenu() {
 	appMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
 		a.emit("app:open-settings", "appearance")
 	})
+	appMenu.Add("Usage…").OnClick(func(_ *application.Context) {
+		a.emit("app:open-usage")
+	})
 	appMenu.AddSeparator()
 	appMenu.Add("Quit "+appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
 		a.app.Quit()
 	})
 
 	menu.AddRole(application.EditMenu)
+
+	view := menu.AddSubmenu("View")
+	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
+		a.emit("app:toggle-zen")
+	})
+	view.Add("Quick Entry").OnClick(func(_ *application.Context) {
+		a.toggleQuickEntry()
+	})
 
 	win := menu.AddSubmenu("Window")
 	win.Add("Minimize").SetAccelerator("CmdOrCtrl+m").OnClick(func(_ *application.Context) {
@@ -197,6 +210,7 @@ func (a *App) setupMenu() {
 	}
 
 	a.app.Menu.Set(menu)
+	a.initTray()
 }
 
 func (a *App) shutdown() {
@@ -204,7 +218,7 @@ func (a *App) shutdown() {
 		return
 	}
 	a.shuttingDown = true
-	globhotkey.Unregister()
+	globhotkey.UnregisterAll()
 	if a.lsp != nil {
 		a.lsp.ShutdownAll()
 	}
@@ -519,6 +533,7 @@ func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
 		cfg.SidebarOpen = &open
 		cfg.SidebarWidth = config.ClampSidebarWidth(prefs.SidebarWidth)
 		cfg.UiZoom = config.ClampUiZoom(prefs.UiZoom)
+		cfg.ZenMode = prefs.ZenMode
 		if prefs.CollapsedProjects == nil {
 			cfg.CollapsedProjects = map[string]bool{}
 		} else {

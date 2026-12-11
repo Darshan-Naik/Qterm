@@ -155,6 +155,14 @@ export type UIState = {
   notifyCommandMinSec: number;
   /** System-wide show/hide. Null means Control+`. */
   globalHotkey: KeyChord | null;
+  /** System-wide Quick Entry. Null means Option+Space; disabled stores a sentinel via prefs. */
+  quickEntryHotkey: KeyChord | null;
+  /** When true, the system-wide Quick Entry chord is off. */
+  quickEntryHotkeyDisabled: boolean;
+  /** Hide sidebar / top / bottom chrome without touching stored open flags. */
+  zenMode: boolean;
+  /** Usage modal open. */
+  usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */
   sidebarFooter: SidebarFooterId[];
   /** Active left-sidebar panel (sessions, files, git, or extension key). */

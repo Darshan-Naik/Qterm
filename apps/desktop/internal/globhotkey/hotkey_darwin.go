@@ -8,8 +8,9 @@ package globhotkey
 #cgo LDFLAGS: -framework Carbon
 #include <stdint.h>
 
-int qtermRegisterHotKey(uint32_t keyCode, uint32_t modifiers);
-void qtermUnregisterHotKey(void);
+int qtermRegisterHotKeyID(uint32_t id, uint32_t keyCode, uint32_t modifiers);
+void qtermUnregisterHotKeyID(uint32_t id);
+void qtermUnregisterAllHotKeys(void);
 */
 import "C"
 import (
@@ -21,36 +22,62 @@ import (
 
 var (
 	handlerMu sync.Mutex
-	handler   Handler
+	handlers  = map[uint32]Handler{}
 )
 
 //export qtermHotkeyFired
-func qtermHotkeyFired() {
+func qtermHotkeyFired(id C.uint32_t) {
 	handlerMu.Lock()
-	h := handler
+	h := handlers[uint32(id)]
 	handlerMu.Unlock()
 	if h != nil {
 		h()
 	}
 }
 
-func register(c config.KeyChord, h Handler) error {
+func slotID(id string) (uint32, bool) {
+	switch id {
+	case IDVisor:
+		return 1, true
+	case IDQuickEntry:
+		return 2, true
+	default:
+		return 0, false
+	}
+}
+
+func registerNamed(id string, c config.KeyChord, h Handler) error {
+	slot, ok := slotID(id)
+	if !ok {
+		return fmt.Errorf("unknown hotkey id %q", id)
+	}
 	key, mods, ok := carbon(c)
 	if !ok {
 		return fmt.Errorf("hotkey needs a modifier and a known key")
 	}
 	handlerMu.Lock()
-	handler = h
+	handlers[slot] = h
 	handlerMu.Unlock()
-	if st := C.qtermRegisterHotKey(C.uint32_t(key), C.uint32_t(mods)); st != 0 {
+	if st := C.qtermRegisterHotKeyID(C.uint32_t(slot), C.uint32_t(key), C.uint32_t(mods)); st != 0 {
 		return fmt.Errorf("register hotkey: %d", int(st))
 	}
 	return nil
 }
 
-func unregister() {
-	C.qtermUnregisterHotKey()
+func unregisterNamed(id string) {
+	slot, ok := slotID(id)
+	if !ok {
+		return
+	}
+	C.qtermUnregisterHotKeyID(C.uint32_t(slot))
 	handlerMu.Lock()
-	handler = nil
+	delete(handlers, slot)
+	handlerMu.Unlock()
+}
+
+func unregisterAll() {
+	C.qtermUnregisterAllHotKeys()
+	handlerMu.Lock()
+	handlers = map[uint32]Handler{}
 	handlerMu.Unlock()
 }

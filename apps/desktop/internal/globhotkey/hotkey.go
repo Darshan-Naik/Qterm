@@ -2,12 +2,27 @@ package globhotkey
 
 import "qterm/internal/config"
 
+// Named system-wide hotkey slots.
+const (
+	IDVisor      = "visor"
+	IDQuickEntry = "quick-entry"
+)
+
 // Default is Control+` (grave), a Visor-style show/hide chord.
 func Default() config.KeyChord {
 	return config.KeyChord{
 		Key:      "`",
 		Codes:    []string{"Backquote"},
 		CtrlOnly: true,
+	}
+}
+
+// DefaultQuickEntry is Option+Space (Alt+Space).
+func DefaultQuickEntry() config.KeyChord {
+	return config.KeyChord{
+		Key:   " ",
+		Codes: []string{"Space"},
+		Alt:   true,
 	}
 }
 
@@ -144,12 +159,28 @@ var codeToVK = map[string]uint32{
 // Handler is invoked on the hotkey thread; keep it short and bounce to the app.
 type Handler func()
 
-// Register installs a system-wide hotkey. No-op on non-Darwin.
+// Register installs a system-wide hotkey for the visor (show/hide) slot.
+// Prefer RegisterNamed for new call sites.
 func Register(c config.KeyChord, h Handler) error {
-	return register(c, h)
+	return RegisterNamed(IDVisor, c, h)
 }
 
-// Unregister removes the current hotkey.
+// RegisterNamed installs a system-wide hotkey for a named slot.
+func RegisterNamed(id string, c config.KeyChord, h Handler) error {
+	return registerNamed(id, c, h)
+}
+
+// Unregister removes the visor hotkey.
 func Unregister() {
-	unregister()
+	unregisterNamed(IDVisor)
+}
+
+// UnregisterNamed removes one named hotkey.
+func UnregisterNamed(id string) {
+	unregisterNamed(id)
+}
+
+// UnregisterAll clears every registered system hotkey.
+func UnregisterAll() {
+	unregisterAll()
 }

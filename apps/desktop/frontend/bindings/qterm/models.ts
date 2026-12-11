@@ -117,6 +117,32 @@ export class IDEInfo {
     }
 }
 
+/**
+ * QuickEntrySubmitResult is the outcome of submitting a floating prompt.
+ */
+export class QuickEntrySubmitResult {
+    "ok": boolean;
+    "error"?: string;
+    "sessionId"?: string;
+
+    /** Creates a new QuickEntrySubmitResult instance. */
+    constructor($$source: Partial<QuickEntrySubmitResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QuickEntrySubmitResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QuickEntrySubmitResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QuickEntrySubmitResult($$parsedSource as Partial<QuickEntrySubmitResult>);
+    }
+}
+
 export class SessionDTO {
     "id": string;
     "name": string;
