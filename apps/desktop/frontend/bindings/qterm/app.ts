@@ -247,6 +247,13 @@ export function CancelBotJob(jobID: string): $CancellablePromise<void> {
     return $Call.ByID(3320452819, jobID);
 }
 
+/**
+ * ChatAnswerApproval answers a pending agent permission or question.
+ */
+export function ChatAnswerApproval(sessionID: string, approvalID: string, decision: string, answers: { [_ in string]?: string }): $CancellablePromise<void> {
+    return $Call.ByID(2800659974, sessionID, approvalID, decision, answers);
+}
+
 export function ChatInterrupt(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2795013758, sessionID);
 }

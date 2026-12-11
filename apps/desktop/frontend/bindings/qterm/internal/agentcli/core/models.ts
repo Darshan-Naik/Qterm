@@ -29,6 +29,7 @@ export class CLIInfo {
      * installed but version != expected
      */
     "outdated"?: boolean;
+    "features"?: Features;
 
     /** Creates a new CLIInfo instance. */
     constructor($$source: Partial<CLIInfo> = {}) {
@@ -55,8 +56,34 @@ export class CLIInfo {
      * Creates a new CLIInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): CLIInfo {
+        const $$createField8_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("features" in $$parsedSource) {
+            $$parsedSource["features"] = $$createField8_0($$parsedSource["features"]);
+        }
         return new CLIInfo($$parsedSource as Partial<CLIInfo>);
+    }
+}
+
+/**
+ * Features describes optional adapter capabilities for settings / session UI.
+ */
+export class Features {
+    "chat"?: boolean;
+    "resume"?: boolean;
+
+    /** Creates a new Features instance. */
+    constructor($$source: Partial<Features> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Features instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Features {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Features($$parsedSource as Partial<Features>);
     }
 }
 
@@ -202,10 +229,10 @@ export class ToolItem {
      * Creates a new ToolItem instance from a string or object.
      */
     static createFrom($$source: any = {}): ToolItem {
-        const $$createField12_0 = $$createType1;
-        const $$createField13_0 = $$createType1;
-        const $$createField14_0 = $$createType1;
-        const $$createField15_0 = $$createType1;
+        const $$createField12_0 = $$createType2;
+        const $$createField13_0 = $$createType2;
+        const $$createField14_0 = $$createType2;
+        const $$createField15_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("skills" in $$parsedSource) {
             $$parsedSource["skills"] = $$createField12_0($$parsedSource["skills"]);
@@ -313,7 +340,7 @@ export class ToolsCaps {
      * Creates a new ToolsCaps instance from a string or object.
      */
     static createFrom($$source: any = {}): ToolsCaps {
-        const $$createField6_0 = $$createType2;
+        const $$createField6_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("kinds" in $$parsedSource) {
             $$parsedSource["kinds"] = $$createField6_0($$parsedSource["kinds"]);
@@ -323,6 +350,7 @@ export class ToolsCaps {
 }
 
 // Private type creation functions
-const $$createType0 = ToolPart.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
+const $$createType0 = Features.createFrom;
+const $$createType1 = ToolPart.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $Create.Array($Create.Any);

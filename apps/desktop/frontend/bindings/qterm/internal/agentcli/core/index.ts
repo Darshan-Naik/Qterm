@@ -3,6 +3,7 @@
 
 export {
     CLIInfo,
+    Features,
     InstallResult,
     Session,
     ToolItem,

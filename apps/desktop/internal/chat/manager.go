@@ -307,6 +307,30 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	m.scheduleFlush()
 }
 
+// SetPermissionMode stores the agent permission mode for the session.
+func (m *Manager) SetPermissionMode(sessionID, mode string) {
+	mode = strings.TrimSpace(mode)
+	if sessionID == "" || mode == "" {
+		return
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.mode = mode
+	m.mu.Unlock()
+}
+
+// SetModel stores the selected model label/id for the session.
+func (m *Manager) SetModel(sessionID, model string) {
+	model = strings.TrimSpace(model)
+	if sessionID == "" {
+		return
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.model = model
+	m.mu.Unlock()
+}
+
 // SetWorking updates the turn flag.
 func (m *Manager) SetWorking(sessionID string, working bool) {
 	m.mu.Lock()

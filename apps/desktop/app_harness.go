@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
-	"github.com/google/uuid"
+	"strings"
+	"time"
+
+	"qterm/internal/agentcli"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -13,8 +16,8 @@ import (
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
-	"strings"
-	"time"
+
+	"github.com/google/uuid"
 )
 
 func (a *App) harnessState() managed.State {
@@ -128,6 +131,9 @@ func (a *App) deliverChatPrompt(sessionID, prompt string) error {
 		return fmt.Errorf("%s", managed.Refusal)
 	}
 	prompt = a.withStandingInstructions(sessionID, prompt)
+	if a.adapterSupportsChat(sessionID) {
+		return a.deliverViaACP(sessionID, prompt)
+	}
 	return a.submitPrompt(sessionID, prompt)
 }
 
@@ -249,6 +255,25 @@ func (a *App) createAgentSession(spec sessionlaunch.Spec) (SessionDTO, error) {
 		a.emit("sessions:changed")
 	}
 	a.enqueueConnectNudgeChecks(sess.ID)
+	// Terminal view: type the adapter's launch command when it has one.
+	if view != sessionlaunch.ViewChat && adapterID != "" {
+		if cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
+			SessionID: sess.ID, Cwd: cwd, ExtraArgs: spec.ExtraArgs,
+		}); err == nil && strings.TrimSpace(cmd) != "" {
+			go func(id, command string) {
+				time.Sleep(120 * time.Millisecond)
+				_ = a.WriteSessionInternal(id, command+"\r")
+			}(sess.ID, cmd)
+		}
+	}
+	// Chat view with ACP: warm the headless connection in the background.
+	if view == sessionlaunch.ViewChat {
+		go func(id string) {
+			if a.adapterSupportsChat(id) {
+				_, _ = a.ensureACP(id)
+			}
+		}(sess.ID)
+	}
 	return a.sessionDTO(sess), nil
 }
 
@@ -283,6 +308,9 @@ func (a *App) SetSessionView(sessionID, view string) error {
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}
+	if view == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
+		go func(id string) { _, _ = a.ensureACP(id) }(sessionID)
+	}
 	return nil
 }
 
@@ -308,6 +336,16 @@ func (a *App) ChatSend(sessionID, prompt string) error {
 func (a *App) ChatInterrupt(sessionID string) error {
 	if err := a.guardUserInput(sessionID); err != nil {
 		return err
+	}
+	if conn, ok := a.acpConn(sessionID); ok {
+		return conn.Interrupt()
+	}
+	if a.adapterSupportsChat(sessionID) {
+		conn, err := a.ensureACP(sessionID)
+		if err != nil {
+			return err
+		}
+		return conn.Interrupt()
 	}
 	// Escape — same as the user pressing Esc in a CLI.
 	if err := a.WriteSessionInternal(sessionID, "\x1b"); err != nil {

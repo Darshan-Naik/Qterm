@@ -76,6 +76,13 @@ func (a *App) ListAgentCLIs() []agentcli.CLIInfo {
 	dirty := false
 	next := map[string]string{}
 	for i := range list {
+		a, _ := agentcli.Find(list[i].ID)
+		if a != nil && agentcli.SkipPluginVersion(a) {
+			list[i].Outdated = false
+			list[i].Version = ""
+			list[i].ExpectedVersion = ""
+			continue
+		}
 		ver := recorded[list[i].ID]
 		list[i].ApplyConnectionVersion(ver)
 		if list[i].Installed {

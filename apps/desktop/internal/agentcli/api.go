@@ -13,6 +13,7 @@ import (
 	"qterm/internal/agentcli/cli/cursor"
 	"qterm/internal/agentcli/cli/gemini"
 	"qterm/internal/agentcli/cli/grok"
+	"qterm/internal/agentcli/cli/plain"
 	"qterm/internal/agentcli/core"
 )
 
@@ -30,6 +31,15 @@ type (
 	ToolKind      = core.ToolKind
 	ToolItem      = core.ToolItem
 	ToolsCaps     = core.ToolsCaps
+	Features      = core.Features
+	ChatProvider  = core.ChatProvider
+	ChatConnection = core.ChatConnection
+	ChatStartOptions = core.ChatStartOptions
+	ChatHost      = core.ChatHost
+	ChatMeta      = core.ChatMeta
+	ChatApproval  = core.ChatApproval
+	ChatApprovalResponse = core.ChatApprovalResponse
+	LaunchOptions = core.LaunchOptions
 )
 
 const (
@@ -48,6 +58,9 @@ const (
 
 func PluginVersion() string { return core.PluginVersion() }
 
+// SkipPluginVersion reports adapters with no plugin snapshot to version.
+func SkipPluginVersion(a core.Adapter) bool { return core.SkipPluginVersion(a) }
+
 // EnsureUserPath merges login-shell / Homebrew paths into PATH for GUI launches.
 func EnsureUserPath() { core.EnsureUserPath() }
 
@@ -60,6 +73,7 @@ func All() []core.Adapter {
 		grok.New(),
 		agy.New(),
 		cursor.New(),
+		plain.New(),
 	}
 }
 
@@ -87,7 +101,10 @@ func FindBySource(source string) (core.Adapter, bool) {
 func ListCLIs(dataDir string) []core.CLIInfo {
 	out := make([]core.CLIInfo, 0, 8)
 	for _, a := range All() {
-		info := core.CLIInfo{ID: a.ID(), Name: a.Name(), ExpectedVersion: core.PluginVersion()}
+		info := core.CLIInfo{
+			ID: a.ID(), Name: a.Name(), ExpectedVersion: core.PluginVersion(),
+			Features: core.AdapterFeatures(a),
+		}
 		if path, ok := a.Available(); ok {
 			info.Available = true
 			info.Path = path
@@ -96,6 +113,28 @@ func ListCLIs(dataDir string) []core.CLIInfo {
 		out = append(out, info)
 	}
 	return out
+}
+
+// ChatFor returns a chat provider when the adapter supports headless chat.
+func ChatFor(id string) (core.ChatProvider, bool) {
+	a, ok := Find(id)
+	if !ok {
+		return nil, false
+	}
+	return core.AsChatter(a)
+}
+
+// LaunchCommand returns a shell command to type into a new agent PTY.
+func LaunchCommand(id string, opts core.LaunchOptions) (string, error) {
+	a, ok := Find(id)
+	if !ok {
+		return "", fmt.Errorf("unknown agent CLI %q", id)
+	}
+	l, ok := core.AsLauncher(a)
+	if !ok {
+		return "", fmt.Errorf("%s has no terminal launch command", a.Name())
+	}
+	return l.LaunchCommand(opts)
 }
 
 // Install connects a CLI plugin.

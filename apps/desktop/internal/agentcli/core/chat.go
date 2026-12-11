@@ -1,0 +1,163 @@
+package core
+
+import "qterm/internal/chat"
+
+// Features describes optional adapter capabilities for settings / session UI.
+type Features struct {
+	Chat   bool `json:"chat,omitempty"`
+	Resume bool `json:"resume,omitempty"`
+}
+
+// Featured is implemented by adapters that advertise capability flags.
+type Featured interface {
+	Features() Features
+}
+
+// ChatProvider starts and resumes ACP-style (or other) headless chat sessions.
+type ChatProvider interface {
+	StartChat(opts ChatStartOptions, host ChatHost) (ChatConnection, error)
+	LoadChatHistory(cwd, resumeID string) ([]chat.Item, error)
+}
+
+// Chatter is an adapter that can drive the chat view without the PTY.
+type Chatter interface {
+	Chat() ChatProvider
+}
+
+// ChatStartOptions opens one conversation with a chat-capable agent.
+type ChatStartOptions struct {
+	SessionID      string
+	Cwd            string
+	ResumeID       string
+	PermissionMode string
+	Model          string
+	Effort         string
+	Instructions   string
+	// MCPServers are ACP mcpServers entries (name/command/args/env).
+	MCPServers []map[string]any
+}
+
+// ChatHost is the app-facing surface a chat connection talks to.
+type ChatHost interface {
+	UpsertItem(item chat.Item)
+	SetWorking(working bool)
+	SetMeta(meta ChatMeta)
+	SetResumeID(id string)
+	SetCommands(commands []ChatCommand)
+	SetContext(used, max int)
+	RequestApproval(req ChatApproval, abort <-chan struct{}) (ChatApprovalResponse, error)
+	Closed(errMsg string)
+}
+
+// ChatMeta is soft session state pushed from the agent.
+type ChatMeta struct {
+	PermissionMode string
+	Model          string
+	EffortInUse    string
+}
+
+// ChatCommand is a slash command the agent offers.
+type ChatCommand struct {
+	Name         string `json:"name"`
+	Description  string `json:"description,omitempty"`
+	ArgumentHint string `json:"argumentHint,omitempty"`
+}
+
+// ChatApproval is a permission or question the agent needs answered.
+type ChatApproval struct {
+	ID             string         `json:"id"`
+	ToolName       string         `json:"toolName"`
+	Title          string         `json:"title"`
+	Input          any            `json:"input,omitempty"`
+	CanAlwaysAllow bool           `json:"canAlwaysAllow,omitempty"`
+	ReadOnly       bool           `json:"readOnly,omitempty"`
+	Questions      []ChatQuestion `json:"questions,omitempty"`
+}
+
+// ChatQuestion is one multiple-choice prompt from the agent.
+type ChatQuestion struct {
+	Question    string              `json:"question"`
+	Options     []ChatQuestionOption `json:"options"`
+	MultiSelect bool                `json:"multiSelect,omitempty"`
+}
+
+// ChatQuestionOption is one answer choice.
+type ChatQuestionOption struct {
+	Label string `json:"label"`
+}
+
+// ChatApprovalResponse is the user's answer to a ChatApproval.
+type ChatApprovalResponse struct {
+	Decision string            `json:"decision"` // allow | allow-always | deny | submit | answer
+	Answers  map[string]string `json:"answers,omitempty"`
+}
+
+// ChatConnection is one live headless chat turn-taker.
+type ChatConnection interface {
+	Send(text string, images []ChatImage, interruptCurrent bool)
+	Interrupt() error
+	SetPermissionMode(mode string) error
+	ListModels() ([]ChatModel, error)
+	ListCommands() ([]ChatCommand, error)
+	SetModel(model string) error
+	SetEffort(effort string) error
+	Close()
+}
+
+// ChatImage is an inline attachment for a prompt.
+type ChatImage struct {
+	MediaType string
+	Data      string // base64
+}
+
+// ChatModel is one selectable model the agent offers.
+type ChatModel struct {
+	ID          string   `json:"id"`
+	Label       string   `json:"label"`
+	Description string   `json:"description,omitempty"`
+	Efforts     []string `json:"efforts,omitempty"`
+}
+
+// Launcher builds a shell command to type into a new agent PTY (cli view).
+type Launcher interface {
+	LaunchCommand(opts LaunchOptions) (string, error)
+}
+
+// LaunchOptions parameterize a terminal launch command.
+type LaunchOptions struct {
+	SessionID string
+	Cwd       string
+	ResumeID  string
+	ExtraArgs string
+}
+
+// AsChatter returns the chat provider when the adapter supports it.
+func AsChatter(a Adapter) (ChatProvider, bool) {
+	c, ok := a.(Chatter)
+	if !ok || c == nil {
+		return nil, false
+	}
+	p := c.Chat()
+	return p, p != nil
+}
+
+// AsLauncher returns a launch command builder when the adapter supports it.
+func AsLauncher(a Adapter) (Launcher, bool) {
+	l, ok := a.(Launcher)
+	return l, ok && l != nil
+}
+
+// AdapterFeatures returns advertised features (empty when unset).
+func AdapterFeatures(a Adapter) Features {
+	if f, ok := a.(Featured); ok {
+		return f.Features()
+	}
+	_, chatOK := AsChatter(a)
+	return Features{Chat: chatOK}
+}
+
+// SkipPluginVersion is true for adapters with no installable plugin snapshot
+// (plain shell, etc.). They stay "connected" without outdated prompts.
+func SkipPluginVersion(a Adapter) bool {
+	return a.RelayPath() == ""
+}

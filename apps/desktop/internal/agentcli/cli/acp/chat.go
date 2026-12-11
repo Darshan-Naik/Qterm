@@ -1,0 +1,1018 @@
+package acp
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"qterm/internal/agentcli/core"
+	"qterm/internal/chat"
+)
+
+var sessionLostRE = regexp.MustCompile(`(?i)session not found|failed to rebuild agent`)
+var signInRE = regexp.MustCompile(`(?i)no browser is available here|authentication required|unauthenticated`)
+
+func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (core.ChatConnection, error) {
+	bin, ok := p.resolveBin()
+	if !ok {
+		return nil, fmt.Errorf("%s", ErrNotInstalled)
+	}
+	c := &connection{
+		agent:          p.agent,
+		host:           host,
+		opts:           opts,
+		permissionMode: opts.PermissionMode,
+		waiting:        map[*abortGate]struct{}{},
+		commands:       nil,
+		lastActivity:   time.Now(),
+	}
+	if c.permissionMode == "" {
+		c.permissionMode = chat.ModeAsk
+	}
+	c.timeline = newTimeline(func(item chat.Item) { host.UpsertItem(item) }, false, "acp-"+shortID(6))
+
+	handlers := rpcHandlers{
+		onNotification: c.onNotification,
+		onRequest:      c.onRequest,
+		onExit:         c.onExit,
+	}
+	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, p.agent.Env, handlers)
+	c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
+
+	if err := c.openSession(); err != nil {
+		c.closing = true
+		c.rpc.close()
+		c.stallTimer.Stop()
+		return nil, openFailure(err)
+	}
+	_ = c.applyMode(c.permissionMode)
+	if opts.Model != "" {
+		_ = c.applyModel(opts.Model)
+	}
+	if opts.Effort != "" {
+		_ = c.applyEffort(opts.Effort)
+	}
+	return c, nil
+}
+
+func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
+	bin, ok := p.resolveBin()
+	if !ok || resumeID == "" {
+		return nil, nil
+	}
+	type result struct {
+		items []chat.Item
+	}
+	done := make(chan result, 1)
+	items := map[string]chat.Item{}
+	var mu sync.Mutex
+	tl := newTimeline(func(item chat.Item) {
+		mu.Lock()
+		items[item.ID] = item
+		mu.Unlock()
+	}, true, "acp-history-"+shortID(6))
+
+	var rpc *jsonRPC
+	rpc = openJSONRPC(bin, p.agent.Args, cwd, p.agent.Env, rpcHandlers{
+		onNotification: func(method string, params jsonValue) {
+			if method == "session/update" {
+				tl.apply(asRecord(params["update"]))
+			}
+		},
+		onRequest: func(id any, method string, _ jsonValue) {
+			rpc.reject(id, "Not supported here: "+method)
+		},
+		onExit: func(string) {
+			select {
+			case done <- result{}:
+			default:
+			}
+		},
+	})
+
+	timer := time.AfterFunc(time.Duration(historyTimeout)*time.Millisecond, func() {
+		select {
+		case done <- result{}:
+		default:
+		}
+		rpc.close()
+	})
+
+	go func() {
+		init, err := rpc.request("initialize", map[string]any{
+			"protocolVersion": protocolVersion,
+			"clientCapabilities": map[string]any{
+				"fs":       map[string]any{"readTextFile": false, "writeTextFile": false},
+				"terminal": false,
+			},
+			"clientInfo": map[string]any{"name": "qterm", "title": "Qterm", "version": core.PluginVersion()},
+		})
+		if err != nil {
+			select {
+			case done <- result{}:
+			default:
+			}
+			rpc.close()
+			return
+		}
+		caps := asRecord(init["agentCapabilities"])
+		if caps["loadSession"] != true {
+			select {
+			case done <- result{}:
+			default:
+			}
+			rpc.close()
+			return
+		}
+		if _, err := rpc.request("session/load", map[string]any{
+			"sessionId": resumeID, "cwd": cwd, "mcpServers": []any{},
+		}); err != nil {
+			select {
+			case done <- result{}:
+			default:
+			}
+			rpc.close()
+			return
+		}
+		mu.Lock()
+		out := make([]chat.Item, 0, len(items))
+		for _, it := range items {
+			if it.Kind == "tool" && it.Status == "running" {
+				it.Status = "done"
+			}
+			out = append(out, it)
+		}
+		mu.Unlock()
+		select {
+		case done <- result{items: out}:
+		default:
+		}
+		rpc.close()
+	}()
+
+	res := <-done
+	timer.Stop()
+	return res.items, nil
+}
+
+type connection struct {
+	agent          Agent
+	host           core.ChatHost
+	opts           core.ChatStartOptions
+	rpc            *jsonRPC
+	timeline       *timeline
+	stallTimer     *time.Timer
+	mu             sync.Mutex
+	closing        bool
+	exited         bool
+	sessionID      string
+	permissionMode string
+	promptCaps     jsonValue
+	modeIDs        []string
+	currentModeID  string
+	models         []core.ChatModel
+	configOptions  []jsonValue
+	commands       []core.ChatCommand
+	contextUsed    int
+	contextMax     int
+	hasContext     bool
+	instrPending   bool
+	replaying      bool
+	turnsOpen      int
+	awake          bool
+	lastActivity   time.Time
+	waiting        map[*abortGate]struct{}
+	chain          chan struct{}
+	chainOnce      sync.Once
+}
+
+type abortGate struct {
+	ch chan struct{}
+}
+
+func (g *abortGate) abort() {
+	select {
+	case <-g.ch:
+	default:
+		close(g.ch)
+	}
+}
+
+func (c *connection) ensureChain() {
+	c.chainOnce.Do(func() {
+		c.chain = make(chan struct{}, 1)
+		c.chain <- struct{}{}
+	})
+}
+
+func (c *connection) openSession() error {
+	init, err := c.rpc.request("initialize", map[string]any{
+		"protocolVersion": protocolVersion,
+		"clientCapabilities": map[string]any{
+			"fs":       map[string]any{"readTextFile": false, "writeTextFile": false},
+			"terminal": false,
+		},
+		"clientInfo": map[string]any{"name": "qterm", "title": "Qterm", "version": core.PluginVersion()},
+	})
+	if err != nil {
+		return err
+	}
+	version := asString(asRecord(init["agentInfo"])["version"])
+	if version != "" && c.agent.UnsupportedVersion != nil {
+		if why := c.agent.UnsupportedVersion(version); why != "" {
+			return fmt.Errorf("%s", why)
+		}
+	}
+	caps := asRecord(init["agentCapabilities"])
+	c.promptCaps = asRecord(caps["promptCapabilities"])
+	mcpServers := c.opts.MCPServers
+	if mcpServers == nil {
+		mcpServers = []map[string]any{}
+	}
+
+	openNew := func() (jsonValue, error) {
+		instructions := strings.TrimSpace(c.opts.Instructions)
+		var meta map[string]any
+		if instructions != "" && c.agent.InstructionsMeta != nil {
+			meta = c.agent.InstructionsMeta(caps, instructions)
+		}
+		c.instrPending = instructions != "" && meta == nil
+		params := map[string]any{"cwd": c.opts.Cwd, "mcpServers": mcpServers}
+		if meta != nil {
+			params["_meta"] = meta
+		}
+		opened, err := c.rpc.request("session/new", params)
+		if err != nil {
+			return nil, err
+		}
+		c.sessionID = asString(opened["sessionId"])
+		if c.sessionID == "" {
+			return nil, fmt.Errorf("The agent didn’t open a conversation.")
+		}
+		return opened, nil
+	}
+
+	var opened jsonValue
+	if c.opts.ResumeID != "" {
+		c.sessionID = c.opts.ResumeID
+		params := map[string]any{
+			"sessionId": c.opts.ResumeID, "cwd": c.opts.Cwd, "mcpServers": mcpServers,
+		}
+		sessionCaps := asRecord(caps["sessionCapabilities"])
+		if sessionCaps["resume"] != nil && sessionCaps["resume"] != false {
+			opened, err = c.rpc.request("session/resume", params)
+		} else if caps["loadSession"] == true {
+			c.replaying = true
+			opened, err = c.rpc.request("session/load", params)
+			c.replaying = false
+		} else {
+			err = fmt.Errorf("This agent can’t continue an earlier conversation.")
+		}
+		if err != nil {
+			if !sessionLostRE.MatchString(err.Error()) {
+				return err
+			}
+			opened, err = openNew()
+			if err != nil {
+				return err
+			}
+			c.notice("info", "The earlier conversation couldn’t be continued, so this is a new one.")
+		}
+	} else {
+		opened, err = openNew()
+		if err != nil {
+			return err
+		}
+	}
+	c.host.SetResumeID(c.sessionID)
+	c.readSessionState(opened)
+	return nil
+}
+
+func (c *connection) readSessionState(opened jsonValue) {
+	modes := asRecord(opened["modes"])
+	c.modeIDs = nil
+	for _, mode := range asArray(modes["availableModes"]) {
+		if id := asString(asRecord(mode)["id"]); id != "" {
+			c.modeIDs = append(c.modeIDs, id)
+		}
+	}
+	c.currentModeID = asString(modes["currentModeId"])
+	offered := asRecord(opened["models"])
+	c.models = nil
+	for _, model := range asArray(offered["availableModels"]) {
+		m := asRecord(model)
+		id := asString(m["modelId"])
+		if id == "" {
+			continue
+		}
+		label := asString(m["name"])
+		if label == "" {
+			label = id
+		}
+		c.models = append(c.models, core.ChatModel{
+			ID: id, Label: label, Description: asString(m["description"]),
+		})
+	}
+	if arr, ok := opened["configOptions"].([]any); ok {
+		c.configOptions = mapRecords(arr)
+	}
+	if opt := c.configOption("mode"); opt != nil {
+		if v := asString(opt["currentValue"]); v != "" {
+			c.currentModeID = v
+		}
+	}
+	model := ""
+	if opt := c.configOption("model"); opt != nil {
+		model = asString(opt["currentValue"])
+	}
+	if model == "" {
+		model = asString(offered["currentModelId"])
+	}
+	effort := ""
+	if opt := c.configOption("thought_level"); opt != nil {
+		effort = asString(opt["currentValue"])
+	}
+	meta := core.ChatMeta{}
+	if model != "" {
+		meta.Model = model
+	}
+	if effort != "" {
+		meta.EffortInUse = effort
+	}
+	if meta.Model != "" || meta.EffortInUse != "" {
+		c.host.SetMeta(meta)
+	}
+}
+
+func (c *connection) configOption(category string) jsonValue {
+	for _, opt := range c.configOptions {
+		if asString(opt["category"]) == category || asString(opt["id"]) == category {
+			return opt
+		}
+	}
+	return nil
+}
+
+func optionChoices(option jsonValue) []jsonValue {
+	out := []jsonValue{}
+	for _, entry := range asArray(option["options"]) {
+		choice := asRecord(entry)
+		if choice["value"] != nil {
+			out = append(out, choice)
+			continue
+		}
+		for _, nested := range asArray(choice["options"]) {
+			out = append(out, asRecord(nested))
+		}
+	}
+	return out
+}
+
+func (c *connection) offeredModes() []string {
+	if opt := c.configOption("mode"); opt != nil {
+		ids := []string{}
+		for _, choice := range optionChoices(opt) {
+			if v := asString(choice["value"]); v != "" {
+				ids = append(ids, v)
+			}
+		}
+		return ids
+	}
+	return c.modeIDs
+}
+
+func normalise(id string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(id) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func (c *connection) modeIDFor(mode string) string {
+	wanted := c.agent.Modes[mode]
+	offered := c.offeredModes()
+	for _, w := range wanted {
+		nw := normalise(w)
+		for _, id := range offered {
+			if normalise(id) == nw {
+				return id
+			}
+		}
+	}
+	return ""
+}
+
+func (c *connection) appModeFor(modeID string) string {
+	if (c.modeIDFor(c.permissionMode) == modeID) || (c.modeIDFor(chat.ModeAsk) == modeID) {
+		return c.permissionMode
+	}
+	for mode := range c.agent.Modes {
+		if c.modeIDFor(mode) == modeID {
+			return mode
+		}
+	}
+	return ""
+}
+
+func (c *connection) setConfig(option jsonValue, value string) error {
+	_, err := c.rpc.request("session/set_config_option", map[string]any{
+		"sessionId": c.sessionID,
+		"configId":  asString(option["id"]),
+		"value":     value,
+	})
+	return err
+}
+
+func (c *connection) applyMode(mode string) error {
+	id := c.modeIDFor(mode)
+	if id == "" {
+		id = c.modeIDFor(chat.ModeAsk)
+	}
+	if id == "" || id == c.currentModeID {
+		return nil
+	}
+	if opt := c.configOption("mode"); opt != nil {
+		if err := c.setConfig(opt, id); err != nil {
+			return err
+		}
+	} else {
+		if _, err := c.rpc.request("session/set_mode", map[string]any{
+			"sessionId": c.sessionID, "modeId": id,
+		}); err != nil {
+			return err
+		}
+	}
+	c.currentModeID = id
+	return nil
+}
+
+func (c *connection) applyModel(model string) error {
+	if opt := c.configOption("model"); opt != nil {
+		if err := c.setConfig(opt, model); err != nil {
+			return err
+		}
+	} else {
+		if _, err := c.rpc.request("session/set_model", map[string]any{
+			"sessionId": c.sessionID, "modelId": model,
+		}); err != nil {
+			return err
+		}
+	}
+	c.host.SetMeta(core.ChatMeta{Model: model})
+	return nil
+}
+
+func (c *connection) applyEffort(effort string) error {
+	opt := c.configOption("thought_level")
+	if opt == nil {
+		return nil
+	}
+	value := effort
+	if value == "" {
+		choices := optionChoices(opt)
+		if len(choices) == 0 {
+			return nil
+		}
+		value = asString(choices[0]["value"])
+	}
+	if value == "" {
+		return nil
+	}
+	if err := c.setConfig(opt, value); err != nil {
+		return err
+	}
+	c.host.SetMeta(core.ChatMeta{EffortInUse: value})
+	return nil
+}
+
+func (c *connection) autoDecision(kind string) string {
+	switch c.permissionMode {
+	case chat.ModeFullAccess:
+		return "allow"
+	case chat.ModeAcceptEdits:
+		if kind == "edit" {
+			return "allow"
+		}
+		if _, ok := readOnlyKinds[kind]; ok {
+			return "allow"
+		}
+	case chat.ModePlan:
+		if _, ok := readOnlyKinds[kind]; !ok {
+			return "deny"
+		}
+	}
+	return ""
+}
+
+func (c *connection) notice(tone, text string) {
+	c.host.UpsertItem(chat.Item{
+		Kind: "notice", ID: "acp:" + shortID(8), Text: text, Status: tone,
+	})
+}
+
+func (c *connection) abortWaiting() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for g := range c.waiting {
+		g.abort()
+		delete(c.waiting, g)
+	}
+}
+
+func (c *connection) ask(id any, approval core.ChatApproval, answer func(core.ChatApprovalResponse) any) {
+	gate := &abortGate{ch: make(chan struct{})}
+	c.mu.Lock()
+	c.waiting[gate] = struct{}{}
+	c.mu.Unlock()
+	go func() {
+		defer func() {
+			c.mu.Lock()
+			delete(c.waiting, gate)
+			c.mu.Unlock()
+			c.lastActivity = time.Now()
+		}()
+		resp, err := c.host.RequestApproval(approval, gate.ch)
+		if err != nil {
+			c.rpc.respond(id, map[string]any{"outcome": map[string]any{"outcome": "cancelled"}})
+			return
+		}
+		select {
+		case <-gate.ch:
+			c.rpc.respond(id, map[string]any{"outcome": map[string]any{"outcome": "cancelled"}})
+		default:
+			c.rpc.respond(id, answer(resp))
+		}
+	}()
+}
+
+func (c *connection) answerPermission(id any, params jsonValue) {
+	toolCall := asRecord(params["toolCall"])
+	toolCallID := asString(toolCall["toolCallId"])
+	if c.agent.IsQuestion != nil && c.agent.IsQuestion(toolCallID) {
+		c.answerQuestion(id, params)
+		return
+	}
+	raw := c.timeline.mergeTool(toolCall)
+	options := mapRecords(asArray(params["options"]))
+	choose := func(kinds ...string) any {
+		for _, kind := range kinds {
+			for _, opt := range options {
+				if asString(opt["kind"]) == kind {
+					return map[string]any{
+						"outcome": map[string]any{
+							"outcome":  "selected",
+							"optionId": asString(opt["optionId"]),
+						},
+					}
+				}
+			}
+		}
+		return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+	}
+	kind := asString(raw["kind"])
+	if auto := c.autoDecision(kind); auto != "" {
+		if auto == "allow" {
+			c.rpc.respond(id, choose("allow_once", "allow_always"))
+		} else {
+			c.rpc.respond(id, choose("reject_once", "reject_always"))
+		}
+		return
+	}
+	item := toToolItem(raw)
+	if item.ID != "" {
+		c.host.UpsertItem(item)
+	}
+	title := asString(raw["title"])
+	if title == "" {
+		title = "Use a tool"
+	}
+	if item.Name == "Bash" {
+		title = "Run: " + item.Summary
+	} else if (item.Name == "Edit" || item.Name == "Write") && item.Summary != "" {
+		title = "Edit: " + item.Summary
+	}
+	canAlways := false
+	for _, opt := range options {
+		if asString(opt["kind"]) == "allow_always" {
+			canAlways = true
+			break
+		}
+	}
+	_, readOnly := readOnlyKinds[kind]
+	c.ask(id, core.ChatApproval{
+		ID: toolCallID, ToolName: item.Name, Title: title,
+		CanAlwaysAllow: canAlways, ReadOnly: readOnly,
+	}, func(response core.ChatApprovalResponse) any {
+		switch response.Decision {
+		case "allow-always":
+			return choose("allow_always", "allow_once")
+		case "allow", "submit":
+			return choose("allow_once", "allow_always")
+		default:
+			return choose("reject_once", "reject_always")
+		}
+	})
+}
+
+func (c *connection) answerQuestion(id any, params jsonValue) {
+	toolCall := asRecord(params["toolCall"])
+	options := mapRecords(asArray(params["options"]))
+	qText := asString(toolCall["title"])
+	if qText == "" {
+		qText = "The agent has a question"
+	}
+	q := core.ChatQuestion{Question: qText}
+	for _, opt := range options {
+		q.Options = append(q.Options, core.ChatQuestionOption{Label: asString(opt["name"])})
+	}
+	c.ask(id, core.ChatApproval{
+		ID: asString(toolCall["toolCallId"]), ToolName: "AskUserQuestion",
+		Title: "The agent has a question", Questions: []core.ChatQuestion{q},
+	}, func(response core.ChatApprovalResponse) any {
+		given := ""
+		if response.Decision == "answer" {
+			given = response.Answers[q.Question]
+		}
+		var chosen jsonValue
+		for _, opt := range options {
+			if asString(opt["name"]) == given {
+				chosen = opt
+				break
+			}
+		}
+		if chosen == nil {
+			return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+		}
+		c.host.UpsertItem(chat.Item{
+			Kind: "tool", ID: "question:" + shortID(6), Name: "AskUserQuestion",
+			Status: "done", Answers: map[string]string{q.Question: given},
+		})
+		return map[string]any{
+			"outcome": map[string]any{
+				"outcome":  "selected",
+				"optionId": asString(chosen["optionId"]),
+			},
+		}
+	})
+}
+
+func (c *connection) setAwake(next bool) {
+	if c.awake == next {
+		return
+	}
+	c.awake = next
+	if !next {
+		c.timeline.endTurn()
+	}
+	c.host.SetWorking(next)
+}
+
+func isConversationUpdate(update jsonValue) bool {
+	switch asString(update["sessionUpdate"]) {
+	case "user_message_chunk", "agent_message_chunk", "agent_thought_chunk",
+		"tool_call", "tool_call_update", "plan":
+		return true
+	default:
+		return false
+	}
+}
+
+func (c *connection) onNotification(method string, params jsonValue) {
+	if method != "session/update" {
+		return
+	}
+	c.lastActivity = time.Now()
+	update := asRecord(params["update"])
+	if c.replaying && isConversationUpdate(update) {
+		return
+	}
+	if !c.replaying && c.turnsOpen == 0 && isConversationUpdate(update) {
+		c.setAwake(true)
+	}
+	if !c.replaying && c.timeline.apply(update) {
+		return
+	}
+	switch asString(update["sessionUpdate"]) {
+	case "available_commands_update":
+		hidden := map[string]struct{}{}
+		for _, name := range c.agent.HiddenCommands {
+			hidden[name] = struct{}{}
+		}
+		c.commands = nil
+		for _, cmd := range asArray(update["availableCommands"]) {
+			rec := asRecord(cmd)
+			name := asString(rec["name"])
+			if name == "" {
+				continue
+			}
+			if _, skip := hidden[name]; skip {
+				continue
+			}
+			c.commands = append(c.commands, core.ChatCommand{
+				Name:         name,
+				Description:  asString(rec["description"]),
+				ArgumentHint: asString(asRecord(rec["input"])["hint"]),
+			})
+		}
+		c.host.SetCommands(c.commands)
+	case "current_mode_update":
+		c.currentModeID = asString(update["currentModeId"])
+		if mode := c.appModeFor(c.currentModeID); mode != "" && mode != c.permissionMode {
+			c.permissionMode = mode
+			c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
+		}
+	case "config_option_update":
+		if arr, ok := update["configOptions"].([]any); ok {
+			c.configOptions = mapRecords(arr)
+			model, effort := "", ""
+			if opt := c.configOption("model"); opt != nil {
+				model = asString(opt["currentValue"])
+			}
+			if opt := c.configOption("thought_level"); opt != nil {
+				effort = asString(opt["currentValue"])
+			}
+			meta := core.ChatMeta{}
+			if model != "" {
+				meta.Model = model
+			}
+			if effort != "" {
+				meta.EffortInUse = effort
+			}
+			if meta.Model != "" || meta.EffortInUse != "" {
+				c.host.SetMeta(meta)
+			}
+		}
+	case "usage_update":
+		used, uOK := asInt(update["used"])
+		max, mOK := asInt(update["size"])
+		if uOK && mOK && max > 0 {
+			c.contextUsed, c.contextMax, c.hasContext = used, max, true
+			c.host.SetContext(used, max)
+		}
+		if c.turnsOpen == 0 {
+			c.setAwake(false)
+		}
+	}
+}
+
+func (c *connection) onRequest(id any, method string, params jsonValue) {
+	c.lastActivity = time.Now()
+	if method == "session/request_permission" {
+		c.answerPermission(id, params)
+		return
+	}
+	c.rpc.reject(id, "Not supported here: "+method)
+}
+
+func (c *connection) onExit(stderr string) {
+	c.exited = true
+	if c.stallTimer != nil {
+		c.stallTimer.Stop()
+	}
+	c.abortWaiting()
+	c.host.SetWorking(false)
+	msg := ""
+	if !c.closing {
+		msg = strings.TrimSpace(stderr)
+		if msg == "" {
+			msg = "The agent stopped unexpectedly."
+		}
+	}
+	c.host.Closed(msg)
+}
+
+func (c *connection) cancel() {
+	c.rpc.notify("session/cancel", map[string]any{"sessionId": c.sessionID})
+	c.abortWaiting()
+}
+
+func (c *connection) checkStall() {
+	defer func() {
+		if !c.closing && !c.exited {
+			c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
+		}
+	}()
+	if c.turnsOpen == 0 && !c.awake {
+		return
+	}
+	c.mu.Lock()
+	waiting := len(c.waiting) > 0
+	c.mu.Unlock()
+	if waiting || c.timeline.commandRunning() {
+		return
+	}
+	if time.Since(c.lastActivity) < time.Duration(stallMS)*time.Millisecond {
+		return
+	}
+	c.lastActivity = time.Now()
+	c.cancel()
+	c.notice("error", "The agent stopped responding, so the turn was ended.")
+	c.setAwake(false)
+}
+
+func defuseCommands(text string) string {
+	// Agents run "/name" as commands; app-added text must not trigger them.
+	var b strings.Builder
+	prevSpace := true
+	for i := 0; i < len(text); i++ {
+		ch := text[i]
+		if ch == '/' && prevSpace && i+1 < len(text) && isWordStart(text[i+1]) {
+			b.WriteByte('/')
+			b.WriteRune('\u200b')
+			prevSpace = false
+			continue
+		}
+		b.WriteByte(ch)
+		prevSpace = ch == ' ' || ch == '\t' || ch == '\n'
+	}
+	return b.String()
+}
+
+func isWordStart(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func userMessage(text, instructions string) string {
+	instructions = strings.TrimSpace(instructions)
+	if instructions == "" {
+		return text
+	}
+	return instructionsOpen + "\nThe user's standing instructions for this conversation:\n" +
+		defuseCommands(instructions) + "\n" + instructionsClose + "\n\n" + text
+}
+
+func (c *connection) toPrompt(text string, images []core.ChatImage) []any {
+	blocks := []any{}
+	instr := ""
+	if c.instrPending {
+		instr = c.opts.Instructions
+		c.instrPending = false
+	}
+	message := userMessage(text, instr)
+	if message != "" {
+		blocks = append(blocks, map[string]any{"type": "text", "text": message})
+	}
+	dropped := 0
+	for _, image := range images {
+		if image.MediaType == "application/pdf" {
+			dropped++
+			continue
+		}
+		if c.promptCaps["image"] == true {
+			blocks = append(blocks, map[string]any{
+				"type": "image", "mimeType": image.MediaType, "data": image.Data,
+			})
+		} else {
+			dropped++
+		}
+	}
+	if dropped > 0 {
+		c.notice("info", "This agent can’t take attachments sent this way, so they were left out.")
+	}
+	return blocks
+}
+
+func (c *connection) runTurn(prompt []any) {
+	c.turnsOpen++
+	c.awake = false
+	c.lastActivity = time.Now()
+	c.host.SetWorking(true)
+	defer func() {
+		c.turnsOpen--
+		if c.turnsOpen == 0 {
+			c.abortWaiting()
+			c.timeline.endTurn()
+			c.host.SetWorking(false)
+		}
+	}()
+	result, err := c.rpc.request("session/prompt", map[string]any{
+		"sessionId": c.sessionID, "prompt": prompt,
+	})
+	if err != nil {
+		if !c.closing && !c.exited {
+			c.notice("error", "Couldn’t send that to the agent.\n"+err.Error())
+		}
+		return
+	}
+	switch asString(result["stopReason"]) {
+	case "refusal":
+		c.notice("error", "The agent declined to go on.")
+	case "max_tokens":
+		c.notice("info", "The reply hit its length limit.")
+	case "max_turn_requests":
+		c.notice("info", "The agent stopped after too many steps in one turn.")
+	}
+}
+
+func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent bool) {
+	prompt := c.toPrompt(text, images)
+	if interruptCurrent && c.turnsOpen > 0 {
+		if c.agent.Steers {
+			go c.runTurn(prompt)
+			return
+		}
+		c.cancel()
+	}
+	c.host.SetWorking(true)
+	c.ensureChain()
+	go func() {
+		<-c.chain
+		defer func() { c.chain <- struct{}{} }()
+		c.runTurn(prompt)
+	}()
+}
+
+func (c *connection) Interrupt() error {
+	if c.turnsOpen > 0 || c.awake {
+		c.cancel()
+	}
+	c.setAwake(false)
+	return nil
+}
+
+func (c *connection) SetPermissionMode(mode string) error {
+	c.permissionMode = mode
+	c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
+	return c.applyMode(mode)
+}
+
+func (c *connection) ListModels() ([]core.ChatModel, error) {
+	effortOpt := c.configOption("thought_level")
+	efforts := []string{}
+	if effortOpt != nil {
+		for _, choice := range optionChoices(effortOpt) {
+			if v := asString(choice["value"]); v != "" {
+				efforts = append(efforts, v)
+			}
+		}
+	}
+	if opt := c.configOption("model"); opt != nil {
+		out := []core.ChatModel{}
+		for _, choice := range optionChoices(opt) {
+			id := asString(choice["value"])
+			if id == "" {
+				continue
+			}
+			label := asString(choice["name"])
+			if label == "" {
+				label = id
+			}
+			out = append(out, core.ChatModel{
+				ID: id, Label: label, Description: asString(choice["description"]), Efforts: efforts,
+			})
+		}
+		return out, nil
+	}
+	out := make([]core.ChatModel, len(c.models))
+	for i, m := range c.models {
+		m.Efforts = efforts
+		out[i] = m
+	}
+	return out, nil
+}
+
+func (c *connection) ListCommands() ([]core.ChatCommand, error) {
+	return append([]core.ChatCommand{}, c.commands...), nil
+}
+
+func (c *connection) SetModel(model string) error  { return c.applyModel(model) }
+func (c *connection) SetEffort(effort string) error { return c.applyEffort(effort) }
+
+func (c *connection) Close() {
+	c.closing = true
+	if c.stallTimer != nil {
+		c.stallTimer.Stop()
+	}
+	c.rpc.close()
+}
+
+func openFailure(err error) error {
+	if err == nil {
+		return nil
+	}
+	msg := err.Error()
+	if re, ok := err.(*rpcError); ok && re.code == authRequired {
+		return fmt.Errorf("%s", ErrSignIn)
+	}
+	if signInRE.MatchString(msg) {
+		return fmt.Errorf("%s", ErrSignIn)
+	}
+	return err
+}
+
+func shortID(n int) string {
+	id := uuid.NewString()
+	id = strings.ReplaceAll(id, "-", "")
+	if len(id) > n {
+		id = id[:n]
+	}
+	return id
+}
