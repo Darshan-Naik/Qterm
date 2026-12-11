@@ -57,6 +57,8 @@ export const uiStore = createStore<UIState>({
   settingsPage: "appearance",
   splitTree: null,
   sessions: [],
+  archivedSessions: [],
+  handoffSourceId: null,
   projects: [],
   paneAnimations: {},
   sessionAgents: {},

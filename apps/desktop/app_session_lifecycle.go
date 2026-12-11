@@ -1,0 +1,331 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"qterm/internal/config"
+	"qterm/internal/project"
+	ptymgr "qterm/internal/pty"
+	"qterm/internal/sessionhandoff"
+	"qterm/internal/sessionlaunch"
+)
+
+func (a *App) metaDTO(meta config.SessionMeta) SessionDTO {
+	return SessionDTO{
+		ID:              meta.ID,
+		Name:            meta.Name,
+		ProjectID:       meta.ProjectID,
+		Cwd:             meta.Cwd,
+		Pinned:          meta.Pinned,
+		CreatedAt:       meta.CreatedAt,
+		AgentCLI:        meta.AgentCLI,
+		Kind:            meta.Kind,
+		View:            meta.View,
+		AdapterID:       meta.AdapterID,
+		ParentSessionID: meta.ParentSessionID,
+		CreatedBy:       meta.CreatedBy,
+		BotID:           meta.BotID,
+		Archived:        meta.Archived,
+		ArchivedAt:      meta.ArchivedAt,
+	}
+}
+
+// ListArchivedSessions returns sessions kept on disk without a live PTY.
+func (a *App) ListArchivedSessions() []SessionDTO {
+	if a.store == nil {
+		return []SessionDTO{}
+	}
+	out := make([]SessionDTO, 0)
+	for _, meta := range a.store.Get().Sessions {
+		if meta.Archived {
+			out = append(out, a.metaDTO(meta))
+		}
+	}
+	return out
+}
+
+// ArchiveSession marks a live session archived and stops its PTY.
+func (a *App) ArchiveSession(id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fmt.Errorf("session not found")
+	}
+	if err := a.guardUserLifecycle(id); err != nil {
+		return err
+	}
+	meta, ok := a.sessionMeta(id)
+	if !ok {
+		return fmt.Errorf("session not found")
+	}
+	if meta.Archived {
+		return nil
+	}
+	now := time.Now()
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == id {
+				cfg.Sessions[i].Archived = true
+				cfg.Sessions[i].ArchivedAt = now
+				cfg.Sessions[i].Pinned = false
+				return
+			}
+		}
+	})
+	a.cancelConnectNudgeChecks(id)
+	if a.chat != nil {
+		a.chat.Clear(id)
+	}
+	if a.status != nil {
+		a.status.Clear(id)
+	}
+	a.clearAgentBindsForQterm(id)
+	if a.pty != nil {
+		if _, live := a.pty.Get(id); live {
+			_ = a.pty.Kill(id)
+		}
+	}
+	// Drop leaves that pointed at this session from layouts (keep meta).
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for key, layout := range cfg.Layouts {
+			cleaned, changed := pruneSessionFromLayout(layout, id)
+			if changed {
+				cfg.Layouts[key] = cleaned
+			}
+		}
+	})
+	if a.app != nil {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
+	}
+	return nil
+}
+
+// UnarchiveSession restores an archived session as a live PTY.
+func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return SessionDTO{}, fmt.Errorf("session not found")
+	}
+	meta, ok := a.sessionMeta(id)
+	if !ok || !meta.Archived {
+		return SessionDTO{}, fmt.Errorf("archived session not found")
+	}
+	if a.pty != nil {
+		if _, live := a.pty.Get(id); live {
+			_ = a.store.Update(func(cfg *config.AppConfig) {
+				for i := range cfg.Sessions {
+					if cfg.Sessions[i].ID == id {
+						cfg.Sessions[i].Archived = false
+						cfg.Sessions[i].ArchivedAt = time.Time{}
+						return
+					}
+				}
+			})
+			return a.sessionDTOFromID(id), nil
+		}
+	}
+	cwd := meta.Cwd
+	if cwd == "" && meta.ProjectID != "" && meta.ProjectID != project.HomeID {
+		if p, ok := a.projects.Get(meta.ProjectID); ok {
+			cwd = p.Path
+		}
+	}
+	if a.scrollback != nil {
+		a.scrollback.Load(meta.ID)
+	}
+	created := meta.CreatedAt
+	if created.IsZero() {
+		created = time.Now()
+	}
+	_, err := a.pty.Create(ptymgr.CreateOpts{
+		ID:        meta.ID,
+		Name:      meta.Name,
+		ProjectID: meta.ProjectID,
+		Cwd:       cwd,
+		Pinned:    false,
+		CreatedAt: created,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == id {
+				cfg.Sessions[i].Archived = false
+				cfg.Sessions[i].ArchivedAt = time.Time{}
+				cfg.Sessions[i].Cwd = cwd
+				return
+			}
+		}
+	})
+	if meta.AgentCLI != "" && meta.AgentSessionID != "" {
+		a.bindAgentSession(meta.AgentSessionID, meta.ID)
+		a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+	}
+	a.enqueueConnectNudgeChecks(meta.ID)
+	if a.app != nil {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
+	}
+	return a.sessionDTOFromID(id), nil
+}
+
+// DeleteArchivedSession permanently removes an archived session.
+func (a *App) DeleteArchivedSession(id string) error {
+	id = strings.TrimSpace(id)
+	meta, ok := a.sessionMeta(id)
+	if !ok || !meta.Archived {
+		return fmt.Errorf("archived session not found")
+	}
+	a.removeSessionMeta(id)
+	if a.app != nil {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
+	}
+	return nil
+}
+
+func (a *App) sessionDTOFromID(id string) SessionDTO {
+	if a.pty != nil {
+		if s, ok := a.pty.Get(id); ok {
+			return a.sessionDTO(s)
+		}
+	}
+	if meta, ok := a.sessionMeta(id); ok {
+		return a.metaDTO(meta)
+	}
+	return SessionDTO{ID: id}
+}
+
+// ForkSession opens a sibling agent session and copies the chat timeline when present.
+func (a *App) ForkSession(sessionID string) (SessionDTO, error) {
+	sessionID = strings.TrimSpace(sessionID)
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok || meta.Archived {
+		return SessionDTO{}, fmt.Errorf("session not found")
+	}
+	if err := a.guardUserLifecycle(sessionID); err != nil {
+		return SessionDTO{}, err
+	}
+	adapter := meta.AdapterID
+	if adapter == "" {
+		adapter = meta.AgentCLI
+	}
+	if adapter == "" {
+		adapter = a.defaultAdapterID()
+	}
+	view := sessionlaunch.NormalizeView(meta.View)
+	name := strings.TrimSpace(meta.Name)
+	if name == "" {
+		name = "Session"
+	}
+	if !strings.HasSuffix(strings.ToLower(name), "fork") {
+		name = name + " fork"
+	}
+	dto, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: meta.ProjectID,
+		Name:      name,
+		Cwd:       meta.Cwd,
+		AdapterID: adapter,
+		View:      view,
+		ParentID:  sessionID,
+		CreatedBy: "",
+		ExtraArgs: meta.ExtraArgs,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	if a.chat != nil {
+		a.chat.CloneTimeline(sessionID, dto.ID)
+	}
+	return dto, nil
+}
+
+// DeliverHandoff builds a conversation brief, stores it for the target, and prompts the target to read_handoff.
+func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
+	sourceID = strings.TrimSpace(sourceID)
+	targetID = strings.TrimSpace(targetID)
+	if sourceID == "" || targetID == "" {
+		return "", fmt.Errorf("need a source and target session")
+	}
+	if sourceID == targetID {
+		return "", fmt.Errorf("pick a different session for the hand-off")
+	}
+	src, ok := a.sessionMeta(sourceID)
+	if !ok || src.Archived {
+		return "", fmt.Errorf("source session not found")
+	}
+	tgt, ok := a.sessionMeta(targetID)
+	if !ok || tgt.Archived {
+		return "", fmt.Errorf("target session not found")
+	}
+	if a.handoffs == nil {
+		return "", fmt.Errorf("hand-offs are not ready")
+	}
+	brief := a.ConversationBrief(sourceID)
+	if strings.TrimSpace(brief) == "" {
+		return "", fmt.Errorf("nothing to hand off yet. Chat a bit first.")
+	}
+	hid, err := a.handoffs.Create(targetID, brief)
+	if err != nil {
+		return "", err
+	}
+	existing := a.chat != nil && len(a.chat.ItemsForHandoff(targetID)) > 0
+	instructions := sessionhandoff.PromptNew
+	if existing {
+		instructions = sessionhandoff.PromptExisting
+	}
+	prompt := sessionhandoff.ReadToolPrompt(hid, instructions)
+	go func(sid, p string) {
+		if a.status != nil {
+			_ = a.status.WaitForEvent(sid, 20*time.Second)
+		}
+		_ = a.submitPrompt(sid, p)
+	}(targetID, prompt)
+	return hid, nil
+}
+
+// HandoffToNewSession creates a fresh agent session and delivers the hand-off into it.
+func (a *App) HandoffToNewSession(sourceID string) (SessionDTO, error) {
+	sourceID = strings.TrimSpace(sourceID)
+	meta, ok := a.sessionMeta(sourceID)
+	if !ok || meta.Archived {
+		return SessionDTO{}, fmt.Errorf("session not found")
+	}
+	brief := a.ConversationBrief(sourceID)
+	if strings.TrimSpace(brief) == "" {
+		return SessionDTO{}, fmt.Errorf("nothing to hand off yet. Chat a bit first.")
+	}
+	adapter := meta.AdapterID
+	if adapter == "" {
+		adapter = meta.AgentCLI
+	}
+	if adapter == "" {
+		adapter = a.defaultAdapterID()
+	}
+	view := sessionlaunch.NormalizeView(meta.View)
+	name := strings.TrimSpace(meta.Name)
+	if name == "" {
+		name = "Session"
+	}
+	name = name + " hand-off"
+	dto, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: meta.ProjectID,
+		Name:      name,
+		Cwd:       meta.Cwd,
+		AdapterID: adapter,
+		View:      view,
+		ParentID:  sourceID,
+		CreatedBy: "",
+		ExtraArgs: meta.ExtraArgs,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	if _, err := a.DeliverHandoff(sourceID, dto.ID); err != nil {
+		return dto, err
+	}
+	return dto, nil
+}

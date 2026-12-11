@@ -1,4 +1,5 @@
 import { refreshExtensions } from "@/features/extensions";
+import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import { applyTheme, openAbout, openSettings, splitPane, uiStore, isThemeMode, findLeafBySession, listLeaves, leaf } from "@/store/ui";
@@ -48,6 +49,10 @@ export function subscribeAppEvents(): () => void {
         sessionNotices: notices,
         sessionNoticeAt: noticeAt,
       });
+    }),
+
+    on("sessions:archived-changed", () => {
+      void refreshArchivedSessions();
     }),
 
     on("session:notice", (payload?: { sessionId?: string; text?: string }) => {

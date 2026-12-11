@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { FolderTree, MoreHorizontal, Pin, Trash2, X } from "lucide-react";
+import { Archive, ArrowRightLeft, FolderTree, GitFork, MoreHorizontal, Pin, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import {
@@ -20,6 +20,7 @@ import { RenameSession } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
+import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -309,6 +310,18 @@ export function SessionRow({
                   <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
                   {pinned ? "Unpin terminal" : "Pin terminal"}
                 </DropdownMenuItem>
+                {session.kind === "agent" || session.adapterId || session.agentCli ? (
+                  <>
+                    <DropdownMenuItem onClick={() => void forkSession(session.id)}>
+                      <GitFork className="size-3.5 opacity-70" />
+                      Fork session
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => openHandoffTray(session.id)}>
+                      <ArrowRightLeft className="size-3.5 opacity-70" />
+                      Hand off…
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   shortcut={TerminalShortcuts.close.label}
@@ -316,6 +329,10 @@ export function SessionRow({
                 >
                   <X className="size-3.5 opacity-70" />
                   Close
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void archiveSession(session.id)}>
+                  <Archive className="size-3.5 opacity-70" />
+                  Archive
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   shortcut={TerminalShortcuts.delete.label}
@@ -359,11 +376,24 @@ export function SessionRow({
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
           {pinned ? "Unpin terminal" : "Pin terminal"}
         </ContextMenuItem>
+        {session.kind === "agent" || session.adapterId || session.agentCli ? (
+          <>
+            <ContextMenuItem onClick={() => void forkSession(session.id)}>
+              Fork session
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openHandoffTray(session.id)}>
+              Hand off…
+            </ContextMenuItem>
+          </>
+        ) : null}
         <ContextMenuItem
           shortcut={TerminalShortcuts.close.label}
           onClick={() => void closeSessionPanes(session.id)}
         >
           Close
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => void archiveSession(session.id)}>
+          Archive
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.delete.label}

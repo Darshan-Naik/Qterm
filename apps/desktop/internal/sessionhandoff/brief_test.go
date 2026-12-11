@@ -26,6 +26,16 @@ func TestBrief_EmptyWithoutUser(t *testing.T) {
 	}
 }
 
+func TestReadToolPrompt(t *testing.T) {
+	out := ReadToolPrompt("abc123", PromptNew)
+	if out == "" || !contains(out, "read_handoff") || !contains(out, "abc123") {
+		t.Fatalf("bad prompt: %s", out)
+	}
+	if ReadToolPrompt("", PromptNew) != PromptNew {
+		t.Fatal("empty id should return instructions only")
+	}
+}
+
 func contains(s, sub string) bool {
 	return len(s) >= len(sub) && (s == sub || len(sub) == 0 || indexOf(s, sub) >= 0)
 }

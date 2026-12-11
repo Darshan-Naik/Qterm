@@ -133,6 +133,10 @@ export type UIState = {
   settingsPage: SettingsPage;
   splitTree: SplitNode | null;
   sessions: SessionInfo[];
+  /** Soft-removed sessions kept on disk until unarchived or deleted. */
+  archivedSessions: SessionInfo[];
+  /** Source session id for the hand-off tray; null when closed. */
+  handoffSourceId: string | null;
   projects: ProjectInfo[];
   paneAnimations: Record<string, AnimateState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */

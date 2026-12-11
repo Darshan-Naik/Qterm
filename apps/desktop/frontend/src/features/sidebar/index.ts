@@ -3,6 +3,7 @@ export { SidebarActivityRail } from "./SidebarActivityRail";
 export { SidebarPanelHost } from "./SidebarPanelHost";
 export { ProjectRow } from "./ProjectRow";
 export { ProjectsSection } from "./ProjectsSection";
+export { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 export { SessionRow } from "./SessionRow";
 export { SessionTree } from "./SessionTree";
 export { WorktreeGroup } from "./WorktreeGroup";

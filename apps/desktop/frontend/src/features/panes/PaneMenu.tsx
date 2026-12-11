@@ -1,5 +1,18 @@
-import { MoreHorizontal, Columns2, Rows2, X, Trash2, Pencil, Pin, ClipboardCopy } from "lucide-react";
+import {
+  MoreHorizontal,
+  Columns2,
+  Rows2,
+  X,
+  Trash2,
+  Pencil,
+  Pin,
+  ClipboardCopy,
+  Archive,
+  ArrowRightLeft,
+  GitFork,
+} from "lucide-react";
 import { closePane, requestDeleteSession } from "@/lib/panes";
+import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
@@ -33,7 +46,9 @@ export function PaneMenu({
   onOpenChange: (open: boolean) => void;
   always?: boolean;
 }) {
-  const pinned = useUI((s) => !!s.sessions.find((x) => x.id === sessionId)?.pinned);
+  const session = useUI((s) => s.sessions.find((x) => x.id === sessionId));
+  const pinned = !!session?.pinned;
+  const canHandOff = !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
 
   const renameInSidebar = () => {
@@ -99,6 +114,18 @@ export function PaneMenu({
           <ClipboardCopy className="size-3.5 opacity-70" />
           Copy last output
         </DropdownMenuItem>
+        {canHandOff ? (
+          <>
+            <DropdownMenuItem onClick={() => void forkSession(sessionId)}>
+              <GitFork className="size-3.5 opacity-70" />
+              Fork session
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => openHandoffTray(sessionId)}>
+              <ArrowRightLeft className="size-3.5 opacity-70" />
+              Hand off…
+            </DropdownMenuItem>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           shortcut={TerminalShortcuts.splitRight.label}
@@ -127,6 +154,10 @@ export function PaneMenu({
         >
           <X className="size-3.5 opacity-70" />
           Close
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void archiveSession(sessionId)}>
+          <Archive className="size-3.5 opacity-70" />
+          Archive
         </DropdownMenuItem>
         <DropdownMenuItem
           shortcut={TerminalShortcuts.delete.label}

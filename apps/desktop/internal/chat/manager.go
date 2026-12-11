@@ -208,6 +208,44 @@ func (m *Manager) ItemsForHandoff(sessionID string) []Item {
 	return st.Items
 }
 
+// CloneTimeline copies the source session's chat items into dest (for forks).
+// Dest starts empty; working/error flags are not copied.
+func (m *Manager) CloneTimeline(fromID, toID string) {
+	fromID = strings.TrimSpace(fromID)
+	toID = strings.TrimSpace(toID)
+	if fromID == "" || toID == "" || fromID == toID {
+		return
+	}
+	m.mu.Lock()
+	src, ok := m.chats[fromID]
+	if !ok || len(src.items) == 0 {
+		m.mu.Unlock()
+		return
+	}
+	items := make([]Item, len(src.items))
+	copy(items, src.items)
+	index := make(map[string]int, len(items))
+	for i, it := range items {
+		index[it.ID] = i
+	}
+	dest := &chat{
+		sessionID: toID,
+		items:     items,
+		index:     index,
+		mode:      src.mode,
+		model:     src.model,
+	}
+	m.chats[toID] = dest
+	st := State{
+		SessionID:      toID,
+		Items:          items,
+		PermissionMode: dest.mode,
+		Model:          dest.model,
+	}
+	m.mu.Unlock()
+	m.emitEvent(Event{Type: "state", SessionID: toID, State: &st})
+}
+
 func (m *Manager) markDirty(sessionID string, item Item) {
 	bag, ok := m.dirty[sessionID]
 	if !ok {

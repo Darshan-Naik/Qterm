@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AboutDialog } from "@/features/about";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
 import { CommandPalette, QuickOpen, AgentSessions, SnippetPalette } from "@/features/palette";
+import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
@@ -16,6 +17,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <QuickOpen />
       <AgentSessions />
       <SnippetPalette />
+      <HandoffTray />
       <HookIntentListener />
       <ConnectNudgeListener />
       <AboutDialog />

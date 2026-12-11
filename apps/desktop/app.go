@@ -238,6 +238,9 @@ func (a *App) shutdown() {
 func (a *App) restoreSessions() {
 	cfg := a.store.Get()
 	for i, meta := range cfg.Sessions {
+		if meta.Archived {
+			continue
+		}
 		resumeAgent := meta.AgentCLI != "" && meta.AgentSessionID != ""
 		if a.scrollback != nil {
 			// Always Load scrollback - it applies restoreFilter to strip TUI
@@ -344,6 +347,12 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	}
 	// Keep sessions on disk when the app is quitting so they restore next launch.
 	if a.shuttingDown {
+		return
+	}
+	// Archive keeps meta (and scrollback) while the PTY is gone.
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.Archived {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
 		return
 	}
 	a.removeSessionMeta(sessionID)
@@ -876,6 +885,8 @@ type SessionDTO struct {
 	ParentSessionID string    `json:"parentSessionId,omitempty"`
 	CreatedBy       string    `json:"createdBy,omitempty"`
 	BotID           string    `json:"botId,omitempty"`
+	Archived        bool      `json:"archived,omitempty"`
+	ArchivedAt      time.Time `json:"archivedAt,omitempty"`
 }
 
 func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
@@ -890,6 +901,8 @@ func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 		dto.ParentSessionID = meta.ParentSessionID
 		dto.CreatedBy = meta.CreatedBy
 		dto.BotID = meta.BotID
+		dto.Archived = meta.Archived
+		dto.ArchivedAt = meta.ArchivedAt
 		if dto.AgentCLI == "" {
 			dto.AgentCLI = meta.AgentCLI
 		}
