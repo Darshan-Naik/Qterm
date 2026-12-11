@@ -64,6 +64,9 @@ text = re.sub(
 path.write_text(text)
 PY
 
+echo "==> Native helpers (computer use + dictation)"
+node build/build-native-helpers.cjs || true
+
 echo "==> Frontend"
 (cd frontend && npm run build)
 
@@ -85,7 +88,7 @@ CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
 
 echo "==> Assembling .app"
 rm -rf "$APP_BUNDLE"
-mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
+mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources" "$APP_BUNDLE/Contents/MacOS/helpers"
 cp "$BIN_DIR/$BIN_NAME" "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 cp build/darwin/Info.plist "$APP_BUNDLE/Contents/Info.plist"
 if [[ -f build/darwin/icons.icns ]]; then
@@ -94,6 +97,12 @@ fi
 if [[ -f build/darwin/Assets.car ]]; then
   cp build/darwin/Assets.car "$APP_BUNDLE/Contents/Resources/Assets.car"
 fi
+for helper in qterm-computer-use qterm-dictation; do
+  if [[ -f "build/native/$helper" ]]; then
+    cp "build/native/$helper" "$APP_BUNDLE/Contents/MacOS/helpers/$helper"
+    chmod +x "$APP_BUNDLE/Contents/MacOS/helpers/$helper"
+  fi
+done
 chmod +x "$APP_BUNDLE/Contents/MacOS/$BIN_NAME"
 if command -v codesign >/dev/null 2>&1; then
   xattr -cr "$APP_BUNDLE" || true

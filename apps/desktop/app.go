@@ -16,8 +16,10 @@ import (
 	"qterm/internal/automations"
 	"qterm/internal/browser"
 	"qterm/internal/chat"
+	"qterm/internal/computeruse"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/dictation"
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
 	"qterm/internal/hooks"
@@ -85,6 +87,8 @@ type App struct {
 	browser          *browser.Manager
 	automations      *automations.Service
 	accounts         *account.Store
+	computer         *computeruse.Service
+	dictation        *dictation.Service
 	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
 	tray             *appTray
 }
@@ -130,6 +134,8 @@ func (a *App) startup() {
 	a.startHarness()
 	a.startBrowser()
 	a.startAutomations()
+	a.startComputerUse()
+	a.startDictation()
 	a.startAppExtensions()
 
 	// Recreate terminals from last session
@@ -235,6 +241,8 @@ func (a *App) shutdown() {
 		a.ptyOut.FlushAll()
 	}
 	a.stopAutomations()
+	a.stopComputerUse()
+	a.stopDictation()
 	a.stopHarness()
 	if a.bridge != nil {
 		_ = a.bridge.Stop(context.Background())

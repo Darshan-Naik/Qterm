@@ -40,7 +40,8 @@ export type ShortcutId =
   | "newAutomation"
   | "toggleZenMode"
   | "openUsage"
-  | "toggleBotBubbles";
+  | "toggleBotBubbles"
+  | "toggleDictation";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

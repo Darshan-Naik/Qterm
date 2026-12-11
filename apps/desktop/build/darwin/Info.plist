@@ -27,5 +27,11 @@
             <string>Copyright © Darshan Naik</string>
         <key>NSUserNotificationAlertStyle</key>
             <string>alert</string>
+        <key>NSMicrophoneUsageDescription</key>
+            <string>Qterm uses the microphone for dictation and for pages you allow in the browser.</string>
+        <key>NSSpeechRecognitionUsageDescription</key>
+            <string>Qterm turns speech into text for dictation. Recognition stays on this Mac when the language allows it.</string>
+        <key>NSCameraUsageDescription</key>
+            <string>Qterm uses the camera only for pages you allow in the browser.</string>
     </dict>
 </plist>

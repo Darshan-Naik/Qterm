@@ -3,6 +3,7 @@ import { Onboarding } from "@/features/onboarding";
 import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
 import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
+import { DictationPill } from "@/features/dictation";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
@@ -58,6 +59,7 @@ function MainApp() {
       ) : (
         <WorkspaceLayout />
       )}
+      <DictationPill />
     </AppProviders>
   );
 }

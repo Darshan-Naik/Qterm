@@ -233,6 +233,9 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       ),
     );
   },
+  toggleDictation: () => {
+    void import("@/features/dictation").then((m) => m.toggleDictation());
+  },
 };
 
 /**

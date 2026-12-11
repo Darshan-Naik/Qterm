@@ -8,6 +8,14 @@ The structure is:
 * darwin - macOS specific files
 * windows - Windows specific files
 
+## Native helpers
+
+`build-native-helpers.cjs` compiles the Swift helpers under `native/computer-use` and
+`native/dictation` into `build/native/` on macOS (Apple silicon). Packaging copies them
+into the app bundle at `Contents/MacOS/helpers/`. Off macOS the script exits cleanly; the
+app then reports those features unavailable. Linux CI can exercise the JSON-line protocol
+with `go build -o build/native/qterm-helper-stub ./cmd/qterm-helper-stub`.
+
 ## Mac
 
 The `darwin` directory holds files specific to Mac builds.
