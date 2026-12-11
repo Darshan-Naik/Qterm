@@ -26,8 +26,13 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
-import { collectSessionIds, toggleProjectCollapsed, useUI } from "@/store/ui";
-import { OpenInFinder } from "../../../wailsjs/go/main/App";
+import { collectSessionIds, toggleProjectCollapsed, uiStore, useUI } from "@/store/ui";
+import {
+  CreateProjectGroup,
+  MoveProjectToGroup,
+  OpenInFinder,
+  SetProjectColor,
+} from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
@@ -39,12 +44,25 @@ import { removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
+import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
 import { groupProjectSessions } from "./groupProjectSessions";
 import { SessionTree } from "./SessionTree";
 import { WorktreeGroup } from "./WorktreeGroup";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
-export function ProjectRow({ id, name, path }: { id: string; name: string; path: string }) {
+export function ProjectRow({
+  id,
+  name,
+  path,
+  color,
+  groupId,
+}: {
+  id: string;
+  name: string;
+  path: string;
+  color?: string;
+  groupId?: string;
+}) {
   const allSessions = useUI((s) => s.sessions);
   const splitTree = useUI((s) => s.splitTree);
   const sessions = useMemo(() => allSessions.filter((s) => s.projectId === id), [allSessions, id]);
@@ -74,9 +92,27 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
   const ProjectIcon = git?.isRepo ? FolderGit2 : Folder;
   const [menuOpen, setMenuOpen] = useExclusiveMenu(`project:${id}`);
   const gitOpen = useUI((s) => s.gitPanel?.paneId === `project:${id}`);
+  const projectGroups = useUI((s) => s.projectGroups);
   const rowActive = menuOpen || gitOpen;
   const [worktreeOpen, setWorktreeOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
+  const accent = projectAccent(color);
+
+  const setColor = async (next: string) => {
+    await SetProjectColor(id, next);
+    uiStore.set({
+      projects: uiStore.get().projects.map((p) => (p.id === id ? { ...p, color: next } : p)),
+    });
+  };
+
+  const moveToGroup = async (nextGroupId: string) => {
+    await MoveProjectToGroup(id, nextGroupId);
+    uiStore.set({
+      projects: uiStore.get().projects.map((p) =>
+        p.id === id ? { ...p, groupId: nextGroupId || undefined } : p
+      ),
+    });
+  };
 
   const onProjectMenuOpenChange = (next: boolean) => {
     setMenuOpen(next);
@@ -104,6 +140,11 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
                 rowActive && "bg-sidebar-accent/50"
               )}
             >
+            <span
+              aria-hidden
+              className="absolute bottom-1 left-0 top-1 w-[2px] rounded-full opacity-80"
+              style={{ backgroundColor: accent }}
+            />
             <WithTooltip label={collapsed ? "Expand" : "Collapse"} side="right">
               <button
                 type="button"
@@ -223,6 +264,55 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
                     onClick={() => void OpenInFinder(path)}
                   >
                     Reveal folder
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <div className="px-2 py-1.5">
+                    <div className="mb-1.5 text-[10px] uppercase tracking-[0.08em] text-muted-foreground/60">
+                      Color
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {PROJECT_COLORS.slice(0, 10).map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          title={c}
+                          className={cn(
+                            "size-4 rounded-full border border-black/10 dark:border-white/10",
+                            accent === c && "ring-2 ring-ring ring-offset-1 ring-offset-popover"
+                          )}
+                          style={{ backgroundColor: c }}
+                          onClick={() => void setColor(c)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <DropdownMenuItem
+                    onClick={() => void moveToGroup("")}
+                    disabled={!groupId}
+                  >
+                    Remove from group
+                  </DropdownMenuItem>
+                  {projectGroups.map((g) => (
+                    <DropdownMenuItem
+                      key={g.id}
+                      disabled={groupId === g.id}
+                      onClick={() => void moveToGroup(g.id)}
+                    >
+                      Move to {g.name}
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuItem
+                    onClick={async () => {
+                      const groupName = window.prompt("Group name", "Group");
+                      if (!groupName?.trim()) return;
+                      const g = await CreateProjectGroup(groupName.trim());
+                      uiStore.set({
+                        projectGroups: [...uiStore.get().projectGroups, g],
+                      });
+                      await moveToGroup(g.id);
+                    }}
+                  >
+                    New group…
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

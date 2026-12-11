@@ -33,6 +33,12 @@ export class AgentInstructions {
 
 export class AppConfig {
     "projects": ProjectMeta[];
+    "groups"?: ProjectGroup[];
+
+    /**
+     * ActiveGroupID is the last focused project group (optional).
+     */
+    "activeGroupId"?: string;
     "sessions": SessionMeta[];
     "layouts": LayoutStore;
     "activeScope": string;
@@ -216,84 +222,88 @@ export class AppConfig {
     static createFrom($$source: any = {}): AppConfig {
         const $$createField0_0 = $$createType2;
         const $$createField1_0 = $$createType4;
-        const $$createField2_0 = $$createType5;
-        const $$createField11_0 = $$createType8;
-        const $$createField12_0 = $$createType9;
-        const $$createField13_0 = $$createType0;
-        const $$createField14_0 = $$createType10;
-        const $$createField15_0 = $$createType15;
-        const $$createField23_0 = $$createType16;
+        const $$createField3_0 = $$createType6;
+        const $$createField4_0 = $$createType7;
+        const $$createField13_0 = $$createType10;
+        const $$createField14_0 = $$createType11;
+        const $$createField15_0 = $$createType0;
+        const $$createField16_0 = $$createType12;
+        const $$createField17_0 = $$createType17;
         const $$createField25_0 = $$createType18;
-        const $$createField26_0 = $$createType20;
-        const $$createField27_0 = $$createType22;
-        const $$createField28_0 = $$createType24;
-        const $$createField29_0 = $$createType26;
-        const $$createField30_0 = $$createType28;
+        const $$createField27_0 = $$createType20;
+        const $$createField28_0 = $$createType22;
+        const $$createField29_0 = $$createType24;
+        const $$createField30_0 = $$createType26;
+        const $$createField31_0 = $$createType28;
         const $$createField32_0 = $$createType30;
-        const $$createField33_0 = $$createType32;
-        const $$createField34_0 = $$createType34;
-        const $$createField36_0 = $$createType22;
-        const $$createField37_0 = $$createType24;
+        const $$createField34_0 = $$createType32;
+        const $$createField35_0 = $$createType34;
+        const $$createField36_0 = $$createType36;
+        const $$createField38_0 = $$createType24;
+        const $$createField39_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField0_0($$parsedSource["projects"]);
         }
+        if ("groups" in $$parsedSource) {
+            $$parsedSource["groups"] = $$createField1_0($$parsedSource["groups"]);
+        }
         if ("sessions" in $$parsedSource) {
-            $$parsedSource["sessions"] = $$createField1_0($$parsedSource["sessions"]);
+            $$parsedSource["sessions"] = $$createField3_0($$parsedSource["sessions"]);
         }
         if ("layouts" in $$parsedSource) {
-            $$parsedSource["layouts"] = $$createField2_0($$parsedSource["layouts"]);
+            $$parsedSource["layouts"] = $$createField4_0($$parsedSource["layouts"]);
         }
         if ("collapsedProjects" in $$parsedSource) {
-            $$parsedSource["collapsedProjects"] = $$createField11_0($$parsedSource["collapsedProjects"]);
+            $$parsedSource["collapsedProjects"] = $$createField13_0($$parsedSource["collapsedProjects"]);
         }
         if ("sidebarFooter" in $$parsedSource) {
-            $$parsedSource["sidebarFooter"] = $$createField12_0($$parsedSource["sidebarFooter"]);
+            $$parsedSource["sidebarFooter"] = $$createField14_0($$parsedSource["sidebarFooter"]);
         }
         if ("agentCLIs" in $$parsedSource) {
-            $$parsedSource["agentCLIs"] = $$createField13_0($$parsedSource["agentCLIs"]);
+            $$parsedSource["agentCLIs"] = $$createField15_0($$parsedSource["agentCLIs"]);
         }
         if ("keybindings" in $$parsedSource) {
-            $$parsedSource["keybindings"] = $$createField14_0($$parsedSource["keybindings"]);
+            $$parsedSource["keybindings"] = $$createField16_0($$parsedSource["keybindings"]);
         }
         if ("snippets" in $$parsedSource) {
-            $$parsedSource["snippets"] = $$createField15_0($$parsedSource["snippets"]);
+            $$parsedSource["snippets"] = $$createField17_0($$parsedSource["snippets"]);
         }
         if ("globalHotkey" in $$parsedSource) {
-            $$parsedSource["globalHotkey"] = $$createField23_0($$parsedSource["globalHotkey"]);
+            $$parsedSource["globalHotkey"] = $$createField25_0($$parsedSource["globalHotkey"]);
         }
         if ("bots" in $$parsedSource) {
-            $$parsedSource["bots"] = $$createField25_0($$parsedSource["bots"]);
+            $$parsedSource["bots"] = $$createField27_0($$parsedSource["bots"]);
         }
         if ("botJobs" in $$parsedSource) {
-            $$parsedSource["botJobs"] = $$createField26_0($$parsedSource["botJobs"]);
+            $$parsedSource["botJobs"] = $$createField28_0($$parsedSource["botJobs"]);
         }
         if ("teams" in $$parsedSource) {
-            $$parsedSource["teams"] = $$createField27_0($$parsedSource["teams"]);
+            $$parsedSource["teams"] = $$createField29_0($$parsedSource["teams"]);
         }
         if ("teamMembers" in $$parsedSource) {
-            $$parsedSource["teamMembers"] = $$createField28_0($$parsedSource["teamMembers"]);
+            $$parsedSource["teamMembers"] = $$createField30_0($$parsedSource["teamMembers"]);
         }
         if ("teamGates" in $$parsedSource) {
-            $$parsedSource["teamGates"] = $$createField29_0($$parsedSource["teamGates"]);
+            $$parsedSource["teamGates"] = $$createField31_0($$parsedSource["teamGates"]);
         }
         if ("teamRoles" in $$parsedSource) {
-            $$parsedSource["teamRoles"] = $$createField30_0($$parsedSource["teamRoles"]);
+            $$parsedSource["teamRoles"] = $$createField32_0($$parsedSource["teamRoles"]);
         }
         if ("appExtensions" in $$parsedSource) {
-            $$parsedSource["appExtensions"] = $$createField32_0($$parsedSource["appExtensions"]);
+            $$parsedSource["appExtensions"] = $$createField34_0($$parsedSource["appExtensions"]);
         }
         if ("automations" in $$parsedSource) {
-            $$parsedSource["automations"] = $$createField33_0($$parsedSource["automations"]);
+            $$parsedSource["automations"] = $$createField35_0($$parsedSource["automations"]);
         }
         if ("agentInstructions" in $$parsedSource) {
-            $$parsedSource["agentInstructions"] = $$createField34_0($$parsedSource["agentInstructions"]);
+            $$parsedSource["agentInstructions"] = $$createField36_0($$parsedSource["agentInstructions"]);
         }
         if ("tasks" in $$parsedSource) {
-            $$parsedSource["tasks"] = $$createField36_0($$parsedSource["tasks"]);
+            $$parsedSource["tasks"] = $$createField38_0($$parsedSource["tasks"]);
         }
         if ("taskMembers" in $$parsedSource) {
-            $$parsedSource["taskMembers"] = $$createField37_0($$parsedSource["taskMembers"]);
+            $$parsedSource["taskMembers"] = $$createField39_0($$parsedSource["taskMembers"]);
         }
         return new AppConfig($$parsedSource as Partial<AppConfig>);
     }
@@ -338,8 +348,8 @@ export class AppExtensionRecord {
      * Creates a new AppExtensionRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): AppExtensionRecord {
-        const $$createField2_0 = $$createType35;
-        const $$createField4_0 = $$createType9;
+        const $$createField2_0 = $$createType37;
+        const $$createField4_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField2_0($$parsedSource["source"]);
@@ -450,8 +460,8 @@ export class AutomationMeta {
      * Creates a new AutomationMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): AutomationMeta {
-        const $$createField4_0 = $$createType36;
-        const $$createField15_0 = $$createType38;
+        const $$createField4_0 = $$createType38;
+        const $$createField15_0 = $$createType40;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("schedule" in $$parsedSource) {
             $$parsedSource["schedule"] = $$createField4_0($$parsedSource["schedule"]);
@@ -667,9 +677,9 @@ export class BotMeta {
      * Creates a new BotMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): BotMeta {
-        const $$createField9_0 = $$createType9;
-        const $$createField10_0 = $$createType9;
-        const $$createField12_0 = $$createType40;
+        const $$createField9_0 = $$createType11;
+        const $$createField10_0 = $$createType11;
+        const $$createField12_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktreeIds" in $$parsedSource) {
             $$parsedSource["worktreeIds"] = $$createField9_0($$parsedSource["worktreeIds"]);
@@ -708,7 +718,7 @@ export class KeyChord {
      * Creates a new KeyChord instance from a string or object.
      */
     static createFrom($$source: any = {}): KeyChord {
-        const $$createField1_0 = $$createType9;
+        const $$createField1_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("codes" in $$parsedSource) {
             $$parsedSource["codes"] = $$createField1_0($$parsedSource["codes"]);
@@ -727,6 +737,35 @@ export type KeybindingOverrides = { [_ in string]?: KeyChord[] };
  */
 export type LayoutStore = { [_ in string]?: SplitNode };
 
+/**
+ * ProjectGroup is a calm sidebar bucket for related projects.
+ */
+export class ProjectGroup {
+    "id": string;
+    "name": string;
+    "createdAt"?: string;
+
+    /** Creates a new ProjectGroup instance. */
+    constructor($$source: Partial<ProjectGroup> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ProjectGroup instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ProjectGroup {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ProjectGroup($$parsedSource as Partial<ProjectGroup>);
+    }
+}
+
 export class ProjectMeta {
     "id": string;
     "name": string;
@@ -736,6 +775,16 @@ export class ProjectMeta {
      * when the project was added
      */
     "addedAt"?: string;
+
+    /**
+     * Color is a #RRGGBB accent for the sidebar rail. Empty uses a mute default.
+     */
+    "color"?: string;
+
+    /**
+     * GroupID places the project under a named sidebar group. Empty = ungrouped.
+     */
+    "groupId"?: string;
 
     /**
      * WorktreeSetup runs in a new worktree after create (install, build, …).
@@ -915,7 +964,7 @@ export class Snippet {
      * Creates a new Snippet instance from a string or object.
      */
     static createFrom($$source: any = {}): Snippet {
-        const $$createField4_0 = $$createType16;
+        const $$createField4_0 = $$createType18;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("chord" in $$parsedSource) {
             $$parsedSource["chord"] = $$createField4_0($$parsedSource["chord"]);
@@ -952,7 +1001,7 @@ export class SplitNode {
      * Creates a new SplitNode instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitNode {
-        const $$createField5_0 = $$createType41;
+        const $$createField5_0 = $$createType43;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("children" in $$parsedSource) {
             $$parsedSource["children"] = $$createField5_0($$parsedSource["children"]);
@@ -1095,7 +1144,7 @@ export class TeamMeta {
      * Creates a new TeamMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): TeamMeta {
-        const $$createField7_0 = $$createType9;
+        const $$createField7_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("roleIds" in $$parsedSource) {
             $$parsedSource["roleIds"] = $$createField7_0($$parsedSource["roleIds"]);
@@ -1188,8 +1237,8 @@ export class UIPrefs {
      * Creates a new UIPrefs instance from a string or object.
      */
     static createFrom($$source: any = {}): UIPrefs {
-        const $$createField3_0 = $$createType8;
-        const $$createField4_0 = $$createType9;
+        const $$createField3_0 = $$createType10;
+        const $$createField4_0 = $$createType11;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("collapsedProjects" in $$parsedSource) {
             $$parsedSource["collapsedProjects"] = $$createField3_0($$parsedSource["collapsedProjects"]);
@@ -1205,52 +1254,54 @@ export class UIPrefs {
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
 const $$createType1 = ProjectMeta.createFrom;
 const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = SessionMeta.createFrom;
+const $$createType3 = ProjectGroup.createFrom;
 const $$createType4 = $Create.Array($$createType3);
-var $$createType5 = (function $$initCreateType5(...args: any[]): any {
-    if ($$createType5 === $$initCreateType5) {
-        $$createType5 = $$createType7;
+const $$createType5 = SessionMeta.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+var $$createType7 = (function $$initCreateType7(...args: any[]): any {
+    if ($$createType7 === $$initCreateType7) {
+        $$createType7 = $$createType9;
     }
-    return $$createType5(...args);
+    return $$createType7(...args);
 });
-const $$createType6 = SplitNode.createFrom;
-const $$createType7 = $Create.Map($Create.Any, $$createType6);
-const $$createType8 = $Create.Map($Create.Any, $Create.Any);
-const $$createType9 = $Create.Array($Create.Any);
-var $$createType10 = (function $$initCreateType10(...args: any[]): any {
-    if ($$createType10 === $$initCreateType10) {
-        $$createType10 = $$createType13;
+const $$createType8 = SplitNode.createFrom;
+const $$createType9 = $Create.Map($Create.Any, $$createType8);
+const $$createType10 = $Create.Map($Create.Any, $Create.Any);
+const $$createType11 = $Create.Array($Create.Any);
+var $$createType12 = (function $$initCreateType12(...args: any[]): any {
+    if ($$createType12 === $$initCreateType12) {
+        $$createType12 = $$createType15;
     }
-    return $$createType10(...args);
+    return $$createType12(...args);
 });
-const $$createType11 = KeyChord.createFrom;
-const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $Create.Map($Create.Any, $$createType12);
-const $$createType14 = Snippet.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = $Create.Nullable($$createType11);
-const $$createType17 = BotMeta.createFrom;
-const $$createType18 = $Create.Array($$createType17);
-const $$createType19 = BotJobMeta.createFrom;
+const $$createType13 = KeyChord.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = $Create.Map($Create.Any, $$createType14);
+const $$createType16 = Snippet.createFrom;
+const $$createType17 = $Create.Array($$createType16);
+const $$createType18 = $Create.Nullable($$createType13);
+const $$createType19 = BotMeta.createFrom;
 const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = TeamMeta.createFrom;
+const $$createType21 = BotJobMeta.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = TeamMemberMeta.createFrom;
+const $$createType23 = TeamMeta.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = TeamGateMeta.createFrom;
+const $$createType25 = TeamMemberMeta.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = TeamRoleMeta.createFrom;
+const $$createType27 = TeamGateMeta.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = AppExtensionRecord.createFrom;
+const $$createType29 = TeamRoleMeta.createFrom;
 const $$createType30 = $Create.Array($$createType29);
-const $$createType31 = AutomationMeta.createFrom;
+const $$createType31 = AppExtensionRecord.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = AgentInstructions.createFrom;
-const $$createType34 = $Create.Nullable($$createType33);
-const $$createType35 = AppExtensionSource.createFrom;
-const $$createType36 = AutomationSchedule.createFrom;
-const $$createType37 = AutomationRunMeta.createFrom;
-const $$createType38 = $Create.Array($$createType37);
-const $$createType39 = BotExpression.createFrom;
-const $$createType40 = $Create.Nullable($$createType39);
-const $$createType41 = $Create.Array($$createType6);
+const $$createType33 = AutomationMeta.createFrom;
+const $$createType34 = $Create.Array($$createType33);
+const $$createType35 = AgentInstructions.createFrom;
+const $$createType36 = $Create.Nullable($$createType35);
+const $$createType37 = AppExtensionSource.createFrom;
+const $$createType38 = AutomationSchedule.createFrom;
+const $$createType39 = AutomationRunMeta.createFrom;
+const $$createType40 = $Create.Array($$createType39);
+const $$createType41 = BotExpression.createFrom;
+const $$createType42 = $Create.Nullable($$createType41);
+const $$createType43 = $Create.Array($$createType8);

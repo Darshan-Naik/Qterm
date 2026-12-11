@@ -1,4 +1,4 @@
-import { Archive, FolderTree, GitBranch, GitPullRequest, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Archive, FolderTree, GitBranch, GitPullRequest, History, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,6 +21,7 @@ export function GitOverflowMenu({
   onPop,
   onOpenStashes,
   onOpenWorktrees,
+  onOpenGraph,
   onOpenPullRequests,
 }: {
   scope: GitToolkitScope;
@@ -34,6 +35,7 @@ export function GitOverflowMenu({
   onPop: () => void;
   onOpenStashes: () => void;
   onOpenWorktrees: () => void;
+  onOpenGraph?: () => void;
   onOpenPullRequests?: () => void;
 }) {
   const spinning = busy === "fetch" || busy === "stash" || busy === "stash-pop";
@@ -98,6 +100,12 @@ export function GitOverflowMenu({
           <DropdownMenuItem disabled={!!busy} onClick={onOpenWorktrees}>
             <FolderTree className="size-3.5 opacity-70" />
             Worktrees…
+          </DropdownMenuItem>
+        ) : null}
+        {onOpenGraph ? (
+          <DropdownMenuItem disabled={!!busy} onClick={onOpenGraph}>
+            <History className="size-3.5 opacity-70" />
+            History…
           </DropdownMenuItem>
         ) : null}
         {onOpenPullRequests ? (

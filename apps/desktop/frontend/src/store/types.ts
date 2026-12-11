@@ -94,9 +94,19 @@ export type ProjectInfo = {
   path: string;
   /** ISO — sidebar sorts oldest → newest by when added. */
   addedAt?: string;
+  /** #RRGGBB rail accent. */
+  color?: string;
+  /** Sidebar group membership. */
+  groupId?: string;
   worktreeSetup?: string;
   worktreeCleanup?: string;
   worktreeShared?: string;
+};
+
+export type ProjectGroupInfo = {
+  id: string;
+  name: string;
+  createdAt?: string;
 };
 
 export type HookIntent = {
@@ -142,6 +152,7 @@ export type UIState = {
   /** Source session id for the hand-off tray; null when closed. */
   handoffSourceId: string | null;
   projects: ProjectInfo[];
+  projectGroups: ProjectGroupInfo[];
   paneAnimations: Record<string, AnimateState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */
   sessionAgents: Record<string, string>;
@@ -202,7 +213,7 @@ export type EditorOverlayState =
     }
   | { kind: "review"; projectId: string };
 
-export type GitPanelView = "main" | "branches" | "stashes" | "worktrees";
+export type GitPanelView = "main" | "branches" | "stashes" | "worktrees" | "graph";
 
 export type GitPanelTarget = {
   projectId: string;

@@ -70,6 +70,19 @@ func runOnce(dir string, timeout time.Duration, args ...string) (stdout, stderr 
 	return out.String(), errb.String(), err
 }
 
+// runShell executes a full shell command string in dir (used for worktree scripts).
+func runShell(dir string, timeout time.Duration, command string) (stdout, stderr string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/bash", "-lc", command)
+	cmd.Dir = dir
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	err = cmd.Run()
+	return out.String(), errb.String(), err
+}
+
 func isIndexLock(stderr string) bool {
 	s := strings.ToLower(stderr)
 	return strings.Contains(s, "index.lock") ||

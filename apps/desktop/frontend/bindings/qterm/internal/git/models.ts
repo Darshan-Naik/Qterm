@@ -5,6 +5,79 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+/**
+ * Blame is who last changed each line of a file on disk.
+ * Lines[i] is a commit hash, or empty when the line is not committed yet.
+ */
+export class Blame {
+    "commits": { [_ in string]?: BlameCommit };
+    "lines": string[];
+
+    /** Creates a new Blame instance. */
+    constructor($$source: Partial<Blame> = {}) {
+        if (!("commits" in $$source)) {
+            this["commits"] = {};
+        }
+        if (!("lines" in $$source)) {
+            this["lines"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Blame instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Blame {
+        const $$createField0_0 = $$createType1;
+        const $$createField1_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
+        }
+        if ("lines" in $$parsedSource) {
+            $$parsedSource["lines"] = $$createField1_0($$parsedSource["lines"]);
+        }
+        return new Blame($$parsedSource as Partial<Blame>);
+    }
+}
+
+/**
+ * BlameCommit is metadata for one commit referenced by blame lines.
+ */
+export class BlameCommit {
+    "hash": string;
+    "author": string;
+    "ts": number;
+    "summary": string;
+
+    /** Creates a new BlameCommit instance. */
+    constructor($$source: Partial<BlameCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("ts" in $$source)) {
+            this["ts"] = 0;
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BlameCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BlameCommit {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BlameCommit($$parsedSource as Partial<BlameCommit>);
+    }
+}
+
 export class Branch {
     "name": string;
     "current": boolean;
@@ -58,8 +131,8 @@ export class BranchSet {
      * Creates a new BranchSet instance from a string or object.
      */
     static createFrom($$source: any = {}): BranchSet {
-        const $$createField0_0 = $$createType0;
-        const $$createField1_0 = $$createType0;
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("local" in $$parsedSource) {
             $$parsedSource["local"] = $$createField0_0($$parsedSource["local"]);
@@ -71,11 +144,41 @@ export class BranchSet {
     }
 }
 
+/**
+ * CommitMessageSuggestion is a locally derived commit message from staged changes.
+ */
+export class CommitMessageSuggestion {
+    "ok": boolean;
+    "message": string;
+    "error"?: string;
+
+    /** Creates a new CommitMessageSuggestion instance. */
+    constructor($$source: Partial<CommitMessageSuggestion> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("message" in $$source)) {
+            this["message"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new CommitMessageSuggestion instance from a string or object.
+     */
+    static createFrom($$source: any = {}): CommitMessageSuggestion {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new CommitMessageSuggestion($$parsedSource as Partial<CommitMessageSuggestion>);
+    }
+}
+
 export class File {
     "path": string;
     "code": string;
     "staged": boolean;
     "unstaged": boolean;
+    "conflicted"?: boolean;
 
     /** Creates a new File instance. */
     constructor($$source: Partial<File> = {}) {
@@ -101,6 +204,55 @@ export class File {
     static createFrom($$source: any = {}): File {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new File($$parsedSource as Partial<File>);
+    }
+}
+
+/**
+ * FileHistoryEntry is one commit that touched a file.
+ */
+export class FileHistoryEntry {
+    "hash": string;
+    "shortHash": string;
+    "author": string;
+    "email": string;
+    "ts": number;
+    "subject": string;
+    "path": string;
+    "oldPath"?: string;
+
+    /** Creates a new FileHistoryEntry instance. */
+    constructor($$source: Partial<FileHistoryEntry> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("shortHash" in $$source)) {
+            this["shortHash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("ts" in $$source)) {
+            this["ts"] = 0;
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FileHistoryEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FileHistoryEntry {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new FileHistoryEntry($$parsedSource as Partial<FileHistoryEntry>);
     }
 }
 
@@ -130,6 +282,130 @@ export class FileVersions {
     static createFrom($$source: any = {}): FileVersions {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new FileVersions($$parsedSource as Partial<FileVersions>);
+    }
+}
+
+/**
+ * Graph is a slice of commits plus whether more history exists.
+ */
+export class Graph {
+    "commits": GraphCommit[];
+    "hasMore": boolean;
+
+    /** Creates a new Graph instance. */
+    constructor($$source: Partial<Graph> = {}) {
+        if (!("commits" in $$source)) {
+            this["commits"] = [];
+        }
+        if (!("hasMore" in $$source)) {
+            this["hasMore"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Graph instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Graph {
+        const $$createField0_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("commits" in $$parsedSource) {
+            $$parsedSource["commits"] = $$createField0_0($$parsedSource["commits"]);
+        }
+        return new Graph($$parsedSource as Partial<Graph>);
+    }
+}
+
+/**
+ * GraphCommit is one row for the commit graph.
+ */
+export class GraphCommit {
+    "hash": string;
+    "shortHash": string;
+    "author": string;
+    "email": string;
+    "ts": number;
+    "subject": string;
+    "parents": string[];
+    "refs": GraphRef[];
+
+    /** Creates a new GraphCommit instance. */
+    constructor($$source: Partial<GraphCommit> = {}) {
+        if (!("hash" in $$source)) {
+            this["hash"] = "";
+        }
+        if (!("shortHash" in $$source)) {
+            this["shortHash"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("email" in $$source)) {
+            this["email"] = "";
+        }
+        if (!("ts" in $$source)) {
+            this["ts"] = 0;
+        }
+        if (!("subject" in $$source)) {
+            this["subject"] = "";
+        }
+        if (!("parents" in $$source)) {
+            this["parents"] = [];
+        }
+        if (!("refs" in $$source)) {
+            this["refs"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GraphCommit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GraphCommit {
+        const $$createField6_0 = $$createType2;
+        const $$createField7_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("parents" in $$parsedSource) {
+            $$parsedSource["parents"] = $$createField6_0($$parsedSource["parents"]);
+        }
+        if ("refs" in $$parsedSource) {
+            $$parsedSource["refs"] = $$createField7_0($$parsedSource["refs"]);
+        }
+        return new GraphCommit($$parsedSource as Partial<GraphCommit>);
+    }
+}
+
+/**
+ * GraphRef is a decoration attached to a commit (branch, tag, HEAD).
+ */
+export class GraphRef {
+    "name": string;
+
+    /**
+     * local | remote | tag | head | other
+     */
+    "kind": string;
+
+    /** Creates a new GraphRef instance. */
+    constructor($$source: Partial<GraphRef> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GraphRef instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GraphRef {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GraphRef($$parsedSource as Partial<GraphRef>);
     }
 }
 
@@ -227,7 +503,7 @@ export class ReviewDiff {
      * Creates a new ReviewDiff instance from a string or object.
      */
     static createFrom($$source: any = {}): ReviewDiff {
-        const $$createField5_0 = $$createType2;
+        const $$createField5_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("commits" in $$parsedSource) {
             $$parsedSource["commits"] = $$createField5_0($$parsedSource["commits"]);
@@ -314,7 +590,7 @@ export class Snapshot {
      * Creates a new Snapshot instance from a string or object.
      */
     static createFrom($$source: any = {}): Snapshot {
-        const $$createField9_0 = $$createType4;
+        const $$createField9_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField9_0($$parsedSource["files"]);
@@ -534,8 +810,8 @@ export class WorktreeAddResult {
      * Creates a new WorktreeAddResult instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeAddResult {
-        const $$createField6_0 = $$createType0;
-        const $$createField7_0 = $$createType0;
+        const $$createField6_0 = $$createType2;
+        const $$createField7_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("copied" in $$parsedSource) {
             $$parsedSource["copied"] = $$createField6_0($$parsedSource["copied"]);
@@ -575,7 +851,7 @@ export class WorktreeSuggest {
      * Creates a new WorktreeSuggest instance from a string or object.
      */
     static createFrom($$source: any = {}): WorktreeSuggest {
-        const $$createField3_0 = $$createType0;
+        const $$createField3_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("unavailableBranches" in $$parsedSource) {
             $$parsedSource["unavailableBranches"] = $$createField3_0($$parsedSource["unavailableBranches"]);
@@ -585,8 +861,14 @@ export class WorktreeSuggest {
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = ReviewCommit.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = File.createFrom;
+const $$createType0 = BlameCommit.createFrom;
+const $$createType1 = $Create.Map($Create.Any, $$createType0);
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = GraphCommit.createFrom;
 const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = GraphRef.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = ReviewCommit.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = File.createFrom;
+const $$createType10 = $Create.Array($$createType9);

@@ -8,10 +8,15 @@ export {
     CreateOptions,
     Detail,
     DetailResult,
+    DiffResult,
     File,
+    LineCommentTarget,
     List,
     ListItem,
     Lookup,
     Review,
-    Summary
+    ReviewComment,
+    ReviewThread,
+    Summary,
+    ThreadsResult
 } from "./models.js";

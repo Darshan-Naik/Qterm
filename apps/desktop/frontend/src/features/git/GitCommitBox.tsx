@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function GitCommitBox({
@@ -8,6 +8,8 @@ export function GitCommitBox({
   busy,
   onCommit,
   onCommitPush,
+  onSuggest,
+  suggesting,
 }: {
   message: string;
   onMessage: (next: string) => void;
@@ -15,27 +17,48 @@ export function GitCommitBox({
   busy: string | null;
   onCommit: () => void;
   onCommitPush: () => void;
+  onSuggest?: () => void;
+  suggesting?: boolean;
 }) {
   const empty = !message.trim();
   const blocked = empty || !!busy || !canCommit;
 
   return (
     <div className="relative z-20 shrink-0 bg-popover px-2.5 pb-2.5 pt-1.5">
-      <textarea
-        value={message}
-        onChange={(e) => onMessage(e.target.value)}
-        placeholder={canCommit ? "Commit message" : "Stage files to commit"}
-        rows={2}
-        disabled={!!busy}
-        className="w-full resize-none rounded-md bg-secondary/70 px-2.5 py-1.5 text-[12px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-70"
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!blocked) onCommit();
-          }
-        }}
-      />
+      <div className="relative">
+        <textarea
+          value={message}
+          onChange={(e) => onMessage(e.target.value)}
+          placeholder={canCommit ? "Commit message" : "Stage files to commit"}
+          rows={2}
+          disabled={!!busy}
+          className="w-full resize-none rounded-md bg-secondary/70 px-2.5 py-1.5 pr-9 text-[12px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-70"
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!blocked) onCommit();
+            }
+          }}
+        />
+        {onSuggest ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="absolute right-1 top-1 size-7 text-muted-foreground"
+            disabled={!!busy || !canCommit || suggesting}
+            title="Suggest message"
+            onClick={onSuggest}
+          >
+            {suggesting ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+          </Button>
+        ) : null}
+      </div>
       <div className="mt-1.5 flex items-center gap-1.5">
         <Button
           type="button"

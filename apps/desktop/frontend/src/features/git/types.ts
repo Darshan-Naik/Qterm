@@ -12,6 +12,23 @@ export type GitFile = {
   code: string;
   staged: boolean;
   unstaged: boolean;
+  conflicted?: boolean;
+};
+
+export type GitGraphRef = {
+  name: string;
+  kind: string;
+};
+
+export type GitGraphCommit = {
+  hash: string;
+  shortHash: string;
+  author: string;
+  email: string;
+  ts: number;
+  subject: string;
+  parents: string[];
+  refs: GitGraphRef[];
 };
 
 export type GitSnapshot = GitStatus & {
@@ -83,12 +100,24 @@ export function asSnapshot(raw: unknown): GitSnapshot | undefined {
   const st = asStatus(raw);
   if (!st) return undefined;
   const s = raw as Partial<GitSnapshot>;
+  const files = Array.isArray(s.files)
+    ? s.files.map((f) => {
+        const file = (f || {}) as Partial<GitFile>;
+        return {
+          path: file.path || "",
+          code: file.code || "",
+          staged: !!file.staged,
+          unstaged: !!file.unstaged,
+          conflicted: !!file.conflicted,
+        };
+      })
+    : [];
   return {
     ...st,
     upstream: s.upstream || "",
     inProgress: s.inProgress || "",
     stashCount: Number(s.stashCount) || 0,
-    files: Array.isArray(s.files) ? s.files : [],
+    files,
   };
 }
 

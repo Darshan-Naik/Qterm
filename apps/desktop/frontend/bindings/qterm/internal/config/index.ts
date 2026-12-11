@@ -13,6 +13,7 @@ export {
     BotJobMeta,
     BotMeta,
     KeyChord,
+    ProjectGroup,
     ProjectMeta,
     SessionMeta,
     Snippet,

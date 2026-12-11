@@ -223,6 +223,12 @@ func SuggestWorktree(path string) WorktreeSuggest {
 }
 
 func RemoveWorktree(path, worktreePath string, force bool) Result {
+	return RemoveWorktreeWithCleanup(path, worktreePath, force, "")
+}
+
+// RemoveWorktreeWithCleanup runs an optional cleanup script in the worktree,
+// then removes it. Cleanup failures abort the remove unless force is set.
+func RemoveWorktreeWithCleanup(path, worktreePath string, force bool, cleanupScript string) Result {
 	worktreePath = strings.TrimSpace(worktreePath)
 	if worktreePath == "" {
 		return Result{Stderr: "empty worktree path", Cmd: "git worktree remove"}
@@ -241,6 +247,14 @@ func RemoveWorktree(path, worktreePath string, force bool) Result {
 		}
 		if target.Main {
 			return Result{Stderr: "Cannot remove the main worktree", Cmd: "git worktree remove"}
+		}
+		if cmd, err := PrepareCleanupCommand(root, target.Path, target.Branch, cleanupScript); err != nil {
+			return Result{Stderr: err.Error(), Cmd: "worktree cleanup"}
+		} else if cmd != "" {
+			out, errb, err := runShell(target.Path, timeoutNetwork, cmd)
+			if err != nil && !force {
+				return Result{OK: false, Stdout: out, Stderr: strings.TrimSpace(errb), Cmd: cmd}
+			}
 		}
 		args := []string{"worktree", "remove"}
 		if force {

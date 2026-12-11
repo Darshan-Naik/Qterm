@@ -60,6 +60,7 @@ export const uiStore = createStore<UIState>({
   archivedSessions: [],
   handoffSourceId: null,
   projects: [],
+  projectGroups: [],
   paneAnimations: {},
   sessionAgents: {},
   sessionNotices: {},

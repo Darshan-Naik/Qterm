@@ -295,6 +295,32 @@ export class DetailResult {
     }
 }
 
+export class DiffResult {
+    "ok": boolean;
+    "diff": string;
+    "error"?: string;
+
+    /** Creates a new DiffResult instance. */
+    constructor($$source: Partial<DiffResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("diff" in $$source)) {
+            this["diff"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new DiffResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): DiffResult {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new DiffResult($$parsedSource as Partial<DiffResult>);
+    }
+}
+
 export class File {
     "path": string;
     "additions": number;
@@ -321,6 +347,43 @@ export class File {
     static createFrom($$source: any = {}): File {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new File($$parsedSource as Partial<File>);
+    }
+}
+
+export class LineCommentTarget {
+    "commitId": string;
+    "path": string;
+    "line": number;
+
+    /**
+     * left | right
+     */
+    "side": string;
+
+    /** Creates a new LineCommentTarget instance. */
+    constructor($$source: Partial<LineCommentTarget> = {}) {
+        if (!("commitId" in $$source)) {
+            this["commitId"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("side" in $$source)) {
+            this["side"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new LineCommentTarget instance from a string or object.
+     */
+    static createFrom($$source: any = {}): LineCommentTarget {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new LineCommentTarget($$parsedSource as Partial<LineCommentTarget>);
     }
 }
 
@@ -484,6 +547,103 @@ export class Review {
     }
 }
 
+/**
+ * ReviewComment is one comment inside a review thread.
+ */
+export class ReviewComment {
+    "id": string;
+    "author": string;
+    "body": string;
+    "createdAt": string;
+    "url": string;
+    "diffHunk"?: string;
+
+    /** Creates a new ReviewComment instance. */
+    constructor($$source: Partial<ReviewComment> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("author" in $$source)) {
+            this["author"] = "";
+        }
+        if (!("body" in $$source)) {
+            this["body"] = "";
+        }
+        if (!("createdAt" in $$source)) {
+            this["createdAt"] = "";
+        }
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReviewComment instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReviewComment {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReviewComment($$parsedSource as Partial<ReviewComment>);
+    }
+}
+
+/**
+ * ReviewThread is an inline conversation on a PR diff line.
+ */
+export class ReviewThread {
+    "id": string;
+    "path": string;
+    "line": number;
+
+    /**
+     * left | right
+     */
+    "side": string;
+    "resolved": boolean;
+    "outdated": boolean;
+    "comments": ReviewComment[];
+
+    /** Creates a new ReviewThread instance. */
+    constructor($$source: Partial<ReviewThread> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("line" in $$source)) {
+            this["line"] = 0;
+        }
+        if (!("side" in $$source)) {
+            this["side"] = "";
+        }
+        if (!("resolved" in $$source)) {
+            this["resolved"] = false;
+        }
+        if (!("outdated" in $$source)) {
+            this["outdated"] = false;
+        }
+        if (!("comments" in $$source)) {
+            this["comments"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReviewThread instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReviewThread {
+        const $$createField6_0 = $$createType16;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("comments" in $$parsedSource) {
+            $$parsedSource["comments"] = $$createField6_0($$parsedSource["comments"]);
+        }
+        return new ReviewThread($$parsedSource as Partial<ReviewThread>);
+    }
+}
+
 export class Summary {
     "number": number;
     "title": string;
@@ -537,6 +697,39 @@ export class Summary {
     }
 }
 
+/**
+ * ThreadsResult is the review-thread list for a PR.
+ */
+export class ThreadsResult {
+    "ok": boolean;
+    "threads": ReviewThread[];
+    "error"?: string;
+
+    /** Creates a new ThreadsResult instance. */
+    constructor($$source: Partial<ThreadsResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("threads" in $$source)) {
+            this["threads"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ThreadsResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ThreadsResult {
+        const $$createField1_0 = $$createType18;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("threads" in $$parsedSource) {
+            $$parsedSource["threads"] = $$createField1_0($$parsedSource["threads"]);
+        }
+        return new ThreadsResult($$parsedSource as Partial<ThreadsResult>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = Check.createFrom;
@@ -553,3 +746,7 @@ const $$createType11 = ListItem.createFrom;
 const $$createType12 = $Create.Array($$createType11);
 const $$createType13 = Summary.createFrom;
 const $$createType14 = $Create.Nullable($$createType13);
+const $$createType15 = ReviewComment.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = ReviewThread.createFrom;
+const $$createType18 = $Create.Array($$createType17);

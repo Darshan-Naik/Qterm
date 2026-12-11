@@ -225,6 +225,10 @@ type ProjectMeta struct {
 	Name    string    `json:"name"`
 	Path    string    `json:"path"`
 	AddedAt time.Time `json:"addedAt,omitempty"` // when the project was added
+	// Color is a #RRGGBB accent for the sidebar rail. Empty uses a mute default.
+	Color string `json:"color,omitempty"`
+	// GroupID places the project under a named sidebar group. Empty = ungrouped.
+	GroupID string `json:"groupId,omitempty"`
 	// WorktreeSetup runs in a new worktree after create (install, build, …).
 	WorktreeSetup string `json:"worktreeSetup,omitempty"`
 	// WorktreeCleanup runs before a worktree is removed.
@@ -232,6 +236,13 @@ type ProjectMeta struct {
 	// WorktreeShared is a newline-separated list of ignored paths to symlink
 	// from the main checkout into each new worktree (e.g. node_modules).
 	WorktreeShared string `json:"worktreeShared,omitempty"`
+}
+
+// ProjectGroup is a calm sidebar bucket for related projects.
+type ProjectGroup struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"createdAt,omitempty"`
 }
 
 type LayoutStore map[string]SplitNode // keyed by project id or "home"
@@ -250,13 +261,16 @@ type KeyChord struct {
 type KeybindingOverrides map[string][]KeyChord
 
 type AppConfig struct {
-	Projects    []ProjectMeta `json:"projects"`
-	Sessions    []SessionMeta `json:"sessions"`
-	Layouts     LayoutStore   `json:"layouts"`
-	ActiveScope string        `json:"activeScope"`
-	Theme       string        `json:"theme"` // system | dark | modern-dark | light
-	Shell       string        `json:"shell"`
-	FontSize    int           `json:"fontSize"`
+	Projects    []ProjectMeta  `json:"projects"`
+	Groups      []ProjectGroup `json:"groups,omitempty"`
+	// ActiveGroupID is the last focused project group (optional).
+	ActiveGroupID string        `json:"activeGroupId,omitempty"`
+	Sessions      []SessionMeta `json:"sessions"`
+	Layouts       LayoutStore   `json:"layouts"`
+	ActiveScope   string        `json:"activeScope"`
+	Theme         string        `json:"theme"` // system | dark | modern-dark | light
+	Shell         string        `json:"shell"`
+	FontSize      int           `json:"fontSize"`
 	// DefaultIDE is an editor id (cursor, vscode, …). Empty = first installed.
 	DefaultIDE string `json:"defaultIDE,omitempty"`
 	// UI chrome (sidebar / zoom) — app-level, not browser storage.
@@ -417,6 +431,17 @@ func DefaultConfig() AppConfig {
 	}
 }
 
+// NewTestStore builds an isolated config store at path for unit tests.
+func NewTestStore(path string) *Store {
+	s := &Store{
+		path:   path,
+		cfg:    DefaultConfig(),
+		saveCh: make(chan struct{}, 1),
+	}
+	go s.persistLoop()
+	return s
+}
+
 func NewStore() (*Store, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -518,6 +543,9 @@ func (s *Store) Load() error {
 	}
 	if cfg.Projects == nil {
 		cfg.Projects = []ProjectMeta{}
+	}
+	if cfg.Groups == nil {
+		cfg.Groups = []ProjectGroup{}
 	}
 	if cfg.AgentCLIs == nil {
 		cfg.AgentCLIs = map[string]string{}

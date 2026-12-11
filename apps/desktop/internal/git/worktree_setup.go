@@ -71,6 +71,16 @@ func LinkWorktreeShared(rootPath, worktreePath, list string) []string {
 // returns a bash command the frontend can run in a terminal. Empty when the
 // project has no setup script.
 func PrepareSetupCommand(rootPath, worktreePath, branch, script string) (string, error) {
+	return prepareWorktreeScript(rootPath, worktreePath, branch, script, "worktree-setup.sh")
+}
+
+// PrepareCleanupCommand writes a cleanup script and returns a bash command.
+// Runs before a linked worktree is removed.
+func PrepareCleanupCommand(rootPath, worktreePath, branch, script string) (string, error) {
+	return prepareWorktreeScript(rootPath, worktreePath, branch, script, "worktree-cleanup.sh")
+}
+
+func prepareWorktreeScript(rootPath, worktreePath, branch, script, filename string) (string, error) {
 	script = strings.TrimSpace(script)
 	if script == "" {
 		return "", nil
@@ -79,7 +89,7 @@ func PrepareSetupCommand(rootPath, worktreePath, branch, script string) (string,
 	if err != nil {
 		return "", err
 	}
-	file := filepath.Join(dir, "worktree-setup.sh")
+	file := filepath.Join(dir, filename)
 	body := fmt.Sprintf(
 		"set -e\nexport QTERM_ROOT_PATH=%s\nexport QTERM_WORKTREE_PATH=%s\nexport QTERM_WORKTREE_BRANCH=%s\n\n%s\n",
 		shellQuote(rootPath),
