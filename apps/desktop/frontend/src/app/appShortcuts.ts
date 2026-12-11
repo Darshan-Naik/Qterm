@@ -242,6 +242,27 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       new CustomEvent("qterm:toggle-side-chat", { detail: id ? { sessionId: id } : {} }),
     );
   },
+  undockPanel: () => {
+    void import("@/features/panels").then(
+      async ({ undockBrowserPanel, undockEditorOverlay, undockSession }) => {
+        const overlay = uiStore.get().editorOverlay;
+        if (overlay?.kind === "review" || overlay?.kind === "diff") {
+          await undockEditorOverlay();
+          return;
+        }
+        if (uiStore.get().browserPanel && uiStore.get().sidebarView === "browser") {
+          await undockBrowserPanel();
+          return;
+        }
+        const id = uiStore.get().focusedSessionId;
+        if (id) {
+          await undockSession(id);
+          return;
+        }
+        toast.message("Open a review, diff, browser, or session first");
+      },
+    );
+  },
 };
 
 /**

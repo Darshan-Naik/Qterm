@@ -197,6 +197,10 @@ export type UIState = {
   browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;
+  /** Named panel windows currently undocked (review/diff/browser/session). */
+  undockedPanels: Record<string, boolean>;
+  /** Multi-selected live session ids (sidebar). */
+  selectedSessionIds: string[];
   /** Latest GitHub Release check. Null until the first check finishes. */
   appUpdate: AppUpdateInfo | null;
 };

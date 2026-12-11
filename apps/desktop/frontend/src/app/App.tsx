@@ -4,36 +4,51 @@ import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
 import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
 import { DictationPill } from "@/features/dictation";
+import { PanelWindow, readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 
-const windowKind =
+const rawWindowKind =
   typeof window !== "undefined"
     ? new URLSearchParams(window.location.search).get("window")
     : null;
+const windowKind = readWindowKind();
 
 export default function App() {
-  if (windowKind === "prompt") {
+  if (rawWindowKind === "prompt" || windowKind === "prompt") {
     return (
       <AppProviders>
         <QuickEntry />
       </AppProviders>
     );
   }
-  if (windowKind === "bot-bubble") {
+  if (rawWindowKind === "bot-bubble") {
     return (
       <AppProviders>
         <BotBubble />
       </AppProviders>
     );
   }
-  if (windowKind === "bot-chat") {
+  if (rawWindowKind === "bot-chat") {
     return (
       <AppProviders>
         <BotOverlayChat />
+      </AppProviders>
+    );
+  }
+
+  if (
+    windowKind === "review" ||
+    windowKind === "diff" ||
+    windowKind === "browser" ||
+    windowKind === "session"
+  ) {
+    return (
+      <AppProviders>
+        <PanelWindow kind={windowKind} />
       </AppProviders>
     );
   }

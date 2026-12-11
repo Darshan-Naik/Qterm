@@ -192,6 +192,11 @@ export class AppConfig {
     "computerUse"?: boolean | null;
 
     /**
+     * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
+     */
+    "releaseChannel"?: string;
+
+    /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
      */
     "tasks"?: TeamMeta[];
@@ -255,8 +260,8 @@ export class AppConfig {
         const $$createField37_0 = $$createType32;
         const $$createField38_0 = $$createType34;
         const $$createField39_0 = $$createType36;
-        const $$createField41_0 = $$createType24;
-        const $$createField42_0 = $$createType26;
+        const $$createField42_0 = $$createType24;
+        const $$createField43_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField0_0($$parsedSource["projects"]);
@@ -319,10 +324,10 @@ export class AppConfig {
             $$parsedSource["agentInstructions"] = $$createField39_0($$parsedSource["agentInstructions"]);
         }
         if ("tasks" in $$parsedSource) {
-            $$parsedSource["tasks"] = $$createField41_0($$parsedSource["tasks"]);
+            $$parsedSource["tasks"] = $$createField42_0($$parsedSource["tasks"]);
         }
         if ("taskMembers" in $$parsedSource) {
-            $$parsedSource["taskMembers"] = $$createField42_0($$parsedSource["taskMembers"]);
+            $$parsedSource["taskMembers"] = $$createField43_0($$parsedSource["taskMembers"]);
         }
         return new AppConfig($$parsedSource as Partial<AppConfig>);
     }

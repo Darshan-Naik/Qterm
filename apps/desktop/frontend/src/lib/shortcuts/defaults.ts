@@ -281,6 +281,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Agents",
     whenSettings: "block",
   },
+  {
+    id: "undockPanel",
+    label: "Open panel in window",
+    description: "Undock the current review, diff, browser, or focused session",
+    group: "View",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -356,6 +363,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   toggleBotBubbles: [mod("b", { alt: true })],
   toggleDictation: [mod("d", { alt: true })],
   toggleSideChat: [mod("s", { alt: true })],
+  undockPanel: [modShift("o")],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

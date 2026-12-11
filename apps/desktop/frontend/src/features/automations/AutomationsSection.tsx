@@ -3,7 +3,6 @@ import { CalendarClock, Pause, Play, Plus } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   DeleteAutomation,
-  ListAutomations,
   RunAutomationNow,
   SetAutomationEnabled,
 } from "../../../wailsjs/go/main/App";
@@ -11,6 +10,7 @@ import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { invalidateAutomations, useAutomations } from "@/queries";
 import { useUI } from "@/store/ui";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
@@ -21,7 +21,8 @@ import { formatNextRun, scheduleLabel } from "./format";
 import type { Automation } from "./types";
 
 export function AutomationsSection() {
-  const [items, setItems] = useState<Automation[]>([]);
+  const { data } = useAutomations();
+  const items = useMemo(() => ((data as Automation[]) || []).slice(), [data]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -34,7 +35,7 @@ export function AutomationsSection() {
   }, [activeScope, projects]);
 
   const refresh = useCallback(() => {
-    void ListAutomations().then((list) => setItems(((list as Automation[]) || []).slice()));
+    invalidateAutomations();
   }, []);
 
   const onCreate = useCallback(() => {
@@ -47,7 +48,6 @@ export function AutomationsSection() {
   }, [projectId]);
 
   useEffect(() => {
-    refresh();
     const off = EventsOn("automations:changed", () => refresh());
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     const onNew = () => onCreate();

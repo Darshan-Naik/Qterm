@@ -4,6 +4,9 @@ import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
+  ListAutomations,
+  ListBots,
+  ListBotJobs,
   GetGitStatus,
   GetGitSnapshot,
   ListGitBranches,
@@ -130,4 +133,63 @@ export function useInstalledIDEs() {
     staleTime: 60_000,
     persist: false,
   });
+}
+
+let botsFocusBound = false;
+
+function ensureBotsFocusRefresh() {
+  if (botsFocusBound) return;
+  botsFocusBound = true;
+  window.addEventListener("focus", () => {
+    invalidateQuery(["bots"]);
+    invalidateQuery(["bot-jobs"]);
+    invalidateQuery(["automations"]);
+  });
+}
+
+/** Standing bots list with focus refresh (fast-and-fresh). */
+export function useBots() {
+  useEffect(() => {
+    ensureBotsFocusRefresh();
+  }, []);
+  return useQuery(["bots"], {
+    fetcher: () => ListBots(),
+    staleTime: 2_000,
+    persist: false,
+    refetchOnSubscribe: "always",
+  });
+}
+
+export function useBotJobs() {
+  useEffect(() => {
+    ensureBotsFocusRefresh();
+  }, []);
+  return useQuery(["bot-jobs"], {
+    fetcher: () => ListBotJobs(),
+    staleTime: 1_000,
+    persist: false,
+    refetchOnSubscribe: "always",
+  });
+}
+
+export function invalidateBots() {
+  invalidateQuery(["bots"]);
+  invalidateQuery(["bot-jobs"]);
+}
+
+/** Automations with focus + subscribe refresh. */
+export function useAutomations() {
+  useEffect(() => {
+    ensureBotsFocusRefresh();
+  }, []);
+  return useQuery(["automations"], {
+    fetcher: () => ListAutomations(),
+    staleTime: 3_000,
+    persist: false,
+    refetchOnSubscribe: "always",
+  });
+}
+
+export function invalidateAutomations() {
+  invalidateQuery(["automations"]);
 }

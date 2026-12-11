@@ -1,7 +1,8 @@
-import { X } from "lucide-react";
+import { PanelLeftClose, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useUI } from "@/store/ui";
 import { closeEditorOverlay } from "@/features/files/open";
+import { undockEditorOverlay } from "@/features/panels";
 import { DiffView } from "./DiffView";
 
 export function DiffViewerOverlay({
@@ -11,6 +12,7 @@ export function DiffViewerOverlay({
   commit,
   oldPath,
   base,
+  undocked = false,
 }: {
   projectId: string;
   path: string;
@@ -18,6 +20,7 @@ export function DiffViewerOverlay({
   commit?: string;
   oldPath?: string;
   base?: string;
+  undocked?: boolean;
 }) {
   const projectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
   const name = path.split("/").pop() || path;
@@ -34,16 +37,30 @@ export function DiffViewerOverlay({
             {path}
           </p>
         </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          title="Close"
-          onClick={() => closeEditorOverlay()}
-        >
-          <X className="size-3.5" />
-        </Button>
+        {!undocked ? (
+          <>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              title="Open in window"
+              onClick={() => void undockEditorOverlay()}
+            >
+              <PanelLeftClose className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              title="Close"
+              onClick={() => closeEditorOverlay()}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </>
+        ) : null}
       </div>
       <div className="min-h-0 flex-1">
         {projectPath ? (

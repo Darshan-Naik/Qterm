@@ -187,6 +187,26 @@ func (a *App) DeleteArchivedSession(id string) error {
 	return nil
 }
 
+// EmptyArchivedSessions permanently removes every archived session.
+// Returns how many were deleted.
+func (a *App) EmptyArchivedSessions() (int, error) {
+	ids := make([]string, 0)
+	for _, s := range a.ListArchivedSessions() {
+		ids = append(ids, s.ID)
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	for _, id := range ids {
+		a.removeSessionMeta(id)
+	}
+	if a.app != nil {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
+	}
+	return len(ids), nil
+}
+
 func (a *App) sessionDTOFromID(id string) SessionDTO {
 	if a.pty != nil {
 		if s, ok := a.pty.Get(id); ok {

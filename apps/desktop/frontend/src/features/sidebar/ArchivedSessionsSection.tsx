@@ -3,7 +3,11 @@ import { Archive, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { deleteArchivedSession, unarchiveSession } from "@/lib/sessionArchive";
+import {
+  deleteArchivedSession,
+  emptyArchivedSessions,
+  unarchiveSession,
+} from "@/lib/sessionArchive";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
@@ -43,6 +47,22 @@ export function ArchivedSessionsSection() {
             <span className="min-w-0 flex-1 truncate px-1">Archived</span>
             <span className="tabular-nums opacity-70">{rows.length}</span>
           </button>
+          {rows.length > 0 ? (
+            <WithTooltip label="Empty archive">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-7 shrink-0 text-muted-foreground"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void emptyArchivedSessions();
+                }}
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </WithTooltip>
+          ) : null}
         </div>
         <CollapsibleContent>
           <div className="mt-0.5 space-y-0.5 pb-1">

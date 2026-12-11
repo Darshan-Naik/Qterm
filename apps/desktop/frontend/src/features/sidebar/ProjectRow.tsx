@@ -38,6 +38,7 @@ import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
 import { openFilesPanel } from "@/features/files";
 import { openBrowserPanel } from "@/features/browser";
+import { ProjectAutomations } from "@/features/automations/ProjectAutomations";
 import { createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
 import { removeProjectById, renameProjectById } from "@/lib/menuActions";
@@ -453,6 +454,7 @@ export function ProjectRow({
           </CollapsibleContent>
         </Collapsible>
       )}
+      {!collapsed ? <ProjectAutomations projectId={id} /> : null}
       {git?.isRepo ? (
         <GitWorktreePicker
           open={worktreeOpen}

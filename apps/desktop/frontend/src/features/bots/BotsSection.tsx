@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   CancelBotJob,
   ClearBotJob,
   DeleteBot,
-  ListBotJobs,
-  ListBots,
   StopAllBotJobs,
   TakeOverBotJob,
 } from "../../../wailsjs/go/main/App";
@@ -15,11 +13,13 @@ import { OpenBotOverlayChat, SetBotShowBubble } from "@/features/bot-overlay";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { invalidateBots, useBotJobs, useBots } from "@/queries";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
+import { BotFace } from "./BotFace";
 
 type BotRow = {
   id: string;
@@ -30,6 +30,7 @@ type BotRow = {
   sessionId: string;
   color?: string;
   showBubble?: boolean | null;
+  expression?: { mood?: string; until?: number } | null;
 };
 
 type JobRow = {
@@ -55,21 +56,19 @@ function jobLabel(status: string): string {
 
 /** Compact bots list with editor and job take-over / cancel. */
 export function BotsSection() {
-  const [bots, setBots] = useState<BotRow[]>([]);
-  const [jobs, setJobs] = useState<JobRow[]>([]);
+  const { data: botsData } = useBots();
+  const { data: jobsData } = useBotJobs();
+  const bots = useMemo(() => ((botsData as BotRow[]) || []).slice(), [botsData]);
+  const jobs = useMemo(() => ((jobsData as JobRow[]) || []).slice(), [jobsData]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [editor, setEditor] = useState<BotEditorTarget | null>(null);
 
-  const refresh = useCallback(() => {
-    void ListBots().then((list) => setBots((list as BotRow[]) || []));
-    void ListBotJobs().then((list) => setJobs((list as JobRow[]) || []));
-  }, []);
+  const refresh = () => invalidateBots();
 
   useEffect(() => {
-    refresh();
     const off = EventsOn("bots:changed", () => refresh());
     return () => off?.();
-  }, [refresh]);
+  }, []);
 
   const jobsByBot = useMemo(() => {
     const map = new Map<string, JobRow[]>();
@@ -131,10 +130,11 @@ export function BotsSection() {
                     className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
                     onClick={() => setOpenId(expanded ? null : bot.id)}
                   >
-                    <span
-                      className="size-2.5 shrink-0 rounded-[3px]"
-                      style={{ background: bot.color || "#5B8DEF" }}
-                      aria-hidden
+                    <BotFace
+                      mood={bot.expression?.mood}
+                      until={bot.expression?.until}
+                      liveCount={live.length}
+                      color={bot.color}
                     />
                     <span className="min-w-0 truncate">{bot.name}</span>
                     {live.length > 0 ? (

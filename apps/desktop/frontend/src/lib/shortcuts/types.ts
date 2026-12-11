@@ -42,7 +42,8 @@ export type ShortcutId =
   | "openUsage"
   | "toggleBotBubbles"
   | "toggleDictation"
-  | "toggleSideChat";
+  | "toggleSideChat"
+  | "undockPanel";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

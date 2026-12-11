@@ -60,7 +60,7 @@ export function BotOverlayChat() {
   }, [botID]);
 
   const sessionId = snap?.sessionId || "";
-  const state = useChatSession(sessionId);
+  const { state } = useChatSession(sessionId);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });

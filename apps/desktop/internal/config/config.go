@@ -333,6 +333,8 @@ type AppConfig struct {
 	AgentInstructions *AgentInstructions `json:"agentInstructions,omitempty"`
 	// ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
 	ComputerUse *bool `json:"computerUse,omitempty"`
+	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
+	ReleaseChannel string `json:"releaseChannel,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`

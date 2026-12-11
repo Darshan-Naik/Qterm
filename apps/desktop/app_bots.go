@@ -228,3 +228,44 @@ func (a *App) BotJobForSession(sessionID string) *config.BotJobMeta {
 	}
 	return nil
 }
+
+// SetBotExpression puts a temporary mood on a bot's face.
+// durationMs <= 0 clears the expression. Unknown moods are rejected.
+func (a *App) SetBotExpression(botID, mood string, durationMs int64) (config.BotMeta, error) {
+	botID = strings.TrimSpace(botID)
+	mood = strings.ToLower(strings.TrimSpace(mood))
+	if botID == "" {
+		return config.BotMeta{}, fmt.Errorf("bot not found")
+	}
+	if durationMs > 0 && !bots.ValidMood(mood) {
+		return config.BotMeta{}, fmt.Errorf("unknown mood")
+	}
+	var updated config.BotMeta
+	found := false
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Bots {
+			if cfg.Bots[i].ID != botID {
+				continue
+			}
+			found = true
+			b := &cfg.Bots[i]
+			if durationMs <= 0 || mood == "" {
+				b.Expression = nil
+			} else {
+				b.Expression = &config.BotExpression{
+					Mood:  mood,
+					Until: time.Now().UnixMilli() + durationMs,
+				}
+			}
+			updated = *b
+			return
+		}
+	})
+	if !found {
+		return config.BotMeta{}, fmt.Errorf("bot not found")
+	}
+	if a.app != nil {
+		a.emit("bots:changed")
+	}
+	return updated, nil
+}

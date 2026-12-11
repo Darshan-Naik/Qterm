@@ -3,10 +3,13 @@ package main
 import (
 	"embed"
 	"os"
+	"strings"
+
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
 	"qterm/internal/qtcli"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -18,6 +21,7 @@ var assets embed.FS
 var appIcon []byte
 
 func main() {
+	var pendingDeepLink string
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "mcp":
@@ -27,6 +31,10 @@ func main() {
 			"notify", "list", "list-terminals", "focus", "split",
 			"jump-unread", "unread", "create", "write":
 			os.Exit(qtcli.Run(os.Args[1:]))
+		default:
+			if strings.HasPrefix(os.Args[1], "qterm://") {
+				pendingDeepLink = os.Args[1]
+			}
 		}
 	}
 
@@ -70,6 +78,11 @@ func main() {
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
 		host.onMainReady()
+		if pendingDeepLink != "" {
+			link := pendingDeepLink
+			pendingDeepLink = ""
+			go func() { _ = host.HandleDeepLink(link) }()
+		}
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		if e == nil {
