@@ -55,7 +55,6 @@ export function GitPanel({
   path,
   rootPath,
   projectName,
-  projectId,
   open,
   scope = "root",
 }: {
@@ -63,7 +62,6 @@ export function GitPanel({
   path: string;
   rootPath?: string;
   projectName: string;
-  projectId?: string;
   open: boolean;
   scope?: GitToolkitScope;
 }) {
