@@ -22,6 +22,68 @@ export namespace appmode {
 }
 
 export namespace config {
+
+	export class BotMeta {
+	    id: string;
+	    name: string;
+	    purpose: string;
+	    soul: string;
+	    adapterId: string;
+	    icon?: string;
+	    color: string;
+	    sessionId: string;
+	    showBubble?: boolean;
+	    createdAt?: any;
+
+	    static createFrom(source: any = {}) {
+	        return new BotMeta(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.purpose = source["purpose"];
+	        this.soul = source["soul"];
+	        this.adapterId = source["adapterId"];
+	        this.icon = source["icon"];
+	        this.color = source["color"];
+	        this.sessionId = source["sessionId"];
+	        this.showBubble = source["showBubble"];
+	        this.createdAt = source["createdAt"];
+	    }
+	}
+
+	export class BotJobMeta {
+	    id: string;
+	    botId: string;
+	    title: string;
+	    brief: string;
+	    projectId: string;
+	    sessionId?: string;
+	    status: string;
+	    question?: string;
+	    result?: string;
+	    createdAt?: any;
+
+	    static createFrom(source: any = {}) {
+	        return new BotJobMeta(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.botId = source["botId"];
+	        this.title = source["title"];
+	        this.brief = source["brief"];
+	        this.projectId = source["projectId"];
+	        this.sessionId = source["sessionId"];
+	        this.status = source["status"];
+	        this.question = source["question"];
+	        this.result = source["result"];
+	        this.createdAt = source["createdAt"];
+	    }
+	}
 	
 	export class SplitNode {
 	    type: string;
@@ -1008,6 +1070,12 @@ export namespace main {
 	    // Go type: time
 	    createdAt: any;
 	    agentCli?: string;
+	    kind?: string;
+	    view?: string;
+	    adapterId?: string;
+	    parentSessionId?: string;
+	    createdBy?: string;
+	    botId?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SessionDTO(source);
@@ -1022,6 +1090,12 @@ export namespace main {
 	        this.pinned = source["pinned"];
 	        this.createdAt = this.convertValues(source["createdAt"], null);
 	        this.agentCli = source["agentCli"];
+	        this.kind = source["kind"];
+	        this.view = source["view"];
+	        this.adapterId = source["adapterId"];
+	        this.parentSessionId = source["parentSessionId"];
+	        this.createdBy = source["createdBy"];
+	        this.botId = source["botId"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1043,5 +1117,80 @@ export namespace main {
 		}
 	}
 
+}
+
+export namespace bots {
+	export class Input {
+	    name: string;
+	    purpose: string;
+	    soul: string;
+	    adapterId?: string;
+	    icon?: string;
+	    color?: string;
+	    showBubble?: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new Input(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.purpose = source["purpose"];
+	        this.soul = source["soul"];
+	        this.adapterId = source["adapterId"];
+	        this.icon = source["icon"];
+	        this.color = source["color"];
+	        this.showBubble = source["showBubble"];
+	    }
+	}
+}
+
+export namespace chat {
+	export class State {
+	    sessionId: string;
+	    items: any[];
+	    working: boolean;
+	    permissionMode?: string;
+	    model?: string;
+	    suggestion?: string;
+	    error?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new State(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.sessionId = source["sessionId"];
+	        this.items = source["items"] || [];
+	        this.working = source["working"];
+	        this.permissionMode = source["permissionMode"];
+	        this.model = source["model"];
+	        this.suggestion = source["suggestion"];
+	        this.error = source["error"];
+	    }
+	}
+}
+
+export namespace managed {
+	export class Manager {
+	    kind: string;
+	    ownerSessionId?: string;
+	    ownerName: string;
+	    readOnly: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new Manager(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.ownerSessionId = source["ownerSessionId"];
+	        this.ownerName = source["ownerName"];
+	        this.readOnly = source["readOnly"];
+	    }
+	}
 }
 

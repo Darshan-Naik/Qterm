@@ -52,6 +52,8 @@ export type SplitNode =
 
 export type SplitLeaf = Extract<SplitNode, { type: "leaf" }>;
 
+export type SessionView = "cli" | "chat";
+
 export type SessionInfo = {
   id: string;
   name: string;
@@ -60,6 +62,15 @@ export type SessionInfo = {
   pinned?: boolean;
   /** ISO start time — sidebar sorts oldest → newest. */
   createdAt?: string;
+  /** agent | terminal; empty means terminal. */
+  kind?: string;
+  /** cli | chat; empty means cli. */
+  view?: SessionView;
+  adapterId?: string;
+  parentSessionId?: string;
+  createdBy?: string;
+  botId?: string;
+  agentCli?: string;
 };
 
 export type ProjectInfo = {

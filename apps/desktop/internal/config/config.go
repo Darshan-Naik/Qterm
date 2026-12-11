@@ -107,6 +107,75 @@ type SessionMeta struct {
 	// running in this terminal so relaunch can resume instead of replaying TUI.
 	AgentCLI       string `json:"agentCli,omitempty"`
 	AgentSessionID string `json:"agentSessionId,omitempty"`
+	// Kind is "agent" or "terminal" (empty = terminal).
+	Kind string `json:"kind,omitempty"`
+	// View is "cli" or "chat" (empty = cli). Only meaningful for agent sessions.
+	View string `json:"view,omitempty"`
+	// AdapterID is the agentcli id this session was created under.
+	AdapterID string `json:"adapterId,omitempty"`
+	// ParentSessionID is set when another session's agent spawned this one.
+	ParentSessionID string `json:"parentSessionId,omitempty"`
+	// CreatedBy is "agent" when spawned via the control plane; empty = user.
+	CreatedBy string `json:"createdBy,omitempty"`
+	// BotID marks a bot's own conversation session.
+	BotID string `json:"botId,omitempty"`
+	// ExtraArgs are optional CLI flags kept verbatim for relaunch.
+	ExtraArgs string `json:"extraArgs,omitempty"`
+}
+
+// BotMeta is a standing agent with a role (see internal/bots).
+type BotMeta struct {
+	ID                 string         `json:"id"`
+	Name               string         `json:"name"`
+	Purpose            string         `json:"purpose"`
+	Soul               string         `json:"soul"`
+	AdapterID          string         `json:"adapterId"`
+	Icon               string         `json:"icon,omitempty"`
+	Color              string         `json:"color"`
+	SessionID          string         `json:"sessionId"`
+	ShowBubble         *bool          `json:"showBubble,omitempty"`
+	WorktreeIDs        []string       `json:"worktreeIds,omitempty"`
+	FollowedSessionIDs []string       `json:"followedSessionIds,omitempty"`
+	LastPromptAt       int64          `json:"lastPromptAt,omitempty"`
+	Expression         *BotExpression `json:"expression,omitempty"`
+	CreatedAt          time.Time      `json:"createdAt"`
+}
+
+// BotExpression is a temporary face a bot puts on.
+type BotExpression struct {
+	Mood  string `json:"mood"`
+	Until int64  `json:"until"`
+}
+
+// BotJobMeta is one unit of work a bot dispatched to a worker session.
+type BotJobMeta struct {
+	ID        string    `json:"id"`
+	BotID     string    `json:"botId"`
+	Title     string    `json:"title"`
+	Brief     string    `json:"brief"`
+	ProjectID string    `json:"projectId"`
+	SessionID string    `json:"sessionId,omitempty"`
+	Status    string    `json:"status"`
+	Question  string    `json:"question,omitempty"`
+	Result    string    `json:"result,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+	StartedAt int64     `json:"startedAt,omitempty"`
+	EndedAt   int64     `json:"endedAt,omitempty"`
+}
+
+// TaskMeta / TaskMemberMeta are stubs for the tasks PR; managed resolves them when present.
+type TaskMeta struct {
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	LeadSessionID string `json:"leadSessionId,omitempty"`
+	Status        string `json:"status,omitempty"`
+}
+
+type TaskMemberMeta struct {
+	TaskID    string `json:"taskId"`
+	SessionID string `json:"sessionId"`
+	Role      string `json:"role"`
+	State     string `json:"state,omitempty"`
 }
 
 type ProjectMeta struct {
@@ -178,6 +247,14 @@ type AppConfig struct {
 	NotifyCommandMinSec int `json:"notifyCommandMinSec,omitempty"`
 	// GlobalHotkey shows or hides the window from any app. Nil means Control+`.
 	GlobalHotkey *KeyChord `json:"globalHotkey,omitempty"`
+	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
+	DefaultSessionView string `json:"defaultSessionView,omitempty"`
+	// Bots are standing agents; BotJobs are workers they dispatched.
+	Bots    []BotMeta    `json:"bots,omitempty"`
+	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
+	// Tasks / TaskMembers are reserved for the tasks feature; managed reads them when set.
+	Tasks       []TaskMeta       `json:"tasks,omitempty"`
+	TaskMembers []TaskMemberMeta `json:"taskMembers,omitempty"`
 }
 
 // UIPrefs is the subset of config written by the frontend chrome (sidebar/zoom/collapse).

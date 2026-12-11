@@ -1,0 +1,64 @@
+// Package sessionlaunch creates agent sessions and delivers first prompts.
+package sessionlaunch
+
+import "strings"
+
+// ViewCLI / ViewChat are how a session is shown.
+const (
+	ViewCLI  = "cli"
+	ViewChat = "chat"
+)
+
+// KindAgent / KindTerminal classify a session.
+const (
+	KindAgent    = "agent"
+	KindTerminal = "terminal"
+)
+
+// Spec describes a new agent session to create.
+type Spec struct {
+	ProjectID    string
+	Name         string
+	Cwd          string
+	AdapterID    string
+	View         string // cli | chat; empty = cli
+	ParentID     string
+	CreatedBy    string // "agent" when spawned by control tools
+	AutomationID string
+	BotID        string
+	ExtraArgs    string
+}
+
+// NormalizeView returns cli or chat.
+func NormalizeView(view string) string {
+	if strings.EqualFold(strings.TrimSpace(view), ViewChat) {
+		return ViewChat
+	}
+	return ViewCLI
+}
+
+// DefaultName builds "adapter N" style names.
+func DefaultName(adapterID string, sameAdapterCount int) string {
+	id := strings.TrimSpace(adapterID)
+	if id == "" {
+		id = "agent"
+	}
+	if sameAdapterCount < 0 {
+		sameAdapterCount = 0
+	}
+	return id + " " + itoa(sameAdapterCount+1)
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [12]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
+}
