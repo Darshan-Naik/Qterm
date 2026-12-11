@@ -3,5 +3,8 @@
 
 export {
     Item,
+    ModelOption,
+    PermissionModeOption,
+    PlanStep,
     State
 } from "./models.js";

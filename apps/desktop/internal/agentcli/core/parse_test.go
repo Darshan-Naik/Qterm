@@ -63,6 +63,50 @@ func TestParseHookToolActivities(t *testing.T) {
 	}
 }
 
+func TestParseHookEnrichesToolPayload(t *testing.T) {
+	out := ParseHook(ParseInput{
+		Source:    "claude",
+		Event:     "PreToolUse",
+		SessionID: "s1",
+		Raw: map[string]any{
+			"tool_name": "Bash",
+			"tool_input": map[string]any{
+				"command": "go test ./...",
+			},
+		},
+	})
+	if len(out) != 1 {
+		t.Fatalf("got %#v", out)
+	}
+	if out[0].Payload["tool"] != "Bash" {
+		t.Fatalf("tool: %#v", out[0].Payload)
+	}
+	if out[0].Payload["summary"] != "go test ./..." {
+		t.Fatalf("summary: %#v", out[0].Payload)
+	}
+	if out[0].Payload["phase"] != "pre" {
+		t.Fatalf("phase: %#v", out[0].Payload)
+	}
+
+	plan := ParseHook(ParseInput{
+		Source:    "claude",
+		Event:     "PreToolUse",
+		SessionID: "s1",
+		Raw: map[string]any{
+			"tool_name": "TodoWrite",
+			"tool_input": map[string]any{
+				"todos": []any{
+					map[string]any{"id": "a", "content": "Draft cards", "status": "pending"},
+				},
+			},
+		},
+	})
+	steps, _ := plan[0].Payload["planSteps"].([]map[string]any)
+	if len(steps) != 1 || steps[0]["content"] != "Draft cards" {
+		t.Fatalf("planSteps: %#v", plan[0].Payload)
+	}
+}
+
 func TestParseHookPostToolUseRequestUserInputStaysThinking(t *testing.T) {
 	out := ParseHook(ParseInput{
 		Source:    "codex",
