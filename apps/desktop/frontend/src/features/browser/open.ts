@@ -7,7 +7,6 @@ export function openBrowserPanel(projectId: string) {
     gitPanel: null,
     editorOverlay: null,
     sidebarView: "browser",
-    sidebarOpen: true,
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,

@@ -7,7 +7,6 @@ export function openFilesPanel(projectId: string) {
     browserPanel: null,
     gitPanel: null,
     sidebarView: "files",
-    sidebarOpen: true,
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,

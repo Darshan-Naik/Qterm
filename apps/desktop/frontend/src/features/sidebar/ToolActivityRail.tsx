@@ -1,13 +1,13 @@
 import { useMemo, type ReactNode } from "react";
-import { Files, FolderTree, GitBranch, Globe, LayoutList } from "lucide-react";
+import { Files, FolderTree, GitBranch, Globe } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
 import { useGitStatus } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
-import { openFilesPanel } from "@/features/files";
-import { openBrowserPanel } from "@/features/browser";
-import { openGitToolkitAt, projectById } from "@/features/git";
+import { closeFilesPanel, openFilesPanel } from "@/features/files";
+import { closeBrowserPanel, openBrowserPanel } from "@/features/browser";
+import { closeGitToolkit, openGitToolkitAt, projectById } from "@/features/git";
 import { useAppExtensions } from "@/features/extensions";
 import type { ExtensionInfo, ExtensionSidebarView } from "@/features/extensions";
 
@@ -27,8 +27,17 @@ function resolveProjectId(): string | null {
   return s.projects[0]?.id ?? null;
 }
 
-/** Narrow icon rail: sessions, files, git, and extension sidebar slots. */
-export function SidebarActivityRail() {
+function closeToolPanel() {
+  uiStore.set({
+    sidebarView: "sessions",
+    gitPanel: null,
+    filesPanel: null,
+    browserPanel: null,
+  });
+}
+
+/** Far-right icon strip: toggles files / git / browser / extension panels (not a second left tree). */
+export function ToolActivityRail() {
   const view = useUI((s) => s.sidebarView);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -61,35 +70,57 @@ export function SidebarActivityRail() {
     return out;
   }, [extensions, isGit]);
 
-  const goSessions = () => {
-    uiStore.set({ sidebarView: "sessions", gitPanel: null, browserPanel: null });
-  };
-
   const goFiles = () => {
+    if (view === "files") {
+      closeFilesPanel();
+      return;
+    }
     const id = resolveProjectId();
     if (!id) {
-      uiStore.set({ sidebarView: "files", filesPanel: null, browserPanel: null });
+      uiStore.set({
+        sidebarView: "files",
+        filesPanel: null,
+        browserPanel: null,
+        gitPanel: null,
+      });
       return;
     }
     openFilesPanel(id);
   };
 
   const goBrowser = () => {
+    if (view === "browser") {
+      closeBrowserPanel();
+      return;
+    }
     const id = resolveProjectId();
     if (!id) {
-      uiStore.set({ sidebarView: "browser", browserPanel: null, filesPanel: null });
+      uiStore.set({
+        sidebarView: "browser",
+        browserPanel: null,
+        filesPanel: null,
+        gitPanel: null,
+      });
       return;
     }
     openBrowserPanel(id);
   };
 
   const goGit = () => {
+    if (view === "git") {
+      closeGitToolkit();
+      return;
+    }
     const id = resolveProjectId();
     if (!id) return;
     void openGitToolkitAt({ projectId: id, paneId: `project:${id}`, view: "main" }, focusedSessionId);
   };
 
   const goExt = (key: string) => {
+    if (view === key) {
+      closeToolPanel();
+      return;
+    }
     uiStore.set({
       sidebarView: key,
       gitPanel: null,
@@ -106,10 +137,11 @@ export function SidebarActivityRail() {
     icon: ReactNode,
     disabled?: boolean
   ) => (
-    <WithTooltip key={id} label={label} side="right">
+    <WithTooltip key={id} label={label} side="left">
       <button
         type="button"
         disabled={disabled}
+        aria-pressed={active}
         className={cn(
           "flex size-8 items-center justify-center rounded-md transition-colors",
           active
@@ -125,8 +157,10 @@ export function SidebarActivityRail() {
   );
 
   return (
-    <nav className="flex w-10 shrink-0 flex-col items-center gap-1 border-r border-sidebar-border/60 bg-sidebar py-2">
-      {btn("sessions", "Sessions", view === "sessions", goSessions, <LayoutList className="size-4" />)}
+    <nav
+      className="flex w-10 shrink-0 flex-col items-center gap-1 border-l border-sidebar-border/60 bg-sidebar py-2"
+      aria-label="Tool panels"
+    >
       {btn("files", "Files", view === "files", goFiles, <Files className="size-4" />, !projectId)}
       {btn("browser", "Browser", view === "browser", goBrowser, <Globe className="size-4" />, !projectId)}
       {btn(

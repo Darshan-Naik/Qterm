@@ -20,7 +20,7 @@ export const FONT_SIZE_MIN = 10;
 export const FONT_SIZE_MAX = 24;
 export const FONT_SIZE_DEFAULT = 12;
 
-/** Empty = first installed editor from the Open in IDE catalog. */
+/** Empty = first installed external editor from the catalog. */
 export const DEFAULT_IDE = "";
 
 export const UI_ZOOM_MIN = 80;
