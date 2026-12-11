@@ -92,6 +92,7 @@ func (a *App) startHarness() {
 		return ok
 	})
 	a.handoffs = control.NewHandoffStore(a.store.DataDir())
+	a.follows = control.NewFollowRegistry()
 	a.chat = chat.NewManager(
 		func(ev chat.Event) {
 			if a.app == nil || a.shuttingDown {

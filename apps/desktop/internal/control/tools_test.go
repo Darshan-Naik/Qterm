@@ -23,6 +23,25 @@ func (stubHost) AutomationsCreate(string, map[string]any) (any, error)      { re
 func (stubHost) AutomationsUpdate(string, map[string]any) (any, error)      { return nil, nil }
 func (stubHost) AutomationsDelete(string, map[string]any) (any, error)      { return nil, nil }
 func (stubHost) AutomationsRunNow(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) GetSessionStatus(string, map[string]any) (any, error)       { return map[string]any{"ok": true}, nil }
+func (stubHost) FollowSession(string, map[string]any) (any, error)          { return map[string]any{"ok": true}, nil }
+func (stubHost) UnfollowSession(string, map[string]any) (any, error)        { return map[string]any{"ok": true}, nil }
+func (stubHost) ListFollowed(string, map[string]any) (any, error)           { return []any{}, nil }
+func (stubHost) WaitSession(string, map[string]any) (any, error)            { return map[string]any{"ok": true}, nil }
+func (stubHost) ReadSessionOutput(string, map[string]any) (any, error)      { return map[string]any{"text": ""}, nil }
+func (stubHost) ListWorktrees(string, map[string]any) (any, error)          { return map[string]any{}, nil }
+func (stubHost) SuggestWorktree(string, map[string]any) (any, error)        { return map[string]any{}, nil }
+func (stubHost) CreateWorktree(string, map[string]any) (any, error)         { return map[string]any{"ok": true}, nil }
+func (stubHost) RemoveWorktree(string, map[string]any) (any, error)         { return map[string]any{"ok": true}, nil }
+func (stubHost) ListBots(string, map[string]any) (any, error)               { return []any{}, nil }
+func (stubHost) ListBotJobs(string, map[string]any) (any, error)            { return []any{}, nil }
+func (stubHost) AttachBotJob(string, map[string]any) (any, error)           { return map[string]any{}, nil }
+func (stubHost) UpdateBotJob(string, map[string]any) (any, error)           { return map[string]any{}, nil }
+func (stubHost) BotFollowSession(string, map[string]any) (any, error)       { return map[string]any{"ok": true}, nil }
+func (stubHost) ListTeams(string, map[string]any) (any, error)              { return []any{}, nil }
+func (stubHost) GetTeam(string, map[string]any) (any, error)                { return map[string]any{}, nil }
+func (stubHost) SetTeamMemberState(string, map[string]any) (any, error)     { return map[string]any{"ok": true}, nil }
+func (stubHost) SendTeamPrompt(string, map[string]any) (any, error)         { return map[string]any{"ok": true}, nil }
 
 func TestRunTool_RequiresCaller(t *testing.T) {
 	_, err := RunTool(stubHost{}, "list_projects", "", nil)
@@ -45,15 +64,58 @@ func TestRunTool_ListAndReadHandoff(t *testing.T) {
 	}
 }
 
-func TestToolsForCaller_IncludesSpawn(t *testing.T) {
+func TestToolsForCaller_IncludesExpand(t *testing.T) {
 	tools := ToolsForCaller("x")
-	found := false
+	need := []string{
+		"spawn_session",
+		"follow_session",
+		"list_followed",
+		"wait_session",
+		"list_worktrees",
+		"create_worktree",
+		"list_bots",
+		"attach_bot_job",
+		"bot_follow_session",
+		"list_teams",
+		"send_team_prompt",
+	}
+	have := map[string]bool{}
 	for _, tool := range tools {
-		if tool.Name == "spawn_session" {
-			found = true
+		have[tool.Name] = true
+	}
+	for _, name := range need {
+		if !have[name] {
+			t.Fatalf("%s missing", name)
 		}
 	}
-	if !found {
-		t.Fatal("spawn_session missing")
+}
+
+func TestRunTool_FollowDispatch(t *testing.T) {
+	if _, err := RunTool(stubHost{}, "follow_session", "caller", map[string]any{"sessionId": "s1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RunTool(stubHost{}, "list_worktrees", "caller", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RunTool(stubHost{}, "list_bots", "caller", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RunTool(stubHost{}, "list_teams", "caller", nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFollowRegistry(t *testing.T) {
+	r := NewFollowRegistry()
+	r.Follow("a", "s2")
+	r.Follow("a", "s1")
+	r.Follow("a", "s1")
+	list := r.List("a")
+	if len(list) != 2 || list[0] != "s1" || list[1] != "s2" {
+		t.Fatalf("list %#v", list)
+	}
+	r.Unfollow("a", "s1")
+	if r.Following("a", "s1") || !r.Following("a", "s2") {
+		t.Fatal("unfollow failed")
 	}
 }

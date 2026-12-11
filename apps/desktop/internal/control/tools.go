@@ -219,6 +219,219 @@ func ToolsForCaller(callerSessionID string) []Tool {
 				},
 			},
 		},
+		{
+			Name:        "get_session_status",
+			Description: "Live status for one session (alive, working, awaiting input, current tool).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "follow_session",
+			Description: "Start watching a session so list_followed and wait_session can track it. Bot callers also persist the follow.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "unfollow_session",
+			Description: "Stop watching a session.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "list_followed",
+			Description: "List sessions this caller is following, with live status.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "wait_session",
+			Description: "Block until a session status changes. until may be idle, awaiting, working, dead, or omit for any change.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"sessionId":  map[string]any{"type": "string"},
+					"until":      map[string]any{"type": "string"},
+					"timeoutMs":  map[string]any{"type": "number"},
+				},
+			},
+		},
+		{
+			Name:        "read_session_output",
+			Description: "Read a plain-text tail of a session's terminal output (for following workers).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string"},
+					"maxChars":  map[string]any{"type": "number"},
+				},
+			},
+		},
+		{
+			Name:        "list_worktrees",
+			Description: "List git worktrees for a project.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "suggest_worktree",
+			Description: "Suggest a free branch name and path under .worktree/ for a project.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "create_worktree",
+			Description: "Create a linked worktree. Uses the project's shared links and setup script when present.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId":  map[string]any{"type": "string"},
+					"branch":     map[string]any{"type": "string"},
+					"path":       map[string]any{"type": "string"},
+					"commitish":  map[string]any{"type": "string"},
+					"runSetup":   map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
+			Name:        "remove_worktree",
+			Description: "Remove a linked worktree by path.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"path"},
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+					"path":      map[string]any{"type": "string"},
+					"force":     map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
+			Name:        "list_bots",
+			Description: "List standing bots and which sessions they follow.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "list_bot_jobs",
+			Description: "List bot worker jobs. Pass botId to filter, or omit when the caller is a bot.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"botId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "attach_bot_job",
+			Description: "Attach a session as a bot worker job the bot can drive and follow.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"botId":     map[string]any{"type": "string"},
+					"sessionId": map[string]any{"type": "string"},
+					"title":     map[string]any{"type": "string"},
+					"brief":     map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "update_bot_job",
+			Description: "Update a bot job status, question, or result.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"jobId"},
+				"properties": map[string]any{
+					"jobId":    map[string]any{"type": "string"},
+					"status":   map[string]any{"type": "string"},
+					"question": map[string]any{"type": "string"},
+					"result":   map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_follow_session",
+			Description: "Have the caller's bot (or botId) follow a session and keep it in the bot's follow list.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId"},
+				"properties": map[string]any{
+					"botId":     map[string]any{"type": "string"},
+					"sessionId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "list_teams",
+			Description: "List teams with member seats and states.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "get_team",
+			Description: "One team with members and each member's live session status.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"teamId"},
+				"properties": map[string]any{
+					"teamId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "set_team_member_state",
+			Description: "Set a team member state (active, waiting, done, dismissed).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"teamId", "sessionId", "state"},
+				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"sessionId": map[string]any{"type": "string"},
+					"state":     map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "send_team_prompt",
+			Description: "Send a prompt to a team member session. Lead callers may address any active member.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"teamId", "sessionId", "prompt"},
+				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"sessionId": map[string]any{"type": "string"},
+					"prompt":    map[string]any{"type": "string"},
+				},
+			},
+		},
 	}
 }
 
@@ -288,6 +501,44 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 		return host.AutomationsDelete(caller, args)
 	case "automations_run_now":
 		return host.AutomationsRunNow(caller, args)
+	case "get_session_status":
+		return host.GetSessionStatus(caller, args)
+	case "follow_session":
+		return host.FollowSession(caller, args)
+	case "unfollow_session":
+		return host.UnfollowSession(caller, args)
+	case "list_followed":
+		return host.ListFollowed(caller, args)
+	case "wait_session":
+		return host.WaitSession(caller, args)
+	case "read_session_output":
+		return host.ReadSessionOutput(caller, args)
+	case "list_worktrees":
+		return host.ListWorktrees(caller, args)
+	case "suggest_worktree":
+		return host.SuggestWorktree(caller, args)
+	case "create_worktree":
+		return host.CreateWorktree(caller, args)
+	case "remove_worktree":
+		return host.RemoveWorktree(caller, args)
+	case "list_bots":
+		return host.ListBots(caller, args)
+	case "list_bot_jobs":
+		return host.ListBotJobs(caller, args)
+	case "attach_bot_job":
+		return host.AttachBotJob(caller, args)
+	case "update_bot_job":
+		return host.UpdateBotJob(caller, args)
+	case "bot_follow_session":
+		return host.BotFollowSession(caller, args)
+	case "list_teams":
+		return host.ListTeams(caller, args)
+	case "get_team":
+		return host.GetTeam(caller, args)
+	case "set_team_member_state":
+		return host.SetTeamMemberState(caller, args)
+	case "send_team_prompt":
+		return host.SendTeamPrompt(caller, args)
 	default:
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
 	}

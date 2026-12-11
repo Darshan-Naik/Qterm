@@ -50,6 +50,7 @@ type App struct {
 	control          *control.Server
 	status           *control.StatusProjection
 	handoffs         *control.HandoffStore
+	follows          *control.FollowRegistry
 	chat             *chat.Manager
 	shuttingDown     bool
 	focusedSessionID string

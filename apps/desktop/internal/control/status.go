@@ -159,6 +159,78 @@ func (p *StatusProjection) WaitForEvent(sessionID string, timeout time.Duration)
 	}
 }
 
+// WaitForChange blocks until the session status differs from baseline or timeout.
+// until may be "" (any change), "idle" (not working), "awaiting" (needs input),
+// or "working" (turn in progress).
+func (p *StatusProjection) WaitForChange(sessionID string, baseline SessionStatus, until string, timeout time.Duration) (SessionStatus, bool) {
+	if sessionID == "" {
+		return SessionStatus{}, false
+	}
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	deadline := time.Now().Add(timeout)
+	for {
+		cur := p.Snapshot(sessionID)
+		if matchUntil(cur, baseline, until) {
+			return cur, true
+		}
+		remain := time.Until(deadline)
+		if remain <= 0 {
+			return cur, false
+		}
+		wait := remain
+		if wait > 250*time.Millisecond {
+			wait = 250 * time.Millisecond
+		}
+		ch := make(chan struct{}, 1)
+		p.mu.Lock()
+		p.waiters[sessionID] = append(p.waiters[sessionID], ch)
+		p.mu.Unlock()
+
+		timer := time.NewTimer(wait)
+		select {
+		case <-ch:
+			timer.Stop()
+		case <-timer.C:
+			p.mu.Lock()
+			list := p.waiters[sessionID]
+			out := list[:0]
+			for _, w := range list {
+				if w != ch {
+					out = append(out, w)
+				}
+			}
+			if len(out) == 0 {
+				delete(p.waiters, sessionID)
+			} else {
+				p.waiters[sessionID] = out
+			}
+			p.mu.Unlock()
+		}
+	}
+}
+
+func matchUntil(cur, baseline SessionStatus, until string) bool {
+	switch until {
+	case "idle":
+		return cur.Alive && !cur.Working && !cur.AwaitingInput
+	case "awaiting", "needs_input":
+		return cur.AwaitingInput
+	case "working":
+		return cur.Working
+	case "dead":
+		return !cur.Alive
+	default:
+		return cur.Working != baseline.Working ||
+			cur.AwaitingInput != baseline.AwaitingInput ||
+			cur.Tool != baseline.Tool ||
+			cur.Compacting != baseline.Compacting ||
+			cur.Alive != baseline.Alive ||
+			cur.LastEventAt != baseline.LastEventAt
+	}
+}
+
 // Clear drops projection state for a closed session.
 func (p *StatusProjection) Clear(sessionID string) {
 	p.mu.Lock()

@@ -23,4 +23,31 @@ type Host interface {
 	AutomationsUpdate(callerSessionID string, args map[string]any) (any, error)
 	AutomationsDelete(callerSessionID string, args map[string]any) (any, error)
 	AutomationsRunNow(callerSessionID string, args map[string]any) (any, error)
+
+	// Follow / status helpers
+	GetSessionStatus(callerSessionID string, args map[string]any) (any, error)
+	FollowSession(callerSessionID string, args map[string]any) (any, error)
+	UnfollowSession(callerSessionID string, args map[string]any) (any, error)
+	ListFollowed(callerSessionID string, args map[string]any) (any, error)
+	WaitSession(callerSessionID string, args map[string]any) (any, error)
+	ReadSessionOutput(callerSessionID string, args map[string]any) (any, error)
+
+	// Worktree helpers
+	ListWorktrees(callerSessionID string, args map[string]any) (any, error)
+	SuggestWorktree(callerSessionID string, args map[string]any) (any, error)
+	CreateWorktree(callerSessionID string, args map[string]any) (any, error)
+	RemoveWorktree(callerSessionID string, args map[string]any) (any, error)
+
+	// Bot helpers
+	ListBots(callerSessionID string, args map[string]any) (any, error)
+	ListBotJobs(callerSessionID string, args map[string]any) (any, error)
+	AttachBotJob(callerSessionID string, args map[string]any) (any, error)
+	UpdateBotJob(callerSessionID string, args map[string]any) (any, error)
+	BotFollowSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Team helpers
+	ListTeams(callerSessionID string, args map[string]any) (any, error)
+	GetTeam(callerSessionID string, args map[string]any) (any, error)
+	SetTeamMemberState(callerSessionID string, args map[string]any) (any, error)
+	SendTeamPrompt(callerSessionID string, args map[string]any) (any, error)
 }
