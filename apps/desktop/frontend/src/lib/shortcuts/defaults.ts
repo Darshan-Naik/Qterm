@@ -274,6 +274,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "General",
     whenSettings: "block",
   },
+  {
+    id: "toggleSideChat",
+    label: "Toggle side chat",
+    description: "Open or close the lookup side chat for the focused session",
+    group: "Agents",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -348,6 +355,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   openUsage: [mod("u", { alt: true })],
   toggleBotBubbles: [mod("b", { alt: true })],
   toggleDictation: [mod("d", { alt: true })],
+  toggleSideChat: [mod("s", { alt: true })],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

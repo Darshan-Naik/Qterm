@@ -4,11 +4,16 @@ import {
   ChatInterrupt,
   ChatModels,
   ChatPermissionModes,
+  ChatProposeSideChange,
+  ChatRespondForm,
   ChatRespondPermission,
+  ChatRespondRecovery,
   ChatRetry,
+  ChatRunShell,
   ChatSend,
   ChatSetModel,
   ChatSetPermissionMode,
+  ChatSideSend,
   SessionManager,
 } from "../../../wailsjs/go/main/App";
 import { ManagedBar } from "@/features/managed";
@@ -17,9 +22,10 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { forkSession, openHandoffTray } from "@/lib/sessionArchive";
 import { ChatComposer } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
+import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatToolbar } from "./ChatToolbar";
 import { useChatSession } from "./useChatSession";
-import type { ChatModeOption, ChatModelOption, SessionManagerInfo } from "./types";
+import type { ChatItem, ChatModeOption, ChatModelOption, SessionManagerInfo } from "./types";
 
 const FALLBACK_MODES: ChatModeOption[] = [
   { id: "ask", label: "Ask" },
@@ -37,10 +43,11 @@ const FALLBACK_MODELS: ChatModelOption[] = [
 ];
 
 export function ChatPanel({ sessionId }: { sessionId: string }) {
-  const state = useChatSession(sessionId);
+  const { state, side } = useChatSession(sessionId);
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [models, setModels] = useState<ChatModelOption[]>(FALLBACK_MODELS);
+  const [sideOpen, setSideOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -69,6 +76,16 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [state.items.length, state.working, state.activity]);
+
+  useEffect(() => {
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
+      if (detail?.sessionId && detail.sessionId !== sessionId) return;
+      setSideOpen((v) => !v);
+    };
+    window.addEventListener("qterm:toggle-side-chat", onToggle);
+    return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
+  }, [sessionId]);
 
   const readOnly = !!manager?.readOnly;
   const locked = !!manager;
@@ -112,57 +129,81 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
     />
   );
 
+  const proposeFromSide = async (item: ChatItem) => {
+    const prompt = (item.text || item.summary || "").trim();
+    if (!prompt) return;
+    await ChatProposeSideChange(sessionId, item.summary || prompt.slice(0, 120), prompt);
+    setSideOpen(true);
+  };
+
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-background">
-      {!readOnly ? (
-        <ChatToolbar
-          permissionMode={state.permissionMode}
-          model={state.model}
-          modes={modes}
-          models={models}
-          disabled={readOnly}
-          onPermissionMode={(mode) => void ChatSetPermissionMode(sessionId, mode)}
-          onModel={(model) => void ChatSetModel(sessionId, model)}
-          trailing={sessionActions}
-        />
-      ) : (
-        <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border/40 px-3 py-1.5">
-          {sessionActions}
-        </div>
-      )}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
-        {state.items.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
-            Chat is connected to this agent session. Send a message to begin.
-          </p>
-        ) : null}
-        {state.items.map((item) => (
-          <ChatItemView
-            key={item.id}
-            item={item}
+    <div className="flex h-full min-h-0 w-full bg-background">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {!readOnly ? (
+          <ChatToolbar
+            permissionMode={state.permissionMode}
+            model={state.model}
+            modes={modes}
+            models={models}
             disabled={readOnly}
-            onPermission={(itemId, approved) => void ChatRespondPermission(sessionId, itemId, approved)}
+            contextUsed={state.contextUsed}
+            contextMax={state.contextMax}
+            sideOpen={sideOpen}
+            onPermissionMode={(mode) => void ChatSetPermissionMode(sessionId, mode)}
+            onModel={(model) => void ChatSetModel(sessionId, model)}
+            onToggleSide={() => setSideOpen((v) => !v)}
+            trailing={sessionActions}
           />
-        ))}
-        {state.error ? <p className="text-[12.5px] text-destructive">{state.error}</p> : null}
-        <div ref={bottomRef} />
+        ) : (
+          <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border/40 px-3 py-1.5">
+            {sessionActions}
+          </div>
+        )}
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+          {state.items.length === 0 ? (
+            <p className="text-[13px] text-muted-foreground">
+              Chat is connected to this agent session. Send a message to begin.
+            </p>
+          ) : null}
+          {state.items.map((item) => (
+            <ChatItemView
+              key={item.id}
+              item={item}
+              disabled={readOnly}
+              onPermission={(itemId, approved) => void ChatRespondPermission(sessionId, itemId, approved)}
+              onRecovery={(itemId, action) => void ChatRespondRecovery(sessionId, itemId, action)}
+              onForm={(itemId, approved) => void ChatRespondForm(sessionId, itemId, approved)}
+              onRunShell={(command) => ChatRunShell(sessionId, command)}
+            />
+          ))}
+          {state.error ? <p className="text-[12.5px] text-destructive">{state.error}</p> : null}
+          <div ref={bottomRef} />
+        </div>
+        {locked && readOnly ? (
+          <div className="p-3">
+            <ManagedBar manager={manager!} sessionId={sessionId} />
+          </div>
+        ) : locked && !readOnly ? (
+          <div className="space-y-2 p-3 pt-0">
+            <ManagedBar
+              manager={manager!}
+              sessionId={sessionId}
+              note="You can still message or stop it."
+            />
+            {composer}
+          </div>
+        ) : (
+          composer
+        )}
       </div>
-      {locked && readOnly ? (
-        <div className="p-3">
-          <ManagedBar manager={manager!} sessionId={sessionId} />
-        </div>
-      ) : locked && !readOnly ? (
-        <div className="space-y-2 p-3 pt-0">
-          <ManagedBar
-            manager={manager!}
-            sessionId={sessionId}
-            note="You can still message or stop it."
-          />
-          {composer}
-        </div>
-      ) : (
-        composer
-      )}
+      <ChatSidePanel
+        open={sideOpen}
+        state={side}
+        disabled={readOnly}
+        onClose={() => setSideOpen(false)}
+        onSend={(text) => ChatSideSend(sessionId, text)}
+        onPropose={proposeFromSide}
+      />
     </div>
   );
 }

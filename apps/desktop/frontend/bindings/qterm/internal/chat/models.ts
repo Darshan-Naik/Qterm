@@ -6,11 +6,46 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * FormField is one field on a confirmation / ask-before-change card.
+ */
+export class FormField {
+    "id": string;
+    "label": string;
+    "value"?: string;
+    "options"?: string[];
+    "required"?: boolean;
+
+    /** Creates a new FormField instance. */
+    constructor($$source: Partial<FormField> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new FormField instance from a string or object.
+     */
+    static createFrom($$source: any = {}): FormField {
+        const $$createField3_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("options" in $$parsedSource) {
+            $$parsedSource["options"] = $$createField3_0($$parsedSource["options"]);
+        }
+        return new FormField($$parsedSource as Partial<FormField>);
+    }
+}
+
+/**
  * Item is one timeline entry. Id is stable while streaming updates replace it.
  */
 export class Item {
     /**
-     * user | assistant | thinking | tool | plan | permission | notice | error
+     * user | assistant | thinking | tool | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
      */
     "kind": string;
     "id": string;
@@ -23,10 +58,18 @@ export class Item {
      */
     "status"?: string;
     "result"?: string;
+
+    /**
+     * shell | mermaid | …
+     */
+    "language"?: string;
+    "code"?: string;
     "imageCount"?: number;
     "answers"?: { [_ in string]?: string };
     "durationMs"?: number;
     "steps"?: PlanStep[];
+    "actions"?: RecoveryAction[];
+    "fields"?: FormField[];
     "streaming"?: boolean;
 
     /** Creates a new Item instance. */
@@ -45,14 +88,22 @@ export class Item {
      * Creates a new Item instance from a string or object.
      */
     static createFrom($$source: any = {}): Item {
-        const $$createField8_0 = $$createType0;
-        const $$createField10_0 = $$createType2;
+        const $$createField10_0 = $$createType1;
+        const $$createField12_0 = $$createType3;
+        const $$createField13_0 = $$createType5;
+        const $$createField14_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("answers" in $$parsedSource) {
-            $$parsedSource["answers"] = $$createField8_0($$parsedSource["answers"]);
+            $$parsedSource["answers"] = $$createField10_0($$parsedSource["answers"]);
         }
         if ("steps" in $$parsedSource) {
-            $$parsedSource["steps"] = $$createField10_0($$parsedSource["steps"]);
+            $$parsedSource["steps"] = $$createField12_0($$parsedSource["steps"]);
+        }
+        if ("actions" in $$parsedSource) {
+            $$parsedSource["actions"] = $$createField13_0($$parsedSource["actions"]);
+        }
+        if ("fields" in $$parsedSource) {
+            $$parsedSource["fields"] = $$createField14_0($$parsedSource["fields"]);
         }
         return new Item($$parsedSource as Partial<Item>);
     }
@@ -149,6 +200,37 @@ export class PlanStep {
 }
 
 /**
+ * RecoveryAction is one button on a recovery card.
+ */
+export class RecoveryAction {
+    /**
+     * retry | continue | rewind | dismiss
+     */
+    "id": string;
+    "label": string;
+
+    /** Creates a new RecoveryAction instance. */
+    constructor($$source: Partial<RecoveryAction> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new RecoveryAction instance from a string or object.
+     */
+    static createFrom($$source: any = {}): RecoveryAction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new RecoveryAction($$parsedSource as Partial<RecoveryAction>);
+    }
+}
+
+/**
  * State is the snapshot sent to the frontend.
  */
 export class State {
@@ -165,6 +247,9 @@ export class State {
      * thinking | tool_use | editing | …
      */
     "activity"?: string;
+    "contextUsed"?: number;
+    "contextMax"?: number;
+    "nextStep"?: string;
 
     /** Creates a new State instance. */
     constructor($$source: Partial<State> = {}) {
@@ -185,7 +270,7 @@ export class State {
      * Creates a new State instance from a string or object.
      */
     static createFrom($$source: any = {}): State {
-        const $$createField1_0 = $$createType4;
+        const $$createField1_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
             $$parsedSource["items"] = $$createField1_0($$parsedSource["items"]);
@@ -195,8 +280,13 @@ export class State {
 }
 
 // Private type creation functions
-const $$createType0 = $Create.Map($Create.Any, $Create.Any);
-const $$createType1 = PlanStep.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = Item.createFrom;
-const $$createType4 = $Create.Array($$createType3);
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $Create.Map($Create.Any, $Create.Any);
+const $$createType2 = PlanStep.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = RecoveryAction.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = FormField.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = Item.createFrom;
+const $$createType9 = $Create.Array($$createType8);

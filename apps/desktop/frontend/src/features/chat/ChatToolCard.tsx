@@ -1,11 +1,23 @@
-import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Play } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatItem } from "./types";
 
-export function ChatToolCard({ item }: { item: ChatItem }) {
+export function ChatToolCard({
+  item,
+  disabled,
+  onRunShell,
+}: {
+  item: ChatItem;
+  disabled?: boolean;
+  onRunShell?: (command: string) => void | Promise<void>;
+}) {
   const [open, setOpen] = useState(!!item.streaming || item.status === "error");
+  const [rerunning, setRerunning] = useState(false);
   const running = item.status === "running" || item.streaming;
+  const shellish = isShellTool(item.name);
+  const command = (item.summary || item.code || "").trim();
 
   return (
     <div
@@ -42,12 +54,34 @@ export function ChatToolCard({ item }: { item: ChatItem }) {
           {!item.summary && !item.result ? (
             <p className="text-muted-foreground">{running ? "Running…" : "Done"}</p>
           ) : null}
+          {shellish && command && onRunShell ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 gap-1 px-2 text-[11px]"
+              disabled={disabled || rerunning || running}
+              onClick={(e) => {
+                e.stopPropagation();
+                setRerunning(true);
+                void Promise.resolve(onRunShell(command)).finally(() => setRerunning(false));
+              }}
+            >
+              {rerunning ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
+              Run again
+            </Button>
+          ) : null}
         </div>
       ) : item.summary ? (
         <p className="truncate border-t border-border/40 px-3 py-1.5 text-muted-foreground">{item.summary}</p>
       ) : null}
     </div>
   );
+}
+
+function isShellTool(name?: string) {
+  const n = (name || "").toLowerCase();
+  return n === "bash" || n === "shell" || n.includes("shell") || n.includes("bash");
 }
 
 function StatusDot({ status }: { status?: string }) {

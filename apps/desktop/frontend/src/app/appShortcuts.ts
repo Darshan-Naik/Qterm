@@ -236,6 +236,12 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   toggleDictation: () => {
     void import("@/features/dictation").then((m) => m.toggleDictation());
   },
+  toggleSideChat: () => {
+    const id = uiStore.get().focusedSessionId;
+    window.dispatchEvent(
+      new CustomEvent("qterm:toggle-side-chat", { detail: id ? { sessionId: id } : {} }),
+    );
+  },
 };
 
 /**

@@ -19,41 +19,70 @@ type DeliverPrompt func(sessionID, prompt string) error
 
 // Manager owns per-session chat timelines.
 type Manager struct {
-	mu       sync.Mutex
-	chats    map[string]*chat
-	emit     Emitter
-	deliver  DeliverPrompt
-	dirty    map[string]map[string]Item
-	flushing *time.Timer
+	mu        sync.Mutex
+	chats     map[string]*chat
+	emit      Emitter
+	deliver   DeliverPrompt
+	dirty     map[string]map[string]Item
+	flushing  *time.Timer
+	sideRoute map[string]bool // sessionID → route next agent turn onto side timeline
 }
 
 type chat struct {
-	sessionID  string
-	items      []Item
-	index      map[string]int
-	working    bool
-	mode       string
-	model      string
-	suggestion string
-	err        string
-	activity   string
-	turnStart  time.Time
-	lastPrompt string
-	canRetry   bool
-	thinkID    string
-	toolID     string
-	permID     string
-	planID     string
+	sessionID   string
+	items       []Item
+	index       map[string]int
+	working     bool
+	mode        string
+	model       string
+	suggestion  string
+	err         string
+	activity    string
+	turnStart   time.Time
+	lastPrompt  string
+	canRetry    bool
+	thinkID     string
+	toolID      string
+	permID      string
+	planID      string
+	contextUsed int
+	contextMax  int
+	nextStep    string
+	side        bool // true when this timeline is a side (lookup) chat
 }
 
 // NewManager builds a chat manager.
 func NewManager(emit Emitter, deliver DeliverPrompt) *Manager {
 	return &Manager{
-		chats:  make(map[string]*chat),
-		emit:   emit,
-		deliver: deliver,
-		dirty:  make(map[string]map[string]Item),
+		chats:     make(map[string]*chat),
+		emit:      emit,
+		deliver:   deliver,
+		dirty:     make(map[string]map[string]Item),
+		sideRoute: make(map[string]bool),
 	}
+}
+
+func (m *Manager) routeSession(sessionID string) string {
+	if m.sideRoute[sessionID] {
+		return sideKey(sessionID)
+	}
+	return sessionID
+}
+
+func (m *Manager) ensureSide(sessionID string) *chat {
+	key := sideKey(sessionID)
+	c, ok := m.chats[key]
+	if !ok {
+		c = &chat{
+			sessionID: key,
+			items:     nil,
+			index:     make(map[string]int),
+			mode:      ModeAsk,
+			side:      true,
+		}
+		m.chats[key] = c
+	}
+	return c
 }
 
 func (m *Manager) get(sessionID string) *chat {
@@ -83,7 +112,14 @@ func (c *chat) snapshot() State {
 		Error:          c.err,
 		CanRetry:       c.canRetry && c.lastPrompt != "",
 		Activity:       c.activity,
+		ContextUsed:    c.contextUsed,
+		ContextMax:     c.contextMax,
+		NextStep:       c.nextStep,
 	}
+}
+
+func sideKey(sessionID string) string {
+	return sessionID + "\x00side"
 }
 
 // Snapshot returns current state (empty items if never used).
@@ -114,6 +150,7 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	c.thinkID = ""
 	c.toolID = ""
 	c.permID = ""
+	delete(m.sideRoute, sessionID) // main send owns the next agent turn
 	m.markDirty(sessionID, item)
 	m.ensureThinkingLocked(c)
 	working := true
@@ -228,7 +265,13 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c := m.get(sessionID)
+	target := m.routeSession(sessionID)
+	var c *chat
+	if target != sessionID {
+		c = m.ensureSide(sessionID)
+	} else {
+		c = m.get(sessionID)
+	}
 	c.activity = state
 
 	switch state {
@@ -285,6 +328,12 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 		if len(steps) > 0 {
 			m.upsertPlanLocked(c, steps)
 		}
+		if state == "task_complete" {
+			m.upsertNextStepLocked(c, summary)
+		}
+		if m.sideRoute[sessionID] && (state == "none" || state == "task_complete" || state == "idle") {
+			delete(m.sideRoute, sessionID)
+		}
 		m.scheduleFlush()
 	}
 }
@@ -296,22 +345,39 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c := m.get(sessionID)
+	target := m.routeSession(sessionID)
+	var c *chat
+	if target != sessionID {
+		c = m.ensureSide(sessionID)
+	} else {
+		c = m.get(sessionID)
+	}
 	if i, ok := c.index[item.ID]; ok {
 		c.items[i] = item
 	} else {
 		c.index[item.ID] = len(c.items)
 		c.items = append(c.items, item)
 	}
-	m.markDirty(sessionID, item)
+	m.markDirty(c.sessionID, item)
 	m.scheduleFlush()
 }
 
 // SetWorking updates the turn flag.
 func (m *Manager) SetWorking(sessionID string, working bool) {
 	m.mu.Lock()
-	c := m.get(sessionID)
+	target := m.routeSession(sessionID)
+	var c *chat
+	if target != sessionID {
+		c = m.ensureSide(sessionID)
+	} else {
+		c = m.get(sessionID)
+	}
 	c.working = working
+	emitType := "working"
+	emitSID := sessionID
+	if c.side {
+		emitType = "side-working"
+	}
 	if !working {
 		c.canRetry = c.lastPrompt != ""
 		c.activity = ""
@@ -319,7 +385,7 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 			for i := len(c.items) - 1; i >= 0; i-- {
 				if c.items[i].Kind == "user" {
 					c.items[i].DurationMs = time.Since(c.turnStart).Milliseconds()
-					m.markDirty(sessionID, c.items[i])
+					m.markDirty(c.sessionID, c.items[i])
 					break
 				}
 			}
@@ -328,11 +394,14 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 		m.finishThinkingLocked(c)
 		c.thinkID = ""
 		m.finishRunningToolsLocked(c)
+		if m.sideRoute[sessionID] {
+			delete(m.sideRoute, sessionID)
+		}
 	} else {
 		c.canRetry = false
 	}
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
+	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Working: &working})
 	m.scheduleFlush()
 }
 
@@ -343,18 +412,24 @@ func (m *Manager) AppendAssistant(sessionID, itemID, text string) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	c := m.get(sessionID)
+	target := m.routeSession(sessionID)
+	var c *chat
+	if target != sessionID {
+		c = m.ensureSide(sessionID)
+	} else {
+		c = m.get(sessionID)
+	}
 	if i, ok := c.index[itemID]; ok {
 		it := c.items[i]
 		it.Text = text
 		it.Streaming = true
 		c.items[i] = it
-		m.markDirty(sessionID, it)
+		m.markDirty(c.sessionID, it)
 	} else {
 		it := Item{Kind: "assistant", ID: itemID, Text: text, Streaming: true}
 		c.index[itemID] = len(c.items)
 		c.items = append(c.items, it)
-		m.markDirty(sessionID, it)
+		m.markDirty(c.sessionID, it)
 	}
 	m.finishThinkingLocked(c)
 	m.scheduleFlush()
@@ -371,14 +446,325 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	m.finishThinkingLocked(c)
 	c.thinkID = ""
 	m.finishRunningToolsLocked(c)
-	notice := Item{Kind: "notice", ID: "stop-" + shortID(), Text: "Stopped. You can retry the last message."}
-	c.index[notice.ID] = len(c.items)
-	c.items = append(c.items, notice)
-	m.markDirty(sessionID, notice)
+	m.upsertRecoveryLocked(c, "Stopped", "Pick up from here, retry, or rewind the last turn.")
 	working := false
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
 	m.scheduleFlush()
+}
+
+// SetContext stores a calm context-window meter (not a dump of contents).
+func (m *Manager) SetContext(sessionID string, used, max int) {
+	if sessionID == "" || max <= 0 {
+		return
+	}
+	if used < 0 {
+		used = 0
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.contextUsed = used
+	c.contextMax = max
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+}
+
+// Rewind drops the last incomplete turn (last user prompt and everything after it).
+func (m *Manager) Rewind(sessionID string) error {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	cut := -1
+	for i := len(c.items) - 1; i >= 0; i-- {
+		if c.items[i].Kind == "user" {
+			cut = i
+			break
+		}
+	}
+	if cut < 0 {
+		m.mu.Unlock()
+		return errf("Nothing to rewind.")
+	}
+	removed := c.items[cut:]
+	c.items = c.items[:cut]
+	c.index = make(map[string]int, len(c.items))
+	for i, it := range c.items {
+		c.index[it.ID] = i
+	}
+	for _, it := range removed {
+		delete(m.dirty[sessionID], it.ID)
+	}
+	c.working = false
+	c.canRetry = false
+	c.lastPrompt = ""
+	c.err = ""
+	c.activity = ""
+	c.thinkID = ""
+	c.toolID = ""
+	c.permID = ""
+	c.turnStart = time.Time{}
+	notice := Item{Kind: "notice", ID: "rewind-" + shortID(), Text: "Rewound to before the last message."}
+	c.index[notice.ID] = len(c.items)
+	c.items = append(c.items, notice)
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+	return nil
+}
+
+// ContinueAfterStop nudges the agent to resume without replaying the last prompt.
+func (m *Manager) ContinueAfterStop(sessionID string) error {
+	return m.Send(sessionID, "Continue from where you left off.")
+}
+
+// RespondRecovery handles a recovery card action.
+func (m *Manager) RespondRecovery(sessionID, itemID, action string) error {
+	action = strings.TrimSpace(strings.ToLower(action))
+	m.mu.Lock()
+	c := m.get(sessionID)
+	it, ok := m.itemByID(c, itemID)
+	if !ok || it.Kind != "recovery" {
+		m.mu.Unlock()
+		return errf("No recovery card to answer.")
+	}
+	it.Status = "done"
+	it.Streaming = false
+	c.items[c.index[itemID]] = it
+	m.markDirty(sessionID, it)
+	m.mu.Unlock()
+	m.scheduleFlush()
+	switch action {
+	case "retry":
+		return m.Retry(sessionID)
+	case "continue":
+		return m.ContinueAfterStop(sessionID)
+	case "rewind":
+		return m.Rewind(sessionID)
+	case "dismiss":
+		return nil
+	default:
+		return errf("Unknown recovery action.")
+	}
+}
+
+// SetNextStep stores a short wrap-up suggestion for the context surface.
+func (m *Manager) SetNextStep(sessionID, step string) {
+	step = strings.TrimSpace(step)
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.nextStep = step
+	if step != "" {
+		id := "next-" + shortID()
+		it := Item{Kind: "nextstep", ID: id, Name: "Next", Text: step, Status: "pending"}
+		c.index[id] = len(c.items)
+		c.items = append(c.items, it)
+		m.markDirty(sessionID, it)
+	}
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+	m.scheduleFlush()
+}
+
+// UpsertShellCard adds or updates a runnable shell card in the timeline.
+// When id is empty, reuses the latest shell card with the same command, or creates one.
+func (m *Manager) UpsertShellCard(sessionID, id, command, language, status string) string {
+	if sessionID == "" || command == "" {
+		return ""
+	}
+	if language == "" {
+		language = "shell"
+	}
+	if status == "" {
+		status = "pending"
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if id == "" {
+		for i := len(c.items) - 1; i >= 0; i-- {
+			it := c.items[i]
+			if it.Kind == "shell" && it.Code == command {
+				id = it.ID
+				break
+			}
+		}
+	}
+	if id == "" {
+		id = "shell-" + shortID()
+	}
+	it := Item{
+		Kind:     "shell",
+		ID:       id,
+		Name:     "Shell",
+		Summary:  firstLine(command),
+		Code:     command,
+		Language: language,
+		Status:   status,
+	}
+	if i, ok := c.index[id]; ok {
+		c.items[i] = it
+	} else {
+		c.index[id] = len(c.items)
+		c.items = append(c.items, it)
+	}
+	m.markDirty(sessionID, it)
+	m.mu.Unlock()
+	m.scheduleFlush()
+	return id
+}
+
+// UpsertMermaidCard adds a diagram card on the main timeline.
+func (m *Manager) UpsertMermaidCard(sessionID, id, source string) {
+	if sessionID == "" || strings.TrimSpace(source) == "" {
+		return
+	}
+	if id == "" {
+		id = "mermaid-" + shortID()
+	}
+	it := Item{
+		Kind:     "mermaid",
+		ID:       id,
+		Name:     "Diagram",
+		Code:     source,
+		Language: "mermaid",
+		Status:   "done",
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if i, ok := c.index[id]; ok {
+		c.items[i] = it
+	} else {
+		c.index[id] = len(c.items)
+		c.items = append(c.items, it)
+	}
+	m.markDirty(sessionID, it)
+	m.mu.Unlock()
+	m.scheduleFlush()
+}
+
+// SideSnapshot returns the side (lookup) chat timeline for a session.
+func (m *Manager) SideSnapshot(sessionID string) State {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := sideKey(sessionID)
+	c, ok := m.chats[key]
+	if !ok {
+		return State{SessionID: sessionID, Items: []Item{}}
+	}
+	st := c.snapshot()
+	st.SessionID = sessionID
+	return st
+}
+
+// SideSend appends a lookup-only prompt on the side timeline and delivers it.
+// The delivered text asks the agent to answer without changing files.
+func (m *Manager) SideSend(sessionID, prompt string) error {
+	prompt = strings.TrimSpace(prompt)
+	if sessionID == "" || prompt == "" {
+		return errf("Need a session and a prompt.")
+	}
+	framed := "Side chat lookup only. Answer briefly. Do not edit files, run shell commands that change state, or apply patches unless I confirm in the main chat.\n\n" + prompt
+	m.mu.Lock()
+	c := m.ensureSide(sessionID)
+	id := shortID()
+	item := Item{Kind: "user", ID: id, Text: prompt}
+	c.index[id] = len(c.items)
+	c.items = append(c.items, item)
+	c.working = true
+	c.lastPrompt = prompt
+	c.canRetry = false
+	c.err = ""
+	c.activity = "thinking"
+	c.thinkID = ""
+	m.sideRoute[sessionID] = true
+	m.markDirty(c.sessionID, item)
+	m.ensureThinkingLocked(c)
+	working := true
+	m.mu.Unlock()
+	m.emitEvent(Event{Type: "side-working", SessionID: sessionID, Working: &working})
+	m.scheduleFlush()
+
+	if m.deliver == nil {
+		return errf("Chat delivery is not configured.")
+	}
+	if err := m.deliver(sessionID, framed); err != nil {
+		m.mu.Lock()
+		delete(m.sideRoute, sessionID)
+		m.mu.Unlock()
+		m.failTurn(sideKey(sessionID), id, err.Error())
+		return err
+	}
+	return nil
+}
+
+// ProposeSideChange creates an ask-before-change form on the main timeline.
+func (m *Manager) ProposeSideChange(sessionID, summary, prompt string) (Item, error) {
+	summary = strings.TrimSpace(summary)
+	prompt = strings.TrimSpace(prompt)
+	if sessionID == "" || prompt == "" {
+		return Item{}, errf("Need a session and a change proposal.")
+	}
+	if summary == "" {
+		summary = firstLine(prompt)
+	}
+	id := "form-" + shortID()
+	it := Item{
+		Kind:    "form",
+		ID:      id,
+		Name:    "Apply change?",
+		Text:    "Side chat wants to send this to the main session. Confirm before anything runs.",
+		Summary: summary,
+		Status:  "pending",
+		Code:    prompt,
+		Fields: []FormField{
+			{ID: "prompt", Label: "Prompt", Value: prompt, Required: true},
+		},
+		Actions: []RecoveryAction{
+			{ID: "approve", Label: "Apply"},
+			{ID: "deny", Label: "Keep as lookup"},
+		},
+	}
+	// Always land on the main timeline, even if a side lookup turn is open.
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.index[id] = len(c.items)
+	c.items = append(c.items, it)
+	m.markDirty(sessionID, it)
+	m.mu.Unlock()
+	m.scheduleFlush()
+	return it, nil
+}
+
+// RespondForm resolves an ask-before-change form. Approving delivers the prompt on main.
+func (m *Manager) RespondForm(sessionID, itemID string, approved bool) error {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	it, ok := m.itemByID(c, itemID)
+	if !ok || it.Kind != "form" {
+		m.mu.Unlock()
+		return errf("No form to answer.")
+	}
+	prompt := strings.TrimSpace(it.Code)
+	if prompt == "" {
+		prompt = strings.TrimSpace(it.Summary)
+	}
+	if approved {
+		it.Status = "approved"
+	} else {
+		it.Status = "denied"
+	}
+	it.Streaming = false
+	c.items[c.index[itemID]] = it
+	m.markDirty(sessionID, it)
+	m.mu.Unlock()
+	m.scheduleFlush()
+	if !approved {
+		return nil
+	}
+	if prompt == "" {
+		return errf("Nothing to apply.")
+	}
+	return m.Send(sessionID, prompt)
 }
 
 // Clear removes a session's chat state.
@@ -468,10 +854,18 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 	c.index[errItem.ID] = len(c.items)
 	c.items = append(c.items, errItem)
 	m.markDirty(sessionID, errItem)
+	m.upsertRecoveryLocked(c, "Something went wrong", msg)
+	emitID := sessionID
+	if c.side {
+		emitID = strings.TrimSuffix(sessionID, "\x00side")
+		if emitID == sessionID {
+			emitID = strings.Split(sessionID, "\x00")[0]
+		}
+	}
 	m.mu.Unlock()
 	falseWorking := false
-	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &falseWorking})
-	m.emitEvent(Event{Type: "error", SessionID: sessionID, Error: msg})
+	m.emitEvent(Event{Type: "working", SessionID: emitID, Working: &falseWorking})
+	m.emitEvent(Event{Type: "error", SessionID: emitID, Error: msg})
 	m.scheduleFlush()
 }
 
@@ -625,6 +1019,69 @@ func (m *Manager) upsertPlanLocked(c *chat, steps []PlanStep) {
 	m.markDirty(c.sessionID, it)
 }
 
+func (m *Manager) upsertRecoveryLocked(c *chat, title, detail string) {
+	id := "recover-" + shortID()
+	it := Item{
+		Kind:    "recovery",
+		ID:      id,
+		Name:    title,
+		Text:    detail,
+		Status:  "pending",
+		Actions: DefaultRecoveryActions(),
+	}
+	c.index[id] = len(c.items)
+	c.items = append(c.items, it)
+	m.markDirty(c.sessionID, it)
+}
+
+func (m *Manager) upsertNextStepLocked(c *chat, summary string) {
+	step := strings.TrimSpace(summary)
+	if step == "" {
+		// Prefer the first incomplete plan step when the hook did not send a wrap-up line.
+		if c.planID != "" {
+			if i, ok := c.index[c.planID]; ok {
+				for _, s := range c.items[i].Steps {
+					st := strings.ToLower(s.Status)
+					if st != "completed" && st != "done" && st != "cancelled" && st != "canceled" {
+						step = s.Content
+						break
+					}
+				}
+			}
+		}
+	}
+	if step == "" {
+		return
+	}
+	c.nextStep = step
+	id := "next-" + shortID()
+	it := Item{Kind: "nextstep", ID: id, Name: "Next", Text: step, Status: "pending"}
+	c.index[id] = len(c.items)
+	c.items = append(c.items, it)
+	m.markDirty(c.sessionID, it)
+}
+
+// DefaultRecoveryActions is the calm recovery button set.
+func DefaultRecoveryActions() []RecoveryAction {
+	return []RecoveryAction{
+		{ID: "retry", Label: "Retry"},
+		{ID: "continue", Label: "Continue"},
+		{ID: "rewind", Label: "Rewind"},
+		{ID: "dismiss", Label: "Dismiss"},
+	}
+}
+
+func firstLine(s string) string {
+	s = strings.TrimSpace(s)
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = strings.TrimSpace(s[:i])
+	}
+	if len(s) > 120 {
+		return s[:117] + "…"
+	}
+	return s
+}
+
 func (m *Manager) markDirty(sessionID string, item Item) {
 	bag, ok := m.dirty[sessionID]
 	if !ok {
@@ -648,9 +1105,15 @@ func (m *Manager) flush() {
 	m.dirty = make(map[string]map[string]Item)
 	m.mu.Unlock()
 	for sid, bag := range batch {
+		emitType := "item"
+		emitSID := sid
+		if strings.Contains(sid, "\x00side") {
+			emitType = "side-item"
+			emitSID = strings.SplitN(sid, "\x00", 2)[0]
+		}
 		for _, item := range bag {
 			it := item
-			m.emitEvent(Event{Type: "item", SessionID: sid, Item: &it})
+			m.emitEvent(Event{Type: emitType, SessionID: emitSID, Item: &it})
 		}
 	}
 }

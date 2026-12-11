@@ -4,17 +4,47 @@ export type ChatPlanStep = {
   status?: string;
 };
 
+export type ChatRecoveryAction = {
+  id: string;
+  label: string;
+};
+
+export type ChatFormField = {
+  id: string;
+  label: string;
+  value?: string;
+  options?: string[];
+  required?: boolean;
+};
+
 export type ChatItem = {
-  kind: "user" | "assistant" | "thinking" | "tool" | "plan" | "permission" | "notice" | "error";
+  kind:
+    | "user"
+    | "assistant"
+    | "thinking"
+    | "tool"
+    | "plan"
+    | "permission"
+    | "notice"
+    | "error"
+    | "shell"
+    | "mermaid"
+    | "recovery"
+    | "form"
+    | "nextstep";
   id: string;
   text?: string;
   name?: string;
   summary?: string;
   status?: string;
   result?: string;
+  language?: string;
+  code?: string;
   imageCount?: number;
   durationMs?: number;
   steps?: ChatPlanStep[];
+  actions?: ChatRecoveryAction[];
+  fields?: ChatFormField[];
   streaming?: boolean;
 };
 
@@ -28,10 +58,13 @@ export type ChatState = {
   error?: string;
   canRetry?: boolean;
   activity?: string;
+  contextUsed?: number;
+  contextMax?: number;
+  nextStep?: string;
 };
 
 export type ChatEvent = {
-  type: "state" | "item" | "working" | "error" | "cleared";
+  type: "state" | "item" | "working" | "error" | "cleared" | "side-item" | "side-working";
   sessionId: string;
   state?: ChatState;
   item?: ChatItem;

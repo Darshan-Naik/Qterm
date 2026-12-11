@@ -41,7 +41,8 @@ export type ShortcutId =
   | "toggleZenMode"
   | "openUsage"
   | "toggleBotBubbles"
-  | "toggleDictation";
+  | "toggleDictation"
+  | "toggleSideChat";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 
