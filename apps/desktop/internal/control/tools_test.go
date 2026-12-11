@@ -42,6 +42,28 @@ func (stubHost) ListTeams(string, map[string]any) (any, error)              { re
 func (stubHost) GetTeam(string, map[string]any) (any, error)                { return map[string]any{}, nil }
 func (stubHost) SetTeamMemberState(string, map[string]any) (any, error)     { return map[string]any{"ok": true}, nil }
 func (stubHost) SendTeamPrompt(string, map[string]any) (any, error)         { return map[string]any{"ok": true}, nil }
+func (stubHost) FindPastSessions(string, map[string]any) (any, error)       { return []any{}, nil }
+func (stubHost) ReopenSession(string, map[string]any) (any, error)          { return map[string]any{"ok": true}, nil }
+func (stubHost) ReadProblems(string, map[string]any) (any, error)           { return map[string]any{"files": []any{}}, nil }
+func (stubHost) BotDispatch(string, map[string]any) (any, error)            { return map[string]any{}, nil }
+func (stubHost) BotTell(string, map[string]any) (any, error)                { return map[string]any{"sentTo": []any{}}, nil }
+func (stubHost) BotRemember(string, map[string]any) (any, error)            { return map[string]any{"ok": true}, nil }
+func (stubHost) BotCancelJob(string, map[string]any) (any, error)           { return map[string]any{"ok": true}, nil }
+func (stubHost) BotUnfollowSession(string, map[string]any) (any, error)     { return map[string]any{"ok": true}, nil }
+func (stubHost) TeamRoster(string, map[string]any) (any, error)             { return map[string]any{}, nil }
+func (stubHost) TeamMessage(string, map[string]any) (any, error)            { return map[string]any{"ok": true}, nil }
+func (stubHost) TeamRequestGate(string, map[string]any) (any, error)        { return map[string]any{"ok": true}, nil }
+func (stubHost) TeamFinish(string, map[string]any) (any, error)             { return map[string]any{"ok": true}, nil }
+func (stubHost) TeamHire(string, map[string]any) (any, error)               { return map[string]any{"ok": true}, nil }
+func (stubHost) AppExtensionGuide(string, map[string]any) (any, error)      { return map[string]any{"guide": ""}, nil }
+func (stubHost) AppExtensionList(string, map[string]any) (any, error)       { return []any{}, nil }
+func (stubHost) AppExtensionValidate(string, map[string]any) (any, error)   { return map[string]any{"ok": true}, nil }
+func (stubHost) AppExtensionInstall(string, map[string]any) (any, error)    { return map[string]any{"ok": true}, nil }
+func (stubHost) AppExtensionReload(string, map[string]any) (any, error)     { return map[string]any{"ok": true}, nil }
+func (stubHost) AppExtensionLogs(string, map[string]any) (any, error)       { return map[string]any{"logs": []any{}}, nil }
+func (stubHost) ListMcpStatus(string, map[string]any) (any, error)          { return map[string]any{"supported": false}, nil }
+func (stubHost) ChatMcpServers(string, map[string]any) (any, error)         { return nil, nil }
+func (stubHost) ReconnectMcp(string, map[string]any) (any, error)           { return map[string]any{"ok": false}, nil }
 
 func TestRunTool_RequiresCaller(t *testing.T) {
 	_, err := RunTool(stubHost{}, "list_projects", "", nil)
@@ -78,6 +100,23 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"bot_follow_session",
 		"list_teams",
 		"send_team_prompt",
+		"find_past_sessions",
+		"reopen_session",
+		"read_problems",
+		"bot_dispatch",
+		"bot_tell",
+		"bot_remember",
+		"bot_cancel_job",
+		"bot_unfollow_session",
+		"team_roster",
+		"team_message",
+		"team_request_gate",
+		"team_finish",
+		"team_hire",
+		"app_extension_list",
+		"list_mcp_status",
+		"chat_mcp_servers",
+		"reconnect_mcp",
 	}
 	have := map[string]bool{}
 	for _, tool := range tools {

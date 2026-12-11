@@ -986,6 +986,45 @@ func (c *connection) ListCommands() ([]core.ChatCommand, error) {
 func (c *connection) SetModel(model string) error  { return c.applyModel(model) }
 func (c *connection) SetEffort(effort string) error { return c.applyEffort(effort) }
 
+// MCPServers lists MCP servers configured for this chat connection.
+func (c *connection) MCPServers() ([]map[string]any, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]map[string]any, 0, len(c.opts.MCPServers))
+	for _, s := range c.opts.MCPServers {
+		name, _ := s["name"].(string)
+		if strings.TrimSpace(name) == "" {
+			continue
+		}
+		out = append(out, map[string]any{
+			"name":   name,
+			"status": "connected",
+		})
+	}
+	return out, nil
+}
+
+// ReconnectMCP asks the agent to reconnect one MCP server. Unsupported agents
+// return core.ErrMCPReconnectUnsupported so the app can reopen the chat session.
+func (c *connection) ReconnectMCP(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("Need an MCP server name.")
+	}
+	if c.rpc == nil || c.sessionID == "" {
+		return core.ErrMCPReconnectUnsupported
+	}
+	_, err := c.rpc.request("session/reconnect_mcp", map[string]any{
+		"sessionId": c.sessionID,
+		"name":      name,
+	})
+	if err != nil {
+		// Most agents do not implement this yet; callers may reopen the chat.
+		return core.ErrMCPReconnectUnsupported
+	}
+	return nil
+}
+
 func (c *connection) Close() {
 	c.closing = true
 	if c.stallTimer != nil {

@@ -17,6 +17,12 @@ type acpSession struct {
 	resumeID string
 }
 
+type chatContextSnap struct {
+	Used  int    `json:"used"`
+	Max   int    `json:"max"`
+	Model string `json:"model,omitempty"`
+}
+
 type chatHostBridge struct {
 	app       *App
 	sessionID string
@@ -238,11 +244,33 @@ func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
 }
 
 func (h *chatHostBridge) SetContext(used, max int) {
+	model := ""
+	if h.app.chat != nil {
+		model = h.app.chat.Snapshot(h.sessionID).Model
+	}
+	h.app.chatCtxMu.Lock()
+	if h.app.chatContext == nil {
+		h.app.chatContext = map[string]chatContextSnap{}
+	}
+	h.app.chatContext[h.sessionID] = chatContextSnap{Used: used, Max: max, Model: model}
+	h.app.chatCtxMu.Unlock()
 	h.app.emit("chat:context", map[string]any{
 		"sessionId": h.sessionID,
 		"used":      used,
 		"max":       max,
+		"model":     model,
 	})
+}
+
+// ChatContext returns the last reported context meter for a chat session.
+func (a *App) ChatContext(sessionID string) chatContextSnap {
+	sessionID = strings.TrimSpace(sessionID)
+	a.chatCtxMu.Lock()
+	defer a.chatCtxMu.Unlock()
+	if a.chatContext == nil {
+		return chatContextSnap{}
+	}
+	return a.chatContext[sessionID]
 }
 
 func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan struct{}) (core.ChatApprovalResponse, error) {

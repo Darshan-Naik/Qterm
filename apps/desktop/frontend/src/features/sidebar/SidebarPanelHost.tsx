@@ -8,6 +8,7 @@ import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
 import { AutomationsSection } from "@/features/automations";
 import { BotsSection } from "@/features/bots";
 import { TeamsSection } from "@/features/teams";
+import { SessionInspector } from "@/features/session-inspector";
 import { SessionRow } from "./SessionRow";
 import { ProjectsSection } from "./ProjectsSection";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
@@ -43,6 +44,10 @@ export function SidebarPanelHost() {
     () => new Set(unboundSessions.map((s) => s.id).filter((id) => layoutIds.has(id))),
     [unboundSessions, layoutIds]
   );
+
+  if (view === "session") {
+    return <SessionInspector />;
+  }
 
   if (view === "files") {
     if (!filesPanel) {

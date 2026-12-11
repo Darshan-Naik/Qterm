@@ -67,3 +67,60 @@ type SaveInput struct {
 	ProjectPath string
 	AdapterID   string
 }
+
+// LiveStatus is one MCP server’s health from an agent `mcp list` probe.
+type LiveStatus string
+
+const (
+	LiveConnected LiveStatus = "connected"
+	LiveNeedsAuth LiveStatus = "needs-auth"
+	LiveFailed    LiveStatus = "failed"
+	LiveUnknown   LiveStatus = "unknown"
+)
+
+// ServerKind classifies a listed MCP entry.
+type ServerKind string
+
+const (
+	KindConnector ServerKind = "connector"
+	KindPlugin    ServerKind = "plugin"
+	KindServer    ServerKind = "server"
+)
+
+// ServerStatus is one row from a project-wide MCP health check.
+type ServerStatus struct {
+	Name        string     `json:"name"`
+	AgentName   string     `json:"agentName,omitempty"`
+	Kind        ServerKind `json:"kind"`
+	Plugin      string     `json:"plugin,omitempty"`
+	Target      string     `json:"target"`
+	Status      LiveStatus `json:"status"`
+	Detail      string     `json:"detail,omitempty"`
+	AuthCommand string     `json:"authCommand,omitempty"`
+	AuthURL     string     `json:"authUrl,omitempty"`
+}
+
+// StatusResult is returned by McpStatus / list_mcp_status.
+type StatusResult struct {
+	Supported bool           `json:"supported"`
+	Servers   []ServerStatus `json:"servers"`
+	CheckedAt *int64         `json:"checkedAt"`
+	Error     string         `json:"error,omitempty"`
+}
+
+// ChatServer is one MCP server attached to a live chat session.
+type ChatServer struct {
+	Name     string     `json:"name"`
+	Label    string     `json:"label,omitempty"`
+	Status   LiveStatus `json:"status"`
+	Detail   string     `json:"detail,omitempty"`
+	Pending  bool       `json:"pending,omitempty"`
+	Disabled bool       `json:"disabled,omitempty"`
+}
+
+// ReconnectResult is returned after reconnecting one chat MCP server.
+type ReconnectResult struct {
+	OK      bool         `json:"ok"`
+	Error   string       `json:"error,omitempty"`
+	Servers []ChatServer `json:"servers"`
+}

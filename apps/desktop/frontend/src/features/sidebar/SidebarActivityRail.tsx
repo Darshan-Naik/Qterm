@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Files, FolderTree, GitBranch, Globe, LayoutList } from "lucide-react";
+import { Files, FolderTree, GitBranch, Globe, LayoutList, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
@@ -8,6 +8,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { openFilesPanel } from "@/features/files";
 import { openBrowserPanel } from "@/features/browser";
 import { openGitToolkitAt, projectById } from "@/features/git";
+import { openSessionInspector } from "@/features/session-inspector";
 import { useAppExtensions } from "@/features/extensions";
 import type { ExtensionInfo, ExtensionSidebarView } from "@/features/extensions";
 
@@ -63,6 +64,10 @@ export function SidebarActivityRail() {
 
   const goSessions = () => {
     uiStore.set({ sidebarView: "sessions", gitPanel: null, browserPanel: null });
+  };
+
+  const goSession = () => {
+    openSessionInspector();
   };
 
   const goFiles = () => {
@@ -127,6 +132,14 @@ export function SidebarActivityRail() {
   return (
     <nav className="flex w-10 shrink-0 flex-col items-center gap-1 border-r border-sidebar-border/60 bg-sidebar py-2">
       {btn("sessions", "Sessions", view === "sessions", goSessions, <LayoutList className="size-4" />)}
+      {btn(
+        "session",
+        "Session",
+        view === "session",
+        goSession,
+        <SquareStack className="size-4" />,
+        !focusedSessionId
+      )}
       {btn("files", "Files", view === "files", goFiles, <Files className="size-4" />, !projectId)}
       {btn("browser", "Browser", view === "browser", goBrowser, <Globe className="size-4" />, !projectId)}
       {btn(

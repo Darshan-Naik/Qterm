@@ -37,7 +37,7 @@ export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
 
 /** Which panel fills the single left sidebar body. */
-export type SidebarView = "sessions" | "files" | "git" | string;
+export type SidebarView = "sessions" | "session" | "files" | "git" | "browser" | string;
 
 export type AppUpdateInfo = {
   available: boolean;

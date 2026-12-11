@@ -31,6 +31,7 @@ export type ShortcutId =
   | "zoomOut"
   | "zoomReset"
   | "filesPanel"
+  | "sessionInspector"
   | "changesReview"
   | "pullRequests"
   | "toggleChat"

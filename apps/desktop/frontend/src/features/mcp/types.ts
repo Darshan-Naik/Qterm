@@ -61,3 +61,12 @@ export type McpServerDraft = {
   required?: string[];
   previous?: McpServerPrevious;
 };
+
+export type {
+  ChatMcpServer,
+  ChatMcpReconnectResult,
+  McpLiveStatus,
+  McpServerKind,
+  McpServerStatus,
+  McpStatusResult,
+} from "@/features/session-inspector/types";

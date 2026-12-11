@@ -10,7 +10,7 @@ const maxAgentSessions = 16
 // ToolsForCaller returns the control tools available to a session.
 func ToolsForCaller(callerSessionID string) []Tool {
 	_ = callerSessionID
-	return []Tool{
+	base := []Tool{
 		{
 			Name:        "list_projects",
 			Description: "List projects open in Qterm.",
@@ -433,6 +433,7 @@ func ToolsForCaller(callerSessionID string) []Tool {
 			},
 		},
 	}
+	return append(base, deepenTools()...)
 }
 
 // RunTool dispatches one tool call.
@@ -540,6 +541,9 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 	case "send_team_prompt":
 		return host.SendTeamPrompt(caller, args)
 	default:
+		if out, err, ok := runDeepenTool(host, tool, caller, args); ok {
+			return out, err
+		}
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
 	}
 }

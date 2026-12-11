@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -14,6 +15,8 @@ type Manager struct {
 	entries map[string]*entry
 	emit    EmitFunc
 	dataDir string
+	// lastDiags caches the most recent publishDiagnostics per project+uri.
+	lastDiags map[string]map[string][]interface{} // projectID -> uri -> diags
 }
 
 type entry struct {
@@ -33,8 +36,9 @@ func NewManager(dataDir string) *Manager {
 	}
 	_ = os.MkdirAll(dataDir, 0o755)
 	return &Manager{
-		entries: map[string]*entry{},
-		dataDir: dataDir,
+		entries:   map[string]*entry{},
+		dataDir:   dataDir,
+		lastDiags: map[string]map[string][]interface{}{},
 	}
 }
 
@@ -206,16 +210,77 @@ func (m *Manager) setStatus(e *entry, state ServerState, detail string) {
 }
 
 func (m *Manager) emitDiagnostics(e *entry, uri string, diags []interface{}) {
+	if diags == nil {
+		diags = []interface{}{}
+	}
 	m.mu.Lock()
+	if m.lastDiags == nil {
+		m.lastDiags = map[string]map[string][]interface{}{}
+	}
+	byURI := m.lastDiags[e.projectID]
+	if byURI == nil {
+		byURI = map[string][]interface{}{}
+		m.lastDiags[e.projectID] = byURI
+	}
+	cp := make([]interface{}, len(diags))
+	copy(cp, diags)
+	byURI[uri] = cp
 	emit := m.emit
 	m.mu.Unlock()
 	if emit == nil {
 		return
 	}
-	if diags == nil {
-		diags = []interface{}{}
-	}
 	emit("lsp:diagnostics", DiagnosticsEvent{
 		ProjectID: e.projectID, LanguageID: e.languageID, URI: uri, Diagnostics: diags,
 	})
+}
+
+// KnownProblems returns cached diagnostics for a project, optionally filtered by path/URI.
+func (m *Manager) KnownProblems(projectID string, paths []string) []DiagnosticsEvent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	byURI := m.lastDiags[projectID]
+	if byURI == nil {
+		return nil
+	}
+	want := map[string]struct{}{}
+	for _, p := range paths {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		want[p] = struct{}{}
+		if !strings.HasPrefix(p, "file://") {
+			want["file://"+p] = struct{}{}
+		}
+	}
+	out := make([]DiagnosticsEvent, 0, len(byURI))
+	for uri, diags := range byURI {
+		if len(want) > 0 {
+			match := false
+			if _, ok := want[uri]; ok {
+				match = true
+			} else {
+				path := strings.TrimPrefix(uri, "file://")
+				if _, ok := want[path]; ok {
+					match = true
+				}
+				for w := range want {
+					if strings.HasSuffix(path, w) || strings.HasSuffix(uri, w) {
+						match = true
+						break
+					}
+				}
+			}
+			if !match {
+				continue
+			}
+		}
+		cp := make([]interface{}, len(diags))
+		copy(cp, diags)
+		out = append(out, DiagnosticsEvent{
+			ProjectID: projectID, URI: uri, Diagnostics: cp,
+		})
+	}
+	return out
 }
