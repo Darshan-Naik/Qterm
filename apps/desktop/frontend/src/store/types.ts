@@ -68,6 +68,9 @@ export type ProjectInfo = {
   path: string;
   /** ISO — sidebar sorts oldest → newest by when added. */
   addedAt?: string;
+  worktreeSetup?: string;
+  worktreeCleanup?: string;
+  worktreeShared?: string;
 };
 
 export type HookIntent = {

@@ -50,29 +50,8 @@ type Result struct {
 	Cmd    string `json:"cmd"`
 }
 
-func Probe(path string) Status {
-	st, _, _ := inspect(path)
-	return st
-}
-
-func LoadSnapshot(path string) Snapshot {
-	st, br, files := inspect(path)
-	if files == nil {
-		files = []File{}
-	}
-	snap := Snapshot{
-		Status:     st,
-		Upstream:   br.Upstream,
-		InProgress: "",
-		Files:      files,
-	}
-	if st.IsRepo {
-		snap.InProgress = inProgress(st.Path)
-		stashes := ListStashes(st.Path)
-		snap.StashCount = len(stashes)
-	}
-	return snap
-}
+// Probe and LoadSnapshot live in coalesce.go so overlapping UI polls share
+// one in-flight git status per path.
 
 func ListStashes(path string) []StashEntry {
 	root, err := findRoot(path)
@@ -87,6 +66,45 @@ func ListStashes(path string) []StashEntry {
 }
 
 func ListBranches(path string) []Branch {
+	return listRefBranches(path, "refs/heads")
+}
+
+type BranchSet struct {
+	Local   []string `json:"local"`
+	Remote  []string `json:"remote"`
+	Current string   `json:"current"`
+}
+
+func ListBranchSet(path string) BranchSet {
+	local := ListBranches(path)
+	remote := listRefBranches(path, "refs/remotes")
+	set := BranchSet{
+		Local:  make([]string, 0, len(local)),
+		Remote: make([]string, 0, len(remote)),
+	}
+	for _, b := range local {
+		set.Local = append(set.Local, b.Name)
+		if b.Current {
+			set.Current = b.Name
+		}
+	}
+	for _, b := range remote {
+		// Skip remote HEAD pointers like origin/HEAD.
+		if strings.HasSuffix(b.Name, "/HEAD") {
+			continue
+		}
+		set.Remote = append(set.Remote, b.Name)
+	}
+	if set.Current == "" {
+		st := Probe(path)
+		if st.IsRepo && st.Branch != "" && st.Branch != "HEAD" {
+			set.Current = st.Branch
+		}
+	}
+	return set
+}
+
+func listRefBranches(path, pattern string) []Branch {
 	root, err := findRoot(path)
 	if err != nil || root == "" {
 		return []Branch{}
@@ -94,7 +112,7 @@ func ListBranches(path string) []Branch {
 	out, _, err := runRead(root, timeoutQuick, "for-each-ref",
 		"--sort=-committerdate",
 		"--format=%(refname:short)%00%(HEAD)%00%(committerdate:unix)",
-		"refs/heads")
+		pattern)
 	if err != nil {
 		return []Branch{}
 	}

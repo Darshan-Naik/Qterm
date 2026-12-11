@@ -13,7 +13,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useExclusiveMenu, dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
-import { GitChip, isSessionWorktree } from "@/features/git";
+import { BranchBadge, isSessionWorktree } from "@/features/git";
 import { closePane, requestDeleteSession } from "@/lib/panes";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -91,14 +91,14 @@ export function PaneChrome({
 
           <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} />
           {project ? (
-            <GitChip
+            <BranchBadge
               projectId={project.id}
               path={session?.cwd || project.path}
-              projectName={project.name}
               paneId={paneId}
-              variant="pane"
-              always={gitAlways}
-              worktree={worktree}
+              className={cn(
+                !gitAlways && "opacity-0 group-hover/pane:opacity-100",
+                worktree && "opacity-100"
+              )}
             />
           ) : null}
           <PaneOpenInIde path={idePath} always={actionsAlways} />

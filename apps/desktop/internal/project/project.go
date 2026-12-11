@@ -75,6 +75,25 @@ func (s *Service) Rename(id, name string) error {
 	})
 }
 
+type WorktreePrefs struct {
+	Setup   string `json:"worktreeSetup"`
+	Cleanup string `json:"worktreeCleanup"`
+	Shared  string `json:"worktreeShared"`
+}
+
+func (s *Service) UpdateWorktreePrefs(id string, prefs WorktreePrefs) error {
+	return s.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Projects {
+			if cfg.Projects[i].ID == id {
+				cfg.Projects[i].WorktreeSetup = prefs.Setup
+				cfg.Projects[i].WorktreeCleanup = prefs.Cleanup
+				cfg.Projects[i].WorktreeShared = prefs.Shared
+				break
+			}
+		}
+	})
+}
+
 func (s *Service) Get(id string) (config.ProjectMeta, bool) {
 	for _, p := range s.store.Get().Projects {
 		if p.ID == id {

@@ -5,6 +5,7 @@ import {config} from '../models';
 import {main} from '../models';
 import {core} from '../models';
 import {git} from '../models';
+import {pullrequest} from '../models';
 import {update} from '../models';
 
 export function AboutInfo():Promise<appmode.AboutInfo>;
@@ -44,6 +45,8 @@ export function GetLayout(arg1:string):Promise<config.SplitNode>;
 export function GetScrollback(arg1:string):Promise<Record<string, any>>;
 
 export function GitAddWorktree(arg1:string,arg2:string):Promise<git.WorktreeAddResult>;
+
+export function GitCreateWorktree(arg1:string,arg2:git.WorktreeAddOptions):Promise<git.WorktreeAddResult>;
 
 export function GitCheckout(arg1:string,arg2:string):Promise<git.Result>;
 
@@ -97,9 +100,31 @@ export function ListAgentTools(arg1:string):Promise<Array<core.ToolItem>>;
 
 export function ListGitBranches(arg1:string):Promise<Array<git.Branch>>;
 
+export function ListGitBranchSet(arg1:string):Promise<git.BranchSet>;
+
 export function ListGitStashes(arg1:string):Promise<Array<git.StashEntry>>;
 
 export function ListGitWorktrees(arg1:string):Promise<Array<git.Worktree>>;
+
+export function SuggestGitWorktree(arg1:string):Promise<git.WorktreeSuggest>;
+
+export function LookupPullRequest(arg1:string):Promise<pullrequest.Lookup>;
+
+export function ListPullRequests(arg1:string,arg2:string,arg3:string):Promise<pullrequest.List>;
+
+export function GetPullRequestDetail(arg1:string,arg2:number):Promise<pullrequest.DetailResult>;
+
+export function CommentPullRequest(arg1:string,arg2:number,arg3:string):Promise<pullrequest.ActionResult>;
+
+export function CreatePullRequest(arg1:string,arg2:pullrequest.CreateOptions):Promise<pullrequest.ActionResult>;
+
+export function MarkPullRequestReady(arg1:string,arg2:number):Promise<pullrequest.ActionResult>;
+
+export function MergePullRequest(arg1:string,arg2:number,arg3:string):Promise<pullrequest.ActionResult>;
+
+export function ReviewPullRequest(arg1:string,arg2:number,arg3:string,arg4:string):Promise<pullrequest.ActionResult>;
+
+export function UpdateProjectWorktreePrefs(arg1:string,arg2:string,arg3:string,arg4:string):Promise<void>;
 
 export function ListIDEs():Promise<Array<main.IDEInfo>>;
 

@@ -26,9 +26,11 @@ import {
   ListGitBranches,
 } from "../../../wailsjs/go/main/App";
 import type { GitBranch } from "./types";
+import { PullRequestPanel } from "@/features/pull-request";
 import { GitActionRow } from "./GitActionRow";
 import { GitBranchSwitcher } from "./GitBranchSwitcher";
 import { GitCommitBox } from "./GitCommitBox";
+import { CreateWorktreeDialog } from "./CreateWorktreeDialog";
 import { GitEmptyState } from "./GitEmptyState";
 import { GitFileList } from "./GitFileList";
 import { GitOverflowMenu } from "./GitOverflowMenu";
@@ -51,20 +53,26 @@ export function GitPanel({
   path,
   rootPath,
   projectName,
+  projectId,
   open,
   scope = "root",
 }: {
   path: string;
   rootPath?: string;
   projectName: string;
+  projectId?: string;
   open: boolean;
   scope?: GitToolkitScope;
 }) {
   const requestedView = useUI((s) => s.gitPanel?.view ?? "main");
+  const panelProjectId = useUI((s) => s.gitPanel?.projectId);
+  const resolvedProjectId = projectId || panelProjectId || "";
   const [view, setView] = useState<GitPanelView>(requestedView);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<GitResult | null>(null);
   const [message, setMessage] = useState("");
+  const [prOpen, setPrOpen] = useState(false);
+  const [createWtOpen, setCreateWtOpen] = useState(false);
 
   const snapQuery = useGitSnapshot(path, open);
   const branchQuery = useGitBranches(path, open && view === "branches");
@@ -119,10 +127,14 @@ export function GitPanel({
 
   useEffect(() => {
     if (!open || busy) return;
-    const t = window.setInterval(() => {
+    // Debounced polling: coalesce with Go in-flight status, avoid storms.
+    let timer = 0;
+    const tick = () => {
       void snapQuery.refetch();
-    }, 2000);
-    return () => window.clearInterval(t);
+      timer = window.setTimeout(tick, 4000);
+    };
+    timer = window.setTimeout(tick, 4000);
+    return () => window.clearTimeout(timer);
   }, [open, busy, snapQuery.refetch]);
 
   const run = async (op: string, fn: () => Promise<unknown>): Promise<boolean> => {
@@ -261,11 +273,13 @@ export function GitPanel({
   if (view === "worktrees" && !linked) {
     const worktrees = asWorktrees(worktreeQuery.data);
     return (
+      <>
       <GitWorktreeList
         worktrees={worktrees}
         busy={busy}
         error={!error?.ok ? error?.stderr : undefined}
         onBack={() => setView("main")}
+        onCreate={resolvedProjectId ? () => setCreateWtOpen(true) : undefined}
         onRemove={async (wtPath) => {
           setBusy(`worktree-remove:${wtPath}`);
           setError(null);
@@ -305,6 +319,15 @@ export function GitPanel({
         }}
         onPrune={() => void run("prune", () => GitPruneWorktrees(path))}
       />
+      {resolvedProjectId ? (
+        <CreateWorktreeDialog
+          open={createWtOpen}
+          onOpenChange={setCreateWtOpen}
+          projectId={resolvedProjectId}
+          path={rootPath || path}
+        />
+      ) : null}
+      </>
     );
   }
 
@@ -327,7 +350,7 @@ export function GitPanel({
             )}
             {linked ? (
               <span className="min-w-0 truncate text-[13px] font-medium">
-                {snap?.branch || "—"}
+                {snap?.branch || "HEAD"}
               </span>
             ) : (
               <button
@@ -335,7 +358,7 @@ export function GitPanel({
                 className="min-w-0 truncate text-left text-[13px] font-medium hover:underline"
                 onClick={() => setView("branches")}
               >
-                {snap?.branch || "—"}
+                {snap?.branch || "HEAD"}
               </button>
             )}
           </div>
@@ -369,12 +392,13 @@ export function GitPanel({
           }}
           onOpenStashes={() => setView("stashes")}
           onOpenWorktrees={() => setView("worktrees")}
+          onOpenPullRequests={() => setPrOpen(true)}
         />
       </div>
 
       {conflict ? (
         <div className="mx-3 mb-2 rounded-md bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive">
-          Conflicts — resolve in the terminal
+          Conflicts. Resolve in the terminal.
         </div>
       ) : null}
 
@@ -422,6 +446,21 @@ export function GitPanel({
           behind={snap?.behind ?? 0}
         />
       )}
+
+      <PullRequestPanel
+        open={prOpen}
+        onOpenChange={setPrOpen}
+        path={path}
+        projectName={projectName}
+      />
+      {resolvedProjectId ? (
+        <CreateWorktreeDialog
+          open={createWtOpen}
+          onOpenChange={setCreateWtOpen}
+          projectId={resolvedProjectId}
+          path={rootPath || path}
+        />
+      ) : null}
     </div>
   );
 }
