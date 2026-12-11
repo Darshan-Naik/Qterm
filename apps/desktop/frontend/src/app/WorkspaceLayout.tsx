@@ -1,4 +1,4 @@
-import { AppSidebar } from "@/features/sidebar";
+import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
 import { FileViewerOverlay } from "@/features/files";
@@ -50,6 +50,9 @@ export function WorkspaceLayout() {
               ) : null}
             </div>
           ) : null}
+        </div>
+        <div className={zenMode ? "hidden" : "contents"}>
+          <ToolSidebar />
         </div>
       </div>
       {zenMode ? null : <WorkspaceBottomBar />}

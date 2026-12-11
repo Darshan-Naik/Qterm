@@ -1,6 +1,8 @@
 export { AppSidebar } from "./AppSidebar";
-export { SidebarActivityRail } from "./SidebarActivityRail";
-export { SidebarPanelHost } from "./SidebarPanelHost";
+export { ToolSidebar } from "./ToolSidebar";
+export { ToolActivityRail } from "./ToolActivityRail";
+export { ToolPanelHost } from "./ToolPanelHost";
+export { SessionsSidebarBody } from "./SessionsSidebarBody";
 export { ProjectRow } from "./ProjectRow";
 export { ProjectsSection } from "./ProjectsSection";
 export { ArchivedSessionsSection } from "./ArchivedSessionsSection";
@@ -10,4 +12,10 @@ export { WorktreeGroup } from "./WorktreeGroup";
 export { groupProjectSessions } from "./groupProjectSessions";
 export { SidebarFooter } from "./SidebarFooter";
 export { SidebarResizeHandle } from "./SidebarResizeHandle";
-export { sidebarShellWidth, SIDEBAR_RESIZE_HANDLE_PX } from "./sidebarLayout";
+export {
+  sidebarShellWidth,
+  toolShellWidth,
+  SIDEBAR_RESIZE_HANDLE_PX,
+  TOOL_ACTIVITY_RAIL_PX,
+  TOOL_PANEL_DEFAULT_PX,
+} from "./sidebarLayout";

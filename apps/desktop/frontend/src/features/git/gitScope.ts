@@ -98,7 +98,6 @@ export async function openGitToolkitAt(
     filesPanel: null,
     browserPanel: null,
     sidebarView: "git",
-    sidebarOpen: true,
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,

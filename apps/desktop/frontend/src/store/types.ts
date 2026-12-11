@@ -36,7 +36,10 @@ export type SettingsPage =
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
 
-/** Which panel fills the single left sidebar body. */
+/**
+ * Active right tool panel. `"sessions"` means the right panel is closed;
+ * the left sidebar always shows the projects/sessions hierarchy.
+ */
 export type SidebarView = "sessions" | "files" | "git" | string;
 
 export type AppUpdateInfo = {
@@ -184,13 +187,13 @@ export type UIState = {
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */
   sidebarFooter: SidebarFooterId[];
-  /** Active left-sidebar panel (sessions, files, git, or extension key). */
+  /** Active right tool panel (files, git, browser, extension key) or `"sessions"` when closed. */
   sidebarView: SidebarView;
-  /** Which git project fills the sidebar git panel. */
+  /** Which git project fills the right git panel. */
   gitPanel: GitPanelTarget | null;
-  /** Project for the sidebar files panel. */
+  /** Project for the right files panel. */
   filesPanel: FilesPanelState | null;
-  /** Project for the sidebar browser panel. */
+  /** Project for the right browser panel. */
   browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;

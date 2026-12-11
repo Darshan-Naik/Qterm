@@ -1,16 +1,9 @@
-import { useMemo } from "react";
 import { isUnbound } from "@/lib/sessions";
-import { collectSessionIds, useUI } from "@/store/ui";
+import { useUI } from "@/store/ui";
 import { FilesPanel } from "@/features/files";
 import { BrowserPanel } from "@/features/browser";
 import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
 import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
-import { AutomationsSection } from "@/features/automations";
-import { BotsSection } from "@/features/bots";
-import { TeamsSection } from "@/features/teams";
-import { SessionRow } from "./SessionRow";
-import { ProjectsSection } from "./ProjectsSection";
-import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 
 function sessionProjectId(
   focusedSessionId: string | null,
@@ -22,27 +15,16 @@ function sessionProjectId(
   return projects[0]?.id ?? null;
 }
 
-/** Body of the single left sidebar for the active activity rail selection. */
-export function SidebarPanelHost() {
+/** Right tool panel body: files, git, browser, or extension slot. */
+export function ToolPanelHost() {
   const view = useUI((s) => s.sidebarView);
   const sessions = useUI((s) => s.sessions);
-  const splitTree = useUI((s) => s.splitTree);
   const gitPanel = useUI((s) => s.gitPanel);
   const filesPanel = useUI((s) => s.filesPanel);
   const browserPanel = useUI((s) => s.browserPanel);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const projects = useUI((s) => s.projects);
   const extensions = useAppExtensions();
-
-  const unboundSessions = useMemo(
-    () => sessions.filter((s) => isUnbound(s.projectId)),
-    [sessions]
-  );
-  const layoutIds = useMemo(() => new Set(collectSessionIds(splitTree)), [splitTree]);
-  const unboundOpenIds = useMemo(
-    () => new Set(unboundSessions.map((s) => s.id).filter((id) => layoutIds.has(id))),
-    [unboundSessions, layoutIds]
-  );
 
   if (view === "files") {
     if (!filesPanel) {
@@ -126,20 +108,5 @@ export function SidebarPanelHost() {
     );
   }
 
-  return (
-    <div className="h-full overflow-y-auto overscroll-contain px-3 pb-12">
-      {unboundSessions.length > 0 && (
-        <div className="mt-1 space-y-0.5">
-          {unboundSessions.map((s) => (
-            <SessionRow key={s.id} session={s} openInPane={unboundOpenIds.has(s.id)} />
-          ))}
-        </div>
-      )}
-      <ProjectsSection />
-      <TeamsSection />
-      <BotsSection />
-      <AutomationsSection />
-      <ArchivedSessionsSection />
-    </div>
-  );
+  return null;
 }
