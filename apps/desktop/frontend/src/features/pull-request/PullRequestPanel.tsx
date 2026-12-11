@@ -36,6 +36,7 @@ import {
   type PullRequestListItem,
   type PullRequestSummary,
 } from "./types";
+import { PRFileDiff } from "./PRFileDiff";
 
 type Tab = "conversation" | "files" | "list" | "create";
 
@@ -64,6 +65,7 @@ export function PullRequestPanel({
   const [createTitle, setCreateTitle] = useState("");
   const [createBody, setCreateBody] = useState("");
   const [createDraft, setCreateDraft] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<string | null>(null);
 
   const loadLookup = useCallback(async () => {
     if (!path) return;
@@ -387,18 +389,32 @@ export function PullRequestPanel({
                 <span className="text-emerald-500">+{detail.additions}</span>{" "}
                 <span className="text-destructive">−{detail.deletions}</span>
               </p>
+              {selectedFile ? (
+                <div className="mb-2 flex flex-col gap-2">
+                  <button
+                    type="button"
+                    className="self-start text-[11px] text-muted-foreground hover:text-foreground"
+                    onClick={() => setSelectedFile(null)}
+                  >
+                    ← {selectedFile}
+                  </button>
+                  <PRFileDiff path={path} number={detail.number} filePath={selectedFile} />
+                </div>
+              ) : null}
               {detail.files.length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">No files listed.</p>
               ) : (
                 detail.files.map((f) => (
-                  <div
+                  <button
                     key={f.path}
-                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px]"
+                    type="button"
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-accent"
+                    onClick={() => setSelectedFile(f.path)}
                   >
                     <span className="min-w-0 flex-1 truncate font-mono">{f.path}</span>
                     <span className="tabular-nums text-emerald-500">+{f.additions}</span>
                     <span className="tabular-nums text-destructive">−{f.deletions}</span>
-                  </div>
+                  </button>
                 ))
               )}
             </div>

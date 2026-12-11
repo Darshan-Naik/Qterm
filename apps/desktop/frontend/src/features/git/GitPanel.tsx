@@ -5,8 +5,10 @@ import { openChangesReview, openDiffViewer } from "@/features/files";
 import { invalidateGit, useGitBranches, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
+  GitAbortOperation,
   GitCheckout,
   GitCommit,
+  GitContinueOperation,
   GitCreateBranch,
   GitDeleteBranch,
   GitDiscard,
@@ -15,7 +17,8 @@ import {
   GitPull,
   GitPush,
   GitPruneWorktrees,
-  GitRemoveWorktree,
+  GitRemoveWorktreeWithCleanup,
+  GitResolveConflict,
   GitStage,
   GitStageAll,
   GitStash,
@@ -25,15 +28,19 @@ import {
   GitUnstage,
   GitUnstageAll,
   ListGitBranches,
+  SuggestGitCommitMessage,
 } from "../../../wailsjs/go/main/App";
 import type { GitBranch } from "./types";
 import { PullRequestPanel } from "@/features/pull-request";
+import { openFileViewer } from "@/features/files";
 import { GitActionRow } from "./GitActionRow";
 import { GitBranchSwitcher } from "./GitBranchSwitcher";
 import { GitCommitBox } from "./GitCommitBox";
+import { ConflictsSection } from "./ConflictsSection";
 import { CreateWorktreeDialog } from "./CreateWorktreeDialog";
 import { GitEmptyState } from "./GitEmptyState";
 import { GitFileList } from "./GitFileList";
+import { GitGraphView } from "./GitGraphView";
 import { GitOverflowMenu } from "./GitOverflowMenu";
 import { GitStashList } from "./GitStashList";
 import { GitWorktreeList } from "./GitWorktreeList";
@@ -74,7 +81,12 @@ export function GitPanel({
   const [message, setMessage] = useState("");
   const [prOpen, setPrOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
+  const cleanupScript = useUI((s) => {
+    const id = projectId || s.gitPanel?.projectId || "";
+    return s.projects.find((p) => p.id === id)?.worktreeCleanup || "";
+  });
 
   useEffect(() => {
     if (!open || !wantPullRequests) return;
@@ -106,7 +118,7 @@ export function GitPanel({
 
   useEffect(() => {
     if (!open) return;
-    if (linked && (requestedView === "branches" || requestedView === "worktrees")) {
+    if (linked && (requestedView === "branches" || requestedView === "worktrees" || requestedView === "graph")) {
       setView("main");
     } else {
       setView(requestedView);
@@ -185,10 +197,9 @@ export function GitPanel({
     if (andPush) await run("push", () => GitPush(path));
   };
 
-  const conflict =
-    snap?.inProgress === "merge" ||
-    snap?.inProgress === "rebase" ||
-    (error?.stderr || "").toLowerCase().includes("conflict");
+  if (view === "graph" && !linked) {
+    return <GitGraphView path={path} onBack={() => setView("main")} />;
+  }
 
   if (view === "branches" && !linked) {
     const isLoading = branchesLoading || ((branchQuery.isLoading || branchQuery.isFetching) && branches.length === 0);
@@ -295,7 +306,9 @@ export function GitPanel({
           setBusy(`worktree-remove:${wtPath}`);
           setError(null);
           try {
-            let result = asResult(await GitRemoveWorktree(path, wtPath, false));
+            let result = asResult(
+              await GitRemoveWorktreeWithCleanup(path, wtPath, false, cleanupScript)
+            );
             if (!result.ok && result.stderr.toLowerCase().includes("local changes")) {
               setBusy(null);
               const force = await confirm({
@@ -309,7 +322,9 @@ export function GitPanel({
                 return;
               }
               setBusy(`worktree-remove:${wtPath}`);
-              result = asResult(await GitRemoveWorktree(path, wtPath, true));
+              result = asResult(
+                await GitRemoveWorktreeWithCleanup(path, wtPath, true, cleanupScript)
+              );
             }
             if (!result.ok) {
               setError(result);
@@ -346,6 +361,9 @@ export function GitPanel({
   const stagedCount = snap?.files.filter((f) => f.staged).length ?? 0;
   const dirty = !!snap?.dirty;
   const loading = snapQuery.isLoading && !snap;
+  const conflicted = (snap?.files ?? []).filter((f) => f.conflicted);
+  const changeFiles = (snap?.files ?? []).filter((f) => !f.conflicted);
+  const operation = snap?.inProgress || "";
 
   return (
     <div className="flex max-h-[min(70vh,34rem)] min-h-0 flex-col overflow-hidden">
@@ -403,15 +421,40 @@ export function GitPanel({
           }}
           onOpenStashes={() => setView("stashes")}
           onOpenWorktrees={() => setView("worktrees")}
+          onOpenGraph={() => setView("graph")}
           onOpenPullRequests={() => setPrOpen(true)}
         />
       </div>
 
-      {conflict ? (
-        <div className="mx-3 mb-2 rounded-md bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive">
-          Conflicts. Resolve in the terminal.
-        </div>
-      ) : null}
+      <ConflictsSection
+        conflicted={conflicted}
+        operation={operation}
+        busy={busy}
+        onOpenFile={(file) =>
+          openFileViewer({ projectId: resolvedProjectId || null, path: file.path })
+        }
+        onAccept={(files, side) =>
+          void run(`resolve-${side}`, () =>
+            GitResolveConflict(
+              path,
+              files.map((f) => f.path),
+              side
+            )
+          )
+        }
+        onMarkResolved={(files) =>
+          void run("mark-resolved", async () => {
+            let last: GitResult = { ok: true, stdout: "", stderr: "", cmd: "" };
+            for (const f of files) {
+              last = asResult(await GitStage(path, f.path));
+              if (!last.ok) return last;
+            }
+            return last;
+          })
+        }
+        onContinue={() => void run("continue", () => GitContinueOperation(path))}
+        onAbort={() => void run("abort", () => GitAbortOperation(path))}
+      />
 
       {error && !error.ok ? (
         <div className="mx-3 mb-2 rounded-md bg-destructive/10 px-2.5 py-1.5">
@@ -440,10 +483,10 @@ export function GitPanel({
         </button>
       </div>
 
-      {dirty ? (
+      {dirty || changeFiles.length > 0 ? (
         <div className="flex min-h-0 flex-auto flex-col overflow-hidden">
           <GitFileList
-            files={snap?.files ?? []}
+            files={changeFiles}
             busy={busy}
             onToggle={toggleFile}
             onStageAll={() => void run("stage-all", () => GitStageAll(path))}
@@ -465,6 +508,21 @@ export function GitPanel({
             busy={busy}
             onCommit={() => void commit(false)}
             onCommitPush={() => void commit(true)}
+            suggesting={suggesting}
+            onSuggest={() => {
+              void (async () => {
+                setSuggesting(true);
+                try {
+                  const sug = await SuggestGitCommitMessage(path);
+                  if (sug?.ok && sug.message) setMessage(sug.message);
+                  else if (sug?.error) {
+                    setError({ ok: false, stdout: "", stderr: sug.error, cmd: "" });
+                  }
+                } finally {
+                  setSuggesting(false);
+                }
+              })();
+            }}
           />
         </div>
       ) : (

@@ -32,10 +32,12 @@ func (s *Service) Add(path, name string) (config.ProjectMeta, error) {
 	if name == "" {
 		name = filepath.Base(abs)
 	}
+	color := nextColor(len(s.store.Get().Projects))
 	p := config.ProjectMeta{
 		ID:      uuid.NewString(),
 		Name:    name,
 		Path:    abs,
+		Color:   color,
 		AddedAt: time.Now(),
 	}
 	err = s.store.Update(func(cfg *config.AppConfig) {

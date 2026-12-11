@@ -8,6 +8,7 @@ export type {
   GitPanelView,
   HookIntent,
   ProjectInfo,
+  ProjectGroupInfo,
   SessionInfo,
   SettingsPage,
   SplitLeaf,

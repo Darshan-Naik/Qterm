@@ -13,7 +13,7 @@ import {
   type ThemeMode,
 } from "@/store/ui";
 import { sanitizeSnippets } from "@/lib/snippets";
-import { GetConfig, ListProjects, ListSessions } from "../../wailsjs/go/main/App";
+import { GetConfig, ListProjectGroups, ListProjects, ListSessions } from "../../wailsjs/go/main/App";
 import { whenAppReady } from "./whenAppReady";
 
 /** Load config → seed UI → sync live PTYs → restore layout (or leave empty start screen). */
@@ -68,7 +68,11 @@ export async function hydrateWorkspace() {
   // Persist chrome after seed — never before, and never block listing.
   void persistUIPrefs();
 
-  const [projects, sessions] = await Promise.all([ListProjects(), ListSessions()]);
+  const [projects, sessions, groups] = await Promise.all([
+    ListProjects(),
+    ListSessions(),
+    ListProjectGroups(),
+  ]);
   // Only live PTYs. Go restoreSessions() already recreated them before Ready().
   // Never fall back to config-only ghosts (that forced a pane open on reload).
   const live = sortSessionsByStart(
@@ -76,8 +80,10 @@ export async function hydrateWorkspace() {
   );
   const nextProjects =
     Array.isArray(projects) && projects.length ? sortProjectsByAdded(projects) : cfgProjects;
+  const cfgGroups = Array.isArray(cfg.groups) ? cfg.groups : [];
   uiStore.set({
     projects: nextProjects,
+    projectGroups: Array.isArray(groups) && groups.length ? groups : cfgGroups,
     sessions: live,
     sessionAgents: agentsFromLiveSessions(Array.isArray(sessions) ? sessions : []),
   });

@@ -3,18 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Create as $Create } from "@wailsio/runtime";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as core$0 from "./core/models.js";
-
-/**
- * Re-export core types used by the app / Wails bindings.
- *
- * Wails / UI name
- */
-export const AgentSession = core$0.Session;
 
 /**
  * Re-export core types used by the app / Wails bindings.
@@ -26,17 +15,7 @@ export type AgentSession = core$0.Session;
 /**
  * Re-export core types used by the app / Wails bindings.
  */
-export const CLIInfo = core$0.CLIInfo;
-
-/**
- * Re-export core types used by the app / Wails bindings.
- */
 export type CLIInfo = core$0.CLIInfo;
-
-/**
- * Re-export core types used by the app / Wails bindings.
- */
-export const InstallResult = core$0.InstallResult;
 
 /**
  * Re-export core types used by the app / Wails bindings.
@@ -46,17 +25,7 @@ export type InstallResult = core$0.InstallResult;
 /**
  * Re-export core types used by the app / Wails bindings.
  */
-export const ToolItem = core$0.ToolItem;
-
-/**
- * Re-export core types used by the app / Wails bindings.
- */
 export type ToolItem = core$0.ToolItem;
-
-/**
- * Re-export core types used by the app / Wails bindings.
- */
-export const ToolsCaps = core$0.ToolsCaps;
 
 /**
  * Re-export core types used by the app / Wails bindings.

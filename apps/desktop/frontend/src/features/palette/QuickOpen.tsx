@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
-import { TerminalSquare } from "lucide-react";
+import { Braces, TerminalSquare } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { openFileViewer } from "@/features/files";
 import { cn } from "@/lib/utils";
-import { SearchScrollback } from "../../../wailsjs/go/main/App";
+import { ListProjectSymbols, SearchScrollback } from "../../../wailsjs/go/main/App";
 
 type TerminalItem = {
   id: string;
@@ -24,24 +25,81 @@ type ProjectGroup = {
   terminals: TerminalItem[];
 };
 
+type SymbolItem = {
+  key: string;
+  name: string;
+  kind: string;
+  path: string;
+  line: number;
+  projectId: string;
+  keywords: string;
+};
+
 export function QuickOpen() {
   const open = useUI((s) => s.quickOpen);
   const projects = useUI((s) => s.projects);
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const activeScope = useUI((s) => s.activeScope);
   const [q, setQ] = useState("");
   const [contentHits, setContentHits] = useState<Record<string, string>>({});
+  const [symbols, setSymbols] = useState<SymbolItem[]>([]);
+  const [symbolsLoading, setSymbolsLoading] = useState(false);
+
+  const symbolMode = q.trimStart().startsWith("#");
+  const symbolQuery = symbolMode ? q.trimStart().slice(1).trim().toLowerCase() : "";
 
   useEffect(() => {
     if (!open) {
       setQ("");
       setContentHits({});
+      setSymbols([]);
     }
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !symbolMode) {
+      setSymbols([]);
+      return;
+    }
+    const project =
+      projects.find((p) => p.id === activeScope) ||
+      projects.find((p) => sessions.some((s) => s.id === focusedSessionId && s.projectId === p.id)) ||
+      projects[0];
+    if (!project) {
+      setSymbols([]);
+      return;
+    }
+    let cancelled = false;
+    setSymbolsLoading(true);
+    void (async () => {
+      try {
+        const list = (await ListProjectSymbols(project.id)) || [];
+        if (cancelled) return;
+        const items: SymbolItem[] = list.map((s, i) => ({
+          key: `${s.path}:${s.line}:${s.name}:${i}`,
+          name: s.name || "",
+          kind: String(s.kind || ""),
+          path: s.path || "",
+          line: Number(s.line) || 1,
+          projectId: project.id,
+          keywords: `${s.name} ${s.path} ${s.kind}`,
+        }));
+        setSymbols(items);
+      } catch {
+        if (!cancelled) setSymbols([]);
+      } finally {
+        if (!cancelled) setSymbolsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, symbolMode, activeScope, focusedSessionId, projects, sessions]);
+
+  useEffect(() => {
+    if (!open || symbolMode) return;
     const query = q.trim();
     if (query.length < 2) {
       setContentHits({});
@@ -70,7 +128,7 @@ export function QuickOpen() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [q, open, sessions]);
+  }, [q, open, sessions, symbolMode]);
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ProjectGroup>();
@@ -84,7 +142,6 @@ export function QuickOpen() {
       return g;
     };
 
-    // Preserve project order from the sidebar, then home.
     for (const p of projects) {
       ensure(p.id, p.name);
     }
@@ -111,11 +168,28 @@ export function QuickOpen() {
     return [...byProject.values()].filter((g) => g.terminals.length > 0);
   }, [projects, sessions, sessionAgents, contentHits]);
 
+  const filteredSymbols = useMemo(() => {
+    if (!symbolQuery) return symbols.slice(0, 80);
+    return symbols
+      .filter((s) => s.keywords.toLowerCase().includes(symbolQuery))
+      .slice(0, 80);
+  }, [symbols, symbolQuery]);
+
   const close = () => uiStore.set({ quickOpen: false });
 
-  const run = async (id: string) => {
+  const runTerminal = async (id: string) => {
     close();
     await focusSession(id);
+  };
+
+  const runSymbol = (item: SymbolItem) => {
+    close();
+    openFileViewer({
+      projectId: item.projectId,
+      path: item.path,
+      revealLine: item.line,
+      revealToken: Date.now(),
+    });
   };
 
   return (
@@ -129,63 +203,109 @@ export function QuickOpen() {
         className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
-        <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Quick open" shouldFilter>
+        <Command
+          className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
+          label="Quick open"
+          shouldFilter={!symbolMode}
+        >
           <Command.Input
             value={q}
             onValueChange={setQ}
-            placeholder="Search terminals or output…"
+            placeholder={symbolMode ? "Search symbols…" : "Search terminals, or type # for symbols…"}
             className="h-11 w-full shrink-0 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
           />
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 flex-1 overflow-auto p-2">
-            <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
-              No terminals.
-            </Command.Empty>
+            {symbolMode ? (
+              <>
+                <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+                  {symbolsLoading ? "Indexing symbols…" : "No symbols."}
+                </Command.Empty>
+                <Command.Group
+                  heading="Symbols"
+                  className={cn(
+                    "relative mt-1 first:mt-0",
+                    "[&_[cmdk-group-heading]]:pointer-events-none",
+                    "[&_[cmdk-group-heading]]:px-2.5",
+                    "[&_[cmdk-group-heading]]:pb-1",
+                    "[&_[cmdk-group-heading]]:pt-2",
+                    "[&_[cmdk-group-heading]]:text-[11px]",
+                    "[&_[cmdk-group-heading]]:font-medium",
+                    "[&_[cmdk-group-heading]]:uppercase",
+                    "[&_[cmdk-group-heading]]:tracking-[0.08em]",
+                    "[&_[cmdk-group-heading]]:text-muted-foreground/55"
+                  )}
+                >
+                  {filteredSymbols.map((item) => (
+                    <Command.Item
+                      key={item.key}
+                      value={`${item.name} ${item.keywords}`}
+                      onSelect={() => runSymbol(item)}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent"
+                    >
+                      <Braces className="size-4 shrink-0 opacity-50" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{item.name}</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                          {item.kind} · {item.path}:{item.line}
+                        </span>
+                      </span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              </>
+            ) : (
+              <>
+                <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
+                  No terminals.
+                </Command.Empty>
 
-            {groups.map((group) => (
-              <Command.Group
-                key={group.projectId || "home"}
-                heading={group.projectLabel}
-                className={cn(
-                  "relative mt-1 first:mt-0",
-                  "[&_[cmdk-group-heading]]:pointer-events-none",
-                  "[&_[cmdk-group-heading]]:px-2.5",
-                  "[&_[cmdk-group-heading]]:pb-1",
-                  "[&_[cmdk-group-heading]]:pt-2",
-                  "[&_[cmdk-group-heading]]:text-[11px]",
-                  "[&_[cmdk-group-heading]]:font-medium",
-                  "[&_[cmdk-group-heading]]:uppercase",
-                  "[&_[cmdk-group-heading]]:tracking-[0.08em]",
-                  "[&_[cmdk-group-heading]]:text-muted-foreground/55"
-                )}
-              >
-                {group.terminals.map((item) => (
-                  <Command.Item
-                    key={item.id}
-                    value={`${item.label} ${item.keywords}`}
-                    onSelect={() => void run(item.id)}
+                {groups.map((group) => (
+                  <Command.Group
+                    key={group.projectId || "home"}
+                    heading={group.projectLabel}
                     className={cn(
-                      "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent",
-                      focusedSessionId === item.id && "text-foreground"
+                      "relative mt-1 first:mt-0",
+                      "[&_[cmdk-group-heading]]:pointer-events-none",
+                      "[&_[cmdk-group-heading]]:px-2.5",
+                      "[&_[cmdk-group-heading]]:pb-1",
+                      "[&_[cmdk-group-heading]]:pt-2",
+                      "[&_[cmdk-group-heading]]:text-[11px]",
+                      "[&_[cmdk-group-heading]]:font-medium",
+                      "[&_[cmdk-group-heading]]:uppercase",
+                      "[&_[cmdk-group-heading]]:tracking-[0.08em]",
+                      "[&_[cmdk-group-heading]]:text-muted-foreground/55"
                     )}
                   >
-                    {item.agent ? (
-                      <AgentIcon agent={item.agent} />
-                    ) : (
-                      <TerminalSquare className="size-4 shrink-0 opacity-50" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate">{item.label}</span>
-                      {item.snippet ? (
-                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
-                          {item.snippet}
+                    {group.terminals.map((item) => (
+                      <Command.Item
+                        key={item.id}
+                        value={`${item.label} ${item.keywords}`}
+                        onSelect={() => void runTerminal(item.id)}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent",
+                          focusedSessionId === item.id && "text-foreground"
+                        )}
+                      >
+                        {item.agent ? (
+                          <AgentIcon agent={item.agent} />
+                        ) : (
+                          <TerminalSquare className="size-4 shrink-0 opacity-50" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate">{item.label}</span>
+                          {item.snippet ? (
+                            <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
+                              {item.snippet}
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                  </Command.Item>
+                      </Command.Item>
+                    ))}
+                  </Command.Group>
                 ))}
-              </Command.Group>
-            ))}
+              </>
+            )}
           </Command.List>
         </Command>
       </DialogContent>

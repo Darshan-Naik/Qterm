@@ -17,10 +17,11 @@ type Status struct {
 }
 
 type File struct {
-	Path     string `json:"path"`
-	Code     string `json:"code"`
-	Staged   bool   `json:"staged"`
-	Unstaged bool   `json:"unstaged"`
+	Path       string `json:"path"`
+	Code       string `json:"code"`
+	Staged     bool   `json:"staged"`
+	Unstaged   bool   `json:"unstaged"`
+	Conflicted bool   `json:"conflicted,omitempty"`
 }
 
 type Snapshot struct {
@@ -192,8 +193,14 @@ func inProgress(root string) string {
 		return "rebase"
 	case exists(filepath.Join(dir, "CHERRY_PICK_HEAD")):
 		return "cherry-pick"
+	case exists(filepath.Join(dir, "REVERT_HEAD")):
+		return "revert"
 	}
 	return ""
+}
+
+func detectInProgress(root string) string {
+	return inProgress(root)
 }
 
 func gitDir(root string) string {
