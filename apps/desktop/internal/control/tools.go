@@ -486,6 +486,7 @@ func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 			},
 		},
 	}
+	tools = append(tools, deepenTools()...)
 	if o.ComputerUse {
 		tools = append(tools, computerTools()...)
 	}
@@ -603,6 +604,9 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 	case "send_team_prompt":
 		return host.SendTeamPrompt(caller, args)
 	default:
+		if out, err, ok := runDeepenTool(host, tool, caller, args); ok {
+			return out, err
+		}
 		if isComputerTool(tool) {
 			if !host.ComputerUseEnabled() {
 				return nil, Fail("Computer use is switched off. The user can turn it on under Settings > Permissions.")

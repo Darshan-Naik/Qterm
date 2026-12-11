@@ -54,6 +54,38 @@ type Host interface {
 	SetTeamMemberState(callerSessionID string, args map[string]any) (any, error)
 	SendTeamPrompt(callerSessionID string, args map[string]any) (any, error)
 
+	// Past sessions / diagnostics
+	FindPastSessions(callerSessionID string, args map[string]any) (any, error)
+	ReopenSession(callerSessionID string, args map[string]any) (any, error)
+	ReadProblems(callerSessionID string, args map[string]any) (any, error)
+
+	// Bot deepen
+	BotDispatch(callerSessionID string, args map[string]any) (any, error)
+	BotTell(callerSessionID string, args map[string]any) (any, error)
+	BotRemember(callerSessionID string, args map[string]any) (any, error)
+	BotCancelJob(callerSessionID string, args map[string]any) (any, error)
+	BotUnfollowSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Team deepen
+	TeamRoster(callerSessionID string, args map[string]any) (any, error)
+	TeamMessage(callerSessionID string, args map[string]any) (any, error)
+	TeamRequestGate(callerSessionID string, args map[string]any) (any, error)
+	TeamFinish(callerSessionID string, args map[string]any) (any, error)
+	TeamHire(callerSessionID string, args map[string]any) (any, error)
+
+	// App extensions
+	AppExtensionGuide(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionList(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionValidate(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionInstall(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionReload(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionLogs(callerSessionID string, args map[string]any) (any, error)
+
+	// MCP live status / reconnect
+	ListMcpStatus(callerSessionID string, args map[string]any) (any, error)
+	ChatMcpServers(callerSessionID string, args map[string]any) (any, error)
+	ReconnectMcp(callerSessionID string, args map[string]any) (any, error)
+
 	// Computer use (gated by Settings → Permissions)
 	ComputerUseEnabled() bool
 	ComputerCall(callerSessionID, method string, params map[string]any) (map[string]any, error)

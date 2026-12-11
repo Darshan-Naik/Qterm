@@ -66,6 +66,8 @@ type App struct {
 	nudgeTimers      map[string][]*time.Timer // sessionID → 10s/20s/50s checks
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
+	chatCtxMu        sync.Mutex
+	chatContext      map[string]chatContextSnap
 	approvalMu       sync.Mutex
 	approvals        map[string]chan agentcli.ChatApprovalResponse
 	ready            bool

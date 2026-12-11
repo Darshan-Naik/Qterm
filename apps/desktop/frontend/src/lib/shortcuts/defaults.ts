@@ -198,6 +198,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "sessionInspector",
+    label: "Session details",
+    description: "Open environment, changes, and connectors for the focused session",
+    group: "Agents",
+    whenSettings: "block",
+  },
+  {
     id: "changesReview",
     label: "Review changes",
     description: "Open the changes review overlay",
@@ -351,6 +358,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   nextCommand: [modShift("ArrowDown", { codes: ["ArrowDown"] })],
   jumpUnread: [modShift("u")],
   filesPanel: [modShift("f")],
+  sessionInspector: [modShift("i")],
   changesReview: [modShift("y")],
   pullRequests: [modShift("p")],
   toggleChat: [modShift("h")],

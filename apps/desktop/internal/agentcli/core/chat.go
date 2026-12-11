@@ -1,6 +1,14 @@
 package core
 
-import "qterm/internal/chat"
+import (
+	"errors"
+
+	"qterm/internal/chat"
+)
+
+// ErrMCPReconnectUnsupported means the live chat connection cannot reconnect
+// a single MCP server; callers may reopen the chat session instead.
+var ErrMCPReconnectUnsupported = errors.New("mcp reconnect unsupported")
 
 // Features describes optional adapter capabilities for settings / session UI.
 type Features struct {
@@ -102,6 +110,18 @@ type ChatConnection interface {
 	SetModel(model string) error
 	SetEffort(effort string) error
 	Close()
+}
+
+// ChatMCP is an optional ChatConnection surface for live MCP status / reconnect.
+type ChatMCP interface {
+	MCPServers() ([]map[string]any, error)
+	ReconnectMCP(name string) error
+}
+
+// AsChatMCP returns the MCP surface when the connection supports it.
+func AsChatMCP(c ChatConnection) (ChatMCP, bool) {
+	m, ok := c.(ChatMCP)
+	return m, ok && m != nil
 }
 
 // ChatImage is an inline attachment for a prompt.

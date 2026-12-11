@@ -4,6 +4,7 @@ import { FilesPanel } from "@/features/files";
 import { BrowserPanel } from "@/features/browser";
 import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
 import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
+import { SessionInspector } from "@/features/session-inspector";
 
 function sessionProjectId(
   focusedSessionId: string | null,
@@ -15,7 +16,7 @@ function sessionProjectId(
   return projects[0]?.id ?? null;
 }
 
-/** Right tool panel body: files, git, browser, or extension slot. */
+/** Right tool panel body: session inspector, files, git, browser, or extension slot. */
 export function ToolPanelHost() {
   const view = useUI((s) => s.sidebarView);
   const sessions = useUI((s) => s.sessions);
@@ -25,6 +26,10 @@ export function ToolPanelHost() {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const projects = useUI((s) => s.projects);
   const extensions = useAppExtensions();
+
+  if (view === "session") {
+    return <SessionInspector />;
+  }
 
   if (view === "files") {
     if (!filesPanel) {

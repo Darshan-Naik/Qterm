@@ -39,8 +39,9 @@ export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
 /**
  * Active right tool panel. `"sessions"` means the right panel is closed;
  * the left sidebar always shows the projects/sessions hierarchy.
+ * `"session"` opens the session inspector on the right.
  */
-export type SidebarView = "sessions" | "files" | "git" | string;
+export type SidebarView = "sessions" | "session" | "files" | "git" | "browser" | string;
 
 export type AppUpdateInfo = {
   available: boolean;

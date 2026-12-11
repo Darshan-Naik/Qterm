@@ -6,6 +6,38 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * ChatServer is one MCP server attached to a live chat session.
+ */
+export class ChatServer {
+    "name": string;
+    "label"?: string;
+    "status": LiveStatus;
+    "detail"?: string;
+    "pending"?: boolean;
+    "disabled"?: boolean;
+
+    /** Creates a new ChatServer instance. */
+    constructor($$source: Partial<ChatServer> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = LiveStatus.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChatServer instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChatServer {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ChatServer($$parsedSource as Partial<ChatServer>);
+    }
+}
+
+/**
  * DirectoryEntry is one server listed by the public MCP registry.
  */
 export class DirectoryEntry {
@@ -172,6 +204,54 @@ export class ExtensionInstallResult {
 }
 
 /**
+ * LiveStatus is one MCP server’s health from an agent `mcp list` probe.
+ */
+export enum LiveStatus {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    LiveConnected = "connected",
+    LiveNeedsAuth = "needs-auth",
+    LiveFailed = "failed",
+    LiveUnknown = "unknown",
+};
+
+/**
+ * ReconnectResult is returned after reconnecting one chat MCP server.
+ */
+export class ReconnectResult {
+    "ok": boolean;
+    "error"?: string;
+    "servers": ChatServer[];
+
+    /** Creates a new ReconnectResult instance. */
+    constructor($$source: Partial<ReconnectResult> = {}) {
+        if (!("ok" in $$source)) {
+            this["ok"] = false;
+        }
+        if (!("servers" in $$source)) {
+            this["servers"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReconnectResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReconnectResult {
+        const $$createField2_0 = $$createType8;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("servers" in $$parsedSource) {
+            $$parsedSource["servers"] = $$createField2_0($$parsedSource["servers"]);
+        }
+        return new ReconnectResult($$parsedSource as Partial<ReconnectResult>);
+    }
+}
+
+/**
  * ServerConfig describes how to start or reach an MCP server.
  */
 export class ServerConfig {
@@ -199,8 +279,8 @@ export class ServerConfig {
      */
     static createFrom($$source: any = {}): ServerConfig {
         const $$createField2_0 = $$createType2;
-        const $$createField3_0 = $$createType7;
-        const $$createField5_0 = $$createType7;
+        const $$createField3_0 = $$createType9;
+        const $$createField5_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("args" in $$parsedSource) {
             $$parsedSource["args"] = $$createField2_0($$parsedSource["args"]);
@@ -215,6 +295,98 @@ export class ServerConfig {
     }
 }
 
+/**
+ * ServerKind classifies a listed MCP entry.
+ */
+export enum ServerKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    KindConnector = "connector",
+    KindPlugin = "plugin",
+    KindServer = "server",
+};
+
+/**
+ * ServerStatus is one row from a project-wide MCP health check.
+ */
+export class ServerStatus {
+    "name": string;
+    "agentName"?: string;
+    "kind": ServerKind;
+    "plugin"?: string;
+    "target": string;
+    "status": LiveStatus;
+    "detail"?: string;
+    "authCommand"?: string;
+    "authUrl"?: string;
+
+    /** Creates a new ServerStatus instance. */
+    constructor($$source: Partial<ServerStatus> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("kind" in $$source)) {
+            this["kind"] = ServerKind.$zero;
+        }
+        if (!("target" in $$source)) {
+            this["target"] = "";
+        }
+        if (!("status" in $$source)) {
+            this["status"] = LiveStatus.$zero;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ServerStatus instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ServerStatus {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ServerStatus($$parsedSource as Partial<ServerStatus>);
+    }
+}
+
+/**
+ * StatusResult is returned by McpStatus / list_mcp_status.
+ */
+export class StatusResult {
+    "supported": boolean;
+    "servers": ServerStatus[];
+    "checkedAt": number | null;
+    "error"?: string;
+
+    /** Creates a new StatusResult instance. */
+    constructor($$source: Partial<StatusResult> = {}) {
+        if (!("supported" in $$source)) {
+            this["supported"] = false;
+        }
+        if (!("servers" in $$source)) {
+            this["servers"] = [];
+        }
+        if (!("checkedAt" in $$source)) {
+            this["checkedAt"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new StatusResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): StatusResult {
+        const $$createField1_0 = $$createType11;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("servers" in $$parsedSource) {
+            $$parsedSource["servers"] = $$createField1_0($$parsedSource["servers"]);
+        }
+        return new StatusResult($$parsedSource as Partial<StatusResult>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = ServerConfig.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
@@ -223,4 +395,8 @@ const $$createType3 = DirectoryEntry.createFrom;
 const $$createType4 = $Create.Array($$createType3);
 const $$createType5 = ExtensionDraft.createFrom;
 const $$createType6 = $Create.Nullable($$createType5);
-const $$createType7 = $Create.Map($Create.Any, $Create.Any);
+const $$createType7 = ChatServer.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = $Create.Map($Create.Any, $Create.Any);
+const $$createType10 = ServerStatus.createFrom;
+const $$createType11 = $Create.Array($$createType10);

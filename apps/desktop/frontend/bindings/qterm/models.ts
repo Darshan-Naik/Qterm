@@ -406,6 +406,32 @@ export class UpdateRisk {
     }
 }
 
+export class chatContextSnap {
+    "used": number;
+    "max": number;
+    "model"?: string;
+
+    /** Creates a new chatContextSnap instance. */
+    constructor($$source: Partial<chatContextSnap> = {}) {
+        if (!("used" in $$source)) {
+            this["used"] = 0;
+        }
+        if (!("max" in $$source)) {
+            this["max"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new chatContextSnap instance from a string or object.
+     */
+    static createFrom($$source: any = {}): chatContextSnap {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new chatContextSnap($$parsedSource as Partial<chatContextSnap>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = TeamMemberInput.createFrom;

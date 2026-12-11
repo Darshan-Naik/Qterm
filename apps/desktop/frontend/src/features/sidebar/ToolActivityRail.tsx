@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Files, FolderTree, GitBranch, Globe } from "lucide-react";
+import { Files, FolderTree, GitBranch, Globe, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
@@ -8,6 +8,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { closeFilesPanel, openFilesPanel } from "@/features/files";
 import { closeBrowserPanel, openBrowserPanel } from "@/features/browser";
 import { closeGitToolkit, openGitToolkitAt, projectById } from "@/features/git";
+import { openSessionInspector } from "@/features/session-inspector";
 import { useAppExtensions } from "@/features/extensions";
 import type { ExtensionInfo, ExtensionSidebarView } from "@/features/extensions";
 
@@ -36,7 +37,7 @@ function closeToolPanel() {
   });
 }
 
-/** Far-right icon strip: toggles files / git / browser / extension panels (not a second left tree). */
+/** Far-right icon strip: toggles files / git / browser / session / extension panels. */
 export function ToolActivityRail() {
   const view = useUI((s) => s.sidebarView);
   const projects = useUI((s) => s.projects);
@@ -69,6 +70,14 @@ export function ToolActivityRail() {
     out.sort((a, b) => (a.view.order || 0) - (b.view.order || 0));
     return out;
   }, [extensions, isGit]);
+
+  const goSession = () => {
+    if (view === "session") {
+      closeToolPanel();
+      return;
+    }
+    openSessionInspector();
+  };
 
   const goFiles = () => {
     if (view === "files") {
@@ -161,6 +170,14 @@ export function ToolActivityRail() {
       className="flex w-10 shrink-0 flex-col items-center gap-1 border-l border-sidebar-border/60 bg-sidebar py-2"
       aria-label="Tool panels"
     >
+      {btn(
+        "session",
+        "Session",
+        view === "session",
+        goSession,
+        <SquareStack className="size-4" />,
+        !focusedSessionId
+      )}
       {btn("files", "Files", view === "files", goFiles, <Files className="size-4" />, !projectId)}
       {btn("browser", "Browser", view === "browser", goBrowser, <Globe className="size-4" />, !projectId)}
       {btn(

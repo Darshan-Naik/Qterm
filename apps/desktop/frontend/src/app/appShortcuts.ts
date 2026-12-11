@@ -137,6 +137,13 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       openFilesPanel(projectId);
     });
   },
+  sessionInspector: () => {
+    if (!uiStore.get().focusedSessionId) {
+      toast.message("Focus a session first");
+      return;
+    }
+    void import("@/features/session-inspector").then(({ openSessionInspector }) => openSessionInspector());
+  },
   changesReview: () => {
     void import("@/features/git").then(async ({ resolveGitTarget }) => {
       const { openChangesReview } = await import("@/features/files");

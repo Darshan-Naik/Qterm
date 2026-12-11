@@ -50,3 +50,9 @@ export function RemoveMcpServer(
 ): Promise<void> {
   return call<void>("RemoveMcpServer", cliID, name, scope, projectPath);
 }
+
+export {
+  McpStatus,
+  ChatMcpServers,
+  ChatMcpReconnect,
+} from "@/features/session-inspector/api";
