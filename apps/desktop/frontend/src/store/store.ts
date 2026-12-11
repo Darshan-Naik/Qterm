@@ -72,6 +72,7 @@ export const uiStore = createStore<UIState>({
   notifyCommandMinSec: NOTIFY_COMMAND_MIN_DEFAULT,
   globalHotkey: null,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
+  sidebarView: "sessions",
   gitPanel: null,
   filesPanel: null,
   editorOverlay: null,

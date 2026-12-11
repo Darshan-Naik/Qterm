@@ -15,6 +15,7 @@ export type {
   ThemeMode,
   UIState,
   SidebarFooterId,
+  SidebarView,
   Snippet,
 } from "./types";
 

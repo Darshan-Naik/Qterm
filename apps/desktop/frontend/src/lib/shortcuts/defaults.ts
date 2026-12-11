@@ -138,14 +138,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "revealProject",
-    label: "Reveal in Finder",
-    group: "Project",
-    whenSettings: "block",
-  },
-  {
-    id: "openInIDE",
-    label: "Open in IDE",
-    description: "Open the project or terminal folder in your default IDE",
+    label: "Reveal folder",
     group: "Project",
     whenSettings: "block",
   },
@@ -287,7 +280,6 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   newTerminalInProject: [modShift("t")],
   renameProject: [modShift("e")],
   revealProject: [modShift("o")],
-  openInIDE: [modShift("i")],
   removeProject: [modShift("Backspace", { codes: ["Backspace"], alt: true })],
   gitToolkit: [modShift("g")],
   snippetPalette: [modShift("s")],

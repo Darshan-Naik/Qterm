@@ -83,7 +83,7 @@ export async function hydrateWorkspace() {
     return;
   }
 
-  // No live sessions — centered Get started. Do not CreateSession.
+  // No live sessions — empty main pane; sidebar owns projects/sessions.
   uiStore.set({
     splitTree: null,
     focusedPaneId: null,

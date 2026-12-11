@@ -11,7 +11,7 @@ import type { SearchMatch } from "./types";
 
 type DraftKind = "file" | "dir" | null;
 
-export function FilesPanel() {
+export function FilesPanel({ embedded = false }: { embedded?: boolean }) {
   const filesPanel = useUI((s) => s.filesPanel);
   const project = useUI((s) =>
     filesPanel ? s.projects.find((p) => p.id === filesPanel.projectId) ?? null : null
@@ -97,7 +97,13 @@ export function FilesPanel() {
   };
 
   return (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-border/60 bg-sidebar text-sidebar-foreground">
+    <aside
+      className={
+        embedded
+          ? "flex h-full min-h-0 w-full flex-col bg-sidebar text-sidebar-foreground"
+          : "flex h-full w-[260px] shrink-0 flex-col border-r border-border/60 bg-sidebar text-sidebar-foreground"
+      }
+    >
       <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
         <span className="min-w-0 flex-1 truncate px-1.5 text-[12px] font-medium">{title}</span>
         <Button

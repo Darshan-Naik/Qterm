@@ -2,11 +2,24 @@ import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
 
 export function openFilesPanel(projectId: string) {
-  uiStore.set({ filesPanel: { projectId }, gitPanel: null });
+  uiStore.set({
+    filesPanel: { projectId },
+    gitPanel: null,
+    sidebarView: "files",
+    sidebarOpen: true,
+    paletteOpen: false,
+    quickOpen: false,
+    agentSessionsOpen: false,
+    terminalFindOpen: false,
+  });
 }
 
 export function closeFilesPanel() {
-  uiStore.set({ filesPanel: null });
+  const s = uiStore.get();
+  uiStore.set({
+    filesPanel: null,
+    sidebarView: s.sidebarView === "files" ? "sessions" : s.sidebarView,
+  });
 }
 
 export function openFileViewer(opts: {

@@ -13,8 +13,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { useExclusiveMenu, dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
-import { BranchBadge, isSessionWorktree } from "@/features/git";
-import { ExtensionBarItems } from "@/features/extensions";
+import { isSessionWorktree } from "@/features/git";
 import { closePane, requestDeleteSession } from "@/lib/panes";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -22,7 +21,6 @@ import { splitFocused } from "@/app/splitActions";
 import { cn } from "@/lib/utils";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { PaneMenu } from "./PaneMenu";
-import { PaneOpenInIde } from "./PaneOpenInIde";
 import { PaneTitle, requestSessionRename } from "./PaneTitle";
 
 export function PaneChrome({
@@ -50,8 +48,6 @@ export function PaneChrome({
   const split = listLeaves(splitTree).length > 1;
   const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
   const actionsAlways = !split || focused;
-  const gitAlways = actionsAlways || worktree;
-  const idePath = session?.cwd || project?.path || "";
   const pinned = !!session?.pinned;
 
   const renameInSidebar = () => {
@@ -70,7 +66,7 @@ export function PaneChrome({
     >
       <ContextMenuTrigger asChild>
         <div
-          className="group/chrome flex h-[var(--titlebar-height)] shrink-0 select-none items-center gap-1.5 pr-3 titlebar-drag"
+          className="group/chrome flex h-8 shrink-0 select-none items-center gap-1.5 border-b border-border/30 pr-2 titlebar-no-drag"
           style={{ paddingLeft: trafficInset ? "var(--traffic-inset)" : "10px" }}
           onDoubleClick={handleTitlebarDoubleClick}
         >
@@ -79,7 +75,7 @@ export function PaneChrome({
               <Button
                 size="icon"
                 variant="ghost"
-                className="size-6 shrink-0 text-muted-foreground titlebar-no-drag"
+                className="size-6 shrink-0 text-muted-foreground"
                 onClick={() => {
                   uiStore.set({ sidebarOpen: true });
                   void persistUIPrefs();
@@ -91,27 +87,10 @@ export function PaneChrome({
           )}
 
           <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} />
-          {project ? (
-            <BranchBadge
-              projectId={project.id}
-              path={session?.cwd || project.path}
-              paneId={paneId}
-              className={cn(
-                !gitAlways && "opacity-0 group-hover/pane:opacity-100",
-                worktree && "opacity-100"
-              )}
-            />
+          {worktree ? (
+            <span className="truncate text-[10.5px] text-muted-foreground">Worktree</span>
           ) : null}
-          <PaneOpenInIde path={idePath} always={actionsAlways} />
           <div className="ml-auto flex min-w-0 items-center gap-1">
-            <ExtensionBarItems
-              context={{
-                sessionId,
-                projectId: project?.id,
-                projectPath: project?.path,
-                cwd: session?.cwd,
-              }}
-            />
             <PaneMenu
               paneId={paneId}
               sessionId={sessionId}

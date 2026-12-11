@@ -31,6 +31,9 @@ export type SettingsPage =
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
 
+/** Which panel fills the single left sidebar body. */
+export type SidebarView = "sessions" | "files" | "git" | string;
+
 export type AppUpdateInfo = {
   available: boolean;
   currentVersion: string;
@@ -153,9 +156,11 @@ export type UIState = {
   globalHotkey: KeyChord | null;
   /** Enabled sidebar footer icons. Empty hides the footer. */
   sidebarFooter: SidebarFooterId[];
-  /** Which git chip should show the toolkit popover. */
+  /** Active left-sidebar panel (sessions, files, git, or extension key). */
+  sidebarView: SidebarView;
+  /** Which git project fills the sidebar git panel. */
   gitPanel: GitPanelTarget | null;
-  /** Project files panel (column between sidebar and splits). */
+  /** Project for the sidebar files panel. */
   filesPanel: FilesPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;

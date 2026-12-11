@@ -32,7 +32,7 @@ import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
 import { createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
-import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
+import { removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
@@ -203,13 +203,7 @@ export function OpenProjectSection({
                       shortcut={ProjectShortcuts.reveal.label}
                       onClick={() => void OpenInFinder(path)}
                     >
-                      Reveal in Finder
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={ProjectShortcuts.openInIDE.label}
-                      onClick={() => void openPathInIDE(path)}
-                    >
-                      Open in IDE
+                      Reveal folder
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -284,13 +278,7 @@ export function OpenProjectSection({
               shortcut={ProjectShortcuts.reveal.label}
               onClick={() => void OpenInFinder(path)}
             >
-              Reveal in Finder
-            </ContextMenuItem>
-            <ContextMenuItem
-              shortcut={ProjectShortcuts.openInIDE.label}
-              onClick={() => void openPathInIDE(path)}
-            >
-              Open in IDE
+              Reveal folder
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem

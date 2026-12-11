@@ -1,4 +1,6 @@
 export { AppSidebar } from "./AppSidebar";
+export { SidebarActivityRail } from "./SidebarActivityRail";
+export { SidebarPanelHost } from "./SidebarPanelHost";
 export { ProjectRow } from "./ProjectRow";
 export { ProjectsSection } from "./ProjectsSection";
 export { SessionRow } from "./SessionRow";

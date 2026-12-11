@@ -95,6 +95,9 @@ export async function openGitToolkitAt(
   };
   uiStore.set({
     gitPanel: next,
+    filesPanel: null,
+    sidebarView: "git",
+    sidebarOpen: true,
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
@@ -113,11 +116,16 @@ export async function openGitToolkit(view: GitPanelView = "main"): Promise<GitPa
 }
 
 export function closeGitToolkit() {
-  if (uiStore.get().gitPanel) uiStore.set({ gitPanel: null });
+  const s = uiStore.get();
+  if (!s.gitPanel && s.sidebarView !== "git") return;
+  uiStore.set({
+    gitPanel: null,
+    sidebarView: s.sidebarView === "git" ? "sessions" : s.sidebarView,
+  });
 }
 
 export function toggleGitToolkit() {
-  if (uiStore.get().gitPanel) {
+  if (uiStore.get().gitPanel || uiStore.get().sidebarView === "git") {
     closeGitToolkit();
     dismissExclusiveMenus();
     return;
