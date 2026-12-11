@@ -656,6 +656,8 @@ export class BotMeta {
     "color": string;
     "sessionId": string;
     "showBubble"?: boolean | null;
+    "bubbleX"?: number | null;
+    "bubbleY"?: number | null;
     "worktreeIds"?: string[];
     "followedSessionIds"?: string[];
     "lastPromptAt"?: number;
@@ -696,18 +698,18 @@ export class BotMeta {
      * Creates a new BotMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): BotMeta {
-        const $$createField9_0 = $$createType11;
-        const $$createField10_0 = $$createType11;
-        const $$createField12_0 = $$createType42;
+        const $$createField11_0 = $$createType11;
+        const $$createField12_0 = $$createType11;
+        const $$createField14_0 = $$createType42;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktreeIds" in $$parsedSource) {
-            $$parsedSource["worktreeIds"] = $$createField9_0($$parsedSource["worktreeIds"]);
+            $$parsedSource["worktreeIds"] = $$createField11_0($$parsedSource["worktreeIds"]);
         }
         if ("followedSessionIds" in $$parsedSource) {
-            $$parsedSource["followedSessionIds"] = $$createField10_0($$parsedSource["followedSessionIds"]);
+            $$parsedSource["followedSessionIds"] = $$createField12_0($$parsedSource["followedSessionIds"]);
         }
         if ("expression" in $$parsedSource) {
-            $$parsedSource["expression"] = $$createField12_0($$parsedSource["expression"]);
+            $$parsedSource["expression"] = $$createField14_0($$parsedSource["expression"]);
         }
         return new BotMeta($$parsedSource as Partial<BotMeta>);
     }

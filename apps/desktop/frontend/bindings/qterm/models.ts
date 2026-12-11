@@ -10,6 +10,64 @@ import { Create as $Create } from "@wailsio/runtime";
 import * as config$0 from "./internal/config/models.js";
 
 /**
+ * BotOverlaySnapshot is the quiet face / chat payload for overlay windows.
+ */
+export class BotOverlaySnapshot {
+    "id": string;
+    "name": string;
+    "purpose"?: string;
+    "color": string;
+    "sessionId": string;
+    "showBubble": boolean;
+    "mood"?: string;
+    "bubbleX": number;
+    "bubbleY": number;
+    "liveJobs": number;
+    "needsYou": boolean;
+
+    /** Creates a new BotOverlaySnapshot instance. */
+    constructor($$source: Partial<BotOverlaySnapshot> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("color" in $$source)) {
+            this["color"] = "";
+        }
+        if (!("sessionId" in $$source)) {
+            this["sessionId"] = "";
+        }
+        if (!("showBubble" in $$source)) {
+            this["showBubble"] = false;
+        }
+        if (!("bubbleX" in $$source)) {
+            this["bubbleX"] = 0;
+        }
+        if (!("bubbleY" in $$source)) {
+            this["bubbleY"] = 0;
+        }
+        if (!("liveJobs" in $$source)) {
+            this["liveJobs"] = 0;
+        }
+        if (!("needsYou" in $$source)) {
+            this["needsYou"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BotOverlaySnapshot instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BotOverlaySnapshot {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new BotOverlaySnapshot($$parsedSource as Partial<BotOverlaySnapshot>);
+    }
+}
+
+/**
  * BusyTerminal is a live PTY with a non-shell child process.
  */
 export class BusyTerminal {
