@@ -323,3 +323,39 @@ export function UninstallAppExtension(arg1:string):Promise<void>;
 export function WriteSession(arg1:string,arg2:string):Promise<void>;
 
 export function WriteSessionBytes(arg1:string,arg2:string):Promise<void>;
+
+export function BrowserOpen(arg1:string,arg2:string,arg3:boolean):Promise<Record<string, any>>;
+
+export function BrowserNavigate(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function BrowserClose(arg1:string):Promise<void>;
+
+export function BrowserListTabs(arg1:string):Promise<Array<Record<string, any>>>;
+
+export function BrowserFocus(arg1:string):Promise<void>;
+
+export function BrowserHistory(arg1:number):Promise<Array<Record<string, any>>>;
+
+export function ListAutomations():Promise<Array<Record<string, any>>>;
+
+export function CreateAutomation(arg1:Record<string, any>):Promise<Record<string, any>>;
+
+export function UpdateAutomation(arg1:string,arg2:Record<string, any>):Promise<Record<string, any>>;
+
+export function DeleteAutomation(arg1:string):Promise<void>;
+
+export function RunAutomationNow(arg1:string):Promise<void>;
+
+export function PreviewAutomationSchedule(arg1:Record<string, any>):Promise<Record<string, any>>;
+
+export function SetAutomationEnabled(arg1:string,arg2:boolean):Promise<Record<string, any>>;
+
+export function MemoryOverview():Promise<Array<Record<string, any>>>;
+
+export function MemoryRead(arg1:string):Promise<string>;
+
+export function MemoryWrite(arg1:string,arg2:string):Promise<Record<string, any>>;
+
+export function BotMemoryRead(arg1:string):Promise<string>;
+
+export function BotMemoryWrite(arg1:string,arg2:string):Promise<Record<string, any>>;

@@ -11,6 +11,7 @@ import { TerminalPage } from "./pages/TerminalPage";
 import { AgentPage } from "./pages/AgentPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
+import { MemoryPage } from "./pages/MemoryPage";
 
 export function SettingsMode() {
   const page = useUI((s) => s.settingsPage);
@@ -43,6 +44,7 @@ export function SettingsMode() {
             {page === "shortcuts" && <ShortcutsPage />}
             {page === "snippets" && <SnippetsPage />}
             {page === "agent" && <AgentPage />}
+            {page === "memory" && <MemoryPage />}
             {page === "extensions" && <ExtensionsPage />}
             {page === "updates" && <UpdatesPage />}
           </div>

@@ -12,4 +12,15 @@ type Host interface {
 	NotifyUser(callerSessionID, title, body string, focus bool) error
 	ReadHandoff(callerSessionID, handoffID string) (string, error)
 	SessionStatus(sessionID string) SessionStatus
+
+	BrowserOpen(callerSessionID string, args map[string]any) (any, error)
+	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)
+	BrowserNavigate(callerSessionID string, args map[string]any) (any, error)
+	BrowserClose(callerSessionID string, args map[string]any) (any, error)
+
+	AutomationsList(callerSessionID string, args map[string]any) (any, error)
+	AutomationsCreate(callerSessionID string, args map[string]any) (any, error)
+	AutomationsUpdate(callerSessionID string, args map[string]any) (any, error)
+	AutomationsDelete(callerSessionID string, args map[string]any) (any, error)
+	AutomationsRunNow(callerSessionID string, args map[string]any) (any, error)
 }

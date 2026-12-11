@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
 import { openFilesPanel } from "@/features/files";
+import { openBrowserPanel } from "@/features/browser";
 import { createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
 import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
@@ -193,6 +194,9 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
                     <Files className="size-3.5 opacity-70" />
                     Files
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openBrowserPanel(id)}>
+                    Browser
+                  </DropdownMenuItem>
                   {git?.isRepo ? (
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.gitToolkit.label}
@@ -273,6 +277,9 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
             </ContextMenuItem>
             <ContextMenuItem onClick={() => openFilesPanel(id)}>
               Files
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openBrowserPanel(id)}>
+              Browser
             </ContextMenuItem>
             {git?.isRepo ? (
               <ContextMenuItem

@@ -2,7 +2,7 @@ import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
 
 export function openFilesPanel(projectId: string) {
-  uiStore.set({ filesPanel: { projectId }, gitPanel: null });
+  uiStore.set({ filesPanel: { projectId }, browserPanel: null, gitPanel: null });
 }
 
 export function closeFilesPanel() {

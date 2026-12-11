@@ -1,0 +1,444 @@
+package automations
+
+import (
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Host lets the scheduler start sessions and deliver prompts.
+type Host interface {
+	IsBusy(sessionID string) bool
+	IsAlive(sessionID string) bool
+	StartSession(a Automation) (sessionID string, err error)
+	Deliver(sessionID, prompt string) error
+	Notify(a Automation, title, body string)
+	Persist(list []Automation)
+	EmitChanged()
+}
+
+const (
+	tickMS       = 30 * time.Second
+	missedGrace  = 30 * time.Minute
+	settleMS     = 45 * time.Second
+)
+
+// Service owns automations and the slow schedule clock.
+type Service struct {
+	mu        sync.Mutex
+	items     []Automation
+	host      Host
+	stopCh    chan struct{}
+	settledAt time.Time
+	running   map[string]bool // automation id → run in flight
+}
+
+// NewService loads automations and starts the clock when Start is called.
+func NewService(initial []Automation, host Host) *Service {
+	items := make([]Automation, len(initial))
+	copy(items, initial)
+	return &Service{
+		items:     items,
+		host:      host,
+		stopCh:    make(chan struct{}),
+		settledAt: time.Now().Add(settleMS),
+		running:   map[string]bool{},
+	}
+}
+
+// Start begins the tick loop.
+func (s *Service) Start() {
+	go s.loop()
+}
+
+// Stop ends the tick loop.
+func (s *Service) Stop() {
+	select {
+	case <-s.stopCh:
+	default:
+		close(s.stopCh)
+	}
+}
+
+func (s *Service) loop() {
+	t := time.NewTicker(tickMS)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.stopCh:
+			return
+		case <-t.C:
+			s.tick()
+		}
+	}
+}
+
+func (s *Service) tick() {
+	if time.Now().Before(s.settledAt) {
+		return
+	}
+	now := time.Now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for i := range s.items {
+		a := &s.items[i]
+		if !a.Enabled {
+			continue
+		}
+		if a.ExpiresAt != nil && now.UnixMilli() >= *a.ExpiresAt {
+			a.Enabled = false
+			changed = true
+			continue
+		}
+		if a.NextRunAt <= 0 || now.UnixMilli() < a.NextRunAt {
+			continue
+		}
+		if s.running[a.ID] {
+			continue
+		}
+		scheduledFor := a.NextRunAt
+		late := now.UnixMilli() - scheduledFor
+		if a.Schedule.Kind == "cron" && late > missedGrace.Milliseconds() {
+			s.pushRunLocked(a, Run{
+				ID: uuid.NewString(), ScheduledFor: scheduledFor, StartedAt: now.UnixMilli(),
+				EndedAt: now.UnixMilli(), Status: StatusMissed, Trigger: TriggerScheduled,
+			})
+			next, err := NextRunAfter(a.Schedule, now)
+			if err == nil {
+				a.NextRunAt = next.UnixMilli()
+			}
+			changed = true
+			continue
+		}
+		id := a.ID
+		s.running[id] = true
+		go s.execute(id, scheduledFor, TriggerScheduled)
+		next, err := NextRunAfter(a.Schedule, now)
+		if err == nil {
+			a.NextRunAt = next.UnixMilli()
+		}
+		changed = true
+	}
+	if changed {
+		s.persistLocked()
+	}
+}
+
+func (s *Service) execute(id string, scheduledFor int64, trigger string) {
+	defer func() {
+		s.mu.Lock()
+		delete(s.running, id)
+		s.mu.Unlock()
+	}()
+
+	s.mu.Lock()
+	var a Automation
+	found := false
+	for _, item := range s.items {
+		if item.ID == id {
+			a = item
+			found = true
+			break
+		}
+	}
+	s.mu.Unlock()
+	if !found {
+		return
+	}
+
+	now := time.Now().UnixMilli()
+	run := Run{
+		ID: uuid.NewString(), ScheduledFor: scheduledFor, StartedAt: now,
+		Status: StatusRunning, Trigger: trigger,
+	}
+
+	sessionID := a.SessionID
+	var err error
+	if a.SessionMode == SessionFresh || sessionID == "" || (s.host != nil && !s.host.IsAlive(sessionID)) {
+		if s.host == nil {
+			err = fmt.Errorf("Automations are not ready.")
+		} else {
+			sessionID, err = s.host.StartSession(a)
+		}
+	}
+	if err != nil {
+		run.Status = StatusFailed
+		run.Error = err.Error()
+		run.EndedAt = time.Now().UnixMilli()
+		s.finishRun(id, run, sessionID)
+		return
+	}
+	if s.host != nil && s.host.IsBusy(sessionID) && trigger == TriggerScheduled {
+		run.Status = StatusSkippedBusy
+		run.SessionID = sessionID
+		run.EndedAt = time.Now().UnixMilli()
+		s.finishRun(id, run, sessionID)
+		return
+	}
+
+	prompt := FormatScheduledPrompt(a.Name, a.Prompt, a.Notify)
+	if s.host != nil {
+		err = s.host.Deliver(sessionID, prompt)
+	}
+	run.SessionID = sessionID
+	if err != nil {
+		run.Status = StatusFailed
+		run.Error = err.Error()
+		run.EndedAt = time.Now().UnixMilli()
+		s.finishRun(id, run, sessionID)
+		return
+	}
+	run.Status = StatusCompleted
+	run.EndedAt = time.Now().UnixMilli()
+	run.Summary = truncate(a.Prompt, 120)
+	s.finishRun(id, run, sessionID)
+	if s.host != nil && a.Notify == NotifyAlways {
+		s.host.Notify(a, a.Name, "Scheduled run finished.")
+	}
+}
+
+func (s *Service) finishRun(id string, run Run, sessionID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID != id {
+			continue
+		}
+		s.pushRunLocked(&s.items[i], run)
+		s.items[i].LastRunAt = run.StartedAt
+		if sessionID != "" {
+			s.items[i].SessionID = sessionID
+		}
+		s.persistLocked()
+		return
+	}
+}
+
+func (s *Service) pushRunLocked(a *Automation, run Run) {
+	if isStarted(run) {
+		a.RunCount++
+	}
+	a.Runs = append([]Run{run}, a.Runs...)
+	if len(a.Runs) > MaxRuns {
+		a.Runs = a.Runs[:MaxRuns]
+	}
+}
+
+func isStarted(run Run) bool {
+	return run.Status != StatusMissed && run.Status != StatusSkippedBusy
+}
+
+func truncate(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+func (s *Service) persistLocked() {
+	if s.host == nil {
+		return
+	}
+	out := make([]Automation, len(s.items))
+	copy(out, s.items)
+	s.host.Persist(out)
+	s.host.EmitChanged()
+}
+
+// List returns a copy of all automations.
+func (s *Service) List() []Automation {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Automation, len(s.items))
+	copy(out, s.items)
+	return out
+}
+
+// Get returns one automation.
+func (s *Service) Get(id string) (Automation, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range s.items {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return Automation{}, false
+}
+
+// Create adds an automation.
+func (s *Service) Create(in Input, createdBy string) (Automation, error) {
+	name := strings.TrimSpace(in.Name)
+	prompt := strings.TrimSpace(in.Prompt)
+	if name == "" {
+		return Automation{}, fmt.Errorf("Need a name.")
+	}
+	if prompt == "" {
+		return Automation{}, fmt.Errorf("Need a prompt.")
+	}
+	if strings.TrimSpace(in.ProjectID) == "" {
+		return Automation{}, fmt.Errorf("Need a project.")
+	}
+	mode := in.SessionMode
+	if mode == "" {
+		mode = SessionSame
+	}
+	if mode != SessionSame && mode != SessionFresh {
+		return Automation{}, fmt.Errorf("Session mode must be same or fresh.")
+	}
+	notify := in.Notify
+	if notify == "" {
+		notify = NotifyOnAlert
+	}
+	switch notify {
+	case NotifyAlways, NotifyOnAlert, NotifyNever:
+	default:
+		return Automation{}, fmt.Errorf("Notify must be always, on-alert, or never.")
+	}
+	next, err := NextRunAfter(in.Schedule, time.Now())
+	if err != nil {
+		return Automation{}, err
+	}
+	enabled := true
+	if in.Enabled != nil {
+		enabled = *in.Enabled
+	}
+	now := time.Now().UnixMilli()
+	a := Automation{
+		ID: uuid.NewString(), ProjectID: in.ProjectID, Name: name, Prompt: prompt,
+		Schedule: in.Schedule, AdapterID: in.AdapterID, SessionMode: mode,
+		SessionID: in.SessionID, Notify: notify, Enabled: enabled,
+		NextRunAt: next.UnixMilli(), ExpiresAt: in.ExpiresAt, CreatedAt: now,
+		CreatedBy: createdBy, Runs: []Run{},
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.items = append(s.items, a)
+	s.persistLocked()
+	return a, nil
+}
+
+// Update patches an automation.
+func (s *Service) Update(id string, patch Patch) (Automation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID != id {
+			continue
+		}
+		a := &s.items[i]
+		if patch.Name != nil {
+			name := strings.TrimSpace(*patch.Name)
+			if name == "" {
+				return Automation{}, fmt.Errorf("Need a name.")
+			}
+			a.Name = name
+		}
+		if patch.Prompt != nil {
+			prompt := strings.TrimSpace(*patch.Prompt)
+			if prompt == "" {
+				return Automation{}, fmt.Errorf("Need a prompt.")
+			}
+			a.Prompt = prompt
+		}
+		if patch.Schedule != nil {
+			next, err := NextRunAfter(*patch.Schedule, time.Now())
+			if err != nil {
+				return Automation{}, err
+			}
+			a.Schedule = *patch.Schedule
+			a.NextRunAt = next.UnixMilli()
+		}
+		if patch.AdapterID != nil {
+			a.AdapterID = *patch.AdapterID
+		}
+		if patch.SessionMode != nil {
+			mode := *patch.SessionMode
+			if mode != SessionSame && mode != SessionFresh {
+				return Automation{}, fmt.Errorf("Session mode must be same or fresh.")
+			}
+			a.SessionMode = mode
+		}
+		if patch.SessionID != nil {
+			a.SessionID = *patch.SessionID
+		}
+		if patch.Notify != nil {
+			switch *patch.Notify {
+			case NotifyAlways, NotifyOnAlert, NotifyNever:
+				a.Notify = *patch.Notify
+			default:
+				return Automation{}, fmt.Errorf("Notify must be always, on-alert, or never.")
+			}
+		}
+		if patch.ExpiresAtSet {
+			a.ExpiresAt = patch.ExpiresAtVal
+		}
+		if patch.Enabled != nil {
+			a.Enabled = *patch.Enabled
+			if a.Enabled {
+				next, err := NextRunAfter(a.Schedule, time.Now())
+				if err == nil {
+					a.NextRunAt = next.UnixMilli()
+				}
+			}
+		}
+		out := *a
+		s.persistLocked()
+		return out, nil
+	}
+	return Automation{}, fmt.Errorf("Automation not found.")
+}
+
+// Delete removes an automation.
+func (s *Service) Delete(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	next := s.items[:0]
+	found := false
+	for _, a := range s.items {
+		if a.ID == id {
+			found = true
+			continue
+		}
+		next = append(next, a)
+	}
+	if !found {
+		return fmt.Errorf("Automation not found.")
+	}
+	s.items = next
+	s.persistLocked()
+	return nil
+}
+
+// RunNow triggers a manual run.
+func (s *Service) RunNow(id string) error {
+	s.mu.Lock()
+	_, ok := s.GetUnlocked(id)
+	if !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("Automation not found.")
+	}
+	if s.running[id] {
+		s.mu.Unlock()
+		return fmt.Errorf("That automation is already running.")
+	}
+	s.running[id] = true
+	s.mu.Unlock()
+	go s.execute(id, time.Now().UnixMilli(), TriggerManual)
+	return nil
+}
+
+// GetUnlocked is for callers that already hold s.mu.
+func (s *Service) GetUnlocked(id string) (Automation, bool) {
+	for _, a := range s.items {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return Automation{}, false
+}

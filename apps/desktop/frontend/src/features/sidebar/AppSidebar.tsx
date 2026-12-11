@@ -8,6 +8,7 @@ import { createDefaultTerminal, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { BotsSection } from "@/features/bots";
+import { AutomationsSection } from "@/features/automations";
 import { TeamsSection } from "@/features/teams";
 import { SessionRow } from "./SessionRow";
 import { ProjectsSection } from "./ProjectsSection";
@@ -90,6 +91,7 @@ export function AppSidebar() {
               <ProjectsSection />
               <TeamsSection />
               <BotsSection />
+              <AutomationsSection />
             </div>
             <SidebarUpdateOverlay />
           </div>

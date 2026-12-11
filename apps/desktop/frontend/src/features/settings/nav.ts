@@ -1,4 +1,4 @@
-import { Palette, Bot, TerminalSquare, Keyboard, TextQuote, Download, Puzzle } from "lucide-react";
+import { Palette, Bot, TerminalSquare, Keyboard, TextQuote, Download, Puzzle, Brain } from "lucide-react";
 import type { SettingsPage } from "@/store/ui";
 
 export const NAV: { id: SettingsPage; label: string; icon: typeof Palette; keywords: string }[] = [
@@ -7,6 +7,7 @@ export const NAV: { id: SettingsPage; label: string; icon: typeof Palette; keywo
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard, keywords: "hotkey keybinding keyboard chord remap rebind global visor show hide" },
   { id: "snippets", label: "Snippets", icon: TextQuote, keywords: "snippet shortcut command expand paste insert keyword" },
   { id: "agent", label: "Agent", icon: Bot, keywords: "cli claude codex gemini grok hooks mcp plugin skills marketplace extension tools notify badge dock" },
+  { id: "memory", label: "Memory", icon: Brain, keywords: "memory remember agent bot notes standing instructions" },
   { id: "extensions", label: "Extensions", icon: Puzzle, keywords: "extension plugin titlebar sidebar mcp host approve reload install" },
   { id: "updates", label: "Updates", icon: Download, keywords: "version download release github installer dmg upgrade" },
 ];
