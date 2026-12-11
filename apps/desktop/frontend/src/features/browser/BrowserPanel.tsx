@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Globe, Plus, RefreshCw, X } from "lucide-react";
+import { ExternalLink, Globe, PanelLeftClose, Plus, RefreshCw, X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserClose,
@@ -12,12 +12,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { undockBrowserPanel } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { closeBrowserPanel } from "./open";
 import type { BrowserHistoryEntry, BrowserTab } from "./types";
 
-export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
+export function BrowserPanel({
+  embedded = false,
+  undocked = false,
+}: {
+  embedded?: boolean;
+  undocked?: boolean;
+}) {
   const browserPanel = useUI((s) => s.browserPanel);
   const project = useUI((s) =>
     browserPanel ? s.projects.find((p) => p.id === browserPanel.projectId) ?? null : null
@@ -119,16 +126,30 @@ export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
             <RefreshCw className="size-3.5" />
           </Button>
         </WithTooltip>
-        <WithTooltip label="Close browser">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            onClick={() => closeBrowserPanel()}
-          >
-            <X className="size-4" />
-          </Button>
-        </WithTooltip>
+        {!undocked ? (
+          <>
+            <WithTooltip label="Open in window">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 text-muted-foreground"
+                onClick={() => void undockBrowserPanel()}
+              >
+                <PanelLeftClose className="size-4" />
+              </Button>
+            </WithTooltip>
+            <WithTooltip label="Close browser">
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-7 text-muted-foreground"
+                onClick={() => closeBrowserPanel()}
+              >
+                <X className="size-4" />
+              </Button>
+            </WithTooltip>
+          </>
+        ) : null}
       </div>
 
       <form

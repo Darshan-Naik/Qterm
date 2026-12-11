@@ -7,7 +7,7 @@ import (
 )
 
 func TestWindowNames(t *testing.T) {
-	names := []string{Main, Review, Prompt}
+	names := []string{Main, Review, Diff, Browser, Session, Prompt}
 	seen := map[string]struct{}{}
 	for _, n := range names {
 		if n == "" {

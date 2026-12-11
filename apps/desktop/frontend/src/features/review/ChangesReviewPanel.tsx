@@ -3,15 +3,20 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Loader2,
+  PanelLeftClose,
   RefreshCw,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DiffFileTree, parseDiff, reuseUnchanged, type DiffFile } from "@/features/diff";
 import { closeEditorOverlay, openDiffViewer, openFileViewer } from "@/features/files/open";
+import { undockEditorOverlay } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { GetGitReviewDiff } from "../../../wailsjs/go/main/App";
 import { ReviewFile } from "./ReviewFile";
+
+/** Cap heavy review file mounts; grow on scroll to keep first paint light. */
+const REVIEW_MOUNT_BATCH = 12;
 
 type ReviewScopeKind = "all" | "uncommitted" | "commit";
 
@@ -32,7 +37,13 @@ type ReviewData = {
 
 const POLL_MS = 5000;
 
-export function ChangesReviewPanel({ projectId }: { projectId: string }) {
+export function ChangesReviewPanel({
+  projectId,
+  undocked = false,
+}: {
+  projectId: string;
+  undocked?: boolean;
+}) {
   const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
   const [scopeKind, setScopeKind] = useState<ReviewScopeKind>("uncommitted");
   const [commitHash, setCommitHash] = useState("");
@@ -41,8 +52,13 @@ export function ChangesReviewPanel({ projectId }: { projectId: string }) {
   const [loading, setLoading] = useState(false);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [mountLimit, setMountLimit] = useState(REVIEW_MOUNT_BATCH);
   const lastPatch = useRef<string | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMountLimit(REVIEW_MOUNT_BATCH);
+  }, [scopeKind, commitHash, projectId]);
 
   const scope = useMemo(() => {
     if (scopeKind === "commit") return { kind: "commit", hash: commitHash };
@@ -241,16 +257,30 @@ export function ChangesReviewPanel({ projectId }: { projectId: string }) {
         >
           {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
         </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          title="Close"
-          onClick={() => closeEditorOverlay()}
-        >
-          <X className="size-3.5" />
-        </Button>
+        {!undocked ? (
+          <>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              title="Open in window"
+              onClick={() => void undockEditorOverlay()}
+            >
+              <PanelLeftClose className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              title="Close"
+              onClick={() => closeEditorOverlay()}
+            >
+              <X className="size-3.5" />
+            </Button>
+          </>
+        ) : null}
       </div>
 
       {error ? (
@@ -270,7 +300,15 @@ export function ChangesReviewPanel({ projectId }: { projectId: string }) {
             className="flex-1"
           />
         </div>
-        <div ref={listRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <div
+          ref={listRef}
+          className="min-h-0 min-w-0 flex-1 overflow-y-auto"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
+            setMountLimit((n) => n + REVIEW_MOUNT_BATCH);
+          }}
+        >
           {loading && !review ? (
             <div className="flex h-40 items-center justify-center gap-2 text-[12px] text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
@@ -280,7 +318,7 @@ export function ChangesReviewPanel({ projectId }: { projectId: string }) {
           {review && review.files.length === 0 ? (
             <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">No changes</p>
           ) : null}
-          {review?.files.map((file) => (
+          {review?.files.slice(0, mountLimit).map((file) => (
             <div key={file.path} className="group/review">
               <ReviewFile
                 file={file}
@@ -319,6 +357,11 @@ export function ChangesReviewPanel({ projectId }: { projectId: string }) {
               </div>
             </div>
           ))}
+          {review && mountLimit < review.files.length ? (
+            <p className="px-4 py-3 text-center text-[11px] text-muted-foreground">
+              Showing {mountLimit} of {review.files.length}. Scroll for more.
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

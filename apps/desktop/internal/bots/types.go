@@ -85,3 +85,14 @@ func LiveJob(status string) bool {
 		return false
 	}
 }
+
+// ValidMood reports whether mood is a known bot face.
+func ValidMood(mood string) bool {
+	switch mood {
+	case MoodHappy, MoodExcited, MoodCelebrating, MoodProud,
+		MoodCurious, MoodFocused, MoodCool, MoodSad, MoodSleepy:
+		return true
+	default:
+		return false
+	}
+}

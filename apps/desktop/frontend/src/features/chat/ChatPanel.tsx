@@ -36,11 +36,15 @@ const FALLBACK_MODELS: ChatModelOption[] = [
   { id: "haiku", label: "Haiku" },
 ];
 
+/** Keep the live tail mounted; grow upward on demand for long chats. */
+const CHAT_MOUNT_TAIL = 80;
+
 export function ChatPanel({ sessionId }: { sessionId: string }) {
   const state = useChatSession(sessionId);
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [models, setModels] = useState<ChatModelOption[]>(FALLBACK_MODELS);
+  const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,8 +74,14 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [state.items.length, state.working, state.activity]);
 
+  useEffect(() => {
+    setMountTail(CHAT_MOUNT_TAIL);
+  }, [sessionId]);
+
   const readOnly = !!manager?.readOnly;
   const locked = !!manager;
+  const hiddenCount = Math.max(0, state.items.length - mountTail);
+  const visibleItems = hiddenCount > 0 ? state.items.slice(hiddenCount) : state.items;
 
   const sessionActions = (
     <>
@@ -136,7 +146,17 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
             Chat is connected to this agent session. Send a message to begin.
           </p>
         ) : null}
-        {state.items.map((item) => (
+        {hiddenCount > 0 ? (
+          <button
+            type="button"
+            className="w-full rounded-md border border-border/50 px-3 py-1.5 text-[11px] text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+            onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
+          >
+            Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
+            {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
+          </button>
+        ) : null}
+        {visibleItems.map((item) => (
           <ChatItemView
             key={item.id}
             item={item}

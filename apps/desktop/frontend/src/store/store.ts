@@ -84,6 +84,8 @@ export const uiStore = createStore<UIState>({
   filesPanel: null,
   browserPanel: null,
   editorOverlay: null,
+  undockedPanels: {},
+  selectedSessionIds: [],
   appUpdate: null,
 });
 

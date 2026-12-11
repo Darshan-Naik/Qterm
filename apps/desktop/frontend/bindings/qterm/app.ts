@@ -343,6 +343,13 @@ export function ClearBotJob(jobID: string): $CancellablePromise<void> {
     return $Call.ByID(379275674, jobID);
 }
 
+/**
+ * ClosePanelWindow hides an undocked panel window when present.
+ */
+export function ClosePanelWindow(kind: string): $CancellablePromise<boolean> {
+    return $Call.ByID(610457355, kind);
+}
+
 export function CommentPullRequest(path: string, $number: number, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3038011730, path, $number, body).then(($result: any) => {
         return $$createType22($result);
@@ -486,6 +493,14 @@ export function DeleteTeam(teamID: string): $CancellablePromise<void> {
  */
 export function DeliverHandoff(sourceID: string, targetID: string): $CancellablePromise<string> {
     return $Call.ByID(3072519464, sourceID, targetID);
+}
+
+/**
+ * EmptyArchivedSessions permanently removes every archived session.
+ * Returns how many were deleted.
+ */
+export function EmptyArchivedSessions(): $CancellablePromise<number> {
+    return $Call.ByID(4217051133);
 }
 
 /**
@@ -711,6 +726,13 @@ export function GetPullRequestHeadCommit(path: string, $number: number): $Cancel
 }
 
 /**
+ * GetReleaseChannel returns stable or pre.
+ */
+export function GetReleaseChannel(): $CancellablePromise<string> {
+    return $Call.ByID(1772228407);
+}
+
+/**
  * GetScrollback returns base64 terminal output history and a sequence number
  * so the UI can ignore duplicate live events already covered by the snapshot.
  */
@@ -880,6 +902,13 @@ export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
 }
 
 /**
+ * HandleDeepLink focuses or opens the target described by a qterm:// URL.
+ */
+export function HandleDeepLink(raw: string): $CancellablePromise<boolean> {
+    return $Call.ByID(2896288009, raw);
+}
+
+/**
  * HandoffToNewSession creates a fresh agent session and delivers the hand-off into it.
  */
 export function HandoffToNewSession(sourceID: string): $CancellablePromise<$models.SessionDTO> {
@@ -929,6 +958,13 @@ export function InstallMcpExtension(): $CancellablePromise<mcp$0.ExtensionInstal
     return $Call.ByID(395460961).then(($result: any) => {
         return $$createType58($result);
     });
+}
+
+/**
+ * IsPanelWindowOpen reports whether a named panel window is registered and visible.
+ */
+export function IsPanelWindowOpen(kind: string): $CancellablePromise<boolean> {
+    return $Call.ByID(4039911049, kind);
 }
 
 /**
@@ -1188,6 +1224,14 @@ export function OpenInIDE(path: string): $CancellablePromise<void> {
 }
 
 /**
+ * OpenPanelWindow creates (if needed) and focuses an undocked panel window.
+ * kind is review | diff | browser | session. params become URL query keys.
+ */
+export function OpenPanelWindow(kind: string, params: { [_ in string]?: string }): $CancellablePromise<void> {
+    return $Call.ByID(3614562593, kind, params);
+}
+
+/**
  * PauseTeam holds delivery: interrupts members and marks the team paused.
  */
 export function PauseTeam(teamID: string): $CancellablePromise<void> {
@@ -1444,6 +1488,13 @@ export function SaveQuickEntryHotkey(chord: config$0.KeyChord): $CancellableProm
     return $Call.ByID(3774171623, chord);
 }
 
+/**
+ * SaveReleaseChannel persists the update channel (stable | pre).
+ */
+export function SaveReleaseChannel(channel: string): $CancellablePromise<void> {
+    return $Call.ByID(1089726684, channel);
+}
+
 export function SaveShell(shell: string): $CancellablePromise<void> {
     return $Call.ByID(2920745218, shell);
 }
@@ -1528,6 +1579,16 @@ export function SetAppExtensionEnabled(id: string, enabled: boolean): $Cancellab
 export function SetAutomationEnabled(id: string, enabled: boolean): $CancellablePromise<automations$0.Automation> {
     return $Call.ByID(592276589, id, enabled).then(($result: any) => {
         return $$createType26($result);
+    });
+}
+
+/**
+ * SetBotExpression puts a temporary mood on a bot's face.
+ * durationMs <= 0 clears the expression. Unknown moods are rejected.
+ */
+export function SetBotExpression(botID: string, mood: string, durationMs: number): $CancellablePromise<config$0.BotMeta> {
+    return $Call.ByID(1344420730, botID, mood, durationMs).then(($result: any) => {
+        return $$createType27($result);
     });
 }
 

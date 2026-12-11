@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { Archive, ArrowRightLeft, FolderTree, GitFork, MoreHorizontal, Pin, Trash2, X } from "lucide-react";
+import { Archive, ArrowRightLeft, FolderTree, GitFork, MoreHorizontal, PanelLeftClose, Pin, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import {
@@ -21,9 +21,11 @@ import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
+import { selectSession } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
+import { undockSession } from "@/features/panels";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { useGitStatus } from "@/queries";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
@@ -44,12 +46,14 @@ export function SessionRow({
   depth?: number;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
   const splitTree = useUI((s) => s.splitTree);
   const projects = useUI((s) => s.projects);
   const anim = useUI((s) => s.paneAnimations[session.id] || "none");
   const agent = useUI((s) => s.sessionAgents[session.id] || "");
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
   const focused = focusedSessionId === session.id;
+  const anchorId = useRef<string | null>(null);
   const pinned = !!session.pinned;
   const project = projects.find((p) => p.id === session.projectId);
   const showWorktree = !!project && isSessionWorktree(session.cwd, project.path);
@@ -159,10 +163,12 @@ export function SessionRow({
               "bg-sidebar-accent/80 text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary/55",
             focused &&
               "bg-sidebar-accent font-medium text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary",
+            selected && !focused && "bg-sidebar-accent/50 text-sidebar-foreground",
             rowActive && !focused && "bg-sidebar-accent/35 text-sidebar-foreground",
             dragging && "opacity-50"
           )}
           style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 12 } : undefined}
+          data-session-row={session.id}
         >
           <div
             role="button"
@@ -176,13 +182,30 @@ export function SessionRow({
               !showWorktree && rowActive && "pr-8",
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
-            onClick={() => {
-              if (!editing && !draggedRef.current) void focusSession(session.id);
+            onClick={(e) => {
+              if (editing || draggedRef.current) return;
+              if (e.metaKey || e.ctrlKey) {
+                selectSession(session.id, { additive: true });
+                anchorId.current = session.id;
+                return;
+              }
+              if (e.shiftKey) {
+                selectSession(session.id, {
+                  rangeTo: anchorId.current || focusedSessionId || session.id,
+                });
+                return;
+              }
+              selectSession(session.id);
+              anchorId.current = session.id;
+              void focusSession(session.id);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                if (!editing && !draggedRef.current) void focusSession(session.id);
+                if (!editing && !draggedRef.current) {
+                  selectSession(session.id);
+                  void focusSession(session.id);
+                }
               }
             }}
           >
@@ -310,6 +333,10 @@ export function SessionRow({
                   <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
                   {pinned ? "Unpin terminal" : "Pin terminal"}
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void undockSession(session.id)}>
+                  <PanelLeftClose className="size-3.5 opacity-70" />
+                  Open in window
+                </DropdownMenuItem>
                 {session.kind === "agent" || session.adapterId || session.agentCli ? (
                   <>
                     <DropdownMenuItem onClick={() => void forkSession(session.id)}>
@@ -375,6 +402,9 @@ export function SessionRow({
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
           {pinned ? "Unpin terminal" : "Pin terminal"}
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => void undockSession(session.id)}>
+          Open in window
         </ContextMenuItem>
         {session.kind === "agent" || session.adapterId || session.agentCli ? (
           <>

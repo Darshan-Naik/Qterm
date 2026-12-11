@@ -1,6 +1,7 @@
 import {
   ArchiveSession,
   DeleteArchivedSession,
+  EmptyArchivedSessions,
   ForkSession,
   ListArchivedSessions,
   UnarchiveSession,
@@ -120,6 +121,55 @@ export async function deleteArchivedSession(sessionId: string) {
   } catch (e) {
     toast.error(errMessage(e, "Could not delete archived session"));
   }
+}
+
+export async function emptyArchivedSessions() {
+  const count = uiStore.get().archivedSessions.length;
+  if (count === 0) return;
+  const ok = await confirm({
+    title: "Empty archive?",
+    description: `${count} archived session${count === 1 ? "" : "s"} will be removed permanently. This cannot be undone.`,
+    confirmLabel: "Empty archive",
+    destructive: true,
+  });
+  if (!ok) return;
+  try {
+    const n = await EmptyArchivedSessions();
+    uiStore.set({ archivedSessions: [] });
+    toast.message(n ? `Removed ${n} archived session${n === 1 ? "" : "s"}` : "Archive empty");
+  } catch (e) {
+    toast.error(errMessage(e, "Could not empty archive"));
+  }
+}
+
+export async function archiveSelectedSessions() {
+  const ids = uiStore.get().selectedSessionIds.slice();
+  if (ids.length === 0) return;
+  const ok = await confirm({
+    title: `Archive ${ids.length} sessions?`,
+    description: "Selected sessions will leave the live list. You can restore them later from Archived.",
+    confirmLabel: "Archive",
+  });
+  if (!ok) return;
+  for (const id of ids) {
+    try {
+      await closeSessionPanes(id);
+      await ArchiveSession(id);
+    } catch (e) {
+      toast.error(errMessage(e, "Could not archive session"));
+      return;
+    }
+  }
+  const selected = new Set(ids);
+  uiStore.set({
+    sessions: uiStore.get().sessions.filter((s) => !selected.has(s.id)),
+    selectedSessionIds: [],
+    handoffSourceId: selected.has(uiStore.get().handoffSourceId || "")
+      ? null
+      : uiStore.get().handoffSourceId,
+  });
+  await refreshArchivedSessions();
+  toast.message(`${ids.length} sessions archived`);
 }
 
 export async function forkSession(sessionId: string) {

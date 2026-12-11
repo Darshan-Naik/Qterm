@@ -2,22 +2,33 @@ import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { Onboarding } from "@/features/onboarding";
 import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
+import { PanelWindow, readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
 import { WorkspaceLayout } from "./WorkspaceLayout";
 
-const windowKind =
-  typeof window !== "undefined"
-    ? new URLSearchParams(window.location.search).get("window")
-    : null;
+const windowKind = readWindowKind();
 
 export default function App() {
   if (windowKind === "prompt") {
     return (
       <AppProviders>
         <QuickEntry />
+      </AppProviders>
+    );
+  }
+
+  if (
+    windowKind === "review" ||
+    windowKind === "diff" ||
+    windowKind === "browser" ||
+    windowKind === "session"
+  ) {
+    return (
+      <AppProviders>
+        <PanelWindow kind={windowKind} />
       </AppProviders>
     );
   }

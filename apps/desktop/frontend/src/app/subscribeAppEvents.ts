@@ -66,6 +66,26 @@ export function subscribeAppEvents(): () => void {
       void refreshArchivedSessions();
     }),
 
+    on("deeplink:session", (payload?: { sessionId?: string }) => {
+      const id = String(payload?.sessionId || "").trim();
+      if (!id) return;
+      void focusSession(id);
+    }),
+
+    on("deeplink:project", (payload?: { projectId?: string }) => {
+      const id = String(payload?.projectId || "").trim();
+      if (!id) return;
+      void import("@/lib/sessions").then(({ setActiveScope }) => setActiveScope(id));
+    }),
+
+    on("panel:closed", (payload?: { kind?: string }) => {
+      const kind = String(payload?.kind || "");
+      if (!kind) return;
+      const next = { ...uiStore.get().undockedPanels };
+      delete next[kind];
+      uiStore.set({ undockedPanels: next });
+    }),
+
     on("session:notice", (payload?: { sessionId?: string; text?: string }) => {
       const id = payload?.sessionId;
       if (!id) return;
