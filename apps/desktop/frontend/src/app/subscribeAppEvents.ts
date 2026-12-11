@@ -1,3 +1,4 @@
+import { refreshExtensions } from "@/features/extensions";
 import { focusSession } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import { applyTheme, openAbout, openSettings, splitPane, uiStore, isThemeMode, findLeafBySession, listLeaves, leaf } from "@/store/ui";
@@ -62,10 +63,15 @@ export function subscribeAppEvents(): () => void {
         page === "appearance" ||
         page === "shortcuts" ||
         page === "snippets" ||
+        page === "extensions" ||
         page === "updates"
           ? page
           : "appearance";
       openSettings(p);
+    }),
+
+    on("appext:changed", () => {
+      void refreshExtensions();
     }),
 
     on("app:open-about", () => {

@@ -13,6 +13,7 @@ import (
 
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
+	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -74,6 +75,7 @@ type App struct {
 	windowMu         sync.Mutex
 	windowHidden     bool
 	lsp              *lsp.Manager
+	appext           *appext.Manager
 }
 
 func NewApp() *App {
@@ -115,6 +117,7 @@ func (a *App) startup(ctx context.Context) {
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
 	a.startAgentBridge()
 	a.startHarness()
+	a.startAppExtensions()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
@@ -206,6 +209,9 @@ func (a *App) shutdown(ctx context.Context) {
 	a.stopHarness()
 	if a.bridge != nil {
 		_ = a.bridge.Stop(ctx)
+	}
+	if a.appext != nil {
+		a.appext.Stop()
 	}
 	if a.scrollback != nil {
 		a.scrollback.Close()

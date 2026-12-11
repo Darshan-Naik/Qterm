@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script src="/__sdk.js"></script>
+<style>
+  body { font-size: 12px; padding: 8px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
+  .empty, .err { color: var(--muted-foreground); padding: 8px 4px; }
+  .row { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 8px 4px; cursor: pointer; border-bottom: 1px solid color-mix(in oklch, var(--border) 50%, transparent); }
+  .row:hover { background: var(--accent); }
+  .meta { font-size: 10px; color: var(--muted-foreground); }
+</style>
+<div id="list"></div>
+<script>
+  const draw = async () => {
+    const root = document.getElementById('list');
+    root.replaceChildren();
+    const ctx = qterm.context || {};
+    const projectId = ctx.projectId;
+    if (!projectId) {
+      root.textContent = 'Open a project to see pull requests.';
+      root.className = 'empty';
+      return;
+    }
+    try {
+      const result = await qterm.pullRequests.list({ projectId });
+      if (!result.available) {
+        root.textContent = 'GitHub CLI is not available for this project.';
+        root.className = 'err';
+        return;
+      }
+      if (!result.prs || !result.prs.length) {
+        root.textContent = 'No open pull requests.';
+        root.className = 'empty';
+        return;
+      }
+      for (const pr of result.prs) {
+        const row = document.createElement('button');
+        row.className = 'row';
+        const title = document.createElement('div');
+        title.textContent = '#' + pr.number + ' ' + pr.title;
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = (pr.author || '') + (pr.headRefName ? ' · ' + pr.headRefName : '');
+        row.append(title, meta);
+        row.onclick = () => qterm.pullRequests.open({ projectId, number: pr.number });
+        root.append(row);
+      }
+    } catch (err) {
+      root.textContent = err && err.message ? err.message : String(err);
+      root.className = 'err';
+    }
+    qterm.resize();
+  };
+
+  qterm.onContext(() => draw());
+  qterm.ready.then(draw);
+</script>

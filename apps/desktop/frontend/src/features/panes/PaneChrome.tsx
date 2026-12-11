@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/context-menu";
 import { useExclusiveMenu, dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { BranchBadge, isSessionWorktree } from "@/features/git";
+import { ExtensionBarItems } from "@/features/extensions";
 import { closePane, requestDeleteSession } from "@/lib/panes";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -102,13 +103,23 @@ export function PaneChrome({
             />
           ) : null}
           <PaneOpenInIde path={idePath} always={actionsAlways} />
-          <PaneMenu
-            paneId={paneId}
-            sessionId={sessionId}
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            always={actionsAlways}
-          />
+          <div className="ml-auto flex min-w-0 items-center gap-1">
+            <ExtensionBarItems
+              context={{
+                sessionId,
+                projectId: project?.id,
+                projectPath: project?.path,
+                cwd: session?.cwd,
+              }}
+            />
+            <PaneMenu
+              paneId={paneId}
+              sessionId={sessionId}
+              open={menuOpen}
+              onOpenChange={setMenuOpen}
+              always={actionsAlways}
+            />
+          </div>
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent

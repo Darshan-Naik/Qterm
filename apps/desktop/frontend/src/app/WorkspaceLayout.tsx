@@ -1,4 +1,5 @@
 import { AppSidebar } from "@/features/sidebar";
+import { ExtensionSidebar } from "@/features/extensions";
 import { SplitGrid } from "@/features/panes";
 import { FilesPanel, FileViewerOverlay } from "@/features/files";
 import { DiffViewerOverlay } from "@/features/diff";
@@ -41,6 +42,7 @@ export function WorkspaceLayout() {
           </div>
         ) : null}
       </div>
+      <ExtensionSidebar />
     </div>
   );
 }

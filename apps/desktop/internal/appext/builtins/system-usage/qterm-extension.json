@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 1,
+  "id": "system-usage",
+  "name": "System usage",
+  "version": "1.0.0",
+  "description": "CPU and memory in use on this machine, in the title bar.",
+  "author": "Qterm",
+  "main": "main.mjs",
+  "capabilities": ["system:read", "workspace:read"],
+  "contributes": {
+    "settings": [
+      {
+        "key": "interval",
+        "title": "Refresh every",
+        "type": "select",
+        "default": "5",
+        "options": [
+          { "value": "2", "label": "2 seconds" },
+          { "value": "5", "label": "5 seconds" },
+          { "value": "15", "label": "15 seconds" }
+        ]
+      }
+    ],
+    "titleBar": [
+      { "id": "usage", "title": "CPU and memory in use", "icon": "cpu", "entry": "popover.html", "width": 320, "height": 150 }
+    ]
+  }
+}

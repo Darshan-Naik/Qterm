@@ -1,0 +1,17 @@
+{
+  "manifestVersion": 1,
+  "id": "pull-requests",
+  "name": "Pull requests",
+  "version": "1.0.0",
+  "description": "A project's pull requests in the right sidebar: the ones tied to it first, then the newest.",
+  "author": "Qterm",
+  "capabilities": ["pullRequests:read"],
+  "contributes": {
+    "commands": [
+      { "id": "show", "title": "Show Pull Requests", "icon": "git-pull-request", "open": "sidebar:prs" }
+    ],
+    "sidebar": [
+      { "id": "prs", "title": "PRs", "icon": "git-pull-request", "entry": "list.html", "side": "right", "placement": "tab", "when": "git", "order": 250 }
+    ]
+  }
+}
