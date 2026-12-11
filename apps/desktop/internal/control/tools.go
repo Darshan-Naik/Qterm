@@ -107,7 +107,7 @@ func ToolsForCaller(callerSessionID string) []Tool {
 		},
 		{
 			Name:        "browser_open",
-			Description: "Open a page in Qterm’s browser surface (system browser) and track a tab the user can see. Returns tabId for other browser tools.",
+			Description: "Open a page in Qterm’s in-app browser webview and track a tab the user can see. Returns tabId for other browser tools.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"url"},
@@ -141,12 +141,60 @@ func ToolsForCaller(callerSessionID string) []Tool {
 		},
 		{
 			Name:        "browser_close",
-			Description: "Close a tracked browser tab.",
+			Description: "Close a tracked browser tab and its webview.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"tabId"},
 				"properties": map[string]any{
 					"tabId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "browser_snapshot",
+			Description: "Capture a compact accessibility-style snapshot of an in-app browser tab (url, title, text, interactive nodes with refs).",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"tabId"},
+				"properties": map[string]any{
+					"tabId":    map[string]any{"type": "string"},
+					"maxNodes": map[string]any{"type": "number"},
+					"maxText":  map[string]any{"type": "number"},
+				},
+			},
+		},
+		{
+			Name:        "browser_act",
+			Description: "Act on an in-app browser tab. Kinds: click, type, press, scroll, select. Prefer ref from browser_snapshot; selector works as a fallback.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"tabId", "kind"},
+				"properties": map[string]any{
+					"tabId":    map[string]any{"type": "string"},
+					"kind":     map[string]any{"type": "string"},
+					"ref":      map[string]any{"type": "string"},
+					"selector": map[string]any{"type": "string"},
+					"text":     map[string]any{"type": "string"},
+					"key":      map[string]any{"type": "string"},
+					"deltaX":   map[string]any{"type": "number"},
+					"deltaY":   map[string]any{"type": "number"},
+					"clear":    map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
+			Name:        "browser_annotate",
+			Description: "Draw a labeled mark on an in-app browser element, or clear marks when clear=true with no target.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"tabId"},
+				"properties": map[string]any{
+					"tabId":    map[string]any{"type": "string"},
+					"ref":      map[string]any{"type": "string"},
+					"selector": map[string]any{"type": "string"},
+					"label":    map[string]any{"type": "string"},
+					"color":    map[string]any{"type": "string"},
+					"clear":    map[string]any{"type": "boolean"},
 				},
 			},
 		},
@@ -167,14 +215,14 @@ func ToolsForCaller(callerSessionID string) []Tool {
 				"type":     "object",
 				"required": []any{"name", "prompt"},
 				"properties": map[string]any{
-					"name":         map[string]any{"type": "string"},
-					"prompt":       map[string]any{"type": "string"},
-					"projectId":    map[string]any{"type": "string"},
-					"everyMinutes": map[string]any{"type": "number"},
-					"cron":         map[string]any{"type": "string"},
-					"adapterId":    map[string]any{"type": "string"},
-					"session":      map[string]any{"type": "string", "description": "same or fresh"},
-					"notify":       map[string]any{"type": "string", "description": "always, on-alert, or never"},
+					"name":          map[string]any{"type": "string"},
+					"prompt":        map[string]any{"type": "string"},
+					"projectId":     map[string]any{"type": "string"},
+					"everyMinutes":  map[string]any{"type": "number"},
+					"cron":          map[string]any{"type": "string"},
+					"adapterId":     map[string]any{"type": "string"},
+					"session":       map[string]any{"type": "string", "description": "same or fresh"},
+					"notify":        map[string]any{"type": "string", "description": "always, on-alert, or never"},
 					"expiresInDays": map[string]any{"type": "number"},
 				},
 			},
@@ -264,9 +312,9 @@ func ToolsForCaller(callerSessionID string) []Tool {
 				"type":     "object",
 				"required": []any{"sessionId"},
 				"properties": map[string]any{
-					"sessionId":  map[string]any{"type": "string"},
-					"until":      map[string]any{"type": "string"},
-					"timeoutMs":  map[string]any{"type": "number"},
+					"sessionId": map[string]any{"type": "string"},
+					"until":     map[string]any{"type": "string"},
+					"timeoutMs": map[string]any{"type": "number"},
 				},
 			},
 		},
@@ -308,11 +356,11 @@ func ToolsForCaller(callerSessionID string) []Tool {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId":  map[string]any{"type": "string"},
-					"branch":     map[string]any{"type": "string"},
-					"path":       map[string]any{"type": "string"},
-					"commitish":  map[string]any{"type": "string"},
-					"runSetup":   map[string]any{"type": "boolean"},
+					"projectId": map[string]any{"type": "string"},
+					"branch":    map[string]any{"type": "string"},
+					"path":      map[string]any{"type": "string"},
+					"commitish": map[string]any{"type": "string"},
+					"runSetup":  map[string]any{"type": "boolean"},
 				},
 			},
 		},
@@ -491,6 +539,12 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 		return host.BrowserNavigate(caller, args)
 	case "browser_close":
 		return host.BrowserClose(caller, args)
+	case "browser_snapshot":
+		return host.BrowserSnapshot(caller, args)
+	case "browser_act":
+		return host.BrowserAct(caller, args)
+	case "browser_annotate":
+		return host.BrowserAnnotate(caller, args)
 	case "automations_list":
 		return host.AutomationsList(caller, args)
 	case "automations_create":

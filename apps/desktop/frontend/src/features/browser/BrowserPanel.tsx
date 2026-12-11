@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Globe, Plus, RefreshCw, X } from "lucide-react";
+import { ExternalLink, Globe, Plus, RefreshCw, RotateCw, X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserClose,
@@ -8,6 +8,8 @@ import {
   BrowserListTabs,
   BrowserNavigate,
   BrowserOpen,
+  BrowserOpenExternal,
+  BrowserReload,
 } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,6 +111,22 @@ export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
             <Plus className="size-4" />
           </Button>
         </WithTooltip>
+        <WithTooltip label="Reload page">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7 text-muted-foreground"
+            disabled={busy || !active}
+            onClick={() => {
+              if (!active) return;
+              void BrowserReload(active.id).catch((e) =>
+                setError(String((e as { message?: string })?.message || e || "Could not reload"))
+              );
+            }}
+          >
+            <RotateCw className="size-3.5" />
+          </Button>
+        </WithTooltip>
         <WithTooltip label="Refresh list">
           <Button
             size="icon"
@@ -145,8 +163,24 @@ export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
           className="h-8 flex-1 font-mono text-[11px]"
           spellCheck={false}
         />
+        <WithTooltip label="Open in app">
+          <Button type="submit" size="sm" variant="secondary" className="h-8 px-2 text-[11px]" disabled={busy}>
+            Go
+          </Button>
+        </WithTooltip>
         <WithTooltip label="Open in system browser">
-          <Button type="submit" size="icon" variant="ghost" className="size-8" disabled={busy}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-8"
+            disabled={busy || !urlDraft.trim()}
+            onClick={() => {
+              void BrowserOpenExternal(urlDraft.trim()).catch((e) =>
+                setError(String((e as { message?: string })?.message || e || "Could not open"))
+              );
+            }}
+          >
             <ExternalLink className="size-3.5" />
           </Button>
         </WithTooltip>
@@ -162,7 +196,8 @@ export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
         </div>
         {tabs.length === 0 ? (
           <p className="px-1 pb-3 text-[12px] leading-snug text-muted-foreground">
-            Open a URL to track a tab. Pages open in your system browser; agents can share this list.
+            Open a URL to load it in an in-app browser window. Agents can snapshot, act, and annotate
+            the same tabs.
           </p>
         ) : (
           <ul className="mb-4 space-y-0.5">
@@ -188,6 +223,9 @@ export function BrowserPanel({ embedded = false }: { embedded?: boolean }) {
                     <div className="truncate font-mono text-[10.5px] text-muted-foreground">
                       {tab.url}
                     </div>
+                    {tab.inApp === false ? (
+                      <div className="mt-0.5 text-[10px] text-muted-foreground">System browser</div>
+                    ) : null}
                   </div>
                   <button
                     type="button"

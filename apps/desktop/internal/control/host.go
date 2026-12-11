@@ -17,6 +17,9 @@ type Host interface {
 	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)
 	BrowserNavigate(callerSessionID string, args map[string]any) (any, error)
 	BrowserClose(callerSessionID string, args map[string]any) (any, error)
+	BrowserSnapshot(callerSessionID string, args map[string]any) (any, error)
+	BrowserAct(callerSessionID string, args map[string]any) (any, error)
+	BrowserAnnotate(callerSessionID string, args map[string]any) (any, error)
 
 	AutomationsList(callerSessionID string, args map[string]any) (any, error)
 	AutomationsCreate(callerSessionID string, args map[string]any) (any, error)
