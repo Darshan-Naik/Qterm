@@ -284,7 +284,103 @@ func (a *App) ChatInterrupt(sessionID string) error {
 		return err
 	}
 	// Escape — same as the user pressing Esc in a CLI.
-	return a.WriteSessionInternal(sessionID, "\x1b")
+	if err := a.WriteSessionInternal(sessionID, "\x1b"); err != nil {
+		return err
+	}
+	if a.chat != nil {
+		a.chat.MarkInterrupted(sessionID)
+	}
+	return nil
+}
+
+// ChatRetry resends the last user prompt.
+func (a *App) ChatRetry(sessionID string) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.chat.Retry(sessionID)
+}
+
+// ChatSetPermissionMode updates chat permission mode and nudges the agent CLI.
+func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) {
+	if a.chat == nil {
+		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return a.chat.Snapshot(sessionID), err
+	}
+	st := a.chat.SetPermissionMode(sessionID, mode)
+	_ = a.deliverChatControl(sessionID, permissionModeSlash(st.PermissionMode))
+	return st, nil
+}
+
+// ChatSetModel updates the chat model and nudges the agent CLI.
+func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
+	if a.chat == nil {
+		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return a.chat.Snapshot(sessionID), err
+	}
+	st := a.chat.SetModel(sessionID, model)
+	if model = strings.TrimSpace(model); model != "" {
+		_ = a.deliverChatControl(sessionID, "/model "+model)
+	}
+	return st, nil
+}
+
+// ChatRespondPermission answers a pending permission card in chat.
+func (a *App) ChatRespondPermission(sessionID, itemID string, approved bool) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	if err := a.chat.RespondPermission(sessionID, itemID, approved); err != nil {
+		return err
+	}
+	if approved {
+		return a.WriteSessionInternal(sessionID, "y\r")
+	}
+	return a.WriteSessionInternal(sessionID, "n\r")
+}
+
+// ChatPermissionModes returns picker options for the chat toolbar.
+func (a *App) ChatPermissionModes() []chat.PermissionModeOption {
+	return chat.DefaultPermissionModes()
+}
+
+// ChatModels returns picker options for the chat toolbar.
+func (a *App) ChatModels() []chat.ModelOption {
+	return chat.DefaultModels()
+}
+
+// deliverChatControl writes a slash/control command without adding a user bubble.
+func (a *App) deliverChatControl(sessionID, prompt string) error {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return nil
+	}
+	return a.submitPrompt(sessionID, prompt)
+}
+
+func permissionModeSlash(mode string) string {
+	switch chat.NormalizePermissionMode(mode) {
+	case chat.ModeAcceptEdits:
+		return "/permissions acceptEdits"
+	case chat.ModePlan:
+		return "/permissions plan"
+	case chat.ModeAuto:
+		return "/permissions dontAsk"
+	case chat.ModeFullAccess:
+		return "/permissions bypassPermissions"
+	default:
+		return "/permissions default"
+	}
 }
 
 // ConversationBrief builds a hand-off markdown from the chat timeline.
@@ -690,30 +786,23 @@ func (a *App) DeleteTeam(teamID string) error {
 	return nil
 }
 
-// observeHarnessIntent feeds hook intents into status + chat working flags.
+// observeHarnessIntent feeds hook intents into status + chat streaming cards.
 func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[string]any) {
-	if a.status == nil || sessionID == "" {
+	if sessionID == "" {
 		return
 	}
 	state, _ := payload["state"].(string)
-	switch intentType {
-	case "animate":
+	if a.status != nil && intentType == "animate" {
 		switch state {
-		case "thinking", "tool_use", "editing", "running", "searching":
+		case "thinking", "tool_use", "editing", "running", "searching", "connecting", "background":
 			a.status.Observe(sessionID, "start", state)
-			if a.chat != nil {
-				a.chat.SetWorking(sessionID, true)
-			}
 		case "action_required":
 			a.status.Observe(sessionID, "needs_input", state)
-			if a.chat != nil {
-				a.chat.SetWorking(sessionID, false)
-			}
 		case "none", "task_complete", "idle":
 			a.status.Observe(sessionID, "stop", state)
-			if a.chat != nil {
-				a.chat.SetWorking(sessionID, false)
-			}
 		}
+	}
+	if a.chat != nil {
+		a.chat.ObserveAgent(sessionID, intentType, payload)
 	}
 }

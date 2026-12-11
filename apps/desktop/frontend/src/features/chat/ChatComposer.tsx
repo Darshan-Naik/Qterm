@@ -5,22 +5,28 @@ import { cn } from "@/lib/utils";
 export function ChatComposer({
   disabled,
   working,
+  canRetry,
   suggestion,
+  activity,
   onSend,
   onInterrupt,
+  onRetry,
 }: {
   disabled?: boolean;
   working?: boolean;
+  canRetry?: boolean;
   suggestion?: string;
+  activity?: string;
   onSend: (text: string) => Promise<void> | void;
   onInterrupt?: () => void;
+  onRetry?: () => void;
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
   const submit = async () => {
     const next = text.trim();
-    if (!next || disabled || sending) return;
+    if (!next || disabled || sending || working) return;
     setSending(true);
     try {
       await onSend(next);
@@ -57,6 +63,9 @@ export function ChatComposer({
           {suggestion}
         </button>
       ) : null}
+      {working && activity ? (
+        <p className="mb-2 text-[11px] capitalize text-muted-foreground">{activity.replaceAll("_", " ")}…</p>
+      ) : null}
       <div className="flex items-end gap-2">
         <textarea
           value={text}
@@ -76,9 +85,23 @@ export function ChatComposer({
             Stop
           </Button>
         ) : (
-          <Button type="submit" size="sm" className="h-9" disabled={disabled || sending || !text.trim()}>
-            Send
-          </Button>
+          <>
+            {canRetry && onRetry ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={disabled || sending}
+                onClick={() => onRetry()}
+              >
+                Retry
+              </Button>
+            ) : null}
+            <Button type="submit" size="sm" className="h-9" disabled={disabled || sending || !text.trim()}>
+              Send
+            </Button>
+          </>
         )}
       </div>
     </form>

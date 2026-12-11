@@ -1,5 +1,11 @@
+export type ChatPlanStep = {
+  id: string;
+  content: string;
+  status?: string;
+};
+
 export type ChatItem = {
-  kind: "user" | "assistant" | "thinking" | "tool" | "notice" | "error";
+  kind: "user" | "assistant" | "thinking" | "tool" | "plan" | "permission" | "notice" | "error";
   id: string;
   text?: string;
   name?: string;
@@ -8,6 +14,8 @@ export type ChatItem = {
   result?: string;
   imageCount?: number;
   durationMs?: number;
+  steps?: ChatPlanStep[];
+  streaming?: boolean;
 };
 
 export type ChatState = {
@@ -18,6 +26,8 @@ export type ChatState = {
   model?: string;
   suggestion?: string;
   error?: string;
+  canRetry?: boolean;
+  activity?: string;
 };
 
 export type ChatEvent = {
@@ -34,4 +44,15 @@ export type SessionManagerInfo = {
   ownerSessionId?: string;
   ownerName: string;
   readOnly: boolean;
+};
+
+export type ChatModeOption = {
+  id: string;
+  label: string;
+  hint?: string;
+};
+
+export type ChatModelOption = {
+  id: string;
+  label: string;
 };

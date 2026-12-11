@@ -10,7 +10,7 @@ import { Create as $Create } from "@wailsio/runtime";
  */
 export class Item {
     /**
-     * user | assistant | thinking | tool | notice | error
+     * user | assistant | thinking | tool | plan | permission | notice | error
      */
     "kind": string;
     "id": string;
@@ -19,13 +19,15 @@ export class Item {
     "summary"?: string;
 
     /**
-     * running | done | error
+     * running | done | error | pending | approved | denied
      */
     "status"?: string;
     "result"?: string;
     "imageCount"?: number;
     "answers"?: { [_ in string]?: string };
     "durationMs"?: number;
+    "steps"?: PlanStep[];
+    "streaming"?: boolean;
 
     /** Creates a new Item instance. */
     constructor($$source: Partial<Item> = {}) {
@@ -44,11 +46,105 @@ export class Item {
      */
     static createFrom($$source: any = {}): Item {
         const $$createField8_0 = $$createType0;
+        const $$createField10_0 = $$createType2;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("answers" in $$parsedSource) {
             $$parsedSource["answers"] = $$createField8_0($$parsedSource["answers"]);
         }
+        if ("steps" in $$parsedSource) {
+            $$parsedSource["steps"] = $$createField10_0($$parsedSource["steps"]);
+        }
         return new Item($$parsedSource as Partial<Item>);
+    }
+}
+
+/**
+ * ModelOption is one entry in the chat model picker.
+ */
+export class ModelOption {
+    "id": string;
+    "label": string;
+
+    /** Creates a new ModelOption instance. */
+    constructor($$source: Partial<ModelOption> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ModelOption instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ModelOption {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ModelOption($$parsedSource as Partial<ModelOption>);
+    }
+}
+
+/**
+ * PermissionModeOption is one entry in the permission mode picker.
+ */
+export class PermissionModeOption {
+    "id": string;
+    "label": string;
+    "hint"?: string;
+
+    /** Creates a new PermissionModeOption instance. */
+    constructor($$source: Partial<PermissionModeOption> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PermissionModeOption instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PermissionModeOption {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PermissionModeOption($$parsedSource as Partial<PermissionModeOption>);
+    }
+}
+
+/**
+ * PlanStep is one row in a plan card.
+ */
+export class PlanStep {
+    "id": string;
+    "content": string;
+
+    /**
+     * pending | in_progress | completed | cancelled
+     */
+    "status"?: string;
+
+    /** Creates a new PlanStep instance. */
+    constructor($$source: Partial<PlanStep> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("content" in $$source)) {
+            this["content"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PlanStep instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PlanStep {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new PlanStep($$parsedSource as Partial<PlanStep>);
     }
 }
 
@@ -63,6 +159,12 @@ export class State {
     "model"?: string;
     "suggestion"?: string;
     "error"?: string;
+    "canRetry"?: boolean;
+
+    /**
+     * thinking | tool_use | editing | …
+     */
+    "activity"?: string;
 
     /** Creates a new State instance. */
     constructor($$source: Partial<State> = {}) {
@@ -83,7 +185,7 @@ export class State {
      * Creates a new State instance from a string or object.
      */
     static createFrom($$source: any = {}): State {
-        const $$createField1_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("items" in $$parsedSource) {
             $$parsedSource["items"] = $$createField1_0($$parsedSource["items"]);
@@ -94,5 +196,7 @@ export class State {
 
 // Private type creation functions
 const $$createType0 = $Create.Map($Create.Any, $Create.Any);
-const $$createType1 = Item.createFrom;
+const $$createType1 = PlanStep.createFrom;
 const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = Item.createFrom;
+const $$createType4 = $Create.Array($$createType3);
