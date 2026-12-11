@@ -1,4 +1,6 @@
+import { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
+import { BotJobForSession, TakeOverBotJob } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
@@ -6,13 +8,39 @@ import type { SessionManagerInfo } from "@/features/chat/types";
 
 export function ManagedBar({
   manager,
+  sessionId,
   note,
   className,
 }: {
   manager: SessionManagerInfo;
+  sessionId?: string;
   note?: string;
   className?: string;
 }) {
+  const [jobId, setJobId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!sessionId || manager.kind !== "bot") {
+      setJobId(null);
+      return;
+    }
+    let cancelled = false;
+    void BotJobForSession(sessionId).then((job) => {
+      if (cancelled) return;
+      const id = (job as { id?: string } | null)?.id;
+      setJobId(id || null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId, manager.kind]);
+
+  const takeOver = useCallback(async () => {
+    if (!jobId) return;
+    const sid = await TakeOverBotJob(jobId);
+    if (sid) focusSession(sid);
+  }, [jobId]);
+
   return (
     <div
       className={cn(
@@ -26,6 +54,11 @@ export function ManagedBar({
         to change this.
         {note ? ` ${note}` : ""}
       </span>
+      {jobId ? (
+        <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => void takeOver()}>
+          Take over
+        </Button>
+      ) : null}
       {manager.ownerSessionId ? (
         <Button
           variant="outline"

@@ -167,22 +167,53 @@ type BotJobMeta struct {
 type TeamMeta struct {
 	ID            string    `json:"id"`
 	Title         string    `json:"title"`
+	Brief         string    `json:"brief,omitempty"`
 	ProjectID     string    `json:"projectId,omitempty"`
 	LeadSessionID string    `json:"leadSessionId,omitempty"`
-	Status        string    `json:"status,omitempty"` // planning | active | done | archived
+	Status        string    `json:"status,omitempty"` // active | paused | awaiting-approval | done | archived | cancelled
+	ApprovalMode  string    `json:"approvalMode,omitempty"` // autonomous | gated
+	RoleIDs       []string  `json:"roleIds,omitempty"`
 	CreatedAt     time.Time `json:"createdAt,omitempty"`
+	EndedAt       int64     `json:"endedAt,omitempty"`
+	Summary       string    `json:"summary,omitempty"`
 }
 
 // TeamMemberMeta links a session to a team with a role and live state.
 type TeamMemberMeta struct {
 	TeamID    string `json:"teamId,omitempty"`
 	SessionID string `json:"sessionId"`
-	Role      string `json:"role"` // lead | member
+	Role      string `json:"role"` // lead | planner | builder | …
+	RoleID    string `json:"roleId,omitempty"`
 	Name      string `json:"name,omitempty"`
 	AdapterID string `json:"adapterId,omitempty"`
-	State     string `json:"state,omitempty"` // active | waiting | done | dismissed
+	State     string `json:"state,omitempty"` // active | waiting | done | dismissed | blocked
 	// LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
 	LegacyTaskID string `json:"taskId,omitempty"`
+}
+
+// TeamGateMeta is a human checkpoint while a gated team is waiting.
+type TeamGateMeta struct {
+	ID         string `json:"id"`
+	TeamID     string `json:"teamId"`
+	SessionID  string `json:"sessionId,omitempty"`
+	Checkpoint string `json:"checkpoint"`
+	Summary    string `json:"summary"`
+	At         int64  `json:"at"`
+	Decision   string `json:"decision,omitempty"` // approved | rejected
+	Note       string `json:"note,omitempty"`
+	DecidedAt  int64  `json:"decidedAt,omitempty"`
+}
+
+// TeamRoleMeta is one entry in the global team roles library.
+type TeamRoleMeta struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Label        string `json:"label"`
+	Description  string `json:"description"`
+	SystemPrompt string `json:"systemPrompt"`
+	Writes       bool   `json:"writes"`
+	BuiltIn      bool   `json:"builtIn,omitempty"`
+	Enabled      bool   `json:"enabled"`
 }
 
 type ProjectMeta struct {
@@ -262,6 +293,10 @@ type AppConfig struct {
 	// Teams / TeamMembers are multi-agent orchestration groups.
 	Teams       []TeamMeta       `json:"teams,omitempty"`
 	TeamMembers []TeamMemberMeta `json:"teamMembers,omitempty"`
+	// TeamGates are human approval checkpoints for gated teams.
+	TeamGates []TeamGateMeta `json:"teamGates,omitempty"`
+	// TeamRoles is the global roles library (seeded with built-ins on load).
+	TeamRoles []TeamRoleMeta `json:"teamRoles,omitempty"`
 	// DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
 	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
@@ -504,6 +539,9 @@ func normalizeTeams(cfg *AppConfig) {
 	for i := range cfg.Teams {
 		if cfg.Teams[i].Status == "" {
 			cfg.Teams[i].Status = "active"
+		}
+		if cfg.Teams[i].ApprovalMode == "" {
+			cfg.Teams[i].ApprovalMode = "autonomous"
 		}
 	}
 	cfg.LegacyTasks = nil

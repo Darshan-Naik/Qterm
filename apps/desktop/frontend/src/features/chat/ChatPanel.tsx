@@ -50,11 +50,15 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
       </div>
       {locked && readOnly ? (
         <div className="p-3">
-          <ManagedBar manager={manager!} />
+          <ManagedBar manager={manager!} sessionId={sessionId} />
         </div>
       ) : locked && !readOnly ? (
         <div className="space-y-2 p-3 pt-0">
-          <ManagedBar manager={manager!} note="You can still message or stop it." />
+          <ManagedBar
+            manager={manager!}
+            sessionId={sessionId}
+            note="You can still message or stop it."
+          />
           <ChatComposer
             working={state.working}
             suggestion={state.suggestion}
