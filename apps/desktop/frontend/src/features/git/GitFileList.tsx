@@ -12,6 +12,7 @@ export function GitFileList({
   onUnstageAll,
   onDiscard,
   onDiscardAll,
+  onOpenFile,
 }: {
   files: GitFile[];
   busy: string | null;
@@ -20,6 +21,7 @@ export function GitFileList({
   onUnstageAll: () => void;
   onDiscard: (file: GitFile) => void;
   onDiscardAll: () => void;
+  onOpenFile?: (file: GitFile) => void;
 }) {
   const staged = files.filter((f) => f.staged);
   const unstaged = files.filter((f) => f.unstaged);
@@ -69,6 +71,7 @@ export function GitFileList({
           action={changeAction}
           onToggle={onToggle}
           onDiscard={discard}
+          onOpenFile={onOpenFile}
         />
       </div>
       {split ? (
@@ -87,6 +90,7 @@ export function GitFileList({
             action="unstage"
             onToggle={onToggle}
             onDiscard={discard}
+            onOpenFile={onOpenFile}
           />
         </div>
       ) : null}
@@ -154,6 +158,7 @@ function FileRows({
   action,
   onToggle,
   onDiscard,
+  onOpenFile,
 }: {
   label: string;
   files: GitFile[];
@@ -161,6 +166,7 @@ function FileRows({
   action: "stage" | "unstage";
   onToggle: (file: GitFile) => void;
   onDiscard: (file: GitFile) => void;
+  onOpenFile?: (file: GitFile) => void;
 }) {
   return (
     <>
@@ -185,10 +191,15 @@ function FileRows({
             >
               {letter}
             </span>
-            <span className="min-w-0 flex-1 truncate text-[12px] leading-tight">
+            <button
+              type="button"
+              className="min-w-0 flex-1 cursor-pointer truncate text-left text-[12px] leading-tight"
+              title="Open diff"
+              onClick={() => onOpenFile?.(file)}
+            >
               <span className="text-foreground">{name}</span>
               {dir ? <span className="text-muted-foreground"> {dir}</span> : null}
-            </span>
+            </button>
             <div
               className={cn(
                 "absolute inset-y-0 right-1 flex items-center bg-gradient-to-l from-popover from-60% to-transparent pl-5 group-hover/file:from-accent",

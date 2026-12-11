@@ -20,6 +20,7 @@ import (
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
 	"qterm/internal/hooks"
+	"qterm/internal/lsp"
 	"qterm/internal/notify"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
@@ -72,6 +73,7 @@ type App struct {
 	oscNotes         *oscnotify.Tracker
 	windowMu         sync.Mutex
 	windowHidden     bool
+	lsp              *lsp.Manager
 }
 
 func NewApp() *App {
@@ -195,6 +197,9 @@ func (a *App) setupMenu() {
 func (a *App) shutdown(ctx context.Context) {
 	a.shuttingDown = true
 	globhotkey.Unregister()
+	if a.lsp != nil {
+		a.lsp.ShutdownAll()
+	}
 	if a.ptyOut != nil {
 		a.ptyOut.FlushAll()
 	}

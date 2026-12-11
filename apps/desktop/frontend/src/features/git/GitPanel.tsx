@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
+import { openChangesReview, openDiffViewer } from "@/features/files";
 import { invalidateGit, useGitBranches, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { useUI, type GitPanelView } from "@/store/ui";
 import {
@@ -50,6 +51,7 @@ function asResult(raw: unknown): GitResult {
 }
 
 export function GitPanel({
+  projectId,
   path,
   rootPath,
   projectName,
@@ -57,6 +59,7 @@ export function GitPanel({
   open,
   scope = "root",
 }: {
+  projectId: string;
   path: string;
   rootPath?: string;
   projectName: string;
@@ -419,6 +422,16 @@ export function GitPanel({
         </div>
       ) : null}
 
+      <div className="flex items-center justify-end px-3 py-1.5">
+        <button
+          type="button"
+          className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+          onClick={() => openChangesReview(projectId)}
+        >
+          Review changes
+        </button>
+      </div>
+
       {dirty ? (
         <div className="flex min-h-0 flex-auto flex-col overflow-hidden">
           <GitFileList
@@ -429,6 +442,13 @@ export function GitPanel({
             onUnstageAll={() => void run("unstage-all", () => GitUnstageAll(path))}
             onDiscard={(file) => void run(`discard:${file.path}`, () => GitDiscard(path, file.path))}
             onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
+            onOpenFile={(file) =>
+              openDiffViewer({
+                projectId,
+                path: file.path,
+                staged: !!file.staged && !file.unstaged,
+              })
+            }
           />
           <GitCommitBox
             message={message}

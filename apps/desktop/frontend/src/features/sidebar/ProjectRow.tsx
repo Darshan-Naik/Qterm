@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  Files,
   Folder,
   FolderGit2,
   MoreHorizontal,
@@ -30,6 +31,7 @@ import { OpenInFinder } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
+import { openFilesPanel } from "@/features/files";
 import { createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
 import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
@@ -198,6 +200,10 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
                   >
                     New terminal
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openFilesPanel(id)}>
+                    <Files className="size-3.5 opacity-70" />
+                    Files
+                  </DropdownMenuItem>
                   {git?.isRepo ? (
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.gitToolkit.label}
@@ -275,6 +281,9 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
               onClick={() => void createTerminal(id)}
             >
               New terminal
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openFilesPanel(id)}>
+              Files
             </ContextMenuItem>
             {git?.isRepo ? (
               <ContextMenuItem
