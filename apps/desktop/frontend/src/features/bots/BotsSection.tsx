@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { CreateBot, DeleteBot, ListBots } from "../../../wailsjs/go/main/App";
+import {
+  CreateBot,
+  DefaultAdapterID,
+  DeleteBot,
+  ListAgentCLIs,
+  ListBots,
+} from "../../../wailsjs/go/main/App";
 import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -10,6 +16,7 @@ import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
+import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
 
 type BotRow = {
   id: string;
@@ -36,11 +43,26 @@ export function BotsSection() {
   const onCreate = async () => {
     const name = window.prompt("Bot name");
     if (!name?.trim()) return;
+    const clis = ((await ListAgentCLIs()) as AgentCLIOption[]) || [];
+    const adapters = installedAdapters(clis);
+    let adapterId = "";
+    try {
+      adapterId = (await DefaultAdapterID()) || "";
+    } catch {
+      adapterId = "";
+    }
+    if (!adapterId && adapters[0]?.id) adapterId = adapters[0].id;
+    if (adapters.length > 1) {
+      const choices = adapters.map((a, i) => `${i + 1}) ${a.name || a.id}`).join("\n");
+      const pick = window.prompt(`Agent for this bot:\n${choices}\n\nEnter number`, "1");
+      const idx = Math.max(1, Number(pick) || 1) - 1;
+      adapterId = adapters[Math.min(idx, adapters.length - 1)]?.id || adapterId;
+    }
     const bot = await CreateBot({
       name: name.trim(),
       purpose: "",
       soul: "",
-      adapterId: "",
+      adapterId,
     });
     if (bot?.sessionId) focusSession(bot.sessionId);
     refresh();

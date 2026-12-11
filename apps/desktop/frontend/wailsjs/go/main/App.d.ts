@@ -46,6 +46,12 @@ export function CreateAgentSession(arg1:string,arg2:string,arg3:string,arg4:stri
 
 export function CreateBot(arg1:bots.Input):Promise<config.BotMeta>;
 
+export function CreateTeam(arg1:main.CreateTeamInput):Promise<main.TeamDTO>;
+
+export function DefaultAdapterID():Promise<string>;
+
+export function DeleteTeam(arg1:string):Promise<void>;
+
 export function CreateSession(arg1:string,arg2:string,arg3:string):Promise<main.SessionDTO>;
 
 export function DeleteBot(arg1:string):Promise<void>;
@@ -158,6 +164,8 @@ export function ListBotJobs():Promise<Array<config.BotJobMeta>>;
 
 export function ListBots():Promise<Array<config.BotMeta>>;
 
+export function ListTeams():Promise<Array<main.TeamDTO>>;
+
 export function ListGitBranches(arg1:string):Promise<Array<git.Branch>>;
 
 export function ListGitBranchSet(arg1:string):Promise<git.BranchSet>;
@@ -230,7 +238,11 @@ export function ResumeAgentSession(arg1:string,arg2:string,arg3:string):Promise<
 
 export function SaveActiveScope(arg1:string):Promise<void>;
 
+export function SaveDefaultAdapterID(arg1:string):Promise<void>;
+
 export function SaveDefaultIDE(arg1:string):Promise<void>;
+
+export function SetTeamMemberState(arg1:string,arg2:string,arg3:string):Promise<void>;
 
 export function SaveFontSize(arg1:number):Promise<void>;
 

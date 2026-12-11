@@ -1,11 +1,11 @@
 // Package managed resolves who owns a session and what the user may do to it.
 //
-// A bot's worker, or a task team member that is not the lead, is managed: its
+// A bot's worker, or a team member that is not the lead, is managed: its
 // lifecycle belongs to the owner. Enforcement lives here (and in App call
 // sites that consult it), not only in the UI.
 package managed
 
-// LeadRoleName is the task-member role that is not managed (the user talks to it).
+// LeadRoleName is the team-member role that is not managed (the user talks to it).
 const LeadRoleName = "lead"
 
 // Refusal is returned when a user action targets a managed session.
@@ -13,10 +13,10 @@ const Refusal = "This session is managed by its lead or bot."
 
 // Manager describes who runs a session the user may only watch (or message).
 type Manager struct {
-	Kind           string `json:"kind"` // "bot" | "task"
+	Kind           string `json:"kind"` // "bot" | "team"
 	OwnerSessionID string `json:"ownerSessionId,omitempty"`
 	OwnerName      string `json:"ownerName"`
-	// ReadOnly: bot workers and dismissed task members. Live task members may
+	// ReadOnly: bot workers and dismissed team members. Live team members may
 	// still be messaged or stopped, but not closed, renamed, or re-homed.
 	ReadOnly bool `json:"readOnly"`
 }
@@ -34,27 +34,27 @@ type BotJob struct {
 	SessionID string
 }
 
-// Task is the slice of task state managed needs (filled by a later tasks PR).
-type Task struct {
+// Team is the slice of team state managed needs.
+type Team struct {
 	ID            string
 	Title         string
 	LeadSessionID string
 }
 
-// TaskMember links a session to a task team.
-type TaskMember struct {
-	TaskID    string
+// TeamMember links a session to a team.
+type TeamMember struct {
+	TeamID    string
 	SessionID string
 	Role      string
-	State     string // "active" | "dismissed" | …
+	State     string // "active" | "waiting" | "done" | "dismissed" | …
 }
 
 // State is the snapshot managed resolution reads.
 type State struct {
 	Bots        []Bot
 	BotJobs     []BotJob
-	Tasks       []Task
-	TaskMembers []TaskMember
+	Teams       []Team
+	TeamMembers []TeamMember
 }
 
 // Of returns who manages sessionID, or nil when the user owns it.
@@ -62,18 +62,18 @@ func Of(state State, sessionID string) *Manager {
 	if sessionID == "" {
 		return nil
 	}
-	for _, member := range state.TaskMembers {
+	for _, member := range state.TeamMembers {
 		if member.SessionID != sessionID || member.Role == LeadRoleName {
 			continue
 		}
-		for _, task := range state.Tasks {
-			if task.ID != member.TaskID {
+		for _, team := range state.Teams {
+			if team.ID != member.TeamID {
 				continue
 			}
 			return &Manager{
-				Kind:           "task",
-				OwnerSessionID: task.LeadSessionID,
-				OwnerName:      task.Title + " · lead",
+				Kind:           "team",
+				OwnerSessionID: team.LeadSessionID,
+				OwnerName:      team.Title + " · lead",
 				ReadOnly:       member.State == "dismissed",
 			}
 		}
@@ -130,7 +130,7 @@ func ViewLocked(state State, sessionID string) bool {
 			return true
 		}
 	}
-	for _, member := range state.TaskMembers {
+	for _, member := range state.TeamMembers {
 		if member.SessionID == sessionID {
 			return true
 		}

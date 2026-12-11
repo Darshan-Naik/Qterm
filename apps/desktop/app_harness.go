@@ -27,8 +27,8 @@ func (a *App) harnessState() managed.State {
 	st := managed.State{
 		Bots:        make([]managed.Bot, 0, len(cfg.Bots)),
 		BotJobs:     make([]managed.BotJob, 0, len(cfg.BotJobs)),
-		Tasks:       make([]managed.Task, 0, len(cfg.Tasks)),
-		TaskMembers: make([]managed.TaskMember, 0, len(cfg.TaskMembers)),
+		Teams:       make([]managed.Team, 0, len(cfg.Teams)),
+		TeamMembers: make([]managed.TeamMember, 0, len(cfg.TeamMembers)),
 	}
 	for _, b := range cfg.Bots {
 		st.Bots = append(st.Bots, managed.Bot{ID: b.ID, Name: b.Name, SessionID: b.SessionID})
@@ -39,12 +39,12 @@ func (a *App) harnessState() managed.State {
 		}
 		st.BotJobs = append(st.BotJobs, managed.BotJob{BotID: j.BotID, SessionID: j.SessionID})
 	}
-	for _, t := range cfg.Tasks {
-		st.Tasks = append(st.Tasks, managed.Task{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
+	for _, t := range cfg.Teams {
+		st.Teams = append(st.Teams, managed.Team{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
 	}
-	for _, m := range cfg.TaskMembers {
-		st.TaskMembers = append(st.TaskMembers, managed.TaskMember{
-			TaskID: m.TaskID, SessionID: m.SessionID, Role: m.Role, State: m.State,
+	for _, m := range cfg.TeamMembers {
+		st.TeamMembers = append(st.TeamMembers, managed.TeamMember{
+			TeamID: m.TeamID, SessionID: m.SessionID, Role: m.Role, State: m.State,
 		})
 	}
 	return st
@@ -347,7 +347,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	}
 	adapter := strings.TrimSpace(input.AdapterID)
 	if adapter == "" {
-		adapter = "agent"
+		adapter = a.defaultAdapterID()
 	}
 	color := strings.TrimSpace(input.Color)
 	if color == "" {
@@ -463,6 +463,234 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 		runtime.EventsEmit(a.ctx, "bots:changed", nil)
 	}
 	return job, nil
+}
+
+func (a *App) defaultAdapterID() string {
+	if a.store == nil {
+		return "agent"
+	}
+	id := strings.TrimSpace(a.store.Get().DefaultAdapterID)
+	if id != "" {
+		return id
+	}
+	return "agent"
+}
+
+// DefaultAdapterID returns the preferred agent id for new bots and teams.
+func (a *App) DefaultAdapterID() string {
+	return a.defaultAdapterID()
+}
+
+// SaveDefaultAdapterID stores the preferred agent id (empty clears).
+func (a *App) SaveDefaultAdapterID(id string) error {
+	if a.store == nil {
+		return fmt.Errorf("not ready")
+	}
+	id = strings.TrimSpace(id)
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.DefaultAdapterID = id
+	})
+}
+
+// TeamMemberInput is one seat when creating a team.
+type TeamMemberInput struct {
+	Role      string `json:"role"`
+	Name      string `json:"name"`
+	AdapterID string `json:"adapterId"`
+}
+
+// CreateTeamInput creates a lead + optional members, each on a chosen agent.
+type CreateTeamInput struct {
+	Title     string            `json:"title"`
+	ProjectID string            `json:"projectId"`
+	Lead      TeamMemberInput   `json:"lead"`
+	Members   []TeamMemberInput `json:"members"`
+}
+
+// TeamDTO is a team plus its members for the sidebar.
+type TeamDTO struct {
+	ID            string                `json:"id"`
+	Title         string                `json:"title"`
+	ProjectID     string                `json:"projectId,omitempty"`
+	LeadSessionID string                `json:"leadSessionId,omitempty"`
+	Status        string                `json:"status"`
+	Members       []config.TeamMemberMeta `json:"members"`
+}
+
+// ListTeams returns teams with nested members for the rail.
+func (a *App) ListTeams() []TeamDTO {
+	if a.store == nil {
+		return []TeamDTO{}
+	}
+	cfg := a.store.Get()
+	out := make([]TeamDTO, 0, len(cfg.Teams))
+	for _, t := range cfg.Teams {
+		dto := TeamDTO{
+			ID: t.ID, Title: t.Title, ProjectID: t.ProjectID,
+			LeadSessionID: t.LeadSessionID, Status: t.Status,
+			Members: []config.TeamMemberMeta{},
+		}
+		for _, m := range cfg.TeamMembers {
+			if m.TeamID == t.ID {
+				dto.Members = append(dto.Members, m)
+			}
+		}
+		out = append(out, dto)
+	}
+	return out
+}
+
+// CreateTeam opens a lead session and optional member sessions under one team.
+func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
+	title := strings.TrimSpace(input.Title)
+	if title == "" {
+		return TeamDTO{}, fmt.Errorf("a team needs a name")
+	}
+	projectID := strings.TrimSpace(input.ProjectID)
+	if projectID == "" || projectID == project.HomeID {
+		projectID = project.HomeID
+	}
+	leadAdapter := strings.TrimSpace(input.Lead.AdapterID)
+	if leadAdapter == "" {
+		leadAdapter = a.defaultAdapterID()
+	}
+	leadName := strings.TrimSpace(input.Lead.Name)
+	if leadName == "" {
+		leadName = title + " · lead"
+	}
+	teamID := uuid.NewString()
+	if len(teamID) > 8 {
+		teamID = teamID[:8]
+	}
+	lead, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: projectID,
+		Name:      leadName,
+		AdapterID: leadAdapter,
+		View:      sessionlaunch.ViewChat,
+	})
+	if err != nil {
+		return TeamDTO{}, err
+	}
+	members := []config.TeamMemberMeta{{
+		TeamID: teamID, SessionID: lead.ID, Role: managed.LeadRoleName,
+		Name: leadName, AdapterID: leadAdapter, State: "active",
+	}}
+	for _, seat := range input.Members {
+		adapter := strings.TrimSpace(seat.AdapterID)
+		if adapter == "" {
+			adapter = a.defaultAdapterID()
+		}
+		name := strings.TrimSpace(seat.Name)
+		if name == "" {
+			name = title + " · member"
+		}
+		role := strings.TrimSpace(seat.Role)
+		if role == "" || role == "worker" {
+			role = "member"
+		}
+		if role == managed.LeadRoleName {
+			continue
+		}
+		sess, err := a.createAgentSession(sessionlaunch.Spec{
+			ProjectID: projectID,
+			Name:      name,
+			AdapterID: adapter,
+			View:      sessionlaunch.ViewChat,
+			ParentID:  lead.ID,
+			CreatedBy: "team",
+		})
+		if err != nil {
+			continue
+		}
+		members = append(members, config.TeamMemberMeta{
+			TeamID: teamID, SessionID: sess.ID, Role: role,
+			Name: name, AdapterID: adapter, State: "active",
+		})
+	}
+	team := config.TeamMeta{
+		ID: teamID, Title: title, ProjectID: projectID,
+		LeadSessionID: lead.ID, Status: "active", CreatedAt: time.Now(),
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Teams = append(cfg.Teams, team)
+		cfg.TeamMembers = append(cfg.TeamMembers, members...)
+	})
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "teams:changed", nil)
+		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	}
+	return TeamDTO{
+		ID: team.ID, Title: team.Title, ProjectID: team.ProjectID,
+		LeadSessionID: team.LeadSessionID, Status: team.Status, Members: members,
+	}, nil
+}
+
+// SetTeamMemberState updates a member's orchestration state.
+func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
+	teamID = strings.TrimSpace(teamID)
+	sessionID = strings.TrimSpace(sessionID)
+	state = strings.TrimSpace(state)
+	if teamID == "" || sessionID == "" || state == "" {
+		return fmt.Errorf("team, session, and state required")
+	}
+	found := false
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.TeamMembers {
+			if cfg.TeamMembers[i].TeamID == teamID && cfg.TeamMembers[i].SessionID == sessionID {
+				cfg.TeamMembers[i].State = state
+				found = true
+				return
+			}
+		}
+	})
+	if !found {
+		return fmt.Errorf("member not found")
+	}
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "teams:changed", nil)
+	}
+	return nil
+}
+
+// DeleteTeam removes a team and closes its sessions.
+func (a *App) DeleteTeam(teamID string) error {
+	teamID = strings.TrimSpace(teamID)
+	if teamID == "" {
+		return fmt.Errorf("team not found")
+	}
+	var sessionIDs []string
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		keptTeams := cfg.Teams[:0]
+		for _, t := range cfg.Teams {
+			if t.ID == teamID {
+				continue
+			}
+			keptTeams = append(keptTeams, t)
+		}
+		cfg.Teams = keptTeams
+		keptMembers := cfg.TeamMembers[:0]
+		for _, m := range cfg.TeamMembers {
+			if m.TeamID == teamID {
+				if m.SessionID != "" {
+					sessionIDs = append(sessionIDs, m.SessionID)
+				}
+				continue
+			}
+			keptMembers = append(keptMembers, m)
+		}
+		cfg.TeamMembers = keptMembers
+	})
+	for _, sid := range sessionIDs {
+		if a.pty != nil {
+			_ = a.pty.Kill(sid)
+		}
+		a.removeSessionMeta(sid)
+	}
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "teams:changed", nil)
+		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	}
+	return nil
 }
 
 // observeHarnessIntent feeds hook intents into status + chat working flags.

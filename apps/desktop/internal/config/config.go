@@ -163,19 +163,26 @@ type BotJobMeta struct {
 	EndedAt   int64     `json:"endedAt,omitempty"`
 }
 
-// TaskMeta / TaskMemberMeta are stubs for the tasks PR; managed resolves them when present.
-type TaskMeta struct {
-	ID            string `json:"id"`
-	Title         string `json:"title"`
-	LeadSessionID string `json:"leadSessionId,omitempty"`
-	Status        string `json:"status,omitempty"`
+// TeamMeta is one multi-agent team (lead + members).
+type TeamMeta struct {
+	ID            string    `json:"id"`
+	Title         string    `json:"title"`
+	ProjectID     string    `json:"projectId,omitempty"`
+	LeadSessionID string    `json:"leadSessionId,omitempty"`
+	Status        string    `json:"status,omitempty"` // planning | active | done | archived
+	CreatedAt     time.Time `json:"createdAt,omitempty"`
 }
 
-type TaskMemberMeta struct {
-	TaskID    string `json:"taskId"`
+// TeamMemberMeta links a session to a team with a role and live state.
+type TeamMemberMeta struct {
+	TeamID    string `json:"teamId,omitempty"`
 	SessionID string `json:"sessionId"`
-	Role      string `json:"role"`
-	State     string `json:"state,omitempty"`
+	Role      string `json:"role"` // lead | member
+	Name      string `json:"name,omitempty"`
+	AdapterID string `json:"adapterId,omitempty"`
+	State     string `json:"state,omitempty"` // active | waiting | done | dismissed
+	// LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
+	LegacyTaskID string `json:"taskId,omitempty"`
 }
 
 type ProjectMeta struct {
@@ -252,11 +259,18 @@ type AppConfig struct {
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
-	// Tasks / TaskMembers are reserved for the tasks feature; managed reads them when set.
-	Tasks       []TaskMeta       `json:"tasks,omitempty"`
-	TaskMembers []TaskMemberMeta `json:"taskMembers,omitempty"`
+	// Teams / TeamMembers are multi-agent orchestration groups.
+	Teams       []TeamMeta       `json:"teams,omitempty"`
+	TeamMembers []TeamMemberMeta `json:"teamMembers,omitempty"`
+	// DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
+	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
+
+	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
+	LegacyTasks []TeamMeta `json:"tasks,omitempty"`
+	// LegacyTaskMembers accepts pre-rename "taskMembers" on load; cleared before save.
+	LegacyTaskMembers []TeamMemberMeta `json:"taskMembers,omitempty"`
 }
 
 // AppExtensionSource is where an installed extension lives.
@@ -420,15 +434,45 @@ func (s *Store) Load() error {
 	if cfg.hasPriorUse() {
 		cfg.SetupComplete = true
 	}
+	normalizeTeams(&cfg)
 	s.cfg = cfg
 	return nil
 }
 
+func normalizeTeams(cfg *AppConfig) {
+	if len(cfg.Teams) == 0 && len(cfg.LegacyTasks) > 0 {
+		cfg.Teams = append([]TeamMeta(nil), cfg.LegacyTasks...)
+	}
+	if len(cfg.TeamMembers) == 0 && len(cfg.LegacyTaskMembers) > 0 {
+		cfg.TeamMembers = append([]TeamMemberMeta(nil), cfg.LegacyTaskMembers...)
+	}
+	for i := range cfg.TeamMembers {
+		if cfg.TeamMembers[i].TeamID == "" && cfg.TeamMembers[i].LegacyTaskID != "" {
+			cfg.TeamMembers[i].TeamID = cfg.TeamMembers[i].LegacyTaskID
+		}
+		cfg.TeamMembers[i].LegacyTaskID = ""
+		if cfg.TeamMembers[i].Role == "worker" {
+			cfg.TeamMembers[i].Role = "member"
+		}
+		if cfg.TeamMembers[i].State == "" {
+			cfg.TeamMembers[i].State = "active"
+		}
+	}
+	for i := range cfg.Teams {
+		if cfg.Teams[i].Status == "" {
+			cfg.Teams[i].Status = "active"
+		}
+	}
+	cfg.LegacyTasks = nil
+	cfg.LegacyTaskMembers = nil
+}
+
 func (s *Store) SaveNow() error {
-	s.mu.RLock()
+	s.mu.Lock()
+	normalizeTeams(&s.cfg)
 	data, err := json.MarshalIndent(s.cfg, "", "  ")
 	path := s.path
-	s.mu.RUnlock()
+	s.mu.Unlock()
 	if err != nil {
 		return err
 	}

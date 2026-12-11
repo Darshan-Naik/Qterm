@@ -66,6 +66,18 @@ export function CreateBot(arg1) {
   return window['go']['main']['App']['CreateBot'](arg1);
 }
 
+export function CreateTeam(arg1) {
+  return window['go']['main']['App']['CreateTeam'](arg1);
+}
+
+export function DefaultAdapterID() {
+  return window['go']['main']['App']['DefaultAdapterID']();
+}
+
+export function DeleteTeam(arg1) {
+  return window['go']['main']['App']['DeleteTeam'](arg1);
+}
+
 export function CreateSession(arg1, arg2, arg3) {
   return window['go']['main']['App']['CreateSession'](arg1, arg2, arg3);
 }
@@ -286,6 +298,10 @@ export function ListBots() {
   return window['go']['main']['App']['ListBots']();
 }
 
+export function ListTeams() {
+  return window['go']['main']['App']['ListTeams']();
+}
+
 export function ListGitBranches(arg1) {
   return window['go']['main']['App']['ListGitBranches'](arg1);
 }
@@ -386,8 +402,16 @@ export function SaveActiveScope(arg1) {
   return window['go']['main']['App']['SaveActiveScope'](arg1);
 }
 
+export function SaveDefaultAdapterID(arg1) {
+  return window['go']['main']['App']['SaveDefaultAdapterID'](arg1);
+}
+
 export function SaveDefaultIDE(arg1) {
   return window['go']['main']['App']['SaveDefaultIDE'](arg1);
+}
+
+export function SetTeamMemberState(arg1, arg2, arg3) {
+  return window['go']['main']['App']['SetTeamMemberState'](arg1, arg2, arg3);
 }
 
 export function SaveFontSize(arg1) {

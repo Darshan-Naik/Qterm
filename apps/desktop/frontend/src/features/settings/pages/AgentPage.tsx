@@ -10,7 +10,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { InstallAgentCLI, ListAgentCLIs, UninstallAgentCLI } from "../../../../wailsjs/go/main/App";
+import {
+  DefaultAdapterID,
+  InstallAgentCLI,
+  ListAgentCLIs,
+  SaveDefaultAdapterID,
+  UninstallAgentCLI,
+} from "../../../../wailsjs/go/main/App";
 import { connectSuccessToast } from "@/lib/agentConnect";
 import { invalidateAgentCLIs } from "@/queries";
 import { PageTitle } from "../ui/PageTitle";
@@ -80,6 +86,7 @@ export function AgentPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [toolsOpen, setToolsOpen] = useState<string | null>(null);
+  const [defaultAdapter, setDefaultAdapter] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -89,6 +96,11 @@ export function AgentPage() {
         if (!open) return open;
         return list.some((c) => c.id === open && c.installed) ? open : null;
       });
+      try {
+        setDefaultAdapter((await DefaultAdapterID()) || "");
+      } catch {
+        setDefaultAdapter("");
+      }
     } finally {
       setLoading(false);
     }
@@ -187,6 +199,40 @@ export function AgentPage() {
           }
         />
       </SettingCard>
+
+      <div className="mt-6">
+        <SectionLabel>Defaults</SectionLabel>
+        <SettingCard>
+          <SettingRow
+            title="Preferred agent"
+            description="Used when you start a bot or team without picking an agent."
+            control={
+              <select
+                className="h-8 max-w-[11rem] rounded-md border border-border bg-background px-2 text-[12.5px]"
+                value={defaultAdapter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setDefaultAdapter(next);
+                  void SaveDefaultAdapterID(next).then(
+                    () => toast.success("Preferred agent saved"),
+                    (err: unknown) =>
+                      toast.error(String((err as { message?: string })?.message || err || "Save failed")),
+                  );
+                }}
+              >
+                <option value="">First connected</option>
+                {clis
+                  .filter((c) => c.installed)
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name || c.id}
+                    </option>
+                  ))}
+              </select>
+            }
+          />
+        </SettingCard>
+      </div>
 
       <div className="mt-6">
       <SectionLabel>CLI</SectionLabel>

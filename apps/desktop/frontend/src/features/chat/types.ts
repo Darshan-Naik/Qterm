@@ -30,7 +30,7 @@ export type ChatEvent = {
 };
 
 export type SessionManagerInfo = {
-  kind: "bot" | "task";
+  kind: "bot" | "team";
   ownerSessionId?: string;
   ownerName: string;
   readOnly: boolean;

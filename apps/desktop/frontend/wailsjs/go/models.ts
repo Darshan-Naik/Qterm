@@ -1388,6 +1388,67 @@ export namespace main {
 		}
 	}
 
+	export class TeamMemberInput {
+	    role: string;
+	    name: string;
+	    adapterId: string;
+
+	    static createFrom(source: any = {}) {
+	        return new TeamMemberInput(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.role = source["role"];
+	        this.name = source["name"];
+	        this.adapterId = source["adapterId"];
+	    }
+	}
+
+	export class CreateTeamInput {
+	    title: string;
+	    projectId: string;
+	    lead: TeamMemberInput;
+	    members: TeamMemberInput[];
+
+	    static createFrom(source: any = {}) {
+	        return new CreateTeamInput(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.projectId = source["projectId"];
+	        this.lead = source["lead"] ? new TeamMemberInput(source["lead"]) : source["lead"];
+	        this.members = Array.isArray(source["members"])
+	            ? source["members"].map((m: any) => new TeamMemberInput(m))
+	            : source["members"];
+	    }
+	}
+
+	export class TeamDTO {
+	    id: string;
+	    title: string;
+	    projectId?: string;
+	    leadSessionId?: string;
+	    status: string;
+	    members: any[];
+
+	    static createFrom(source: any = {}) {
+	        return new TeamDTO(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.projectId = source["projectId"];
+	        this.leadSessionId = source["leadSessionId"];
+	        this.status = source["status"];
+	        this.members = source["members"] || [];
+	    }
+	}
+
 }
 
 export namespace bots {

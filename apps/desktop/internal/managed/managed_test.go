@@ -22,20 +22,20 @@ func TestOf_BotWorker(t *testing.T) {
 	}
 }
 
-func TestOf_TaskMember(t *testing.T) {
+func TestOf_TeamMember(t *testing.T) {
 	state := State{
-		Tasks: []Task{{ID: "t1", Title: "Ship", LeadSessionID: "lead"}},
-		TaskMembers: []TaskMember{
-			{TaskID: "t1", SessionID: "lead", Role: LeadRoleName, State: "active"},
-			{TaskID: "t1", SessionID: "mem", Role: "worker", State: "active"},
-			{TaskID: "t1", SessionID: "gone", Role: "worker", State: "dismissed"},
+		Teams: []Team{{ID: "t1", Title: "Ship", LeadSessionID: "lead"}},
+		TeamMembers: []TeamMember{
+			{TeamID: "t1", SessionID: "lead", Role: LeadRoleName, State: "active"},
+			{TeamID: "t1", SessionID: "mem", Role: "member", State: "active"},
+			{TeamID: "t1", SessionID: "gone", Role: "member", State: "dismissed"},
 		},
 	}
 	if Of(state, "lead") != nil {
 		t.Fatal("lead should not be managed")
 	}
 	m := Of(state, "mem")
-	if m == nil || m.Kind != "task" || m.ReadOnly {
+	if m == nil || m.Kind != "team" || m.ReadOnly {
 		t.Fatalf("live member: %+v", m)
 	}
 	d := Of(state, "gone")
