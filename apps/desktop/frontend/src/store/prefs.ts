@@ -93,17 +93,22 @@ export function applyConfigChrome(cfg: {
   sidebarOpen?: boolean | null;
   sidebarWidth?: number;
   uiZoom?: number;
-  collapsedProjects?: Record<string, boolean> | null;
+  collapsedProjects?: Record<string, boolean | undefined> | null;
   sidebarFooter?: string[] | null;
 }) {
   const zoom = clampUiZoom(typeof cfg.uiZoom === "number" ? cfg.uiZoom : UI_ZOOM_DEFAULT);
   applyUiZoom(zoom);
+  const collapsed: Record<string, boolean> = {};
+  if (cfg.collapsedProjects && typeof cfg.collapsedProjects === "object") {
+    for (const [id, on] of Object.entries(cfg.collapsedProjects)) {
+      if (typeof on === "boolean") collapsed[id] = on;
+    }
+  }
   uiStore.set({
     sidebarOpen: cfg.sidebarOpen !== false,
     sidebarWidth: clampSidebarWidth(cfg.sidebarWidth ?? SIDEBAR_DEFAULT),
     uiZoom: zoom,
-    collapsedProjects:
-      cfg.collapsedProjects && typeof cfg.collapsedProjects === "object" ? cfg.collapsedProjects : {},
+    collapsedProjects: collapsed,
     sidebarFooter: sanitizeSidebarFooter(cfg.sidebarFooter),
   });
 }

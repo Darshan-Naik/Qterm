@@ -2,8 +2,6 @@ package main
 
 import (
 	"qterm/internal/config"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // SetSessionPinned toggles whether a terminal stays at the top of the sidebar list.
@@ -22,8 +20,8 @@ func (a *App) SetSessionPinned(id string, pinned bool) bool {
 			}
 		}
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("sessions:changed")
 	}
 	return true
 }

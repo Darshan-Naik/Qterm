@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -14,9 +13,7 @@ import (
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
-
 	"github.com/google/uuid"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) harnessState() managed.State {
@@ -97,10 +94,10 @@ func (a *App) startHarness() {
 	a.handoffs = control.NewHandoffStore(a.store.DataDir())
 	a.chat = chat.NewManager(
 		func(ev chat.Event) {
-			if a.ctx == nil || a.shuttingDown {
+			if a.app == nil || a.shuttingDown {
 				return
 			}
-			runtime.EventsEmit(a.ctx, "chat:event", ev)
+			a.emit("chat:event", ev)
 		},
 		a.deliverChatPrompt,
 	)
@@ -222,8 +219,8 @@ func (a *App) createAgentSession(spec sessionlaunch.Spec) (SessionDTO, error) {
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("sessions:changed")
 	}
 	a.enqueueConnectNudgeChecks(sess.ID)
 	return a.sessionDTO(sess), nil
@@ -257,8 +254,8 @@ func (a *App) SetSessionView(sessionID, view string) error {
 			}
 		}
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("sessions:changed")
 	}
 	return nil
 }
@@ -376,8 +373,8 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = append(cfg.Bots, bot)
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "bots:changed", nil)
+	if a.app != nil {
+		a.emit("bots:changed")
 	}
 	return bot, nil
 }
@@ -420,9 +417,9 @@ func (a *App) DeleteBot(botID string) error {
 		_ = a.pty.Kill(sessionID)
 		a.removeSessionMeta(sessionID)
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "bots:changed", nil)
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("bots:changed")
+		a.emit("sessions:changed")
 	}
 	return nil
 }
@@ -459,8 +456,8 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.BotJobs = append(cfg.BotJobs, job)
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "bots:changed", nil)
+	if a.app != nil {
+		a.emit("bots:changed")
 	}
 	return job, nil
 }
@@ -615,9 +612,9 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 		cfg.Teams = append(cfg.Teams, team)
 		cfg.TeamMembers = append(cfg.TeamMembers, members...)
 	})
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "teams:changed", nil)
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("teams:changed")
+		a.emit("sessions:changed")
 	}
 	return TeamDTO{
 		ID: team.ID, Title: team.Title, ProjectID: team.ProjectID,
@@ -646,8 +643,8 @@ func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 	if !found {
 		return fmt.Errorf("member not found")
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "teams:changed", nil)
+	if a.app != nil {
+		a.emit("teams:changed")
 	}
 	return nil
 }
@@ -686,9 +683,9 @@ func (a *App) DeleteTeam(teamID string) error {
 		}
 		a.removeSessionMeta(sid)
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "teams:changed", nil)
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("teams:changed")
+		a.emit("sessions:changed")
 	}
 	return nil
 }

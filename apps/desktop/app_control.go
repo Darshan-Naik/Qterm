@@ -4,14 +4,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
 	"qterm/internal/control"
 	"qterm/internal/managed"
 	"qterm/internal/notify"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type controlHost struct{ app *App }
@@ -184,8 +181,8 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 	}
 	if focus {
 		h.app.revealWindow()
-		if h.app.ctx != nil {
-			runtime.EventsEmit(h.app.ctx, "app:focus-session", callerSessionID)
+		if h.app.app != nil {
+			h.app.emit("app:focus-session", callerSessionID)
 		}
 	}
 	return nil

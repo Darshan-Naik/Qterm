@@ -10,11 +10,11 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
+	"qterm/internal/appwin"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -32,14 +32,12 @@ import (
 	"qterm/internal/scrollback"
 	"qterm/internal/shellint"
 	"qterm/internal/termquery"
-
-	"github.com/wailsapp/wails/v2/pkg/menu"
-	"github.com/wailsapp/wails/v2/pkg/menu/keys"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 type App struct {
-	ctx              context.Context
+	app              *application.App
+	windows          *appwin.Registry
 	store            *config.Store
 	pty              *ptymgr.Manager
 	projects         *project.Service
@@ -82,8 +80,7 @@ func NewApp() *App {
 	return &App{}
 }
 
-func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
+func (a *App) startup() {
 	a.ready = false
 	setDockIcon(appIcon)
 	store, err := config.NewStore()
@@ -124,18 +121,15 @@ func (a *App) startup(ctx context.Context) {
 	a.setupMenu()
 	a.ready = true
 	a.noteLaunchVersion()
-	// Best-effort notify; DomReady also emits (EventsEmit is reliable there).
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "app:ready", nil)
-	}
+	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
+	a.emit("app:ready")
 	go a.notifyAppUpdate()
 }
 
-// domReady runs after index.html loads — reliable place to emit runtime events.
-func (a *App) domReady(ctx context.Context) {
-	a.ctx = ctx
+// onMainReady runs when the main window runtime is ready — reliable emit point.
+func (a *App) onMainReady() {
 	if a.ready {
-		runtime.EventsEmit(ctx, "app:ready", nil)
+		a.emit("app:ready")
 	}
 }
 
@@ -145,59 +139,64 @@ func (a *App) Ready() bool {
 }
 
 func (a *App) setupMenu() {
+	if a.app == nil {
+		return
+	}
 	// First submenu is the macOS app menu. Custom so we can keep About + Settings together
 	// (Wails AppMenu role can't be extended with extra items).
-	app := menu.NewMenu()
-	app.AddText("About "+appmode.AppTitle, nil, func(_ *menu.CallbackData) {
-		runtime.EventsEmit(a.ctx, "app:open-about")
+	menu := a.app.NewMenu()
+	appMenu := menu.AddSubmenu(appmode.AppTitle)
+	appMenu.Add("About "+appmode.AppTitle).OnClick(func(_ *application.Context) {
+		a.emit("app:open-about")
 	})
-	app.AddSeparator()
-	app.AddText("Check for Updates…", nil, func(_ *menu.CallbackData) {
-		runtime.EventsEmit(a.ctx, "app:check-updates")
+	appMenu.AddSeparator()
+	appMenu.Add("Check for Updates…").OnClick(func(_ *application.Context) {
+		a.emit("app:check-updates")
 	})
-	app.AddSeparator()
-	app.AddText("Settings…", keys.CmdOrCtrl(","), func(_ *menu.CallbackData) {
-		runtime.EventsEmit(a.ctx, "app:open-settings", "appearance")
+	appMenu.AddSeparator()
+	appMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
+		a.emit("app:open-settings", "appearance")
 	})
-	app.AddSeparator()
-	app.AddText("Quit "+appmode.AppTitle, keys.CmdOrCtrl("q"), func(_ *menu.CallbackData) {
-		runtime.Quit(a.ctx)
+	appMenu.AddSeparator()
+	appMenu.Add("Quit "+appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
+		a.app.Quit()
 	})
 
-	win := menu.NewMenu()
-	win.AddText("Minimize", keys.CmdOrCtrl("m"), func(_ *menu.CallbackData) {
-		runtime.WindowMinimise(a.ctx)
+	menu.AddRole(application.EditMenu)
+
+	win := menu.AddSubmenu("Window")
+	win.Add("Minimize").SetAccelerator("CmdOrCtrl+m").OnClick(func(_ *application.Context) {
+		if w, ok := a.mainWindow(); ok {
+			w.Minimise()
+		}
 	})
-	win.AddText("Zoom", nil, func(_ *menu.CallbackData) {
-		runtime.WindowToggleMaximise(a.ctx)
+	win.Add("Zoom").OnClick(func(_ *application.Context) {
+		if w, ok := a.mainWindow(); ok {
+			w.ToggleMaximise()
+		}
 	})
 	win.AddSeparator()
-	win.AddText("Reload Window", nil, func(_ *menu.CallbackData) {
-		runtime.WindowReloadApp(a.ctx)
+	win.Add("Reload Window").OnClick(func(_ *application.Context) {
+		if w, ok := a.mainWindow(); ok {
+			w.Reload()
+		}
 	})
 
-	items := []*menu.MenuItem{
-		menu.SubMenu(appmode.AppTitle, app),
-		menu.EditMenu(),
-		menu.SubMenu("Window", win),
-	}
-	// Developer tools only when the inspector is compiled in (wails dev / debug / --devtools).
+	// Developer tools only when the inspector is compiled in (wails3 dev / debug).
 	if appmode.IsDev {
-		dev := menu.NewMenu()
-		dev.AddText(
-			"Toggle Developer Tools",
-			keys.Combo("i", keys.CmdOrCtrlKey, keys.OptionOrAltKey),
-			func(_ *menu.CallbackData) {
-				runtime.EventsEmit(a.ctx, "app:open-inspector")
-			},
-		)
-		items = append(items, menu.SubMenu("Developer", dev))
+		dev := menu.AddSubmenu("Developer")
+		dev.Add("Toggle Developer Tools").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
+			a.emit("app:open-inspector")
+		})
 	}
 
-	runtime.MenuSetApplicationMenu(a.ctx, menu.NewMenuFromItems(items[0], items[1:]...))
+	a.app.Menu.Set(menu)
 }
 
-func (a *App) shutdown(ctx context.Context) {
+func (a *App) shutdown() {
+	if a.shuttingDown {
+		return
+	}
 	a.shuttingDown = true
 	globhotkey.Unregister()
 	if a.lsp != nil {
@@ -208,7 +207,7 @@ func (a *App) shutdown(ctx context.Context) {
 	}
 	a.stopHarness()
 	if a.bridge != nil {
-		_ = a.bridge.Stop(ctx)
+		_ = a.bridge.Stop(context.Background())
 	}
 	if a.appext != nil {
 		a.appext.Stop()
@@ -268,8 +267,8 @@ func (a *App) restoreSessions() {
 		}
 	}
 	// Tell the UI restore finished — bootstrap may have raced ListSessions.
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("sessions:changed")
 	}
 }
 
@@ -309,7 +308,7 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 	if a.scrollback != nil {
 		seq = a.scrollback.Append(sessionID, data)
 	}
-	runtime.EventsEmit(a.ctx, "pty:data", map[string]any{
+	a.emit("pty:data", map[string]any{
 		"sessionId": sessionID,
 		"data":      base64.StdEncoding.EncodeToString(data),
 		"seq":       seq,
@@ -329,7 +328,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	if a.oscNotes != nil {
 		a.oscNotes.Remove(sessionID)
 	}
-	runtime.EventsEmit(a.ctx, "pty:exit", map[string]any{
+	a.emit("pty:exit", map[string]any{
 		"sessionId": sessionID,
 		"code":      code,
 	})
@@ -341,7 +340,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 		return
 	}
 	a.removeSessionMeta(sessionID)
-	runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	a.emit("sessions:changed")
 }
 
 func (a *App) removeSessionMeta(sessionID string) {
@@ -701,9 +700,7 @@ func (a *App) RenameProject(id, name string) error {
 }
 
 func (a *App) PickFolder() (string, error) {
-	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Select project folder",
-	})
+	return a.openDirectoryDialog("Select project folder")
 }
 
 func (a *App) GetGitStatus(path string) git.Status {
@@ -939,7 +936,7 @@ func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
-	runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	a.emit("sessions:changed")
 	// New terminal → queue 10s / 20s / 50s connect-nudge checks.
 	a.enqueueConnectNudgeChecks(sess.ID)
 	return dto, nil
@@ -985,8 +982,8 @@ func (a *App) killSessionUnchecked(id string) error {
 		a.status.Clear(id)
 	}
 	err := a.pty.Kill(id)
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	if a.app != nil {
+		a.emit("sessions:changed")
 	}
 	return err
 }
@@ -1030,7 +1027,7 @@ func (a *App) PromoteSession(id, projectID string) error {
 			}
 		}
 	})
-	runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+	a.emit("sessions:changed")
 	return nil
 }
 

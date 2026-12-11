@@ -3,15 +3,12 @@ package main
 import (
 	"embed"
 	"os"
-
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appmode"
+	"qterm/internal/appwin"
 	"qterm/internal/qtcli"
-
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -33,42 +30,68 @@ func main() {
 		}
 	}
 
-	app := NewApp()
+	host := NewApp()
 
-	err := wails.Run(&options.App{
-		Title:     appmode.AppTitle,
-		Width:     1280,
-		Height:    800,
-		MinWidth:  900,
-		MinHeight: 560,
-		AssetServer: &assetserver.Options{
-			Assets: assets,
+	app := application.New(application.Options{
+		Name:        appmode.AppTitle,
+		Description: appmode.AboutMessage(),
+		Icon:        appIcon,
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
 		},
-		BackgroundColour: &options.RGBA{R: 37, G: 37, B: 37, A: 1},
-		OnStartup:  app.startup,
-		OnDomReady: app.domReady,
-		OnShutdown: app.shutdown,
-		DragAndDrop: &options.DragAndDrop{
-			EnableFileDrop:     true,
-			DisableWebViewDrop: true, // don't let WKWebView navigate to file://
+		Services: []application.Service{
+			application.NewService(host),
 		},
-		Bind: []interface{}{
-			app,
-		},
-		Mac: &mac.Options{
-			TitleBar:             mac.TitleBarHidden(),
-			Appearance:           mac.NSAppearanceNameDarkAqua,
-			WebviewIsTransparent: false,
-			WindowIsTranslucent:  false,
-			About: &mac.AboutInfo{
-				Title:   appmode.AppTitle,
-				Message: appmode.AboutMessage(),
-				Icon:    appIcon,
-			},
+		OnShutdown: func() {
+			host.shutdown()
 		},
 	})
 
+	host.attach(app)
+
+	mainWindow, err := host.windows.Ensure(application.WebviewWindowOptions{
+		Name:             appwin.Main,
+		Title:            appmode.AppTitle,
+		Width:            1280,
+		Height:           800,
+		MinWidth:         900,
+		MinHeight:        560,
+		BackgroundColour: application.NewRGB(37, 37, 37),
+		EnableFileDrop:   true,
+		Mac: application.MacWindow{
+			TitleBar:   application.MacTitleBarHidden,
+			Appearance: application.NSAppearanceNameDarkAqua,
+		},
+	})
 	if err != nil {
+		println("Error:", err.Error())
+		os.Exit(1)
+	}
+
+	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
+		host.onMainReady()
+	})
+	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		if e == nil {
+			return
+		}
+		ctx := e.Context()
+		if ctx == nil {
+			return
+		}
+		paths := ctx.DroppedFiles()
+		x, y := 0, 0
+		if details := ctx.DropTargetDetails(); details != nil {
+			x, y = details.X, details.Y
+		}
+		host.emit("app:file-drop", map[string]any{
+			"x":     x,
+			"y":     y,
+			"paths": paths,
+		})
+	})
+
+	if err := app.Run(); err != nil {
 		println("Error:", err.Error())
 	}
 }

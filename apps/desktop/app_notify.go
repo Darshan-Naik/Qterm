@@ -5,14 +5,11 @@ import (
 	"sort"
 	"strings"
 	"time"
-
 	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/notify"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 func (a *App) initNotify() {
@@ -23,8 +20,8 @@ func (a *App) initNotify() {
 	a.lastNeeds = map[string]time.Time{}
 	a.poster.SetOnActivate(func(sessionID string) {
 		a.revealWindow()
-		if sessionID != "" && a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "app:focus-session", sessionID)
+		if sessionID != "" && a.app != nil {
+			a.emit("app:focus-session", sessionID)
 		}
 	})
 	a.poster.SetOnActiveChange(func() {
@@ -60,8 +57,8 @@ func titleOr(title, fallback string) string {
 }
 
 func (a *App) emitHookIntent(intent agentcli.Intent) {
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "hook:intent", intent)
+	if a.app != nil {
+		a.emit("hook:intent", intent)
 	}
 	a.maybeNotifyAgent(intent)
 }
@@ -196,8 +193,8 @@ func (a *App) noteAttention(sessionID, title, body string) {
 	}
 	a.markWaiting(sessionID, true)
 	a.setAttentionText(sessionID, text)
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "hook:intent", agentcli.Intent{
+	if a.app != nil {
+		a.emit("hook:intent", agentcli.Intent{
 			ID:        "notify-" + sessionID,
 			HookID:    "notify",
 			SessionID: sessionID,
@@ -217,8 +214,8 @@ func (a *App) setAttentionText(sessionID, text string) {
 	}
 	a.attentionText[sessionID] = text
 	a.waitingMu.Unlock()
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "session:notice", map[string]any{
+	if a.app != nil {
+		a.emit("session:notice", map[string]any{
 			"sessionId": sessionID,
 			"text":      text,
 		})
@@ -229,8 +226,8 @@ func (a *App) clearAttentionText(sessionID string) {
 	a.waitingMu.Lock()
 	delete(a.attentionText, sessionID)
 	a.waitingMu.Unlock()
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "session:notice", map[string]any{
+	if a.app != nil {
+		a.emit("session:notice", map[string]any{
 			"sessionId": sessionID,
 			"text":      "",
 		})
@@ -301,14 +298,16 @@ func (a *App) appIsFront() bool {
 }
 
 func (a *App) revealWindow() {
-	if a.ctx == nil {
+	w, ok := a.mainWindow()
+	if !ok {
 		return
 	}
 	a.windowMu.Lock()
 	a.windowHidden = false
 	a.windowMu.Unlock()
-	runtime.WindowShow(a.ctx)
-	runtime.WindowUnminimise(a.ctx)
+	w.Show()
+	w.UnMinimise()
+	w.Focus()
 	if a.poster != nil {
 		a.poster.BringToFront()
 	}
@@ -316,7 +315,8 @@ func (a *App) revealWindow() {
 }
 
 func (a *App) toggleWindow() {
-	if a.ctx == nil {
+	w, ok := a.mainWindow()
+	if !ok {
 		return
 	}
 	if a.poster != nil && !a.poster.AppActive() {
@@ -326,14 +326,14 @@ func (a *App) toggleWindow() {
 	a.windowMu.Lock()
 	hidden := a.windowHidden
 	a.windowMu.Unlock()
-	if hidden || runtime.WindowIsMinimised(a.ctx) {
+	if hidden || w.IsMinimised() {
 		a.revealWindow()
 		return
 	}
 	a.windowMu.Lock()
 	a.windowHidden = true
 	a.windowMu.Unlock()
-	runtime.WindowHide(a.ctx)
+	w.Hide()
 	a.refreshBadge()
 }
 
@@ -358,8 +358,8 @@ func (a *App) CopyLastCommandOutput(id string) (string, error) {
 	if !ok || strings.TrimSpace(res.Output) == "" {
 		return "", fmt.Errorf("no command output yet")
 	}
-	if a.ctx != nil {
-		_ = runtime.ClipboardSetText(a.ctx, res.Output)
+	if a.app != nil {
+		a.app.Clipboard.SetText(res.Output)
 	}
 	return res.Output, nil
 }

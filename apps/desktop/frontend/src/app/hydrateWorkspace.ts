@@ -51,7 +51,19 @@ export async function hydrateWorkspace() {
     notifyCommandMinSec: clampNotifyCommandMinSec(
       typeof cfg.notifyCommandMinSec === "number" ? cfg.notifyCommandMinSec : 0,
     ),
-    globalHotkey: cfg.globalHotkey && typeof cfg.globalHotkey === "object" ? cfg.globalHotkey : null,
+    globalHotkey:
+      cfg.globalHotkey && typeof cfg.globalHotkey === "object"
+        ? {
+            key: typeof cfg.globalHotkey.key === "string" ? cfg.globalHotkey.key : "",
+            codes: Array.isArray(cfg.globalHotkey.codes)
+              ? cfg.globalHotkey.codes.filter((c): c is string => typeof c === "string")
+              : undefined,
+            metaOrCtrl: !!cfg.globalHotkey.metaOrCtrl,
+            ctrlOnly: !!cfg.globalHotkey.ctrlOnly,
+            shift: !!cfg.globalHotkey.shift,
+            alt: !!cfg.globalHotkey.alt,
+          }
+        : null,
   });
   // Persist chrome after seed — never before, and never block listing.
   void persistUIPrefs();

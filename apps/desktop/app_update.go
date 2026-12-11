@@ -7,13 +7,10 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/procs"
 	"qterm/internal/update"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const (
@@ -40,9 +37,6 @@ func (a *App) updateDL() *appUpdateDL {
 }
 
 func (a *App) updateContext() context.Context {
-	if a != nil && a.ctx != nil {
-		return a.ctx
-	}
 	return context.Background()
 }
 
@@ -188,8 +182,8 @@ func (a *App) ApplyAppUpdateAndRestart() error {
 	if err := update.ApplyAndRelaunch(path); err != nil {
 		return err
 	}
-	if a.ctx != nil {
-		runtime.Quit(a.ctx)
+	if a.app != nil {
+		a.app.Quit()
 	}
 	return nil
 }
@@ -292,10 +286,10 @@ func (a *App) publishUpdateProgress(p update.Progress) {
 }
 
 func (a *App) emitUpdateProgress(p update.Progress) {
-	if a == nil || a.ctx == nil || a.shuttingDown {
+	if a == nil || a.app == nil || a.shuttingDown {
 		return
 	}
-	runtime.EventsEmit(a.ctx, appUpdateProgressEvent, p)
+	a.emit(appUpdateProgressEvent, p)
 }
 
 // BusyTerminal is a live PTY with a non-shell child process.
@@ -373,8 +367,8 @@ func (a *App) emitAppUpdateIfAvailable() {
 	if err != nil || !st.Available || st.Skipped {
 		return
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "app:update-available", st)
+	if a.app != nil {
+		a.emit("app:update-available", st)
 	}
 }
 

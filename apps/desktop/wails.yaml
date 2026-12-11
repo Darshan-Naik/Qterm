@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://v3.wails.io/schemas/wails.v3.json
+version: 3
+project:
+  name: Qterm
+  product_name: Qterm
+  identifier: com.darshannaik.qterm
+  # Keep in sync with wails.json info.productVersion (release source of truth).
+  version: 1.10.0
+frontend:
+  dir: ./frontend
+  install: npm install
+  build: npm run build
+  dev: npm run dev
+  dev_server_url: http://localhost:5173
