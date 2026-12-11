@@ -69,6 +69,16 @@ func (r *Registry) Hide(name string) bool {
 	return true
 }
 
+// Close closes and drops an existing named window.
+func (r *Registry) Close(name string) bool {
+	w, ok := r.Get(name)
+	if !ok || w == nil {
+		return false
+	}
+	w.Close()
+	return true
+}
+
 // Main is a convenience for the primary workspace window.
 func (r *Registry) Main() (application.Window, bool) {
 	return r.Get(Main)

@@ -7,7 +7,7 @@ import (
 )
 
 func TestWindowNames(t *testing.T) {
-	names := []string{Main, Review, Prompt, BotBubble("a"), BotChat("a")}
+	names := []string{Main, Review, Prompt, BotBubble("a"), BotChat("a"), BrowserTab("t1")}
 	seen := map[string]struct{}{}
 	for _, n := range names {
 		if n == "" {
@@ -17,6 +17,9 @@ func TestWindowNames(t *testing.T) {
 			t.Fatalf("duplicate window name %q", n)
 		}
 		seen[n] = struct{}{}
+	}
+	if BrowserTab("t1") != BrowserPrefix+"t1" {
+		t.Fatal("BrowserTab naming")
 	}
 }
 

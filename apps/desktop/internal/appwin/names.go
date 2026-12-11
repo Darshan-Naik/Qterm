@@ -13,6 +13,9 @@ const (
 	BotBubblePrefix = "bot-bubble:"
 	// BotChatPrefix + bot id → floating chat popover.
 	BotChatPrefix = "bot-chat:"
+
+	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
+	BrowserPrefix = "browser:"
 )
 
 // BotBubble returns the named-window id for a bot's floating face.
@@ -47,4 +50,25 @@ func ParseBotChatID(name string) (string, bool) {
 		return "", false
 	}
 	return id, true
+}
+
+// BrowserTab returns the named-window id for a browser tab.
+func BrowserTab(tabID string) string {
+	tabID = strings.TrimSpace(tabID)
+	if tabID == "" {
+		return ""
+	}
+	return BrowserPrefix + tabID
+}
+
+// ParseBrowserTab extracts a tab id from a named browser window, if any.
+func ParseBrowserTab(name string) (tabID string, ok bool) {
+	if !strings.HasPrefix(name, BrowserPrefix) {
+		return "", false
+	}
+	tabID = strings.TrimPrefix(name, BrowserPrefix)
+	if tabID == "" {
+		return "", false
+	}
+	return tabID, true
 }

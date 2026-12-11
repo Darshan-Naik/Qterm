@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+
 	"qterm/internal/browser"
 )
 
@@ -15,9 +17,15 @@ func (a *App) startBrowser() {
 		}
 		return a.app.Browser.OpenURL(url)
 	})
+	bridge, err := browser.StartEvalBridge()
+	if err == nil {
+		a.browser.SetBridge(bridge)
+		surface := &browserSurface{app: a, bridge: bridge}
+		a.browser.SetSurface(surface)
+	}
 }
 
-// BrowserOpen opens a URL in the system browser and tracks a tab.
+// BrowserOpen opens a URL in an in-app webview and tracks a tab.
 func (a *App) BrowserOpen(projectID, url string, focus bool) (browser.Tab, error) {
 	if a.browser == nil {
 		a.startBrowser()
@@ -35,7 +43,7 @@ func (a *App) BrowserOpen(projectID, url string, focus bool) (browser.Tab, error
 	return tab, nil
 }
 
-// BrowserNavigate updates a tab URL and opens it.
+// BrowserNavigate updates a tab URL and loads it in the in-app webview.
 func (a *App) BrowserNavigate(tabID, url string) (browser.Tab, error) {
 	if a.browser == nil {
 		return browser.Tab{}, errBrowserNotReady()
@@ -48,7 +56,7 @@ func (a *App) BrowserNavigate(tabID, url string) (browser.Tab, error) {
 	return tab, nil
 }
 
-// BrowserClose removes a tracked tab.
+// BrowserClose removes a tracked tab and its webview.
 func (a *App) BrowserClose(tabID string) error {
 	if a.browser == nil {
 		return errBrowserNotReady()
@@ -72,7 +80,7 @@ func (a *App) BrowserListTabs(projectID string) []browser.Tab {
 	return a.browser.List(ids)
 }
 
-// BrowserFocus selects a tab in the panel.
+// BrowserFocus selects a tab and shows its webview.
 func (a *App) BrowserFocus(tabID string) error {
 	if a.browser == nil {
 		return errBrowserNotReady()
@@ -84,12 +92,81 @@ func (a *App) BrowserFocus(tabID string) error {
 	return nil
 }
 
+// BrowserReload reloads the tab webview.
+func (a *App) BrowserReload(tabID string) error {
+	if a.browser == nil {
+		return errBrowserNotReady()
+	}
+	return a.browser.Reload(tabID)
+}
+
+// BrowserOpenExternal opens a URL in the system browser.
+func (a *App) BrowserOpenExternal(url string) error {
+	if a.browser == nil {
+		a.startBrowser()
+	}
+	return a.browser.OpenExternal(url)
+}
+
 // BrowserHistory returns recent visits.
 func (a *App) BrowserHistory(limit int) []browser.HistoryEntry {
 	if a.browser == nil {
 		return nil
 	}
 	return a.browser.History(limit)
+}
+
+// BrowserSnapshot returns a compact page summary for agents and tools.
+func (a *App) BrowserSnapshot(tabID string, maxNodes, maxText int) (browser.SnapshotResult, error) {
+	if a.browser == nil {
+		return browser.SnapshotResult{}, errBrowserNotReady()
+	}
+	out, err := a.browser.Snapshot(tabID, maxNodes, maxText)
+	if err != nil {
+		return browser.SnapshotResult{}, err
+	}
+	a.emit("browser:changed", nil)
+	return out, nil
+}
+
+// BrowserAct runs a page interaction (click, type, press, scroll, select).
+func (a *App) BrowserAct(tabID string, req browser.ActRequest) (map[string]any, error) {
+	if a.browser == nil {
+		return nil, errBrowserNotReady()
+	}
+	raw, err := a.browser.Act(tabID, req)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if len(raw) > 0 && string(raw) != "null" {
+		_ = json.Unmarshal(raw, &out)
+	}
+	if len(out) == 0 {
+		out["ok"] = true
+	}
+	return out, nil
+}
+
+// BrowserAnnotate draws or clears a labeled mark on the page.
+func (a *App) BrowserAnnotate(tabID string, req browser.AnnotateRequest) (browser.AnnotationView, error) {
+	if a.browser == nil {
+		return browser.AnnotationView{}, errBrowserNotReady()
+	}
+	view, err := a.browser.Annotate(tabID, req)
+	if err != nil {
+		return browser.AnnotationView{}, err
+	}
+	a.emit("browser:changed", nil)
+	return view, nil
+}
+
+// BrowserAnnotations lists stored marks for a tab.
+func (a *App) BrowserAnnotations(tabID string) []browser.AnnotationView {
+	if a.browser == nil {
+		return nil
+	}
+	return a.browser.Annotations(tabID)
 }
 
 func errBrowserNotReady() error {

@@ -6,6 +6,103 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * ActRequest describes a page interaction.
+ */
+export class ActRequest {
+    /**
+     * click | type | press | scroll | select
+     */
+    "kind": string;
+    "ref"?: string;
+    "selector"?: string;
+    "text"?: string;
+    "key"?: string;
+    "deltaX"?: number;
+    "deltaY"?: number;
+    "clear"?: boolean;
+
+    /** Creates a new ActRequest instance. */
+    constructor($$source: Partial<ActRequest> = {}) {
+        if (!("kind" in $$source)) {
+            this["kind"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ActRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ActRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ActRequest($$parsedSource as Partial<ActRequest>);
+    }
+}
+
+/**
+ * AnnotateRequest draws a labeled mark on the page.
+ */
+export class AnnotateRequest {
+    "ref"?: string;
+    "selector"?: string;
+    "label": string;
+    "color"?: string;
+
+    /**
+     * clear all marks when true and label empty
+     */
+    "clear"?: boolean;
+
+    /** Creates a new AnnotateRequest instance. */
+    constructor($$source: Partial<AnnotateRequest> = {}) {
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AnnotateRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AnnotateRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AnnotateRequest($$parsedSource as Partial<AnnotateRequest>);
+    }
+}
+
+/**
+ * AnnotationView is a stored mark returned to agents/UI.
+ */
+export class AnnotationView {
+    "id": string;
+    "ref"?: string;
+    "selector"?: string;
+    "label": string;
+    "color"?: string;
+
+    /** Creates a new AnnotationView instance. */
+    constructor($$source: Partial<AnnotationView> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new AnnotationView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): AnnotationView {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new AnnotationView($$parsedSource as Partial<AnnotationView>);
+    }
+}
+
+/**
  * HistoryEntry is one visited page for address-bar suggestions.
  */
 export class HistoryEntry {
@@ -42,9 +139,95 @@ export class HistoryEntry {
 }
 
 /**
- * Tab is one tracked browser page. Without a native webview, the system
- * browser opens the URL; the app keeps the tab list so agents and the panel
- * share the same surface.
+ * SnapshotNode is one interactive or labeled element.
+ */
+export class SnapshotNode {
+    "ref": string;
+    "role": string;
+    "name": string;
+    "tag": string;
+    "href"?: string;
+    "value"?: string;
+    "visible": boolean;
+
+    /** Creates a new SnapshotNode instance. */
+    constructor($$source: Partial<SnapshotNode> = {}) {
+        if (!("ref" in $$source)) {
+            this["ref"] = "";
+        }
+        if (!("role" in $$source)) {
+            this["role"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("tag" in $$source)) {
+            this["tag"] = "";
+        }
+        if (!("visible" in $$source)) {
+            this["visible"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SnapshotNode instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SnapshotNode {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SnapshotNode($$parsedSource as Partial<SnapshotNode>);
+    }
+}
+
+/**
+ * SnapshotResult is a compact page summary for agents.
+ */
+export class SnapshotResult {
+    "url": string;
+    "title": string;
+    "text": string;
+    "nodes": SnapshotNode[];
+    "annotations"?: AnnotationView[];
+
+    /** Creates a new SnapshotResult instance. */
+    constructor($$source: Partial<SnapshotResult> = {}) {
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("nodes" in $$source)) {
+            this["nodes"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SnapshotResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SnapshotResult {
+        const $$createField3_0 = $$createType1;
+        const $$createField4_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("nodes" in $$parsedSource) {
+            $$parsedSource["nodes"] = $$createField3_0($$parsedSource["nodes"]);
+        }
+        if ("annotations" in $$parsedSource) {
+            $$parsedSource["annotations"] = $$createField4_0($$parsedSource["annotations"]);
+        }
+        return new SnapshotResult($$parsedSource as Partial<SnapshotResult>);
+    }
+}
+
+/**
+ * Tab is one tracked browser page backed by an in-app webview when a Surface
+ * is attached. Agents and the panel share this list.
  */
 export class Tab {
     "id": string;
@@ -58,6 +241,11 @@ export class Tab {
      * Focused means the user should see this tab selected in the panel.
      */
     "focused": boolean;
+
+    /**
+     * InApp is true when the page is shown in a Qterm webview window.
+     */
+    "inApp": boolean;
 
     /** Creates a new Tab instance. */
     constructor($$source: Partial<Tab> = {}) {
@@ -82,6 +270,9 @@ export class Tab {
         if (!("focused" in $$source)) {
             this["focused"] = false;
         }
+        if (!("inApp" in $$source)) {
+            this["inApp"] = false;
+        }
 
         Object.assign(this, $$source);
     }
@@ -94,3 +285,9 @@ export class Tab {
         return new Tab($$parsedSource as Partial<Tab>);
     }
 }
+
+// Private type creation functions
+const $$createType0 = SnapshotNode.createFrom;
+const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = AnnotationView.createFrom;
+const $$createType3 = $Create.Array($$createType2);
