@@ -11,6 +11,7 @@ import {
   TakeOverBotJob,
 } from "../../../wailsjs/go/main/App";
 import { focusSession } from "@/lib/sessions";
+import { OpenBotOverlayChat, SetBotShowBubble } from "@/features/bot-overlay";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ type BotRow = {
   adapterId?: string;
   sessionId: string;
   color?: string;
+  showBubble?: boolean | null;
 };
 
 type JobRow = {
@@ -159,13 +161,29 @@ export function BotsSection() {
 
                 {expanded ? (
                   <div className="mb-1 ml-2 space-y-0.5 border-l border-sidebar-border/60 pl-2">
-                    <div className="flex items-center gap-2 px-1.5 py-1">
+                    <div className="flex flex-wrap items-center gap-2 px-1.5 py-1">
                       <button
                         type="button"
                         className="text-[11px] text-muted-foreground hover:text-foreground"
                         onClick={() => focusSession(bot.sessionId)}
                       >
                         Open chat
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[11px] text-muted-foreground hover:text-foreground"
+                        onClick={() => void OpenBotOverlayChat(bot.id)}
+                      >
+                        Overlay
+                      </button>
+                      <button
+                        type="button"
+                        className="text-[11px] text-muted-foreground hover:text-foreground"
+                        onClick={() =>
+                          void SetBotShowBubble(bot.id, !bot.showBubble).then(refresh)
+                        }
+                      >
+                        {bot.showBubble ? "Hide bubble" : "Show bubble"}
                       </button>
                       {live.length > 0 ? (
                         <button

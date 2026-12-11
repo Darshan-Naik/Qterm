@@ -146,6 +146,7 @@ func (a *App) startup() {
 func (a *App) onMainReady() {
 	if a.ready {
 		a.emit("app:ready")
+		_ = a.SyncBotOverlays()
 	}
 }
 

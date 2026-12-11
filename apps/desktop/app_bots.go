@@ -69,9 +69,17 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 			}
 		})
 	}
+	if input.ShowBubble != nil {
+		if *input.ShowBubble {
+			_ = a.ShowBotBubble(botID)
+		} else {
+			a.hideOverlaysForBot(botID)
+		}
+	}
 	if a.app != nil {
 		a.emit("bots:changed")
 		a.emit("sessions:changed")
+		a.emit("bot-overlay:changed", botID)
 	}
 	return updated, nil
 }

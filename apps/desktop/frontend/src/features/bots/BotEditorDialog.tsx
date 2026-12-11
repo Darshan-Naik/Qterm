@@ -33,6 +33,7 @@ export type BotEditorTarget =
         adapterId?: string;
         sessionId: string;
         color?: string;
+        showBubble?: boolean | null;
       };
     };
 
@@ -59,6 +60,7 @@ export function BotEditorDialog({
   const [memory, setMemory] = useState("");
   const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("blank");
+  const [showBubble, setShowBubble] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,6 +70,7 @@ export function BotEditorDialog({
     setPurpose(editing?.purpose ?? "");
     setSoul(editing?.soul ?? "");
     setAdapterId(editing?.adapterId ?? "");
+    setShowBubble(editing ? !!editing.showBubble : true);
     setTemplateId("blank");
     setMemory("");
     setLoadedMemory(null);
@@ -120,6 +123,7 @@ export function BotEditorDialog({
         purpose: purpose.trim(),
         soul: soul.trim(),
         adapterId: adapterId.trim(),
+        showBubble,
       };
       if (editing) {
         await UpdateBot(editing.id, input);
@@ -241,6 +245,29 @@ export function BotEditorDialog({
               />
             </label>
           ) : null}
+
+          <label className="flex items-center gap-3">
+            <span className="w-16 shrink-0 text-[11px] text-muted-foreground">Bubble</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showBubble}
+              aria-label="Show floating bubble"
+              className={cn(
+                "relative h-5 w-9 rounded-full transition-colors",
+                showBubble ? "bg-primary" : "bg-muted",
+              )}
+              onClick={() => setShowBubble((v) => !v)}
+            >
+              <span
+                className={cn(
+                  "absolute top-0.5 size-4 rounded-full bg-background shadow transition-transform",
+                  showBubble ? "left-4" : "left-0.5",
+                )}
+              />
+            </button>
+            <span className="text-[12px] text-muted-foreground">Floating face on the desktop</span>
+          </label>
 
           {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
         </div>

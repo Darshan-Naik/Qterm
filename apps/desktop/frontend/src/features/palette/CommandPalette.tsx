@@ -265,6 +265,14 @@ export function CommandPalette() {
         },
       },
       {
+        id: "bot-bubbles",
+        label: "Toggle bot bubbles",
+        run: async () => {
+          const { ToggleBotBubbles } = await import("@/features/bot-overlay");
+          await ToggleBotBubbles();
+        },
+      },
+      {
         id: "script-runner",
         label: "Script runner",
         run: async () => {

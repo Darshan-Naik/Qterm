@@ -2,6 +2,7 @@ import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { Onboarding } from "@/features/onboarding";
 import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
+import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
@@ -18,6 +19,20 @@ export default function App() {
     return (
       <AppProviders>
         <QuickEntry />
+      </AppProviders>
+    );
+  }
+  if (windowKind === "bot-bubble") {
+    return (
+      <AppProviders>
+        <BotBubble />
+      </AppProviders>
+    );
+  }
+  if (windowKind === "bot-chat") {
+    return (
+      <AppProviders>
+        <BotOverlayChat />
       </AppProviders>
     );
   }

@@ -260,6 +260,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Agents",
     whenSettings: "allow",
   },
+  {
+    id: "toggleBotBubbles",
+    label: "Toggle bot bubbles",
+    description: "Show or hide floating bot faces on the desktop",
+    group: "Agents",
+    whenSettings: "allow",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -332,6 +339,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   newAutomation: [modShift("m")],
   toggleZenMode: [mod("z", { alt: true })],
   openUsage: [mod("u", { alt: true })],
+  toggleBotBubbles: [mod("b", { alt: true })],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

@@ -138,6 +138,8 @@ type BotMeta struct {
 	Color              string         `json:"color"`
 	SessionID          string         `json:"sessionId"`
 	ShowBubble         *bool          `json:"showBubble,omitempty"`
+	BubbleX            *int           `json:"bubbleX,omitempty"`
+	BubbleY            *int           `json:"bubbleY,omitempty"`
 	WorktreeIDs        []string       `json:"worktreeIds,omitempty"`
 	FollowedSessionIDs []string       `json:"followedSessionIds,omitempty"`
 	LastPromptAt       int64          `json:"lastPromptAt,omitempty"`

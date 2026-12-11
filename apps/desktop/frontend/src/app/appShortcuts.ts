@@ -225,6 +225,14 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   openUsage: () => {
     uiStore.set({ usageModalOpen: true });
   },
+  toggleBotBubbles: () => {
+    void import("@/features/bot-overlay").then(({ ToggleBotBubbles }) =>
+      ToggleBotBubbles().then(
+        () => undefined,
+        (e) => toast.error(String((e as { message?: string })?.message || e || "Could not toggle bot bubbles")),
+      ),
+    );
+  },
 };
 
 /**

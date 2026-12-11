@@ -7,7 +7,7 @@ import (
 )
 
 func TestWindowNames(t *testing.T) {
-	names := []string{Main, Review, Prompt}
+	names := []string{Main, Review, Prompt, BotBubble("a"), BotChat("a")}
 	seen := map[string]struct{}{}
 	for _, n := range names {
 		if n == "" {
@@ -17,6 +17,26 @@ func TestWindowNames(t *testing.T) {
 			t.Fatalf("duplicate window name %q", n)
 		}
 		seen[n] = struct{}{}
+	}
+}
+
+func TestBotWindowNames(t *testing.T) {
+	if got := BotBubble(" scout "); got != BotBubblePrefix+"scout" {
+		t.Fatalf("BotBubble: %q", got)
+	}
+	if got := BotChat("scout"); got != BotChatPrefix+"scout" {
+		t.Fatalf("BotChat: %q", got)
+	}
+	id, ok := ParseBotBubbleID(BotBubble("x1"))
+	if !ok || id != "x1" {
+		t.Fatalf("ParseBotBubbleID: %q %v", id, ok)
+	}
+	id, ok = ParseBotChatID(BotChat("x1"))
+	if !ok || id != "x1" {
+		t.Fatalf("ParseBotChatID: %q %v", id, ok)
+	}
+	if _, ok := ParseBotBubbleID(Main); ok {
+		t.Fatal("main is not a bubble name")
 	}
 }
 

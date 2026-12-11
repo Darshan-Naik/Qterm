@@ -524,17 +524,24 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	if err != nil {
 		return config.BotMeta{}, err
 	}
+	showBubble := true
+	if input.ShowBubble != nil {
+		showBubble = *input.ShowBubble
+	}
 	bot := config.BotMeta{
 		ID: id, Name: name, Purpose: strings.TrimSpace(input.Purpose),
 		Soul: strings.TrimSpace(input.Soul), AdapterID: adapter,
 		Icon: strings.TrimSpace(input.Icon), Color: color,
-		SessionID: sess.ID, ShowBubble: input.ShowBubble, CreatedAt: time.Now(),
+		SessionID: sess.ID, ShowBubble: &showBubble, CreatedAt: time.Now(),
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = append(cfg.Bots, bot)
 	})
 	if a.app != nil {
 		a.emit("bots:changed")
+		if showBubble {
+			_ = a.ShowBotBubble(bot.ID)
+		}
 	}
 	return bot, nil
 }
@@ -577,9 +584,11 @@ func (a *App) DeleteBot(botID string) error {
 		_ = a.pty.Kill(sessionID)
 		a.removeSessionMeta(sessionID)
 	}
+	a.hideOverlaysForBot(botID)
 	if a.app != nil {
 		a.emit("bots:changed")
 		a.emit("sessions:changed")
+		a.emit("bot-overlay:changed", botID)
 	}
 	return nil
 }
