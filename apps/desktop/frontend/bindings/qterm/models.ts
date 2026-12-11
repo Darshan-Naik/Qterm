@@ -131,6 +131,8 @@ export class SessionDTO {
     "parentSessionId"?: string;
     "createdBy"?: string;
     "botId"?: string;
+    "archived"?: boolean;
+    "archivedAt"?: string;
 
     /** Creates a new SessionDTO instance. */
     constructor($$source: Partial<SessionDTO> = {}) {

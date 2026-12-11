@@ -787,6 +787,16 @@ export class SessionMeta {
      */
     "extraArgs"?: string;
 
+    /**
+     * Archived hides the session from the live rail until unarchived.
+     */
+    "archived"?: boolean;
+
+    /**
+     * ArchivedAt is when the session was archived (zero if live).
+     */
+    "archivedAt"?: string;
+
     /** Creates a new SessionMeta instance. */
     constructor($$source: Partial<SessionMeta> = {}) {
         if (!("id" in $$source)) {

@@ -10,6 +10,7 @@ import { BotsSection } from "@/features/bots";
 import { TeamsSection } from "@/features/teams";
 import { SessionRow } from "./SessionRow";
 import { ProjectsSection } from "./ProjectsSection";
+import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 
 function sessionProjectId(
   focusedSessionId: string | null,
@@ -138,6 +139,7 @@ export function SidebarPanelHost() {
       <TeamsSection />
       <BotsSection />
       <AutomationsSection />
+      <ArchivedSessionsSection />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import type { ChatModeOption, ChatModelOption } from "./types";
 
@@ -9,6 +10,7 @@ export function ChatToolbar({
   disabled,
   onPermissionMode,
   onModel,
+  trailing,
 }: {
   permissionMode?: string;
   model?: string;
@@ -17,6 +19,7 @@ export function ChatToolbar({
   disabled?: boolean;
   onPermissionMode: (mode: string) => void;
   onModel: (model: string) => void;
+  trailing?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-3 py-2">
@@ -39,6 +42,7 @@ export function ChatToolbar({
         />
       </label>
       {disabled ? <span className="text-[11px] text-muted-foreground">Read-only</span> : null}
+      {trailing ? <div className="ml-auto flex shrink-0 items-center gap-1">{trailing}</div> : null}
     </div>
   );
 }

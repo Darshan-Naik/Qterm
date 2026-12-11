@@ -87,6 +87,14 @@ export function ActiveAgentBinds(): $CancellablePromise<{ [_ in string]?: string
     });
 }
 
+export function AddBotFollowedSession(botID: string, sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2629736159, botID, sessionID);
+}
+
+export function AddBotWorktree(botID: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(1593464732, botID, path);
+}
+
 export function AddProject(path: string, name: string): $CancellablePromise<config$0.ProjectMeta> {
     return $Call.ByID(1121292353, path, name).then(($result: any) => {
         return $$createType2($result);
@@ -114,6 +122,13 @@ export function ApplyAppUpdateAndRestart(): $CancellablePromise<void> {
 
 export function ApproveAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(3537832846, id);
+}
+
+/**
+ * ArchiveSession marks a live session archived and stops its PTY.
+ */
+export function ArchiveSession(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4269540239, id);
 }
 
 /**
@@ -363,6 +378,13 @@ export function DefaultAdapterID(): $CancellablePromise<string> {
 }
 
 /**
+ * DeleteArchivedSession permanently removes an archived session.
+ */
+export function DeleteArchivedSession(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3387336816, id);
+}
+
+/**
  * DeleteAutomation removes an automation.
  */
 export function DeleteAutomation(id: string): $CancellablePromise<void> {
@@ -384,10 +406,26 @@ export function DeleteTeam(teamID: string): $CancellablePromise<void> {
 }
 
 /**
+ * DeliverHandoff builds a conversation brief, stores it for the target, and prompts the target to read_handoff.
+ */
+export function DeliverHandoff(sourceID: string, targetID: string): $CancellablePromise<string> {
+    return $Call.ByID(3072519464, sourceID, targetID);
+}
+
+/**
  * FetchAppReleaseNotes returns GitHub release notes for a version (lazy, off the PTY path).
  */
 export function FetchAppReleaseNotes(version: string): $CancellablePromise<string> {
     return $Call.ByID(3384308604, version);
+}
+
+/**
+ * ForkSession opens a sibling agent session and copies the chat timeline when present.
+ */
+export function ForkSession(sessionID: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(119140555, sessionID).then(($result: any) => {
+        return $$createType22($result);
+    });
 }
 
 export function FsCopy(projectID: string, fromPath: string, toParentPath: string, newName: string): $CancellablePromise<fsx$0.MutateResult> {
@@ -671,6 +709,15 @@ export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
 }
 
 /**
+ * HandoffToNewSession creates a fresh agent session and delivers the hand-off into it.
+ */
+export function HandoffToNewSession(sourceID: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(680295518, sourceID).then(($result: any) => {
+        return $$createType22($result);
+    });
+}
+
+/**
  * HasNamedWindow reports whether a named window is currently registered.
  */
 export function HasNamedWindow(name: string): $CancellablePromise<boolean> {
@@ -746,77 +793,86 @@ export function ListAppExtensions(): $CancellablePromise<appext$0.Info[]> {
 }
 
 /**
+ * ListArchivedSessions returns sessions kept on disk without a live PTY.
+ */
+export function ListArchivedSessions(): $CancellablePromise<$models.SessionDTO[]> {
+    return $Call.ByID(426569294).then(($result: any) => {
+        return $$createType53($result);
+    });
+}
+
+/**
  * ListAutomations returns all scheduled automations.
  */
 export function ListAutomations(): $CancellablePromise<automations$0.Automation[]> {
     return $Call.ByID(3861691375).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType54($result);
     });
 }
 
 export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[]> {
     return $Call.ByID(3555635834).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function ListBots(): $CancellablePromise<config$0.BotMeta[]> {
     return $Call.ByID(1974124955).then(($result: any) => {
-        return $$createType55($result);
+        return $$createType56($result);
     });
 }
 
 export function ListGitBranchSet(path: string): $CancellablePromise<git$0.BranchSet> {
     return $Call.ByID(4080031581, path).then(($result: any) => {
-        return $$createType56($result);
+        return $$createType57($result);
     });
 }
 
 export function ListGitBranches(path: string): $CancellablePromise<git$0.Branch[]> {
     return $Call.ByID(2024419791, path).then(($result: any) => {
-        return $$createType58($result);
+        return $$createType59($result);
     });
 }
 
 export function ListGitStashes(path: string): $CancellablePromise<git$0.StashEntry[]> {
     return $Call.ByID(3173797316, path).then(($result: any) => {
-        return $$createType60($result);
+        return $$createType61($result);
     });
 }
 
 export function ListGitWorktrees(path: string): $CancellablePromise<git$0.Worktree[]> {
     return $Call.ByID(3456402935, path).then(($result: any) => {
-        return $$createType62($result);
+        return $$createType63($result);
     });
 }
 
 export function ListIDEs(): $CancellablePromise<$models.IDEInfo[]> {
     return $Call.ByID(2012294728).then(($result: any) => {
-        return $$createType64($result);
+        return $$createType65($result);
     });
 }
 
 export function ListProjectSymbols(projectID: string): $CancellablePromise<symbols$0.Symbol[]> {
     return $Call.ByID(2420817683, projectID).then(($result: any) => {
-        return $$createType66($result);
+        return $$createType67($result);
     });
 }
 
 export function ListProjects(): $CancellablePromise<config$0.ProjectMeta[]> {
     return $Call.ByID(2721360259).then(($result: any) => {
-        return $$createType67($result);
+        return $$createType68($result);
     });
 }
 
 export function ListPullRequests(path: string, query: string, state: string): $CancellablePromise<pullrequest$0.List> {
     return $Call.ByID(1549951948, path, query, state).then(($result: any) => {
-        return $$createType68($result);
+        return $$createType69($result);
     });
 }
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[]> {
     return $Call.ByID(827108744).then(($result: any) => {
-        return $$createType69($result);
+        return $$createType53($result);
     });
 }
 
@@ -939,6 +995,14 @@ export function Ready(): $CancellablePromise<boolean> {
 
 export function ReloadAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(1244096976, id);
+}
+
+export function RemoveBotFollowedSession(botID: string, sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(70218286, botID, sessionID);
+}
+
+export function RemoveBotWorktree(botID: string, path: string): $CancellablePromise<void> {
+    return $Call.ByID(3373976607, botID, path);
 }
 
 export function RemoveMcpServer(cliID: string, name: string, scope: string, projectPath: string): $CancellablePromise<void> {
@@ -1185,6 +1249,15 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
     });
 }
 
+/**
+ * UnarchiveSession restores an archived session as a live PTY.
+ */
+export function UnarchiveSession(id: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(2337533940, id).then(($result: any) => {
+        return $$createType22($result);
+    });
+}
+
 export function UninstallAgentCLI(id: string): $CancellablePromise<void> {
     return $Call.ByID(2504299956, id);
 }
@@ -1207,6 +1280,12 @@ export function UpdateAgentTool(cliID: string, kind: string, toolID: string): $C
 export function UpdateAutomation(id: string, patch: automations$0.Patch): $CancellablePromise<automations$0.Automation> {
     return $Call.ByID(3776657923, id, patch).then(($result: any) => {
         return $$createType23($result);
+    });
+}
+
+export function UpdateBotJob(jobID: string, status: string | null, question: string | null, result: string | null): $CancellablePromise<config$0.BotJobMeta> {
+    return $Call.ByID(3331633768, jobID, status, question, result).then(($result: any) => {
+        return $$createType6($result);
     });
 }
 
@@ -1283,23 +1362,23 @@ const $$createType49 = core$0.ToolItem.createFrom;
 const $$createType50 = $Create.Array($$createType49);
 const $$createType51 = appext$0.Info.createFrom;
 const $$createType52 = $Create.Array($$createType51);
-const $$createType53 = $Create.Array($$createType23);
-const $$createType54 = $Create.Array($$createType6);
-const $$createType55 = $Create.Array($$createType24);
-const $$createType56 = git$0.BranchSet.createFrom;
-const $$createType57 = git$0.Branch.createFrom;
-const $$createType58 = $Create.Array($$createType57);
-const $$createType59 = git$0.StashEntry.createFrom;
-const $$createType60 = $Create.Array($$createType59);
-const $$createType61 = git$0.Worktree.createFrom;
-const $$createType62 = $Create.Array($$createType61);
-const $$createType63 = $models.IDEInfo.createFrom;
-const $$createType64 = $Create.Array($$createType63);
-const $$createType65 = symbols$0.Symbol.createFrom;
-const $$createType66 = $Create.Array($$createType65);
-const $$createType67 = $Create.Array($$createType2);
-const $$createType68 = pullrequest$0.List.createFrom;
-const $$createType69 = $Create.Array($$createType22);
+const $$createType53 = $Create.Array($$createType22);
+const $$createType54 = $Create.Array($$createType23);
+const $$createType55 = $Create.Array($$createType6);
+const $$createType56 = $Create.Array($$createType24);
+const $$createType57 = git$0.BranchSet.createFrom;
+const $$createType58 = git$0.Branch.createFrom;
+const $$createType59 = $Create.Array($$createType58);
+const $$createType60 = git$0.StashEntry.createFrom;
+const $$createType61 = $Create.Array($$createType60);
+const $$createType62 = git$0.Worktree.createFrom;
+const $$createType63 = $Create.Array($$createType62);
+const $$createType64 = $models.IDEInfo.createFrom;
+const $$createType65 = $Create.Array($$createType64);
+const $$createType66 = symbols$0.Symbol.createFrom;
+const $$createType67 = $Create.Array($$createType66);
+const $$createType68 = $Create.Array($$createType2);
+const $$createType69 = pullrequest$0.List.createFrom;
 const $$createType70 = $Create.Array($$createType25);
 const $$createType71 = $models.UpdateRisk.createFrom;
 const $$createType72 = pullrequest$0.Lookup.createFrom;

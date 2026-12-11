@@ -27,6 +27,21 @@ const PromptNew = "You are taking over a task from another coding agent that had
 // PromptExisting is what a session that already has work is told.
 const PromptExisting = "I am handing you the conversation from another session, as context for what we do next. Read the hand-off, then tell me in a few lines what it covers and how it bears on your current work — and wait for me to say what to do with it before changing anything."
 
+// ReadToolPrompt tells the receiver how to load a hand-off via the control tool.
+func ReadToolPrompt(handoffID, instructions string) string {
+	handoffID = strings.TrimSpace(handoffID)
+	instructions = strings.TrimSpace(instructions)
+	if handoffID == "" {
+		return instructions
+	}
+	var b strings.Builder
+	b.WriteString("Call the read_handoff tool with id \"")
+	b.WriteString(handoffID)
+	b.WriteString("\" to load the hand-off, then follow these instructions:\n\n")
+	b.WriteString(instructions)
+	return b.String()
+}
+
 func clip(text string, limit int) string {
 	if len(text) <= limit {
 		return text

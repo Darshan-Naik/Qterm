@@ -13,6 +13,7 @@ import {
   type ThemeMode,
 } from "@/store/ui";
 import { sanitizeSnippets } from "@/lib/snippets";
+import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { GetConfig, ListProjects, ListSessions } from "../../wailsjs/go/main/App";
 import { whenAppReady } from "./whenAppReady";
 
@@ -44,6 +45,8 @@ export async function hydrateWorkspace() {
     activeScope: cfg.activeScope || DEFAULT_SCOPE,
     projects: cfgProjects,
     sessions: [],
+    archivedSessions: [],
+    handoffSourceId: null,
     keybindings: sanitizeKeybindings(cfg.keybindings),
     snippets: sanitizeSnippets(cfg.snippets),
     notifyAgent: cfg.notifyAgent !== false,
@@ -81,6 +84,7 @@ export async function hydrateWorkspace() {
     sessions: live,
     sessionAgents: agentsFromLiveSessions(Array.isArray(sessions) ? sessions : []),
   });
+  void refreshArchivedSessions();
 
   const scope = cfg.activeScope || DEFAULT_SCOPE;
   if (live.length) {

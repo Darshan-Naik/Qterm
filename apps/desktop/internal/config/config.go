@@ -121,6 +121,10 @@ type SessionMeta struct {
 	BotID string `json:"botId,omitempty"`
 	// ExtraArgs are optional CLI flags kept verbatim for relaunch.
 	ExtraArgs string `json:"extraArgs,omitempty"`
+	// Archived hides the session from the live rail until unarchived.
+	Archived bool `json:"archived,omitempty"`
+	// ArchivedAt is when the session was archived (zero if live).
+	ArchivedAt time.Time `json:"archivedAt,omitempty"`
 }
 
 // BotMeta is a standing agent with a role (see internal/bots).

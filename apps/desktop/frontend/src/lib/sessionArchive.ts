@@ -1,0 +1,161 @@
+import {
+  ArchiveSession,
+  DeleteArchivedSession,
+  ForkSession,
+  ListArchivedSessions,
+  UnarchiveSession,
+} from "../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
+import { closeSessionPanes } from "@/lib/panes";
+import { focusSession } from "@/lib/sessions";
+import { mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
+import { uiStore, type SessionInfo } from "@/store/ui";
+import { toast } from "sonner";
+
+function mapArchived(raw: Array<Record<string, unknown>> | null | undefined): SessionInfo[] {
+  const list = Array.isArray(raw) ? raw : [];
+  return sortSessionsByStart(
+    mapLiveSessions(
+      list.map((s) => ({
+        id: String(s.id || ""),
+        name: String(s.name || "Session"),
+        projectId: String(s.projectId || ""),
+        cwd: String(s.cwd || ""),
+        pinned: false,
+        createdAt: typeof s.createdAt === "string" ? s.createdAt : undefined,
+        kind: typeof s.kind === "string" ? s.kind : undefined,
+        view: s.view === "chat" ? "chat" : "cli",
+        adapterId: typeof s.adapterId === "string" ? s.adapterId : undefined,
+        parentSessionId: typeof s.parentSessionId === "string" ? s.parentSessionId : undefined,
+        createdBy: typeof s.createdBy === "string" ? s.createdBy : undefined,
+        botId: typeof s.botId === "string" ? s.botId : undefined,
+        agentCli: typeof s.agentCli === "string" ? s.agentCli : undefined,
+      })),
+      []
+    )
+  );
+}
+
+export async function refreshArchivedSessions() {
+  try {
+    const raw = await ListArchivedSessions();
+    uiStore.set({ archivedSessions: mapArchived(raw as unknown as Array<Record<string, unknown>> | null) });
+  } catch {
+    uiStore.set({ archivedSessions: [] });
+  }
+}
+
+function errMessage(e: unknown, fallback: string) {
+  return String((e as { message?: string })?.message || e || fallback);
+}
+
+export async function archiveSession(sessionId: string) {
+  const name = uiStore.get().sessions.find((s) => s.id === sessionId)?.name || "Session";
+  const ok = await confirm({
+    title: "Archive session?",
+    description: `“${name}” will leave the live list. You can restore it later from Archived.`,
+    confirmLabel: "Archive",
+  });
+  if (!ok) return;
+  try {
+    await closeSessionPanes(sessionId);
+    await ArchiveSession(sessionId);
+    uiStore.set({
+      sessions: uiStore.get().sessions.filter((s) => s.id !== sessionId),
+      handoffSourceId: uiStore.get().handoffSourceId === sessionId ? null : uiStore.get().handoffSourceId,
+    });
+    await refreshArchivedSessions();
+    toast.message("Session archived");
+  } catch (e) {
+    toast.error(errMessage(e, "Could not archive session"));
+  }
+}
+
+export async function unarchiveSession(sessionId: string) {
+  try {
+    const dto = await UnarchiveSession(sessionId);
+    await refreshArchivedSessions();
+    const info: SessionInfo = {
+      id: dto.id,
+      name: dto.name,
+      projectId: dto.projectId || "",
+      cwd: dto.cwd,
+      pinned: dto.pinned,
+      createdAt: dto.createdAt,
+      kind: dto.kind,
+      view: dto.view === "chat" ? "chat" : "cli",
+      adapterId: dto.adapterId,
+      parentSessionId: dto.parentSessionId,
+      createdBy: dto.createdBy,
+      botId: dto.botId,
+      agentCli: dto.agentCli,
+    };
+    const sessions = sortSessionsByStart([
+      ...uiStore.get().sessions.filter((s) => s.id !== info.id),
+      info,
+    ]);
+    uiStore.set({ sessions });
+    await focusSession(info.id);
+    toast.message("Session restored");
+  } catch (e) {
+    toast.error(errMessage(e, "Could not restore session"));
+  }
+}
+
+export async function deleteArchivedSession(sessionId: string) {
+  const name = uiStore.get().archivedSessions.find((s) => s.id === sessionId)?.name || "Session";
+  const ok = await confirm({
+    title: "Delete archived session?",
+    description: `“${name}” will be removed permanently. This cannot be undone.`,
+    confirmLabel: "Delete",
+    destructive: true,
+  });
+  if (!ok) return;
+  try {
+    await DeleteArchivedSession(sessionId);
+    uiStore.set({
+      archivedSessions: uiStore.get().archivedSessions.filter((s) => s.id !== sessionId),
+    });
+    toast.message("Archived session deleted");
+  } catch (e) {
+    toast.error(errMessage(e, "Could not delete archived session"));
+  }
+}
+
+export async function forkSession(sessionId: string) {
+  try {
+    const dto = await ForkSession(sessionId);
+    const info: SessionInfo = {
+      id: dto.id,
+      name: dto.name,
+      projectId: dto.projectId || "",
+      cwd: dto.cwd,
+      pinned: dto.pinned,
+      createdAt: dto.createdAt,
+      kind: dto.kind || "agent",
+      view: dto.view === "chat" ? "chat" : "cli",
+      adapterId: dto.adapterId,
+      parentSessionId: dto.parentSessionId || sessionId,
+      createdBy: dto.createdBy,
+      botId: dto.botId,
+      agentCli: dto.agentCli,
+    };
+    uiStore.set({
+      sessions: sortSessionsByStart([...uiStore.get().sessions.filter((s) => s.id !== info.id), info]),
+    });
+    await focusSession(info.id);
+    toast.message("Session forked");
+    return info;
+  } catch (e) {
+    toast.error(errMessage(e, "Could not fork session"));
+    return null;
+  }
+}
+
+export function openHandoffTray(sessionId: string) {
+  uiStore.set({ handoffSourceId: sessionId });
+}
+
+export function closeHandoffTray() {
+  uiStore.set({ handoffSourceId: null });
+}

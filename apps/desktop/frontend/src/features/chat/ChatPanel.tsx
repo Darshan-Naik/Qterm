@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ArrowRightLeft, GitFork } from "lucide-react";
 import {
   ChatInterrupt,
   ChatModels,
@@ -11,6 +12,9 @@ import {
   SessionManager,
 } from "../../../wailsjs/go/main/App";
 import { ManagedBar } from "@/features/managed";
+import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
+import { forkSession, openHandoffTray } from "@/lib/sessionArchive";
 import { ChatComposer } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
 import { ChatToolbar } from "./ChatToolbar";
@@ -69,6 +73,33 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
   const readOnly = !!manager?.readOnly;
   const locked = !!manager;
 
+  const sessionActions = (
+    <>
+      <WithTooltip label="Fork session">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-7 text-muted-foreground"
+          onClick={() => void forkSession(sessionId)}
+        >
+          <GitFork className="size-3.5" />
+        </Button>
+      </WithTooltip>
+      <WithTooltip label="Hand off">
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          className="size-7 text-muted-foreground"
+          onClick={() => openHandoffTray(sessionId)}
+        >
+          <ArrowRightLeft className="size-3.5" />
+        </Button>
+      </WithTooltip>
+    </>
+  );
+
   const composer = (
     <ChatComposer
       working={state.working}
@@ -92,8 +123,13 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
           disabled={readOnly}
           onPermissionMode={(mode) => void ChatSetPermissionMode(sessionId, mode)}
           onModel={(model) => void ChatSetModel(sessionId, model)}
+          trailing={sessionActions}
         />
-      ) : null}
+      ) : (
+        <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border/40 px-3 py-1.5">
+          {sessionActions}
+        </div>
+      )}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {state.items.length === 0 ? (
           <p className="text-[13px] text-muted-foreground">
