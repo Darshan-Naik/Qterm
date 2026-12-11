@@ -225,6 +225,9 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   openUsage: () => {
     uiStore.set({ usageModalOpen: true });
   },
+  toggleDictation: () => {
+    void import("@/features/dictation").then((m) => m.toggleDictation());
+  },
 };
 
 /**

@@ -8,9 +8,14 @@ import (
 const maxAgentSessions = 16
 
 // ToolsForCaller returns the control tools available to a session.
-func ToolsForCaller(callerSessionID string) []Tool {
+// Pass ToolOpts{ComputerUse: true} when the user has computer use on.
+func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 	_ = callerSessionID
-	return []Tool{
+	var o ToolOpts
+	if len(opts) > 0 {
+		o = opts[0]
+	}
+	tools := []Tool{
 		{
 			Name:        "list_projects",
 			Description: "List projects open in Qterm.",
@@ -433,6 +438,10 @@ func ToolsForCaller(callerSessionID string) []Tool {
 			},
 		},
 	}
+	if o.ComputerUse {
+		tools = append(tools, computerTools()...)
+	}
+	return tools
 }
 
 // RunTool dispatches one tool call.
@@ -540,6 +549,12 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 	case "send_team_prompt":
 		return host.SendTeamPrompt(caller, args)
 	default:
+		if isComputerTool(tool) {
+			if !host.ComputerUseEnabled() {
+				return nil, Fail("Computer use is switched off. The user can turn it on under Settings > Permissions.")
+			}
+			return host.ComputerCall(caller, computerMethod(tool), args)
+		}
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
 	}
 }

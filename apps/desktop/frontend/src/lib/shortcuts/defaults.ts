@@ -260,6 +260,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Agents",
     whenSettings: "allow",
   },
+  {
+    id: "toggleDictation",
+    label: "Dictation",
+    description: "Speak instead of type into the focused field or terminal",
+    group: "General",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -332,6 +339,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   newAutomation: [modShift("m")],
   toggleZenMode: [mod("z", { alt: true })],
   openUsage: [mod("u", { alt: true })],
+  toggleDictation: [mod("d", { alt: true })],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

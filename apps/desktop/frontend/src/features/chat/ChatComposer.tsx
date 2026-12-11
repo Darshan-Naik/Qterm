@@ -1,5 +1,7 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toggleDictation, useDictatingInto } from "@/features/dictation";
 import { cn } from "@/lib/utils";
 
 export function ChatComposer({
@@ -23,6 +25,8 @@ export function ChatComposer({
 }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const dictating = useDictatingInto(areaRef);
 
   const submit = async () => {
     const next = text.trim();
@@ -68,6 +72,7 @@ export function ChatComposer({
       ) : null}
       <div className="flex items-end gap-2">
         <textarea
+          ref={areaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
@@ -77,7 +82,8 @@ export function ChatComposer({
           className={cn(
             "min-h-[44px] flex-1 resize-none rounded-xl border border-border/60 bg-muted/20 px-3 py-2 text-[13px] outline-none",
             "placeholder:text-muted-foreground/70 focus:border-primary/40",
-            (disabled || sending) && "opacity-60"
+            (disabled || sending) && "opacity-60",
+            dictating && "border-primary/50",
           )}
         />
         {working && onInterrupt ? (
@@ -86,6 +92,18 @@ export function ChatComposer({
           </Button>
         ) : (
           <>
+            <Button
+              type="button"
+              variant={dictating ? "secondary" : "outline"}
+              size="sm"
+              className="h-9 w-9 px-0"
+              disabled={disabled || sending}
+              title="Dictation"
+              aria-label="Dictation"
+              onClick={() => void toggleDictation(areaRef.current)}
+            >
+              <Mic className="h-4 w-4" />
+            </Button>
             {canRetry && onRetry ? (
               <Button
                 type="button"

@@ -1,13 +1,22 @@
 package main
 
 import (
+	"runtime"
+
 	"qterm/internal/config"
 	"qterm/internal/sysperm"
 )
 
 // GetSystemPermissions returns macOS privacy grants for the Permissions page.
 func (a *App) GetSystemPermissions() sysperm.Snapshot {
-	return sysperm.Get()
+	snap := sysperm.Get()
+	// macOS builds are wired for the native helper; Linux only when a stub/helper is present.
+	if runtime.GOOS == "darwin" {
+		snap.ComputerUseAvailable = true
+	} else if a.computer != nil {
+		snap.ComputerUseAvailable = a.computer.Available()
+	}
+	return snap
 }
 
 // RequestSystemPermission prompts or opens System Settings for one grant.

@@ -50,4 +50,8 @@ type Host interface {
 	GetTeam(callerSessionID string, args map[string]any) (any, error)
 	SetTeamMemberState(callerSessionID string, args map[string]any) (any, error)
 	SendTeamPrompt(callerSessionID string, args map[string]any) (any, error)
+
+	// Computer use (gated by Settings → Permissions)
+	ComputerUseEnabled() bool
+	ComputerCall(callerSessionID, method string, params map[string]any) (map[string]any, error)
 }

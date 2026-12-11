@@ -1,6 +1,9 @@
 package control
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 type stubHost struct{}
 
@@ -42,6 +45,17 @@ func (stubHost) ListTeams(string, map[string]any) (any, error)              { re
 func (stubHost) GetTeam(string, map[string]any) (any, error)                { return map[string]any{}, nil }
 func (stubHost) SetTeamMemberState(string, map[string]any) (any, error)     { return map[string]any{"ok": true}, nil }
 func (stubHost) SendTeamPrompt(string, map[string]any) (any, error)         { return map[string]any{"ok": true}, nil }
+func (stubHost) ComputerUseEnabled() bool                                   { return false }
+func (stubHost) ComputerCall(string, string, map[string]any) (map[string]any, error) {
+	return map[string]any{"ok": true}, nil
+}
+
+type computerHost struct{ stubHost }
+
+func (computerHost) ComputerUseEnabled() bool { return true }
+func (computerHost) ComputerCall(_ string, method string, params map[string]any) (map[string]any, error) {
+	return map[string]any{"method": method, "params": params}, nil
+}
 
 func TestRunTool_RequiresCaller(t *testing.T) {
 	_, err := RunTool(stubHost{}, "list_projects", "", nil)
@@ -102,6 +116,44 @@ func TestRunTool_FollowDispatch(t *testing.T) {
 	}
 	if _, err := RunTool(stubHost{}, "list_teams", "caller", nil); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestToolsForCaller_ComputerUseGated(t *testing.T) {
+	off := ToolsForCaller("x")
+	for _, tool := range off {
+		if strings.HasPrefix(tool.Name, "computer_") {
+			t.Fatalf("computer tools should be hidden when off: %s", tool.Name)
+		}
+	}
+	on := ToolsForCaller("x", ToolOpts{ComputerUse: true})
+	need := []string{
+		"computer_list_apps", "computer_get_state", "computer_click",
+		"computer_type", "computer_key", "computer_wait",
+	}
+	have := map[string]bool{}
+	for _, tool := range on {
+		have[tool.Name] = true
+	}
+	for _, name := range need {
+		if !have[name] {
+			t.Fatalf("%s missing", name)
+		}
+	}
+}
+
+func TestRunTool_ComputerDispatch(t *testing.T) {
+	_, err := RunTool(stubHost{}, "computer_list_apps", "caller", nil)
+	if err == nil {
+		t.Fatal("expected off error")
+	}
+	out, err := RunTool(computerHost{}, "computer_list_apps", "caller", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, ok := out.(map[string]any)
+	if !ok || m["method"] != "list_apps" {
+		t.Fatalf("got %#v", out)
 	}
 }
 
