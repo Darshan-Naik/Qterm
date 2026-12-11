@@ -9,6 +9,8 @@ import { FileTree } from "./FileTree";
 import { FilesSearchResults } from "./FilesSearchResults";
 import type { SearchMatch } from "./types";
 
+type DraftKind = "file" | "dir" | null;
+
 export function FilesPanel() {
   const filesPanel = useUI((s) => s.filesPanel);
   const project = useUI((s) =>
@@ -17,6 +19,9 @@ export function FilesPanel() {
   const [filter, setFilter] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
+  const [draft, setDraft] = useState<DraftKind>(null);
+  const [draftName, setDraftName] = useState("");
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [searchHits, setSearchHits] = useState<SearchMatch[]>([]);
   const [searching, setSearching] = useState(false);
@@ -58,32 +63,51 @@ export function FilesPanel() {
 
   if (!projectId) return null;
 
-  const create = async (kind: "file" | "dir") => {
-    const name = window.prompt(kind === "file" ? "New file name" : "New folder name");
-    if (!name?.trim()) return;
+  const startDraft = (kind: Exclude<DraftKind, null>) => {
+    setDraft(kind);
+    setDraftName("");
+    setDraftError(null);
+  };
+
+  const submitDraft = async () => {
+    if (!draft || !draftName.trim()) {
+      setDraft(null);
+      return;
+    }
     setBusy(true);
+    setDraftError(null);
     try {
-      const fn = kind === "file" ? FsCreateFile : FsCreateDir;
-      const result = await fn(projectId, "", name.trim());
-      if (result?.ok) setReloadToken((n) => n + 1);
-      else if (result?.error) window.alert(result.error);
+      const fn = draft === "file" ? FsCreateFile : FsCreateDir;
+      const result = await fn(projectId, "", draftName.trim());
+      if (result?.ok) {
+        const created = result.path || draftName.trim();
+        setDraft(null);
+        setDraftName("");
+        setReloadToken((n) => n + 1);
+        if (draft === "file") {
+          setSelectedPath(created);
+          openFileViewer({ projectId, path: created });
+        }
+      } else {
+        setDraftError(result?.error || "Could not create");
+      }
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-border/70 bg-sidebar text-sidebar-foreground">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5">
-        <span className="min-w-0 flex-1 truncate px-1 text-[12px] font-medium">{title}</span>
+    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-border/60 bg-sidebar text-sidebar-foreground">
+      <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
+        <span className="min-w-0 flex-1 truncate px-1.5 text-[12px] font-medium">{title}</span>
         <Button
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-7 text-muted-foreground"
           disabled={busy}
           title="New file"
-          onClick={() => void create("file")}
+          onClick={() => startDraft("file")}
         >
           <FilePlus className="size-3.5" />
         </Button>
@@ -91,10 +115,10 @@ export function FilesPanel() {
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-7 text-muted-foreground"
           disabled={busy}
           title="New folder"
-          onClick={() => void create("dir")}
+          onClick={() => startDraft("dir")}
         >
           <FolderPlus className="size-3.5" />
         </Button>
@@ -102,7 +126,7 @@ export function FilesPanel() {
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-7 text-muted-foreground"
           title="Refresh"
           onClick={() => setReloadToken((n) => n + 1)}
         >
@@ -112,22 +136,42 @@ export function FilesPanel() {
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7"
+          className="size-7 text-muted-foreground"
           title="Close"
           onClick={() => closeFilesPanel()}
         >
           <X className="size-3.5" />
         </Button>
       </div>
-      <div className="relative shrink-0 border-b border-border/70 px-2 py-1.5">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <div className="relative shrink-0 px-2 pb-1.5">
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Search files"
-          className="h-7 border-border/60 bg-background/40 pl-8 text-[12px]"
+          placeholder="Search"
+          className="h-7 border-border/50 bg-background/30 pl-8 text-[12px]"
         />
       </div>
+      {draft ? (
+        <div className="shrink-0 space-y-1 px-2 pb-2">
+          <Input
+            autoFocus
+            value={draftName}
+            disabled={busy}
+            onChange={(e) => setDraftName(e.target.value)}
+            placeholder={draft === "file" ? "file name" : "folder name"}
+            className="h-7 border-border/50 bg-background/30 text-[12px]"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void submitDraft();
+              if (e.key === "Escape") setDraft(null);
+            }}
+            onBlur={() => {
+              if (!draftName.trim() && !busy) setDraft(null);
+            }}
+          />
+          {draftError ? <p className="px-1 text-[11px] text-destructive">{draftError}</p> : null}
+        </div>
+      ) : null}
       {contentSearch ? (
         <FilesSearchResults
           matches={searchHits}

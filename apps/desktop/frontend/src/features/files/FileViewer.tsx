@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useUI } from "@/store/ui";
 import { FsReadAbsolute, FsReadFile, FsWriteAbsolute, FsWriteFile } from "../../../wailsjs/go/main/App";
 import type { FileRead } from "./types";
-import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
-import { didChange, didOpen, ensureLanguage, onDiagnostics } from "./lspClient";
+import { languageOf, mediaKindOf } from "./fileKinds";
+import { didChange, didOpen, ensureLanguage } from "./lspClient";
 
 function asFileRead(raw: unknown): FileRead {
   const r = (raw || {}) as Partial<FileRead>;
@@ -42,21 +42,20 @@ export function FileViewer({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [preview, setPreview] = useState(true);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
   const versionRef = useRef(1);
   const languageRef = useRef<string | null>(null);
+  const valueRef = useRef("");
 
   const media = mediaKindOf(path);
-  const previewKind = previewKindOf(path);
   const monacoTheme = theme === "light" ? "vs" : "vs-dark";
+  valueRef.current = value;
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setDirty(false);
     setSaveError(null);
-    setPreview(true);
     const load = async () => {
       try {
         const raw = projectId
@@ -88,7 +87,7 @@ export function FileViewer({
     let cancelled = false;
     void (async () => {
       const ensured = await ensureLanguage(projectId, path);
-      if (cancelled || !ensured) return;
+      if (cancelled || !ensured || ensured.status.state === "unavailable") return;
       languageRef.current = ensured.languageId;
       versionRef.current = 1;
       await didOpen({
@@ -96,15 +95,11 @@ export function FileViewer({
         projectPath,
         path,
         languageId: ensured.languageId,
-        text: value,
+        text: valueRef.current,
       });
     })();
-    const off = onDiagnostics(() => {
-      /* diagnostics available via EventsOn; keep listener for readiness */
-    });
     return () => {
       cancelled = true;
-      off();
     };
   }, [projectId, projectPath, path, result?.kind]);
 
@@ -129,9 +124,7 @@ export function FileViewer({
       }
       setDirty(false);
       setResult((prev) =>
-        prev
-          ? { ...prev, content: value, size: raw.size, mtimeMs: raw.mtimeMs }
-          : prev
+        prev ? { ...prev, content: value, size: raw.size, mtimeMs: raw.mtimeMs } : prev
       );
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
@@ -150,7 +143,7 @@ export function FileViewer({
   if (media) {
     return (
       <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-        Binary media preview is not available here. Open the file on disk instead.
+        Open this file on disk to preview media.
       </div>
     );
   }
@@ -190,36 +183,20 @@ export function FileViewer({
     );
   }
 
-  const showMarkdown = previewKind === "markdown" && preview;
-
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-1.5">
-        {previewKind === "markdown" ? (
-          <div className="flex items-center gap-1 rounded-md border border-border/60 p-0.5">
-            <button
-              type="button"
-              className={`rounded px-2 py-0.5 text-[11px] ${preview ? "bg-accent" : "text-muted-foreground"}`}
-              onClick={() => setPreview(true)}
-            >
-              Preview
-            </button>
-            <button
-              type="button"
-              className={`rounded px-2 py-0.5 text-[11px] ${!preview ? "bg-accent" : "text-muted-foreground"}`}
-              onClick={() => setPreview(false)}
-            >
-              Source
-            </button>
-          </div>
-        ) : null}
-        <div className="ml-auto flex items-center gap-2">
-          {saveError ? <span className="text-[11px] text-destructive">{saveError}</span> : null}
+      {(dirty || saveError) && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-1">
+          {saveError ? (
+            <span className="text-[11px] text-destructive">{saveError}</span>
+          ) : (
+            <span className="text-[11px] text-muted-foreground">Unsaved</span>
+          )}
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            className="h-7 gap-1.5 px-2 text-[11px]"
+            className="ml-auto h-7 gap-1.5 px-2 text-[11px]"
             disabled={!dirty || saving}
             onClick={() => void save()}
           >
@@ -227,45 +204,40 @@ export function FileViewer({
             Save
           </Button>
         </div>
-      </div>
+      )}
       <div className="min-h-0 flex-1">
-        {showMarkdown ? (
-          <pre className="h-full overflow-auto whitespace-pre-wrap break-words p-4 text-[13px] leading-relaxed">
-            {value}
-          </pre>
-        ) : (
-          <Editor
-            height="100%"
-            language={languageOf(path)}
-            theme={monacoTheme}
-            value={value}
-            onChange={(next) => {
-              const text = next ?? "";
-              setValue(text);
-              setDirty(true);
-              if (projectId && projectPath && languageRef.current) {
-                versionRef.current += 1;
-                void didChange({
-                  projectId,
-                  projectPath,
-                  path,
-                  languageId: languageRef.current,
-                  text,
-                  version: versionRef.current,
-                });
-              }
-            }}
-            onMount={onMount}
-            options={{
-              automaticLayout: true,
-              fontSize: 13,
-              minimap: { enabled: false },
-              scrollBeyondLastLine: false,
-              wordWrap: "on",
-              renderWhitespace: "selection",
-            }}
-          />
-        )}
+        <Editor
+          height="100%"
+          language={languageOf(path)}
+          theme={monacoTheme}
+          value={value}
+          onChange={(next) => {
+            const text = next ?? "";
+            setValue(text);
+            setDirty(true);
+            if (projectId && projectPath && languageRef.current) {
+              versionRef.current += 1;
+              void didChange({
+                projectId,
+                projectPath,
+                path,
+                languageId: languageRef.current,
+                text,
+                version: versionRef.current,
+              });
+            }
+          }}
+          onMount={onMount}
+          options={{
+            automaticLayout: true,
+            fontSize: 13,
+            minimap: { enabled: false },
+            scrollBeyondLastLine: false,
+            wordWrap: "on",
+            renderWhitespace: "selection",
+            padding: { top: 8, bottom: 8 },
+          }}
+        />
       </div>
     </div>
   );

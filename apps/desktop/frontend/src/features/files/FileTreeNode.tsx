@@ -29,9 +29,9 @@ export function FileTreeNode({
       data-tree-path={entry.path}
       className={cn(
         "flex w-full items-center gap-1 py-0.5 pr-2 text-left text-[12px] leading-tight",
-        "hover:bg-accent/60",
-        selected && "bg-accent text-accent-foreground",
-        entry.ignored && "opacity-50"
+        "hover:bg-sidebar-accent/50",
+        selected && "bg-sidebar-accent/70 text-sidebar-foreground",
+        entry.ignored && "opacity-45"
       )}
       style={{ paddingLeft: 8 + depth * 12 }}
       onClick={() => {
