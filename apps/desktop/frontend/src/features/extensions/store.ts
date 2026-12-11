@@ -105,8 +105,17 @@ export function getBarRuntime(): Record<string, BarItemRuntime> {
   return barRuntime;
 }
 
+let closeSignalSnap: { key: string | null; seq: number } = {
+  key: closePopoverKey,
+  seq: closePopoverSeq,
+};
+
 export function getClosePopoverSignal(): { key: string | null; seq: number } {
-  return { key: closePopoverKey, seq: closePopoverSeq };
+  // useSyncExternalStore requires a stable snapshot object; allocate only on change.
+  if (closeSignalSnap.key !== closePopoverKey || closeSignalSnap.seq !== closePopoverSeq) {
+    closeSignalSnap = { key: closePopoverKey, seq: closePopoverSeq };
+  }
+  return closeSignalSnap;
 }
 
 export async function refreshExtensions(): Promise<void> {
