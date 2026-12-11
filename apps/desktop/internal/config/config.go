@@ -307,11 +307,21 @@ type AppConfig struct {
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
 	// Automations are scheduled prompts the app delivers to agent sessions.
 	Automations []AutomationMeta `json:"automations,omitempty"`
+	// AgentInstructions are standing notes added to new agent sessions.
+	AgentInstructions *AgentInstructions `json:"agentInstructions,omitempty"`
+	// ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
+	ComputerUse *bool `json:"computerUse,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`
 	// LegacyTaskMembers accepts pre-rename "taskMembers" on load; cleared before save.
 	LegacyTaskMembers []TeamMemberMeta `json:"taskMembers,omitempty"`
+}
+
+// AgentInstructions are standing notes for every agent and for one agent.
+type AgentInstructions struct {
+	Shared  string            `json:"shared,omitempty"`
+	ByAgent map[string]string `json:"byAgent,omitempty"`
 }
 
 // AutomationMeta is one scheduled prompt (mirrors internal/automations.Automation).

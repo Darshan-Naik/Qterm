@@ -13,6 +13,9 @@ import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
 import { MemoryPage } from "./pages/MemoryPage";
 import { TeamsPage } from "./pages/TeamsPage";
+import { InstructionsPage } from "./pages/InstructionsPage";
+import { PermissionsPage } from "./pages/PermissionsPage";
+import { AccountPage } from "./pages/AccountPage";
 
 export function SettingsMode() {
   const page = useUI((s) => s.settingsPage);
@@ -40,12 +43,15 @@ export function SettingsMode() {
         <div className="h-[var(--titlebar-height)] shrink-0 titlebar-drag" aria-hidden onDoubleClick={handleTitlebarDoubleClick} />
         <ScrollArea className="min-h-0 flex-1">
           <div className="mx-auto w-full max-w-[640px] px-8 pb-16 pt-4">
+            {page === "account" && <AccountPage />}
             {page === "appearance" && <AppearancePage />}
+            {page === "permissions" && <PermissionsPage />}
             {page === "terminal" && <TerminalPage />}
             {page === "shortcuts" && <ShortcutsPage />}
             {page === "snippets" && <SnippetsPage />}
             {page === "agent" && <AgentPage />}
             {page === "teams" && <TeamsPage />}
+            {page === "instructions" && <InstructionsPage />}
             {page === "memory" && <MemoryPage />}
             {page === "extensions" && <ExtensionsPage />}
             {page === "updates" && <UpdatesPage />}

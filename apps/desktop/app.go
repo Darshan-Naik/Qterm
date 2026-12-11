@@ -4,12 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"os"
 	"path/filepath"
-	"sort"
-	"strings"
-	"sync"
-	"time"
+	"qterm/internal/account"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appext"
@@ -28,13 +26,16 @@ import (
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
 	"qterm/internal/project"
-	"qterm/internal/pullrequest"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/ptyemit"
+	"qterm/internal/pullrequest"
 	"qterm/internal/scrollback"
 	"qterm/internal/shellint"
 	"qterm/internal/termquery"
-	"github.com/wailsapp/wails/v3/pkg/application"
+	"sort"
+	"strings"
+	"sync"
+	"time"
 )
 
 type App struct {
@@ -79,6 +80,9 @@ type App struct {
 	appext           *appext.Manager
 	browser          *browser.Manager
 	automations      *automations.Service
+	accounts         *account.Store
+	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
+
 }
 
 func NewApp() *App {
@@ -153,7 +157,7 @@ func (a *App) setupMenu() {
 	// (Wails AppMenu role can't be extended with extra items).
 	menu := a.app.NewMenu()
 	appMenu := menu.AddSubmenu(appmode.AppTitle)
-	appMenu.Add("About "+appmode.AppTitle).OnClick(func(_ *application.Context) {
+	appMenu.Add("About " + appmode.AppTitle).OnClick(func(_ *application.Context) {
 		a.emit("app:open-about")
 	})
 	appMenu.AddSeparator()
@@ -165,7 +169,7 @@ func (a *App) setupMenu() {
 		a.emit("app:open-settings", "appearance")
 	})
 	appMenu.AddSeparator()
-	appMenu.Add("Quit "+appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
+	appMenu.Add("Quit " + appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
 		a.app.Quit()
 	})
 
@@ -996,6 +1000,7 @@ func (a *App) killSessionUnchecked(id string) error {
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
 	a.removeSessionMeta(id)
 	a.cancelConnectNudgeChecks(id)
+	a.instrOnce.Delete(id)
 	if a.chat != nil {
 		a.chat.Clear(id)
 	}

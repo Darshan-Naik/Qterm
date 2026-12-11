@@ -2,18 +2,19 @@ package main
 
 import (
 	"fmt"
-	"strings"
-	"time"
+	"github.com/google/uuid"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/instructions"
 	"qterm/internal/managed"
 	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
-	"github.com/google/uuid"
+	"strings"
+	"time"
 )
 
 func (a *App) harnessState() managed.State {
@@ -126,7 +127,31 @@ func (a *App) deliverChatPrompt(sessionID, prompt string) error {
 	if managed.IsReadOnly(st, sessionID) && !a.userMayType(sessionID) {
 		return fmt.Errorf("%s", managed.Refusal)
 	}
+	prompt = a.withStandingInstructions(sessionID, prompt)
 	return a.submitPrompt(sessionID, prompt)
+}
+
+// withStandingInstructions prepends settings instructions once per chat session.
+func (a *App) withStandingInstructions(sessionID, prompt string) string {
+	if sessionID == "" {
+		return prompt
+	}
+	if _, seen := a.instrOnce.LoadOrStore(sessionID, struct{}{}); seen {
+		return prompt
+	}
+	meta, ok := a.sessionMeta(sessionID)
+	adapterID := ""
+	if ok {
+		adapterID = strings.TrimSpace(meta.AdapterID)
+		if adapterID == "" {
+			adapterID = strings.TrimSpace(meta.AgentCLI)
+		}
+	}
+	text := a.ResolveAgentInstructions(adapterID)
+	if text == "" {
+		return prompt
+	}
+	return instructions.WrapPrompt(text, prompt)
 }
 
 func (a *App) submitPrompt(sessionID, prompt string) error {

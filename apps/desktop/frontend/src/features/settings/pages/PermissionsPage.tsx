@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
+import {
+  AuthorizeKeepAwakeLid,
+  GetComputerUse,
+  GetSystemPermissions,
+  RequestSystemPermission,
+  SaveComputerUse,
+} from "../../../../wailsjs/go/main/App";
+import { PageTitle } from "../ui/PageTitle";
+import { SectionLabel } from "../ui/SectionLabel";
+import { SettingCard } from "../ui/SettingCard";
+import { SettingRow } from "../ui/SettingRow";
+
+type PermState = "granted" | "denied" | "unset" | "unsupported";
+type Snapshot = {
+  accessibility: PermState;
+  screenRecording: PermState;
+  microphone: PermState;
+  camera: PermState;
+  computerUseAvailable: boolean;
+  keepAwakeLidClosed: PermState;
+};
+
+const REFRESH_MS = 2_000;
+
+const STATE_LABEL: Record<PermState, string> = {
+  granted: "Allowed",
+  denied: "Not allowed",
+  unset: "Not asked yet",
+  unsupported: "Not needed here",
+};
+
+function StateBadge({ state }: { state: PermState }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 text-[11.5px] tabular-nums",
+        state === "granted" ? "text-foreground/80" : "text-muted-foreground",
+      )}
+    >
+      <span
+        aria-hidden
+        className="h-1.5 w-1.5 rounded-full"
+        style={{
+          backgroundColor:
+            state === "granted"
+              ? "var(--color-status-success, #3d9a6a)"
+              : state === "denied"
+                ? "var(--color-status-waiting, #e08c3a)"
+                : "var(--color-status-idle, #6b7c93)",
+        }}
+      />
+      {STATE_LABEL[state]}
+    </span>
+  );
+}
+
+export function PermissionsPage() {
+  const [perms, setPerms] = useState<Snapshot | null>(null);
+  const [computerUse, setComputerUse] = useState(false);
+  const [busyLid, setBusyLid] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setPerms((await GetSystemPermissions()) as Snapshot);
+    setComputerUse(Boolean(await GetComputerUse()));
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
+  if (!perms) return null;
+
+  const control = (state: PermState, onAllow: () => void, busy = false) => (
+    <div className="flex items-center gap-2">
+      <StateBadge state={state} />
+      {state === "granted" || state === "unsupported" ? null : (
+        <Button size="sm" variant="outline" disabled={busy} onClick={onAllow}>
+          {state === "unset" ? "Allow" : "Open Settings"}
+        </Button>
+      )}
+    </div>
+  );
+
+  const request = (id: string) => {
+    void RequestSystemPermission(id).then((next) => setPerms(next as Snapshot));
+  };
+
+  const allowLid = async () => {
+    setBusyLid(true);
+    try {
+      const result = (await AuthorizeKeepAwakeLid()) as { ok: boolean; message?: string };
+      if (!result.ok) {
+        toast.error("Could not allow it", { description: result.message });
+      }
+      await refresh();
+    } finally {
+      setBusyLid(false);
+    }
+  };
+
+  const computerUseReady = perms.accessibility === "granted";
+
+  return (
+    <div>
+      <PageTitle>Permissions</PageTitle>
+      <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+        What this Mac must allow for each feature.
+      </p>
+
+      <SectionLabel>Computer use</SectionLabel>
+      <SettingCard>
+        <SettingRow
+          title="Let agents use other apps on this Mac"
+          description={
+            !perms.computerUseAvailable
+              ? "Not available in this build yet."
+              : computerUse && !computerUseReady
+                ? "On, but waiting for Accessibility below."
+                : "Agents can open apps and click, type, and scroll in them."
+          }
+          control={
+            <Switch
+              checked={computerUse}
+              disabled={!perms.computerUseAvailable}
+              onCheckedChange={(on) => {
+                setComputerUse(on);
+                void SaveComputerUse(on);
+              }}
+            />
+          }
+        />
+        <SettingRow
+          title="Accessibility"
+          description="Required. Lets the agent read and operate other apps' windows."
+          control={control(perms.accessibility, () => request("accessibility"))}
+        />
+        <SettingRow
+          title="Screen Recording"
+          description="Optional. Lets the agent see windows and attach a screenshot."
+          control={control(perms.screenRecording, () => request("screenRecording"))}
+        />
+      </SettingCard>
+
+      <div className="mt-6">
+        <SectionLabel>Microphone and camera</SectionLabel>
+        <SettingCard>
+          <SettingRow
+            title="Microphone"
+            description="For dictation, agents' voice input, and pages you allow in the browser."
+            control={control(perms.microphone, () => request("microphone"))}
+          />
+          <SettingRow
+            title="Camera"
+            description="For pages you allow in the built-in browser."
+            control={control(perms.camera, () => request("camera"))}
+          />
+        </SettingCard>
+      </div>
+
+      <div className="mt-6">
+        <SectionLabel>Power</SectionLabel>
+        <SettingCard>
+          <SettingRow
+            title="Stay awake with the lid closed"
+            description="Lets Keep awake hold with the lid closed. Asks for your admin password once."
+            control={control(perms.keepAwakeLidClosed, () => void allowLid(), busyLid)}
+          />
+        </SettingCard>
+      </div>
+    </div>
+  );
+}
