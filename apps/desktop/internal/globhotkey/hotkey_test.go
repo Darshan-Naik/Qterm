@@ -57,3 +57,16 @@ func TestRegisterUnregister(t *testing.T) {
 	}
 	Unregister()
 }
+
+func TestCarbonQuickEntry(t *testing.T) {
+	key, mods, ok := carbon(DefaultQuickEntry())
+	if !ok {
+		t.Fatal("quick entry chord should map")
+	}
+	if key != 0x31 {
+		t.Fatalf("space vk got 0x%x", key)
+	}
+	if mods&(1<<11) == 0 {
+		t.Fatalf("expected option modifier, got 0x%x", mods)
+	}
+}

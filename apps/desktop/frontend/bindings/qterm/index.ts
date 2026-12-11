@@ -10,6 +10,7 @@ export {
     BusyTerminal,
     CreateTeamInput,
     IDEInfo,
+    QuickEntrySubmitResult,
     ResolveTeamGateDecision,
     SessionDTO,
     TeamDTO,

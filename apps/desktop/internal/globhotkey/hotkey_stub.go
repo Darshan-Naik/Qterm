@@ -4,5 +4,6 @@ package globhotkey
 
 import "qterm/internal/config"
 
-func register(config.KeyChord, Handler) error { return nil }
-func unregister()                             {}
+func registerNamed(string, config.KeyChord, Handler) error { return nil }
+func unregisterNamed(string)                               {}
+func unregisterAll()                                       {}

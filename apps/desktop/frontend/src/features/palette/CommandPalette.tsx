@@ -242,6 +242,29 @@ export function CommandPalette() {
         },
       },
       {
+        id: "zen-mode",
+        label: "Toggle zen mode",
+        run: async () => {
+          const { toggleZenMode } = await import("@/store/ui");
+          toggleZenMode();
+        },
+      },
+      {
+        id: "usage",
+        label: "Usage",
+        run: async () => {
+          uiStore.set({ usageModalOpen: true });
+        },
+      },
+      {
+        id: "quick-entry",
+        label: "Quick Entry",
+        run: async () => {
+          const { ShowQuickEntry } = await import("../../../wailsjs/go/main/App");
+          await ShowQuickEntry();
+        },
+      },
+      {
         id: "script-runner",
         label: "Script runner",
         run: async () => {

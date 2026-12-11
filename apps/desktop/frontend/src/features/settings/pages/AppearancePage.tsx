@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import {
   applyTheme,
   setUiZoom,
@@ -7,18 +8,24 @@ import {
   useUI,
   type ThemeMode,
 } from "@/store/ui";
-import { SaveTheme } from "../../../../wailsjs/go/main/App";
+import { GetOpenAtLogin, SaveTheme, SetOpenAtLogin } from "../../../../wailsjs/go/main/App";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { SidebarFooterSettings } from "../ui/SidebarFooterSettings";
 
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
+  const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
+
+  useEffect(() => {
+    void GetOpenAtLogin().then((s) => setLogin(s)).catch(() => setLogin(null));
+  }, []);
 
   return (
     <div>
@@ -78,6 +85,26 @@ export function AppearancePage() {
         </p>
         <SidebarFooterSettings />
       </div>
+
+      {login?.supported ? (
+        <div className="mt-6">
+          <SectionLabel>Startup</SectionLabel>
+          <SettingCard>
+            <SettingRow
+              title="Launch at login"
+              description="Start Qterm quietly when you sign in to this computer."
+              control={
+                <Switch
+                  checked={login.enabled}
+                  onCheckedChange={(on) => {
+                    void SetOpenAtLogin(on).then((s) => setLogin(s));
+                  }}
+                />
+              }
+            />
+          </SettingCard>
+        </div>
+      ) : null}
     </div>
   );
 }

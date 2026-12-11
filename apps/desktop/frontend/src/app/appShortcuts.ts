@@ -19,6 +19,7 @@ import {
   persistUIPrefs,
   setThemeMode,
   setUiZoom,
+  toggleZenMode,
   UI_ZOOM_DEFAULT,
   uiStore,
 } from "@/store/ui";
@@ -217,6 +218,12 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   newAutomation: () => {
     window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+  },
+  toggleZenMode: () => {
+    toggleZenMode();
+  },
+  openUsage: () => {
+    uiStore.set({ usageModalOpen: true });
   },
 };
 

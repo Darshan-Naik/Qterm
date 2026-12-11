@@ -125,6 +125,21 @@ export class AppConfig {
     "globalHotkey"?: KeyChord | null;
 
     /**
+     * QuickEntryHotkey opens the floating prompt from any app. Nil means Option+Space.
+     */
+    "quickEntryHotkey"?: KeyChord | null;
+
+    /**
+     * QuickEntryHotkeyDisabled turns off the system-wide Quick Entry chord.
+     */
+    "quickEntryHotkeyDisabled"?: boolean;
+
+    /**
+     * ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
+     */
+    "zenMode"?: boolean;
+
+    /**
      * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
      */
     "defaultSessionView"?: string;
@@ -230,17 +245,18 @@ export class AppConfig {
         const $$createField16_0 = $$createType12;
         const $$createField17_0 = $$createType17;
         const $$createField25_0 = $$createType18;
-        const $$createField27_0 = $$createType20;
-        const $$createField28_0 = $$createType22;
-        const $$createField29_0 = $$createType24;
-        const $$createField30_0 = $$createType26;
-        const $$createField31_0 = $$createType28;
-        const $$createField32_0 = $$createType30;
-        const $$createField34_0 = $$createType32;
-        const $$createField35_0 = $$createType34;
-        const $$createField36_0 = $$createType36;
-        const $$createField38_0 = $$createType24;
-        const $$createField39_0 = $$createType26;
+        const $$createField26_0 = $$createType18;
+        const $$createField30_0 = $$createType20;
+        const $$createField31_0 = $$createType22;
+        const $$createField32_0 = $$createType24;
+        const $$createField33_0 = $$createType26;
+        const $$createField34_0 = $$createType28;
+        const $$createField35_0 = $$createType30;
+        const $$createField37_0 = $$createType32;
+        const $$createField38_0 = $$createType34;
+        const $$createField39_0 = $$createType36;
+        const $$createField41_0 = $$createType24;
+        const $$createField42_0 = $$createType26;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField0_0($$parsedSource["projects"]);
@@ -272,38 +288,41 @@ export class AppConfig {
         if ("globalHotkey" in $$parsedSource) {
             $$parsedSource["globalHotkey"] = $$createField25_0($$parsedSource["globalHotkey"]);
         }
+        if ("quickEntryHotkey" in $$parsedSource) {
+            $$parsedSource["quickEntryHotkey"] = $$createField26_0($$parsedSource["quickEntryHotkey"]);
+        }
         if ("bots" in $$parsedSource) {
-            $$parsedSource["bots"] = $$createField27_0($$parsedSource["bots"]);
+            $$parsedSource["bots"] = $$createField30_0($$parsedSource["bots"]);
         }
         if ("botJobs" in $$parsedSource) {
-            $$parsedSource["botJobs"] = $$createField28_0($$parsedSource["botJobs"]);
+            $$parsedSource["botJobs"] = $$createField31_0($$parsedSource["botJobs"]);
         }
         if ("teams" in $$parsedSource) {
-            $$parsedSource["teams"] = $$createField29_0($$parsedSource["teams"]);
+            $$parsedSource["teams"] = $$createField32_0($$parsedSource["teams"]);
         }
         if ("teamMembers" in $$parsedSource) {
-            $$parsedSource["teamMembers"] = $$createField30_0($$parsedSource["teamMembers"]);
+            $$parsedSource["teamMembers"] = $$createField33_0($$parsedSource["teamMembers"]);
         }
         if ("teamGates" in $$parsedSource) {
-            $$parsedSource["teamGates"] = $$createField31_0($$parsedSource["teamGates"]);
+            $$parsedSource["teamGates"] = $$createField34_0($$parsedSource["teamGates"]);
         }
         if ("teamRoles" in $$parsedSource) {
-            $$parsedSource["teamRoles"] = $$createField32_0($$parsedSource["teamRoles"]);
+            $$parsedSource["teamRoles"] = $$createField35_0($$parsedSource["teamRoles"]);
         }
         if ("appExtensions" in $$parsedSource) {
-            $$parsedSource["appExtensions"] = $$createField34_0($$parsedSource["appExtensions"]);
+            $$parsedSource["appExtensions"] = $$createField37_0($$parsedSource["appExtensions"]);
         }
         if ("automations" in $$parsedSource) {
-            $$parsedSource["automations"] = $$createField35_0($$parsedSource["automations"]);
+            $$parsedSource["automations"] = $$createField38_0($$parsedSource["automations"]);
         }
         if ("agentInstructions" in $$parsedSource) {
-            $$parsedSource["agentInstructions"] = $$createField36_0($$parsedSource["agentInstructions"]);
+            $$parsedSource["agentInstructions"] = $$createField39_0($$parsedSource["agentInstructions"]);
         }
         if ("tasks" in $$parsedSource) {
-            $$parsedSource["tasks"] = $$createField38_0($$parsedSource["tasks"]);
+            $$parsedSource["tasks"] = $$createField41_0($$parsedSource["tasks"]);
         }
         if ("taskMembers" in $$parsedSource) {
-            $$parsedSource["taskMembers"] = $$createField39_0($$parsedSource["taskMembers"]);
+            $$parsedSource["taskMembers"] = $$createField42_0($$parsedSource["taskMembers"]);
         }
         return new AppConfig($$parsedSource as Partial<AppConfig>);
     }
@@ -1211,6 +1230,7 @@ export class UIPrefs {
     "uiZoom": number;
     "collapsedProjects": { [_ in string]?: boolean };
     "sidebarFooter": string[];
+    "zenMode": boolean;
 
     /** Creates a new UIPrefs instance. */
     constructor($$source: Partial<UIPrefs> = {}) {
@@ -1228,6 +1248,9 @@ export class UIPrefs {
         }
         if (!("sidebarFooter" in $$source)) {
             this["sidebarFooter"] = [];
+        }
+        if (!("zenMode" in $$source)) {
+            this["zenMode"] = false;
         }
 
         Object.assign(this, $$source);

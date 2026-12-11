@@ -1,19 +1,28 @@
 import { AppSidebar } from "@/features/sidebar";
-import { WorkspaceBottomBar, WorkspaceTopBar } from "@/features/chrome";
+import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
 import { FileViewerOverlay } from "@/features/files";
 import { DiffViewerOverlay } from "@/features/diff";
 import { ChangesReviewPanel } from "@/features/review";
+import { UsageModal } from "@/features/usage";
 import { useUI } from "@/store/ui";
 
 export function WorkspaceLayout() {
   const overlay = useUI((s) => s.editorOverlay);
+  // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
+  const zenMode = useUI((s) => s.zenMode);
 
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground">
-      <WorkspaceTopBar />
+    <div
+      className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground"
+      data-zen={zenMode ? "on" : "off"}
+    >
+      {zenMode ? <ZenTitleBar /> : <WorkspaceTopBar />}
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-        <AppSidebar />
+        {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
+        <div className={zenMode ? "hidden" : "contents"}>
+          <AppSidebar />
+        </div>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <SplitGrid />
           {overlay ? (
@@ -43,7 +52,8 @@ export function WorkspaceLayout() {
           ) : null}
         </div>
       </div>
-      <WorkspaceBottomBar />
+      {zenMode ? null : <WorkspaceBottomBar />}
+      <UsageModal />
     </div>
   );
 }

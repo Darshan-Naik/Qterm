@@ -303,6 +303,12 @@ type AppConfig struct {
 	NotifyCommandMinSec int `json:"notifyCommandMinSec,omitempty"`
 	// GlobalHotkey shows or hides the window from any app. Nil means Control+`.
 	GlobalHotkey *KeyChord `json:"globalHotkey,omitempty"`
+	// QuickEntryHotkey opens the floating prompt from any app. Nil means Option+Space.
+	QuickEntryHotkey *KeyChord `json:"quickEntryHotkey,omitempty"`
+	// QuickEntryHotkeyDisabled turns off the system-wide Quick Entry chord.
+	QuickEntryHotkeyDisabled bool `json:"quickEntryHotkeyDisabled,omitempty"`
+	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
+	ZenMode bool `json:"zenMode,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.
@@ -402,6 +408,7 @@ type UIPrefs struct {
 	UiZoom            int             `json:"uiZoom"`
 	CollapsedProjects map[string]bool `json:"collapsedProjects"`
 	SidebarFooter     []string        `json:"sidebarFooter"`
+	ZenMode           bool            `json:"zenMode"`
 }
 
 type Store struct {

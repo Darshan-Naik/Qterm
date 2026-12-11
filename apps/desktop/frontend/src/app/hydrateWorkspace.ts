@@ -67,6 +67,21 @@ export async function hydrateWorkspace() {
             alt: !!cfg.globalHotkey.alt,
           }
         : null,
+    quickEntryHotkey:
+      cfg.quickEntryHotkey && typeof cfg.quickEntryHotkey === "object"
+        ? {
+            key: typeof cfg.quickEntryHotkey.key === "string" ? cfg.quickEntryHotkey.key : "",
+            codes: Array.isArray(cfg.quickEntryHotkey.codes)
+              ? cfg.quickEntryHotkey.codes.filter((c): c is string => typeof c === "string")
+              : undefined,
+            metaOrCtrl: !!cfg.quickEntryHotkey.metaOrCtrl,
+            ctrlOnly: !!cfg.quickEntryHotkey.ctrlOnly,
+            shift: !!cfg.quickEntryHotkey.shift,
+            alt: !!cfg.quickEntryHotkey.alt,
+          }
+        : null,
+    quickEntryHotkeyDisabled: !!cfg.quickEntryHotkeyDisabled,
+    zenMode: !!cfg.zenMode,
   });
   // Persist chrome after seed — never before, and never block listing.
   void persistUIPrefs();

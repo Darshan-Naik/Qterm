@@ -16,6 +16,9 @@ import * as agentcli$0 from "./internal/agentcli/models.js";
 import * as core$0 from "./internal/agentcli/core/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as agentusage$0 from "./internal/agentusage/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as appext$0 from "./internal/appext/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -41,6 +44,9 @@ import * as fsx$0 from "./internal/fsx/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as git$0 from "./internal/git/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as loginitem$0 from "./internal/loginitem/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as lsp$0 from "./internal/lsp/models.js";
@@ -679,15 +685,24 @@ export function GetLayout(key: string): $CancellablePromise<config$0.SplitNode> 
     });
 }
 
+/**
+ * GetOpenAtLogin reports whether launch-at-login is supported and enabled.
+ */
+export function GetOpenAtLogin(): $CancellablePromise<loginitem$0.Status> {
+    return $Call.ByID(3790808707).then(($result: any) => {
+        return $$createType51($result);
+    });
+}
+
 export function GetPullRequestDetail(path: string, $number: number): $CancellablePromise<pullrequest$0.DetailResult> {
     return $Call.ByID(2660653008, path, $number).then(($result: any) => {
-        return $$createType51($result);
+        return $$createType52($result);
     });
 }
 
 export function GetPullRequestDiff(path: string, $number: number, file: string): $CancellablePromise<pullrequest$0.DiffResult> {
     return $Call.ByID(1525335262, path, $number, file).then(($result: any) => {
-        return $$createType52($result);
+        return $$createType53($result);
     });
 }
 
@@ -710,157 +725,157 @@ export function GetScrollback(sessionID: string): $CancellablePromise<{ [_ in st
  */
 export function GetSystemPermissions(): $CancellablePromise<sysperm$0.Snapshot> {
     return $Call.ByID(3960265558).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType54($result);
     });
 }
 
 export function GitAbortOperation(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(130050508, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitAddWorktree(path: string, branch: string): $CancellablePromise<git$0.WorktreeAddResult> {
     return $Call.ByID(3969070007, path, branch).then(($result: any) => {
-        return $$createType55($result);
+        return $$createType56($result);
     });
 }
 
 export function GitCheckout(path: string, branch: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1598126927, path, branch).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitCommit(path: string, message: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1971060042, path, message).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitContinueOperation(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3397676607, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitCreateBranch(path: string, name: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2582897723, path, name).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitCreateWorktree(path: string, opts: git$0.WorktreeAddOptions): $CancellablePromise<git$0.WorktreeAddResult> {
     return $Call.ByID(3327650914, path, opts).then(($result: any) => {
-        return $$createType55($result);
+        return $$createType56($result);
     });
 }
 
 export function GitDeleteBranch(path: string, name: string, force: boolean): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2084539552, path, name, force).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitDiscard(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3250690495, path, file).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitDiscardAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(339749546, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitFetch(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3453556797, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitPruneWorktrees(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(126914037, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitPull(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3933172764, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitPush(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4036251239, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitRemoveWorktree(path: string, worktreePath: string, force: boolean): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4002429606, path, worktreePath, force).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitRemoveWorktreeWithCleanup(path: string, worktreePath: string, force: boolean, cleanupScript: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1755738106, path, worktreePath, force, cleanupScript).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitResolveConflict(path: string, files: string[], side: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2184497351, path, files, side).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1714641439, path, file).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(548906954, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStash(path: string, message: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2439330460, path, message).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStashApply(path: string, ref: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1744989520, path, ref).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStashDrop(path: string, ref: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2480779513, path, ref).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitStashPop(path: string, ref: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3060662707, path, ref).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitUnstage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2384683490, path, file).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
 export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1358475513, path).then(($result: any) => {
-        return $$createType54($result);
+        return $$createType55($result);
     });
 }
 
@@ -887,9 +902,16 @@ export function HideNamedWindow(name: string): $CancellablePromise<boolean> {
     return $Call.ByID(1981492938, name);
 }
 
+/**
+ * HideQuickEntry hides the floating prompt window.
+ */
+export function HideQuickEntry(): $CancellablePromise<void> {
+    return $Call.ByID(1786428160);
+}
+
 export function InstallAgentCLI(id: string): $CancellablePromise<agentcli$0.InstallResult> {
     return $Call.ByID(2725474909, id).then(($result: any) => {
-        return $$createType56($result);
+        return $$createType57($result);
     });
 }
 
@@ -905,7 +927,7 @@ export function InstallAppExtension(): $CancellablePromise<{ [_ in string]?: any
 
 export function InstallMcpExtension(): $CancellablePromise<mcp$0.ExtensionInstallResult> {
     return $Call.ByID(395460961).then(($result: any) => {
-        return $$createType57($result);
+        return $$createType58($result);
     });
 }
 
@@ -922,7 +944,7 @@ export function KillSession(id: string): $CancellablePromise<void> {
 
 export function ListAgentCLIs(): $CancellablePromise<agentcli$0.CLIInfo[]> {
     return $Call.ByID(167812781).then(($result: any) => {
-        return $$createType59($result);
+        return $$createType60($result);
     });
 }
 
@@ -932,19 +954,28 @@ export function ListAgentCLIs(): $CancellablePromise<agentcli$0.CLIInfo[]> {
  */
 export function ListAgentSessions(query: string, cliID: string): $CancellablePromise<agentcli$0.AgentSession[]> {
     return $Call.ByID(4152340815, query, cliID).then(($result: any) => {
-        return $$createType61($result);
+        return $$createType62($result);
     });
 }
 
 export function ListAgentTools(cliID: string): $CancellablePromise<agentcli$0.ToolItem[]> {
     return $Call.ByID(1123185805, cliID).then(($result: any) => {
-        return $$createType63($result);
+        return $$createType64($result);
+    });
+}
+
+/**
+ * ListAgentUsage returns token usage and live limits per connected agent CLI.
+ */
+export function ListAgentUsage(): $CancellablePromise<agentusage$0.Report[]> {
+    return $Call.ByID(1821595325).then(($result: any) => {
+        return $$createType66($result);
     });
 }
 
 export function ListAppExtensions(): $CancellablePromise<appext$0.Info[]> {
     return $Call.ByID(2944532258).then(($result: any) => {
-        return $$createType65($result);
+        return $$createType68($result);
     });
 }
 
@@ -953,7 +984,7 @@ export function ListAppExtensions(): $CancellablePromise<appext$0.Info[]> {
  */
 export function ListArchivedSessions(): $CancellablePromise<$models.SessionDTO[]> {
     return $Call.ByID(426569294).then(($result: any) => {
-        return $$createType66($result);
+        return $$createType69($result);
     });
 }
 
@@ -962,49 +993,49 @@ export function ListArchivedSessions(): $CancellablePromise<$models.SessionDTO[]
  */
 export function ListAutomations(): $CancellablePromise<automations$0.Automation[]> {
     return $Call.ByID(3861691375).then(($result: any) => {
-        return $$createType67($result);
+        return $$createType70($result);
     });
 }
 
 export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[]> {
     return $Call.ByID(3555635834).then(($result: any) => {
-        return $$createType68($result);
+        return $$createType71($result);
     });
 }
 
 export function ListBots(): $CancellablePromise<config$0.BotMeta[]> {
     return $Call.ByID(1974124955).then(($result: any) => {
-        return $$createType69($result);
+        return $$createType72($result);
     });
 }
 
 export function ListGitBranchSet(path: string): $CancellablePromise<git$0.BranchSet> {
     return $Call.ByID(4080031581, path).then(($result: any) => {
-        return $$createType70($result);
+        return $$createType73($result);
     });
 }
 
 export function ListGitBranches(path: string): $CancellablePromise<git$0.Branch[]> {
     return $Call.ByID(2024419791, path).then(($result: any) => {
-        return $$createType72($result);
+        return $$createType75($result);
     });
 }
 
 export function ListGitStashes(path: string): $CancellablePromise<git$0.StashEntry[]> {
     return $Call.ByID(3173797316, path).then(($result: any) => {
-        return $$createType74($result);
+        return $$createType77($result);
     });
 }
 
 export function ListGitWorktrees(path: string): $CancellablePromise<git$0.Worktree[]> {
     return $Call.ByID(3456402935, path).then(($result: any) => {
-        return $$createType76($result);
+        return $$createType79($result);
     });
 }
 
 export function ListIDEs(): $CancellablePromise<$models.IDEInfo[]> {
     return $Call.ByID(2012294728).then(($result: any) => {
-        return $$createType78($result);
+        return $$createType81($result);
     });
 }
 
@@ -1016,37 +1047,37 @@ export function ListProjectColors(): $CancellablePromise<string[]> {
 
 export function ListProjectGroups(): $CancellablePromise<config$0.ProjectGroup[]> {
     return $Call.ByID(3448702674).then(($result: any) => {
-        return $$createType79($result);
+        return $$createType82($result);
     });
 }
 
 export function ListProjectSymbols(projectID: string): $CancellablePromise<symbols$0.Symbol[]> {
     return $Call.ByID(2420817683, projectID).then(($result: any) => {
-        return $$createType81($result);
+        return $$createType84($result);
     });
 }
 
 export function ListProjects(): $CancellablePromise<config$0.ProjectMeta[]> {
     return $Call.ByID(2721360259).then(($result: any) => {
-        return $$createType82($result);
+        return $$createType85($result);
     });
 }
 
 export function ListPullRequestThreads(path: string, $number: number): $CancellablePromise<pullrequest$0.ThreadsResult> {
     return $Call.ByID(550427180, path, $number).then(($result: any) => {
-        return $$createType83($result);
+        return $$createType86($result);
     });
 }
 
 export function ListPullRequests(path: string, query: string, state: string): $CancellablePromise<pullrequest$0.List> {
     return $Call.ByID(1549951948, path, query, state).then(($result: any) => {
-        return $$createType84($result);
+        return $$createType87($result);
     });
 }
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[]> {
     return $Call.ByID(827108744).then(($result: any) => {
-        return $$createType66($result);
+        return $$createType69($result);
     });
 }
 
@@ -1055,7 +1086,7 @@ export function ListSessions(): $CancellablePromise<$models.SessionDTO[]> {
  */
 export function ListTeamRoles(): $CancellablePromise<config$0.TeamRoleMeta[]> {
     return $Call.ByID(2893273153).then(($result: any) => {
-        return $$createType86($result);
+        return $$createType89($result);
     });
 }
 
@@ -1064,7 +1095,7 @@ export function ListTeamRoles(): $CancellablePromise<config$0.TeamRoleMeta[]> {
  */
 export function ListTeams(): $CancellablePromise<$models.TeamDTO[]> {
     return $Call.ByID(112641425).then(($result: any) => {
-        return $$createType87($result);
+        return $$createType90($result);
     });
 }
 
@@ -1073,19 +1104,19 @@ export function ListTeams(): $CancellablePromise<$models.TeamDTO[]> {
  */
 export function ListUpdateRisk(): $CancellablePromise<$models.UpdateRisk> {
     return $Call.ByID(59089387).then(($result: any) => {
-        return $$createType88($result);
+        return $$createType91($result);
     });
 }
 
 export function LookupPullRequest(path: string): $CancellablePromise<pullrequest$0.Lookup> {
     return $Call.ByID(2454215301, path).then(($result: any) => {
-        return $$createType89($result);
+        return $$createType92($result);
     });
 }
 
 export function LspEnsure(projectID: string, languageID: string): $CancellablePromise<lsp$0.ServerStatus> {
     return $Call.ByID(4034554694, projectID, languageID).then(($result: any) => {
-        return $$createType90($result);
+        return $$createType93($result);
     });
 }
 
@@ -1099,7 +1130,7 @@ export function LspNotify(projectID: string, languageID: string, method: string,
 
 export function LspRequest(projectID: string, languageID: string, method: string, params: any): $CancellablePromise<lsp$0.Response> {
     return $Call.ByID(141090449, projectID, languageID, method, params).then(($result: any) => {
-        return $$createType91($result);
+        return $$createType94($result);
     });
 }
 
@@ -1118,7 +1149,7 @@ export function MarkPullRequestReady(path: string, $number: number): $Cancellabl
  */
 export function MemoryOverview(): $CancellablePromise<memory$0.AgentFile[]> {
     return $Call.ByID(3611680661).then(($result: any) => {
-        return $$createType93($result);
+        return $$createType96($result);
     });
 }
 
@@ -1172,7 +1203,7 @@ export function PickFolder(): $CancellablePromise<string> {
  */
 export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $CancellablePromise<automations$0.SchedulePreview> {
     return $Call.ByID(2002295093, schedule).then(($result: any) => {
-        return $$createType94($result);
+        return $$createType97($result);
     });
 }
 
@@ -1185,6 +1216,13 @@ export function PromoteSession(id: string, projectID: string): $CancellablePromi
  */
 export function Ready(): $CancellablePromise<boolean> {
     return $Call.ByID(3534976060);
+}
+
+/**
+ * RefreshTrayMenu rebuilds the tray menu (exposed for the frontend after activity changes).
+ */
+export function RefreshTrayMenu(): $CancellablePromise<void> {
+    return $Call.ByID(660590835);
 }
 
 export function ReloadAppExtension(id: string): $CancellablePromise<void> {
@@ -1244,7 +1282,7 @@ export function ReorderProjectGroups(orderedIDs: string[]): $CancellablePromise<
  */
 export function RequestSystemPermission(id: string): $CancellablePromise<sysperm$0.Snapshot> {
     return $Call.ByID(3584174900, id).then(($result: any) => {
-        return $$createType53($result);
+        return $$createType54($result);
     });
 }
 
@@ -1253,7 +1291,7 @@ export function RequestSystemPermission(id: string): $CancellablePromise<sysperm
  */
 export function RequestTeamGate(teamID: string, sessionID: string, checkpoint: string, summary: string): $CancellablePromise<config$0.TeamGateMeta> {
     return $Call.ByID(14869020, teamID, sessionID, checkpoint, summary).then(($result: any) => {
-        return $$createType95($result);
+        return $$createType98($result);
     });
 }
 
@@ -1262,8 +1300,15 @@ export function RequestTeamGate(teamID: string, sessionID: string, checkpoint: s
  */
 export function ResetTeamRole(roleID: string): $CancellablePromise<config$0.TeamRoleMeta> {
     return $Call.ByID(1198812909, roleID).then(($result: any) => {
-        return $$createType85($result);
+        return $$createType88($result);
     });
+}
+
+/**
+ * ResizeQuickEntry sets the floating prompt window height (content-driven).
+ */
+export function ResizeQuickEntry(height: number): $CancellablePromise<void> {
+    return $Call.ByID(403270068, height);
 }
 
 export function ResizeSession(id: string, cols: number, rows: number): $CancellablePromise<void> {
@@ -1391,6 +1436,14 @@ export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number
     return $Call.ByID(2647738565, agent, command, minSec);
 }
 
+/**
+ * SaveQuickEntryHotkey registers the system-wide Quick Entry chord.
+ * Empty key disables the global shortcut.
+ */
+export function SaveQuickEntryHotkey(chord: config$0.KeyChord): $CancellablePromise<void> {
+    return $Call.ByID(3774171623, chord);
+}
+
 export function SaveShell(shell: string): $CancellablePromise<void> {
     return $Call.ByID(2920745218, shell);
 }
@@ -1404,7 +1457,7 @@ export function SaveSnippets(snippets: config$0.Snippet[]): $CancellablePromise<
  */
 export function SaveTeamRole(role: config$0.TeamRoleMeta): $CancellablePromise<config$0.TeamRoleMeta> {
     return $Call.ByID(1397703925, role).then(($result: any) => {
-        return $$createType85($result);
+        return $$createType88($result);
     });
 }
 
@@ -1418,7 +1471,7 @@ export function SaveUIPrefs(prefs: config$0.UIPrefs): $CancellablePromise<void> 
 
 export function SearchMcpDirectory(query: string): $CancellablePromise<mcp$0.DirectorySearchResult> {
     return $Call.ByID(3079903974, query).then(($result: any) => {
-        return $$createType96($result);
+        return $$createType99($result);
     });
 }
 
@@ -1428,7 +1481,7 @@ export function SearchMcpDirectory(query: string): $CancellablePromise<mcp$0.Dir
  */
 export function SearchScrollback(query: string, sessionIDs: string[]): $CancellablePromise<{ [_ in string]?: any }[]> {
     return $Call.ByID(344411755, query, sessionIDs).then(($result: any) => {
-        return $$createType97($result);
+        return $$createType100($result);
     });
 }
 
@@ -1437,7 +1490,7 @@ export function SearchScrollback(query: string, sessionIDs: string[]): $Cancella
  */
 export function SessionManager(sessionID: string): $CancellablePromise<managed$0.Manager | null> {
     return $Call.ByID(834426966, sessionID).then(($result: any) => {
-        return $$createType99($result);
+        return $$createType102($result);
     });
 }
 
@@ -1492,6 +1545,15 @@ export function SetKeepAwake(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(66086809, on);
 }
 
+/**
+ * SetOpenAtLogin enables or disables launch-at-login when the OS supports it.
+ */
+export function SetOpenAtLogin(enabled: boolean): $CancellablePromise<loginitem$0.Status> {
+    return $Call.ByID(446646039, enabled).then(($result: any) => {
+        return $$createType51($result);
+    });
+}
+
 export function SetProjectColor(id: string, color: string): $CancellablePromise<void> {
     return $Call.ByID(4100026303, id, color);
 }
@@ -1539,6 +1601,13 @@ export function ShowNamedWindow(name: string): $CancellablePromise<boolean> {
 }
 
 /**
+ * ShowQuickEntry creates (if needed) and focuses the floating prompt window.
+ */
+export function ShowQuickEntry(): $CancellablePromise<void> {
+    return $Call.ByID(172222213);
+}
+
+/**
  * SkipAppUpdate records a version the user does not want to be prompted about.
  * Empty version clears the skip.
  */
@@ -1560,15 +1629,24 @@ export function StopAllBotJobs(botID: string): $CancellablePromise<void> {
     return $Call.ByID(3141856689, botID);
 }
 
+/**
+ * SubmitQuickEntry creates an agent session in the project and delivers the prompt.
+ */
+export function SubmitQuickEntry(projectID: string, text: string): $CancellablePromise<$models.QuickEntrySubmitResult> {
+    return $Call.ByID(1489340216, projectID, text).then(($result: any) => {
+        return $$createType103($result);
+    });
+}
+
 export function SuggestGitCommitMessage(path: string): $CancellablePromise<git$0.CommitMessageSuggestion> {
     return $Call.ByID(714778785, path).then(($result: any) => {
-        return $$createType100($result);
+        return $$createType104($result);
     });
 }
 
 export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.WorktreeSuggest> {
     return $Call.ByID(3795646882, path).then(($result: any) => {
-        return $$createType101($result);
+        return $$createType105($result);
     });
 }
 
@@ -1699,54 +1777,58 @@ const $$createType47 = git$0.ReviewDiff.createFrom;
 const $$createType48 = git$0.Snapshot.createFrom;
 const $$createType49 = git$0.Status.createFrom;
 const $$createType50 = config$0.SplitNode.createFrom;
-const $$createType51 = pullrequest$0.DetailResult.createFrom;
-const $$createType52 = pullrequest$0.DiffResult.createFrom;
-const $$createType53 = sysperm$0.Snapshot.createFrom;
-const $$createType54 = git$0.Result.createFrom;
-const $$createType55 = git$0.WorktreeAddResult.createFrom;
-const $$createType56 = core$0.InstallResult.createFrom;
-const $$createType57 = mcp$0.ExtensionInstallResult.createFrom;
-const $$createType58 = core$0.CLIInfo.createFrom;
-const $$createType59 = $Create.Array($$createType58);
-const $$createType60 = core$0.Session.createFrom;
-const $$createType61 = $Create.Array($$createType60);
-const $$createType62 = core$0.ToolItem.createFrom;
-const $$createType63 = $Create.Array($$createType62);
-const $$createType64 = appext$0.Info.createFrom;
-const $$createType65 = $Create.Array($$createType64);
-const $$createType66 = $Create.Array($$createType25);
-const $$createType67 = $Create.Array($$createType26);
-const $$createType68 = $Create.Array($$createType6);
-const $$createType69 = $Create.Array($$createType27);
-const $$createType70 = git$0.BranchSet.createFrom;
-const $$createType71 = git$0.Branch.createFrom;
-const $$createType72 = $Create.Array($$createType71);
-const $$createType73 = git$0.StashEntry.createFrom;
-const $$createType74 = $Create.Array($$createType73);
-const $$createType75 = git$0.Worktree.createFrom;
-const $$createType76 = $Create.Array($$createType75);
-const $$createType77 = $models.IDEInfo.createFrom;
-const $$createType78 = $Create.Array($$createType77);
-const $$createType79 = $Create.Array($$createType28);
-const $$createType80 = symbols$0.Symbol.createFrom;
+const $$createType51 = loginitem$0.Status.createFrom;
+const $$createType52 = pullrequest$0.DetailResult.createFrom;
+const $$createType53 = pullrequest$0.DiffResult.createFrom;
+const $$createType54 = sysperm$0.Snapshot.createFrom;
+const $$createType55 = git$0.Result.createFrom;
+const $$createType56 = git$0.WorktreeAddResult.createFrom;
+const $$createType57 = core$0.InstallResult.createFrom;
+const $$createType58 = mcp$0.ExtensionInstallResult.createFrom;
+const $$createType59 = core$0.CLIInfo.createFrom;
+const $$createType60 = $Create.Array($$createType59);
+const $$createType61 = core$0.Session.createFrom;
+const $$createType62 = $Create.Array($$createType61);
+const $$createType63 = core$0.ToolItem.createFrom;
+const $$createType64 = $Create.Array($$createType63);
+const $$createType65 = agentusage$0.Report.createFrom;
+const $$createType66 = $Create.Array($$createType65);
+const $$createType67 = appext$0.Info.createFrom;
+const $$createType68 = $Create.Array($$createType67);
+const $$createType69 = $Create.Array($$createType25);
+const $$createType70 = $Create.Array($$createType26);
+const $$createType71 = $Create.Array($$createType6);
+const $$createType72 = $Create.Array($$createType27);
+const $$createType73 = git$0.BranchSet.createFrom;
+const $$createType74 = git$0.Branch.createFrom;
+const $$createType75 = $Create.Array($$createType74);
+const $$createType76 = git$0.StashEntry.createFrom;
+const $$createType77 = $Create.Array($$createType76);
+const $$createType78 = git$0.Worktree.createFrom;
+const $$createType79 = $Create.Array($$createType78);
+const $$createType80 = $models.IDEInfo.createFrom;
 const $$createType81 = $Create.Array($$createType80);
-const $$createType82 = $Create.Array($$createType2);
-const $$createType83 = pullrequest$0.ThreadsResult.createFrom;
-const $$createType84 = pullrequest$0.List.createFrom;
-const $$createType85 = config$0.TeamRoleMeta.createFrom;
-const $$createType86 = $Create.Array($$createType85);
-const $$createType87 = $Create.Array($$createType29);
-const $$createType88 = $models.UpdateRisk.createFrom;
-const $$createType89 = pullrequest$0.Lookup.createFrom;
-const $$createType90 = lsp$0.ServerStatus.createFrom;
-const $$createType91 = lsp$0.Response.createFrom;
-const $$createType92 = memory$0.AgentFile.createFrom;
-const $$createType93 = $Create.Array($$createType92);
-const $$createType94 = automations$0.SchedulePreview.createFrom;
-const $$createType95 = config$0.TeamGateMeta.createFrom;
-const $$createType96 = mcp$0.DirectorySearchResult.createFrom;
-const $$createType97 = $Create.Array($$createType14);
-const $$createType98 = managed$0.Manager.createFrom;
-const $$createType99 = $Create.Nullable($$createType98);
-const $$createType100 = git$0.CommitMessageSuggestion.createFrom;
-const $$createType101 = git$0.WorktreeSuggest.createFrom;
+const $$createType82 = $Create.Array($$createType28);
+const $$createType83 = symbols$0.Symbol.createFrom;
+const $$createType84 = $Create.Array($$createType83);
+const $$createType85 = $Create.Array($$createType2);
+const $$createType86 = pullrequest$0.ThreadsResult.createFrom;
+const $$createType87 = pullrequest$0.List.createFrom;
+const $$createType88 = config$0.TeamRoleMeta.createFrom;
+const $$createType89 = $Create.Array($$createType88);
+const $$createType90 = $Create.Array($$createType29);
+const $$createType91 = $models.UpdateRisk.createFrom;
+const $$createType92 = pullrequest$0.Lookup.createFrom;
+const $$createType93 = lsp$0.ServerStatus.createFrom;
+const $$createType94 = lsp$0.Response.createFrom;
+const $$createType95 = memory$0.AgentFile.createFrom;
+const $$createType96 = $Create.Array($$createType95);
+const $$createType97 = automations$0.SchedulePreview.createFrom;
+const $$createType98 = config$0.TeamGateMeta.createFrom;
+const $$createType99 = mcp$0.DirectorySearchResult.createFrom;
+const $$createType100 = $Create.Array($$createType14);
+const $$createType101 = managed$0.Manager.createFrom;
+const $$createType102 = $Create.Nullable($$createType101);
+const $$createType103 = $models.QuickEntrySubmitResult.createFrom;
+const $$createType104 = git$0.CommitMessageSuggestion.createFrom;
+const $$createType105 = git$0.WorktreeSuggest.createFrom;

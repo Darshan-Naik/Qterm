@@ -3,6 +3,7 @@ import { SHORTCUT_GROUPS, SHORTCUT_META } from "@/lib/shortcuts";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { GlobalHotkeyRow } from "./GlobalHotkeyRow";
+import { QuickEntryHotkeyRow } from "./QuickEntryHotkeyRow";
 import { ShortcutRow } from "./ShortcutRow";
 
 export function ShortcutsPage() {
@@ -28,6 +29,7 @@ export function ShortcutsPage() {
         <SectionLabel>System</SectionLabel>
         <SettingCard>
           <GlobalHotkeyRow />
+          <QuickEntryHotkeyRow />
         </SettingCard>
       </div>
 

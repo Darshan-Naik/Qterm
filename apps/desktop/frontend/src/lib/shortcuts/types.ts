@@ -37,7 +37,9 @@ export type ShortcutId =
   | "keepAwake"
   | "scriptRunner"
   | "browserPanel"
-  | "newAutomation";
+  | "newAutomation"
+  | "toggleZenMode"
+  | "openUsage";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

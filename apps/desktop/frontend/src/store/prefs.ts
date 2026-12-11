@@ -1,7 +1,13 @@
 import { chordId, chordsEqual } from "@/lib/shortcuts/chords";
-import { DEFAULT_BINDINGS, DEFAULT_GLOBAL_HOTKEY } from "@/lib/shortcuts/defaults";
+import { DEFAULT_BINDINGS, DEFAULT_GLOBAL_HOTKEY, DEFAULT_QUICK_ENTRY_HOTKEY } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
-import { SaveKeybindings, SaveNotifyPrefs, SaveGlobalHotkey, SaveUIPrefs } from "../../wailsjs/go/main/App";
+import {
+  SaveKeybindings,
+  SaveNotifyPrefs,
+  SaveGlobalHotkey,
+  SaveQuickEntryHotkey,
+  SaveUIPrefs,
+} from "../../wailsjs/go/main/App";
 import {
   clampSidebarWidth,
   clampUiZoom,
@@ -70,6 +76,7 @@ export async function persistUIPrefs() {
     uiZoom: clampUiZoom(s.uiZoom),
     collapsedProjects: s.collapsedProjects,
     sidebarFooter: s.sidebarFooter,
+    zenMode: s.zenMode,
   });
 }
 
@@ -95,6 +102,7 @@ export function applyConfigChrome(cfg: {
   uiZoom?: number;
   collapsedProjects?: Record<string, boolean | undefined> | null;
   sidebarFooter?: string[] | null;
+  zenMode?: boolean;
 }) {
   const zoom = clampUiZoom(typeof cfg.uiZoom === "number" ? cfg.uiZoom : UI_ZOOM_DEFAULT);
   applyUiZoom(zoom);
@@ -110,7 +118,18 @@ export function applyConfigChrome(cfg: {
     uiZoom: zoom,
     collapsedProjects: collapsed,
     sidebarFooter: sanitizeSidebarFooter(cfg.sidebarFooter),
+    zenMode: !!cfg.zenMode,
   });
+}
+
+export function setZenMode(zen: boolean) {
+  if (uiStore.get().zenMode === zen) return;
+  uiStore.set({ zenMode: zen });
+  void persistUIPrefs();
+}
+
+export function toggleZenMode() {
+  setZenMode(!uiStore.get().zenMode);
 }
 
 export function setSidebarFooterItem(id: SidebarFooterId, on: boolean) {
@@ -172,4 +191,18 @@ export async function saveGlobalHotkey(chord: KeyChord | null) {
     globalHotkey: chordId(payload) === chordId(DEFAULT_GLOBAL_HOTKEY) ? null : payload,
   });
   await SaveGlobalHotkey(payload);
+}
+
+export async function saveQuickEntryHotkey(chord: KeyChord | null) {
+  if (chord == null) {
+    uiStore.set({ quickEntryHotkey: null, quickEntryHotkeyDisabled: true });
+    await SaveQuickEntryHotkey({ key: "" });
+    return;
+  }
+  uiStore.set({
+    quickEntryHotkey:
+      chordId(chord) === chordId(DEFAULT_QUICK_ENTRY_HOTKEY) ? null : chord,
+    quickEntryHotkeyDisabled: false,
+  });
+  await SaveQuickEntryHotkey(chord);
 }

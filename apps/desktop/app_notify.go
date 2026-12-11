@@ -271,6 +271,7 @@ func (a *App) jumpUnread() string {
 }
 
 func (a *App) refreshBadge() {
+	a.refreshTrayMenu()
 	a.waitingMu.Lock()
 	n, focusedWaiting := a.waitingSnapshotLocked()
 	a.waitingMu.Unlock()

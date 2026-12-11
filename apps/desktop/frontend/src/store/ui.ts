@@ -73,10 +73,13 @@ export {
   sanitizeKeybindings,
   saveGlobalHotkey,
   saveNotifyPrefs,
+  saveQuickEntryHotkey,
   setKeybinding,
   setSidebarFooterItem,
   setUiZoom,
+  setZenMode,
   toggleProjectCollapsed,
+  toggleZenMode,
 } from "./prefs";
 export { addSnippet, newSnippet, removeSnippet, saveSnippet, saveSnippets, updateSnippet } from "./snippets";
 export {
