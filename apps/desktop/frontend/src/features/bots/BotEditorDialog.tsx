@@ -1,0 +1,259 @@
+import { useEffect, useState } from "react";
+import {
+  BotMemoryRead,
+  BotMemoryWrite,
+  CreateBot,
+  DefaultAdapterID,
+  ListAgentCLIs,
+  UpdateBot,
+} from "../../../wailsjs/go/main/App";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import { focusSession } from "@/lib/sessions";
+import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
+import { BOT_TEMPLATES } from "./botTemplates";
+
+export type BotEditorTarget =
+  | { mode: "new" }
+  | {
+      mode: "edit";
+      bot: {
+        id: string;
+        name: string;
+        purpose?: string;
+        soul?: string;
+        adapterId?: string;
+        sessionId: string;
+        color?: string;
+      };
+    };
+
+const FIELD =
+  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-[12.5px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring";
+
+export function BotEditorDialog({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: BotEditorTarget | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const open = target !== null;
+  const editing = target?.mode === "edit" ? target.bot : null;
+
+  const [name, setName] = useState("");
+  const [purpose, setPurpose] = useState("");
+  const [soul, setSoul] = useState("");
+  const [adapterId, setAdapterId] = useState("");
+  const [adapters, setAdapters] = useState<AgentCLIOption[]>([]);
+  const [memory, setMemory] = useState("");
+  const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
+  const [templateId, setTemplateId] = useState("blank");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setName(editing?.name ?? "");
+    setPurpose(editing?.purpose ?? "");
+    setSoul(editing?.soul ?? "");
+    setAdapterId(editing?.adapterId ?? "");
+    setTemplateId("blank");
+    setMemory("");
+    setLoadedMemory(null);
+    setBusy(false);
+    setError(null);
+
+    let cancelled = false;
+    void ListAgentCLIs().then((list) => {
+      if (cancelled) return;
+      const installed = installedAdapters((list as AgentCLIOption[]) || []);
+      setAdapters(installed);
+      if (!editing) {
+        void DefaultAdapterID()
+          .then((id) => {
+            if (!cancelled) setAdapterId(id || installed[0]?.id || "");
+          })
+          .catch(() => {
+            if (!cancelled) setAdapterId(installed[0]?.id || "");
+          });
+      }
+    });
+    if (editing) {
+      void BotMemoryRead(editing.id).then((text) => {
+        if (cancelled) return;
+        setMemory(text ?? "");
+        setLoadedMemory(text ?? "");
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [open, editing]);
+
+  const applyTemplate = (id: string) => {
+    setTemplateId(id);
+    const t = BOT_TEMPLATES.find((x) => x.id === id);
+    if (!t || id === "blank") return;
+    setName(t.name);
+    setPurpose(t.purpose);
+    setSoul(t.soul);
+  };
+
+  const submit = async () => {
+    if (!name.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const input = {
+        name: name.trim(),
+        purpose: purpose.trim(),
+        soul: soul.trim(),
+        adapterId: adapterId.trim(),
+      };
+      if (editing) {
+        await UpdateBot(editing.id, input);
+        if (loadedMemory !== null && memory !== loadedMemory) {
+          const result = (await BotMemoryWrite(editing.id, memory)) as {
+            ok: boolean;
+            error?: string;
+          };
+          if (!result.ok) {
+            setError(result.error || "Could not save memory");
+            return;
+          }
+        }
+      } else {
+        const bot = await CreateBot(input);
+        if (bot?.sessionId) focusSession(bot.sessionId);
+      }
+      onSaved();
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent size="lg" className="max-h-[min(90vh,720px)] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{editing ? `Edit ${editing.name}` : "New bot"}</DialogTitle>
+          <DialogDescription>
+            A standing agent with a role. It can open jobs and hand work to workers.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="mt-3 space-y-3">
+          {!editing ? (
+            <label className="flex items-start gap-3">
+              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Start</span>
+              <select
+                className={cn(FIELD, "max-w-xs")}
+                value={templateId}
+                onChange={(e) => applyTemplate(e.target.value)}
+                aria-label="Start from"
+              >
+                {BOT_TEMPLATES.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <label className="flex items-start gap-3">
+            <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Name</span>
+            <input
+              className={FIELD}
+              value={name}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Reviewer"
+              aria-label="Name"
+            />
+          </label>
+
+          <label className="flex items-start gap-3">
+            <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Purpose</span>
+            <input
+              className={FIELD}
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+              placeholder="One line: what this bot is for"
+              aria-label="Purpose"
+            />
+          </label>
+
+          <label className="flex items-start gap-3">
+            <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Soul</span>
+            <textarea
+              className={cn(FIELD, "min-h-[140px] resize-y leading-relaxed")}
+              value={soul}
+              onChange={(e) => setSoul(e.target.value)}
+              placeholder="Who it is and how it works."
+              aria-label="Soul"
+              rows={8}
+            />
+          </label>
+
+          {adapters.length > 1 ? (
+            <label className="flex items-start gap-3">
+              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Agent</span>
+              <select
+                className={cn(FIELD, "max-w-xs")}
+                value={adapterId}
+                onChange={(e) => setAdapterId(e.target.value)}
+                aria-label="Agent"
+              >
+                {adapters.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name || a.id}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          {editing ? (
+            <label className="flex items-start gap-3">
+              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Memory</span>
+              <textarea
+                className={cn(FIELD, "min-h-[88px] resize-y leading-relaxed")}
+                value={memory}
+                onChange={(e) => setMemory(e.target.value)}
+                placeholder="Standing notes this bot keeps."
+                aria-label="Memory"
+                rows={4}
+              />
+            </label>
+          ) : null}
+
+          {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
+        </div>
+
+        <DialogFooter className="mt-4">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button onClick={() => void submit()} disabled={!name.trim() || busy}>
+            {editing ? "Save" : "Create"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -6,7 +6,12 @@ import {
   DefaultAdapterID,
   DeleteTeam,
   ListAgentCLIs,
+  ListTeamRoles,
   ListTeams,
+  PauseTeam,
+  RequestTeamGate,
+  ResumeTeam,
+  SetTeamApprovalMode,
   SetTeamMemberState,
 } from "../../../wailsjs/go/main/App";
 import { focusSession } from "@/lib/sessions";
@@ -19,14 +24,23 @@ import {
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { adapterLabel, installedAdapters, type AgentCLIOption } from "./adapterLabels";
+import { TeamGateBar } from "./TeamGateBar";
 
 type TeamMember = {
   teamId: string;
   sessionId: string;
   role: string;
+  roleId?: string;
   name?: string;
   adapterId?: string;
   state?: string;
+};
+
+type OpenGate = {
+  id: string;
+  checkpoint: string;
+  summary: string;
+  sessionId?: string;
 };
 
 type TeamRow = {
@@ -35,13 +49,18 @@ type TeamRow = {
   projectId?: string;
   leadSessionId?: string;
   status: string;
+  approvalMode?: string;
   members: TeamMember[];
+  openGate?: OpenGate | null;
 };
+
+type RoleOpt = { id: string; name: string; label: string; enabled: boolean };
 
 type PaneAnim = Record<string, string | undefined>;
 
 function memberStatusTone(state: string | undefined, anim: string): string {
   if (state === "dismissed") return "bg-muted-foreground/35";
+  if (state === "blocked") return "bg-amber-500/75";
   if (state === "done" || anim === "task_complete") return "bg-emerald-500/75";
   if (state === "waiting" || anim === "action_required") return "bg-amber-500/75";
   if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
@@ -52,6 +71,7 @@ function memberStatusTone(state: string | undefined, anim: string): string {
 
 function memberStatusLabel(state: string | undefined, anim: string): string {
   if (state === "dismissed") return "Dismissed";
+  if (state === "blocked") return "At gate";
   if (state === "done" || anim === "task_complete") return "Done";
   if (state === "waiting" || anim === "action_required") return "Needs you";
   if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
@@ -61,8 +81,17 @@ function memberStatusLabel(state: string | undefined, anim: string): string {
 }
 
 function teamPulse(team: TeamRow, animations: PaneAnim): { label: string; tone: string } {
-  if (team.status === "done" || team.status === "archived") {
-    return { label: team.status === "archived" ? "Archived" : "Done", tone: "bg-muted-foreground/40" };
+  if (team.status === "paused") {
+    return { label: "Paused", tone: "bg-muted-foreground/50" };
+  }
+  if (team.status === "awaiting-approval" || team.openGate) {
+    return { label: "Gate", tone: "bg-amber-500/75" };
+  }
+  if (team.status === "done" || team.status === "archived" || team.status === "cancelled") {
+    return {
+      label: team.status === "archived" ? "Archived" : team.status === "cancelled" ? "Cancelled" : "Done",
+      tone: "bg-muted-foreground/40",
+    };
   }
   let needs = false;
   let working = false;
@@ -73,7 +102,7 @@ function teamPulse(team: TeamRow, animations: PaneAnim): { label: string; tone: 
     live += 1;
     const anim = animations[m.sessionId] || "none";
     const label = memberStatusLabel(m.state, anim);
-    if (label === "Needs you") needs = true;
+    if (label === "Needs you" || label === "At gate") needs = true;
     else if (label === "Working") working = true;
     else if (label === "Done") done += 1;
   }
@@ -81,6 +110,16 @@ function teamPulse(team: TeamRow, animations: PaneAnim): { label: string; tone: 
   if (working) return { label: "Working", tone: "bg-sky-500/75" };
   if (live > 0 && done === live) return { label: "Done", tone: "bg-emerald-500/75" };
   return { label: "Ready", tone: "bg-muted-foreground/45" };
+}
+
+function roleDisplay(member: TeamMember, roles: RoleOpt[]): string {
+  if (member.role === "lead") return "Lead";
+  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
+  if (hit?.label) return hit.label;
+  if (member.role && member.role !== "member") {
+    return member.role.charAt(0).toUpperCase() + member.role.slice(1);
+  }
+  return "Member";
 }
 
 function pickAdapter(adapters: AgentCLIOption[], preferred: string, promptLabel: string): string {
@@ -92,10 +131,24 @@ function pickAdapter(adapters: AgentCLIOption[], preferred: string, promptLabel:
   return adapters[Math.min(idx, adapters.length - 1)]?.id || chosen;
 }
 
-/** Multi-agent teams rail: lead, members, and quiet status. */
+function pickMemberRole(roles: RoleOpt[]): { role: string; roleId: string; name: string } | null {
+  const hire = roles.filter((r) => r.name !== "lead" && r.enabled);
+  if (hire.length === 0) return { role: "member", roleId: "", name: "" };
+  if (hire.length === 1) {
+    return { role: hire[0].name, roleId: hire[0].id, name: hire[0].label };
+  }
+  const choices = hire.map((r, i) => `${i + 1}) ${r.label}`).join("\n");
+  const pick = window.prompt(`Member role:\n${choices}\n\nEnter number`, "1");
+  const idx = Math.max(1, Number(pick) || 1) - 1;
+  const role = hire[Math.min(idx, hire.length - 1)];
+  return { role: role.name, roleId: role.id, name: role.label };
+}
+
+/** Multi-agent teams rail: roles, gates, pause, quiet status. */
 export function TeamsSection() {
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [clis, setClis] = useState<AgentCLIOption[]>([]);
+  const [roles, setRoles] = useState<RoleOpt[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const animations = useUI((s) => s.paneAnimations);
   const adapters = useMemo(() => installedAdapters(clis), [clis]);
@@ -103,6 +156,7 @@ export function TeamsSection() {
   const refresh = useCallback(() => {
     void ListTeams().then((list) => setTeams(((list as TeamRow[]) || []).slice()));
     void ListAgentCLIs().then((list) => setClis(((list as AgentCLIOption[]) || []).slice()));
+    void ListTeamRoles().then((list) => setRoles(((list as RoleOpt[]) || []).slice()));
   }, []);
 
   useEffect(() => {
@@ -121,19 +175,27 @@ export function TeamsSection() {
       preferred = "";
     }
     const leadAdapter = pickAdapter(adapters, preferred, "Lead agent:");
-    const members: { role: string; name: string; adapterId: string }[] = [];
-    if (adapters.length > 1) {
-      const add = window.prompt("Add a member on another agent? (y/n)", "y");
-      if ((add || "y").trim().toLowerCase().startsWith("y")) {
-        const others = adapters.filter((a) => a.id !== leadAdapter);
-        const pool = others.length > 0 ? others : adapters;
-        const memberAdapter = pickAdapter(pool, pool[0]?.id || "", "Member agent:");
-        members.push({ role: "member", name: "", adapterId: memberAdapter });
-      }
+    const gated = window.prompt("Hold at approval gates? (y/n)", "n");
+    const approvalMode =
+      (gated || "n").trim().toLowerCase().startsWith("y") ? "gated" : "autonomous";
+    const members: { role: string; roleId?: string; name: string; adapterId: string }[] = [];
+    const add = window.prompt("Add a member? (y/n)", adapters.length > 1 ? "y" : "n");
+    if ((add || "n").trim().toLowerCase().startsWith("y")) {
+      const seat = pickMemberRole(roles);
+      const others = adapters.filter((a) => a.id !== leadAdapter);
+      const pool = others.length > 0 ? others : adapters;
+      const memberAdapter = pickAdapter(pool, pool[0]?.id || "", "Member agent:");
+      members.push({
+        role: seat?.role || "member",
+        roleId: seat?.roleId || "",
+        name: seat?.name || "",
+        adapterId: memberAdapter,
+      });
     }
     const team = await CreateTeam({
       title: title.trim(),
       projectId: "",
+      approvalMode,
       lead: { role: "lead", name: "", adapterId: leadAdapter || "" },
       members,
     });
@@ -184,6 +246,7 @@ export function TeamsSection() {
             const lead = team.members.find((m) => m.role === "lead");
             const others = team.members.filter((m) => m.role !== "lead");
             const pulse = teamPulse(team, animations);
+            const gated = team.approvalMode === "gated";
             return (
               <div key={team.id} className="rounded-lg">
                 <div className="group flex items-center gap-1 rounded-lg px-1 hover:bg-sidebar-accent/35">
@@ -215,56 +278,132 @@ export function TeamsSection() {
                   </button>
                 </div>
                 {expanded ? (
-                  <div className="mb-1 ml-2 space-y-0.5 border-l border-sidebar-border/60 pl-2">
-                    {[lead, ...others].filter(Boolean).map((m) => {
-                      const member = m as TeamMember;
-                      const anim = animations[member.sessionId] || "none";
-                      const isLead = member.role === "lead";
-                      const label =
-                        member.name ||
-                        (isLead ? "Lead" : "Member");
-                      const status = memberStatusLabel(member.state, anim);
-                      return (
-                        <div
-                          key={member.sessionId}
-                          className="group/member flex items-center gap-2 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
+                  <div className="mb-1 ml-2 space-y-1 border-l border-sidebar-border/60 pl-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                      <button
+                        type="button"
+                        className="hover:text-foreground"
+                        onClick={() =>
+                          void SetTeamApprovalMode(
+                            team.id,
+                            gated ? "autonomous" : "gated"
+                          ).then(refresh)
+                        }
+                      >
+                        {gated ? "Gated" : "Autonomous"}
+                      </button>
+                      {team.status === "paused" ? (
+                        <button
+                          type="button"
+                          className="hover:text-foreground"
+                          onClick={() => void ResumeTeam(team.id).then(refresh)}
                         >
-                          <span
-                            className={cn(
-                              "size-1.5 shrink-0 rounded-[2px]",
-                              memberStatusTone(member.state, anim)
-                            )}
-                            title={status}
-                          />
-                          <button
-                            type="button"
-                            className="min-w-0 flex-1 truncate text-left"
-                            onClick={() => focusSession(member.sessionId)}
+                          Resume
+                        </button>
+                      ) : team.status === "active" || team.status === "awaiting-approval" ? (
+                        <button
+                          type="button"
+                          className="hover:text-foreground"
+                          onClick={() => void PauseTeam(team.id).then(refresh)}
+                        >
+                          Pause
+                        </button>
+                      ) : null}
+                      {gated && !team.openGate ? (
+                        <button
+                          type="button"
+                          className="hover:text-foreground"
+                          onClick={() => {
+                            const summary =
+                              window.prompt("What needs approval?", "Ready to proceed?") || "";
+                            if (!summary.trim()) return;
+                            const asker =
+                              others.find((m) => m.state !== "dismissed")?.sessionId ||
+                              lead?.sessionId ||
+                              "";
+                            void RequestTeamGate(team.id, asker, "checkpoint", summary.trim()).then(
+                              refresh
+                            );
+                          }}
+                        >
+                          Hold gate
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {team.openGate ? (
+                      <TeamGateBar
+                        gate={team.openGate}
+                        memberLabel={
+                          team.members.find((m) => m.sessionId === team.openGate?.sessionId)
+                            ?.name || undefined
+                        }
+                        onResolved={refresh}
+                      />
+                    ) : null}
+
+                    {/* Quiet seat map: lead on top, members as a short vertical rail. */}
+                    <div className="relative space-y-0.5">
+                      {[lead, ...others].filter(Boolean).map((m, index) => {
+                        const member = m as TeamMember;
+                        const anim = animations[member.sessionId] || "none";
+                        const isLead = member.role === "lead";
+                        const label = member.name || roleDisplay(member, roles);
+                        const status = memberStatusLabel(member.state, anim);
+                        const seat = roleDisplay(member, roles);
+                        return (
+                          <div
+                            key={member.sessionId}
+                            className="group/member relative flex items-center gap-2 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
                           >
-                            <span className="truncate">{label}</span>
-                            <span className="ml-1.5 text-[11px] opacity-70">
-                              {adapterLabel(clis, member.adapterId || "")}
-                            </span>
-                          </button>
-                          <span className="shrink-0 text-[10px] uppercase tracking-wide opacity-60">
-                            {isLead ? "Lead" : status}
-                          </span>
-                          {!isLead && member.state !== "dismissed" ? (
+                            {index > 0 ? (
+                              <span
+                                className="absolute -left-[9px] top-1/2 h-px w-2 bg-sidebar-border/80"
+                                aria-hidden
+                              />
+                            ) : null}
+                            <span
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-[2px]",
+                                memberStatusTone(member.state, anim)
+                              )}
+                              title={status}
+                            />
                             <button
                               type="button"
-                              className="hidden text-[10px] group-hover/member:inline hover:text-foreground"
-                              onClick={() =>
-                                void SetTeamMemberState(team.id, member.sessionId, "dismissed").then(
-                                  refresh
-                                )
-                              }
+                              className="min-w-0 flex-1 truncate text-left"
+                              onClick={() => focusSession(member.sessionId)}
                             >
-                              Dismiss
+                              <span className="truncate">{label}</span>
+                              <span className="ml-1.5 text-[11px] opacity-70">
+                                {seat}
+                                {member.adapterId
+                                  ? ` · ${adapterLabel(clis, member.adapterId)}`
+                                  : ""}
+                              </span>
                             </button>
-                          ) : null}
-                        </div>
-                      );
-                    })}
+                            <span className="shrink-0 text-[10px] uppercase tracking-wide opacity-60">
+                              {status}
+                            </span>
+                            {!isLead && member.state !== "dismissed" ? (
+                              <button
+                                type="button"
+                                className="hidden text-[10px] group-hover/member:inline hover:text-foreground"
+                                onClick={() =>
+                                  void SetTeamMemberState(
+                                    team.id,
+                                    member.sessionId,
+                                    "dismissed"
+                                  ).then(refresh)
+                                }
+                              >
+                                Dismiss
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 ) : null}
               </div>

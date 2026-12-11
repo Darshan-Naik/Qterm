@@ -12,6 +12,7 @@ import { AgentPage } from "./pages/AgentPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
 import { MemoryPage } from "./pages/MemoryPage";
+import { TeamsPage } from "./pages/TeamsPage";
 
 export function SettingsMode() {
   const page = useUI((s) => s.settingsPage);
@@ -44,6 +45,7 @@ export function SettingsMode() {
             {page === "shortcuts" && <ShortcutsPage />}
             {page === "snippets" && <SnippetsPage />}
             {page === "agent" && <AgentPage />}
+            {page === "teams" && <TeamsPage />}
             {page === "memory" && <MemoryPage />}
             {page === "extensions" && <ExtensionsPage />}
             {page === "updates" && <UpdatesPage />}

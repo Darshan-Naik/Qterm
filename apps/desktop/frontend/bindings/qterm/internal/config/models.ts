@@ -110,6 +110,16 @@ export class AppConfig {
     "teamMembers"?: TeamMemberMeta[];
 
     /**
+     * TeamGates are human approval checkpoints for gated teams.
+     */
+    "teamGates"?: TeamGateMeta[];
+
+    /**
+     * TeamRoles is the global roles library (seeded with built-ins on load).
+     */
+    "teamRoles"?: TeamRoleMeta[];
+
+    /**
      * DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
      */
     "defaultAdapterId"?: string;
@@ -181,10 +191,12 @@ export class AppConfig {
         const $$createField26_0 = $$createType20;
         const $$createField27_0 = $$createType22;
         const $$createField28_0 = $$createType24;
-        const $$createField30_0 = $$createType26;
-        const $$createField31_0 = $$createType28;
-        const $$createField32_0 = $$createType22;
-        const $$createField33_0 = $$createType24;
+        const $$createField29_0 = $$createType26;
+        const $$createField30_0 = $$createType28;
+        const $$createField32_0 = $$createType30;
+        const $$createField33_0 = $$createType32;
+        const $$createField34_0 = $$createType22;
+        const $$createField35_0 = $$createType24;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("projects" in $$parsedSource) {
             $$parsedSource["projects"] = $$createField0_0($$parsedSource["projects"]);
@@ -225,17 +237,23 @@ export class AppConfig {
         if ("teamMembers" in $$parsedSource) {
             $$parsedSource["teamMembers"] = $$createField28_0($$parsedSource["teamMembers"]);
         }
+        if ("teamGates" in $$parsedSource) {
+            $$parsedSource["teamGates"] = $$createField29_0($$parsedSource["teamGates"]);
+        }
+        if ("teamRoles" in $$parsedSource) {
+            $$parsedSource["teamRoles"] = $$createField30_0($$parsedSource["teamRoles"]);
+        }
         if ("appExtensions" in $$parsedSource) {
-            $$parsedSource["appExtensions"] = $$createField30_0($$parsedSource["appExtensions"]);
+            $$parsedSource["appExtensions"] = $$createField32_0($$parsedSource["appExtensions"]);
         }
         if ("automations" in $$parsedSource) {
-            $$parsedSource["automations"] = $$createField31_0($$parsedSource["automations"]);
+            $$parsedSource["automations"] = $$createField33_0($$parsedSource["automations"]);
         }
         if ("tasks" in $$parsedSource) {
-            $$parsedSource["tasks"] = $$createField32_0($$parsedSource["tasks"]);
+            $$parsedSource["tasks"] = $$createField34_0($$parsedSource["tasks"]);
         }
         if ("taskMembers" in $$parsedSource) {
-            $$parsedSource["taskMembers"] = $$createField33_0($$parsedSource["taskMembers"]);
+            $$parsedSource["taskMembers"] = $$createField35_0($$parsedSource["taskMembers"]);
         }
         return new AppConfig($$parsedSource as Partial<AppConfig>);
     }
@@ -280,7 +298,7 @@ export class AppExtensionRecord {
      * Creates a new AppExtensionRecord instance from a string or object.
      */
     static createFrom($$source: any = {}): AppExtensionRecord {
-        const $$createField2_0 = $$createType29;
+        const $$createField2_0 = $$createType33;
         const $$createField4_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
@@ -392,8 +410,8 @@ export class AutomationMeta {
      * Creates a new AutomationMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): AutomationMeta {
-        const $$createField4_0 = $$createType30;
-        const $$createField15_0 = $$createType32;
+        const $$createField4_0 = $$createType34;
+        const $$createField15_0 = $$createType36;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("schedule" in $$parsedSource) {
             $$parsedSource["schedule"] = $$createField4_0($$parsedSource["schedule"]);
@@ -611,7 +629,7 @@ export class BotMeta {
     static createFrom($$source: any = {}): BotMeta {
         const $$createField9_0 = $$createType8;
         const $$createField10_0 = $$createType8;
-        const $$createField12_0 = $$createType34;
+        const $$createField12_0 = $$createType38;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("worktreeIds" in $$parsedSource) {
             $$parsedSource["worktreeIds"] = $$createField9_0($$parsedSource["worktreeIds"]);
@@ -894,12 +912,60 @@ export class SplitNode {
      * Creates a new SplitNode instance from a string or object.
      */
     static createFrom($$source: any = {}): SplitNode {
-        const $$createField5_0 = $$createType35;
+        const $$createField5_0 = $$createType39;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("children" in $$parsedSource) {
             $$parsedSource["children"] = $$createField5_0($$parsedSource["children"]);
         }
         return new SplitNode($$parsedSource as Partial<SplitNode>);
+    }
+}
+
+/**
+ * TeamGateMeta is a human checkpoint while a gated team is waiting.
+ */
+export class TeamGateMeta {
+    "id": string;
+    "teamId": string;
+    "sessionId"?: string;
+    "checkpoint": string;
+    "summary": string;
+    "at": number;
+
+    /**
+     * approved | rejected
+     */
+    "decision"?: string;
+    "note"?: string;
+    "decidedAt"?: number;
+
+    /** Creates a new TeamGateMeta instance. */
+    constructor($$source: Partial<TeamGateMeta> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("teamId" in $$source)) {
+            this["teamId"] = "";
+        }
+        if (!("checkpoint" in $$source)) {
+            this["checkpoint"] = "";
+        }
+        if (!("summary" in $$source)) {
+            this["summary"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TeamGateMeta instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TeamGateMeta {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TeamGateMeta($$parsedSource as Partial<TeamGateMeta>);
     }
 }
 
@@ -911,14 +977,15 @@ export class TeamMemberMeta {
     "sessionId": string;
 
     /**
-     * lead | member
+     * lead | planner | builder | …
      */
     "role": string;
+    "roleId"?: string;
     "name"?: string;
     "adapterId"?: string;
 
     /**
-     * active | waiting | done | dismissed
+     * active | waiting | done | dismissed | blocked
      */
     "state"?: string;
 
@@ -954,14 +1021,23 @@ export class TeamMemberMeta {
 export class TeamMeta {
     "id": string;
     "title": string;
+    "brief"?: string;
     "projectId"?: string;
     "leadSessionId"?: string;
 
     /**
-     * planning | active | done | archived
+     * active | paused | awaiting-approval | done | archived | cancelled
      */
     "status"?: string;
+
+    /**
+     * autonomous | gated
+     */
+    "approvalMode"?: string;
+    "roleIds"?: string[];
     "createdAt"?: string;
+    "endedAt"?: number;
+    "summary"?: string;
 
     /** Creates a new TeamMeta instance. */
     constructor($$source: Partial<TeamMeta> = {}) {
@@ -979,8 +1055,61 @@ export class TeamMeta {
      * Creates a new TeamMeta instance from a string or object.
      */
     static createFrom($$source: any = {}): TeamMeta {
+        const $$createField7_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("roleIds" in $$parsedSource) {
+            $$parsedSource["roleIds"] = $$createField7_0($$parsedSource["roleIds"]);
+        }
         return new TeamMeta($$parsedSource as Partial<TeamMeta>);
+    }
+}
+
+/**
+ * TeamRoleMeta is one entry in the global team roles library.
+ */
+export class TeamRoleMeta {
+    "id": string;
+    "name": string;
+    "label": string;
+    "description": string;
+    "systemPrompt": string;
+    "writes": boolean;
+    "builtIn"?: boolean;
+    "enabled": boolean;
+
+    /** Creates a new TeamRoleMeta instance. */
+    constructor($$source: Partial<TeamRoleMeta> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("description" in $$source)) {
+            this["description"] = "";
+        }
+        if (!("systemPrompt" in $$source)) {
+            this["systemPrompt"] = "";
+        }
+        if (!("writes" in $$source)) {
+            this["writes"] = false;
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TeamRoleMeta instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TeamRoleMeta {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TeamRoleMeta($$parsedSource as Partial<TeamRoleMeta>);
     }
 }
 
@@ -1068,14 +1197,18 @@ const $$createType21 = TeamMeta.createFrom;
 const $$createType22 = $Create.Array($$createType21);
 const $$createType23 = TeamMemberMeta.createFrom;
 const $$createType24 = $Create.Array($$createType23);
-const $$createType25 = AppExtensionRecord.createFrom;
+const $$createType25 = TeamGateMeta.createFrom;
 const $$createType26 = $Create.Array($$createType25);
-const $$createType27 = AutomationMeta.createFrom;
+const $$createType27 = TeamRoleMeta.createFrom;
 const $$createType28 = $Create.Array($$createType27);
-const $$createType29 = AppExtensionSource.createFrom;
-const $$createType30 = AutomationSchedule.createFrom;
-const $$createType31 = AutomationRunMeta.createFrom;
+const $$createType29 = AppExtensionRecord.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = AutomationMeta.createFrom;
 const $$createType32 = $Create.Array($$createType31);
-const $$createType33 = BotExpression.createFrom;
-const $$createType34 = $Create.Nullable($$createType33);
-const $$createType35 = $Create.Array($$createType5);
+const $$createType33 = AppExtensionSource.createFrom;
+const $$createType34 = AutomationSchedule.createFrom;
+const $$createType35 = AutomationRunMeta.createFrom;
+const $$createType36 = $Create.Array($$createType35);
+const $$createType37 = BotExpression.createFrom;
+const $$createType38 = $Create.Nullable($$createType37);
+const $$createType39 = $Create.Array($$createType5);

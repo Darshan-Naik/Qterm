@@ -103,6 +103,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
         <div className="shrink-0 px-2.5 pb-2.5">
           <ManagedBar
             manager={manager}
+            sessionId={sessionId}
             note={manager.readOnly ? undefined : "Type only if the agent is waiting on a prompt."}
           />
         </div>

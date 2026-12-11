@@ -16,8 +16,10 @@ export {
     SessionMeta,
     Snippet,
     SplitNode,
+    TeamGateMeta,
     TeamMemberMeta,
     TeamMeta,
+    TeamRoleMeta,
     UIPrefs
 } from "./models.js";
 
