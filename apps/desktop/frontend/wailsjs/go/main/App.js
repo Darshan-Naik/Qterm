@@ -550,6 +550,18 @@ export function CallAppExtension(arg1, arg2, arg3) {
   return window['go']['main']['App']['CallAppExtension'](arg1, arg2, arg3);
 }
 
+export function KeepAwakeActive() {
+  return window['go']['main']['App']['KeepAwakeActive']();
+}
+
+export function RunAppExtensionCommand(arg1, arg2, arg3) {
+  return window['go']['main']['App']['RunAppExtensionCommand'](arg1, arg2, arg3);
+}
+
+export function SetKeepAwake(arg1) {
+  return window['go']['main']['App']['SetKeepAwake'](arg1);
+}
+
 export function InstallAppExtension() {
   return window['go']['main']['App']['InstallAppExtension']();
 }

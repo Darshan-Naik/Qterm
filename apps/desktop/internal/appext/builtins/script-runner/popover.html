@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script src="/__sdk.js"></script>
+<style>
+  body { font-size: 12px; padding: 10px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
+  .muted { color: var(--muted-foreground); font-size: 11px; margin-bottom: 8px; }
+  .list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow: auto; }
+  button.row {
+    display: block; width: 100%; text-align: left; border: 0; border-radius: 6px;
+    background: transparent; color: inherit; padding: 6px 8px; cursor: pointer;
+  }
+  button.row:hover { background: var(--accent, rgba(127,127,127,0.15)); }
+  .name { font-weight: 500; }
+  .cmd { color: var(--muted-foreground); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; margin-top: 2px; }
+  .err { color: var(--destructive, #c44); margin-top: 8px; }
+</style>
+<div class="muted">Runs in the focused terminal. Edit the list under Settings → Extensions.</div>
+<div id="list" class="list">Loading…</div>
+<div id="err" class="err" hidden></div>
+<script>
+  const listEl = document.getElementById('list');
+  const errEl = document.getElementById('err');
+
+  const showErr = (msg) => {
+    errEl.hidden = !msg;
+    errEl.textContent = msg || '';
+  };
+
+  const draw = async () => {
+    showErr('');
+    try {
+      const res = await qterm.worker.request('list');
+      const scripts = Array.isArray(res?.scripts) ? res.scripts : [];
+      listEl.replaceChildren();
+      if (!scripts.length) {
+        const empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.textContent = 'No scripts yet.';
+        listEl.append(empty);
+      } else {
+        for (const script of scripts) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'row';
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = script.name;
+          const cmd = document.createElement('div');
+          cmd.className = 'cmd';
+          cmd.textContent = script.command;
+          btn.append(name, cmd);
+          btn.addEventListener('click', async () => {
+            showErr('');
+            try {
+              await qterm.worker.request('run', { command: script.command });
+            } catch (err) {
+              showErr(err && err.message ? err.message : String(err));
+            }
+          });
+          listEl.append(btn);
+        }
+      }
+    } catch (err) {
+      listEl.textContent = '';
+      showErr(err && err.message ? err.message : String(err));
+    }
+    qterm.resize();
+  };
+
+  qterm.ready.then(draw);
+</script>

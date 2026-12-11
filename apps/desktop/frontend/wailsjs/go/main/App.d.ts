@@ -284,6 +284,12 @@ export function AppExtensionsAssetBase():Promise<{url:string; token:string}>;
 
 export function CallAppExtension(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
 
+export function KeepAwakeActive():Promise<boolean>;
+
+export function RunAppExtensionCommand(arg1:string,arg2:string,arg3:string):Promise<Record<string, any>>;
+
+export function SetKeepAwake(arg1:boolean):Promise<void>;
+
 export function InstallAppExtension():Promise<Record<string, any>>;
 
 export function InstallMcpExtension():Promise<{ok:boolean; draft?:Record<string, any>|null; error?:string}>;

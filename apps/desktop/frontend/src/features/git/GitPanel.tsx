@@ -3,7 +3,7 @@ import { FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { openChangesReview, openDiffViewer } from "@/features/files";
 import { invalidateGit, useGitBranches, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
-import { useUI, type GitPanelView } from "@/store/ui";
+import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
   GitCheckout,
   GitCommit,
@@ -74,6 +74,16 @@ export function GitPanel({
   const [message, setMessage] = useState("");
   const [prOpen, setPrOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
+  const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
+
+  useEffect(() => {
+    if (!open || !wantPullRequests) return;
+    setPrOpen(true);
+    const panel = uiStore.get().gitPanel;
+    if (panel?.openPullRequests) {
+      uiStore.set({ gitPanel: { ...panel, openPullRequests: false } });
+    }
+  }, [open, wantPullRequests]);
 
   const snapQuery = useGitSnapshot(path, open);
   const branchQuery = useGitBranches(path, open && view === "branches");

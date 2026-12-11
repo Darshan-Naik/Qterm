@@ -319,4 +319,6 @@ type HostCallbacks interface {
 	ProjectPath(projectID string) (string, error)
 	LinkedPullRequests(projectID string) ([]LinkedPullRequest, error)
 	OpenPullRequest(projectID string, number int) error
+	FocusedSessionID() string
+	WriteSession(sessionID, text string) error
 }

@@ -91,6 +91,7 @@ export async function openGitToolkitAt(
     projectId: target.projectId,
     paneId: target.paneId,
     view: target.view,
+    openPullRequests: target.openPullRequests,
   };
   uiStore.set({
     gitPanel: next,

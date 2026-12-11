@@ -542,6 +542,45 @@ func (h *Host) methods() map[string]hostMethod {
 			}
 			return map[string]any{"ok": true}, nil
 		}},
+		// One-level SDK proxy: qterm.system.keepAwake({ active? }) — omit active to read.
+		"system.keepAwake": {needs: "system:control", run: func(_ string, params hostParams) (any, error) {
+			if _, ok := params["active"]; ok {
+				if err := keepAwakeSet(params["active"] == true); err != nil {
+					return nil, err
+				}
+			} else if _, ok := params["on"]; ok {
+				if err := keepAwakeSet(params["on"] == true); err != nil {
+					return nil, err
+				}
+			}
+			return map[string]any{"active": keepAwakeActive()}, nil
+		}},
+		"terminals.focused": {needs: "terminals:read", run: func(_ string, _ hostParams) (any, error) {
+			if h.cb == nil {
+				return map[string]any{"sessionId": ""}, nil
+			}
+			return map[string]any{"sessionId": h.cb.FocusedSessionID()}, nil
+		}},
+		"terminals.write": {needs: "terminals:control", run: func(_ string, params hostParams) (any, error) {
+			text, err := params.str("text", 100_000)
+			if err != nil {
+				return nil, err
+			}
+			sessionID := params.optStr("sessionId", 64)
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			if sessionID == "" {
+				sessionID = h.cb.FocusedSessionID()
+			}
+			if sessionID == "" {
+				return nil, hostFail("No terminal is focused.")
+			}
+			if err := h.cb.WriteSession(sessionID, text); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true, "sessionId": sessionID}, nil
+		}},
 	}
 }
 

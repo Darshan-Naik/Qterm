@@ -13,7 +13,13 @@ import {
 import { createTerminal, createDefaultTerminal, currentScope, DEFAULT_SCOPE } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, requestDeleteSession } from "@/lib/panes";
-import { GitWorktreePicker, openGitToolkit, runScopedGit } from "@/features/git";
+import {
+  GitWorktreePicker,
+  openGitToolkit,
+  openGitToolkitAt,
+  resolveGitTarget,
+  runScopedGit,
+} from "@/features/git";
 import { asStatus } from "@/features/git/types";
 import { toast } from "sonner";
 import {
@@ -137,6 +143,69 @@ export function CommandPalette() {
         label: "Git: Worktrees",
         run: async () => {
           await openGitToolkit("worktrees");
+        },
+      },
+      {
+        id: "git-pull-requests",
+        label: "Git: Pull requests",
+        run: async () => {
+          const target = resolveGitTarget("main");
+          if (!target) {
+            toast.error("No git project");
+            return;
+          }
+          await openGitToolkitAt({ ...target, openPullRequests: true });
+        },
+      },
+      {
+        id: "files-panel",
+        label: "Files",
+        run: async () => {
+          const { openFilesPanel } = await import("@/features/files");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          if (!projectId) {
+            toast.error("Open a project first");
+            return;
+          }
+          openFilesPanel(projectId);
+        },
+      },
+      {
+        id: "review-changes",
+        label: "Review changes",
+        run: async () => {
+          const { openChangesReview } = await import("@/features/files");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          if (!projectId) {
+            toast.error("Open a project first");
+            return;
+          }
+          openChangesReview(projectId);
+        },
+      },
+      {
+        id: "keep-awake",
+        label: "Toggle keep awake",
+        run: async () => {
+          const { KeepAwakeActive, SetKeepAwake } = await import("../../../wailsjs/go/main/App");
+          const on = !(await KeepAwakeActive());
+          await SetKeepAwake(on);
+          toast.message(on ? "Keeping this machine awake" : "Sleep allowed again");
+        },
+      },
+      {
+        id: "script-runner",
+        label: "Script runner",
+        run: async () => {
+          const { RunAppExtensionCommand } = await import("../../../wailsjs/go/main/App");
+          await RunAppExtensionCommand("script-runner", "open", "");
+          window.dispatchEvent(
+            new CustomEvent("qterm:open-extension-chip", { detail: "script-runner:scripts" })
+          );
         },
       },
       {

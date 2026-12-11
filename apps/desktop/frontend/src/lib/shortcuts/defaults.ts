@@ -17,7 +17,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "agentSessions",
     label: "Agent sessions",
-    description: "Resume a Claude / Codex / Gemini / Grok / Cursor session from disk",
+    description: "Resume an agent session from disk",
     group: "General",
     whenSettings: "block",
   },
@@ -197,6 +197,48 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Terminal",
     whenSettings: "block",
   },
+  {
+    id: "filesPanel",
+    label: "Files",
+    description: "Open the files panel for the active project",
+    group: "Project",
+    whenSettings: "block",
+  },
+  {
+    id: "changesReview",
+    label: "Review changes",
+    description: "Open the changes review overlay",
+    group: "Project",
+    whenSettings: "block",
+  },
+  {
+    id: "pullRequests",
+    label: "Pull requests",
+    description: "Open the pull request panel for the active project",
+    group: "Project",
+    whenSettings: "block",
+  },
+  {
+    id: "toggleChat",
+    label: "Toggle chat view",
+    description: "Switch the focused session between terminal and chat",
+    group: "Agents",
+    whenSettings: "block",
+  },
+  {
+    id: "keepAwake",
+    label: "Keep awake",
+    description: "Stop the machine from sleeping while Qterm is open",
+    group: "General",
+    whenSettings: "allow",
+  },
+  {
+    id: "scriptRunner",
+    label: "Script runner",
+    description: "Run a saved shell snippet in the focused terminal",
+    group: "Terminal",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -253,6 +295,12 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   prevCommand: [modShift("ArrowUp", { codes: ["ArrowUp"] })],
   nextCommand: [modShift("ArrowDown", { codes: ["ArrowDown"] })],
   jumpUnread: [modShift("u")],
+  filesPanel: [modShift("f")],
+  changesReview: [modShift("y")],
+  pullRequests: [modShift("p")],
+  toggleChat: [modShift("h")],
+  keepAwake: [modShift("k")],
+  scriptRunner: [modShift(";")],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

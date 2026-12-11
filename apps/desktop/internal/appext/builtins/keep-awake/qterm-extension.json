@@ -1,0 +1,26 @@
+{
+  "manifestVersion": 1,
+  "id": "keep-awake",
+  "name": "Keep awake",
+  "version": "1.0.0",
+  "description": "Stop the machine from sleeping while Qterm is open.",
+  "author": "Qterm",
+  "main": "main.mjs",
+  "capabilities": ["system:control"],
+  "contributes": {
+    "commands": [
+      { "id": "toggle", "title": "Toggle keep awake", "icon": "coffee" }
+    ],
+    "titleBar": [
+      {
+        "id": "caffeine",
+        "title": "Keep awake",
+        "icon": "coffee",
+        "entry": "popover.html",
+        "width": 260,
+        "height": 120,
+        "order": 40
+      }
+    ]
+  }
+}

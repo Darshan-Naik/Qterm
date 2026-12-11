@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { createDefaultTerminal } from "@/lib/sessions";
+import { createDefaultTerminal, currentScope, isUnbound } from "@/lib/sessions";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
@@ -124,6 +124,85 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/lib/jumpUnread").then((m) => {
       if (!m.jumpToUnread()) toast.message("No unread agent terminals");
     });
+  },
+  filesPanel: () => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
+      const { openFilesPanel } = await import("@/features/files");
+      const target = resolveGitTarget();
+      const scope = currentScope();
+      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
+      if (!projectId) {
+        toast.message("Add or select a project first");
+        return;
+      }
+      openFilesPanel(projectId);
+    });
+  },
+  changesReview: () => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
+      const { openChangesReview } = await import("@/features/files");
+      const target = resolveGitTarget();
+      const scope = currentScope();
+      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
+      if (!projectId) {
+        toast.message("Add or select a project first");
+        return;
+      }
+      openChangesReview(projectId);
+    });
+  },
+  pullRequests: () => {
+    void import("@/features/git").then(async ({ openGitToolkitAt, resolveGitTarget }) => {
+      const target = resolveGitTarget("main");
+      if (!target) {
+        toast.message("Add or select a project first");
+        return;
+      }
+      await openGitToolkitAt({ ...target, openPullRequests: true }, uiStore.get().focusedSessionId);
+    });
+  },
+  toggleChat: () => {
+    const id = uiStore.get().focusedSessionId;
+    if (!id) {
+      toast.message("Focus a session first");
+      return;
+    }
+    const session = uiStore.get().sessions.find((s) => s.id === id);
+    const next = session?.view === "chat" ? "cli" : "chat";
+    void import("../../wailsjs/go/main/App").then(({ SetSessionView }) =>
+      SetSessionView(id, next).then(
+        () => {
+          uiStore.set({
+            sessions: uiStore.get().sessions.map((s) =>
+              s.id === id ? { ...s, view: next === "chat" ? "chat" : "cli" } : s
+            ),
+          });
+        },
+        (e) => toast.error(String((e as { message?: string })?.message || e || "Could not switch view")),
+      ),
+    );
+  },
+  keepAwake: () => {
+    void import("../../wailsjs/go/main/App").then(async ({ KeepAwakeActive, SetKeepAwake }) => {
+      try {
+        const on = !(await KeepAwakeActive());
+        await SetKeepAwake(on);
+        toast.message(on ? "Keeping this machine awake" : "Sleep allowed again");
+      } catch (e) {
+        toast.error(String((e as { message?: string })?.message || e || "Keep awake failed"));
+      }
+    });
+  },
+  scriptRunner: () => {
+    void import("../../wailsjs/go/main/App").then(({ RunAppExtensionCommand }) =>
+      RunAppExtensionCommand("script-runner", "open", "").then(
+        () => {
+          // Title-bar chip opens from the extension; also nudge visibility via event.
+          window.dispatchEvent(new CustomEvent("qterm:open-extension-chip", { detail: "script-runner:scripts" }));
+        },
+        (e) => toast.error(String((e as { message?: string })?.message || e || "Script runner unavailable")),
+      ),
+    );
   },
 };
 

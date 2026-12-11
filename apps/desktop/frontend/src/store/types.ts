@@ -191,4 +191,6 @@ export type GitPanelTarget = {
   /** Title-bar pane id, or a list host (`project:`, `open-project:`, `session:`, `open-session:`). */
   paneId: string | null;
   view: GitPanelView;
+  /** When true, open the pull request panel once the toolkit mounts. */
+  openPullRequests?: boolean;
 };

@@ -13,4 +13,5 @@ export {
   runScopedGit,
   gitToolkitScope,
   isSessionWorktree,
+  resolveGitTarget,
 } from "./gitScope";

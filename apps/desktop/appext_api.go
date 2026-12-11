@@ -239,6 +239,17 @@ func (c *appextCallbacks) OpenPullRequest(projectID string, number int) error {
 	return fmt.Errorf("Could not open pull request #%d.", number)
 }
 
+func (c *appextCallbacks) FocusedSessionID() string {
+	return c.app.focusedSessionID
+}
+
+func (c *appextCallbacks) WriteSession(sessionID, text string) error {
+	if c.app == nil {
+		return fmt.Errorf("The app is not ready.")
+	}
+	return c.app.WriteSession(sessionID, text)
+}
+
 func (a *App) startAppExtensions() {
 	if a.store == nil {
 		return
@@ -394,6 +405,24 @@ func (a *App) AppExtensionLogs(id string) []appext.LogLine {
 		return nil
 	}
 	return a.appext.Logs(id)
+}
+
+// RunAppExtensionCommand asks an extension's background script to run a contributed command.
+func (a *App) RunAppExtensionCommand(extensionID, commandID, argsJSON string) map[string]any {
+	if a.appext == nil {
+		return map[string]any{"ok": false, "error": "Extensions are not ready."}
+	}
+	var args any
+	if strings.TrimSpace(argsJSON) != "" {
+		if err := json.Unmarshal([]byte(argsJSON), &args); err != nil {
+			return map[string]any{"ok": false, "error": "Invalid args."}
+		}
+	}
+	result, err := a.appext.RunCommand(extensionID, commandID, args)
+	if err != nil {
+		return map[string]any{"ok": false, "error": err.Error()}
+	}
+	return map[string]any{"ok": true, "result": result}
 }
 
 func (a *App) CallAppExtension(extensionID, method, paramsJSON string) map[string]any {

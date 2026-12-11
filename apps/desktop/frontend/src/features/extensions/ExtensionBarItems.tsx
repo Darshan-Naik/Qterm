@@ -72,6 +72,15 @@ export function ExtensionBarItems({
     }
   }, [closeSignal.seq, closeSignal.key, openKey]);
 
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const key = (e as CustomEvent<string>).detail;
+      if (typeof key === "string" && key.includes(":")) setOpenKey(key);
+    };
+    window.addEventListener("qterm:open-extension-chip", onOpen);
+    return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
+  }, []);
+
   const visible = chips.filter((c) => c.visible);
   if (visible.length === 0) return null;
 

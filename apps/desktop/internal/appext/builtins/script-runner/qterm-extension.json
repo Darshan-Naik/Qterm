@@ -1,0 +1,34 @@
+{
+  "manifestVersion": 1,
+  "id": "script-runner",
+  "name": "Script runner",
+  "version": "1.0.0",
+  "description": "Run short shell snippets in the focused terminal.",
+  "author": "Qterm",
+  "main": "main.mjs",
+  "capabilities": ["terminals:read", "terminals:control"],
+  "contributes": {
+    "commands": [
+      { "id": "open", "title": "Script runner", "icon": "terminal" }
+    ],
+    "settings": [
+      {
+        "key": "scripts",
+        "title": "Scripts (one per line: name | command)",
+        "type": "string",
+        "default": "List files | ls -la\nGit status | git status -sb"
+      }
+    ],
+    "titleBar": [
+      {
+        "id": "scripts",
+        "title": "Scripts",
+        "icon": "terminal",
+        "entry": "popover.html",
+        "width": 320,
+        "height": 220,
+        "order": 50
+      }
+    ]
+  }
+}

@@ -30,7 +30,13 @@ export type ShortcutId =
   | "toggleTheme"
   | "zoomIn"
   | "zoomOut"
-  | "zoomReset";
+  | "zoomReset"
+  | "filesPanel"
+  | "changesReview"
+  | "pullRequests"
+  | "toggleChat"
+  | "keepAwake"
+  | "scriptRunner";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 
