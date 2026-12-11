@@ -2,6 +2,8 @@ export type {
   AnimateState,
   AppMode,
   AppUpdateInfo,
+  EditorOverlayState,
+  FilesPanelState,
   GitPanelTarget,
   GitPanelView,
   HookIntent,
@@ -17,6 +19,15 @@ export type {
 } from "./types";
 
 export { THEME_MODES, isThemeMode } from "./types";
+
+export {
+  closeEditorOverlay,
+  closeFilesPanel,
+  openChangesReview,
+  openDiffViewer,
+  openFileViewer,
+  openFilesPanel,
+} from "@/features/files/open";
 
 export {
   DEFAULT_SCOPE,

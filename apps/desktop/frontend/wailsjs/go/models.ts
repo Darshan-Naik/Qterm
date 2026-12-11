@@ -665,6 +665,277 @@ export namespace git {
 	        this.cmd = source["cmd"];
 	    }
 	}
+	export class ReviewScope {
+	    kind: string;
+	    base?: string;
+	    hash?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ReviewScope(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.base = source["base"];
+	        this.hash = source["hash"];
+	    }
+	}
+	export class ReviewCommit {
+	    hash: string;
+	    subject: string;
+	    author: string;
+	    ts: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ReviewCommit(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.hash = source["hash"];
+	        this.subject = source["subject"];
+	        this.author = source["author"];
+	        this.ts = source["ts"];
+	    }
+	}
+	export class ReviewDiff {
+	    ok: boolean;
+	    patch?: string;
+	    fullContext?: boolean;
+	    base: string | null;
+	    head: string | null;
+	    commits?: ReviewCommit[];
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ReviewDiff(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.patch = source["patch"];
+	        this.fullContext = source["fullContext"];
+	        this.base = source["base"];
+	        this.head = source["head"];
+	        this.commits = this.convertValues(source["commits"], ReviewCommit);
+	        this.error = source["error"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	export class FileVersions {
+	    original: string | null;
+	    modified: string | null;
+	    language: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileVersions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.original = source["original"] ?? null;
+	        this.modified = source["modified"] ?? null;
+	        this.language = source["language"];
+	    }
+	}
+
+}
+
+export namespace fsx {
+	
+	export class DirEntry {
+	    name: string;
+	    path: string;
+	    kind: string;
+	    ignored?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new DirEntry(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.path = source["path"];
+	        this.kind = source["kind"];
+	        this.ignored = source["ignored"];
+	    }
+	}
+	export class FileRead {
+	    path: string;
+	    kind: string;
+	    size?: number;
+	    mtimeMs?: number;
+	    content?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new FileRead(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.kind = source["kind"];
+	        this.size = source["size"];
+	        this.mtimeMs = source["mtimeMs"];
+	        this.content = source["content"];
+	        this.error = source["error"];
+	    }
+	}
+	export class WriteResult {
+	    ok: boolean;
+	    size?: number;
+	    mtimeMs?: number;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new WriteResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.size = source["size"];
+	        this.mtimeMs = source["mtimeMs"];
+	        this.error = source["error"];
+	    }
+	}
+	export class MutateResult {
+	    ok: boolean;
+	    path?: string;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new MutateResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.path = source["path"];
+	        this.error = source["error"];
+	    }
+	}
+	export class SearchMatch {
+	    path: string;
+	    line: number;
+	    column: number;
+	    snippet: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SearchMatch(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.line = source["line"];
+	        this.column = source["column"];
+	        this.snippet = source["snippet"];
+	    }
+	}
+	export class SearchOptions {
+	    caseSensitive: boolean;
+	    wholeWord: boolean;
+	    include: string[];
+	    exclude: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SearchOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.caseSensitive = source["caseSensitive"];
+	        this.wholeWord = source["wholeWord"];
+	        this.include = source["include"];
+	        this.exclude = source["exclude"];
+	    }
+	}
+
+}
+
+export namespace symbols {
+	
+	export class Symbol {
+	    name: string;
+	    kind: string;
+	    path: string;
+	    line: number;
+	    col: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new Symbol(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.kind = source["kind"];
+	        this.path = source["path"];
+	        this.line = source["line"];
+	        this.col = source["col"];
+	    }
+	}
+
+}
+
+export namespace lsp {
+	
+	export class ServerStatus {
+	    projectId: string;
+	    languageId: string;
+	    state: string;
+	    detail?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ServerStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.projectId = source["projectId"];
+	        this.languageId = source["languageId"];
+	        this.state = source["state"];
+	        this.detail = source["detail"];
+	    }
+	}
+	export class Response {
+	    ok: boolean;
+	    result?: any;
+	    error?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Response(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = source["ok"];
+	        this.result = source["result"];
+	        this.error = source["error"];
+	    }
+	}
 
 }
 

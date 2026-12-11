@@ -165,6 +165,7 @@ export function GitChip({
         }}
       >
         <GitPanel
+          projectId={projectId}
           path={path}
           rootPath={rootPath || undefined}
           projectName={projectName}

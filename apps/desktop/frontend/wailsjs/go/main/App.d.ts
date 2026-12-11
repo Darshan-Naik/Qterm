@@ -4,7 +4,10 @@ import {appmode} from '../models';
 import {config} from '../models';
 import {main} from '../models';
 import {core} from '../models';
+import {fsx} from '../models';
 import {git} from '../models';
+import {lsp} from '../models';
+import {symbols} from '../models';
 import {update} from '../models';
 
 export function AboutInfo():Promise<appmode.AboutInfo>;
@@ -31,9 +34,43 @@ export function CreateSession(arg1:string,arg2:string,arg3:string):Promise<main.
 
 export function FetchAppReleaseNotes(arg1:string):Promise<string>;
 
+export function FsCopy(arg1:string,arg2:string,arg3:string,arg4:string):Promise<fsx.MutateResult>;
+
+export function FsCreateDir(arg1:string,arg2:string,arg3:string):Promise<fsx.MutateResult>;
+
+export function FsCreateFile(arg1:string,arg2:string,arg3:string):Promise<fsx.MutateResult>;
+
+export function FsDelete(arg1:string,arg2:string):Promise<fsx.MutateResult>;
+
+export function FsImportExternal(arg1:string,arg2:string,arg3:string):Promise<fsx.MutateResult>;
+
+export function FsListFiles(arg1:string):Promise<Array<string>>;
+
+export function FsReadAbsolute(arg1:string):Promise<fsx.FileRead>;
+
+export function FsReadDir(arg1:string,arg2:string):Promise<Array<fsx.DirEntry>>;
+
+export function FsReadFile(arg1:string,arg2:string):Promise<fsx.FileRead>;
+
+export function FsRename(arg1:string,arg2:string,arg3:string):Promise<fsx.MutateResult>;
+
+export function FsResolveExisting(arg1:string,arg2:Array<string>):Promise<Array<string>>;
+
+export function FsReveal(arg1:string,arg2:string):Promise<fsx.MutateResult>;
+
+export function FsSearchInFiles(arg1:string,arg2:string,arg3:fsx.SearchOptions):Promise<Array<fsx.SearchMatch>>;
+
+export function FsWriteAbsolute(arg1:string,arg2:string):Promise<fsx.WriteResult>;
+
+export function FsWriteFile(arg1:string,arg2:string,arg3:string):Promise<fsx.WriteResult>;
+
 export function GetAgentToolsCaps(arg1:string):Promise<core.ToolsCaps>;
 
 export function GetConfig():Promise<config.AppConfig>;
+
+export function GetGitFileVersions(arg1:string,arg2:string,arg3:boolean,arg4:string,arg5:string,arg6:string):Promise<git.FileVersions>;
+
+export function GetGitReviewDiff(arg1:string,arg2:git.ReviewScope):Promise<git.ReviewDiff>;
 
 export function GetGitSnapshot(arg1:string):Promise<git.Snapshot>;
 
@@ -105,9 +142,21 @@ export function ListIDEs():Promise<Array<main.IDEInfo>>;
 
 export function ListProjects():Promise<Array<config.ProjectMeta>>;
 
+export function ListProjectSymbols(arg1:string):Promise<Array<symbols.Symbol>>;
+
 export function ListSessions():Promise<Array<main.SessionDTO>>;
 
 export function ListUpdateRisk():Promise<main.UpdateRisk>;
+
+export function LspEnsure(arg1:string,arg2:string):Promise<lsp.ServerStatus>;
+
+export function LspLanguageForPath(arg1:string):Promise<string>;
+
+export function LspNotify(arg1:string,arg2:string,arg3:string,arg4:any):Promise<void>;
+
+export function LspRequest(arg1:string,arg2:string,arg3:string,arg4:any):Promise<lsp.Response>;
+
+export function LspShutdown(arg1:string):Promise<void>;
 
 export function OpenInFinder(arg1:string):Promise<void>;
 

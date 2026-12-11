@@ -73,6 +73,8 @@ export const uiStore = createStore<UIState>({
   globalHotkey: null,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
   gitPanel: null,
+  filesPanel: null,
+  editorOverlay: null,
   appUpdate: null,
 });
 
@@ -89,6 +91,8 @@ export function openSettings(page: SettingsPage = "appearance") {
     agentSessionsOpen: false,
     snippetsOpen: false,
     gitPanel: null,
+    filesPanel: null,
+    editorOverlay: null,
   });
 }
 

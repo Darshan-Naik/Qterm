@@ -50,12 +50,80 @@ export function FetchAppReleaseNotes(arg1) {
   return window['go']['main']['App']['FetchAppReleaseNotes'](arg1);
 }
 
+export function FsCopy(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['FsCopy'](arg1, arg2, arg3, arg4);
+}
+
+export function FsCreateDir(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsCreateDir'](arg1, arg2, arg3);
+}
+
+export function FsCreateFile(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsCreateFile'](arg1, arg2, arg3);
+}
+
+export function FsDelete(arg1, arg2) {
+  return window['go']['main']['App']['FsDelete'](arg1, arg2);
+}
+
+export function FsImportExternal(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsImportExternal'](arg1, arg2, arg3);
+}
+
+export function FsListFiles(arg1) {
+  return window['go']['main']['App']['FsListFiles'](arg1);
+}
+
+export function FsReadAbsolute(arg1) {
+  return window['go']['main']['App']['FsReadAbsolute'](arg1);
+}
+
+export function FsReadDir(arg1, arg2) {
+  return window['go']['main']['App']['FsReadDir'](arg1, arg2);
+}
+
+export function FsReadFile(arg1, arg2) {
+  return window['go']['main']['App']['FsReadFile'](arg1, arg2);
+}
+
+export function FsRename(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsRename'](arg1, arg2, arg3);
+}
+
+export function FsResolveExisting(arg1, arg2) {
+  return window['go']['main']['App']['FsResolveExisting'](arg1, arg2);
+}
+
+export function FsReveal(arg1, arg2) {
+  return window['go']['main']['App']['FsReveal'](arg1, arg2);
+}
+
+export function FsSearchInFiles(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsSearchInFiles'](arg1, arg2, arg3);
+}
+
+export function FsWriteAbsolute(arg1, arg2) {
+  return window['go']['main']['App']['FsWriteAbsolute'](arg1, arg2);
+}
+
+export function FsWriteFile(arg1, arg2, arg3) {
+  return window['go']['main']['App']['FsWriteFile'](arg1, arg2, arg3);
+}
+
 export function GetAgentToolsCaps(arg1) {
   return window['go']['main']['App']['GetAgentToolsCaps'](arg1);
 }
 
 export function GetConfig() {
   return window['go']['main']['App']['GetConfig']();
+}
+
+export function GetGitFileVersions(arg1, arg2, arg3, arg4, arg5, arg6) {
+  return window['go']['main']['App']['GetGitFileVersions'](arg1, arg2, arg3, arg4, arg5, arg6);
+}
+
+export function GetGitReviewDiff(arg1, arg2) {
+  return window['go']['main']['App']['GetGitReviewDiff'](arg1, arg2);
 }
 
 export function GetGitSnapshot(arg1) {
@@ -198,12 +266,36 @@ export function ListProjects() {
   return window['go']['main']['App']['ListProjects']();
 }
 
+export function ListProjectSymbols(arg1) {
+  return window['go']['main']['App']['ListProjectSymbols'](arg1);
+}
+
 export function ListSessions() {
   return window['go']['main']['App']['ListSessions']();
 }
 
 export function ListUpdateRisk() {
   return window['go']['main']['App']['ListUpdateRisk']();
+}
+
+export function LspEnsure(arg1, arg2) {
+  return window['go']['main']['App']['LspEnsure'](arg1, arg2);
+}
+
+export function LspLanguageForPath(arg1) {
+  return window['go']['main']['App']['LspLanguageForPath'](arg1);
+}
+
+export function LspNotify(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['LspNotify'](arg1, arg2, arg3, arg4);
+}
+
+export function LspRequest(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['LspRequest'](arg1, arg2, arg3, arg4);
+}
+
+export function LspShutdown(arg1) {
+  return window['go']['main']['App']['LspShutdown'](arg1);
 }
 
 export function OpenInFinder(arg1) {

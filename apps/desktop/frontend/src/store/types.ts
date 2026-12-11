@@ -134,9 +134,34 @@ export type UIState = {
   sidebarFooter: SidebarFooterId[];
   /** Which git chip should show the toolkit popover. */
   gitPanel: GitPanelTarget | null;
+  /** Project files panel (column between sidebar and splits). */
+  filesPanel: FilesPanelState | null;
+  /** File / diff / review overlay covering the split grid. */
+  editorOverlay: EditorOverlayState | null;
   /** Latest GitHub Release check. Null until the first check finishes. */
   appUpdate: AppUpdateInfo | null;
 };
+
+export type FilesPanelState = { projectId: string };
+
+export type EditorOverlayState =
+  | {
+      kind: "file";
+      projectId: string | null;
+      path: string;
+      revealLine?: number;
+      revealToken?: number;
+    }
+  | {
+      kind: "diff";
+      projectId: string;
+      path: string;
+      staged: boolean;
+      commit?: string;
+      oldPath?: string;
+      base?: string;
+    }
+  | { kind: "review"; projectId: string };
 
 export type GitPanelView = "main" | "branches" | "stashes" | "worktrees";
 

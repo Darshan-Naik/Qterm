@@ -8,9 +8,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts"
+    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts src/features/diff/*.test.ts"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-collapsible": "^1.1.20",
     "@radix-ui/react-context-menu": "^2.3.7",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -31,6 +32,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "lucide-react": "^1.26.0",
+    "monaco-editor": "^0.58.0",
     "qortex-query": "^2.2.0",
     "qortex-query-react": "^2.2.0",
     "qortex-store": "^2.2.0",
