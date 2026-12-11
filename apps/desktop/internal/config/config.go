@@ -114,6 +114,13 @@ type ProjectMeta struct {
 	Name    string    `json:"name"`
 	Path    string    `json:"path"`
 	AddedAt time.Time `json:"addedAt,omitempty"` // when the project was added
+	// WorktreeSetup runs in a new worktree after create (install, build, …).
+	WorktreeSetup string `json:"worktreeSetup,omitempty"`
+	// WorktreeCleanup runs before a worktree is removed.
+	WorktreeCleanup string `json:"worktreeCleanup,omitempty"`
+	// WorktreeShared is a newline-separated list of ignored paths to symlink
+	// from the main checkout into each new worktree (e.g. node_modules).
+	WorktreeShared string `json:"worktreeShared,omitempty"`
 }
 
 type LayoutStore map[string]SplitNode // keyed by project id or "home"

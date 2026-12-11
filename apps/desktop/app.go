@@ -22,6 +22,7 @@ import (
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
 	"qterm/internal/project"
+	"qterm/internal/pullrequest"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/ptyemit"
 	"qterm/internal/scrollback"
@@ -774,8 +775,20 @@ func (a *App) ListGitWorktrees(path string) []git.Worktree {
 	return git.ListWorktrees(path)
 }
 
+func (a *App) ListGitBranchSet(path string) git.BranchSet {
+	return git.ListBranchSet(path)
+}
+
+func (a *App) SuggestGitWorktree(path string) git.WorktreeSuggest {
+	return git.SuggestWorktree(path)
+}
+
 func (a *App) GitAddWorktree(path, branch string) git.WorktreeAddResult {
 	return git.AddWorktree(path, branch)
+}
+
+func (a *App) GitCreateWorktree(path string, opts git.WorktreeAddOptions) git.WorktreeAddResult {
+	return git.AddWorktreeOpts(path, opts)
 }
 
 func (a *App) GitRemoveWorktree(path, worktreePath string, force bool) git.Result {
@@ -784,6 +797,44 @@ func (a *App) GitRemoveWorktree(path, worktreePath string, force bool) git.Resul
 
 func (a *App) GitPruneWorktrees(path string) git.Result {
 	return git.PruneWorktrees(path)
+}
+
+func (a *App) UpdateProjectWorktreePrefs(id, setup, cleanup, shared string) error {
+	return a.projects.UpdateWorktreePrefs(id, project.WorktreePrefs{
+		Setup: setup, Cleanup: cleanup, Shared: shared,
+	})
+}
+
+func (a *App) LookupPullRequest(path string) pullrequest.Lookup {
+	return pullrequest.LookupBranch(path)
+}
+
+func (a *App) ListPullRequests(path, query, state string) pullrequest.List {
+	return pullrequest.ListPRs(path, query, state)
+}
+
+func (a *App) GetPullRequestDetail(path string, number int) pullrequest.DetailResult {
+	return pullrequest.GetDetail(path, number)
+}
+
+func (a *App) CommentPullRequest(path string, number int, body string) pullrequest.ActionResult {
+	return pullrequest.AddComment(path, number, body)
+}
+
+func (a *App) CreatePullRequest(path string, opts pullrequest.CreateOptions) pullrequest.ActionResult {
+	return pullrequest.Create(path, opts)
+}
+
+func (a *App) MarkPullRequestReady(path string, number int) pullrequest.ActionResult {
+	return pullrequest.MarkReady(path, number)
+}
+
+func (a *App) MergePullRequest(path string, number int, method string) pullrequest.ActionResult {
+	return pullrequest.Merge(path, number, method)
+}
+
+func (a *App) ReviewPullRequest(path string, number int, verdict, body string) pullrequest.ActionResult {
+	return pullrequest.SubmitReview(path, number, verdict, body)
 }
 
 // --- Sessions / PTY ---

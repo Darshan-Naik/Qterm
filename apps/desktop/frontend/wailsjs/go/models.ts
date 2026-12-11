@@ -118,6 +118,9 @@ export namespace config {
 	    path: string;
 	    // Go type: time
 	    addedAt?: any;
+	    worktreeSetup?: string;
+	    worktreeCleanup?: string;
+	    worktreeShared?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ProjectMeta(source);
@@ -129,6 +132,9 @@ export namespace config {
 	        this.name = source["name"];
 	        this.path = source["path"];
 	        this.addedAt = this.convertValues(source["addedAt"], null);
+	        this.worktreeSetup = source["worktreeSetup"];
+	        this.worktreeCleanup = source["worktreeCleanup"];
+	        this.worktreeShared = source["worktreeShared"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -503,6 +509,64 @@ export namespace git {
 	        this.date = source["date"];
 	    }
 	}
+	export class BranchSet {
+	    local: string[];
+	    remote: string[];
+	    current: string;
+
+	    static createFrom(source: any = {}) {
+	        return new BranchSet(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.local = source["local"] || [];
+	        this.remote = source["remote"] || [];
+	        this.current = source["current"] || "";
+	    }
+	}
+	export class WorktreeSuggest {
+	    path: string;
+	    branch: string;
+	    baseBranch: string;
+	    unavailableBranches: string[];
+
+	    static createFrom(source: any = {}) {
+	        return new WorktreeSuggest(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"] || "";
+	        this.branch = source["branch"] || "";
+	        this.baseBranch = source["baseBranch"] || "";
+	        this.unavailableBranches = source["unavailableBranches"] || [];
+	    }
+	}
+	export class WorktreeAddOptions {
+	    path: string;
+	    newBranch: string;
+	    commitish: string;
+	    detach: boolean;
+	    force: boolean;
+	    shared: string;
+	    setupScript: string;
+
+	    static createFrom(source: any = {}) {
+	        return new WorktreeAddOptions(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"] || "";
+	        this.newBranch = source["newBranch"] || "";
+	        this.commitish = source["commitish"] || "";
+	        this.detach = !!source["detach"];
+	        this.force = !!source["force"];
+	        this.shared = source["shared"] || "";
+	        this.setupScript = source["setupScript"] || "";
+	    }
+	}
 	export class File {
 	    path: string;
 	    code: string;
@@ -648,9 +712,13 @@ export namespace git {
 	export class WorktreeAddResult {
 	    ok: boolean;
 	    path: string;
+	    branch: string;
 	    stdout: string;
 	    stderr: string;
 	    cmd: string;
+	    copied?: string[];
+	    linked?: string[];
+	    setupCommand?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new WorktreeAddResult(source);
@@ -660,9 +728,156 @@ export namespace git {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.ok = source["ok"];
 	        this.path = source["path"];
+	        this.branch = source["branch"] || "";
 	        this.stdout = source["stdout"];
 	        this.stderr = source["stderr"];
 	        this.cmd = source["cmd"];
+	        this.copied = source["copied"];
+	        this.linked = source["linked"];
+	        this.setupCommand = source["setupCommand"];
+	    }
+	}
+
+}
+
+export namespace pullrequest {
+
+	export class Summary {
+	    number: number;
+	    title: string;
+	    url: string;
+	    state: string;
+	    checks: string;
+	    headRefName: string;
+	    baseRefName: string;
+
+	    static createFrom(source: any = {}) {
+	        return new Summary(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.number = source["number"] || 0;
+	        this.title = source["title"] || "";
+	        this.url = source["url"] || "";
+	        this.state = source["state"] || "";
+	        this.checks = source["checks"] || "none";
+	        this.headRefName = source["headRefName"] || "";
+	        this.baseRefName = source["baseRefName"] || "";
+	    }
+	}
+
+	export class Lookup {
+	    available: boolean;
+	    pr?: Summary;
+
+	    static createFrom(source: any = {}) {
+	        return new Lookup(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = !!source["available"];
+	        this.pr = source["pr"] ? Summary.createFrom(source["pr"]) : undefined;
+	    }
+	}
+
+	export class ListItem {
+	    number: number;
+	    title: string;
+	    url: string;
+	    state: string;
+	    checks: string;
+	    headRefName: string;
+	    baseRefName: string;
+	    author: string;
+	    updatedAt: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ListItem(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.number = source["number"] || 0;
+	        this.title = source["title"] || "";
+	        this.url = source["url"] || "";
+	        this.state = source["state"] || "";
+	        this.checks = source["checks"] || "none";
+	        this.headRefName = source["headRefName"] || "";
+	        this.baseRefName = source["baseRefName"] || "";
+	        this.author = source["author"] || "";
+	        this.updatedAt = source["updatedAt"] || "";
+	    }
+	}
+
+	export class List {
+	    available: boolean;
+	    prs: ListItem[];
+	    more: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new List(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.available = !!source["available"];
+	        this.prs = Array.isArray(source["prs"]) ? source["prs"].map((p: any) => ListItem.createFrom(p)) : [];
+	        this.more = !!source["more"];
+	    }
+	}
+
+	export class ActionResult {
+	    ok: boolean;
+	    error?: string;
+	    url?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new ActionResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = !!source["ok"];
+	        this.error = source["error"];
+	        this.url = source["url"];
+	    }
+	}
+
+	export class CreateOptions {
+	    title: string;
+	    body: string;
+	    base: string;
+	    draft: boolean;
+
+	    static createFrom(source: any = {}) {
+	        return new CreateOptions(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"] || "";
+	        this.body = source["body"] || "";
+	        this.base = source["base"] || "";
+	        this.draft = !!source["draft"];
+	    }
+	}
+
+	export class DetailResult {
+	    ok: boolean;
+	    pr?: any;
+	    error?: string;
+
+	    static createFrom(source: any = {}) {
+	        return new DetailResult(source);
+	    }
+
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.ok = !!source["ok"];
+	        this.pr = source["pr"];
+	        this.error = source["error"];
 	    }
 	}
 

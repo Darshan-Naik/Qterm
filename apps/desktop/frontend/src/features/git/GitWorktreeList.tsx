@@ -1,4 +1,4 @@
-import { ChevronLeft, FolderTree, Loader2, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderTree, Loader2, Plus, Trash2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
@@ -8,6 +8,7 @@ export function GitWorktreeList({
   busy,
   error,
   onBack,
+  onCreate,
   onRemove,
   onPrune,
 }: {
@@ -15,6 +16,7 @@ export function GitWorktreeList({
   busy: string | null;
   error?: string;
   onBack: () => void;
+  onCreate?: () => void;
   onRemove: (path: string) => void;
   onPrune: () => void;
 }) {
@@ -41,6 +43,17 @@ export function GitWorktreeList({
           <ChevronLeft className="size-3.5" />
         </button>
         <span className="min-w-0 flex-1 text-[13px] font-medium">Worktrees</span>
+        {onCreate ? (
+          <button
+            type="button"
+            disabled={!!busy}
+            className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+            onClick={onCreate}
+          >
+            <Plus className="size-3" />
+            New
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={!!busy}

@@ -341,3 +341,51 @@ export function WriteSession(arg1, arg2) {
 export function WriteSessionBytes(arg1, arg2) {
   return window['go']['main']['App']['WriteSessionBytes'](arg1, arg2);
 }
+
+export function GitCreateWorktree(arg1, arg2) {
+  return window['go']['main']['App']['GitCreateWorktree'](arg1, arg2);
+}
+
+export function ListGitBranchSet(arg1) {
+  return window['go']['main']['App']['ListGitBranchSet'](arg1);
+}
+
+export function SuggestGitWorktree(arg1) {
+  return window['go']['main']['App']['SuggestGitWorktree'](arg1);
+}
+
+export function LookupPullRequest(arg1) {
+  return window['go']['main']['App']['LookupPullRequest'](arg1);
+}
+
+export function ListPullRequests(arg1, arg2, arg3) {
+  return window['go']['main']['App']['ListPullRequests'](arg1, arg2, arg3);
+}
+
+export function GetPullRequestDetail(arg1, arg2) {
+  return window['go']['main']['App']['GetPullRequestDetail'](arg1, arg2);
+}
+
+export function CommentPullRequest(arg1, arg2, arg3) {
+  return window['go']['main']['App']['CommentPullRequest'](arg1, arg2, arg3);
+}
+
+export function CreatePullRequest(arg1, arg2) {
+  return window['go']['main']['App']['CreatePullRequest'](arg1, arg2);
+}
+
+export function MarkPullRequestReady(arg1, arg2) {
+  return window['go']['main']['App']['MarkPullRequestReady'](arg1, arg2);
+}
+
+export function MergePullRequest(arg1, arg2, arg3) {
+  return window['go']['main']['App']['MergePullRequest'](arg1, arg2, arg3);
+}
+
+export function ReviewPullRequest(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['ReviewPullRequest'](arg1, arg2, arg3, arg4);
+}
+
+export function UpdateProjectWorktreePrefs(arg1, arg2, arg3, arg4) {
+  return window['go']['main']['App']['UpdateProjectWorktreePrefs'](arg1, arg2, arg3, arg4);
+}

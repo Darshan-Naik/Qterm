@@ -103,6 +103,7 @@ export function GitToolkitPopover({
           path={path}
           rootPath={rootPath || undefined}
           projectName={projectName}
+          projectId={projectId}
           open={menuOpen}
           scope={scope}
         />
