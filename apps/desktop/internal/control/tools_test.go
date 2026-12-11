@@ -14,6 +14,15 @@ func (stubHost) RenameSession(string, string, string) error                 { re
 func (stubHost) NotifyUser(string, string, string, bool) error              { return nil }
 func (stubHost) ReadHandoff(string, string) (string, error)                 { return "hi", nil }
 func (stubHost) SessionStatus(string) SessionStatus                         { return SessionStatus{} }
+func (stubHost) BrowserOpen(string, map[string]any) (any, error)            { return nil, nil }
+func (stubHost) BrowserListTabs(string, map[string]any) (any, error)        { return nil, nil }
+func (stubHost) BrowserNavigate(string, map[string]any) (any, error)        { return nil, nil }
+func (stubHost) BrowserClose(string, map[string]any) (any, error)           { return nil, nil }
+func (stubHost) AutomationsList(string, map[string]any) (any, error)        { return nil, nil }
+func (stubHost) AutomationsCreate(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) AutomationsUpdate(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) AutomationsDelete(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) AutomationsRunNow(string, map[string]any) (any, error)      { return nil, nil }
 
 func TestRunTool_RequiresCaller(t *testing.T) {
 	_, err := RunTool(stubHost{}, "list_projects", "", nil)

@@ -27,6 +27,7 @@ export type SettingsPage =
   | "shortcuts"
   | "snippets"
   | "extensions"
+  | "memory"
   | "updates";
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
@@ -162,6 +163,8 @@ export type UIState = {
   gitPanel: GitPanelTarget | null;
   /** Project for the sidebar files panel. */
   filesPanel: FilesPanelState | null;
+  /** Project for the sidebar browser panel. */
+  browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;
   /** Latest GitHub Release check. Null until the first check finishes. */
@@ -169,6 +172,8 @@ export type UIState = {
 };
 
 export type FilesPanelState = { projectId: string };
+
+export type BrowserPanelState = { projectId: string };
 
 export type EditorOverlayState =
   | {

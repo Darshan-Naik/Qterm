@@ -621,3 +621,75 @@ export function SetAppExtensionEnabled(arg1, arg2) {
 export function UninstallAppExtension(arg1) {
   return window['go']['main']['App']['UninstallAppExtension'](arg1);
 }
+
+export function BrowserOpen(arg1, arg2, arg3) {
+  return window['go']['main']['App']['BrowserOpen'](arg1, arg2, arg3);
+}
+
+export function BrowserNavigate(arg1, arg2) {
+  return window['go']['main']['App']['BrowserNavigate'](arg1, arg2);
+}
+
+export function BrowserClose(arg1) {
+  return window['go']['main']['App']['BrowserClose'](arg1);
+}
+
+export function BrowserListTabs(arg1) {
+  return window['go']['main']['App']['BrowserListTabs'](arg1);
+}
+
+export function BrowserFocus(arg1) {
+  return window['go']['main']['App']['BrowserFocus'](arg1);
+}
+
+export function BrowserHistory(arg1) {
+  return window['go']['main']['App']['BrowserHistory'](arg1);
+}
+
+export function ListAutomations() {
+  return window['go']['main']['App']['ListAutomations']();
+}
+
+export function CreateAutomation(arg1) {
+  return window['go']['main']['App']['CreateAutomation'](arg1);
+}
+
+export function UpdateAutomation(arg1, arg2) {
+  return window['go']['main']['App']['UpdateAutomation'](arg1, arg2);
+}
+
+export function DeleteAutomation(arg1) {
+  return window['go']['main']['App']['DeleteAutomation'](arg1);
+}
+
+export function RunAutomationNow(arg1) {
+  return window['go']['main']['App']['RunAutomationNow'](arg1);
+}
+
+export function PreviewAutomationSchedule(arg1) {
+  return window['go']['main']['App']['PreviewAutomationSchedule'](arg1);
+}
+
+export function SetAutomationEnabled(arg1, arg2) {
+  return window['go']['main']['App']['SetAutomationEnabled'](arg1, arg2);
+}
+
+export function MemoryOverview() {
+  return window['go']['main']['App']['MemoryOverview']();
+}
+
+export function MemoryRead(arg1) {
+  return window['go']['main']['App']['MemoryRead'](arg1);
+}
+
+export function MemoryWrite(arg1, arg2) {
+  return window['go']['main']['App']['MemoryWrite'](arg1, arg2);
+}
+
+export function BotMemoryRead(arg1) {
+  return window['go']['main']['App']['BotMemoryRead'](arg1);
+}
+
+export function BotMemoryWrite(arg1, arg2) {
+  return window['go']['main']['App']['BotMemoryWrite'](arg1, arg2);
+}

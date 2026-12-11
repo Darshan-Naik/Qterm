@@ -202,6 +202,22 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       ),
     );
   },
+  browserPanel: () => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
+      const { openBrowserPanel } = await import("@/features/browser");
+      const target = resolveGitTarget();
+      const scope = currentScope();
+      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
+      if (!projectId) {
+        toast.message("Add or select a project first");
+        return;
+      }
+      openBrowserPanel(projectId);
+    });
+  },
+  newAutomation: () => {
+    window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+  },
 };
 
 /**

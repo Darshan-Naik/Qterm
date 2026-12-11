@@ -232,6 +232,20 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "Terminal",
     whenSettings: "block",
   },
+  {
+    id: "browserPanel",
+    label: "Browser",
+    description: "Open the browser panel for the active project",
+    group: "Project",
+    whenSettings: "block",
+  },
+  {
+    id: "newAutomation",
+    label: "New automation",
+    description: "Create a scheduled prompt for the active project",
+    group: "Agents",
+    whenSettings: "block",
+  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -293,6 +307,8 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   toggleChat: [modShift("h")],
   keepAwake: [modShift("k")],
   scriptRunner: [modShift(";")],
+  browserPanel: [modShift("b")],
+  newAutomation: [modShift("m")],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];

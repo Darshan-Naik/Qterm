@@ -4,6 +4,7 @@ import type { EditorOverlayState } from "@/store/types";
 export function openFilesPanel(projectId: string) {
   uiStore.set({
     filesPanel: { projectId },
+    browserPanel: null,
     gitPanel: null,
     sidebarView: "files",
     sidebarOpen: true,

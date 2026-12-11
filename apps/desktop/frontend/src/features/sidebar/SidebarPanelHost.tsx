@@ -2,8 +2,10 @@ import { useMemo } from "react";
 import { isUnbound } from "@/lib/sessions";
 import { collectSessionIds, useUI } from "@/store/ui";
 import { FilesPanel } from "@/features/files";
+import { BrowserPanel } from "@/features/browser";
 import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
 import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
+import { AutomationsSection } from "@/features/automations";
 import { BotsSection } from "@/features/bots";
 import { TeamsSection } from "@/features/teams";
 import { SessionRow } from "./SessionRow";
@@ -26,6 +28,7 @@ export function SidebarPanelHost() {
   const splitTree = useUI((s) => s.splitTree);
   const gitPanel = useUI((s) => s.gitPanel);
   const filesPanel = useUI((s) => s.filesPanel);
+  const browserPanel = useUI((s) => s.browserPanel);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const projects = useUI((s) => s.projects);
   const extensions = useAppExtensions();
@@ -49,6 +52,17 @@ export function SidebarPanelHost() {
       );
     }
     return <FilesPanel embedded />;
+  }
+
+  if (view === "browser") {
+    if (!browserPanel) {
+      return (
+        <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+          Add a project to track browser tabs.
+        </div>
+      );
+    }
+    return <BrowserPanel embedded />;
   }
 
   if (view === "git") {
@@ -123,6 +137,7 @@ export function SidebarPanelHost() {
       <ProjectsSection />
       <TeamsSection />
       <BotsSection />
+      <AutomationsSection />
     </div>
   );
 }

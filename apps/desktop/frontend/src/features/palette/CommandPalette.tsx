@@ -173,6 +173,35 @@ export function CommandPalette() {
         },
       },
       {
+        id: "browser-panel",
+        label: "Browser",
+        run: async () => {
+          const { openBrowserPanel } = await import("@/features/browser");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          if (!projectId) {
+            toast.error("Open a project first");
+            return;
+          }
+          openBrowserPanel(projectId);
+        },
+      },
+      {
+        id: "new-automation",
+        label: "New automation",
+        run: async () => {
+          window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+        },
+      },
+      {
+        id: "settings-memory",
+        label: "Settings: Memory",
+        run: async () => {
+          openSettings("memory");
+        },
+      },
+      {
         id: "review-changes",
         label: "Review changes",
         run: async () => {

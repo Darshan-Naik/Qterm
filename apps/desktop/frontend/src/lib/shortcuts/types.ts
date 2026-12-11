@@ -35,7 +35,9 @@ export type ShortcutId =
   | "pullRequests"
   | "toggleChat"
   | "keepAwake"
-  | "scriptRunner";
+  | "scriptRunner"
+  | "browserPanel"
+  | "newAutomation";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

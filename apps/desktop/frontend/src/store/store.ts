@@ -75,6 +75,7 @@ export const uiStore = createStore<UIState>({
   sidebarView: "sessions",
   gitPanel: null,
   filesPanel: null,
+  browserPanel: null,
   editorOverlay: null,
   appUpdate: null,
 });
@@ -93,6 +94,7 @@ export function openSettings(page: SettingsPage = "appearance") {
     snippetsOpen: false,
     gitPanel: null,
     filesPanel: null,
+    browserPanel: null,
     editorOverlay: null,
   });
 }

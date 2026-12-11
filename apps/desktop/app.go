@@ -15,6 +15,8 @@ import (
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
+	"qterm/internal/automations"
+	"qterm/internal/browser"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -76,6 +78,8 @@ type App struct {
 	windowHidden     bool
 	lsp              *lsp.Manager
 	appext           *appext.Manager
+	browser          *browser.Manager
+	automations      *automations.Service
 }
 
 func NewApp() *App {
@@ -117,6 +121,8 @@ func (a *App) startup(ctx context.Context) {
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
 	a.startAgentBridge()
 	a.startHarness()
+	a.startBrowser()
+	a.startAutomations()
 	a.startAppExtensions()
 
 	// Recreate terminals from last session
@@ -206,6 +212,7 @@ func (a *App) shutdown(ctx context.Context) {
 	if a.ptyOut != nil {
 		a.ptyOut.FlushAll()
 	}
+	a.stopAutomations()
 	a.stopHarness()
 	if a.bridge != nil {
 		_ = a.bridge.Stop(ctx)

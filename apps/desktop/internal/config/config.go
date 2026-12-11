@@ -266,11 +266,54 @@ type AppConfig struct {
 	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
+	// Automations are scheduled prompts the app delivers to agent sessions.
+	Automations []AutomationMeta `json:"automations,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`
 	// LegacyTaskMembers accepts pre-rename "taskMembers" on load; cleared before save.
 	LegacyTaskMembers []TeamMemberMeta `json:"taskMembers,omitempty"`
+}
+
+// AutomationMeta is one scheduled prompt (mirrors internal/automations.Automation).
+type AutomationMeta struct {
+	ID          string              `json:"id"`
+	ProjectID   string              `json:"projectId"`
+	Name        string              `json:"name"`
+	Prompt      string              `json:"prompt"`
+	Schedule    AutomationSchedule  `json:"schedule"`
+	AdapterID   string              `json:"adapterId,omitempty"`
+	SessionMode string              `json:"sessionMode"`
+	SessionID   string              `json:"sessionId,omitempty"`
+	Notify      string              `json:"notify"`
+	Enabled     bool                `json:"enabled"`
+	NextRunAt   int64               `json:"nextRunAt"`
+	LastRunAt   int64               `json:"lastRunAt,omitempty"`
+	ExpiresAt   *int64              `json:"expiresAt"`
+	CreatedAt   int64               `json:"createdAt"`
+	CreatedBy   string              `json:"createdBy,omitempty"`
+	Runs        []AutomationRunMeta `json:"runs"`
+	RunCount    int                 `json:"runCount,omitempty"`
+}
+
+// AutomationSchedule is interval or five-field cron.
+type AutomationSchedule struct {
+	Kind         string `json:"kind"`
+	EveryMinutes int    `json:"everyMinutes,omitempty"`
+	Expr         string `json:"expr,omitempty"`
+}
+
+// AutomationRunMeta is one past run.
+type AutomationRunMeta struct {
+	ID           string `json:"id"`
+	ScheduledFor int64  `json:"scheduledFor"`
+	StartedAt    int64  `json:"startedAt"`
+	EndedAt      int64  `json:"endedAt,omitempty"`
+	Status       string `json:"status"`
+	Trigger      string `json:"trigger"`
+	SessionID    string `json:"sessionId,omitempty"`
+	Summary      string `json:"summary,omitempty"`
+	Error        string `json:"error,omitempty"`
 }
 
 // AppExtensionSource is where an installed extension lives.

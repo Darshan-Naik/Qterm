@@ -105,6 +105,120 @@ func ToolsForCaller(callerSessionID string) []Tool {
 				},
 			},
 		},
+		{
+			Name:        "browser_open",
+			Description: "Open a page in Qterm’s browser surface (system browser) and track a tab the user can see. Returns tabId for other browser tools.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"url"},
+				"properties": map[string]any{
+					"url":       map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "browser_list_tabs",
+			Description: "List open browser tabs.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "browser_navigate",
+			Description: "Navigate an existing browser tab to a new URL.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"tabId", "url"},
+				"properties": map[string]any{
+					"tabId": map[string]any{"type": "string"},
+					"url":   map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "browser_close",
+			Description: "Close a tracked browser tab.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"tabId"},
+				"properties": map[string]any{
+					"tabId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "automations_list",
+			Description: "List scheduled automations the user can see.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "automations_create",
+			Description: "Create a scheduled prompt the app will deliver. Prefer everyMinutes or a five-field cron expression.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"name", "prompt"},
+				"properties": map[string]any{
+					"name":         map[string]any{"type": "string"},
+					"prompt":       map[string]any{"type": "string"},
+					"projectId":    map[string]any{"type": "string"},
+					"everyMinutes": map[string]any{"type": "number"},
+					"cron":         map[string]any{"type": "string"},
+					"adapterId":    map[string]any{"type": "string"},
+					"session":      map[string]any{"type": "string", "description": "same or fresh"},
+					"notify":       map[string]any{"type": "string", "description": "always, on-alert, or never"},
+					"expiresInDays": map[string]any{"type": "number"},
+				},
+			},
+		},
+		{
+			Name:        "automations_update",
+			Description: "Update or pause an automation.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"automationId"},
+				"properties": map[string]any{
+					"automationId": map[string]any{"type": "string"},
+					"name":         map[string]any{"type": "string"},
+					"prompt":       map[string]any{"type": "string"},
+					"everyMinutes": map[string]any{"type": "number"},
+					"cron":         map[string]any{"type": "string"},
+					"enabled":      map[string]any{"type": "boolean"},
+					"notify":       map[string]any{"type": "string"},
+					"session":      map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "automations_delete",
+			Description: "Delete an automation.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"automationId"},
+				"properties": map[string]any{
+					"automationId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "automations_run_now",
+			Description: "Run an automation immediately.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"automationId"},
+				"properties": map[string]any{
+					"automationId": map[string]any{"type": "string"},
+				},
+			},
+		},
 	}
 }
 
@@ -156,6 +270,24 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 		body, _ := args["body"].(string)
 		focus, _ := args["focus"].(bool)
 		return map[string]any{"ok": true}, host.NotifyUser(caller, title, body, focus)
+	case "browser_open":
+		return host.BrowserOpen(caller, args)
+	case "browser_list_tabs":
+		return host.BrowserListTabs(caller, args)
+	case "browser_navigate":
+		return host.BrowserNavigate(caller, args)
+	case "browser_close":
+		return host.BrowserClose(caller, args)
+	case "automations_list":
+		return host.AutomationsList(caller, args)
+	case "automations_create":
+		return host.AutomationsCreate(caller, args)
+	case "automations_update":
+		return host.AutomationsUpdate(caller, args)
+	case "automations_delete":
+		return host.AutomationsDelete(caller, args)
+	case "automations_run_now":
+		return host.AutomationsRunNow(caller, args)
 	default:
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
 	}

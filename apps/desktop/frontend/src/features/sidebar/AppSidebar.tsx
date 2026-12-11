@@ -10,7 +10,7 @@ import { SidebarActivityRail } from "./SidebarActivityRail";
 import { SidebarPanelHost } from "./SidebarPanelHost";
 import { SIDEBAR_STICKY_SEAL, sidebarShellWidth } from "./sidebarLayout";
 
-/** Single left sidebar: activity rail + sessions/files/git/extension panels. */
+/** Single left sidebar: activity rail + sessions/files/git/browser/extension panels. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);
