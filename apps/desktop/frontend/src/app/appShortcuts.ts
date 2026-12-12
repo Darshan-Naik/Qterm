@@ -179,17 +179,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     }
     const session = uiStore.get().sessions.find((s) => s.id === id);
     const next = session?.view === "chat" ? "cli" : "chat";
-    void import("../../wailsjs/go/main/App").then(({ SetSessionView }) =>
-      SetSessionView(id, next).then(
-        () => {
-          uiStore.set({
-            sessions: uiStore.get().sessions.map((s) =>
-              s.id === id ? { ...s, view: next === "chat" ? "chat" : "cli" } : s
-            ),
-          });
-        },
-        (e) => toast.error(String((e as { message?: string })?.message || e || "Could not switch view")),
-      ),
+    void import("@/features/panes/switchSessionView").then(({ switchSessionView }) =>
+      switchSessionView(id, next),
     );
   },
   keepAwake: () => {
