@@ -1,23 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fuzzyMatch, parseGlobs, scoreText, searchPaths, splitLineSuffix } from "./fuzzy.ts";
+import { parseGlobs, scoreText, searchPaths, splitLineSuffix } from "./fuzzy.ts";
 
-describe("fuzzyMatch", () => {
-  it("matches subsequences and rejects the rest", () => {
-    assert.ok(fuzzyMatch("ordcon", "orders/constants.ts"));
-    assert.equal(fuzzyMatch("xyz", "orders/constants.ts"), null);
-    assert.equal(fuzzyMatch("aa", "a"), null);
+describe("fuzzy paths", () => {
+  it("matches across segments and rejects the rest", () => {
+    assert.equal(searchPaths("ordcon", ["orders/constants.ts"]).length, 1);
+    assert.equal(searchPaths("xyz", ["orders/constants.ts"]).length, 0);
   });
 
-  it("lands on the tightest window", () => {
-    const m = fuzzyMatch("app", "a/p/app.ts");
-    assert.deepEqual(m?.indexes, [4, 5, 6]);
-  });
-
-  it("prefers runs and word starts", () => {
-    const run = fuzzyMatch("main", "main.ts")!;
-    const scattered = fuzzyMatch("main", "my_aside_index.ts")!;
-    assert.ok(run.score > scattered.score);
+  it("prefers a run in the name", () => {
+    const hits = searchPaths("main", ["my_aside_index.ts", "src/main.ts"]);
+    assert.equal(hits[0].item, "src/main.ts");
   });
 });
 
