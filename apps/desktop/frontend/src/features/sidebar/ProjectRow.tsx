@@ -282,12 +282,14 @@ export function ProjectRow({
                   active ? "opacity-100" : "opacity-0"
                 )}
               />
-              <WithTooltip label={expanded ? "Collapse" : "Expand"} side="right">
+              <WithTooltip
+                label={status ? `${ROLLUP_LABEL[status]} · ${expanded ? "Collapse" : "Expand"}` : expanded ? "Collapse" : "Expand"}
+                side="right"
+              >
                 <button
                   type="button"
                   aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
                   className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
-                  title={status ? ROLLUP_LABEL[status] : undefined}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (filtering || isProjectDragClick()) return;
