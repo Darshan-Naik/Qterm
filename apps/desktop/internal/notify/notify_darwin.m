@@ -207,11 +207,5 @@ int QtermAppIsActive(void) {
 void QtermBringToFront(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		[NSApp activateIgnoringOtherApps:YES];
-		for (NSWindow *w in [NSApp windows]) {
-			if (w.isMiniaturized) {
-				[w deminiaturize:nil];
-			}
-			[w makeKeyAndOrderFront:nil];
-		}
 	});
 }

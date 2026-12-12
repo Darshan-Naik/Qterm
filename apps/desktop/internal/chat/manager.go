@@ -950,6 +950,30 @@ func (m *Manager) IsActive(sessionID string) bool {
 	return ok
 }
 
+// IsBusy reports whether a main chat timeline is mid-turn or waiting on a pending approval.
+func (m *Manager) IsBusy(sessionID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c, ok := m.chats[sessionID]
+	return ok && !c.side && (c.working || len(c.approvals) > 0)
+}
+
+// BusySessionIDs returns all main-timeline session IDs currently working or awaiting approval.
+func (m *Manager) BusySessionIDs() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []string
+	for id, c := range m.chats {
+		if c == nil || c.side {
+			continue
+		}
+		if c.working || len(c.approvals) > 0 {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // ItemsForHandoff returns items suitable for a conversation brief.
 func (m *Manager) ItemsForHandoff(sessionID string) []Item {
 	st := m.Snapshot(sessionID)

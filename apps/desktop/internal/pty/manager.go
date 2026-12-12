@@ -267,9 +267,12 @@ func (m *Manager) Kill(id string) error {
 	if !ok {
 		return nil
 	}
-	if sess.cmd.Process != nil {
-		_ = sess.cmd.Process.Kill()
+	killSessionTree(sess.cmd)
+	sess.mu.Lock()
+	if !sess.closed && sess.ptmx != nil {
+		_ = sess.ptmx.Close()
 	}
+	sess.mu.Unlock()
 	return nil
 }
 

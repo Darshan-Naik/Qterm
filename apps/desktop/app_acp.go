@@ -425,6 +425,36 @@ func (a *App) closeACP(sessionID string) {
 	a.approvalMu.Unlock()
 }
 
+// closeAllACP tears down every live chat connection and pending approval so
+// quitting never leaves agent subprocesses running in the background.
+func (a *App) closeAllACP() {
+	a.acpMu.Lock()
+	conns := make([]core.ChatConnection, 0, len(a.acpSessions))
+	for id, s := range a.acpSessions {
+		if s != nil && s.conn != nil {
+			conns = append(conns, s.conn)
+		}
+		delete(a.acpSessions, id)
+	}
+	for _, st := range a.acpStarts {
+		if st != nil {
+			st.cancelled = true
+		}
+	}
+	a.acpMu.Unlock()
+
+	for _, c := range conns {
+		c.Close()
+	}
+
+	a.approvalMu.Lock()
+	for id, ch := range a.approvals {
+		close(ch)
+		delete(a.approvals, id)
+	}
+	a.approvalMu.Unlock()
+}
+
 func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
 	a.acpMu.Lock()
 	defer a.acpMu.Unlock()

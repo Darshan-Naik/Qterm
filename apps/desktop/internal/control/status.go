@@ -74,6 +74,32 @@ func (p *StatusProjection) AwaitingInput(sessionID string) bool {
 	return p.Snapshot(sessionID).AwaitingInput
 }
 
+// WorkingSessionIDs returns live sessions whose agent is currently working.
+func (p *StatusProjection) WorkingSessionIDs() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []string
+	for id, e := range p.entries {
+		if e != nil && e.working && p.alive(id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// AwaitingSessionIDs returns live sessions whose agent is blocked on user input.
+func (p *StatusProjection) AwaitingSessionIDs() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []string
+	for id, e := range p.entries {
+		if e != nil && e.awaitingInput && p.alive(id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // Observe applies a hook-like event. event is a coarse type:
 // start | stop | tool_start | tool_end | needs_input | clear_input | notify.
 func (p *StatusProjection) Observe(sessionID, event, detail string) {

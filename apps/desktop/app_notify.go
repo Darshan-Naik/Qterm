@@ -301,6 +301,14 @@ func (a *App) appIsFront() bool {
 func (a *App) markMainVisible() {
 	a.windowMu.Lock()
 	a.windowHidden = false
+	a.hideAfterFullscreen = false
+	a.windowMu.Unlock()
+	a.refreshBadge()
+}
+
+func (a *App) markMainHidden() {
+	a.windowMu.Lock()
+	a.windowHidden = true
 	a.windowMu.Unlock()
 	a.refreshBadge()
 }
@@ -312,8 +320,31 @@ func (a *App) hideMainWindow() {
 	}
 	a.windowMu.Lock()
 	a.windowHidden = true
+	if w.IsFullscreen() {
+		// Leaving fullscreen before hiding avoids leaving an empty black Space on macOS.
+		a.hideAfterFullscreen = true
+		a.windowMu.Unlock()
+		w.UnFullscreen()
+		a.refreshBadge()
+		return
+	}
+	a.hideAfterFullscreen = false
 	a.windowMu.Unlock()
 	w.Hide()
+	a.refreshBadge()
+}
+
+func (a *App) onMainWindowExitedFullscreen() {
+	a.windowMu.Lock()
+	shouldHide := a.hideAfterFullscreen && !a.shuttingDown
+	a.hideAfterFullscreen = false
+	a.windowMu.Unlock()
+	if !shouldHide {
+		return
+	}
+	if w, ok := a.mainWindow(); ok {
+		w.Hide()
+	}
 	a.refreshBadge()
 }
 
@@ -324,13 +355,14 @@ func (a *App) revealWindow() {
 	}
 	a.windowMu.Lock()
 	a.windowHidden = false
+	a.hideAfterFullscreen = false
 	a.windowMu.Unlock()
-	w.Show()
-	w.UnMinimise()
-	w.Focus()
 	if a.poster != nil {
 		a.poster.BringToFront()
 	}
+	w.Show()
+	w.UnMinimise()
+	w.Focus()
 	a.refreshBadge()
 }
 

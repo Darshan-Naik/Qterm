@@ -96,18 +96,26 @@ type App struct {
 	lastNeeds        map[string]time.Time
 	shells           *osc133.Tracker
 	oscNotes         *oscnotify.Tracker
-	windowMu         sync.Mutex
-	windowHidden     bool
-	lsp              *lsp.Manager
-	appext           *appext.Manager
-	browser          *browser.Manager
-	automations      *automations.Service
-	accounts         *account.Store
-	computer         *computeruse.Service
-	dictation        *dictation.Service
-	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
-	tray             *appTray
-	menuSetup        bool
+	windowMu            sync.Mutex
+	windowHidden        bool
+	hideAfterFullscreen bool
+	lsp                 *lsp.Manager
+	appext              *appext.Manager
+	browser             *browser.Manager
+	automations         *automations.Service
+	accounts            *account.Store
+	computer            *computeruse.Service
+	dictation           *dictation.Service
+	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
+	tray                *appTray
+	activityMu          sync.Mutex
+	activity            AgentActivity
+	quitMu              sync.Mutex
+	quitConfirmed       bool
+	quitPromptOpen      bool
+	quitPrompter        func(working []string, onDecision func(confirm bool))
+	shutdownOnce        sync.Once
+	menuSetup           bool
 }
 
 func NewApp() *App {
@@ -280,46 +288,48 @@ func (a *App) setupMenu() {
 }
 
 func (a *App) shutdown() {
-	if a.shuttingDown {
-		return
-	}
-	a.shuttingDown = true
-	// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
-	_ = keepawake.Set(false)
-	globhotkey.UnregisterAll()
-	if a.lsp != nil {
-		a.lsp.ShutdownAll()
-	}
-	if a.ptyOut != nil {
-		a.ptyOut.FlushAll()
-	}
-	a.stopAutomations()
-	a.stopComputerUse()
-	a.stopDictation()
-	a.stopHarness()
-	if a.bridge != nil {
-		_ = a.bridge.Stop(context.Background())
-	}
-	if a.appext != nil {
-		a.appext.Stop()
-	}
-	if a.chatCatalog != nil {
-		a.chatCatalog.Flush()
-	}
-	if a.scrollback != nil {
-		a.scrollback.Close()
-	}
-	if a.store != nil {
-		a.store.Close()
-	}
-	if a.pty != nil {
-		a.pty.CloseAll()
-	}
-	if a.hooks != nil {
-		for _, h := range a.hooks.List() {
-			_ = a.hooks.Deactivate(h.Manifest.ID)
+	a.shutdownOnce.Do(func() {
+		a.shuttingDown = true
+		// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
+		_ = keepawake.Set(false)
+		globhotkey.UnregisterAll()
+		a.destroyTray()
+		a.closeSecondaryWindows()
+		a.closeAllACP()
+		if a.lsp != nil {
+			a.lsp.ShutdownAll()
 		}
-	}
+		if a.ptyOut != nil {
+			a.ptyOut.FlushAll()
+		}
+		a.stopAutomations()
+		a.stopComputerUse()
+		a.stopDictation()
+		a.stopHarness()
+		if a.bridge != nil {
+			_ = a.bridge.Stop(context.Background())
+		}
+		if a.appext != nil {
+			a.appext.Stop()
+		}
+		if a.chatCatalog != nil {
+			a.chatCatalog.Flush()
+		}
+		if a.scrollback != nil {
+			a.scrollback.Close()
+		}
+		if a.store != nil {
+			a.store.Close()
+		}
+		if a.pty != nil {
+			a.pty.CloseAll()
+		}
+		if a.hooks != nil {
+			for _, h := range a.hooks.List() {
+				_ = a.hooks.Deactivate(h.Manifest.ID)
+			}
+		}
+	})
 }
 
 func (a *App) restoreSessions() {

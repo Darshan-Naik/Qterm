@@ -10,6 +10,21 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
+// AgentActivityRow is one session entry shown in the menu-bar icon.
+type AgentActivityRow struct {
+	SessionID string `json:"sessionId"`
+	Name      string `json:"name"`
+	Project   string `json:"project,omitempty"`
+	Color     string `json:"color,omitempty"`
+}
+
+// AgentActivity groups live sessions by urgency: blocked on user, finished, or running.
+type AgentActivity struct {
+	Input   []AgentActivityRow `json:"input"`
+	Done    []AgentActivityRow `json:"done"`
+	Running []AgentActivityRow `json:"running"`
+}
+
 type appTray struct {
 	mu   sync.Mutex
 	tray *application.SystemTray
@@ -84,4 +99,17 @@ func (a *App) refreshTrayMenu() {
 // RefreshTrayMenu rebuilds the tray menu (exposed for the frontend after activity changes).
 func (a *App) RefreshTrayMenu() {
 	a.refreshTrayMenu()
+}
+
+func (a *App) destroyTray() {
+	if a == nil || a.tray == nil {
+		return
+	}
+	a.tray.mu.Lock()
+	t := a.tray.tray
+	a.tray.tray = nil
+	a.tray.mu.Unlock()
+	if t != nil {
+		t.Destroy()
+	}
 }

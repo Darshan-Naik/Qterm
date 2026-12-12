@@ -3,6 +3,7 @@ package main
 import (
 	"embed"
 	"os"
+	"runtime"
 	"strings"
 
 	"qterm/internal/agentcli/bridge"
@@ -54,6 +55,7 @@ func main() {
 			ActivationPolicy: application.ActivationPolicyRegular,
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
+		ShouldQuit: host.shouldQuit,
 		OnShutdown: func() {
 			host.shutdown()
 		},
@@ -91,10 +93,11 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Closing the main window with the red close button hides it instead of destroying it,
-	// so live terminals/agents stay active and clicking the Dock icon reopens it instantly.
+	// Closing the main window on macOS hides it instead of terminating, so live
+	// terminals, agents, and the menu-bar icon stay active and clicking the Dock
+	// icon or tray reopens it cleanly.
 	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if host.shuttingDown {
+		if host.shuttingDown || runtime.GOOS != "darwin" {
 			return
 		}
 		if e != nil {
@@ -102,11 +105,20 @@ func main() {
 		}
 		host.hideMainWindow()
 	})
+	mainWindow.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(_ *application.WindowEvent) {
+		host.onMainWindowExitedFullscreen()
+	})
 	mainWindow.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
 		host.markMainVisible()
 	})
+	mainWindow.OnWindowEvent(events.Common.WindowHide, func(_ *application.WindowEvent) {
+		host.markMainHidden()
+	})
 	mainWindow.OnWindowEvent(events.Common.WindowFocus, func(_ *application.WindowEvent) {
 		host.markMainVisible()
+	})
+	mainWindow.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
+		host.refreshBadge()
 	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
