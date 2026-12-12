@@ -33,6 +33,8 @@ import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMen
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { AgentMark } from "./AgentMark";
 import { SessionFlowTitle } from "./SessionFlowTitle";
+import { useSidebarNow } from "./SidebarFilter";
+import { formatSessionAge } from "./sidebarQuery";
 
 export function SessionRow({
   session,
@@ -125,6 +127,8 @@ export function SessionRow({
   };
 
   const needsInput = anim === "action_required";
+  const sidebarNow = useSidebarNow();
+  const startedAge = formatSessionAge(session.createdAt, sidebarNow);
 
   const onDragStart = (e: DragEvent) => {
     if (editing || !canDrag) {
@@ -251,10 +255,26 @@ export function SessionRow({
                   />
                 )}
                 {git?.dirty ? <GitDirtyDot /> : null}
+                {startedAge && !editing ? (
+                  <span
+                    className={cn(
+                      "shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground/55 group-hover:invisible",
+                      (rowActive || editing) && "invisible",
+                      !showWorktree && "mr-6"
+                    )}
+                    title={`Started ${startedAge}`}
+                  >
+                    {startedAge}
+                  </span>
+                ) : null}
               </span>
               {needsInput && notice ? (
                 <span className="truncate pl-0 text-[11px] font-normal leading-tight text-amber-600/90 dark:text-amber-400/80">
                   {notice}
+                </span>
+              ) : git?.branch ? (
+                <span className="truncate pl-0 text-[11px] font-normal leading-tight text-muted-foreground/65">
+                  {git.branch}
                 </span>
               ) : null}
             </span>

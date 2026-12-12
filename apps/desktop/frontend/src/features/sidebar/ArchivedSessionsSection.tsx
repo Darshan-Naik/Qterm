@@ -10,11 +10,15 @@ import {
 } from "@/lib/sessionArchive";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { useReportSidebarHit, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
+import { formatSessionAge, textMatchesQuery } from "./sidebarQuery";
 import { SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
+  const query = useSidebarQuery();
+  const now = useSidebarNow();
   const [open, setOpen] = useState(false);
 
   const rows = useMemo(() => {
@@ -23,12 +27,23 @@ export function ArchivedSessionsSection() {
       return { session: s, projectName: project?.name || (s.projectId ? "Project" : "Home") };
     });
   }, [archived, projects]);
+  const visible = useMemo(
+    () =>
+      query
+        ? rows.filter(
+            (row) => textMatchesQuery(row.session.name, query) || textMatchesQuery(row.projectName, query)
+          )
+        : rows,
+    [rows, query]
+  );
+  useReportSidebarHit("archive", !query || visible.length > 0);
 
-  if (!rows.length) return null;
+  if (!query && !rows.length) return null;
+  if (query && !visible.length) return null;
 
   return (
     <div className="mt-4">
-      <Collapsible open={open} onOpenChange={setOpen}>
+      <Collapsible open={!!query || open} onOpenChange={setOpen}>
         <div
           className={cn(
             "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
@@ -41,13 +56,16 @@ export function ArchivedSessionsSection() {
             onClick={() => setOpen((v) => !v)}
           >
             <ChevronRight
-              className={cn("size-3.5 shrink-0 opacity-70 transition-transform", open && "rotate-90")}
+              className={cn(
+                "size-3.5 shrink-0 opacity-70 transition-transform",
+                (!!query || open) && "rotate-90"
+              )}
             />
             <Archive className="size-3.5 shrink-0 opacity-70" />
             <span className="min-w-0 flex-1 truncate px-1">Archived</span>
-            <span className="tabular-nums opacity-70">{rows.length}</span>
+            <span className="tabular-nums opacity-70">{visible.length}</span>
           </button>
-          {rows.length > 0 ? (
+          {visible.length > 0 ? (
             <WithTooltip label="Empty archive">
               <Button
                 type="button"
@@ -66,13 +84,22 @@ export function ArchivedSessionsSection() {
         </div>
         <CollapsibleContent>
           <div className="mt-0.5 space-y-0.5 pb-1">
-            {rows.map(({ session, projectName }) => (
+            {visible.map(({ session, projectName }) => {
+              const age = formatSessionAge(session.createdAt, now);
+              return (
               <div
                 key={session.id}
                 className="group flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate leading-snug">{session.name}</div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="min-w-0 flex-1 truncate leading-snug">{session.name}</div>
+                    {age ? (
+                      <span className="shrink-0 text-[11px] tabular-nums opacity-60" title={`Started ${age}`}>
+                        {age}
+                      </span>
+                    ) : null}
+                  </div>
                   <div className="truncate text-[11px] opacity-70">{projectName}</div>
                 </div>
                 <WithTooltip label="Restore">
@@ -98,7 +125,8 @@ export function ArchivedSessionsSection() {
                   </Button>
                 </WithTooltip>
               </div>
-            ))}
+            );
+            })}
           </div>
         </CollapsibleContent>
       </Collapsible>

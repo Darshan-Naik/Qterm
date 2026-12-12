@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
 import { sortProjectsByAdded } from "@/lib/sessionTitles";
 import { ProjectRow } from "./ProjectRow";
+import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
+import { projectMatchesSidebarQuery, textMatchesQuery } from "./sidebarQuery";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
@@ -28,6 +30,7 @@ export function ProjectsSection() {
   const projects = useUI((s) => s.projects);
   const groups = useUI((s) => s.projectGroups);
   const sessions = useUI((s) => s.sessions);
+  const query = useSidebarQuery();
   const [creatingGroup, setCreatingGroup] = useState(false);
   const unboundSessions = useMemo(
     () => sessions.filter((s) => isUnbound(s.projectId)),
@@ -66,6 +69,23 @@ export function ProjectsSection() {
     return out;
   }, [projects, groups]);
 
+  const listed = useMemo(() => {
+    if (!query) return buckets;
+    return buckets
+      .map((bucket) => {
+        const groupHit = !!bucket.label && textMatchesQuery(bucket.label, query);
+        const next = groupHit
+          ? bucket.projects
+          : bucket.projects.filter((project) =>
+              projectMatchesSidebarQuery(project, sessions, query)
+            );
+        return { ...bucket, projects: next };
+      })
+      .filter((bucket) => bucket.projects.length > 0);
+  }, [buckets, query, sessions]);
+  const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
+  useReportSidebarHit("projects", !query || listedCount > 0);
+
   const addProject = async () => {
     const path = await PickFolder();
     if (!path) return;
@@ -90,6 +110,8 @@ export function ProjectsSection() {
     }
   };
 
+  if (query && listedCount === 0) return null;
+
   return (
     <div className={cn(unboundSessions.length > 0 ? "mt-4" : "mt-2")}>
       <div
@@ -102,6 +124,7 @@ export function ProjectsSection() {
         <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
           <div className="min-w-0 flex-1 px-1.5 text-[12px] leading-none text-muted-foreground">
             Projects
+            <span className="ml-1.5 tabular-nums opacity-60">{listedCount}</span>
           </div>
           <WithTooltip label="New group">
             <Button
@@ -126,7 +149,7 @@ export function ProjectsSection() {
           </WithTooltip>
         </div>
       </div>
-      {buckets.map((bucket) => (
+      {listed.map((bucket) => (
         <div key={bucket.key || "ungrouped"} className="mb-1">
           {bucket.label ? (
             <div className="px-2.5 pb-0.5 pt-2 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground/60">
@@ -141,6 +164,7 @@ export function ProjectsSection() {
               path={p.path}
               color={p.color}
               groupId={p.groupId}
+              revealAll={!!query && !!bucket.label && textMatchesQuery(bucket.label, query)}
             />
           ))}
         </div>
