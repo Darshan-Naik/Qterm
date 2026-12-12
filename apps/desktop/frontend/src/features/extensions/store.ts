@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { openSettings, uiStore } from "@/store/ui";
 import { ListAppExtensions } from "./api";
@@ -163,20 +164,15 @@ function applyUiEvent(raw: unknown) {
   if (action === "openFile" || action === "ui.openFile") {
     const path = String(params.path || "");
     if (path) {
-      window.dispatchEvent(
-        new CustomEvent("qterm:open-file", {
-          detail: { path, projectId: String(params.projectId || "") },
-        }),
-      );
+      const projectId = String(params.projectId || "") || null;
+      void import("@/features/files/open").then((m) => m.openFileViewer({ projectId, path }));
     }
     return;
   }
 
   if (action === "revealTerminal" || action === "ui.revealTerminal") {
     const sessionId = String(params.sessionId || "").trim();
-    if (sessionId) {
-      window.dispatchEvent(new CustomEvent("qterm:reveal-session", { detail: { id: sessionId } }));
-    }
+    if (sessionId) void import("@/lib/sessions").then((m) => m.focusSession(sessionId));
   }
 }
 
@@ -189,6 +185,16 @@ function bindEvents() {
     }),
     on("appext:ui", (raw) => {
       applyUiEvent(raw);
+    }),
+    on("appext:toast", (raw) => {
+      const t = (raw || {}) as { extensionId?: string; message?: string; description?: string; tone?: string };
+      const message = String(t.message || "").trim();
+      if (!message) return;
+      const name = extensions.find((e) => e.id === t.extensionId)?.name;
+      const opts = { description: t.description || name || undefined };
+      if (t.tone === "error") toast.error(message, opts);
+      else if (t.tone === "success") toast.success(message, opts);
+      else toast(message, opts);
     }),
   ];
 }

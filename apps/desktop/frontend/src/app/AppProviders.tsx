@@ -6,6 +6,8 @@ import { CommandPalette, QuickOpen, AgentSessions, SnippetPalette } from "@/feat
 import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
+import { PromptHost } from "@/lib/prompt";
+import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
@@ -40,6 +42,7 @@ export function BaseProviders({ children }: { children: ReactNode }) {
     <TooltipProvider delayDuration={500} skipDelayDuration={0}>
       {children}
       <ConfirmHost />
+      <PromptHost />
       <ExclusiveMenuDismiss />
       <ThemedToaster />
     </TooltipProvider>
@@ -61,7 +64,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <AboutDialog />
       <UpdateListener />
       <UpdateDialog />
+      <ExtensionAskHost />
       <ConfirmHost />
+      <PromptHost />
       <ExclusiveMenuDismiss />
       <ThemedToaster />
     </TooltipProvider>

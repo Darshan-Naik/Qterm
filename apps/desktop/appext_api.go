@@ -168,7 +168,7 @@ func (c *appextCallbacks) RevealSession(sessionID string) error {
 	if c.app.app == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
-	c.app.emit("session:focus", map[string]any{"id": sessionID})
+	c.app.emit("app:focus-session", sessionID)
 	return nil
 }
 
