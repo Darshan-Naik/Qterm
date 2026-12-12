@@ -8,8 +8,8 @@ export function FeatureGrid() {
       <div className="mx-auto max-w-6xl px-5">
         <SectionHeading
           kicker="Why Qterm"
-          title="A quieter workspace"
-          body="A fast, light Mac workspace: projects, terminals, and splits in one calm window so you spend less time managing tabs and more time shipping."
+          title="A quieter agent workspace"
+          body="A fast native Mac harness: projects, sessions, chat and terminal, and tools that stay out of the way so you stay in flow."
         />
         <div className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2">
           {FEATURES.map((feature) => (

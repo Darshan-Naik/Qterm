@@ -7,13 +7,13 @@ import { RelatedLinks } from "@/components/RelatedLinks";
 import { AGENT_TERMINAL_FAQ } from "@/lib/faq";
 import { articleLd, breadcrumbLd, faqPageLd, pageMeta } from "@/lib/seo";
 
-const title = "Agent Terminal for Mac";
+const title = "Agent Harness for Mac";
 const description =
-  "Qterm is a fast, light agent terminal for Mac. Run Claude Code, Codex, Gemini CLI, Grok Build, and Cursor Agent in one quiet window with projects and splits.";
+  "Qterm is a fast native agent harness for Mac. Projects and sessions, chat plus terminal, bots and teams, git and files, browser, extensions, and multi-window.";
 const path = "/agent-terminal";
 const crumbs = [
   { href: "/", label: "Qterm" },
-  { href: path, label: "Agent terminal" },
+  { href: path, label: "Agent harness" },
 ];
 
 export const metadata: Metadata = pageMeta({ title, description, path, type: "article" });
@@ -25,58 +25,53 @@ export default function AgentTerminalPage() {
       <JsonLd data={faqPageLd(AGENT_TERMINAL_FAQ)} />
       <JsonLd data={articleLd({ title, description, path })} />
       <PageHero
-        kicker="Agent terminal"
-        title="Agent terminal"
+        kicker="Agent harness"
+        title="Agent harness"
         body={description}
         crumbs={crumbs}
       />
       <article className="mx-auto max-w-3xl space-y-6 px-5 pb-8 text-[15px] leading-relaxed text-muted-foreground">
         <p>
-          An <strong className="font-medium text-foreground">agent terminal</strong> is a window that hosts
-          coding agents next to your shells. Qterm is that window: a fast, light Mac agent terminal where
-          Claude Code, Codex, Gemini CLI, Grok Build, and Cursor Agent stay in the shell.
+          An <strong className="font-medium text-foreground">agent harness</strong> is the workspace around
+          your agents: projects, sessions, chat, a real terminal, review tools, and calm chrome. Qterm is that
+          host on Mac.
         </p>
         <p>
-          An <strong className="font-medium text-foreground">agentic terminal</strong> is the same idea with
-          a product-category name. Qterm uses it for a quiet job: your CLI agents, your projects, your
-          splits. Nothing extra on screen.
+          It is not a terminal-only app. The shell stays first-class, and so do the surfaces you need to steer
+          agents, review diffs, open a browser, and extend the workspace.
         </p>
         <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
-          Fast, light, and built for agents
+          Fast native workspace
         </h2>
         <p>
-          Qterm is fast and light in the workflow sense: a small Mac window for agents, projects, and named
-          splits, not a heavy chat app. Open a folder, split a pane, and keep working.
+          Qterm is built to feel light: typing and PTY stay responsive, the left rail stays projects and
+          sessions, and one tools panel opens from the top bar when you need files, git, or extensions.
         </p>
-        <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">What Qterm runs</h2>
+        <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">What you get</h2>
         <p>
-          Claude Code, Codex, Gemini CLI, Grok Build, Cursor Agent, and Antigravity. Each one is a normal terminal
-          session under a project. Split right or down when you want two agents, or an agent beside git.
+          Projects and sessions with worktrees and bots. Chat plus terminal dual-mode. Teams for parallel
+          workers. Git and files in the right panel. Browser in the top bar. Extensions and Wails v3
+          multi-window when undocking helps.
         </p>
       </article>
       <PageCta />
-      <FaqSection items={AGENT_TERMINAL_FAQ} title="Agent terminal FAQ" />
+      <FaqSection items={AGENT_TERMINAL_FAQ} title="Agent harness FAQ" />
       <RelatedLinks
         items={[
           {
-            href: "/agents/claude-code",
-            label: "Claude Code terminal",
-            body: "Run Claude Code in a Qterm project pane.",
+            href: "/#features",
+            label: "Features",
+            body: "Projects, chat, tools, and multi-window.",
           },
           {
-            href: "/agents/codex",
-            label: "Codex CLI terminal",
-            body: "Keep Codex in the terminal next to your shells.",
+            href: "/#workspace",
+            label: "Workspace",
+            body: "Bots, git, browser, and extensions.",
           },
           {
-            href: "/agents/gemini-cli",
-            label: "Gemini CLI terminal",
-            body: "Host Gemini CLI in the same quiet window.",
-          },
-          {
-            href: "/agents/grok-build",
-            label: "Grok Build terminal",
-            body: "Keep grok in a project pane beside your shells.",
+            href: "/#download",
+            label: "Download",
+            body: "Get the latest Mac release.",
           },
         ]}
       />

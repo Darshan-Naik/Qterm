@@ -60,9 +60,9 @@ export function softwareApplicationLd(): JsonLd {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE.name,
-    alternateName: ["Qterm Agent Terminal", "Qterm Agentic Terminal"],
+    alternateName: ["Qterm Agent Harness", "Qterm Native Agent Workspace"],
     applicationCategory: "DeveloperApplication",
-    applicationSubCategory: "Terminal emulator",
+    applicationSubCategory: "Agent harness",
     operatingSystem: "macOS",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     description: SITE.seoDescription,
@@ -71,16 +71,14 @@ export function softwareApplicationLd(): JsonLd {
     softwareRequirements: "macOS on Apple Silicon",
     author: { "@type": "Person", name: SITE.author, url: SITE.website },
     featureList: [
-      "Agent terminal for Mac",
-      "Claude Code",
-      "Codex CLI",
-      "Gemini CLI",
-      "Grok Build",
-      "Cursor Agent",
-      "Antigravity",
-      "Projects",
-      "Split panes",
-      "Fast and light window",
+      "Native agent harness for Mac",
+      "Projects and sessions",
+      "Chat and terminal dual-mode",
+      "Bots and teams",
+      "Git and files panels",
+      "In-app browser",
+      "Extensions",
+      "Wails v3 multi-window",
     ],
   };
 }
@@ -142,14 +140,4 @@ export function articleLd({
   };
 }
 
-export const SITEMAP_PATHS = [
-  "/",
-  "/contributors",
-  "/agent-terminal",
-  "/agents/claude-code",
-  "/agents/codex",
-  "/agents/gemini-cli",
-  "/agents/grok-build",
-  "/agents/cursor-agent",
-  "/agents/antigravity",
-] as const;
+export const SITEMAP_PATHS = ["/", "/contributors", "/agent-terminal"] as const;

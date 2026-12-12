@@ -6,11 +6,11 @@ export function QuietList() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:grid-cols-2 sm:items-center">
         <div>
           <h2 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">
-            Built to stay out of the way
+            Chrome that stays calm
           </h2>
           <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">
-            Traffic lights, menus, and a window that feels at home next to the tools you already use.
-            Designed for Mac.
+            One left rail for projects and sessions. One tools panel on the right. A top bar for history, not
+            branding. Designed for Mac.
           </p>
         </div>
         <ul className="space-y-3">
