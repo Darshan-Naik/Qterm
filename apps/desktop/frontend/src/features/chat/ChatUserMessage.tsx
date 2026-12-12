@@ -4,11 +4,6 @@ import { ChatMessageAction } from "./ChatMessageAction";
 import { useChatTimeline } from "./chatTimelineContext";
 import type { ChatItem } from "./types";
 
-function formatMs(ms: number) {
-  if (ms < 1000) return `${ms}ms`;
-  return `${(ms / 1000).toFixed(1)}s`;
-}
-
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
 export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: ChatItem }) {
   const { onRewind, onFork, branchBlocked, disabled } = useChatTimeline();
@@ -55,9 +50,6 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           </p>
         ) : null}
         <p className="whitespace-pre-wrap break-words">{text}</p>
-        {item.durationMs ? (
-          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">{formatMs(item.durationMs)}</p>
-        ) : null}
       </div>
     </div>
   );

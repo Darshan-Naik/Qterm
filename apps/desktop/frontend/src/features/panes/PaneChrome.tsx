@@ -6,9 +6,6 @@ import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
-import { PaneViewSwitch } from "./PaneViewSwitch";
-import { switchSessionView } from "./switchSessionView";
-import { useSessionViewLocked } from "./viewLock";
 
 export { switchSessionView } from "./switchSessionView";
 
@@ -31,10 +28,6 @@ export function PaneChrome({
       : undefined;
   const focused = focusedPaneId === paneId;
   const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
-  const isChat = session?.view === "chat";
-  const viewLocked = useSessionViewLocked(sessionId);
-  const canHandOff =
-    !viewLocked && !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
   const accentColor = project?.color ? projectAccent(project.color) : null;
 
   return (
@@ -67,16 +60,6 @@ export function PaneChrome({
           <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
             Worktree
           </span>
-        ) : null}
-
-        {canHandOff ? (
-          <div className="ml-auto flex min-w-0 items-center">
-            <PaneViewSwitch
-              view={isChat ? "chat" : "cli"}
-              onSelect={(next) => void switchSessionView(sessionId, next)}
-              dimmed={split && !focused}
-            />
-          </div>
         ) : null}
       </div>
     </PaneContextMenu>
