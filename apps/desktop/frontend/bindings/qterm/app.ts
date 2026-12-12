@@ -1138,6 +1138,15 @@ export function InstallAppExtension(): $CancellablePromise<{ [_ in string]?: any
     });
 }
 
+/**
+ * InstallAppExtensionFromURL downloads and installs an extension zip over https.
+ */
+export function InstallAppExtensionFromURL(rawURL: string): $CancellablePromise<{ [_ in string]?: any }> {
+    return $Call.ByID(191299253, rawURL).then(($result: any) => {
+        return $$createType10($result);
+    });
+}
+
 export function InstallMcpExtension(): $CancellablePromise<mcp$0.ExtensionInstallResult> {
     return $Call.ByID(395460961).then(($result: any) => {
         return $$createType66($result);
@@ -1416,6 +1425,13 @@ export function MoveProjectToGroup(projectID: string, groupID: string): $Cancell
 }
 
 /**
+ * OpenAppExtensionPanel asks the main window UI to host a panel tab.
+ */
+export function OpenAppExtensionPanel(extensionID: string, panelID: string): $CancellablePromise<void> {
+    return $Call.ByID(730280525, extensionID, panelID);
+}
+
+/**
  * OpenBotOverlayChat opens the floating chat popover for a bot.
  */
 export function OpenBotOverlayChat(botID: string): $CancellablePromise<void> {
@@ -1587,6 +1603,13 @@ export function ResizeSession(id: string, cols: number, rows: number): $Cancella
  */
 export function ResolveAgentInstructions(adapterID: string): $CancellablePromise<string> {
     return $Call.ByID(1511030977, adapterID);
+}
+
+/**
+ * ResolveAppExtensionUIAsk completes a ui.confirm / ui.prompt / ui.showMenu request.
+ */
+export function ResolveAppExtensionUIAsk(requestID: string, resultJSON: string): $CancellablePromise<void> {
+    return $Call.ByID(324400922, requestID, resultJSON);
 }
 
 export function ResolveHookIntent(intentID: string, approved: boolean): $CancellablePromise<{ [_ in string]?: any }> {

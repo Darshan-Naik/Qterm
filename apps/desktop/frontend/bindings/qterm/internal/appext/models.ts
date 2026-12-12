@@ -69,6 +69,79 @@ export class BarItem {
 }
 
 /**
+ * BotFace is an avatar image (with optional pose/mood variants).
+ */
+export class BotFace {
+    "id": string;
+    "label": string;
+    "image": string;
+    "color"?: string;
+    "states"?: { [_ in string]?: string };
+
+    /** Creates a new BotFace instance. */
+    constructor($$source: Partial<BotFace> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("image" in $$source)) {
+            this["image"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BotFace instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BotFace {
+        const $$createField4_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("states" in $$parsedSource) {
+            $$parsedSource["states"] = $$createField4_0($$parsedSource["states"]);
+        }
+        return new BotFace($$parsedSource as Partial<BotFace>);
+    }
+}
+
+/**
+ * BotsContribute supplies faces, poses, and moods for bots.
+ */
+export class BotsContribute {
+    "faces"?: BotFace[];
+    "poses"?: { [_ in string]?: { [_ in string]?: any } };
+    "moods"?: { [_ in string]?: { [_ in string]?: any } };
+
+    /** Creates a new BotsContribute instance. */
+    constructor($$source: Partial<BotsContribute> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new BotsContribute instance from a string or object.
+     */
+    static createFrom($$source: any = {}): BotsContribute {
+        const $$createField0_0 = $$createType2;
+        const $$createField1_0 = $$createType4;
+        const $$createField2_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("faces" in $$parsedSource) {
+            $$parsedSource["faces"] = $$createField0_0($$parsedSource["faces"]);
+        }
+        if ("poses" in $$parsedSource) {
+            $$parsedSource["poses"] = $$createField1_0($$parsedSource["poses"]);
+        }
+        if ("moods" in $$parsedSource) {
+            $$parsedSource["moods"] = $$createField2_0($$parsedSource["moods"]);
+        }
+        return new BotsContribute($$parsedSource as Partial<BotsContribute>);
+    }
+}
+
+/**
  * BottomBarItem is a bottom-bar chip.
  */
 export class BottomBarItem {
@@ -109,6 +182,133 @@ export class BottomBarItem {
 }
 
 /**
+ * ChatAction is a composer or message toolbar action.
+ */
+export class ChatAction {
+    "id": string;
+    "title": string;
+    "icon"?: string;
+    "command": string;
+
+    /** Creates a new ChatAction instance. */
+    constructor($$source: Partial<ChatAction> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChatAction instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChatAction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ChatAction($$parsedSource as Partial<ChatAction>);
+    }
+}
+
+/**
+ * ChatBlock renders a fenced language via an extension page.
+ */
+export class ChatBlock {
+    "language": string;
+    "entry": string;
+    "height"?: number;
+
+    /** Creates a new ChatBlock instance. */
+    constructor($$source: Partial<ChatBlock> = {}) {
+        if (!("language" in $$source)) {
+            this["language"] = "";
+        }
+        if (!("entry" in $$source)) {
+            this["entry"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChatBlock instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChatBlock {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ChatBlock($$parsedSource as Partial<ChatBlock>);
+    }
+}
+
+/**
+ * ChatContribute adds chat blocks, actions, and optional timeline.
+ */
+export class ChatContribute {
+    "blocks"?: ChatBlock[];
+    "composerActions"?: ChatAction[];
+    "messageActions"?: MessageAction[];
+    "timeline"?: ChatTimeline | null;
+
+    /** Creates a new ChatContribute instance. */
+    constructor($$source: Partial<ChatContribute> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChatContribute instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChatContribute {
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType8;
+        const $$createField2_0 = $$createType10;
+        const $$createField3_0 = $$createType12;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("blocks" in $$parsedSource) {
+            $$parsedSource["blocks"] = $$createField0_0($$parsedSource["blocks"]);
+        }
+        if ("composerActions" in $$parsedSource) {
+            $$parsedSource["composerActions"] = $$createField1_0($$parsedSource["composerActions"]);
+        }
+        if ("messageActions" in $$parsedSource) {
+            $$parsedSource["messageActions"] = $$createField2_0($$parsedSource["messageActions"]);
+        }
+        if ("timeline" in $$parsedSource) {
+            $$parsedSource["timeline"] = $$createField3_0($$parsedSource["timeline"]);
+        }
+        return new ChatContribute($$parsedSource as Partial<ChatContribute>);
+    }
+}
+
+/**
+ * ChatTimeline replaces the conversation timeline with an extension page.
+ */
+export class ChatTimeline {
+    "entry": string;
+    "title"?: string;
+
+    /** Creates a new ChatTimeline instance. */
+    constructor($$source: Partial<ChatTimeline> = {}) {
+        if (!("entry" in $$source)) {
+            this["entry"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ChatTimeline instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ChatTimeline {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ChatTimeline($$parsedSource as Partial<ChatTimeline>);
+    }
+}
+
+/**
  * Command is a palette or keybinding entry.
  */
 export class Command {
@@ -143,6 +343,8 @@ export class Command {
  * Contributes lists UI and tools the extension adds.
  */
 export class Contributes {
+    "themes"?: Theme[];
+    "styles"?: Style[];
     "titleBar"?: BarItem[];
     "bottomBar"?: BottomBarItem[];
     "sidebar"?: SidebarView[];
@@ -150,6 +352,10 @@ export class Contributes {
     "settings"?: Setting[];
     "panels"?: Panel[];
     "windows"?: Window[];
+    "dialogs"?: Dialog[];
+    "chat"?: ChatContribute | null;
+    "bots"?: BotsContribute | null;
+    "orbs"?: OrbsContribute | null;
     "tools"?: Tool[];
 
     /** Creates a new Contributes instance. */
@@ -162,40 +368,98 @@ export class Contributes {
      * Creates a new Contributes instance from a string or object.
      */
     static createFrom($$source: any = {}): Contributes {
-        const $$createField0_0 = $$createType1;
-        const $$createField1_0 = $$createType3;
-        const $$createField2_0 = $$createType5;
-        const $$createField3_0 = $$createType7;
-        const $$createField4_0 = $$createType9;
-        const $$createField5_0 = $$createType11;
-        const $$createField6_0 = $$createType13;
-        const $$createField7_0 = $$createType15;
+        const $$createField0_0 = $$createType14;
+        const $$createField1_0 = $$createType16;
+        const $$createField2_0 = $$createType18;
+        const $$createField3_0 = $$createType20;
+        const $$createField4_0 = $$createType22;
+        const $$createField5_0 = $$createType24;
+        const $$createField6_0 = $$createType26;
+        const $$createField7_0 = $$createType28;
+        const $$createField8_0 = $$createType30;
+        const $$createField9_0 = $$createType32;
+        const $$createField10_0 = $$createType34;
+        const $$createField11_0 = $$createType36;
+        const $$createField12_0 = $$createType38;
+        const $$createField13_0 = $$createType40;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("themes" in $$parsedSource) {
+            $$parsedSource["themes"] = $$createField0_0($$parsedSource["themes"]);
+        }
+        if ("styles" in $$parsedSource) {
+            $$parsedSource["styles"] = $$createField1_0($$parsedSource["styles"]);
+        }
         if ("titleBar" in $$parsedSource) {
-            $$parsedSource["titleBar"] = $$createField0_0($$parsedSource["titleBar"]);
+            $$parsedSource["titleBar"] = $$createField2_0($$parsedSource["titleBar"]);
         }
         if ("bottomBar" in $$parsedSource) {
-            $$parsedSource["bottomBar"] = $$createField1_0($$parsedSource["bottomBar"]);
+            $$parsedSource["bottomBar"] = $$createField3_0($$parsedSource["bottomBar"]);
         }
         if ("sidebar" in $$parsedSource) {
-            $$parsedSource["sidebar"] = $$createField2_0($$parsedSource["sidebar"]);
+            $$parsedSource["sidebar"] = $$createField4_0($$parsedSource["sidebar"]);
         }
         if ("commands" in $$parsedSource) {
-            $$parsedSource["commands"] = $$createField3_0($$parsedSource["commands"]);
+            $$parsedSource["commands"] = $$createField5_0($$parsedSource["commands"]);
         }
         if ("settings" in $$parsedSource) {
-            $$parsedSource["settings"] = $$createField4_0($$parsedSource["settings"]);
+            $$parsedSource["settings"] = $$createField6_0($$parsedSource["settings"]);
         }
         if ("panels" in $$parsedSource) {
-            $$parsedSource["panels"] = $$createField5_0($$parsedSource["panels"]);
+            $$parsedSource["panels"] = $$createField7_0($$parsedSource["panels"]);
         }
         if ("windows" in $$parsedSource) {
-            $$parsedSource["windows"] = $$createField6_0($$parsedSource["windows"]);
+            $$parsedSource["windows"] = $$createField8_0($$parsedSource["windows"]);
+        }
+        if ("dialogs" in $$parsedSource) {
+            $$parsedSource["dialogs"] = $$createField9_0($$parsedSource["dialogs"]);
+        }
+        if ("chat" in $$parsedSource) {
+            $$parsedSource["chat"] = $$createField10_0($$parsedSource["chat"]);
+        }
+        if ("bots" in $$parsedSource) {
+            $$parsedSource["bots"] = $$createField11_0($$parsedSource["bots"]);
+        }
+        if ("orbs" in $$parsedSource) {
+            $$parsedSource["orbs"] = $$createField12_0($$parsedSource["orbs"]);
         }
         if ("tools" in $$parsedSource) {
-            $$parsedSource["tools"] = $$createField7_0($$parsedSource["tools"]);
+            $$parsedSource["tools"] = $$createField13_0($$parsedSource["tools"]);
         }
         return new Contributes($$parsedSource as Partial<Contributes>);
+    }
+}
+
+/**
+ * Dialog is a modal extension page.
+ */
+export class Dialog {
+    "id": string;
+    "title": string;
+    "entry": string;
+    "width"?: number;
+    "height"?: number;
+
+    /** Creates a new Dialog instance. */
+    constructor($$source: Partial<Dialog> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("entry" in $$source)) {
+            this["entry"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Dialog instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Dialog {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Dialog($$parsedSource as Partial<Dialog>);
     }
 }
 
@@ -267,11 +531,11 @@ export class Info {
      * Creates a new Info instance from a string or object.
      */
     static createFrom($$source: any = {}): Info {
-        const $$createField7_0 = $$createType16;
-        const $$createField8_0 = $$createType17;
-        const $$createField9_0 = $$createType17;
-        const $$createField11_0 = $$createType18;
-        const $$createField12_0 = $$createType20;
+        const $$createField7_0 = $$createType41;
+        const $$createField8_0 = $$createType42;
+        const $$createField9_0 = $$createType42;
+        const $$createField11_0 = $$createType43;
+        const $$createField12_0 = $$createType45;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("source" in $$parsedSource) {
             $$parsedSource["source"] = $$createField7_0($$parsedSource["source"]);
@@ -325,6 +589,72 @@ export class LogLine {
     static createFrom($$source: any = {}): LogLine {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new LogLine($$parsedSource as Partial<LogLine>);
+    }
+}
+
+/**
+ * MessageAction is a ChatAction limited to user/assistant/both.
+ */
+export class MessageAction {
+    "id": string;
+    "title": string;
+    "icon"?: string;
+    "command": string;
+
+    /**
+     * user | assistant | both
+     */
+    "on"?: string;
+
+    /** Creates a new MessageAction instance. */
+    constructor($$source: Partial<MessageAction> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("title" in $$source)) {
+            this["title"] = "";
+        }
+        if (!("command" in $$source)) {
+            this["command"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new MessageAction instance from a string or object.
+     */
+    static createFrom($$source: any = {}): MessageAction {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new MessageAction($$parsedSource as Partial<MessageAction>);
+    }
+}
+
+/**
+ * OrbsContribute replaces activity orb art per state.
+ */
+export class OrbsContribute {
+    "states": { [_ in string]?: string };
+
+    /** Creates a new OrbsContribute instance. */
+    constructor($$source: Partial<OrbsContribute> = {}) {
+        if (!("states" in $$source)) {
+            this["states"] = {};
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new OrbsContribute instance from a string or object.
+     */
+    static createFrom($$source: any = {}): OrbsContribute {
+        const $$createField0_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("states" in $$parsedSource) {
+            $$parsedSource["states"] = $$createField0_0($$parsedSource["states"]);
+        }
+        return new OrbsContribute($$parsedSource as Partial<OrbsContribute>);
     }
 }
 
@@ -395,7 +725,7 @@ export class Setting {
      * Creates a new Setting instance from a string or object.
      */
     static createFrom($$source: any = {}): Setting {
-        const $$createField5_0 = $$createType22;
+        const $$createField5_0 = $$createType47;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("options" in $$parsedSource) {
             $$parsedSource["options"] = $$createField5_0($$parsedSource["options"]);
@@ -508,6 +838,88 @@ export class Source {
 }
 
 /**
+ * Style is a CSS file injected into named scopes.
+ */
+export class Style {
+    "file": string;
+
+    /**
+     * StyleScopes; empty = all
+     */
+    "windows"?: string[];
+
+    /** Creates a new Style instance. */
+    constructor($$source: Partial<Style> = {}) {
+        if (!("file" in $$source)) {
+            this["file"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Style instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Style {
+        const $$createField1_0 = $$createType42;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("windows" in $$parsedSource) {
+            $$parsedSource["windows"] = $$createField1_0($$parsedSource["windows"]);
+        }
+        return new Style($$parsedSource as Partial<Style>);
+    }
+}
+
+/**
+ * Theme is an appearance palette the extension adds.
+ */
+export class Theme {
+    "id": string;
+    "label": string;
+
+    /**
+     * one of BaseThemes
+     */
+    "base": string;
+    "colors": { [_ in string]?: string };
+    "terminal"?: { [_ in string]?: string };
+
+    /** Creates a new Theme instance. */
+    constructor($$source: Partial<Theme> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("label" in $$source)) {
+            this["label"] = "";
+        }
+        if (!("base" in $$source)) {
+            this["base"] = "";
+        }
+        if (!("colors" in $$source)) {
+            this["colors"] = {};
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Theme instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Theme {
+        const $$createField3_0 = $$createType0;
+        const $$createField4_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("colors" in $$parsedSource) {
+            $$parsedSource["colors"] = $$createField3_0($$parsedSource["colors"]);
+        }
+        if ("terminal" in $$parsedSource) {
+            $$parsedSource["terminal"] = $$createField4_0($$parsedSource["terminal"]);
+        }
+        return new Theme($$parsedSource as Partial<Theme>);
+    }
+}
+
+/**
  * Tool is an agent tool answered by the background script.
  */
 export class Tool {
@@ -531,7 +943,7 @@ export class Tool {
      * Creates a new Tool instance from a string or object.
      */
     static createFrom($$source: any = {}): Tool {
-        const $$createField2_0 = $$createType23;
+        const $$createField2_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("inputSchema" in $$parsedSource) {
             $$parsedSource["inputSchema"] = $$createField2_0($$parsedSource["inputSchema"]);
@@ -581,27 +993,51 @@ export class Window {
 }
 
 // Private type creation functions
-const $$createType0 = BarItem.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = BottomBarItem.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = SidebarView.createFrom;
-const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = Command.createFrom;
-const $$createType7 = $Create.Array($$createType6);
-const $$createType8 = Setting.createFrom;
-const $$createType9 = $Create.Array($$createType8);
-const $$createType10 = Panel.createFrom;
-const $$createType11 = $Create.Array($$createType10);
-const $$createType12 = Window.createFrom;
-const $$createType13 = $Create.Array($$createType12);
-const $$createType14 = Tool.createFrom;
-const $$createType15 = $Create.Array($$createType14);
-const $$createType16 = Source.createFrom;
-const $$createType17 = $Create.Array($Create.Any);
-const $$createType18 = Contributes.createFrom;
-const $$createType19 = LogLine.createFrom;
+const $$createType0 = $Create.Map($Create.Any, $Create.Any);
+const $$createType1 = BotFace.createFrom;
+const $$createType2 = $Create.Array($$createType1);
+const $$createType3 = $Create.Map($Create.Any, $Create.Any);
+const $$createType4 = $Create.Map($Create.Any, $$createType3);
+const $$createType5 = ChatBlock.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = ChatAction.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = MessageAction.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = ChatTimeline.createFrom;
+const $$createType12 = $Create.Nullable($$createType11);
+const $$createType13 = Theme.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = Style.createFrom;
+const $$createType16 = $Create.Array($$createType15);
+const $$createType17 = BarItem.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = BottomBarItem.createFrom;
 const $$createType20 = $Create.Array($$createType19);
-const $$createType21 = SettingOption.createFrom;
+const $$createType21 = SidebarView.createFrom;
 const $$createType22 = $Create.Array($$createType21);
-const $$createType23 = $Create.Map($Create.Any, $Create.Any);
+const $$createType23 = Command.createFrom;
+const $$createType24 = $Create.Array($$createType23);
+const $$createType25 = Setting.createFrom;
+const $$createType26 = $Create.Array($$createType25);
+const $$createType27 = Panel.createFrom;
+const $$createType28 = $Create.Array($$createType27);
+const $$createType29 = Window.createFrom;
+const $$createType30 = $Create.Array($$createType29);
+const $$createType31 = Dialog.createFrom;
+const $$createType32 = $Create.Array($$createType31);
+const $$createType33 = ChatContribute.createFrom;
+const $$createType34 = $Create.Nullable($$createType33);
+const $$createType35 = BotsContribute.createFrom;
+const $$createType36 = $Create.Nullable($$createType35);
+const $$createType37 = OrbsContribute.createFrom;
+const $$createType38 = $Create.Nullable($$createType37);
+const $$createType39 = Tool.createFrom;
+const $$createType40 = $Create.Array($$createType39);
+const $$createType41 = Source.createFrom;
+const $$createType42 = $Create.Array($Create.Any);
+const $$createType43 = Contributes.createFrom;
+const $$createType44 = LogLine.createFrom;
+const $$createType45 = $Create.Array($$createType44);
+const $$createType46 = SettingOption.createFrom;
+const $$createType47 = $Create.Array($$createType46);
