@@ -120,12 +120,12 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	if len(teamID) > 8 {
 		teamID = teamID[:8]
 	}
-	lead, err := a.createAgentSession(sessionlaunch.Spec{
+	lead, err := a.createAgentSessionWarm(sessionlaunch.Spec{
 		ProjectID: projectID,
 		Name:      leadName,
 		AdapterID: leadAdapter,
 		View:      sessionlaunch.ViewChat,
-	})
+	}, false)
 	if err != nil {
 		return TeamDTO{}, err
 	}
@@ -189,6 +189,8 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 		cfg.Teams = append(cfg.Teams, team)
 		cfg.TeamMembers = append(cfg.TeamMembers, members...)
 	})
+	// Warm the lead now that its role is on record.
+	a.warmChat(lead.ID)
 	if a.app != nil {
 		a.emit("teams:changed")
 		a.emit("sessions:changed")
@@ -257,7 +259,7 @@ func (a *App) PauseTeam(teamID string) error {
 		return fmt.Errorf("team is not running")
 	}
 	for _, sid := range sessionIDs {
-		_ = a.WriteSessionInternal(sid, "\x1b")
+		_ = a.interruptAgent(sid)
 	}
 	if a.app != nil {
 		a.emit("teams:changed")
@@ -291,7 +293,7 @@ func (a *App) ResumeTeam(teamID string) error {
 		return fmt.Errorf("team is not paused")
 	}
 	if leadSession != "" {
-		_ = a.WriteSessionInternal(leadSession, "The team was resumed. Pick up where you left off.\r")
+		_ = a.submitPrompt(leadSession, "The team was resumed. Pick up where you left off.")
 	}
 	if a.app != nil {
 		a.emit("teams:changed")
@@ -437,7 +439,7 @@ func (a *App) ResolveTeamGate(input ResolveTeamGateDecision) error {
 		if note != "" {
 			msg += " " + note
 		}
-		_ = a.WriteSessionInternal(sessionID, msg+"\r")
+		_ = a.submitPrompt(sessionID, msg)
 	}
 	if a.app != nil {
 		a.emit("teams:changed")
@@ -509,10 +511,8 @@ func (a *App) DeleteTeam(teamID string) error {
 		cfg.TeamGates = keptGates
 	})
 	for _, sid := range sessionIDs {
-		if a.pty != nil {
-			_ = a.pty.Kill(sid)
-		}
 		a.removeSessionMeta(sid)
+		a.stopSession(sid)
 	}
 	if a.app != nil {
 		a.emit("teams:changed")

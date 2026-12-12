@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ChatItem } from "./types";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFormCard } from "./ChatFormCard";
@@ -10,6 +11,7 @@ import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatRecoveryCard } from "./ChatRecoveryCard";
 import { ChatShellCard } from "./ChatShellCard";
 import { ChatToolCard } from "./ChatToolCard";
+import { isErrorNotice } from "./chatItemTone";
 import { isPlanLikeItem } from "./planSteps";
 
 export const ChatItemView = memo(function ChatItemView({
@@ -19,6 +21,7 @@ export const ChatItemView = memo(function ChatItemView({
   onRecovery,
   onForm,
   onRunShell,
+  onRetry,
 }: {
   item: ChatItem;
   disabled?: boolean;
@@ -26,6 +29,7 @@ export const ChatItemView = memo(function ChatItemView({
   onRecovery?: (itemId: string, action: string) => void;
   onForm?: (itemId: string, approved: boolean) => void;
   onRunShell?: (command: string) => void | Promise<void>;
+  onRetry?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -102,10 +106,21 @@ export const ChatItemView = memo(function ChatItemView({
   if (item.kind === "nextstep") {
     return <ChatNextStepCard item={item} />;
   }
-  if (item.kind === "error") {
+  if (item.kind === "error" || isErrorNotice(item)) {
     return (
-      <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] break-words text-destructive">
-        {item.text}
+      <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+        <p className="min-w-0 flex-1 whitespace-pre-wrap break-words">{item.text}</p>
+        {onRetry && !disabled ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-6 shrink-0 px-2 text-[11.5px]"
+            onClick={onRetry}
+          >
+            Retry
+          </Button>
+        ) : null}
       </div>
     );
   }

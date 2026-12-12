@@ -90,7 +90,7 @@ func (c *appextCallbacks) InterruptSession(sessionID string) error {
 	if c.app == nil {
 		return fmt.Errorf("The app is not ready.")
 	}
-	return c.app.WriteSessionInternal(sessionID, "\x1b")
+	return c.app.interruptAgent(sessionID)
 }
 
 func (c *appextCallbacks) ActiveWorkspace() map[string]any {

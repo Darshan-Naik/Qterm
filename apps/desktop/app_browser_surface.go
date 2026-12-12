@@ -181,7 +181,7 @@ func (e browserEvents) AllowNavigation(tabID, url string, mainFrame bool) int {
 	if m == nil {
 		return webkit.Block
 	}
-	if browser.AllowedPage(url, m.Roots(), mainFrame) {
+	if browser.AllowedPage(url, mainFrame) {
 		return webkit.Allow
 	}
 	if mainFrame && browser.ExternalScheme(url) {

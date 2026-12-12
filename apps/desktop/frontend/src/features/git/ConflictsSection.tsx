@@ -42,6 +42,17 @@ export function ConflictsSection({
     if (ok) onAbort();
   };
 
+  const confirmAccept = async (file: GitFile, side: "ours" | "theirs") => {
+    const sideLabel = side === "ours" ? "current" : "incoming";
+    const ok = await confirm({
+      title: `Use ${sideLabel} for ${file.path.split("/").pop() || file.path}?`,
+      description: `The ${sideLabel} version replaces the file and it is marked resolved.`,
+      confirmLabel: `Use ${sideLabel}`,
+      destructive: true,
+    });
+    if (ok) onAccept([file], side);
+  };
+
   const confirmBulkAccept = async (side: "ours" | "theirs") => {
     const sideLabel = side === "ours" ? "current" : "incoming";
     const ok = await confirm({
@@ -147,7 +158,7 @@ export function ConflictsSection({
                   variant="ghost"
                   className="h-6 shrink-0 px-1.5 text-[10px]"
                   disabled={!!busy}
-                  onClick={() => onAccept([f], "ours")}
+                  onClick={() => void confirmAccept(f, "ours")}
                 >
                   Ours
                 </Button>
@@ -157,7 +168,7 @@ export function ConflictsSection({
                   variant="ghost"
                   className="h-6 shrink-0 px-1.5 text-[10px]"
                   disabled={!!busy}
-                  onClick={() => onAccept([f], "theirs")}
+                  onClick={() => void confirmAccept(f, "theirs")}
                 >
                   Theirs
                 </Button>

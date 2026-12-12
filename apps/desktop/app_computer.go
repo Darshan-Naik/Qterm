@@ -20,11 +20,19 @@ func (a *App) stopComputerUse() {
 	}
 }
 
+// ComputerUseEnabled is true when the user switched computer use on and the
+// native helper is actually present; agents aren't shown tools that would
+// only fail.
 func (h *controlHost) ComputerUseEnabled() bool {
 	if h.app == nil || h.app.store == nil {
 		return false
 	}
-	return config.BoolOr(h.app.store.Get().ComputerUse, false)
+	return config.BoolOr(h.app.store.Get().ComputerUse, false) && h.app.computerUseAvailable()
+}
+
+// computerUseAvailable reports whether the computer-use helper is installed.
+func (a *App) computerUseAvailable() bool {
+	return a.computer != nil && a.computer.Available()
 }
 
 func (h *controlHost) ComputerCall(_ string, method string, params map[string]any) (map[string]any, error) {

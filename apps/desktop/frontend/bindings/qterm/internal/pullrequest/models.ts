@@ -5,6 +5,18 @@ export interface ActionResult {
     "ok": boolean;
     "error"?: string;
     "url"?: string;
+
+    /**
+     * Note is a non-fatal follow-up (e.g. the branch could not be deleted).
+     */
+    "note"?: string;
+}
+
+export interface BriefResult {
+    "ok": boolean;
+    "text": string;
+    "count": number;
+    "error"?: string;
 }
 
 export interface Check {
@@ -15,14 +27,53 @@ export interface Check {
      */
     "status": string;
     "url": string;
+
+    /**
+     * Set for GitHub Actions jobs, which have logs and can be re-run.
+     */
+    "runId"?: string;
+    "jobId"?: string;
 }
 
+export interface CheckLogResult {
+    "ok": boolean;
+    "log": string;
+    "error"?: string;
+}
+
+/**
+ * Comment is a top-level PR comment or one comment of a review thread.
+ */
 export interface Comment {
     "id": string;
+
+    /**
+     * issue | review-comment
+     */
+    "kind": string;
     "author": string;
     "body": string;
     "createdAt": string;
     "url": string;
+    "canEdit": boolean;
+    "canDelete": boolean;
+    "canReact": boolean;
+    "reactions": Reaction[] | null;
+}
+
+/**
+ * CreateDefaults prefills the new-PR form from the checked-out branch.
+ */
+export interface CreateDefaults {
+    "ok": boolean;
+    "error"?: string;
+    "branch": string;
+    "hasUpstream": boolean;
+    "bases": string[] | null;
+    "base": string;
+    "title": string;
+    "body": string;
+    "commits": number;
 }
 
 export interface CreateOptions {
@@ -60,9 +111,26 @@ export interface Detail {
     "checkList": Check[] | null;
     "comments": Comment[] | null;
     "reviews": Review[] | null;
+    "threads": ReviewThread[] | null;
     "files": File[] | null;
+    "headOid": string;
+    "baseOid": string;
     "mergeBlockReason": string;
+    "mergeMethods": string[] | null;
+    "defaultMergeMethod": string;
     "viewerIsAuthor": boolean;
+    "viewerLogin": string;
+    "canMerge": boolean;
+    "behindBase": boolean;
+    "canUpdateBranch": boolean;
+    "autoMergeAllowed": boolean;
+
+    /**
+     * set while auto-merge is on
+     */
+    "autoMergeMethod": string;
+    "deleteBranchDefault": boolean;
+    "crossRepository": boolean;
 }
 
 export interface DetailResult {
@@ -98,6 +166,7 @@ export interface List {
     "available": boolean;
     "prs": ListItem[] | null;
     "more": boolean;
+    "reason"?: string;
 }
 
 export interface ListItem {
@@ -120,9 +189,29 @@ export interface ListItem {
     "updatedAt": string;
 }
 
+/**
+ * Lookup is the PR for a checked-out branch. Reason says why PRs are unavailable.
+ */
 export interface Lookup {
     "available": boolean;
     "pr": Summary | null;
+    "reason"?: string;
+}
+
+export interface MergeOptions {
+    /**
+     * merge | squash | rebase
+     */
+    "method": string;
+    "headOid": string;
+    "deleteBranch": boolean;
+    "auto": boolean;
+}
+
+export interface Reaction {
+    "content": string;
+    "count": number;
+    "viewerReacted": boolean;
 }
 
 export interface Review {
@@ -131,18 +220,6 @@ export interface Review {
     "state": string;
     "body": string;
     "submittedAt": string;
-}
-
-/**
- * ReviewComment is one comment inside a review thread.
- */
-export interface ReviewComment {
-    "id": string;
-    "author": string;
-    "body": string;
-    "createdAt": string;
-    "url": string;
-    "diffHunk"?: string;
 }
 
 /**
@@ -159,7 +236,10 @@ export interface ReviewThread {
     "side": string;
     "resolved": boolean;
     "outdated": boolean;
-    "comments": ReviewComment[] | null;
+    "canResolve": boolean;
+    "canReply": boolean;
+    "diffHunk": string;
+    "comments": Comment[] | null;
 }
 
 export interface Summary {
@@ -180,9 +260,6 @@ export interface Summary {
     "baseRefName": string;
 }
 
-/**
- * ThreadsResult is the review-thread list for a PR.
- */
 export interface ThreadsResult {
     "ok": boolean;
     "threads": ReviewThread[] | null;

@@ -76,16 +76,17 @@ func (s *stubSurface) SetUserAgent(tabID, ua string) error {
 func (s *stubSurface) PopOut(string, string) error { return nil }
 func (s *stubSurface) Dock(string) error           { return nil }
 
-func newTestManager() (*Manager, *stubSurface) {
+func newTestManager(t *testing.T) (*Manager, *stubSurface) {
 	surf := &stubSurface{}
 	m := NewManager(nil, nil)
 	m.SetSurface(surf)
-	m.SetRoots(func() []string { return []string{"/proj"} })
+	SetFileRoots(func() []string { return []string{"/proj"} })
+	t.Cleanup(func() { SetFileRoots(nil) })
 	return m, surf
 }
 
 func TestManagerOpenNavigateClose(t *testing.T) {
-	m, surf := newTestManager()
+	m, surf := newTestManager(t)
 	tab, err := m.Open("proj", "example.com", true)
 	if err != nil {
 		t.Fatal(err)
@@ -119,7 +120,7 @@ func TestManagerOpenNavigateClose(t *testing.T) {
 }
 
 func TestFocusIsPerProject(t *testing.T) {
-	m, _ := newTestManager()
+	m, _ := newTestManager(t)
 	a, _ := m.Open("p1", "a.com", false)
 	b, _ := m.Open("p1", "b.com", false)
 	c, _ := m.Open("p2", "c.com", false)
@@ -142,7 +143,7 @@ func TestFocusIsPerProject(t *testing.T) {
 }
 
 func TestApplyStateAndWaitLoad(t *testing.T) {
-	m, _ := newTestManager()
+	m, _ := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
 	done := make(chan bool, 1)
 	go func() {
@@ -174,7 +175,7 @@ func TestApplyStateAndWaitLoad(t *testing.T) {
 }
 
 func TestCommandGuardsHistory(t *testing.T) {
-	m, surf := newTestManager()
+	m, surf := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
 	if _, err := m.Command(tab.ID, NavBack); err == nil {
 		t.Fatal("no history yet")
@@ -195,7 +196,7 @@ func TestCommandGuardsHistory(t *testing.T) {
 }
 
 func TestDeviceAndZoom(t *testing.T) {
-	m, surf := newTestManager()
+	m, surf := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
 	d, err := m.SetDevice(tab.ID, "iphone")
 	if err != nil || d == nil || d.Width != 393 || surf.ua[tab.ID] == "" {
@@ -223,7 +224,7 @@ func TestDeviceAndZoom(t *testing.T) {
 }
 
 func TestPageMessagesFillRingBuffers(t *testing.T) {
-	m, _ := newTestManager()
+	m, _ := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
 	for i := 0; i < maxConsoleEntries+50; i++ {
 		m.HandlePageMessage(tab.ID, false, `{"k":"console","level":"log","text":"x"}`)
@@ -260,7 +261,7 @@ func TestPageMessagesFillRingBuffers(t *testing.T) {
 }
 
 func TestNotesAreScopedToProjects(t *testing.T) {
-	m, _ := newTestManager()
+	m, _ := newTestManager(t)
 	a, _ := m.Open("p1", "a.com", true)
 	b, _ := m.Open("p2", "b.com", true)
 	if _, err := m.AddNote(a.ID, "  ", NoteElement{}); err == nil {
@@ -285,7 +286,7 @@ func TestNotesAreScopedToProjects(t *testing.T) {
 }
 
 func TestWaitAndEvaluate(t *testing.T) {
-	m, _ := newTestManager()
+	m, _ := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
 	if _, err := m.Wait(tab.ID, WaitQuery{}, time.Second); err == nil {
 		t.Fatal("needs something to wait for")

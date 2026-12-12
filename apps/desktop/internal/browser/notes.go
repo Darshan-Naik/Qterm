@@ -110,7 +110,7 @@ func (m *Manager) Notes(tabID string) []Note {
 func (m *Manager) NotesFor(projectIDs []string) []Note {
 	allow := make(map[string]struct{}, len(projectIDs))
 	for _, id := range projectIDs {
-		allow[id] = struct{}{}
+		allow[normProject(id)] = struct{}{}
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -120,7 +120,7 @@ func (m *Manager) NotesFor(projectIDs []string) []Note {
 		if t == nil {
 			continue
 		}
-		if _, ok := allow[t.ProjectID]; !ok {
+		if _, ok := allow[normProject(t.ProjectID)]; !ok {
 			continue
 		}
 		out = append(out, m.notes[tabID]...)

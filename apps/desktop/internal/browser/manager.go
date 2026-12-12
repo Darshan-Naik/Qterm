@@ -70,7 +70,6 @@ type Manager struct {
 	surface  Surface
 	external OpenExternalFunc
 	hist     *History
-	roots    func() []string
 }
 
 // NewManager creates an empty tab registry.
@@ -101,31 +100,13 @@ func (m *Manager) HasSurface() bool {
 	return m.surface != nil
 }
 
-// SetRoots supplies the folders file URLs may point into (open projects).
-func (m *Manager) SetRoots(roots func() []string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.roots = roots
-}
-
-// Roots returns the folders file URLs may point into.
-func (m *Manager) Roots() []string {
-	m.mu.Lock()
-	roots := m.roots
-	m.mu.Unlock()
-	if roots == nil {
-		return nil
-	}
-	return roots()
-}
-
 func errNoTab(tabID string) error {
 	return fmt.Errorf("No browser tab %q. Use browser_list_tabs to see the open ones.", tabID)
 }
 
 // Open creates a tab for what the user or an agent typed and loads it.
 func (m *Manager) Open(projectID, input string, focus bool) (Tab, error) {
-	u, err := CheckURL(ResolveInput(input), m.Roots())
+	u, err := NormalizeURL(ResolveInput(input))
 	if err != nil {
 		return Tab{}, err
 	}
@@ -184,7 +165,7 @@ func (m *Manager) Open(projectID, input string, focus bool) (Tab, error) {
 
 // Navigate loads what the user or an agent typed in an existing tab.
 func (m *Manager) Navigate(tabID, input string) (Tab, error) {
-	u, err := CheckURL(ResolveInput(input), m.Roots())
+	u, err := NormalizeURL(ResolveInput(input))
 	if err != nil {
 		return Tab{}, err
 	}

@@ -1,0 +1,221 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+	"syscall"
+	"time"
+
+	"qterm/internal/agentcli"
+	"qterm/internal/managed"
+	"qterm/internal/procs"
+	"qterm/internal/sessionlaunch"
+)
+
+// Everything that reaches an agent without the user typing it (bots, teams,
+// automations, control tools, hand-offs, quick entry) goes through
+// submitPrompt and interruptAgent. A chat-view session gets it in its chat;
+// a terminal session gets it typed into the PTY. These are internal paths:
+// the user's managed-session guards sit on the user-facing bindings only.
+
+// chatProvider looks up the chat provider for an adapter.
+func (a *App) chatProvider(adapterID string) (agentcli.ChatProvider, bool) {
+	if a.chatProviderFor != nil {
+		return a.chatProviderFor(adapterID)
+	}
+	return agentcli.ChatFor(adapterID)
+}
+
+func sessionAdapterID(id, cli string) string {
+	if s := strings.TrimSpace(id); s != "" {
+		return s
+	}
+	return strings.TrimSpace(cli)
+}
+
+// isChatView reports whether the session is shown as a chat.
+func (a *App) isChatView(sessionID string) bool {
+	meta, ok := a.sessionMeta(sessionID)
+	return ok && meta.View == sessionlaunch.ViewChat
+}
+
+// chatRouted reports whether the session's agent runs behind a chat
+// connection (chat view, and the adapter has a chat provider).
+func (a *App) chatRouted(sessionID string) bool {
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok || meta.View != sessionlaunch.ViewChat {
+		return false
+	}
+	_, ok = a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
+	return ok
+}
+
+// submitPrompt delivers a prompt to the agent in a session.
+func (a *App) submitPrompt(sessionID, prompt string) error {
+	prompt = strings.TrimSpace(prompt)
+	if sessionID == "" || prompt == "" {
+		return fmt.Errorf("need a session and a prompt")
+	}
+	if a.chat != nil && a.isChatView(sessionID) {
+		// Adds the message to the timeline, then deliverChatPrompt sends it.
+		return a.chat.Send(sessionID, prompt)
+	}
+	return a.typePrompt(sessionID, prompt)
+}
+
+// typePrompt types a prompt into the session's PTY and presses Enter.
+func (a *App) typePrompt(sessionID, prompt string) error {
+	prompt = strings.TrimSpace(prompt)
+	if sessionID == "" || prompt == "" {
+		return fmt.Errorf("need a session and a prompt")
+	}
+	if a.pty == nil {
+		return fmt.Errorf("no terminal")
+	}
+	if _, ok := a.pty.Get(sessionID); !ok {
+		return fmt.Errorf("session not found")
+	}
+	data := prompt
+	if !strings.HasSuffix(data, "\r") && !strings.HasSuffix(data, "\n") {
+		data += "\r"
+	}
+	return a.WriteSessionInternal(sessionID, data)
+}
+
+// deliverChatPrompt is the chat timeline's delivery: the chat connection when
+// the adapter has one, else the PTY with standing instructions on first use.
+func (a *App) deliverChatPrompt(sessionID, prompt string) error {
+	if a.adapterSupportsChat(sessionID) {
+		return a.deliverViaACP(sessionID, prompt)
+	}
+	return a.typePrompt(sessionID, a.withStandingInstructions(sessionID, prompt))
+}
+
+// interruptAgent stops the agent's current turn.
+func (a *App) interruptAgent(sessionID string) error {
+	if conn, ok := a.acpConn(sessionID); ok {
+		return conn.Interrupt()
+	}
+	if a.chatRouted(sessionID) {
+		// No live connection: nothing is running.
+		if a.chat != nil {
+			a.chat.SetWorking(sessionID, false)
+		}
+		return nil
+	}
+	// Escape, as if the user pressed Esc in the CLI.
+	if err := a.WriteSessionInternal(sessionID, "\x1b"); err != nil {
+		return err
+	}
+	if a.chat != nil && a.isChatView(sessionID) {
+		a.chat.MarkInterrupted(sessionID)
+	}
+	return nil
+}
+
+// guardChatUser is the user's own chat input: refused only on sessions the
+// user may just read (bot workers, released team members). Live team
+// members take the user's messages and stops.
+func (a *App) guardChatUser(sessionID string) error {
+	if managed.IsReadOnly(a.harnessState(), sessionID) {
+		return fmt.Errorf("%s", managed.Refusal)
+	}
+	return nil
+}
+
+// stopSession ends everything live behind a session: its chat connection
+// and approvals, its timeline, status and PTY. Session meta stays; callers
+// that delete the session remove it themselves.
+func (a *App) stopSession(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	a.closeACP(sessionID)
+	a.cancelConnectNudgeChecks(sessionID)
+	a.instrOnce.Delete(sessionID)
+	a.forgetHistory(sessionID)
+	if a.chat != nil {
+		a.chat.Clear(sessionID)
+	}
+	if a.status != nil {
+		a.status.Clear(sessionID)
+	}
+	a.markWaiting(sessionID, false)
+	if a.pty != nil {
+		if _, live := a.pty.Get(sessionID); live {
+			_ = a.pty.Kill(sessionID)
+		}
+	}
+	a.sessionEnded(sessionID)
+}
+
+// stopCLIInPTY ends whatever the session's shell is running (the agent CLI)
+// and waits briefly for it to go.
+func (a *App) stopCLIInPTY(sessionID string) {
+	if a.pty == nil {
+		return
+	}
+	shell, ok := a.pty.ShellPID(sessionID)
+	if !ok {
+		return
+	}
+	all, err := procs.List()
+	if err != nil {
+		return
+	}
+	var children []int
+	for _, p := range procs.Descendants(shell, all) {
+		if p.PPID == shell {
+			children = append(children, p.PID)
+		}
+	}
+	if len(children) == 0 {
+		return
+	}
+	for _, pid := range children {
+		_ = syscall.Kill(pid, syscall.SIGTERM)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for time.Now().Before(deadline) {
+		alive := false
+		for _, pid := range children {
+			if syscall.Kill(pid, 0) == nil {
+				alive = true
+				break
+			}
+		}
+		if !alive {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+// launchCLIInPTY types the agent CLI's command into the PTY, continuing the
+// session's agent conversation when there is one.
+func (a *App) launchCLIInPTY(sessionID string) {
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return
+	}
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	if adapterID == "" {
+		return
+	}
+	cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
+		SessionID: sessionID, Cwd: meta.Cwd, ResumeID: meta.AgentSessionID, ExtraArgs: meta.ExtraArgs,
+	})
+	if (err != nil || strings.TrimSpace(cmd) == "") && meta.AgentSessionID != "" {
+		if spec, rerr := agentcli.Resume(adapterID, meta.AgentSessionID); rerr == nil {
+			cmd = spec.Command
+		}
+	}
+	cmd = strings.TrimSpace(cmd)
+	if cmd == "" {
+		return
+	}
+	if meta.AgentSessionID != "" {
+		a.bindAgentSession(meta.AgentSessionID, sessionID)
+	}
+	_ = a.WriteSessionInternal(sessionID, cmd+"\r")
+}

@@ -1,8 +1,6 @@
 package main
 
 import (
-	"strings"
-
 	"qterm/internal/browser"
 	"qterm/internal/browser/webkit"
 	"qterm/internal/config"
@@ -12,9 +10,20 @@ func (a *App) startBrowser() {
 	if a.store == nil {
 		return
 	}
+	// file:// pages only from the projects open in the app.
+	browser.SetFileRoots(func() []string {
+		if a.projects == nil {
+			return nil
+		}
+		list := a.projects.List()
+		roots := make([]string, 0, len(list))
+		for _, p := range list {
+			roots = append(roots, p.Path)
+		}
+		return roots
+	})
 	hist := browser.NewHistory(a.store.DataDir())
 	a.browser = browser.NewManager(hist, a.openSystemURL)
-	a.browser.SetRoots(a.projectRoots)
 	if webkit.Supported() {
 		webkit.SetHandler(browserEvents{app: a})
 		a.browser.SetSurface(&nativeSurface{app: a})
@@ -26,21 +35,6 @@ func (a *App) openSystemURL(url string) error {
 		return &browserError{msg: "App is not ready."}
 	}
 	return a.app.Browser.OpenURL(url)
-}
-
-// projectRoots are the folders a tab may show local files from.
-func (a *App) projectRoots() []string {
-	if a.store == nil {
-		return nil
-	}
-	projects := a.store.Get().Projects
-	out := make([]string, 0, len(projects))
-	for _, p := range projects {
-		if strings.TrimSpace(p.Path) != "" {
-			out = append(out, p.Path)
-		}
-	}
-	return out
 }
 
 func (a *App) browserManager() (*browser.Manager, error) {

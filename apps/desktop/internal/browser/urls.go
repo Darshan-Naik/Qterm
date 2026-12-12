@@ -6,6 +6,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
+
+	"qterm/internal/project"
 )
 
 // BlankURL is an empty tab.
@@ -19,6 +22,19 @@ var (
 	looksLikeHost = regexp.MustCompile(`^[^\s/]+(\.[^\s/.]+|:\d+)(/\S*)?$`)
 	hasScheme     = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*://`)
 )
+
+// fileRoots returns the folders a file:// page may come from: the projects
+// the app has open. Unset means no local files at all.
+var fileRoots atomic.Pointer[func() []string]
+
+// SetFileRoots installs the source of folders file:// URLs are allowed under.
+func SetFileRoots(fn func() []string) {
+	if fn == nil {
+		fileRoots.Store(nil)
+		return
+	}
+	fileRoots.Store(&fn)
+}
 
 // SearchURL is a web search for the words typed in the address bar.
 func SearchURL(query string) string {
@@ -46,8 +62,9 @@ func ResolveInput(input string) string {
 	}
 }
 
-// NormalizeURL validates and canonicalizes a browser target without checking
-// where a file URL points; see CheckURL.
+// NormalizeURL validates and canonicalizes a browser target. A tab may show
+// the web, an empty page, and local files inside a project the app has open
+// (an HTML page the agent wrote); nothing else on disk.
 func NormalizeURL(raw string) (string, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
@@ -70,42 +87,33 @@ func NormalizeURL(raw string) (string, error) {
 		return "", fmt.Errorf("That doesn't look like a URL.")
 	}
 	switch strings.ToLower(u.Scheme) {
-	case "http", "https", "file":
+	case "http", "https":
+		return u.String(), nil
+	case "file":
+		if !insideAProject(u) {
+			return "", fmt.Errorf("Only files inside a project can be opened.")
+		}
 		return u.String(), nil
 	default:
 		return "", fmt.Errorf("Only http, https, and file URLs are allowed.")
 	}
 }
 
-// CheckURL normalizes raw and, for a file URL, requires it to be inside one
-// of roots (the open projects' folders). Nothing else on disk is reachable.
-func CheckURL(raw string, roots []string) (string, error) {
-	u, err := NormalizeURL(raw)
-	if err != nil {
-		return "", err
-	}
-	if !strings.HasPrefix(strings.ToLower(u), "file:") {
-		return u, nil
-	}
-	parsed, err := url.Parse(u)
-	if err != nil {
-		return "", fmt.Errorf("That doesn't look like a URL.")
-	}
-	if !InsideRoots(parsed.Path, roots) {
-		return "", fmt.Errorf("Only files inside an open project can be opened.")
-	}
-	return u, nil
-}
-
-// InsideRoots reports whether path is one of roots or below one.
-func InsideRoots(path string, roots []string) bool {
-	if path == "" {
+func insideAProject(u *url.URL) bool {
+	if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
 		return false
 	}
-	target := filepath.Clean(path)
-	for _, root := range roots {
+	if u.Path == "" || !filepath.IsAbs(u.Path) {
+		return false
+	}
+	fn := fileRoots.Load()
+	if fn == nil {
+		return false
+	}
+	target := filepath.Clean(u.Path)
+	for _, root := range (*fn)() {
 		root = strings.TrimSpace(root)
-		if root == "" {
+		if root == "" || !filepath.IsAbs(root) {
 			continue
 		}
 		root = filepath.Clean(root)
@@ -119,7 +127,7 @@ func InsideRoots(path string, roots []string) bool {
 // AllowedPage reports whether a tab may show raw as its page: the web, an
 // empty page, and files inside an open project. Frames inside a page may
 // also be data: or blob: documents the page made itself.
-func AllowedPage(raw string, roots []string, mainFrame bool) bool {
+func AllowedPage(raw string, mainFrame bool) bool {
 	if raw == "" || raw == BlankURL || strings.HasPrefix(raw, "about:") {
 		return true
 	}
@@ -131,7 +139,7 @@ func AllowedPage(raw string, roots []string, mainFrame bool) bool {
 	case "http", "https":
 		return true
 	case "file":
-		return InsideRoots(u.Path, roots)
+		return insideAProject(u)
 	case "data", "blob":
 		return !mainFrame
 	default:
@@ -155,9 +163,16 @@ func ExternalScheme(raw string) bool {
 }
 
 // InScope reports whether a tab owned by tabProject may be used by a caller
-// working in callerProject.
+// working in callerProject. No project is the home scope.
 func InScope(tabProject, callerProject string) bool {
-	return tabProject == callerProject
+	return normProject(tabProject) == normProject(callerProject)
+}
+
+func normProject(id string) string {
+	if id = strings.TrimSpace(id); id == "" {
+		return project.HomeID
+	}
+	return id
 }
 
 // ScopedTab checks that tabID exists and belongs to callerProject, so an agent
@@ -167,8 +182,8 @@ func (m *Manager) ScopedTab(tabID, callerProject string) error {
 	if tabID == "" {
 		return fmt.Errorf("Need a tabId. Use browser_list_tabs to see the open ones.")
 	}
-	project, ok := m.ProjectOf(tabID)
-	if !ok || !InScope(project, callerProject) {
+	owner, ok := m.ProjectOf(tabID)
+	if !ok || !InScope(owner, callerProject) {
 		return errNoTab(tabID)
 	}
 	return nil

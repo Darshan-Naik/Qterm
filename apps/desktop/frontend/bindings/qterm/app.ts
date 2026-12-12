@@ -34,6 +34,9 @@ import * as browser$0 from "./internal/browser/models.js";
 import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as commitmsg$0 from "./internal/commitmsg/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as config$0 from "./internal/config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -383,6 +386,9 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
     return $Call.ByID(1002941646, sessionID, targetAdapterID, targetModel);
 }
 
+/**
+ * ChatInterrupt stops the agent's turn at the user's request.
+ */
 export function ChatInterrupt(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2795013758, sessionID);
 }
@@ -465,6 +471,10 @@ export function ChatRunShell(sessionID: string, command: string): $CancellablePr
     return $Call.ByID(278725654, sessionID, command);
 }
 
+/**
+ * ChatSend sends the user's message. A send that fails is shown on the
+ * timeline as one recovery card, so it is not returned as an error too.
+ */
 export function ChatSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(3711275189, sessionID, prompt);
 }
@@ -642,6 +652,10 @@ export function DeleteBot(botID: string): $CancellablePromise<void> {
     return $Call.ByID(2398195659, botID);
 }
 
+export function DeletePullRequestComment(path: string, $number: number, commentID: string, kind: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1537053267, path, $number, commentID, kind);
+}
+
 /**
  * DeleteTeam removes a team and closes its sessions.
  */
@@ -657,10 +671,27 @@ export function DeliverHandoff(sourceID: string, targetID: string): $Cancellable
 }
 
 /**
+ * DeliverPRBrief hands a PR brief to an agent session. It is the one place PR
+ * briefs reach an agent: stored like a hand-off, then the session is told to
+ * read it, so a multi-line brief never goes through the terminal as typing.
+ */
+export function DeliverPRBrief(sessionID: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(2523934552, sessionID, text);
+}
+
+/**
  * DictationAvailable reports whether a helper binary is present.
  */
 export function DictationAvailable(): $CancellablePromise<boolean> {
     return $Call.ByID(3913399113);
+}
+
+export function DisablePullRequestAutoMerge(path: string, $number: number): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(636091022, path, $number);
+}
+
+export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(3694318128, path, $number, commentID, kind, body);
 }
 
 /**
@@ -754,6 +785,14 @@ export function FsWriteFile(projectID: string, path: string, content: string): $
 }
 
 /**
+ * GenerateGitCommitMessage asks the default agent CLI (else the first one
+ * installed) to write a message for the staged diff.
+ */
+export function GenerateGitCommitMessage(path: string): $CancellablePromise<commitmsg$0.Result> {
+    return $Call.ByID(2986365670, path);
+}
+
+/**
  * GetAccountProfile returns the local Settings account (name and photo).
  */
 export function GetAccountProfile(): $CancellablePromise<account$0.Profile> {
@@ -785,6 +824,10 @@ export function GetChatSideState(sessionID: string): $CancellablePromise<chat$0.
     return $Call.ByID(1098318479, sessionID);
 }
 
+/**
+ * GetChatState returns the session's chat, with its earlier conversation
+ * loaded ahead of it the first time.
+ */
 export function GetChatState(sessionID: string): $CancellablePromise<chat$0.State> {
     return $Call.ByID(615700834, sessionID);
 }
@@ -809,6 +852,10 @@ export function GetDictationStatus(): $CancellablePromise<dictation$0.Status> {
 
 export function GetGitBlame(path: string, file: string): $CancellablePromise<git$0.Blame | null> {
     return $Call.ByID(805725620, path, file);
+}
+
+export function GetGitCommitDetail(path: string, hash: string): $CancellablePromise<git$0.CommitDetail> {
+    return $Call.ByID(1860976253, path, hash);
 }
 
 export function GetGitFileHistory(path: string, file: string, limit: number): $CancellablePromise<git$0.FileHistoryEntry[] | null> {
@@ -853,12 +900,20 @@ export function GetOpenLinksInApp(): $CancellablePromise<boolean> {
     return $Call.ByID(1135267542);
 }
 
-export function GetPullRequestDetail(path: string, $number: number): $CancellablePromise<pullrequest$0.DetailResult> {
-    return $Call.ByID(2660653008, path, $number);
+export function GetPullRequestCheckLog(path: string, jobID: string): $CancellablePromise<pullrequest$0.CheckLogResult> {
+    return $Call.ByID(1772584931, path, jobID);
 }
 
-export function GetPullRequestDiff(path: string, $number: number, file: string): $CancellablePromise<pullrequest$0.DiffResult> {
-    return $Call.ByID(1525335262, path, $number, file);
+export function GetPullRequestDetail(path: string, $number: number, force: boolean): $CancellablePromise<pullrequest$0.DetailResult> {
+    return $Call.ByID(2660653008, path, $number, force);
+}
+
+/**
+ * GetPullRequestDiff serves one file (or all when file is "") from the PR's
+ * patch, read once per head commit.
+ */
+export function GetPullRequestDiff(path: string, $number: number, file: string, head: string): $CancellablePromise<pullrequest$0.DiffResult> {
+    return $Call.ByID(1525335262, path, $number, file, head);
 }
 
 export function GetPullRequestHeadCommit(path: string, $number: number): $CancellablePromise<string> {
@@ -899,6 +954,18 @@ export function GitCheckout(path: string, branch: string): $CancellablePromise<g
     return $Call.ByID(1598126927, path, branch);
 }
 
+export function GitCheckoutCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4113883110, path, hash);
+}
+
+export function GitCheckoutRemoteBranch(path: string, remoteBranch: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2269084253, path, remoteBranch);
+}
+
+export function GitCherryPickCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4182633874, path, hash);
+}
+
 export function GitCommit(path: string, message: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1971060042, path, message);
 }
@@ -909,6 +976,14 @@ export function GitContinueOperation(path: string): $CancellablePromise<git$0.Re
 
 export function GitCreateBranch(path: string, name: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2582897723, path, name);
+}
+
+export function GitCreateBranchAt(path: string, name: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2967438350, path, name, hash);
+}
+
+export function GitCreateTag(path: string, name: string, hash: string, message: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1061221441, path, name, hash, message);
 }
 
 export function GitCreateWorktree(path: string, opts: git$0.WorktreeAddOptions): $CancellablePromise<git$0.WorktreeAddResult> {
@@ -927,6 +1002,10 @@ export function GitDiscardAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(339749546, path);
 }
 
+export function GitDiscardPaths(path: string, files: string[] | null, staged: boolean): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1035481201, path, files, staged);
+}
+
 export function GitFetch(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3453556797, path);
 }
@@ -943,6 +1022,10 @@ export function GitPush(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4036251239, path);
 }
 
+export function GitPushTag(path: string, name: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2325757517, path, name);
+}
+
 export function GitRemoveWorktree(path: string, worktreePath: string, force: boolean): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4002429606, path, worktreePath, force);
 }
@@ -955,12 +1038,20 @@ export function GitResolveConflict(path: string, files: string[] | null, side: s
     return $Call.ByID(2184497351, path, files, side);
 }
 
+export function GitRevertCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(3625319620, path, hash);
+}
+
 export function GitStage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1714641439, path, file);
 }
 
 export function GitStageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(548906954, path);
+}
+
+export function GitStagePaths(path: string, files: string[] | null): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1215769745, path, files);
 }
 
 export function GitStash(path: string, message: string): $CancellablePromise<git$0.Result> {
@@ -979,12 +1070,20 @@ export function GitStashPop(path: string, ref: string): $CancellablePromise<git$
     return $Call.ByID(3060662707, path, ref);
 }
 
+export function GitUndoLastCommit(path: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2880050552, path);
+}
+
 export function GitUnstage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2384683490, path, file);
 }
 
 export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1358475513, path);
+}
+
+export function GitUnstagePaths(path: string, files: string[] | null): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4082545558, path, files);
 }
 
 /**
@@ -1173,8 +1272,8 @@ export function ListPullRequestThreads(path: string, $number: number): $Cancella
     return $Call.ByID(550427180, path, $number);
 }
 
-export function ListPullRequests(path: string, query: string, state: string): $CancellablePromise<pullrequest$0.List> {
-    return $Call.ByID(1549951948, path, query, state);
+export function ListPullRequests(path: string, query: string, state: string, force: boolean): $CancellablePromise<pullrequest$0.List> {
+    return $Call.ByID(1549951948, path, query, state, force);
 }
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
@@ -1202,8 +1301,8 @@ export function ListUpdateRisk(): $CancellablePromise<$models.UpdateRisk> {
     return $Call.ByID(59089387);
 }
 
-export function LookupPullRequest(path: string): $CancellablePromise<pullrequest$0.Lookup> {
-    return $Call.ByID(2454215301, path);
+export function LookupPullRequest(path: string, force: boolean): $CancellablePromise<pullrequest$0.Lookup> {
+    return $Call.ByID(2454215301, path, force);
 }
 
 export function LspEnsure(projectID: string, languageID: string): $CancellablePromise<lsp$0.ServerStatus> {
@@ -1258,8 +1357,8 @@ export function MemoryWrite(adapterID: string, content: string): $CancellablePro
     return $Call.ByID(3024820625, adapterID, content);
 }
 
-export function MergePullRequest(path: string, $number: number, method: string): $CancellablePromise<pullrequest$0.ActionResult> {
-    return $Call.ByID(2771083009, path, $number, method);
+export function MergePullRequest(path: string, $number: number, opts: pullrequest$0.MergeOptions): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2771083009, path, $number, opts);
 }
 
 /**
@@ -1333,6 +1432,22 @@ export function PromoteSession(id: string, projectID: string): $CancellablePromi
 }
 
 /**
+ * PullRequestBrief builds the hand-off text for the agent: kind "checks"
+ * (failing checks and their log tails) or "review" (unresolved threads).
+ */
+export function PullRequestBrief(path: string, $number: number, kind: string): $CancellablePromise<pullrequest$0.BriefResult> {
+    return $Call.ByID(2827707933, path, $number, kind);
+}
+
+export function PullRequestCreateDefaults(path: string): $CancellablePromise<pullrequest$0.CreateDefaults> {
+    return $Call.ByID(3376454829, path);
+}
+
+export function ReactPullRequestComment(path: string, $number: number, commentID: string, content: string, on: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1220175761, path, $number, commentID, content, on);
+}
+
+/**
  * Ready reports whether Go startup finished (store / projects / pty).
  */
 export function Ready(): $CancellablePromise<boolean> {
@@ -1396,6 +1511,10 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
     return $Call.ByID(2664388669, orderedIDs);
 }
 
+export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2035078869, path, $number, threadID, body);
+}
+
 /**
  * RequestDictationAccess prompts for microphone / speech recognition when unset.
  */
@@ -1415,6 +1534,10 @@ export function RequestSystemPermission(id: string): $CancellablePromise<sysperm
  */
 export function RequestTeamGate(teamID: string, sessionID: string, checkpoint: string, summary: string): $CancellablePromise<config$0.TeamGateMeta> {
     return $Call.ByID(14869020, teamID, sessionID, checkpoint, summary);
+}
+
+export function RerunPullRequestChecks(path: string, $number: number, runID: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(3348824202, path, $number, runID);
 }
 
 /**
@@ -1451,6 +1574,10 @@ export function ResolveAppExtensionUIAsk(requestID: string, resultJSON: string):
 
 export function ResolveHookIntent(intentID: string, approved: boolean): $CancellablePromise<{ [_ in string]?: any } | null> {
     return $Call.ByID(98063954, intentID, approved);
+}
+
+export function ResolvePullRequestThread(path: string, $number: number, threadID: string, resolved: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2040945049, path, $number, threadID, resolved);
 }
 
 /**
@@ -1617,6 +1744,13 @@ export function SearchScrollback(query: string, sessionIDs: string[] | null): $C
  */
 export function SessionManager(sessionID: string): $CancellablePromise<managed$0.Manager | null> {
     return $Call.ByID(834426966, sessionID);
+}
+
+/**
+ * SessionPullRequest is the PR for the branch a session has checked out.
+ */
+export function SessionPullRequest(sessionID: string): $CancellablePromise<pullrequest$0.Lookup> {
+    return $Call.ByID(1121359537, sessionID);
 }
 
 /**
@@ -1877,6 +2011,10 @@ export function UpdateBotJob(jobID: string, status: string | null, question: str
 
 export function UpdateProjectWorktreePrefs(id: string, setup: string, cleanup: string, shared: string): $CancellablePromise<void> {
     return $Call.ByID(3586783294, id, setup, cleanup, shared);
+}
+
+export function UpdatePullRequestBranch(path: string, $number: number, headOid: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1514880804, path, $number, headOid);
 }
 
 export function WriteSession(id: string, data: string): $CancellablePromise<void> {

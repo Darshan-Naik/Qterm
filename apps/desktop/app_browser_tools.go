@@ -73,7 +73,7 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 		return nil, err
 	}
 	own := h.callerProjectID(caller)
-	if p := strings.TrimSpace(asString(args["projectId"])); p != "" && p != own {
+	if p := strings.TrimSpace(asString(args["projectId"])); p != "" && !browser.InScope(p, own) {
 		return nil, control.Fail("You can only open tabs in your own project.")
 	}
 	url := strings.TrimSpace(asString(args["url"]))
@@ -95,10 +95,13 @@ func (h *controlHost) BrowserListTabs(caller string, _ map[string]any) (any, err
 	if err != nil {
 		return nil, err
 	}
-	tabs := m.List([]string{h.callerProjectID(caller)})
+	own := h.callerProjectID(caller)
+	tabs := m.List(nil)
 	out := make([]map[string]any, 0, len(tabs))
 	for _, t := range tabs {
-		out = append(out, agentTabView(t))
+		if browser.InScope(t.ProjectID, own) {
+			out = append(out, agentTabView(t))
+		}
 	}
 	return out, nil
 }

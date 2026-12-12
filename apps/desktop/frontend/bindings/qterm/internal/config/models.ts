@@ -118,7 +118,7 @@ export interface AppConfig {
     "zenMode"?: boolean;
 
     /**
-     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
+     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;
 

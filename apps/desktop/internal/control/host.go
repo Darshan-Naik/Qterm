@@ -2,6 +2,10 @@ package control
 
 // Host is implemented by the app so control tools can drive sessions.
 type Host interface {
+	// Caller resolves a session id to who it is. ok is false for a session the
+	// app doesn't know (one it didn't start).
+	Caller(sessionID string) (Caller, bool)
+
 	ListProjects() []map[string]any
 	ListSessions(callerSessionID string) []SessionView
 	SpawnSession(callerSessionID string, args map[string]any) (SessionView, error)
@@ -12,6 +16,12 @@ type Host interface {
 	NotifyUser(callerSessionID, title, body string, focus bool) error
 	ReadHandoff(callerSessionID, handoffID string) (string, error)
 	SessionStatus(sessionID string) SessionStatus
+	MoveSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Terminals (sessions that run a shell rather than an agent)
+	ReadTerminalOutput(callerSessionID string, args map[string]any) (any, error)
+	InterruptTerminal(callerSessionID string, args map[string]any) (any, error)
+	CloseTerminal(callerSessionID string, args map[string]any) (any, error)
 
 	BrowserOpen(callerSessionID string, args map[string]any) (any, error)
 	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)

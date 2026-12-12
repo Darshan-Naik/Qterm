@@ -3,8 +3,11 @@
 
 export type {
     ActionResult,
+    BriefResult,
     Check,
+    CheckLogResult,
     Comment,
+    CreateDefaults,
     CreateOptions,
     Detail,
     DetailResult,
@@ -14,8 +17,9 @@ export type {
     List,
     ListItem,
     Lookup,
+    MergeOptions,
+    Reaction,
     Review,
-    ReviewComment,
     ReviewThread,
     Summary,
     ThreadsResult

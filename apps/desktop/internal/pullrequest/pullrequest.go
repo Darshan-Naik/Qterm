@@ -1,114 +1,12 @@
 package pullrequest
 
 import (
-	"bytes"
-	"context"
 	"encoding/json"
-	"os"
-	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
+	"sync"
 )
-
-const (
-	timeout = 30 * time.Second
-	maxBuf  = 16 * 1024 * 1024
-)
-
-type Summary struct {
-	Number      int    `json:"number"`
-	Title       string `json:"title"`
-	URL         string `json:"url"`
-	State       string `json:"state"` // open | draft | merged | closed
-	Checks      string `json:"checks"` // passing | failing | pending | none
-	HeadRefName string `json:"headRefName"`
-	BaseRefName string `json:"baseRefName"`
-}
-
-type Lookup struct {
-	Available bool     `json:"available"`
-	PR        *Summary `json:"pr"`
-}
-
-type ListItem struct {
-	Summary
-	Author    string `json:"author"`
-	UpdatedAt string `json:"updatedAt"`
-}
-
-type List struct {
-	Available bool       `json:"available"`
-	PRs       []ListItem `json:"prs"`
-	More      bool       `json:"more"`
-}
-
-type Check struct {
-	Name   string `json:"name"`
-	Status string `json:"status"` // passing | failing | pending | skipped
-	URL    string `json:"url"`
-}
-
-type Comment struct {
-	ID        string `json:"id"`
-	Author    string `json:"author"`
-	Body      string `json:"body"`
-	CreatedAt string `json:"createdAt"`
-	URL       string `json:"url"`
-}
-
-type Review struct {
-	ID          string `json:"id"`
-	Author      string `json:"author"`
-	State       string `json:"state"`
-	Body        string `json:"body"`
-	SubmittedAt string `json:"submittedAt"`
-}
-
-type File struct {
-	Path      string `json:"path"`
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
-}
-
-type Detail struct {
-	Summary
-	Body           string    `json:"body"`
-	Author         string    `json:"author"`
-	CreatedAt      string    `json:"createdAt"`
-	UpdatedAt      string    `json:"updatedAt"`
-	Additions      int       `json:"additions"`
-	Deletions      int       `json:"deletions"`
-	ReviewDecision string    `json:"reviewDecision"`
-	Reviewers      []string  `json:"reviewers"`
-	Labels         []string  `json:"labels"`
-	CheckList      []Check   `json:"checkList"`
-	Comments       []Comment `json:"comments"`
-	Reviews        []Review  `json:"reviews"`
-	Files          []File    `json:"files"`
-	MergeBlock     string    `json:"mergeBlockReason"`
-	ViewerIsAuthor bool      `json:"viewerIsAuthor"`
-}
-
-type DetailResult struct {
-	OK    bool    `json:"ok"`
-	PR    *Detail `json:"pr,omitempty"`
-	Error string  `json:"error,omitempty"`
-}
-
-type ActionResult struct {
-	OK    bool   `json:"ok"`
-	Error string `json:"error,omitempty"`
-	URL   string `json:"url,omitempty"`
-}
-
-type CreateOptions struct {
-	Title string `json:"title"`
-	Body  string `json:"body"`
-	Base  string `json:"base"`
-	Draft bool   `json:"draft"`
-}
 
 type ghCheck struct {
 	Typename     string `json:"__typename"`
@@ -145,17 +43,18 @@ type ghListItem struct {
 
 type ghDetail struct {
 	ghSummary
-	Body            string `json:"body"`
-	Author          ghAuthor
-	CreatedAt       string `json:"createdAt"`
-	UpdatedAt       string `json:"updatedAt"`
-	Additions       int    `json:"additions"`
-	Deletions       int    `json:"deletions"`
-	Mergeable       string `json:"mergeable"`
-	MergeStateStatus string `json:"mergeStateStatus"`
-	ReviewDecision  string `json:"reviewDecision"`
-	ViewerDidAuthor bool   `json:"viewerDidAuthor"`
-	Labels          []struct {
+	Body             string   `json:"body"`
+	Author           ghAuthor `json:"author"`
+	CreatedAt        string   `json:"createdAt"`
+	UpdatedAt        string   `json:"updatedAt"`
+	Additions        int      `json:"additions"`
+	Deletions        int      `json:"deletions"`
+	HeadRefOid       string   `json:"headRefOid"`
+	BaseRefOid       string   `json:"baseRefOid"`
+	Mergeable        string   `json:"mergeable"`
+	MergeStateStatus string   `json:"mergeStateStatus"`
+	ReviewDecision   string   `json:"reviewDecision"`
+	Labels           []struct {
 		Name string `json:"name"`
 	} `json:"labels"`
 	ReviewRequests []struct {
@@ -186,64 +85,126 @@ type ghDetail struct {
 
 const summaryFields = "number,title,url,state,isDraft,headRefName,baseRefName,statusCheckRollup"
 const listFields = "number,title,url,state,isDraft,headRefName,baseRefName,author,updatedAt"
-const detailFields = summaryFields + ",body,author,createdAt,updatedAt,additions,deletions,mergeable,mergeStateStatus,reviewDecision,labels,reviewRequests,files,comments,reviews"
+const detailFields = summaryFields + ",body,author,createdAt,updatedAt,additions,deletions,headRefOid,baseRefOid,mergeable,mergeStateStatus,reviewDecision,labels,reviewRequests,files,comments,reviews"
 
-var noPR = regexp.MustCompile(`(?i)no pull requests found`)
+var (
+	noPR      = regexp.MustCompile(`(?i)no pull requests found`)
+	numbered  = regexp.MustCompile(`^#?(\d+)$`)
+	actionJob = regexp.MustCompile(`/actions/runs/(\d+)/job/(\d+)`)
+)
 
-func LookupBranch(cwd string) Lookup {
-	out, errb, code := runGh(cwd, "pr", "view", "--json", summaryFields)
-	if code != 0 {
-		return Lookup{Available: noPR.MatchString(errb), PR: nil}
-	}
-	var raw ghSummary
-	if err := json.Unmarshal([]byte(out), &raw); err != nil {
-		return Lookup{Available: false}
-	}
-	s := toSummary(raw)
-	return Lookup{Available: true, PR: &s}
+// LookupBranch is the PR for the branch checked out in cwd, any state.
+func (s *Service) LookupBranch(cwd string, force bool) Lookup {
+	v := s.cache.do("lookup|"+cwd, ttlLookup, force, func() (any, bool) {
+		return s.lookupNow(cwd), true
+	})
+	return v.(Lookup)
 }
 
-func ListPRs(cwd, query, state string) List {
+func (s *Service) lookupNow(cwd string) Lookup {
+	r := s.gh(cwd, "pr", "view", "--json", summaryFields)
+	return parseLookup(r)
+}
+
+func parseLookup(r Result) Lookup {
+	if r.Code != 0 {
+		if noPR.MatchString(r.Stderr) {
+			return Lookup{Available: true}
+		}
+		return Lookup{Reason: errText(r)}
+	}
+	var raw ghSummary
+	if err := json.Unmarshal([]byte(r.Stdout), &raw); err != nil || raw.Number == 0 {
+		return Lookup{Reason: "Could not read the pull request."}
+	}
+	sum := toSummary(raw)
+	return Lookup{Available: true, PR: &sum}
+}
+
+// ListPRs is the newest few PRs in a state, or those whose title matches.
+// A #number query also finds that PR in any state.
+func (s *Service) ListPRs(cwd, query, state string, force bool) List {
 	if state != "closed" {
 		state = "open"
 	}
 	text := strings.TrimSpace(query)
+	key := "list|" + state + "|" + text + "|" + cwd
+	v := s.cache.do(key, ttlList, force, func() (any, bool) {
+		l := s.listNow(cwd, text, state)
+		return l, l.Available
+	})
+	return v.(List)
+}
+
+func (s *Service) listNow(cwd, text, state string) List {
 	limit := 20
 	if text != "" {
 		limit = 30
 	}
-	args := []string{"pr", "list", "--state", state, "--limit", strconv.Itoa(limit + 1), "--json"}
-	fields := listFields
-	if state == "open" {
-		fields += ",statusCheckRollup"
-	}
-	args = append(args, fields)
+	search := ""
+	m := numbered.FindStringSubmatch(text)
 	if text != "" {
-		search := text
-		if m := regexp.MustCompile(`^#?(\d+)$`).FindStringSubmatch(text); m != nil {
+		search = text
+		if m != nil {
 			search = m[1]
 		}
-		args = append(args, "--search", search+" in:title")
+		search += " in:title"
 	}
-	out, _, code := runGh(cwd, args...)
-	if code != 0 && state == "open" {
-		// Retry without check rollup when the heavier query fails.
-		args = []string{"pr", "list", "--state", state, "--limit", strconv.Itoa(limit + 1), "--json", listFields}
-		if text != "" {
-			search := text
-			if m := regexp.MustCompile(`^#?(\d+)$`).FindStringSubmatch(text); m != nil {
-				search = m[1]
-			}
-			args = append(args, "--search", search+" in:title")
+	args := func(fields string) []string {
+		a := []string{"pr", "list", "--state", state, "--limit", strconv.Itoa(limit + 1), "--json", fields}
+		if search != "" {
+			a = append(a, "--search", search)
 		}
-		out, _, code = runGh(cwd, args...)
+		return a
 	}
-	if code != 0 {
-		return List{Available: false, PRs: []ListItem{}}
+	var exact *ListItem
+	var wg sync.WaitGroup
+	if m != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r := s.gh(cwd, "pr", "view", m[1], "--json", listFields+",statusCheckRollup")
+			if r.Code != 0 {
+				return
+			}
+			var raw ghListItem
+			if json.Unmarshal([]byte(r.Stdout), &raw) == nil && raw.Number > 0 {
+				it := toListItem(raw)
+				exact = &it
+			}
+		}()
 	}
+	fields := listFields
+	if state == "open" {
+		// A finished PR's checks are history and slow to read.
+		fields += ",statusCheckRollup"
+	}
+	r := s.gh(cwd, args(fields)...)
+	if r.Code != 0 && state == "open" {
+		// The rollup can push the query past GitHub's limits; the list matters more.
+		r = s.gh(cwd, args(listFields)...)
+	}
+	wg.Wait()
+	if r.Code != 0 {
+		return List{PRs: []ListItem{}, Reason: errText(r)}
+	}
+	l := parseList(r.Stdout, limit)
+	if exact != nil {
+		out := []ListItem{*exact}
+		for _, it := range l.PRs {
+			if it.Number != exact.Number {
+				out = append(out, it)
+			}
+		}
+		l.PRs = out
+	}
+	return l
+}
+
+func parseList(stdout string, limit int) List {
 	var raw []ghListItem
-	if err := json.Unmarshal([]byte(out), &raw); err != nil {
-		return List{Available: false, PRs: []ListItem{}}
+	if err := json.Unmarshal([]byte(stdout), &raw); err != nil {
+		return List{PRs: []ListItem{}, Reason: "Could not read pull requests."}
 	}
 	more := len(raw) > limit
 	if more {
@@ -251,24 +212,73 @@ func ListPRs(cwd, query, state string) List {
 	}
 	items := make([]ListItem, 0, len(raw))
 	for _, r := range raw {
-		items = append(items, ListItem{
-			Summary:   toSummary(r.ghSummary),
-			Author:    login(r.Author),
-			UpdatedAt: r.UpdatedAt,
-		})
+		items = append(items, toListItem(r))
 	}
 	return List{Available: true, PRs: items, More: more}
 }
 
-func GetDetail(cwd string, number int) DetailResult {
-	out, errb, code := runGh(cwd, "pr", "view", strconv.Itoa(number), "--json", detailFields)
-	if code != 0 {
-		return DetailResult{Error: errText(errb, out)}
+func toListItem(r ghListItem) ListItem {
+	return ListItem{Summary: toSummary(r.ghSummary), Author: login(r.Author), UpdatedAt: r.UpdatedAt}
+}
+
+// GetDetail reads one PR: gh's view plus the GraphQL extras gh has no flag for
+// (threads, permissions, merge settings, reactions).
+func (s *Service) GetDetail(cwd string, number int, force bool) DetailResult {
+	v := s.cache.do(prKey("detail", number, cwd), ttlDetail, force, func() (any, bool) {
+		d := s.detailNow(cwd, number)
+		return d, d.OK
+	})
+	return v.(DetailResult)
+}
+
+// cachedDetail is the last good detail, however old, without calling gh.
+func (s *Service) cachedDetail(cwd string, number int) *Detail {
+	v, ok := s.cache.peek(prKey("detail", number, cwd))
+	if !ok {
+		return nil
+	}
+	return v.(DetailResult).PR
+}
+
+func (s *Service) detailNow(cwd string, number int) DetailResult {
+	var (
+		view   Result
+		extras *ghExtras
+		wg     sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		view = s.gh(cwd, "pr", "view", strconv.Itoa(number), "--json", detailFields)
+	}()
+	go func() {
+		defer wg.Done()
+		repo, err := s.repo(cwd)
+		if err == nil {
+			extras = s.readExtras(cwd, repo, number)
+		}
+	}()
+	wg.Wait()
+	if view.Code != 0 {
+		return DetailResult{Error: errText(view)}
 	}
 	var raw ghDetail
-	if err := json.Unmarshal([]byte(out), &raw); err != nil {
-		return DetailResult{Error: "Could not read the pull request"}
+	if err := json.Unmarshal([]byte(view.Stdout), &raw); err != nil {
+		return DetailResult{Error: "Could not read the pull request."}
 	}
+	d := buildDetail(raw, extras)
+	return DetailResult{OK: true, PR: &d}
+}
+
+var reviewDecisions = map[string]string{
+	"APPROVED":          "approved",
+	"CHANGES_REQUESTED": "changes-requested",
+	"REVIEW_REQUIRED":   "review-required",
+}
+
+var mergeMethodNames = map[string]string{"MERGE": "merge", "SQUASH": "squash", "REBASE": "rebase"}
+
+func buildDetail(raw ghDetail, extras *ghExtras) Detail {
 	d := Detail{
 		Summary:        toSummary(raw.ghSummary),
 		Body:           raw.Body,
@@ -277,127 +287,105 @@ func GetDetail(cwd string, number int) DetailResult {
 		UpdatedAt:      raw.UpdatedAt,
 		Additions:      raw.Additions,
 		Deletions:      raw.Deletions,
-		ReviewDecision: strings.ToLower(strings.ReplaceAll(raw.ReviewDecision, "_", "-")),
+		ReviewDecision: reviewDecisions[raw.ReviewDecision],
 		Reviewers:      []string{},
 		Labels:         []string{},
 		CheckList:      toChecks(raw.StatusCheckRollup),
 		Comments:       []Comment{},
 		Reviews:        []Review{},
+		Threads:        []ReviewThread{},
 		Files:          []File{},
-		MergeBlock:     mergeBlock(raw),
-		ViewerIsAuthor: raw.ViewerDidAuthor,
+		HeadOid:        raw.HeadRefOid,
+		BaseOid:        raw.BaseRefOid,
+		MergeMethods:   []string{},
 	}
 	for _, l := range raw.Labels {
 		d.Labels = append(d.Labels, l.Name)
 	}
 	for _, r := range raw.ReviewRequests {
-		name := r.Login
-		if name == "" {
-			name = r.Slug
+		for _, name := range []string{r.Login, r.Slug, r.Name} {
+			if name != "" {
+				d.Reviewers = append(d.Reviewers, name)
+				break
+			}
 		}
-		if name == "" {
-			name = r.Name
-		}
-		if name != "" {
-			d.Reviewers = append(d.Reviewers, name)
+	}
+	commentExtras := map[string]ghCommentExtras{}
+	var repo *ghExtrasRepo
+	if extras != nil && extras.Data.Repository != nil {
+		repo = extras.Data.Repository
+		d.ViewerLogin = extras.Data.Viewer.Login
+		if pr := repo.PullRequest; pr != nil {
+			for _, c := range pr.Comments.Nodes {
+				commentExtras[c.ID] = c.ghCommentExtras
+			}
 		}
 	}
 	for _, c := range raw.Comments {
-		d.Comments = append(d.Comments, Comment{
-			ID: c.ID, Author: login(c.Author), Body: c.Body, CreatedAt: c.CreatedAt, URL: c.URL,
-		})
+		cm := Comment{ID: c.ID, Kind: "issue", Author: login(c.Author), Body: c.Body, CreatedAt: c.CreatedAt, URL: c.URL}
+		applyExtras(&cm, commentExtras[c.ID])
+		d.Comments = append(d.Comments, cm)
 	}
 	for _, r := range raw.Reviews {
-		if r.State == "PENDING" {
-			continue
-		}
-		if r.State == "COMMENTED" && strings.TrimSpace(r.Body) == "" {
+		// A COMMENTED review with no body only wraps its inline threads.
+		if r.State == "PENDING" || (r.State == "COMMENTED" && strings.TrimSpace(r.Body) == "") {
 			continue
 		}
 		d.Reviews = append(d.Reviews, Review{
 			ID: r.ID, Author: login(r.Author),
 			State: strings.ToLower(strings.ReplaceAll(r.State, "_", "-")),
-			Body: r.Body, SubmittedAt: r.SubmittedAt,
+			Body:  r.Body, SubmittedAt: r.SubmittedAt,
 		})
 	}
 	for _, f := range raw.Files {
 		d.Files = append(d.Files, File{Path: f.Path, Additions: f.Additions, Deletions: f.Deletions})
 	}
-	return DetailResult{OK: true, PR: &d}
-}
 
-func AddComment(cwd string, number int, body string) ActionResult {
-	body = strings.TrimSpace(body)
-	if body == "" {
-		return ActionResult{Error: "empty comment"}
+	if repo != nil {
+		if repo.SquashMergeAllowed {
+			d.MergeMethods = append(d.MergeMethods, "squash")
+		}
+		if repo.MergeCommitAllowed {
+			d.MergeMethods = append(d.MergeMethods, "merge")
+		}
+		if repo.RebaseMergeAllowed {
+			d.MergeMethods = append(d.MergeMethods, "rebase")
+		}
+		d.DefaultMethod = mergeMethodNames[repo.ViewerDefaultMergeMethod]
+		d.AutoMergeAllowed = repo.AutoMergeAllowed
+		d.DeleteBranchDefault = repo.DeleteBranchOnMerge
+		d.CanMerge = canMergePermissions[repo.ViewerPermission]
+		if pr := repo.PullRequest; pr != nil {
+			d.ViewerIsAuthor = pr.ViewerDidAuthor
+			d.CanUpdate = pr.ViewerCanUpdateBranch
+			d.CrossRepository = pr.IsCrossRepository
+			if pr.AutoMergeRequest != nil {
+				d.AutoMergeMethod = mergeMethodNames[pr.AutoMergeRequest.MergeMethod]
+				if d.AutoMergeMethod == "" {
+					d.AutoMergeMethod = "merge"
+				}
+			}
+			d.Threads = toThreads(pr.ReviewThreads.Nodes)
+		}
 	}
-	_, errb, code := runGh(cwd, "pr", "comment", strconv.Itoa(number), "--body", body)
-	if code != 0 {
-		return ActionResult{Error: errText(errb, "")}
+	conflicting := raw.Mergeable == "CONFLICTING" || raw.MergeStateStatus == "DIRTY"
+	d.BehindBase = raw.State == "OPEN" && !conflicting && raw.MergeStateStatus == "BEHIND"
+	d.MergeBlock = mergeBlock(mergeFacts{
+		State: raw.State, IsDraft: raw.IsDraft, Mergeable: raw.Mergeable,
+		MergeStateStatus: raw.MergeStateStatus, ReviewDecision: raw.ReviewDecision,
+		StatusCheckRollup: raw.StatusCheckRollup,
+	})
+	if d.MergeBlock == "" && raw.State == "OPEN" {
+		switch {
+		case repo == nil:
+			d.MergeBlock = "Couldn’t read the repository’s merge settings."
+		case !d.CanMerge:
+			d.MergeBlock = "You don’t have permission to merge here."
+		case len(d.MergeMethods) == 0:
+			d.MergeBlock = "This repository allows no merge method."
+		}
 	}
-	return ActionResult{OK: true}
-}
-
-func Create(cwd string, opts CreateOptions) ActionResult {
-	title := strings.TrimSpace(opts.Title)
-	if title == "" {
-		return ActionResult{Error: "empty title"}
-	}
-	args := []string{"pr", "create", "--title", title, "--body", opts.Body}
-	if base := strings.TrimSpace(opts.Base); base != "" {
-		args = append(args, "--base", base)
-	}
-	if opts.Draft {
-		args = append(args, "--draft")
-	}
-	out, errb, code := runGh(cwd, args...)
-	if code != 0 {
-		return ActionResult{Error: errText(errb, out)}
-	}
-	url := strings.TrimSpace(out)
-	return ActionResult{OK: true, URL: url}
-}
-
-func MarkReady(cwd string, number int) ActionResult {
-	_, errb, code := runGh(cwd, "pr", "ready", strconv.Itoa(number))
-	if code != 0 {
-		return ActionResult{Error: errText(errb, "")}
-	}
-	return ActionResult{OK: true}
-}
-
-func Merge(cwd string, number int, method string) ActionResult {
-	flag := "--squash"
-	switch method {
-	case "merge":
-		flag = "--merge"
-	case "rebase":
-		flag = "--rebase"
-	}
-	_, errb, code := runGh(cwd, "pr", "merge", strconv.Itoa(number), flag)
-	if code != 0 {
-		return ActionResult{Error: errText(errb, "")}
-	}
-	return ActionResult{OK: true}
-}
-
-func SubmitReview(cwd string, number int, verdict, body string) ActionResult {
-	flag := "--comment"
-	switch verdict {
-	case "approve":
-		flag = "--approve"
-	case "request-changes":
-		flag = "--request-changes"
-	}
-	args := []string{"pr", "review", strconv.Itoa(number), flag}
-	if strings.TrimSpace(body) != "" {
-		args = append(args, "--body", body)
-	}
-	_, errb, code := runGh(cwd, args...)
-	if code != 0 {
-		return ActionResult{Error: errText(errb, "")}
-	}
-	return ActionResult{OK: true}
+	return d
 }
 
 func toSummary(raw ghSummary) Summary {
@@ -449,8 +437,6 @@ func toChecks(raw []ghCheck) []Check {
 				status = "passing"
 			case "FAILURE", "ERROR":
 				status = "failing"
-			default:
-				status = "pending"
 			}
 		} else if c.Status == "COMPLETED" {
 			switch c.Conclusion {
@@ -462,7 +448,11 @@ func toChecks(raw []ghCheck) []Check {
 				status = "passing"
 			}
 		}
-		out = append(out, Check{Name: name, Status: status, URL: url})
+		check := Check{Name: name, Status: status, URL: url}
+		if m := actionJob.FindStringSubmatch(url); m != nil {
+			check.RunID, check.JobID = m[1], m[2]
+		}
+		out = append(out, check)
 	}
 	return out
 }
@@ -471,43 +461,63 @@ func rollup(checks []Check) string {
 	if len(checks) == 0 {
 		return "none"
 	}
+	pending := false
 	for _, c := range checks {
 		if c.Status == "failing" {
 			return "failing"
 		}
-	}
-	for _, c := range checks {
 		if c.Status == "pending" {
-			return "pending"
+			pending = true
 		}
+	}
+	if pending {
+		return "pending"
 	}
 	return "passing"
 }
 
-func mergeBlock(pr ghDetail) string {
-	if pr.State == "MERGED" {
-		return "This pull request is already merged."
-	}
-	if pr.State == "CLOSED" {
+type mergeFacts struct {
+	State             string    `json:"state"`
+	IsDraft           bool      `json:"isDraft"`
+	Mergeable         string    `json:"mergeable"`
+	MergeStateStatus  string    `json:"mergeStateStatus"`
+	ReviewDecision    string    `json:"reviewDecision"`
+	StatusCheckRollup []ghCheck `json:"statusCheckRollup"`
+}
+
+var canMergePermissions = map[string]bool{"ADMIN": true, "MAINTAIN": true, "WRITE": true}
+
+// mergeBlock is GitHub's verdict as one short reason, or "" when it can merge.
+func mergeBlock(pr mergeFacts) string {
+	switch pr.State {
+	case "MERGED":
+		return "Already merged."
+	case "CLOSED":
 		return "This pull request is closed."
 	}
 	if pr.IsDraft {
-		return "Draft pull requests can’t be merged. Mark it ready for review first."
+		return "Drafts can’t merge. Mark it ready for review first."
 	}
 	if pr.Mergeable == "CONFLICTING" || pr.MergeStateStatus == "DIRTY" {
-		return "This branch has conflicts with the base branch."
+		return "Conflicts with the base branch. Resolve them locally and push."
 	}
 	switch pr.MergeStateStatus {
 	case "CLEAN", "HAS_HOOKS":
 		return ""
 	case "BEHIND":
-		return "This branch is behind the base branch and must be updated first."
+		return "Behind the base branch. Update the branch first."
 	case "BLOCKED":
-		if pr.ReviewDecision == "CHANGES_REQUESTED" {
+		switch pr.ReviewDecision {
+		case "CHANGES_REQUESTED":
 			return "A reviewer requested changes."
+		case "REVIEW_REQUIRED":
+			return "Needs an approving review."
 		}
-		if pr.ReviewDecision == "REVIEW_REQUIRED" {
-			return "A required approving review is missing."
+		if rollup(toChecks(pr.StatusCheckRollup)) == "failing" {
+			return "Required checks are failing."
+		}
+		if rollup(toChecks(pr.StatusCheckRollup)) == "pending" {
+			return "Required checks are still running."
 		}
 		return "Blocked by the repository’s rules."
 	case "UNSTABLE":
@@ -515,9 +525,8 @@ func mergeBlock(pr ghDetail) string {
 			return "Checks are still running."
 		}
 		return "Checks are failing."
-	default:
-		return ""
 	}
+	return "GitHub is still checking mergeability. Refresh in a moment."
 }
 
 func login(a ghAuthor) string {
@@ -525,39 +534,4 @@ func login(a ghAuthor) string {
 		return "ghost"
 	}
 	return a.Login
-}
-
-func errText(stderr, stdout string) string {
-	s := strings.TrimSpace(stderr)
-	if s == "" {
-		s = strings.TrimSpace(stdout)
-	}
-	if s == "" {
-		s = "GitHub CLI command failed"
-	}
-	return s
-}
-
-func runGh(cwd string, args ...string) (stdout, stderr string, code int) {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "gh", args...)
-	cmd.Dir = cwd
-	cmd.Env = append(os.Environ(),
-		"GH_PROMPT_DISABLED=1",
-		"GH_NO_UPDATE_NOTIFIER=1",
-		"NO_COLOR=1",
-	)
-	var out, errb bytes.Buffer
-	cmd.Stdout = &out
-	cmd.Stderr = &errb
-	err := cmd.Run()
-	stdout, stderr = out.String(), errb.String()
-	if err == nil {
-		return stdout, stderr, 0
-	}
-	if ee, ok := err.(*exec.ExitError); ok {
-		return stdout, stderr, ee.ExitCode()
-	}
-	return stdout, stderr, 1
 }

@@ -1,0 +1,15 @@
+{"type":"summary","summary":"Probe","leafUuid":"u9"}
+{"type":"user","uuid":"u1","parentUuid":null,"isSidechain":false,"message":{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}},{"type":"text","text":"Fix the notes file"}]}}
+{"type":"assistant","uuid":"u2","parentUuid":"u1","isSidechain":false,"message":{"id":"m1","role":"assistant","content":[{"type":"thinking","thinking":"Read it first.","signature":"x"}]}}
+{"type":"assistant","uuid":"u3","parentUuid":"u2","isSidechain":false,"message":{"id":"m1","role":"assistant","content":[{"type":"tool_use","id":"toolu_h1","name":"Edit","input":{"file_path":"/tmp/p/notes.txt","old_string":"a","new_string":"b"}}]}}
+{"type":"user","uuid":"u4","parentUuid":"u3","isSidechain":false,"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_h1","content":"updated"}]},"toolUseResult":{"structuredPatch":[{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-a","+b"]}]}}
+{"type":"assistant","uuid":"zz","parentUuid":"u4","message":{"id":"old","role":"assistant","content":[{"type":"text","text":"abandoned branch"}]}}
+{"type":"assistant","uuid":"u5","parentUuid":"u4","isSidechain":true,"message":{"id":"side","role":"assistant","content":[{"type":"text","text":"sidechain chatter"}]}}
+{"type":"user","uuid":"u5b","parentUuid":"u4","isMeta":true,"message":{"role":"user","content":"<system-reminder>meta</system-reminder>"}}
+{"type":"assistant","uuid":"u6","parentUuid":"u5b","isSidechain":false,"message":{"id":"m2","role":"assistant","content":[{"type":"tool_use","id":"toolu_q","name":"AskUserQuestion","input":{"questions":[{"question":"Which one?","header":"Pick","options":[{"label":"A"},{"label":"B"}]}]}}]}}
+{"type":"user","uuid":"u7","parentUuid":"u6","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_q","content":"User answered"}]},"toolUseResult":{"answers":{"Which one?":"B"}}}
+{"type":"user","uuid":"u8","parentUuid":"u7","message":{"role":"user","content":"<command-name>/review</command-name>\n<command-args>12</command-args>"}}
+{"type":"user","uuid":"u8b","parentUuid":"u8","message":{"role":"user","content":"<task-notification>\n<task-id>bash1</task-id>\n<status>failed</status>\n<summary>Background command \"npm test\" failed</summary>\n</task-notification>"}}
+{"type":"user","uuid":"u8c","parentUuid":"u8b","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}
+{"type":"assistant","uuid":"u9","parentUuid":"u8c","message":{"id":"m3","role":"assistant","content":[{"type":"text","text":"Done."},{"type":"tool_use","id":"toolu_cut","name":"Bash","input":{"command":"sleep 100"}}]}}
+{"type":"user","uuid":"zz2","parentUuid":"u9","isSidechain":true,"message":{"role":"user","content":"sidechain prompt"}}
