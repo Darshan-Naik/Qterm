@@ -2,11 +2,34 @@ package main
 
 import (
 	"runtime"
+	"strings"
 
 	"qterm/internal/appmode"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+type appThemeChoice struct {
+	id    string
+	label string
+}
+
+var appThemeChoices = []appThemeChoice{
+	{id: "system", label: "System"},
+	{id: "dark", label: "Dark"},
+	{id: "modern-dark", label: "Modern Dark"},
+	{id: "light", label: "Light"},
+}
+
+func normalizeThemeID(theme string) string {
+	t := strings.TrimSpace(theme)
+	for _, choice := range appThemeChoices {
+		if choice.id == t {
+			return t
+		}
+	}
+	return "system"
+}
 
 func (a *App) sendMenuCommand(command string) {
 	a.revealWindow()
@@ -15,6 +38,35 @@ func (a *App) sendMenuCommand(command string) {
 
 func (a *App) sendZoomCommand(direction string) {
 	a.emit("app:zoom", direction)
+}
+
+func (a *App) syncMenuTheme(theme string) {
+	if a == nil {
+		return
+	}
+	theme = normalizeThemeID(theme)
+	a.themeMenuMu.Lock()
+	if len(a.themeMenuItems) == 0 {
+		a.themeMenuMu.Unlock()
+		return
+	}
+	items := make(map[string]*application.MenuItem, len(a.themeMenuItems))
+	for id, item := range a.themeMenuItems {
+		items[id] = item
+	}
+	a.themeMenuMu.Unlock()
+	apply := func() {
+		for id, item := range items {
+			if item != nil {
+				item.SetChecked(id == theme)
+			}
+		}
+	}
+	if a.app != nil {
+		application.InvokeAsync(apply)
+		return
+	}
+	apply()
 }
 
 // mainWindowKeyBindings registers alternate native accelerators that are handled
@@ -34,26 +86,34 @@ func (a *App) mainWindowKeyBindings() map[string]func(window application.Window)
 func (a *App) buildAppMenu() *application.Menu {
 	menu := application.NewMenu()
 
-	// First submenu is the macOS application menu. Built explicitly so About,
-	// Updates, Settings, and Quit stay grouped with native accelerators.
 	appMenu := menu.AddSubmenu(appmode.AppTitle)
 	appMenu.Add("About " + appmode.AppTitle).OnClick(func(_ *application.Context) {
 		a.revealWindow()
 		a.emit("app:open-about")
 	})
-	appMenu.AddSeparator()
-	appMenu.Add("Check for Updates…").OnClick(func(_ *application.Context) {
+	appMenu.Add("Check for Updates").OnClick(func(_ *application.Context) {
 		a.revealWindow()
 		a.emit("app:check-updates")
 	})
 	appMenu.AddSeparator()
-	appMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
+	appMenu.Add("Settings").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
 		a.revealWindow()
 		a.emit("app:open-settings", "appearance")
 	})
-	appMenu.Add("Usage…").OnClick(func(_ *application.Context) {
-		a.revealWindow()
-		a.emit("app:open-usage")
+	appMenu.AddSeparator()
+	// No accelerators on these: their shortcuts are rebindable in the renderer,
+	// and a native menu accelerator would pin the key and swallow it first.
+	appMenu.Add("Add Project").OnClick(func(_ *application.Context) {
+		a.sendMenuCommand("add-project")
+	})
+	appMenu.Add("Session History").OnClick(func(_ *application.Context) {
+		a.sendMenuCommand("session-history")
+	})
+	appMenu.Add("New Automation").OnClick(func(_ *application.Context) {
+		a.sendMenuCommand("new-automation")
+	})
+	appMenu.Add("New Bot").OnClick(func(_ *application.Context) {
+		a.sendMenuCommand("new-bot")
 	})
 	if runtime.GOOS == "darwin" && a.app != nil {
 		appMenu.AddSeparator()
@@ -68,29 +128,22 @@ func (a *App) buildAppMenu() *application.Menu {
 		}
 	})
 
-	fileMenu := menu.AddSubmenu("File")
-	fileMenu.Add("New Project…").SetAccelerator("CmdOrCtrl+Shift+n").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("add-project")
-	})
-	fileMenu.AddSeparator()
-	fileMenu.Add("Session History…").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("session-history")
-	})
-	fileMenu.Add("New Automation…").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("new-automation")
-	})
-	fileMenu.Add("New Bot…").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("new-bot")
-	})
-
 	menu.AddRole(application.EditMenu)
 
 	view := menu.AddSubmenu("View")
-	view.Add("Command Palette…").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("command-palette")
+	view.Add("Reload").SetAccelerator("CmdOrCtrl+r").OnClick(func(_ *application.Context) {
+		if w, ok := a.mainWindow(); ok {
+			w.Reload()
+		}
 	})
-	view.Add("Quick Entry").OnClick(func(_ *application.Context) {
-		a.toggleQuickEntry()
+	// Leave Force Reload without an accelerator so Cmd+Shift+R stays bound to Rename Session.
+	view.Add("Force Reload").OnClick(func(_ *application.Context) {
+		if w, ok := a.mainWindow(); ok {
+			w.ForceReload()
+		}
+	})
+	view.Add("Toggle Inspector").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
+		a.ToggleDevTools()
 	})
 	view.AddSeparator()
 	// Route zoom through the renderer store instead of native WKWebView zoom roles
@@ -101,23 +154,29 @@ func (a *App) buildAppMenu() *application.Menu {
 	view.Add("Zoom Out").SetAccelerator("CmdOrCtrl+-").OnClick(func(_ *application.Context) {
 		a.sendZoomCommand("out")
 	})
-	view.Add("Reset Zoom").SetAccelerator("CmdOrCtrl+0").OnClick(func(_ *application.Context) {
+	view.Add("Actual Size").SetAccelerator("CmdOrCtrl+0").OnClick(func(_ *application.Context) {
 		a.sendZoomCommand("reset")
 	})
 	view.AddSeparator()
+	view.Add("Usage").OnClick(func(_ *application.Context) {
+		a.revealWindow()
+		a.emit("app:open-usage")
+	})
 	themeMenu := view.AddSubmenu("Theme")
-	themeMenu.Add("System").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "system")
-	})
-	themeMenu.Add("Dark").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "dark")
-	})
-	themeMenu.Add("Modern Dark").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "modern-dark")
-	})
-	themeMenu.Add("Light").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "light")
-	})
+	activeTheme := normalizeThemeID(a.GetConfig().Theme)
+	themeItems := make(map[string]*application.MenuItem, len(appThemeChoices))
+	for _, choice := range appThemeChoices {
+		id := choice.id
+		item := themeMenu.AddRadio(choice.label, id == activeTheme)
+		item.OnClick(func(_ *application.Context) {
+			_ = a.SaveTheme(id)
+			a.emit("app:theme", id)
+		})
+		themeItems[id] = item
+	}
+	a.themeMenuMu.Lock()
+	a.themeMenuItems = themeItems
+	a.themeMenuMu.Unlock()
 	view.AddSeparator()
 	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")
@@ -125,29 +184,6 @@ func (a *App) buildAppMenu() *application.Menu {
 	if runtime.GOOS == "darwin" && a.app != nil {
 		view.AddRole(application.ToggleFullscreen)
 	}
-
-	win := menu.AddSubmenu("Window")
-	win.Add("Minimize").SetAccelerator("CmdOrCtrl+m").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.Minimise()
-		}
-	})
-	win.Add("Zoom").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.ToggleMaximise()
-		}
-	})
-	win.AddSeparator()
-	win.Add("Reload Window").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.Reload()
-		}
-	})
-
-	dev := menu.AddSubmenu("Developer")
-	dev.Add("Toggle Developer Tools").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
-		a.ToggleDevTools()
-	})
 
 	return menu
 }

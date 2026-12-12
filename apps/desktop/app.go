@@ -138,6 +138,8 @@ type App struct {
 	botPutAway          map[string]bool
 	botMenuMu           sync.Mutex
 	botMenuBotID        string
+	themeMenuMu         sync.Mutex
+	themeMenuItems      map[string]*application.MenuItem
 }
 
 func NewApp() *App {
@@ -480,9 +482,16 @@ func (a *App) GetConfig() config.AppConfig {
 }
 
 func (a *App) SaveTheme(theme string) error {
-	return a.store.Update(func(cfg *config.AppConfig) {
-		cfg.Theme = theme
-	})
+	var err error
+	if a.store != nil {
+		err = a.store.Update(func(cfg *config.AppConfig) {
+			cfg.Theme = theme
+		})
+	}
+	if err == nil {
+		a.syncMenuTheme(theme)
+	}
+	return err
 }
 
 func (a *App) CompleteSetup() error {
