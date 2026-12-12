@@ -8,6 +8,7 @@ import {
   ListGitBranchSet,
   LookupPullRequest,
 } from "../../wailsjs/go/main/App";
+import { useEnabledRefetch } from "./enabledRefetch";
 
 // Git reads beyond status. Every hook keeps its last answer in the query
 // cache, so a panel reopens on it and refreshes behind it; invalidateGitViews
@@ -39,37 +40,46 @@ function useMountedKey(key: readonly string[], enabled: boolean) {
 }
 
 export function useGitBranchSet(path: string | undefined, enabled: boolean) {
-  useMountedKey(["git-branchset", path || ""], !!path && enabled);
-  return useQuery(["git-branchset", path || ""], {
+  const active = !!path && enabled;
+  useMountedKey(["git-branchset", path || ""], active);
+  const res = useQuery(["git-branchset", path || ""], {
     fetcher: () => ListGitBranchSet(path || ""),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 5_000,
     persist: false,
     refetchOnSubscribe: "always",
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 /** History graph; limit grows with "load more" without dropping what's shown. */
 export function useGitGraph(path: string | undefined, limit: number, enabled: boolean) {
   const key = path || "";
+  const active = !!path && enabled;
   graphLimits.set(key, limit);
-  useMountedKey(["git-graph", key], !!path && enabled);
-  return useQuery(["git-graph", key], {
+  useMountedKey(["git-graph", key], active);
+  const res = useQuery(["git-graph", key], {
     fetcher: () => GetGitGraph(key, graphLimits.get(key) || GRAPH_PAGE),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 3_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, key);
+  return res;
 }
 
 /** A commit never changes, so its detail is read once. */
 export function useGitCommitDetail(path: string, hash: string, enabled: boolean) {
-  return useQuery(["git-commit", path, hash], {
+  const active = !!path && !!hash && enabled;
+  const res = useQuery(["git-commit", path, hash], {
     fetcher: () => GetGitCommitDetail(path, hash),
-    enabled: !!path && !!hash && enabled,
+    enabled: active,
     staleTime: Number.POSITIVE_INFINITY,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, `${path}\0${hash}`);
+  return res;
 }
 
 export type GitReviewScopeInput = { kind: "all" | "uncommitted" | "commit"; base?: string; hash?: string };
@@ -83,13 +93,16 @@ function reviewKey(path: string, scope: GitReviewScopeInput) {
 
 export function useGitReview(path: string, scope: GitReviewScopeInput, enabled: boolean) {
   const key = reviewKey(path, scope);
+  const active = !!path && enabled && (scope.kind !== "commit" || !!scope.hash);
   useMountedKey(key, !!path && enabled && scope.kind !== "commit");
-  return useQuery(key, {
+  const res = useQuery(key, {
     fetcher: () => GetGitReviewDiff(path, { kind: scope.kind, base: scope.base, hash: scope.hash }),
-    enabled: !!path && enabled && (scope.kind !== "commit" || !!scope.hash),
+    enabled: active,
     staleTime: scope.kind === "commit" ? Number.POSITIVE_INFINITY : 2_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, key.join("\0"));
+  return res;
 }
 
 export type GitFileVersionsInput = {
@@ -104,12 +117,15 @@ export type GitFileVersionsInput = {
 export function useGitFileVersions(input: GitFileVersionsInput, enabled: boolean) {
   const { path, file, staged, commit = "", oldPath = "", base = "" } = input;
   const immutable = !!commit;
-  return useQuery(["git-file-versions", path, file, staged, commit, oldPath, base], {
+  const active = !!path && !!file && enabled;
+  const res = useQuery(["git-file-versions", path, file, staged, commit, oldPath, base], {
     fetcher: () => GetGitFileVersions(path, file, staged, commit, oldPath, base),
-    enabled: !!path && !!file && enabled,
+    enabled: active,
     staleTime: immutable ? Number.POSITIVE_INFINITY : 1_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, `${path}\0${file}\0${staged}\0${commit}`);
+  return res;
 }
 
 let prFocusBound = false;
@@ -134,12 +150,15 @@ export function usePullRequestLookup(path: string | undefined, enabled: boolean)
       window.clearInterval(timer);
     };
   }, [path, enabled]);
-  return useQuery(["git-pr", path || ""], {
+  const active = !!path && enabled;
+  const res = useQuery(["git-pr", path || ""], {
     fetcher: () => LookupPullRequest(path || "", false),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 30_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 const VIEW_KINDS = new Set(["git-branchset", "git-graph", "git-review"]);

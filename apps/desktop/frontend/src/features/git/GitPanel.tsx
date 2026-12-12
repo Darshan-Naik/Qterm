@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
+import { ChevronDown, FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
 import { openDiffViewer } from "@/features/files";
@@ -33,6 +38,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { PullRequestPanel } from "@/features/pull-request";
 import { openFileViewer } from "@/features/files";
+import { BranchPickerMenu } from "./BranchPickerMenu";
 import { GitActionRow } from "./GitActionRow";
 import { GitBranchSwitcher } from "./GitBranchSwitcher";
 import { GitCommitBox } from "./GitCommitBox";
@@ -80,6 +86,7 @@ export function GitPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<GitResult | null>(null);
   const [prOpen, setPrOpen] = useState(false);
+  const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
   const cleanupScript = useUI((s) => {
@@ -346,25 +353,41 @@ export function GitPanel({
       <div className="relative z-20 flex min-w-0 shrink-0 items-start gap-1 border-b border-sidebar-border/80 bg-sidebar px-2 py-1.5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            {loading ? (
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-            ) : linked ? (
-              <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
-            ) : (
-              <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-            )}
             {linked ? (
-              <span className="min-w-0 truncate text-[13px] font-medium">
-                {snap?.branch || "HEAD"}
-              </span>
+              <>
+                {loading ? (
+                  <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                ) : (
+                  <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+                )}
+                <span className="min-w-0 truncate text-[13px] font-medium">
+                  {snap?.branch || "HEAD"}
+                </span>
+              </>
             ) : (
-              <button
-                type="button"
-                className="min-w-0 truncate text-left text-[13px] font-medium hover:underline"
-                onClick={() => setView("branches")}
-              >
-                {snap?.branch || "HEAD"}
-              </button>
+              <DropdownMenu open={branchMenuOpen} onOpenChange={setBranchMenuOpen}>
+                <DropdownMenuTrigger
+                  aria-label="Switch branch"
+                  title={snap?.branch || "HEAD"}
+                  className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+                >
+                  {loading ? (
+                    <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                  ) : (
+                    <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
+                  <ChevronDown className="size-3 shrink-0 opacity-60" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto overflow-x-hidden">
+                  <BranchPickerMenu
+                    path={path}
+                    open={branchMenuOpen}
+                    onClose={() => setBranchMenuOpen(false)}
+                    onAfterCheckout={() => void snapQuery.refetch()}
+                  />
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
           <p className="min-w-0 truncate pl-5 text-[11px] text-muted-foreground">

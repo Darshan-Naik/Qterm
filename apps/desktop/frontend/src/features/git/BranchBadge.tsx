@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -8,6 +8,7 @@ import {
   DownloadCloud,
   GitBranch,
   Loader2,
+  PanelRight,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -16,16 +17,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { invalidateGit, useGitBranches, useGitStatus } from "@/queries";
+import { invalidateGit, useGitStatus } from "@/queries";
 import { cn } from "@/lib/utils";
-import {
-  GitCheckout,
-  GitCreateBranch,
-  GitFetch,
-  GitPull,
-  GitPush,
-} from "../../../wailsjs/go/main/App";
-import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
+import { GitFetch, GitPull, GitPush } from "../../../wailsjs/go/main/App";
+import { BranchPickerMenu } from "./BranchPickerMenu";
 import { asStatus, trackingLabel } from "./types";
 import { openGitToolkitAt } from "./gitScope";
 
@@ -47,14 +42,7 @@ export function BranchBadge({
   const { data, refetch } = useGitStatus(path);
   const git = asStatus(data);
   const [open, setOpen] = useState(false);
-  const branchQuery = useGitBranches(path, open);
   const [activeOp, setActiveOp] = useState<RemoteOp | null>(null);
-  const [createName, setCreateName] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!open) setCreateName("");
-  }, [open]);
 
   if (!git?.isRepo || !git.branch) return null;
 
@@ -77,45 +65,6 @@ export function BranchBadge({
     }
   };
 
-  const checkout = async (name: string) => {
-    setBusy(true);
-    try {
-      const r = await GitCheckout(path, name);
-      if (r?.ok) {
-        invalidateGit(path);
-        await refetch();
-        setOpen(false);
-      } else {
-        toast.error(r?.stderr || `Could not switch to ${name}`);
-      }
-    } catch (err) {
-      toast.error(String((err as { message?: string })?.message || err || "Checkout failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const create = async () => {
-    const name = normalizeBranchName(createName);
-    if (!validBranchName(name) || busy) return;
-    setBusy(true);
-    try {
-      const r = await GitCreateBranch(path, name);
-      if (r?.ok) {
-        invalidateGit(path);
-        await refetch();
-        setOpen(false);
-      } else {
-        toast.error(r?.stderr || `Could not create ${name}`);
-      }
-    } catch (err) {
-      toast.error(String((err as { message?: string })?.message || err || "Branch creation failed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const branches = (branchQuery.data || []) as Array<{ name?: string; current?: boolean }>;
   const track = trackingLabel(git.ahead, git.behind);
 
   return (
@@ -153,66 +102,29 @@ export function BranchBadge({
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="flex max-h-96 w-72 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-1">
-          <div className="flex gap-1 px-1 pb-1">
-            <input
-              value={createName}
-              onChange={(e) => setCreateName(sanitizeBranchInput(e.target.value))}
-              placeholder="New branch"
-              disabled={busy}
-              className="h-7 min-w-0 flex-1 rounded-md bg-secondary/70 px-2 text-[12px] outline-none"
-              onKeyDown={(e) => {
-                // Keep Radix DropdownMenu typeahead from stealing focus while typing a branch name.
-                e.stopPropagation();
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void create();
-                }
-              }}
-            />
-            <button
-              type="button"
-              disabled={!validBranchName(normalizeBranchName(createName)) || busy}
-              className="h-7 rounded-md px-2 text-[11px] hover:bg-accent disabled:opacity-40"
-              onClick={() => void create()}
-            >
-              Create
-            </button>
-          </div>
-          {branches.map((b) => {
-            const name = b.name || "";
-            if (!name) return null;
-            return (
-              <DropdownMenuItem
-                key={name}
-                disabled={busy || !!b.current}
-                onClick={() => void checkout(name)}
-                className="text-xs"
-              >
-                <GitBranch className="size-3.5 opacity-70" />
-                <span className="min-w-0 flex-1 truncate">{name}</span>
-                {b.current ? (
-                  <span className="text-[10px] text-muted-foreground">current</span>
-                ) : null}
-              </DropdownMenuItem>
-            );
-          })}
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <BranchPickerMenu
+            path={path}
+            open={open}
+            onClose={() => setOpen(false)}
+            onAfterCheckout={() => void refetch()}
+          />
         </div>
         <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
           onClick={() => void runRemoteOp("fetch")}
           disabled={activeOp !== null}
-          className="text-xs shrink-0"
+          className="shrink-0 text-xs"
         >
-          <DownloadCloud className="size-3.5" />
+          <DownloadCloud className="size-3.5 opacity-70" />
           <span className="flex-1">{opLabels.fetch}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => void runRemoteOp("pull")}
           disabled={activeOp !== null}
-          className="text-xs shrink-0"
+          className="shrink-0 text-xs"
         >
-          <ArrowDownToLine className="size-3.5" />
+          <ArrowDownToLine className="size-3.5 opacity-70" />
           <span className="flex-1">{opLabels.pull}</span>
           {git.behind > 0 ? (
             <span className="text-[10px] tabular-nums text-muted-foreground">↓{git.behind}</span>
@@ -221,9 +133,9 @@ export function BranchBadge({
         <DropdownMenuItem
           onClick={() => void runRemoteOp("push")}
           disabled={activeOp !== null}
-          className="text-xs shrink-0"
+          className="shrink-0 text-xs"
         >
-          <ArrowUpFromLine className="size-3.5" />
+          <ArrowUpFromLine className="size-3.5 opacity-70" />
           <span className="flex-1">{git.ahead > 0 ? "Push" : "Publish branch"}</span>
           {git.ahead > 0 ? (
             <span className="text-[10px] tabular-nums text-muted-foreground">↑{git.ahead}</span>
@@ -231,12 +143,13 @@ export function BranchBadge({
         </DropdownMenuItem>
         <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
-          className="text-xs shrink-0"
+          className="shrink-0 text-xs"
           onClick={() => {
             setOpen(false);
             void openGitToolkitAt({ projectId, paneId, view: "main" });
           }}
         >
+          <PanelRight className="size-3.5 opacity-70" />
           Open git panel
         </DropdownMenuItem>
       </DropdownMenuContent>

@@ -17,6 +17,7 @@ import {
 } from "../../wailsjs/go/main/App";
 
 import { invalidateGitViews } from "./git";
+import { useEnabledRefetch } from "./enabledRefetch";
 
 export * from "./git";
 
@@ -66,40 +67,52 @@ export function useGitStatus(path: string | undefined) {
 }
 
 export function useGitSnapshot(path: string | undefined, enabled: boolean) {
-  return useQuery(["git-snapshot", path || ""], {
+  const active = !!path && enabled;
+  const res = useQuery(["git-snapshot", path || ""], {
     fetcher: () => GetGitSnapshot(path || ""),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 2_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 export function useGitBranches(path: string | undefined, enabled: boolean) {
-  return useQuery(["git-branches", path || ""], {
+  const active = !!path && enabled;
+  const res = useQuery(["git-branches", path || ""], {
     fetcher: () => ListGitBranches(path || ""),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 5_000,
     persist: false,
     refetchOnSubscribe: "always",
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 export function useGitStashes(path: string | undefined, enabled: boolean) {
-  return useQuery(["git-stashes", path || ""], {
+  const active = !!path && enabled;
+  const res = useQuery(["git-stashes", path || ""], {
     fetcher: () => ListGitStashes(path || ""),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 5_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 export function useGitWorktrees(path: string | undefined, enabled: boolean) {
-  return useQuery(["git-worktrees", path || ""], {
+  const active = !!path && enabled;
+  const res = useQuery(["git-worktrees", path || ""], {
     fetcher: () => ListGitWorktrees(path || ""),
-    enabled: !!path && enabled,
+    enabled: active,
     staleTime: 5_000,
     persist: false,
   });
+  useEnabledRefetch(active, res.refetch, path || "");
+  return res;
 }
 
 export function invalidateGit(path: string) {
