@@ -512,6 +512,18 @@ func (h *chatHostBridge) SetContext(used, max int) {
 	})
 }
 
+func (h *chatHostBridge) SetSuggestion(text string) {
+	if h.app.chat != nil {
+		h.app.chat.SetSuggestion(h.sessionID, strings.TrimSpace(text))
+	}
+}
+
+func (h *chatHostBridge) SetBackgroundTasks(tasks []chat.BackgroundTask) {
+	if h.app.chat != nil {
+		h.app.chat.SetBackgroundTasks(h.sessionID, tasks)
+	}
+}
+
 // ChatContext returns the last reported context meter for a chat session.
 func (a *App) ChatContext(sessionID string) chatContextSnap {
 	sessionID = strings.TrimSpace(sessionID)

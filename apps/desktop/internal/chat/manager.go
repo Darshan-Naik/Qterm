@@ -50,6 +50,7 @@ type chat struct {
 	contextMax  int
 	nextStep    string
 	side        bool // true when this timeline is a side (lookup) chat
+	bgTasks     []BackgroundTask
 }
 
 // NewManager builds a chat manager.
@@ -104,19 +105,20 @@ func (c *chat) snapshot() State {
 	items := make([]Item, len(c.items))
 	copy(items, c.items)
 	return State{
-		SessionID:      c.sessionID,
-		Items:          items,
-		Working:        c.working,
-		PermissionMode: c.mode,
-		Model:          c.model,
-		Effort:         c.effort,
-		Suggestion:     c.suggestion,
-		Error:          c.err,
-		CanRetry:       c.canRetry && c.lastPrompt != "",
-		Activity:       c.activity,
-		ContextUsed:    c.contextUsed,
-		ContextMax:     c.contextMax,
-		NextStep:       c.nextStep,
+		SessionID:       c.sessionID,
+		Items:           items,
+		Working:         c.working,
+		PermissionMode:  c.mode,
+		Model:           c.model,
+		Effort:          c.effort,
+		Suggestion:      c.suggestion,
+		Error:           c.err,
+		CanRetry:        c.canRetry && c.lastPrompt != "",
+		Activity:        c.activity,
+		ContextUsed:     c.contextUsed,
+		ContextMax:      c.contextMax,
+		NextStep:        c.nextStep,
+		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
 	}
 }
 
@@ -502,6 +504,36 @@ func (m *Manager) SetContext(sessionID string, used, max int) {
 	c := m.get(sessionID)
 	c.contextUsed = used
 	c.contextMax = max
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+}
+
+// SetSuggestion stores what the agent suggests the user say next ("" clears it).
+func (m *Manager) SetSuggestion(sessionID, text string) {
+	if sessionID == "" {
+		return
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if c.suggestion == text {
+		m.mu.Unlock()
+		return
+	}
+	c.suggestion = text
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+}
+
+// SetBackgroundTasks replaces the work the agent has running between turns.
+func (m *Manager) SetBackgroundTasks(sessionID string, tasks []BackgroundTask) {
+	if sessionID == "" {
+		return
+	}
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.bgTasks = append([]BackgroundTask(nil), tasks...)
 	st := c.snapshot()
 	m.mu.Unlock()
 	m.emitState(sessionID, st)

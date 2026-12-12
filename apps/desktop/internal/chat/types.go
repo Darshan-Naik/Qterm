@@ -29,7 +29,7 @@ type FormField struct {
 
 // Item is one timeline entry. Id is stable while streaming updates replace it.
 type Item struct {
-	Kind       string            `json:"kind"` // user | assistant | thinking | tool | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
+	Kind       string            `json:"kind"` // user | assistant | thinking | tool | task | report | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
 	ID         string            `json:"id"`
 	Text       string            `json:"text,omitempty"`
 	Name       string            `json:"name,omitempty"`
@@ -45,6 +45,91 @@ type Item struct {
 	Actions    []RecoveryAction  `json:"actions,omitempty"`
 	Fields     []FormField       `json:"fields,omitempty"`
 	Streaming  bool              `json:"streaming,omitempty"`
+	// Tool calls: the raw input and, for edits, a unified diff.
+	Input   any    `json:"input,omitempty"`
+	Diff    string `json:"diff,omitempty"`
+	AgentID string `json:"agentId,omitempty"` // sub-agent a tool call ran under
+	// Notices: info | error, and the actions that fix the problem.
+	Tone  string `json:"tone,omitempty"`
+	Fixes []Fix  `json:"fixes,omitempty"`
+	// Task items (Kind "task"): a background task that ended.
+	TaskID   string `json:"taskId,omitempty"`
+	TaskKind string `json:"taskKind,omitempty"` // agent | command | other
+	// User items: the agent's own message id, for rewind and fork.
+	UUID string `json:"uuid,omitempty"`
+}
+
+// Fix is one action offered on a notice or failed tool call.
+type Fix struct {
+	Kind    string `json:"kind"` // sign-in | reconnect | authenticate | logs | run | open | retry
+	Server  string `json:"server,omitempty"`
+	Label   string `json:"label,omitempty"`
+	Command string `json:"command,omitempty"`
+	URL     string `json:"url,omitempty"`
+}
+
+// BackgroundTask is work the agent left running between turns.
+type BackgroundTask struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"` // agent | command | other
+	Description string `json:"description"`
+	AgentType   string `json:"agentType,omitempty"`
+}
+
+// QueuedMessage is a prompt waiting for the current turn to end.
+type QueuedMessage struct {
+	ID         string `json:"id"`
+	Text       string `json:"text"`
+	ImageCount int    `json:"imageCount,omitempty"`
+}
+
+// Approval is a permission, plan or question the agent needs answered.
+type Approval struct {
+	ID             string     `json:"id"`
+	ToolName       string     `json:"toolName"`
+	Title          string     `json:"title"`
+	Reason         string     `json:"reason,omitempty"`
+	Input          any        `json:"input,omitempty"`
+	CanAlwaysAllow bool       `json:"canAlwaysAllow,omitempty"`
+	ReadOnly       bool       `json:"readOnly,omitempty"`
+	Questions      []Question `json:"questions,omitempty"`
+	Plan           *Plan      `json:"plan,omitempty"`
+	Form           *Form      `json:"form,omitempty"`
+}
+
+// Plan is a plan the agent wants approved before it starts.
+type Plan struct {
+	Text     string `json:"text"`
+	FilePath string `json:"filePath,omitempty"`
+}
+
+// Form asks the user for values (an MCP elicitation).
+type Form struct {
+	Fields []FormField `json:"fields"`
+	URL    string      `json:"url,omitempty"`
+}
+
+// Question is one multiple-choice prompt from the agent.
+type Question struct {
+	Question    string           `json:"question"`
+	Header      string           `json:"header,omitempty"`
+	Options     []QuestionOption `json:"options"`
+	MultiSelect bool             `json:"multiSelect,omitempty"`
+}
+
+// QuestionOption is one answer choice.
+type QuestionOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// ApprovalResponse is the user's answer to an Approval.
+type ApprovalResponse struct {
+	Decision string            `json:"decision"` // allow | allow-always | deny | submit | answer
+	Answers  map[string]string `json:"answers,omitempty"`
+	Values   map[string]any    `json:"values,omitempty"`  // submit
+	Plan     string            `json:"plan,omitempty"`    // allow: the plan as edited
+	Message  string            `json:"message,omitempty"` // deny: why, or what to change
 }
 
 // State is the snapshot sent to the frontend.
@@ -62,6 +147,10 @@ type State struct {
 	ContextUsed    int    `json:"contextUsed,omitempty"`
 	ContextMax     int    `json:"contextMax,omitempty"`
 	NextStep       string `json:"nextStep,omitempty"`
+	// Pending approvals live in the snapshot so a remounted panel shows them.
+	Approvals       []Approval       `json:"approvals,omitempty"`
+	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
+	Queued          []QueuedMessage  `json:"queued,omitempty"`
 }
 
 // Event is a coalesced push to the UI.

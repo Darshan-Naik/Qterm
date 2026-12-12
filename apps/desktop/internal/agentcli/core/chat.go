@@ -53,6 +53,10 @@ type ChatHost interface {
 	SetResumeID(id string)
 	SetCommands(commands []ChatCommand)
 	SetContext(used, max int)
+	// SetSuggestion offers what the user might say next; "" withdraws it.
+	SetSuggestion(text string)
+	// SetBackgroundTasks replaces the list of work still running between turns.
+	SetBackgroundTasks(tasks []chat.BackgroundTask)
 	RequestApproval(req ChatApproval, abort <-chan struct{}) (ChatApprovalResponse, error)
 	Closed(errMsg string)
 }
@@ -71,34 +75,13 @@ type ChatCommand struct {
 	ArgumentHint string `json:"argumentHint,omitempty"`
 }
 
-// ChatApproval is a permission or question the agent needs answered.
-type ChatApproval struct {
-	ID             string         `json:"id"`
-	ToolName       string         `json:"toolName"`
-	Title          string         `json:"title"`
-	Input          any            `json:"input,omitempty"`
-	CanAlwaysAllow bool           `json:"canAlwaysAllow,omitempty"`
-	ReadOnly       bool           `json:"readOnly,omitempty"`
-	Questions      []ChatQuestion `json:"questions,omitempty"`
-}
-
-// ChatQuestion is one multiple-choice prompt from the agent.
-type ChatQuestion struct {
-	Question    string              `json:"question"`
-	Options     []ChatQuestionOption `json:"options"`
-	MultiSelect bool                `json:"multiSelect,omitempty"`
-}
-
-// ChatQuestionOption is one answer choice.
-type ChatQuestionOption struct {
-	Label string `json:"label"`
-}
-
-// ChatApprovalResponse is the user's answer to a ChatApproval.
-type ChatApprovalResponse struct {
-	Decision string            `json:"decision"` // allow | allow-always | deny | submit | answer
-	Answers  map[string]string `json:"answers,omitempty"`
-}
+// Approval types live in package chat so the chat state can carry them.
+type (
+	ChatApproval         = chat.Approval
+	ChatQuestion         = chat.Question
+	ChatQuestionOption   = chat.QuestionOption
+	ChatApprovalResponse = chat.ApprovalResponse
+)
 
 // ChatConnection is one live headless chat turn-taker.
 type ChatConnection interface {
