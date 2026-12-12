@@ -20,6 +20,8 @@ import {
 } from "@/features/sidebar/sidebarLayout";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
 import { BotFace } from "./BotFace";
+import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
+import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 
 type BotRow = {
   id: string;
@@ -80,8 +82,20 @@ export function BotsSection() {
     return map;
   }, [jobs]);
 
+  const query = useSidebarQuery();
+  const visibleBots = query
+    ? bots.filter((bot) => {
+        if (textMatchesQuery(bot.name, query) || textMatchesQuery(bot.purpose, query)) return true;
+        return (jobsByBot.get(bot.id) || []).some((job) => textMatchesQuery(job.title, query));
+      })
+    : bots;
+  useReportSidebarHit("bots", !query || visibleBots.length > 0);
+  const hideList = !!query && visibleBots.length === 0;
+
   return (
-    <div className="mt-1">
+    <div className={hideList ? undefined : "mt-1"}>
+      {hideList ? null : (
+      <>
       <div
         className={cn(
           "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
@@ -117,7 +131,7 @@ export function BotsSection() {
         </button>
       ) : (
         <div className="mt-0.5 space-y-0.5">
-          {bots.map((bot) => {
+          {visibleBots.map((bot) => {
             const expanded = openId === bot.id;
             const botJobs = jobsByBot.get(bot.id) || [];
             const live = botJobs.filter((j) => LIVE.has(j.status));
@@ -271,6 +285,8 @@ export function BotsSection() {
             );
           })}
         </div>
+      )}
+      </>
       )}
 
       <BotEditorDialog

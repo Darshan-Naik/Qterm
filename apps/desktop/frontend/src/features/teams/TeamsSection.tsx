@@ -25,6 +25,8 @@ import {
 } from "@/features/sidebar/sidebarLayout";
 import { adapterLabel, installedAdapters, type AgentCLIOption } from "./adapterLabels";
 import { TeamGateBar } from "./TeamGateBar";
+import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
+import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 
 type TeamMember = {
   teamId: string;
@@ -204,6 +206,19 @@ export function TeamsSection() {
     refresh();
   };
 
+  const query = useSidebarQuery();
+  const visibleTeams = query
+    ? teams.filter(
+        (team) =>
+          textMatchesQuery(team.title, query) ||
+          team.members.some(
+            (member) => textMatchesQuery(member.name, query) || textMatchesQuery(member.role, query)
+          )
+      )
+    : teams;
+  useReportSidebarHit("teams", !query || visibleTeams.length > 0);
+  if (query && visibleTeams.length === 0) return null;
+
   return (
     <div className="mt-1">
       <div
@@ -241,7 +256,7 @@ export function TeamsSection() {
         </button>
       ) : (
         <div className="mt-0.5 space-y-1">
-          {teams.map((team) => {
+          {visibleTeams.map((team) => {
             const expanded = openId === team.id;
             const lead = team.members.find((m) => m.role === "lead");
             const others = team.members.filter((m) => m.role !== "lead");

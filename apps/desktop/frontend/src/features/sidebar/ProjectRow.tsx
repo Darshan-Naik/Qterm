@@ -47,6 +47,8 @@ import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMen
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
 import { groupProjectSessions } from "./groupProjectSessions";
+import { useSidebarQuery } from "./SidebarFilter";
+import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import { SessionTree } from "./SessionTree";
 import { WorktreeGroup } from "./WorktreeGroup";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
@@ -57,12 +59,15 @@ export function ProjectRow({
   path,
   color,
   groupId,
+  revealAll = false,
 }: {
   id: string;
   name: string;
   path: string;
   color?: string;
   groupId?: string;
+  /** Group label matched the search, so every session in the project stays listed. */
+  revealAll?: boolean;
 }) {
   const allSessions = useUI((s) => s.sessions);
   const splitTree = useUI((s) => s.splitTree);
@@ -84,7 +89,18 @@ export function ProjectRow({
     () => sessions.filter((s) => !peekIds.has(s.id)),
     [sessions, peekIds]
   );
-  const tree = useMemo(() => groupProjectSessions(sessions, path), [sessions, path]);
+  const query = useSidebarQuery();
+  const filtering = query.length > 0;
+  const projectHit =
+    revealAll || !filtering || textMatchesQuery(name, query) || textMatchesQuery(path, query);
+  const shownSessions = useMemo(() => {
+    if (!filtering || projectHit) return sessions;
+    return sessions.filter((session) => sessionMatchesQuery(session, query));
+  }, [filtering, projectHit, sessions, query]);
+  const tree = useMemo(
+    () => groupProjectSessions(filtering ? shownSessions : sessions, path),
+    [filtering, shownSessions, sessions, path]
+  );
   const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
   const extraTree = useMemo(() => groupProjectSessions(extraSessions, path), [extraSessions, path]);
 
@@ -98,6 +114,9 @@ export function ProjectRow({
   const [worktreeOpen, setWorktreeOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const accent = projectAccent(color);
+  const expanded = filtering || !collapsed;
+
+  if (filtering && !projectHit && shownSessions.length === 0) return null;
 
   const setColor = async (next: string) => {
     await SetProjectColor(id, next);
@@ -146,12 +165,13 @@ export function ProjectRow({
               className="absolute bottom-1 left-0 top-1 w-[2px] rounded-full opacity-80"
               style={{ backgroundColor: accent }}
             />
-            <WithTooltip label={collapsed ? "Expand" : "Collapse"} side="right">
+            <WithTooltip label={expanded ? "Collapse" : "Expand"} side="right">
               <button
                 type="button"
                 className="relative flex size-7 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (filtering) return;
                   toggleProjectCollapsed(id);
                 }}
               >
@@ -159,7 +179,7 @@ export function ProjectRow({
                 <ChevronRight
                   className={cn(
                     "absolute size-4 opacity-0 transition-[transform,opacity] duration-200 ease-[var(--motion-ease-out)] group-hover:opacity-100",
-                    !collapsed && "rotate-90"
+                    expanded && "rotate-90"
                   )}
                 />
               </button>
@@ -172,10 +192,12 @@ export function ProjectRow({
                 rowActive && "pr-16"
               )}
               onClick={() => {
-                if (collapsed) toggleProjectCollapsed(id);
+                if (!expanded) toggleProjectCollapsed(id);
                 void setActiveScope(id);
               }}
-              onDoubleClick={() => toggleProjectCollapsed(id)}
+              onDoubleClick={() => {
+                if (!filtering) toggleProjectCollapsed(id);
+              }}
             >
               <WithTooltip label={name} side="right">
                 <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -429,7 +451,7 @@ export function ProjectRow({
         </ContextMenu>
       </div>
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
-      {collapsed && peekSessions.length > 0 && (
+      {!expanded && peekSessions.length > 0 && (
         <>
           <SessionTree roots={peekTree.roots} openIds={openSessionIds} />
           {peekTree.worktrees.map((wt) => (
@@ -440,7 +462,7 @@ export function ProjectRow({
           ))}
         </>
       )}
-      {!collapsed && sessions.length === 0 ? (
+      {expanded && shownSessions.length === 0 ? (
         <button
           type="button"
           className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
@@ -450,14 +472,14 @@ export function ProjectRow({
           <span>New terminal</span>
         </button>
       ) : null}
-      {(!collapsed ? sessions.length > 0 : extraSessions.length > 0) && (
-        <Collapsible open={!collapsed}>
+      {(expanded ? shownSessions.length > 0 : extraSessions.length > 0) && (
+        <Collapsible open={expanded}>
           <CollapsibleContent>
             <SessionTree
-              roots={collapsed ? extraTree.roots : tree.roots}
+              roots={expanded ? tree.roots : extraTree.roots}
               openIds={openSessionIds}
             />
-            {(collapsed ? extraTree.worktrees : tree.worktrees).map((wt) => (
+            {(expanded ? tree.worktrees : extraTree.worktrees).map((wt) => (
               <div key={wt.cwd}>
                 <WorktreeGroup label={wt.label} path={wt.cwd} />
                 <SessionTree roots={wt.roots} openIds={openSessionIds} />
