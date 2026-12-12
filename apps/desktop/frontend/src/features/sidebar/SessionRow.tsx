@@ -2,15 +2,19 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   Archive,
   ArrowRightLeft,
+  Copy,
   FolderTree,
   GitFork,
   Lock,
+  MessageSquare,
   MoreHorizontal,
   PanelLeftClose,
   Pin,
+  SquareTerminal,
   Trash2,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import {
@@ -24,6 +28,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { collectSessionIds, uiStore, useUI, type SessionInfo } from "@/store/ui";
@@ -32,8 +37,14 @@ import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession } from "@/lib/sessions";
-import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
-import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
+import { closeSessionPanes, requestDeleteSelectedSessions, requestDeleteSession } from "@/lib/panes";
+import {
+  archiveSelectedSessions,
+  archiveSession,
+  forkSession,
+  openHandoffTray,
+} from "@/lib/sessionArchive";
+import { switchSessionView } from "@/features/panes/switchSessionView";
 import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
@@ -59,6 +70,13 @@ import {
   statusOfAnim,
   statusTextClass,
 } from "./sidebarStatus";
+
+function copySessionId(id: string) {
+  void navigator.clipboard?.writeText(id).then(
+    () => toast.message("Session ID copied"),
+    () => toast.error("Could not copy session ID")
+  );
+}
 
 export function SessionRow({
   session,
@@ -91,6 +109,7 @@ export function SessionRow({
   const agent = useUI((s) => s.sessionAgents[session.id] || "");
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
+  const selectedCount = useUI((s) => s.selectedSessionIds.length);
   const lock = useSessionLock(session.id);
   const focused = focusedSessionId === session.id;
   const pinned = !!session.pinned;
@@ -167,6 +186,9 @@ export function SessionRow({
   const detail = sessionStatusDetail(anim, notice);
   const lastActive = activityAt || (session.createdAt ? Date.parse(session.createdAt) : 0);
   const age = formatAge(lastActive, sidebarNow);
+  const isChat = session.view === "chat";
+  // Bulk actions show when this row is part of a multi-selection.
+  const bulkCount = selected ? selectedCount : 0;
 
   const onDragStart = (e: DragEvent) => {
     if (editing || !canDrag) {
@@ -440,8 +462,22 @@ export function SessionRow({
                       <ArrowRightLeft className="size-3.5 opacity-70" />
                       Hand off…
                     </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
+                    >
+                      {isChat ? (
+                        <SquareTerminal className="size-3.5 opacity-70" />
+                      ) : (
+                        <MessageSquare className="size-3.5 opacity-70" />
+                      )}
+                      {isChat ? "Open as CLI" : "Open as chat"}
+                    </DropdownMenuItem>
                   </>
                 ) : null}
+                <DropdownMenuItem onClick={() => copySessionId(session.id)}>
+                  <Copy className="size-3.5 opacity-70" />
+                  Copy session ID
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   shortcut={TerminalShortcuts.close.label}
@@ -460,8 +496,24 @@ export function SessionRow({
                   onClick={() => requestDeleteSession(session.id)}
                 >
                   <Trash2 className="size-3.5 opacity-70" />
-                  Delete
+                  Delete session and history
                 </DropdownMenuItem>
+                {bulkCount > 1 ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => void archiveSelectedSessions()}>
+                      <Archive className="size-3.5 opacity-70" />
+                      Archive {bulkCount} sessions
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      onClick={() => void requestDeleteSelectedSessions()}
+                    >
+                      <Trash2 className="size-3.5 opacity-70" />
+                      Delete {bulkCount} sessions
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -507,8 +559,17 @@ export function SessionRow({
             <ContextMenuItem onClick={() => openHandoffTray(session.id)}>
               Hand off…
             </ContextMenuItem>
+            <ContextMenuItem
+              onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
+            >
+              {isChat ? "Open as CLI" : "Open as chat"}
+            </ContextMenuItem>
           </>
         ) : null}
+        <ContextMenuItem onClick={() => copySessionId(session.id)}>
+          Copy session ID
+        </ContextMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem
           shortcut={TerminalShortcuts.close.label}
           onClick={() => void closeSessionPanes(session.id)}
@@ -520,10 +581,25 @@ export function SessionRow({
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.delete.label}
+          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
           onClick={() => requestDeleteSession(session.id)}
         >
-          Delete
+          Delete session and history
         </ContextMenuItem>
+        {bulkCount > 1 ? (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem onClick={() => void archiveSelectedSessions()}>
+              Archive {bulkCount} sessions
+            </ContextMenuItem>
+            <ContextMenuItem
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+              onClick={() => void requestDeleteSelectedSessions()}
+            >
+              Delete {bulkCount} sessions
+            </ContextMenuItem>
+          </>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   );
