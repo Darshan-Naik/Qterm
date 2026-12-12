@@ -1,25 +1,13 @@
-export type BrowserTab = {
-  id: string;
-  projectId: string;
-  url: string;
-  title: string;
-  openedAt: number;
-  updatedAt: number;
-  focused?: boolean;
-  inApp?: boolean;
-};
+import type {
+  Device,
+  HistoryEntry,
+  Note,
+  NoteElement,
+  Tab,
+} from "../../../bindings/qterm/internal/browser/models";
 
-export type BrowserHistoryEntry = {
-  url: string;
-  title: string;
-  visits: number;
-  lastVisitAt: number;
-};
-
-export type BrowserAnnotation = {
-  id: string;
-  ref?: string;
-  selector?: string;
-  label: string;
-  color?: string;
-};
+export type BrowserTab = Tab;
+export type BrowserDevice = Device;
+export type BrowserHistoryEntry = HistoryEntry;
+export type BrowserNote = Note;
+export type BrowserNoteElement = NoteElement;
