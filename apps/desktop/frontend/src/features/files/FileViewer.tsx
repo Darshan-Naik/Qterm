@@ -1,4 +1,5 @@
 import "@/lib/monaco/setup";
+import "./mergeConflicts";
 import { useEffect, useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, Uri, type editor as MonacoEditor } from "monaco-editor";
