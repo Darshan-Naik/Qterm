@@ -1,9 +1,16 @@
+/** Shapes returned by the Go PR service (internal/pullrequest). */
+
+export type PRState = "open" | "draft" | "merged" | "closed";
+export type PRChecks = "passing" | "failing" | "pending" | "none";
+export type PRCheckStatus = "passing" | "failing" | "pending" | "skipped";
+export type PRMergeMethod = "squash" | "merge" | "rebase";
+
 export type PullRequestSummary = {
   number: number;
   title: string;
   url: string;
-  state: string;
-  checks: string;
+  state: PRState;
+  checks: PRChecks;
   headRefName: string;
   baseRefName: string;
 };
@@ -13,18 +20,44 @@ export type PullRequestListItem = PullRequestSummary & {
   updatedAt: string;
 };
 
+export type PullRequestLookup = {
+  available: boolean;
+  pr: PullRequestSummary | null;
+  reason?: string;
+};
+
+export type PullRequestList = {
+  available: boolean;
+  prs: PullRequestListItem[];
+  more: boolean;
+  reason?: string;
+};
+
 export type PullRequestCheck = {
   name: string;
-  status: string;
+  status: PRCheckStatus;
   url: string;
+  runId?: string;
+  jobId?: string;
+};
+
+export type PullRequestReaction = {
+  content: string;
+  count: number;
+  viewerReacted: boolean;
 };
 
 export type PullRequestComment = {
   id: string;
+  kind: "issue" | "review-comment";
   author: string;
   body: string;
   createdAt: string;
   url: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  canReact: boolean;
+  reactions: PullRequestReaction[];
 };
 
 export type PullRequestReview = {
@@ -41,6 +74,19 @@ export type PullRequestFile = {
   deletions: number;
 };
 
+export type PullRequestThread = {
+  id: string;
+  path: string;
+  line: number;
+  side: "left" | "right";
+  resolved: boolean;
+  outdated: boolean;
+  canResolve: boolean;
+  canReply: boolean;
+  diffHunk: string;
+  comments: PullRequestComment[];
+};
+
 export type PullRequestDetail = PullRequestSummary & {
   body: string;
   author: string;
@@ -48,128 +94,70 @@ export type PullRequestDetail = PullRequestSummary & {
   updatedAt: string;
   additions: number;
   deletions: number;
-  reviewDecision: string;
+  reviewDecision: "" | "approved" | "changes-requested" | "review-required";
   reviewers: string[];
   labels: string[];
   checkList: PullRequestCheck[];
   comments: PullRequestComment[];
   reviews: PullRequestReview[];
+  threads: PullRequestThread[];
   files: PullRequestFile[];
+  headOid: string;
+  baseOid: string;
   mergeBlockReason: string;
+  mergeMethods: PRMergeMethod[];
+  defaultMergeMethod: PRMergeMethod | "";
   viewerIsAuthor: boolean;
+  viewerLogin: string;
+  canMerge: boolean;
+  behindBase: boolean;
+  canUpdateBranch: boolean;
+  autoMergeAllowed: boolean;
+  autoMergeMethod: PRMergeMethod | "";
+  deleteBranchDefault: boolean;
+  crossRepository: boolean;
 };
 
-export function asSummary(raw: unknown): PullRequestSummary | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Record<string, unknown>;
-  const number = Number(s.number) || 0;
-  if (!number) return null;
-  return {
-    number,
-    title: String(s.title || ""),
-    url: String(s.url || ""),
-    state: String(s.state || "open"),
-    checks: String(s.checks || "none"),
-    headRefName: String(s.headRefName || ""),
-    baseRefName: String(s.baseRefName || ""),
-  };
-}
+export type ActionResult = { ok: boolean; error?: string; url?: string; note?: string };
 
-export function asDetail(raw: unknown): PullRequestDetail | null {
-  const base = asSummary(raw);
-  if (!base) return null;
-  const s = raw as Record<string, unknown>;
-  return {
-    ...base,
-    body: String(s.body || ""),
-    author: String(s.author || ""),
-    createdAt: String(s.createdAt || ""),
-    updatedAt: String(s.updatedAt || ""),
-    additions: Number(s.additions) || 0,
-    deletions: Number(s.deletions) || 0,
-    reviewDecision: String(s.reviewDecision || ""),
-    reviewers: Array.isArray(s.reviewers) ? s.reviewers.map(String) : [],
-    labels: Array.isArray(s.labels) ? s.labels.map(String) : [],
-    checkList: Array.isArray(s.checkList)
-      ? s.checkList.map((c) => {
-          const x = (c || {}) as Record<string, unknown>;
-          return {
-            name: String(x.name || ""),
-            status: String(x.status || "pending"),
-            url: String(x.url || ""),
-          };
-        })
-      : [],
-    comments: Array.isArray(s.comments)
-      ? s.comments.map((c) => {
-          const x = (c || {}) as Record<string, unknown>;
-          return {
-            id: String(x.id || ""),
-            author: String(x.author || ""),
-            body: String(x.body || ""),
-            createdAt: String(x.createdAt || ""),
-            url: String(x.url || ""),
-          };
-        })
-      : [],
-    reviews: Array.isArray(s.reviews)
-      ? s.reviews.map((r) => {
-          const x = (r || {}) as Record<string, unknown>;
-          return {
-            id: String(x.id || ""),
-            author: String(x.author || ""),
-            state: String(x.state || ""),
-            body: String(x.body || ""),
-            submittedAt: String(x.submittedAt || ""),
-          };
-        })
-      : [],
-    files: Array.isArray(s.files)
-      ? s.files.map((f) => {
-          const x = (f || {}) as Record<string, unknown>;
-          return {
-            path: String(x.path || ""),
-            additions: Number(x.additions) || 0,
-            deletions: Number(x.deletions) || 0,
-          };
-        })
-      : [],
-    mergeBlockReason: String(s.mergeBlockReason || ""),
-    viewerIsAuthor: !!s.viewerIsAuthor,
-  };
-}
+/**
+ * How a panel section performs a write: the panel owns busy state, toasts and
+ * the refresh. Resolves true when GitHub accepted it. A null message skips
+ * the success toast (the result is plain to see).
+ */
+export type PRAct = (success: string | null, run: () => Promise<ActionResult>) => Promise<boolean>;
 
-export const STATE_LABEL: Record<string, string> = {
+export const STATE_LABEL: Record<PRState, string> = {
   open: "Open",
   draft: "Draft",
   merged: "Merged",
   closed: "Closed",
 };
 
-export function stateTone(state: string): string {
-  switch (state) {
-    case "open":
-      return "text-emerald-500";
-    case "draft":
-      return "text-muted-foreground";
-    case "merged":
-      return "text-violet-500";
-    case "closed":
-      return "text-destructive";
-    default:
-      return "text-muted-foreground";
-  }
-}
+export const STATE_TONE: Record<PRState, string> = {
+  open: "text-status-success",
+  draft: "text-muted-foreground",
+  merged: "text-status-running",
+  closed: "text-status-error",
+};
 
-export function checksTone(checks: string): string {
-  switch (checks) {
-    case "passing":
-      return "text-emerald-500";
-    case "failing":
-      return "text-destructive";
-    case "pending":
-      return "text-amber-500";
-    default:
-      return "text-muted-foreground";
-  }
+export const CHECKS_LABEL: Record<PRChecks, string> = {
+  passing: "Checks passing",
+  failing: "Checks failing",
+  pending: "Checks running",
+  none: "No checks",
+};
+
+export const CHECK_DOT: Record<PRChecks, string> = {
+  passing: "bg-status-success",
+  failing: "bg-status-error",
+  pending: "bg-status-waiting",
+  none: "bg-transparent",
+};
+
+/** A query's error as one line. */
+export function errorText(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object" && "message" in err) return String((err as { message: unknown }).message);
+  return err ? String(err) : "";
 }

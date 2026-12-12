@@ -1,240 +1,204 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2, MessageSquarePlus } from "lucide-react";
+import { useQuery } from "qortex-query-react";
 import { Button } from "@/components/ui/button";
-import { parseDiff } from "@/features/diff/parseDiff";
-import {
-  CommentPullRequestLine,
-  GetPullRequestDiff,
-  GetPullRequestHeadCommit,
-  ListPullRequestThreads,
-} from "../../../wailsjs/go/main/App";
+import { parseDiff, type DiffLine } from "@/features/diff/parseDiff";
+import { cn } from "@/lib/utils";
+import { CommentPullRequestLine, GetPullRequestDiff } from "../../../wailsjs/go/main/App";
+import { anchorOf, placeThreads } from "./diffThreads";
+import { TEXTAREA_CLASS } from "./PRComment";
+import { PRThread } from "./PRThread";
+import { errorText, type PRAct, type PullRequestDetail } from "./types";
 
-type Thread = {
-  id: string;
-  path: string;
-  line: number;
-  side: string;
-  resolved: boolean;
-  comments: Array<{ author: string; body: string }>;
+const TONE: Record<DiffLine["kind"], string> = {
+  context: "",
+  add: "bg-emerald-500/10",
+  del: "bg-rose-500/10",
+  hunk: "bg-muted/40 text-muted-foreground",
 };
 
-export function PRFileDiff({
-  path,
-  number,
-  filePath,
+const MARK: Record<DiffLine["kind"], string> = { context: " ", add: "+", del: "-", hunk: " " };
+
+function CommentDraft({
+  anchor,
+  onSubmit,
+  onCancel,
 }: {
-  path: string;
-  number: number;
-  filePath: string;
+  anchor: { line: number; side: "left" | "right" };
+  onSubmit: (body: string) => Promise<boolean>;
+  onCancel: () => void;
 }) {
-  const [diff, setDiff] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [threads, setThreads] = useState<Thread[]>([]);
-  const [commentLine, setCommentLine] = useState<number | null>(null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
-  const [head, setHead] = useState("");
-  const seqRef = useRef(0);
-
-  const reload = useCallback(async () => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    setError("");
-    try {
-      const [diffRes, threadRes, sha] = await Promise.all([
-        GetPullRequestDiff(path, number, filePath),
-        ListPullRequestThreads(path, number),
-        GetPullRequestHeadCommit(path, number),
-      ]);
-      if (seqRef.current !== seq) return;
-      if (!diffRes?.ok) {
-        setError(diffRes?.error || "Could not load diff");
-        setDiff("");
-      } else {
-        setDiff(diffRes.diff || "");
-      }
-      setHead(sha || "");
-      const list = Array.isArray(threadRes?.threads) ? threadRes.threads : [];
-      setThreads(
-        list
-          .filter((t) => t?.path === filePath)
-          .map((t) => ({
-            id: String(t.id || ""),
-            path: String(t.path || ""),
-            line: Number(t.line) || 0,
-            side: String(t.side || "right"),
-            resolved: !!t.resolved,
-            comments: Array.isArray(t.comments)
-              ? t.comments.map((c) => ({
-                  author: String(c?.author || ""),
-                  body: String(c?.body || ""),
-                }))
-              : [],
-          }))
-      );
-    } catch (err) {
-      if (seqRef.current !== seq) return;
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      if (seqRef.current === seq) setLoading(false);
-    }
-  }, [path, number, filePath]);
-
-  useEffect(() => {
-    setCommentLine(null);
-    setBody("");
-    void reload();
-    return () => {
-      seqRef.current += 1;
-    };
-  }, [reload]);
-
-  const parsedLines = useMemo(() => {
-    if (!diff.trim()) return [];
-    const normalized = diff.startsWith("diff --git ")
-      ? diff
-      : `diff --git a/${filePath} b/${filePath}\n${diff}`;
-    const files = parseDiff(normalized);
-    if (files.length > 0 && files[0].lines.length > 0) {
-      return files[0].lines;
-    }
-    return diff.split("\n").map((text) => ({
-      kind: "context" as const,
-      oldNo: null,
-      newNo: null,
-      text,
-    }));
-  }, [diff, filePath]);
-
-  const submit = async () => {
-    if (!commentLine || !body.trim() || !head) return;
+  const submit = () => {
+    if (!body.trim() || busy) return;
     setBusy(true);
-    setError("");
-    try {
-      const res = await CommentPullRequestLine(
-        path,
-        number,
-        { commitId: head, path: filePath, line: commentLine, side: "right" },
-        body.trim()
-      );
-      if (!res?.ok) {
-        setError(res?.error || "Comment failed");
-        return;
-      }
-      setBody("");
-      setCommentLine(null);
-      await reload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    void onSubmit(body.trim())
+      .then((ok) => ok && onCancel())
+      .finally(() => setBusy(false));
   };
+  return (
+    <div className="flex max-w-3xl flex-col gap-1.5 px-3 py-2 font-sans">
+      <div className="text-[11px] text-muted-foreground">
+        Line {anchor.line}
+        {anchor.side === "left" ? " (before)" : ""}
+      </div>
+      <textarea
+        autoFocus
+        value={body}
+        rows={3}
+        placeholder="Comment on this line"
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+        className={TEXTAREA_CLASS}
+      />
+      <div className="flex gap-1.5">
+        <Button size="sm" disabled={busy || !body.trim()} onClick={submit}>
+          {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
+          Comment
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </div>
+  );
+}
 
-  if (loading) {
-    return (
+/**
+ * One file of the PR, with its review threads at their lines. The patch is
+ * read once per head commit (in main), so a file click is one cached call.
+ */
+export function PRFileDiff({
+  path,
+  pr,
+  filePath,
+  act,
+}: {
+  path: string;
+  pr: PullRequestDetail;
+  filePath: string;
+  act: PRAct;
+}) {
+  const diffQuery = useQuery(["pr-diff", path, pr.number, pr.headOid, filePath], {
+    fetcher: async () => {
+      const res = await GetPullRequestDiff(path, pr.number, filePath, pr.headOid);
+      if (!res?.ok) throw new Error(res?.error || "Could not load the diff.");
+      return res.diff || "";
+    },
+    staleTime: Infinity,
+    persist: false,
+  });
+  const diff = diffQuery.data ?? "";
+  const [draftAt, setDraftAt] = useState<number | null>(null);
+
+  const file = useMemo(() => (diff.trim() ? parseDiff(diff)[0] : undefined), [diff]);
+  const lines = useMemo(() => file?.lines ?? [], [file]);
+  const binary = !!file?.binary;
+  const threads = useMemo(() => pr.threads.filter((t) => t.path === filePath), [pr.threads, filePath]);
+  const { after, unplaced } = useMemo(() => placeThreads(lines, threads), [lines, threads]);
+  const canComment = pr.state === "open" || pr.state === "draft";
+
+  if (diffQuery.data === undefined) {
+    return diffQuery.error ? (
+      <p className="py-6 text-center text-[11.5px] text-destructive">{errorText(diffQuery.error)}</p>
+    ) : (
       <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        Loading diff…
+        Loading diff
       </div>
     );
   }
 
-  return (
-    <div className="flex min-h-0 flex-col gap-2">
-      {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
-      {threads.length > 0 ? (
-        <div className="space-y-2 rounded-md border border-border/60 p-2">
-          <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground/60">
-            Line comments
-          </div>
-          {threads.map((t) => (
-            <div key={t.id} className="space-y-1 text-[11px]">
-              <div className="flex items-center gap-1.5 text-muted-foreground">
-                <span className="font-mono">L{t.line}</span>
-                {t.resolved ? <span>(resolved)</span> : null}
-              </div>
-              {t.comments.map((c, idx) => (
-                <div key={idx} className="pl-2 border-l border-border/50">
-                  <span className="font-medium text-foreground">{c.author}</span>:{" "}
-                  <span className="whitespace-pre-wrap text-foreground/90">{c.body}</span>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      ) : null}
-      <div className="max-h-72 overflow-auto rounded-md bg-secondary/40 font-mono text-[11px]">
-        {parsedLines.map((line, idx) => {
-          const prefix =
-            line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "context" ? " " : "";
-          const tone =
-            line.kind === "hunk"
-              ? "text-sky-500 bg-sky-500/5"
-              : line.kind === "add"
-                ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-                : line.kind === "del"
-                  ? "text-destructive bg-destructive/10"
-                  : "text-muted-foreground";
-          const rightLine = line.newNo;
-          return (
-            <div key={idx} className={`group flex hover:bg-accent/40 ${tone}`}>
-              <span className="w-10 shrink-0 select-none px-1 text-right text-muted-foreground/50">
-                {rightLine ?? ""}
-              </span>
-              <span className="min-w-0 flex-1 whitespace-pre-wrap break-all px-1">
-                {prefix}
-                {line.text || " "}
-              </span>
-              {rightLine ? (
-                <button
-                  type="button"
-                  className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
-                  title="Comment on line"
-                  aria-label={`Comment on line ${rightLine}`}
-                  onClick={() => setCommentLine(rightLine)}
-                >
-                  <MessageSquarePlus className="mr-1 size-3.5 text-muted-foreground" />
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
+  const threadBlock = (id: string) => {
+    const t = threads.find((x) => x.id === id);
+    return t ? (
+      <div key={t.id} className="max-w-3xl px-3 py-1.5 font-sans">
+        <PRThread path={path} number={pr.number} thread={t} act={act} inline />
       </div>
-      {commentLine ? (
-        <div className="flex flex-col gap-1.5 rounded-md border border-border/60 p-2">
-          <div className="text-[11px] text-muted-foreground">Comment on line {commentLine}</div>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={3}
-            className="resize-y rounded-md bg-secondary/70 px-2 py-1.5 text-[12px] outline-none"
-            placeholder="Leave a comment"
-          />
-          <div className="flex gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              className="h-7 text-[11px]"
-              disabled={busy || !body.trim()}
-              onClick={() => void submit()}
-            >
-              {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              Comment
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-7 text-[11px]"
-              onClick={() => setCommentLine(null)}
-            >
-              Cancel
-            </Button>
-          </div>
+    ) : null;
+  };
+
+  return (
+    <div className="overflow-hidden rounded-md border border-border/60">
+      {unplaced.length > 0 ? (
+        <div className="border-b border-border/40 bg-muted/30 py-1">
+          <div className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</div>
+          {unplaced.map((t) => threadBlock(t.id))}
         </div>
       ) : null}
+      {binary ? (
+        <p className="px-3 py-3 text-xs text-muted-foreground">Binary file not shown.</p>
+      ) : lines.length === 0 ? (
+        <p className="px-3 py-3 text-xs text-muted-foreground">No content changes.</p>
+      ) : (
+        <div className="selectable overflow-x-auto font-mono text-[11.5px] leading-[1.55]">
+          {lines.map((line, i) => {
+            const anchor = canComment ? anchorOf(line) : null;
+            const here = after.get(i);
+            const drafting = draftAt === i && anchor;
+            return (
+              <div key={i}>
+                <div className={cn("group flex", TONE[line.kind])}>
+                  <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
+                    {line.oldNo ?? ""}
+                  </span>
+                  <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
+                    {line.newNo ?? ""}
+                  </span>
+                  <span
+                    className={cn(
+                      "w-4 shrink-0 select-none text-center",
+                      line.kind === "add" && "text-emerald-500",
+                      line.kind === "del" && "text-rose-500"
+                    )}
+                  >
+                    {MARK[line.kind]}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1">{line.text || " "}</span>
+                  {anchor ? (
+                    <button
+                      type="button"
+                      aria-label={`Comment on line ${anchor.line}`}
+                      onClick={() => setDraftAt(i)}
+                      className="mr-1 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                    >
+                      <MessageSquarePlus className="size-3.5 text-muted-foreground hover:text-foreground" />
+                    </button>
+                  ) : null}
+                </div>
+                {here || drafting ? (
+                  <div className="border-y border-border/40 bg-muted/30">
+                    {here?.map((t) => threadBlock(t.id))}
+                    {drafting && anchor ? (
+                      <CommentDraft
+                        anchor={anchor}
+                        onCancel={() => setDraftAt(null)}
+                        onSubmit={(body) =>
+                          act("Comment posted", () =>
+                            CommentPullRequestLine(
+                              path,
+                              pr.number,
+                              { commitId: pr.headOid, path: filePath, line: anchor.line, side: anchor.side },
+                              body
+                            )
+                          )
+                        }
+                      />
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
