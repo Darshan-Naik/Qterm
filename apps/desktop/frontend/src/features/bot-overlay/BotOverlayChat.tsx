@@ -23,7 +23,7 @@ import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import { GetBotOverlay, HideBotOverlayChat } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import { useTransparentWindow } from "./useTransparentWindow";
-import type { BotOverlaySnapshot } from "./types";
+import type { BotOverlayChatAnchor, BotOverlaySnapshot } from "./types";
 import { useBotSessionAnim } from "./useBotSessionAnim";
 
 function botIdFromQuery(): string {
@@ -37,6 +37,7 @@ export function BotOverlayChat() {
   useExtensionRuntime();
   useTransparentWindow();
   const [snap, setSnap] = useState<BotOverlaySnapshot | null | undefined>(undefined);
+  const [anchor, setAnchor] = useState<BotOverlayChatAnchor>({ side: "right", arrowY: 40 });
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -70,7 +71,14 @@ export function BotOverlayChat() {
       return;
     }
     try {
-      setSnap(await GetBotOverlay(botID));
+      const next = await GetBotOverlay(botID);
+      setSnap(next);
+      if (next?.chatAnchor?.side) {
+        setAnchor({
+          side: next.chatAnchor.side === "left" ? "left" : "right",
+          arrowY: next.chatAnchor.arrowY || 40,
+        });
+      }
     } catch {
       setSnap(null);
     }
@@ -86,6 +94,16 @@ export function BotOverlayChat() {
       EventsOn("bot-overlay:chat-shown", (id: string) => {
         if (id === botID) void refresh();
       }),
+      EventsOn(
+        "bot-overlay:chat-anchor",
+        (payload: { botId?: string; side?: string; arrowY?: number }) => {
+          if (payload?.botId !== botID) return;
+          setAnchor({
+            side: payload.side === "left" ? "left" : "right",
+            arrowY: typeof payload.arrowY === "number" ? payload.arrowY : 40,
+          });
+        }
+      ),
     ];
     return () => offs.forEach((off) => off?.());
   }, [botID, refresh]);
@@ -132,8 +150,8 @@ export function BotOverlayChat() {
   }
 
   return (
-    <div className="h-full bg-transparent p-3">
-      <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-foreground shadow-[0_10px_28px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06]">
+    <div className="relative h-full bg-transparent p-4">
+      <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-foreground shadow-[0_6px_16px_rgba(0,0,0,0.28),0_2px_6px_rgba(0,0,0,0.16)] ring-1 ring-white/[0.04]">
         <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
         <BotFace
           bot={snapshotFaceBot(snap)}
@@ -277,6 +295,16 @@ export function BotOverlayChat() {
         </div>
       </div>
       </div>
+      {/* Anchor arrow pointing toward the floating bot face. */}
+      <span
+        aria-hidden
+        className={
+          anchor.side === "left"
+            ? "pointer-events-none absolute left-[11px] z-10 size-2.5 rotate-45 border-b border-l border-border bg-popover"
+            : "pointer-events-none absolute right-[11px] z-10 size-2.5 rotate-45 border-r border-t border-border bg-popover"
+        }
+        style={{ top: `${Math.max(30, anchor.arrowY - 5)}px` }}
+      />
     </div>
   );
 }

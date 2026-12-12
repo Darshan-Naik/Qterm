@@ -8,6 +8,13 @@ export type BotOverlayNote = {
   side: "left" | "right" | string;
 };
 
+export type BotOverlayChatAnchor = {
+  /** Card edge facing the bot bubble. */
+  side: "left" | "right";
+  /** Vertical center of the pointer arrow in window px. */
+  arrowY: number;
+};
+
 export type BotOverlaySnapshot = {
   id: string;
   name: string;
@@ -25,4 +32,5 @@ export type BotOverlaySnapshot = {
   needsYou: boolean;
   needsYouJobs: number;
   note?: BotOverlayNote | null;
+  chatAnchor?: BotOverlayChatAnchor | null;
 };

@@ -15,10 +15,11 @@ import (
 
 const (
 	botBubbleSize      = 72
-	botChatWidth       = 404
-	botChatHeight      = 544
-	botChatMinWidth    = 344
-	botChatMinH        = 384
+	botChatWidth       = 412
+	botChatHeight      = 552
+	botChatMinWidth    = 352
+	botChatMinH        = 392
+	botChatBubbleOverlap = 18
 	botScreenEdge      = 12
 	botDragThresholdPx = 4
 	botDragTick        = 16 * time.Millisecond
@@ -62,6 +63,16 @@ type BotOverlaySnapshot struct {
 	MoodUntil int64 `json:"moodUntil,omitempty"`
 	// Note is what the bot wants to say beside its face, if anything.
 	Note *BotOverlayNote `json:"note,omitempty"`
+	// ChatAnchor tells the chat popover which edge faces the bot and where its arrow sits.
+	ChatAnchor *BotOverlayChatAnchor `json:"chatAnchor,omitempty"`
+}
+
+// BotOverlayChatAnchor places the chat popover's pointer arrow aimed at the bot bubble.
+type BotOverlayChatAnchor struct {
+	// Side is the card edge facing the bot: "left" or "right".
+	Side string `json:"side"`
+	// ArrowY is the vertical center of the arrow in chat window CSS px.
+	ArrowY int `json:"arrowY"`
 }
 
 // BotOverlayNote is a short line beside a bot's face: a job waiting on the user.
@@ -230,6 +241,12 @@ func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 			Side:  a.botNoteSide(x, y),
 		}
 	}
+	a.botChatDismissMu.Lock()
+	if anchor, ok := a.botChatAnchors[b.ID]; ok {
+		cp := anchor
+		snap.ChatAnchor = &cp
+	}
+	a.botChatDismissMu.Unlock()
 	return snap
 }
 
@@ -479,13 +496,37 @@ func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	}
 	area := a.workAreaForPoint(anchorX+botBubbleSize/2, anchorY+botBubbleSize/2)
 	onRightHalf := anchorX+botBubbleSize/2 > area.X+area.Width/2
-	x := anchorX + botBubbleSize
+	x := anchorX + botBubbleSize - botChatBubbleOverlap
+	side := "left"
 	if onRightHalf {
-		x = anchorX - botChatWidth
+		x = anchorX - botChatWidth + botChatBubbleOverlap
+		side = "right"
 	}
-	y := anchorY - 32
+	// Align the bot's center roughly with the popover header row (arrowY ≈ 40px).
+	y := anchorY - 4
 	x, y = clampToRect(area, botChatWidth, botChatHeight, x, y)
 	w.SetPosition(x, y)
+
+	arrowY := (anchorY + botBubbleSize/2) - y
+	if arrowY < 36 {
+		arrowY = 36
+	} else if arrowY > botChatHeight-36 {
+		arrowY = botChatHeight - 36
+	}
+	anchor := BotOverlayChatAnchor{Side: side, ArrowY: arrowY}
+	a.botChatDismissMu.Lock()
+	if a.botChatAnchors == nil {
+		a.botChatAnchors = map[string]BotOverlayChatAnchor{}
+	}
+	a.botChatAnchors[botID] = anchor
+	a.botChatDismissMu.Unlock()
+	if a.app != nil {
+		a.emit("bot-overlay:chat-anchor", map[string]any{
+			"botId":  botID,
+			"side":   anchor.Side,
+			"arrowY": anchor.ArrowY,
+		})
+	}
 }
 
 // SetBotMood puts a temporary face on a bot and refreshes its bubble.

@@ -129,6 +129,7 @@ type App struct {
 	botDrag             *botBubbleDrag
 	botChatDismissMu    sync.Mutex
 	botChatDismissed    map[string]time.Time
+	botChatAnchors      map[string]BotOverlayChatAnchor
 }
 
 func NewApp() *App {
