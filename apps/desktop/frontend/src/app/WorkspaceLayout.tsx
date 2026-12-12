@@ -2,6 +2,7 @@ import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
+import { TerminalDrawer } from "@/features/terminal";
 import { FileViewerOverlay } from "@/features/files";
 import { DiffViewerOverlay } from "@/features/diff";
 import { ChangesReviewPanel } from "@/features/review";
@@ -35,35 +36,38 @@ export function WorkspaceLayout() {
           <AppSidebar />
           <ExtensionSidebar />
         </div>
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-          <SplitGrid />
-          {overlay ? (
-            <div className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background">
-              {overlay.kind === "file" ? (
-                <FileViewerOverlay
-                  projectId={overlay.projectId}
-                  repoPath={overlay.repoPath}
-                  path={overlay.path}
-                  revealLine={overlay.revealLine}
-                  revealToken={overlay.revealToken}
-                />
-              ) : null}
-              {overlay.kind === "diff" ? (
-                <DiffViewerOverlay
-                  projectId={overlay.projectId}
-                  repoPath={overlay.repoPath}
-                  path={overlay.path}
-                  staged={overlay.staged}
-                  commit={overlay.commit}
-                  oldPath={overlay.oldPath}
-                  base={overlay.base}
-                />
-              ) : null}
-              {overlay.kind === "review" ? (
-                <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
-              ) : null}
-            </div>
-          ) : null}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+            <SplitGrid />
+            {overlay ? (
+              <div className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background">
+                {overlay.kind === "file" ? (
+                  <FileViewerOverlay
+                    projectId={overlay.projectId}
+                    repoPath={overlay.repoPath}
+                    path={overlay.path}
+                    revealLine={overlay.revealLine}
+                    revealToken={overlay.revealToken}
+                  />
+                ) : null}
+                {overlay.kind === "diff" ? (
+                  <DiffViewerOverlay
+                    projectId={overlay.projectId}
+                    repoPath={overlay.repoPath}
+                    path={overlay.path}
+                    staged={overlay.staged}
+                    commit={overlay.commit}
+                    oldPath={overlay.oldPath}
+                    base={overlay.base}
+                  />
+                ) : null}
+                {overlay.kind === "review" ? (
+                  <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          {zenMode ? null : <TerminalDrawer />}
         </div>
         <div className={zenMode ? "hidden" : "contents"}>
           <BrowserSurface />

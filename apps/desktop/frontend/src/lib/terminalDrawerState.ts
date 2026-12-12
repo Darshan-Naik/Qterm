@@ -1,0 +1,104 @@
+import type { SessionInfo, UIState } from "../store/types";
+
+export const TERMINAL_DRAWER_PANE_ID = "__terminal_drawer__";
+export const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
+export const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
+export const TERMINAL_DRAWER_MIN_HEIGHT = 140;
+export const TERMINAL_DRAWER_MAX_HEIGHT = 720;
+
+export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): number {
+  const maxByViewport =
+    viewportHeight && viewportHeight > 0
+      ? Math.max(TERMINAL_DRAWER_MIN_HEIGHT, Math.floor(viewportHeight * 0.72))
+      : TERMINAL_DRAWER_MAX_HEIGHT;
+  const max = Math.min(TERMINAL_DRAWER_MAX_HEIGHT, maxByViewport);
+  return Math.max(TERMINAL_DRAWER_MIN_HEIGHT, Math.min(max, Math.round(px)));
+}
+
+function isUnboundScope(scope: string): boolean {
+  return !scope || scope === "home" || scope === "quick" || scope === "__default__";
+}
+
+export function drawerScopeKey(projectId: string | null | undefined): string {
+  return !projectId || isUnboundScope(projectId) ? "__default__" : projectId;
+}
+
+/** Resolve which scope (project id or Home) the bottom terminal panel belongs to. */
+export function resolveTerminalDrawerScope(
+  s: Pick<UIState, "sessions" | "focusedSessionId" | "activeScope" | "projects">
+): string {
+  const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+  if (session && !isUnboundScope(session.projectId)) return session.projectId;
+  if (!isUnboundScope(s.activeScope) && s.projects.some((p) => p.id === s.activeScope)) {
+    return s.activeScope;
+  }
+  return "__default__";
+}
+
+/** A plain shell terminal (not an agent session or bot worker) in the given scope. */
+export function isDrawerTerminal(
+  sessionAgents: Record<string, string>,
+  session: SessionInfo | undefined,
+  scope: string
+): session is SessionInfo {
+  if (!session) return false;
+  const matchesScope = isUnboundScope(scope)
+    ? isUnboundScope(session.projectId)
+    : session.projectId === scope;
+  return (
+    matchesScope &&
+    (session.kind || "terminal") !== "agent" &&
+    !session.botId &&
+    !sessionAgents[session.id]
+  );
+}
+
+export function drawerTerminalsForScope(
+  s: Pick<UIState, "sessions" | "sessionAgents">,
+  scope: string
+): SessionInfo[] {
+  return s.sessions.filter((x) => isDrawerTerminal(s.sessionAgents, x, scope));
+}
+
+/**
+ * Live open tab ids for a scope. When the scope has not been seeded yet, all
+ * existing shells in that scope are shown as tabs; once edited (e.g. closing a
+ * tab), the explicit list is preserved and pruned against live shells.
+ */
+export function openDrawerTabIds(
+  s: Pick<UIState, "sessions" | "sessionAgents" | "terminalDrawerTabsByScope">,
+  scope: string
+): string[] {
+  const shells = drawerTerminalsForScope(s, scope);
+  const liveIds = new Set(shells.map((x) => x.id));
+  const stored = s.terminalDrawerTabsByScope[scope];
+  if (stored === undefined) {
+    return shells.map((x) => x.id);
+  }
+  return stored.filter((id) => liveIds.has(id));
+}
+
+/** Resolve the active tab id for a scope, falling back to the last open tab. */
+export function resolveActiveDrawerTabId(
+  openTabs: string[],
+  activeId: string | null
+): string | null {
+  if (activeId && openTabs.includes(activeId)) return activeId;
+  return openTabs[openTabs.length - 1] ?? null;
+}
+
+/** Remove one tab from a scope's open tab list and pick its replacement active id. */
+export function removeDrawerTab(
+  openTabs: string[],
+  closingId: string,
+  currentActiveId: string | null
+): { tabs: string[]; activeId: string | null } {
+  const idx = openTabs.indexOf(closingId);
+  const tabs = openTabs.filter((id) => id !== closingId);
+  if (currentActiveId !== closingId) {
+    return { tabs, activeId: resolveActiveDrawerTabId(tabs, currentActiveId) };
+  }
+  if (tabs.length === 0) return { tabs, activeId: null };
+  const nextIdx = idx >= 0 ? Math.min(idx, tabs.length - 1) : tabs.length - 1;
+  return { tabs, activeId: tabs[nextIdx] ?? null };
+}

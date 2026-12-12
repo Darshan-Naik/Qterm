@@ -96,7 +96,11 @@ async function showCreatedSession(info: SessionInfo) {
   const layoutScope = currentScope();
 
   let tree = state.splitTree;
-  const paneId = state.focusedPaneId || listLeaves(tree)[0]?.id;
+  const leaves = listLeaves(tree);
+  const paneId =
+    state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
+      ? state.focusedPaneId
+      : leaves[0]?.id;
   if (tree && paneId) {
     tree = openTabInPane(tree, paneId, info.id);
   } else {

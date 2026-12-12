@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
+import { closeTerminalDrawerTab, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
 
@@ -31,7 +32,11 @@ export async function cycleTerminal(dir: number) {
 
 export async function splitFocused(direction: "horizontal" | "vertical") {
   const before = uiStore.get();
-  const targetPaneId = before.focusedPaneId || listLeaves(before.splitTree)[0]?.id;
+  const beforeLeaves = listLeaves(before.splitTree);
+  const targetPaneId =
+    before.focusedPaneId && beforeLeaves.some((l) => l.id === before.focusedPaneId)
+      ? before.focusedPaneId
+      : beforeLeaves[0]?.id;
   const scope = currentScope();
   if (!targetPaneId) {
     await createDefaultAgentChat();
@@ -74,6 +79,10 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
 
 export async function closeFocused() {
   const { focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
+  if (focusedPaneId === TERMINAL_DRAWER_PANE_ID && focusedSessionId) {
+    closeTerminalDrawerTab(focusedSessionId);
+    return;
+  }
   if (!focusedPaneId || !splitTree) return;
   if (focusedSessionId) {
     await closeTab(focusedPaneId, focusedSessionId);

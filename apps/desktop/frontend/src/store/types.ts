@@ -145,6 +145,14 @@ export type UIState = {
   projectPickerInitialQuery: string;
   /** ⌘F find-in-terminal bar on the focused session */
   terminalFindOpen: boolean;
+  /** Dedicated bottom terminal panel open state. */
+  terminalDrawerOpen: boolean;
+  /** Bottom terminal panel height in px. */
+  terminalDrawerHeight: number;
+  /** Active terminal session id inside the bottom terminal panel. */
+  terminalDrawerActiveId: string | null;
+  /** Open terminal tab ids inside the bottom terminal panel, keyed by scope. */
+  terminalDrawerTabsByScope: Record<string, string[]>;
   /** ⌘⇧A agent session history palette */
   agentSessionsOpen: boolean;
   /** ⌘⇧S snippet picker */

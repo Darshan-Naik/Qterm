@@ -1,14 +1,13 @@
 import { toast } from "sonner";
 import {
   createDefaultAgentChat,
-  createDefaultTerminal,
-  createTerminal,
   currentScope,
   DEFAULT_SCOPE,
   focusSession,
   isUnbound,
   setActiveScope,
 } from "@/lib/sessions";
+import { toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
@@ -68,31 +67,9 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     }
   },
   toggleTerminal: () => {
-    const st = uiStore.get();
-    const focused = st.sessions.find((s) => s.id === st.focusedSessionId);
-    const scope =
-      focused && !isUnbound(focused.projectId)
-        ? focused.projectId
-        : !isUnbound(st.activeScope)
-          ? st.activeScope
-          : "";
-    const scopedSessions = st.sessions.filter((s) => (scope ? s.projectId === scope : isUnbound(s.projectId)));
-    const plainTerminals = scopedSessions.filter((s) => (s.kind || "terminal") !== "agent" || s.view === "cli");
-    if (focused && (focused.kind || "terminal") !== "agent") {
-      // Currently on a plain shell terminal: jump back to the latest agent session in this scope if any.
-      const agent = scopedSessions.find((s) => s.id !== focused.id && s.kind === "agent");
-      if (agent) {
-        void focusSession(agent.id);
-        return;
-      }
-    }
-    const existing = plainTerminals.find((s) => s.id !== st.focusedSessionId);
-    if (existing) {
-      void focusSession(existing.id);
-      return;
-    }
-    if (scope) void createTerminal(scope);
-    else void createDefaultTerminal();
+    void toggleProjectTerminal().catch((e) =>
+      toast.error(String((e as { message?: string })?.message || e || "Could not toggle terminal panel"))
+    );
   },
   agentSessions: () => {
     uiStore.set({

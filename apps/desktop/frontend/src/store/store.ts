@@ -37,6 +37,20 @@ export {
   sanitizeSidebarFooter,
 } from "./defaults";
 
+const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
+const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
+
+function loadTerminalDrawerHeight(): number {
+  try {
+    const raw = window.localStorage.getItem(TERMINAL_DRAWER_HEIGHT_KEY);
+    const n = Number(raw);
+    if (Number.isFinite(n) && n >= 140 && n <= 720) return Math.round(n);
+  } catch {
+    // ignore storage errors
+  }
+  return TERMINAL_DRAWER_DEFAULT_HEIGHT;
+}
+
 export const uiStore = createStore<UIState>({
   uiReady: false,
   sidebarOpen: true,
@@ -54,6 +68,10 @@ export const uiStore = createStore<UIState>({
   projectPickerOpen: false,
   projectPickerInitialQuery: "",
   terminalFindOpen: false,
+  terminalDrawerOpen: false,
+  terminalDrawerHeight: loadTerminalDrawerHeight(),
+  terminalDrawerActiveId: null,
+  terminalDrawerTabsByScope: {},
   agentSessionsOpen: false,
   snippetsOpen: false,
   aboutOpen: false,
@@ -109,6 +127,10 @@ export function openSettings(page: SettingsPage = "appearance") {
     quickOpen: false,
     projectPickerOpen: false,
     terminalFindOpen: false,
+  terminalDrawerOpen: false,
+  terminalDrawerHeight: loadTerminalDrawerHeight(),
+  terminalDrawerActiveId: null,
+  terminalDrawerTabsByScope: {},
     agentSessionsOpen: false,
     snippetsOpen: false,
     gitPanel: null,
@@ -127,6 +149,10 @@ export function openProjectPicker(initialQuery = "") {
     agentSessionsOpen: false,
     snippetsOpen: false,
     terminalFindOpen: false,
+  terminalDrawerOpen: false,
+  terminalDrawerHeight: loadTerminalDrawerHeight(),
+  terminalDrawerActiveId: null,
+  terminalDrawerTabsByScope: {},
   });
 }
 

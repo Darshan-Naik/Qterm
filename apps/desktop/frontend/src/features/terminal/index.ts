@@ -1,4 +1,5 @@
 export { TerminalView } from "./TerminalView";
+export { TerminalDrawer } from "./TerminalDrawer";
 export {
   attachTerminal,
   clearSessionFind,
