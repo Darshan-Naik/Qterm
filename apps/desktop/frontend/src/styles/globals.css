@@ -638,3 +638,20 @@ input[type="number"]::-webkit-outer-spin-button {
     transition: none !important;
   }
 }
+
+/* Motion setting (Settings > Appearance), set as html[data-motion].
+   reduced: transitions and animations run short.
+   off: state changes are instant. Orbs and bot faces read the same
+   attribute: reduced slows them, off holds them still. */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  transition-duration: 80ms !important;
+  animation-duration: 0.8s !important;
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  transition-duration: 0ms !important;
+  animation-duration: 0ms !important;
+}

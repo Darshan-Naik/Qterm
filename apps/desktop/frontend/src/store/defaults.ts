@@ -28,6 +28,11 @@ export const UI_ZOOM_MAX = 150;
 export const UI_ZOOM_DEFAULT = 100;
 export const UI_ZOOM_STEP = 10;
 
+/** Animation level, applied as `html[data-motion]`. Matches config.DefaultMotionLevel. */
+export type MotionLevel = "full" | "reduced" | "off";
+export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];
+export const DEFAULT_MOTION_LEVEL: MotionLevel = "full";
+
 export function clampFontSize(n: number) {
   const v = Math.round(Number(n) || FONT_SIZE_DEFAULT);
   return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, v));

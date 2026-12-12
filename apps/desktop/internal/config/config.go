@@ -32,7 +32,24 @@ const (
 	DefaultNotifyCommandMinSec = 8
 	MinNotifyCommandMinSec     = 3
 	MaxNotifyCommandMinSec     = 120
+
+	// Motion levels: full animation, reduced (shorter, slower), or off.
+	MotionFull    = "full"
+	MotionReduced = "reduced"
+	MotionOff     = "off"
+	// DefaultMotionLevel is what an empty MotionLevel means.
+	DefaultMotionLevel = MotionFull
 )
+
+// NormalizeMotionLevel maps unknown or empty values to the default.
+func NormalizeMotionLevel(level string) string {
+	switch level {
+	case MotionFull, MotionReduced, MotionOff:
+		return level
+	default:
+		return DefaultMotionLevel
+	}
+}
 
 // DefaultSidebarFooter is agent + settings. Nil in config means this default; empty hides the footer.
 var DefaultSidebarFooter = []string{"agent", "settings"}
@@ -335,6 +352,8 @@ type AppConfig struct {
 	ComputerUse *bool `json:"computerUse,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
+	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
+	MotionLevel string `json:"motionLevel,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`

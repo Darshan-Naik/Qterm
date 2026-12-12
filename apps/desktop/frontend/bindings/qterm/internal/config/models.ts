@@ -118,7 +118,7 @@ export interface AppConfig {
     "zenMode"?: boolean;
 
     /**
-     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
+     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;
 
@@ -173,6 +173,11 @@ export interface AppConfig {
      * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
      */
     "releaseChannel"?: string;
+
+    /**
+     * MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
+     */
+    "motionLevel"?: string;
 
     /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.

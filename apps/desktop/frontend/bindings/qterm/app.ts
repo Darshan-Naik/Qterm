@@ -1473,6 +1473,14 @@ export function SaveMcpServer(cliID: string, name: string, scope: string, config
 }
 
 /**
+ * SaveMotionLevel stores the animation level (full, reduced or off) and
+ * broadcasts it so floating windows follow without a reload.
+ */
+export function SaveMotionLevel(level: string): $CancellablePromise<void> {
+    return $Call.ByID(3723655616, level);
+}
+
+/**
  * SaveNotifyPrefs persists agent/command notification toggles.
  */
 export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number): $CancellablePromise<void> {

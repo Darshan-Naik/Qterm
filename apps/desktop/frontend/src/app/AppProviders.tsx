@@ -9,6 +9,7 @@ import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
+import { useMotionSync } from "@/hooks/useMotionSync";
 import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
@@ -16,6 +17,7 @@ import { ThemedToaster } from "./ThemedToaster";
 /** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
 export function BaseProviders({ children }: { children: ReactNode }) {
   const theme = useUI((s) => s.theme);
+  useMotionSync();
 
   useEffect(() => {
     applyTheme(theme);
@@ -51,6 +53,7 @@ export function BaseProviders({ children }: { children: ReactNode }) {
 
 /** Full provider tree mounted only in the primary workspace window. */
 export function AppProviders({ children }: { children: ReactNode }) {
+  useMotionSync();
   return (
     <TooltipProvider delayDuration={500} skipDelayDuration={0}>
       {children}
