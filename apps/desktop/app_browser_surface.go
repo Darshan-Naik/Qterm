@@ -12,30 +12,33 @@ import (
 // nativeSurface shows tabs as native web views laid over the main window
 // (see internal/browser/webkit). It is only attached where webkit.Supported.
 type nativeSurface struct {
-	app      *App
-	hostOnce sync.Mutex
-	hostSet  bool
+	app *App
 }
 
-// ensureHost hands the main window to the native layer once it exists.
-func (s *nativeSurface) ensureHost() {
-	s.hostOnce.Lock()
-	defer s.hostOnce.Unlock()
-	if s.hostSet {
+var (
+	browserHostMu  sync.Mutex
+	browserHostSet bool
+)
+
+// ensureBrowserHost hands the main window to the native layer once it exists.
+func (a *App) ensureBrowserHost() {
+	browserHostMu.Lock()
+	defer browserHostMu.Unlock()
+	if browserHostSet {
 		return
 	}
-	w, ok := s.app.mainWindow()
+	w, ok := a.mainWindow()
 	if !ok || w == nil {
 		return
 	}
 	if p := w.NativeWindow(); p != nil {
 		webkit.SetHost(p)
-		s.hostSet = true
+		browserHostSet = true
 	}
 }
 
 func (s *nativeSurface) EnsurePage(tabID, url, ua string) error {
-	s.ensureHost()
+	s.app.ensureBrowserHost()
 	webkit.Create(tabID, url, ua)
 	return nil
 }

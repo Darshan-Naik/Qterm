@@ -150,6 +150,7 @@ func (a *App) BrowserShowView(tabID string, x, y, w, h, vw, vh float64) {
 	if a.browser == nil || !a.browser.HasSurface() {
 		return
 	}
+	a.ensureBrowserHost()
 	webkit.Show(tabID, webkit.Rect{X: x, Y: y, W: w, H: h, ViewportW: vw, ViewportH: vh})
 }
 
