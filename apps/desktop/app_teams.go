@@ -38,6 +38,8 @@ type TeamDTO struct {
 	ID            string                  `json:"id"`
 	Title         string                  `json:"title"`
 	Brief         string                  `json:"brief,omitempty"`
+	Plan          string                  `json:"plan,omitempty"`
+	Summary       string                  `json:"summary,omitempty"`
 	ProjectID     string                  `json:"projectId,omitempty"`
 	LeadSessionID string                  `json:"leadSessionId,omitempty"`
 	Status        string                  `json:"status"`
@@ -49,8 +51,8 @@ type TeamDTO struct {
 
 func (a *App) teamDTO(t config.TeamMeta, cfg config.AppConfig) TeamDTO {
 	dto := TeamDTO{
-		ID: t.ID, Title: t.Title, Brief: t.Brief, ProjectID: t.ProjectID,
-		LeadSessionID: t.LeadSessionID, Status: t.Status,
+		ID: t.ID, Title: t.Title, Brief: t.Brief, Plan: t.Plan, Summary: t.Summary,
+		ProjectID: t.ProjectID, LeadSessionID: t.LeadSessionID, Status: t.Status,
 		ApprovalMode: t.ApprovalMode, RoleIDs: append([]string(nil), t.RoleIDs...),
 		Members: []config.TeamMemberMeta{},
 	}
@@ -199,6 +201,9 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 }
 
 // SetTeamMemberState updates a member's orchestration state.
+// Transitioning a member to "dismissed" stops its live agent turn and closes
+// its active chat connection while keeping its session and history readable
+// (and read-only) until the team is deleted.
 func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 	teamID = strings.TrimSpace(teamID)
 	sessionID = strings.TrimSpace(sessionID)
@@ -207,11 +212,16 @@ func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 		return fmt.Errorf("team, session, and state required")
 	}
 	found := false
+	isLead := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.TeamMembers {
 			if cfg.TeamMembers[i].TeamID == teamID && cfg.TeamMembers[i].SessionID == sessionID {
-				cfg.TeamMembers[i].State = state
 				found = true
+				if cfg.TeamMembers[i].Role == managed.LeadRoleName && state == "dismissed" {
+					isLead = true
+					return
+				}
+				cfg.TeamMembers[i].State = state
 				return
 			}
 		}
@@ -219,10 +229,60 @@ func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 	if !found {
 		return fmt.Errorf("member not found")
 	}
+	if isLead {
+		return fmt.Errorf("the team lead cannot be dismissed")
+	}
+	if state == "dismissed" {
+		a.dismissMemberSession(sessionID)
+	}
 	if a.app != nil {
 		a.emit("teams:changed")
+		if state == "dismissed" {
+			a.emit("sessions:changed")
+		}
 	}
 	return nil
+}
+
+// dismissMemberSession halts a released member's live agent while preserving
+// its session metadata and chat timeline so the conversation stays readable.
+func (a *App) dismissMemberSession(sessionID string) {
+	if sessionID == "" {
+		return
+	}
+	_ = a.interruptAgent(sessionID)
+	a.closeACP(sessionID)
+	if a.chat != nil {
+		a.chat.SetWorking(sessionID, false)
+	}
+}
+
+// teamAllowedRoles returns the hireable roles permitted on team t.
+func (a *App) teamAllowedRoles(t config.TeamMeta) []teams.RoleSpec {
+	enabled := teams.EnabledRoles(a.teamRoleLibrary())
+	if len(t.RoleIDs) == 0 {
+		out := make([]teams.RoleSpec, 0, len(enabled))
+		for _, r := range enabled {
+			if r.Name != managed.LeadRoleName {
+				out = append(out, r)
+			}
+		}
+		return out
+	}
+	allow := make(map[string]bool, len(t.RoleIDs))
+	for _, id := range t.RoleIDs {
+		allow[id] = true
+	}
+	out := make([]teams.RoleSpec, 0, len(enabled))
+	for _, r := range enabled {
+		if r.Name == managed.LeadRoleName {
+			continue
+		}
+		if allow[r.ID] || allow[r.Name] {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // PauseTeam holds delivery: interrupts members and marks the team paused.

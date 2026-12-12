@@ -117,7 +117,12 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 		if !found {
 			role = teams.RoleSpec{Name: seat.Role, Label: seat.Role}
 		}
-		parts = append(parts, teams.MemberInstructions(role, team.Title, team.Brief, seat.Role == managed.LeadRoleName))
+		isLead := seat.Role == managed.LeadRoleName
+		var roster []teams.RoleSpec
+		if isLead {
+			roster = a.teamAllowedRoles(team)
+		}
+		parts = append(parts, teams.MemberInstructionsDetailed(role, team.Title, team.Brief, seat.Charter, isLead, roster))
 	}
 	if s := strings.TrimSpace(a.ResolveAgentInstructions(sessionAdapterID(meta.AdapterID, meta.AgentCLI))); s != "" {
 		parts = append(parts, s)

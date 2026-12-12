@@ -141,6 +141,18 @@ func (stubHost) TeamRoster(string, map[string]any) (any, error) { return map[str
 func (stubHost) TeamMessage(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
+func (stubHost) TeamReport(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) TeamInterrupt(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) TeamDismiss(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) TeamUpdatePlan(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) TeamRequestGate(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
@@ -254,6 +266,10 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"job_ask",
 		"team_roster",
 		"team_message",
+		"team_report",
+		"team_interrupt",
+		"team_dismiss",
+		"team_update_plan",
 		"team_request_gate",
 		"team_finish",
 		"team_hire",

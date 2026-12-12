@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"sort"
 	"strings"
@@ -12,8 +11,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/project"
-	"qterm/internal/sessionlaunch"
-	"qterm/internal/teams"
 )
 
 const (
@@ -298,176 +295,6 @@ func severityLabel(sev int) string {
 	default:
 		return "hint"
 	}
-}
-
-func (h *controlHost) teamForCaller(caller, teamID string) (TeamDTO, error) {
-	teamID = strings.TrimSpace(teamID)
-	list := h.app.ListTeams()
-	if teamID != "" {
-		for _, t := range list {
-			if t.ID == teamID {
-				return t, nil
-			}
-		}
-		return TeamDTO{}, control.Fail("Team not found.")
-	}
-	for _, t := range list {
-		if t.LeadSessionID == caller {
-			return t, nil
-		}
-		for _, m := range t.Members {
-			if m.SessionID == caller {
-				return t, nil
-			}
-		}
-	}
-	return TeamDTO{}, control.Fail("Not on a team (pass teamId).")
-}
-
-func (h *controlHost) TeamRoster(caller string, args map[string]any) (any, error) {
-	t, err := h.teamForCaller(caller, argString(args, "teamId"))
-	if err != nil {
-		return nil, err
-	}
-	return teamDTOView(t, h.SessionStatus), nil
-}
-
-func (h *controlHost) TeamMessage(caller string, args map[string]any) (any, error) {
-	t, err := h.teamForCaller(caller, argString(args, "teamId"))
-	if err != nil {
-		return nil, err
-	}
-	to := argString(args, "to")
-	body := argString(args, "body")
-	if to == "" || body == "" {
-		return nil, control.Fail("Need to and body.")
-	}
-	kind := argString(args, "kind")
-	if kind == "" {
-		kind = "note"
-	}
-	memberOK := false
-	for _, m := range t.Members {
-		if m.SessionID == to {
-			memberOK = true
-			break
-		}
-	}
-	if !memberOK {
-		return nil, control.Fail("That session is not on this team.")
-	}
-	prompt := fmt.Sprintf("[%s] %s", kind, body)
-	if err := h.app.submitPrompt(to, prompt); err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return map[string]any{"ok": true, "teamId": t.ID, "to": to, "kind": kind}, nil
-}
-
-func (h *controlHost) TeamRequestGate(caller string, args map[string]any) (any, error) {
-	t, err := h.teamForCaller(caller, argString(args, "teamId"))
-	if err != nil {
-		return nil, err
-	}
-	summary := argString(args, "summary")
-	if summary == "" {
-		return nil, control.Fail("Need a summary.")
-	}
-	checkpoint := argString(args, "checkpoint")
-	gate, err := h.app.RequestTeamGate(t.ID, caller, checkpoint, summary)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return map[string]any{
-		"ok": true, "gateId": gate.ID, "teamId": gate.TeamID,
-		"checkpoint": gate.Checkpoint, "decision": gate.Decision,
-	}, nil
-}
-
-func (h *controlHost) TeamFinish(caller string, args map[string]any) (any, error) {
-	t, err := h.teamForCaller(caller, argString(args, "teamId"))
-	if err != nil {
-		return nil, err
-	}
-	if t.LeadSessionID != caller {
-		return nil, control.Fail("Only the lead can finish a team.")
-	}
-	summary := argString(args, "summary")
-	if summary == "" {
-		return nil, control.Fail("Need a summary.")
-	}
-	ok := false
-	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Teams {
-			if cfg.Teams[i].ID != t.ID {
-				continue
-			}
-			cfg.Teams[i].Status = teams.StatusDone
-			cfg.Teams[i].Brief = strings.TrimSpace(cfg.Teams[i].Brief)
-			if summary != "" {
-				if cfg.Teams[i].Brief != "" {
-					cfg.Teams[i].Brief += "\n"
-				}
-				cfg.Teams[i].Brief += "Finished: " + summary
-			}
-			ok = true
-			return
-		}
-	})
-	if !ok {
-		return nil, control.Fail("Team not found.")
-	}
-	if h.app.app != nil {
-		h.app.emit("teams:changed")
-	}
-	return map[string]any{"ok": true, "teamId": t.ID, "status": teams.StatusDone}, nil
-}
-
-func (h *controlHost) TeamHire(caller string, args map[string]any) (any, error) {
-	t, err := h.teamForCaller(caller, argString(args, "teamId"))
-	if err != nil {
-		return nil, err
-	}
-	if t.LeadSessionID != caller {
-		return nil, control.Fail("Only the lead can hire members.")
-	}
-	role := argString(args, "role")
-	title := argString(args, "title")
-	charter := argString(args, "charter")
-	if role == "" || title == "" || charter == "" {
-		return nil, control.Fail("Need role, title, and charter.")
-	}
-	adapterID := argString(args, "adapterId")
-	if adapterID == "" {
-		adapterID = h.app.defaultAdapterID()
-	}
-	name := title
-	sess, err := h.app.createAgentSession(sessionlaunch.Spec{
-		ProjectID: t.ProjectID,
-		Name:      name,
-		AdapterID: adapterID,
-		View:      sessionlaunch.ViewChat,
-		ParentID:  t.LeadSessionID,
-		CreatedBy: "team",
-	})
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	member := config.TeamMemberMeta{
-		TeamID: t.ID, SessionID: sess.ID, Role: role, Name: name,
-		AdapterID: adapterID, State: "active",
-	}
-	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		cfg.TeamMembers = append(cfg.TeamMembers, member)
-	})
-	_ = h.app.submitPrompt(sess.ID, charter)
-	if h.app.app != nil {
-		h.app.emit("teams:changed")
-		h.app.emit("sessions:changed")
-	}
-	return map[string]any{
-		"ok": true, "memberId": sess.ID, "sessionId": sess.ID,
-		"role": role, "title": title, "teamId": t.ID,
-	}, nil
 }
 
 func (h *controlHost) AppExtensionGuide(caller string, args map[string]any) (any, error) {

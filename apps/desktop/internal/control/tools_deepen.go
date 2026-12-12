@@ -249,15 +249,69 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_message",
-			Description: "Send a team note or handoff body to a member session.",
+			Description: "Send a team note, question, answer, or handoff to an active member session.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"to", "body"},
 				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"to":        map[string]any{"type": "string", "description": "Member session id"},
+					"body":      map[string]any{"type": "string"},
+					"kind":      map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
+					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative file paths this message refers to."},
+				},
+			},
+		},
+		{
+			Name:        "team_report",
+			Description: "Report progress, final result, or a blocker to whoever you report to (defaults to the lead). Reporting result marks your seat done; blocked marks it blocked.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"kind", "body"},
+				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"kind":      map[string]any{"type": "string", "description": "progress, result, or blocked"},
+					"body":      map[string]any{"type": "string"},
+					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative files changed or referenced."},
+				},
+			},
+		},
+		{
+			Name:        "team_interrupt",
+			Description: "Lead-only: stop an active teammate mid-turn and redirect them with a reason.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"memberId", "reason"},
+				"properties": map[string]any{
+					"teamId":   map[string]any{"type": "string"},
+					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":   map[string]any{"type": "string", "description": "Why they were stopped and what to do instead."},
+				},
+			},
+		},
+		{
+			Name:        "team_dismiss",
+			Description: "Lead-only: release a teammate whose work is done. Their live session stops and becomes read-only while staying readable in the team panel.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"memberId"},
+				"properties": map[string]any{
+					"teamId":   map[string]any{"type": "string"},
+					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":   map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "team_update_plan",
+			Description: "Lead-only: update the team's standing plan, brief, or active/paused status.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
 					"teamId": map[string]any{"type": "string"},
-					"to":     map[string]any{"type": "string", "description": "Member session id"},
-					"body":   map[string]any{"type": "string"},
-					"kind":   map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
+					"plan":   map[string]any{"type": "string", "description": "Updated plan text visible to the team."},
+					"brief":  map[string]any{"type": "string", "description": "Optional updated brief."},
+					"status": map[string]any{"type": "string", "description": "Optional status: active or paused."},
 				},
 			},
 		},
@@ -465,6 +519,18 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		return out, err, true
 	case "team_message":
 		out, err := host.TeamMessage(caller, args)
+		return out, err, true
+	case "team_report":
+		out, err := host.TeamReport(caller, args)
+		return out, err, true
+	case "team_interrupt":
+		out, err := host.TeamInterrupt(caller, args)
+		return out, err, true
+	case "team_dismiss":
+		out, err := host.TeamDismiss(caller, args)
+		return out, err, true
+	case "team_update_plan":
+		out, err := host.TeamUpdatePlan(caller, args)
 		return out, err, true
 	case "team_request_gate":
 		out, err := host.TeamRequestGate(caller, args)

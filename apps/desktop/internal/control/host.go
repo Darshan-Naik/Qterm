@@ -94,6 +94,10 @@ type Host interface {
 	// Team deepen
 	TeamRoster(callerSessionID string, args map[string]any) (any, error)
 	TeamMessage(callerSessionID string, args map[string]any) (any, error)
+	TeamReport(callerSessionID string, args map[string]any) (any, error)
+	TeamInterrupt(callerSessionID string, args map[string]any) (any, error)
+	TeamDismiss(callerSessionID string, args map[string]any) (any, error)
+	TeamUpdatePlan(callerSessionID string, args map[string]any) (any, error)
 	TeamRequestGate(callerSessionID string, args map[string]any) (any, error)
 	TeamFinish(callerSessionID string, args map[string]any) (any, error)
 	TeamHire(callerSessionID string, args map[string]any) (any, error)

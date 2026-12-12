@@ -349,7 +349,7 @@ func (a *App) ChatSend(sessionID, prompt string) error {
 	}
 	first := a.chat.ItemCount(sessionID) == 0
 	err := a.chat.Send(sessionID, prompt)
-	if first && err == nil {
+	if first && err == nil && a.guardUserLifecycle(sessionID) == nil {
 		go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
 	}
 	var shown *chat.DeliveryError

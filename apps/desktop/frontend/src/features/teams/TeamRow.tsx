@@ -186,7 +186,7 @@ export function TeamRow({
   const onRemove = async () => {
     const ok = await confirm({
       title: `Delete team "${team.title}"?`,
-      description: "The team record is removed. Existing sessions stay available in your project.",
+      description: "The team and its member sessions will be removed.",
       confirmLabel: "Delete team",
       destructive: true,
     });

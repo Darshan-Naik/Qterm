@@ -65,6 +65,9 @@ var teamTools = map[string]bool{
 var leadOnlyTools = map[string]bool{
 	"team_finish":           true,
 	"team_hire":             true,
+	"team_dismiss":          true,
+	"team_interrupt":        true,
+	"team_update_plan":      true,
 	"set_team_member_state": true,
 	"send_team_prompt":      true,
 }
