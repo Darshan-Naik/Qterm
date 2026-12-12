@@ -111,6 +111,8 @@ type App struct {
 	lsp                 *lsp.Manager
 	appext              *appext.Manager
 	browser             *browser.Manager
+	browserHist         *browser.History
+	browserExt          *browser.ExtensionManager
 	automations         *automations.Service
 	accounts            *account.Store
 	computer            *computeruse.Service

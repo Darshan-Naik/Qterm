@@ -34,3 +34,40 @@ func Eval(string, string, bool, time.Duration) (json.RawMessage, error) {
 }
 
 func Snapshot(string, string, *Rect, time.Duration) error { return errUnsupported }
+
+type Cookie struct {
+	Name       string  `json:"name"`
+	Value      string  `json:"value"`
+	Domain     string  `json:"domain"`
+	Path       string  `json:"path"`
+	Secure     bool    `json:"secure"`
+	HTTPOnly   bool    `json:"httpOnly"`
+	SameSite   string  `json:"sameSite,omitempty"`
+	ExpiresSec float64 `json:"expiresSec,omitempty"`
+	HasExpires bool    `json:"hasExpires"`
+}
+
+type CookieSetResult struct {
+	Imported int `json:"imported"`
+	Skipped  int `json:"skipped"`
+}
+
+type LoadedExtension struct {
+	ID         string `json:"id"`
+	BaseURL    string `json:"baseUrl"`
+	OptionsURL string `json:"optionsUrl,omitempty"`
+}
+
+func SetCookies([]Cookie, time.Duration) (CookieSetResult, error) {
+	return CookieSetResult{}, errUnsupported
+}
+
+func ExtensionsSupported() bool { return false }
+
+func LoadExtension(string, string, string, time.Duration) (LoadedExtension, error) {
+	return LoadedExtension{}, errUnsupported
+}
+
+func UnloadExtension(string) {}
+
+func OpenExtensionPage(string, string, string, time.Duration) error { return errUnsupported }

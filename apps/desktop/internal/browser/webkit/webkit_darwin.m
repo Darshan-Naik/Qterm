@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
 #include "webkit_darwin.h"
 #include "_cgo_export.h"
 
@@ -26,6 +27,30 @@ static NSString *const kHandlerName = @"qtermBrowser";
 
 static NSMutableDictionary<NSString *, QBWEntry *> *gEntries;
 static __weak NSWindow *gHost;
+static id gExtController;
+static NSMutableDictionary<NSString *, id> *gExtContexts;
+static NSMutableDictionary<NSString *, NSWindow *> *gExtWindows;
+
+API_AVAILABLE(macos(15.4))
+static WKWebExtensionController *sharedExtController(void) {
+	if (!gExtController) {
+		WKWebExtensionControllerConfiguration *cfg = [WKWebExtensionControllerConfiguration defaultConfiguration];
+		gExtController = [[WKWebExtensionController alloc] initWithConfiguration:cfg];
+	}
+	return (WKWebExtensionController *)gExtController;
+}
+
+@interface QBWExtWindowDelegate : NSObject <NSWindowDelegate>
+@property(nonatomic, copy) NSString *windowKey;
+@end
+
+@implementation QBWExtWindowDelegate
+- (void)windowWillClose:(NSNotification *)note {
+	if (self.windowKey && gExtWindows) {
+		[gExtWindows removeObjectForKey:self.windowKey];
+	}
+}
+@end
 
 static NSString *str(const char *s) {
 	return s ? [NSString stringWithUTF8String:s] : @"";
@@ -271,6 +296,9 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 
 		WKWebViewConfiguration *config = [WKWebViewConfiguration new];
 		config.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+		if (@available(macOS 15.4, *)) {
+			config.webExtensionController = sharedExtController();
+		}
 		config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
 		if (@available(macOS 12.3, *)) {
 			config.preferences.elementFullscreenEnabled = YES;
@@ -556,5 +584,267 @@ void QBWDock(const char *tabID) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		QBWEntry *e = entryFor(tid);
 		if (e && e.popWindow) [e.popWindow close];
+	});
+}
+
+// MARK: cookies and WebExtensions
+
+static NSString *jsonString(NSDictionary *dict) {
+	NSData *data = [NSJSONSerialization dataWithJSONObject:dict options:0 error:nil];
+	return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"{}";
+}
+
+static NSString *bareHost(NSString *domain) {
+	if (!domain) return @"";
+	return [domain hasPrefix:@"."] ? [domain substringFromIndex:1].lowercaseString : domain.lowercaseString;
+}
+
+void QBWSetCookies(const char *cookiesJSON, long long callID) {
+	NSString *raw = str(cookiesJSON);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		NSData *data = [raw dataUsingEncoding:NSUTF8StringEncoding];
+		NSError *parseErr = nil;
+		id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:&parseErr] : nil;
+		if (![obj isKindOfClass:[NSArray class]]) {
+			qbwOnResult(callID, cstr(@""), cstr(parseErr.localizedDescription ?: @"Invalid cookie payload."));
+			return;
+		}
+		NSArray *list = (NSArray *)obj;
+		NSMutableArray<NSHTTPCookie *> *cookies = [NSMutableArray arrayWithCapacity:list.count];
+		NSMutableSet<NSString *> *importedHosts = [NSMutableSet new];
+		NSMutableSet<NSString *> *incomingKeys = [NSMutableSet new];
+		__block NSInteger skipped = 0;
+
+		for (id item in list) {
+			if (![item isKindOfClass:[NSDictionary class]]) {
+				skipped++;
+				continue;
+			}
+			NSDictionary *d = (NSDictionary *)item;
+			NSString *name = [d[@"name"] isKindOfClass:[NSString class]] ? d[@"name"] : @"";
+			NSString *value = [d[@"value"] isKindOfClass:[NSString class]] ? d[@"value"] : @"";
+			NSString *domain = [d[@"domain"] isKindOfClass:[NSString class]] ? d[@"domain"] : @"";
+			NSString *path = [d[@"path"] isKindOfClass:[NSString class]] && [d[@"path"] length] ? d[@"path"] : @"/";
+			if (!name.length || !domain.length) {
+				skipped++;
+				continue;
+			}
+			NSMutableDictionary<NSHTTPCookiePropertyKey, id> *props = [NSMutableDictionary new];
+			props[NSHTTPCookieName] = name;
+			props[NSHTTPCookieValue] = value;
+			props[NSHTTPCookieDomain] = domain;
+			props[NSHTTPCookiePath] = path;
+			if ([d[@"secure"] boolValue]) {
+				props[NSHTTPCookieSecure] = @"TRUE";
+			}
+			if ([d[@"httpOnly"] boolValue]) {
+				props[@"HttpOnly"] = @"TRUE";
+			}
+			if ([d[@"hasExpires"] boolValue]) {
+				double exp = [d[@"expiresSec"] doubleValue];
+				if (exp > 0) {
+					props[NSHTTPCookieExpires] = [NSDate dateWithTimeIntervalSince1970:exp];
+				}
+			}
+			if (@available(macOS 10.15, *)) {
+				NSString *ss = [d[@"sameSite"] isKindOfClass:[NSString class]] ? d[@"sameSite"] : @"";
+				if ([ss isEqualToString:@"lax"]) {
+					props[NSHTTPCookieSameSitePolicy] = NSHTTPCookieSameSiteLax;
+				} else if ([ss isEqualToString:@"strict"]) {
+					props[NSHTTPCookieSameSitePolicy] = NSHTTPCookieSameSiteStrict;
+				}
+			}
+			NSHTTPCookie *cookie = [NSHTTPCookie cookieWithProperties:props];
+			if (!cookie) {
+				skipped++;
+				continue;
+			}
+			[cookies addObject:cookie];
+			NSString *host = bareHost(domain);
+			[importedHosts addObject:host];
+			[incomingKeys addObject:[NSString stringWithFormat:@"%@\n%@\n%@", name, host, path]];
+		}
+
+		WKHTTPCookieStore *store = [WKWebsiteDataStore defaultDataStore].httpCookieStore;
+		[store getAllCookies:^(NSArray<NSHTTPCookie *> *existingCookies) {
+			dispatch_group_t removeGroup = dispatch_group_create();
+			for (NSHTTPCookie *existing in existingCookies) {
+				NSString *host = bareHost(existing.domain);
+				if (![importedHosts containsObject:host]) continue;
+				NSString *k = [NSString stringWithFormat:@"%@\n%@\n%@", existing.name ?: @"", host, existing.path ?: @"/"];
+				if ([incomingKeys containsObject:k]) continue;
+				dispatch_group_enter(removeGroup);
+				[store deleteCookie:existing completionHandler:^{
+					dispatch_group_leave(removeGroup);
+				}];
+			}
+			dispatch_group_notify(removeGroup, dispatch_get_main_queue(), ^{
+				dispatch_group_t setGroup = dispatch_group_create();
+				NSInteger imported = cookies.count;
+				for (NSHTTPCookie *c in cookies) {
+					dispatch_group_enter(setGroup);
+					[store setCookie:c completionHandler:^{
+						dispatch_group_leave(setGroup);
+					}];
+				}
+				dispatch_group_notify(setGroup, dispatch_get_main_queue(), ^{
+					NSString *res = jsonString(@{ @"imported": @(imported), @"skipped": @(skipped) });
+					qbwOnResult(callID, cstr(res), cstr(@""));
+				});
+			});
+		}];
+	});
+}
+
+bool QBWExtensionsSupported(void) {
+	if (@available(macOS 15.4, *)) {
+		return true;
+	}
+	return false;
+}
+
+void QBWLoadExtension(const char *key, const char *dirPath, const char *uniqueID, long long callID) {
+	NSString *k = str(key), *dir = str(dirPath), *uid = str(uniqueID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (@available(macOS 15.4, *)) {
+			if (!gExtContexts) gExtContexts = [NSMutableDictionary new];
+			WKWebExtensionController *controller = sharedExtController();
+			WKWebExtensionContext *prev = (WKWebExtensionContext *)gExtContexts[k];
+			if (prev) {
+				[controller unloadExtensionContext:prev error:nil];
+				[gExtContexts removeObjectForKey:k];
+			}
+			NSURL *dirURL = [NSURL fileURLWithPath:dir isDirectory:YES];
+			[WKWebExtension extensionWithResourceBaseURL:dirURL completionHandler:^(WKWebExtension *ext, NSError *err) {
+				if (err || !ext) {
+					qbwOnResult(callID, cstr(@""), cstr(err.localizedDescription ?: @"Couldn't load that extension."));
+					return;
+				}
+				WKWebExtensionContext *ctx = [WKWebExtensionContext contextForExtension:ext];
+				if (uid.length) {
+					ctx.uniqueIdentifier = uid;
+				}
+				ctx.inspectable = YES;
+				NSDate *forever = [NSDate distantFuture];
+				NSMutableDictionary<WKWebExtensionPermission, NSDate *> *perms = [NSMutableDictionary new];
+				for (WKWebExtensionPermission p in ext.requestedPermissions) {
+					perms[p] = forever;
+				}
+				ctx.grantedPermissions = perms;
+
+				NSMutableDictionary<WKWebExtensionMatchPattern *, NSDate *> *patterns = [NSMutableDictionary new];
+				for (WKWebExtensionMatchPattern *pat in ext.requestedPermissionMatchPatterns) {
+					patterns[pat] = forever;
+				}
+				for (WKWebExtensionMatchPattern *pat in ext.allRequestedMatchPatterns) {
+					patterns[pat] = forever;
+				}
+				ctx.grantedPermissionMatchPatterns = patterns;
+
+				NSError *loadErr = nil;
+				if (![controller loadExtensionContext:ctx error:&loadErr]) {
+					qbwOnResult(callID, cstr(@""), cstr(loadErr.localizedDescription ?: @"Couldn't start that extension."));
+					return;
+				}
+				gExtContexts[k] = ctx;
+				NSString *res = jsonString(@{
+					@"id": ctx.uniqueIdentifier ?: @"",
+					@"baseUrl": ctx.baseURL.absoluteString ?: @"",
+					@"optionsUrl": ctx.optionsPageURL.absoluteString ?: @"",
+				});
+				qbwOnResult(callID, cstr(res), cstr(@""));
+			}];
+			return;
+		}
+		qbwOnResult(callID, cstr(@""), cstr(@"Browser extensions require macOS 15.4 or newer."));
+	});
+}
+
+void QBWUnloadExtension(const char *key) {
+	NSString *k = str(key);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (@available(macOS 15.4, *)) {
+			if (!gExtContexts) return;
+			WKWebExtensionContext *ctx = (WKWebExtensionContext *)gExtContexts[k];
+			if (ctx) {
+				[sharedExtController() unloadExtensionContext:ctx error:nil];
+				[gExtContexts removeObjectForKey:k];
+			}
+			if (gExtWindows) {
+				NSArray<NSString *> *allKeys = [gExtWindows.allKeys copy];
+				NSString *prefix = [k stringByAppendingString:@":"];
+				for (NSString *wk in allKeys) {
+					if ([wk hasPrefix:prefix]) {
+						NSWindow *w = gExtWindows[wk];
+						[gExtWindows removeObjectForKey:wk];
+						[w close];
+					}
+				}
+			}
+		}
+	});
+}
+
+void QBWOpenExtensionPage(const char *key, const char *pageURL, const char *title, long long callID) {
+	NSString *k = str(key), *u = str(pageURL), *t = str(title);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (@available(macOS 15.4, *)) {
+			WKWebExtensionContext *ctx = gExtContexts ? (WKWebExtensionContext *)gExtContexts[k] : nil;
+			if (!ctx) {
+				qbwOnResult(callID, cstr(@""), cstr(@"That extension isn't running."));
+				return;
+			}
+			NSURL *target = [NSURL URLWithString:u];
+			if (!target) {
+				qbwOnResult(callID, cstr(@""), cstr(@"Invalid extension page address."));
+				return;
+			}
+			if (!gExtWindows) gExtWindows = [NSMutableDictionary new];
+			NSString *winKey = [NSString stringWithFormat:@"%@:%@", k, u];
+			NSWindow *existing = gExtWindows[winKey];
+			if (existing) {
+				[existing makeKeyAndOrderFront:nil];
+				qbwOnResult(callID, cstr(@"ok"), cstr(@""));
+				return;
+			}
+			WKWebViewConfiguration *cfg = ctx.webViewConfiguration;
+			if (!cfg) {
+				qbwOnResult(callID, cstr(@""), cstr(@"Couldn't open that extension page."));
+				return;
+			}
+			NSRect frame = NSMakeRect(0, 0, 520, 620);
+			NSWindow *win = [[NSWindow alloc] initWithContentRect:frame
+			                                            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+			                                                      NSWindowStyleMaskResizable
+			                                              backing:NSBackingStoreBuffered
+			                                                defer:NO];
+			win.releasedWhenClosed = NO;
+			win.title = t.length ? t : @"Extension";
+			win.minSize = NSMakeSize(320, 240);
+			if (gHost) {
+				NSRect hf = gHost.frame;
+				[win setFrameOrigin:NSMakePoint(NSMaxX(hf) - NSWidth(win.frame) - 48, NSMaxY(hf) - NSHeight(win.frame) - 72)];
+			} else {
+				[win center];
+			}
+			QBWExtWindowDelegate *del = [QBWExtWindowDelegate new];
+			del.windowKey = winKey;
+			win.delegate = del;
+			// Keep delegate alive alongside the window via associated object.
+			objc_setAssociatedObject(win, "qbwExtDelegate", del, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+			WKWebView *wv = [[WKWebView alloc] initWithFrame:win.contentView.bounds configuration:cfg];
+			wv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+			if (@available(macOS 13.3, *)) {
+				wv.inspectable = YES;
+			}
+			[win.contentView addSubview:wv];
+			[wv loadRequest:[NSURLRequest requestWithURL:target]];
+			gExtWindows[winKey] = win;
+			[win makeKeyAndOrderFront:nil];
+			qbwOnResult(callID, cstr(@"ok"), cstr(@""));
+			return;
+		}
+		qbwOnResult(callID, cstr(@""), cstr(@"Browser extensions require macOS 15.4 or newer."));
 	});
 }

@@ -23,4 +23,11 @@ void QBWSetUserAgent(const char *tabID, const char *ua);
 void QBWPopOut(const char *tabID, const char *title);
 void QBWDock(const char *tabID);
 
+// Cookies and native WebExtensions (macOS 15.4+ for extensions).
+void QBWSetCookies(const char *cookiesJSON, long long callID);
+bool QBWExtensionsSupported(void);
+void QBWLoadExtension(const char *key, const char *dirPath, const char *uniqueID, long long callID);
+void QBWUnloadExtension(const char *key);
+void QBWOpenExtensionPage(const char *key, const char *pageURL, const char *title, long long callID);
+
 #endif

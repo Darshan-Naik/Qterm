@@ -30,10 +30,13 @@ func (a *App) startBrowser() {
 		return roots
 	})
 	hist := browser.NewHistory(a.store.DataDir())
+	a.browserHist = hist
 	a.browser = browser.NewManager(hist, a.openSystemURL)
+	a.browserExt = browser.NewExtensionManager(a.store.DataDir())
 	if webkit.Supported() {
 		webkit.SetHandler(browserEvents{app: a})
 		a.browser.SetSurface(&nativeSurface{app: a})
+		go a.browserExt.Init()
 	}
 }
 

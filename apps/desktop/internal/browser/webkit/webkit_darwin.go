@@ -218,6 +218,102 @@ func Find(tabID, text string, backwards bool) (bool, error) {
 	return out == "true", err
 }
 
+// Cookie is one HTTP cookie to install in WebKit's shared cookie store.
+type Cookie struct {
+	Name       string  `json:"name"`
+	Value      string  `json:"value"`
+	Domain     string  `json:"domain"`
+	Path       string  `json:"path"`
+	Secure     bool    `json:"secure"`
+	HTTPOnly   bool    `json:"httpOnly"`
+	SameSite   string  `json:"sameSite,omitempty"`
+	ExpiresSec float64 `json:"expiresSec,omitempty"`
+	HasExpires bool    `json:"hasExpires"`
+}
+
+// CookieSetResult reports how many cookies WebKit stored.
+type CookieSetResult struct {
+	Imported int `json:"imported"`
+	Skipped  int `json:"skipped"`
+}
+
+// SetCookies installs cookies into WebKit's default data store.
+func SetCookies(cookies []Cookie, timeout time.Duration) (CookieSetResult, error) {
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	payload, err := json.Marshal(cookies)
+	if err != nil {
+		return CookieSetResult{}, err
+	}
+	id := newCall()
+	withCStrings(func(c []*C.char) {
+		C.QBWSetCookies(c[0], C.longlong(id))
+	}, string(payload))
+	out, err := await(id, timeout)
+	if err != nil {
+		return CookieSetResult{}, err
+	}
+	var res CookieSetResult
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		return CookieSetResult{}, err
+	}
+	return res, nil
+}
+
+// ExtensionsSupported reports whether native WebKit extensions are available.
+func ExtensionsSupported() bool {
+	return bool(C.QBWExtensionsSupported())
+}
+
+// LoadedExtension is what WebKit reports when an extension context starts.
+type LoadedExtension struct {
+	ID         string `json:"id"`
+	BaseURL    string `json:"baseUrl"`
+	OptionsURL string `json:"optionsUrl,omitempty"`
+}
+
+// LoadExtension loads an unpacked extension directory into WebKit's shared
+// WKWebExtensionController.
+func LoadExtension(key, dirPath, uniqueID string, timeout time.Duration) (LoadedExtension, error) {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	id := newCall()
+	withCStrings(func(c []*C.char) {
+		C.QBWLoadExtension(c[0], c[1], c[2], C.longlong(id))
+	}, key, dirPath, uniqueID)
+	out, err := await(id, timeout)
+	if err != nil {
+		return LoadedExtension{}, err
+	}
+	var res LoadedExtension
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		return LoadedExtension{}, err
+	}
+	return res, nil
+}
+
+// UnloadExtension stops and removes a loaded extension context.
+func UnloadExtension(key string) {
+	withCStrings(func(c []*C.char) {
+		C.QBWUnloadExtension(c[0])
+	}, key)
+}
+
+// OpenExtensionPage opens an extension's popup or options page in a floating window.
+func OpenExtensionPage(key, pageURL, title string, timeout time.Duration) error {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
+	id := newCall()
+	withCStrings(func(c []*C.char) {
+		C.QBWOpenExtensionPage(c[0], c[1], c[2], C.longlong(id))
+	}, key, pageURL, title)
+	_, err := await(id, timeout)
+	return err
+}
+
 //export qbwOnResult
 func qbwOnResult(callID C.longlong, result *C.char, errText *C.char) {
 	res := callResult{value: C.GoString(result), err: C.GoString(errText)}

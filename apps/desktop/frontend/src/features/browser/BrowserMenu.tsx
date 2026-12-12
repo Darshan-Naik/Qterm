@@ -5,11 +5,14 @@ import {
   Check,
   Copy,
   ExternalLink,
+  LogIn,
   MoreHorizontal,
   PanelRightOpen,
   Plus,
+  Puzzle,
   RefreshCcw,
   Search,
+  Settings,
   Smartphone,
   X,
   ZoomIn,
@@ -26,6 +29,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -35,6 +39,9 @@ import {
 import { WithTooltip } from "@/components/ui/tooltip";
 import { errorText } from "./address";
 import { dockTab, popOutTab, runTabCommand } from "./actions";
+import { openBrowserExtensionPage, useBrowserExtensions } from "./browserExtrasApi";
+import { ExtensionsDialog } from "./ExtensionsDialog";
+import { ImportBrowserDialog } from "./ImportBrowserDialog";
 import { captureTabSnapshot } from "./snapshot";
 import type { BrowserDevice, BrowserTab } from "./types";
 
@@ -64,6 +71,12 @@ export function BrowserMenu({
   onCloseBrowser,
 }: BrowserMenuProps) {
   const [devices, setDevices] = useState<BrowserDevice[]>(devicesCache);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [extensionsOpen, setExtensionsOpen] = useState(false);
+  const extensions = useBrowserExtensions();
+  const runningExtensions = extensions.filter((e) => e.enabled && e.loaded);
+
   useEffect(() => {
     if (devicesCache.length) return;
     void BrowserDevices().then((list) => {
@@ -87,144 +100,221 @@ export function BrowserMenu({
   };
 
   return (
-    <DropdownMenu>
-      <WithTooltip label="More browser actions">
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 shrink-0 text-muted-foreground"
-            aria-label="More browser actions"
-            onPointerDown={() => {
-              if (live && tab) void captureTabSnapshot(tab.id, { force: true });
+    <>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <WithTooltip label="More browser actions">
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-7 shrink-0 text-muted-foreground"
+              aria-label="More browser actions"
+              onPointerDown={() => {
+                if (live && tab) void captureTabSnapshot(tab.id, { force: true });
+              }}
+            >
+              <MoreHorizontal className="size-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+        </WithTooltip>
+        <DropdownMenuContent align="end" className="w-60">
+          <DropdownMenuItem onSelect={onNewTab}>
+            <Plus className="size-3.5 opacity-70" />
+            New tab
+          </DropdownMenuItem>
+          {tab?.poppedOut ? (
+            <DropdownMenuItem onSelect={() => dockTab(tab.id)}>
+              <PanelRightOpen className="size-3.5 opacity-70" />
+              Bring back to panel
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem disabled={!tab} onSelect={() => tab && popOutTab(tab.id)}>
+              <AppWindow className="size-3.5 opacity-70" />
+              Open in new window
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            disabled={!web}
+            onSelect={() => {
+              if (!tab) return;
+              BrowserOpenExternal(tab.url).catch((e) => toast.error(errorText(e, "Couldn't open")));
             }}
           >
-            <MoreHorizontal className="size-3.5" />
-          </Button>
-        </DropdownMenuTrigger>
-      </WithTooltip>
-      <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuItem onSelect={onNewTab}>
-          <Plus className="size-3.5 opacity-70" />
-          New tab
-        </DropdownMenuItem>
-        {tab?.poppedOut ? (
-          <DropdownMenuItem onSelect={() => dockTab(tab.id)}>
-            <PanelRightOpen className="size-3.5 opacity-70" />
-            Bring back to panel
+            <ExternalLink className="size-3.5 opacity-70" />
+            Open in default browser
           </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem disabled={!tab} onSelect={() => tab && popOutTab(tab.id)}>
-            <AppWindow className="size-3.5 opacity-70" />
-            Open in new window
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={() => {
+              setMenuOpen(false);
+              setImportOpen(true);
+            }}
+          >
+            <LogIn className="size-3.5 opacity-70" />
+            Import from browser…
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          disabled={!web}
-          onSelect={() => {
-            if (!tab) return;
-            BrowserOpenExternal(tab.url).catch((e) => toast.error(errorText(e, "Couldn't open")));
-          }}
-        >
-          <ExternalLink className="size-3.5 opacity-70" />
-          Open in default browser
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!live} onSelect={onFind}>
-          <Search className="size-3.5 opacity-70" />
-          Find in page
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          disabled={!web}
-          onSelect={() => {
-            if (!tab) return;
-            void navigator.clipboard.writeText(tab.url).then(
-              () => toast.success("Address copied"),
-              () => toast.error("Couldn't copy the address")
-            );
-          }}
-        >
-          <Copy className="size-3.5 opacity-70" />
-          Copy address
-        </DropdownMenuItem>
-        <div
-          className={
-            live
-              ? "flex items-center gap-1 px-2 py-1 text-[12px]"
-              : "pointer-events-none flex items-center gap-1 px-2 py-1 text-[12px] opacity-45"
-          }
-        >
-          <span className="flex-1 text-muted-foreground">Zoom</span>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-6"
-            aria-label="Zoom out"
-            disabled={!live}
-            onClick={() => setZoom(stepZoom(zoom, -1))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem disabled={!live} onSelect={onFind}>
+            <Search className="size-3.5 opacity-70" />
+            Find in page
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!web}
+            onSelect={() => {
+              if (!tab) return;
+              void navigator.clipboard.writeText(tab.url).then(
+                () => toast.success("Address copied"),
+                () => toast.error("Couldn't copy the address")
+              );
+            }}
           >
-            <ZoomOut className="size-3.5" />
-          </Button>
-          <button
-            type="button"
-            disabled={!live}
-            className="w-10 cursor-pointer text-center tabular-nums"
-            onClick={() => setZoom(1)}
+            <Copy className="size-3.5 opacity-70" />
+            Copy address
+          </DropdownMenuItem>
+          <div
+            className={
+              live
+                ? "flex items-center gap-1 px-2 py-1 text-[12px]"
+                : "pointer-events-none flex items-center gap-1 px-2 py-1 text-[12px] opacity-45"
+            }
           >
-            {Math.round(zoom * 100)}%
-          </button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-6"
-            aria-label="Zoom in"
-            disabled={!live}
-            onClick={() => setZoom(stepZoom(zoom, 1))}
-          >
-            <ZoomIn className="size-3.5" />
-          </Button>
-        </div>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger disabled={!live}>
-            <Smartphone className="size-3.5 opacity-70" />
-            <span className="flex-1">Screen size</span>
-            {tab?.device ? (
-              <span className="text-[10.5px] tabular-nums text-muted-foreground">
-                {tab.device.width}×{tab.device.height}
-              </span>
-            ) : null}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="w-52">
-            <DropdownMenuItem onSelect={() => setDevice("desktop")}>
-              <Check className={tab?.device ? "size-3.5 opacity-0" : "size-3.5"} />
-              Whole tab
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            {devices.map((d) => (
-              <DropdownMenuItem key={d.id} onSelect={() => setDevice(d.id)}>
-                <Check className={tab?.device?.id === d.id ? "size-3.5" : "size-3.5 opacity-0"} />
-                <span className="flex-1">{d.label}</span>
+            <span className="flex-1 text-muted-foreground">Zoom</span>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-6"
+              aria-label="Zoom out"
+              disabled={!live}
+              onClick={() => setZoom(stepZoom(zoom, -1))}
+            >
+              <ZoomOut className="size-3.5" />
+            </Button>
+            <button
+              type="button"
+              disabled={!live}
+              className="w-10 cursor-pointer text-center tabular-nums"
+              onClick={() => setZoom(1)}
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-6"
+              aria-label="Zoom in"
+              disabled={!live}
+              onClick={() => setZoom(stepZoom(zoom, 1))}
+            >
+              <ZoomIn className="size-3.5" />
+            </Button>
+          </div>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger disabled={!live}>
+              <Smartphone className="size-3.5 opacity-70" />
+              <span className="flex-1">Screen size</span>
+              {tab?.device ? (
                 <span className="text-[10.5px] tabular-nums text-muted-foreground">
-                  {d.width}×{d.height}
+                  {tab.device.width}×{tab.device.height}
                 </span>
+              ) : null}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className="w-52">
+              <DropdownMenuItem onSelect={() => setDevice("desktop")}>
+                <Check className={tab?.device ? "size-3.5 opacity-0" : "size-3.5"} />
+                Whole tab
               </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          disabled={!live}
-          onSelect={() => tab && runTabCommand(tab.id, "hard-reload")}
-        >
-          <RefreshCcw className="size-3.5 opacity-70" />
-          Reload without cache
-        </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onCloseBrowser}>
-          <X className="size-3.5 opacity-70" />
-          {undocked ? "Dock browser" : "Close browser"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+              <DropdownMenuSeparator />
+              {devices.map((d) => (
+                <DropdownMenuItem key={d.id} onSelect={() => setDevice(d.id)}>
+                  <Check className={tab?.device?.id === d.id ? "size-3.5" : "size-3.5 opacity-0"} />
+                  <span className="flex-1">{d.label}</span>
+                  <span className="text-[10.5px] tabular-nums text-muted-foreground">
+                    {d.width}×{d.height}
+                  </span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={!live}
+            onSelect={() => tab && runTabCommand(tab.id, "hard-reload")}
+          >
+            <RefreshCcw className="size-3.5 opacity-70" />
+            Reload without cache
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <div className="flex items-center justify-between pr-1">
+            <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+              Extensions
+            </DropdownMenuLabel>
+            <button
+              type="button"
+              aria-label="Manage extensions"
+              title="Manage extensions"
+              className="inline-flex size-6 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              onClick={() => {
+                setMenuOpen(false);
+                setExtensionsOpen(true);
+              }}
+            >
+              <Settings className="size-3.5" />
+            </button>
+          </div>
+          {runningExtensions.length > 0 ? (
+            <div className="flex flex-wrap gap-1 px-2 pb-1.5">
+              {runningExtensions.map((ext) => {
+                const targetKind = ext.popupUrl ? "popup" : ext.optionsUrl ? "options" : null;
+                return (
+                  <WithTooltip key={ext.key} label={ext.name}>
+                    <button
+                      type="button"
+                      className="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        if (targetKind) {
+                          void openBrowserExtensionPage(ext.key, targetKind).catch((e) =>
+                            toast.error(errorText(e, `Couldn't open ${ext.name}`))
+                          );
+                        } else {
+                          setExtensionsOpen(true);
+                        }
+                      }}
+                    >
+                      {ext.icon ? (
+                        <img src={ext.icon} alt="" className="size-4 rounded-sm object-contain" />
+                      ) : (
+                        <Puzzle className="size-3.5 text-muted-foreground" />
+                      )}
+                    </button>
+                  </WithTooltip>
+                );
+              })}
+            </div>
+          ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onCloseBrowser}>
+            <X className="size-3.5 opacity-70" />
+            {undocked ? "Dock browser" : "Close browser"}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ImportBrowserDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onCookiesImported={() => {
+          if (live && tab) runTabCommand(tab.id, "reload");
+        }}
+      />
+      <ExtensionsDialog
+        open={extensionsOpen}
+        onOpenChange={setExtensionsOpen}
+        onChanged={() => {
+          if (live && tab) runTabCommand(tab.id, "reload");
+        }}
+      />
+    </>
   );
 }
