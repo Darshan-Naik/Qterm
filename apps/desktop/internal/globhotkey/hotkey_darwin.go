@@ -41,6 +41,8 @@ func slotID(id string) (uint32, bool) {
 		return 1, true
 	case IDQuickEntry:
 		return 2, true
+	case IDBots:
+		return 3, true
 	default:
 		return 0, false
 	}
