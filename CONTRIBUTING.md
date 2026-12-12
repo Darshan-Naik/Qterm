@@ -39,11 +39,11 @@ From the repo root:
 pnpm dev
 ```
 
-That runs `wails3 dev` in `apps/desktop`. Equivalent:
+That runs `WAILS_EXP_USE_WAKE=1 wails3 dev` in `apps/desktop` (Wake is required when `wails.yaml` is present). Equivalent:
 
 ```bash
 cd apps/desktop
-wails3 dev
+WAILS_EXP_USE_WAKE=1 wails3 dev
 ```
 
 Useful checks:

@@ -57,7 +57,7 @@ apps/web/
 
 App code talks to **agentcli** (not CLI paths). Resume = `adapter.Resume(id)` → open PTY → type command.
 
-Install with `pnpm install` at the repo root. Desktop: `pnpm dev` (runs `wails3 dev` in `apps/desktop`) or `cd apps/desktop && wails3 dev`. Marketing site: `pnpm dev:web` from the repo root.
+Install with `pnpm install` at the repo root. Desktop: `pnpm dev` (sets `WAILS_EXP_USE_WAKE=1` and runs `wails3 dev` in `apps/desktop`) or `cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev`. Marketing site: `pnpm dev:web` from the repo root.
 
 ## Releases
 
