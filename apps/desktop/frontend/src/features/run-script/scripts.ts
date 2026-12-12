@@ -1,10 +1,21 @@
 export type PackageManager = "pnpm" | "yarn" | "bun" | "npm";
 
 export type ProjectScripts = {
-  /** package.json script names in file order. */
+  /** Script names in file order. */
   scripts: string[];
   packageManager: PackageManager | null;
+  /** Explicit shell command per script when not backed by package.json. */
+  commands?: Record<string, string>;
+  /** Short badge shown beside the menu title (e.g. pnpm, go, make). */
+  badge?: string | null;
 };
+
+export const GO_STANDARD_SCRIPTS: [string, string][] = [
+  ["run", "go run ./..."],
+  ["build", "go build ./..."],
+  ["test", "go test ./..."],
+  ["vet", "go vet ./..."],
+];
 
 export type ScriptGroup = { id: "running" | "pinned" | "all"; label: string; names: string[] };
 
@@ -39,6 +50,21 @@ export function parsePackageJson(text: string): { scripts: string[]; declared: P
       : [];
   const field = typeof pkg.packageManager === "string" ? pkg.packageManager.split("@")[0] : "";
   return { scripts, declared: isManager(field) ? field : null };
+}
+
+/** Plain `target:` rules from a Makefile, skipping pattern and dot targets. */
+export function parseMakefileTargets(text: string): string[] {
+  const targets: string[] = [];
+  const seen = new Set<string>();
+  for (const line of text.split("\n")) {
+    const match = /^([a-zA-Z][a-zA-Z0-9_.-]*)\s*:(?!=)/.exec(line);
+    if (!match) continue;
+    const name = match[1];
+    if (name.includes("%") || seen.has(name)) continue;
+    seen.add(name);
+    targets.push(name);
+  }
+  return targets;
 }
 
 /** `packageManager` wins, then the first lock file present, else npm. */

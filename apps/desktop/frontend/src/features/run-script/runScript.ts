@@ -22,10 +22,13 @@ export async function runProjectScript(opts: {
   projectId: string;
   dir: string;
   name: string;
-  pm: PackageManager;
+  pm: PackageManager | null;
+  command?: string;
   running: boolean;
 }) {
-  const { projectId, dir, name, pm, running } = opts;
+  const { projectId, dir, name, pm, command, running } = opts;
+  const cmd = command || (pm ? scriptCommand(pm, name) : "");
+  if (!cmd) return;
   try {
     const prior = scriptTerminal(dir, name);
     let session: SessionInfo | undefined = prior
@@ -48,7 +51,7 @@ export async function runProjectScript(opts: {
       rememberScriptTerminal(dir, name, created.id);
     }
     await showSessionBelow(session);
-    await WriteSession(session.id, `${scriptCommand(pm, name)}\n`);
+    await WriteSession(session.id, `${cmd}\n`);
   } catch (e) {
     fail(e, `Could not run ${name}`);
   }

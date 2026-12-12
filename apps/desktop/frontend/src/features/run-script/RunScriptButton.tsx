@@ -53,12 +53,16 @@ export function RunScriptButton() {
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
   const { data, isLoading } = useProjectScripts(dir, open);
   const busy = useBusyTerminals(open).data ?? EMPTY_IDS;
-  const userScripts = useQuery(["user-scripts"], {
+  const userScriptsQuery = useQuery(["user-scripts"], {
     fetcher: listUserScripts,
-    enabled: open && userScriptsOn,
+    enabled: userScriptsOn,
     staleTime: 5_000,
     persist: false,
-  }).data;
+  });
+  useEffect(() => {
+    if (open && userScriptsOn) void userScriptsQuery.refetch();
+  }, [open, userScriptsOn]);
+  const userScripts = userScriptsQuery.data;
   const pinned = usePinnedScripts(dir);
   const terminals = useScriptTerminals(dir);
 
@@ -90,21 +94,29 @@ export function RunScriptButton() {
   const disabled = !projectId;
 
   const run = (name: string) => {
-    if (!projectId || !data?.packageManager) return;
+    if (!projectId) return;
+    const command = data?.commands?.[name];
+    if (!command && !data?.packageManager) return;
     void runProjectScript({
       projectId,
       dir,
       name,
-      pm: data.packageManager,
+      pm: data?.packageManager ?? null,
+      command,
       running: runningNames.has(name),
     });
   };
+
+  const badge = data?.badge ?? data?.packageManager ?? null;
 
   let body: React.ReactNode;
   if (isLoading && !data) {
     body = <div className="px-2 py-1.5 text-xs text-muted-foreground">Loading…</div>;
   } else if (scripts.length === 0) {
-    body = <div className="px-2 py-1.5 text-xs text-muted-foreground">No package.json scripts</div>;
+    body =
+      userScriptsOn && shownUserScripts.length > 0 ? null : (
+        <div className="px-2 py-1.5 text-xs text-muted-foreground">No project scripts</div>
+      );
   } else if (groups.length === 0) {
     body = <div className="px-2 py-1.5 text-xs text-muted-foreground">No scripts match</div>;
   } else {
@@ -169,9 +181,9 @@ export function RunScriptButton() {
       >
         <DropdownMenuLabel className="flex items-center justify-between text-[12px] font-medium text-foreground">
           <span>Run script</span>
-          {data?.packageManager ? (
+          {badge ? (
             <span className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {data.packageManager}
+              {badge}
             </span>
           ) : null}
         </DropdownMenuLabel>
@@ -191,8 +203,12 @@ export function RunScriptButton() {
             </div>
           </div>
         ) : null}
-        <DropdownMenuSeparator />
-        {body}
+        {body ? (
+          <>
+            <DropdownMenuSeparator />
+            {body}
+          </>
+        ) : null}
         {userScriptsOn && shownUserScripts.length > 0 ? (
           <>
             <DropdownMenuSeparator />

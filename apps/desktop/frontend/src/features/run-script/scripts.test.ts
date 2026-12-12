@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupScripts, matchesFilter, parsePackageJson, pickPackageManager, scriptCommand } from "./scripts.ts";
+import {
+  groupScripts,
+  matchesFilter,
+  parseMakefileTargets,
+  parsePackageJson,
+  pickPackageManager,
+  scriptCommand,
+} from "./scripts.ts";
 
 test("parsePackageJson reads scripts and the declared manager", () => {
   const parsed = parsePackageJson(
@@ -38,4 +45,11 @@ test("groupScripts puts running, then pinned, then the rest", () => {
       ["all", ["dev"]],
     ]
   );
+});
+
+test("parseMakefileTargets extracts plain targets and skips special/pattern rules", () => {
+  const targets = parseMakefileTargets(
+    ".PHONY: dev build\nVAR := 1\ndev: ## start\n\techo dev\nbuild:\n\techo build\n%.o: %.c\ndev:\n"
+  );
+  assert.deepEqual(targets, ["dev", "build"]);
 });
