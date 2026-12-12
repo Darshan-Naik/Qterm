@@ -102,14 +102,12 @@ export function BranchBadge({
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="flex max-h-96 w-72 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <BranchPickerMenu
-            path={path}
-            open={open}
-            onClose={() => setOpen(false)}
-            onAfterCheckout={() => void refetch()}
-          />
-        </div>
+        <BranchPickerMenu
+          path={path}
+          open={open}
+          onClose={() => setOpen(false)}
+          onAfterCheckout={() => void refetch()}
+        />
         <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
           onClick={() => void runRemoteOp("fetch")}

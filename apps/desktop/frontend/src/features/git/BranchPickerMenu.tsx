@@ -26,8 +26,9 @@ function stripRemotePrefix(full: string) {
 
 /**
  * Search / create / checkout branch list shared by the title-bar BranchBadge
- * and the Git panel header dropdown. Renders only the menu items inside the
- * caller's scrollable DropdownMenuContent container.
+ * and the Git panel header dropdown. Expects to be rendered inside a
+ * flex-col DropdownMenuContent so the search input stays pinned at the top
+ * while only the branch list scrolls.
  */
 export function BranchPickerMenu({
   path,
@@ -162,7 +163,7 @@ export function BranchPickerMenu({
   return (
     <>
       <div
-        className="flex items-center gap-1.5 rounded-sm px-2 py-1.5"
+        className="flex shrink-0 items-center gap-1.5 rounded-sm px-2 py-1.5"
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
@@ -183,90 +184,92 @@ export function BranchPickerMenu({
           className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground/70"
         />
       </div>
-      <DropdownMenuSeparator />
+      <DropdownMenuSeparator className="shrink-0" />
 
-      {loading ? (
-        <div className="flex items-center gap-1.5 px-2 py-2 text-[11px] text-muted-foreground">
-          <Loader2 className="size-3 animate-spin" />
-          Loading branches…
-        </div>
-      ) : null}
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        {loading ? (
+          <div className="flex items-center gap-1.5 px-2 py-2 text-[11px] text-muted-foreground">
+            <Loader2 className="size-3 animate-spin" />
+            Loading branches…
+          </div>
+        ) : null}
 
-      {localHits.length > 0 ? (
-        <>
-          <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
-            Local
-          </DropdownMenuLabel>
-          {localHits.map(({ item: name, indexes }) => {
-            const isCurrent = name === current;
-            return (
+        {localHits.length > 0 ? (
+          <>
+            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+              Local
+            </DropdownMenuLabel>
+            {localHits.map(({ item: name, indexes }) => {
+              const isCurrent = name === current;
+              return (
+                <DropdownMenuItem
+                  key={`l-${name}`}
+                  disabled={busy || isCurrent}
+                  onSelect={() => void checkoutLocal(name)}
+                  className="text-xs"
+                >
+                  {isCurrent ? (
+                    <Check className="size-3.5 shrink-0 opacity-80" />
+                  ) : (
+                    <GitBranch className="size-3.5 shrink-0 opacity-60" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">
+                    <MatchText text={name} indexes={indexes[0]} />
+                  </span>
+                  {isCurrent ? (
+                    <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">current</span>
+                  ) : null}
+                </DropdownMenuItem>
+              );
+            })}
+          </>
+        ) : null}
+
+        {remoteHits.length > 0 ? (
+          <>
+            {localHits.length > 0 ? <DropdownMenuSeparator className="mx-0" /> : null}
+            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
+              Remote
+            </DropdownMenuLabel>
+            {remoteHits.map(({ item: name, indexes }) => (
               <DropdownMenuItem
-                key={`l-${name}`}
-                disabled={busy || isCurrent}
-                onSelect={() => void checkoutLocal(name)}
+                key={`r-${name}`}
+                disabled={busy}
+                onSelect={() => void checkoutRemote(name)}
                 className="text-xs"
               >
-                {isCurrent ? (
-                  <Check className="size-3.5 shrink-0 opacity-80" />
-                ) : (
-                  <GitBranch className="size-3.5 shrink-0 opacity-60" />
-                )}
-                <span className="min-w-0 flex-1 truncate">
+                <Cloud className="size-3.5 shrink-0 opacity-50" />
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   <MatchText text={name} indexes={indexes[0]} />
                 </span>
-                {isCurrent ? (
-                  <span className="ml-auto shrink-0 text-[10px] text-muted-foreground">current</span>
-                ) : null}
               </DropdownMenuItem>
-            );
-          })}
-        </>
-      ) : null}
+            ))}
+          </>
+        ) : null}
 
-      {remoteHits.length > 0 ? (
-        <>
-          {localHits.length > 0 ? <DropdownMenuSeparator /> : null}
-          <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground/70">
-            Remote
-          </DropdownMenuLabel>
-          {remoteHits.map(({ item: name, indexes }) => (
+        {branches && trimmed && localHits.length === 0 && remoteHits.length === 0 ? (
+          validCandidate ? (
             <DropdownMenuItem
-              key={`r-${name}`}
               disabled={busy}
-              onSelect={() => void checkoutRemote(name)}
+              onSelect={() => void createBranch(candidate)}
               className="text-xs"
             >
-              <Cloud className="size-3.5 shrink-0 opacity-50" />
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                <MatchText text={name} indexes={indexes[0]} />
+              <Plus className="size-3.5 shrink-0 opacity-70" />
+              <span className="min-w-0 flex-1 truncate">
+                Create <span className="font-medium text-foreground">{candidate}</span>
               </span>
             </DropdownMenuItem>
-          ))}
-        </>
-      ) : null}
+          ) : (
+            <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+              Invalid branch name
+            </div>
+          )
+        ) : null}
 
-      {branches && trimmed && localHits.length === 0 && remoteHits.length === 0 ? (
-        validCandidate ? (
-          <DropdownMenuItem
-            disabled={busy}
-            onSelect={() => void createBranch(candidate)}
-            className="text-xs"
-          >
-            <Plus className="size-3.5 shrink-0 opacity-70" />
-            <span className="min-w-0 flex-1 truncate">
-              Create <span className="font-medium text-foreground">{candidate}</span>
-            </span>
-          </DropdownMenuItem>
-        ) : (
-          <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
-            Invalid branch name
-          </div>
-        )
-      ) : null}
-
-      {branches && !trimmed && local.length === 0 && remote.length === 0 ? (
-        <div className="px-2 py-1.5 text-[11px] text-muted-foreground">No branches yet</div>
-      ) : null}
+        {branches && !trimmed && local.length === 0 && remote.length === 0 ? (
+          <div className="px-2 py-1.5 text-[11px] text-muted-foreground">No branches yet</div>
+        ) : null}
+      </div>
     </>
   );
 }

@@ -379,7 +379,7 @@ export function GitPanel({
                   <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
                   <ChevronDown className="size-3 shrink-0 opacity-60" />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-80 w-72 overflow-y-auto overflow-x-hidden">
+                <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col">
                   <BranchPickerMenu
                     path={path}
                     open={branchMenuOpen}
