@@ -19,6 +19,7 @@ import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { ContextBreadcrumb } from "./ContextBreadcrumb";
 import { contextBreadcrumb } from "./breadcrumb";
 import { NavHistoryButtons } from "./NavHistoryButtons";
+import { TerminalToggleButton } from "./TerminalToggleButton";
 
 /** Window top bar: back/forward on the left, clickable context in the center, git/browser/tools on the right. */
 export function WorkspaceTopBar() {
@@ -136,6 +137,8 @@ export function WorkspaceTopBar() {
         ) : null}
 
         <KeepAwakeButton />
+
+        <TerminalToggleButton />
 
         <BrowserTopChrome />
 
