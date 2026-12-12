@@ -7,6 +7,22 @@ import (
 
 type stubHost struct{}
 
+// Caller treats every non-empty id as an ordinary session.
+func (stubHost) Caller(id string) (Caller, bool) {
+	if id == "" {
+		return Caller{}, false
+	}
+	return Caller{SessionID: id, Role: RoleSession}, true
+}
+func (stubHost) MoveSession(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+func (stubHost) ReadTerminalOutput(string, map[string]any) (any, error) {
+	return map[string]any{"output": ""}, nil
+}
+func (stubHost) InterruptTerminal(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) CloseTerminal(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+
 func (stubHost) ListProjects() []map[string]any                           { return nil }
 func (stubHost) ListSessions(string) []SessionView                        { return nil }
 func (stubHost) SpawnSession(string, map[string]any) (SessionView, error) { return SessionView{}, nil }
@@ -162,7 +178,10 @@ func TestRunTool_ListAndReadHandoff(t *testing.T) {
 }
 
 func TestToolsForCaller_IncludesExpand(t *testing.T) {
-	tools := ToolsForCaller("x")
+	// Every tool exists for some role; check the union.
+	tools := ToolsForCaller(Caller{SessionID: "x", Role: RoleSession}, ToolOpts{})
+	tools = append(tools, ToolsForCaller(Caller{SessionID: "b", Role: RoleBot}, ToolOpts{})...)
+	tools = append(tools, ToolsForCaller(Caller{SessionID: "l", Role: RoleLead, TeamID: "t"}, ToolOpts{})...)
 	need := []string{
 		"spawn_session",
 		"follow_session",
@@ -195,6 +214,10 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"list_mcp_status",
 		"chat_mcp_servers",
 		"reconnect_mcp",
+		"read_terminal_output",
+		"interrupt_terminal",
+		"close_terminal",
+		"move_session",
 	}
 	have := map[string]bool{}
 	for _, tool := range tools {
@@ -223,13 +246,13 @@ func TestRunTool_FollowDispatch(t *testing.T) {
 }
 
 func TestToolsForCaller_ComputerUseGated(t *testing.T) {
-	off := ToolsForCaller("x")
+	off := ToolsForCaller(Caller{SessionID: "x", Role: RoleSession}, ToolOpts{})
 	for _, tool := range off {
 		if strings.HasPrefix(tool.Name, "computer_") {
 			t.Fatalf("computer tools should be hidden when off: %s", tool.Name)
 		}
 	}
-	on := ToolsForCaller("x", ToolOpts{ComputerUse: true})
+	on := ToolsForCaller(Caller{SessionID: "x", Role: RoleSession}, ToolOpts{ComputerUse: true})
 	need := []string{
 		"computer_list_apps", "computer_get_state", "computer_click",
 		"computer_type", "computer_key", "computer_wait",

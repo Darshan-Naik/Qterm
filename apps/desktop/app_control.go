@@ -4,6 +4,9 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"qterm/internal/agentcli"
+	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/managed"
 	"qterm/internal/notify"
@@ -63,22 +66,20 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 	prompt, _ := args["prompt"].(string)
 	cwd, _ := args["cwd"].(string)
 
+	callerMeta, _ := h.app.sessionMeta(callerSessionID)
 	if projectID == "" {
-		if meta, ok := h.app.sessionMeta(callerSessionID); ok {
-			projectID = meta.ProjectID
-			if cwd == "" {
-				cwd = meta.Cwd
-			}
-			if adapterID == "" {
-				adapterID = meta.AdapterID
-				if adapterID == "" {
-					adapterID = meta.AgentCLI
-				}
-			}
+		projectID = callerMeta.ProjectID
+		if cwd == "" {
+			cwd = callerMeta.Cwd
+		}
+	} else if projectID != project.HomeID {
+		if _, ok := h.app.projects.Get(projectID); !ok {
+			return control.SessionView{}, control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", projectID))
 		}
 	}
-	if adapterID == "" {
-		adapterID = "claude"
+	adapterID, err := h.spawnAdapterID(adapterID, callerMeta)
+	if err != nil {
+		return control.SessionView{}, err
 	}
 	view = sessionlaunch.NormalizeView(view)
 
@@ -105,6 +106,10 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 	if err != nil {
 		return control.SessionView{}, err
 	}
+	// A bot follows what it starts, so it hears when the session finishes a turn.
+	if c := h.caller(callerSessionID); c.Role == control.RoleBot {
+		_ = h.app.AddBotFollowedSession(c.BotID, dto.ID)
+	}
 
 	if strings.TrimSpace(prompt) != "" {
 		go func(sid, p string) {
@@ -115,6 +120,28 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 		}(dto.ID, prompt)
 	}
 	return h.viewOf(dto), nil
+}
+
+// spawnAdapterID picks the agent for spawn_session: the one asked for, else
+// the caller's own, else the app's default agent.
+func (h *controlHost) spawnAdapterID(requested string, caller config.SessionMeta) (string, error) {
+	requested = strings.TrimSpace(requested)
+	if requested != "" {
+		if _, ok := agentcli.Find(requested); !ok {
+			return "", control.Fail(fmt.Sprintf("No agent %q.", requested))
+		}
+		return requested, nil
+	}
+	for _, id := range []string{caller.AdapterID, caller.AgentCLI, h.app.defaultAdapterID()} {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := agentcli.Find(id); ok {
+			return id, nil
+		}
+	}
+	return "", control.Fail("No default agent is set. Pass adapterId.")
 }
 
 func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) error {
@@ -140,6 +167,11 @@ func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 	sessionID = strings.TrimSpace(sessionID)
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
+	}
+	// Following a session lets a bot steer it, not end it: only a session the
+	// caller started (or manages) may be closed.
+	if sessionID == callerSessionID {
+		return control.Fail("You cannot close yourself. Just finish your turn.")
 	}
 	meta, ok := h.app.sessionMeta(sessionID)
 	if ok && meta.ParentSessionID != callerSessionID {
@@ -207,28 +239,8 @@ func (h *controlHost) ensureCallerMayDrive(caller, target string) error {
 	if target == "" {
 		return control.Fail("Need a session id.")
 	}
-	if caller == target {
-		return nil
+	if h.app.store == nil {
+		return control.Fail("Control plane is not ready.")
 	}
-	meta, ok := h.app.sessionMeta(target)
-	if ok && (meta.ParentSessionID == caller || meta.CreatedBy == "agent" && meta.ParentSessionID == caller) {
-		return nil
-	}
-	mgr := managed.Of(h.app.harnessState(), target)
-	if mgr != nil && mgr.OwnerSessionID == caller {
-		return nil
-	}
-	// Bot own session may drive its workers via AttachBotJob linkage.
-	st := h.app.harnessState()
-	for _, bot := range st.Bots {
-		if bot.SessionID != caller {
-			continue
-		}
-		for _, job := range st.BotJobs {
-			if job.BotID == bot.ID && job.SessionID == target {
-				return nil
-			}
-		}
-	}
-	return control.Fail(fmt.Sprintf("Session %s is not yours to drive.", target))
+	return mayDrive(h.app.store.Get(), h.caller(caller), target)
 }

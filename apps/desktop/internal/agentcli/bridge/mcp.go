@@ -8,116 +8,265 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/appmode"
+	"qterm/internal/control"
 )
 
-// RunMCP serves a minimal stdio MCP server that proxies tools to the Qterm bridge HTTP API.
-// Invoke the Qterm binary with: qterm mcp
+// MCPConfig is what the stdio MCP server needs to reach the app.
+type MCPConfig struct {
+	// BridgeURL and Token reach the HTTP bridge that serves the terminal tools.
+	BridgeURL string
+	Token     string
+	// SessionID is the Qterm session the agent runs in (QTERM_SESSION_ID).
+	SessionID string
+	// ControlSocket is the app's control socket, which serves every other tool.
+	ControlSocket string
+}
+
+// RunMCP serves the stdio MCP server agents are given: qterm mcp.
 //
-// When the MCP process inherits QTERM_SESSION_ID from the PTY (agent launched in that pane),
-// every tool call forwards it as X-Qterm-Terminal-Id so the bridge can bind authoritatively.
-// Outside Qterm (no QTERM_SESSION_ID), tools are hidden and calls refuse — cmux pattern.
+// The terminal tools are answered over the Qterm bridge HTTP API; every other
+// tool (sessions, browser, computer use, extensions, bots, teams, …) is
+// forwarded to the app's control socket, which owns their names, schemas and
+// rules. Both are offered as one tool list, filtered by what the calling
+// session may use.
+//
+// The caller is the QTERM_SESSION_ID the app stamped into the agent's
+// environment. Outside Qterm (no QTERM_SESSION_ID) there are no tools.
 func RunMCP() {
-	url := os.Getenv("QTERM_BRIDGE_URL")
-	token := os.Getenv("QTERM_BRIDGE_TOKEN")
-	if dataDir := os.Getenv("QTERM_DATA_DIR"); dataDir != "" {
-		if ep, err := core.ReadEndpoint(dataDir); err == nil {
-			if url == "" {
-				url = ep.URL
-			}
-			if token == "" {
-				token = ep.Token
-			}
+	ServeMCP(os.Stdin, os.Stdout, MCPConfigFromEnv())
+}
+
+// MCPConfigFromEnv reads the MCP server's settings from its environment.
+func MCPConfigFromEnv() MCPConfig {
+	cfg := MCPConfig{
+		BridgeURL:     envValue("QTERM_BRIDGE_URL"),
+		Token:         envValue("QTERM_BRIDGE_TOKEN"),
+		SessionID:     envValue("QTERM_SESSION_ID"),
+		ControlSocket: envValue(control.EnvSocket),
+	}
+	dataDir := envValue("QTERM_DATA_DIR")
+	if dataDir == "" {
+		if dir, err := os.UserConfigDir(); err == nil {
+			dataDir = filepath.Join(dir, appmode.DataDir)
 		}
 	}
-	if url == "" {
-		url = fmt.Sprintf("http://127.0.0.1:%d", core.DefaultPort)
+	if dataDir != "" {
+		if ep, err := core.ReadEndpoint(dataDir); err == nil {
+			if cfg.BridgeURL == "" {
+				cfg.BridgeURL = ep.URL
+			}
+			if cfg.Token == "" {
+				cfg.Token = ep.Token
+			}
+		}
+		if cfg.ControlSocket == "" {
+			cfg.ControlSocket = filepath.Join(dataDir, control.SocketName)
+		}
 	}
-	terminalHint := strings.TrimSpace(os.Getenv("QTERM_SESSION_ID"))
-	inQterm := terminalHint != ""
+	if cfg.BridgeURL == "" {
+		cfg.BridgeURL = fmt.Sprintf("http://127.0.0.1:%d", core.DefaultPort)
+	}
+	return cfg
+}
 
-	br := bufio.NewReader(os.Stdin)
+// envValue reads an env var, treating a placeholder an agent CLI passed
+// through unexpanded ("${QTERM_SESSION_ID}") as unset.
+func envValue(key string) string {
+	v := strings.TrimSpace(os.Getenv(key))
+	if strings.HasPrefix(v, "${") || v == "$"+key {
+		return ""
+	}
+	return v
+}
+
+// mcpServer is one stdio MCP session.
+type mcpServer struct {
+	cfg     MCPConfig
+	ctl     *controlClient
+	local   []map[string]any
+	isLocal map[string]bool
+	names   []string
+
+	outMu sync.Mutex
+	out   io.Writer
+	wg    sync.WaitGroup
+}
+
+// ServeMCP runs the MCP loop over in/out until in closes.
+func ServeMCP(in io.Reader, out io.Writer, cfg MCPConfig) {
+	srv := &mcpServer{cfg: cfg, out: out, local: mcpTools(), isLocal: map[string]bool{}}
+	for _, t := range srv.local {
+		name, _ := t["name"].(string)
+		srv.isLocal[name] = true
+		srv.names = append(srv.names, name)
+	}
+	if cfg.SessionID != "" {
+		srv.ctl = newControlClient(cfg.ControlSocket, cfg.SessionID)
+		defer srv.ctl.close()
+	}
+	br := bufio.NewReaderSize(in, 64*1024)
 	for {
 		line, err := br.ReadBytes('\n')
+		if trimmed := bytes.TrimSpace(line); len(trimmed) > 0 {
+			srv.handle(trimmed)
+		}
 		if err != nil {
+			break
+		}
+	}
+	srv.wg.Wait()
+}
+
+func (s *mcpServer) handle(line []byte) {
+	var req map[string]any
+	if err := json.Unmarshal(line, &req); err != nil {
+		return
+	}
+	id := req["id"]
+	method, _ := req["method"].(string)
+	params, _ := req["params"].(map[string]any)
+	switch method {
+	case "initialize":
+		version := "2024-11-05"
+		if v, ok := params["protocolVersion"].(string); ok && v != "" {
+			version = v
+		}
+		s.result(id, map[string]any{
+			"protocolVersion": version,
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": "qterm", "version": core.PluginVersion()},
+		})
+	case "notifications/initialized", "initialized":
+		// no-op
+	case "tools/list", "tools/call":
+		if id == nil {
 			return
 		}
-		line = bytes.TrimSpace(line)
-		if len(line) == 0 {
-			continue
-		}
-		var req map[string]any
-		if err := json.Unmarshal(line, &req); err != nil {
-			continue
-		}
-		id := req["id"]
-		method, _ := req["method"].(string)
-		switch method {
-		case "initialize":
-			writeMCPResult(id, map[string]any{
-				"protocolVersion": "2024-11-05",
-				"capabilities":    map[string]any{"tools": map[string]any{}},
-				"serverInfo":      map[string]any{"name": "qterm", "version": core.PluginVersion()},
-			})
-		case "notifications/initialized", "initialized":
-			// no-op
-		case "tools/list":
-			tools := []map[string]any{}
-			if inQterm {
-				tools = mcpTools()
+		// Off the read loop: a forwarded call (wait_session) can take a while,
+		// and calls may arrive in parallel.
+		s.wg.Add(1)
+		go func() {
+			defer s.wg.Done()
+			if method == "tools/list" {
+				s.result(id, map[string]any{"tools": s.listTools()})
+				return
 			}
-			writeMCPResult(id, map[string]any{"tools": tools})
-		case "tools/call":
-			if !inQterm {
-				writeMCPResult(id, map[string]any{
-					"content": []any{map[string]any{
-						"type": "text",
-						"text": "Qterm MCP only works inside a Qterm terminal pane (QTERM_SESSION_ID missing).",
-					}},
-					"isError": true,
-				})
-				break
-			}
-			params, _ := req["params"].(map[string]any)
 			name, _ := params["name"].(string)
 			args, _ := params["arguments"].(map[string]any)
-			text, callErr := callTool(url, token, terminalHint, name, args)
-			if callErr != nil {
-				writeMCPResult(id, map[string]any{
-					"content": []any{map[string]any{"type": "text", "text": callErr.Error()}},
-					"isError": true,
-				})
-			} else {
-				writeMCPResult(id, map[string]any{
-					"content": []any{map[string]any{"type": "text", "text": text}},
-				})
+			text, isErr := s.callTool(name, args)
+			res := map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
+			if isErr {
+				res["isError"] = true
 			}
-		case "ping":
-			writeMCPResult(id, map[string]any{})
-		default:
-			if id != nil {
-				writeMCPErr(id, -32601, "method not found: "+method)
-			}
+			s.result(id, res)
+		}()
+	case "ping":
+		if id != nil {
+			s.result(id, map[string]any{})
+		}
+	default:
+		if id != nil {
+			s.error(id, -32601, "method not found: "+method)
 		}
 	}
 }
 
-func writeMCPResult(id any, result any) {
-	msg := map[string]any{"jsonrpc": "2.0", "id": id, "result": result}
-	b, _ := json.Marshal(msg)
-	fmt.Printf("%s\n", b)
+// listTools merges the bridge's own tools with the app's, without duplicate
+// names, keeping only what the caller may use.
+func (s *mcpServer) listTools() []map[string]any {
+	if s.ctl == nil {
+		return []map[string]any{}
+	}
+	out := make([]map[string]any, 0, len(s.local)+64)
+	allowed, ok := s.ctl.allowed(s.names)
+	for _, t := range s.local {
+		name, _ := t["name"].(string)
+		// The app can't be asked: offer the bridge tools as before.
+		if !ok || allowed[name] {
+			out = append(out, t)
+		}
+	}
+	for _, t := range s.ctl.listTools() {
+		name, _ := t["name"].(string)
+		if name == "" || s.isLocal[name] {
+			continue
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
-func writeMCPErr(id any, code int, message string) {
-	msg := map[string]any{
+// callTool runs one tool: the bridge's own over HTTP, anything else on the
+// control socket. Returns the text for the agent and whether it is an error.
+func (s *mcpServer) callTool(name string, args map[string]any) (string, bool) {
+	if s.ctl == nil {
+		return "Qterm MCP only works inside a Qterm terminal pane (QTERM_SESSION_ID missing).", true
+	}
+	if strings.TrimSpace(name) == "" {
+		return "No tool name given.", true
+	}
+	if s.isLocal[name] {
+		if allowed, ok := s.ctl.allowed([]string{name}); ok && !allowed[name] {
+			return fmt.Sprintf("%q is not available to this session.", name), true
+		}
+		text, err := callTool(s.cfg.BridgeURL, s.cfg.Token, s.cfg.SessionID, name, args)
+		if err != nil {
+			return err.Error(), true
+		}
+		return text, false
+	}
+	reply := s.ctl.call(name, args)
+	if !reply.OK {
+		return reply.Error, true
+	}
+	return resultText(reply.Result), false
+}
+
+// resultText renders a tool result for the agent: strings as they are,
+// anything else as indented JSON.
+func resultText(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "null"
+	}
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		return str
+	}
+	var v any
+	if json.Unmarshal(raw, &v) != nil {
+		return string(raw)
+	}
+	pretty, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return string(raw)
+	}
+	return string(pretty)
+}
+
+func (s *mcpServer) write(msg map[string]any) {
+	b, _ := json.Marshal(msg)
+	b = append(b, '\n')
+	s.outMu.Lock()
+	defer s.outMu.Unlock()
+	_, _ = s.out.Write(b)
+}
+
+func (s *mcpServer) result(id any, result any) {
+	s.write(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+func (s *mcpServer) error(id any, code int, message string) {
+	s.write(map[string]any{
 		"jsonrpc": "2.0",
 		"id":      id,
 		"error":   map[string]any{"code": code, "message": message},
-	}
-	b, _ := json.Marshal(msg)
-	fmt.Printf("%s\n", b)
+	})
 }
 
 func mcpTools() []map[string]any {
