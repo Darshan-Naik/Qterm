@@ -9,7 +9,7 @@ import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
-import { shortcutLabelFor } from "@/lib/shortcuts";
+import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { cn } from "@/lib/utils";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
@@ -22,7 +22,6 @@ export function WorkspaceTopBar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const sidebarView = useUI((s) => s.sidebarView);
-  const keybindings = useUI((s) => s.keybindings);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -44,12 +43,12 @@ export function WorkspaceTopBar() {
   const gitPath = session?.cwd || crumbProject?.path || "";
   const accentColor = crumbProject?.color ? projectAccent(crumbProject.color) : null;
   const toolsOpen = isToolsSidebarOpen(sidebarView);
-  const sidebarLabel = `${sidebarOpen ? "Hide sidebar" : "Show sidebar"} (${shortcutLabelFor("toggleSidebar", keybindings)})`;
-  const toolsLabel = `${toolsOpen ? "Hide tools" : "Show tools"} (${shortcutLabelFor("toggleToolsSidebar", keybindings)})`;
-  const quickOpenLabel = `Quick open (${shortcutLabelFor("quickOpen", keybindings)})`;
+  const sidebarShortcut = useShortcutLabel("toggleSidebar");
+  const toolsShortcut = useShortcutLabel("toggleToolsSidebar");
+  const quickOpenShortcut = useShortcutLabel("quickOpen");
 
   const breadcrumbButton = (
-    <WithTooltip label={quickOpenLabel} disabled={menuOpen}>
+    <WithTooltip label="Quick open" shortcut={quickOpenShortcut} disabled={menuOpen}>
       <button
         type="button"
         className={cn(
@@ -80,7 +79,7 @@ export function WorkspaceTopBar() {
       ) : null}
 
       <div className="flex min-w-0 items-center gap-1">
-        <WithTooltip label={sidebarLabel}>
+        <WithTooltip label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut={sidebarShortcut}>
           <Button
             size="icon"
             variant="ghost"
@@ -130,7 +129,7 @@ export function WorkspaceTopBar() {
 
         <BrowserTopChrome />
 
-        <WithTooltip label={toolsLabel}>
+        <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"} shortcut={toolsShortcut}>
           <Button
             size="icon"
             variant="ghost"

@@ -2,6 +2,7 @@ import * as React from "react"
 import * as TooltipPrimitive from "@radix-ui/react-tooltip"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { Kbd } from "./kbd"
 
 export const TooltipProvider = TooltipPrimitive.Provider
 export const Tooltip = TooltipPrimitive.Root
@@ -36,12 +37,15 @@ export function TooltipContent({
 /** Wrap an interactive control with a Radix tooltip (replaces native `title`). */
 export function WithTooltip({
   label,
+  shortcut,
   side = "bottom",
   children,
   disabled,
   sideOffset,
 }: {
   label: React.ReactNode
+  /** Formatted shortcut ("⌘⇧K"), drawn as a keycap after the label. */
+  shortcut?: string
   side?: React.ComponentProps<typeof TooltipPrimitive.Content>["side"]
   children: React.ReactElement
   /** Force closed without unmounting (keeps DropdownMenuTrigger anchor stable). */
@@ -53,7 +57,14 @@ export function WithTooltip({
     <Tooltip open={disabled ? false : undefined}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
       <TooltipContent side={side} sideOffset={sideOffset}>
-        {label}
+        {shortcut ? (
+          <span className="flex items-center gap-2">
+            {label}
+            <Kbd>{shortcut}</Kbd>
+          </span>
+        ) : (
+          label
+        )}
       </TooltipContent>
     </Tooltip>
   )

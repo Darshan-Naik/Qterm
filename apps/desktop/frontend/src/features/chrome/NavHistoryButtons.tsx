@@ -9,8 +9,7 @@ import {
   navigateForward,
   subscribeNavHistory,
 } from "@/lib/navHistory";
-import { shortcutLabelFor } from "@/lib/shortcuts";
-import { useUI } from "@/store/ui";
+import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 
 let cachedFlags = { back: false, forward: false };
 
@@ -24,14 +23,13 @@ function navFlags() {
 
 /** Top-bar back / forward for in-app session, view, and panel history. */
 export function NavHistoryButtons() {
-  const keybindings = useUI((s) => s.keybindings);
   const flags = useSyncExternalStore(subscribeNavHistory, navFlags, navFlags);
-  const backLabel = `Back (${shortcutLabelFor("navigateBack", keybindings)})`;
-  const forwardLabel = `Forward (${shortcutLabelFor("navigateForward", keybindings)})`;
+  const backShortcut = useShortcutLabel("navigateBack");
+  const forwardShortcut = useShortcutLabel("navigateForward");
 
   return (
     <div className="flex shrink-0 items-center gap-0.5 titlebar-no-drag">
-      <WithTooltip label={backLabel}>
+      <WithTooltip label="Back" shortcut={backShortcut}>
         <Button
           size="icon"
           variant="ghost"
@@ -43,7 +41,7 @@ export function NavHistoryButtons() {
           <ChevronLeft className="size-3.5" />
         </Button>
       </WithTooltip>
-      <WithTooltip label={forwardLabel}>
+      <WithTooltip label="Forward" shortcut={forwardShortcut}>
         <Button
           size="icon"
           variant="ghost"
