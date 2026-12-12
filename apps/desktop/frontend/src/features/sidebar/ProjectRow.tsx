@@ -39,7 +39,7 @@ import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGi
 import { openFilesPanel } from "@/features/files";
 import { openBrowserPanel } from "@/features/browser";
 import { openAutomationsManager, openNewAutomation } from "@/features/automations";
-import { createTerminal, setActiveScope } from "@/lib/sessions";
+import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
 import { removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
@@ -212,7 +212,7 @@ export function ProjectRow({
                 rowActive && "bg-sidebar-accent/50 opacity-100"
               )}
             >
-              <WithTooltip label={`New terminal (${ProjectShortcuts.newTerminal.label})`}>
+              <WithTooltip label={`New session (${ProjectShortcuts.newTerminal.label})`}>
                 <Button
                   type="button"
                   size="icon"
@@ -220,7 +220,7 @@ export function ProjectRow({
                   className="size-7 shrink-0"
                   onClick={(e) => {
                     e.stopPropagation();
-                    void createTerminal(id);
+                    void createAgentChat(id);
                   }}
                 >
                   <Plus className="size-4" />
@@ -250,8 +250,11 @@ export function ProjectRow({
                 >
                   <DropdownMenuItem
                     shortcut={ProjectShortcuts.newTerminal.label}
-                    onClick={() => void createTerminal(id)}
+                    onClick={() => void createAgentChat(id)}
                   >
+                    New session
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void createTerminal(id)}>
                     New terminal
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => openFilesPanel(id)}>
@@ -384,8 +387,11 @@ export function ProjectRow({
           <ContextMenuContent className="min-w-[18rem]">
             <ContextMenuItem
               shortcut={ProjectShortcuts.newTerminal.label}
-              onClick={() => void createTerminal(id)}
+              onClick={() => void createAgentChat(id)}
             >
+              New session
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => void createTerminal(id)}>
               New terminal
             </ContextMenuItem>
             <ContextMenuItem onClick={() => openFilesPanel(id)}>
@@ -466,10 +472,10 @@ export function ProjectRow({
         <button
           type="button"
           className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void createTerminal(id)}
+          onClick={() => void createAgentChat(id)}
         >
           <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New terminal</span>
+          <span>New session</span>
         </button>
       ) : null}
       {(expanded ? shownSessions.length > 0 : extraSessions.length > 0) && (

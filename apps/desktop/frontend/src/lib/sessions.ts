@@ -1,4 +1,12 @@
-import { CreateSession, GetLayout, SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import {
+  CreateAgentSession,
+  CreateSession,
+  DefaultAdapterID,
+  GetLayout,
+  SaveActiveScope,
+  SaveLayout,
+  SetFocusedSession,
+} from "../../wailsjs/go/main/App";
 import {
   DEFAULT_SCOPE,
   findFirstLeaf,
@@ -70,25 +78,8 @@ export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
-/**
- * Create a terminal in a project (or home). Replaces the focused pane’s
- * session (sidebar “New” / project +). Use split actions or drag to split.
- */
-export async function createTerminal(projectId: string, name?: string, cwd?: string) {
-  const unbound = isUnbound(projectId);
-  const project = uiStore.get().projects.find((p) => p.id === projectId);
-  const dir = unbound ? "" : (cwd?.trim() || project?.path || "");
-  const pid = unbound ? "" : projectId;
-  const label = name || randomTerminalName(uiStore.get().sessions.map((s) => s.name));
-  const sess = await CreateSession(pid, label, dir);
-  const info: SessionInfo = {
-    id: sess.id,
-    name: sess.name,
-    projectId: sess.projectId || "",
-    cwd: sess.cwd,
-    pinned: sess.pinned,
-    createdAt: sess.createdAt,
-  };
+/** Show a just-created session in the focused pane (or a new leaf). */
+async function showCreatedSession(info: SessionInfo) {
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
   const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
@@ -114,9 +105,64 @@ export async function createTerminal(projectId: string, name?: string, cwd?: str
   return info;
 }
 
-/** New terminal on the default (user home) path. */
+/**
+ * Plain terminal in a project (or home). Explicit secondary choice.
+ * Replaces the focused pane’s session. Use split actions or drag to split.
+ */
+export async function createTerminal(projectId: string, name?: string, cwd?: string) {
+  const unbound = isUnbound(projectId);
+  const project = uiStore.get().projects.find((p) => p.id === projectId);
+  const dir = unbound ? "" : (cwd?.trim() || project?.path || "");
+  const pid = unbound ? "" : projectId;
+  const label = name || randomTerminalName(uiStore.get().sessions.map((s) => s.name));
+  const sess = await CreateSession(pid, label, dir);
+  return showCreatedSession({
+    id: sess.id,
+    name: sess.name,
+    projectId: sess.projectId || "",
+    cwd: sess.cwd,
+    pinned: sess.pinned,
+    createdAt: sess.createdAt,
+    kind: sess.kind || "terminal",
+    view: "cli",
+  });
+}
+
+/** Plain terminal on the default (user home) path. */
 export async function createDefaultTerminal() {
   return createTerminal("");
+}
+
+/**
+ * Agent chat in a project (or home). Default for primary New actions.
+ * Replaces the focused pane’s session.
+ */
+export async function createAgentChat(projectId: string) {
+  const pid = isUnbound(projectId) ? "" : projectId;
+  let adapterID = "";
+  try {
+    adapterID = (await DefaultAdapterID()) || "";
+  } catch {
+    adapterID = "";
+  }
+  const sess = await CreateAgentSession(pid, "", adapterID, "chat");
+  return showCreatedSession({
+    id: sess.id,
+    name: sess.name,
+    projectId: sess.projectId || "",
+    cwd: sess.cwd,
+    pinned: sess.pinned,
+    createdAt: sess.createdAt,
+    kind: "agent",
+    view: "chat",
+    adapterId: sess.adapterId || adapterID || undefined,
+    agentCli: sess.agentCli,
+  });
+}
+
+/** Agent chat on the default (user home) path. */
+export async function createDefaultAgentChat() {
+  return createAgentChat("");
 }
 
 /**
