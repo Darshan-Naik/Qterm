@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from "react";
-import { CaseSensitive, WholeWord } from "lucide-react";
+import { CaseSensitive, FolderTree, LayoutList, WholeWord } from "lucide-react";
+import type { SearchViewMode } from "@/lib/textSearchTree";
 import { ToolbarToggle } from "./ToolbarToggle";
 
 const globInput =
@@ -8,19 +9,23 @@ const globInput =
 export function TextSearchToolbar({
   caseSensitive,
   wholeWord,
+  viewMode,
   include,
   exclude,
   onToggleCase,
   onToggleWord,
+  onToggleViewMode,
   onInclude,
   onExclude,
 }: {
   caseSensitive: boolean;
   wholeWord: boolean;
+  viewMode: SearchViewMode;
   include: string;
   exclude: string;
   onToggleCase: () => void;
   onToggleWord: () => void;
+  onToggleViewMode: () => void;
   onInclude: (v: string) => void;
   onExclude: (v: string) => void;
 }) {
@@ -35,6 +40,13 @@ export function TextSearchToolbar({
       </ToolbarToggle>
       <ToolbarToggle label="Match whole word" active={wholeWord} onClick={onToggleWord}>
         <WholeWord className="size-3.5" />
+      </ToolbarToggle>
+      <ToolbarToggle
+        label={viewMode === "tree" ? "View as list" : "View as tree"}
+        active={viewMode === "tree"}
+        onClick={onToggleViewMode}
+      >
+        {viewMode === "tree" ? <FolderTree className="size-3.5" /> : <LayoutList className="size-3.5" />}
       </ToolbarToggle>
       <input
         aria-label="Files to include"

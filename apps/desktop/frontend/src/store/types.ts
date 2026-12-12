@@ -137,8 +137,11 @@ export type UIState = {
   uiZoom: number;
   shell: string;
   paletteOpen: boolean;
-  /** ⌘P project/terminal quick switcher */
+  /** ⌘P file/symbol/text/terminal quick switcher */
   quickOpen: boolean;
+  /** ⌘O project & # session switcher */
+  projectPickerOpen: boolean;
+  projectPickerInitialQuery: string;
   /** ⌘F find-in-terminal bar on the focused session */
   terminalFindOpen: boolean;
   /** ⌘⇧A agent session history palette */

@@ -1,14 +1,41 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FilePlus, FolderPlus, RefreshCw, Search, X } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  CaseSensitive,
+  Check,
+  FilePlus,
+  Filter,
+  FolderPlus,
+  FolderTree,
+  LayoutList,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  WholeWord,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { createPathIndex } from "@/lib/fuzzy";
+import type { SearchViewMode } from "@/lib/textSearchTree";
+import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { useProjectFiles } from "@/features/palette/quickOpenData";
+import { parseGlobs } from "@/features/palette/fuzzy";
 import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
 import { closeFilesPanel, openFileViewer } from "./open";
 import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilesSearchResults } from "./FilesSearchResults";
 import type { SearchMatch } from "./types";
+
+const MAX_FILE_HITS = 50;
 
 export function FilesPanel({
   embedded = false,
@@ -29,11 +56,32 @@ export function FilesPanel({
   });
   const treeRef = useRef<FileTreeHandle>(null);
   const [filter, setFilter] = useState("");
+  const [caseSensitive, setCaseSensitive] = useState(false);
+  const [wholeWord, setWholeWord] = useState(false);
+  const [viewMode, setViewMode] = useState<SearchViewMode>("list");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [includeRaw, setIncludeRaw] = useState("");
+  const [excludeRaw, setExcludeRaw] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [searchHits, setSearchHits] = useState<SearchMatch[]>([]);
   const [searching, setSearching] = useState(false);
 
   const title = useMemo(() => project?.name || "Files", [project?.name]);
-  const contentSearch = filter.trim().length >= 2;
+  const query = filter.trim();
+  const deferredQuery = useDeferredValue(query);
+  const hasQuery = query.length > 0;
+  const contentSearch = query.length >= 2;
+  const include = useMemo(() => parseGlobs(includeRaw), [includeRaw]);
+  const exclude = useMemo(() => parseGlobs(excludeRaw), [excludeRaw]);
+  const filtering = include.length > 0 || exclude.length > 0;
+  const narrowed = caseSensitive || wholeWord || filtering;
+
+  const { files } = useProjectFiles(projectId, hasQuery);
+  const searchFiles = useMemo(() => createPathIndex(files, (p) => p), [files]);
+  const fileHits = useMemo(
+    () => (deferredQuery ? searchFiles(deferredQuery, MAX_FILE_HITS) : []),
+    [deferredQuery, searchFiles],
+  );
 
   useEffect(() => {
     if (!projectId || !contentSearch) {
@@ -44,11 +92,11 @@ export function FilesPanel({
     let cancelled = false;
     setSearching(true);
     const timer = window.setTimeout(() => {
-      void FsSearchInFiles(projectId, filter.trim(), {
-        caseSensitive: false,
-        wholeWord: false,
-        include: [],
-        exclude: [],
+      void FsSearchInFiles(projectId, query, {
+        caseSensitive,
+        wholeWord,
+        include,
+        exclude,
       })
         .then((hits) => {
           if (!cancelled) setSearchHits((hits as SearchMatch[]) || []);
@@ -64,13 +112,22 @@ export function FilesPanel({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [projectId, filter, contentSearch]);
+  }, [projectId, query, contentSearch, caseSensitive, wholeWord, include, exclude]);
 
   if (!projectId) return null;
 
+  const toggleCollapsed = (path: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
+
   // The tree is hidden while searching; bring it back before adding to it.
   const create = (kind: "file" | "dir") => {
-    if (!contentSearch) {
+    if (!hasQuery) {
       treeRef.current?.create(kind);
       return;
     }
@@ -108,27 +165,137 @@ export function FilesPanel({
         {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw className="size-3.5" />)}
         {iconButton("Close", () => closeFilesPanel(), <X className="size-3.5" />)}
       </div>
-      <div className="relative shrink-0 px-2 pb-1.5">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
-        <Input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && filter) {
-              e.preventDefault();
-              e.stopPropagation();
-              setFilter("");
-            }
-          }}
-          placeholder="Search files"
-          className="h-7 border-border/50 bg-background/30 pl-8 text-[12px]"
-        />
+
+      <div className="flex shrink-0 flex-col gap-1.5 border-b border-border/50 px-2 pb-1.5">
+        <div className="flex items-center gap-1">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
+            <input
+              type="text"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (filter) setFilter("");
+                  else e.currentTarget.blur();
+                }
+              }}
+              placeholder="Search files and contents…"
+              className="h-7 w-full rounded-md border border-border/50 bg-background/30 pl-7 pr-6 text-[12px] outline-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring/50"
+            />
+            {filter ? (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => setFilter("")}
+                className="absolute right-1 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            ) : null}
+          </div>
+
+          <DropdownMenu>
+            <WithTooltip label="Search options">
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Search options"
+                  className={cn(
+                    "relative flex size-7 shrink-0 items-center justify-center rounded-md border text-muted-foreground transition-colors",
+                    narrowed
+                      ? "border-primary/50 bg-primary/15 text-foreground"
+                      : "border-transparent hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  <SlidersHorizontal className="size-3.5" />
+                  {narrowed ? (
+                    <span className="pointer-events-none absolute right-0.5 top-0.5 size-1.5 rounded-full bg-primary" />
+                  ) : null}
+                </button>
+              </DropdownMenuTrigger>
+            </WithTooltip>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuLabel className="text-[10px] uppercase tracking-wide">Match</DropdownMenuLabel>
+              <OptionItem
+                icon={<CaseSensitive className="size-3.5" />}
+                label="Match case"
+                checked={caseSensitive}
+                onToggle={() => setCaseSensitive((v) => !v)}
+              />
+              <OptionItem
+                icon={<WholeWord className="size-3.5" />}
+                label="Match whole word"
+                checked={wholeWord}
+                onToggle={() => setWholeWord((v) => !v)}
+              />
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[10px] uppercase tracking-wide">View as</DropdownMenuLabel>
+              <OptionItem
+                icon={<LayoutList className="size-3.5" />}
+                label="List"
+                checked={viewMode === "list"}
+                onToggle={() => setViewMode("list")}
+              />
+              <OptionItem
+                icon={<FolderTree className="size-3.5" />}
+                label="Tree"
+                checked={viewMode === "tree"}
+                onToggle={() => setViewMode("tree")}
+              />
+              <DropdownMenuSeparator />
+              <OptionItem
+                icon={<Filter className="size-3.5" />}
+                label="File filters"
+                hint={filtering && !filtersOpen ? "on" : undefined}
+                checked={filtersOpen}
+                onToggle={() => setFiltersOpen((v) => !v)}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {filtersOpen ? (
+          <>
+            <input
+              type="text"
+              aria-label="Files to include"
+              value={includeRaw}
+              onChange={(e) => setIncludeRaw(e.target.value)}
+              placeholder="Include, e.g. *.ts, src/**"
+              spellCheck={false}
+              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
+            />
+            <input
+              type="text"
+              aria-label="Files to exclude"
+              value={excludeRaw}
+              onChange={(e) => setExcludeRaw(e.target.value)}
+              placeholder="Exclude, e.g. **/*.test.ts"
+              spellCheck={false}
+              className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
+            />
+          </>
+        ) : null}
       </div>
-      {contentSearch ? (
+
+      {hasQuery ? (
         <FilesSearchResults
+          query={query}
+          caseSensitive={caseSensitive}
+          files={fileHits}
           matches={searchHits}
           loading={searching}
-          onOpen={(path, line) => openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now() })}
+          tooShort={!contentSearch}
+          viewMode={viewMode}
+          collapsed={collapsed}
+          onTogglePath={toggleCollapsed}
+          onOpenFile={(path) => openFileViewer({ projectId, path })}
+          onOpenMatch={(path, line) =>
+            openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now() })
+          }
         />
       ) : (
         <FileTree
@@ -136,10 +303,39 @@ export function FilesPanel({
           handleRef={treeRef}
           projectId={projectId}
           selectedPath={openPath}
-          filter={filter}
+          filter=""
           onOpenFile={(path) => openFileViewer({ projectId, path })}
         />
       )}
     </aside>
+  );
+}
+
+function OptionItem({
+  icon,
+  label,
+  hint,
+  checked,
+  onToggle,
+}: {
+  icon: ReactNode;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <DropdownMenuItem
+      onSelect={(e) => {
+        e.preventDefault();
+        onToggle();
+      }}
+      className="text-xs"
+    >
+      {icon}
+      <span className="flex-1">{label}</span>
+      {hint ? <span className="text-[10px] text-primary">{hint}</span> : null}
+      <Check className={cn("size-3.5 shrink-0", checked ? "opacity-100" : "opacity-0")} />
+    </DropdownMenuItem>
   );
 }

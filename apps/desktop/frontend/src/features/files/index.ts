@@ -11,6 +11,7 @@ export type {
 export {
   closeEditorOverlay,
   closeFilesPanel,
+  openAbsoluteFile,
   openChangesReview,
   openDiffViewer,
   openFileViewer,
