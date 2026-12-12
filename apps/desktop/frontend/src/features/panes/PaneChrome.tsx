@@ -1,9 +1,11 @@
 import { useState, type DragEvent } from "react";
+import { motion } from "motion/react";
 import { X } from "lucide-react";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { isSessionWorktree } from "@/features/git";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { closeTab } from "@/lib/panes";
 import { projectAccent } from "@/lib/projectColors";
 import {
@@ -102,11 +104,14 @@ export function PaneChrome({
               : undefined;
           const accentColor = tabProject?.color ? projectAccent(tabProject.color) : null;
 
-          const topAccent = accentColor
-            ? isActiveTab && paneActive
+          const inactiveTopAccent = accentColor
+            ? `color-mix(in oklab, ${accentColor} 20%, transparent)`
+            : "transparent";
+          const activeTopAccent = accentColor
+            ? paneActive
               ? accentColor
-              : `color-mix(in oklab, ${accentColor} 20%, transparent)`
-            : isActiveTab && split && focused
+              : `color-mix(in oklab, ${accentColor} 45%, transparent)`
+            : split && focused
               ? "var(--primary)"
               : "transparent";
 
@@ -125,7 +130,7 @@ export function PaneChrome({
                 onDragStart={onTabDragStart(tabId)}
                 onDragEnd={() => finishSessionDragFromPoint(tabId)}
                 className={cn(
-                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden border-t-2 px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-[140ms] ease-out [font-feature-settings:'tnum','cv11']",
+                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-150 ease-out [font-feature-settings:'tnum','cv11']",
                   index > 0 &&
                     "-ml-px before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border",
                   isActiveTab
@@ -134,7 +139,6 @@ export function PaneChrome({
                       : "bg-panel text-foreground/75 hover:text-foreground"
                     : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-accent/35 hover:text-foreground hover:opacity-95"
                 )}
-                style={{ borderTopColor: topAccent }}
                 onMouseDown={(e) => {
                   if (e.button === 1) {
                     e.preventDefault();
@@ -148,6 +152,21 @@ export function PaneChrome({
                   }
                 }}
               >
+                {isActiveTab ? (
+                  <motion.span
+                    layoutId={`pane-tab-accent-${paneId}`}
+                    aria-hidden
+                    transition={MOTION_SPRING_PILL}
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                    style={{ backgroundColor: activeTopAccent }}
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-colors duration-150"
+                    style={{ backgroundColor: inactiveTopAccent }}
+                  />
+                )}
                 <PaneTitle
                   key={tabId}
                   sessionId={tabId}

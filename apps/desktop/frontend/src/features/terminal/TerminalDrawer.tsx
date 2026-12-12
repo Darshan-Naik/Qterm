@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, Pencil, Plus, SquareTerminal, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -142,8 +144,6 @@ export function TerminalDrawer() {
     }
   };
 
-  if (!open) return null;
-
   const startRename = (session: SessionInfo, surface: "tab" | "rail") => {
     setRenaming({ id: session.id, surface });
     setRenameDraft(session.name);
@@ -170,11 +170,21 @@ export function TerminalDrawer() {
   };
 
   return (
-    <section
-      aria-label="Terminal panel"
-      className="relative flex shrink-0 flex-col border-t border-border bg-panel"
-      style={{ height }}
-    >
+    <AnimatePresence initial={false}>
+      {open ? (
+        <motion.div
+          key="terminal-drawer"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height, opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={resizing ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+          className="shrink-0 overflow-hidden"
+        >
+          <section
+            aria-label="Terminal panel"
+            className="relative flex shrink-0 flex-col border-t border-border bg-panel"
+            style={{ height }}
+          >
       {/* Top resize handle (invisible 5px hit target straddling the top hairline border). */}
       <div
         role="separator"
@@ -414,13 +424,21 @@ export function TerminalDrawer() {
                       className={cn(
                         "group/term relative flex items-center gap-1.5 rounded px-1.5 py-1 text-xs transition-colors",
                         isActive
-                          ? "bg-accent text-accent-foreground"
+                          ? "text-accent-foreground"
                           : isOpenTab
                             ? "text-foreground/85 hover:bg-accent/45"
                             : "text-muted-foreground hover:bg-accent/45 hover:text-foreground/90"
                       )}
                     >
-                      <SquareTerminal className="size-3 shrink-0 opacity-70" />
+                      {isActive ? (
+                        <motion.span
+                          layoutId="terminal-drawer-rail-active"
+                          aria-hidden
+                          transition={MOTION_SPRING_PILL}
+                          className="pointer-events-none absolute inset-0 rounded bg-accent"
+                        />
+                      ) : null}
+                      <SquareTerminal className="relative z-[1] size-3 shrink-0 opacity-70" />
                       {isRenamingRail ? (
                         <input
                           ref={renameInputRef}
@@ -437,21 +455,21 @@ export function TerminalDrawer() {
                               setRenaming(null);
                             }
                           }}
-                          className="min-w-0 flex-1 rounded border border-primary/50 bg-background px-1 py-0 text-xs text-foreground outline-none focus:border-primary"
+                          className="relative z-[1] min-w-0 flex-1 rounded border border-primary/50 bg-background px-1 py-0 text-xs text-foreground outline-none focus:border-primary"
                         />
                       ) : (
                         <button
                           type="button"
                           onClick={() => selectDrawerTerminal(terminal.id)}
                           onDoubleClick={() => startRename(terminal, "rail")}
-                          className="min-w-0 flex-1 cursor-pointer truncate text-left"
+                          className="relative z-[1] min-w-0 flex-1 cursor-pointer truncate text-left"
                           title={terminal.name}
                         >
                           {terminal.name}
                         </button>
                       )}
                       {!isRenamingRail ? (
-                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/term:opacity-100">
+                        <div className="relative z-[1] flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/term:opacity-100">
                           <WithTooltip label="Rename terminal">
                             <button
                               type="button"
@@ -489,5 +507,8 @@ export function TerminalDrawer() {
         </aside>
       </div>
     </section>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }

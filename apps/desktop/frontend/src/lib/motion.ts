@@ -5,6 +5,20 @@ import { subscribeRootAttrs } from "./rootAttrs";
 
 export type { MotionLevel };
 
+/** Native macOS-like curve: crisp launch, gentle settle. */
+export const MOTION_EASE = [0.2, 0.8, 0.2, 1] as const;
+
+/** Snappy spring for gliding menu pills, tab underlines, and active indicators. */
+export const MOTION_SPRING_PILL = {
+  type: "spring" as const,
+  stiffness: 520,
+  damping: 38,
+};
+
+/** Fast panel/overlay fade-lift durations (in seconds). */
+export const MOTION_DURATION_FAST = 0.14;
+export const MOTION_DURATION_NORMAL = 0.2;
+
 export function normalizeMotionLevel(value: unknown): MotionLevel {
   return MOTION_LEVELS.includes(value as MotionLevel) ? (value as MotionLevel) : DEFAULT_MOTION_LEVEL;
 }

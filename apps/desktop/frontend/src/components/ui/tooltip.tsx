@@ -18,7 +18,7 @@ export function TooltipContent({
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         sideOffset={sideOffset}
-        className="z-50 bg-transparent p-0 shadow-none outline-none"
+        className="motion-tooltip z-50 bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom

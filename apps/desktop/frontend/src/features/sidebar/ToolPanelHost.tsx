@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { MOTION_EASE } from "@/lib/motion";
 import { useUI } from "@/store/ui";
 import { FilesPanel } from "@/features/files";
 import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
@@ -20,37 +23,30 @@ export function ToolPanelHost() {
   const fallbackProjectId = useUI((s) => resolveToolsProjectId(s));
   const extensions = useAppExtensions();
 
+  let content: ReactNode = null;
   if (view === "session") {
-    return <SessionInspector />;
-  }
-
-  if (view === "files") {
+    content = <SessionInspector />;
+  } else if (view === "files") {
     const projectId = focusedSessionId ? fallbackProjectId : filesPanelProjectId || fallbackProjectId;
-    if (!projectId) {
-      return (
-        <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
-          Select a project to browse files.
-        </div>
-      );
-    }
-    return <FilesPanel embedded projectIdOverride={projectId} />;
-  }
-
-  if (view === "git") {
+    content = !projectId ? (
+      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+        Select a project to browse files.
+      </div>
+    ) : (
+      <FilesPanel embedded projectIdOverride={projectId} />
+    );
+  } else if (view === "git") {
     const targetId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
     const project = targetId ? projectById(targetId) : undefined;
     const path =
       (project && focusedSessionProjectId === project.id && focusedSessionCwd) ||
       project?.path ||
       "";
-    if (!project || !path) {
-      return (
-        <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
-          Select a project with Git to use this panel.
-        </div>
-      );
-    }
-    return (
+    content = !project || !path ? (
+      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+        Select a project with Git to use this panel.
+      </div>
+    ) : (
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
         <GitPanel
           projectId={project.id}
@@ -62,23 +58,18 @@ export function ToolPanelHost() {
         />
       </div>
     );
-  }
-
-  if (typeof view === "string" && view.startsWith("ext:")) {
+  } else if (typeof view === "string" && view.startsWith("ext:")) {
     const parts = view.split(":");
     const extId = parts[1];
     const viewId = parts.slice(2).join(":");
     const ext = extensions.find((e) => e.id === extId);
     const slot = ext?.contributes?.sidebar?.find((s) => s.id === viewId);
     const project = fallbackProjectId ? projectById(fallbackProjectId) : undefined;
-    if (!ext || !slot || !project) {
-      return (
-        <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
-          Extension panel unavailable.
-        </div>
-      );
-    }
-    return (
+    content = !ext || !slot || !project ? (
+      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+        Extension panel unavailable.
+      </div>
+    ) : (
       <ExtensionFrame
         extensionId={ext.id}
         entry={slot.entry}
@@ -94,5 +85,20 @@ export function ToolPanelHost() {
     );
   }
 
-  return null;
+  if (!content) return null;
+
+  return (
+    <AnimatePresence mode="popLayout" initial={false}>
+      <motion.div
+        key={String(view)}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15, ease: MOTION_EASE }}
+        className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        {content}
+      </motion.div>
+    </AnimatePresence>
+  );
 }

@@ -633,15 +633,100 @@ input[type="number"]::-webkit-outer-spin-button {
 @keyframes motion-popover-in {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(-4px) scale(0.97);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
+@keyframes motion-popover-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.97);
+  }
+}
 .motion-popover[data-state="open"] {
-  animation: motion-popover-in var(--motion-duration-fast) var(--motion-ease-out) both;
+  animation: motion-popover-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.motion-popover[data-state="closed"] {
+  animation: motion-popover-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes motion-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--menu-shift-y, -4px)) translateX(var(--menu-shift-x, 0px)) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-menu-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--menu-shift-y, -3px)) scale(0.97);
+  }
+}
+.motion-menu {
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, var(--radix-context-menu-content-transform-origin, top left));
+}
+.motion-menu[data-side="top"] {
+  --menu-shift-y: 4px;
+}
+.motion-menu[data-side="bottom"] {
+  --menu-shift-y: -4px;
+}
+.motion-menu[data-side="left"] {
+  --menu-shift-x: 4px;
+  --menu-shift-y: 0px;
+}
+.motion-menu[data-side="right"] {
+  --menu-shift-x: -4px;
+  --menu-shift-y: 0px;
+}
+.motion-menu[data-state="open"] {
+  animation: motion-menu-in 135ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.motion-menu[data-state="closed"] {
+  animation: motion-menu-out 95ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes motion-tooltip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-tooltip-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+.motion-tooltip[data-state="delayed-open"],
+.motion-tooltip[data-state="instant-open"] {
+  animation: motion-tooltip-in 110ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.motion-tooltip[data-state="closed"] {
+  animation: motion-tooltip-out 80ms ease-in both;
 }
 
 /* Breadcrumb text slides up into place when a segment changes. */
@@ -664,6 +749,8 @@ input[type="number"]::-webkit-outer-spin-button {
   .motion-dialog-overlay,
   .motion-dialog-content,
   .motion-popover,
+  .motion-menu,
+  .motion-tooltip,
   .motion-crumb {
     animation: none !important;
     transition: none !important;

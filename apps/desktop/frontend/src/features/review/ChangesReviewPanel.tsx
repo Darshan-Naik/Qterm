@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
 import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Loader2, PanelLeftClose, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import type { DiffFile } from "@/features/diff";
 import { closeEditorOverlay, openDiffViewer, openFileViewer } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -193,12 +195,20 @@ export function ChangesReviewPanel({
               type="button"
               aria-pressed={kind === k}
               className={cn(
-                "cursor-pointer rounded px-2 py-0.5 text-[11px]",
-                kind === k ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+                "relative cursor-pointer rounded px-2 py-0.5 text-[11px] transition-colors",
+                kind === k ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
               onClick={() => pickScope(k)}
             >
-              {label}
+              {kind === k ? (
+                <motion.span
+                  layoutId="review-scope-pill"
+                  aria-hidden
+                  transition={MOTION_SPRING_PILL}
+                  className="pointer-events-none absolute inset-0 rounded bg-accent"
+                />
+              ) : null}
+              <span className="relative z-[1]">{label}</span>
             </button>
           ))}
         </div>

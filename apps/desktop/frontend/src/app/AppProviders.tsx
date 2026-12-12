@@ -11,6 +11,7 @@ import { useExtensionRuntime } from "@/features/extensions";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
+import { MotionProvider } from "./MotionProvider";
 import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
@@ -43,13 +44,15 @@ export function BaseProviders({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <TooltipProvider delayDuration={500} skipDelayDuration={0}>
-      {children}
-      <ConfirmHost />
-      <PromptHost />
-      <ExclusiveMenuDismiss />
-      <ThemedToaster />
-    </TooltipProvider>
+    <MotionProvider>
+      <TooltipProvider delayDuration={500} skipDelayDuration={0}>
+        {children}
+        <ConfirmHost />
+        <PromptHost />
+        <ExclusiveMenuDismiss />
+        <ThemedToaster />
+      </TooltipProvider>
+    </MotionProvider>
   );
 }
 
@@ -57,24 +60,26 @@ export function BaseProviders({ children }: { children: ReactNode }) {
 export function AppProviders({ children }: { children: ReactNode }) {
   useMotionSync();
   return (
-    <TooltipProvider delayDuration={500} skipDelayDuration={0}>
-      {children}
-      <CommandPalette />
-      <QuickOpen />
-      <ProjectPicker />
-      <AgentSessions />
-      <SnippetPalette />
-      <HandoffTray />
-      <HookIntentListener />
-      <ConnectNudgeListener />
-      <AboutDialog />
-      <UpdateListener />
-      <UpdateDialog />
-      <ExtensionAskHost />
-      <ConfirmHost />
-      <PromptHost />
-      <ExclusiveMenuDismiss />
-      <ThemedToaster />
-    </TooltipProvider>
+    <MotionProvider>
+      <TooltipProvider delayDuration={500} skipDelayDuration={0}>
+        {children}
+        <CommandPalette />
+        <QuickOpen />
+        <ProjectPicker />
+        <AgentSessions />
+        <SnippetPalette />
+        <HandoffTray />
+        <HookIntentListener />
+        <ConnectNudgeListener />
+        <AboutDialog />
+        <UpdateListener />
+        <UpdateDialog />
+        <ExtensionAskHost />
+        <ConfirmHost />
+        <PromptHost />
+        <ExclusiveMenuDismiss />
+        <ThemedToaster />
+      </TooltipProvider>
+    </MotionProvider>
   );
 }

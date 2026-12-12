@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import { motion } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { formatTime } from "@/lib/formatTime";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { usePullRequestList } from "./queries";
 import { PRStateIcon } from "./PRStateIcon";
@@ -49,7 +51,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
           aria-label="Search pull requests"
           className="h-8 min-w-0 flex-1 rounded-md bg-secondary/70 px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         />
-        <div role="radiogroup" aria-label="State" className="flex overflow-hidden rounded-md ring-1 ring-input">
+        <div role="radiogroup" aria-label="State" className="flex overflow-hidden rounded-md p-0.5 ring-1 ring-input">
           {(["open", "closed"] as const).map((s) => (
             <button
               key={s}
@@ -58,11 +60,19 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
               aria-checked={state === s}
               onClick={() => setState(s)}
               className={cn(
-                "cursor-pointer px-2 py-1 text-[11px] capitalize",
-                state === s ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+                "relative cursor-pointer rounded-sm px-2 py-0.5 text-[11px] capitalize transition-colors",
+                state === s ? "text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
-              {s}
+              {state === s ? (
+                <motion.span
+                  layoutId="pr-state-pill"
+                  aria-hidden
+                  transition={MOTION_SPRING_PILL}
+                  className="pointer-events-none absolute inset-0 rounded-sm bg-accent"
+                />
+              ) : null}
+              <span className="relative z-[1]">{s}</span>
             </button>
           ))}
         </div>

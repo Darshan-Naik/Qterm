@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "motion/react";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
@@ -15,6 +16,7 @@ import {
   ExtensionStyles,
   useOpenExtensionPanel,
 } from "@/features/extensions";
+import { MOTION_EASE } from "@/lib/motion";
 import { useUI } from "@/store/ui";
 
 export function WorkspaceLayout() {
@@ -39,44 +41,64 @@ export function WorkspaceLayout() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <SplitGrid />
-            {overlay ? (
-              <div className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background">
-                {overlay.kind === "file" ? (
-                  <FileViewerOverlay
-                    projectId={overlay.projectId}
-                    repoPath={overlay.repoPath}
-                    path={overlay.path}
-                    revealLine={overlay.revealLine}
-                    revealToken={overlay.revealToken}
-                  />
-                ) : null}
-                {overlay.kind === "diff" ? (
-                  <DiffViewerOverlay
-                    projectId={overlay.projectId}
-                    repoPath={overlay.repoPath}
-                    path={overlay.path}
-                    staged={overlay.staged}
-                    commit={overlay.commit}
-                    oldPath={overlay.oldPath}
-                    base={overlay.base}
-                  />
-                ) : null}
-                {overlay.kind === "review" ? (
-                  <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
-                ) : null}
-              </div>
-            ) : null}
+            <AnimatePresence>
+              {overlay ? (
+                <motion.div
+                  key={`${overlay.kind}:${"path" in overlay ? overlay.path : overlay.projectId}`}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  transition={{ duration: 0.17, ease: MOTION_EASE }}
+                  className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background"
+                >
+                  {overlay.kind === "file" ? (
+                    <FileViewerOverlay
+                      projectId={overlay.projectId}
+                      repoPath={overlay.repoPath}
+                      path={overlay.path}
+                      revealLine={overlay.revealLine}
+                      revealToken={overlay.revealToken}
+                    />
+                  ) : null}
+                  {overlay.kind === "diff" ? (
+                    <DiffViewerOverlay
+                      projectId={overlay.projectId}
+                      repoPath={overlay.repoPath}
+                      path={overlay.path}
+                      staged={overlay.staged}
+                      commit={overlay.commit}
+                      oldPath={overlay.oldPath}
+                      base={overlay.base}
+                    />
+                  ) : null}
+                  {overlay.kind === "review" ? (
+                    <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
+                  ) : null}
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </div>
           {zenMode ? null : <TerminalDrawer />}
         </div>
         <div className={zenMode ? "hidden" : "contents"}>
           <BrowserSurface />
         </div>
-        {extPanel && !zenMode ? (
-          <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
-            <ExtensionPanelHost />
-          </div>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {extPanel && !zenMode ? (
+            <motion.div
+              key="ext-panel"
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: "auto", opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: MOTION_EASE }}
+              className="flex h-full shrink-0 overflow-hidden"
+            >
+              <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
+                <ExtensionPanelHost />
+              </div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
         <div className={zenMode ? "hidden" : "contents"}>
           <ToolSidebar />
         </div>

@@ -1,6 +1,8 @@
 import { useMemo, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
@@ -139,7 +141,12 @@ export function ToolPanelTabs({
             {item.icon}
             {!iconOnly ? <span className="min-w-0 truncate">{item.label}</span> : null}
             {item.active ? (
-              <span className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-primary" aria-hidden />
+              <motion.span
+                layoutId="tool-panel-tab-indicator"
+                transition={MOTION_SPRING_PILL}
+                className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-primary"
+                aria-hidden
+              />
             ) : null}
           </button>
         </WithTooltip>

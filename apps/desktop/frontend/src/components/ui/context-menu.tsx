@@ -2,6 +2,7 @@ import * as ContextMenuPrimitive from "@radix-ui/react-context-menu"
 import { ChevronRight } from "lucide-react"
 import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
+import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 
 export const ContextMenu = ContextMenuPrimitive.Root
 export const ContextMenuTrigger = ContextMenuPrimitive.Trigger
@@ -16,15 +17,16 @@ export function ContextMenuContent({
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
-        className="z-50 bg-transparent p-0 shadow-none outline-none"
+        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
+          <MenuHighlightOverlay />
           {children}
         </PortalZoom>
       </ContextMenuPrimitive.Content>
@@ -40,7 +42,7 @@ export function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubTrigger
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[state=open]:bg-accent/70 data-[state=open]:text-accent-foreground",
         className
       )}
       {...props}
@@ -61,15 +63,16 @@ export function ContextMenuSubContent({
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
         sideOffset={sideOffset}
-        className="z-50 bg-transparent p-0 shadow-none outline-none"
+        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
+          <MenuHighlightOverlay />
           {children}
         </PortalZoom>
       </ContextMenuPrimitive.SubContent>
@@ -90,7 +93,7 @@ export function ContextMenuItem({
   return (
     <ContextMenuPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors duration-100 focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className
       )}
       {...props}

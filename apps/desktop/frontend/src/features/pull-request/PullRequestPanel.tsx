@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { ExternalLink, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -289,15 +291,23 @@ export function PullRequestPanel({
                   setTab(id);
                 }}
                 className={cn(
-                  "-mb-px inline-flex items-center gap-1.5 border-b-2 pb-1.5 transition-colors",
+                  "relative -mb-px inline-flex cursor-pointer items-center gap-1.5 pb-1.5 transition-colors",
                   tab === id
-                    ? "border-primary font-medium text-foreground"
-                    : "border-transparent text-muted-foreground hover:text-foreground"
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 {label}
                 {count ? (
                   <span className="rounded-full bg-muted px-1.5 text-[10.5px] tabular-nums text-muted-foreground">{count}</span>
+                ) : null}
+                {tab === id ? (
+                  <motion.span
+                    layoutId="pr-tab-indicator"
+                    transition={MOTION_SPRING_PILL}
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-primary"
+                    aria-hidden
+                  />
                 ) : null}
               </button>
             ))}

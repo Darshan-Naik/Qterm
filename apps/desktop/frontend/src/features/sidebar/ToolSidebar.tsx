@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
+import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ExtensionSidebarBlocks } from "@/features/extensions";
@@ -72,36 +74,48 @@ export function ToolSidebar() {
   }, []);
 
   const panelOpen = isToolsSidebarOpen(view);
-  if (!panelOpen) return null;
 
   return (
-    <div className="relative flex h-full shrink-0">
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize tools panel"
-        className={cn(
-          "z-20 w-1 shrink-0 cursor-col-resize touch-none self-stretch bg-transparent transition-colors titlebar-no-drag",
-          "hover:bg-foreground/15 active:bg-primary/40"
-        )}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-      />
-      <aside
-        className="flex h-full min-w-0 shrink-0 flex-col overflow-hidden border-l border-border/60 bg-sidebar text-sidebar-foreground titlebar-no-drag"
-        style={{ width }}
-        data-tool-panel={view}
-        aria-label="Tools"
-      >
-        <ToolPanelTabs compact={width < 220} panelWidth={width} />
-        <ExtensionSidebarBlocks side="right" placement="top" />
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <ToolPanelHost />
-        </div>
-        <ExtensionSidebarBlocks side="right" placement="bottom" />
-      </aside>
-    </div>
+    <AnimatePresence initial={false}>
+      {panelOpen ? (
+        <motion.div
+          key="tool-sidebar"
+          initial={{ width: 0, opacity: 0 }}
+          animate={{ width: "auto", opacity: 1 }}
+          exit={{ width: 0, opacity: 0 }}
+          transition={{ duration: 0.2, ease: MOTION_EASE }}
+          className="flex h-full shrink-0 overflow-hidden"
+        >
+          <div className="relative flex h-full shrink-0">
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize tools panel"
+              className={cn(
+                "z-20 w-1 shrink-0 cursor-col-resize touch-none self-stretch bg-transparent transition-colors titlebar-no-drag",
+                "hover:bg-foreground/15 active:bg-primary/40"
+              )}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            />
+            <aside
+              className="flex h-full min-w-0 shrink-0 flex-col overflow-hidden border-l border-border/60 bg-sidebar text-sidebar-foreground titlebar-no-drag"
+              style={{ width }}
+              data-tool-panel={view}
+              aria-label="Tools"
+            >
+              <ToolPanelTabs compact={width < 220} panelWidth={width} />
+              <ExtensionSidebarBlocks side="right" placement="top" />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                <ToolPanelHost />
+              </div>
+              <ExtensionSidebarBlocks side="right" placement="bottom" />
+            </aside>
+          </div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
