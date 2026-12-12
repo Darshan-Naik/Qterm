@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Archive, Lock, Pin } from "lucide-react";
+import {
+  Archive,
+  ArrowRightLeft,
+  Copy,
+  GitFork,
+  Lock,
+  MessageSquare,
+  PanelLeftClose,
+  Pencil,
+  Pin,
+  SquareTerminal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -370,6 +383,7 @@ export function SessionRow({
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[16rem]" onCloseAutoFocus={onMenuCloseAutoFocus}>
         <ContextMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
+          <Pencil className="size-3.5 opacity-70" />
           Rename…
         </ContextMenuItem>
         {showWorktree && project ? (
@@ -386,27 +400,37 @@ export function SessionRow({
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
+          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
           {pinned ? "Unpin terminal" : "Pin terminal"}
         </ContextMenuItem>
         <ContextMenuItem onClick={() => void undockSession(session.id)}>
+          <PanelLeftClose className="size-3.5 opacity-70" />
           Open in window
         </ContextMenuItem>
         {session.kind === "agent" || session.adapterId || session.agentCli ? (
           <>
             <ContextMenuItem onClick={() => void forkSession(session.id)}>
+              <GitFork className="size-3.5 opacity-70" />
               Fork session
             </ContextMenuItem>
             <ContextMenuItem onClick={() => openHandoffTray(session.id)}>
+              <ArrowRightLeft className="size-3.5 opacity-70" />
               Hand off…
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
             >
+              {isChat ? (
+                <SquareTerminal className="size-3.5 opacity-70" />
+              ) : (
+                <MessageSquare className="size-3.5 opacity-70" />
+              )}
               {isChat ? "Open as CLI" : "Open as chat"}
             </ContextMenuItem>
           </>
         ) : null}
         <ContextMenuItem onClick={() => copySessionId(session.id)}>
+          <Copy className="size-3.5 opacity-70" />
           Copy session ID
         </ContextMenuItem>
         <ContextMenuSeparator />
@@ -414,9 +438,11 @@ export function SessionRow({
           shortcut={TerminalShortcuts.close.label}
           onClick={() => void closeSessionPanes(session.id)}
         >
+          <X className="size-3.5 opacity-70" />
           Close
         </ContextMenuItem>
         <ContextMenuItem onClick={() => void archiveSession(session.id)}>
+          <Archive className="size-3.5 opacity-70" />
           Archive
         </ContextMenuItem>
         <ContextMenuItem
@@ -424,18 +450,21 @@ export function SessionRow({
           className="text-destructive focus:bg-destructive/10 focus:text-destructive"
           onClick={() => requestDeleteSession(session.id)}
         >
+          <Trash2 className="size-3.5 opacity-70" />
           Delete session and history
         </ContextMenuItem>
         {bulkCount > 1 ? (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem onClick={() => void archiveSelectedSessions()}>
+              <Archive className="size-3.5 opacity-70" />
               Archive {bulkCount} sessions
             </ContextMenuItem>
             <ContextMenuItem
               className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void requestDeleteSelectedSessions()}
             >
+              <Trash2 className="size-3.5 opacity-70" />
               Delete {bulkCount} sessions
             </ContextMenuItem>
           </>

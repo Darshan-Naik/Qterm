@@ -2,8 +2,13 @@ import {
   ChevronRight,
   Folder,
   FolderGit2,
+  FolderMinus,
+  FolderOpen,
+  GitBranch,
   MoreHorizontal,
+  Pencil,
   Plus,
+  Terminal,
   Trash2,
   X,
 } from "lucide-react";
@@ -173,9 +178,11 @@ export function OpenProjectSection({
                       shortcut={ProjectShortcuts.newTerminal.label}
                       onClick={() => void createAgentChat(id)}
                     >
+                      <Plus className="size-3.5 opacity-70" />
                       New session
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => void createTerminal(id)}>
+                      <Terminal className="size-3.5 opacity-70" />
                       New terminal
                     </DropdownMenuItem>
                     {git?.isRepo ? (
@@ -193,6 +200,7 @@ export function OpenProjectSection({
                     ) : null}
                     {git?.isRepo ? (
                       <DropdownMenuItem onClick={() => setWorktreeOpen(true)}>
+                        <GitBranch className="size-3.5 opacity-70" />
                         New worktree terminal
                       </DropdownMenuItem>
                     ) : null}
@@ -200,12 +208,14 @@ export function OpenProjectSection({
                       shortcut={ProjectShortcuts.rename.label}
                       onClick={() => void renameProjectById(id, name)}
                     >
+                      <Pencil className="size-3.5 opacity-70" />
                       Rename
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.reveal.label}
                       onClick={() => void OpenInFinder(path)}
                     >
+                      <FolderOpen className="size-3.5 opacity-70" />
                       Reveal folder
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
@@ -230,6 +240,7 @@ export function OpenProjectSection({
                       className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                       onClick={() => void removeProjectById(id)}
                     >
+                      <FolderMinus className="size-3.5 opacity-70" />
                       Remove
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -251,9 +262,11 @@ export function OpenProjectSection({
               shortcut={ProjectShortcuts.newTerminal.label}
               onClick={() => void createAgentChat(id)}
             >
+              <Plus className="size-3.5 opacity-70" />
               New session
             </ContextMenuItem>
             <ContextMenuItem onClick={() => void createTerminal(id)}>
+              <Terminal className="size-3.5 opacity-70" />
               New terminal
             </ContextMenuItem>
             {git?.isRepo ? (
@@ -271,6 +284,7 @@ export function OpenProjectSection({
             ) : null}
             {git?.isRepo ? (
               <ContextMenuItem onClick={() => setWorktreeOpen(true)}>
+                <GitBranch className="size-3.5 opacity-70" />
                 New worktree terminal
               </ContextMenuItem>
             ) : null}
@@ -278,12 +292,14 @@ export function OpenProjectSection({
               shortcut={ProjectShortcuts.rename.label}
               onClick={() => void renameProjectById(id, name)}
             >
+              <Pencil className="size-3.5 opacity-70" />
               Rename
             </ContextMenuItem>
             <ContextMenuItem
               shortcut={ProjectShortcuts.reveal.label}
               onClick={() => void OpenInFinder(path)}
             >
+              <FolderOpen className="size-3.5 opacity-70" />
               Reveal folder
             </ContextMenuItem>
             <ContextMenuSeparator />
@@ -291,19 +307,24 @@ export function OpenProjectSection({
               disabled={layoutOpenCount === 0}
               onClick={() => void closeProjectPanes(id)}
             >
+              <X className="size-3.5 opacity-70" />
               Close all
             </ContextMenuItem>
             <ContextMenuItem
               disabled={sessions.length === 0}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void requestDeleteProjectSessions(id)}
             >
+              <Trash2 className="size-3.5 opacity-70" />
               Delete all
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
               shortcut={ProjectShortcuts.remove.label}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void removeProjectById(id)}
             >
+              <FolderMinus className="size-3.5 opacity-70" />
               Remove project
             </ContextMenuItem>
           </ContextMenuContent>

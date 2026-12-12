@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Terminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   ContextMenu,
@@ -67,9 +67,11 @@ export function OpenSessionGrid() {
                 </WithTooltip>
                 <ContextMenuContent>
                   <ContextMenuItem onClick={() => void createDefaultAgentChat()}>
+                    <Plus className="size-3.5 opacity-70" />
                     New session
                   </ContextMenuItem>
                   <ContextMenuItem onClick={() => void createDefaultTerminal()}>
+                    <Terminal className="size-3.5 opacity-70" />
                     New terminal
                   </ContextMenuItem>
                 </ContextMenuContent>

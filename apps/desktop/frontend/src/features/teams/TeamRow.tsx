@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Network, Pause, Play, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronRight, Hand, MessageSquare, Network, Pause, Play, ShieldCheck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   DeleteTeam,
@@ -251,6 +251,7 @@ export function TeamRow({
         <ContextMenuContent className="min-w-[13rem]">
           {team.leadSessionId ? (
             <ContextMenuItem onClick={() => void focusSession(team.leadSessionId!)}>
+              <MessageSquare className="size-3.5 opacity-70" />
               Open lead session
             </ContextMenuItem>
           ) : null}
@@ -282,6 +283,7 @@ export function TeamRow({
             <ContextMenuItem
               onClick={() => openHoldTeamGate(team.id, team.title, team.leadSessionId!)}
             >
+              <Hand className="size-3.5 opacity-70" />
               Hold approval gate…
             </ContextMenuItem>
           ) : null}

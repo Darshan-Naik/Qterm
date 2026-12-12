@@ -2,9 +2,11 @@ import { useMemo, useState } from "react";
 import {
   ChevronRight,
   Clock,
+  FolderMinus,
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Layers,
   MoreHorizontal,
   Network,
   Palette,
@@ -463,6 +465,7 @@ export function ProjectRow({
                       <DropdownMenuSubContent className="min-w-[11rem]">
                         {groupId ? (
                           <DropdownMenuItem onClick={() => void moveToGroup("")}>
+                            <FolderMinus className="size-3.5 opacity-70" />
                             Remove from group
                           </DropdownMenuItem>
                         ) : null}
@@ -472,11 +475,13 @@ export function ProjectRow({
                             disabled={g.id === groupId}
                             onClick={() => void moveToGroup(g.id)}
                           >
+                            <Layers className="size-3.5 opacity-70" />
                             <span className="truncate">{g.name}</span>
                           </DropdownMenuItem>
                         ))}
                         {projectGroups.length > 0 || groupId ? <DropdownMenuSeparator /> : null}
                         <DropdownMenuItem onClick={() => setNewGroupOpen(true)}>
+                          <Plus className="size-3.5 opacity-70" />
                           New group…
                         </DropdownMenuItem>
                       </DropdownMenuSubContent>
@@ -503,6 +508,7 @@ export function ProjectRow({
                       className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                       onClick={() => void removeProjectById(id)}
                     >
+                      <FolderMinus className="size-3.5 opacity-70" />
                       Remove project
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -595,6 +601,7 @@ export function ProjectRow({
               <ContextMenuSubContent className="min-w-[11rem]">
                 {groupId ? (
                   <ContextMenuItem onClick={() => void moveToGroup("")}>
+                    <FolderMinus className="size-3.5 opacity-70" />
                     Remove from group
                   </ContextMenuItem>
                 ) : null}
@@ -604,11 +611,13 @@ export function ProjectRow({
                     disabled={g.id === groupId}
                     onClick={() => void moveToGroup(g.id)}
                   >
+                    <Layers className="size-3.5 opacity-70" />
                     <span className="truncate">{g.name}</span>
                   </ContextMenuItem>
                 ))}
                 {projectGroups.length > 0 || groupId ? <ContextMenuSeparator /> : null}
                 <ContextMenuItem onClick={() => setNewGroupOpen(true)}>
+                  <Plus className="size-3.5 opacity-70" />
                   New group…
                 </ContextMenuItem>
               </ContextMenuSubContent>
@@ -635,6 +644,7 @@ export function ProjectRow({
               className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void removeProjectById(id)}
             >
+              <FolderMinus className="size-3.5 opacity-70" />
               Remove project
             </ContextMenuItem>
           </ContextMenuContent>

@@ -1,9 +1,11 @@
 import { memo, type DragEvent } from "react";
 import {
+  ChevronDown,
   ChevronRight,
   ClipboardPaste,
   Copy,
   CopyPlus,
+  File,
   FilePlus,
   FolderOpen,
   FolderPlus,
@@ -120,9 +122,17 @@ export const FileTreeNode = memo(function FileTreeNode({
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[12rem]">
         {isDir ? (
-          <ContextMenuItem onSelect={act("toggle")}>{expanded ? "Collapse" : "Expand"}</ContextMenuItem>
+          <ContextMenuItem onSelect={act("toggle")}>
+            {expanded ? (
+              <ChevronDown className="size-3.5 opacity-70" />
+            ) : (
+              <ChevronRight className="size-3.5 opacity-70" />
+            )}
+            {expanded ? "Collapse" : "Expand"}
+          </ContextMenuItem>
         ) : (
           <ContextMenuItem onSelect={act("open")} shortcut="↵">
+            <File className="size-3.5 opacity-70" />
             Open
           </ContextMenuItem>
         )}

@@ -1,4 +1,15 @@
-import { Archive, FolderTree, GitBranch, GitPullRequest, History, Loader2, MoreHorizontal, RefreshCw } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  FolderTree,
+  GitBranch,
+  GitPullRequest,
+  History,
+  Layers,
+  Loader2,
+  MoreHorizontal,
+  RefreshCw,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -91,9 +102,11 @@ export function GitOverflowMenu({
           onClick={onPop}
           shortcut={stashCount > 0 ? String(stashCount) : undefined}
         >
+          <ArchiveRestore className="size-3.5 opacity-70" />
           Pop latest stash
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!!busy} onClick={onOpenStashes}>
+          <Layers className="size-3.5 opacity-70" />
           Stashes…
         </DropdownMenuItem>
         {root ? (
