@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
@@ -19,9 +20,21 @@ import { BrowserPageHost } from "./BrowserPageHost";
 import { BrowserProgressBar } from "./BrowserProgressBar";
 import { BrowserTabStrip } from "./BrowserTabStrip";
 import { BrowserToolbar } from "./BrowserToolbar";
+import {
+  PageSketchBar,
+  PageSketchCanvas,
+  SKETCH_COLORS,
+  SKETCH_WIDTHS,
+  compositeSketchToDataURL,
+  type SketchShape,
+  type SketchShapeKind,
+  type SketchTextDraft,
+  type SketchTool,
+} from "./PageSketch";
 import { errorText } from "./address";
 import { closeTab, navigateTab, openInBrowserTab, selectTab } from "./actions";
 import { closeBrowserPanel } from "./open";
+import { captureTabSnapshot, getCachedTabSnapshot } from "./snapshot";
 import { activeTabOf, useBrowserTabs } from "./tabsStore";
 import type { BrowserNote, BrowserNoteElement } from "./types";
 
@@ -30,7 +43,7 @@ type BrowserPanelProps = {
   undocked?: boolean;
 };
 
-/** The built-in browser: tabs, toolbar, and the page laid over its body. */
+/** The built-in browser: tabs, toolbar, annotation studio, and the page laid over its body. */
 export function BrowserPanel({ embedded = false, undocked = false }: BrowserPanelProps) {
   const projectId = useUI((s) => s.browserPanel?.projectId);
   const projects = useUI((s) => s.projects);
@@ -40,11 +53,38 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
   const project =
     projectId && !isUnbound(projectId) ? projects.find((p) => p.id === projectId) : undefined;
   const accentColor = project?.color ? projectAccent(project.color) : null;
+
   const [findOpen, setFindOpen] = useState(false);
   const [focusToken, setFocusToken] = useState(0);
-  const [picking, setPicking] = useState<string | null>(null);
+  const [annotatingTabId, setAnnotatingTabId] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ tabId: string; element: BrowserNoteElement } | null>(null);
   const [notes, setNotes] = useState<BrowserNote[]>([]);
+
+  // Sketch drawing state when annotating a tab.
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [tool, setTool] = useState<SketchTool>("pick");
+  const [shapeTool, setShapeTool] = useState<SketchShapeKind>("rect");
+  const [color, setColor] = useState<string>(SKETCH_COLORS[0]);
+  const [strokeWidth, setStrokeWidth] = useState<number>(SKETCH_WIDTHS[1]);
+  const [shapes, setShapes] = useState<SketchShape[]>([]);
+  const [past, setPast] = useState<SketchShape[][]>([]);
+  const [future, setFuture] = useState<SketchShape[][]>([]);
+  const [drawing, setDrawing] = useState<SketchShape | null>(null);
+  const [textDraft, setTextDraft] = useState<SketchTextDraft | null>(null);
+  const [addingSketch, setAddingSketch] = useState(false);
+  const [pendingDiscardAction, setPendingDiscardAction] = useState<"close" | "pick" | null>(null);
+
+  const annotating = !!activeId && annotatingTabId === activeId;
+  const sketching = annotating && tool !== "pick";
+
+  const resetSketch = useCallback(() => {
+    setShapes([]);
+    setPast([]);
+    setFuture([]);
+    setDrawing(null);
+    setTextDraft(null);
+    setPendingDiscardAction(null);
+  }, []);
 
   const loadNotes = useCallback((tabId: string | null) => {
     if (!tabId) {
@@ -57,7 +97,24 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
   useEffect(() => {
     loadNotes(activeId);
     setFindOpen(false);
-  }, [activeId, loadNotes]);
+    setPicked(null);
+    resetSketch();
+    setTool("pick");
+    setAnnotatingTabId((cur) => (cur === activeId ? cur : null));
+  }, [activeId, loadNotes, resetSketch]);
+
+  // Keep native element picker synchronized with annotating + tool === "pick".
+  useEffect(() => {
+    if (!activeId || !annotating || tool !== "pick" || picked) return;
+    let cancelled = false;
+    void BrowserStartPick(activeId).catch((e) => {
+      if (!cancelled) toast.error(errorText(e, "Couldn't start commenting"));
+    });
+    return () => {
+      cancelled = true;
+      void BrowserStopPick(activeId).catch(() => {});
+    };
+  }, [activeId, annotating, tool, picked]);
 
   useEffect(() => {
     const offNotes = EventsOn("browser:notes", (p: { tabId?: string }) => {
@@ -65,26 +122,69 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
     });
     const offPicked = EventsOn("browser:picked", (p: { tabId?: string; element?: BrowserNoteElement }) => {
       if (p?.tabId && p.element) {
-        setPicking(null);
         setPicked({ tabId: p.tabId, element: p.element });
       }
     });
     const offCancel = EventsOn("browser:pick-cancel", (p: { tabId?: string }) => {
-      setPicking((cur) => (cur === p?.tabId ? null : cur));
+      if (p?.tabId && p.tabId === annotatingTabId) {
+        setPicked(null);
+        setAnnotatingTabId(null);
+      }
     });
     return () => {
       offNotes?.();
       offPicked?.();
       offCancel?.();
     };
-  }, [activeId, loadNotes]);
+  }, [activeId, annotatingTabId, loadNotes]);
 
-  // Leaving a tab mid-pick ends the pick there.
-  useEffect(() => {
-    return () => {
-      if (picking) void BrowserStopPick(picking).catch(() => {});
-    };
-  }, [picking]);
+  const commitShapes = useCallback((next: SketchShape[], before: SketchShape[]) => {
+    setPast((p) => [...p, before]);
+    setFuture([]);
+    setShapes(next);
+  }, []);
+
+  const undo = useCallback(() => {
+    if (past.length === 0) return;
+    setFuture((f) => [...f, shapes]);
+    setShapes(past[past.length - 1]);
+    setPast((p) => p.slice(0, -1));
+  }, [past, shapes]);
+
+  const redo = useCallback(() => {
+    if (future.length === 0) return;
+    setPast((p) => [...p, shapes]);
+    setShapes(future[future.length - 1]);
+    setFuture((f) => f.slice(0, -1));
+  }, [future, shapes]);
+
+  const commitText = useCallback(() => {
+    if (!textDraft) return;
+    const text = textDraft.value.trim();
+    if (text) {
+      commitShapes(
+        [...shapes, { id: crypto.randomUUID(), kind: "text", color, width: strokeWidth, at: textDraft.at, text }],
+        shapes
+      );
+    }
+    setTextDraft(null);
+  }, [textDraft, shapes, color, strokeWidth, commitShapes]);
+
+  const exitAnnotation = useCallback(() => {
+    if (activeId) void BrowserStopPick(activeId).catch(() => {});
+    setPicked(null);
+    resetSketch();
+    setTool("pick");
+    setAnnotatingTabId(null);
+  }, [activeId, resetSketch]);
+
+  const requestExitAnnotation = useCallback(() => {
+    if (shapes.length > 0) {
+      setPendingDiscardAction("close");
+      return;
+    }
+    exitAnnotation();
+  }, [shapes.length, exitAnnotation]);
 
   if (!projectId) return null;
 
@@ -93,16 +193,65 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
     else void openInBrowserTab(projectId, input);
   };
 
-  const togglePick = () => {
+  const toggleAnnotate = () => {
     if (!active) return;
-    if (picking === active.id) {
-      setPicking(null);
+    if (annotating) {
+      requestExitAnnotation();
       return;
     }
     setPicked(null);
-    void BrowserStartPick(active.id)
-      .then(() => setPicking(active.id))
-      .catch((e) => toast.error(errorText(e, "Couldn't start commenting")));
+    resetSketch();
+    setTool("pick");
+    setAnnotatingTabId(active.id);
+    // Warm the snapshot so switching to a drawing tool is instant.
+    void captureTabSnapshot(active.id, { force: true });
+  };
+
+  const selectTool = async (next: SketchTool) => {
+    if (!active) return;
+    if (textDraft) commitText();
+    if (next === "pick") {
+      if (shapes.length > 0) {
+        setPendingDiscardAction("pick");
+        return;
+      }
+      setPicked(null);
+      setTool("pick");
+      return;
+    }
+    setPicked(null);
+    if (tool === "pick") {
+      await BrowserStopPick(active.id).catch(() => {});
+      await captureTabSnapshot(active.id, { force: true });
+    }
+    setTool(next);
+  };
+
+  const addSketchAnnotation = async () => {
+    if (!active || addingSketch || shapes.length === 0) return;
+    setAddingSketch(true);
+    try {
+      const snap = getCachedTabSnapshot(active.id) ?? (await captureTabSnapshot(active.id, { force: true }));
+      if (!snap) {
+        toast.error("Couldn't capture the page snapshot");
+        return;
+      }
+      const rect = svgRef.current?.getBoundingClientRect();
+      const pngDataUrl = await compositeSketchToDataURL(
+        snap,
+        rect?.width ?? 0,
+        rect?.height ?? 0,
+        shapes
+      );
+      await Call.ByName("main.App.BrowserAddSketchNote", active.id, "", pngDataUrl);
+      resetSketch();
+      setTool("pick");
+      toast.success("Marked screenshot added");
+    } catch (e) {
+      toast.error(errorText(e, "Couldn't save the marked screenshot"));
+    } finally {
+      setAddingSketch(false);
+    }
   };
 
   const closeBrowser = () => {
@@ -151,13 +300,13 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       />
       <BrowserToolbar
         tab={active}
-        picking={!!active && picking === active.id}
+        picking={annotating}
         focusToken={focusToken}
         undocked={undocked}
         onSubmit={submitAddress}
         onNewTab={handleNewTab}
         onFind={() => setFindOpen(true)}
-        onTogglePick={togglePick}
+        onTogglePick={toggleAnnotate}
         onCloseBrowser={closeBrowser}
       />
       <BrowserProgressBar loading={!!active?.loading} progress={active?.progress ?? 0} />
@@ -167,6 +316,35 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
         </div>
       ) : null}
       {findOpen && active ? <BrowserFindBar tabId={active.id} onClose={() => setFindOpen(false)} /> : null}
+      {annotating && active ? (
+        <PageSketchBar
+          tool={tool}
+          shapeTool={shapeTool}
+          color={color}
+          width={strokeWidth}
+          hasShapes={shapes.length > 0}
+          canUndo={past.length > 0}
+          canRedo={future.length > 0}
+          adding={addingSketch}
+          confirmDiscard={pendingDiscardAction !== null}
+          onSelectTool={(next) => void selectTool(next)}
+          onSelectShapeTool={setShapeTool}
+          onSelectColor={setColor}
+          onSelectWidth={setStrokeWidth}
+          onUndo={undo}
+          onRedo={redo}
+          onClear={() => commitShapes([], shapes)}
+          onAdd={() => void addSketchAnnotation()}
+          onRequestClose={requestExitAnnotation}
+          onConfirmDiscard={() => {
+            const action = pendingDiscardAction;
+            resetSketch();
+            if (action === "close") exitAnnotation();
+            else setTool("pick");
+          }}
+          onCancelDiscard={() => setPendingDiscardAction(null)}
+        />
+      ) : null}
       {composer ? (
         <AnnotationComposer
           key={composer.element.selector}
@@ -182,12 +360,43 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
           }}
         />
       ) : null}
-      <BrowserPageHost tab={active} undocked={undocked} onOpen={submitAddress} />
+      <BrowserPageHost
+        tab={active}
+        undocked={undocked}
+        frozen={sketching}
+        overlay={
+          sketching ? (
+            <PageSketchCanvas
+              tool={tool}
+              color={color}
+              width={strokeWidth}
+              shapes={shapes}
+              drawing={drawing}
+              textDraft={textDraft}
+              svgRef={svgRef}
+              onCommit={commitShapes}
+              onDrawingChange={setDrawing}
+              onTextDraftChange={setTextDraft}
+              onCommitText={commitText}
+            />
+          ) : null
+        }
+        onOpen={submitAddress}
+      />
       {active ? (
         <AnnotationTray
+          tabId={active.id}
+          projectId={projectId}
           notes={notes}
           onRemove={(id) => BrowserRemoveNote(active.id, id)}
           onClear={() => BrowserRemoveNote(active.id, "")}
+          onSent={(sentIds) => {
+            if (sentIds.length === notes.length) {
+              void BrowserRemoveNote(active.id, "");
+            } else {
+              for (const id of sentIds) void BrowserRemoveNote(active.id, id);
+            }
+          }}
         />
       ) : null}
     </aside>

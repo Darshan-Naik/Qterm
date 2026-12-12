@@ -1,6 +1,13 @@
 package main
 
 import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
 	"qterm/internal/browser"
 	"qterm/internal/browser/webkit"
 	"qterm/internal/config"
@@ -247,6 +254,37 @@ func (a *App) BrowserStopPick(tabID string) error {
 	return m.StopPick(tabID)
 }
 
+// BrowserSnapshotDataURL captures the current visible viewport of a tab as a
+// PNG data URL so menus, dialogs, and drawing overlays never reveal a blank
+// surface when the native view steps aside.
+func (a *App) BrowserSnapshotDataURL(tabID string) (string, error) {
+	m, err := a.browserManager()
+	if err != nil {
+		return "", err
+	}
+	if !m.HasSurface() {
+		return "", &browserError{msg: "The built-in browser is not available."}
+	}
+	if _, ok := m.Get(tabID); !ok {
+		return "", &browserError{msg: "Browser tab not found."}
+	}
+	tmp, err := os.CreateTemp("", "qterm-browser-snap-*.png")
+	if err != nil {
+		return "", err
+	}
+	path := tmp.Name()
+	_ = tmp.Close()
+	defer os.Remove(path)
+	if err := webkit.Snapshot(tabID, path, nil, 4*time.Second); err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", err
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data), nil
+}
+
 // BrowserAddNote stores the user's comment on a picked element.
 func (a *App) BrowserAddNote(tabID, comment string, element browser.NoteElement) (browser.Note, error) {
 	m, err := a.browserManager()
@@ -264,9 +302,81 @@ func (a *App) BrowserAddNote(tabID, comment string, element browser.NoteElement)
 		path, err := m.Screenshot(tabID, browser.ScreenshotOptions{Selector: element.Selector})
 		if err == nil {
 			m.SetNoteScreenshot(tabID, note.ID, path)
+			a.emit("browser:notes", map[string]any{"tabId": tabID})
 		}
+		_ = m.SyncPins(tabID)
 	}()
 	return note, nil
+}
+
+// BrowserAddSketchNote saves a marked-up PNG screenshot as an annotation on a tab.
+func (a *App) BrowserAddSketchNote(tabID, comment, imageBase64 string) (browser.Note, error) {
+	m, err := a.browserManager()
+	if err != nil {
+		return browser.Note{}, err
+	}
+	raw := strings.TrimSpace(imageBase64)
+	if idx := strings.Index(raw, ","); strings.HasPrefix(raw, "data:") && idx >= 0 {
+		raw = raw[idx+1:]
+	}
+	if raw == "" {
+		return browser.Note{}, &browserError{msg: "Missing marked screenshot."}
+	}
+	pngBytes, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(pngBytes) == 0 {
+		return browser.Note{}, fmt.Errorf("Invalid screenshot image.")
+	}
+	if len(pngBytes) > 25*1024*1024 {
+		return browser.Note{}, &browserError{msg: "Marked screenshot is too large."}
+	}
+	path, err := m.SaveSketchImage(tabID, pngBytes)
+	if err != nil {
+		return browser.Note{}, err
+	}
+	note, err := m.AddSketchNote(tabID, comment, path)
+	if err != nil {
+		return browser.Note{}, err
+	}
+	_ = m.StopPick(tabID)
+	a.emit("browser:notes", map[string]any{"tabId": tabID})
+	go func() { _ = m.SyncPins(tabID) }()
+	return note, nil
+}
+
+// BrowserReadNoteImages returns base64-encoded PNG data for notes on tabID that
+// have a saved screenshot inside the browser screenshot directory.
+func (a *App) BrowserReadNoteImages(tabID string, noteIDs []string) (map[string]string, error) {
+	m, err := a.browserManager()
+	if err != nil {
+		return nil, err
+	}
+	want := make(map[string]struct{}, len(noteIDs))
+	for _, id := range noteIDs {
+		want[id] = struct{}{}
+	}
+	root := filepath.Clean(browser.ScreenshotDir()) + string(filepath.Separator)
+	out := make(map[string]string)
+	for _, note := range m.Notes(tabID) {
+		if len(want) > 0 {
+			if _, ok := want[note.ID]; !ok {
+				continue
+			}
+		}
+		p := strings.TrimSpace(note.ScreenshotPath)
+		if p == "" {
+			continue
+		}
+		clean := filepath.Clean(p)
+		if !strings.HasPrefix(clean, root) {
+			continue
+		}
+		data, err := os.ReadFile(clean)
+		if err != nil || len(data) == 0 {
+			continue
+		}
+		out[note.ID] = base64.StdEncoding.EncodeToString(data)
+	}
+	return out, nil
 }
 
 // BrowserRemoveNote deletes a note ("" clears every note on the tab).
@@ -276,6 +386,7 @@ func (a *App) BrowserRemoveNote(tabID, noteID string) {
 	}
 	a.browser.RemoveNote(tabID, noteID)
 	a.emit("browser:notes", map[string]any{"tabId": tabID})
+	go func() { _ = a.browser.SyncPins(tabID) }()
 }
 
 // BrowserNotes lists the notes on a tab.

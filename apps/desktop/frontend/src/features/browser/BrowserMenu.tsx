@@ -35,6 +35,7 @@ import {
 import { WithTooltip } from "@/components/ui/tooltip";
 import { errorText } from "./address";
 import { dockTab, popOutTab, runTabCommand } from "./actions";
+import { captureTabSnapshot } from "./snapshot";
 import type { BrowserDevice, BrowserTab } from "./types";
 
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
@@ -95,6 +96,9 @@ export function BrowserMenu({
             variant="ghost"
             className="size-7 shrink-0 text-muted-foreground"
             aria-label="More browser actions"
+            onPointerDown={() => {
+              if (live && tab) void captureTabSnapshot(tab.id, { force: true });
+            }}
           >
             <MoreHorizontal className="size-3.5" />
           </Button>

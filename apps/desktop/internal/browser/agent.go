@@ -233,6 +233,28 @@ func (m *Manager) StopPick(tabID string) error {
 	return err
 }
 
+// SyncPins renders numbered badges on the page for every element note on tabID.
+func (m *Manager) SyncPins(tabID string) error {
+	notes := m.Notes(tabID)
+	pins := make([]notePin, 0, len(notes))
+	for i, n := range notes {
+		if strings.TrimSpace(n.Element.Selector) == "" {
+			continue
+		}
+		pins = append(pins, notePin{
+			Number:   i + 1,
+			Selector: n.Element.Selector,
+			Label:    n.Element.Label,
+		})
+	}
+	raw, err := json.Marshal(pins)
+	if err != nil {
+		return err
+	}
+	_, err = m.eval(tabID, syncPinsJS(string(raw)), 3*time.Second)
+	return err
+}
+
 // Annotate draws or clears agent marks on the page.
 func (m *Manager) Annotate(tabID string, req AnnotateRequest) (AnnotationView, error) {
 	if req.Clear && strings.TrimSpace(req.Label) == "" && strings.TrimSpace(req.Ref) == "" && strings.TrimSpace(req.Selector) == "" {

@@ -208,3 +208,60 @@ const stopPickJS = `
   if (window.__qtermPickBox) { window.__qtermPickBox.remove(); window.__qtermPickBox = null; }
   return { ok: true };
 `
+
+type notePin struct {
+	Number   int    `json:"n"`
+	Selector string `json:"selector"`
+	Label    string `json:"label"`
+}
+
+// syncPinsJS places small numbered badges on elements that have pending notes
+// so the page matches the annotation tray.
+func syncPinsJS(pinsJSON string) string {
+	return fmt.Sprintf(`
+  const pins = %s;
+  const hostId = '__qterm_note_pins__';
+  const prev = document.getElementById(hostId);
+  if (prev) prev.remove();
+  if (window.__qtermPinsCleanup) {
+    window.__qtermPinsCleanup();
+    window.__qtermPinsCleanup = null;
+  }
+  if (!Array.isArray(pins) || pins.length === 0) return { ok: true };
+  const host = document.createElement('div');
+  host.id = hostId;
+  host.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483645';
+  const items = [];
+  for (const p of pins) {
+    if (!p || !p.selector) continue;
+    let el = null;
+    try { el = document.querySelector(p.selector); } catch { continue; }
+    if (!el) continue;
+    const badge = document.createElement('div');
+    badge.textContent = String(p.n);
+    badge.style.cssText = 'position:fixed;min-width:18px;height:18px;padding:0 5px;border-radius:9999px;background:#6366f1;color:#fff;font:700 10.5px/18px ui-sans-serif,system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,0.35);border:1.5px solid rgba(255,255,255,0.9);transform:translate(-50%%,-50%%);pointer-events:none';
+    host.appendChild(badge);
+    items.push({ el, badge });
+  }
+  if (items.length === 0) return { ok: true };
+  document.documentElement.appendChild(host);
+  const place = () => {
+    for (const item of items) {
+      if (!document.contains(item.el)) { item.badge.style.display = 'none'; continue; }
+      const r = item.el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) { item.badge.style.display = 'none'; continue; }
+      item.badge.style.display = 'block';
+      item.badge.style.left = Math.max(10, Math.min(window.innerWidth - 10, r.left + 6)) + 'px';
+      item.badge.style.top = Math.max(10, Math.min(window.innerHeight - 10, r.top + 6)) + 'px';
+    }
+  };
+  place();
+  window.addEventListener('scroll', place, true);
+  window.addEventListener('resize', place);
+  window.__qtermPinsCleanup = () => {
+    window.removeEventListener('scroll', place, true);
+    window.removeEventListener('resize', place);
+  };
+  return { ok: true };
+`, pinsJSON)
+}

@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
 import { BrowserHideView, BrowserShowView } from "../../../wailsjs/go/main/App";
 import { isOccluded, subscribeOcclusion } from "./occlusion";
+import { captureTabSnapshot, isTabSnapshotFresh } from "./snapshot";
+
+const FREEZE_SNAPSHOT_TIMEOUT_MS = 180;
+
+const waitFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+const waitMs = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 /**
  * Keep a tab's native page laid exactly over `host`.
@@ -9,20 +15,23 @@ import { isOccluded, subscribeOcclusion } from "./occlusion";
  * when it changed, so dragging the panel edge costs one small call per frame.
  * The page hides whenever the host has no size (panel closed, zen mode), the
  * window is hidden, the app isn't showing the workspace, or a dialog, menu or
- * toast overlaps it. Switching tabs shows the new page and hides the old in
- * one native step, so there is never a frame with both or neither.
+ * toast overlaps it. When hiding for an overlay or drawing surface, a fresh
+ * snapshot is painted underneath first so the page never flashes blank.
  */
 export function useNativePageView(
   host: React.RefObject<HTMLElement | null>,
   tabId: string | null,
-  enabled: boolean
+  enabled: boolean,
+  frozen = false
 ) {
   const tabRef = useRef(tabId);
   const enabledRef = useRef(enabled);
+  const frozenRef = useRef(frozen);
   const lastRef = useRef("");
   const scheduleRef = useRef<() => void>(() => {});
   tabRef.current = tabId;
   enabledRef.current = enabled;
+  frozenRef.current = frozen;
 
   useEffect(() => {
     const el = host.current;
@@ -30,30 +39,58 @@ export function useNativePageView(
     let raf = 0;
     let follow = 0;
     let shownTab: string | null = null;
+    let hideGen = 0;
 
-    const hide = () => {
+    const hideNow = () => {
       if (shownTab) BrowserHideView(shownTab).catch(() => {});
       shownTab = null;
+    };
+
+    const freezeAndHide = (id: string) => {
+      const token = ++hideGen;
+      lastRef.current = "hiding";
+      void (async () => {
+        if (!isTabSnapshotFresh(id)) {
+          await Promise.race([captureTabSnapshot(id), waitMs(FREEZE_SNAPSHOT_TIMEOUT_MS)]);
+        }
+        // Let React commit the updated <img> snapshot before stepping the native view aside.
+        await waitFrame();
+        if (hideGen !== token) return;
+        lastRef.current = "hidden";
+        hideNow();
+      })();
     };
 
     const measure = () => {
       raf = 0;
       const id = tabRef.current;
       const rect = el.getBoundingClientRect();
-      const visible =
+      const hostReady =
         !!id &&
         enabledRef.current &&
         document.visibilityState === "visible" &&
         rect.width >= 2 &&
-        rect.height >= 2 &&
-        !isOccluded(rect, el);
+        rect.height >= 2;
+      const occluded = hostReady && isOccluded(rect, el);
+      const shouldFreeze = hostReady && (occluded || frozenRef.current);
+      const visible = hostReady && !shouldFreeze;
+
       if (!visible || !id) {
+        if (shouldFreeze && id && shownTab === id) {
+          if (lastRef.current !== "hidden" && lastRef.current !== "hiding") {
+            freezeAndHide(id);
+          }
+          return;
+        }
+        hideGen += 1;
         if (lastRef.current !== "hidden") {
           lastRef.current = "hidden";
-          hide();
+          hideNow();
         }
         return;
       }
+
+      hideGen += 1;
       // Under CSS zoom some WebKit builds report rects in the zoomed
       // element's own pixels. If so, scale them into viewport pixels.
       let scale = 1;
@@ -126,6 +163,7 @@ export function useNativePageView(
     schedule();
 
     return () => {
+      hideGen += 1;
       if (raf) cancelAnimationFrame(raf);
       if (follow) cancelAnimationFrame(follow);
       ro.disconnect();
@@ -138,12 +176,12 @@ export function useNativePageView(
       window.clearInterval(safety);
       scheduleRef.current = () => {};
       lastRef.current = "";
-      hide();
+      hideNow();
     };
   }, [host]);
 
-  // A new tab or visibility change re-measures in the next frame.
+  // A new tab, visibility, or freeze change re-measures in the next frame.
   useEffect(() => {
     scheduleRef.current();
-  }, [tabId, enabled]);
+  }, [tabId, enabled, frozen]);
 }

@@ -2,6 +2,8 @@ package browser
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -68,6 +70,49 @@ func (m *Manager) AddNote(tabID, comment string, el NoteElement) (Note, error) {
 	}
 	m.notes[tabID] = append(m.notes[tabID], note)
 	return note, nil
+}
+
+// AddSketchNote stores a marked-up screenshot annotation on a tab's current page.
+// The comment may be empty because the markings on the image carry the instructions.
+func (m *Manager) AddSketchNote(tabID, comment, screenshotPath string) (Note, error) {
+	if strings.TrimSpace(screenshotPath) == "" {
+		return Note{}, fmt.Errorf("Missing marked screenshot.")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		return Note{}, errNoTab(tabID)
+	}
+	note := Note{
+		ID:             uuid.NewString(),
+		TabID:          tabID,
+		ProjectID:      tab.ProjectID,
+		PageURL:        tab.URL,
+		PageTitle:      tab.Title,
+		Comment:        clip(strings.TrimSpace(comment), maxNoteComment),
+		Element:        NoteElement{Label: "Marked screenshot"},
+		ScreenshotPath: screenshotPath,
+		CreatedAt:      time.Now().UnixMilli(),
+	}
+	m.notes[tabID] = append(m.notes[tabID], note)
+	return note, nil
+}
+
+// SaveSketchImage writes a PNG sketch image into the browser screenshot folder.
+func (m *Manager) SaveSketchImage(tabID string, pngBytes []byte) (string, error) {
+	if _, ok := m.Get(tabID); !ok {
+		return "", errNoTab(tabID)
+	}
+	dir := ScreenshotDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, fmt.Sprintf("sketch-%s-%d.png", shortID(tabID), time.Now().UnixMilli()))
+	if err := os.WriteFile(path, pngBytes, 0o600); err != nil {
+		return "", err
+	}
+	return path, nil
 }
 
 // SetNoteScreenshot attaches a captured image to a note.

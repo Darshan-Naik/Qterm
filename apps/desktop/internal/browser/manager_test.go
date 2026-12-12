@@ -285,6 +285,21 @@ func TestNotesAreScopedToProjects(t *testing.T) {
 	}
 }
 
+func TestAddSketchNoteAllowsEmptyComment(t *testing.T) {
+	m, _ := newTestManager(t)
+	tab, _ := m.Open("p1", "a.com", true)
+	if _, err := m.AddSketchNote(tab.ID, "", ""); err == nil {
+		t.Fatal("missing screenshot path must fail")
+	}
+	n, err := m.AddSketchNote(tab.ID, "", "/tmp/sketch-1.png")
+	if err != nil || n.ScreenshotPath != "/tmp/sketch-1.png" || n.Element.Label != "Marked screenshot" {
+		t.Fatalf("sketch note %#v %v", n, err)
+	}
+	if got := m.Notes(tab.ID); len(got) != 1 || got[0].ID != n.ID {
+		t.Fatalf("notes %#v", got)
+	}
+}
+
 func TestWaitAndEvaluate(t *testing.T) {
 	m, _ := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
