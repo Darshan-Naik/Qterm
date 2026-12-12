@@ -21,14 +21,25 @@ export function isLiveAgentStatus(state: AnimateState): state is LiveStatus {
 }
 
 /** Thinking orb that stands in for the agent icon while a status is live. */
-export function AgentStatusOrb({ state }: { state: AnimateState }) {
+export function AgentStatusOrb({
+  state,
+  size,
+  color,
+}: {
+  state: AnimateState;
+  /** CSS px. Defaults to the 20px inline preset. */
+  size?: number;
+  /** Tint that replaces the status colour. */
+  color?: string;
+}) {
   if (!isLiveAgentStatus(state)) return null;
   const spec = STATUS[state];
   return (
     <ThinkingOrb
       state={spec.state}
       size={20}
-      color={spec.color}
+      style={size && size !== 20 ? { width: size, height: size } : undefined}
+      color={color ?? spec.color}
       aria-label={spec.label}
       className="shrink-0"
     />
