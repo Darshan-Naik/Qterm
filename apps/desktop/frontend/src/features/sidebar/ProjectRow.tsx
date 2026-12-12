@@ -67,6 +67,12 @@ import { useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
 import { useSlidingHighlight } from "./useSlidingHighlight";
+import {
+  isProjectDragClick,
+  startProjectDrag,
+  useProjectDragging,
+  useProjectDropMark,
+} from "./projectDrag";
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
@@ -179,6 +185,8 @@ export function ProjectRow({
   const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds));
   const lastActive = useUI((s) => latestActivity(sessions, s.sessionActivityAt));
   const sidebarNow = useSidebarNow();
+  const dropMark = useProjectDropMark(id);
+  const dragging = useProjectDragging(id);
 
   if (filtering && !projectHit && shownSessions.length === 0 && shownTeams.length === 0) return null;
 
@@ -249,9 +257,23 @@ export function ProjectRow({
               className={cn(
                 "group relative flex h-8 w-full min-w-0 items-center rounded-md pl-1 pr-1 transition-colors",
                 !active && "hover:bg-sidebar-accent/55",
-                rowActive && !active && "bg-sidebar-accent/55"
+                rowActive && !active && "bg-sidebar-accent/55",
+                dragging && "opacity-50"
               )}
+              data-project-row={id}
+              onPointerDown={(e) => {
+                if (!filtering) startProjectDrag(e, id);
+              }}
             >
+              {dropMark ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-1 z-20 h-0.5 rounded-full bg-primary",
+                    dropMark === "before" ? "-top-px" : "-bottom-px"
+                  )}
+                />
+              ) : null}
               <span
                 ref={highlightRef}
                 aria-hidden
@@ -268,7 +290,7 @@ export function ProjectRow({
                   title={status ? ROLLUP_LABEL[status] : undefined}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (filtering) return;
+                    if (filtering || isProjectDragClick()) return;
                     toggleProjectCollapsed(id);
                   }}
                 >
@@ -298,6 +320,7 @@ export function ProjectRow({
                   rowActive && "[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]"
                 )}
                 onClick={() => {
+                  if (isProjectDragClick()) return;
                   if (!expanded) toggleProjectCollapsed(id);
                   void setActiveScope(id);
                 }}
@@ -322,6 +345,7 @@ export function ProjectRow({
                 </WithTooltip>
               </button>
               <div
+                data-no-project-drag
                 className={cn(
                   "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/95 opacity-0 transition-opacity group-hover:bg-sidebar-accent/90 group-hover:opacity-100 group-focus-within:opacity-100",
                   rowActive && "bg-sidebar-accent/90 opacity-100"

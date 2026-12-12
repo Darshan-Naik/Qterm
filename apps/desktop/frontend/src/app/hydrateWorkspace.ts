@@ -1,5 +1,5 @@
 import { DEFAULT_SCOPE, loadScopeLayout, isUnbound } from "@/lib/sessions";
-import { agentsFromLiveSessions, mapLiveSessions, sortProjectsByAdded, sortSessionsByStart } from "@/lib/sessionTitles";
+import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   applyConfigChrome,
   applyTheme,
@@ -33,7 +33,8 @@ export async function hydrateWorkspace() {
   applyConfigChrome(cfg);
 
   const rawProjects = Array.isArray(cfg.projects) ? cfg.projects : [];
-  const cfgProjects = sortProjectsByAdded(rawProjects);
+  // Config order is the sidebar order.
+  const cfgProjects = rawProjects;
   const needsSetup = !cfg.setupComplete;
   uiStore.set({
     uiReady: true,
@@ -97,7 +98,7 @@ export async function hydrateWorkspace() {
     mapLiveSessions(Array.isArray(sessions) ? sessions : [], [])
   );
   const nextProjects =
-    Array.isArray(projects) && projects.length ? sortProjectsByAdded(projects) : cfgProjects;
+    Array.isArray(projects) && projects.length ? projects : cfgProjects;
   const cfgGroups = Array.isArray(cfg.groups) ? cfg.groups : [];
   uiStore.set({
     projects: nextProjects,

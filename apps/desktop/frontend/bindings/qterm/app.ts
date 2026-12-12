@@ -1314,6 +1314,13 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
 }
 
 /**
+ * ReorderProjects saves the sidebar order of projects.
+ */
+export function ReorderProjects(orderedIDs: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(740296242, orderedIDs);
+}
+
+/**
  * RequestDictationAccess prompts for microphone / speech recognition when unset.
  */
 export function RequestDictationAccess(): $CancellablePromise<dictation$0.Status> {
