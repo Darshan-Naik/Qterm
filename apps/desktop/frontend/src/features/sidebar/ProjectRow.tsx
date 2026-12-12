@@ -47,8 +47,9 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
-import { useAgentCLIs, useGitStatus } from "@/queries";
+import { useAgentCLIs, useGitStatus, useGitWorktrees } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
+import { asWorktrees } from "@/features/git/types";
 import { openNewAutomation } from "@/features/automations";
 import {
   TeamRow,
@@ -159,15 +160,27 @@ export function ProjectRow({
     );
   }, [filtering, projectHit, projectTeams, query]);
 
-  const tree = useMemo(
-    () => groupProjectSessions(filtering ? shownSessions : sessions, path),
-    [filtering, shownSessions, sessions, path]
-  );
-  const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
-  const extraTree = useMemo(() => groupProjectSessions(extraSessions, path), [extraSessions, path]);
-
   const { data: gitData } = useGitStatus(path);
   const git = gitData as { isRepo?: boolean; branch?: string; dirty?: boolean } | undefined;
+  const expanded = filtering || !collapsed;
+  const { data: worktreesData } = useGitWorktrees(path, !!git?.isRepo && expanded);
+  const linkedWorktrees = useMemo(() => {
+    if (filtering && !projectHit) return [];
+    return asWorktrees(worktreesData)
+      .filter((w) => !w.main && !!w.path)
+      .map((w) => ({ path: w.path, branch: w.branch }));
+  }, [filtering, projectHit, worktreesData]);
+
+  const tree = useMemo(
+    () => groupProjectSessions(filtering ? shownSessions : sessions, path, linkedWorktrees),
+    [filtering, shownSessions, sessions, path, linkedWorktrees]
+  );
+  const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
+  const extraTree = useMemo(
+    () => groupProjectSessions(extraSessions, path, linkedWorktrees),
+    [extraSessions, path, linkedWorktrees]
+  );
+
   const [menuOpen, setMenuOpen] = useExclusiveMenu(`project:${id}`);
   const gitOpen = useUI((s) => s.gitPanel?.paneId === `project:${id}`);
   const projectGroups = useUI((s) => s.projectGroups);
@@ -176,7 +189,6 @@ export function ProjectRow({
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const accent = projectAccent(color);
-  const expanded = filtering || !collapsed;
   const active = useUI((s) => s.activeScope === id);
   const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
   // Open, the row speaks for its own sessions (worktrees have their own
@@ -213,7 +225,7 @@ export function ProjectRow({
     if (!next) suppressTipAfterMenuClose();
   };
 
-  const totalPlainOrTeam = shownSessions.length + shownTeams.length;
+  const totalPlainOrTeam = shownSessions.length + shownTeams.length + tree.worktrees.length;
   const hasAnySessions = sessions.length > 0;
 
   const colorSwatches = (
@@ -653,7 +665,13 @@ export function ProjectRow({
 
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
       {!expanded && peekSessions.length > 0 && (
-        <ProjectChildren tree={peekTree} openIds={openSessionIds} color={accent} />
+        <ProjectChildren
+          projectId={id}
+          projectPath={path}
+          tree={peekTree}
+          openIds={openSessionIds}
+          color={accent}
+        />
       )}
 
       {expanded && totalPlainOrTeam === 0 ? (
@@ -666,6 +684,8 @@ export function ProjectRow({
         <Collapsible open={expanded}>
           <CollapsibleContent>
             <ProjectChildren
+              projectId={id}
+              projectPath={path}
               tree={expanded ? tree : extraTree}
               openIds={openSessionIds}
               color={accent}

@@ -1,5 +1,6 @@
 import {
   CreateAgentSession,
+  CreateAgentSessionInDir,
   CreateSession,
   DefaultAdapterID,
   GetLayout,
@@ -140,7 +141,7 @@ export async function createDefaultTerminal() {
  */
 export async function createAgentChat(
   projectId: string,
-  opts?: { adapterId?: string; view?: "chat" | "cli" }
+  opts?: { adapterId?: string; view?: "chat" | "cli"; cwd?: string }
 ) {
   const pid = isUnbound(projectId) ? "" : projectId;
   let adapterID = opts?.adapterId?.trim() || "";
@@ -152,7 +153,10 @@ export async function createAgentChat(
     }
   }
   const view = opts?.view || "chat";
-  const sess = await CreateAgentSession(pid, "", adapterID, view);
+  const dir = opts?.cwd?.trim() || "";
+  const sess = dir
+    ? await CreateAgentSessionInDir(pid, "", adapterID, view, dir)
+    : await CreateAgentSession(pid, "", adapterID, view);
   return showCreatedSession({
     id: sess.id,
     name: sess.name,

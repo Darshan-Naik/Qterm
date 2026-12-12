@@ -712,6 +712,14 @@ export function CreateAgentSession(projectID: string, name: string, adapterID: s
 }
 
 /**
+ * CreateAgentSessionInDir creates an agent session rooted in an explicit working
+ * directory (such as a linked git worktree) instead of the project's main checkout.
+ */
+export function CreateAgentSessionInDir(projectID: string, name: string, adapterID: string, view: string, cwd: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(3457559668, projectID, name, adapterID, view, cwd);
+}
+
+/**
  * CreateAutomation adds a user-authored automation.
  */
 export function CreateAutomation(input: automations$0.Input): $CancellablePromise<automations$0.Automation> {

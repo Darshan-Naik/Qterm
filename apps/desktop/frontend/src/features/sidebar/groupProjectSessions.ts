@@ -48,10 +48,16 @@ function sortNodes(nodes: SessionNode[]): void {
   for (const n of nodes) sortNodes(n.children);
 }
 
+export type LinkedWorktreeInfo = {
+  path: string;
+  branch?: string;
+};
+
 /** Nest sessions by parentSessionId, then split top-level roots into main vs worktrees. */
 export function groupProjectSessions(
   sessions: SessionInfo[],
-  projectPath: string
+  projectPath: string,
+  extraWorktrees?: readonly LinkedWorktreeInfo[]
 ): ProjectSessionTree {
   const byId = new Map<string, SessionNode>();
   for (const session of sessions) {
@@ -68,6 +74,15 @@ export function groupProjectSessions(
 
   const roots: SessionNode[] = [];
   const buckets = new Map<string, SessionNode[]>();
+  const branchHints = new Map<string, string>();
+  if (extraWorktrees) {
+    for (const wt of extraWorktrees) {
+      const cwd = normalizePath(wt.path);
+      if (!isWorktreeCwd(cwd, projectPath)) continue;
+      if (!buckets.has(cwd)) buckets.set(cwd, []);
+      if (wt.branch) branchHints.set(cwd, wt.branch);
+    }
+  }
   for (const node of top) {
     const cwd = normalizePath(node.session.cwd);
     if (isWorktreeCwd(cwd, projectPath)) {
@@ -84,7 +99,7 @@ export function groupProjectSessions(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([cwd, list]) => {
       sortNodes(list);
-      return { cwd, label: basename(cwd), roots: list };
+      return { cwd, label: branchHints.get(cwd) || basename(cwd), roots: list };
     });
 
   return { roots, worktrees };

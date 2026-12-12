@@ -16,7 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { createTerminal } from "@/lib/sessions";
+import { toast } from "sonner";
+import { createAgentChat, createTerminal } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { invalidateGit, useGitWorktrees } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
@@ -148,12 +149,9 @@ export function CreateWorktreeDialog({
 
   const extras = asWorktrees(worktreeQuery.data).filter((w) => !w.main);
 
-  const openAt = async (cwd: string, setupCommand?: string) => {
+  const openExisting = async (cwd: string) => {
     onOpenChange(false);
-    const session = await createTerminal(projectId, undefined, cwd);
-    if (setupCommand && session?.id) {
-      void WriteSession(session.id, `${setupCommand}\n`);
-    }
+    await createAgentChat(projectId, { cwd });
   };
 
   const create = async () => {
@@ -208,7 +206,18 @@ export function CreateWorktreeDialog({
       }
       invalidateGit(path);
       invalidateGit(res.path);
-      await openAt(res.path, res.setupCommand);
+      onOpenChange(false);
+      const createdBranch =
+        mode === "new-branch" ? normalizeBranchName(trimmed) : existingBranch;
+      toast.success(createdBranch ? `Worktree ready on ${createdBranch}` : "Worktree ready");
+      // Only open a terminal when the project configured a setup script that
+      // needs a shell to run and show its output.
+      if (res.setupCommand) {
+        const session = await createTerminal(projectId, "Worktree setup", res.path);
+        if (session?.id) {
+          void WriteSession(session.id, `${res.setupCommand}\n`);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -453,7 +462,7 @@ export function CreateWorktreeDialog({
                 title={w.path}
                 disabled={saving}
                 className="flex w-full min-w-0 cursor-pointer items-center rounded-md px-2 py-1.5 text-left hover:bg-accent disabled:opacity-50"
-                onClick={() => void openAt(w.path)}
+                onClick={() => void openExisting(w.path)}
               >
                 <span className="min-w-0 truncate text-[13px]">{w.branch || "HEAD"}</span>
               </button>

@@ -9,11 +9,15 @@ import { TREE_SPINE_LEFT, treeLineColor } from "./treeGeometry";
  * worktree joined to the project by a spine in the project colour.
  */
 export function ProjectChildren({
+  projectId,
+  projectPath,
   tree,
   openIds,
   color,
   teams,
 }: {
+  projectId?: string;
+  projectPath?: string;
   tree: ProjectSessionTree;
   openIds: Set<string>;
   color: string;
@@ -38,6 +42,8 @@ export function ProjectChildren({
       {worktrees.map((wt, index) => (
         <WorktreeGroup
           key={wt.cwd}
+          projectId={projectId}
+          projectPath={projectPath}
           worktree={wt}
           index={index}
           count={worktrees.length}

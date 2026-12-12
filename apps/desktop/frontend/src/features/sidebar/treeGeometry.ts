@@ -4,15 +4,14 @@
  */
 
 // ── Worktree connectors ───────────────────────────────────────────────────
-// Measured from the edge of a project's children block (indented 16px, pl-4).
-// The project mark is centred 16px into its row, right on that edge, so the
-// 1px spine starts half a pixel before it. Each worktree header is 32px tall:
-// the elbow meets it at its vertical centre and stops just short of the
-// header's own mark, which starts 17px in (8px inset, 8px padding, 1px of
-// the 16px slot around a 14px icon).
+// Measured from the edge of a project's children block (indented 1rem = 13px
+// at the 13px root font-size). The project mark is centred 13px into its row,
+// right on that edge, so the 1px spine starts half a pixel before it. Each
+// worktree header is h-8 (2rem = 26px) tall: the elbow meets it at its exact
+// vertical centre (13px) and stops cleanly short of the header's GitBranch icon.
 export const TREE_SPINE_LEFT = -0.5;
-export const TREE_ELBOW_TOP = 16;
-export const TREE_ELBOW_WIDTH = 14;
+export const TREE_ELBOW_TOP = 13;
+export const TREE_ELBOW_WIDTH = 11;
 
 /** A translucent wash of the project colour: the border token is too faint for a 1px line. */
 export function treeLineColor(color: string): string {

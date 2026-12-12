@@ -173,9 +173,16 @@ func (a *App) sessionMeta(id string) (config.SessionMeta, bool) {
 
 // CreateAgentSession creates an agent session (cli or chat view).
 func (a *App) CreateAgentSession(projectID, name, adapterID, view string) (SessionDTO, error) {
+	return a.CreateAgentSessionInDir(projectID, name, adapterID, view, "")
+}
+
+// CreateAgentSessionInDir creates an agent session rooted in an explicit working
+// directory (such as a linked git worktree) instead of the project's main checkout.
+func (a *App) CreateAgentSessionInDir(projectID, name, adapterID, view, cwd string) (SessionDTO, error) {
 	spec := sessionlaunch.Spec{
 		ProjectID: projectID,
 		Name:      name,
+		Cwd:       strings.TrimSpace(cwd),
 		AdapterID: adapterID,
 		View:      sessionlaunch.NormalizeView(view),
 	}

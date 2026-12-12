@@ -60,4 +60,17 @@ describe("groupProjectSessions", () => {
     assert.equal(tree.worktrees[0].roots.length, 1);
     assert.equal(tree.worktrees[0].roots[0].children[0].session.id, "w2");
   });
+
+  it("keeps linked worktrees visible even when they have no sessions yet", () => {
+    const tree = groupProjectSessions(
+      [s({ id: "m", name: "main", cwd: "/repo", createdAt: "2026-01-01T00:00:00Z" })],
+      "/repo",
+      [{ path: "/repo/.worktree/wt-5", branch: "wt-5" }]
+    );
+    assert.equal(tree.roots.length, 1);
+    assert.equal(tree.worktrees.length, 1);
+    assert.equal(tree.worktrees[0].cwd, "/repo/.worktree/wt-5");
+    assert.equal(tree.worktrees[0].label, "wt-5");
+    assert.equal(tree.worktrees[0].roots.length, 0);
+  });
 });
