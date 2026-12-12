@@ -4,7 +4,7 @@ import { ToolPanelTabs } from "./ToolPanelTabs";
 import { TOOL_PANEL_DEFAULT_PX, toolShellWidth } from "./sidebarLayout";
 import { isToolsSidebarOpen } from "./toolsViewMemory";
 
-/** Single right tools panel (files / git / browser / extensions), closed by default. */
+/** Single right tools panel (session / files / git / extensions), closed by default. */
 export function ToolSidebar() {
   const view = useUI((s) => s.sidebarView);
   const panelOpen = isToolsSidebarOpen(view);

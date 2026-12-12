@@ -188,13 +188,13 @@ export type UIState = {
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */
   sidebarFooter: SidebarFooterId[];
-  /** Active right tool panel (files, git, browser, extension key) or `"sessions"` when closed. */
+  /** Active right tool panel (session, files, git, extension key) or `"sessions"` when closed. */
   sidebarView: SidebarView;
   /** Which git project fills the right git panel. */
   gitPanel: GitPanelTarget | null;
   /** Project for the right files panel. */
   filesPanel: FilesPanelState | null;
-  /** Project for the right browser panel. */
+  /** Project for top-bar browser chrome (independent of the right tools panel). */
   browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;

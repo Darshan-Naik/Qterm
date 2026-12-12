@@ -261,7 +261,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
           await undockEditorOverlay();
           return;
         }
-        if (uiStore.get().browserPanel && uiStore.get().sidebarView === "browser") {
+        if (uiStore.get().browserPanel) {
           await undockBrowserPanel();
           return;
         }

@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Files, FolderTree, GitBranch, Globe, SquareStack } from "lucide-react";
+import { Files, FolderTree, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
@@ -96,14 +96,6 @@ export function ToolPanelTabs() {
         view === "files",
         () => toggleToolsSection("files"),
         <Files className="size-3.5" />,
-        !projectId
-      )}
-      {tab(
-        "browser",
-        "Browser",
-        view === "browser",
-        () => toggleToolsSection("browser"),
-        <Globe className="size-3.5" />,
         !projectId
       )}
       {tab(

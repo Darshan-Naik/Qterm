@@ -1,6 +1,5 @@
 import { isUnbound } from "@/lib/sessions";
 import { uiStore, type SidebarView } from "@/store/ui";
-import { openBrowserPanel } from "@/features/browser";
 import { openFilesPanel } from "@/features/files";
 import { openGitToolkitAt, projectById } from "@/features/git";
 import { openSessionInspector } from "@/features/session-inspector";
@@ -30,13 +29,12 @@ export function closeToolsSidebar() {
     sidebarView: "sessions",
     gitPanel: null,
     filesPanel: null,
-    browserPanel: null,
   });
 }
 
 /** Open a specific tools section, or the last one when omitted. */
 export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
-  const next = view === "sessions" ? getLastToolsView() : view;
+  const next = view === "sessions" || view === "browser" ? getLastToolsView() : view;
   rememberToolsView(next);
 
   if (next === "session") {
@@ -53,27 +51,11 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
       uiStore.set({
         sidebarView: "files",
         filesPanel: null,
-        browserPanel: null,
         gitPanel: null,
       });
       return;
     }
     openFilesPanel(id);
-    return;
-  }
-
-  if (next === "browser") {
-    const id = resolveProjectId();
-    if (!id) {
-      uiStore.set({
-        sidebarView: "browser",
-        browserPanel: null,
-        filesPanel: null,
-        gitPanel: null,
-      });
-      return;
-    }
-    openBrowserPanel(id);
     return;
   }
 
@@ -92,7 +74,6 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
       sidebarView: next,
       gitPanel: null,
       filesPanel: null,
-      browserPanel: null,
     });
   }
 }

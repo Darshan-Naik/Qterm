@@ -1,14 +1,9 @@
 import { uiStore } from "@/store/store";
-import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 
+/** Open browser controls in the top bar (independent of the right tools panel). */
 export function openBrowserPanel(projectId: string) {
-  rememberToolsView("browser");
   uiStore.set({
     browserPanel: { projectId },
-    filesPanel: null,
-    gitPanel: null,
-    editorOverlay: null,
-    sidebarView: "browser",
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
@@ -17,9 +12,15 @@ export function openBrowserPanel(projectId: string) {
 }
 
 export function closeBrowserPanel() {
-  const s = uiStore.get();
-  uiStore.set({
-    browserPanel: null,
-    sidebarView: s.sidebarView === "browser" ? "sessions" : s.sidebarView,
-  });
+  uiStore.set({ browserPanel: null });
+}
+
+/** Toggle top-bar browser chrome for a project. */
+export function toggleBrowserPanel(projectId: string) {
+  const current = uiStore.get().browserPanel;
+  if (current?.projectId === projectId) {
+    closeBrowserPanel();
+    return;
+  }
+  openBrowserPanel(projectId);
 }

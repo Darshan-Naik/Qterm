@@ -1,3 +1,4 @@
 export { BrowserPanel } from "./BrowserPanel";
-export { closeBrowserPanel, openBrowserPanel } from "./open";
+export { BrowserTopChrome } from "./BrowserTopChrome";
+export { closeBrowserPanel, openBrowserPanel, toggleBrowserPanel } from "./open";
 export type { BrowserHistoryEntry, BrowserTab } from "./types";
