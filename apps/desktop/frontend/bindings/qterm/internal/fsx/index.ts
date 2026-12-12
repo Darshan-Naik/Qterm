@@ -8,6 +8,7 @@ export {
 export type {
     DirEntry,
     FileRead,
+    MediaRead,
     MutateResult,
     SearchMatch,
     SearchOptions,

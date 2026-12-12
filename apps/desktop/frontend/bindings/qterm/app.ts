@@ -642,6 +642,17 @@ export function FsReadFile(projectID: string, path: string): $CancellablePromise
     return $Call.ByID(2169230200, projectID, path);
 }
 
+/**
+ * FsReadMedia reads an image, video, audio or PDF file for the viewer.
+ */
+export function FsReadMedia(projectID: string, path: string): $CancellablePromise<fsx$0.MediaRead> {
+    return $Call.ByID(3182997278, projectID, path);
+}
+
+export function FsReadMediaAbsolute(path: string): $CancellablePromise<fsx$0.MediaRead> {
+    return $Call.ByID(1073792351, path);
+}
+
 export function FsRename(projectID: string, fromPath: string, toPath: string): $CancellablePromise<fsx$0.MutateResult> {
     return $Call.ByID(345008640, projectID, fromPath, toPath);
 }

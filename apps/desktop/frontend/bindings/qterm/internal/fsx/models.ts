@@ -35,6 +35,22 @@ export interface FileRead {
     "error"?: string;
 }
 
+/**
+ * MediaRead is a binary file for the in-app viewer: its type and base64 bytes.
+ */
+export interface MediaRead {
+    "path": string;
+    "mime": string;
+    "size": number;
+    "data"?: string;
+    "error"?: string;
+
+    /**
+     * TooLarge is set instead of Data when the file is over the cap.
+     */
+    "tooLarge"?: boolean;
+}
+
 export interface MutateResult {
     "ok": boolean;
     "path"?: string;

@@ -15,6 +15,8 @@ const (
 	defaultMaxFiles  = 50_000
 	fileCacheTTL     = 30 * time.Second
 	indexSkipWarmTTL = 5 * time.Minute
+	// maxResolve bounds one ResolveExisting call (one terminal line's worth).
+	maxResolve = 64
 )
 
 var indexSkipDirs = map[string]struct{}{
@@ -240,19 +242,31 @@ func walkProjectFiles(projectPath string, maxFiles int) []string {
 	return out
 }
 
+// ResolveExisting maps each path (absolute, ~/…, or relative to cwd) to its
+// absolute form when it names an existing regular file, or "" when it does
+// not. A relative path with no cwd is never resolved: joining it to the app's
+// own working directory would match the wrong file.
 func ResolveExisting(cwd string, paths []string) []string {
 	out := make([]string, len(paths))
-	if len(paths) > 64 {
-		paths = paths[:64]
-	}
+	base := ExpandHome(cwd)
 	for i, raw := range paths {
-		abs := filepath.Join(ExpandHome(cwd), ExpandHome(raw))
-		if filepath.IsAbs(ExpandHome(raw)) {
-			abs = ExpandHome(raw)
+		if i >= maxResolve {
+			break
 		}
-		st, err := os.Stat(abs)
+		p := ExpandHome(raw)
+		if p == "" {
+			continue
+		}
+		if !filepath.IsAbs(p) {
+			if base == "" || !filepath.IsAbs(base) {
+				continue
+			}
+			p = filepath.Join(base, p)
+		}
+		p = filepath.Clean(p)
+		st, err := os.Stat(p)
 		if err == nil && st.Mode().IsRegular() {
-			out[i] = abs
+			out[i] = p
 		}
 	}
 	return out

@@ -39,6 +39,19 @@ func (a *App) FsReadAbsolute(path string) fsx.FileRead {
 	return fsx.ReadAbsolute(path)
 }
 
+// FsReadMedia reads an image, video, audio or PDF file for the viewer.
+func (a *App) FsReadMedia(projectID, path string) fsx.MediaRead {
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.MediaRead{Path: path, Error: "Project not found"}
+	}
+	return fsx.ReadMedia(root, path)
+}
+
+func (a *App) FsReadMediaAbsolute(path string) fsx.MediaRead {
+	return fsx.ReadMediaAbsolute(path)
+}
+
 func (a *App) FsWriteFile(projectID, path, content string) fsx.WriteResult {
 	root, ok := a.projectPath(projectID)
 	if !ok {
