@@ -187,7 +187,7 @@ export function GitPanel({
         current={set?.current || snap?.branch || ""}
         dirty={!!snap?.dirty}
         busy={busy}
-        loading={!set && branchQuery.isFetching}
+        loading={!set && !branchQuery.error}
         error={branchError || (!error?.ok ? error?.stderr : undefined)}
         onBack={() => setView("main")}
         onCheckout={async (name) => {
