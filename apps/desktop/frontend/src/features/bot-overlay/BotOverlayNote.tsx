@@ -79,7 +79,7 @@ export function BotOverlayNote() {
           type="button"
           aria-label="Dismiss"
           onClick={() => {
-            EventsEmit("bot-note:dismissed", botID, note.key);
+            EventsEmit("bot-note:dismissed", { botId: botID, key: note.key });
             void HideBotNote(botID);
           }}
           className="m-1 flex size-5 shrink-0 cursor-pointer items-center justify-center self-start rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"

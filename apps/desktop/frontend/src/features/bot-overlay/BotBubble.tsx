@@ -88,9 +88,15 @@ export function BotBubble() {
         setChatShown(false);
       }),
       EventsOn("bot-overlay:synced", () => void refresh()),
-      EventsOn("bot-note:dismissed", (id: string, key: string) => {
+      EventsOn("bot-note:dismissed", (ev: { botId?: string; key?: string } | null) => {
+        if (ev?.botId !== botID) return;
+        dismissedNote.current = ev.key || null;
+        shownNote.current = null;
+        setNoteTick((n) => n + 1);
+      }),
+      // Hiding the face hides its note too; showing it again re-offers the note.
+      EventsOn("bot-overlay:bubble-shown", (id: string) => {
         if (id !== botID) return;
-        dismissedNote.current = key || null;
         shownNote.current = null;
         setNoteTick((n) => n + 1);
       }),
