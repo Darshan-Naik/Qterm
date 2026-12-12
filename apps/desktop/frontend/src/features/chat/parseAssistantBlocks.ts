@@ -1,14 +1,22 @@
-/** Split assistant markdown into text / shell / mermaid / chart segments. */
+/** Split assistant markdown into text / shell / mermaid / chart / extension segments. */
 
 export type AssistantBlock =
   | { type: "text"; text: string }
+  | { type: "extension"; language: string; code: string }
   | { type: "shell"; language: string; code: string }
   | { type: "mermaid"; code: string }
   | { type: "chart"; code: string };
 
 const SHELL_LANGS = new Set(["sh", "bash", "zsh", "shell", "console", "terminal", "powershell", "pwsh"]);
 
-export function parseAssistantBlocks(source: string): AssistantBlock[] {
+/**
+ * `extensionLanguages` are fence languages an installed extension renders
+ * (lowercase); they win over the built-in cards.
+ */
+export function parseAssistantBlocks(
+  source: string,
+  extensionLanguages?: ReadonlySet<string>
+): AssistantBlock[] {
   if (!source) return [];
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   const out: AssistantBlock[] = [];
@@ -35,7 +43,10 @@ export function parseAssistantBlocks(source: string): AssistantBlock[] {
       if (closed) i += 1;
 
       const body = code.join("\n");
-      if (closed && SHELL_LANGS.has(lang)) {
+      if (closed && lang && extensionLanguages?.has(lang)) {
+        flushText();
+        out.push({ type: "extension", language: lang, code: body });
+      } else if (closed && SHELL_LANGS.has(lang)) {
         flushText();
         out.push({ type: "shell", language: lang || "shell", code: body });
       } else if (closed && lang === "mermaid") {

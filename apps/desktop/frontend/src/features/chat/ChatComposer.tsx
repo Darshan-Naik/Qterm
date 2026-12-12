@@ -2,6 +2,7 @@ import {
   useCallback,
   useDeferredValue,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -10,6 +11,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { ArrowUp, MessagesSquare, Mic, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
@@ -61,6 +63,12 @@ const ICON_BUTTON_CLASS =
 
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_HISTORY: string[] = [];
+const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
+
+export type ChatComposerHandle = {
+  setText: (next: string) => void;
+  focus: () => void;
+};
 
 const toImages = (attachments: ComposerAttachment[]): ChatImage[] =>
   attachments.map(({ mediaType, data }) => ({ mediaType, data }));
@@ -107,14 +115,18 @@ type ChatComposerProps = {
   glow?: boolean;
   sideOpen?: boolean;
   compact?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   /** Buttons app extensions add, after the attach button. */
   toolbarActions?: ReactNode;
+  composerRef?: Ref<ChatComposerHandle>;
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
   onSwitchProvider?: (adapterId: string, modelId: string) => void;
   onToggleSide?: () => void;
+  /** Ask a side question (/btw) — works even while the main agent is busy. */
+  onSideChat?: (question: string) => void;
   onSend: (text: string, images: ChatImage[]) => unknown;
   onInterrupt?: () => void;
   onRetry?: () => void;
@@ -150,13 +162,16 @@ export function ChatComposer({
   glow = false,
   sideOpen,
   compact = false,
+  autoFocus = false,
   placeholder,
   toolbarActions,
+  composerRef,
   onPermissionMode,
   onModel,
   onEffort,
   onSwitchProvider,
   onToggleSide,
+  onSideChat,
   onSend,
   onInterrupt,
   onRetry,
@@ -205,6 +220,18 @@ export function ChatComposer({
     savedDraftRef.current = "";
   }, [sessionKey, setAttachments]);
 
+  useImperativeHandle(composerRef, () => ({
+    setText: (next: string) => {
+      setText(next);
+      setCaret(next.length);
+      setRecallIdx(-1);
+    },
+    focus: () => areaRef.current?.focus(),
+  }));
+
+  useEffect(() => {
+    if (autoFocus) areaRef.current?.focus();
+  }, [autoFocus]);
   useEffect(() => {
     if (ownerRef.current === sessionKey) writeDraft(sessionKey, { text, attachments });
   }, [sessionKey, text, attachments]);
@@ -229,8 +256,18 @@ export function ChatComposer({
     el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 38 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
 
+  // Combine app-owned /btw with the agent's own slash commands.
+  const allCommands = useMemo(() => {
+    if (compact || !onSideChat) return commands;
+    const btw: ChatCommand = {
+      name: "btw",
+      description: "Ask a side question without interrupting",
+    };
+    return [btw, ...commands.filter((c) => c.name.replace(/^\//, "").toLowerCase() !== "btw")];
+  }, [compact, onSideChat, commands]);
+
   // ── The menu: "/" commands and "@" files ──────────────────────────────
-  const typedCommand = commands.length ? slashToken(text, caret) : undefined;
+  const typedCommand = allCommands.length ? slashToken(text, caret) : undefined;
   const typedFile = typedCommand === undefined && projectId ? mentionToken(text, caret) : undefined;
   const files = useProjectFiles(projectId, typedFile !== undefined);
   const fileQuery = useDeferredValue(typedFile);
@@ -239,7 +276,7 @@ export function ChatComposer({
     if (typedCommand !== undefined) {
       return {
         label: "Commands",
-        items: rankCommands(typedCommand, commands).map((cmd) => {
+        items: rankCommands(typedCommand, allCommands).map((cmd) => {
           const name = cmd.name.replace(/^\//, "");
           return {
             key: name,
@@ -263,7 +300,7 @@ export function ChatComposer({
       };
     }
     return { label: "", items: [] };
-  }, [typedCommand, typedFile, fileQuery, commands, files]);
+  }, [typedCommand, typedFile, fileQuery, allCommands, files]);
 
   const menuOpen = menu.items.length > 0 && dismissedFor !== text;
   const active = Math.min(highlight, Math.max(0, menu.items.length - 1));
@@ -285,11 +322,24 @@ export function ChatComposer({
   };
 
   // ── Sending ────────────────────────────────────────────────────────────
+  const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(text.trim());
   const canSend = !disabled && (!!text.trim() || attachments.length > 0);
   const queuedList = queued ?? [];
 
   const send = () => {
-    if (!canSend || (busy && !canQueue)) return;
+    if (!canSend) return;
+    if (onSideChat) {
+      const sideMatch = SIDE_CHAT_COMMAND.exec(text.trim());
+      if (sideMatch) {
+        setText("");
+        setRecallIdx(-1);
+        savedDraftRef.current = "";
+        areaRef.current?.focus();
+        onSideChat((sideMatch[1] || "").trim());
+        return;
+      }
+    }
+    if (busy && !canQueue) return;
     // An attachment needs words with it; without any, say what it is.
     const body =
       text.trim() || (attachments.length === 1 ? "See the attachment." : "See the attachments.");
@@ -439,7 +489,7 @@ export function ChatComposer({
   const efforts = activeModel?.efforts || [];
 
   const showStop = busy && !!onInterrupt && !canSend;
-  const sendDisabled = !canSend || (busy && !canQueue);
+  const sendDisabled = !canSend || (busy && !canQueue && !isSideCommand);
 
   const placeholderText =
     placeholder ||

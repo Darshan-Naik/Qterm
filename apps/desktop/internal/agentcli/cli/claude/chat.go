@@ -33,7 +33,7 @@ import (
 // prompts come in this way; model, mode and interrupt go out this way).
 
 func (adapter) Features() core.Features {
-	return core.Features{Chat: true, Resume: true}
+	return core.Features{Chat: true, Resume: true, Fork: true}
 }
 
 func (adapter) Chat() core.ChatProvider { return chatProvider{} }
@@ -238,6 +238,9 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 	// would fail the whole start.
 	resume := opts.ResumeID != "" && transcriptPath(opts.Cwd, opts.ResumeID) != ""
 	servers := mcpConfig(opts.MCPServers, pluginInstalled())
+	if opts.SideChat {
+		servers = nil
+	}
 
 	cmd := exec.Command(bin, chatArgs(opts, resume, len(servers) > 0)...)
 	cmd.Dir = opts.Cwd
@@ -268,7 +271,7 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 		c.onExit(detail)
 	}()
 
-	init := map[string]any{"promptSuggestions": true}
+	init := map[string]any{"promptSuggestions": !opts.SideChat}
 	if instructions := strings.TrimSpace(opts.Instructions); instructions != "" {
 		init["appendSystemPrompt"] = instructions
 	}

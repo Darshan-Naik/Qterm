@@ -85,6 +85,7 @@ export interface ChatModelsSnap {
     "adapterId": string;
     "currentModel"?: string;
     "currentEffort"?: string;
+    "supportsFork": boolean;
     "models": chat$0.ModelInfo[] | null;
     "providers": ChatProviderModels[] | null;
 }
@@ -98,7 +99,18 @@ export interface ChatProviderModels {
     "installed": boolean;
     "available": boolean;
     "supportsChat": boolean;
+    "supportsFork": boolean;
     "models": chat$0.ModelInfo[] | null;
+}
+
+/**
+ * ChatRewindResult is returned when a conversation is rewound to a user message.
+ */
+export interface ChatRewindResult {
+    /**
+     * Text of the rewound message so the UI can put it back in the composer.
+     */
+    "text": string;
 }
 
 /**

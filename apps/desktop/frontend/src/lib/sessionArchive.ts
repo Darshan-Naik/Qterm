@@ -3,6 +3,7 @@ import {
   DeleteArchivedSession,
   EmptyArchivedSessions,
   ForkSession,
+  ForkSessionFrom,
   ListArchivedSessions,
   UnarchiveSession,
 } from "../../wailsjs/go/main/App";
@@ -173,8 +174,12 @@ export async function archiveSelectedSessions() {
 }
 
 export async function forkSession(sessionId: string) {
+  return forkSessionFrom(sessionId);
+}
+
+export async function forkSessionFrom(sessionId: string, fromItemId?: string) {
   try {
-    const dto = await ForkSession(sessionId);
+    const dto = fromItemId ? await ForkSessionFrom(sessionId, fromItemId) : await ForkSession(sessionId);
     const info: SessionInfo = {
       id: dto.id,
       name: dto.name,
@@ -194,10 +199,14 @@ export async function forkSession(sessionId: string) {
       sessions: sortSessionsByStart([...uiStore.get().sessions.filter((s) => s.id !== info.id), info]),
     });
     await focusSession(info.id);
-    toast.message("Session forked");
+    toast.success("Session forked", {
+      description: fromItemId
+        ? "The new session picks up from just before that message."
+        : "The new session carries on from the same conversation.",
+    });
     return info;
   } catch (e) {
-    toast.error(errMessage(e, "Could not fork session"));
+    toast.error(errMessage(e, "Couldn’t fork the session"));
     return null;
   }
 }

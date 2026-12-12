@@ -262,6 +262,33 @@ func TestApprovalsLiveInChatState(t *testing.T) {
 	waitFor(t, "closed approval cleared", func() bool { return len(a.GetChatState("c1").Approvals) == 0 })
 }
 
+func TestRespondApprovalCarriesPlanValuesAndMessage(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	host := &chatHostBridge{app: a, sessionID: "c1"}
+	done := make(chan core.ChatApprovalResponse, 1)
+	go func() {
+		resp, _ := host.RequestApproval(core.ChatApproval{ID: "plan", Plan: &chat.Plan{Text: "1. a"}}, make(chan struct{}))
+		done <- resp
+	}()
+	waitFor(t, "plan approval", func() bool { return len(a.GetChatState("c1").Approvals) == 1 })
+	want := chat.ApprovalResponse{
+		Decision: "allow",
+		Plan:     "1. b",
+		Values:   map[string]any{"n": float64(2)},
+		Message:  "note",
+	}
+	if err := a.ChatRespondApproval("c1", "plan", want); err != nil {
+		t.Fatal(err)
+	}
+	got := <-done
+	if got.Decision != "allow" || got.Plan != "1. b" || got.Message != "note" || got.Values["n"] != float64(2) {
+		t.Fatalf("response: %+v", got)
+	}
+	if err := a.ChatRespondApproval("c1", "plan", want); err == nil {
+		t.Fatal("answering twice should fail")
+	}
+}
+
 func TestHistoryLoadsOnceAheadOfLiveItems(t *testing.T) {
 	meta := chatSession("c1")
 	meta.AgentSessionID = "agent-123"

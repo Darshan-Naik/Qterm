@@ -1,45 +1,157 @@
-import { useEffect, useRef } from "react";
-import { ArrowUpRight, X } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { beginDragResize, endDragResize } from "@/lib/dragResize";
+import { cn } from "@/lib/utils";
+import { useUI } from "@/store/ui";
+import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
-import type { ChatItem, ChatState } from "./types";
+import { ChatStepGroup } from "./ChatStepGroup";
+import { openChatDiff, openChatFile } from "./chatFileLinks";
+import { ChatTimelineContext, type ChatTimelineActions } from "./chatTimelineContext";
+import { isPlanLikeItem } from "./planSteps";
+import { buildTimeline, type Timeline } from "./timeline";
+import type { ChatApproval, ChatApprovalResponse, ChatState } from "./types";
 
+const WIDTH_KEY = "qterm.chatSidePaneWidth";
+const DEFAULT_WIDTH = 380;
+const MIN_WIDTH = 280;
+const MAX_WIDTH = 760;
+
+function readSavedWidth(): number {
+  try {
+    const raw = window.localStorage.getItem(WIDTH_KEY);
+    const n = raw ? Number.parseInt(raw, 10) : NaN;
+    if (Number.isFinite(n)) return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, n));
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_WIDTH;
+}
+
+/**
+ * Ephemeral side conversation beside the main timeline: answers quick
+ * questions from a copy of the conversation without interrupting or adding to
+ * it, asks before changing anything, and is discarded when closed.
+ */
 export function ChatSidePanel({
   open,
-  sessionKey,
+  sessionId,
   state,
-  disabled,
+  approvals = [],
+  readOnly = false,
   onClose,
   onSend,
   onInterrupt,
-  onPropose,
+  onRespondApproval,
 }: {
   open: boolean;
-  sessionKey?: string;
+  sessionId: string;
   state: ChatState;
-  disabled?: boolean;
+  approvals?: ChatApproval[];
+  readOnly?: boolean;
   onClose: () => void;
   onSend: (text: string) => Promise<void> | void;
   onInterrupt?: () => void;
-  onPropose: (item: ChatItem) => Promise<void> | void;
+  onRespondApproval?: (approvalId: string, resp: ChatApprovalResponse) => Promise<void> | void;
 }) {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
+  const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
+  const [width, setWidth] = useState(readSavedWidth);
+  const [resizing, setResizing] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const timelineRef = useRef<Timeline | null>(null);
 
   useEffect(() => {
+    timelineRef.current = null;
+  }, [sessionId]);
+
+  const timeline = useMemo(() => {
+    const next = buildTimeline(state.items, state.working, isPlanLikeItem, timelineRef.current);
+    timelineRef.current = next;
+    return next;
+  }, [state.items, state.working]);
+
+  const lastItem = state.items[state.items.length - 1];
+  const scrollSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${approvals.length}:${state.working ? 1 : 0}:${state.error || ""}`;
+  useEffect(() => {
     if (!open) return;
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [open, state.items.length, state.working, state.error]);
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [open, scrollSig]);
+
+  const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
+  const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
+
+  // Items inside the side chat are read-only (no rewind, fork, fix or shell run),
+  // while file and diff links still open in the workspace.
+  const actions = useMemo<ChatTimelineActions>(
+    () => ({
+      sessionId,
+      cwd,
+      projectId,
+      disabled: true,
+      canRetry: false,
+      onOpenFile,
+      onOpenDiff,
+      extensionBlocks: [],
+    }),
+    [sessionId, cwd, projectId, onOpenFile, onOpenDiff]
+  );
+
+  const onResizeStart = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startWidth = width;
+      setResizing(true);
+      beginDragResize("col-resize");
+      let latest = startWidth;
+      const onMove = (ev: PointerEvent) => {
+        latest = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(startWidth + (startX - ev.clientX))));
+        setWidth(latest);
+      };
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        setResizing(false);
+        endDragResize();
+        try {
+          window.localStorage.setItem(WIDTH_KEY, String(latest));
+        } catch {
+          // ignore storage errors
+        }
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    },
+    [width]
+  );
 
   if (!open) return null;
 
   return (
-    <aside className="flex h-full w-[min(45%,22rem)] min-w-[16rem] shrink-0 flex-col border-l border-border/60 bg-sidebar/95">
-      <div className="flex items-center gap-2 border-b border-border/60 px-3 py-2">
+    <aside
+      className="relative flex h-full shrink-0 flex-col border-l border-border/60 bg-sidebar/95"
+      style={{ width, maxWidth: "70%" }}
+    >
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize side chat"
+        onPointerDown={onResizeStart}
+        className={cn(
+          "absolute left-0 top-0 z-10 h-full w-1 cursor-col-resize transition-colors",
+          "hover:bg-primary/40",
+          resizing && "bg-primary/60"
+        )}
+      />
+
+      <div className="flex items-start gap-2 border-b border-border/60 px-4 py-2.5">
         <div className="min-w-0 flex-1">
-          <p className="text-[12.5px] font-medium text-foreground">Side chat</p>
-          <p className="truncate text-[11px] text-muted-foreground">
+          <p className="truncate text-[13px] font-medium text-foreground">Side chat</p>
+          <p className="truncate text-[11.5px] text-muted-foreground">
             Doesn’t affect the main conversation
           </p>
         </div>
@@ -47,55 +159,66 @@ export function ChatSidePanel({
           type="button"
           size="icon"
           variant="ghost"
-          className="size-7 text-muted-foreground"
+          className="size-6 shrink-0 text-muted-foreground"
           onClick={onClose}
+          title="Close — the side chat is discarded"
           aria-label="Close side chat"
         >
           <X className="size-3.5" />
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
-        {state.items.length === 0 && !state.error ? (
-          <p className="text-[12px] leading-relaxed text-muted-foreground">
-            Ask a quick side question without cluttering the main thread.
-          </p>
-        ) : null}
-        {state.items.map((item) => (
-          <div key={item.id} className="space-y-1">
-            <ChatItemView item={item} disabled />
-            {item.kind === "assistant" && item.text ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
-                disabled={disabled}
-                onClick={() => {
-                  void Promise.resolve(onPropose(item)).catch((e) =>
-                    toast.error(String((e as { message?: string })?.message || e || "Could not propose change"))
-                  );
-                }}
-              >
-                <ArrowUpRight className="size-3" />
-                Propose to main chat
-              </Button>
-            ) : null}
-          </div>
-        ))}
-        {state.error ? (
-          <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[12px] break-words text-destructive">
-            {state.error}
-          </div>
-        ) : null}
-        <div ref={bottomRef} />
-      </div>
+      <ChatTimelineContext.Provider value={actions}>
+        <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+          {state.items.length === 0 && !state.error && !state.working ? (
+            <p className="text-[12.5px] leading-relaxed text-muted-foreground">
+              Ask about the conversation so far. The agent answers from a copy of it, without
+              interrupting its work, and asks before changing anything.
+            </p>
+          ) : null}
 
-      <div className="p-2.5 pt-1">
+          {timeline.entries.map((entry) => {
+            if (entry.kind === "steps") {
+              return <ChatStepGroup key={entry.key} items={entry.items} live={entry.live} sub={entry.sub} />;
+            }
+            return <ChatItemView key={entry.key} item={entry.item} disabled />;
+          })}
+
+          {approvals.map((approval) => (
+            <ChatApprovalBanner
+              key={approval.id}
+              approval={approval}
+              sessionId={sessionId}
+              disabled={readOnly}
+              onRespond={
+                onRespondApproval ? (resp) => onRespondApproval(approval.id, resp) : undefined
+              }
+            />
+          ))}
+
+          {state.working ? (
+            <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
+              <span className="relative flex size-2 shrink-0 items-center justify-center">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
+              </span>
+              <span>Thinking…</span>
+            </div>
+          ) : null}
+
+          {state.error ? (
+            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-2.5 py-2 text-[12px] break-words text-destructive">
+              {state.error}
+            </div>
+          ) : null}
+        </div>
+      </ChatTimelineContext.Provider>
+
+      <div className="px-3 pb-3 pt-1">
         <ChatComposer
           compact
-          sessionKey={sessionKey}
-          disabled={disabled}
+          autoFocus
+          sessionKey={`side:${sessionId}`}
           working={state.working}
           activity={state.activity}
           placeholder="Ask a side question…"

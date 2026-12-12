@@ -3,6 +3,7 @@
 
 export type {
     Approval,
+    ApprovalResponse,
     BackgroundTask,
     ContextBreakdown,
     ContextEntry,

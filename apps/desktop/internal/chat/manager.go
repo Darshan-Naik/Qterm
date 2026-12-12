@@ -135,7 +135,8 @@ type chat struct {
 	// Set when the user stops a turn: the queue waits until they send again.
 	queueHeld bool
 	// A queued prompt is on its way out; later sends wait behind it.
-	draining bool
+	draining      bool
+	canUndoRewind bool
 }
 
 // NewManager builds a chat manager.
@@ -206,6 +207,7 @@ func (c *chat) snapshot() State {
 		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
 		Approvals:       append([]Approval(nil), c.approvals...),
 		Queued:          c.queuedView(),
+		CanUndoRewind:   c.canUndoRewind,
 	}
 }
 

@@ -132,6 +132,7 @@ func (a *App) stopSession(sessionID string) {
 	if sessionID == "" {
 		return
 	}
+	a.closeSideChat(sessionID)
 	a.closeACP(sessionID)
 	a.cancelConnectNudgeChecks(sessionID)
 	a.instrOnce.Delete(sessionID)

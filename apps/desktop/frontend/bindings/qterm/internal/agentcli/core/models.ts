@@ -34,6 +34,7 @@ export interface CLIInfo {
 export interface Features {
     "chat"?: boolean;
     "resume"?: boolean;
+    "fork"?: boolean;
 }
 
 /**

@@ -35,6 +35,7 @@ function mapState(sessionId: string, raw: Partial<ChatState> | null | undefined)
     approvals: Array.isArray(raw.approvals) ? (raw.approvals as ChatApproval[]) : [],
     backgroundTasks: Array.isArray(raw.backgroundTasks) ? raw.backgroundTasks : [],
     queued: Array.isArray(raw.queued) ? raw.queued : [],
+    canUndoRewind: !!raw.canUndoRewind,
   };
 }
 
@@ -53,6 +54,7 @@ export function useChatSession(sessionId: string) {
   const [commands, setCommands] = useState<ChatCommand[]>([]);
   // Answered (or failed) approvals hidden until the next state drops them.
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
+  const [sideDismissed, setSideDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [modelsSnap, setModelsSnap] = useState<ChatModelsSnap | null>(null);
   // False until the first snapshot lands, so the panel never flashes the empty prompt.
   const [loaded, setLoaded] = useState(false);
@@ -66,12 +68,22 @@ export function useChatSession(sessionId: string) {
     });
   }, []);
 
+  const dismissSideApproval = useCallback((approvalId: string) => {
+    setSideDismissed((prev) => {
+      if (prev.has(approvalId)) return prev;
+      const next = new Set(prev);
+      next.add(approvalId);
+      return next;
+    });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     setState(empty(sessionId));
     setSide(empty(sessionId));
     setCommands([]);
     setDismissed(new Set());
+    setSideDismissed(new Set());
     setModelsSnap(null);
     setLoaded(false);
 
@@ -101,6 +113,15 @@ export function useChatSession(sessionId: string) {
 
     const offEvent = EventsOn("chat:event", (ev: ChatEvent) => {
       if (!ev || ev.sessionId !== sessionId) return;
+      if (ev.type === "side-cleared") {
+        setSide(empty(sessionId));
+        setSideDismissed(new Set());
+        return;
+      }
+      if (ev.type === "side-state" && ev.state) {
+        setSide(mapState(sessionId, ev.state));
+        return;
+      }
       if (ev.type === "side-item" && ev.item) {
         setSide((prev) => ({ ...prev, error: undefined, items: upsertItem(prev.items, ev.item!) }));
         return;
@@ -208,10 +229,34 @@ export function useChatSession(sessionId: string) {
     });
   }, [state.approvals]);
 
+  useEffect(() => {
+    setSideDismissed((prev) => {
+      if (prev.size === 0) return prev;
+      const live = new Set((side.approvals || []).map((a) => a.id));
+      const next = new Set([...prev].filter((id) => live.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [side.approvals]);
+
   const approvals = useMemo(() => {
     const list = state.approvals || [];
     return dismissed.size ? list.filter((a) => !dismissed.has(a.id)) : list;
   }, [state.approvals, dismissed]);
 
-  return { state, side, commands, approvals, modelsSnap, dismissApproval, loaded };
+  const sideApprovals = useMemo(() => {
+    const list = side.approvals || [];
+    return sideDismissed.size ? list.filter((a) => !sideDismissed.has(a.id)) : list;
+  }, [side.approvals, sideDismissed]);
+
+  return {
+    state,
+    side,
+    commands,
+    approvals,
+    sideApprovals,
+    modelsSnap,
+    dismissApproval,
+    dismissSideApproval,
+    loaded,
+  };
 }

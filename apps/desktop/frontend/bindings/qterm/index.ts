@@ -12,6 +12,7 @@ export type {
     BusyTerminal,
     ChatModelsSnap,
     ChatProviderModels,
+    ChatRewindResult,
     ChatSendResult,
     CreateTeamInput,
     IDEInfo,

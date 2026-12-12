@@ -690,3 +690,12 @@ html[data-transparent] body,
 html[data-transparent] #root {
   background: transparent;
 }
+
+/* Find in chat: every match, and the one being looked at. */
+::highlight(chat-find) {
+  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+::highlight(chat-find-current) {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}

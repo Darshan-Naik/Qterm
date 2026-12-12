@@ -150,6 +150,9 @@ type SessionMeta struct {
 	// running in this terminal so relaunch can resume instead of replaying TUI.
 	AgentCLI       string `json:"agentCli,omitempty"`
 	AgentSessionID string `json:"agentSessionId,omitempty"`
+	// RewoundFrom holds the agent session ids this session moved off on rewind
+	// (newest last), so a rewind can be undone until the user sends again.
+	RewoundFrom []string `json:"rewoundFrom,omitempty"`
 	// Kind is "agent" or "terminal" (empty = terminal).
 	Kind string `json:"kind,omitempty"`
 	// View is "cli" or "chat" (empty = cli). Only meaningful for agent sessions.

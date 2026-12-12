@@ -18,6 +18,32 @@ export interface Approval {
 }
 
 /**
+ * ApprovalResponse is the user's answer to an Approval.
+ */
+export interface ApprovalResponse {
+    /**
+     * allow | allow-always | deny | submit | answer
+     */
+    "decision": string;
+    "answers"?: { [_ in string]?: string } | null;
+
+    /**
+     * submit
+     */
+    "values"?: { [_ in string]?: any } | null;
+
+    /**
+     * allow: the plan as edited
+     */
+    "plan"?: string;
+
+    /**
+     * deny: why, or what to change
+     */
+    "message"?: string;
+}
+
+/**
  * BackgroundTask is work the agent left running between turns.
  */
 export interface BackgroundTask {
@@ -297,6 +323,7 @@ export interface State {
     "approvals"?: Approval[] | null;
     "backgroundTasks"?: BackgroundTask[] | null;
     "queued"?: QueuedMessage[] | null;
+    "canUndoRewind"?: boolean;
 }
 
 /**

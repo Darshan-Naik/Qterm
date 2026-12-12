@@ -1,19 +1,28 @@
-import { useEffect, useState } from "react";
-import { ChevronRight, Loader2, Play, Terminal, Wrench } from "lucide-react";
+import { memo, useEffect, useMemo, useState } from "react";
+import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ChatDiffBlock } from "./ChatDiffBlock";
+import { ChatFixes } from "./ChatFixes";
+import { ChatStatusDot } from "./ChatStatusDot";
+import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
+import { ChatToolInput } from "./ChatToolInput";
+import { useChatTimeline } from "./chatTimelineContext";
+import { diffStats, parseChatDiff } from "./chatDiff";
+import { filePathOf, inputEditStats, relativeTo } from "./toolInput";
+import { isShellTool, toolLook } from "./toolLook";
 import type { ChatItem } from "./types";
 
-/** Flat borderless step row inside the grouped timeline; expands a compact detail box on click. */
-export function ChatToolCard({
+/** One tool call: a row that reads as what it did, opening onto its input, diff and result. */
+export const ChatToolCard = memo(function ChatToolCard({
   item,
-  disabled,
-  onRunShell,
+  subSteps,
 }: {
   item: ChatItem;
-  disabled?: boolean;
-  onRunShell?: (command: string) => void | Promise<void>;
+  /** The steps of the sub-agent this call started. */
+  subSteps?: ChatItem[];
 }) {
+  const { cwd, disabled, onFix, onRunShell, onOpenFile, onOpenDiff } = useChatTimeline();
   const running = item.status === "running" || !!item.streaming;
   const isError = item.status === "error";
   const [userToggled, setUserToggled] = useState(false);
@@ -21,67 +30,115 @@ export function ChatToolCard({
   const [rerunning, setRerunning] = useState(false);
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
-  const hasDetails = !!(item.summary || item.result || (shellish && command));
+  const look = toolLook(item.name);
+  const filePath = filePathOf(item.input);
+  const summary = relativeTo(cwd, item.summary || "");
+  const hasInput = item.input !== undefined && item.input !== null;
+  const hasDetails = !!(item.diff || hasInput || item.result || item.summary || (shellish && command));
+
+  const stats = useMemo(() => {
+    if (item.diff) return diffStats(parseChatDiff(item.diff));
+    return inputEditStats(item.input);
+  }, [item.diff, item.input]);
 
   useEffect(() => {
     if (!userToggled && isError) setOpen(true);
   }, [isError, userToggled]);
 
+  const toggle = () => {
+    if (!hasDetails) return;
+    setUserToggled(true);
+    setOpen((v) => !v);
+  };
+
+  // A change that went through says only that it did: the diff already shows it.
+  const showResult = !!item.result && !(stats && item.status === "done");
+
   return (
     <div className="text-[12.5px]">
-      <button
-        type="button"
-        disabled={!hasDetails}
+      <div
         className={cn(
-          "group/step flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left transition-colors",
-          hasDetails && "hover:text-foreground",
-          isError ? "text-destructive" : "text-muted-foreground"
+          "group/step relative flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left transition-colors",
+          isError ? "text-status-error" : "text-muted-foreground",
+          hasDetails && "hover:text-foreground"
         )}
-        onClick={() => {
-          if (!hasDetails) return;
-          setUserToggled(true);
-          setOpen((v) => !v);
-        }}
       >
+        {/* The whole row toggles; the file name sits above it as its own link. */}
+        <button
+          type="button"
+          disabled={!hasDetails}
+          aria-expanded={open}
+          aria-label={`${look.verb} ${summary}`}
+          onClick={toggle}
+          className="absolute inset-0 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        />
         {running ? (
-          <Loader2 className="size-3.5 shrink-0 animate-spin text-status-running" />
-        ) : shellish ? (
-          <Terminal className="size-3.5 shrink-0 opacity-70" />
+          <Loader2 className="pointer-events-none size-3.5 shrink-0 animate-spin text-status-running" />
         ) : (
-          <Wrench className="size-3.5 shrink-0 opacity-70" />
+          <look.Icon className="pointer-events-none size-3.5 shrink-0 opacity-75" />
         )}
-        <span className="shrink-0 font-medium text-foreground/85">{item.name || "Tool"}</span>
-        {item.summary ? (
-          <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80">
-            {item.summary}
+        <span className="pointer-events-none shrink-0 font-medium text-foreground/85">{look.verb}</span>
+        {filePath && onOpenFile && summary ? (
+          <>
+            <button
+              type="button"
+              onClick={() => onOpenFile(filePath)}
+              title="Open the file"
+              className="relative z-10 min-w-0 truncate font-mono text-[11.5px] text-muted-foreground/90 underline-offset-2 transition-colors hover:text-primary hover:underline"
+            >
+              {summary}
+            </button>
+            <span className="flex-1" />
+          </>
+        ) : (
+          <span className="pointer-events-none min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80">
+            {summary}
           </span>
-        ) : (
-          <span className="min-w-0 flex-1" />
         )}
-        <StatusDot status={item.status} />
+        {stats && (stats.additions > 0 || stats.deletions > 0) ? (
+          <span className="pointer-events-none shrink-0 font-mono text-[11px] tabular-nums">
+            {stats.additions > 0 ? <span className="text-status-success">+{stats.additions}</span> : null}
+            {stats.deletions > 0 ? (
+              <span className="ml-1.5 text-status-error">-{stats.deletions}</span>
+            ) : null}
+          </span>
+        ) : null}
+        <ChatStatusDot status={item.status} />
         {hasDetails ? (
           <ChevronRight
             className={cn(
-              "size-3.5 shrink-0 text-muted-foreground/60 transition-transform",
+              "pointer-events-none size-3.5 shrink-0 text-muted-foreground/60 transition-transform",
               open && "rotate-90"
             )}
           />
         ) : null}
-      </button>
+      </div>
+
+      {isError && item.fixes?.length && onFix ? (
+        <ChatFixes fixes={item.fixes} onFix={onFix} disabled={disabled} className="ml-5 pb-1 pt-0.5" />
+      ) : null}
+
+      {subSteps?.length ? <ChatSubAgentSteps steps={subSteps} running={running} /> : null}
 
       {open && hasDetails ? (
         <div
           className={cn(
             "mb-1.5 ml-5 mt-1 divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-[12px]",
-            isError ? "border-destructive/40" : "border-border/60"
+            isError ? "border-status-error/40" : "border-border/60"
           )}
         >
-          {item.summary ? (
+          {item.diff ? (
+            <ChatDiffBlock diff={item.diff} path={filePath ?? undefined} cwd={cwd} onOpenDiff={onOpenDiff} />
+          ) : hasInput ? (
+            <div className="py-1">
+              <ChatToolInput input={item.input} cwd={cwd} pathShown={!!filePath} onOpenDiff={onOpenDiff} />
+            </div>
+          ) : item.summary ? (
             <p className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11.5px] text-foreground/85">
               {item.summary}
             </p>
           ) : null}
-          {item.result ? (
+          {showResult ? (
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] text-muted-foreground">
               {item.result}
             </pre>
@@ -109,21 +166,4 @@ export function ChatToolCard({
       ) : null}
     </div>
   );
-}
-
-function isShellTool(name?: string) {
-  const n = (name || "").toLowerCase();
-  return n === "bash" || n === "shell" || n.includes("shell") || n.includes("bash");
-}
-
-function StatusDot({ status }: { status?: string }) {
-  const tone =
-    status === "error"
-      ? "bg-status-error"
-      : status === "running"
-        ? "bg-status-running"
-        : status === "pending"
-          ? "bg-status-waiting"
-          : "bg-status-success/80";
-  return <span className={cn("size-1.5 shrink-0 rounded-full", tone)} aria-hidden />;
-}
+});

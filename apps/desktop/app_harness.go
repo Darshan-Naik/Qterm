@@ -240,7 +240,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			Kind: sessionlaunch.KindAgent, View: view, AdapterID: adapterID,
 			ParentSessionID: spec.ParentID, CreatedBy: spec.CreatedBy,
 			BotID: spec.BotID, ExtraArgs: spec.ExtraArgs,
-			AgentCLI: adapterID,
+			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
@@ -250,8 +250,11 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 	a.enqueueConnectNudgeChecks(sess.ID)
 	// Terminal view: type the adapter's launch command when it has one.
 	if view != sessionlaunch.ViewChat && adapterID != "" {
+		if spec.ResumeID != "" {
+			a.bindAgentSession(spec.ResumeID, sess.ID)
+		}
 		if cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
-			SessionID: sess.ID, Cwd: cwd, ExtraArgs: spec.ExtraArgs,
+			SessionID: sess.ID, Cwd: cwd, ResumeID: spec.ResumeID, ExtraArgs: spec.ExtraArgs,
 		}); err == nil && strings.TrimSpace(cmd) != "" {
 			go func(id, command string) {
 				time.Sleep(120 * time.Millisecond)
@@ -318,6 +321,7 @@ func (a *App) SetSessionView(sessionID, view string) error {
 		return nil
 	}
 	// Chat to terminal: the CLI continues the same conversation in the PTY.
+	a.closeSideChat(sessionID)
 	a.closeACP(sessionID)
 	if a.chat != nil {
 		a.chat.SetWorking(sessionID, false)
@@ -335,6 +339,9 @@ func (a *App) GetChatState(sessionID string) chat.State {
 		return chat.State{SessionID: sessionID, Items: []chat.Item{}}
 	}
 	a.loadChatHistory(sessionID)
+	if meta, ok := a.sessionMeta(sessionID); ok {
+		a.chat.SetCanUndoRewind(sessionID, len(meta.RewoundFrom) > 0)
+	}
 	return a.chat.Snapshot(sessionID)
 }
 
@@ -352,8 +359,12 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 	first := a.chat.ItemCount(sessionID) == 0
 	queued, err := a.chat.SubmitUser(sessionID, prompt, kept)
 	res.Queued = queued
-	if first && err == nil && !queued {
-		go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
+	if err == nil {
+		// Sending from where a rewind left off makes that rewind final.
+		a.clearRewindHistory(sessionID)
+		if first && !queued {
+			go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
+		}
 	}
 	if err == nil {
 		a.noteBotPrompt(sessionID)
@@ -531,23 +542,12 @@ func (a *App) ChatRunShell(sessionID, command string) error {
 	return nil
 }
 
-// GetChatSideState returns the side (lookup) chat timeline.
+// GetChatSideState returns the side chat timeline.
 func (a *App) GetChatSideState(sessionID string) chat.State {
 	if a.chat == nil {
 		return chat.State{SessionID: sessionID, Items: []chat.Item{}}
 	}
 	return a.chat.SideSnapshot(sessionID)
-}
-
-// ChatSideSend sends a lookup-only prompt on the side chat timeline.
-func (a *App) ChatSideSend(sessionID, prompt string) error {
-	if a.chat == nil {
-		return fmt.Errorf("chat is not ready")
-	}
-	if err := a.guardUserInput(sessionID); err != nil {
-		return err
-	}
-	return a.chat.SideSend(sessionID, prompt)
 }
 
 // ChatProposeSideChange creates an ask-before-change form on the main timeline.
