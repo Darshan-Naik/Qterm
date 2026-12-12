@@ -71,8 +71,7 @@ func (a *App) refreshTrayMenu() {
 		awakeLabel = "Allow sleep"
 	}
 	menu.Add(awakeLabel).OnClick(func(_ *application.Context) {
-		_ = keepawake.Set(!awake)
-		a.refreshTrayMenu()
+		_ = a.SetKeepAwake(!awake)
 	})
 	menu.AddSeparator()
 	menu.Add("Quit Qterm").OnClick(func(_ *application.Context) {

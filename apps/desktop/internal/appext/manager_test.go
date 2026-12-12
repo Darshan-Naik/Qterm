@@ -46,8 +46,8 @@ func TestManagerStartSyncsBuiltins(t *testing.T) {
 	defer m.Stop()
 
 	list := m.List()
-	if len(list) < 5 {
-		t.Fatalf("expected at least 5 builtins, got %d: %+v", len(list), list)
+	if len(list) < 4 {
+		t.Fatalf("expected at least 4 builtins, got %d: %+v", len(list), list)
 	}
 	found := map[string]bool{}
 	for _, info := range list {

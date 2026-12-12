@@ -12,4 +12,4 @@ func AuthorizeLidClosed() (ok bool, message string) {
 	return true, ""
 }
 
-func setLidSleepDisabled(bool) {}
+func setLidSleepDisabled(bool) bool { return false }

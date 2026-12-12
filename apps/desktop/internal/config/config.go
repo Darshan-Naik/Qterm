@@ -32,7 +32,25 @@ const (
 	DefaultNotifyCommandMinSec = 8
 	MinNotifyCommandMinSec     = 3
 	MaxNotifyCommandMinSec     = 120
+
+	// Keep awake modes. Off leaves sleep to the system; agents holds only while
+	// an agent session is working; always holds while Qterm is open.
+	KeepAwakeOff    = "off"
+	KeepAwakeAgents = "agents"
+	KeepAwakeAlways = "always"
+	// DefaultKeepAwakeMode applies when the config has none.
+	DefaultKeepAwakeMode = KeepAwakeOff
 )
+
+// NormalizeKeepAwakeMode maps unknown or empty values to the default.
+func NormalizeKeepAwakeMode(mode string) string {
+	switch mode {
+	case KeepAwakeOff, KeepAwakeAgents, KeepAwakeAlways:
+		return mode
+	default:
+		return DefaultKeepAwakeMode
+	}
+}
 
 // DefaultSidebarFooter is agent + settings. Nil in config means this default; empty hides the footer.
 var DefaultSidebarFooter = []string{"agent", "settings"}
@@ -335,6 +353,10 @@ type AppConfig struct {
 	ComputerUse *bool `json:"computerUse,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
+	// KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
+	KeepAwakeMode string `json:"keepAwakeMode,omitempty"`
+	// KeepAwakeLid also blocks lid-closed sleep while keep awake holds.
+	KeepAwakeLid bool `json:"keepAwakeLid,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`

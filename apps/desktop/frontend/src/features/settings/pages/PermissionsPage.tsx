@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import { KEEP_AWAKE_OPTIONS, setKeepAwakeLid, setKeepAwakeMode, useKeepAwake } from "@/features/keep-awake";
 import {
   AuthorizeKeepAwakeLid,
   GetComputerUse,
@@ -14,6 +15,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
+import { PillSelect } from "../ui/PillSelect";
 
 type PermState = "granted" | "denied" | "unset" | "unsupported";
 type Snapshot = {
@@ -64,6 +66,7 @@ export function PermissionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [computerUse, setComputerUse] = useState(false);
   const [busyLid, setBusyLid] = useState(false);
+  const keepAwake = useKeepAwake();
 
   const refresh = useCallback(async () => {
     try {
@@ -130,6 +133,8 @@ export function PermissionsPage() {
       const result = (await AuthorizeKeepAwakeLid()) as { ok: boolean; message?: string };
       if (!result.ok) {
         toast.error("Could not allow it", { description: result.message });
+      } else {
+        await setKeepAwakeLid(true);
       }
       await refresh();
     } catch (e) {
@@ -204,6 +209,17 @@ export function PermissionsPage() {
       <div className="mt-6">
         <SectionLabel>Power</SectionLabel>
         <SettingCard>
+          <SettingRow
+            title="Keep awake"
+            description="Stop this Mac from sleeping."
+            control={
+              <PillSelect
+                value={keepAwake.mode}
+                onChange={(v) => void setKeepAwakeMode(v as typeof keepAwake.mode)}
+                options={KEEP_AWAKE_OPTIONS.map(({ value, label }) => ({ value, label }))}
+              />
+            }
+          />
           <SettingRow
             title="Stay awake with the lid closed"
             description="Lets Keep awake hold with the lid closed. Asks for your admin password once."

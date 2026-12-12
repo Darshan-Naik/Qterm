@@ -5,6 +5,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { BrowserTopChrome } from "@/features/browser";
 import { ExtensionBarItems, useShownBarItems } from "@/features/extensions";
 import { BranchBadge } from "@/features/git";
+import { KeepAwakeButton } from "@/features/keep-awake";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
@@ -130,6 +131,8 @@ export function WorkspaceTopBar() {
             className="titlebar-no-drag"
           />
         ) : null}
+
+        <KeepAwakeButton />
 
         <BrowserTopChrome />
 

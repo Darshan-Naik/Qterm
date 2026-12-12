@@ -34,7 +34,7 @@ func sameIDSet(a, b map[string]struct{}) bool {
 }
 
 // ReportAgentActivity takes which agent sessions need input, are done or are
-// working. It feeds extensions' activity events.
+// working. It feeds keep awake's agents mode and extensions' activity events.
 func (a *App) ReportAgentActivity(input, done, running []string) {
 	in, dn, run := idSet(input), idSet(done), idSet(running)
 	act := &a.agentActivity
@@ -42,6 +42,7 @@ func (a *App) ReportAgentActivity(input, done, running []string) {
 	changed := !sameIDSet(act.input, in) || !sameIDSet(act.done, dn) || !sameIDSet(act.running, run)
 	act.input, act.done, act.running = in, dn, run
 	act.mu.Unlock()
+	a.setAgentsWorking(len(run) > 0)
 	if changed {
 		a.emitActivityChanged()
 	}

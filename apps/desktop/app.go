@@ -93,6 +93,7 @@ type App struct {
 	waitingMu        sync.Mutex
 	waiting          map[string]struct{}
 	waitingAt        map[string]time.Time
+	keepAwake        keepAwakeState
 	agentActivity    reportedActivity
 	attentionText    map[string]string
 	lastNeeds        map[string]time.Time
@@ -157,6 +158,7 @@ func (a *App) startup() {
 	a.startComputerUse()
 	a.startDictation()
 	a.startAppExtensions()
+	a.startKeepAwake()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
