@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Toaster } from "sonner";
 import { useUI } from "@/store/ui";
 import type { ThemeMode } from "@/store/types";
+
+const toasterStyle = {
+  zoom: "var(--ui-zoom, 1)",
+  "--normal-bg": "var(--popover)",
+  "--normal-text": "var(--popover-foreground)",
+  "--normal-border": "var(--border)",
+  "--border-radius": "var(--radius)",
+} as CSSProperties;
 
 function resolveSonnerTheme(theme: ThemeMode): "light" | "dark" {
   if (theme === "dark" || theme === "modern-dark") return "dark";
@@ -28,5 +36,24 @@ export function ThemedToaster() {
     return () => mq.removeEventListener("change", sync);
   }, [theme]);
 
-  return <Toaster theme={sonnerTheme} richColors position="bottom-right" style={{ zoom: "var(--ui-zoom, 1)" }} />;
+  return (
+    <Toaster
+      theme={sonnerTheme}
+      position="bottom-right"
+      style={toasterStyle}
+      closeButton
+      richColors
+      duration={4200}
+      gap={10}
+      offset={20}
+      visibleToasts={5}
+      toastOptions={{
+        classNames: {
+          content: "min-w-0",
+          title: "[overflow-wrap:anywhere]",
+          description: "max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere]",
+        },
+      }}
+    />
+  );
 }

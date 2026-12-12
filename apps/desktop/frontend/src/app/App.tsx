@@ -4,7 +4,7 @@ import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
 import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
 import { DictationPill } from "@/features/dictation";
-import { ExtensionWindowPage } from "@/features/extensions";
+import { ExtensionStyles, ExtensionWindowPage } from "@/features/extensions";
 import { PanelWindow, readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AppProviders, BaseProviders } from "./AppProviders";
@@ -22,6 +22,7 @@ export default function App() {
   if (rawWindowKind === "prompt" || windowKind === "prompt") {
     return (
       <BaseProviders>
+        <ExtensionStyles scope="quick-entry" />
         <QuickEntry />
       </BaseProviders>
     );
@@ -29,6 +30,7 @@ export default function App() {
   if (rawWindowKind === "bot-bubble") {
     return (
       <BaseProviders>
+        <ExtensionStyles scope="overlay" />
         <BotBubble />
       </BaseProviders>
     );
@@ -36,6 +38,7 @@ export default function App() {
   if (rawWindowKind === "bot-chat") {
     return (
       <BaseProviders>
+        <ExtensionStyles scope="overlay" />
         <BotOverlayChat />
       </BaseProviders>
     );
@@ -56,6 +59,7 @@ export default function App() {
   ) {
     return (
       <BaseProviders>
+        <ExtensionStyles scope="panel" />
         <PanelWindow kind={windowKind} />
       </BaseProviders>
     );

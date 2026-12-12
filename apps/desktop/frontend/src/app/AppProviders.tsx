@@ -7,6 +7,7 @@ import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
+import { useExtensionRuntime } from "@/features/extensions";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
@@ -16,6 +17,7 @@ import { ThemedToaster } from "./ThemedToaster";
 /** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
 export function BaseProviders({ children }: { children: ReactNode }) {
   const theme = useUI((s) => s.theme);
+  useExtensionRuntime();
 
   useEffect(() => {
     applyTheme(theme);

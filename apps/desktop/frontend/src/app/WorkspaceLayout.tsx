@@ -10,6 +10,7 @@ import { AutomationsHost } from "@/features/automations";
 import {
   ExtensionDialogHost,
   ExtensionPanelHost,
+  ExtensionSidebar,
   ExtensionStyles,
   useOpenExtensionPanel,
 } from "@/features/extensions";
@@ -32,6 +33,7 @@ export function WorkspaceLayout() {
         {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
         <div className={zenMode ? "hidden" : "contents"}>
           <AppSidebar />
+          <ExtensionSidebar />
         </div>
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <SplitGrid />
