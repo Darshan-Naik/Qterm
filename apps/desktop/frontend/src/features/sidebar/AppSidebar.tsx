@@ -1,7 +1,13 @@
 import { Plus } from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { SidebarUpdateOverlay } from "@/features/updates";
-import { createDefaultTerminal } from "@/lib/sessions";
+import { createDefaultAgentChat, createDefaultTerminal } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { SidebarFooter } from "./SidebarFooter";
@@ -28,16 +34,28 @@ export function AppSidebar() {
           aria-label="Projects and sessions"
         >
           <div className={cn("relative z-30 shrink-0 bg-sidebar px-3 pb-1 pt-2", SIDEBAR_STICKY_SEAL)}>
-            <WithTooltip label="New terminal in home" side="right">
-              <button
-                type="button"
-                className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-sidebar-foreground hover:bg-sidebar-accent/50"
-                onClick={() => void createDefaultTerminal()}
-              >
-                <Plus className="size-4 shrink-0 opacity-60" />
-                <span>New</span>
-              </button>
-            </WithTooltip>
+            <ContextMenu>
+              <WithTooltip label="New session" side="right">
+                <ContextMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-sidebar-foreground hover:bg-sidebar-accent/50"
+                    onClick={() => void createDefaultAgentChat()}
+                  >
+                    <Plus className="size-4 shrink-0 opacity-60" />
+                    <span>New</span>
+                  </button>
+                </ContextMenuTrigger>
+              </WithTooltip>
+              <ContextMenuContent>
+                <ContextMenuItem onClick={() => void createDefaultAgentChat()}>
+                  New session
+                </ContextMenuItem>
+                <ContextMenuItem onClick={() => void createDefaultTerminal()}>
+                  New terminal
+                </ContextMenuItem>
+              </ContextMenuContent>
+            </ContextMenu>
           </div>
 
           <div className="relative min-h-0 flex-1">

@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { createDefaultTerminal, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
+import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane } from "@/lib/panes";
 import { leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
@@ -34,7 +34,7 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
   const paneId = state.focusedPaneId || listLeaves(state.splitTree)[0]?.id;
   const scope = currentScope();
   if (!paneId) {
-    await createDefaultTerminal();
+    await createDefaultAgentChat();
     return;
   }
   const projectId = scope === DEFAULT_SCOPE ? "" : scope;

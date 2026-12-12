@@ -1,8 +1,8 @@
 import { toast } from "sonner";
 import {
   DEFAULT_SCOPE,
-  createTerminal,
-  createDefaultTerminal,
+  createAgentChat,
+  createDefaultAgentChat,
   currentScope,
   isUnbound,
   setActiveScope,
@@ -47,11 +47,11 @@ export async function deleteFocusedTerminal() {
   await requestDeleteSession(id);
 }
 
-/** Project — new terminal in the active project (or home). */
-export async function newTerminalInActiveProject() {
+/** Project — agent chat in the active project (or home). Primary New action. */
+export async function newSessionInActiveProject() {
   const project = activeProject();
-  if (project) await createTerminal(project.id);
-  else await createDefaultTerminal();
+  if (project) await createAgentChat(project.id);
+  else await createDefaultAgentChat();
 }
 
 /** Project — rename active project. */

@@ -1,9 +1,9 @@
 import { toast } from "sonner";
-import { createDefaultTerminal, currentScope, isUnbound } from "@/lib/sessions";
+import { createDefaultAgentChat, currentScope, isUnbound } from "@/lib/sessions";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
-  newTerminalInActiveProject,
+  newSessionInActiveProject,
   removeActiveProject,
   renameActiveProject,
   renameFocusedTerminal,
@@ -81,7 +81,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   toggleToolsSidebar: () => {
     void import("@/features/sidebar/toolsToggle").then((m) => m.toggleToolsSidebar());
   },
-  newTerminal: () => void createDefaultTerminal(),
+  newTerminal: () => void createDefaultAgentChat(),
   cyclePaneNext: () => cycleFocus(1),
   cyclePanePrev: () => cycleFocus(-1),
   cycleTerminalNext: () => void cycleTerminal(1),
@@ -91,7 +91,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   closePane: () => void closeFocused(),
   renameTerminal: () => renameFocusedTerminal(),
   deleteTerminal: () => void deleteFocusedTerminal(),
-  newTerminalInProject: () => void newTerminalInActiveProject(),
+  newTerminalInProject: () => void newSessionInActiveProject(),
   renameProject: () => void renameActiveProject(),
   revealProject: () => void revealActiveProject(),
   removeProject: () => void removeActiveProject(),
