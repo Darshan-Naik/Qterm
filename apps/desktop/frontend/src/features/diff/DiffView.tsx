@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DiffEditor } from "@monaco-editor/react";
 import { Loader2 } from "lucide-react";
-import { useUI } from "@/store/ui";
+import { isDarkTheme, useUI } from "@/store/ui";
 import { GetGitFileVersions } from "../../../wailsjs/go/main/App";
 
 type FileVersions = {
@@ -37,6 +37,7 @@ export function DiffView({
   commit,
   oldPath,
   base,
+  sideBySide = true,
 }: {
   projectPath: string;
   path: string;
@@ -44,12 +45,13 @@ export function DiffView({
   commit?: string;
   oldPath?: string;
   base?: string;
+  sideBySide?: boolean;
 }) {
   const theme = useUI((s) => s.theme);
   const [versions, setVersions] = useState<FileVersions | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const monacoTheme = theme === "light" ? "vs" : "vs-dark";
+  const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
 
   useEffect(() => {
     let alive = true;
@@ -108,7 +110,7 @@ export function DiffView({
       modified={versions.modified ?? ""}
       options={{
         readOnly: true,
-        renderSideBySide: true,
+        renderSideBySide: sideBySide,
         automaticLayout: true,
         fontSize: 13,
         minimap: { enabled: false },

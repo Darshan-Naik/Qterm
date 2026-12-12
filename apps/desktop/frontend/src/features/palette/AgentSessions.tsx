@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { uiStore, useUI, leaf, listLeaves, findLeafBySession, replaceLeafSession, type ProjectInfo, type SessionInfo } from "@/store/ui";
@@ -167,7 +168,7 @@ export function AgentSessions() {
       await SaveLayout(layoutScope, tree as any);
       close();
     } catch (e) {
-      console.error(e);
+      toast.error(String((e as { message?: string })?.message || e || "Could not resume session"));
     } finally {
       setResuming(false);
     }
@@ -207,7 +208,7 @@ export function AgentSessions() {
       });
       await openResumed(pending, p.id);
     } catch (e) {
-      console.error(e);
+      toast.error(String((e as { message?: string })?.message || e || "Could not add project"));
     }
   };
 
@@ -242,8 +243,9 @@ export function AgentSessions() {
     >
       <DialogContent
         position="top"
+        size="lg"
         showClose={false}
-        className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
+        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
         {pending ? (
@@ -265,12 +267,20 @@ export function AgentSessions() {
             >
               <Button
                 type="button"
+                variant="ghost"
+                disabled={resuming}
+                onClick={() => setPending(null)}
+              >
+                Back
+              </Button>
+              <Button
+                type="button"
                 variant="secondary"
                 className="flex-1"
                 disabled={resuming}
                 onClick={() => void openResumed(pending, "")}
               >
-                Open
+                Open here
               </Button>
               <Button type="submit" className="flex-1" disabled={resuming} autoFocus>
                 Add project and open
@@ -278,6 +288,8 @@ export function AgentSessions() {
             </form>
           </div>
         ) : (
+          <>
+          <DialogTitle className="sr-only">Resume agent session</DialogTitle>
           <Command
             className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
             label="Agent sessions"
@@ -365,6 +377,7 @@ export function AgentSessions() {
               ))}
             </Command.List>
           </Command>
+          </>
         )}
       </DialogContent>
     </Dialog>

@@ -62,7 +62,7 @@ func runOperationStep(cwd, step string) Result {
 			return Result{Stderr: "No merge, rebase, cherry-pick, or revert in progress.", Cmd: "git"}
 		}
 		args := []string{"-c", "core.editor=true", op, "--" + step}
-		out, errb, err := run(root, timeoutMutate, args...)
+		out, errb, err := runWithEnv(root, timeoutMutate, []string{"GIT_EDITOR=true"}, args...)
 		return resultFrom(err, out, errb, args...)
 	})
 }

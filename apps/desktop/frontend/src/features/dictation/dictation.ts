@@ -15,6 +15,24 @@ const listeners = new Set<() => void>();
 let target: Element | null = null;
 let discard = false;
 let subscribed = false;
+let finishTimer: number | null = null;
+
+const clearFinishTimer = () => {
+  if (finishTimer !== null) {
+    window.clearTimeout(finishTimer);
+    finishTimer = null;
+  }
+};
+
+const armFinishFailsafe = () => {
+  clearFinishTimer();
+  finishTimer = window.setTimeout(() => {
+    finishTimer = null;
+    if (state.phase === "finishing") {
+      finish(state.text);
+    }
+  }, 3000);
+};
 
 const set = (patch: Partial<DictationState>) => {
   state = { ...state, ...patch };
@@ -36,15 +54,6 @@ const sessionIdFromElement = (element: Element): string | null => {
 const deliver = async (text: string): Promise<boolean> => {
   const element = target;
   if (!element || !element.isConnected) return false;
-  const sessionId = sessionIdFromElement(element);
-  if (sessionId) {
-    try {
-      await WriteSession(sessionId, text);
-      return true;
-    } catch {
-      return false;
-    }
-  }
   if (isTextField(element)) {
     element.focus();
     const before = element.value.slice(0, element.selectionStart ?? element.value.length);
@@ -59,10 +68,20 @@ const deliver = async (text: string): Promise<boolean> => {
     element.focus();
     return document.execCommand("insertText", false, text);
   }
+  const sessionId = sessionIdFromElement(element);
+  if (sessionId) {
+    try {
+      await WriteSession(sessionId, text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   return false;
 };
 
 const finish = (text: string) => {
+  clearFinishTimer();
   const heard = text.trim();
   const dropped = discard;
   discard = false;
@@ -100,6 +119,10 @@ const subscribeEvents = () => {
       return;
     }
     if (event.type === "error") {
+      clearFinishTimer();
+      target = null;
+      discard = false;
+      set({ phase: "idle", text: "" });
       toast.error("Dictation stopped", { description: event.message });
       return;
     }
@@ -126,6 +149,7 @@ export const toggleDictation = async (into?: Element | null): Promise<void> => {
   subscribeEvents();
   if (state.phase === "listening") {
     set({ phase: "finishing" });
+    armFinishFailsafe();
     void stopNative();
     return;
   }
@@ -151,10 +175,18 @@ export const toggleDictation = async (into?: Element | null): Promise<void> => {
 };
 
 export const cancelDictation = (): void => {
-  if (state.phase !== "listening" && state.phase !== "finishing") return;
+  if (state.phase === "idle") return;
   discard = true;
+  if (state.phase === "starting") {
+    clearFinishTimer();
+    target = null;
+    set({ phase: "idle", text: "" });
+    void stopNative();
+    return;
+  }
   if (state.phase === "listening") {
     set({ phase: "finishing" });
+    armFinishFailsafe();
     void stopNative();
   }
 };

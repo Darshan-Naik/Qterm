@@ -1,6 +1,8 @@
-import { Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChatChartCard } from "./ChatChartCard";
+import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMermaidCard } from "./ChatMermaidCard";
 import { ChatShellCard } from "./ChatShellCard";
 import { parseAssistantBlocks } from "./parseAssistantBlocks";
@@ -17,18 +19,65 @@ export function ChatAssistantCard({
 }) {
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
-  const blocks = thinking ? null : parseAssistantBlocks(item.text || "");
+  const [thoughtOpen, setThoughtOpen] = useState(streaming);
+  const [copied, setCopied] = useState(false);
+
+  const blocks = useMemo(
+    () => (thinking ? null : parseAssistantBlocks(item.text || "")),
+    [thinking, item.text]
+  );
+
+  if (thinking) {
+    const show = streaming || thoughtOpen;
+    return (
+      <div className="py-0.5 text-[12.5px] text-muted-foreground">
+        <button
+          type="button"
+          className="flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
+          onClick={() => setThoughtOpen((v) => !v)}
+        >
+          {streaming ? (
+            <Loader2 className="size-3 shrink-0 animate-spin text-status-running" />
+          ) : (
+            <ChevronRight
+              className={cn("size-3.5 shrink-0 transition-transform", show && "rotate-90")}
+            />
+          )}
+          <span>{streaming ? "Thinking…" : "Thought"}</span>
+        </button>
+        {show && item.text ? (
+          <p className="mt-1 whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-[12.5px] italic leading-relaxed text-muted-foreground/85">
+            {item.text}
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  const copyReply = () => {
+    if (!item.text) return;
+    void navigator.clipboard?.writeText(item.text).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1400);
+    });
+  };
 
   return (
-    <div className={cn("max-w-[92%] space-y-2 text-[13px] leading-relaxed text-foreground", thinking && "opacity-90")}>
-      {thinking ? (
-        <div className="mb-1 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
-          {streaming ? <Loader2 className="size-3 animate-spin" /> : null}
-          <span>{streaming ? "Thinking" : "Thought"}</span>
-        </div>
+    <div className="group/reply relative max-w-full space-y-2 text-[13.5px] leading-relaxed text-foreground">
+      {!streaming && item.text ? (
+        <button
+          type="button"
+          title="Copy reply"
+          aria-label="Copy reply"
+          onClick={copyReply}
+          className="absolute -left-7 top-0.5 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted/70 hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
+        >
+          {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
+        </button>
       ) : null}
-      {thinking || !blocks || blocks.length === 0 ? (
-        <p className="whitespace-pre-wrap break-words text-foreground/90">{item.text}</p>
+
+      {!blocks || blocks.length === 0 ? (
+        <ChatMarkdown source={item.text || ""} />
       ) : (
         blocks.map((block, i) => {
           if (block.type === "shell") {
@@ -64,14 +113,10 @@ export function ChatAssistantCard({
           if (block.type === "chart") {
             return <ChatChartCard key={`chart-${i}`} name="Chart" code={block.code} />;
           }
-          return (
-            <p key={`text-${i}`} className="whitespace-pre-wrap break-words text-foreground/90">
-              {block.text}
-            </p>
-          );
+          return <ChatMarkdown key={`text-${i}`} source={block.text} />;
         })
       )}
-      {streaming && !thinking ? (
+      {streaming ? (
         <span className="mt-1 inline-block size-1.5 animate-pulse rounded-full bg-foreground/50" aria-hidden />
       ) : null}
     </div>

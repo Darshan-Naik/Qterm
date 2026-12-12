@@ -1,6 +1,7 @@
 package appext
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sync"
 )
+
+const extTokenCookieName = "qterm_ext_token"
 
 // Server serves extension assets and the view SDK over localhost.
 type Server struct {
@@ -81,7 +84,19 @@ func (s *Server) authorized(r *http.Request) bool {
 	if strings.HasPrefix(auth, "Bearer ") && strings.TrimPrefix(auth, "Bearer ") == s.token {
 		return true
 	}
-	return r.URL.Query().Get("token") == s.token
+	if r.URL.Query().Get("token") == s.token {
+		return true
+	}
+	if c, err := r.Cookie(extTokenCookieName); err == nil && c.Value == s.token {
+		return true
+	}
+	return false
+}
+
+func (s *Server) serveSDK(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = io.WriteString(w, viewSDKSource)
 }
 
 func (s *Server) cors(w http.ResponseWriter) {
@@ -96,13 +111,7 @@ func (s *Server) handleSDK(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if !s.authorized(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	_, _ = io.WriteString(w, viewSDKSource)
+	s.serveSDK(w)
 }
 
 func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
@@ -111,9 +120,22 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	if strings.HasSuffix(r.URL.Path, SDKPath) {
+		s.serveSDK(w)
+		return
+	}
 	if !s.authorized(r) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
+	}
+	if r.URL.Query().Get("token") == s.token {
+		http.SetCookie(w, &http.Cookie{
+			Name:     extTokenCookieName,
+			Value:    s.token,
+			Path:     "/",
+			HttpOnly: true,
+			SameSite: http.SameSiteLaxMode,
+		})
 	}
 	// /ext/{id}/...
 	rest := strings.TrimPrefix(r.URL.Path, "/ext/")
@@ -132,10 +154,8 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if rel == "" || strings.HasSuffix(r.URL.Path, "/__sdk.js") || rel == strings.TrimPrefix(SDKPath, "/") {
-		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		_, _ = io.WriteString(w, viewSDKSource)
+	if rel == "" || rel == strings.TrimPrefix(SDKPath, "/") {
+		s.serveSDK(w)
 		return
 	}
 	clean, err := CleanFile(rel, "path")
@@ -159,13 +179,77 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	ctype := mime.TypeByExtension(filepath.Ext(abs))
+	extLower := strings.ToLower(filepath.Ext(abs))
+	ctype := mime.TypeByExtension(extLower)
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Cache-Control", "no-store")
+	if extLower == ".html" || extLower == ".htm" {
+		raw, err := os.ReadFile(abs)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		scheme := "dark"
+		if r.URL.Query().Get("scheme") == "light" {
+			scheme = "light"
+		}
+		body := injectHTMLBootStyle(raw, scheme)
+		http.ServeContent(w, r, st.Name(), st.ModTime(), bytes.NewReader(body))
+		return
+	}
 	http.ServeFile(w, r, abs)
+}
+
+func injectHTMLBootStyle(html []byte, scheme string) []byte {
+	if scheme != "light" {
+		scheme = "dark"
+	}
+	tag := []byte(fmt.Sprintf(
+		"<style data-qterm-boot>:where(html){color-scheme:%s}:where(html,body){margin:0;background:transparent}</style>",
+		scheme,
+	))
+	lower := bytes.ToLower(html)
+
+	// Prefer inserting right after an opening <head...> tag (not <header>).
+	for searchFrom := 0; searchFrom < len(lower); {
+		idx := bytes.Index(lower[searchFrom:], []byte("<head"))
+		if idx < 0 {
+			break
+		}
+		pos := searchFrom + idx
+		after := pos + len("<head")
+		if after < len(lower) {
+			next := lower[after]
+			if next == '>' || next == ' ' || next == '\t' || next == '\n' || next == '\r' || next == '/' {
+				if end := bytes.IndexByte(html[pos:], '>'); end >= 0 {
+					insertAt := pos + end + 1
+					return insertBytes(html, insertAt, tag)
+				}
+			}
+		}
+		searchFrom = after
+	}
+
+	// Otherwise insert right after <!doctype ...> to keep standards mode.
+	if idx := bytes.Index(lower, []byte("<!doctype")); idx >= 0 {
+		if end := bytes.IndexByte(html[idx:], '>'); end >= 0 {
+			insertAt := idx + end + 1
+			return insertBytes(html, insertAt, tag)
+		}
+	}
+
+	return insertBytes(html, 0, tag)
+}
+
+func insertBytes(src []byte, at int, add []byte) []byte {
+	out := make([]byte, 0, len(src)+len(add))
+	out = append(out, src[:at]...)
+	out = append(out, add...)
+	out = append(out, src[at:]...)
+	return out
 }
 
 // viewSDKSource is the in-page SDK: window.qterm + MessageMarker __qterm.
@@ -234,7 +318,7 @@ const viewSDKSource = `(function () {
   var base = document.createElement('style');
   base.textContent =
     ':where(*,*::before,*::after){box-sizing:border-box}' +
-    ':where(html,body){margin:0;background:transparent;color:var(--foreground);' +
+    ':where(html,body){margin:0;background:transparent;color:var(--foreground);color-scheme:inherit;' +
     'font-family:var(--font-sans,system-ui,sans-serif);font-size:13px;line-height:1.5}' +
     ':where(a){color:var(--primary)}' +
     ':where(button,input,select,textarea){font:inherit;color:inherit}';

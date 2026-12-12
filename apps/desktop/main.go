@@ -50,12 +50,23 @@ func main() {
 		Services: []application.Service{
 			application.NewService(host),
 		},
+		Mac: application.MacOptions{
+			ActivationPolicy: application.ActivationPolicyRegular,
+			ApplicationShouldTerminateAfterLastWindowClosed: false,
+		},
 		OnShutdown: func() {
 			host.shutdown()
 		},
 	})
 
 	host.attach(app)
+
+	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
+		application.InvokeAsync(host.revealWindow)
+	})
+	app.Event.OnApplicationEvent(events.Mac.ApplicationWillTerminate, func(_ *application.ApplicationEvent) {
+		host.shuttingDown = true
+	})
 
 	mainWindow, err := host.windows.Ensure(application.WebviewWindowOptions{
 		Name:             appwin.Main,
@@ -64,17 +75,39 @@ func main() {
 		Height:           800,
 		MinWidth:         900,
 		MinHeight:        560,
+		StartState:       application.WindowStateNormal,
 		BackgroundColour: application.NewRGB(37, 37, 37),
 		EnableFileDrop:   true,
 		Mac: application.MacWindow{
 			TitleBar:   application.MacTitleBarHidden,
 			Appearance: application.NSAppearanceNameDarkAqua,
+			CollectionBehavior: application.MacWindowCollectionBehaviorManaged |
+				application.MacWindowCollectionBehaviorParticipatesInCycle |
+				application.MacWindowCollectionBehaviorFullScreenPrimary,
 		},
 	})
 	if err != nil {
 		println("Error:", err.Error())
 		os.Exit(1)
 	}
+
+	// Closing the main window with the red close button hides it instead of destroying it,
+	// so live terminals/agents stay active and clicking the Dock icon reopens it instantly.
+	mainWindow.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if host.shuttingDown {
+			return
+		}
+		if e != nil {
+			e.Cancel()
+		}
+		host.hideMainWindow()
+	})
+	mainWindow.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		host.markMainVisible()
+	})
+	mainWindow.OnWindowEvent(events.Common.WindowFocus, func(_ *application.WindowEvent) {
+		host.markMainVisible()
+	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
 		host.onMainReady()

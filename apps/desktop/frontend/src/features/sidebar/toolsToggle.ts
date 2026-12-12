@@ -11,14 +11,18 @@ import {
 
 export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
 
-function resolveProjectId(): string | null {
-  const s = uiStore.get();
-  const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+/** Shared project resolution across toolsToggle, ToolPanelTabs, and ToolPanelHost. */
+export function resolveToolsProjectId(state = uiStore.get()): string | null {
+  const session = state.sessions.find((x) => x.id === state.focusedSessionId);
   if (session && !isUnbound(session.projectId)) return session.projectId;
-  if (s.activeScope && !isUnbound(s.activeScope) && projectById(s.activeScope)) {
-    return s.activeScope;
+  if (
+    state.activeScope &&
+    !isUnbound(state.activeScope) &&
+    state.projects.some((p) => p.id === state.activeScope)
+  ) {
+    return state.activeScope;
   }
-  return s.projects[0]?.id ?? null;
+  return state.projects[0]?.id ?? null;
 }
 
 /** Close the right tools panel (nothing stays mounted on the right). */
@@ -39,14 +43,19 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
 
   if (next === "session") {
     if (!uiStore.get().focusedSessionId) {
-      return openToolsSidebar("files");
+      uiStore.set({
+        sidebarView: "session",
+        gitPanel: null,
+        filesPanel: null,
+      });
+      return;
     }
     openSessionInspector();
     return;
   }
 
   if (next === "files") {
-    const id = resolveProjectId();
+    const id = resolveToolsProjectId();
     if (!id) {
       uiStore.set({
         sidebarView: "files",
@@ -60,8 +69,15 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
   }
 
   if (next === "git") {
-    const id = resolveProjectId();
-    if (!id) return;
+    const id = resolveToolsProjectId();
+    if (!id || !projectById(id)) {
+      uiStore.set({
+        sidebarView: "git",
+        gitPanel: null,
+        filesPanel: null,
+      });
+      return;
+    }
     void openGitToolkitAt(
       { projectId: id, paneId: `project:${id}`, view: "main" },
       uiStore.get().focusedSessionId
@@ -85,6 +101,11 @@ export function toggleToolsSidebar() {
     return;
   }
   openToolsSidebar(getLastToolsView());
+}
+
+/** Activate a section tab inside the right tools panel (idempotent). */
+export function selectToolsSection(view: SidebarView) {
+  openToolsSidebar(view);
 }
 
 /** Section tab click: activate section, or close if already active. */

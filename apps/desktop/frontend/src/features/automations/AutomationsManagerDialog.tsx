@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Pause, Play, Plus } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   DeleteAutomation,
   RunAutomationNow,
   SetAutomationEnabled,
 } from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +33,7 @@ type Props = {
   createOnOpen?: boolean;
 };
 
-/** Project/palette surface for scheduled prompts. Not a left-rail section. */
+/** Project/palette surface for scheduled prompts. */
 export function AutomationsManagerDialog({
   open,
   projectId: preferredProjectId,
@@ -66,7 +68,7 @@ export function AutomationsManagerDialog({
 
   const onCreate = useCallback(() => {
     if (!projectId) {
-      window.alert("Add a project first.");
+      toast.error("Add a project first.");
       return;
     }
     setEditing(null);
@@ -94,6 +96,22 @@ export function AutomationsManagerDialog({
     onCreate();
   }, [open, createOnOpen, onCreate]);
 
+  const removeItem = async (item: Automation) => {
+    const ok = await confirm({
+      title: `Delete “${item.name}”?`,
+      description: "This scheduled automation will stop running.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await DeleteAutomation(item.id);
+      refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not delete automation"));
+    }
+  };
+
   return (
     <>
       <Dialog
@@ -102,11 +120,11 @@ export function AutomationsManagerDialog({
           if (!next) onClose();
         }}
       >
-        <DialogContent className="max-w-md gap-0 p-0 sm:max-w-lg">
-          <DialogHeader className="border-b border-border/50 px-4 py-3">
+        <DialogContent size="lg" className="gap-0 p-0" showClose>
+          <DialogHeader className="border-b border-border/50 px-4 py-3 pr-10">
             <DialogTitle className="text-[14px]">Automations</DialogTitle>
             <DialogDescription className="text-[12px]">
-              Scheduled prompts for a project. Create and manage them here, not in the sessions rail.
+              Schedule recurring agent prompts for your projects.
             </DialogDescription>
           </DialogHeader>
 
@@ -126,11 +144,11 @@ export function AutomationsManagerDialog({
             </Button>
           </div>
 
-          <div className="max-h-[min(50vh,22rem)] overflow-y-auto px-2 pb-3">
+          <div className="max-h-[min(55vh,24rem)] overflow-y-auto px-2 pb-3">
             {visible.length === 0 ? (
               <button
                 type="button"
-                className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] leading-snug text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                className="mt-1 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] leading-snug text-muted-foreground hover:bg-accent/50 hover:text-foreground disabled:opacity-50"
                 onClick={onCreate}
                 disabled={!projectId}
               >
@@ -141,11 +159,13 @@ export function AutomationsManagerDialog({
               <ul className="space-y-0.5">
                 {visible.map((item) => {
                   const projectName = projects.find((p) => p.id === item.projectId)?.name;
+                  const lastRun = item.runs?.[0];
+                  const targetSessionId = item.sessionId || lastRun?.sessionId;
                   return (
                     <li key={item.id}>
                       <div
                         className={cn(
-                          "group flex w-full items-start gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-accent/50",
+                          "group flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left hover:bg-accent/50",
                           !item.enabled && "opacity-60"
                         )}
                       >
@@ -156,27 +176,61 @@ export function AutomationsManagerDialog({
                             setEditing(item);
                             setEditorOpen(true);
                           }}
-                          onDoubleClick={() => {
-                            if (item.sessionId) focusSession(item.sessionId);
-                          }}
                         >
-                          <div className="truncate text-[13px] leading-snug">{item.name}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-[13px] font-medium leading-snug">
+                              {item.name}
+                            </span>
+                            {lastRun?.error ? (
+                              <span
+                                className="shrink-0 rounded bg-destructive/15 px-1.5 py-px text-[10px] text-destructive"
+                                title={lastRun.error}
+                              >
+                                Last run failed
+                              </span>
+                            ) : item.runCount ? (
+                              <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                                {item.runCount} run{item.runCount === 1 ? "" : "s"}
+                              </span>
+                            ) : null}
+                          </div>
                           <div className="truncate text-[11px] text-muted-foreground">
                             {scheduleLabel(item.schedule)}
                             {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · paused"}
                             {projectName ? ` · ${projectName}` : ""}
                           </div>
                         </button>
-                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                          {targetSessionId ? (
+                            <WithTooltip label="Open session">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label="Open session"
+                                className="size-6 text-muted-foreground"
+                                onClick={() => {
+                                  focusSession(targetSessionId);
+                                  onClose();
+                                }}
+                              >
+                                <ArrowUpRight className="size-3.5" />
+                              </Button>
+                            </WithTooltip>
+                          ) : null}
                           <WithTooltip label={item.enabled ? "Pause" : "Resume"}>
                             <Button
                               size="icon"
                               variant="ghost"
+                              aria-label={item.enabled ? "Pause automation" : "Resume automation"}
                               className="size-6 text-muted-foreground"
                               onClick={() =>
-                                void SetAutomationEnabled(item.id, !item.enabled).then(() =>
-                                  refresh()
-                                )
+                                void SetAutomationEnabled(item.id, !item.enabled)
+                                  .then(() => refresh())
+                                  .catch((e) =>
+                                    toast.error(
+                                      String((e as { message?: string })?.message || e || "Failed")
+                                    )
+                                  )
                               }
                             >
                               {item.enabled ? (
@@ -190,8 +244,20 @@ export function AutomationsManagerDialog({
                             <Button
                               size="icon"
                               variant="ghost"
+                              aria-label="Run now"
                               className="size-6 text-muted-foreground"
-                              onClick={() => void RunAutomationNow(item.id).then(() => refresh())}
+                              onClick={() =>
+                                void RunAutomationNow(item.id)
+                                  .then(() => {
+                                    toast.success(`Triggered “${item.name}”`);
+                                    refresh();
+                                  })
+                                  .catch((e) =>
+                                    toast.error(
+                                      String((e as { message?: string })?.message || e || "Run failed")
+                                    )
+                                  )
+                              }
                             >
                               <Play className="size-3 fill-current" />
                             </Button>
@@ -200,13 +266,11 @@ export function AutomationsManagerDialog({
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="size-6 text-muted-foreground"
-                              onClick={() => {
-                                if (!window.confirm(`Delete “${item.name}”?`)) return;
-                                void DeleteAutomation(item.id).then(() => refresh());
-                              }}
+                              aria-label="Delete automation"
+                              className="size-6 text-muted-foreground hover:text-destructive"
+                              onClick={() => void removeItem(item)}
                             >
-                              <span className="text-[11px]">×</span>
+                              <Trash2 className="size-3" />
                             </Button>
                           </WithTooltip>
                         </div>

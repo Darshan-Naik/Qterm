@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Loader2, X } from "lucide-react";
+import { toast } from "sonner";
 import {
+  ChatAnswerApproval,
   ChatInterrupt,
+  ChatRespondForm,
+  ChatRespondPermission,
+  ChatRespondRecovery,
   ChatRetry,
+  ChatRunShell,
   ChatSend,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
 import { ChatComposer } from "@/features/chat/ChatComposer";
 import { ChatItemView } from "@/features/chat/ChatItemView";
+import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
+import { findDockedPlan } from "@/features/chat/planSteps";
 import { useChatSession } from "@/features/chat/useChatSession";
 import { Button } from "@/components/ui/button";
 import { BotFace } from "./BotFace";
@@ -22,11 +31,14 @@ function botIdFromQuery(): string {
 /** Compact always-on-top chat popover for one standing bot. Quiet chrome. */
 export function BotOverlayChat() {
   const botID = botIdFromQuery();
-  const [snap, setSnap] = useState<BotOverlaySnapshot | null>(null);
+  const [snap, setSnap] = useState<BotOverlaySnapshot | null | undefined>(undefined);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
-    if (!botID) return;
+    if (!botID) {
+      setSnap(null);
+      return;
+    }
     try {
       setSnap(await GetBotOverlay(botID));
     } catch {
@@ -60,23 +72,37 @@ export function BotOverlayChat() {
   }, [botID]);
 
   const sessionId = snap?.sessionId || "";
-  const { state } = useChatSession(sessionId);
+  const { state, commands, approvals, dismissApproval } = useChatSession(sessionId);
+  const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
+  const visibleItems = useMemo(
+    () => (dockedPlan ? state.items.filter((i) => i.id !== dockedPlan.item.id) : state.items),
+    [state.items, dockedPlan]
+  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [state.items.length, state.working, state.activity]);
+  }, [state.items.length, state.working, state.activity, approvals.length, dockedPlan?.steps.length]);
+
+  if (snap === undefined) {
+    return (
+      <div className="flex h-full items-center justify-center gap-2 bg-transparent p-3 text-[12.5px] text-muted-foreground">
+        <Loader2 className="size-3.5 animate-spin" />
+        Loading…
+      </div>
+    );
+  }
 
   if (!botID || !sessionId) {
     return (
-      <div className="flex min-h-full items-center justify-center bg-transparent p-3 text-[12.5px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center bg-transparent p-3 text-[12.5px] text-muted-foreground">
         Bot unavailable
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-full flex-col overflow-hidden rounded-2xl border border-border/50 bg-background/95 text-foreground shadow-xl backdrop-blur-md">
-      <div className="flex items-center gap-2 border-b border-border/40 px-3 py-2">
+    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/50 bg-background/95 text-foreground shadow-xl backdrop-blur-md">
+      <div className="flex shrink-0 items-center gap-2 border-b border-border/40 px-3 py-2">
         <BotFace color={snap?.color || "#5B8DEF"} mood={snap?.mood} size={28} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium leading-tight">{snap?.name || "Bot"}</div>
@@ -102,22 +128,83 @@ export function BotOverlayChat() {
             Message this bot without opening the main window.
           </p>
         ) : null}
-        {state.items.map((item) => (
-          <ChatItemView key={item.id} item={item} disabled={false} />
+        {visibleItems.map((item) => (
+          <ChatItemView
+            key={item.id}
+            item={item}
+            disabled={false}
+            onPermission={(itemId, approved) => {
+              void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
+                toast.error(String((e as { message?: string })?.message || e || "Failed"))
+              );
+            }}
+            onRecovery={(itemId, action) => {
+              void ChatRespondRecovery(sessionId, itemId, action).catch((e) =>
+                toast.error(String((e as { message?: string })?.message || e || "Failed"))
+              );
+            }}
+            onForm={(itemId, approved) => {
+              void ChatRespondForm(sessionId, itemId, approved).catch((e) =>
+                toast.error(String((e as { message?: string })?.message || e || "Failed"))
+              );
+            }}
+            onRunShell={async (command) => {
+              try {
+                await ChatRunShell(sessionId, command);
+              } catch (e) {
+                toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
+              }
+            }}
+          />
         ))}
         {state.error ? <p className="text-[12px] text-destructive">{state.error}</p> : null}
         <div ref={bottomRef} />
       </div>
 
-      <ChatComposer
-        working={state.working}
-        canRetry={state.canRetry}
-        suggestion={state.suggestion}
-        activity={state.activity}
-        onSend={(text) => ChatSend(sessionId, text)}
-        onInterrupt={() => void ChatInterrupt(sessionId)}
-        onRetry={() => void ChatRetry(sessionId)}
-      />
+      {dockedPlan ? (
+        <div className="shrink-0 px-2 pb-1.5">
+          <ChatPlanCard
+            key={dockedPlan.item.id}
+            item={dockedPlan.item}
+            steps={dockedPlan.steps}
+            docked
+          />
+        </div>
+      ) : null}
+
+      {approvals.length > 0 ? (
+        <div className="shrink-0 space-y-1.5 px-2 pb-1">
+          {approvals.map((approval) => (
+            <ChatApprovalBanner
+              key={approval.id}
+              approval={approval}
+              onAnswer={async (decision, answers) => {
+                try {
+                  await ChatAnswerApproval(sessionId, approval.id, decision, answers ?? {});
+                  dismissApproval(approval.id);
+                } catch (e) {
+                  toast.error(
+                    String((e as { message?: string })?.message || e || "Could not answer approval")
+                  );
+                }
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
+
+      <div className="shrink-0">
+        <ChatComposer
+          working={state.working}
+          canRetry={state.canRetry}
+          suggestion={state.suggestion}
+          activity={state.activity}
+          commands={commands}
+          onSend={(text) => ChatSend(sessionId, text)}
+          onInterrupt={() => void ChatInterrupt(sessionId)}
+          onRetry={() => void ChatRetry(sessionId)}
+        />
+      </div>
     </div>
   );
 }

@@ -1,30 +1,23 @@
+import * as App from "../../../wailsjs/go/main/App";
 import type { ChatMcpReconnectResult, ChatMcpServer, McpStatusResult } from "./types";
 
-type GoFn = (...args: never[]) => Promise<unknown>;
-
-function goApp(): Record<string, GoFn | undefined> {
-  const w = window as unknown as { go?: { main?: { App?: Record<string, GoFn> } } };
-  return w.go?.main?.App ?? {};
+export async function McpStatus(
+  projectID: string,
+  adapterID: string,
+  force: boolean,
+): Promise<McpStatusResult> {
+  return (await App.McpStatus(projectID, adapterID, force)) as unknown as McpStatusResult;
 }
 
-async function call<T>(name: string, ...args: unknown[]): Promise<T> {
-  const fn = goApp()[name];
-  if (typeof fn !== "function") {
-    throw new Error(`${name} is not available yet`);
-  }
-  return (fn as (...a: unknown[]) => Promise<T>)(...args);
+export async function ChatMcpServers(sessionID: string): Promise<ChatMcpServer[] | null> {
+  return (await App.ChatMcpServers(sessionID)) as unknown as ChatMcpServer[] | null;
 }
 
-export function McpStatus(projectID: string, adapterID: string, force: boolean): Promise<McpStatusResult> {
-  return call<McpStatusResult>("McpStatus", projectID, adapterID, force);
-}
-
-export function ChatMcpServers(sessionID: string): Promise<ChatMcpServer[] | null> {
-  return call<ChatMcpServer[] | null>("ChatMcpServers", sessionID);
-}
-
-export function ChatMcpReconnect(sessionID: string, name: string): Promise<ChatMcpReconnectResult> {
-  return call<ChatMcpReconnectResult>("ChatMcpReconnect", sessionID, name);
+export async function ChatMcpReconnect(
+  sessionID: string,
+  name: string,
+): Promise<ChatMcpReconnectResult> {
+  return (await App.ChatMcpReconnect(sessionID, name)) as unknown as ChatMcpReconnectResult;
 }
 
 export type ChatContextSnap = {
@@ -33,6 +26,6 @@ export type ChatContextSnap = {
   model?: string;
 };
 
-export function ChatContext(sessionID: string): Promise<ChatContextSnap> {
-  return call<ChatContextSnap>("ChatContext", sessionID);
+export async function ChatContext(sessionID: string): Promise<ChatContextSnap> {
+  return (await App.ChatContext(sessionID)) as unknown as ChatContextSnap;
 }

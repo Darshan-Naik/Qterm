@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -61,9 +62,16 @@ export function BranchBadge({
     setActiveOp(op);
     try {
       const fn = op === "fetch" ? GitFetch : op === "pull" ? GitPull : GitPush;
-      await fn(path);
+      const r = (await fn(path)) as { ok?: boolean; stderr?: string } | undefined;
+      if (r && r.ok === false) {
+        toast.error(r.stderr || `${opLabels[op]} failed`);
+        return;
+      }
       invalidateGit(path);
       await refetch();
+      toast.message(`${opLabels[op]} complete`);
+    } catch (err) {
+      toast.error(String((err as { message?: string })?.message || err || `${opLabels[op]} failed`));
     } finally {
       setActiveOp(null);
     }
@@ -77,7 +85,11 @@ export function BranchBadge({
         invalidateGit(path);
         await refetch();
         setOpen(false);
+      } else {
+        toast.error(r?.stderr || `Could not switch to ${name}`);
       }
+    } catch (err) {
+      toast.error(String((err as { message?: string })?.message || err || "Checkout failed"));
     } finally {
       setBusy(false);
     }
@@ -93,7 +105,11 @@ export function BranchBadge({
         invalidateGit(path);
         await refetch();
         setOpen(false);
+      } else {
+        toast.error(r?.stderr || `Could not create ${name}`);
       }
+    } catch (err) {
+      toast.error(String((err as { message?: string })?.message || err || "Branch creation failed"));
     } finally {
       setBusy(false);
     }
@@ -146,6 +162,8 @@ export function BranchBadge({
               disabled={busy}
               className="h-7 min-w-0 flex-1 rounded-md bg-secondary/70 px-2 text-[12px] outline-none"
               onKeyDown={(e) => {
+                // Keep Radix DropdownMenu typeahead from stealing focus while typing a branch name.
+                e.stopPropagation();
                 if (e.key === "Enter") {
                   e.preventDefault();
                   void create();

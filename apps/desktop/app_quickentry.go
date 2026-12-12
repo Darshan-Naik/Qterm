@@ -186,14 +186,14 @@ func (a *App) SubmitQuickEntry(projectID, text string) QuickEntrySubmitResult {
 	a.revealWindow()
 	a.emit("app:focus-session", sess.ID)
 	// Deliver after a short delay so the PTY / chat view can mount.
-	go func(id, prompt string) {
+	go func(id, prompt, view string) {
 		time.Sleep(400 * time.Millisecond)
-		if a.chat != nil {
+		if view == sessionlaunch.ViewChat && a.chat != nil {
 			_ = a.chat.Send(id, prompt)
 			return
 		}
-		_ = a.WriteSessionInternal(id, prompt+"\n")
-	}(sess.ID, text)
+		_ = a.submitPrompt(id, prompt)
+	}(sess.ID, text, sess.View)
 	return QuickEntrySubmitResult{OK: true, SessionID: sess.ID}
 }
 

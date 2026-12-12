@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   BotMemoryRead,
   BotMemoryWrite,
@@ -36,26 +37,59 @@ export function MemoryPage() {
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(() => {
-    void MemoryOverview().then((list) => setAgents(((list as AgentMemory[]) || []).slice()));
-    void ListBots().then((list) => setBots(((list as BotRow[]) || []).slice()));
-    void ListAgentCLIs().then((list) => setClis(((list as CLI[]) || []).slice()));
+    void MemoryOverview()
+      .then((list) => setAgents(((list as AgentMemory[]) || []).slice()))
+      .catch(() => {});
+    void ListBots()
+      .then((list) => setBots(((list as BotRow[]) || []).slice()))
+      .catch(() => {});
+    void ListAgentCLIs()
+      .then((list) => setClis(((list as CLI[]) || []).slice()))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     refresh();
-    const t = window.setInterval(refresh, 60_000);
+    const t = window.setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 60_000);
     return () => window.clearInterval(t);
   }, [refresh]);
 
   useEffect(() => {
+    let cancelled = false;
     setText(null);
     if (editingAgent) {
-      void MemoryRead(editingAgent.adapterId).then((content) => setText(content ?? ""));
-      return;
+      void MemoryRead(editingAgent.adapterId)
+        .then((content) => {
+          if (!cancelled) setText(content ?? "");
+        })
+        .catch(() => {
+          if (!cancelled) {
+            toast.error("Could not read memory file");
+            setText("");
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
     if (editingBot) {
-      void BotMemoryRead(editingBot.id).then((content) => setText(content ?? ""));
+      void BotMemoryRead(editingBot.id)
+        .then((content) => {
+          if (!cancelled) setText(content ?? "");
+        })
+        .catch(() => {
+          if (!cancelled) {
+            toast.error("Could not read bot memory");
+            setText("");
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
     }
+    return undefined;
   }, [editingAgent, editingBot]);
 
   const nameOf = (adapterId: string) =>
@@ -71,9 +105,10 @@ export function MemoryPage() {
           error?: string;
         };
         if (!result.ok) {
-          window.alert(result.error || "Could not save");
+          toast.error(result.error || "Could not save memory");
           return;
         }
+        toast.success("Memory saved");
         setEditingAgent(null);
       } else if (editingBot) {
         const result = (await BotMemoryWrite(editingBot.id, text)) as {
@@ -81,12 +116,15 @@ export function MemoryPage() {
           error?: string;
         };
         if (!result.ok) {
-          window.alert(result.error || "Could not save");
+          toast.error(result.error || "Could not save memory");
           return;
         }
+        toast.success("Memory saved");
         setEditingBot(null);
       }
       refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not save memory"));
     } finally {
       setSaving(false);
     }
@@ -98,7 +136,11 @@ export function MemoryPage() {
     : editingBot
       ? `${editingBot.name} memory`
       : "Memory";
-  const editorPath = editingAgent?.path || (editingBot ? "bots/…/MEMORY.md" : "");
+  const editorDesc = editingAgent
+    ? editingAgent.path
+    : editingBot
+      ? `Standing notes for ${editingBot.name}`
+      : "";
 
   return (
     <div>
@@ -118,7 +160,7 @@ export function MemoryPage() {
               key={memory.adapterId}
               title={nameOf(memory.adapterId)}
               description={
-                memory.exists ? memory.path : `${memory.path} (not written yet)`
+                memory.exists ? memory.path : "Not written yet"
               }
               control={
                 <Button
@@ -179,15 +221,15 @@ export function MemoryPage() {
           }
         }}
       >
-        <DialogContent className="sm:max-w-3xl">
+        <DialogContent size="xl" showClose>
           <DialogHeader>
             <DialogTitle>{editorTitle}</DialogTitle>
             <DialogDescription className="select-text break-all font-mono text-[11px]">
-              {editorPath}
+              {editorDesc}
             </DialogDescription>
           </DialogHeader>
           {text === null ? (
-            <p className="text-[12px] text-muted-foreground">Reading…</p>
+            <p className="py-6 text-[12px] text-muted-foreground">Reading…</p>
           ) : (
             <textarea
               autoFocus

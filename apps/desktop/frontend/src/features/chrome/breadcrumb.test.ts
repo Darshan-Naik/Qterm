@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { contextBreadcrumb, formatContextBreadcrumb } from "./contextBreadcrumb.ts";
+import { contextBreadcrumb, formatContextBreadcrumb } from "./breadcrumb.ts";
 
 describe("contextBreadcrumb", () => {
   it("is empty when nothing is open", () => {

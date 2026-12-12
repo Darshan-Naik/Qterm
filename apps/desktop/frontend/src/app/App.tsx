@@ -7,7 +7,7 @@ import { DictationPill } from "@/features/dictation";
 import { ExtensionWindowPage } from "@/features/extensions";
 import { PanelWindow, readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
-import { AppProviders } from "./AppProviders";
+import { AppProviders, BaseProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
 import { WorkspaceLayout } from "./WorkspaceLayout";
@@ -21,30 +21,30 @@ const windowKind = readWindowKind();
 export default function App() {
   if (rawWindowKind === "prompt" || windowKind === "prompt") {
     return (
-      <AppProviders>
+      <BaseProviders>
         <QuickEntry />
-      </AppProviders>
+      </BaseProviders>
     );
   }
   if (rawWindowKind === "bot-bubble") {
     return (
-      <AppProviders>
+      <BaseProviders>
         <BotBubble />
-      </AppProviders>
+      </BaseProviders>
     );
   }
   if (rawWindowKind === "bot-chat") {
     return (
-      <AppProviders>
+      <BaseProviders>
         <BotOverlayChat />
-      </AppProviders>
+      </BaseProviders>
     );
   }
   if (rawWindowKind === "extension") {
     return (
-      <AppProviders>
+      <BaseProviders>
         <ExtensionWindowPage />
-      </AppProviders>
+      </BaseProviders>
     );
   }
 
@@ -55,9 +55,9 @@ export default function App() {
     windowKind === "session"
   ) {
     return (
-      <AppProviders>
+      <BaseProviders>
         <PanelWindow kind={windowKind} />
-      </AppProviders>
+      </BaseProviders>
     );
   }
 
@@ -77,10 +77,17 @@ function MainApp() {
         <div className="h-full w-full bg-background" />
       ) : appMode === "setup" ? (
         <Onboarding />
-      ) : appMode === "settings" ? (
-        <SettingsMode />
       ) : (
-        <WorkspaceLayout />
+        <div className="relative h-full w-full overflow-hidden">
+          <div className="h-full w-full" inert={appMode === "settings" || undefined}>
+            <WorkspaceLayout />
+          </div>
+          {appMode === "settings" ? (
+            <div className="absolute inset-0 z-30 flex h-full w-full bg-background">
+              <SettingsMode />
+            </div>
+          ) : null}
+        </div>
       )}
       <DictationPill />
     </AppProviders>

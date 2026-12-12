@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   applyTheme,
   setUiZoom,
@@ -21,19 +22,53 @@ import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { SidebarFooterSettings } from "../ui/SidebarFooterSettings";
+
+const EXT_THEME_KEY = "qterm.extThemeId";
+
+function readExtThemeId(): string {
+  try {
+    return localStorage.getItem(EXT_THEME_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+function writeExtThemeId(id: string) {
+  try {
+    if (id) localStorage.setItem(EXT_THEME_KEY, id);
+    else localStorage.removeItem(EXT_THEME_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
-  const [extThemeId, setExtThemeId] = useState("");
+  const [extThemeId, setExtThemeId] = useState(readExtThemeId);
+  const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
+
+  useEffect(() => {
+    setZoomDraft(String(uiZoom));
+  }, [uiZoom]);
 
   useEffect(() => {
     void GetOpenAtLogin().then((s) => setLogin(s)).catch(() => setLogin(null));
   }, []);
+
+  const commitZoom = () => {
+    const n = Number(zoomDraft);
+    if (!zoomDraft.trim() || !Number.isFinite(n)) {
+      setZoomDraft(String(uiZoom));
+      return;
+    }
+    const clamped = Math.min(UI_ZOOM_MAX, Math.max(UI_ZOOM_MIN, Math.round(n)));
+    setZoomDraft(String(clamped));
+    if (clamped !== uiZoom) void setUiZoom(clamped);
+  };
 
   return (
     <div>
@@ -58,6 +93,7 @@ export function AppearancePage() {
                 applyTheme(t);
                 applyExtensionTheme(null);
                 setExtThemeId("");
+                writeExtThemeId("");
                 await SaveTheme(t);
               }}
             />
@@ -69,13 +105,14 @@ export function AppearancePage() {
             description="Optional palette contributed by an installed extension."
             control={
               <PillSelect
-                value={extThemeId}
+                value={extThemes.some((t) => t.id === extThemeId) ? extThemeId : ""}
                 options={[
                   { value: "", label: "None" },
                   ...extThemes.map((t) => ({ value: t.id, label: t.label })),
                 ]}
                 onChange={(v) => {
                   setExtThemeId(v);
+                  writeExtThemeId(v);
                   const next = extThemes.find((t) => t.id === v) || null;
                   applyExtensionTheme(next);
                 }}
@@ -93,27 +130,19 @@ export function AppearancePage() {
             description={`Scales the whole app (${UI_ZOOM_MIN}–${UI_ZOOM_MAX}%). Remap zoom shortcuts under Shortcuts.`}
             control={
               <Input
-                type="number"
-                min={UI_ZOOM_MIN}
-                max={UI_ZOOM_MAX}
-                step={10}
+                inputMode="numeric"
                 className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-[12.5px] shadow-none"
-                value={uiZoom}
-                onChange={(e) => {
-                  void setUiZoom(Number(e.target.value));
+                value={zoomDraft}
+                onChange={(e) => setZoomDraft(e.target.value)}
+                onBlur={commitZoom}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
                 }}
+                aria-label="UI scale percentage"
               />
             }
           />
         </SettingCard>
-      </div>
-
-      <div className="mt-6">
-        <SectionLabel>Sidebar footer</SectionLabel>
-        <p className="mb-3 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
-          Choose icons for the sidebar footer. Turn all off to hide the footer.
-        </p>
-        <SidebarFooterSettings />
       </div>
 
       {login?.supported ? (
@@ -127,7 +156,13 @@ export function AppearancePage() {
                 <Switch
                   checked={login.enabled}
                   onCheckedChange={(on) => {
-                    void SetOpenAtLogin(on).then((s) => setLogin(s));
+                    void SetOpenAtLogin(on)
+                      .then((s) => setLogin(s))
+                      .catch((e) =>
+                        toast.error(
+                          String((e as { message?: string })?.message || e || "Could not update login item")
+                        )
+                      );
                   }}
                 />
               }

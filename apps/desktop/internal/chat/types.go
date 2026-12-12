@@ -54,6 +54,7 @@ type State struct {
 	Working        bool   `json:"working"`
 	PermissionMode string `json:"permissionMode,omitempty"`
 	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
 	Suggestion     string `json:"suggestion,omitempty"`
 	Error          string `json:"error,omitempty"`
 	CanRetry       bool   `json:"canRetry,omitempty"`
@@ -98,11 +99,11 @@ type PermissionModeOption struct {
 // DefaultPermissionModes returns the calm mode list for the chat toolbar.
 func DefaultPermissionModes() []PermissionModeOption {
 	return []PermissionModeOption{
-		{ID: ModeAsk, Label: "Ask", Hint: "Confirm tools before they run"},
-		{ID: ModeAcceptEdits, Label: "Accept edits", Hint: "Apply file edits without asking"},
-		{ID: ModePlan, Label: "Plan", Hint: "Research and plan without changing files"},
-		{ID: ModeAuto, Label: "Auto", Hint: "Run tools unless they look risky"},
-		{ID: ModeFullAccess, Label: "Full access", Hint: "Skip tool confirmation"},
+		{ID: ModeAsk, Label: "Ask first", Hint: "Asks before editing files or running commands"},
+		{ID: ModeAcceptEdits, Label: "Auto-edit", Hint: "Edits files without asking; still asks before commands and background work"},
+		{ID: ModeAuto, Label: "Auto", Hint: "The agent's own safety check decides each action and asks only when unsure"},
+		{ID: ModeFullAccess, Label: "Full access", Hint: "Never asks: edits, commands, and background work all run unprompted"},
+		{ID: ModePlan, Label: "Plan only", Hint: "Reads and plans; changes nothing"},
 	}
 }
 

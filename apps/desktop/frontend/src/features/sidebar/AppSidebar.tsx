@@ -1,23 +1,23 @@
-import { Plus } from "lucide-react";
+import { Plus, Terminal } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { SidebarUpdateOverlay } from "@/features/updates";
 import { createDefaultAgentChat, createDefaultTerminal } from "@/lib/sessions";
-import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { SidebarFilterProvider } from "./SidebarFilter";
-import { SidebarFooter } from "./SidebarFooter";
 import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { SidebarSearch } from "./SidebarSearch";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
-import { SIDEBAR_STICKY_SEAL, sidebarShellWidth } from "./sidebarLayout";
+import { sidebarShellWidth } from "./sidebarLayout";
 
-/** Left sidebar only: projects / sessions / worktrees / bots / teams hierarchy. */
+/** Left sidebar: quiet search + projects/sessions/worktrees/bots/teams hierarchy + docked archive. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);
@@ -25,9 +25,10 @@ export function AppSidebar() {
 
   return (
     <div
-      className="motion-sidebar flex h-full shrink-0 overflow-hidden"
-      style={{ width: open ? shellWidth : 0 }}
+      className="motion-sidebar flex h-full shrink-0 overflow-hidden border-r border-border/60"
+      style={{ width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
       aria-hidden={!open}
+      inert={!open || undefined}
     >
       <div className="flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>
@@ -36,18 +37,23 @@ export function AppSidebar() {
             className="flex h-full min-w-0 flex-col select-none bg-sidebar text-sidebar-foreground titlebar-no-drag"
             aria-label="Projects and sessions"
           >
-            <div className={cn("relative z-30 shrink-0 bg-sidebar px-3 pb-1 pt-2", SIDEBAR_STICKY_SEAL)}>
+            <div className="relative z-30 flex shrink-0 items-center gap-0.5 bg-sidebar px-2 pb-1.5 pt-2">
+              <div className="min-w-0 flex-1">
+                <SidebarSearch />
+              </div>
               <ContextMenu>
-                <WithTooltip label="New session" side="right">
+                <WithTooltip label="New session" side="bottom">
                   <ContextMenuTrigger asChild>
-                    <button
+                    <Button
                       type="button"
-                      className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-sidebar-foreground hover:bg-sidebar-accent/50"
+                      size="icon"
+                      variant="ghost"
+                      className="size-7 shrink-0 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                      aria-label="New session"
                       onClick={() => void createDefaultAgentChat()}
                     >
-                      <Plus className="size-4 shrink-0 opacity-60" />
-                      <span>New</span>
-                    </button>
+                      <Plus className="size-3.5" />
+                    </Button>
                   </ContextMenuTrigger>
                 </WithTooltip>
                 <ContextMenuContent>
@@ -59,7 +65,18 @@ export function AppSidebar() {
                   </ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>
-              <SidebarSearch />
+              <WithTooltip label="New terminal" side="bottom">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-7 shrink-0 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+                  aria-label="New terminal"
+                  onClick={() => void createDefaultTerminal()}
+                >
+                  <Terminal className="size-3.5" />
+                </Button>
+              </WithTooltip>
             </div>
 
             <div className="relative min-h-0 flex-1">
@@ -67,7 +84,7 @@ export function AppSidebar() {
               <SidebarUpdateOverlay />
             </div>
 
-            <SidebarFooter />
+            <ArchivedSessionsSection />
           </aside>
         </SidebarFilterProvider>
         <SidebarResizeHandle disabled={!open} />

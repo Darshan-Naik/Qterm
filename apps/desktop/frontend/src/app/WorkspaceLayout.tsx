@@ -40,6 +40,7 @@ export function WorkspaceLayout() {
               {overlay.kind === "file" ? (
                 <FileViewerOverlay
                   projectId={overlay.projectId}
+                  repoPath={overlay.repoPath}
                   path={overlay.path}
                   revealLine={overlay.revealLine}
                   revealToken={overlay.revealToken}
@@ -48,6 +49,7 @@ export function WorkspaceLayout() {
               {overlay.kind === "diff" ? (
                 <DiffViewerOverlay
                   projectId={overlay.projectId}
+                  repoPath={overlay.repoPath}
                   path={overlay.path}
                   staged={overlay.staged}
                   commit={overlay.commit}
@@ -56,7 +58,7 @@ export function WorkspaceLayout() {
                 />
               ) : null}
               {overlay.kind === "review" ? (
-                <ChangesReviewPanel projectId={overlay.projectId} />
+                <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
               ) : null}
             </div>
           ) : null}
@@ -64,7 +66,7 @@ export function WorkspaceLayout() {
         <div className={zenMode ? "hidden" : "contents"}>
           <BrowserSurface />
         </div>
-        {extPanel ? (
+        {extPanel && !zenMode ? (
           <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
             <ExtensionPanelHost />
           </div>

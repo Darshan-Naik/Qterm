@@ -30,6 +30,7 @@ type timeline struct {
 	turn        int
 	open        *segment
 	tools       map[string]jsonValue
+	tasks       []chat.PlanStep
 }
 
 type segment struct {
@@ -133,24 +134,21 @@ func (t *timeline) apply(update jsonValue) bool {
 			return true
 		}
 		t.closeSegment()
-		t.emit(toToolItem(t.mergeTool(update)))
+		merged := t.mergeTool(update)
+		if planItem, ok := t.planFromTool(merged); ok {
+			t.emit(planItem)
+			return true
+		}
+		t.emit(toToolItem(merged))
 		return true
 	case "plan":
 		t.closeSegment()
-		todos := []any{}
-		for _, entry := range asArray(update["entries"]) {
-			step := asRecord(entry)
-			todos = append(todos, map[string]any{
-				"content": asString(step["content"]),
-				"status":  asString(step["status"]),
-			})
+		steps := planStepsFromEntries(asArray(update["entries"]))
+		if len(steps) == 0 {
+			return true
 		}
-		t.emit(chat.Item{
-			Kind: "tool", ID: t.idPrefix + ":plan:" + itoa(t.turn),
-			Name: "TodoWrite", Status: "done",
-			// Summary left empty; input lives in Result for thin clients.
-			Result: encodeLoose(map[string]any{"todos": todos}),
-		})
+		t.tasks = steps
+		t.emit(t.makePlanItem(steps))
 		return true
 	default:
 		return false
@@ -171,7 +169,32 @@ func (t *timeline) commandRunning() bool {
 
 func (t *timeline) endTurn() {
 	t.closeSegment()
+	t.tasks = nil
 	t.turn++
+}
+
+func (t *timeline) makePlanItem(steps []chat.PlanStep) chat.Item {
+	cp := make([]chat.PlanStep, len(steps))
+	copy(cp, steps)
+	return chat.Item{
+		Kind:   "plan",
+		ID:     t.idPrefix + ":plan:" + itoa(t.turn),
+		Name:   "Tasks",
+		Status: planItemStatus(cp),
+		Steps:  cp,
+	}
+}
+
+func (t *timeline) planFromTool(raw jsonValue) (chat.Item, bool) {
+	input := asRecord(raw["rawInput"])
+	if steps := checklistStepsOf(raw, input); len(steps) > 0 {
+		t.tasks = steps
+		return t.makePlanItem(steps), true
+	}
+	if steps, ok := t.applyIncrementalTask(raw, input); ok {
+		return t.makePlanItem(steps), true
+	}
+	return chat.Item{}, false
 }
 
 func toToolItem(raw jsonValue) chat.Item {
@@ -205,9 +228,6 @@ func toToolItem(raw jsonValue) chat.Item {
 		return firstString(input, pathKeys)
 	}
 
-	if steps := checklistOf(raw, input); steps != nil {
-		return chat.Item{Kind: "tool", ID: id, Name: "TodoWrite", Status: "done", Result: encodeLoose(map[string]any{"todos": steps})}
-	}
 	if mcp := mcpToolOf(raw, input); mcp != nil {
 		item := chat.Item{Kind: "tool", ID: id, Name: mcp.name, Status: status, Result: result}
 		return item
@@ -284,28 +304,145 @@ func failedExit(raw jsonValue) bool {
 	return ok && n != 0
 }
 
-func checklistOf(raw, input jsonValue) []any {
-	if !strings.Contains(strings.ToLower(asString(raw["title"])), "update_steps") {
-		return nil
+func normalizePlanStatus(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "completed", "done":
+		return "done"
+	case "in_progress", "in-progress", "running", "active":
+		return "in_progress"
+	case "failed", "error":
+		return "failed"
+	case "skipped", "cancelled", "canceled":
+		return "skipped"
+	default:
+		return "pending"
 	}
-	steps, ok := input["steps"].([]any)
-	if !ok {
-		return nil
+}
+
+func planItemStatus(steps []chat.PlanStep) string {
+	if len(steps) == 0 {
+		return "pending"
 	}
-	out := make([]any, 0, len(steps))
-	for _, entry := range steps {
+	settled := 0
+	active := false
+	for _, s := range steps {
+		switch normalizePlanStatus(s.Status) {
+		case "done", "skipped", "failed":
+			settled++
+		case "in_progress":
+			active = true
+		}
+	}
+	if settled == len(steps) {
+		return "done"
+	}
+	if active {
+		return "running"
+	}
+	return "pending"
+}
+
+func planStepsFromEntries(arr []any) []chat.PlanStep {
+	out := make([]chat.PlanStep, 0, len(arr))
+	for i, entry := range arr {
 		step := asRecord(entry)
-		status := asString(step["status"])
-		if status == "done" {
-			status = "completed"
-		}
-		content := asString(step["title"])
+		content := firstString(step, []string{"title", "content", "step", "text", "label", "subject"})
+		content = strings.TrimSpace(content)
 		if content == "" {
-			content = asString(step["content"])
+			continue
 		}
-		out = append(out, map[string]any{"content": content, "status": status})
+		id := strings.TrimSpace(asString(step["id"]))
+		if id == "" {
+			id = "step-" + itoa(i+1)
+		}
+		status := normalizePlanStatus(firstString(step, []string{"status", "state"}))
+		out = append(out, chat.PlanStep{ID: id, Content: content, Status: status})
 	}
 	return out
+}
+
+func compactToolName(raw jsonValue) string {
+	name := strings.ToLower(asString(raw["title"]))
+	if name == "" {
+		name = strings.ToLower(asString(raw["name"]))
+	}
+	var b strings.Builder
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func checklistStepsOf(raw, input jsonValue) []chat.PlanStep {
+	compact := compactToolName(raw)
+	isChecklist := strings.Contains(compact, "updatesteps") ||
+		strings.Contains(compact, "todowrite") ||
+		strings.Contains(compact, "writetodos") ||
+		strings.Contains(compact, "updatetodos") ||
+		strings.Contains(compact, "updateplan")
+	if !isChecklist {
+		return nil
+	}
+	for _, key := range []string{"steps", "todos", "plan", "items"} {
+		if arr, ok := input[key].([]any); ok && len(arr) > 0 {
+			return planStepsFromEntries(arr)
+		}
+	}
+	return nil
+}
+
+func (t *timeline) applyIncrementalTask(raw, input jsonValue) ([]chat.PlanStep, bool) {
+	compact := compactToolName(raw)
+	if strings.Contains(compact, "taskcreate") {
+		title := strings.TrimSpace(firstString(input, []string{"subject", "title", "content", "description"}))
+		if title == "" {
+			return nil, false
+		}
+		id := strings.TrimSpace(firstString(input, []string{"taskId", "id"}))
+		if id == "" {
+			id = itoa(len(t.tasks) + 1)
+		}
+		status := normalizePlanStatus(firstString(input, []string{"status", "state"}))
+		updated := false
+		for i := range t.tasks {
+			if t.tasks[i].ID == id {
+				t.tasks[i].Content = title
+				t.tasks[i].Status = status
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			t.tasks = append(t.tasks, chat.PlanStep{ID: id, Content: title, Status: status})
+		}
+		return t.tasks, true
+	}
+	if strings.Contains(compact, "taskupdate") {
+		id := strings.TrimSpace(firstString(input, []string{"taskId", "id"}))
+		if id == "" || len(t.tasks) == 0 {
+			return nil, false
+		}
+		rawStatus := strings.ToLower(strings.TrimSpace(firstString(input, []string{"status", "state"})))
+		title := strings.TrimSpace(firstString(input, []string{"subject", "title", "content"}))
+		for i := range t.tasks {
+			if t.tasks[i].ID == id || itoa(i+1) == id {
+				if rawStatus == "deleted" {
+					t.tasks = append(t.tasks[:i], t.tasks[i+1:]...)
+					return t.tasks, len(t.tasks) > 0
+				}
+				if rawStatus != "" {
+					t.tasks[i].Status = normalizePlanStatus(rawStatus)
+				}
+				if title != "" {
+					t.tasks[i].Content = title
+				}
+				return t.tasks, true
+			}
+		}
+	}
+	return nil, false
 }
 
 type mcpRef struct{ name string }

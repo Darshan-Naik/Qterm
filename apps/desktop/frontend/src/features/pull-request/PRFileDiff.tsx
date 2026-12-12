@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { parseDiff } from "@/features/diff/parseDiff";
 import {
   CommentPullRequestLine,
   GetPullRequestDiff,
@@ -34,8 +35,10 @@ export function PRFileDiff({
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [head, setHead] = useState("");
+  const seqRef = useRef(0);
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
+    const seq = ++seqRef.current;
     setLoading(true);
     setError("");
     try {
@@ -44,6 +47,7 @@ export function PRFileDiff({
         ListPullRequestThreads(path, number),
         GetPullRequestHeadCommit(path, number),
       ]);
+      if (seqRef.current !== seq) return;
       if (!diffRes?.ok) {
         setError(diffRes?.error || "Could not load diff");
         setDiff("");
@@ -70,19 +74,43 @@ export function PRFileDiff({
           }))
       );
     } catch (err) {
+      if (seqRef.current !== seq) return;
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (seqRef.current === seq) setLoading(false);
     }
-  };
+  }, [path, number, filePath]);
 
   useEffect(() => {
+    setCommentLine(null);
+    setBody("");
     void reload();
-  }, [path, number, filePath]);
+    return () => {
+      seqRef.current += 1;
+    };
+  }, [reload]);
+
+  const parsedLines = useMemo(() => {
+    if (!diff.trim()) return [];
+    const normalized = diff.startsWith("diff --git ")
+      ? diff
+      : `diff --git a/${filePath} b/${filePath}\n${diff}`;
+    const files = parseDiff(normalized);
+    if (files.length > 0 && files[0].lines.length > 0) {
+      return files[0].lines;
+    }
+    return diff.split("\n").map((text) => ({
+      kind: "context" as const,
+      oldNo: null,
+      newNo: null,
+      text,
+    }));
+  }, [diff, filePath]);
 
   const submit = async () => {
     if (!commentLine || !body.trim() || !head) return;
     setBusy(true);
+    setError("");
     try {
       const res = await CommentPullRequestLine(
         path,
@@ -97,6 +125,8 @@ export function PRFileDiff({
       setBody("");
       setCommentLine(null);
       await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -111,64 +141,58 @@ export function PRFileDiff({
     );
   }
 
-  const lines = diff.split("\n");
-  let newLine = 0;
-
   return (
     <div className="flex min-h-0 flex-col gap-2">
       {error ? <p className="text-[11px] text-destructive">{error}</p> : null}
       {threads.length > 0 ? (
-        <div className="space-y-1.5 rounded-md border border-border/60 p-2">
+        <div className="space-y-2 rounded-md border border-border/60 p-2">
           <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground/60">
             Line comments
           </div>
           {threads.map((t) => (
-            <div key={t.id} className="text-[11px]">
-              <span className="text-muted-foreground">L{t.line}</span>{" "}
-              {t.comments[0] ? (
-                <span>
-                  <span className="font-medium">{t.comments[0].author}</span>: {t.comments[0].body}
-                </span>
-              ) : null}
-              {t.resolved ? (
-                <span className="ml-1 text-muted-foreground">(resolved)</span>
-              ) : null}
+            <div key={t.id} className="space-y-1 text-[11px]">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="font-mono">L{t.line}</span>
+                {t.resolved ? <span>(resolved)</span> : null}
+              </div>
+              {t.comments.map((c, idx) => (
+                <div key={idx} className="pl-2 border-l border-border/50">
+                  <span className="font-medium text-foreground">{c.author}</span>:{" "}
+                  <span className="whitespace-pre-wrap text-foreground/90">{c.body}</span>
+                </div>
+              ))}
             </div>
           ))}
         </div>
       ) : null}
-      <div className="max-h-64 overflow-auto rounded-md bg-secondary/40 font-mono text-[11px]">
-        {lines.map((line, idx) => {
-          let gutter = "";
-          let tone = "text-muted-foreground";
-          let rightLine: number | null = null;
-          if (line.startsWith("@@")) {
-            const m = /@@ -\d+(?:,\d+)? \+(\d+)/.exec(line);
-            if (m) newLine = Number(m[1]) - 1;
-            tone = "text-sky-500";
-          } else if (line.startsWith("+") && !line.startsWith("+++")) {
-            newLine += 1;
-            rightLine = newLine;
-            gutter = String(newLine);
-            tone = "text-emerald-500";
-          } else if (line.startsWith("-") && !line.startsWith("---")) {
-            tone = "text-destructive";
-          } else if (!line.startsWith("diff ") && !line.startsWith("index ") && !line.startsWith("---") && !line.startsWith("+++")) {
-            newLine += 1;
-            rightLine = newLine;
-            gutter = String(newLine);
-          }
+      <div className="max-h-72 overflow-auto rounded-md bg-secondary/40 font-mono text-[11px]">
+        {parsedLines.map((line, idx) => {
+          const prefix =
+            line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "context" ? " " : "";
+          const tone =
+            line.kind === "hunk"
+              ? "text-sky-500 bg-sky-500/5"
+              : line.kind === "add"
+                ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                : line.kind === "del"
+                  ? "text-destructive bg-destructive/10"
+                  : "text-muted-foreground";
+          const rightLine = line.newNo;
           return (
-            <div key={idx} className="group flex hover:bg-accent/40">
+            <div key={idx} className={`group flex hover:bg-accent/40 ${tone}`}>
               <span className="w-10 shrink-0 select-none px-1 text-right text-muted-foreground/50">
-                {gutter}
+                {rightLine ?? ""}
               </span>
-              <span className={`min-w-0 flex-1 whitespace-pre-wrap break-all px-1 ${tone}`}>{line || " "}</span>
+              <span className="min-w-0 flex-1 whitespace-pre-wrap break-all px-1">
+                {prefix}
+                {line.text || " "}
+              </span>
               {rightLine ? (
                 <button
                   type="button"
-                  className="opacity-0 group-hover:opacity-100"
+                  className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
                   title="Comment on line"
+                  aria-label={`Comment on line ${rightLine}`}
                   onClick={() => setCommentLine(rightLine)}
                 >
                   <MessageSquarePlus className="mr-1 size-3.5 text-muted-foreground" />
@@ -189,11 +213,23 @@ export function PRFileDiff({
             placeholder="Leave a comment"
           />
           <div className="flex gap-1.5">
-            <Button type="button" size="sm" className="h-7 text-[11px]" disabled={busy || !body.trim()} onClick={() => void submit()}>
+            <Button
+              type="button"
+              size="sm"
+              className="h-7 text-[11px]"
+              disabled={busy || !body.trim()}
+              onClick={() => void submit()}
+            >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}
               Comment
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => setCommentLine(null)}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 text-[11px]"
+              onClick={() => setCommentLine(null)}
+            >
               Cancel
             </Button>
           </div>

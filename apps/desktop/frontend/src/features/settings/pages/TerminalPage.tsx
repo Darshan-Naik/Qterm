@@ -23,11 +23,49 @@ export function TerminalPage() {
   const shell = useUI((s) => s.shell);
   const notifyCommand = useUI((s) => s.notifyCommand);
   const notifyCommandMinSec = useUI((s) => s.notifyCommandMinSec);
+  const [fontDraft, setFontDraft] = useState(String(fontSize));
+  const [minSecDraft, setMinSecDraft] = useState(String(notifyCommandMinSec));
   const [shellDraft, setShellDraft] = useState(shell);
+
+  useEffect(() => {
+    setFontDraft(String(fontSize));
+  }, [fontSize]);
+
+  useEffect(() => {
+    setMinSecDraft(String(notifyCommandMinSec));
+  }, [notifyCommandMinSec]);
 
   useEffect(() => {
     setShellDraft(shell);
   }, [shell]);
+
+  const commitFontSize = async () => {
+    const raw = Number(fontDraft);
+    if (!fontDraft.trim() || !Number.isFinite(raw)) {
+      setFontDraft(String(fontSize));
+      return;
+    }
+    const n = clampFontSize(raw);
+    setFontDraft(String(n));
+    if (n !== fontSize) {
+      uiStore.set({ fontSize: n });
+      await SaveFontSize(n);
+    }
+  };
+
+  const commitMinSec = () => {
+    const raw = Number(minSecDraft);
+    if (!minSecDraft.trim() || !Number.isFinite(raw)) {
+      setMinSecDraft(String(notifyCommandMinSec));
+      return;
+    }
+    const n = clampNotifyCommandMinSec(raw);
+    setMinSecDraft(String(n));
+    if (n !== notifyCommandMinSec) {
+      const s = uiStore.get();
+      void saveNotifyPrefs(s.notifyAgent, s.notifyCommand, n);
+    }
+  };
 
   return (
     <div>
@@ -37,19 +75,18 @@ export function TerminalPage() {
       <SettingCard>
         <SettingRow
           title="Font size"
-          description="Size of the terminal text in points."
+          description={`Size of the terminal text in points (${FONT_SIZE_MIN}–${FONT_SIZE_MAX}).`}
           control={
             <Input
-              type="number"
-              min={FONT_SIZE_MIN}
-              max={FONT_SIZE_MAX}
+              inputMode="numeric"
               className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-[12.5px] shadow-none"
-              value={fontSize}
-              onChange={async (e) => {
-                const n = clampFontSize(Number(e.target.value));
-                uiStore.set({ fontSize: n });
-                await SaveFontSize(n);
+              value={fontDraft}
+              onChange={(e) => setFontDraft(e.target.value)}
+              onBlur={() => void commitFontSize()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.currentTarget.blur();
               }}
+              aria-label="Terminal font size"
             />
           }
         />
@@ -71,6 +108,9 @@ export function TerminalPage() {
                   const next = shellDraft.trim();
                   uiStore.set({ shell: next });
                   await SaveShell(next);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
                 }}
               />
             }
@@ -96,19 +136,18 @@ export function TerminalPage() {
           />
           <SettingRow
             title="Minimum runtime"
-            description="Seconds a command must run before Qterm notifies."
+            description={`Seconds a command must run before Qterm notifies (${NOTIFY_COMMAND_MIN_MIN}–${NOTIFY_COMMAND_MIN_MAX}).`}
             control={
               <Input
-                type="number"
-                min={NOTIFY_COMMAND_MIN_MIN}
-                max={NOTIFY_COMMAND_MIN_MAX}
+                inputMode="numeric"
                 className="h-8 w-20 rounded-lg border-border/60 bg-secondary/50 text-center text-[12.5px] shadow-none"
-                value={notifyCommandMinSec}
-                onChange={(e) => {
-                  const s = uiStore.get();
-                  const n = clampNotifyCommandMinSec(Number(e.target.value));
-                  void saveNotifyPrefs(s.notifyAgent, s.notifyCommand, n);
+                value={minSecDraft}
+                onChange={(e) => setMinSecDraft(e.target.value)}
+                onBlur={commitMinSec}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
                 }}
+                aria-label="Minimum runtime in seconds"
               />
             }
           />

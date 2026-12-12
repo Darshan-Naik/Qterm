@@ -1,11 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { cancelDictation, getDictationLevel, toggleDictation, useDictation } from "./dictation";
 
-const RING = 40;
-
 export function DictationPill() {
   const { phase, text } = useDictation();
+  const ringRef = useRef<HTMLSpanElement>(null);
   const active = phase !== "idle";
 
   useEffect(() => {
@@ -23,8 +22,8 @@ export function DictationPill() {
   useEffect(() => {
     if (phase !== "listening") return;
     let frame = 0;
-    const ring = document.getElementById("qterm-dictation-ring");
     const tick = () => {
+      const ring = ringRef.current;
       const level = getDictationLevel();
       if (ring) {
         const scale = 1 + level * 0.35;
@@ -54,14 +53,13 @@ export function DictationPill() {
           aria-hidden
         >
           <span
-            id="qterm-dictation-ring"
-            className="absolute inset-0 rounded-full bg-foreground/25 transition-transform"
+            ref={ringRef}
+            className="absolute inset-0 rounded-full bg-foreground/25 will-change-transform"
           />
           <span
-            className={`relative h-2.5 w-2.5 rounded-full bg-foreground ${
+            className={`relative size-2 rounded-full bg-foreground ${
               listening ? "animate-pulse" : ""
             }`}
-            style={{ width: RING / 8, height: RING / 8 }}
           />
         </div>
         <div className="min-w-0 flex-1 py-0.5">
@@ -74,9 +72,17 @@ export function DictationPill() {
             </div>
           )}
         </div>
-        {listening ? (
-          <div className="flex shrink-0 items-center gap-2 self-start pt-1.5">
-            <span className="text-[11px] text-muted-foreground">Esc to discard</span>
+        <div className="flex shrink-0 items-center gap-2 self-start pt-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-muted-foreground"
+            onClick={cancelDictation}
+          >
+            Cancel
+          </Button>
+          {listening ? (
             <Button
               type="button"
               variant="secondary"
@@ -86,8 +92,8 @@ export function DictationPill() {
             >
               Done
             </Button>
-          </div>
-        ) : null}
+          ) : null}
+        </div>
       </div>
     </div>
   );

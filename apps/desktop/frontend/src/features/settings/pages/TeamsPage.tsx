@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { ListTeamRoles, ResetTeamRole, SaveTeamRole } from "../../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -36,7 +37,9 @@ export function TeamsPage() {
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => {
-    void ListTeamRoles().then((list) => setRoles(((list as Role[]) || []).slice()));
+    void ListTeamRoles()
+      .then((list) => setRoles(((list as Role[]) || []).slice()))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -50,8 +53,12 @@ export function TeamsPage() {
 
   const toggle = async (role: Role, enabled: boolean) => {
     if (role.name === "lead") return;
-    await SaveTeamRole({ ...role, enabled });
-    refresh();
+    try {
+      await SaveTeamRole({ ...role, enabled });
+      refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update role"));
+    }
   };
 
   const save = async () => {
@@ -59,9 +66,12 @@ export function TeamsPage() {
     setBusy(true);
     try {
       await SaveTeamRole(draft);
+      toast.success("Role saved");
       setEditing(null);
       setDraft(null);
       refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not save role"));
     } finally {
       setBusy(false);
     }
@@ -73,7 +83,10 @@ export function TeamsPage() {
     try {
       const restored = (await ResetTeamRole(editing.id)) as Role;
       setDraft({ ...restored, enabled: draft?.enabled ?? restored.enabled });
+      toast.success("Role reset to default");
       refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not reset role"));
     } finally {
       setBusy(false);
     }

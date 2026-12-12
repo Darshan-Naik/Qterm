@@ -3,8 +3,9 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, type editor as MonacoEditor, type IDisposable } from "monaco-editor";
 import { Eye, EyeOff, GitCommitHorizontal, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useUI } from "@/store/ui";
-import { FsReadAbsolute, FsReadFile, FsWriteAbsolute, FsWriteFile, GetGitBlame } from "../../../wailsjs/go/main/App";
+import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { useUI, isDarkTheme } from "@/store/ui";
+import { FsReadAbsolute, FsReadFile, FsWriteAbsolute, FsWriteFile, GetGitBlame, OpenInFinder } from "../../../wailsjs/go/main/App";
 import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { didChange, didOpen, ensureLanguage, gotoDefinition, onDiagnostics, type LspDiagnostic } from "./lspClient";
@@ -25,19 +26,24 @@ function asFileRead(raw: unknown): FileRead {
 
 export function FileViewer({
   projectId,
+  repoPath,
   path,
   revealLine,
   revealToken,
+  onDirtyChange,
 }: {
   projectId: string | null;
+  repoPath?: string;
   path: string;
   revealLine?: number;
   revealToken?: number;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const theme = useUI((s) => s.theme);
-  const projectPath = useUI((s) =>
+  const storeProjectPath = useUI((s) =>
     projectId ? s.projects.find((p) => p.id === projectId)?.path ?? null : null
   );
+  const projectPath = repoPath || storeProjectPath;
   const [result, setResult] = useState<FileRead | null>(null);
   const [value, setValue] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -46,20 +52,28 @@ export function FileViewer({
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState(true);
   const [blameOn, setBlameOn] = useState(false);
+  const [blameRefresh, setBlameRefresh] = useState(0);
   const [blameTip, setBlameTip] = useState<string | null>(null);
   const [diagCount, setDiagCount] = useState(0);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
   const versionRef = useRef(1);
   const languageRef = useRef<string | null>(null);
   const valueRef = useRef("");
+  const saveRef = useRef<() => Promise<void>>(async () => {});
+  const gotoRef = useRef<() => Promise<void>>(async () => {});
+  const didChangeTimer = useRef<number | null>(null);
   const blameDecorations = useRef<string[]>([]);
   const diagDecorations = useRef<string[]>([]);
   const disposables = useRef<IDisposable[]>([]);
 
   const media = mediaKindOf(path);
   const md = previewKindOf(path) === "markdown";
-  const monacoTheme = theme === "light" ? "vs" : "vs-dark";
+  const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
   valueRef.current = value;
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     let alive = true;
@@ -70,9 +84,12 @@ export function FileViewer({
     setDiagCount(0);
     const load = async () => {
       try {
-        const raw = projectId
-          ? await FsReadFile(projectId, path)
-          : await FsReadAbsolute(path);
+        const useAbs = !projectId || (!!repoPath && repoPath !== storeProjectPath);
+        const targetPath =
+          useAbs && repoPath && !path.startsWith("/")
+            ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
+            : path;
+        const raw = useAbs ? await FsReadAbsolute(targetPath) : await FsReadFile(projectId!, path);
         if (!alive) return;
         const next = asFileRead(raw);
         setResult(next);
@@ -92,7 +109,7 @@ export function FileViewer({
     return () => {
       alive = false;
     };
-  }, [projectId, path]);
+  }, [projectId, repoPath, storeProjectPath, path]);
 
   useEffect(() => {
     if (!projectId || !projectPath || result?.kind !== "text") return;
@@ -172,7 +189,7 @@ export function FileViewer({
     return () => {
       cancelled = true;
     };
-  }, [blameOn, projectPath, path, value]);
+  }, [blameOn, projectPath, path, blameRefresh, result?.kind]);
 
   const applyDiagnostics = (diags: LspDiagnostic[]) => {
     const editor = editorRef.current;
@@ -204,19 +221,26 @@ export function FileViewer({
   };
 
   const save = async () => {
+    const content = editorRef.current?.getValue() ?? valueRef.current;
     setSaving(true);
     setSaveError(null);
     try {
-      const raw = projectId
-        ? await FsWriteFile(projectId, path, value)
-        : await FsWriteAbsolute(path, value);
+      const useAbs = !projectId || (!!repoPath && repoPath !== storeProjectPath);
+      const targetPath =
+        useAbs && repoPath && !path.startsWith("/")
+          ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
+          : path;
+      const raw = useAbs
+        ? await FsWriteAbsolute(targetPath, content)
+        : await FsWriteFile(projectId!, path, content);
       if (!raw?.ok) {
         setSaveError(raw?.error || "Save failed");
         return;
       }
       setDirty(false);
+      setBlameRefresh((n) => n + 1);
       setResult((prev) =>
-        prev ? { ...prev, content: value, size: raw.size, mtimeMs: raw.mtimeMs } : prev
+        prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev
       );
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
@@ -224,35 +248,45 @@ export function FileViewer({
       setSaving(false);
     }
   };
+  saveRef.current = save;
+  gotoRef.current = async () => {
+    const editor = editorRef.current;
+    if (!editor || !projectId || !projectPath || !languageRef.current) return;
+    const pos = editor.getPosition();
+    if (!pos) return;
+    const target = await gotoDefinition({
+      projectId,
+      projectPath,
+      path,
+      languageId: languageRef.current,
+      line: pos.lineNumber,
+      character: pos.column - 1,
+    });
+    if (!target) return;
+    openFileViewer({
+      projectId,
+      repoPath,
+      path: target.path,
+      revealLine: target.line,
+      revealToken: Date.now(),
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (didChangeTimer.current) window.clearTimeout(didChangeTimer.current);
+    };
+  }, []);
 
   const onMount: OnMount = (editor, monaco) => {
     editorRef.current = editor;
     for (const d of disposables.current) d.dispose();
     disposables.current = [];
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyS, () => {
-      void save();
+      void saveRef.current();
     });
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.F12, () => {
-      void (async () => {
-        if (!projectId || !projectPath || !languageRef.current) return;
-        const pos = editor.getPosition();
-        if (!pos) return;
-        const target = await gotoDefinition({
-          projectId,
-          projectPath,
-          path,
-          languageId: languageRef.current,
-          line: pos.lineNumber,
-          character: pos.column - 1,
-        });
-        if (!target) return;
-        openFileViewer({
-          projectId,
-          path: target.path,
-          revealLine: target.line,
-          revealToken: Date.now(),
-        });
-      })();
+      void gotoRef.current();
     });
     // Inject calm blame gutter styles once.
     monaco.editor.defineTheme("qterm-blame-dark", {
@@ -265,16 +299,17 @@ export function FileViewer({
 
   if (media) {
     const abs = projectPath ? `${projectPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}` : path;
-    if (media === "image") {
-      return (
-        <div className="flex h-full items-center justify-center overflow-auto p-4">
-          <img src={`file://${abs}`} alt="" className="max-h-full max-w-full object-contain" />
-        </div>
-      );
-    }
     return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-        Open this file on disk to preview media.
+      <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-[12px] text-muted-foreground">
+        <p>{media === "image" ? "Image preview opens via Finder or your default viewer." : "Open this file on disk to preview media."}</p>
+        <div className="flex items-center gap-2">
+          <Button type="button" size="sm" variant="secondary" onClick={() => void OpenInFinder(abs)}>
+            Reveal in Finder
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => BrowserOpenURL(`file://${abs}`)}>
+            Open externally
+          </Button>
+        </div>
       </div>
     );
   }
@@ -379,15 +414,20 @@ export function FileViewer({
               setValue(text);
               setDirty(true);
               if (projectId && projectPath && languageRef.current) {
-                versionRef.current += 1;
-                void didChange({
-                  projectId,
-                  projectPath,
-                  path,
-                  languageId: languageRef.current,
-                  text,
-                  version: versionRef.current,
-                });
+                const langId = languageRef.current;
+                if (didChangeTimer.current) window.clearTimeout(didChangeTimer.current);
+                didChangeTimer.current = window.setTimeout(() => {
+                  didChangeTimer.current = null;
+                  versionRef.current += 1;
+                  void didChange({
+                    projectId,
+                    projectPath,
+                    path,
+                    languageId: langId,
+                    text: valueRef.current,
+                    version: versionRef.current,
+                  });
+                }, 150);
               }
             }}
             onMount={onMount}

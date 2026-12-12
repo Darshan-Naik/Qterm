@@ -1,7 +1,4 @@
-/**
- * App extension bindings. Prefer wailsjs imports once Go App methods are generated;
- * until then call through the same window.go path App.js uses.
- */
+import * as App from "../../../wailsjs/go/main/App";
 import type {
   AssetBase,
   CallAppExtensionResult,
@@ -10,73 +7,73 @@ import type {
   InstallAppExtensionResult,
 } from "./types";
 
-type GoFn = (...args: never[]) => Promise<unknown>;
-
-function goApp(): Record<string, GoFn | undefined> {
-  const w = window as unknown as { go?: { main?: { App?: Record<string, GoFn> } } };
-  return w.go?.main?.App ?? {};
-}
-
-async function call<T>(name: string, ...args: unknown[]): Promise<T> {
-  const fn = goApp()[name];
-  if (typeof fn !== "function") {
-    throw new Error(`${name} is not available yet`);
-  }
-  return (fn as (...a: unknown[]) => Promise<T>)(...args);
-}
-
-export function ListAppExtensions(): Promise<ExtensionInfo[]> {
-  return call<ExtensionInfo[]>("ListAppExtensions");
+export async function ListAppExtensions(): Promise<ExtensionInfo[]> {
+  const list = await App.ListAppExtensions();
+  return ((list as unknown as ExtensionInfo[] | null) ?? []).slice();
 }
 
 export function SetAppExtensionEnabled(id: string, enabled: boolean): Promise<void> {
-  return call<void>("SetAppExtensionEnabled", id, enabled);
+  return App.SetAppExtensionEnabled(id, enabled);
 }
 
 export function ReloadAppExtension(id: string): Promise<void> {
-  return call<void>("ReloadAppExtension", id);
+  return App.ReloadAppExtension(id);
 }
 
 export function ApproveAppExtension(id: string): Promise<void> {
-  return call<void>("ApproveAppExtension", id);
+  return App.ApproveAppExtension(id);
 }
 
 export function UninstallAppExtension(id: string): Promise<void> {
-  return call<void>("UninstallAppExtension", id);
+  return App.UninstallAppExtension(id);
 }
 
-export function InstallAppExtension(): Promise<InstallAppExtensionResult> {
-  return call<InstallAppExtensionResult>("InstallAppExtension");
+export async function InstallAppExtension(): Promise<InstallAppExtensionResult> {
+  return (await App.InstallAppExtension()) as unknown as InstallAppExtensionResult;
 }
 
-export function InstallAppExtensionFromURL(url: string): Promise<InstallAppExtensionResult> {
-  return call<InstallAppExtensionResult>("InstallAppExtensionFromURL", url);
+export async function InstallAppExtensionFromURL(
+  url: string,
+): Promise<InstallAppExtensionResult> {
+  return (await App.InstallAppExtensionFromURL(url)) as unknown as InstallAppExtensionResult;
 }
 
-export function ResolveAppExtensionUIAsk(requestId: string, resultJSON: string): Promise<void> {
-  return call<void>("ResolveAppExtensionUIAsk", requestId, resultJSON);
+export function ResolveAppExtensionUIAsk(
+  requestId: string,
+  resultJSON: string,
+): Promise<void> {
+  return App.ResolveAppExtensionUIAsk(requestId, resultJSON);
 }
 
-export function RunAppExtensionCommand(
+export async function RunAppExtensionCommand(
   extensionId: string,
   commandId: string,
   argsJSON: string,
 ): Promise<CallAppExtensionResult> {
-  return call<CallAppExtensionResult>("RunAppExtensionCommand", extensionId, commandId, argsJSON);
+  return (await App.RunAppExtensionCommand(
+    extensionId,
+    commandId,
+    argsJSON,
+  )) as unknown as CallAppExtensionResult;
 }
 
-export function AppExtensionLogs(id: string): Promise<ExtensionLogLine[]> {
-  return call<ExtensionLogLine[]>("AppExtensionLogs", id);
+export async function AppExtensionLogs(id: string): Promise<ExtensionLogLine[]> {
+  const list = await App.AppExtensionLogs(id);
+  return ((list as unknown as ExtensionLogLine[] | null) ?? []).slice();
 }
 
-export function CallAppExtension(
+export async function CallAppExtension(
   extensionId: string,
   method: string,
   paramsJSON: string,
 ): Promise<CallAppExtensionResult> {
-  return call<CallAppExtensionResult>("CallAppExtension", extensionId, method, paramsJSON);
+  return (await App.CallAppExtension(
+    extensionId,
+    method,
+    paramsJSON,
+  )) as unknown as CallAppExtensionResult;
 }
 
-export function AppExtensionsAssetBase(): Promise<AssetBase> {
-  return call<AssetBase>("AppExtensionsAssetBase");
+export async function AppExtensionsAssetBase(): Promise<AssetBase> {
+  return (await App.AppExtensionsAssetBase()) as unknown as AssetBase;
 }

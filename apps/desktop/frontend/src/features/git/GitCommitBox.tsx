@@ -24,7 +24,7 @@ export function GitCommitBox({
   const blocked = empty || !!busy || !canCommit;
 
   return (
-    <div className="relative z-20 shrink-0 bg-popover px-2.5 pb-2.5 pt-1.5">
+    <div className="relative z-20 shrink-0 border-t border-sidebar-border/80 bg-sidebar px-2.5 pb-2.5 pt-2">
       <div className="relative">
         <textarea
           value={message}

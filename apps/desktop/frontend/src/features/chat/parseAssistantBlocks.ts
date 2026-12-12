@@ -1,4 +1,4 @@
-/** Split assistant markdown into text / shell / mermaid segments (quality cards, not a dump). */
+/** Split assistant markdown into text / shell / mermaid / chart segments. */
 
 export type AssistantBlock =
   | { type: "text"; text: string }
@@ -31,20 +31,22 @@ export function parseAssistantBlocks(source: string): AssistantBlock[] {
         code.push(lines[i]);
         i += 1;
       }
-      i += 1;
-      flushText();
+      const closed = i < lines.length && lines[i].startsWith("```");
+      if (closed) i += 1;
+
       const body = code.join("\n");
-      if (SHELL_LANGS.has(lang)) {
+      if (closed && SHELL_LANGS.has(lang)) {
+        flushText();
         out.push({ type: "shell", language: lang || "shell", code: body });
-      } else if (lang === "mermaid") {
+      } else if (closed && lang === "mermaid") {
+        flushText();
         out.push({ type: "mermaid", code: body });
-      } else if (lang === "chart" || lang === "chartjs") {
+      } else if (closed && (lang === "chart" || lang === "chartjs")) {
+        flushText();
         out.push({ type: "chart", code: body });
       } else {
-        out.push({
-          type: "text",
-          text: "```" + (lang ? lang : "") + "\n" + body + "\n```",
-        });
+        // Keep standard code blocks (and still-streaming fences) inside markdown text so ChatMarkdown renders them cleanly.
+        textBuf.push("```" + lang, body, ...(closed ? ["```"] : []));
       }
       continue;
     }

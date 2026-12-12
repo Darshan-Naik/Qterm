@@ -33,7 +33,7 @@ export function GitWorktreeList({
   };
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-[12rem] flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
         <button
           type="button"
@@ -92,7 +92,7 @@ export function GitWorktreeList({
                     title="Remove"
                     className={cn(
                       "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/wt:opacity-100",
+                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/wt:opacity-100 group-focus-within/wt:opacity-100",
                       "disabled:opacity-0"
                     )}
                     onClick={() => void remove(w)}

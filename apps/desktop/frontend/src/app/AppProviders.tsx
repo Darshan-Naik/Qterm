@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AboutDialog } from "@/features/about";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
@@ -7,8 +7,46 @@ import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
+import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
+import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
 
+/** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
+export function BaseProviders({ children }: { children: ReactNode }) {
+  const theme = useUI((s) => s.theme);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let alive = true;
+    void GetConfig()
+      .then((cfg) => {
+        if (!alive || !cfg) return;
+        const mode = (cfg as { theme?: string }).theme;
+        if (mode && isThemeMode(mode)) {
+          uiStore.set({ theme: mode });
+          applyTheme(mode);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <TooltipProvider delayDuration={500} skipDelayDuration={0}>
+      {children}
+      <ConfirmHost />
+      <ExclusiveMenuDismiss />
+      <ThemedToaster />
+    </TooltipProvider>
+  );
+}
+
+/** Full provider tree mounted only in the primary workspace window. */
 export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <TooltipProvider delayDuration={500} skipDelayDuration={0}>

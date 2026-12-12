@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  CreateTeam,
-  DefaultAdapterID,
   DeleteTeam,
   ListAgentCLIs,
   ListTeamRoles,
   ListTeams,
   PauseTeam,
-  RequestTeamGate,
   ResumeTeam,
   SetTeamApprovalMode,
   SetTeamMemberState,
 } from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -24,7 +23,9 @@ import {
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { adapterLabel, installedAdapters, type AgentCLIOption } from "./adapterLabels";
+import { TeamEditorDialog, type TeamRoleOpt } from "./TeamEditorDialog";
 import { TeamGateBar } from "./TeamGateBar";
+import { TeamGateRequestDialog } from "./TeamGateRequestDialog";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 
@@ -56,9 +57,11 @@ type TeamRow = {
   openGate?: OpenGate | null;
 };
 
-type RoleOpt = { id: string; name: string; label: string; enabled: boolean };
-
 type PaneAnim = Record<string, string | undefined>;
+
+const reportErr = (fallback: string) => (e: unknown) => {
+  toast.error(String((e as { message?: string })?.message || e || fallback));
+};
 
 function memberStatusTone(state: string | undefined, anim: string): string {
   if (state === "dismissed") return "bg-muted-foreground/35";
@@ -82,18 +85,13 @@ function memberStatusLabel(state: string | undefined, anim: string): string {
   return state === "active" ? "Ready" : state || "Ready";
 }
 
-function teamPulse(team: TeamRow, animations: PaneAnim): { label: string; tone: string } {
-  if (team.status === "paused") {
-    return { label: "Paused", tone: "bg-muted-foreground/50" };
-  }
-  if (team.status === "awaiting-approval" || team.openGate) {
-    return { label: "Gate", tone: "bg-amber-500/75" };
-  }
+function teamPulseKey(team: TeamRow, animations: PaneAnim): string {
+  if (team.status === "paused") return "Paused|bg-muted-foreground/50";
+  if (team.status === "awaiting-approval" || team.openGate) return "Gate|bg-amber-500/75";
   if (team.status === "done" || team.status === "archived" || team.status === "cancelled") {
-    return {
-      label: team.status === "archived" ? "Archived" : team.status === "cancelled" ? "Cancelled" : "Done",
-      tone: "bg-muted-foreground/40",
-    };
+    const label =
+      team.status === "archived" ? "Archived" : team.status === "cancelled" ? "Cancelled" : "Done";
+    return `${label}|bg-muted-foreground/40`;
   }
   let needs = false;
   let working = false;
@@ -108,13 +106,13 @@ function teamPulse(team: TeamRow, animations: PaneAnim): { label: string; tone: 
     else if (label === "Working") working = true;
     else if (label === "Done") done += 1;
   }
-  if (needs) return { label: "Needs you", tone: "bg-amber-500/75" };
-  if (working) return { label: "Working", tone: "bg-sky-500/75" };
-  if (live > 0 && done === live) return { label: "Done", tone: "bg-emerald-500/75" };
-  return { label: "Ready", tone: "bg-muted-foreground/45" };
+  if (needs) return "Needs you|bg-amber-500/75";
+  if (working) return "Working|bg-sky-500/75";
+  if (live > 0 && done === live) return "Done|bg-emerald-500/75";
+  return "Ready|bg-muted-foreground/45";
 }
 
-function roleDisplay(member: TeamMember, roles: RoleOpt[]): string {
+function roleDisplay(member: TeamMember, roles: TeamRoleOpt[]): string {
   if (member.role === "lead") return "Lead";
   const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
   if (hit?.label) return hit.label;
@@ -124,41 +122,235 @@ function roleDisplay(member: TeamMember, roles: RoleOpt[]): string {
   return "Member";
 }
 
-function pickAdapter(adapters: AgentCLIOption[], preferred: string, promptLabel: string): string {
-  let chosen = preferred && adapters.some((a) => a.id === preferred) ? preferred : adapters[0]?.id || "";
-  if (adapters.length <= 1) return chosen;
-  const choices = adapters.map((a, i) => `${i + 1}) ${a.name || a.id}`).join("\n");
-  const pick = window.prompt(`${promptLabel}\n${choices}\n\nEnter number`, "1");
-  const idx = Math.max(1, Number(pick) || 1) - 1;
-  return adapters[Math.min(idx, adapters.length - 1)]?.id || chosen;
+function TeamMemberRow({
+  teamId,
+  member,
+  index,
+  roles,
+  clis,
+  onChanged,
+}: {
+  teamId: string;
+  member: TeamMember;
+  index: number;
+  roles: TeamRoleOpt[];
+  clis: AgentCLIOption[];
+  onChanged: () => void;
+}) {
+  const anim = useUI((s) => s.paneAnimations[member.sessionId] || "none");
+  const isLead = member.role === "lead";
+  const label = member.name || roleDisplay(member, roles);
+  const status = memberStatusLabel(member.state, anim);
+  const seat = roleDisplay(member, roles);
+
+  return (
+    <div className="group/member relative flex items-center gap-2 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground">
+      {index > 0 ? (
+        <span
+          className="absolute -left-[9px] top-1/2 h-px w-2 bg-sidebar-border/80"
+          aria-hidden
+        />
+      ) : null}
+      <span
+        className={cn("size-1.5 shrink-0 rounded-[2px]", memberStatusTone(member.state, anim))}
+        title={status}
+      />
+      <button
+        type="button"
+        className="min-w-0 flex-1 truncate text-left"
+        onClick={() => focusSession(member.sessionId)}
+      >
+        <span className="truncate">{label}</span>
+        <span className="ml-1.5 text-[11px] opacity-70">
+          {seat}
+          {member.adapterId ? ` · ${adapterLabel(clis, member.adapterId)}` : ""}
+        </span>
+      </button>
+      <span className="shrink-0 text-[10px] uppercase tracking-wide opacity-60">{status}</span>
+      {!isLead && member.state !== "dismissed" ? (
+        <button
+          type="button"
+          className="text-[10px] opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
+          onClick={() =>
+            void SetTeamMemberState(teamId, member.sessionId, "dismissed")
+              .then(onChanged)
+              .catch(reportErr("Could not dismiss member"))
+          }
+        >
+          Dismiss
+        </button>
+      ) : null}
+    </div>
+  );
 }
 
-function pickMemberRole(roles: RoleOpt[]): { role: string; roleId: string; name: string } | null {
-  const hire = roles.filter((r) => r.name !== "lead" && r.enabled);
-  if (hire.length === 0) return { role: "member", roleId: "", name: "" };
-  if (hire.length === 1) {
-    return { role: hire[0].name, roleId: hire[0].id, name: hire[0].label };
-  }
-  const choices = hire.map((r, i) => `${i + 1}) ${r.label}`).join("\n");
-  const pick = window.prompt(`Member role:\n${choices}\n\nEnter number`, "1");
-  const idx = Math.max(1, Number(pick) || 1) - 1;
-  const role = hire[Math.min(idx, hire.length - 1)];
-  return { role: role.name, roleId: role.id, name: role.label };
+function TeamRowItem({
+  team,
+  expanded,
+  roles,
+  clis,
+  onToggle,
+  onRemove,
+  onHoldGate,
+  onChanged,
+}: {
+  team: TeamRow;
+  expanded: boolean;
+  roles: TeamRoleOpt[];
+  clis: AgentCLIOption[];
+  onToggle: () => void;
+  onRemove: () => void;
+  onHoldGate: (askerSessionId: string) => void;
+  onChanged: () => void;
+}) {
+  const pulseRaw = useUI((s) => teamPulseKey(team, s.paneAnimations));
+  const [pulseLabel, pulseTone] = pulseRaw.split("|");
+  const lead = team.members.find((m) => m.role === "lead");
+  const others = team.members.filter((m) => m.role !== "lead");
+  const ordered = [lead, ...others].filter((m): m is TeamMember => Boolean(m));
+  const gated = team.approvalMode === "gated";
+
+  return (
+    <div className="rounded-lg">
+      <div className="group flex items-center gap-1 rounded-lg px-1 hover:bg-sidebar-accent/35">
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-left text-[13px] text-sidebar-foreground"
+          onClick={onToggle}
+          aria-expanded={expanded}
+        >
+          <span
+            className={cn("size-1.5 shrink-0 rounded-[2px]", pulseTone)}
+            title={pulseLabel}
+          />
+          <span className="min-w-0 flex-1 truncate font-medium">{team.title}</span>
+          <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+            {team.members.length}
+          </span>
+          {!expanded ? (
+            <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground/80">
+              {pulseLabel}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive"
+          onClick={onRemove}
+        >
+          Remove
+        </button>
+      </div>
+      {expanded ? (
+        <div className="mb-1 ml-2 space-y-1 border-l border-border/60 pl-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+            <button
+              type="button"
+              className="hover:text-foreground"
+              onClick={() =>
+                void SetTeamApprovalMode(team.id, gated ? "autonomous" : "gated")
+                  .then(onChanged)
+                  .catch(reportErr("Could not update approval mode"))
+              }
+            >
+              {gated ? "Gated" : "Autonomous"}
+            </button>
+            {team.status === "paused" ? (
+              <button
+                type="button"
+                className="hover:text-foreground"
+                onClick={() =>
+                  void ResumeTeam(team.id)
+                    .then(onChanged)
+                    .catch(reportErr("Could not resume team"))
+                }
+              >
+                Resume
+              </button>
+            ) : team.status === "active" || team.status === "awaiting-approval" ? (
+              <button
+                type="button"
+                className="hover:text-foreground"
+                onClick={() =>
+                  void PauseTeam(team.id)
+                    .then(onChanged)
+                    .catch(reportErr("Could not pause team"))
+                }
+              >
+                Pause
+              </button>
+            ) : null}
+            {gated && !team.openGate ? (
+              <button
+                type="button"
+                className="hover:text-foreground"
+                onClick={() => {
+                  const asker =
+                    others.find((m) => m.state !== "dismissed")?.sessionId ||
+                    lead?.sessionId ||
+                    "";
+                  onHoldGate(asker);
+                }}
+              >
+                Hold gate
+              </button>
+            ) : null}
+          </div>
+
+          {team.openGate ? (
+            <TeamGateBar
+              gate={team.openGate}
+              memberLabel={
+                team.members.find((m) => m.sessionId === team.openGate?.sessionId)?.name ||
+                undefined
+              }
+              onResolved={onChanged}
+            />
+          ) : null}
+
+          <div className="relative space-y-0.5">
+            {ordered.map((member, index) => (
+              <TeamMemberRow
+                key={member.sessionId}
+                teamId={team.id}
+                member={member}
+                index={index}
+                roles={roles}
+                clis={clis}
+                onChanged={onChanged}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** Multi-agent teams rail: roles, gates, pause, quiet status. */
 export function TeamsSection() {
   const [teams, setTeams] = useState<TeamRow[]>([]);
   const [clis, setClis] = useState<AgentCLIOption[]>([]);
-  const [roles, setRoles] = useState<RoleOpt[]>([]);
+  const [roles, setRoles] = useState<TeamRoleOpt[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
-  const animations = useUI((s) => s.paneAnimations);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [gateTarget, setGateTarget] = useState<{
+    teamId: string;
+    teamTitle: string;
+    askerSessionId: string;
+  } | null>(null);
   const adapters = useMemo(() => installedAdapters(clis), [clis]);
 
   const refresh = useCallback(() => {
-    void ListTeams().then((list) => setTeams(((list as TeamRow[]) || []).slice()));
-    void ListAgentCLIs().then((list) => setClis(((list as AgentCLIOption[]) || []).slice()));
-    void ListTeamRoles().then((list) => setRoles(((list as RoleOpt[]) || []).slice()));
+    void ListTeams()
+      .then((list) => setTeams(((list as TeamRow[]) || []).slice()))
+      .catch(() => {});
+    void ListAgentCLIs()
+      .then((list) => setClis(((list as AgentCLIOption[]) || []).slice()))
+      .catch(() => {});
+    void ListTeamRoles()
+      .then((list) => setRoles(((list as TeamRoleOpt[]) || []).slice()))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -167,43 +359,21 @@ export function TeamsSection() {
     return () => off?.();
   }, [refresh]);
 
-  const onCreate = async () => {
-    const title = window.prompt("Team name");
-    if (!title?.trim()) return;
-    let preferred = "";
-    try {
-      preferred = (await DefaultAdapterID()) || "";
-    } catch {
-      preferred = "";
-    }
-    const leadAdapter = pickAdapter(adapters, preferred, "Lead agent:");
-    const gated = window.prompt("Hold at approval gates? (y/n)", "n");
-    const approvalMode =
-      (gated || "n").trim().toLowerCase().startsWith("y") ? "gated" : "autonomous";
-    const members: { role: string; roleId?: string; name: string; adapterId: string }[] = [];
-    const add = window.prompt("Add a member? (y/n)", adapters.length > 1 ? "y" : "n");
-    if ((add || "n").trim().toLowerCase().startsWith("y")) {
-      const seat = pickMemberRole(roles);
-      const others = adapters.filter((a) => a.id !== leadAdapter);
-      const pool = others.length > 0 ? others : adapters;
-      const memberAdapter = pickAdapter(pool, pool[0]?.id || "", "Member agent:");
-      members.push({
-        role: seat?.role || "member",
-        roleId: seat?.roleId || "",
-        name: seat?.name || "",
-        adapterId: memberAdapter,
-      });
-    }
-    const team = await CreateTeam({
-      title: title.trim(),
-      projectId: "",
-      approvalMode,
-      lead: { role: "lead", name: "", adapterId: leadAdapter || "" },
-      members,
+  const removeTeam = async (team: TeamRow) => {
+    const ok = await confirm({
+      title: `Remove team “${team.title}”?`,
+      description: "Team coordination and member records will be removed.",
+      confirmLabel: "Remove",
+      destructive: true,
     });
-    if (team?.leadSessionId) focusSession(team.leadSessionId);
-    setOpenId(team?.id || null);
-    refresh();
+    if (!ok) return;
+    try {
+      await DeleteTeam(team.id);
+      if (openId === team.id) setOpenId(null);
+      refresh();
+    } catch (e) {
+      reportErr("Could not remove team")(e);
+    }
   };
 
   const query = useSidebarQuery();
@@ -217,215 +387,84 @@ export function TeamsSection() {
       )
     : teams;
   useReportSidebarHit("teams", !query || visibleTeams.length > 0);
-  if (query && visibleTeams.length === 0) return null;
+  const hideList = !!query && visibleTeams.length === 0;
 
   return (
-    <div className="mt-1">
-      <div
-        className={cn(
-          "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
-          SIDEBAR_PROJECTS_STICKY_H,
-          SIDEBAR_STICKY_SEAL
-        )}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-          <div className="min-w-0 flex-1 px-1.5 text-[12px] leading-none text-muted-foreground">
-            Teams
-          </div>
-          <WithTooltip label="New team">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground opacity-75"
-              onClick={() => void onCreate()}
-            >
-              <Plus className="size-4" />
-            </Button>
-          </WithTooltip>
-        </div>
-      </div>
-
-      {teams.length === 0 ? (
-        <button
-          type="button"
-          className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void onCreate()}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New team</span>
-        </button>
-      ) : (
-        <div className="mt-0.5 space-y-1">
-          {visibleTeams.map((team) => {
-            const expanded = openId === team.id;
-            const lead = team.members.find((m) => m.role === "lead");
-            const others = team.members.filter((m) => m.role !== "lead");
-            const pulse = teamPulse(team, animations);
-            const gated = team.approvalMode === "gated";
-            return (
-              <div key={team.id} className="rounded-lg">
-                <div className="group flex items-center gap-1 rounded-lg px-1 hover:bg-sidebar-accent/35">
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2 px-1.5 py-1.5 text-left text-[13px] text-sidebar-foreground"
-                    onClick={() => setOpenId(expanded ? null : team.id)}
-                  >
-                    <span
-                      className={cn("size-1.5 shrink-0 rounded-[2px]", pulse.tone)}
-                      title={pulse.label}
-                    />
-                    <span className="min-w-0 flex-1 truncate font-medium">{team.title}</span>
-                    <span className="shrink-0 text-[11px] text-muted-foreground">
-                      {1 + others.length}
-                    </span>
-                    {!expanded ? (
-                      <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground/80">
-                        {pulse.label}
-                      </span>
-                    ) : null}
-                  </button>
-                  <button
-                    type="button"
-                    className="hidden px-1.5 text-[11px] text-muted-foreground group-hover:inline hover:text-destructive"
-                    onClick={() => void DeleteTeam(team.id).then(refresh)}
-                  >
-                    Remove
-                  </button>
-                </div>
-                {expanded ? (
-                  <div className="mb-1 ml-2 space-y-1 border-l border-sidebar-border/60 pl-2">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
-                      <button
-                        type="button"
-                        className="hover:text-foreground"
-                        onClick={() =>
-                          void SetTeamApprovalMode(
-                            team.id,
-                            gated ? "autonomous" : "gated"
-                          ).then(refresh)
-                        }
-                      >
-                        {gated ? "Gated" : "Autonomous"}
-                      </button>
-                      {team.status === "paused" ? (
-                        <button
-                          type="button"
-                          className="hover:text-foreground"
-                          onClick={() => void ResumeTeam(team.id).then(refresh)}
-                        >
-                          Resume
-                        </button>
-                      ) : team.status === "active" || team.status === "awaiting-approval" ? (
-                        <button
-                          type="button"
-                          className="hover:text-foreground"
-                          onClick={() => void PauseTeam(team.id).then(refresh)}
-                        >
-                          Pause
-                        </button>
-                      ) : null}
-                      {gated && !team.openGate ? (
-                        <button
-                          type="button"
-                          className="hover:text-foreground"
-                          onClick={() => {
-                            const summary =
-                              window.prompt("What needs approval?", "Ready to proceed?") || "";
-                            if (!summary.trim()) return;
-                            const asker =
-                              others.find((m) => m.state !== "dismissed")?.sessionId ||
-                              lead?.sessionId ||
-                              "";
-                            void RequestTeamGate(team.id, asker, "checkpoint", summary.trim()).then(
-                              refresh
-                            );
-                          }}
-                        >
-                          Hold gate
-                        </button>
-                      ) : null}
-                    </div>
-
-                    {team.openGate ? (
-                      <TeamGateBar
-                        gate={team.openGate}
-                        memberLabel={
-                          team.members.find((m) => m.sessionId === team.openGate?.sessionId)
-                            ?.name || undefined
-                        }
-                        onResolved={refresh}
-                      />
-                    ) : null}
-
-                    {/* Quiet seat map: lead on top, members as a short vertical rail. */}
-                    <div className="relative space-y-0.5">
-                      {[lead, ...others].filter(Boolean).map((m, index) => {
-                        const member = m as TeamMember;
-                        const anim = animations[member.sessionId] || "none";
-                        const isLead = member.role === "lead";
-                        const label = member.name || roleDisplay(member, roles);
-                        const status = memberStatusLabel(member.state, anim);
-                        const seat = roleDisplay(member, roles);
-                        return (
-                          <div
-                            key={member.sessionId}
-                            className="group/member relative flex items-center gap-2 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
-                          >
-                            {index > 0 ? (
-                              <span
-                                className="absolute -left-[9px] top-1/2 h-px w-2 bg-sidebar-border/80"
-                                aria-hidden
-                              />
-                            ) : null}
-                            <span
-                              className={cn(
-                                "size-1.5 shrink-0 rounded-[2px]",
-                                memberStatusTone(member.state, anim)
-                              )}
-                              title={status}
-                            />
-                            <button
-                              type="button"
-                              className="min-w-0 flex-1 truncate text-left"
-                              onClick={() => focusSession(member.sessionId)}
-                            >
-                              <span className="truncate">{label}</span>
-                              <span className="ml-1.5 text-[11px] opacity-70">
-                                {seat}
-                                {member.adapterId
-                                  ? ` · ${adapterLabel(clis, member.adapterId)}`
-                                  : ""}
-                              </span>
-                            </button>
-                            <span className="shrink-0 text-[10px] uppercase tracking-wide opacity-60">
-                              {status}
-                            </span>
-                            {!isLead && member.state !== "dismissed" ? (
-                              <button
-                                type="button"
-                                className="hidden text-[10px] group-hover/member:inline hover:text-foreground"
-                                onClick={() =>
-                                  void SetTeamMemberState(
-                                    team.id,
-                                    member.sessionId,
-                                    "dismissed"
-                                  ).then(refresh)
-                                }
-                              >
-                                Dismiss
-                              </button>
-                            ) : null}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : null}
+    <div className={hideList ? undefined : "mt-1"}>
+      {hideList ? null : (
+        <>
+          <div
+            className={cn(
+              "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
+              SIDEBAR_PROJECTS_STICKY_H,
+              SIDEBAR_STICKY_SEAL
+            )}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
+              <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase tracking-[0.07em] text-muted-foreground/75">
+                Teams
               </div>
-            );
-          })}
-        </div>
+              <WithTooltip label="New team">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="New team"
+                  className="size-6 shrink-0 text-muted-foreground/80 hover:text-foreground"
+                  onClick={() => setEditorOpen(true)}
+                >
+                  <Plus className="size-3.5" />
+                </Button>
+              </WithTooltip>
+            </div>
+          </div>
+
+          {teams.length === 0 ? (
+            <button
+              type="button"
+              className="mt-0.5 flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+              onClick={() => setEditorOpen(true)}
+            >
+              <Plus className="size-3.5 shrink-0 opacity-60" />
+              <span>New team</span>
+            </button>
+          ) : (
+            <div className="mt-0.5 space-y-1">
+              {visibleTeams.map((team) => (
+                <TeamRowItem
+                  key={team.id}
+                  team={team}
+                  expanded={openId === team.id}
+                  roles={roles}
+                  clis={clis}
+                  onToggle={() => setOpenId(openId === team.id ? null : team.id)}
+                  onRemove={() => void removeTeam(team)}
+                  onHoldGate={(askerSessionId) =>
+                    setGateTarget({ teamId: team.id, teamTitle: team.title, askerSessionId })
+                  }
+                  onChanged={refresh}
+                />
+              ))}
+            </div>
+          )}
+        </>
       )}
+
+      <TeamEditorDialog
+        open={editorOpen}
+        adapters={adapters}
+        roles={roles}
+        onClose={() => setEditorOpen(false)}
+        onCreated={(id) => {
+          if (id) setOpenId(id);
+          refresh();
+        }}
+      />
+
+      <TeamGateRequestDialog
+        target={gateTarget}
+        onClose={() => setGateTarget(null)}
+        onCreated={refresh}
+      />
     </div>
   );
 }

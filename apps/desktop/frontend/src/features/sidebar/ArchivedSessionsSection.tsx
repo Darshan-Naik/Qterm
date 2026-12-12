@@ -8,12 +8,13 @@ import {
   emptyArchivedSessions,
   unarchiveSession,
 } from "@/lib/sessionArchive";
+import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { useReportSidebarHit, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { formatSessionAge, textMatchesQuery } from "./sidebarQuery";
-import { SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
+/** Collapsible archived sessions dock pinned to the bottom of the left sidebar. */
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
@@ -24,9 +25,14 @@ export function ArchivedSessionsSection() {
   const rows = useMemo(() => {
     return archived.map((s) => {
       const project = projects.find((p) => p.id === s.projectId);
-      return { session: s, projectName: project?.name || (s.projectId ? "Project" : "Home") };
+      return {
+        session: s,
+        projectName: project?.name || (s.projectId ? "Project" : "Home"),
+        color: project?.color ? projectAccent(project.color) : undefined,
+      };
     });
   }, [archived, projects]);
+
   const visible = useMemo(
     () =>
       query
@@ -42,17 +48,12 @@ export function ArchivedSessionsSection() {
   if (query && !visible.length) return null;
 
   return (
-    <div className="mt-4">
+    <div className="shrink-0 border-t border-border/60 bg-sidebar px-2 py-1">
       <Collapsible open={!!query || open} onOpenChange={setOpen}>
-        <div
-          className={cn(
-            "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
-            SIDEBAR_STICKY_SEAL
-          )}
-        >
+        <div className="flex items-center gap-1">
           <button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1.5 text-left text-[12px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
             onClick={() => setOpen((v) => !v)}
           >
             <ChevronRight
@@ -62,8 +63,8 @@ export function ArchivedSessionsSection() {
               )}
             />
             <Archive className="size-3.5 shrink-0 opacity-70" />
-            <span className="min-w-0 flex-1 truncate px-1">Archived</span>
-            <span className="tabular-nums opacity-70">{visible.length}</span>
+            <span className="min-w-0 flex-1 truncate">Archived</span>
+            <span className="tabular-nums text-[11px] opacity-65">{visible.length}</span>
           </button>
           {visible.length > 0 ? (
             <WithTooltip label="Empty archive">
@@ -71,61 +72,69 @@ export function ArchivedSessionsSection() {
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-7 shrink-0 text-muted-foreground"
+                aria-label="Empty archive"
+                className="size-6 shrink-0 text-muted-foreground hover:text-destructive"
                 onClick={(e) => {
                   e.stopPropagation();
                   void emptyArchivedSessions();
                 }}
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-3" />
               </Button>
             </WithTooltip>
           ) : null}
         </div>
         <CollapsibleContent>
-          <div className="mt-0.5 space-y-0.5 pb-1">
-            {visible.map(({ session, projectName }) => {
+          <div className="mt-1 max-h-[38vh] space-y-0.5 overflow-y-auto pb-1">
+            {visible.map(({ session, projectName, color }) => {
               const age = formatSessionAge(session.createdAt, now);
               return (
-              <div
-                key={session.id}
-                className="group flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[13px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="min-w-0 flex-1 truncate leading-snug">{session.name}</div>
-                    {age ? (
-                      <span className="shrink-0 text-[11px] tabular-nums opacity-60" title={`Started ${age}`}>
-                        {age}
-                      </span>
-                    ) : null}
+                <div
+                  key={session.id}
+                  className="group flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground hover:bg-sidebar-accent/40 hover:text-sidebar-foreground"
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-[2px]"
+                    style={{ backgroundColor: color || "var(--muted-foreground)", opacity: color ? 0.85 : 0.35 }}
+                    aria-hidden
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <div className="min-w-0 flex-1 truncate leading-snug">{session.name}</div>
+                      {age ? (
+                        <span className="shrink-0 text-[10.5px] tabular-nums opacity-55" title={`Started ${age}`}>
+                          {age}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="truncate text-[10.5px] opacity-60">{projectName}</div>
                   </div>
-                  <div className="truncate text-[11px] opacity-70">{projectName}</div>
+                  <WithTooltip label="Restore">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-6 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                      aria-label="Restore session"
+                      onClick={() => void unarchiveSession(session.id)}
+                    >
+                      <RotateCcw className="size-3" />
+                    </Button>
+                  </WithTooltip>
+                  <WithTooltip label="Delete forever">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="size-6 shrink-0 text-destructive opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                      aria-label="Delete session forever"
+                      onClick={() => void deleteArchivedSession(session.id)}
+                    >
+                      <Trash2 className="size-3" />
+                    </Button>
+                  </WithTooltip>
                 </div>
-                <WithTooltip label="Restore">
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-7 shrink-0 opacity-0 group-hover:opacity-100"
-                    onClick={() => void unarchiveSession(session.id)}
-                  >
-                    <RotateCcw className="size-3.5" />
-                  </Button>
-                </WithTooltip>
-                <WithTooltip label="Delete forever">
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="size-7 shrink-0 text-destructive opacity-0 group-hover:opacity-100"
-                    onClick={() => void deleteArchivedSession(session.id)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </Button>
-                </WithTooltip>
-              </div>
-            );
+              );
             })}
           </div>
         </CollapsibleContent>

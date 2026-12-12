@@ -99,6 +99,7 @@ async function showCreatedSession(info: SessionInfo) {
     splitTree: tree,
     focusedPaneId: shown?.id ?? paneId ?? null,
     focusedSessionId: info.id,
+    editorOverlay: null,
   });
   void SetFocusedSession(info.id);
   await SaveLayout(layoutScope, tree as any);
@@ -134,18 +135,24 @@ export async function createDefaultTerminal() {
 }
 
 /**
- * Agent chat in a project (or home). Default for primary New actions.
- * Replaces the focused pane’s session.
+ * Agent session in a project (or home). Default for primary New actions.
+ * Replaces the focused pane's session.
  */
-export async function createAgentChat(projectId: string) {
+export async function createAgentChat(
+  projectId: string,
+  opts?: { adapterId?: string; view?: "chat" | "cli" }
+) {
   const pid = isUnbound(projectId) ? "" : projectId;
-  let adapterID = "";
-  try {
-    adapterID = (await DefaultAdapterID()) || "";
-  } catch {
-    adapterID = "";
+  let adapterID = opts?.adapterId?.trim() || "";
+  if (!adapterID) {
+    try {
+      adapterID = (await DefaultAdapterID()) || "";
+    } catch {
+      adapterID = "";
+    }
   }
-  const sess = await CreateAgentSession(pid, "", adapterID, "chat");
+  const view = opts?.view || "chat";
+  const sess = await CreateAgentSession(pid, "", adapterID, view);
   return showCreatedSession({
     id: sess.id,
     name: sess.name,
@@ -154,7 +161,7 @@ export async function createAgentChat(projectId: string) {
     pinned: sess.pinned,
     createdAt: sess.createdAt,
     kind: "agent",
-    view: "chat",
+    view,
     adapterId: sess.adapterId || adapterID || undefined,
     agentCli: sess.agentCli,
   });
@@ -183,7 +190,11 @@ export async function focusSession(sessionId: string) {
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
     if (existing) {
-      uiStore.set({ focusedPaneId: existing.id, focusedSessionId: sessionId });
+      uiStore.set({
+        focusedPaneId: existing.id,
+        focusedSessionId: sessionId,
+        editorOverlay: null,
+      });
       void SetFocusedSession(sessionId);
       return;
     }
@@ -198,6 +209,7 @@ export async function focusSession(sessionId: string) {
         splitTree: next,
         focusedPaneId: targetId,
         focusedSessionId: sessionId,
+        editorOverlay: null,
       });
       void SetFocusedSession(sessionId);
       void SaveLayout(layoutScope, next as any);
@@ -210,6 +222,7 @@ export async function focusSession(sessionId: string) {
     splitTree: n,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
+    editorOverlay: null,
   });
   void SetFocusedSession(sessionId);
   void SaveLayout(layoutScope, n as any);

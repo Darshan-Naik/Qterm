@@ -1,4 +1,6 @@
 type Props = {
+  isRepo: boolean;
+  canOpenGit: boolean;
   dirty: boolean;
   branch?: string;
   ahead?: number;
@@ -7,7 +9,20 @@ type Props = {
   onOpenGit: () => void;
 };
 
-export function ChangesSection({ dirty, branch, ahead, behind, onOpenReview, onOpenGit }: Props) {
+export function ChangesSection({
+  isRepo,
+  canOpenGit,
+  dirty,
+  branch,
+  ahead,
+  behind,
+  onOpenReview,
+  onOpenGit,
+}: Props) {
+  if (!isRepo) {
+    return <p className="text-[12px] text-muted-foreground">Not a git repository.</p>;
+  }
+
   const bits: string[] = [];
   if (branch) bits.push(branch);
   if (ahead) bits.push(`${ahead} ahead`);
@@ -19,22 +34,24 @@ export function ChangesSection({ dirty, branch, ahead, behind, onOpenReview, onO
       <p className="text-[12px] text-muted-foreground">
         {bits.length ? bits.join(" · ") : "Working tree is clean."}
       </p>
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
-          onClick={onOpenReview}
-        >
-          Review changes
-        </button>
-        <button
-          type="button"
-          className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
-          onClick={onOpenGit}
-        >
-          Git panel
-        </button>
-      </div>
+      {canOpenGit ? (
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+            onClick={onOpenReview}
+          >
+            Review changes
+          </button>
+          <button
+            type="button"
+            className="text-[12px] text-sidebar-foreground underline-offset-2 hover:underline"
+            onClick={onOpenGit}
+          >
+            Git panel
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

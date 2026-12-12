@@ -1,9 +1,51 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
 import { CallAppExtension } from "./api";
 import type { ExtensionSetting } from "./types";
+
+function NumberSettingInput({
+  value,
+  onCommit,
+}: {
+  value: unknown;
+  onCommit: (next: number) => void;
+}) {
+  const [draft, setDraft] = useState(() =>
+    value === undefined || value === null ? "" : String(value)
+  );
+
+  useEffect(() => {
+    setDraft(value === undefined || value === null ? "" : String(value));
+  }, [value]);
+
+  const commit = () => {
+    const trimmed = draft.trim();
+    const n = Number(trimmed);
+    if (!trimmed || !Number.isFinite(n)) {
+      setDraft(value === undefined || value === null ? "" : String(value));
+      return;
+    }
+    if (n !== value) onCommit(n);
+  };
+
+  return (
+    <input
+      inputMode="decimal"
+      className="h-8 w-24 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.currentTarget.blur();
+        }
+      }}
+    />
+  );
+}
 
 export function ExtensionSettings({
   extensionId,
@@ -14,6 +56,17 @@ export function ExtensionSettings({
 }) {
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [ready, setReady] = useState(false);
+  const timersRef = useRef<Map<string, number>>(new Map());
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      for (const id of timers.values()) window.clearTimeout(id);
+      timers.clear();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,16 +95,44 @@ export function ExtensionSettings({
   }, [extensionId, settings]);
 
   const setValue = async (key: string, value: unknown) => {
+    const previous = valuesRef.current[key];
     setValues((prev) => ({ ...prev, [key]: value }));
     try {
-      await CallAppExtension(
+      const res = await CallAppExtension(
         extensionId,
         "settings.set",
         JSON.stringify({ key, value }),
       );
-    } catch {
-      // Keep optimistic value; next reload refreshes from host.
+      if (res && res.ok === false) {
+        setValues((prev) => ({ ...prev, [key]: previous }));
+        toast.error(res.error || "Could not save extension setting");
+      }
+    } catch (e) {
+      setValues((prev) => ({ ...prev, [key]: previous }));
+      toast.error(String((e as { message?: string })?.message || e || "Could not save setting"));
     }
+  };
+
+  const setTextDebounced = (key: string, value: string) => {
+    const previous = valuesRef.current[key];
+    setValues((prev) => ({ ...prev, [key]: value }));
+    const existing = timersRef.current.get(key);
+    if (existing) window.clearTimeout(existing);
+    const id = window.setTimeout(() => {
+      timersRef.current.delete(key);
+      void CallAppExtension(extensionId, "settings.set", JSON.stringify({ key, value }))
+        .then((res) => {
+          if (res && res.ok === false) {
+            setValues((prev) => ({ ...prev, [key]: previous }));
+            toast.error(res.error || "Could not save extension setting");
+          }
+        })
+        .catch((e) => {
+          setValues((prev) => ({ ...prev, [key]: previous }));
+          toast.error(String((e as { message?: string })?.message || e || "Could not save setting"));
+        });
+    }, 300);
+    timersRef.current.set(key, id);
   };
 
   if (!settings.length) return null;
@@ -106,15 +187,9 @@ export function ExtensionSettings({
                 title={setting.title}
                 description={setting.description}
                 control={
-                  <input
-                    type="number"
-                    className="h-8 w-24 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
-                    value={value === undefined || value === null ? "" : String(value)}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      if (!Number.isFinite(n)) return;
-                      void setValue(setting.key, n);
-                    }}
+                  <NumberSettingInput
+                    value={value}
+                    onCommit={(n) => void setValue(setting.key, n)}
                   />
                 }
               />
@@ -130,7 +205,7 @@ export function ExtensionSettings({
                   type="text"
                   className="h-8 w-44 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
                   value={value === undefined || value === null ? "" : String(value)}
-                  onChange={(e) => void setValue(setting.key, e.target.value)}
+                  onChange={(e) => setTextDebounced(setting.key, e.target.value)}
                 />
               }
             />

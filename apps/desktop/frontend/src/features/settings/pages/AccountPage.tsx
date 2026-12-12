@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -42,26 +42,33 @@ function initials(name: string) {
 
 export function AccountPage() {
   const [account, setAccount] = useState<Profile | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(false);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
 
   const refresh = useCallback(async () => {
-    const next = (await GetAccountProfile()) as Profile;
-    if (!next?.name) {
-      setAccount(null);
-      setName("");
-      setEditing(true);
-      return;
+    try {
+      const next = (await GetAccountProfile()) as Profile;
+      if (!next?.name) {
+        setAccount(null);
+        setName("");
+        setEditing(true);
+        return;
+      }
+      setAccount(next);
+      if (!editingRef.current) setName(next.name);
+    } finally {
+      setLoaded(true);
     }
-    setAccount(next);
-    if (!editing) setName(next.name);
-  }, [editing]);
+  }, []);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const typing = editing || !account;
+  const typing = loaded && (editing || !account);
 
   const applied = async (result: { ok: boolean; error?: string }, what: string) => {
     if (!result.ok) {
@@ -144,7 +151,9 @@ export function AccountPage() {
           ) : null}
         </div>
 
-        {typing ? (
+        {!loaded ? (
+          <div className="h-8 text-[13px] text-muted-foreground">Loading…</div>
+        ) : typing ? (
           <form
             className="flex items-center gap-2"
             onSubmit={(e) => {
@@ -202,10 +211,6 @@ export function AccountPage() {
             </button>
           </div>
         )}
-
-        {account?.id ? (
-          <span className="-mt-2 font-mono text-[11px] text-muted-foreground/70">ID {account.id}</span>
-        ) : null}
       </section>
     </div>
   );

@@ -52,6 +52,9 @@ export function BotBubble() {
       EventsOn("bot-overlay:chat-shown", (id: string) => {
         if (id === botID) chatOpen.current = true;
       }),
+      EventsOn("bot-overlay:chat-hidden", (id: string) => {
+        if (!id || id === botID) chatOpen.current = false;
+      }),
       EventsOn("bot-overlay:synced", () => void refresh()),
     ];
     return () => offs.forEach((off) => off?.());

@@ -368,7 +368,7 @@ func (a *App) ChatRetry(sessionID string) error {
 	return a.chat.Retry(sessionID)
 }
 
-// ChatSetPermissionMode updates chat permission mode and nudges the agent CLI.
+// ChatSetPermissionMode updates chat permission mode and nudges the agent CLI or ACP connection.
 func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) {
 	if a.chat == nil {
 		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
@@ -377,11 +377,20 @@ func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) 
 		return a.chat.Snapshot(sessionID), err
 	}
 	st := a.chat.SetPermissionMode(sessionID, mode)
+	if conn, ok := a.acpConn(sessionID); ok {
+		if err := conn.SetPermissionMode(st.PermissionMode); err != nil {
+			return st, err
+		}
+		return st, nil
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
+		return st, nil
+	}
 	_ = a.deliverChatControl(sessionID, permissionModeSlash(st.PermissionMode))
 	return st, nil
 }
 
-// ChatSetModel updates the chat model and nudges the agent CLI.
+// ChatSetModel updates the chat model and nudges the agent CLI or ACP connection.
 func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 	if a.chat == nil {
 		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
@@ -390,7 +399,19 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		return a.chat.Snapshot(sessionID), err
 	}
 	st := a.chat.SetModel(sessionID, model)
-	if model = strings.TrimSpace(model); model != "" {
+	model = strings.TrimSpace(model)
+	if conn, ok := a.acpConn(sessionID); ok {
+		if model != "" {
+			if err := conn.SetModel(model); err != nil {
+				return st, err
+			}
+		}
+		return st, nil
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
+		return st, nil
+	}
+	if model != "" {
 		_ = a.deliverChatControl(sessionID, "/model "+model)
 	}
 	return st, nil
@@ -418,9 +439,24 @@ func (a *App) ChatPermissionModes() []chat.PermissionModeOption {
 	return chat.DefaultPermissionModes()
 }
 
-// ChatModels returns picker options for the chat toolbar.
+// ChatModels returns picker options for the default agent (kept for compatibility;
+// prefer ChatSessionModels for per-session provider and model lists).
 func (a *App) ChatModels() []chat.ModelOption {
-	return chat.DefaultModels()
+	adapterID := a.defaultAdapterID()
+	var list []chat.ModelInfo
+	if a.chatCatalog != nil {
+		list = a.chatCatalog.KnownModels(adapterID)
+	} else {
+		list = chat.DefaultModelsForAdapter(adapterID)
+	}
+	if len(list) == 0 {
+		return chat.DefaultModels()
+	}
+	out := make([]chat.ModelOption, 0, len(list))
+	for _, m := range list {
+		out = append(out, chat.ModelOption{ID: m.ID, Label: m.Label})
+	}
+	return out
 }
 
 // ChatRewind drops the last user turn from the chat timeline.
@@ -557,7 +593,54 @@ func (a *App) ConversationBrief(sessionID string) string {
 			})
 		}
 	}
+	if len(items) == 0 && a.scrollback != nil {
+		if raw, _ := a.scrollback.Snapshot(sessionID); len(raw) > 0 {
+			const tailLimit = 8000
+			if len(raw) > tailLimit {
+				raw = raw[len(raw)-tailLimit:]
+			}
+			plain := strings.TrimSpace(stripANSICodes(string(raw)))
+			if plain != "" {
+				items = append(items, sessionhandoff.Item{
+					Kind: "assistant",
+					Text: plain,
+				})
+			}
+		}
+	}
 	return sessionhandoff.Brief(meta.Name, meta.Cwd, from, items)
+}
+
+func stripANSICodes(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0x1b && i+1 < len(s) {
+			switch s[i+1] {
+			case '[':
+				i += 2
+				for i < len(s) && (s[i] < 0x40 || s[i] > 0x7e) {
+					i++
+				}
+				continue
+			case ']':
+				i += 2
+				for i < len(s) && s[i] != 0x07 {
+					if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '\\' {
+						i++
+						break
+					}
+					i++
+				}
+				continue
+			}
+		}
+		if s[i] == '\r' {
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // --- Bots ---

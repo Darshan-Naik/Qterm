@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { toast } from "sonner";
 import { ResolveTeamGate } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,8 @@ export function TeamGateBar({
         note: note.trim() || undefined,
       });
       onResolved();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not resolve gate"));
     } finally {
       setBusy(false);
     }

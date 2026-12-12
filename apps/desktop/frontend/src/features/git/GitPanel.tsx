@@ -143,6 +143,10 @@ export function GitPanel({
   }, [path, linked]);
 
   useEffect(() => {
+    setFallbackBranches([]);
+  }, [path]);
+
+  useEffect(() => {
     if (open && view === "branches" && !linked) {
       fetchBranches();
     }
@@ -153,7 +157,7 @@ export function GitPanel({
     // Debounced polling: coalesce with Go in-flight status, avoid storms.
     let timer = 0;
     const tick = () => {
-      void snapQuery.refetch();
+      if (!document.hidden) void snapQuery.refetch();
       timer = window.setTimeout(tick, 4000);
     };
     timer = window.setTimeout(tick, 4000);
@@ -197,7 +201,7 @@ export function GitPanel({
     if (andPush) await run("push", () => GitPush(path));
   };
 
-  if (view === "graph" && !linked) {
+  if (view === "graph") {
     return <GitGraphView path={path} onBack={() => setView("main")} />;
   }
 
@@ -239,7 +243,6 @@ export function GitPanel({
                 destructive: true,
               });
               if (!force) {
-                setError(result);
                 return;
               }
               setBusy(`delete:${name}`);
@@ -250,6 +253,7 @@ export function GitPanel({
               return;
             }
             invalidateGit(path);
+            fetchBranches();
           } catch (err) {
             setError({
               ok: false,
@@ -278,6 +282,7 @@ export function GitPanel({
       <GitStashList
         stashes={stashes}
         busy={busy}
+        error={!error?.ok ? error?.stderr : undefined}
         onBack={() => setView("main")}
         onPop={async (ref) => {
           const ok = await run(`stash-pop:${ref}`, () => GitStashPop(path, ref));
@@ -318,7 +323,6 @@ export function GitPanel({
                 destructive: true,
               });
               if (!force) {
-                setError(result);
                 return;
               }
               setBusy(`worktree-remove:${wtPath}`);
@@ -366,8 +370,8 @@ export function GitPanel({
   const operation = snap?.inProgress || "";
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-0 flex-col overflow-hidden">
-      <div className="relative z-20 flex min-w-0 shrink-0 items-start gap-1 border-b border-border/70 bg-popover px-2 py-1.5">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
+      <div className="relative z-20 flex min-w-0 shrink-0 items-start gap-1 border-b border-sidebar-border/80 bg-sidebar px-2 py-1.5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {loading ? (
@@ -431,7 +435,7 @@ export function GitPanel({
         operation={operation}
         busy={busy}
         onOpenFile={(file) =>
-          openFileViewer({ projectId: resolvedProjectId || null, path: file.path })
+          openFileViewer({ projectId: resolvedProjectId || null, repoPath: path, path: file.path })
         }
         onAccept={(files, side) =>
           void run(`resolve-${side}`, () =>
@@ -477,7 +481,7 @@ export function GitPanel({
         <button
           type="button"
           className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
-          onClick={() => openChangesReview(projectId)}
+          onClick={() => openChangesReview(projectId, path)}
         >
           Review changes
         </button>
@@ -493,11 +497,12 @@ export function GitPanel({
             onUnstageAll={() => void run("unstage-all", () => GitUnstageAll(path))}
             onDiscard={(file) => void run(`discard:${file.path}`, () => GitDiscard(path, file.path))}
             onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
-            onOpenFile={(file) =>
+            onOpenFile={(file, staged) =>
               openDiffViewer({
                 projectId,
+                repoPath: path,
                 path: file.path,
-                staged: !!file.staged && !file.unstaged,
+                staged,
               })
             }
           />

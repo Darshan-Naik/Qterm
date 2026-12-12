@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { GetGitGraph } from "../../../wailsjs/go/main/App";
@@ -38,17 +39,22 @@ export function GitGraphView({
 }) {
   const [loading, setLoading] = useState(true);
   const [commits, setCommits] = useState<GitGraphCommit[]>([]);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setError(null);
     void (async () => {
       try {
         const raw = await GetGitGraph(path, 80);
         if (!alive) return;
         setCommits(asCommits(raw));
-      } catch {
-        if (alive) setCommits([]);
+      } catch (err) {
+        if (alive) {
+          setCommits([]);
+          setError(err instanceof Error ? err.message : String(err));
+        }
       } finally {
         if (alive) setLoading(false);
       }
@@ -61,13 +67,16 @@ export function GitGraphView({
   const rows = useMemo(() => buildGraphRows(commits), [commits]);
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-0 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5">
+    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
+      <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border/80 px-2 py-1.5">
         <Button type="button" size="icon" variant="ghost" className="size-7" onClick={onBack}>
           <ArrowLeft className="size-3.5" />
         </Button>
         <span className="text-[13px] font-medium">History</span>
       </div>
+      {error ? (
+        <div className="px-3 py-2 text-[11px] text-destructive">{error}</div>
+      ) : null}
       {loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-[12px] text-muted-foreground">
           <Loader2 className="size-4 animate-spin" />
@@ -119,7 +128,16 @@ export function GitGraphView({
                   ))}
                   <circle cx={8 + row.column * 12} cy={11} r={3.5} fill={color} />
                 </svg>
-                <div className="min-w-0 flex-1">
+                <button
+                  type="button"
+                  title="Copy commit hash"
+                  className="min-w-0 flex-1 rounded px-1 py-0.5 text-left hover:bg-accent/50"
+                  onClick={() => {
+                    void navigator.clipboard
+                      ?.writeText(row.commit.hash)
+                      .then(() => toast.message(`Copied ${row.commit.shortHash}`));
+                  }}
+                >
                   <div className="truncate text-[12px]">{row.commit.subject || "(no subject)"}</div>
                   <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
                     <span className="font-mono">{row.commit.shortHash}</span>
@@ -138,7 +156,7 @@ export function GitGraphView({
                       </span>
                     ))}
                   </div>
-                </div>
+                </button>
               </li>
             );
           })}

@@ -23,11 +23,17 @@ import { toast } from "sonner";
 
 export function HandoffTray() {
   const sourceId = useUI((s) => s.handoffSourceId);
+  if (!sourceId) return null;
+  return <HandoffTrayDialog sourceId={sourceId} />;
+}
+
+function HandoffTrayDialog({ sourceId }: { sourceId: string }) {
   const sessions = useUI((s) => s.sessions);
-  const open = !!sourceId;
   const source = sessions.find((s) => s.id === sourceId) || null;
   const [brief, setBrief] = useState("");
+  const [briefError, setBriefError] = useState<string | null>(null);
   const [loadingBrief, setLoadingBrief] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const [targetId, setTargetId] = useState<string>("");
 
@@ -42,20 +48,19 @@ export function HandoffTray() {
   }, [sessions, source]);
 
   useEffect(() => {
-    if (!sourceId) {
-      setBrief("");
-      setTargetId("");
-      return;
-    }
     let cancelled = false;
     setLoadingBrief(true);
+    setBriefError(null);
     setTargetId("");
     void ConversationBrief(sourceId)
       .then((text) => {
         if (!cancelled) setBrief(String(text || "").trim());
       })
-      .catch(() => {
-        if (!cancelled) setBrief("");
+      .catch((e) => {
+        if (!cancelled) {
+          setBrief("");
+          setBriefError(String((e as { message?: string })?.message || e || "Could not build hand off brief."));
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingBrief(false);
@@ -63,7 +68,7 @@ export function HandoffTray() {
     return () => {
       cancelled = true;
     };
-  }, [sourceId]);
+  }, [sourceId, reloadTick]);
 
   const empty = !loadingBrief && !brief;
 
@@ -95,9 +100,9 @@ export function HandoffTray() {
         handoffSourceId: null,
       });
       await focusSession(info.id);
-      toast.message("Hand-off sent to a new session");
+      toast.message("Hand off sent to a new session");
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Hand-off failed"));
+      toast.error(String((e as { message?: string })?.message || e || "Hand off failed"));
     } finally {
       setBusy(false);
     }
@@ -110,9 +115,9 @@ export function HandoffTray() {
       await DeliverHandoff(sourceId, targetId);
       closeHandoffTray();
       await focusSession(targetId);
-      toast.message("Hand-off delivered");
+      toast.message("Hand off delivered");
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Hand-off failed"));
+      toast.error(String((e as { message?: string })?.message || e || "Hand off failed"));
     } finally {
       setBusy(false);
     }
@@ -120,7 +125,7 @@ export function HandoffTray() {
 
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!next) closeHandoffTray();
       }}
@@ -140,8 +145,17 @@ export function HandoffTray() {
 
         <div className="space-y-3 pt-1">
           <div className="rounded-md border border-border/60 bg-muted/20">
-            <div className="border-b border-border/50 px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
-              Brief preview
+            <div className="flex items-center justify-between border-b border-border/50 px-3 py-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+              <span>Brief preview</span>
+              {briefError ? (
+                <button
+                  type="button"
+                  onClick={() => setReloadTick((n) => n + 1)}
+                  className="text-[11px] normal-case text-foreground underline-offset-2 hover:underline"
+                >
+                  Retry
+                </button>
+              ) : null}
             </div>
             <ScrollArea className="h-40 px-3 py-2">
               {loadingBrief ? (
@@ -149,9 +163,11 @@ export function HandoffTray() {
                   <Loader2 className="size-3.5 animate-spin" />
                   Building brief…
                 </p>
+              ) : briefError ? (
+                <p className="text-[12.5px] text-destructive">{briefError}</p>
               ) : empty ? (
                 <p className="text-[12.5px] text-muted-foreground">
-                  Nothing to hand off yet. Chat a bit in this session first.
+                  Nothing to hand off yet. Chat or run a command in this session first.
                 </p>
               ) : (
                 <pre className="whitespace-pre-wrap font-sans text-[12px] leading-relaxed text-foreground/90">

@@ -96,6 +96,8 @@ export function WorkspaceBottomBar() {
     return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
   }, []);
 
+  if (chips.length === 0) return null;
+
   const left = chips.filter((c) => c.align === "left");
   const right = chips.filter((c) => c.align === "right");
   const context = {
@@ -107,6 +109,20 @@ export function WorkspaceBottomBar() {
 
   const renderChip = (chip: Chip) => {
     const { item, extension } = chip;
+    if (!item.entry) {
+      return (
+        <span
+          key={chip.key}
+          className={cn(
+            "inline-flex max-w-[12rem] truncate rounded px-1.5 py-0.5 text-[11px] font-medium",
+            toneClass(chip.tone)
+          )}
+          title={item.title}
+        >
+          {chip.label}
+        </span>
+      );
+    }
     const button = (
       <button
         type="button"
@@ -120,13 +136,6 @@ export function WorkspaceBottomBar() {
         {chip.label}
       </button>
     );
-    if (!item.entry) {
-      return (
-        <span key={chip.key} className="inline-flex">
-          {button}
-        </span>
-      );
-    }
     return (
       <ExtensionPopover
         key={chip.key}
@@ -144,7 +153,7 @@ export function WorkspaceBottomBar() {
   };
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-1 border-t border-border/40 bg-background px-2 titlebar-no-drag">
+    <footer className="flex h-7 shrink-0 items-center gap-1 border-t border-border/60 bg-titlebar px-2 titlebar-no-drag">
       <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
         {left.map(renderChip)}
       </div>

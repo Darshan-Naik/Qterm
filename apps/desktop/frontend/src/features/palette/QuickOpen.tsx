@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { Braces, TerminalSquare } from "lucide-react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
@@ -58,16 +58,19 @@ export function QuickOpen() {
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open || !symbolMode) {
-      setSymbols([]);
-      return;
+  const symbolProjectId = useMemo(() => {
+    const focused = sessions.find((s) => s.id === focusedSessionId);
+    if (focused && !isUnbound(focused.projectId) && projects.some((p) => p.id === focused.projectId)) {
+      return focused.projectId;
     }
-    const project =
-      projects.find((p) => p.id === activeScope) ||
-      projects.find((p) => sessions.some((s) => s.id === focusedSessionId && s.projectId === p.id)) ||
-      projects[0];
-    if (!project) {
+    if (activeScope && !isUnbound(activeScope) && projects.some((p) => p.id === activeScope)) {
+      return activeScope;
+    }
+    return projects[0]?.id ?? null;
+  }, [sessions, focusedSessionId, activeScope, projects]);
+
+  useEffect(() => {
+    if (!open || !symbolMode || !symbolProjectId) {
       setSymbols([]);
       return;
     }
@@ -75,7 +78,7 @@ export function QuickOpen() {
     setSymbolsLoading(true);
     void (async () => {
       try {
-        const list = (await ListProjectSymbols(project.id)) || [];
+        const list = (await ListProjectSymbols(symbolProjectId)) || [];
         if (cancelled) return;
         const items: SymbolItem[] = list.map((s, i) => ({
           key: `${s.path}:${s.line}:${s.name}:${i}`,
@@ -83,7 +86,7 @@ export function QuickOpen() {
           kind: String(s.kind || ""),
           path: s.path || "",
           line: Number(s.line) || 1,
-          projectId: project.id,
+          projectId: symbolProjectId,
           keywords: `${s.name} ${s.path} ${s.kind}`,
         }));
         setSymbols(items);
@@ -96,7 +99,7 @@ export function QuickOpen() {
     return () => {
       cancelled = true;
     };
-  }, [open, symbolMode, activeScope, focusedSessionId, projects, sessions]);
+  }, [open, symbolMode, symbolProjectId]);
 
   useEffect(() => {
     if (!open || symbolMode) return;
@@ -199,10 +202,12 @@ export function QuickOpen() {
     >
       <DialogContent
         position="top"
+        size="lg"
         showClose={false}
-        className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
+        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
+        <DialogTitle className="sr-only">Quick open</DialogTitle>
         <Command
           className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
           label="Quick open"
@@ -257,7 +262,7 @@ export function QuickOpen() {
             ) : (
               <>
                 <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
-                  No terminals.
+                  {sessions.length === 0 ? "No sessions open yet." : "No matching sessions."}
                 </Command.Empty>
 
                 {groups.map((group) => (

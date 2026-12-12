@@ -1,14 +1,15 @@
 import { useEffect } from "react";
-import { getAssetBase, useAppExtensions } from "./store";
+import { useAppExtensions, useAssetBase } from "./store";
 
 const STYLE_ATTR = "data-qterm-ext-style";
 
 /** Injects contributes.styles link tags for the given scope (default: app). */
 export function ExtensionStyles({ scope = "app" }: { scope?: string }) {
   const extensions = useAppExtensions();
+  const { url, token } = useAssetBase();
 
   useEffect(() => {
-    const { url, token } = getAssetBase();
+    if (!url) return;
     const keep = new Set<string>();
 
     for (const ext of extensions) {
@@ -43,7 +44,7 @@ export function ExtensionStyles({ scope = "app" }: { scope?: string }) {
       const key = el.getAttribute(STYLE_ATTR) || "";
       if (!keep.has(key)) el.remove();
     }
-  }, [extensions, scope]);
+  }, [extensions, scope, url, token]);
 
   return null;
 }

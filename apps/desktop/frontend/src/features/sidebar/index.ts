@@ -17,7 +17,6 @@ export { SessionRow } from "./SessionRow";
 export { SessionTree } from "./SessionTree";
 export { WorktreeGroup } from "./WorktreeGroup";
 export { groupProjectSessions } from "./groupProjectSessions";
-export { SidebarFooter } from "./SidebarFooter";
 export { SidebarResizeHandle } from "./SidebarResizeHandle";
 export {
   sidebarShellWidth,

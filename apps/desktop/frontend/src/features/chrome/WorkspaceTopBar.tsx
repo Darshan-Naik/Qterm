@@ -1,21 +1,28 @@
+import { useState } from "react";
 import { PanelLeft, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { BrowserTopChrome } from "@/features/browser";
 import { BranchBadge } from "@/features/git";
+import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
+import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
+import { shortcutLabelFor } from "@/lib/shortcuts";
 import { handleTitlebarDoubleClick } from "@/lib/window";
+import { cn } from "@/lib/utils";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { ContextBreadcrumb } from "./ContextBreadcrumb";
-import { contextBreadcrumb } from "./contextBreadcrumb";
+import { contextBreadcrumb } from "./breadcrumb";
 import { NavHistoryButtons } from "./NavHistoryButtons";
 
-/** Window top bar: back/forward on the left, context in the center, browser and tools on the right. */
+/** Window top bar: back/forward on the left, clickable context in the center, git/browser/tools on the right. */
 export function WorkspaceTopBar() {
+  const [menuOpen, setMenuOpen] = useState(false);
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const sidebarView = useUI((s) => s.sidebarView);
+  const keybindings = useUI((s) => s.keybindings);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -34,70 +41,103 @@ export function WorkspaceTopBar() {
     session: session ?? null,
     project: crumbProject ?? null,
   });
-  const gitPath = session?.cwd || project?.path || "";
+  const gitPath = session?.cwd || crumbProject?.path || "";
+  const accentColor = crumbProject?.color ? projectAccent(crumbProject.color) : null;
   const toolsOpen = isToolsSidebarOpen(sidebarView);
+  const sidebarLabel = `${sidebarOpen ? "Hide sidebar" : "Show sidebar"} (${shortcutLabelFor("toggleSidebar", keybindings)})`;
+  const toolsLabel = `${toolsOpen ? "Hide tools" : "Show tools"} (${shortcutLabelFor("toggleToolsSidebar", keybindings)})`;
+  const quickOpenLabel = `Quick open (${shortcutLabelFor("quickOpen", keybindings)})`;
+
+  const breadcrumbButton = (
+    <WithTooltip label={quickOpenLabel} disabled={menuOpen}>
+      <button
+        type="button"
+        className={cn(
+          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 transition-colors hover:bg-accent/50 titlebar-no-drag",
+          menuOpen && "bg-accent/70"
+        )}
+        onClick={() => uiStore.set({ quickOpen: true, paletteOpen: false })}
+      >
+        <ContextBreadcrumb segments={segments} />
+      </button>
+    </WithTooltip>
+  );
 
   return (
     <header
-      className="grid h-[var(--titlebar-height)] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 border-b border-border/40 bg-background pr-3 titlebar-drag"
+      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-2.5 titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
-      <div className="flex items-center gap-2">
-        {!sidebarOpen ? (
-          <WithTooltip label="Show sidebar">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground titlebar-no-drag"
-              onClick={() => {
-                uiStore.set({ sidebarOpen: true });
-                void persistUIPrefs();
-              }}
-            >
-              <PanelLeft className="size-3.5" />
-            </Button>
-          </WithTooltip>
-        ) : (
-          <WithTooltip label="Hide sidebar">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground titlebar-no-drag"
-              onClick={() => {
-                uiStore.set({ sidebarOpen: false });
-                void persistUIPrefs();
-              }}
-            >
-              <PanelLeft className="size-3.5" />
-            </Button>
-          </WithTooltip>
-        )}
+      {accentColor ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-85"
+          style={{
+            background: `linear-gradient(to right, transparent, ${accentColor} 12%, ${accentColor} 88%, transparent)`,
+          }}
+        />
+      ) : null}
+
+      <div className="flex min-w-0 items-center gap-1">
+        <WithTooltip label={sidebarLabel}>
+          <Button
+            size="icon"
+            variant="ghost"
+            className={cn(
+              "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
+              sidebarOpen && "text-foreground/85"
+            )}
+            aria-pressed={sidebarOpen}
+            aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            onClick={() => {
+              uiStore.set({ sidebarOpen: !sidebarOpen });
+              void persistUIPrefs();
+            }}
+          >
+            <PanelLeft className="size-3.5" />
+          </Button>
+        </WithTooltip>
 
         <NavHistoryButtons />
       </div>
 
-      <div className="flex min-w-0 items-center justify-center overflow-hidden px-2">
-        <ContextBreadcrumb segments={segments} />
+      <div className="flex min-w-0 max-w-[46vw] items-center justify-center overflow-hidden px-1">
+        {segments.length > 0 ? (
+          focusedPaneId && session ? (
+            <PaneContextMenu
+              paneId={focusedPaneId}
+              sessionId={session.id}
+              onOpenChange={setMenuOpen}
+            >
+              <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
+            </PaneContextMenu>
+          ) : (
+            breadcrumbButton
+          )
+        ) : null}
       </div>
 
-      <div className="flex items-center gap-2">
-        <BrowserTopChrome />
-
-        {project && gitPath ? (
+      <div className="flex min-w-0 items-center justify-end gap-1">
+        {crumbProject && gitPath ? (
           <BranchBadge
-            projectId={project.id}
+            projectId={crumbProject.id}
             path={gitPath}
-            paneId={focusedPaneId || `project:${project.id}`}
+            paneId={focusedPaneId || `project:${crumbProject.id}`}
             className="titlebar-no-drag"
           />
         ) : null}
 
-        <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"}>
+        <BrowserTopChrome />
+
+        <WithTooltip label={toolsLabel}>
           <Button
             size="icon"
             variant="ghost"
-            className="size-7 shrink-0 text-muted-foreground titlebar-no-drag"
+            className={cn(
+              "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
+              toolsOpen && "bg-accent/70 text-foreground"
+            )}
             aria-pressed={toolsOpen}
             aria-label={toolsOpen ? "Hide tools" : "Show tools"}
             onClick={() => toggleToolsSidebar()}

@@ -1,9 +1,10 @@
-import { ChevronDown, ChevronRight, Loader2, Play } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronRight, Loader2, Play, Terminal, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ChatItem } from "./types";
 
+/** Flat borderless step row inside the grouped timeline; expands a compact detail box on click. */
 export function ChatToolCard({
   item,
   disabled,
@@ -13,67 +14,98 @@ export function ChatToolCard({
   disabled?: boolean;
   onRunShell?: (command: string) => void | Promise<void>;
 }) {
-  const [open, setOpen] = useState(!!item.streaming || item.status === "error");
+  const running = item.status === "running" || !!item.streaming;
+  const isError = item.status === "error";
+  const [userToggled, setUserToggled] = useState(false);
+  const [open, setOpen] = useState(isError);
   const [rerunning, setRerunning] = useState(false);
-  const running = item.status === "running" || item.streaming;
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
+  const hasDetails = !!(item.summary || item.result || (shellish && command));
+
+  useEffect(() => {
+    if (!userToggled && isError) setOpen(true);
+  }, [isError, userToggled]);
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border border-border/50 bg-muted/15 text-[12.5px]",
-        item.status === "error" && "border-destructive/40 bg-destructive/5",
-        running && "border-primary/25"
-      )}
-    >
+    <div className="text-[12.5px]">
       <button
         type="button"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/25"
-        onClick={() => setOpen((v) => !v)}
-      >
-        {open ? (
-          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+        disabled={!hasDetails}
+        className={cn(
+          "group/step flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left transition-colors",
+          hasDetails && "hover:text-foreground",
+          isError ? "text-destructive" : "text-muted-foreground"
         )}
-        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-          {item.name || "Tool"}
-        </span>
-        {running ? <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" /> : null}
+        onClick={() => {
+          if (!hasDetails) return;
+          setUserToggled(true);
+          setOpen((v) => !v);
+        }}
+      >
+        {running ? (
+          <Loader2 className="size-3.5 shrink-0 animate-spin text-status-running" />
+        ) : shellish ? (
+          <Terminal className="size-3.5 shrink-0 opacity-70" />
+        ) : (
+          <Wrench className="size-3.5 shrink-0 opacity-70" />
+        )}
+        <span className="shrink-0 font-medium text-foreground/85">{item.name || "Tool"}</span>
+        {item.summary ? (
+          <span className="min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80">
+            {item.summary}
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1" />
+        )}
         <StatusDot status={item.status} />
+        {hasDetails ? (
+          <ChevronRight
+            className={cn(
+              "size-3.5 shrink-0 text-muted-foreground/60 transition-transform",
+              open && "rotate-90"
+            )}
+          />
+        ) : null}
       </button>
-      {open ? (
-        <div className="space-y-2 border-t border-border/40 px-3 py-2">
-          {item.summary ? <p className="text-muted-foreground">{item.summary}</p> : null}
+
+      {open && hasDetails ? (
+        <div
+          className={cn(
+            "mb-1.5 ml-5 mt-1 divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-[12px]",
+            isError ? "border-destructive/40" : "border-border/60"
+          )}
+        >
+          {item.summary ? (
+            <p className="whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11.5px] text-foreground/85">
+              {item.summary}
+            </p>
+          ) : null}
           {item.result ? (
-            <pre className="max-h-40 overflow-auto whitespace-pre-wrap text-[11px] text-muted-foreground">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] text-muted-foreground">
               {item.result}
             </pre>
           ) : null}
-          {!item.summary && !item.result ? (
-            <p className="text-muted-foreground">{running ? "Running…" : "Done"}</p>
-          ) : null}
           {shellish && command && onRunShell ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-7 gap-1 px-2 text-[11px]"
-              disabled={disabled || rerunning || running}
-              onClick={(e) => {
-                e.stopPropagation();
-                setRerunning(true);
-                void Promise.resolve(onRunShell(command)).finally(() => setRerunning(false));
-              }}
-            >
-              {rerunning ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
-              Run again
-            </Button>
+            <div className="flex justify-end px-2.5 py-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-6 gap-1 px-2 text-[11px]"
+                disabled={disabled || rerunning || running}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setRerunning(true);
+                  void Promise.resolve(onRunShell(command)).finally(() => setRerunning(false));
+                }}
+              >
+                {rerunning ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-3" />}
+                Run again
+              </Button>
+            </div>
           ) : null}
         </div>
-      ) : item.summary ? (
-        <p className="truncate border-t border-border/40 px-3 py-1.5 text-muted-foreground">{item.summary}</p>
       ) : null}
     </div>
   );
@@ -87,11 +119,11 @@ function isShellTool(name?: string) {
 function StatusDot({ status }: { status?: string }) {
   const tone =
     status === "error"
-      ? "bg-destructive"
+      ? "bg-status-error"
       : status === "running"
-        ? "bg-sky-500"
+        ? "bg-status-running"
         : status === "pending"
-          ? "bg-amber-500"
-          : "bg-emerald-500/80";
+          ? "bg-status-waiting"
+          : "bg-status-success/80";
   return <span className={cn("size-1.5 shrink-0 rounded-full", tone)} aria-hidden />;
 }

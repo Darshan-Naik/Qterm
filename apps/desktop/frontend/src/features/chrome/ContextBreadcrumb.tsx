@@ -1,16 +1,12 @@
 import { cn } from "@/lib/utils";
-import { formatContextBreadcrumb, type CrumbSegment } from "./contextBreadcrumb";
+import type { CrumbSegment } from "./breadcrumb";
 
 /** One-line location. Ancestors stay quiet; the last segment is the current place. */
 export function ContextBreadcrumb({ segments }: { segments: CrumbSegment[] }) {
   if (segments.length === 0) return null;
-  const title = formatContextBreadcrumb(segments);
 
   return (
-    <div
-      className="flex min-w-0 max-w-full select-none items-center text-[12.5px] leading-none"
-      title={title}
-    >
+    <div className="flex min-w-0 max-w-full select-none items-center text-[12.5px] leading-none">
       {segments.map((segment, index) => {
         const current = index === segments.length - 1;
         return (
@@ -22,12 +18,12 @@ export function ContextBreadcrumb({ segments }: { segments: CrumbSegment[] }) {
             )}
           >
             {index > 0 ? (
-              <span className="shrink-0 px-1.5 text-muted-foreground/40">/</span>
+              <span className="shrink-0 px-1.5 text-muted-foreground/45">›</span>
             ) : null}
             <span
               className={cn(
                 "min-w-0 shrink truncate",
-                current ? "font-medium text-foreground/90" : "text-muted-foreground/70"
+                current ? "font-medium text-foreground/95" : "text-foreground/65"
               )}
             >
               {segment.label}

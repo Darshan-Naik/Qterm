@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { insertSnippet } from "@/lib/snippets";
 import { formatChords } from "@/lib/shortcuts";
 import { openSettings, uiStore, useUI } from "@/store/ui";
@@ -23,10 +23,12 @@ export function SnippetPalette() {
     >
       <DialogContent
         position="top"
+        size="lg"
         showClose={false}
-        className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
+        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
         aria-describedby={undefined}
       >
+        <DialogTitle className="sr-only">Insert snippet</DialogTitle>
         <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Snippets">
           <Command.Input
             value={q}

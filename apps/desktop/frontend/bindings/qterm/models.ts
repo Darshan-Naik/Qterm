@@ -3,8 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Create as $Create } from "@wailsio/runtime";
-
+import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as config$0 from "./internal/config/models.js";
@@ -12,7 +11,7 @@ import * as config$0 from "./internal/config/models.js";
 /**
  * BotOverlaySnapshot is the quiet face / chat payload for overlay windows.
  */
-export class BotOverlaySnapshot {
+export interface BotOverlaySnapshot {
     "id": string;
     "name": string;
     "purpose"?: string;
@@ -24,220 +23,81 @@ export class BotOverlaySnapshot {
     "bubbleY": number;
     "liveJobs": number;
     "needsYou": boolean;
-
-    /** Creates a new BotOverlaySnapshot instance. */
-    constructor($$source: Partial<BotOverlaySnapshot> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("color" in $$source)) {
-            this["color"] = "";
-        }
-        if (!("sessionId" in $$source)) {
-            this["sessionId"] = "";
-        }
-        if (!("showBubble" in $$source)) {
-            this["showBubble"] = false;
-        }
-        if (!("bubbleX" in $$source)) {
-            this["bubbleX"] = 0;
-        }
-        if (!("bubbleY" in $$source)) {
-            this["bubbleY"] = 0;
-        }
-        if (!("liveJobs" in $$source)) {
-            this["liveJobs"] = 0;
-        }
-        if (!("needsYou" in $$source)) {
-            this["needsYou"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new BotOverlaySnapshot instance from a string or object.
-     */
-    static createFrom($$source: any = {}): BotOverlaySnapshot {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new BotOverlaySnapshot($$parsedSource as Partial<BotOverlaySnapshot>);
-    }
 }
 
 /**
  * BusyTerminal is a live PTY with a non-shell child process.
  */
-export class BusyTerminal {
+export interface BusyTerminal {
     "id": string;
     "name": string;
-    "commands": string[];
+    "commands": string[] | null;
+}
 
-    /** Creates a new BusyTerminal instance. */
-    constructor($$source: Partial<BusyTerminal> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("commands" in $$source)) {
-            this["commands"] = [];
-        }
+/**
+ * ChatModelsSnap is the complete model & provider snapshot for one chat session.
+ */
+export interface ChatModelsSnap {
+    "sessionId": string;
+    "adapterId": string;
+    "currentModel"?: string;
+    "currentEffort"?: string;
+    "models": chat$0.ModelInfo[] | null;
+    "providers": ChatProviderModels[] | null;
+}
 
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new BusyTerminal instance from a string or object.
-     */
-    static createFrom($$source: any = {}): BusyTerminal {
-        const $$createField2_0 = $$createType0;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("commands" in $$parsedSource) {
-            $$parsedSource["commands"] = $$createField2_0($$parsedSource["commands"]);
-        }
-        return new BusyTerminal($$parsedSource as Partial<BusyTerminal>);
-    }
+/**
+ * ChatProviderModels groups the known models for one agent provider in the model picker.
+ */
+export interface ChatProviderModels {
+    "adapterId": string;
+    "name": string;
+    "installed": boolean;
+    "available": boolean;
+    "supportsChat": boolean;
+    "models": chat$0.ModelInfo[] | null;
 }
 
 /**
  * CreateTeamInput creates a lead + optional members, each on a chosen agent.
  */
-export class CreateTeamInput {
+export interface CreateTeamInput {
     "title": string;
     "brief"?: string;
     "projectId": string;
     "approvalMode"?: string;
-    "roleIds"?: string[];
+    "roleIds"?: string[] | null;
     "lead": TeamMemberInput;
-    "members": TeamMemberInput[];
-
-    /** Creates a new CreateTeamInput instance. */
-    constructor($$source: Partial<CreateTeamInput> = {}) {
-        if (!("title" in $$source)) {
-            this["title"] = "";
-        }
-        if (!("projectId" in $$source)) {
-            this["projectId"] = "";
-        }
-        if (!("lead" in $$source)) {
-            this["lead"] = (new TeamMemberInput());
-        }
-        if (!("members" in $$source)) {
-            this["members"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new CreateTeamInput instance from a string or object.
-     */
-    static createFrom($$source: any = {}): CreateTeamInput {
-        const $$createField4_0 = $$createType0;
-        const $$createField5_0 = $$createType1;
-        const $$createField6_0 = $$createType2;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("roleIds" in $$parsedSource) {
-            $$parsedSource["roleIds"] = $$createField4_0($$parsedSource["roleIds"]);
-        }
-        if ("lead" in $$parsedSource) {
-            $$parsedSource["lead"] = $$createField5_0($$parsedSource["lead"]);
-        }
-        if ("members" in $$parsedSource) {
-            $$parsedSource["members"] = $$createField6_0($$parsedSource["members"]);
-        }
-        return new CreateTeamInput($$parsedSource as Partial<CreateTeamInput>);
-    }
+    "members": TeamMemberInput[] | null;
 }
 
 /**
  * IDEInfo is an installed editor from the Open in IDE catalog.
  */
-export class IDEInfo {
+export interface IDEInfo {
     "id": string;
     "label": string;
-
-    /** Creates a new IDEInfo instance. */
-    constructor($$source: Partial<IDEInfo> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("label" in $$source)) {
-            this["label"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new IDEInfo instance from a string or object.
-     */
-    static createFrom($$source: any = {}): IDEInfo {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new IDEInfo($$parsedSource as Partial<IDEInfo>);
-    }
 }
 
 /**
  * QuickEntrySubmitResult is the outcome of submitting a floating prompt.
  */
-export class QuickEntrySubmitResult {
+export interface QuickEntrySubmitResult {
     "ok": boolean;
     "error"?: string;
     "sessionId"?: string;
-
-    /** Creates a new QuickEntrySubmitResult instance. */
-    constructor($$source: Partial<QuickEntrySubmitResult> = {}) {
-        if (!("ok" in $$source)) {
-            this["ok"] = false;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new QuickEntrySubmitResult instance from a string or object.
-     */
-    static createFrom($$source: any = {}): QuickEntrySubmitResult {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new QuickEntrySubmitResult($$parsedSource as Partial<QuickEntrySubmitResult>);
-    }
 }
 
 /**
  * ResolveTeamGateDecision is the Wails payload for approving or rejecting a gate.
  */
-export class ResolveTeamGateDecision {
+export interface ResolveTeamGateDecision {
     "gateId": string;
     "decision": string;
     "note"?: string;
-
-    /** Creates a new ResolveTeamGateDecision instance. */
-    constructor($$source: Partial<ResolveTeamGateDecision> = {}) {
-        if (!("gateId" in $$source)) {
-            this["gateId"] = "";
-        }
-        if (!("decision" in $$source)) {
-            this["decision"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new ResolveTeamGateDecision instance from a string or object.
-     */
-    static createFrom($$source: any = {}): ResolveTeamGateDecision {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new ResolveTeamGateDecision($$parsedSource as Partial<ResolveTeamGateDecision>);
-    }
 }
 
-export class SessionDTO {
+export interface SessionDTO {
     "id": string;
     "name": string;
     "projectId": string;
@@ -253,44 +113,12 @@ export class SessionDTO {
     "botId"?: string;
     "archived"?: boolean;
     "archivedAt"?: string;
-
-    /** Creates a new SessionDTO instance. */
-    constructor($$source: Partial<SessionDTO> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("projectId" in $$source)) {
-            this["projectId"] = "";
-        }
-        if (!("cwd" in $$source)) {
-            this["cwd"] = "";
-        }
-        if (!("pinned" in $$source)) {
-            this["pinned"] = false;
-        }
-        if (!("createdAt" in $$source)) {
-            this["createdAt"] = "0001-01-01T00:00:00.000Z";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new SessionDTO instance from a string or object.
-     */
-    static createFrom($$source: any = {}): SessionDTO {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new SessionDTO($$parsedSource as Partial<SessionDTO>);
-    }
 }
 
 /**
  * TeamDTO is a team plus its members and open gate for the rail.
  */
-export class TeamDTO {
+export interface TeamDTO {
     "id": string;
     "title": string;
     "brief"?: string;
@@ -298,147 +126,31 @@ export class TeamDTO {
     "leadSessionId"?: string;
     "status": string;
     "approvalMode"?: string;
-    "roleIds"?: string[];
-    "members": config$0.TeamMemberMeta[];
+    "roleIds"?: string[] | null;
+    "members": config$0.TeamMemberMeta[] | null;
     "openGate"?: config$0.TeamGateMeta | null;
-
-    /** Creates a new TeamDTO instance. */
-    constructor($$source: Partial<TeamDTO> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("title" in $$source)) {
-            this["title"] = "";
-        }
-        if (!("status" in $$source)) {
-            this["status"] = "";
-        }
-        if (!("members" in $$source)) {
-            this["members"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new TeamDTO instance from a string or object.
-     */
-    static createFrom($$source: any = {}): TeamDTO {
-        const $$createField7_0 = $$createType0;
-        const $$createField8_0 = $$createType4;
-        const $$createField9_0 = $$createType6;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("roleIds" in $$parsedSource) {
-            $$parsedSource["roleIds"] = $$createField7_0($$parsedSource["roleIds"]);
-        }
-        if ("members" in $$parsedSource) {
-            $$parsedSource["members"] = $$createField8_0($$parsedSource["members"]);
-        }
-        if ("openGate" in $$parsedSource) {
-            $$parsedSource["openGate"] = $$createField9_0($$parsedSource["openGate"]);
-        }
-        return new TeamDTO($$parsedSource as Partial<TeamDTO>);
-    }
 }
 
 /**
  * TeamMemberInput is one seat when creating a team.
  */
-export class TeamMemberInput {
+export interface TeamMemberInput {
     "role": string;
     "roleId"?: string;
     "name": string;
     "adapterId": string;
-
-    /** Creates a new TeamMemberInput instance. */
-    constructor($$source: Partial<TeamMemberInput> = {}) {
-        if (!("role" in $$source)) {
-            this["role"] = "";
-        }
-        if (!("name" in $$source)) {
-            this["name"] = "";
-        }
-        if (!("adapterId" in $$source)) {
-            this["adapterId"] = "";
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new TeamMemberInput instance from a string or object.
-     */
-    static createFrom($$source: any = {}): TeamMemberInput {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new TeamMemberInput($$parsedSource as Partial<TeamMemberInput>);
-    }
 }
 
 /**
  * UpdateRisk describes running terminal work that restarting to update would kill.
  */
-export class UpdateRisk {
+export interface UpdateRisk {
     "sessionCount": number;
-    "busy": BusyTerminal[];
-
-    /** Creates a new UpdateRisk instance. */
-    constructor($$source: Partial<UpdateRisk> = {}) {
-        if (!("sessionCount" in $$source)) {
-            this["sessionCount"] = 0;
-        }
-        if (!("busy" in $$source)) {
-            this["busy"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new UpdateRisk instance from a string or object.
-     */
-    static createFrom($$source: any = {}): UpdateRisk {
-        const $$createField1_0 = $$createType8;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("busy" in $$parsedSource) {
-            $$parsedSource["busy"] = $$createField1_0($$parsedSource["busy"]);
-        }
-        return new UpdateRisk($$parsedSource as Partial<UpdateRisk>);
-    }
+    "busy": BusyTerminal[] | null;
 }
 
-export class chatContextSnap {
+export interface chatContextSnap {
     "used": number;
     "max": number;
     "model"?: string;
-
-    /** Creates a new chatContextSnap instance. */
-    constructor($$source: Partial<chatContextSnap> = {}) {
-        if (!("used" in $$source)) {
-            this["used"] = 0;
-        }
-        if (!("max" in $$source)) {
-            this["max"] = 0;
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new chatContextSnap instance from a string or object.
-     */
-    static createFrom($$source: any = {}): chatContextSnap {
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        return new chatContextSnap($$parsedSource as Partial<chatContextSnap>);
-    }
 }
-
-// Private type creation functions
-const $$createType0 = $Create.Array($Create.Any);
-const $$createType1 = TeamMemberInput.createFrom;
-const $$createType2 = $Create.Array($$createType1);
-const $$createType3 = config$0.TeamMemberMeta.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = config$0.TeamGateMeta.createFrom;
-const $$createType6 = $Create.Nullable($$createType5);
-const $$createType7 = BusyTerminal.createFrom;
-const $$createType8 = $Create.Array($$createType7);

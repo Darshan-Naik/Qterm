@@ -348,6 +348,9 @@ func (a *App) OpenBotOverlayChat(botID string) error {
 // HideBotOverlayChat hides a bot's floating chat popover.
 func (a *App) HideBotOverlayChat(botID string) {
 	a.HideNamedWindow(appwin.BotChat(botID))
+	if a != nil && a.app != nil {
+		a.emit("bot-overlay:chat-hidden", strings.TrimSpace(botID))
+	}
 }
 
 // ToggleBotBubbles shows or hides every bot that opted into a face.

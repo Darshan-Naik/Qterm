@@ -71,6 +71,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Find"
+        aria-label="Find in terminal"
         className="h-7 w-44 bg-transparent px-2 text-[12px] outline-none placeholder:text-muted-foreground"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -79,7 +80,7 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
             close();
             return;
           }
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             e.stopPropagation();
             if (e.shiftKey) prev();

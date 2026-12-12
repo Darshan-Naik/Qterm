@@ -1,5 +1,18 @@
 import { useMemo, type ReactNode } from "react";
+import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { cn } from "@/lib/utils";
+
+function safeExternalUrl(raw: string): string | null {
+  try {
+    const u = new URL(raw);
+    if (u.protocol === "http:" || u.protocol === "https:" || u.protocol === "mailto:") {
+      return u.toString();
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
 
 /** Lightweight markdown preview without a third-party renderer. */
 export function MarkdownPreview({ source, className }: { source: string; className?: string }) {
@@ -112,11 +125,24 @@ function inline(text: string): ReactNode[] {
     } else if (token.startsWith("*")) {
       parts.push(<em key={k++}>{token.slice(1, -1)}</em>);
     } else if (m[2] && m[3]) {
-      parts.push(
-        <a key={k++} href={m[3]} className="underline underline-offset-2" target="_blank" rel="noreferrer">
-          {m[2]}
-        </a>
-      );
+      const safe = safeExternalUrl(m[3]);
+      if (safe) {
+        parts.push(
+          <a
+            key={k++}
+            href={safe}
+            className="text-primary underline underline-offset-2 hover:opacity-80"
+            onClick={(e) => {
+              e.preventDefault();
+              BrowserOpenURL(safe);
+            }}
+          >
+            {m[2]}
+          </a>
+        );
+      } else {
+        parts.push(<span key={k++}>{m[2]}</span>);
+      }
     }
     last = m.index + token.length;
   }

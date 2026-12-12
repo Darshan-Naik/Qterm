@@ -19,16 +19,18 @@ export function ExtensionSidebar() {
   const runtime = useBarRuntime();
   const activeScope = useUI((s) => s.activeScope);
   const projects = useUI((s) => s.projects);
-  const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const focusedSessionCwd = useUI((s) => {
+    const hit = s.sessions.find((x) => x.id === s.focusedSessionId);
+    return hit?.cwd || "";
+  });
 
   const project = useMemo(() => {
     if (!activeScope || isUnbound(activeScope)) return undefined;
     return projects.find((p) => p.id === activeScope);
   }, [activeScope, projects]);
 
-  const session = sessions.find((s) => s.id === focusedSessionId);
-  const gitPath = session?.cwd || project?.path || "";
+  const gitPath = focusedSessionCwd || project?.path || "";
   const { data: gitData } = useGitStatus(gitPath);
   const isGit = !!(gitData as { isRepo?: boolean } | undefined)?.isRepo;
 
@@ -55,14 +57,20 @@ export function ExtensionSidebar() {
   const activeKey = active && tabs.some((t) => t.key === active) ? active : tabs[0]?.key ?? null;
   const activeTab = tabs.find((t) => t.key === activeKey) || null;
 
-  if (!project || tabs.length === 0) return null;
+  const context = useMemo(
+    () =>
+      project
+        ? {
+            projectId: project.id,
+            projectPath: project.path,
+            projectName: project.name,
+            sessionId: focusedSessionId,
+          }
+        : undefined,
+    [project, focusedSessionId]
+  );
 
-  const context = {
-    projectId: project.id,
-    projectPath: project.path,
-    projectName: project.name,
-    sessionId: focusedSessionId,
-  };
+  if (!project || tabs.length === 0) return null;
 
   return (
     <aside className="flex h-full w-[280px] shrink-0 flex-col border-l border-border/50 bg-background">
@@ -89,8 +97,8 @@ export function ExtensionSidebar() {
             extensionId={activeTab.extension.id}
             entry={activeTab.view.entry}
             context={context}
-            minHeight={200}
-            className="h-full min-h-full"
+            fill
+            className="h-full"
           />
         ) : null}
       </div>

@@ -4,9 +4,6 @@ import {
   uiStore,
   useUI,
   applyTheme,
-  leaf,
-  splitPane,
-  listLeaves,
   persistUIPrefs,
   openSettings,
 } from "@/store/ui";
@@ -18,7 +15,9 @@ import {
   currentScope,
   DEFAULT_SCOPE,
 } from "@/lib/sessions";
-import { randomTerminalName } from "@/lib/terminalNames";
+import { splitFocused } from "@/app/splitActions";
+import { switchSessionView } from "@/features/panes/PaneChrome";
+import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { closePane, requestDeleteSession } from "@/lib/panes";
 import {
   GitWorktreePicker,
@@ -31,12 +30,10 @@ import { asStatus } from "@/features/git/types";
 import { toast } from "sonner";
 import {
   CopyLastCommandOutput,
-  CreateSession,
   GetGitStatus,
-  SaveLayout,
   SaveTheme,
 } from "../../../wailsjs/go/main/App";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { runManualUpdateCheck } from "@/features/updates";
 import { insertSnippet } from "@/lib/snippets";
 
@@ -195,6 +192,33 @@ export function CommandPalette() {
         },
       },
       {
+        id: "add-project",
+        label: "Add project",
+        run: async () => {
+          const { addProjectFolder } = await import("@/lib/menuActions");
+          await addProjectFolder();
+        },
+      },
+      {
+        id: "new-team",
+        label: "New team",
+        run: async () => {
+          const { openNewTeam } = await import("@/features/teams");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          openNewTeam(projectId);
+        },
+      },
+      {
+        id: "new-bot",
+        label: "New bot",
+        run: async () => {
+          const { openNewBot } = await import("@/features/bots/BotsSection");
+          openNewBot();
+        },
+      },
+      {
         id: "new-automation",
         label: "New automation",
         run: async () => {
@@ -306,10 +330,43 @@ export function CommandPalette() {
         },
       },
       {
-        id: "git-commit",
-        label: "Git: Commit",
+        id: "toggle-tools-panel",
+        label: "Toggle right tools panel",
         run: async () => {
-          await openGitToolkit();
+          toggleToolsSidebar();
+        },
+      },
+      {
+        id: "toggle-session-view",
+        label: "Switch between chat and terminal view",
+        run: async () => {
+          const st = uiStore.get();
+          const id = st.focusedSessionId;
+          if (!id) {
+            toast.message("Focus a session first");
+            return;
+          }
+          const sess = st.sessions.find((s) => s.id === id);
+          await switchSessionView(id, sess?.view === "chat" ? "cli" : "chat");
+        },
+      },
+      {
+        id: "toggle-dictation",
+        label: "Toggle voice dictation",
+        run: async () => {
+          const { toggleDictation } = await import("@/features/dictation");
+          await toggleDictation();
+        },
+      },
+      {
+        id: "find-in-terminal",
+        label: "Find in terminal",
+        run: async () => {
+          if (!uiStore.get().focusedSessionId) {
+            toast.message("Focus a session first");
+            return;
+          }
+          uiStore.set({ terminalFindOpen: true });
         },
       },
       {
@@ -365,12 +422,12 @@ export function CommandPalette() {
       {
         id: "split-right",
         label: "Split right",
-        run: async () => splitCurrent("horizontal"),
+        run: async () => splitFocused("horizontal"),
       },
       {
         id: "split-down",
         label: "Split down",
-        run: async () => splitCurrent("vertical"),
+        run: async () => splitFocused("vertical"),
       },
       {
         id: "copy-last-output",
@@ -530,10 +587,12 @@ export function CommandPalette() {
       <Dialog open={open} onOpenChange={(v) => uiStore.set({ paletteOpen: v, quickOpen: v ? false : uiStore.get().quickOpen })}>
         <DialogContent
           position="top"
+          size="lg"
           showClose={false}
-          className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
+          className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
           aria-describedby={undefined}
         >
+          <DialogTitle className="sr-only">Command palette</DialogTitle>
           <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Command palette">
             <Command.Input
               value={q}
@@ -550,7 +609,11 @@ export function CommandPalette() {
                   value={a.label}
                   onSelect={() => {
                     uiStore.set({ paletteOpen: false });
-                    void a.run();
+                    void Promise.resolve(a.run()).catch((err) => {
+                      toast.error(
+                        String((err as { message?: string })?.message || err || "Command failed")
+                      );
+                    });
                   }}
                   className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent"
                 >
@@ -573,28 +636,4 @@ export function CommandPalette() {
       ) : null}
     </>
   );
-}
-
-async function splitCurrent(direction: "horizontal" | "vertical") {
-  const state = uiStore.get();
-  const paneId = state.focusedPaneId || listLeaves(state.splitTree)[0]?.id;
-  const scope = currentScope();
-  if (!paneId) {
-    await createDefaultAgentChat();
-    return;
-  }
-  const projectId = scope === DEFAULT_SCOPE ? "" : scope;
-  const name = randomTerminalName(state.sessions.map((s) => s.name));
-  const sess = await CreateSession(projectId, name, "");
-  const tree = state.splitTree || leaf(sess.id);
-  const next = state.splitTree ? splitPane(tree, paneId, direction, sess.id) : leaf(sess.id);
-  uiStore.set({
-    sessions: [
-      ...state.sessions,
-      { id: sess.id, name: sess.name, projectId: sess.projectId || "", cwd: sess.cwd },
-    ],
-    splitTree: next,
-    focusedSessionId: sess.id,
-  });
-  await SaveLayout(scope, next as any);
 }

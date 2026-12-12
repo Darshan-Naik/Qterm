@@ -214,6 +214,7 @@ export type EditorOverlayState =
   | {
       kind: "file";
       projectId: string | null;
+      repoPath?: string;
       path: string;
       revealLine?: number;
       revealToken?: number;
@@ -221,13 +222,14 @@ export type EditorOverlayState =
   | {
       kind: "diff";
       projectId: string;
+      repoPath?: string;
       path: string;
       staged: boolean;
       commit?: string;
       oldPath?: string;
       base?: string;
     }
-  | { kind: "review"; projectId: string };
+  | { kind: "review"; projectId: string; repoPath?: string };
 
 export type GitPanelView = "main" | "branches" | "stashes" | "worktrees" | "graph";
 

@@ -56,6 +56,7 @@ type App struct {
 	handoffs         *control.HandoffStore
 	follows          *control.FollowRegistry
 	chat             *chat.Manager
+	chatCatalog      *chat.Catalog
 	shuttingDown     bool
 	focusedSessionID string
 	agentMu          sync.Mutex
@@ -134,6 +135,7 @@ func (a *App) startup() {
 	// Finder-launched apps miss Homebrew/nvm PATH — enrich before CLI detection.
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
+	a.chatCatalog = chat.NewCatalog(store.DataDir())
 	a.startAgentBridge()
 	a.startHarness()
 	a.startBrowser()
@@ -194,6 +196,19 @@ func (a *App) setupMenu() {
 		a.emit("app:open-usage")
 	})
 	appMenu.AddSeparator()
+	appMenu.Add("Add Project…").OnClick(func(_ *application.Context) {
+		a.emit("app:menu-command", "add-project")
+	})
+	appMenu.Add("Session History…").OnClick(func(_ *application.Context) {
+		a.emit("app:menu-command", "session-history")
+	})
+	appMenu.Add("New Automation…").OnClick(func(_ *application.Context) {
+		a.emit("app:menu-command", "new-automation")
+	})
+	appMenu.Add("New Bot…").OnClick(func(_ *application.Context) {
+		a.emit("app:menu-command", "new-bot")
+	})
+	appMenu.AddSeparator()
 	appMenu.Add("Quit " + appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
 		a.app.Quit()
 	})
@@ -201,11 +216,25 @@ func (a *App) setupMenu() {
 	menu.AddRole(application.EditMenu)
 
 	view := menu.AddSubmenu("View")
+	view.Add("Command Palette…").OnClick(func(_ *application.Context) {
+		a.emit("app:menu-command", "command-palette")
+	})
 	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")
 	})
 	view.Add("Quick Entry").OnClick(func(_ *application.Context) {
 		a.toggleQuickEntry()
+	})
+	view.AddSeparator()
+	themeMenu := view.AddSubmenu("Theme")
+	themeMenu.Add("Dark").OnClick(func(_ *application.Context) {
+		a.emit("app:theme", "dark")
+	})
+	themeMenu.Add("Light").OnClick(func(_ *application.Context) {
+		a.emit("app:theme", "light")
+	})
+	themeMenu.Add("System").OnClick(func(_ *application.Context) {
+		a.emit("app:theme", "system")
 	})
 
 	win := menu.AddSubmenu("Window")
@@ -260,6 +289,9 @@ func (a *App) shutdown() {
 	if a.appext != nil {
 		a.appext.Stop()
 	}
+	if a.chatCatalog != nil {
+		a.chatCatalog.Flush()
+	}
 	if a.scrollback != nil {
 		a.scrollback.Close()
 	}
@@ -283,7 +315,10 @@ func (a *App) restoreSessions() {
 			continue
 		}
 		resumeAgent := meta.AgentCLI != "" && meta.AgentSessionID != ""
-		if a.scrollback != nil {
+		if a.chatCatalog != nil {
+		a.chatCatalog.Flush()
+	}
+	if a.scrollback != nil {
 			// Always Load scrollback - it applies restoreFilter to strip TUI
 			// content (alt-screen, fullscreen clears) while preserving shell
 			// history. Agent sessions benefit from keeping prior context.
@@ -356,6 +391,9 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 		a.shells.Feed(sessionID, data)
 	}
 	var seq uint64
+	if a.chatCatalog != nil {
+		a.chatCatalog.Flush()
+	}
 	if a.scrollback != nil {
 		seq = a.scrollback.Append(sessionID, data)
 	}
@@ -402,6 +440,9 @@ func (a *App) onPtyExit(sessionID string, code int) {
 
 func (a *App) removeSessionMeta(sessionID string) {
 	a.clearAgentBindsForQterm(sessionID)
+	if a.chatCatalog != nil {
+		a.chatCatalog.Flush()
+	}
 	if a.scrollback != nil {
 		a.scrollback.Remove(sessionID)
 	}

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { confirm } from "@/lib/confirm";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import {
   CommentPullRequest,
@@ -59,6 +60,7 @@ export function PullRequestPanel({
   const [detail, setDetail] = useState<PullRequestDetail | null>(null);
   const [list, setList] = useState<PullRequestListItem[]>([]);
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [listState, setListState] = useState<"open" | "closed">("open");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,6 +78,7 @@ export function PullRequestPanel({
       setAvailable(!!lookup?.available);
       const pr = asSummary(lookup?.pr);
       setCurrent(pr);
+      setSelectedFile(null);
       if (pr) {
         const res = await GetPullRequestDetail(path, pr.number);
         if (res?.ok) {
@@ -97,12 +100,13 @@ export function PullRequestPanel({
     }
   }, [path]);
 
-  const loadList = useCallback(async () => {
+  const loadList = useCallback(async (overrideQuery?: string) => {
     if (!path) return;
     setLoading(true);
     setError("");
     try {
-      const res = await ListPullRequests(path, query, listState);
+      const q = overrideQuery !== undefined ? overrideQuery : debouncedQuery;
+      const res = await ListPullRequests(path, q, listState);
       setAvailable(!!res?.available);
       const items = Array.isArray(res?.prs)
         ? res.prs.map((p) => {
@@ -129,7 +133,12 @@ export function PullRequestPanel({
     } finally {
       setLoading(false);
     }
-  }, [path, query, listState]);
+  }, [path, debouncedQuery, listState]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 300);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;
@@ -144,6 +153,7 @@ export function PullRequestPanel({
   const openDetail = async (number: number) => {
     setLoading(true);
     setError("");
+    setSelectedFile(null);
     try {
       const res = await GetPullRequestDetail(path, number);
       if (!res?.ok) {
@@ -154,6 +164,8 @@ export function PullRequestPanel({
       setDetail(d);
       setCurrent(d);
       setTab("conversation");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
@@ -206,9 +218,13 @@ export function PullRequestPanel({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(85vh,40rem)] w-[min(36rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0" showClose>
+      <DialogContent
+        size="xl"
+        className="flex max-h-[min(85vh,42rem)] w-[min(40rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0"
+        showClose
+      >
         <DialogHeader className="shrink-0 border-b border-border/70 px-4 py-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pr-8">
             <GitPullRequest className="size-4 text-muted-foreground" />
             <DialogTitle className="text-[14px]">Pull requests</DialogTitle>
             <DialogDescription className="sr-only">
@@ -219,7 +235,7 @@ export function PullRequestPanel({
                 type="button"
                 aria-label="Refresh"
                 className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                onClick={() => void (tab === "list" ? loadList() : loadLookup())}
+                onClick={() => void (tab === "list" ? loadList(query) : loadLookup())}
               >
                 <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
               </button>
@@ -261,6 +277,12 @@ export function PullRequestPanel({
           </div>
         </DialogHeader>
 
+        {error ? (
+          <div className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-[11.5px] text-destructive">
+            {error}
+          </div>
+        ) : null}
+
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
           {!available && !loading ? (
             <p className="py-8 text-center text-xs text-muted-foreground">
@@ -277,13 +299,13 @@ export function PullRequestPanel({
                 <input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search open PRs"
+                  placeholder={`Search ${listState} PRs`}
                   className="h-8 min-w-0 flex-1 rounded-md bg-secondary/70 px-2.5 text-[13px] outline-none"
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") void loadList();
+                    if (e.key === "Enter") void loadList(query);
                   }}
                 />
-                <Button type="button" size="sm" variant="ghost" onClick={() => void loadList()}>
+                <Button type="button" size="sm" variant="ghost" onClick={() => void loadList(query)}>
                   Search
                 </Button>
               </div>
@@ -294,7 +316,7 @@ export function PullRequestPanel({
                     type="button"
                     onClick={() => setListState(s)}
                     className={cn(
-                      "rounded-md px-2 py-1 text-[11px]",
+                      "rounded-md px-2 py-1 text-[11px] capitalize",
                       listState === s ? "bg-accent text-foreground" : "text-muted-foreground"
                     )}
                   >
@@ -302,7 +324,12 @@ export function PullRequestPanel({
                   </button>
                 ))}
               </div>
-              {list.length === 0 ? (
+              {loading && list.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" />
+                  Loading…
+                </div>
+              ) : list.length === 0 ? (
                 <p className="py-6 text-center text-xs text-muted-foreground">No pull requests.</p>
               ) : (
                 list.map((pr) => (
@@ -538,12 +565,20 @@ export function PullRequestPanel({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        disabled={busy}
-                        onClick={() =>
+                        disabled={busy || !comment.trim()}
+                        title={!comment.trim() ? "Write a comment explaining the requested changes first" : undefined}
+                        onClick={() => {
+                          if (!comment.trim()) return;
                           void act(() =>
                             ReviewPullRequest(path, detail.number, "request-changes", comment.trim())
-                          ).then((ok) => ok && openDetail(detail.number))
-                        }
+                          ).then((ok) => {
+                            if (ok) {
+                              setComment("");
+                              return openDetail(detail.number);
+                            }
+                            return undefined;
+                          });
+                        }}
                       >
                         Request changes
                       </Button>
@@ -570,12 +605,17 @@ export function PullRequestPanel({
                       size="sm"
                       variant="ghost"
                       disabled={busy || !!detail.mergeBlockReason}
-                      title={detail.mergeBlockReason || "Merge"}
-                      onClick={() =>
-                        void act(() => MergePullRequest(path, detail.number, "squash")).then(
-                          (ok) => ok && openDetail(detail.number)
-                        )
-                      }
+                      title={detail.mergeBlockReason || "Squash merge this pull request"}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `Squash merge #${detail.number}?`,
+                          description: `This will squash and merge “${detail.title}” into ${detail.baseRefName}.`,
+                          confirmLabel: "Squash merge",
+                        });
+                        if (!ok) return;
+                        const merged = await act(() => MergePullRequest(path, detail.number, "squash"));
+                        if (merged) await openDetail(detail.number);
+                      }}
                     >
                       Squash merge
                     </Button>
@@ -587,10 +627,6 @@ export function PullRequestPanel({
               </div>
             </div>
           )}
-
-          {error ? (
-            <p className="mt-3 whitespace-pre-wrap text-[11px] text-destructive">{error}</p>
-          ) : null}
         </div>
       </DialogContent>
     </Dialog>

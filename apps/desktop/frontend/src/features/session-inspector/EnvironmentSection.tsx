@@ -1,3 +1,4 @@
+import { isUnbound } from "@/lib/sessions";
 import type { SessionInfo } from "@/store/ui";
 
 type Props = {
@@ -9,10 +10,13 @@ type Props = {
 export function EnvironmentSection({ session, projectName, branch }: Props) {
   const rows: Array<{ label: string; value: string }> = [
     { label: "Name", value: session.name || "Untitled" },
-    { label: "Agent", value: session.adapterId || session.agentCli || "—" },
+    { label: "Agent", value: session.adapterId || session.agentCli || "None" },
     { label: "View", value: session.view === "chat" ? "Chat" : "Terminal" },
-    { label: "Project", value: projectName || (session.projectId === "_default" ? "Home" : session.projectId || "—") },
-    { label: "Folder", value: session.cwd || "—" },
+    {
+      label: "Project",
+      value: projectName || (isUnbound(session.projectId) ? "Home" : session.projectId || "None"),
+    },
+    { label: "Folder", value: session.cwd || "None" },
   ];
   if (branch) rows.push({ label: "Branch", value: branch });
 

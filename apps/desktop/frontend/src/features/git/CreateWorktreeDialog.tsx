@@ -218,7 +218,7 @@ export function CreateWorktreeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[26rem] p-4" showClose>
+      <DialogContent className="max-h-[min(88vh,640px)] max-w-[26rem] overflow-y-auto p-4" showClose>
         <DialogHeader>
           <DialogTitle>New worktree</DialogTitle>
           <DialogDescription>

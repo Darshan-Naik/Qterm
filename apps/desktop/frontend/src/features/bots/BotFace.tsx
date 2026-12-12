@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const MOOD_GLYPH: Record<string, string> = {
@@ -26,7 +27,17 @@ export function BotFace({
   color?: string;
   className?: string;
 }) {
-  const now = Date.now();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const cur = Date.now();
+    setNow(cur);
+    if (!until || until <= cur) return;
+    const delay = Math.min(until - cur + 50, 2_147_483_647);
+    const t = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(t);
+  }, [mood, until]);
+
   const activeMood = until && until > now ? mood || "" : "";
   const glyph = activeMood ? MOOD_GLYPH[activeMood] || "•" : liveCount > 0 ? "◉" : "○";
   const label = activeMood || (liveCount > 0 ? "Working" : "Idle");

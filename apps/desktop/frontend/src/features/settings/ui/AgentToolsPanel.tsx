@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
@@ -356,6 +357,13 @@ export function AgentToolsPanel({
 
   const uninstall = async (tool: AgentToolItem) => {
     if (tool.managedBy) return;
+    const ok = await confirm({
+      title: `Remove “${tool.name}”?`,
+      description: `This will uninstall the ${tool.kind} from ${cliName}.`,
+      confirmLabel: "Uninstall",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await UninstallAgentTool(cliID, tool.kind, tool.id);

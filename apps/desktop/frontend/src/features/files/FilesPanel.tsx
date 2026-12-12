@@ -11,10 +11,17 @@ import type { SearchMatch } from "./types";
 
 type DraftKind = "file" | "dir" | null;
 
-export function FilesPanel({ embedded = false }: { embedded?: boolean }) {
+export function FilesPanel({
+  embedded = false,
+  projectIdOverride,
+}: {
+  embedded?: boolean;
+  projectIdOverride?: string | null;
+}) {
   const filesPanel = useUI((s) => s.filesPanel);
+  const projectId = filesPanel?.projectId || projectIdOverride || null;
   const project = useUI((s) =>
-    filesPanel ? s.projects.find((p) => p.id === filesPanel.projectId) ?? null : null
+    projectId ? s.projects.find((p) => p.id === projectId) ?? null : null
   );
   const [filter, setFilter] = useState("");
   const [reloadToken, setReloadToken] = useState(0);
@@ -26,7 +33,6 @@ export function FilesPanel({ embedded = false }: { embedded?: boolean }) {
   const [searchHits, setSearchHits] = useState<SearchMatch[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const projectId = filesPanel?.projectId;
   const title = useMemo(() => project?.name || "Files", [project?.name]);
   const contentSearch = filter.trim().length >= 2;
 
@@ -91,6 +97,8 @@ export function FilesPanel({ embedded = false }: { embedded?: boolean }) {
       } else {
         setDraftError(result?.error || "Could not create");
       }
+    } catch (e) {
+      setDraftError(String((e as { message?: string })?.message || e || "Could not create"));
     } finally {
       setBusy(false);
     }

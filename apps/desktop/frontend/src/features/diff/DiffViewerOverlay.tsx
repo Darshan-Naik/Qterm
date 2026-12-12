@@ -1,5 +1,7 @@
-import { PanelLeftClose, X } from "lucide-react";
+import { useState } from "react";
+import { Columns2, PanelLeftClose, Rows2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { closeEditorOverlay } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
@@ -7,6 +9,7 @@ import { DiffView } from "./DiffView";
 
 export function DiffViewerOverlay({
   projectId,
+  repoPath,
   path,
   staged,
   commit,
@@ -15,6 +18,7 @@ export function DiffViewerOverlay({
   undocked = false,
 }: {
   projectId: string;
+  repoPath?: string;
   path: string;
   staged: boolean;
   commit?: string;
@@ -22,8 +26,19 @@ export function DiffViewerOverlay({
   base?: string;
   undocked?: boolean;
 }) {
-  const projectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
+  const storeProjectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
+  const effectivePath = repoPath || storeProjectPath;
+  const [sideBySide, setSideBySide] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 900
+  );
   const name = path.split("/").pop() || path;
+  const scopeLabel = commit
+    ? `Commit ${commit.slice(0, 7)}`
+    : base
+      ? `vs ${base.replace(/^origin\//, "")}`
+      : staged
+        ? "Staged"
+        : "Working tree";
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -31,12 +46,23 @@ export function DiffViewerOverlay({
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{name}</p>
           <p className="truncate text-[11px] text-muted-foreground">
-            {staged ? "Staged" : "Working tree"}
-            {commit ? ` · ${commit.slice(0, 7)}` : ""}
+            {scopeLabel}
             {" · "}
             {path}
           </p>
         </div>
+        <WithTooltip label={sideBySide ? "Switch to inline diff" : "Switch to side-by-side diff"}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 gap-1.5 px-2 text-[11px] text-muted-foreground"
+            onClick={() => setSideBySide((v) => !v)}
+          >
+            {sideBySide ? <Rows2 className="size-3.5" /> : <Columns2 className="size-3.5" />}
+            <span>{sideBySide ? "Inline" : "Split"}</span>
+          </Button>
+        </WithTooltip>
         {!undocked ? (
           <>
             <Button
@@ -45,6 +71,7 @@ export function DiffViewerOverlay({
               variant="ghost"
               className="size-7"
               title="Open in window"
+              aria-label="Open diff in window"
               onClick={() => void undockEditorOverlay()}
             >
               <PanelLeftClose className="size-3.5" />
@@ -54,7 +81,8 @@ export function DiffViewerOverlay({
               size="icon"
               variant="ghost"
               className="size-7"
-              title="Close"
+              title="Close (Esc)"
+              aria-label="Close diff viewer"
               onClick={() => closeEditorOverlay()}
             >
               <X className="size-3.5" />
@@ -63,14 +91,15 @@ export function DiffViewerOverlay({
         ) : null}
       </div>
       <div className="min-h-0 flex-1">
-        {projectPath ? (
+        {effectivePath ? (
           <DiffView
-            projectPath={projectPath}
+            projectPath={effectivePath}
             path={path}
             staged={staged}
             commit={commit}
             oldPath={oldPath}
             base={base}
+            sideBySide={sideBySide}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-[12px] text-muted-foreground">

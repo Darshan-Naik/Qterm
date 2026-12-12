@@ -431,7 +431,11 @@ func toolSummary(raw map[string]any) string {
 
 func planStepsFromRaw(raw map[string]any) []map[string]any {
 	name := compactHookName(toolNameFromRaw(raw))
-	if name != "todowrite" && name != "todo_write" && name != "updatetodos" && name != "update_todos" {
+	switch name {
+	case "todowrite", "todo_write", "updatetodos", "update_todos",
+		"writetodos", "write_todos", "updatesteps", "update_steps",
+		"updateplan", "update_plan":
+	default:
 		return nil
 	}
 	input := toolInput(raw)
@@ -439,7 +443,7 @@ func planStepsFromRaw(raw map[string]any) []map[string]any {
 		return nil
 	}
 	var list []any
-	for _, key := range []string{"todos", "items", "steps"} {
+	for _, key := range []string{"todos", "steps", "plan", "items"} {
 		if v, ok := input[key].([]any); ok {
 			list = v
 			break
@@ -454,7 +458,7 @@ func planStepsFromRaw(raw map[string]any) []map[string]any {
 		if !ok {
 			continue
 		}
-		content := FirstString(m, "content", "text", "title", "label")
+		content := FirstString(m, "content", "title", "step", "text", "label", "subject")
 		if content == "" {
 			continue
 		}

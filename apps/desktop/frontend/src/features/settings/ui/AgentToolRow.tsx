@@ -128,7 +128,7 @@ export function AgentToolRow({
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="truncate text-[13px] font-medium leading-snug">{tool.name}</span>
             {tool.system ? (
-              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                 Qterm
               </span>
             ) : null}
@@ -143,7 +143,7 @@ export function AgentToolRow({
               </span>
             ) : null}
             {installed ? (
-              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400">
+              <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                 Installed
               </span>
             ) : null}
@@ -188,7 +188,7 @@ export function AgentToolRow({
           ) : null}
 
           {tool.system ? (
-            <span className="text-[11px] text-muted-foreground">Disconnect</span>
+            <span className="text-[11px] text-muted-foreground">Built-in</span>
           ) : managed ? (
             <span className="text-[11px] text-muted-foreground">Managed by plugin</span>
           ) : showMenu ? (

@@ -19,18 +19,17 @@ import { PaneChrome } from "./PaneChrome";
 export function PaneLeaf({
   paneId,
   sessionId,
-  showSidebarToggle,
-  trafficInset,
+  undocked = false,
 }: {
   paneId: string;
   sessionId: string;
-  showSidebarToggle: boolean;
-  trafficInset: boolean;
+  undocked?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState<Exclude<DropEdge, "center"> | null>(null);
   const [dragArmed, setDragArmed] = useState(false);
-  const chatView = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.view === "chat");
+  const sessions = useUI((s) => s.sessions);
+  const chatView = sessions.find((x) => x.id === sessionId)?.view === "chat";
 
   const clear = useCallback(() => setEdge(null), []);
 
@@ -45,6 +44,7 @@ export function PaneLeaf({
   );
 
   const onDragOver = (e: DragEvent) => {
+    if (undocked) return;
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
@@ -55,6 +55,7 @@ export function PaneLeaf({
   };
 
   const onDrop = (e: DragEvent) => {
+    if (undocked) return;
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.stopPropagation();
@@ -79,20 +80,15 @@ export function PaneLeaf({
       onDragOverCapture={onDragOver}
       onDropCapture={onDrop}
     >
-      <PaneChrome
-        paneId={paneId}
-        sessionId={sessionId}
-        showSidebarToggle={showSidebarToggle}
-        trafficInset={trafficInset}
-      />
+      {!undocked ? <PaneChrome paneId={paneId} sessionId={sessionId} /> : null}
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {chatView ? (
-          <ChatPanel sessionId={sessionId} />
+          <ChatPanel sessionId={sessionId} paneId={paneId} />
         ) : (
           <TerminalView sessionId={sessionId} paneId={paneId} />
         )}
         {edge ? <DropIndicator edge={edge} /> : null}
-        {dragArmed ? (
+        {dragArmed && !undocked ? (
           <div
             data-session-drag-overlay=""
             className="absolute inset-0 z-30"

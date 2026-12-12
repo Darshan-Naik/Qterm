@@ -1,7 +1,8 @@
 import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { isUnbound } from "@/lib/sessions";
+import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
+import { shortcutLabelFor } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { toggleBrowserPanel } from "./open";
@@ -12,27 +13,23 @@ import { toggleBrowserPanel } from "./open";
  */
 export function BrowserTopChrome() {
   const browserPanel = useUI((s) => s.browserPanel);
-  const projects = useUI((s) => s.projects);
-  const sessions = useUI((s) => s.sessions);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const activeScope = useUI((s) => s.activeScope);
-
-  const projectId =
-    browserPanel?.projectId ||
-    (() => {
-      const session = sessions.find((x) => x.id === focusedSessionId);
-      if (session && !isUnbound(session.projectId)) return session.projectId;
-      if (activeScope && !isUnbound(activeScope) && projects.some((p) => p.id === activeScope)) {
-        return activeScope;
-      }
-      return projects[0]?.id ?? null;
-    })();
+  const keybindings = useUI((s) => s.keybindings);
+  const projectId = useUI((s) => {
+    if (s.browserPanel?.projectId) return s.browserPanel.projectId;
+    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+    if (session && !isUnbound(session.projectId)) return session.projectId;
+    if (s.activeScope && !isUnbound(s.activeScope) && s.projects.some((p) => p.id === s.activeScope)) {
+      return s.activeScope;
+    }
+    return s.projects[0]?.id ?? DEFAULT_SCOPE;
+  });
 
   const open = !!browserPanel;
+  const label = `${open ? "Hide browser" : "Open browser"} (${shortcutLabelFor("browserPanel", keybindings)})`;
 
   return (
     <div className="flex shrink-0 items-center titlebar-no-drag">
-      <WithTooltip label={open ? "Hide browser" : "Open browser"}>
+      <WithTooltip label={label}>
         <Button
           size="icon"
           variant="ghost"
@@ -42,11 +39,7 @@ export function BrowserTopChrome() {
           )}
           aria-pressed={open}
           aria-label={open ? "Hide browser" : "Open browser"}
-          disabled={!projectId}
-          onClick={() => {
-            if (!projectId) return;
-            toggleBrowserPanel(projectId);
-          }}
+          onClick={() => toggleBrowserPanel(projectId)}
         >
           <Globe className="size-3.5" />
         </Button>

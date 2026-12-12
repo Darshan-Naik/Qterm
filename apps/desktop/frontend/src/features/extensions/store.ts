@@ -197,8 +197,13 @@ export function getExtensions(): ExtensionInfo[] {
   return extensions;
 }
 
+let assetBaseSnap: { url: string; token: string } = { url: assetUrl, token: assetToken };
+
 export function getAssetBase(): { url: string; token: string } {
-  return { url: assetUrl, token: assetToken };
+  if (assetBaseSnap.url !== assetUrl || assetBaseSnap.token !== assetToken) {
+    assetBaseSnap = { url: assetUrl, token: assetToken };
+  }
+  return assetBaseSnap;
 }
 
 export function isExtensionsReady(): boolean {
@@ -265,6 +270,14 @@ export function subscribeExtensionUi(onStoreChange: () => void): () => void {
 
 export function useAppExtensions(): ExtensionInfo[] {
   return useSyncExternalStore(subscribeExtensions, getExtensions, getExtensions);
+}
+
+export function useAssetBase(): { url: string; token: string } {
+  return useSyncExternalStore(subscribeExtensions, getAssetBase, getAssetBase);
+}
+
+export function useExtensionsReady(): boolean {
+  return useSyncExternalStore(subscribeExtensions, isExtensionsReady, isExtensionsReady);
 }
 
 export function useBarRuntime(): Record<string, BarItemRuntime> {

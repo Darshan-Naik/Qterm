@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -34,14 +35,18 @@ func lockRepo(dir string) func() {
 }
 
 func run(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, false, args...)
+	return runLocked(dir, timeout, false, nil, args...)
+}
+
+func runWithEnv(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
+	return runLocked(dir, timeout, false, env, args...)
 }
 
 func runRead(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, true, args...)
+	return runLocked(dir, timeout, true, nil, args...)
 }
 
-func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string) (stdout, stderr string, err error) {
+func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, args ...string) (stdout, stderr string, err error) {
 	unlock := lockRepo(dir)
 	defer unlock()
 	gitArgs := args
@@ -49,7 +54,7 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string)
 		gitArgs = append([]string{"--no-optional-locks"}, args...)
 	}
 	for i := 0; i < lockRetries; i++ {
-		stdout, stderr, err = runOnce(dir, timeout, gitArgs...)
+		stdout, stderr, err = runOnce(dir, timeout, env, gitArgs...)
 		if err == nil || !isIndexLock(stderr) {
 			return stdout, stderr, err
 		}
@@ -58,11 +63,14 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string)
 	return stdout, stderr, err
 }
 
-func runOnce(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
+func runOnce(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb

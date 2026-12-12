@@ -6,6 +6,7 @@ import type { GitStash } from "./types";
 export function GitStashList({
   stashes,
   busy,
+  error,
   onBack,
   onPop,
   onApply,
@@ -13,6 +14,7 @@ export function GitStashList({
 }: {
   stashes: GitStash[];
   busy: string | null;
+  error?: string;
   onBack: () => void;
   onPop: (ref: string) => void;
   onApply: (ref: string) => void;
@@ -29,8 +31,8 @@ export function GitStashList({
   };
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-[12rem] flex-col">
-      <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
+      <div className="flex items-center gap-1 border-b border-sidebar-border/80 px-1.5 py-1.5">
         <button
           type="button"
           className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -40,12 +42,17 @@ export function GitStashList({
         </button>
         <span className="text-[13px] font-medium">Stashes</span>
       </div>
+      {error ? (
+        <p className="border-b border-sidebar-border/80 px-3 py-1.5 text-[11px] text-destructive">
+          {error}
+        </p>
+      ) : null}
       <div className="min-h-0 flex-1 overflow-auto p-1.5">
         {stashes.length === 0 ? (
           <p className="px-2 py-8 text-center text-[12px] text-muted-foreground">No stashes.</p>
         ) : (
           stashes.map((s) => {
-            const spinning = busy?.startsWith(`stash:`) && busy.endsWith(s.ref);
+            const spinning = busy?.startsWith("stash-") && busy.endsWith(s.ref);
             return (
               <div
                 key={s.ref}

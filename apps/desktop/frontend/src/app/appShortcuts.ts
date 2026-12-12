@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { createDefaultAgentChat, currentScope, isUnbound } from "@/lib/sessions";
+import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
@@ -219,11 +219,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       const { openBrowserPanel } = await import("@/features/browser");
       const target = resolveGitTarget();
       const scope = currentScope();
-      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
-      if (!projectId) {
-        toast.message("Add or select a project first");
-        return;
-      }
+      const projectId = target?.projectId || (!isUnbound(scope) ? scope : DEFAULT_SCOPE);
       openBrowserPanel(projectId);
     });
   },
@@ -309,11 +305,27 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       }
       return true;
     }
-    if (!settings) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    closeSettings();
-    return true;
+    if (settings) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSettings();
+      return true;
+    }
+    if (uiStore.get().editorOverlay) {
+      // Let open Radix dialogs/popovers or Monaco's find/suggest widgets handle Escape first.
+      const target = e.target as HTMLElement | null;
+      if (
+        document.querySelector('[role="dialog"][data-state="open"]') ||
+        target?.closest(".find-widget, .suggest-widget, .monaco-inputbox, [role='menu']")
+      ) {
+        return false;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      uiStore.set({ editorOverlay: null });
+      return true;
+    }
+    return false;
   }
 
   const id = matchShortcut(e, uiStore.get().keybindings);
@@ -340,7 +352,12 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   if (e.isComposing) return false;
   if (isKeybindingCapturing()) return true;
   if (uiStore.get().appMode === "setup") return false;
-  if (e.key === "Escape" && (uiStore.get().appMode === "settings" || uiStore.get().terminalFindOpen)) {
+  if (
+    e.key === "Escape" &&
+    (uiStore.get().appMode === "settings" ||
+      uiStore.get().terminalFindOpen ||
+      !!uiStore.get().editorOverlay)
+  ) {
     return true;
   }
   return (

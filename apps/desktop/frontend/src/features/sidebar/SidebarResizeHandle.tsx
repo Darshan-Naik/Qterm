@@ -20,7 +20,8 @@ export function SidebarResizeHandle({ disabled = false }: { disabled?: boolean }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     e.preventDefault();
-    pending.current = clampSidebarWidth(e.clientX);
+    const zoom = (uiStore.get().uiZoom || 100) / 100;
+    pending.current = clampSidebarWidth(Math.round(e.clientX / zoom));
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;

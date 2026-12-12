@@ -34,12 +34,12 @@ export function SnippetCard({
             ) : null}
           </div>
           {keyword ? (
-            <span className="hidden shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground/90 sm:inline">
+            <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground/90">
               {keyword}
             </span>
           ) : null}
           {chords.length > 0 ? (
-            <span className="hidden shrink-0 sm:inline">
+            <span className="shrink-0">
               <ShortcutKeys chords={chords} />
             </span>
           ) : null}
@@ -47,6 +47,7 @@ export function SnippetCard({
             <button
               type="button"
               title="Edit snippet"
+              aria-label={`Edit ${title}`}
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
               onClick={onEdit}
             >
@@ -55,6 +56,7 @@ export function SnippetCard({
             <button
               type="button"
               title="Delete snippet"
+              aria-label={`Delete ${title}`}
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-destructive"
               onClick={onDelete}
             >

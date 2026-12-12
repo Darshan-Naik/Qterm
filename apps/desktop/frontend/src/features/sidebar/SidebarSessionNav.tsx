@@ -4,12 +4,11 @@ import { Button } from "@/components/ui/button";
 import { archiveSelectedSessions } from "@/lib/sessionArchive";
 import { clearSessionSelection, selectSession } from "@/lib/sessionSelection";
 import { focusSession } from "@/lib/sessions";
-import { useUI } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 
 /** Arrow-key walk + multi-select action strip for the sessions rail. */
 export function SidebarSessionNav() {
   const selected = useUI((s) => s.selectedSessionIds);
-  const sessions = useUI((s) => s.sessions);
   const focused = useUI((s) => s.focusedSessionId);
 
   useEffect(() => {
@@ -17,31 +16,33 @@ export function SidebarSessionNav() {
       const target = e.target as HTMLElement | null;
       if (target?.closest("input, textarea, [contenteditable=true]")) return;
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Escape") return;
+
+      const st = uiStore.get();
       if (e.key === "Escape") {
-        if (selected.length) {
+        if (st.selectedSessionIds.length) {
           e.preventDefault();
           clearSessionSelection();
         }
         return;
       }
-      // Only when focus is inside the sidebar (or nowhere interactive).
+
+      if (!st.sidebarOpen || st.appMode !== "workspace" || st.zenMode || st.editorOverlay) return;
       const sidebar = document.querySelector("[data-sidebar-sessions]");
       if (!sidebar) return;
-      if (document.activeElement && !sidebar.contains(document.activeElement)) {
-        const tag = document.activeElement.tagName;
-        if (tag === "INPUT" || tag === "TEXTAREA" || (document.activeElement as HTMLElement).isContentEditable) {
-          return;
-        }
-        // Allow arrows when body/sidebar rows are focused.
-        if (!sidebar.contains(document.activeElement) && document.activeElement !== document.body) {
-          const role = (document.activeElement as HTMLElement).getAttribute("role");
-          if (role !== "button") return;
-        }
-      }
-      e.preventDefault();
-      const ids = sessions.map((s) => s.id);
+      // Only handle arrow keys when focus is explicitly inside the sessions sidebar.
+      if (!document.activeElement || !sidebar.contains(document.activeElement)) return;
+
+      const rowEls = Array.from(sidebar.querySelectorAll<HTMLElement>("[data-session-row]"));
+      const ids = rowEls.map((el) => el.dataset.sessionRow || "").filter(Boolean);
       if (ids.length === 0) return;
-      const current = focused && ids.includes(focused) ? focused : ids[0];
+
+      e.preventDefault();
+      const activeRowId =
+        (document.activeElement.closest("[data-session-row]") as HTMLElement | null)?.dataset
+          .sessionRow || null;
+      const current =
+        (activeRowId && ids.includes(activeRowId) ? activeRowId : null) ||
+        (focused && ids.includes(focused) ? focused : ids[0]);
       const idx = ids.indexOf(current);
       const nextIdx =
         e.key === "ArrowDown"
@@ -62,12 +63,12 @@ export function SidebarSessionNav() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sessions, focused, selected.length]);
+  }, [focused]);
 
   if (selected.length < 2) return null;
 
   return (
-    <div className="sticky bottom-0 z-20 -mx-3 flex items-center gap-2 border-t border-sidebar-border/60 bg-sidebar px-3 py-2">
+    <div className="sticky bottom-0 z-20 flex items-center gap-2 border-t border-sidebar-border/80 bg-sidebar px-3 py-2">
       <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
         {selected.length} selected
       </span>
@@ -87,6 +88,7 @@ export function SidebarSessionNav() {
         variant="ghost"
         className="size-7"
         title="Clear selection"
+        aria-label="Clear selection"
         onClick={() => clearSessionSelection()}
       >
         <X className="size-3.5" />

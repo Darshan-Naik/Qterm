@@ -35,6 +35,7 @@ type chat struct {
 	working     bool
 	mode        string
 	model       string
+	effort      string
 	suggestion  string
 	err         string
 	activity    string
@@ -108,6 +109,7 @@ func (c *chat) snapshot() State {
 		Working:        c.working,
 		PermissionMode: c.mode,
 		Model:          c.model,
+		Effort:         c.effort,
 		Suggestion:     c.suggestion,
 		Error:          c.err,
 		CanRetry:       c.canRetry && c.lastPrompt != "",
@@ -150,6 +152,7 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	c.thinkID = ""
 	c.toolID = ""
 	c.permID = ""
+	c.planID = ""
 	delete(m.sideRoute, sessionID) // main send owns the next agent turn
 	m.markDirty(sessionID, item)
 	m.ensureThinkingLocked(c)
@@ -227,6 +230,38 @@ func (m *Manager) SetModel(sessionID, model string) State {
 	return st
 }
 
+// SetEffort updates the session reasoning effort and notifies the UI.
+func (m *Manager) SetEffort(sessionID, effort string) State {
+	effort = strings.TrimSpace(effort)
+	m.mu.Lock()
+	c := m.get(sessionID)
+	c.effort = effort
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+	return st
+}
+
+// SyncMeta silently updates permission mode, model, and effort reported by a live agent
+// without appending redundant timeline notices.
+func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if strings.TrimSpace(mode) != "" {
+		c.mode = NormalizePermissionMode(mode)
+	}
+	if strings.TrimSpace(model) != "" {
+		c.model = strings.TrimSpace(model)
+	}
+	if strings.TrimSpace(effort) != "" {
+		c.effort = strings.TrimSpace(effort)
+	}
+	st := c.snapshot()
+	m.mu.Unlock()
+	m.emitState(sessionID, st)
+	return st
+}
+
 // RespondPermission resolves a pending permission card.
 func (m *Manager) RespondPermission(sessionID, itemID string, approved bool) error {
 	m.mu.Lock()
@@ -279,17 +314,19 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 		c.working = true
 		c.canRetry = false
 		c.err = ""
-		if tool != "" && (phase == "pre" || phase == "") {
+		planOnly := len(steps) > 0 && isPlanTool(tool)
+		if !planOnly && tool != "" && (phase == "pre" || phase == "") {
 			m.upsertToolLocked(c, tool, summary, "running")
 			m.finishThinkingLocked(c)
-		} else if tool != "" && phase == "error" {
+		} else if !planOnly && tool != "" && phase == "error" {
 			m.upsertToolLocked(c, tool, summary, "error")
-		} else if tool != "" && phase == "post" {
+		} else if !planOnly && tool != "" && phase == "post" {
 			m.upsertToolLocked(c, tool, summary, "done")
 		} else if state == "thinking" {
 			m.ensureThinkingLocked(c)
 		}
 		if len(steps) > 0 {
+			m.finishThinkingLocked(c)
 			m.upsertPlanLocked(c, steps)
 		}
 		m.scheduleFlush()
@@ -502,6 +539,7 @@ func (m *Manager) Rewind(sessionID string) error {
 	c.thinkID = ""
 	c.toolID = ""
 	c.permID = ""
+	c.planID = ""
 	c.turnStart = time.Time{}
 	notice := Item{Kind: "notice", ID: "rewind-" + shortID(), Text: "Rewound to before the last message."}
 	c.index[notice.ID] = len(c.items)
@@ -856,7 +894,8 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 	m.markDirty(sessionID, errItem)
 	m.upsertRecoveryLocked(c, "Something went wrong", msg)
 	emitID := sessionID
-	if c.side {
+	isSide := c.side
+	if isSide {
 		emitID = strings.TrimSuffix(sessionID, "\x00side")
 		if emitID == sessionID {
 			emitID = strings.Split(sessionID, "\x00")[0]
@@ -864,8 +903,13 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 	}
 	m.mu.Unlock()
 	falseWorking := false
-	m.emitEvent(Event{Type: "working", SessionID: emitID, Working: &falseWorking})
-	m.emitEvent(Event{Type: "error", SessionID: emitID, Error: msg})
+	if isSide {
+		m.emitEvent(Event{Type: "side-working", SessionID: emitID, Working: &falseWorking})
+		m.emitEvent(Event{Type: "side-error", SessionID: emitID, Error: msg})
+	} else {
+		m.emitEvent(Event{Type: "working", SessionID: emitID, Working: &falseWorking})
+		m.emitEvent(Event{Type: "error", SessionID: emitID, Error: msg})
+	}
 	m.scheduleFlush()
 }
 
@@ -1006,7 +1050,7 @@ func (m *Manager) upsertPlanLocked(c *chat, steps []PlanStep) {
 	it := Item{
 		Kind:   "plan",
 		ID:     id,
-		Name:   "Plan",
+		Name:   "Tasks",
 		Status: planStatus(steps),
 		Steps:  steps,
 	}
@@ -1160,21 +1204,33 @@ func displayToolName(name string) string {
 	return name
 }
 
+func isPlanTool(name string) bool {
+	s := strings.ToLower(strings.TrimSpace(name))
+	s = strings.ReplaceAll(s, "_", "")
+	s = strings.ReplaceAll(s, "-", "")
+	s = strings.ReplaceAll(s, " ", "")
+	switch s {
+	case "todowrite", "updatetodos", "writetodos", "updatesteps", "updateplan":
+		return true
+	}
+	return false
+}
+
 func planStatus(steps []PlanStep) string {
 	if len(steps) == 0 {
 		return "pending"
 	}
-	done := 0
+	settled := 0
 	active := false
 	for _, s := range steps {
-		switch strings.ToLower(s.Status) {
-		case "completed", "done":
-			done++
-		case "in_progress", "running":
+		switch strings.ToLower(strings.TrimSpace(s.Status)) {
+		case "completed", "done", "skipped", "cancelled", "canceled", "failed", "error":
+			settled++
+		case "in_progress", "in-progress", "running", "active":
 			active = true
 		}
 	}
-	if done == len(steps) {
+	if settled == len(steps) {
 		return "done"
 	}
 	if active {

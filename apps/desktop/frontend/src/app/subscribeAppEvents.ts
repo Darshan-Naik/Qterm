@@ -101,6 +101,10 @@ export function subscribeAppEvents(): () => void {
         page === "snippets" ||
         page === "extensions" ||
         page === "memory" ||
+        page === "teams" ||
+        page === "instructions" ||
+        page === "permissions" ||
+        page === "account" ||
         page === "updates"
           ? page
           : "appearance";
@@ -143,6 +147,40 @@ export function subscribeAppEvents(): () => void {
 
     on("app:open-usage", () => {
       uiStore.set({ usageModalOpen: true });
+    }),
+
+    on("app:menu-command", (command?: string) => {
+      switch (command) {
+        case "command-palette":
+          uiStore.set({
+            paletteOpen: true,
+            quickOpen: false,
+            agentSessionsOpen: false,
+            snippetsOpen: false,
+            terminalFindOpen: false,
+          });
+          break;
+        case "add-project":
+          void import("@/lib/menuActions").then((m) => m.addProjectFolder());
+          break;
+        case "session-history":
+          uiStore.set({
+            agentSessionsOpen: true,
+            paletteOpen: false,
+            quickOpen: false,
+            snippetsOpen: false,
+            terminalFindOpen: false,
+          });
+          break;
+        case "new-automation":
+          void import("@/features/automations").then((m) => m.openNewAutomation(""));
+          break;
+        case "new-bot":
+          void import("@/features/bots/BotsSection").then((m) => m.openNewBot());
+          break;
+        default:
+          break;
+      }
     }),
 
     on("app:jump-unread", () => {

@@ -74,6 +74,10 @@ export function ConnectorsSection({
     }
   };
 
+  if (loading && !projectStatus && (!sessionServers || sessionServers.length === 0)) {
+    return <p className="text-[12px] text-muted-foreground">Checking connectors…</p>;
+  }
+
   if (!projectStatus?.supported && (!sessionServers || sessionServers.length === 0)) {
     return (
       <div className="space-y-2">
@@ -123,9 +127,10 @@ export function ConnectorsSection({
         {merged.map((s) => {
           const status = s.live?.status || s.status;
           const label = s.live?.label || s.name;
+          const reconnectKey = s.agentName || s.name;
           return (
             <li
-              key={`${s.kind}:${s.agentName || s.name}`}
+              key={`${s.kind}:${reconnectKey}`}
               className="rounded-md bg-sidebar-accent/35 px-2 py-1.5"
             >
               <div className="flex items-start justify-between gap-2">
@@ -140,11 +145,11 @@ export function ConnectorsSection({
                 {sessionId && (status === "failed" || status === "needs-auth" || status === "unknown") ? (
                   <button
                     type="button"
-                    disabled={busy === s.name}
+                    disabled={busy === reconnectKey}
                     className="shrink-0 text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50"
-                    onClick={() => void reconnect(s.agentName || s.name)}
+                    onClick={() => void reconnect(reconnectKey)}
                   >
-                    {busy === s.name ? "…" : "Reconnect"}
+                    {busy === reconnectKey ? "…" : "Reconnect"}
                   </button>
                 ) : null}
               </div>

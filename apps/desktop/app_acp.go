@@ -9,12 +9,34 @@ import (
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/sessionlaunch"
 )
 
 type acpSession struct {
 	conn     core.ChatConnection
 	adapter  string
+	cwd      string
 	resumeID string
+}
+
+// ChatProviderModels groups the known models for one agent provider in the model picker.
+type ChatProviderModels struct {
+	AdapterID    string           `json:"adapterId"`
+	Name         string           `json:"name"`
+	Installed    bool             `json:"installed"`
+	Available    bool             `json:"available"`
+	SupportsChat bool             `json:"supportsChat"`
+	Models       []chat.ModelInfo `json:"models"`
+}
+
+// ChatModelsSnap is the complete model & provider snapshot for one chat session.
+type ChatModelsSnap struct {
+	SessionID     string               `json:"sessionId"`
+	AdapterID     string               `json:"adapterId"`
+	CurrentModel  string               `json:"currentModel,omitempty"`
+	CurrentEffort string               `json:"currentEffort,omitempty"`
+	Models        []chat.ModelInfo     `json:"models"`
+	Providers     []ChatProviderModels `json:"providers"`
 }
 
 type chatContextSnap struct {
@@ -73,15 +95,241 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 		if st.Model != "" {
 			opts.Model = st.Model
 		}
+		if st.Effort != "" {
+			opts.Effort = st.Effort
+		}
 	}
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
 		return nil, err
 	}
 	a.acpMu.Lock()
-	a.acpSessions[sessionID] = &acpSession{conn: conn, adapter: adapterID, resumeID: opts.ResumeID}
+	a.acpSessions[sessionID] = &acpSession{conn: conn, adapter: adapterID, cwd: meta.Cwd, resumeID: opts.ResumeID}
 	a.acpMu.Unlock()
+	go a.syncACPCatalog(sessionID, adapterID, meta.Cwd, conn)
 	return conn, nil
+}
+
+func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
+	if conn == nil {
+		return
+	}
+	if list, err := conn.ListModels(); err == nil && len(list) > 0 {
+		mapped := make([]chat.ModelInfo, 0, len(list))
+		for _, m := range list {
+			mapped = append(mapped, chat.ModelInfo{
+				ID:          m.ID,
+				Label:       m.Label,
+				Description: m.Description,
+				Efforts:     append([]string(nil), m.Efforts...),
+			})
+		}
+		if a.chatCatalog != nil {
+			a.chatCatalog.RememberModels(adapterID, mapped)
+		}
+		a.emit("chat:models", a.buildChatModelsSnap(sessionID, adapterID, mapped))
+	}
+	if cmds, err := conn.ListCommands(); err == nil && len(cmds) > 0 {
+		if a.chatCatalog != nil {
+			mapped := make([]chat.CommandInfo, 0, len(cmds))
+			for _, c := range cmds {
+				mapped = append(mapped, chat.CommandInfo{
+					Name:         c.Name,
+					Description:  c.Description,
+					ArgumentHint: c.ArgumentHint,
+				})
+			}
+			a.chatCatalog.RememberCommands(adapterID, cwd, mapped)
+		}
+		a.emit("chat:commands", map[string]any{
+			"sessionId": sessionID,
+			"commands":  cmds,
+		})
+	}
+}
+
+func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat.ModelInfo) ChatModelsSnap {
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.DataDir()
+	}
+	clis := agentcli.ListCLIs(dataDir)
+	providers := make([]ChatProviderModels, 0, len(clis))
+	for _, cli := range clis {
+		if cli.ID == "plain" {
+			continue
+		}
+		if !cli.Installed && !cli.Available && cli.ID != adapterID {
+			continue
+		}
+		var list []chat.ModelInfo
+		if cli.ID == adapterID && len(liveModels) > 0 {
+			list = liveModels
+		} else if a.chatCatalog != nil {
+			list = a.chatCatalog.KnownModels(cli.ID)
+		} else {
+			list = chat.DefaultModelsForAdapter(cli.ID)
+		}
+		if list == nil {
+			list = []chat.ModelInfo{}
+		}
+		providers = append(providers, ChatProviderModels{
+			AdapterID:    cli.ID,
+			Name:         cli.Name,
+			Installed:    cli.Installed,
+			Available:    cli.Available,
+			SupportsChat: cli.Features.Chat,
+			Models:       list,
+		})
+	}
+
+	var currentModels []chat.ModelInfo
+	if len(liveModels) > 0 {
+		currentModels = liveModels
+	} else if adapterID != "" {
+		if a.chatCatalog != nil {
+			currentModels = a.chatCatalog.KnownModels(adapterID)
+		} else {
+			currentModels = chat.DefaultModelsForAdapter(adapterID)
+		}
+	}
+	if currentModels == nil {
+		currentModels = []chat.ModelInfo{}
+	}
+
+	curModel := ""
+	curEffort := ""
+	if a.chat != nil && sessionID != "" {
+		st := a.chat.Snapshot(sessionID)
+		curModel = st.Model
+		curEffort = st.Effort
+	}
+
+	return ChatModelsSnap{
+		SessionID:     sessionID,
+		AdapterID:     adapterID,
+		CurrentModel:  curModel,
+		CurrentEffort: curEffort,
+		Models:        currentModels,
+		Providers:     providers,
+	}
+}
+
+// ChatSessionModels returns the live or remembered model catalog for a chat session
+// along with every available provider and its models.
+func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
+	sessionID = strings.TrimSpace(sessionID)
+	adapterID := ""
+	cwd := ""
+	if meta, ok := a.sessionMeta(sessionID); ok {
+		adapterID = strings.TrimSpace(meta.AdapterID)
+		if adapterID == "" {
+			adapterID = strings.TrimSpace(meta.AgentCLI)
+		}
+		cwd = meta.Cwd
+	}
+	if adapterID == "" {
+		adapterID = a.defaultAdapterID()
+	}
+
+	var liveModels []chat.ModelInfo
+	if conn, ok := a.acpConn(sessionID); ok {
+		if list, err := conn.ListModels(); err == nil && len(list) > 0 {
+			liveModels = make([]chat.ModelInfo, 0, len(list))
+			for _, m := range list {
+				liveModels = append(liveModels, chat.ModelInfo{
+					ID:          m.ID,
+					Label:       m.Label,
+					Description: m.Description,
+					Efforts:     append([]string(nil), m.Efforts...),
+				})
+			}
+			if a.chatCatalog != nil {
+				a.chatCatalog.RememberModels(adapterID, liveModels)
+			}
+		}
+	} else if sessionID != "" && a.adapterSupportsChat(sessionID) {
+		// Warm the ACP connection in the background so real models arrive promptly.
+		go func(id string) {
+			_, _ = a.ensureACP(id)
+		}(sessionID)
+	}
+
+	// Push remembered slash commands for this adapter + folder right away.
+	if a.chatCatalog != nil && sessionID != "" && cwd != "" {
+		if cmds := a.chatCatalog.KnownCommands(adapterID, cwd); len(cmds) > 0 {
+			a.emit("chat:commands", map[string]any{
+				"sessionId": sessionID,
+				"commands":  cmds,
+			})
+		}
+	}
+
+	return a.buildChatModelsSnap(sessionID, adapterID, liveModels)
+}
+
+// ChatSetEffort updates reasoning effort for a chat session.
+func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
+	if a.chat == nil {
+		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return a.chat.Snapshot(sessionID), err
+	}
+	effort = strings.TrimSpace(effort)
+	st := a.chat.SetEffort(sessionID, effort)
+	if conn, ok := a.acpConn(sessionID); ok {
+		if err := conn.SetEffort(effort); err != nil {
+			return st, err
+		}
+	}
+	return st, nil
+}
+
+// ChatHandOffAdapter opens a new chat session in the same project/folder using
+// another agent provider and optional model, preserving permission mode.
+func (a *App) ChatHandOffAdapter(sessionID, targetAdapterID, targetModel string) (SessionDTO, error) {
+	sessionID = strings.TrimSpace(sessionID)
+	targetAdapterID = strings.TrimSpace(targetAdapterID)
+	targetModel = strings.TrimSpace(targetModel)
+	if targetAdapterID == "" {
+		return SessionDTO{}, fmt.Errorf("Need a target agent provider.")
+	}
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return SessionDTO{}, fmt.Errorf("session not found")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return SessionDTO{}, err
+	}
+
+	newSess, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: meta.ProjectID,
+		Cwd:       meta.Cwd,
+		AdapterID: targetAdapterID,
+		View:      sessionlaunch.ViewChat,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+
+	if a.chat != nil {
+		prev := a.chat.Snapshot(sessionID)
+		mode := prev.PermissionMode
+		if mode == "" {
+			mode = chat.ModeAsk
+		}
+		a.chat.SyncMeta(newSess.ID, mode, targetModel, "")
+		if len(prev.Items) > 0 {
+			summary := fmt.Sprintf("Continued from %s (%d messages in previous session).", meta.Name, len(prev.Items))
+			a.chat.UpsertItem(newSess.ID, chat.Item{
+				Kind: "notice",
+				ID:   "handoff-from-" + sessionID,
+				Text: summary,
+			})
+		}
+	}
+	return newSess, nil
 }
 
 func (a *App) acpMCPServers(sessionID string) []map[string]any {
@@ -206,14 +454,15 @@ func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
 	if h.app.chat == nil {
 		return
 	}
-	if meta.PermissionMode != "" {
-		h.app.chat.SetPermissionMode(h.sessionID, meta.PermissionMode)
+	h.app.chat.SyncMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
+	if meta.Model != "" || meta.EffortInUse != "" {
+		h.app.acpMu.Lock()
+		s := h.app.acpSessions[h.sessionID]
+		h.app.acpMu.Unlock()
+		if s != nil && s.conn != nil {
+			go h.app.syncACPCatalog(h.sessionID, s.adapter, s.cwd, s.conn)
+		}
 	}
-	if meta.Model != "" {
-		h.app.chat.SetModel(h.sessionID, meta.Model)
-	}
-	st := h.app.chat.Snapshot(h.sessionID)
-	h.app.emit("chat:event", chat.Event{Type: "state", SessionID: h.sessionID, State: &st})
 }
 
 func (h *chatHostBridge) SetResumeID(id string) {

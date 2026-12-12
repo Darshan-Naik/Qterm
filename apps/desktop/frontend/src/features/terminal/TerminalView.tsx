@@ -9,6 +9,7 @@ import {
   detachTerminal,
   focusTerminal,
   refreshAllTerminalThemes,
+  updateTerminalFontSize,
 } from "./sessionTerminals";
 import { TerminalFindBar } from "./TerminalFindBar";
 
@@ -30,12 +31,19 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
+  const mountedThemeRef = useRef(theme);
+  const mountedFontRef = useRef(termFontSize);
 
   useEffect(() => {
     let cancelled = false;
-    void SessionManager(sessionId).then((m) => {
-      if (!cancelled) setManager(m ? (m as SessionManagerInfo) : null);
-    });
+    setManager(null);
+    void SessionManager(sessionId)
+      .then((m) => {
+        if (!cancelled) setManager(m ? (m as SessionManagerInfo) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setManager(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -44,6 +52,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    mountedFontRef.current = termFontSize;
     const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
 
     let resizeTimer = 0;
@@ -66,16 +75,23 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   }, [sessionId]);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
+    if (mountedThemeRef.current === theme) return;
+    mountedThemeRef.current = theme;
     // Wait a frame so .dark class / CSS vars have applied.
-    requestAnimationFrame(() => {
+    const raf = requestAnimationFrame(() => {
       refreshAllTerminalThemes();
-      const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
-      entry.term.options.fontSize = termFontSize;
-      entry.fit.fit();
     });
-  }, [theme, termFontSize, sessionId]);
+    return () => cancelAnimationFrame(raf);
+  }, [theme]);
+
+  useEffect(() => {
+    if (mountedFontRef.current === termFontSize) return;
+    mountedFontRef.current = termFontSize;
+    const raf = requestAnimationFrame(() => {
+      updateTerminalFontSize(sessionId, termFontSize);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [termFontSize, sessionId]);
 
   useEffect(() => {
     if (focusedPaneId === paneId && !findOpen) focusTerminal(sessionId);
@@ -84,10 +100,13 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   return (
     <div
       data-session-id={sessionId}
-      className="relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-background"
+      className="relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel"
       onMouseDown={() => {
-        uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-        void SetFocusedSession(sessionId);
+        const cur = uiStore.get();
+        if (cur.focusedPaneId !== paneId || cur.focusedSessionId !== sessionId) {
+          uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
+          void SetFocusedSession(sessionId);
+        }
         dismissSessionComplete(sessionId);
       }}
     >
@@ -95,7 +114,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
         {findOpen ? <TerminalFindBar sessionId={sessionId} /> : null}
         <div
           ref={hostRef}
-          className="absolute bottom-2.5 left-2.5 right-1 top-0 bg-background"
+          className="absolute bottom-2.5 left-2.5 right-1 top-0 bg-panel"
           style={{ zoom: 100 / uiZoom }}
         />
       </div>

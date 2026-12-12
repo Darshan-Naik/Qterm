@@ -6,9 +6,11 @@ export {
     App
 };
 
-export {
+export type {
     BotOverlaySnapshot,
     BusyTerminal,
+    ChatModelsSnap,
+    ChatProviderModels,
     CreateTeamInput,
     IDEInfo,
     QuickEntrySubmitResult,

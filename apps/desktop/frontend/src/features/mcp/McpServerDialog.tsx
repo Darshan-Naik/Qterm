@@ -34,10 +34,48 @@ function mapToLines(map?: Record<string, string> | null): string {
 }
 
 function parseArgs(text: string): string[] {
-  return text
-    .split(/\s+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const out: string[] = [];
+  let cur = "";
+  let quote: '"' | "'" | null = null;
+  let escape = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (escape) {
+      cur += ch;
+      escape = false;
+      continue;
+    }
+    if (ch === "\\" && quote !== "'") {
+      escape = true;
+      continue;
+    }
+    if (quote) {
+      if (ch === quote) quote = null;
+      else cur += ch;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (cur.length > 0) {
+        out.push(cur);
+        cur = "";
+      }
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.length > 0) out.push(cur);
+  return out;
+}
+
+function formatArgs(args?: string[] | null): string {
+  if (!args || args.length === 0) return "";
+  return args
+    .map((a) => (/\s|["']/.test(a) ? `"${a.replace(/(["\\])/g, "\\$1")}"` : a))
+    .join(" ");
 }
 
 function emptyConfig(type: McpServerType): ServerConfig {
@@ -78,7 +116,7 @@ export function McpServerDialog({
     setScope(draft.scope || "user");
     setType(cfg.type || "stdio");
     setCommand(cfg.command || "");
-    setArgsText((cfg.args || []).join(" "));
+    setArgsText(formatArgs(cfg.args));
     setEnvText(mapToLines(cfg.env));
     setUrl(cfg.url || "");
     setHeadersText(mapToLines(cfg.headers));
@@ -137,9 +175,16 @@ export function McpServerDialog({
   const fieldClass =
     "w-full rounded-md bg-secondary/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30";
 
+  const needsProject = scope !== "user" && !projectPath;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showClose size="lg" aria-describedby={undefined}>
+      <DialogContent
+        showClose
+        size="lg"
+        className="max-h-[min(88vh,680px)] overflow-y-auto"
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle>{draft?.previous ? "Edit MCP server" : "Add MCP server"}</DialogTitle>
           <DialogDescription>
@@ -149,135 +194,144 @@ export function McpServerDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-4 space-y-3">
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-medium">Name</span>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="server-name"
-              autoFocus
-            />
-          </label>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!needsProject) void save();
+          }}
+        >
+          <div className="mt-4 space-y-3">
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] font-medium">Name</span>
+              <Input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="server-name"
+                autoFocus
+              />
+            </label>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-[12px] font-medium">Type</span>
-              <PillSelect
-                className="w-full"
-                value={type}
-                options={[
-                  { value: "stdio", label: "stdio" },
-                  { value: "http", label: "http" },
-                  { value: "sse", label: "sse" },
-                ]}
-                onChange={(v) => setType(v as McpServerType)}
-              />
-            </label>
-            <label className="block min-w-0">
-              <span className="mb-1.5 block text-[12px] font-medium">Scope</span>
-              <PillSelect
-                className="w-full"
-                value={scope}
-                options={[
-                  { value: "user", label: "User" },
-                  { value: "project", label: "Project" },
-                ]}
-                onChange={(v) => setScope(v as McpScope)}
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-[12px] font-medium">Type</span>
+                <PillSelect
+                  className="w-full"
+                  value={type}
+                  options={[
+                    { value: "stdio", label: "stdio" },
+                    { value: "http", label: "http" },
+                    { value: "sse", label: "sse" },
+                  ]}
+                  onChange={(v) => setType(v as McpServerType)}
+                />
+              </label>
+              <label className="block min-w-0">
+                <span className="mb-1.5 block text-[12px] font-medium">Scope</span>
+                <PillSelect
+                  className="w-full"
+                  value={scope}
+                  options={[
+                    { value: "user", label: "User" },
+                    { value: "project", label: "Project" },
+                    { value: "local", label: "Local" },
+                  ]}
+                  onChange={(v) => setScope(v as McpScope)}
+                />
+              </label>
+            </div>
+
+            {type === "stdio" ? (
+              <>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium">Command</span>
+                  <Input
+                    value={command}
+                    onChange={(e) => setCommand(e.target.value)}
+                    placeholder="npx"
+                    className="font-mono text-[12.5px]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium">Args</span>
+                  <Input
+                    value={argsText}
+                    onChange={(e) => setArgsText(e.target.value)}
+                    placeholder="-y @scope/package"
+                    className="font-mono text-[12.5px]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium">Env</span>
+                  <textarea
+                    value={envText}
+                    onChange={(e) => setEnvText(e.target.value)}
+                    placeholder={"API_KEY=\nOTHER=value"}
+                    rows={3}
+                    spellCheck={false}
+                    className={cn(fieldClass, "resize-y")}
+                  />
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium">URL</span>
+                  <Input
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://…"
+                    className="font-mono text-[12.5px]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium">Headers</span>
+                  <textarea
+                    value={headersText}
+                    onChange={(e) => setHeadersText(e.target.value)}
+                    placeholder={"Authorization=Bearer …"}
+                    rows={3}
+                    spellCheck={false}
+                    className={cn(fieldClass, "resize-y")}
+                  />
+                </label>
+              </>
+            )}
+
+            {required.length > 0 ? (
+              <p className="text-[12px] text-muted-foreground">
+                Fill in before use: {required.join(", ")}.
+              </p>
+            ) : null}
+
+            {needsProject ? (
+              <p className="text-[12px] text-amber-600 dark:text-amber-400">
+                Open a project to save with {scope} scope.
+              </p>
+            ) : null}
           </div>
 
-          {type === "stdio" ? (
-            <>
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium">Command</span>
-                <Input
-                  value={command}
-                  onChange={(e) => setCommand(e.target.value)}
-                  placeholder="npx"
-                  className="font-mono text-[12.5px]"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium">Args</span>
-                <Input
-                  value={argsText}
-                  onChange={(e) => setArgsText(e.target.value)}
-                  placeholder="-y @scope/package"
-                  className="font-mono text-[12.5px]"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium">Env</span>
-                <textarea
-                  value={envText}
-                  onChange={(e) => setEnvText(e.target.value)}
-                  placeholder={"API_KEY=\nOTHER=value"}
-                  rows={3}
-                  spellCheck={false}
-                  className={cn(fieldClass, "resize-y")}
-                />
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium">URL</span>
-                <Input
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  placeholder="https://…"
-                  className="font-mono text-[12.5px]"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1.5 block text-[12px] font-medium">Headers</span>
-                <textarea
-                  value={headersText}
-                  onChange={(e) => setHeadersText(e.target.value)}
-                  placeholder={"Authorization=Bearer …"}
-                  rows={3}
-                  spellCheck={false}
-                  className={cn(fieldClass, "resize-y")}
-                />
-              </label>
-            </>
-          )}
-
-          {required.length > 0 ? (
-            <p className="text-[12px] text-muted-foreground">
-              Fill in before use: {required.join(", ")}.
-            </p>
-          ) : null}
-
-          {scope === "project" && !projectPath ? (
-            <p className="text-[12px] text-amber-600 dark:text-amber-400">
-              Open a project to save with project scope.
-            </p>
-          ) : null}
-        </div>
-
-        <div className="mt-5 flex justify-end gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 rounded-lg text-[12.5px]"
-            disabled={saving}
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-8 rounded-lg text-[12.5px]"
-            disabled={saving || !canSave || (scope === "project" && !projectPath)}
-            onClick={() => void save()}
-          >
-            {saving ? "Saving…" : "Save"}
-          </Button>
-        </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 rounded-lg text-[12.5px]"
+              disabled={saving}
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              className="h-8 rounded-lg text-[12.5px]"
+              disabled={saving || !canSave || needsProject}
+            >
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

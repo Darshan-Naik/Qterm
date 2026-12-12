@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react";
-import { FolderPlus, Plus } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { FolderPlus, Pencil, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
 import { uiStore, useUI, type ProjectGroupInfo, type ProjectInfo } from "@/store/ui";
 import {
-  AddProject,
   CreateProjectGroup,
-  PickFolder,
+  RemoveProjectGroup,
+  RenameProjectGroup,
 } from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
+import { addProjectFolder } from "@/lib/menuActions";
 import { cn } from "@/lib/utils";
 import { isUnbound } from "@/lib/sessions";
-import { sortProjectsByAdded } from "@/lib/sessionTitles";
+import { useTeamsData } from "@/features/teams";
+import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { ProjectRow } from "./ProjectRow";
 import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
 import { projectMatchesSidebarQuery, textMatchesQuery } from "./sidebarQuery";
@@ -30,8 +33,14 @@ export function ProjectsSection() {
   const projects = useUI((s) => s.projects);
   const groups = useUI((s) => s.projectGroups);
   const sessions = useUI((s) => s.sessions);
+  const { teams } = useTeamsData();
   const query = useSidebarQuery();
-  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [groupDialog, setGroupDialog] = useState<
+    | { mode: "create" }
+    | { mode: "rename"; group: ProjectGroupInfo }
+    | null
+  >(null);
+
   const unboundSessions = useMemo(
     () => sessions.filter((s) => isUnbound(s.projectId)),
     [sessions]
@@ -76,47 +85,56 @@ export function ProjectsSection() {
         const groupHit = !!bucket.label && textMatchesQuery(bucket.label, query);
         const next = groupHit
           ? bucket.projects
-          : bucket.projects.filter((project) =>
-              projectMatchesSidebarQuery(project, sessions, query)
+          : bucket.projects.filter(
+              (project) =>
+                projectMatchesSidebarQuery(project, sessions, query) ||
+                teams.some(
+                  (t) =>
+                    t.projectId === project.id &&
+                    (textMatchesQuery(t.title, query) ||
+                      t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
+                )
             );
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sessions]);
+  }, [buckets, query, sessions, teams]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || listedCount > 0);
 
-  const addProject = async () => {
-    const path = await PickFolder();
-    if (!path) return;
-    const p = await AddProject(path, "");
-    uiStore.set({
-      projects: sortProjectsByAdded([...uiStore.get().projects, p]),
-    });
-  };
+  useEffect(() => {
+    const onNewGroup = () => setGroupDialog({ mode: "create" });
+    window.addEventListener("qterm:new-project-group", onNewGroup);
+    return () => window.removeEventListener("qterm:new-project-group", onNewGroup);
+  }, []);
 
-  const addGroup = async () => {
-    if (creatingGroup) return;
-    setCreatingGroup(true);
+  const removeGroup = async (group: ProjectGroupInfo) => {
+    const ok = await confirm({
+      title: `Delete group "${group.name}"?`,
+      description: "Projects inside this group will stay in your sidebar ungrouped.",
+      confirmLabel: "Delete group",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
-      const name = window.prompt("Group name", "Group");
-      if (!name?.trim()) return;
-      const g = await CreateProjectGroup(name.trim());
+      await RemoveProjectGroup(group.id);
+      const st = uiStore.get();
       uiStore.set({
-        projectGroups: [...uiStore.get().projectGroups, g],
+        projectGroups: st.projectGroups.filter((g) => g.id !== group.id),
+        projects: st.projects.map((p) => (p.groupId === group.id ? { ...p, groupId: undefined } : p)),
       });
-    } finally {
-      setCreatingGroup(false);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not delete group"));
     }
   };
 
   if (query && listedCount === 0) return null;
 
   return (
-    <div className={cn(unboundSessions.length > 0 ? "mt-4" : "mt-2")}>
+    <div className={cn("min-w-0", unboundSessions.length > 0 ? "mt-4" : "mt-2")}>
       <div
         className={cn(
-          "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
+          "sticky top-0 z-20 -mx-2 flex items-center bg-sidebar px-2",
           SIDEBAR_PROJECTS_STICKY_H,
           SIDEBAR_STICKY_SEAL
         )}
@@ -126,34 +144,47 @@ export function ProjectsSection() {
             Projects
             <span className="ml-1.5 tabular-nums opacity-60">{listedCount}</span>
           </div>
-          <WithTooltip label="New group">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground opacity-75"
-              disabled={creatingGroup}
-              onClick={() => void addGroup()}
-            >
-              <Plus className="size-4" />
-            </Button>
-          </WithTooltip>
-          <WithTooltip label="Add project">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground opacity-75"
-              onClick={() => void addProject()}
-            >
-              <FolderPlus className="size-4" />
-            </Button>
-          </WithTooltip>
         </div>
       </div>
+
+      {projects.length === 0 && !query ? (
+        <button
+          type="button"
+          className="mt-0.5 flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+          onClick={() => void addProjectFolder()}
+        >
+          <FolderPlus className="size-4 shrink-0 opacity-60" />
+          <span className="truncate">Add project folder</span>
+        </button>
+      ) : null}
+
       {listed.map((bucket) => (
-        <div key={bucket.key || "ungrouped"} className="mb-1">
-          {bucket.label ? (
-            <div className="px-2.5 pb-0.5 pt-2 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground/60">
-              {bucket.label}
+        <div key={bucket.key || "ungrouped"} className="mb-1 min-w-0">
+          {bucket.label && bucket.group ? (
+            <div className="group/grp flex min-w-0 items-center gap-1 px-2.5 pb-0.5 pt-2">
+              <span className="min-w-0 flex-1 truncate text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground/65">
+                {bucket.label}
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={`Rename group ${bucket.label}`}
+                className="size-5 shrink-0 text-muted-foreground opacity-0 group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+                onClick={() => setGroupDialog({ mode: "rename", group: bucket.group! })}
+              >
+                <Pencil className="size-3" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                aria-label={`Delete group ${bucket.label}`}
+                className="size-5 shrink-0 text-muted-foreground opacity-0 hover:text-destructive group-hover/grp:opacity-100 group-focus-within/grp:opacity-100"
+                onClick={() => void removeGroup(bucket.group!)}
+              >
+                <Trash2 className="size-3" />
+              </Button>
             </div>
           ) : null}
           {bucket.projects.map((p) => (
@@ -169,6 +200,31 @@ export function ProjectsSection() {
           ))}
         </div>
       ))}
+
+      <ProjectGroupDialog
+        open={!!groupDialog}
+        title={groupDialog?.mode === "rename" ? "Rename project group" : "New project group"}
+        initialName={groupDialog?.mode === "rename" ? groupDialog.group.name : ""}
+        submitLabel={groupDialog?.mode === "rename" ? "Save" : "Create"}
+        onOpenChange={(open) => {
+          if (!open) setGroupDialog(null);
+        }}
+        onSubmit={async (name) => {
+          if (groupDialog?.mode === "rename") {
+            await RenameProjectGroup(groupDialog.group.id, name);
+            uiStore.set({
+              projectGroups: uiStore
+                .get()
+                .projectGroups.map((g) => (g.id === groupDialog.group.id ? { ...g, name } : g)),
+            });
+            return;
+          }
+          const g = await CreateProjectGroup(name);
+          uiStore.set({
+            projectGroups: [...uiStore.get().projectGroups, g],
+          });
+        }}
+      />
     </div>
   );
 }

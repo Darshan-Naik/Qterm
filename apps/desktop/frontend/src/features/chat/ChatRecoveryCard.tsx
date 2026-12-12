@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ChatItem } from "./types";
 
@@ -10,6 +11,7 @@ export function ChatRecoveryCard({
   disabled?: boolean;
   onAction?: (actionId: string) => void;
 }) {
+  const [submitting, setSubmitting] = useState(false);
   const pending = item.status === "pending" || !item.status;
   const actions = item.actions?.length
     ? item.actions
@@ -20,10 +22,16 @@ export function ChatRecoveryCard({
         { id: "dismiss", label: "Dismiss" },
       ];
 
+  const trigger = (actionId: string) => {
+    if (submitting || disabled || !onAction) return;
+    setSubmitting(true);
+    onAction(actionId);
+  };
+
   return (
-    <div className="rounded-lg border border-border/50 bg-muted/10 px-3 py-2.5 text-[12.5px]">
+    <div className="rounded-xl border border-border/60 bg-card/70 px-3.5 py-2.5 text-[12.5px]">
       <p className="font-medium text-foreground">{item.name || "Recover"}</p>
-      {item.text ? <p className="mt-1 text-muted-foreground">{item.text}</p> : null}
+      {item.text ? <p className="mt-1 break-words text-muted-foreground">{item.text}</p> : null}
       {pending ? (
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {actions.map((a) => (
@@ -33,8 +41,8 @@ export function ChatRecoveryCard({
               size="sm"
               variant={a.id === "retry" || a.id === "continue" ? "default" : "outline"}
               className="h-7 px-2.5 text-[11px]"
-              disabled={disabled}
-              onClick={() => onAction?.(a.id)}
+              disabled={disabled || submitting}
+              onClick={() => trigger(a.id)}
             >
               {a.label}
             </Button>

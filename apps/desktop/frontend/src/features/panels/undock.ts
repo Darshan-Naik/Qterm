@@ -12,7 +12,9 @@ export type UndockKind = "review" | "diff" | "browser" | "session";
 
 function paramsFromOverlay(overlay: EditorOverlayState): Record<string, string> {
   if (overlay.kind === "review") {
-    return { projectId: overlay.projectId };
+    const params: Record<string, string> = { projectId: overlay.projectId };
+    if (overlay.repoPath) params.repoPath = overlay.repoPath;
+    return params;
   }
   if (overlay.kind === "diff") {
     const params: Record<string, string> = {
@@ -20,6 +22,7 @@ function paramsFromOverlay(overlay: EditorOverlayState): Record<string, string> 
       path: overlay.path,
       staged: overlay.staged ? "1" : "0",
     };
+    if (overlay.repoPath) params.repoPath = overlay.repoPath;
     if (overlay.commit) params.commit = overlay.commit;
     if (overlay.oldPath) params.oldPath = overlay.oldPath;
     if (overlay.base) params.base = overlay.base;
@@ -55,11 +58,15 @@ export async function undockSession(sessionId: string) {
   uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, session: true } });
 }
 
-export async function redockPanel(kind: UndockKind) {
-  await ClosePanelWindow(kind);
+export function clearUndockedFlag(kind: UndockKind) {
   const next = { ...uiStore.get().undockedPanels };
   delete next[kind];
   uiStore.set({ undockedPanels: next });
+}
+
+export async function redockPanel(kind: UndockKind) {
+  await ClosePanelWindow(kind);
+  clearUndockedFlag(kind);
 }
 
 export async function syncUndockedFlags() {

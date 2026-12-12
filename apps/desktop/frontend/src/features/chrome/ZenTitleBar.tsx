@@ -20,7 +20,7 @@ export function ZenTitleBar() {
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
-      <div className="pointer-events-none absolute inset-x-0 flex justify-center px-16">
+      <div className="pointer-events-none absolute inset-x-0 flex justify-center px-24">
         <span className="truncate text-[12px] font-medium text-foreground/80">{title}</span>
       </div>
       <div className="ml-auto pr-2 titlebar-no-drag">
@@ -29,6 +29,7 @@ export function ZenTitleBar() {
             size="icon"
             variant="ghost"
             className="size-7 text-muted-foreground"
+            aria-label="Exit zen mode"
             onClick={() => setZenMode(false)}
           >
             <Minimize2 className="size-3.5" />

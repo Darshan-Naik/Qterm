@@ -62,7 +62,7 @@ export {
   useUI,
 } from "./store";
 
-export { applyTheme, setThemeMode } from "./theme";
+export { applyTheme, isDarkTheme, setThemeMode } from "./theme";
 export {
   adjustUiZoom,
   applyConfigChrome,

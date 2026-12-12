@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
-import { selectSession } from "@/lib/sessionSelection";
+import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -49,23 +49,20 @@ export function SessionRow({
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
-  const splitTree = useUI((s) => s.splitTree);
+  const openInTree = useUI((s) =>
+    openInPaneProp != null ? openInPaneProp : collectSessionIds(s.splitTree).includes(session.id)
+  );
   const projects = useUI((s) => s.projects);
   const anim = useUI((s) => s.paneAnimations[session.id] || "none");
   const agent = useUI((s) => s.sessionAgents[session.id] || "");
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
   const focused = focusedSessionId === session.id;
-  const anchorId = useRef<string | null>(null);
   const pinned = !!session.pinned;
   const project = projects.find((p) => p.id === session.projectId);
   const showWorktree = !!project && isSessionWorktree(session.cwd, project.path);
   const { data: gitData } = useGitStatus(showWorktree ? session.cwd : "");
   const git = gitData as { isRepo?: boolean; dirty?: boolean; branch?: string } | undefined;
-
-  const openInPane = useMemo(() => {
-    if (openInPaneProp != null) return openInPaneProp;
-    return collectSessionIds(splitTree).includes(session.id);
-  }, [openInPaneProp, session.id, splitTree]);
+  const openInPane = openInPaneProp ?? openInTree;
 
   const canDrag = !openInPane;
   const [editing, setEditing] = useState(false);
@@ -161,17 +158,14 @@ export function SessionRow({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "group relative flex w-full items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground",
-            openInPane &&
-              !focused &&
-              "bg-sidebar-accent/80 text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary/55",
-            focused &&
-              "bg-sidebar-accent font-medium text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary",
-            selected && !focused && "bg-sidebar-accent/50 text-sidebar-foreground",
-            rowActive && !focused && "bg-sidebar-accent/35 text-sidebar-foreground",
+            "group relative flex min-h-8 w-full min-w-0 items-center rounded-md pr-1 text-[12.5px] leading-snug text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
+            openInPane && !focused && "text-sidebar-foreground/90",
+            focused && "bg-primary/12 font-medium text-foreground",
+            selected && !focused && "bg-sidebar-accent/55 text-sidebar-foreground",
+            rowActive && !focused && "bg-sidebar-accent/45 text-sidebar-foreground",
             dragging && "opacity-50"
           )}
-          style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 12 } : undefined}
+          style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 14 } : undefined}
           data-session-row={session.id}
         >
           <div
@@ -182,25 +176,22 @@ export function SessionRow({
             onDragEnd={onDragEnd}
             className={cn(
               "flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-1.5 text-left",
-              !showWorktree && "group-hover:pr-8",
-              !showWorktree && rowActive && "pr-8",
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
             onClick={(e) => {
               if (editing || draggedRef.current) return;
               if (e.metaKey || e.ctrlKey) {
                 selectSession(session.id, { additive: true });
-                anchorId.current = session.id;
                 return;
               }
               if (e.shiftKey) {
                 selectSession(session.id, {
-                  rangeTo: anchorId.current || focusedSessionId || session.id,
+                  rangeTo: getSelectionAnchor() || focusedSessionId || session.id,
                 });
                 return;
               }
               selectSession(session.id);
-              anchorId.current = session.id;
+              setSelectionAnchor(session.id);
               void focusSession(session.id);
             }}
             onKeyDown={(e) => {
@@ -258,9 +249,8 @@ export function SessionRow({
                 {startedAge && !editing ? (
                   <span
                     className={cn(
-                      "shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground/55 group-hover:invisible",
-                      (rowActive || editing) && "invisible",
-                      !showWorktree && "mr-6"
+                      "shrink-0 text-[11px] font-normal tabular-nums text-muted-foreground/55 group-hover:invisible group-focus-within:invisible",
+                      (rowActive || editing) && "invisible"
                     )}
                     title={`Started ${startedAge}`}
                   >
@@ -280,37 +270,33 @@ export function SessionRow({
             </span>
           </div>
 
-          {showWorktree ? (
-            <WithTooltip label="Worktree">
-              <button
-                type="button"
-                className={cn(
-                  "mr-1 flex size-7 shrink-0 items-center justify-center text-muted-foreground group-hover:pointer-events-none group-hover:opacity-0",
-                  rowActive && "pointer-events-none opacity-0"
-                )}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!project) return;
-                  void openGitToolkitAt(
-                    { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
-                    session.id
-                  );
-                }}
-                aria-label="Worktree"
-              >
-                <FolderTree className="size-3.5 opacity-70" />
-              </button>
-            </WithTooltip>
-          ) : null}
-
           <div
             className={cn(
-              "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center rounded-md bg-sidebar opacity-0 group-hover:bg-sidebar-accent/35 group-hover:opacity-100",
-              rowActive && "bg-sidebar-accent/35 opacity-100",
-              focused && "bg-sidebar-accent",
-              openInPane && !focused && "bg-sidebar-accent/80"
+              "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/90 opacity-0 transition-opacity group-hover:bg-sidebar-accent/90 group-hover:opacity-100 group-focus-within:opacity-100",
+              rowActive && "bg-sidebar-accent/90 opacity-100",
+              focused && "bg-sidebar/95"
             )}
           >
+            {showWorktree && project ? (
+              <WithTooltip label="Open worktree git">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void openGitToolkitAt(
+                      { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
+                      session.id
+                    );
+                  }}
+                  aria-label="Open worktree git"
+                >
+                  <FolderTree className="size-3.5 opacity-80" />
+                </Button>
+              </WithTooltip>
+            ) : null}
             <DropdownMenu modal={false} open={menuOpen} onOpenChange={onSessionMenuOpenChange}>
               <WithTooltip label="Session menu" disabled={menuOpen || suppressTip}>
                 <DropdownMenuTrigger asChild>
@@ -318,6 +304,7 @@ export function SessionRow({
                     type="button"
                     size="icon"
                     variant="ghost"
+                    aria-label="Session menu"
                     className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
                     onClick={(e) => e.stopPropagation()}
                     {...tipTriggerProps}

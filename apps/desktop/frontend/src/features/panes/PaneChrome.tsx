@@ -1,171 +1,81 @@
-import { Columns2, Rows2, X, Trash2, Pencil, Pin, ClipboardCopy, PanelLeft } from "lucide-react";
-import { toast } from "sonner";
-import { listLeaves, persistUIPrefs, uiStore, useUI } from "@/store/ui";
+import { useState } from "react";
+import { useUI } from "@/store/ui";
 import { isUnbound } from "@/lib/sessions";
-import { handleTitlebarDoubleClick } from "@/lib/window";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { useExclusiveMenu, dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { isSessionWorktree } from "@/features/git";
-import { closePane, requestDeleteSession } from "@/lib/panes";
-import { toggleSessionPin } from "@/lib/sessionPin";
-import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import { splitFocused } from "@/app/splitActions";
+import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
-import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
-import { PaneMenu } from "./PaneMenu";
-import { PaneTitle, requestSessionRename } from "./PaneTitle";
+import { PaneContextMenu } from "./PaneContextMenu";
+import { PaneTitle } from "./PaneTitle";
+import { PaneViewSwitch } from "./PaneViewSwitch";
+import { switchSessionView } from "./switchSessionView";
+
+export { switchSessionView } from "./switchSessionView";
 
 export function PaneChrome({
   paneId,
   sessionId,
-  showSidebarToggle = false,
-  trafficInset = false,
 }: {
   paneId: string;
   sessionId: string;
-  showSidebarToggle?: boolean;
-  trafficInset?: boolean;
 }) {
-  const [menuOpen, setMenuOpen] = useExclusiveMenu(`pane:${paneId}`);
+  const [menuOpen, setMenuOpen] = useState(false);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
-  const splitTree = useUI((s) => s.splitTree);
+  const split = useUI((s) => s.splitTree?.type === "split");
   const session = sessions.find((x) => x.id === sessionId);
   const project =
     session && !isUnbound(session.projectId)
       ? projects.find((p) => p.id === session.projectId)
       : undefined;
   const focused = focusedPaneId === paneId;
-  const split = listLeaves(splitTree).length > 1;
   const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
-  const actionsAlways = !split || focused;
-  const pinned = !!session?.pinned;
-
-  const renameInSidebar = () => {
-    if (!uiStore.get().sidebarOpen) {
-      uiStore.set({ sidebarOpen: true });
-      void persistUIPrefs();
-    }
-    window.setTimeout(() => requestSessionRename(sessionId), 60);
-  };
+  const isChat = session?.view === "chat";
+  const canHandOff = !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
+  const accentColor = project?.color ? projectAccent(project.color) : null;
 
   return (
-    <ContextMenu
-      onOpenChange={(open) => {
-        if (open) dismissExclusiveMenus();
-      }}
-    >
-      <ContextMenuTrigger asChild>
-        <div
-          className="group/chrome flex h-8 shrink-0 select-none items-center gap-1.5 border-b border-border/30 pr-2 titlebar-no-drag"
-          style={{ paddingLeft: trafficInset ? "var(--traffic-inset)" : "10px" }}
-          onDoubleClick={handleTitlebarDoubleClick}
-        >
-          {showSidebarToggle && (
-            <WithTooltip label="Show sidebar">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-6 shrink-0 text-muted-foreground"
-                onClick={() => {
-                  uiStore.set({ sidebarOpen: true });
-                  void persistUIPrefs();
-                }}
-              >
-                <PanelLeft className="size-3.5" />
-              </Button>
-            </WithTooltip>
-          )}
+    <PaneContextMenu paneId={paneId} sessionId={sessionId} onOpenChange={setMenuOpen}>
+      <div
+        className={cn(
+          "group/chrome relative flex h-8 shrink-0 select-none items-center gap-1.5 border-b pl-2.5 pr-2 transition-colors titlebar-no-drag",
+          focused ? "border-border/50 bg-panel" : "border-border/60 bg-rail"
+        )}
+      >
+        {split && accentColor ? (
+          <span
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-opacity"
+            style={{
+              backgroundColor: accentColor,
+              opacity: focused ? 0.9 : 0.25,
+            }}
+            aria-hidden
+          />
+        ) : split && focused ? (
+          <span
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-primary/70"
+            aria-hidden
+          />
+        ) : null}
 
-          <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} />
-          {worktree ? (
-            <span className="truncate text-[10.5px] text-muted-foreground">Worktree</span>
-          ) : null}
-          <div className="ml-auto flex min-w-0 items-center gap-1">
-            <PaneMenu
-              paneId={paneId}
-              sessionId={sessionId}
-              open={menuOpen}
-              onOpenChange={setMenuOpen}
-              always={actionsAlways}
+        <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} focused={focused} />
+
+        {worktree ? (
+          <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            Worktree
+          </span>
+        ) : null}
+
+        {canHandOff ? (
+          <div className="ml-auto flex min-w-0 items-center">
+            <PaneViewSwitch
+              view={isChat ? "chat" : "cli"}
+              onSelect={(next) => void switchSessionView(sessionId, next)}
+              dimmed={split && !focused}
             />
           </div>
-        </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent
-        className="min-w-[13rem]"
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.rename.label}
-          onClick={renameInSidebar}
-        >
-          <Pencil className="size-3.5 opacity-70" />
-          Rename…
-        </ContextMenuItem>
-        <ContextMenuItem onClick={() => void toggleSessionPin(sessionId)}>
-          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-          {pinned ? "Unpin terminal" : "Pin terminal"}
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.copyLastOutput.label}
-          onClick={() => {
-            void CopyLastCommandOutput(sessionId).then(
-              () => toast.message("Copied last command output"),
-              (e) => toast.error(String((e as { message?: string })?.message || e || "No command output yet")),
-            );
-          }}
-        >
-          <ClipboardCopy className="size-3.5 opacity-70" />
-          Copy last output
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitRight.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("horizontal");
-          }}
-        >
-          <Columns2 className="size-3.5 opacity-70" />
-          Split right
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitDown.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("vertical");
-          }}
-        >
-          <Rows2 className="size-3.5 opacity-70" />
-          Split down
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.close.label}
-          onClick={() => void closePane(paneId)}
-        >
-          <X className="size-3.5 opacity-70" />
-          Close
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.delete.label}
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-          onClick={() => requestDeleteSession(sessionId)}
-        >
-          <Trash2 className="size-3.5 opacity-70" />
-          Delete
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+        ) : null}
+      </div>
+    </PaneContextMenu>
   );
 }

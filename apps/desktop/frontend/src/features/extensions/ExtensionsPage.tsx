@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
 import { PageTitle } from "@/features/settings/ui/PageTitle";
 import { SectionLabel } from "@/features/settings/ui/SectionLabel";
@@ -140,7 +141,16 @@ function ExtensionRow({
             variant="ghost"
             className="h-7 rounded-md px-2 text-[12px] text-destructive hover:text-destructive"
             disabled={busy}
-            onClick={() => void run("Uninstall", () => UninstallAppExtension(ext.id))}
+            onClick={async () => {
+              const ok = await confirm({
+                title: `Uninstall “${ext.name || ext.id}”?`,
+                description: "The extension and its panels will be removed.",
+                confirmLabel: "Uninstall",
+                destructive: true,
+              });
+              if (!ok) return;
+              await run("Uninstall", () => UninstallAppExtension(ext.id));
+            }}
           >
             Uninstall
           </Button>

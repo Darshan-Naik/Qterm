@@ -61,12 +61,19 @@ function StateBadge({ state }: { state: PermState }) {
 
 export function PermissionsPage() {
   const [perms, setPerms] = useState<Snapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [computerUse, setComputerUse] = useState(false);
   const [busyLid, setBusyLid] = useState(false);
 
   const refresh = useCallback(async () => {
-    setPerms((await GetSystemPermissions()) as Snapshot);
-    setComputerUse(Boolean(await GetComputerUse()));
+    try {
+      const [nextPerms, nextCu] = await Promise.all([GetSystemPermissions(), GetComputerUse()]);
+      setPerms(nextPerms as Snapshot);
+      setComputerUse(Boolean(nextCu));
+      setError(null);
+    } catch (e) {
+      setError(String((e as { message?: string })?.message || e || "Could not read system permissions."));
+    }
   }, []);
 
   useEffect(() => {
@@ -77,7 +84,26 @@ export function PermissionsPage() {
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  if (!perms) return null;
+  if (!perms) {
+    return (
+      <div>
+        <PageTitle>Permissions</PageTitle>
+        <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
+          What this Mac must allow for each feature.
+        </p>
+        {error ? (
+          <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-[12.5px] text-destructive">
+            <p>{error}</p>
+            <Button size="sm" variant="outline" onClick={() => void refresh()}>
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <p className="text-[12.5px] text-muted-foreground">Checking system permissions…</p>
+        )}
+      </div>
+    );
+  }
 
   const control = (state: PermState, onAllow: () => void, busy = false) => (
     <div className="flex items-center gap-2">
@@ -91,7 +117,11 @@ export function PermissionsPage() {
   );
 
   const request = (id: string) => {
-    void RequestSystemPermission(id).then((next) => setPerms(next as Snapshot));
+    void RequestSystemPermission(id)
+      .then((next) => setPerms(next as Snapshot))
+      .catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Could not request permission"))
+      );
   };
 
   const allowLid = async () => {
@@ -102,6 +132,8 @@ export function PermissionsPage() {
         toast.error("Could not allow it", { description: result.message });
       }
       await refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not authorize"));
     } finally {
       setBusyLid(false);
     }
@@ -133,7 +165,10 @@ export function PermissionsPage() {
               disabled={!perms.computerUseAvailable}
               onCheckedChange={(on) => {
                 setComputerUse(on);
-                void SaveComputerUse(on);
+                void SaveComputerUse(on).catch((e) => {
+                  setComputerUse(!on);
+                  toast.error(String((e as { message?: string })?.message || e || "Save failed"));
+                });
               }}
             />
           }

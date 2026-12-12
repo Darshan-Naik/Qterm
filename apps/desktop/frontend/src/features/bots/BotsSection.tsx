@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   CancelBotJob,
@@ -8,6 +9,7 @@ import {
   StopAllBotJobs,
   TakeOverBotJob,
 } from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { OpenBotOverlayChat, SetBotShowBubble } from "@/features/bot-overlay";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,15 @@ function jobLabel(status: string): string {
   return status;
 }
 
+const reportErr = (fallback: string) => (e: unknown) => {
+  toast.error(String((e as { message?: string })?.message || e || fallback));
+};
+
+/** Ask the sidebar BotsSection to open the New Bot dialog. */
+export function openNewBot() {
+  window.dispatchEvent(new CustomEvent("qterm:new-bot"));
+}
+
 /** Compact bots list with editor and job take-over / cancel. */
 export function BotsSection() {
   const { data: botsData } = useBots();
@@ -69,7 +80,12 @@ export function BotsSection() {
 
   useEffect(() => {
     const off = EventsOn("bots:changed", () => refresh());
-    return () => off?.();
+    const onNewBot = () => setEditor({ mode: "new" });
+    window.addEventListener("qterm:new-bot", onNewBot);
+    return () => {
+      off?.();
+      window.removeEventListener("qterm:new-bot", onNewBot);
+    };
   }, []);
 
   const jobsByBot = useMemo(() => {
@@ -89,204 +105,235 @@ export function BotsSection() {
         return (jobsByBot.get(bot.id) || []).some((job) => textMatchesQuery(job.title, query));
       })
     : bots;
-  useReportSidebarHit("bots", !query || visibleBots.length > 0);
-  const hideList = !!query && visibleBots.length === 0;
+  useReportSidebarHit("bots", bots.length > 0 && (!query || visibleBots.length > 0));
+  // No bots: hide the whole section. New bot lives in the app menu and sidebar context menu.
+  const hideList = bots.length === 0 || (!!query && visibleBots.length === 0);
+
+  const removeBot = async (bot: BotRow) => {
+    const ok = await confirm({
+      title: `Remove “${bot.name}”?`,
+      description: "Its standing profile and active jobs will be removed.",
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await DeleteBot(bot.id);
+      if (openId === bot.id) setOpenId(null);
+      refresh();
+    } catch (e) {
+      reportErr("Could not remove bot")(e);
+    }
+  };
 
   return (
-    <div className={hideList ? undefined : "mt-1"}>
+    <div className={cn("min-w-0", !hideList && "mt-1")}>
       {hideList ? null : (
-      <>
-      <div
-        className={cn(
-          "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
-          SIDEBAR_PROJECTS_STICKY_H,
-          SIDEBAR_STICKY_SEAL
-        )}
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-          <div className="min-w-0 flex-1 px-1.5 text-[12px] leading-none text-muted-foreground">
-            Bots
+        <>
+          <div
+            className={cn(
+              "sticky top-0 z-20 -mx-2 flex items-center bg-sidebar px-2",
+              SIDEBAR_PROJECTS_STICKY_H,
+              SIDEBAR_STICKY_SEAL
+            )}
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
+              <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase tracking-[0.07em] text-muted-foreground/75">
+                Bots
+              </div>
+              <WithTooltip label="New bot">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="New bot"
+                  className="size-6 shrink-0 text-muted-foreground/80 hover:text-foreground"
+                  onClick={() => setEditor({ mode: "new" })}
+                >
+                  <Plus className="size-3.5" />
+                </Button>
+              </WithTooltip>
+            </div>
           </div>
-          <WithTooltip label="New bot">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7 shrink-0 text-muted-foreground opacity-75"
-              onClick={() => setEditor({ mode: "new" })}
-            >
-              <Plus className="size-4" />
-            </Button>
-          </WithTooltip>
-        </div>
-      </div>
 
-      {bots.length === 0 ? (
-        <button
-          type="button"
-          className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => setEditor({ mode: "new" })}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New bot</span>
-        </button>
-      ) : (
-        <div className="mt-0.5 space-y-0.5">
-          {visibleBots.map((bot) => {
-            const expanded = openId === bot.id;
-            const botJobs = jobsByBot.get(bot.id) || [];
-            const live = botJobs.filter((j) => LIVE.has(j.status));
-            const ended = botJobs.filter((j) => !LIVE.has(j.status)).slice(0, 4);
-            return (
-              <div key={bot.id} className="rounded-lg">
-                <div className="group relative flex w-full items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground">
-                  <button
-                    type="button"
-                    className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
-                    onClick={() => setOpenId(expanded ? null : bot.id)}
-                  >
-                    <BotFace
-                      mood={bot.expression?.mood}
-                      until={bot.expression?.until}
-                      liveCount={live.length}
-                      color={bot.color}
-                    />
-                    <span className="min-w-0 truncate">{bot.name}</span>
-                    {live.length > 0 ? (
-                      <span className="shrink-0 text-[10px] text-muted-foreground/80">
-                        {live.length}
-                      </span>
-                    ) : null}
-                  </button>
-                  <button
-                    type="button"
-                    className="hidden px-1.5 text-[11px] text-muted-foreground group-hover:inline hover:text-foreground"
-                    onClick={() => setEditor({ mode: "edit", bot })}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="hidden px-1.5 text-[11px] text-muted-foreground group-hover:inline hover:text-destructive"
-                    onClick={() => void DeleteBot(bot.id).then(refresh)}
-                  >
-                    Remove
-                  </button>
-                </div>
-
-                {expanded ? (
-                  <div className="mb-1 ml-2 space-y-0.5 border-l border-sidebar-border/60 pl-2">
-                    <div className="flex flex-wrap items-center gap-2 px-1.5 py-1">
+          {(
+            <div className="mt-0.5 min-w-0 space-y-0.5">
+              {visibleBots.map((bot) => {
+                const expanded = openId === bot.id;
+                const botJobs = jobsByBot.get(bot.id) || [];
+                const live = botJobs.filter((j) => LIVE.has(j.status));
+                const ended = botJobs.filter((j) => !LIVE.has(j.status)).slice(0, 4);
+                return (
+                  <div key={bot.id} className="min-w-0 rounded-lg">
+                    <div className="group relative flex w-full min-w-0 items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground">
                       <button
                         type="button"
-                        className="text-[11px] text-muted-foreground hover:text-foreground"
-                        onClick={() => focusSession(bot.sessionId)}
+                        className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
+                        onClick={() => setOpenId(expanded ? null : bot.id)}
+                        aria-expanded={expanded}
                       >
-                        Open chat
+                        <BotFace
+                          mood={bot.expression?.mood}
+                          until={bot.expression?.until}
+                          liveCount={live.length}
+                          color={bot.color}
+                        />
+                        <span className="min-w-0 truncate">{bot.name}</span>
+                        {live.length > 0 ? (
+                          <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                            {live.length}
+                          </span>
+                        ) : null}
                       </button>
-                      <button
-                        type="button"
-                        className="text-[11px] text-muted-foreground hover:text-foreground"
-                        onClick={() => void OpenBotOverlayChat(bot.id)}
-                      >
-                        Overlay
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[11px] text-muted-foreground hover:text-foreground"
-                        onClick={() =>
-                          void SetBotShowBubble(bot.id, !bot.showBubble).then(refresh)
-                        }
-                      >
-                        {bot.showBubble ? "Hide bubble" : "Show bubble"}
-                      </button>
-                      {live.length > 0 ? (
+                      <div className="flex shrink-0 items-center opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
                         <button
                           type="button"
-                          className="text-[11px] text-muted-foreground hover:text-foreground"
-                          onClick={() => void StopAllBotJobs(bot.id).then(refresh)}
+                          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+                          onClick={() => setEditor({ mode: "edit", bot })}
                         >
-                          Stop all
+                          Edit
                         </button>
-                      ) : null}
+                        <button
+                          type="button"
+                          className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-destructive"
+                          onClick={() => void removeBot(bot)}
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </div>
 
-                    {live.length === 0 && ended.length === 0 ? (
-                      <p className="px-1.5 py-1 text-[11px] text-muted-foreground/80">
-                        No jobs yet
-                      </p>
-                    ) : null}
-
-                    {live.map((job) => (
-                      <div
-                        key={job.id}
-                        className="group/job flex items-center gap-2 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
-                      >
-                        <button
-                          type="button"
-                          className="min-w-0 flex-1 truncate text-left"
-                          onClick={() => job.sessionId && focusSession(job.sessionId)}
-                        >
-                          <span className="truncate">{job.title || "Job"}</span>
-                          <span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-60">
-                            {jobLabel(job.status)}
-                          </span>
-                        </button>
-                        {job.sessionId ? (
+                    {expanded ? (
+                      <div className="mb-1 ml-2 min-w-0 space-y-0.5 border-l border-border/60 pl-2">
+                        <div className="flex flex-wrap items-center gap-2 px-1.5 py-1">
                           <button
                             type="button"
-                            className="hidden text-[10px] group-hover/job:inline hover:text-foreground"
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                            onClick={() => focusSession(bot.sessionId)}
+                          >
+                            Open chat
+                          </button>
+                          <button
+                            type="button"
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
+                            onClick={() => void OpenBotOverlayChat(bot.id).catch(reportErr("Could not open overlay"))}
+                          >
+                            Overlay
+                          </button>
+                          <button
+                            type="button"
+                            className="text-[11px] text-muted-foreground hover:text-foreground"
                             onClick={() =>
-                              void TakeOverBotJob(job.id).then((sid) => {
-                                refresh();
-                                if (sid) focusSession(sid);
-                              })
+                              void SetBotShowBubble(bot.id, !bot.showBubble)
+                                .then(refresh)
+                                .catch(reportErr("Could not update bubble"))
                             }
                           >
-                            Take over
+                            {bot.showBubble ? "Hide bubble" : "Show bubble"}
                           </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="hidden text-[10px] group-hover/job:inline hover:text-destructive"
-                          onClick={() => void CancelBotJob(job.id).then(refresh)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ))}
+                          {live.length > 0 ? (
+                            <button
+                              type="button"
+                              className="text-[11px] text-muted-foreground hover:text-foreground"
+                              onClick={() =>
+                                void StopAllBotJobs(bot.id)
+                                  .then(refresh)
+                                  .catch(reportErr("Could not stop jobs"))
+                              }
+                            >
+                              Stop all
+                            </button>
+                          ) : null}
+                        </div>
 
-                    {ended.map((job) => (
-                      <div
-                        key={job.id}
-                        className="group/job flex items-center gap-2 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground/75"
-                      >
-                        <button
-                          type="button"
-                          className="min-w-0 flex-1 truncate text-left"
-                          onClick={() => job.sessionId && focusSession(job.sessionId)}
-                        >
-                          <span className="truncate">{job.title || "Job"}</span>
-                          <span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-60">
-                            {jobLabel(job.status)}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="hidden text-[10px] group-hover/job:inline hover:text-foreground"
-                          onClick={() => void ClearBotJob(job.id).then(refresh)}
-                        >
-                          Clear
-                        </button>
+                        {live.length === 0 && ended.length === 0 ? (
+                          <p className="px-1.5 py-1 text-[11px] text-muted-foreground/80">
+                            No jobs yet
+                          </p>
+                        ) : null}
+
+                        {live.map((job) => (
+                          <div
+                            key={job.id}
+                            className="group/job flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-[12.5px] text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground"
+                          >
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 truncate text-left"
+                              onClick={() => job.sessionId && focusSession(job.sessionId)}
+                            >
+                              <span className="truncate">{job.title || "Job"}</span>
+                              <span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-60">
+                                {jobLabel(job.status)}
+                              </span>
+                            </button>
+                            <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/job:opacity-100">
+                              {job.sessionId ? (
+                                <button
+                                  type="button"
+                                  className="text-[10px] hover:text-foreground"
+                                  onClick={() =>
+                                    void TakeOverBotJob(job.id)
+                                      .then((sid) => {
+                                        refresh();
+                                        if (sid) focusSession(sid);
+                                      })
+                                      .catch(reportErr("Could not take over job"))
+                                  }
+                                >
+                                  Take over
+                                </button>
+                              ) : null}
+                              <button
+                                type="button"
+                                className="text-[10px] hover:text-destructive"
+                                onClick={() =>
+                                  void CancelBotJob(job.id)
+                                    .then(refresh)
+                                    .catch(reportErr("Could not cancel job"))
+                                }
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        {ended.map((job) => (
+                          <div
+                            key={job.id}
+                            className="group/job flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-[12px] text-muted-foreground/75"
+                          >
+                            <button
+                              type="button"
+                              className="min-w-0 flex-1 truncate text-left"
+                              onClick={() => job.sessionId && focusSession(job.sessionId)}
+                            >
+                              <span className="truncate">{job.title || "Job"}</span>
+                              <span className="ml-1.5 text-[10px] uppercase tracking-wide opacity-60">
+                                {jobLabel(job.status)}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              className="text-[10px] opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/job:opacity-100 group-hover/job:opacity-100 hover:text-foreground"
+                              onClick={() =>
+                                void ClearBotJob(job.id)
+                                  .then(refresh)
+                                  .catch(reportErr("Could not clear job"))
+                              }
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        ))}
                       </div>
-                    ))}
+                    ) : null}
                   </div>
-                ) : null}
-              </div>
-            );
-          })}
-        </div>
-      )}
-      </>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       <BotEditorDialog

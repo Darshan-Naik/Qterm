@@ -83,7 +83,7 @@ export function GitBranchSwitcher({
   };
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-[18rem] flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
         <button
           type="button"
@@ -139,7 +139,7 @@ export function GitBranchSwitcher({
           ) : null}
           {query && !exact && !valid ? (
             <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-              Invalid name — use letters, numbers, - and /
+              Invalid name: use letters, numbers, - and /
             </p>
           ) : null}
           {branches.map((b) => {
@@ -169,7 +169,7 @@ export function GitBranchSwitcher({
                     disabled={!!busy}
                     className={cn(
                       "absolute right-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/branch:opacity-100",
+                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/branch:opacity-100 group-focus-within/branch:opacity-100",
                       "disabled:opacity-0"
                     )}
                     onPointerDown={(e) => {

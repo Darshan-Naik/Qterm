@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { OpenInFinder, OpenInIDE } from "../../../wailsjs/go/main/App";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { resolveTerminalLink } from "./terminalLink";
@@ -19,6 +20,10 @@ async function openFileInEditor(path: string): Promise<void> {
   try {
     await OpenInIDE(path);
   } catch {
-    await OpenInFinder(path);
+    try {
+      await OpenInFinder(path);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not open file"));
+    }
   }
 }

@@ -25,6 +25,7 @@ export function closeFilesPanel() {
 
 export function openFileViewer(opts: {
   projectId: string | null;
+  repoPath?: string;
   path: string;
   revealLine?: number;
   revealToken?: number;
@@ -32,6 +33,7 @@ export function openFileViewer(opts: {
   const overlay: EditorOverlayState = {
     kind: "file",
     projectId: opts.projectId,
+    repoPath: opts.repoPath,
     path: opts.path,
     revealLine: opts.revealLine,
     revealToken: opts.revealToken,
@@ -41,6 +43,7 @@ export function openFileViewer(opts: {
 
 export function openDiffViewer(opts: {
   projectId: string;
+  repoPath?: string;
   path: string;
   staged: boolean;
   commit?: string;
@@ -50,19 +53,21 @@ export function openDiffViewer(opts: {
   const overlay: EditorOverlayState = {
     kind: "diff",
     projectId: opts.projectId,
+    repoPath: opts.repoPath,
     path: opts.path,
     staged: opts.staged,
     commit: opts.commit,
     oldPath: opts.oldPath,
     base: opts.base,
   };
-  uiStore.set({ editorOverlay: overlay, gitPanel: null });
+  // Keep gitPanel intact so the right Git sidebar remains visible beside the diff.
+  uiStore.set({ editorOverlay: overlay });
 }
 
-export function openChangesReview(projectId: string) {
+export function openChangesReview(projectId: string, repoPath?: string) {
+  // Keep gitPanel intact so the right Git sidebar remains visible beside review.
   uiStore.set({
-    editorOverlay: { kind: "review", projectId },
-    gitPanel: null,
+    editorOverlay: { kind: "review", projectId, repoPath },
   });
 }
 

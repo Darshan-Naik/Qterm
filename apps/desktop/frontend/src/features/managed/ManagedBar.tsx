@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
+import { toast } from "sonner";
 import { BotJobForSession, TakeOverBotJob } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ export function ManagedBar({
   className?: string;
 }) {
   const [jobId, setJobId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!sessionId || manager.kind !== "bot") {
@@ -25,21 +27,32 @@ export function ManagedBar({
       return;
     }
     let cancelled = false;
-    void BotJobForSession(sessionId).then((job) => {
-      if (cancelled) return;
-      const id = (job as { id?: string } | null)?.id;
-      setJobId(id || null);
-    });
+    void BotJobForSession(sessionId)
+      .then((job) => {
+        if (cancelled) return;
+        const id = (job as { id?: string } | null)?.id;
+        setJobId(id || null);
+      })
+      .catch(() => {
+        if (!cancelled) setJobId(null);
+      });
     return () => {
       cancelled = true;
     };
   }, [sessionId, manager.kind]);
 
   const takeOver = useCallback(async () => {
-    if (!jobId) return;
-    const sid = await TakeOverBotJob(jobId);
-    if (sid) focusSession(sid);
-  }, [jobId]);
+    if (!jobId || busy) return;
+    setBusy(true);
+    try {
+      const sid = await TakeOverBotJob(jobId);
+      if (sid) focusSession(sid);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not take over job"));
+    } finally {
+      setBusy(false);
+    }
+  }, [jobId, busy]);
 
   return (
     <div
@@ -55,8 +68,14 @@ export function ManagedBar({
         {note ? ` ${note}` : ""}
       </span>
       {jobId ? (
-        <Button variant="outline" size="sm" className="h-7 shrink-0" onClick={() => void takeOver()}>
-          Take over
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 shrink-0"
+          disabled={busy}
+          onClick={() => void takeOver()}
+        >
+          {busy ? "Taking over…" : "Take over"}
         </Button>
       ) : null}
       {manager.ownerSessionId ? (

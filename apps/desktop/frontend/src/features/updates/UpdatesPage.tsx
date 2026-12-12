@@ -65,15 +65,23 @@ export function UpdatesPage() {
 
   const skip = async () => {
     if (!shown?.latestVersion) return;
-    await skipAppUpdate(shown.latestVersion);
-    toast.message(`OK. The sidebar button is hidden for Qterm ${shown.latestVersion}.`);
-    await refresh();
+    try {
+      await skipAppUpdate(shown.latestVersion);
+      toast.message(`OK. The sidebar button is hidden for Qterm ${shown.latestVersion}.`);
+      await refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update preference"));
+    }
   };
 
   const remind = async () => {
-    await skipAppUpdate("");
-    toast.message("You'll be reminded when this update is available.");
-    await refresh();
+    try {
+      await skipAppUpdate("");
+      toast.message("You'll be reminded when this update is available.");
+      await refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update preference"));
+    }
   };
 
   const latestLabel = shown?.latestVersion ? shown.latestVersion : busy ? "Checking" : "Unknown";
@@ -94,19 +102,27 @@ export function UpdatesPage() {
         />
         <SettingRow
           title="Release channel"
-          description="Stable stays on published releases. Pre includes preview builds."
+          description="Stable stays on published releases. Pre-release includes preview builds."
           control={
             <PillSelect
               value={channel}
               options={[
                 { value: "stable", label: "Stable" },
-                { value: "pre", label: "Pre" },
+                { value: "pre", label: "Pre-release" },
               ]}
               onChange={async (v) => {
+                const prev = channel;
                 const next = v === "pre" ? "pre" : "stable";
                 setChannel(next);
-                await SaveReleaseChannel(next);
-                await refresh();
+                try {
+                  await SaveReleaseChannel(next);
+                  await refresh();
+                } catch (e) {
+                  setChannel(prev);
+                  toast.error(
+                    String((e as { message?: string })?.message || e || "Could not save release channel")
+                  );
+                }
               }}
             />
           }

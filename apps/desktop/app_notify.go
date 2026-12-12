@@ -298,6 +298,25 @@ func (a *App) appIsFront() bool {
 	return a.poster.AppActive() && !hidden
 }
 
+func (a *App) markMainVisible() {
+	a.windowMu.Lock()
+	a.windowHidden = false
+	a.windowMu.Unlock()
+	a.refreshBadge()
+}
+
+func (a *App) hideMainWindow() {
+	w, ok := a.mainWindow()
+	if !ok {
+		return
+	}
+	a.windowMu.Lock()
+	a.windowHidden = true
+	a.windowMu.Unlock()
+	w.Hide()
+	a.refreshBadge()
+}
+
 func (a *App) revealWindow() {
 	w, ok := a.mainWindow()
 	if !ok {

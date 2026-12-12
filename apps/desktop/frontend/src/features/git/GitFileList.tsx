@@ -21,7 +21,7 @@ export function GitFileList({
   onUnstageAll: () => void;
   onDiscard: (file: GitFile) => void;
   onDiscardAll: () => void;
-  onOpenFile?: (file: GitFile) => void;
+  onOpenFile?: (file: GitFile, staged: boolean) => void;
 }) {
   const staged = files.filter((f) => f.staged);
   const unstaged = files.filter((f) => f.unstaged);
@@ -121,7 +121,7 @@ function FileGroupHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-2 bg-popover px-3 py-2",
+        "flex items-center justify-between gap-2 bg-sidebar px-3 py-2",
         sticky && "sticky top-0 z-10"
       )}
     >
@@ -166,7 +166,7 @@ function FileRows({
   action: "stage" | "unstage";
   onToggle: (file: GitFile) => void;
   onDiscard: (file: GitFile) => void;
-  onOpenFile?: (file: GitFile) => void;
+  onOpenFile?: (file: GitFile, staged: boolean) => void;
 }) {
   return (
     <>
@@ -194,18 +194,18 @@ function FileRows({
             <button
               type="button"
               className="min-w-0 flex-1 cursor-pointer truncate text-left text-[12px] leading-tight"
-              title="Open diff"
-              onClick={() => onOpenFile?.(file)}
+              title={`Open diff: ${file.path}`}
+              onClick={() => onOpenFile?.(file, action === "unstage")}
             >
               <span className="text-foreground">{name}</span>
               {dir ? <span className="text-muted-foreground"> {dir}</span> : null}
             </button>
             <div
               className={cn(
-                "absolute inset-y-0 right-1 flex items-center bg-gradient-to-l from-popover from-60% to-transparent pl-5 group-hover/file:from-accent",
+                "absolute inset-y-0 right-1 flex items-center bg-gradient-to-l from-sidebar from-60% to-transparent pl-5 group-hover/file:from-accent",
                 spinning
                   ? "opacity-100"
-                  : "pointer-events-none opacity-0 group-hover/file:pointer-events-auto group-hover/file:opacity-100"
+                  : "pointer-events-none opacity-0 group-hover/file:pointer-events-auto group-hover/file:opacity-100 group-focus-within/file:pointer-events-auto group-focus-within/file:opacity-100"
               )}
             >
               {spinning ? (
@@ -219,14 +219,16 @@ function FileRows({
                   >
                     {action === "stage" ? <Plus className="size-3.5" /> : <Minus className="size-3.5" />}
                   </IconButton>
-                  <IconButton
-                    label="Discard"
-                    disabled={!!busy}
-                    danger
-                    onClick={() => void onDiscard(file)}
-                  >
-                    <Undo2 className="size-3.5" />
-                  </IconButton>
+                  {action === "stage" ? (
+                    <IconButton
+                      label="Discard"
+                      disabled={!!busy}
+                      danger
+                      onClick={() => void onDiscard(file)}
+                    >
+                      <Undo2 className="size-3.5" />
+                    </IconButton>
+                  ) : null}
                 </>
               )}
             </div>

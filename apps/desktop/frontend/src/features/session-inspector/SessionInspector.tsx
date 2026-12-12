@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { uiStore, useUI } from "@/store/ui";
 import { useGitStatus } from "@/queries";
 import { openChangesReview } from "@/features/files";
@@ -11,12 +12,7 @@ import { UsageSection } from "./UsageSection";
 import { ChangesSection } from "./ChangesSection";
 import { ConnectorsSection } from "./ConnectorsSection";
 import { ChatContext, ChatMcpServers, McpStatus, type ChatContextSnap } from "./api";
-import {
-  DEFAULT_INSPECTOR_SECTIONS,
-  type ChatMcpServer,
-  type InspectorSectionId,
-  type McpStatusResult,
-} from "./types";
+import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types";
 
 const COLLAPSE_KEY = "qterm.sessionInspector.collapsed";
 
@@ -58,6 +54,10 @@ export function SessionInspector() {
   const [mcpLoading, setMcpLoading] = useState(false);
   const [context, setContext] = useState<ChatContextSnap | null>(null);
 
+  const projectMcpSeq = useRef(0);
+  const sessionMcpSeq = useRef(0);
+  const contextSeq = useRef(0);
+
   const toggle = (id: InspectorSectionId) => {
     setCollapsed((prev) => {
       const next = { ...prev, [id]: !prev[id] };
@@ -71,47 +71,78 @@ export function SessionInspector() {
   };
 
   const refreshProjectMcp = useCallback(() => {
+    const seq = ++projectMcpSeq.current;
     if (!project?.id) {
       setProjectStatus(null);
+      setMcpLoading(false);
       return;
     }
     const adapter = session?.adapterId || session?.agentCli || "";
     setMcpLoading(true);
     void McpStatus(project.id, adapter, true)
-      .then((res) => setProjectStatus(res))
-      .catch(() =>
-        setProjectStatus({ supported: false, servers: [], checkedAt: null, error: "Could not check connectors." })
-      )
-      .finally(() => setMcpLoading(false));
+      .then((res) => {
+        if (projectMcpSeq.current === seq) setProjectStatus(res);
+      })
+      .catch(() => {
+        if (projectMcpSeq.current === seq) {
+          setProjectStatus({ supported: false, servers: [], checkedAt: null, error: "Could not check connectors." });
+        }
+      })
+      .finally(() => {
+        if (projectMcpSeq.current === seq) setMcpLoading(false);
+      });
   }, [project?.id, session?.adapterId, session?.agentCli]);
 
   const refreshSessionMcp = useCallback(() => {
+    const seq = ++sessionMcpSeq.current;
     if (!session?.id || session.view !== "chat") {
       setSessionServers(null);
       return;
     }
     void ChatMcpServers(session.id)
-      .then((rows) => setSessionServers(Array.isArray(rows) ? rows : null))
-      .catch(() => setSessionServers(null));
+      .then((rows) => {
+        if (sessionMcpSeq.current === seq) setSessionServers(Array.isArray(rows) ? rows : null);
+      })
+      .catch(() => {
+        if (sessionMcpSeq.current === seq) setSessionServers(null);
+      });
   }, [session?.id, session?.view]);
 
   const refreshContext = useCallback(() => {
+    const seq = ++contextSeq.current;
     if (!session?.id || session.view !== "chat") {
       setContext(null);
       return;
     }
     void ChatContext(session.id)
-      .then((snap) => setContext(snap && typeof snap === "object" ? snap : null))
-      .catch(() => setContext(null));
+      .then((snap) => {
+        if (contextSeq.current === seq) setContext(snap && typeof snap === "object" ? snap : null);
+      })
+      .catch(() => {
+        if (contextSeq.current === seq) setContext(null);
+      });
   }, [session?.id, session?.view]);
 
   useEffect(() => {
     refreshProjectMcp();
+  }, [refreshProjectMcp]);
+
+  useEffect(() => {
     refreshSessionMcp();
+  }, [refreshSessionMcp]);
+
+  useEffect(() => {
     refreshContext();
-    const t = window.setInterval(refreshContext, 4000);
-    return () => window.clearInterval(t);
-  }, [refreshProjectMcp, refreshSessionMcp, refreshContext]);
+    if (!session?.id || session.view !== "chat") return;
+    const off = EventsOn("chat:context", (ev: { sessionId?: string; context?: ChatContextSnap }) => {
+      if (ev?.sessionId === session.id && ev.context) {
+        setContext(ev.context);
+      }
+    });
+    return () => {
+      off?.();
+    };
+  }, [session?.id, session?.view, refreshContext]);
 
   if (!session) {
     return (
@@ -122,6 +153,7 @@ export function SessionInspector() {
   }
 
   const open = (id: InspectorSectionId) => !collapsed[id];
+  const repoPath = session.cwd && project?.path && session.cwd !== project.path ? session.cwd : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
@@ -171,12 +203,14 @@ export function SessionInspector() {
         summary={git?.dirty ? "dirty" : git?.isRepo ? "clean" : undefined}
       >
         <ChangesSection
+          isRepo={!!git?.isRepo}
+          canOpenGit={!!project?.id}
           dirty={!!git?.dirty}
           branch={git?.branch}
           ahead={git?.ahead}
           behind={git?.behind}
           onOpenReview={() => {
-            if (project?.id) openChangesReview(project.id);
+            if (project?.id) openChangesReview(project.id, repoPath);
           }}
           onOpenGit={() => {
             if (!project?.id) return;
@@ -210,11 +244,6 @@ export function SessionInspector() {
           onSessionRefresh={refreshSessionMcp}
         />
       </InspectorSection>
-
-      {/* Keep section order stable for layout persistence later. */}
-      <div className="hidden" aria-hidden>
-        {DEFAULT_INSPECTOR_SECTIONS.join(",")}
-      </div>
     </div>
   );
 }

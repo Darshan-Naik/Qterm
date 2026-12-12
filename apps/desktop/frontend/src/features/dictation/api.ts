@@ -1,4 +1,10 @@
-import { Call } from "@wailsio/runtime";
+import {
+  DictationAvailable,
+  GetDictationStatus,
+  RequestDictationAccess,
+  StartDictation,
+  StopDictation,
+} from "../../../wailsjs/go/main/App";
 
 export type DictationStatus = {
   available: boolean;
@@ -16,11 +22,8 @@ export type DictationStart = {
   status?: DictationStatus;
 };
 
-const byName = <T>(method: string, ...args: unknown[]) =>
-  Call.ByName(`main.App.${method}`, ...args) as Promise<T>;
-
-export const getDictationStatus = () => byName<DictationStatus>("GetDictationStatus");
-export const requestDictationAccess = () => byName<DictationStatus>("RequestDictationAccess");
-export const startDictation = () => byName<DictationStart>("StartDictation");
-export const stopDictation = () => byName<void>("StopDictation");
-export const dictationAvailable = () => byName<boolean>("DictationAvailable");
+export const getDictationStatus = () => GetDictationStatus() as Promise<DictationStatus>;
+export const requestDictationAccess = () => RequestDictationAccess() as Promise<DictationStatus>;
+export const startDictation = () => StartDictation() as Promise<DictationStart>;
+export const stopDictation = () => StopDictation() as Promise<void>;
+export const dictationAvailable = () => DictationAvailable() as Promise<boolean>;

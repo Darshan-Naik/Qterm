@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { GetChatSideState, GetChatState } from "../../../wailsjs/go/main/App";
-import type { ChatEvent, ChatItem, ChatState } from "./types";
+import { ChatSessionModels, GetChatSideState, GetChatState } from "../../../wailsjs/go/main/App";
+import type {
+  ChatApproval,
+  ChatCommand,
+  ChatEvent,
+  ChatItem,
+  ChatModelsSnap,
+  ChatState,
+} from "./types";
 
 const empty = (sessionId: string): ChatState => ({
   sessionId,
@@ -17,6 +24,7 @@ function mapState(sessionId: string, raw: Partial<ChatState> | null | undefined)
     working: !!raw.working,
     permissionMode: raw.permissionMode,
     model: raw.model,
+    effort: raw.effort,
     suggestion: raw.suggestion,
     error: raw.error,
     canRetry: !!raw.canRetry,
@@ -35,27 +43,51 @@ function upsertItem(items: ChatItem[], item: ChatItem): ChatItem[] {
   return next;
 }
 
-/** Subscribe to Go chat timeline for one session. State stays off React for PTY; chat items are discrete. */
+/** Subscribe to Go chat timeline, context, slash commands, and ACP approvals for one session. */
 export function useChatSession(sessionId: string) {
   const [state, setState] = useState<ChatState>(() => empty(sessionId));
   const [side, setSide] = useState<ChatState>(() => empty(sessionId));
+  const [commands, setCommands] = useState<ChatCommand[]>([]);
+  const [approvals, setApprovals] = useState<ChatApproval[]>([]);
+  const [modelsSnap, setModelsSnap] = useState<ChatModelsSnap | null>(null);
+
+  const dismissApproval = useCallback((approvalId: string) => {
+    setApprovals((prev) => prev.filter((a) => a.id !== approvalId));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     setState(empty(sessionId));
     setSide(empty(sessionId));
-    void GetChatState(sessionId).then((raw) => {
-      if (cancelled || !raw) return;
-      setState(mapState(sessionId, raw as ChatState));
-    });
-    void GetChatSideState(sessionId).then((raw) => {
-      if (cancelled || !raw) return;
-      setSide(mapState(sessionId, raw as ChatState));
-    });
+    setCommands([]);
+    setApprovals([]);
+    setModelsSnap(null);
+
+    void GetChatState(sessionId)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        setState(mapState(sessionId, raw as ChatState));
+      })
+      .catch(() => undefined);
+
+    void GetChatSideState(sessionId)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        setSide(mapState(sessionId, raw as ChatState));
+      })
+      .catch(() => undefined);
+
+    void ChatSessionModels(sessionId)
+      .then((raw) => {
+        if (cancelled || !raw) return;
+        setModelsSnap(raw as ChatModelsSnap);
+      })
+      .catch(() => undefined);
+
     const offEvent = EventsOn("chat:event", (ev: ChatEvent) => {
       if (!ev || ev.sessionId !== sessionId) return;
       if (ev.type === "side-item" && ev.item) {
-        setSide((prev) => ({ ...prev, items: upsertItem(prev.items, ev.item!) }));
+        setSide((prev) => ({ ...prev, error: undefined, items: upsertItem(prev.items, ev.item!) }));
         return;
       }
       if (ev.type === "side-working" && typeof ev.working === "boolean") {
@@ -66,6 +98,10 @@ export function useChatSession(sessionId: string) {
         }));
         return;
       }
+      if (ev.type === "side-error" && ev.error) {
+        setSide((prev) => ({ ...prev, error: ev.error, working: false, activity: undefined }));
+        return;
+      }
       setState((prev) => {
         if (ev.type === "cleared") return empty(sessionId);
         if (ev.type === "working" && typeof ev.working === "boolean") {
@@ -74,6 +110,7 @@ export function useChatSession(sessionId: string) {
             working: ev.working,
             canRetry: ev.working ? false : prev.canRetry,
             activity: ev.working ? prev.activity : undefined,
+            error: ev.working ? undefined : prev.error,
           };
         }
         if (ev.type === "error" && ev.error) {
@@ -88,6 +125,7 @@ export function useChatSession(sessionId: string) {
         return prev;
       });
     });
+
     const offContext = EventsOn(
       "chat:context",
       (payload: { sessionId?: string; used?: number; max?: number }) => {
@@ -99,12 +137,49 @@ export function useChatSession(sessionId: string) {
         }));
       }
     );
+
+    const offCommands = EventsOn(
+      "chat:commands",
+      (payload: { sessionId?: string; commands?: ChatCommand[] }) => {
+        if (!payload || payload.sessionId !== sessionId) return;
+        if (Array.isArray(payload.commands)) {
+          setCommands(payload.commands);
+        }
+      }
+    );
+
+    const offApproval = EventsOn(
+      "chat:approval",
+      (payload: { sessionId?: string; approval?: ChatApproval }) => {
+        if (!payload || payload.sessionId !== sessionId || !payload.approval) return;
+        const incoming: ChatApproval = {
+          ...payload.approval,
+          id: payload.approval.id || "approval",
+        };
+        setApprovals((prev) => [
+          ...prev.filter((a) => a.id !== incoming.id),
+          incoming,
+        ]);
+      }
+    );
+
+    const offModels = EventsOn(
+      "chat:models",
+      (payload: ChatModelsSnap) => {
+        if (!payload || payload.sessionId !== sessionId) return;
+        setModelsSnap(payload);
+      }
+    );
+
     return () => {
       cancelled = true;
       offEvent?.();
       offContext?.();
+      offCommands?.();
+      offApproval?.();
+      offModels?.();
     };
   }, [sessionId]);
 
-  return { state, side };
+  return { state, side, commands, approvals, modelsSnap, dismissApproval };
 }

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRightLeft, GitFork } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown } from "lucide-react";
+import { toast } from "sonner";
 import {
+  ChatAnswerApproval,
+  ChatHandOffAdapter,
   ChatInterrupt,
-  ChatModels,
   ChatPermissionModes,
   ChatProposeSideChange,
   ChatRespondForm,
@@ -11,241 +13,564 @@ import {
   ChatRetry,
   ChatRunShell,
   ChatSend,
+  ChatSetEffort,
   ChatSetModel,
   ChatSetPermissionMode,
   ChatSideSend,
   SessionManager,
+  SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { ManagedBar } from "@/features/managed";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { forkSession, openHandoffTray } from "@/lib/sessionArchive";
 import {
   ExtensionChatTimeline,
   ExtensionComposerActions,
   ExtensionMessageActions,
   useExtensionChatParts,
 } from "@/features/extensions";
+import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
+import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { focusSession } from "@/lib/sessions";
+import { uiStore, useUI } from "@/store/ui";
+import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
+import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatSidePanel } from "./ChatSidePanel";
-import { ChatToolbar } from "./ChatToolbar";
+import { ChatStepGroup } from "./ChatStepGroup";
+import { findDockedPlan, isPlanLikeItem } from "./planSteps";
 import { useChatSession } from "./useChatSession";
-import type { ChatItem, ChatModeOption, ChatModelOption, SessionManagerInfo } from "./types";
+import type { ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
 
 const FALLBACK_MODES: ChatModeOption[] = [
-  { id: "ask", label: "Ask" },
-  { id: "accept-edits", label: "Accept edits" },
-  { id: "plan", label: "Plan" },
-  { id: "auto", label: "Auto" },
-  { id: "full-access", label: "Full access" },
+  { id: "ask", label: "Ask first", hint: "Asks before editing files or running commands" },
+  {
+    id: "accept-edits",
+    label: "Auto-edit",
+    hint: "Edits files without asking; still asks before commands and background work",
+  },
+  {
+    id: "auto",
+    label: "Auto",
+    hint: "The agent's own safety check decides each action and asks only when unsure",
+  },
+  {
+    id: "full-access",
+    label: "Full access",
+    hint: "Never asks: edits, commands, and background work all run unprompted",
+  },
+  { id: "plan", label: "Plan only", hint: "Reads and plans; changes nothing" },
 ];
 
-const FALLBACK_MODELS: ChatModelOption[] = [
-  { id: "", label: "Default" },
-  { id: "sonnet", label: "Sonnet" },
-  { id: "opus", label: "Opus" },
-  { id: "haiku", label: "Haiku" },
-];
+function formatElapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem ? `${m}m ${rem}s` : `${m}m`;
+}
+
+function formatActivity(activity?: string): string {
+  if (!activity) return "Working…";
+  switch (activity) {
+    case "thinking":
+      return "Thinking…";
+    case "editing":
+      return "Editing files…";
+    case "tool_use":
+      return "Running a tool…";
+    case "running":
+      return "Running a command…";
+    default: {
+      const cleaned = activity.replaceAll("_", " ").trim();
+      return cleaned ? `${cleaned.charAt(0).toUpperCase() + cleaned.slice(1)}…` : "Working…";
+    }
+  }
+}
 
 /** Keep the live tail mounted; grow upward on demand for long chats. */
 const CHAT_MOUNT_TAIL = 80;
 
-export function ChatPanel({ sessionId }: { sessionId: string }) {
-  const { state, side } = useChatSession(sessionId);
+type DisplayEntry =
+  | { kind: "item"; item: ChatItem }
+  | { kind: "steps"; key: string; items: ChatItem[]; live: boolean };
+
+function groupTimelineItems(items: ChatItem[], working: boolean): DisplayEntry[] {
+  const out: DisplayEntry[] = [];
+  let buf: ChatItem[] = [];
+
+  const flush = (isTail: boolean) => {
+    if (buf.length === 0) return;
+    if (buf.length === 1 && buf[0].kind === "thinking") {
+      out.push({ kind: "item", item: buf[0] });
+    } else {
+      out.push({
+        kind: "steps",
+        key: `steps-${buf[0].id}`,
+        items: buf,
+        live: isTail && working,
+      });
+    }
+    buf = [];
+  };
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i];
+    if ((it.kind === "tool" && !isPlanLikeItem(it)) || it.kind === "thinking") {
+      buf.push(it);
+      continue;
+    }
+    flush(false);
+    out.push({ kind: "item", item: it });
+  }
+  flush(true);
+  return out;
+}
+
+export function ChatPanel({
+  sessionId,
+  paneId,
+}: {
+  sessionId: string;
+  paneId?: string;
+}) {
+  const { state, side, commands, approvals, modelsSnap, dismissApproval } = useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
+  const sessionCwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
+  const sessionAdapterId = useUI(
+    (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
+  );
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
-  const [models, setModels] = useState<ChatModelOption[]>(FALLBACK_MODELS);
   const [sideOpen, setSideOpen] = useState(false);
   const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
+  const [pinnedToBottom, setPinnedToBottom] = useState(true);
+  const [workingSince, setWorkingSince] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Reset per-session local UI state when switching sessions.
   useEffect(() => {
     let cancelled = false;
-    void SessionManager(sessionId).then((m) => {
-      if (cancelled) return;
-      setManager(m ? (m as SessionManagerInfo) : null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [sessionId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([ChatPermissionModes(), ChatModels()]).then(([modeList, modelList]) => {
-      if (cancelled) return;
-      if (Array.isArray(modeList) && modeList.length) setModes(modeList as ChatModeOption[]);
-      if (Array.isArray(modelList) && modelList.length) setModels(modelList as ChatModelOption[]);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [state.items.length, state.working, state.activity]);
-
-  useEffect(() => {
+    setManager(null);
+    setSideOpen(false);
     setMountTail(CHAT_MOUNT_TAIL);
+    setPinnedToBottom(true);
+
+    void SessionManager(sessionId)
+      .then((m) => {
+        if (cancelled) return;
+        setManager(m ? (m as SessionManagerInfo) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setManager(null);
+      });
+
     const onToggle = (ev: Event) => {
       const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
       if (detail?.sessionId && detail.sessionId !== sessionId) return;
       setSideOpen((v) => !v);
     };
     window.addEventListener("qterm:toggle-side-chat", onToggle);
-    return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("qterm:toggle-side-chat", onToggle);
+    };
   }, [sessionId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void ChatPermissionModes()
+      .then((modeList) => {
+        if (cancelled) return;
+        if (Array.isArray(modeList) && modeList.length) setModes(modeList as ChatModeOption[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Track elapsed working time cleanly (1s tick only while working).
+  useEffect(() => {
+    if (!state.working) {
+      setWorkingSince(null);
+      return;
+    }
+    const started = Date.now();
+    setWorkingSince(started);
+    setNow(started);
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [state.working, sessionId]);
+
+  // Track streaming tail text length so pinned auto-scroll follows tokens smoothly.
+  const lastItem = state.items[state.items.length - 1];
+  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}`;
+
+  useEffect(() => {
+    if (!pinnedToBottom) return;
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [tailSig, pinnedToBottom, approvals.length]);
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 56;
+    setPinnedToBottom(atBottom);
+  }, []);
+
+  const jumpToBottom = useCallback(() => {
+    setPinnedToBottom(true);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, []);
+
+  const focusPane = useCallback(() => {
+    dismissSessionComplete(sessionId);
+    const st = uiStore.get();
+    const targetPane = paneId ?? st.focusedPaneId;
+    if (st.focusedSessionId === sessionId && st.focusedPaneId === targetPane) return;
+    uiStore.set({ focusedPaneId: targetPane, focusedSessionId: sessionId });
+    void SetFocusedSession(sessionId);
+  }, [paneId, sessionId]);
 
   const readOnly = !!manager?.readOnly;
   const locked = !!manager;
+  const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
+  const dockedPlanId = dockedPlan?.item.id ?? null;
   const hiddenCount = Math.max(0, state.items.length - mountTail);
-  const visibleItems = hiddenCount > 0 ? state.items.slice(hiddenCount) : state.items;
-
-  const sessionActions = (
-    <>
-      <WithTooltip label="Fork session">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          onClick={() => void forkSession(sessionId)}
-        >
-          <GitFork className="size-3.5" />
-        </Button>
-      </WithTooltip>
-      <WithTooltip label="Hand off">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          onClick={() => openHandoffTray(sessionId)}
-        >
-          <ArrowRightLeft className="size-3.5" />
-        </Button>
-      </WithTooltip>
-    </>
+  const visibleItems = useMemo(() => {
+    const sliced = hiddenCount > 0 ? state.items.slice(hiddenCount) : state.items;
+    return dockedPlanId ? sliced.filter((i) => i.id !== dockedPlanId) : sliced;
+  }, [state.items, hiddenCount, dockedPlanId]);
+  const entries = useMemo(
+    () => groupTimelineItems(visibleItems, state.working),
+    [visibleItems, state.working]
   );
 
-  const composer = (
-    <div className="space-y-1.5">
+  // Deduplicate error banner when the last item already renders that error/recovery message.
+  const showStateError = useMemo(() => {
+    if (!state.error) return false;
+    const tail = state.items.slice(-2);
+    return !tail.some(
+      (i) => (i.kind === "error" || i.kind === "recovery") && i.text === state.error
+    );
+  }, [state.error, state.items]);
+
+  const handlePermission = useCallback(
+    (itemId: string, approved: boolean) => {
+      void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Failed to respond"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleRecovery = useCallback(
+    (itemId: string, action: string) => {
+      void ChatRespondRecovery(sessionId, itemId, action).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Recovery action failed"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleForm = useCallback(
+    (itemId: string, approved: boolean) => {
+      void ChatRespondForm(sessionId, itemId, approved).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Failed to respond"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleRunShell = useCallback(
+    (command: string) =>
+      ChatRunShell(sessionId, command).catch((e) => {
+        toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
+      }),
+    [sessionId]
+  );
+
+  const proposeFromSide = useCallback(
+    async (item: ChatItem) => {
+      const prompt = (item.text || item.summary || "").trim();
+      if (!prompt) return;
+      await ChatProposeSideChange(sessionId, item.summary || prompt.slice(0, 120), prompt);
+      setSideOpen(true);
+    },
+    [sessionId]
+  );
+
+  const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
+  const availableModels = modelsSnap?.models || [];
+  const availableProviders = modelsSnap?.providers || [];
+  const userHistory = useMemo(
+    () =>
+      state.items
+        .filter((it) => it.kind === "user" && it.text?.trim())
+        .map((it) => it.text!.trim()),
+    [state.items]
+  );
+
+  const handleSwitchProvider = useCallback(
+    (targetAdapterId: string, targetModelId: string) => {
+      void ChatHandOffAdapter(sessionId, targetAdapterId, targetModelId)
+        .then((created) => {
+          if (created?.id) {
+            void focusSession(created.id);
+          }
+        })
+        .catch((e) =>
+          toast.error(
+            String((e as { message?: string })?.message || e || "Could not switch provider")
+          )
+        );
+    },
+    [sessionId]
+  );
+
+  const composerBlock = (
+    <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
+      {dockedPlan ? (
+        <ChatPlanCard
+          key={dockedPlan.item.id}
+          item={dockedPlan.item}
+          steps={dockedPlan.steps}
+          docked
+          className="mb-2"
+        />
+      ) : null}
+      {approvals.map((approval) => (
+        <ChatApprovalBanner
+          key={approval.id}
+          approval={approval}
+          disabled={readOnly}
+          onAnswer={async (decision, answers) => {
+            await ChatAnswerApproval(sessionId, approval.id, decision, answers || {});
+            dismissApproval(approval.id);
+          }}
+        />
+      ))}
       {!readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null}
       <ChatComposer
+        sessionKey={sessionId}
+        adapterId={activeAdapterId}
+        disabled={readOnly}
+        modeLocked={locked}
         working={state.working}
         canRetry={state.canRetry}
         suggestion={state.suggestion}
         activity={state.activity}
-        onSend={(text) => ChatSend(sessionId, text)}
-        onInterrupt={() => void ChatInterrupt(sessionId)}
-        onRetry={() => void ChatRetry(sessionId)}
+        commands={commands}
+        userHistory={userHistory}
+        permissionMode={state.permissionMode}
+        model={state.model || modelsSnap?.currentModel}
+        effort={state.effort || modelsSnap?.currentEffort}
+        modes={modes}
+        models={availableModels}
+        providers={availableProviders}
+        contextUsed={state.contextUsed}
+        contextMax={state.contextMax}
+        sideOpen={sideOpen}
+        onPermissionMode={(mode) => {
+          void ChatSetPermissionMode(sessionId, mode).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not change mode"))
+          );
+        }}
+        onModel={(model) => {
+          void ChatSetModel(sessionId, model).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not change model"))
+          );
+        }}
+        onEffort={(effort) => {
+          void ChatSetEffort(sessionId, effort).catch((e) =>
+            toast.error(
+              String((e as { message?: string })?.message || e || "Could not change reasoning effort")
+            )
+          );
+        }}
+        onSwitchProvider={handleSwitchProvider}
+        onToggleSide={() => setSideOpen((v) => !v)}
+        onSend={async (text) => {
+          setPinnedToBottom(true);
+          await ChatSend(sessionId, text);
+        }}
+        onInterrupt={() => {
+          void ChatInterrupt(sessionId).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
+          );
+        }}
+        onRetry={() => {
+          setPinnedToBottom(true);
+          void ChatRetry(sessionId).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
+          );
+        }}
       />
     </div>
   );
 
-  const proposeFromSide = async (item: ChatItem) => {
-    const prompt = (item.text || item.summary || "").trim();
-    if (!prompt) return;
-    await ChatProposeSideChange(sessionId, item.summary || prompt.slice(0, 120), prompt);
-    setSideOpen(true);
-  };
-
   return (
-    <div className="flex h-full min-h-0 w-full bg-background">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {!readOnly ? (
-          <ChatToolbar
-            permissionMode={state.permissionMode}
-            model={state.model}
-            modes={modes}
-            models={models}
-            disabled={readOnly}
-            contextUsed={state.contextUsed}
-            contextMax={state.contextMax}
-            sideOpen={sideOpen}
-            onPermissionMode={(mode) => void ChatSetPermissionMode(sessionId, mode)}
-            onModel={(model) => void ChatSetModel(sessionId, model)}
-            onToggleSide={() => setSideOpen((v) => !v)}
-            trailing={sessionActions}
-          />
-        ) : (
-          <div className="flex shrink-0 items-center justify-end gap-1 border-b border-border/40 px-3 py-1.5">
-            {sessionActions}
-          </div>
-        )}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
+    <div
+      className="flex h-full min-h-0 w-full bg-panel"
+      onMouseDown={focusPane}
+    >
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="relative min-h-0 flex-1 overflow-y-auto"
+        >
           {chatParts.timeline ? (
-            <ExtensionChatTimeline
-              extensionId={chatParts.timeline.extensionId}
-              entry={chatParts.timeline.entry}
-              title={chatParts.timeline.title}
-            />
-          ) : (
-            <>
-              {state.items.length === 0 ? (
-                <p className="text-[13px] text-muted-foreground">
-                  Chat is connected to this agent session. Send a message to begin.
+            <div className="h-full px-6 py-4">
+              <ExtensionChatTimeline
+                extensionId={chatParts.timeline.extensionId}
+                entry={chatParts.timeline.entry}
+                title={chatParts.timeline.title}
+              />
+            </div>
+          ) : state.items.length === 0 && !state.error ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+              {activeAdapterId ? (
+                <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-[11.5px] text-muted-foreground">
+                  <AgentIcon agent={activeAdapterId} className="size-3.5" />
+                  <span>{agentLabel(activeAdapterId)}</span>
+                </div>
+              ) : null}
+              <p className="text-[14px] font-medium text-foreground/90">
+                What should the agent work on?
+              </p>
+              {sessionCwd ? (
+                <p className="max-w-md truncate text-[12.5px] text-muted-foreground">
+                  It works in <span className="font-mono text-[12px] text-foreground/80">{sessionCwd}</span>
                 </p>
               ) : null}
+            </div>
+          ) : (
+            <div className="mx-auto w-full max-w-5xl space-y-2.5 px-8 py-6">
               {hiddenCount > 0 ? (
                 <button
                   type="button"
-                  className="w-full rounded-md border border-border/50 px-3 py-1.5 text-[11px] text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+                  className="w-full rounded-lg border border-border/60 px-3 py-1.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
                   onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
                 >
                   Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
                   {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
                 </button>
               ) : null}
-              {visibleItems.map((item) => (
-                <div key={item.id}>
-                  <ChatItemView
-                    item={item}
-                    disabled={readOnly}
-                    onPermission={(itemId, approved) => void ChatRespondPermission(sessionId, itemId, approved)}
-                    onRecovery={(itemId, action) => void ChatRespondRecovery(sessionId, itemId, action)}
-                    onForm={(itemId, approved) => void ChatRespondForm(sessionId, itemId, approved)}
-                    onRunShell={(command) => ChatRunShell(sessionId, command)}
-                  />
-                  {!readOnly ? (
-                    <ExtensionMessageActions
-                      actions={chatParts.messageActions}
-                      role={item.kind === "user" ? "user" : "assistant"}
+
+              {entries.map((entry) => {
+                if (entry.kind === "steps") {
+                  return (
+                    <ChatStepGroup
+                      key={entry.key}
+                      items={entry.items}
+                      live={entry.live}
+                      disabled={readOnly}
+                      onRunShell={handleRunShell}
                     />
+                  );
+                }
+                const item = entry.item;
+                return (
+                  <div key={item.id}>
+                    <ChatItemView
+                      item={item}
+                      disabled={readOnly}
+                      onPermission={handlePermission}
+                      onRecovery={handleRecovery}
+                      onForm={handleForm}
+                      onRunShell={handleRunShell}
+                    />
+                    {!readOnly ? (
+                      <ExtensionMessageActions
+                        actions={chatParts.messageActions}
+                        role={item.kind === "user" ? "user" : "assistant"}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
+
+              {state.working ? (
+                <div className="mt-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                  <span className="relative flex size-2.5 shrink-0 items-center justify-center">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
+                    <span className="relative inline-flex size-2 rounded-full bg-primary" />
+                  </span>
+                  <span className="min-w-0 truncate text-foreground/85">
+                    {formatActivity(state.activity)}
+                  </span>
+                  {workingSince && now - workingSince >= 1000 ? (
+                    <span className="shrink-0 tabular-nums text-muted-foreground/80">
+                      {formatElapsed(now - workingSince)}
+                    </span>
                   ) : null}
                 </div>
-              ))}
-            </>
+              ) : null}
+
+              {showStateError ? (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] break-words text-destructive">
+                  {state.error}
+                </div>
+              ) : null}
+              <div ref={bottomRef} />
+            </div>
           )}
-          {state.error ? <p className="text-[12.5px] text-destructive">{state.error}</p> : null}
-          <div ref={bottomRef} />
         </div>
+
+        {!pinnedToBottom && state.items.length > 0 ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-[130px] z-20 flex justify-center">
+            <button
+              type="button"
+              onClick={jumpToBottom}
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-[11.5px] font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent"
+            >
+              <ArrowDown className="size-3.5" />
+              <span>Jump to latest</span>
+            </button>
+          </div>
+        ) : null}
+
         {locked && readOnly ? (
-          <div className="p-3">
+          <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
+            {dockedPlan ? (
+              <ChatPlanCard
+                key={dockedPlan.item.id}
+                item={dockedPlan.item}
+                steps={dockedPlan.steps}
+                docked
+              />
+            ) : null}
             <ManagedBar manager={manager!} sessionId={sessionId} />
           </div>
         ) : locked && !readOnly ? (
-          <div className="space-y-2 p-3 pt-0">
-            <ManagedBar
-              manager={manager!}
-              sessionId={sessionId}
-              note="You can still message or stop it."
-            />
-            {composer}
+          <div className="space-y-2">
+            <div className="mx-auto w-full max-w-5xl px-6">
+              <ManagedBar
+                manager={manager!}
+                sessionId={sessionId}
+                note="You can still message or stop it."
+              />
+            </div>
+            {composerBlock}
           </div>
         ) : (
-          composer
+          composerBlock
         )}
       </div>
+
       <ChatSidePanel
         open={sideOpen}
+        sessionKey={`side:${sessionId}`}
         state={side}
         disabled={readOnly}
         onClose={() => setSideOpen(false)}
         onSend={(text) => ChatSideSend(sessionId, text)}
+        onInterrupt={() => {
+          void ChatInterrupt(sessionId).catch(() => undefined);
+        }}
         onPropose={proposeFromSide}
       />
     </div>

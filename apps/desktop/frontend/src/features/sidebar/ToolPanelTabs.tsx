@@ -1,13 +1,12 @@
 import { useMemo, type ReactNode } from "react";
-import { Files, FolderTree, GitBranch, SquareStack } from "lucide-react";
+import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { isUnbound } from "@/lib/sessions";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import { useAppExtensions } from "@/features/extensions";
 import type { ExtensionInfo, ExtensionSidebarView } from "@/features/extensions";
-import { toggleToolsSection } from "./toolsToggle";
+import { resolveToolsProjectId, selectToolsSection } from "./toolsToggle";
 
 type ExtSlot = {
   key: string;
@@ -15,23 +14,24 @@ type ExtSlot = {
   view: ExtensionSidebarView;
 };
 
-/** Horizontal section tabs inside the single right tools panel. */
-export function ToolPanelTabs() {
+/** Flat underline section tabs inside the right tools panel; collapses labels when space is tight. */
+export function ToolPanelTabs({
+  compact = false,
+  panelWidth,
+}: {
+  compact?: boolean;
+  panelWidth?: number;
+}) {
   const view = useUI((s) => s.sidebarView);
-  const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const sessions = useUI((s) => s.sessions);
+  const projectId = useUI((s) => resolveToolsProjectId(s));
+  const gitPath = useUI((s) => {
+    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+    if (session?.cwd) return session.cwd;
+    const pid = resolveToolsProjectId(s);
+    return pid ? s.projects.find((p) => p.id === pid)?.path || "" : "";
+  });
   const extensions = useAppExtensions();
-
-  const projectId = useMemo(() => {
-    const session = sessions.find((x) => x.id === focusedSessionId);
-    if (session && !isUnbound(session.projectId)) return session.projectId;
-    return projects[0]?.id ?? null;
-  }, [sessions, focusedSessionId, projects]);
-
-  const project = projectId ? projects.find((p) => p.id === projectId) : undefined;
-  const session = sessions.find((s) => s.id === focusedSessionId);
-  const gitPath = session?.cwd || project?.path || "";
   const { data: gitData } = useGitStatus(gitPath || undefined);
   const isGit = !!(gitData as { isRepo?: boolean } | undefined)?.isRepo;
 
@@ -49,71 +49,88 @@ export function ToolPanelTabs() {
     return out;
   }, [extensions, isGit]);
 
+  const totalTabs = 3 + extSlots.length;
+  const iconOnly = compact || (panelWidth != null && panelWidth < totalTabs * 68);
+
   const tab = (
     id: string,
     label: string,
+    tooltip: string,
     active: boolean,
     onClick: () => void,
     icon: ReactNode,
     disabled?: boolean
   ) => (
-    <WithTooltip key={id} label={label} side="bottom">
+    <WithTooltip key={id} label={tooltip} side="bottom">
       <button
         type="button"
         disabled={disabled}
         aria-pressed={active}
         aria-label={label}
         className={cn(
-          "flex size-7 items-center justify-center rounded-md transition-colors",
+          "relative flex h-full min-w-0 items-center justify-center gap-1.5 px-2 text-[12px] font-medium transition-colors",
           active
-            ? "bg-sidebar-accent text-sidebar-foreground"
-            : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            ? "text-foreground"
+            : "text-muted-foreground hover:text-foreground",
           disabled && "opacity-40"
         )}
         onClick={onClick}
       >
         {icon}
+        {!iconOnly ? <span className="min-w-0 truncate">{label}</span> : null}
+        {active ? (
+          <span className="absolute inset-x-1.5 bottom-0 h-[2px] rounded-full bg-primary" aria-hidden />
+        ) : null}
       </button>
     </WithTooltip>
   );
 
+  const gitTooltip = !projectId
+    ? "Add a project to use Git"
+    : !isGit
+      ? "Current folder is not a Git repository"
+      : "Git";
+
   return (
     <nav
-      className="flex h-9 shrink-0 items-center gap-0.5 border-b border-sidebar-border/60 px-1.5"
+      className="flex h-8 shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
       aria-label="Tool sections"
     >
       {tab(
-        "session",
-        "Session",
-        view === "session",
-        () => toggleToolsSection("session"),
-        <SquareStack className="size-3.5" />,
-        !focusedSessionId
-      )}
-      {tab(
         "files",
         "Files",
+        projectId ? "Project files" : "Add a project to browse files",
         view === "files",
-        () => toggleToolsSection("files"),
-        <Files className="size-3.5" />,
-        !projectId
+        () => selectToolsSection("files"),
+        <Files className="size-3.5 shrink-0" />,
+        !projectId && view !== "files"
       )}
       {tab(
         "git",
         "Git",
+        gitTooltip,
         view === "git",
-        () => toggleToolsSection("git"),
-        isGit ? <GitBranch className="size-3.5" /> : <FolderTree className="size-3.5" />,
-        !projectId || !isGit
+        () => selectToolsSection("git"),
+        <GitBranch className="size-3.5 shrink-0" />,
+        (!projectId || !isGit) && view !== "git"
       )}
-      {extSlots.length > 0 ? <div className="mx-0.5 h-4 w-px bg-sidebar-border/70" /> : null}
+      {tab(
+        "session",
+        "Session",
+        focusedSessionId ? "Session inspector" : "Focus a session to inspect it",
+        view === "session",
+        () => selectToolsSection("session"),
+        <SquareStack className="size-3.5 shrink-0" />,
+        !focusedSessionId && view !== "session"
+      )}
       {extSlots.map((slot) =>
         tab(
           slot.key,
           slot.view.title,
+          slot.view.title,
           view === slot.key,
-          () => toggleToolsSection(slot.key),
-          <span className="text-[10px] font-semibold uppercase tracking-wide">
+          () => selectToolsSection(slot.key),
+          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide">
             {(slot.view.title || "?").slice(0, 2)}
           </span>
         )

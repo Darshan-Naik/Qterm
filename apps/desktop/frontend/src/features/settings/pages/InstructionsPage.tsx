@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
   GetAgentInstructions,
   ListAgentCLIs,
@@ -49,12 +50,16 @@ export function InstructionsPage() {
   const [picked, setPicked] = useState<string>("");
 
   const refresh = useCallback(() => {
-    void GetAgentInstructions().then((next) => setSpec((next as Instructions) || {}));
-    void ListAgentCLIs().then((list) => {
-      const rows = ((list as CLI[]) || []).slice();
-      setClis(rows);
-      setPicked((prev) => (rows.some((c) => c.id === prev) ? prev : rows[0]?.id || ""));
-    });
+    void GetAgentInstructions()
+      .then((next) => setSpec((next as Instructions) || {}))
+      .catch(() => {});
+    void ListAgentCLIs()
+      .then((list) => {
+        const rows = ((list as CLI[]) || []).slice();
+        setClis(rows);
+        setPicked((prev) => (rows.some((c) => c.id === prev) ? prev : rows[0]?.id || ""));
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -74,17 +79,23 @@ export function InstructionsPage() {
       shared: String(next.shared || "").trim(),
       byAgent,
     };
-    await SaveAgentInstructions(payload);
-    setSpec(payload);
+    try {
+      await SaveAgentInstructions(payload);
+      setSpec(payload);
+      toast.success("Instructions saved");
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not save instructions"));
+    }
   };
 
   const agentId = picked;
+  const activeCli = clis.find((c) => c.id === agentId);
 
   return (
     <div>
       <PageTitle>Instructions</PageTitle>
       <p className="mb-6 text-[13px] leading-snug text-muted-foreground">
-        Standing notes added to every new agent session.
+        Standing notes added to every new agent session. Changes save automatically when you leave a field.
       </p>
 
       <SectionLabel>For every agent</SectionLabel>
@@ -107,12 +118,16 @@ export function InstructionsPage() {
                 options={clis.map((c) => ({ value: c.id, label: c.name || c.id }))}
                 onChange={setPicked}
               />
-            ) : null}
+            ) : (
+              <span className="rounded-md bg-secondary/70 px-2 py-0.5 text-[11.5px] font-medium text-foreground/85">
+                {activeCli?.name || agentId}
+              </span>
+            )}
           </div>
           <SettingCard>
             <InstructionBox
               key={agentId}
-              label="Instructions for this agent"
+              label={`Instructions for ${activeCli?.name || agentId}`}
               value={spec.byAgent?.[agentId] || ""}
               placeholder="Anything only this agent needs to be told."
               onSave={(text) => {

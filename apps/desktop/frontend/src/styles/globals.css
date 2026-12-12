@@ -8,10 +8,16 @@ html.drag-resize * {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
+html.drag-resize .motion-sidebar {
+  transition: none !important;
+}
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-titlebar: var(--titlebar);
+  --color-rail: var(--rail);
+  --color-panel: var(--panel);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -36,127 +42,152 @@ html.drag-resize * {
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 0.15rem);
-  --radius-md: calc(var(--radius) - 0.05rem);
+  --color-status-idle: var(--status-idle);
+  --color-status-running: var(--status-running);
+  --color-status-waiting: var(--status-waiting);
+  --color-status-error: var(--status-error);
+  --color-status-success: var(--status-success);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --font-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
 }
 
 :root {
   --ui-zoom: 1;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.488 0.243 264.376);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --titlebar: #eeeef0;
+  --rail: #eeeef0;
+  --panel: #ffffff;
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --card: #fafafa;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --primary: oklch(0.55 0.18 250);
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #1f2328;
+  --muted: #f5f5f5;
+  --muted-foreground: #5c6370;
+  --accent: #e5e7eb;
+  --accent-foreground: #1f2328;
+  --destructive: #dc2626;
+  --border: #e5e7eb;
+  --input: #d1d5db;
+  --ring: oklch(0.55 0.18 250);
+  --status-idle: #6b7280;
+  --status-running: #2563eb;
+  --status-waiting: #d97706;
+  --status-error: #dc2626;
+  --status-success: #16a34a;
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --radius: 0.375rem;
-  --sidebar: oklch(0.97 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.94 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(1 0 0 / 0%);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.6rem;
+  --sidebar: #eeeef0;
+  --sidebar-foreground: #1f2328;
+  --sidebar-primary: oklch(0.55 0.18 250);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4e5e9;
+  --sidebar-accent-foreground: #1f2328;
+  --sidebar-border: #e0e2e6;
+  --sidebar-ring: oklch(0.55 0.18 250);
   /*
    * TitleBarHidden traffic lights: center ~18px from top, cluster ends ~68px from left.
    * Do not use env(titlebar-area-height) — WKWebView often reports a taller area and
    * drops our chrome below the lights.
    */
-  --titlebar-height: 32px;
+  --titlebar-height: 40px;
   --traffic-inset: 80px;
   /* Snappy macOS-like motion — transform/opacity/grid only on hot paths. */
   --motion-duration-fast: 140ms;
-  --motion-duration-normal: 200ms;
-  --motion-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --motion-duration-normal: 220ms;
+  --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.424 0.199 265.638);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --titlebar: oklch(0.124 0.005 270);
+  --rail: oklch(0.124 0.005 270);
+  --panel: oklch(0.150 0.005 270);
+  --background: oklch(0.150 0.005 270);
+  --foreground: oklch(0.86 0 0);
+  --card: oklch(0.167 0.005 270);
+  --card-foreground: oklch(0.86 0 0);
+  --popover: oklch(0.158 0.005 270);
+  --popover-foreground: oklch(0.86 0 0);
+  --primary: oklch(0.60 0.17 250);
+  --primary-foreground: #ffffff;
+  --secondary: oklch(0.213 0.005 270);
+  --secondary-foreground: oklch(0.88 0 0);
+  --muted: oklch(0.188 0.005 270);
+  --muted-foreground: oklch(0.66 0.005 270);
+  --accent: oklch(0.235 0.005 270);
+  --accent-foreground: oklch(0.95 0 0);
+  --destructive: oklch(0.60 0.21 25);
+  --border: oklch(0.225 0.005 270);
+  --input: oklch(0.235 0.005 270);
+  --ring: oklch(0.60 0.17 250);
+  --status-idle: oklch(0.62 0.01 270);
+  --status-running: oklch(0.70 0.16 250);
+  --status-waiting: oklch(0.78 0.16 75);
+  --status-error: oklch(0.66 0.21 25);
+  --status-success: oklch(0.72 0.16 150);
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
   --chart-4: oklch(0.488 0.243 264.376);
   --chart-5: oklch(0.424 0.199 265.638);
-  --sidebar: oklch(0.185 0 0);
-  --sidebar-foreground: oklch(0.92 0 0);
-  --sidebar-primary: oklch(0.623 0.214 259.815);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.22 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 0%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.124 0.005 270);
+  --sidebar-foreground: oklch(0.84 0 0);
+  --sidebar-primary: oklch(0.60 0.17 250);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(0.205 0.005 270);
+  --sidebar-accent-foreground: oklch(0.95 0 0);
+  --sidebar-border: oklch(0.215 0.005 270);
+  --sidebar-ring: oklch(0.60 0.17 250);
 }
 
-/* VS Code Dark Modern workbench palette */
+/* Dark Modern workbench palette */
 .dark.theme-modern-dark {
-  --background: #1f1f1f;
+  --titlebar: #151515;
+  --rail: #151515;
+  --panel: #1b1b1b;
+  --background: #1b1b1b;
   --foreground: #cccccc;
-  --card: #252526;
+  --card: #1f1f1f;
   --card-foreground: #cccccc;
   --popover: #1f1f1f;
   --popover-foreground: #cccccc;
   --primary: #0078d4;
   --primary-foreground: #ffffff;
-  --secondary: #313131;
+  --secondary: #2a2a2a;
   --secondary-foreground: #cccccc;
-  --muted: #2b2b2b;
+  --muted: #242424;
   --muted-foreground: #9d9d9d;
   --accent: #04395e;
   --accent-foreground: #ffffff;
   --destructive: #f85149;
-  --border: #2b2b2b;
-  --input: #313131;
+  --border: #272727;
+  --input: #2d2d2d;
   --ring: #0078d4;
   --chart-1: #4daafc;
   --chart-2: #0078d4;
   --chart-3: #2ea043;
   --chart-4: #bb8009;
   --chart-5: #f85149;
-  --sidebar: #181818;
+  --sidebar: #151515;
   --sidebar-foreground: #cccccc;
   --sidebar-primary: #0078d4;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #2a2d2e;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #2b2b2b;
+  --sidebar-border: #272727;
   --sidebar-ring: #0078d4;
 }
 
@@ -169,12 +200,41 @@ body,
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
-  letter-spacing: 0;
-  line-height: 1.4;
+  letter-spacing: -0.005em;
+  line-height: 1.5;
+  font-feature-settings: "cv11", "ss01", "ss03", "tnum", "zero";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle custom scrollbars for app chrome and timelines */
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in oklab, var(--foreground) 14%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.surface-elevated {
+  border: 1px solid color-mix(in oklab, var(--border) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, var(--foreground) 6%, transparent),
+    0 8px 28px -10px rgb(0 0 0 / 0.55);
 }
 
 * {

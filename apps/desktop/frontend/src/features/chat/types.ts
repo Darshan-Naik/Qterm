@@ -17,6 +17,32 @@ export type ChatFormField = {
   required?: boolean;
 };
 
+export type ChatCommand = {
+  name: string;
+  description?: string;
+  argumentHint?: string;
+};
+
+export type ChatQuestionOption = {
+  label: string;
+};
+
+export type ChatQuestion = {
+  question: string;
+  options: ChatQuestionOption[];
+  multiSelect?: boolean;
+};
+
+export type ChatApproval = {
+  id: string;
+  toolName?: string;
+  title?: string;
+  input?: unknown;
+  canAlwaysAllow?: boolean;
+  readOnly?: boolean;
+  questions?: ChatQuestion[];
+};
+
 export type ChatItem = {
   kind:
     | "user"
@@ -54,6 +80,7 @@ export type ChatState = {
   working: boolean;
   permissionMode?: string;
   model?: string;
+  effort?: string;
   suggestion?: string;
   error?: string;
   canRetry?: boolean;
@@ -64,7 +91,15 @@ export type ChatState = {
 };
 
 export type ChatEvent = {
-  type: "state" | "item" | "working" | "error" | "cleared" | "side-item" | "side-working";
+  type:
+    | "state"
+    | "item"
+    | "working"
+    | "error"
+    | "cleared"
+    | "side-item"
+    | "side-working"
+    | "side-error";
   sessionId: string;
   state?: ChatState;
   item?: ChatItem;
@@ -88,4 +123,24 @@ export type ChatModeOption = {
 export type ChatModelOption = {
   id: string;
   label: string;
+  description?: string;
+  efforts?: string[];
+};
+
+export type ChatProviderModels = {
+  adapterId: string;
+  name: string;
+  installed: boolean;
+  available: boolean;
+  supportsChat: boolean;
+  models: ChatModelOption[];
+};
+
+export type ChatModelsSnap = {
+  sessionId: string;
+  adapterId: string;
+  currentModel?: string;
+  currentEffort?: string;
+  models: ChatModelOption[];
+  providers: ChatProviderModels[];
 };
