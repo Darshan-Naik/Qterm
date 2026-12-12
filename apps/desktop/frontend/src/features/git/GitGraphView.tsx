@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -8,6 +9,8 @@ import { GitCommitFiles } from "./GitCommitFiles";
 import { GitGraphRow } from "./GitGraphRow";
 import { buildGraphRows } from "./graphLayout";
 import type { GitGraphCommit } from "./types";
+
+const GRAPH_ROW_ESTIMATE = 28;
 
 function asCommits(raw: unknown): GitGraphCommit[] {
   const g = (raw || {}) as { commits?: unknown };
@@ -47,7 +50,7 @@ export function GitGraphView({
   const [limit, setLimit] = useState(GRAPH_PAGE);
   const [openHash, setOpenHash] = useState<string | null>(null);
   const [selected, setSelected] = useState(0);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const q = useGitGraph(path, limit, true);
   const { refetch } = q;
 
@@ -57,6 +60,13 @@ export function GitGraphView({
   const headUnpushed = !!q.data?.headUnpushed;
   const hasMore = !!q.data?.hasMore;
   const loadingMore = q.isFetching && commits.length > 0 && commits.length < limit && hasMore;
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: (index) => (rows[index]?.commit.hash === openHash ? 180 : GRAPH_ROW_ESTIMATE),
+    overscan: 20,
+  });
 
   // Repo moved (commit, checkout, pull, agent in a terminal), or window
   // refocused: refetch behind what's shown.
@@ -84,19 +94,28 @@ export function GitGraphView({
     if (limit > GRAPH_PAGE) void refetch();
   }, [limit, refetch]);
 
-  const toggle = useCallback((hash: string) => {
-    setOpenHash((cur) => (cur === hash ? null : hash));
-    const idx = rows.findIndex((r) => r.commit.hash === hash);
-    if (idx >= 0) setSelected(idx);
-  }, [rows]);
+  const virtualItems = virtualizer.getVirtualItems();
+  const lastVirtualIdx = virtualItems[virtualItems.length - 1]?.index ?? -1;
+  useEffect(() => {
+    if (hasMore && !q.isFetching && lastVirtualIdx >= rows.length - 10 && rows.length > 0) {
+      loadMore();
+    }
+  }, [hasMore, q.isFetching, lastVirtualIdx, rows.length, loadMore]);
+
+  const toggle = useCallback(
+    (hash: string) => {
+      setOpenHash((cur) => (cur === hash ? null : hash));
+      const idx = rows.findIndex((r) => r.commit.hash === hash);
+      if (idx >= 0) setSelected(idx);
+    },
+    [rows]
+  );
 
   const move = (delta: number) => {
     if (rows.length === 0) return;
     const next = Math.max(0, Math.min(rows.length - 1, selected + delta));
     setSelected(next);
-    listRef.current
-      ?.querySelector(`[data-commit="${rows[next].commit.hash}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    virtualizer.scrollToIndex(next, { align: "auto" });
     if (next === rows.length - 1) loadMore();
   };
 
@@ -130,9 +149,10 @@ export function GitGraphView({
           {q.isFetching || !q.data ? <Loader2 className="size-4 animate-spin" /> : "No commits yet"}
         </div>
       ) : (
-        <ul
+        <div
           ref={listRef}
           tabIndex={0}
+          role="list"
           aria-label="Commit history"
           className="group/list min-h-0 flex-1 overflow-auto px-1.5 py-1 focus-visible:outline-none"
           onKeyDown={(e) => {
@@ -153,27 +173,36 @@ export function GitGraphView({
               else onBack();
             }
           }}
-          onScroll={(e) => {
-            const el = e.currentTarget;
-            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) loadMore();
-          }}
         >
-          {rows.map((row, i) => (
-            <Fragment key={row.commit.hash}>
-              <GitGraphRow
-                path={path}
-                row={row}
-                isHead={row.commit.hash === head}
-                canUndo={row.commit.hash === head && headUnpushed && row.commit.parents.length === 1}
-                open={openHash === row.commit.hash}
-                selected={i === selected}
-                onToggle={toggle}
-              />
-              {openHash === row.commit.hash ? <GitCommitFiles projectId={projectId} path={path} row={row} /> : null}
-            </Fragment>
-          ))}
+          <ul className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualItems.map((vItem) => {
+              const i = vItem.index;
+              const row = rows[i];
+              if (!row) return null;
+              return (
+                <div
+                  key={row.commit.hash}
+                  data-index={i}
+                  ref={virtualizer.measureElement}
+                  className="absolute left-0 top-0 w-full"
+                  style={{ transform: `translateY(${vItem.start}px)` }}
+                >
+                  <GitGraphRow
+                    path={path}
+                    row={row}
+                    isHead={row.commit.hash === head}
+                    canUndo={row.commit.hash === head && headUnpushed && row.commit.parents.length === 1}
+                    open={openHash === row.commit.hash}
+                    selected={i === selected}
+                    onToggle={toggle}
+                  />
+                  {openHash === row.commit.hash ? <GitCommitFiles projectId={projectId} path={path} row={row} /> : null}
+                </div>
+              );
+            })}
+          </ul>
           {hasMore ? (
-            <li className="flex justify-center py-2">
+            <div className="flex justify-center py-2">
               <button
                 type="button"
                 disabled={loadingMore}
@@ -183,9 +212,9 @@ export function GitGraphView({
                 {loadingMore ? <Loader2 className="size-3 animate-spin" /> : null}
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
-            </li>
+            </div>
           ) : null}
-        </ul>
+        </div>
       )}
     </div>
   );

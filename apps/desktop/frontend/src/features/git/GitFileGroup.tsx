@@ -44,17 +44,18 @@ export function GitFileGroup({
     });
 
   const fileRow = (file: GitFile, depth: number) => (
-    <GitFileRow
-      key={`${label}:${file.path}`}
-      file={file}
-      depth={depth}
-      showDir={mode === "flat"}
-      action={action}
-      busy={busy}
-      onToggle={() => onToggle([file])}
-      onDiscard={() => onDiscard([file], file.path)}
-      onOpen={() => onOpenFile(file)}
-    />
+    <div key={`${label}:${file.path}`} className="[contain-intrinsic-size:auto_24px] [content-visibility:auto]">
+      <GitFileRow
+        file={file}
+        depth={depth}
+        showDir={mode === "flat"}
+        action={action}
+        busy={busy}
+        onToggle={() => onToggle([file])}
+        onDiscard={() => onDiscard([file], file.path)}
+        onOpen={() => onOpenFile(file)}
+      />
+    </div>
   );
 
   return (
@@ -65,25 +66,29 @@ export function GitFileGroup({
             node.kind === "file" ? (
               fileRow(node.file, depth)
             ) : (
-              <GitFolderRow
+              <div
                 key={`${label}:dir:${node.path}`}
-                name={node.name}
-                path={node.path}
-                count={node.files.length}
-                depth={depth}
-                open={!collapsed.has(node.path)}
-                action={action}
-                busy={busy}
-                onToggleOpen={() => toggleOpen(node.path)}
-                onToggle={() => onToggle(node.files, `folder:${node.path}`)}
-                onDiscard={() =>
-                  onDiscard(
-                    node.files,
-                    `${node.files.length} file${node.files.length === 1 ? "" : "s"} in ${node.path}`,
-                    `folder:${node.path}`
-                  )
-                }
-              />
+                className="[contain-intrinsic-size:auto_24px] [content-visibility:auto]"
+              >
+                <GitFolderRow
+                  name={node.name}
+                  path={node.path}
+                  count={node.files.length}
+                  depth={depth}
+                  open={!collapsed.has(node.path)}
+                  action={action}
+                  busy={busy}
+                  onToggleOpen={() => toggleOpen(node.path)}
+                  onToggle={() => onToggle(node.files, `folder:${node.path}`)}
+                  onDiscard={() =>
+                    onDiscard(
+                      node.files,
+                      `${node.files.length} file${node.files.length === 1 ? "" : "s"} in ${node.path}`,
+                      `folder:${node.path}`
+                    )
+                  }
+                />
+              </div>
             )
           )
         : files.map((file) => fileRow(file, 0))}

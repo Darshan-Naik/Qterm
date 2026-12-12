@@ -178,11 +178,23 @@ export function ChatSidePanel({
             </p>
           ) : null}
 
-          {timeline.entries.map((entry) => {
+          {timeline.entries.map((entry, idx) => {
+            const lazy =
+              idx < timeline.entries.length - 8
+                ? "[contain-intrinsic-size:auto_80px] [content-visibility:auto]"
+                : undefined;
             if (entry.kind === "steps") {
-              return <ChatStepGroup key={entry.key} items={entry.items} live={entry.live} sub={entry.sub} />;
+              return (
+                <div key={entry.key} className={lazy}>
+                  <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
+                </div>
+              );
             }
-            return <ChatItemView key={entry.key} item={entry.item} disabled />;
+            return (
+              <div key={entry.key} className={lazy}>
+                <ChatItemView item={entry.item} disabled />
+              </div>
+            );
           })}
 
           {approvals.map((approval) => (

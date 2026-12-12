@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ClipboardPaste, FilePlus, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
 import {
   ContextMenu,
@@ -46,6 +47,11 @@ export type FileTreeHandle = {
 };
 
 const ROOT_ENTRY: DirEntry = { name: "", path: "", kind: "dir" };
+const TREE_ROW_HEIGHT = 22;
+
+type TreeDisplayItem =
+  | { kind: "node"; entry: DirEntry; depth: number }
+  | { kind: "input"; parent: string; entryKind: "file" | "dir"; depth: number };
 
 // Cut or copied entries outlive the tree: switching panels shouldn't drop them.
 let sharedClipboard: TreeClipboard | null = null;
@@ -77,6 +83,33 @@ export function FileTree({
     [root, children, expanded, filter],
   );
 
+  const displayItems = useMemo<TreeDisplayItem[]>(() => {
+    if (root === null) return [];
+    const out: TreeDisplayItem[] = [];
+    if (creating?.parent === "") {
+      out.push({ kind: "input", parent: "", entryKind: creating.kind, depth: 0 });
+    }
+    for (const { entry, depth } of rows) {
+      out.push({ kind: "node", entry, depth });
+      if (creating && creating.parent === entry.path && expanded.has(entry.path)) {
+        out.push({ kind: "input", parent: entry.path, entryKind: creating.kind, depth: depth + 1 });
+      }
+    }
+    return out;
+  }, [root, rows, creating, expanded]);
+
+  const virtualizer = useVirtualizer({
+    count: displayItems.length,
+    getScrollElement: () => containerRef.current,
+    estimateSize: () => TREE_ROW_HEIGHT,
+    overscan: 20,
+  });
+
+  const displayItemsRef = useRef(displayItems);
+  displayItemsRef.current = displayItems;
+  const virtualizerRef = useRef(virtualizer);
+  virtualizerRef.current = virtualizer;
+
   const setClipboard = useCallback((next: TreeClipboard | null) => {
     sharedClipboard = next;
     setClipboardState(next);
@@ -84,9 +117,12 @@ export function FileTree({
 
   const scrollToPath = useCallback((path: string, tries = 30) => {
     const step = (left: number) => {
-      const el = containerRef.current?.querySelector(`[data-tree-path="${CSS.escape(path)}"]`);
-      if (el) el.scrollIntoView({ block: "nearest" });
-      else if (left > 0) requestAnimationFrame(() => step(left - 1));
+      const idx = displayItemsRef.current.findIndex((it) => it.kind === "node" && it.entry.path === path);
+      if (idx >= 0) {
+        virtualizerRef.current.scrollToIndex(idx, { align: "auto" });
+      } else if (left > 0) {
+        requestAnimationFrame(() => step(left - 1));
+      }
     };
     requestAnimationFrame(() => step(tries));
   }, []);
@@ -370,36 +406,47 @@ export function FileTree({
 
   let body: ReactNode = null;
   // root === null is the first open of this project: rows arrive in a moment.
-  if (root !== null && rows.length === 0 && !creating) {
+  if (root !== null && displayItems.length === 0) {
     body = (
       <p className="px-3 py-2 text-[11px] text-muted-foreground">
         {filter.trim() ? "No matching files" : "Empty folder"}
       </p>
     );
   } else if (root !== null) {
-    const out: ReactNode[] = [];
-    if (creating?.parent === "") out.push(inputRow(0));
-    for (const { entry, depth } of rows) {
-      out.push(
-        <FileTreeNode
-          key={entry.path}
-          entry={entry}
-          depth={depth}
-          expanded={expanded.has(entry.path)}
-          active={activePath === entry.path}
-          opened={selectedPath === entry.path}
-          cut={!!cutSet?.has(entry.path)}
-          dropTarget={!!dropDir && dropDir === entry.path}
-          renaming={renamingPath === entry.path}
-          canPaste={canPaste}
-          onAction={onAction}
-          onDrag={onDrag}
-          onRename={onRename}
-        />,
-      );
-      if (creating && creating.parent === entry.path && expanded.has(entry.path)) out.push(inputRow(depth + 1));
-    }
-    body = out;
+    body = (
+      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((vItem) => {
+          const item = displayItems[vItem.index];
+          if (!item) return null;
+          return (
+            <div
+              key={item.kind === "input" ? `create:${item.parent}:${item.entryKind}` : item.entry.path}
+              className="absolute left-0 top-0 w-full"
+              style={{ transform: `translateY(${vItem.start}px)`, height: TREE_ROW_HEIGHT }}
+            >
+              {item.kind === "input" ? (
+                inputRow(item.depth)
+              ) : (
+                <FileTreeNode
+                  entry={item.entry}
+                  depth={item.depth}
+                  expanded={expanded.has(item.entry.path)}
+                  active={activePath === item.entry.path}
+                  opened={selectedPath === item.entry.path}
+                  cut={!!cutSet?.has(item.entry.path)}
+                  dropTarget={!!dropDir && dropDir === item.entry.path}
+                  renaming={renamingPath === item.entry.path}
+                  canPaste={canPaste}
+                  onAction={onAction}
+                  onDrag={onDrag}
+                  onRename={onRename}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
   }
 
   return (

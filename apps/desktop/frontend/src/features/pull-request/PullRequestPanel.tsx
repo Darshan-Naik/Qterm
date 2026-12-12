@@ -313,7 +313,14 @@ export function PullRequestPanel({
         {logCheck && pr ? (
           <PRCheckLog path={path} number={pr.number} check={logCheck} act={act} onBack={() => setLogCheck(null)} />
         ) : (
-          <div className="min-h-0 flex-1 overflow-auto px-4 py-3">{body}</div>
+          <div
+            className={cn(
+              "min-h-0 flex-1 px-4 py-3",
+              tab === "list" || (tab === "files" && pr) ? "flex flex-col overflow-hidden" : "overflow-auto"
+            )}
+          >
+            {body}
+          </div>
         )}
       </DialogContent>
     </Dialog>

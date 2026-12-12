@@ -21,6 +21,7 @@ import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { attachLsp } from "./lspClient";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { MediaViewer } from "./viewers/MediaViewer";
+import { TablePreview } from "./viewers/TablePreview";
 import { FileHistoryButton } from "./FileHistoryButton";
 
 function asFileRead(raw: unknown): FileRead {
@@ -111,7 +112,7 @@ export function FileViewer({
   const fileUri = Uri.file(absPath).toString();
   const [modelPath, setModelPath] = useState<string | undefined>(undefined);
   const media = mediaKindOf(path);
-  const md = previewKindOf(path) === "markdown";
+  const previewKind = previewKindOf(path);
   const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
   valueRef.current = value;
 
@@ -211,7 +212,7 @@ export function FileViewer({
 
   // Project files talk to the project's language server (hover, completion,
   // definitions, references, diagnostics). Attached per mounted editor and file.
-  const editorShown = result?.kind === "text" && !(md && preview);
+  const editorShown = result?.kind === "text" && !(previewKind && preview);
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !editorShown || !projectId || useAbs || modelPath !== fileUri) return;
@@ -395,7 +396,7 @@ export function FileViewer({
         )}
         {blameTip ? <span className="truncate text-[11px] text-muted-foreground">{blameTip}</span> : null}
         <div className="ml-auto flex items-center gap-0.5">
-          {md ? (
+          {previewKind ? (
             <Button
               type="button"
               size="sm"
@@ -436,8 +437,10 @@ export function FileViewer({
         </div>
       </div>
       <div className="min-h-0 flex-1">
-        {md && preview ? (
+        {previewKind === "markdown" && preview ? (
           <MarkdownPreview source={value} />
+        ) : previewKind === "table" && preview ? (
+          <TablePreview source={value} path={path} />
         ) : (
           <Editor
             height="100%"

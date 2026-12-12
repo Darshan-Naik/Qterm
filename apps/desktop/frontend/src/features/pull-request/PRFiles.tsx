@@ -1,8 +1,12 @@
+import { useMemo, useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { PRFileDiff } from "./PRFileDiff";
 import type { PRAct, PullRequestDetail } from "./types";
+
+const PR_FILE_ROW_HEIGHT = 30;
 
 /** The changed files; one opens as its diff with threads in place. */
 export function PRFiles({
@@ -18,6 +22,26 @@ export function PRFiles({
   selected: string | null;
   onSelect: (file: string | null) => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const threadCounts = useMemo(() => {
+    const map = new Map<string, { total: number; open: number }>();
+    for (const t of pr.threads) {
+      const cur = map.get(t.path) ?? { total: 0, open: 0 };
+      cur.total++;
+      if (!t.resolved) cur.open++;
+      map.set(t.path, cur);
+    }
+    return map;
+  }, [pr.threads]);
+
+  const virtualizer = useVirtualizer({
+    count: selected ? 0 : pr.files.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => PR_FILE_ROW_HEIGHT,
+    overscan: 20,
+  });
+
   const index = selected ? pr.files.findIndex((f) => f.path === selected) : -1;
   const step = (delta: number) => {
     const next = pr.files[index + delta];
@@ -25,17 +49,17 @@ export function PRFiles({
   };
 
   if (selected) {
-    const open = pr.threads.filter((t) => t.path === selected && !t.resolved).length;
+    const open = threadCounts.get(selected)?.open ?? 0;
     return (
       <div
-        className="flex flex-col gap-2"
+        className="flex min-h-0 flex-1 flex-col gap-2"
         onKeyDown={(e) => {
           if ((e.target as HTMLElement).closest("textarea,input")) return;
           if (e.key === "[") step(-1);
           if (e.key === "]") step(1);
         }}
       >
-        <div className="sticky top-0 z-10 -mx-4 -mt-3 flex items-center gap-1 border-b border-border/60 bg-background px-3 py-1.5">
+        <div className="flex shrink-0 items-center gap-1 -mx-4 -mt-3 border-b border-border/60 bg-background px-3 py-1.5">
           <WithTooltip label="All files">
             <Button size="icon" variant="ghost" className="size-7" aria-label="All files" onClick={() => onSelect(null)}>
               <ArrowLeft className="size-3.5" />
@@ -81,37 +105,47 @@ export function PRFiles({
   }
 
   return (
-    <div className="flex flex-col">
-      {pr.files.map((f) => {
-        const threads = pr.threads.filter((t) => t.path === f.path);
-        const open = threads.filter((t) => !t.resolved).length;
-        return (
-          <button
-            key={f.path}
-            type="button"
-            onClick={() => onSelect(f.path)}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-          >
-            <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
-              {f.path}
-            </span>
-            {threads.length > 0 ? (
-              <span
-                className={
-                  open > 0
-                    ? "inline-flex items-center gap-1 text-[10.5px] text-status-waiting"
-                    : "inline-flex items-center gap-1 text-[10.5px] text-muted-foreground"
-                }
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+        {virtualizer.getVirtualItems().map((vItem) => {
+          const f = pr.files[vItem.index];
+          if (!f) return null;
+          const counts = threadCounts.get(f.path);
+          const total = counts?.total ?? 0;
+          const open = counts?.open ?? 0;
+          return (
+            <div
+              key={f.path}
+              className="absolute left-0 top-0 w-full"
+              style={{ transform: `translateY(${vItem.start}px)`, height: PR_FILE_ROW_HEIGHT }}
+            >
+              <button
+                type="button"
+                onClick={() => onSelect(f.path)}
+                className="flex h-full w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
               >
-                <MessageSquare className="size-3" />
-                {open || threads.length}
-              </span>
-            ) : null}
-            <span className="tabular-nums text-status-success">+{f.additions}</span>
-            <span className="tabular-nums text-status-error">−{f.deletions}</span>
-          </button>
-        );
-      })}
+                <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
+                  {f.path}
+                </span>
+                {total > 0 ? (
+                  <span
+                    className={
+                      open > 0
+                        ? "inline-flex items-center gap-1 text-[10.5px] text-status-waiting"
+                        : "inline-flex items-center gap-1 text-[10.5px] text-muted-foreground"
+                    }
+                  >
+                    <MessageSquare className="size-3" />
+                    {open || total}
+                  </span>
+                ) : null}
+                <span className="tabular-nums text-status-success">+{f.additions}</span>
+                <span className="tabular-nums text-status-error">−{f.deletions}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

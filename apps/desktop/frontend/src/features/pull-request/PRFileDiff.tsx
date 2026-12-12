@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Loader2, MessageSquarePlus } from "lucide-react";
 import { useQuery } from "qortex-query-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,8 @@ import { anchorOf, placeThreads } from "./diffThreads";
 import { TEXTAREA_CLASS } from "./PRComment";
 import { PRThread } from "./PRThread";
 import { errorText, type PRAct, type PullRequestDetail } from "./types";
+
+const DIFF_LINE_ESTIMATE = 19;
 
 const TONE: Record<DiffLine["kind"], string> = {
   context: "",
@@ -72,8 +75,8 @@ function CommentDraft({
 }
 
 /**
- * One file of the PR, with its review threads at their lines. The patch is
- * read once per head commit (in main), so a file click is one cached call.
+ * One file of the PR, with its review threads at their lines. Lines are
+ * virtualized so large diffs open and scroll smoothly without blocking layout.
  */
 export function PRFileDiff({
   path,
@@ -97,6 +100,7 @@ export function PRFileDiff({
   });
   const diff = diffQuery.data ?? "";
   const [draftAt, setDraftAt] = useState<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const file = useMemo(() => (diff.trim() ? parseDiff(diff)[0] : undefined), [diff]);
   const lines = useMemo(() => file?.lines ?? [], [file]);
@@ -104,6 +108,16 @@ export function PRFileDiff({
   const threads = useMemo(() => pr.threads.filter((t) => t.path === filePath), [pr.threads, filePath]);
   const { after, unplaced } = useMemo(() => placeThreads(lines, threads), [lines, threads]);
   const canComment = pr.state === "open" || pr.state === "draft";
+
+  const virtualizer = useVirtualizer({
+    count: binary ? 0 : lines.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: (index) => {
+      if (after.has(index) || draftAt === index) return 140;
+      return DIFF_LINE_ESTIMATE;
+    },
+    overscan: 30,
+  });
 
   if (diffQuery.data === undefined) {
     return diffQuery.error ? (
@@ -126,9 +140,9 @@ export function PRFileDiff({
   };
 
   return (
-    <div className="overflow-hidden rounded-md border border-border/60">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border/60">
       {unplaced.length > 0 ? (
-        <div className="border-b border-border/40 bg-muted/30 py-1">
+        <div className="max-h-40 shrink-0 overflow-y-auto border-b border-border/40 bg-muted/30 py-1">
           <div className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</div>
           {unplaced.map((t) => threadBlock(t.id))}
         </div>
@@ -138,65 +152,76 @@ export function PRFileDiff({
       ) : lines.length === 0 ? (
         <p className="px-3 py-3 text-xs text-muted-foreground">No content changes.</p>
       ) : (
-        <div className="selectable overflow-x-auto font-mono text-[11.5px] leading-[1.55]">
-          {lines.map((line, i) => {
-            const anchor = canComment ? anchorOf(line) : null;
-            const here = after.get(i);
-            const drafting = draftAt === i && anchor;
-            return (
-              <div key={i}>
-                <div className={cn("group flex", TONE[line.kind])}>
-                  <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
-                    {line.oldNo ?? ""}
-                  </span>
-                  <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
-                    {line.newNo ?? ""}
-                  </span>
-                  <span
-                    className={cn(
-                      "w-4 shrink-0 select-none text-center",
-                      line.kind === "add" && "text-emerald-500",
-                      line.kind === "del" && "text-rose-500"
-                    )}
-                  >
-                    {MARK[line.kind]}
-                  </span>
-                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1">{line.text || " "}</span>
-                  {anchor ? (
-                    <button
-                      type="button"
-                      aria-label={`Comment on line ${anchor.line}`}
-                      onClick={() => setDraftAt(i)}
-                      className="mr-1 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+        <div ref={scrollRef} className="selectable min-h-0 flex-1 overflow-auto font-mono text-[11.5px] leading-[1.55]">
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((vItem) => {
+              const i = vItem.index;
+              const line = lines[i];
+              if (!line) return null;
+              const anchor = canComment ? anchorOf(line) : null;
+              const here = after.get(i);
+              const drafting = draftAt === i && anchor;
+              return (
+                <div
+                  key={i}
+                  data-index={i}
+                  ref={virtualizer.measureElement}
+                  className="absolute left-0 top-0 w-full"
+                  style={{ transform: `translateY(${vItem.start}px)` }}
+                >
+                  <div className={cn("group flex", TONE[line.kind])}>
+                    <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
+                      {line.oldNo ?? ""}
+                    </span>
+                    <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
+                      {line.newNo ?? ""}
+                    </span>
+                    <span
+                      className={cn(
+                        "w-4 shrink-0 select-none text-center",
+                        line.kind === "add" && "text-emerald-500",
+                        line.kind === "del" && "text-rose-500"
+                      )}
                     >
-                      <MessageSquarePlus className="size-3.5 text-muted-foreground hover:text-foreground" />
-                    </button>
-                  ) : null}
-                </div>
-                {here || drafting ? (
-                  <div className="border-y border-border/40 bg-muted/30">
-                    {here?.map((t) => threadBlock(t.id))}
-                    {drafting && anchor ? (
-                      <CommentDraft
-                        anchor={anchor}
-                        onCancel={() => setDraftAt(null)}
-                        onSubmit={(body) =>
-                          act("Comment posted", () =>
-                            CommentPullRequestLine(
-                              path,
-                              pr.number,
-                              { commitId: pr.headOid, path: filePath, line: anchor.line, side: anchor.side },
-                              body
-                            )
-                          )
-                        }
-                      />
+                      {MARK[line.kind]}
+                    </span>
+                    <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1">{line.text || " "}</span>
+                    {anchor ? (
+                      <button
+                        type="button"
+                        aria-label={`Comment on line ${anchor.line}`}
+                        onClick={() => setDraftAt(i)}
+                        className="mr-1 shrink-0 cursor-pointer opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+                      >
+                        <MessageSquarePlus className="size-3.5 text-muted-foreground hover:text-foreground" />
+                      </button>
                     ) : null}
                   </div>
-                ) : null}
-              </div>
-            );
-          })}
+                  {here || drafting ? (
+                    <div className="border-y border-border/40 bg-muted/30">
+                      {here?.map((t) => threadBlock(t.id))}
+                      {drafting && anchor ? (
+                        <CommentDraft
+                          anchor={anchor}
+                          onCancel={() => setDraftAt(null)}
+                          onSubmit={(body) =>
+                            act("Comment posted", () =>
+                              CommentPullRequestLine(
+                                path,
+                                pr.number,
+                                { commitId: pr.headOid, path: filePath, line: anchor.line, side: anchor.side },
+                                body
+                              )
+                            )
+                          }
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

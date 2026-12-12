@@ -12,6 +12,8 @@ const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
   renamed: "Renamed",
 };
 
+const DIFF_CHUNK_SIZE = 50;
+
 const HEADER_BUTTON =
   "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground";
 
@@ -43,7 +45,13 @@ export const ReviewFile = memo(function ReviewFile({
   const dir = slash >= 0 ? file.path.slice(0, slash) : "";
 
   return (
-    <div data-review-path={file.path} className="scroll-mt-0 border-b border-border/60">
+    <div
+      data-review-path={file.path}
+      className={cn(
+        "scroll-mt-0 border-b border-border/60 [content-visibility:auto]",
+        expanded ? "[contain-intrinsic-size:auto_240px]" : "[contain-intrinsic-size:auto_34px]"
+      )}
+    >
       <div className="sticky top-0 z-10 flex items-center gap-1.5 border-b border-border/40 bg-background px-2 py-1.5">
         <button
           type="button"
@@ -113,12 +121,25 @@ export const ReviewFile = memo(function ReviewFile({
                   />
                 );
               }
-              const rows = [];
-              for (let i = block.from; i <= block.to; i++) {
-                const line = file.lines[i];
-                rows.push(<DiffRow key={i} line={line} />);
+              const chunks = [];
+              for (let start = block.from; start <= block.to; start += DIFF_CHUNK_SIZE) {
+                const end = Math.min(block.to, start + DIFF_CHUNK_SIZE - 1);
+                const rows = [];
+                for (let i = start; i <= end; i++) {
+                  rows.push(<DiffRow key={i} line={file.lines[i]} />);
+                }
+                const estHeight = (end - start + 1) * 19;
+                chunks.push(
+                  <div
+                    key={`chunk-${start}`}
+                    className="[content-visibility:auto]"
+                    style={{ containIntrinsicSize: `auto ${estHeight}px` }}
+                  >
+                    {rows}
+                  </div>
+                );
               }
-              return <div key={`rows-${block.from}`}>{rows}</div>;
+              return <div key={`rows-${block.from}`}>{chunks}</div>;
             })}
           </div>
         )

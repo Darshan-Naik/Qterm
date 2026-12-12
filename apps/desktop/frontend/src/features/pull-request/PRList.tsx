@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Loader2 } from "lucide-react";
 import { formatTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
@@ -6,21 +7,34 @@ import { usePullRequestList } from "./queries";
 import { PRStateIcon } from "./PRStateIcon";
 import { CHECK_DOT, CHECKS_LABEL, errorText } from "./types";
 
+const PR_ROW_ESTIMATE = 46;
+
 /** Open or closed PRs: the newest few, or a title / #number search. */
 export function PRList({ path, onOpen }: { path: string; onOpen: (number: number) => void }) {
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [state, setState] = useState<"open" | "closed">("open");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(query.trim()), 300);
     return () => window.clearTimeout(t);
   }, [query]);
+
   const list = usePullRequestList(path, debounced, state, true);
   const data = list.data;
+  const prs = data?.available ? data.prs : [];
+
+  const virtualizer = useVirtualizer({
+    count: prs.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => PR_ROW_ESTIMATE,
+    overscan: 15,
+  });
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         <input
           autoFocus
           value={query}
@@ -44,7 +58,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
               aria-checked={state === s}
               onClick={() => setState(s)}
               className={cn(
-                "px-2 py-1 text-[11px] capitalize",
+                "cursor-pointer px-2 py-1 text-[11px] capitalize",
                 state === s ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -64,40 +78,51 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
         )
       ) : !data.available ? (
         <p className="py-6 text-center text-xs text-muted-foreground">{data.reason || "Pull requests are unavailable."}</p>
-      ) : data.prs.length === 0 ? (
+      ) : prs.length === 0 ? (
         <p className="py-6 text-center text-xs text-muted-foreground">
           {debounced ? "No matches." : `No ${state} pull requests.`}
         </p>
       ) : (
-        <div className="flex flex-col">
-          {data.prs.map((pr) => {
-            const ts = Date.parse(pr.updatedAt);
-            return (
-              <button
-                key={pr.number}
-                type="button"
-                onClick={() => onOpen(pr.number)}
-                className="flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-              >
-                <PRStateIcon state={pr.state} className="mt-0.5 size-3.5" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-[12.5px]">{pr.title}</span>
-                  <span className="truncate text-[11px] text-muted-foreground">
-                    #{pr.number} · {pr.author}
-                    {Number.isFinite(ts) ? ` · ${formatTime(ts)}` : ""}
-                  </span>
-                </span>
-                {pr.checks !== "none" ? (
-                  <span
-                    role="img"
-                    aria-label={CHECKS_LABEL[pr.checks]}
-                    title={CHECKS_LABEL[pr.checks]}
-                    className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", CHECK_DOT[pr.checks])}
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((vItem) => {
+              const pr = prs[vItem.index];
+              if (!pr) return null;
+              const ts = Date.parse(pr.updatedAt);
+              return (
+                <div
+                  key={pr.number}
+                  data-index={vItem.index}
+                  ref={virtualizer.measureElement}
+                  className="absolute left-0 top-0 w-full"
+                  style={{ transform: `translateY(${vItem.start}px)` }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpen(pr.number)}
+                    className="flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  >
+                    <PRStateIcon state={pr.state} className="mt-0.5 size-3.5" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[12.5px]">{pr.title}</span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        #{pr.number} · {pr.author}
+                        {Number.isFinite(ts) ? ` · ${formatTime(ts)}` : ""}
+                      </span>
+                    </span>
+                    {pr.checks !== "none" ? (
+                      <span
+                        role="img"
+                        aria-label={CHECKS_LABEL[pr.checks]}
+                        title={CHECKS_LABEL[pr.checks]}
+                        className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", CHECK_DOT[pr.checks])}
+                      />
+                    ) : null}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
           {data.more ? (
             <p className="px-2 pt-2 text-[11px] text-muted-foreground">Showing the newest. Search for older ones.</p>
           ) : null}
