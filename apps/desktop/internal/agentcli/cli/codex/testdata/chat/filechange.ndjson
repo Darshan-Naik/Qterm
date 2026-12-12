@@ -1,0 +1,5 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"th-1","turn":{"id":"turn-3","items":[],"status":"inProgress"}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"th-1","turnId":"turn-3","item":{"type":"fileChange","id":"fc-1","status":"inProgress","changes":[{"path":"/tmp/p/a.txt","kind":{"type":"update","move_path":null},"diff":"@@ -1,2 +1,2 @@\n line one\n-line two\n+line 2\n"},{"path":"/tmp/p/b.txt","kind":{"type":"add"},"diff":"hi\n"}]}}}
+{"jsonrpc":"2.0","id":"req-9","method":"item/fileChange/requestApproval","params":{"threadId":"th-1","turnId":"turn-3","itemId":"fc-1","startedAtMs":1,"reason":null,"grantRoot":null}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"th-1","turnId":"turn-3","item":{"type":"fileChange","id":"fc-1","status":"declined","changes":[{"path":"/tmp/p/a.txt","kind":{"type":"update","move_path":null},"diff":"@@ -1,2 +1,2 @@\n line one\n-line two\n+line 2\n"},{"path":"/tmp/p/b.txt","kind":{"type":"add"},"diff":"hi\n"}]}}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"th-1","turn":{"id":"turn-3","items":[],"status":"completed","error":null}}}
