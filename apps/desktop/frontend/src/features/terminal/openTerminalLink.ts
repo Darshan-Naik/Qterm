@@ -1,4 +1,4 @@
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { openWebLink } from "@/features/browser/openLink";
 import { activateFileLink } from "./fileLinkProvider";
 import { resolveTerminalLink } from "./terminalLink";
 
@@ -14,5 +14,5 @@ export function openTerminalLink(event: MouseEvent, uri: string): void {
     activateFileLink(event, link.path);
     return;
   }
-  BrowserOpenURL(link.href);
+  openWebLink(link.href, event);
 }

@@ -180,7 +180,7 @@ func (s *Server) listFor(callerID string) []map[string]any {
 		return []map[string]any{}
 	}
 	opts := ToolOpts{ComputerUse: s.host.ComputerUseEnabled()}
-	tools := ToolsForCaller(c, opts)
+	tools := WithBrowserTools(ToolsForCaller(c, opts))
 	for _, t := range s.host.ListExtensionAgentTools() {
 		if Visible(c, t.Name, opts) {
 			tools = append(tools, t)

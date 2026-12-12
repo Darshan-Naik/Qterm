@@ -3,7 +3,6 @@ import {
   IsPanelWindowOpen,
   OpenPanelWindow,
 } from "../../../wailsjs/go/main/App";
-import { closeBrowserPanel } from "@/features/browser/open";
 import { closeEditorOverlay } from "@/features/files/open";
 import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
@@ -41,13 +40,12 @@ export async function undockEditorOverlay() {
   uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, [kind]: true } });
 }
 
-/** Undock the browser into a named window. */
+/** Move the browser's current page into its own window (the page keeps its state). */
 export async function undockBrowserPanel() {
   const panel = uiStore.get().browserPanel;
   if (!panel?.projectId) return;
-  await OpenPanelWindow("browser", { projectId: panel.projectId });
-  closeBrowserPanel();
-  uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, browser: true } });
+  const { popOutActiveTab } = await import("@/features/browser/actions");
+  await popOutActiveTab(panel.projectId);
 }
 
 /** Undock a session into its own window. */

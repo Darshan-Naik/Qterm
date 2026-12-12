@@ -1,0 +1,560 @@
+#import <Cocoa/Cocoa.h>
+#import <WebKit/WebKit.h>
+#import <QuartzCore/QuartzCore.h>
+#include "webkit_darwin.h"
+#include "_cgo_export.h"
+
+// Everything here runs on the main thread. The C entry points copy their
+// arguments into Foundation objects first (Go frees the C strings on return)
+// and then hop over with dispatch_async.
+
+static NSString *const kHandlerName = @"qtermBrowser";
+
+@class QBWEntry;
+
+@interface QBWPopWindowDelegate : NSObject <NSWindowDelegate>
+@property(nonatomic, weak) QBWEntry *entry;
+@end
+
+@interface QBWEntry : NSObject <WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler>
+@property(nonatomic, copy) NSString *tabID;
+@property(nonatomic, strong) WKWebView *webView;
+@property(nonatomic, strong) NSWindow *popWindow;
+@property(nonatomic, strong) QBWPopWindowDelegate *popDelegate;
+@property(nonatomic) BOOL observing;
+@end
+
+static NSMutableDictionary<NSString *, QBWEntry *> *gEntries;
+static __weak NSWindow *gHost;
+
+static NSString *str(const char *s) {
+	return s ? [NSString stringWithUTF8String:s] : @"";
+}
+
+static char *cstr(NSString *s) {
+	return (char *)[(s ?: @"") UTF8String];
+}
+
+static QBWEntry *entryFor(NSString *tabID) {
+	return gEntries[tabID];
+}
+
+// The app's own web view: the one WKWebView in the host window that isn't a
+// tab. Tab views are placed over it, in its coordinate space.
+static WKWebView *findAppWebView(NSView *view) {
+	for (NSView *sub in view.subviews) {
+		if ([sub isKindOfClass:[WKWebView class]]) {
+			BOOL mine = NO;
+			for (QBWEntry *e in gEntries.allValues) {
+				if (e.webView == sub) { mine = YES; break; }
+			}
+			if (!mine) return (WKWebView *)sub;
+		}
+		WKWebView *found = findAppWebView(sub);
+		if (found) return found;
+	}
+	return nil;
+}
+
+static void reportState(QBWEntry *e, int finished) {
+	WKWebView *wv = e.webView;
+	if (!wv) return;
+	qbwOnState(cstr(e.tabID), cstr(wv.URL.absoluteString), cstr(wv.title), wv.isLoading ? 1 : 0,
+	           wv.estimatedProgress, wv.canGoBack ? 1 : 0, wv.canGoForward ? 1 : 0, finished);
+}
+
+@implementation QBWPopWindowDelegate
+- (void)windowWillClose:(NSNotification *)note {
+	QBWEntry *e = self.entry;
+	if (!e || !e.popWindow) return;
+	WKWebView *wv = e.webView;
+	NSWindow *host = gHost;
+	e.popWindow = nil;
+	e.popDelegate = nil;
+	[wv removeFromSuperview];
+	if (host) {
+		wv.hidden = YES;
+		wv.autoresizingMask = NSViewNotSizable;
+		[host.contentView addSubview:wv];
+	}
+	qbwOnClosed(cstr(e.tabID));
+}
+@end
+
+@implementation QBWEntry
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+	reportState(self, 0);
+	if (self.popWindow && [keyPath isEqualToString:@"title"]) {
+		self.popWindow.title = self.webView.title.length ? self.webView.title : (self.webView.URL.absoluteString ?: @"");
+	}
+}
+
+- (void)startObserving {
+	if (self.observing) return;
+	for (NSString *key in @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward" ]) {
+		[self.webView addObserver:self forKeyPath:key options:NSKeyValueObservingOptionNew context:NULL];
+	}
+	self.observing = YES;
+}
+
+- (void)stopObserving {
+	if (!self.observing) return;
+	for (NSString *key in @[ @"URL", @"title", @"loading", @"estimatedProgress", @"canGoBack", @"canGoForward" ]) {
+		[self.webView removeObserver:self forKeyPath:key];
+	}
+	self.observing = NO;
+}
+
+// MARK: navigation
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationAction:(WKNavigationAction *)action
+                    decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+	NSString *url = action.request.URL.absoluteString ?: @"";
+	BOOL mainFrame = action.targetFrame == nil || action.targetFrame.isMainFrame;
+	// Cmd-click on a link opens it in a new tab, like any browser.
+	if (action.navigationType == WKNavigationTypeLinkActivated &&
+	    (action.modifierFlags & NSEventModifierFlagCommand) != 0) {
+		qbwOnOpenWindow(cstr(self.tabID), cstr(url));
+		decisionHandler(WKNavigationActionPolicyCancel);
+		return;
+	}
+	int verdict = qbwAllowNavigation(cstr(self.tabID), cstr(url), mainFrame ? 1 : 0);
+	decisionHandler(verdict == 1 ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
+}
+
+- (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+	reportState(self, 1);
+}
+
+- (void)webView:(WKWebView *)webView didFailNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+	[self failed:error];
+}
+
+- (void)webView:(WKWebView *)webView didFailProvisionalNavigation:(WKNavigation *)navigation withError:(NSError *)error {
+	[self failed:error];
+}
+
+- (void)failed:(NSError *)error {
+	// A cancelled load (a new navigation replaced it) is not a failure.
+	if ([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled) {
+		reportState(self, 0);
+		return;
+	}
+	NSURL *failingURL = error.userInfo[NSURLErrorFailingURLErrorKey];
+	NSString *failing = failingURL.absoluteString ?: (self.webView.URL.absoluteString ?: @"");
+	qbwOnLoadFailed(cstr(self.tabID), cstr(failing), cstr(error.localizedDescription));
+	reportState(self, 1);
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+	qbwOnLoadFailed(cstr(self.tabID), cstr(webView.URL.absoluteString), cstr(@"The page stopped responding and was reloaded."));
+	[webView reload];
+}
+
+// MARK: UI
+
+// target=_blank and window.open become a new tab in the same project.
+- (WKWebView *)webView:(WKWebView *)webView
+    createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
+               forNavigationAction:(WKNavigationAction *)action
+                    windowFeatures:(WKWindowFeatures *)features {
+	NSString *url = action.request.URL.absoluteString ?: @"";
+	if (url.length) qbwOnOpenWindow(cstr(self.tabID), cstr(url));
+	return nil;
+}
+
+- (void)webView:(WKWebView *)webView runJavaScriptAlertPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(void))completionHandler {
+	NSAlert *alert = [NSAlert new];
+	alert.messageText = webView.URL.host ?: @"";
+	alert.informativeText = message ?: @"";
+	[alert addButtonWithTitle:@"OK"];
+	[alert runModal];
+	completionHandler();
+}
+
+- (void)webView:(WKWebView *)webView runJavaScriptConfirmPanelWithMessage:(NSString *)message
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL))completionHandler {
+	NSAlert *alert = [NSAlert new];
+	alert.messageText = webView.URL.host ?: @"";
+	alert.informativeText = message ?: @"";
+	[alert addButtonWithTitle:@"OK"];
+	[alert addButtonWithTitle:@"Cancel"];
+	completionHandler([alert runModal] == NSAlertFirstButtonReturn);
+}
+
+- (void)webView:(WKWebView *)webView runJavaScriptTextInputPanelWithPrompt:(NSString *)prompt
+    defaultText:(NSString *)defaultText initiatedByFrame:(WKFrameInfo *)frame
+    completionHandler:(void (^)(NSString *))completionHandler {
+	NSAlert *alert = [NSAlert new];
+	alert.messageText = prompt ?: @"";
+	NSTextField *field = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 260, 24)];
+	field.stringValue = defaultText ?: @"";
+	alert.accessoryView = field;
+	[alert addButtonWithTitle:@"OK"];
+	[alert addButtonWithTitle:@"Cancel"];
+	completionHandler([alert runModal] == NSAlertFirstButtonReturn ? field.stringValue : nil);
+}
+
+- (void)webView:(WKWebView *)webView runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))completionHandler {
+	NSOpenPanel *panel = [NSOpenPanel openPanel];
+	panel.allowsMultipleSelection = parameters.allowsMultipleSelection;
+	panel.canChooseDirectories = parameters.allowsDirectories;
+	completionHandler([panel runModal] == NSModalResponseOK ? panel.URLs : nil);
+}
+
+// MARK: messages
+
+// Console lines, network summaries and page details from the page script
+// (page world), and element picks from the agent tooling (client world). Only
+// the client world is trusted: the page can post to its own handler.
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+	if (![message.body isKindOfClass:[NSString class]]) return;
+	BOOL trusted = message.world != nil && message.world != [WKContentWorld pageWorld];
+	qbwOnMessage(cstr(self.tabID), trusted ? 1 : 0, cstr((NSString *)message.body));
+}
+
+@end
+
+// MARK: geometry
+
+// Place a tab view over the rectangle (x, y, w, h) the panel measured in the
+// app page's CSS pixels; vw/vh is that page's viewport, which maps onto the
+// app web view's bounds whatever its zoom. AppKit's y axis points up unless
+// the content view is flipped.
+static void placeView(WKWebView *wv, NSWindow *host, double x, double y, double w, double h, double vw, double vh) {
+	NSView *content = host.contentView;
+	WKWebView *app = findAppWebView(content);
+	NSRect base = app ? [app convertRect:app.bounds toView:content] : content.bounds;
+	double sx = vw > 0 ? base.size.width / vw : 1;
+	double sy = vh > 0 ? base.size.height / vh : 1;
+	double nx = base.origin.x + x * sx;
+	double nw = w * sx;
+	double nh = h * sy;
+	double ny = content.isFlipped ? base.origin.y + y * sy : base.origin.y + base.size.height - (y + h) * sy;
+	NSRect frame = NSMakeRect(round(nx), round(ny), round(nw), round(nh));
+	if (wv.superview != content) {
+		[wv removeFromSuperview];
+		if (app && app.superview == content) {
+			[content addSubview:wv positioned:NSWindowAbove relativeTo:app];
+		} else {
+			[content addSubview:wv];
+		}
+	}
+	if (!NSEqualRects(wv.frame, frame)) {
+		[CATransaction begin];
+		[CATransaction setDisableActions:YES];
+		wv.frame = frame;
+		[CATransaction commit];
+	}
+}
+
+// MARK: C entry points
+
+void QBWSetHost(void *nsWindow) {
+	NSWindow *w = (__bridge NSWindow *)nsWindow;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		gHost = w;
+	});
+}
+
+void QBWCreate(const char *tabID, const char *url, const char *userScript, const char *userAgent) {
+	NSString *tid = str(tabID), *u = str(url), *script = str(userScript), *ua = str(userAgent);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (!gEntries) gEntries = [NSMutableDictionary new];
+		if (gEntries[tid]) return;
+		QBWEntry *e = [QBWEntry new];
+		e.tabID = tid;
+
+		WKWebViewConfiguration *config = [WKWebViewConfiguration new];
+		config.websiteDataStore = [WKWebsiteDataStore defaultDataStore];
+		config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
+		if (@available(macOS 12.3, *)) {
+			config.preferences.elementFullscreenEnabled = YES;
+		}
+		WKUserContentController *ucc = [WKUserContentController new];
+		[ucc addScriptMessageHandler:e contentWorld:[WKContentWorld pageWorld] name:kHandlerName];
+		[ucc addScriptMessageHandler:e contentWorld:[WKContentWorld defaultClientWorld] name:kHandlerName];
+		if (script.length) {
+			WKUserScript *us = [[WKUserScript alloc] initWithSource:script
+			                                          injectionTime:WKUserScriptInjectionTimeAtDocumentStart
+			                                       forMainFrameOnly:YES
+			                                           inContentWorld:[WKContentWorld pageWorld]];
+			[ucc addUserScript:us];
+		}
+		config.userContentController = ucc;
+
+		WKWebView *wv = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1024, 768) configuration:config];
+		wv.navigationDelegate = e;
+		wv.UIDelegate = e;
+		wv.allowsBackForwardNavigationGestures = YES;
+		wv.allowsMagnification = YES;
+		wv.hidden = YES;
+		if (ua.length) wv.customUserAgent = ua;
+		if (@available(macOS 13.3, *)) {
+			wv.inspectable = YES;
+		}
+		e.webView = wv;
+		[e startObserving];
+		gEntries[tid] = e;
+
+		NSWindow *host = gHost;
+		if (host) [host.contentView addSubview:wv];
+
+		NSURL *target = [NSURL URLWithString:u];
+		if (target) {
+			if (target.isFileURL) {
+				[wv loadFileURL:target allowingReadAccessToURL:[target URLByDeletingLastPathComponent]];
+			} else {
+				[wv loadRequest:[NSURLRequest requestWithURL:target]];
+			}
+		}
+	});
+}
+
+void QBWShow(const char *tabID, double x, double y, double w, double h, double vw, double vh) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		NSWindow *host = gHost;
+		QBWEntry *e = entryFor(tid);
+		if (!host || !e) return;
+		// Show the one tab and hide the rest in the same pass, so switching
+		// tabs never shows two pages or none.
+		for (QBWEntry *other in gEntries.allValues) {
+			if (other != e && !other.popWindow && !other.webView.hidden) other.webView.hidden = YES;
+		}
+		if (e.popWindow || w < 1 || h < 1) return;
+		placeView(e.webView, host, x, y, w, h, vw, vh);
+		if (e.webView.hidden) e.webView.hidden = NO;
+	});
+}
+
+void QBWHide(const char *tabID) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (e && !e.popWindow && !e.webView.hidden) e.webView.hidden = YES;
+	});
+}
+
+void QBWHideAll(void) {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		for (QBWEntry *e in gEntries.allValues) {
+			if (!e.popWindow && !e.webView.hidden) e.webView.hidden = YES;
+		}
+	});
+}
+
+void QBWLoad(const char *tabID, const char *url) {
+	NSString *tid = str(tabID), *u = str(url);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		NSURL *target = [NSURL URLWithString:u];
+		if (!e || !target) return;
+		if (target.isFileURL) {
+			[e.webView loadFileURL:target allowingReadAccessToURL:[target URLByDeletingLastPathComponent]];
+		} else {
+			[e.webView loadRequest:[NSURLRequest requestWithURL:target]];
+		}
+	});
+}
+
+void QBWCommand(const char *tabID, int cmd) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) return;
+		switch (cmd) {
+			case 0: [e.webView goBack]; break;
+			case 1: [e.webView goForward]; break;
+			case 2: [e.webView reload]; break;
+			case 3: [e.webView stopLoading]; reportState(e, 1); break;
+			case 4: [e.webView reloadFromOrigin]; break;
+		}
+	});
+}
+
+void QBWDestroy(const char *tabID) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) return;
+		[gEntries removeObjectForKey:tid];
+		[e stopObserving];
+		NSWindow *pop = e.popWindow;
+		e.popWindow = nil;
+		e.popDelegate = nil;
+		pop.delegate = nil;
+		[pop close];
+		[e.webView stopLoading];
+		[e.webView.configuration.userContentController removeAllScriptMessageHandlers];
+		e.webView.navigationDelegate = nil;
+		e.webView.UIDelegate = nil;
+		[e.webView removeFromSuperview];
+		e.webView = nil;
+	});
+}
+
+void QBWEval(const char *tabID, const char *js, bool pageWorld, long long callID) {
+	NSString *tid = str(tabID), *source = str(js);
+	BOOL inPage = pageWorld;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) {
+			qbwOnResult(callID, cstr(@""), cstr(@"No page for that tab."));
+			return;
+		}
+		WKContentWorld *world = inPage ? [WKContentWorld pageWorld] : [WKContentWorld defaultClientWorld];
+		[e.webView callAsyncJavaScript:source
+		                     arguments:nil
+		                       inFrame:nil
+		                inContentWorld:world
+		             completionHandler:^(id result, NSError *error) {
+			if (error) {
+				NSString *msg = error.userInfo[@"WKJavaScriptExceptionMessage"] ?: error.localizedDescription;
+				qbwOnResult(callID, cstr(@""), cstr(msg ?: @"JavaScript error"));
+				return;
+			}
+			NSString *out = [result isKindOfClass:[NSString class]] ? (NSString *)result : @"null";
+			qbwOnResult(callID, cstr(out), cstr(@""));
+		}];
+	});
+}
+
+static void writeSnapshot(QBWEntry *e, NSString *path, NSRect clip, long long callID, BOOL restoreHidden) {
+	WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
+	if (clip.size.width >= 1 && clip.size.height >= 1) config.rect = clip;
+	[e.webView takeSnapshotWithConfiguration:config completionHandler:^(NSImage *image, NSError *error) {
+		if (restoreHidden) {
+			e.webView.hidden = YES;
+			e.webView.alphaValue = 1;
+		}
+		if (error || !image) {
+			qbwOnResult(callID, cstr(@""), cstr(error.localizedDescription ?: @"Couldn't capture the page."));
+			return;
+		}
+		CGImageRef cg = [image CGImageForProposedRect:NULL context:nil hints:nil];
+		if (!cg) {
+			qbwOnResult(callID, cstr(@""), cstr(@"Couldn't capture the page."));
+			return;
+		}
+		NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cg];
+		NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+		if (![png writeToFile:path atomically:YES]) {
+			qbwOnResult(callID, cstr(@""), cstr(@"Couldn't save the screenshot."));
+			return;
+		}
+		qbwOnResult(callID, cstr(path), cstr(@""));
+	}];
+}
+
+void QBWSnapshot(const char *tabID, const char *path, double x, double y, double w, double h, long long callID) {
+	NSString *tid = str(tabID), *p = str(path);
+	NSRect clip = NSMakeRect(x, y, w, h);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) {
+			qbwOnResult(callID, cstr(@""), cstr(@"No page for that tab."));
+			return;
+		}
+		// A hidden view doesn't paint. Let it paint invisibly for a moment.
+		if (e.webView.hidden && !e.popWindow) {
+			e.webView.alphaValue = 0;
+			e.webView.hidden = NO;
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(200 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+				writeSnapshot(e, p, clip, callID, YES);
+			});
+			return;
+		}
+		writeSnapshot(e, p, clip, callID, NO);
+	});
+}
+
+void QBWFind(const char *tabID, const char *text, bool backwards, long long callID) {
+	NSString *tid = str(tabID), *t = str(text);
+	BOOL back = backwards;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e || t.length == 0) {
+			qbwOnResult(callID, cstr(@"false"), cstr(@""));
+			return;
+		}
+		WKFindConfiguration *config = [WKFindConfiguration new];
+		config.backwards = back;
+		config.wraps = YES;
+		config.caseSensitive = NO;
+		[e.webView findString:t withConfiguration:config completionHandler:^(WKFindResult *result) {
+			qbwOnResult(callID, cstr(result.matchFound ? @"true" : @"false"), cstr(@""));
+		}];
+	});
+}
+
+void QBWSetZoom(const char *tabID, double zoom) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (e) e.webView.pageZoom = zoom;
+	});
+}
+
+void QBWSetUserAgent(const char *tabID, const char *ua) {
+	NSString *tid = str(tabID), *agent = str(ua);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (e) e.webView.customUserAgent = agent.length ? agent : nil;
+	});
+}
+
+// Move the live view into a window of its own; the page keeps its state.
+void QBWPopOut(const char *tabID, const char *title) {
+	NSString *tid = str(tabID), *t = str(title);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) return;
+		if (e.popWindow) {
+			[e.popWindow makeKeyAndOrderFront:nil];
+			return;
+		}
+		NSWindow *host = gHost;
+		NSRect frame = NSMakeRect(0, 0, 1100, 760);
+		NSWindow *win = [[NSWindow alloc] initWithContentRect:frame
+		                                            styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+		                                                      NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
+		                                              backing:NSBackingStoreBuffered
+		                                                defer:NO];
+		win.releasedWhenClosed = NO;
+		win.title = t.length ? t : @"Browser";
+		win.minSize = NSMakeSize(360, 280);
+		if (host) {
+			NSRect hf = host.frame;
+			[win setFrameOrigin:NSMakePoint(NSMinX(hf) + 40, NSMaxY(hf) - NSHeight(win.frame) - 60)];
+		} else {
+			[win center];
+		}
+		QBWPopWindowDelegate *delegate = [QBWPopWindowDelegate new];
+		delegate.entry = e;
+		win.delegate = delegate;
+		e.popDelegate = delegate;
+		e.popWindow = win;
+
+		WKWebView *wv = e.webView;
+		[wv removeFromSuperview];
+		wv.frame = win.contentView.bounds;
+		wv.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+		wv.hidden = NO;
+		[win.contentView addSubview:wv];
+		[win makeKeyAndOrderFront:nil];
+	});
+}
+
+// Close the tab's own window; its delegate puts the view back in the app.
+void QBWDock(const char *tabID) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (e && e.popWindow) [e.popWindow close];
+	});
+}

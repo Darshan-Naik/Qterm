@@ -3,9 +3,9 @@ import { uiStore, useUI } from "@/store/ui";
 import { BrowserPanel } from "./BrowserPanel";
 
 const STORAGE_KEY = "qterm.browserSurfaceWidth";
-const DEFAULT_WIDTH = 420;
+const DEFAULT_WIDTH = 520;
 const MIN_WIDTH = 300;
-const MAX_WIDTH = 720;
+const MAX_WIDTH = 1400;
 
 function readWidth(): number {
   try {
@@ -17,7 +17,7 @@ function readWidth(): number {
   return DEFAULT_WIDTH;
 }
 
-/** Docked browser column: own surface with URL / tabs / Go / reload inside. */
+/** Docked browser column: tabs, toolbar and the live page. */
 export function BrowserSurface() {
   const browserPanel = useUI((s) => s.browserPanel);
   const [width, setWidth] = useState<number>(readWidth);
@@ -70,7 +70,7 @@ export function BrowserSurface() {
   return (
     <div
       className="relative flex h-full shrink-0 flex-col overflow-hidden border-l border-border/60"
-      style={{ width: `min(${width}px, 50vw)` }}
+      style={{ width: `min(${width}px, 70vw)` }}
       data-browser-surface=""
       aria-label="Browser"
     >
