@@ -8,6 +8,7 @@ import {
   removeDrawerTab,
   resolveActiveDrawerTabId,
   resolveTerminalDrawerScope,
+  shouldAutoCloseTerminalDrawer,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
   TERMINAL_PANEL_CREATED_BY,
@@ -44,11 +45,34 @@ describe("terminalDrawerState", () => {
     );
     assert.equal(
       resolveTerminalDrawerScope({ sessions, focusedSessionId: "s2", activeScope: "p1", projects }),
+      "__default__"
+    );
+    assert.equal(
+      resolveTerminalDrawerScope({ sessions, focusedSessionId: null, activeScope: "p1", projects }),
       "p1"
     );
     assert.equal(
       resolveTerminalDrawerScope({ sessions, focusedSessionId: null, activeScope: "__default__", projects }),
       "__default__"
+    );
+  });
+
+  it("auto-closes when switching to a scope with no terminals or when the last terminal exits", () => {
+    assert.equal(
+      shouldAutoCloseTerminalDrawer({ open: true, prevScope: "p1", prevCount: 2, scope: "p2", count: 0 }),
+      true
+    );
+    assert.equal(
+      shouldAutoCloseTerminalDrawer({ open: true, prevScope: "p1", prevCount: 2, scope: "p2", count: 1 }),
+      false
+    );
+    assert.equal(
+      shouldAutoCloseTerminalDrawer({ open: true, prevScope: "p1", prevCount: 1, scope: "p1", count: 0 }),
+      true
+    );
+    assert.equal(
+      shouldAutoCloseTerminalDrawer({ open: false, prevScope: "p1", prevCount: 1, scope: "p2", count: 0 }),
+      false
     );
   });
 

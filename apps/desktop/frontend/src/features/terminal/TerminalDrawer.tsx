@@ -25,6 +25,7 @@ import {
   resolveTerminalDrawerScope,
   selectDrawerTerminal,
   setTerminalDrawerHeight,
+  shouldAutoCloseTerminalDrawer,
   TERMINAL_DRAWER_PANE_ID,
 } from "@/lib/terminalPanel";
 import { cn } from "@/lib/utils";
@@ -89,7 +90,7 @@ export function TerminalDrawer() {
     });
   }, [renaming]);
 
-  // Auto-close the drawer if the last live terminal in the active scope exits or is deleted.
+  // Auto-close when switching to a project with no panel terminals, or when the last terminal exits.
   const prevCountRef = useRef<{ scope: string; count: number }>({
     scope,
     count: scopeTerminals.length,
@@ -98,8 +99,15 @@ export function TerminalDrawer() {
     const prev = prevCountRef.current;
     const count = scopeTerminals.length;
     prevCountRef.current = { scope, count };
-    if (prev.scope !== scope) return;
-    if (prev.count > 0 && count === 0 && open) {
+    if (
+      shouldAutoCloseTerminalDrawer({
+        open,
+        prevScope: prev.scope,
+        prevCount: prev.count,
+        scope,
+        count,
+      })
+    ) {
       closeTerminalDrawer();
     }
   }, [scope, scopeTerminals.length, open]);

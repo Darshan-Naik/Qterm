@@ -31,6 +31,7 @@ export {
   openDrawerTabIds,
   resolveActiveDrawerTabId,
   resolveTerminalDrawerScope,
+  shouldAutoCloseTerminalDrawer,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,

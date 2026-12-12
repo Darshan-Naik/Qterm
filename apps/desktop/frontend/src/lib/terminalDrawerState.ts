@@ -29,11 +29,27 @@ export function resolveTerminalDrawerScope(
   s: Pick<UIState, "sessions" | "focusedSessionId" | "activeScope" | "projects">
 ): string {
   const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-  if (session && !isUnboundScope(session.projectId)) return session.projectId;
+  if (session) return drawerScopeKey(session.projectId);
   if (!isUnboundScope(s.activeScope) && s.projects.some((p) => p.id === s.activeScope)) {
     return s.activeScope;
   }
   return "__default__";
+}
+
+/**
+ * True when an open terminal drawer should close automatically:
+ * - the user switched to another project/scope that has no panel terminals, or
+ * - the last live panel terminal in the current scope exited or was deleted.
+ */
+export function shouldAutoCloseTerminalDrawer(opts: {
+  open: boolean;
+  prevScope: string;
+  prevCount: number;
+  scope: string;
+  count: number;
+}): boolean {
+  if (!opts.open || opts.count > 0) return false;
+  return opts.prevScope !== opts.scope || opts.prevCount > 0;
 }
 
 /** True when a session belongs exclusively to the bottom terminal panel. */
