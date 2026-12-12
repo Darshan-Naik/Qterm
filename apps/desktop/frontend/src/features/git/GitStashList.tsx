@@ -1,5 +1,6 @@
 import { ChevronLeft, Loader2, Trash2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { GitStash } from "./types";
 
@@ -31,15 +32,26 @@ export function GitStashList({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
+    <div
+      className="flex h-full min-h-0 flex-1 flex-col bg-sidebar"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onBack();
+        }
+      }}
+    >
       <div className="flex items-center gap-1 border-b border-sidebar-border/80 px-1.5 py-1.5">
-        <button
-          type="button"
-          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onBack}
-        >
-          <ChevronLeft className="size-3.5" />
-        </button>
+        <WithTooltip label="Back (Esc)">
+          <button
+            type="button"
+            aria-label="Back"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={onBack}
+          >
+            <ChevronLeft className="size-3.5" />
+          </button>
+        </WithTooltip>
         <span className="text-[13px] font-medium">Stashes</span>
       </div>
       {error ? (
@@ -88,18 +100,20 @@ export function GitStashList({
                       >
                         Apply
                       </button>
-                      <button
-                        type="button"
-                        disabled={!!busy}
-                        title="Drop"
-                        className={cn(
-                          "flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                          "hover:bg-accent hover:text-destructive disabled:opacity-50"
-                        )}
-                        onClick={() => void drop(s.ref)}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
+                      <WithTooltip label="Drop stash">
+                        <button
+                          type="button"
+                          disabled={!!busy}
+                          aria-label="Drop stash"
+                          className={cn(
+                            "flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
+                            "hover:bg-accent hover:text-destructive disabled:opacity-50"
+                          )}
+                          onClick={() => void drop(s.ref)}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </WithTooltip>
                     </>
                   )}
                 </div>
