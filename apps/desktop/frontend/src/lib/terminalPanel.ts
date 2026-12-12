@@ -99,22 +99,35 @@ export async function toggleProjectTerminal(projectId: string) {
     };
   }
 
-  // Re-read after the await so concurrent layout changes are kept.
+  await showSessionBelow(shell);
+}
+
+/**
+ * Put a session in a pane under the one in front (or focus it where it
+ * already is). Used for shells and script runs.
+ */
+export async function showSessionBelow(session: SessionInfo) {
+  // Read now so layout changes made while the caller awaited are kept.
   const now = uiStore.get();
-  const sessions = now.sessions.some((x) => x.id === shell.id) ? now.sessions : [...now.sessions, shell];
+  const existing = findLeafBySession(now.splitTree, session.id);
+  if (existing) {
+    await commit(now.splitTree, { paneId: existing.id, sessionId: session.id });
+    return;
+  }
+  const sessions = now.sessions.some((x) => x.id === session.id) ? now.sessions : [...now.sessions, session];
   const leaves = listLeaves(now.splitTree);
   const anchor = leaves.find((l) => l.id === now.focusedPaneId) ?? leaves[0];
   let next: SplitNode;
   if (now.splitTree && anchor) {
     returnTo = { paneId: anchor.id, sessionId: anchor.sessionId };
-    next = splitPane(now.splitTree, anchor.id, "vertical", shell.id);
-    const added = findLeafBySession(next, shell.id);
+    next = splitPane(now.splitTree, anchor.id, "vertical", session.id);
+    const added = findLeafBySession(next, session.id);
     const split = added ? splitOf(next, added.id) : null;
     if (split) next = setSplitSize(next, split, ABOVE_SHARE);
   } else {
-    next = leaf(shell.id);
+    next = leaf(session.id);
   }
   uiStore.set({ sessions });
-  const shown = findLeafBySession(next, shell.id);
-  await commit(next, shown ? { paneId: shown.id, sessionId: shell.id } : null);
+  const shown = findLeafBySession(next, session.id);
+  await commit(next, shown ? { paneId: shown.id, sessionId: session.id } : null);
 }

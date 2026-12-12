@@ -196,15 +196,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   scriptRunner: () => {
-    void import("../../wailsjs/go/main/App").then(({ RunAppExtensionCommand }) =>
-      RunAppExtensionCommand("script-runner", "open", "").then(
-        () => {
-          // Title-bar chip opens from the extension; also nudge visibility via event.
-          window.dispatchEvent(new CustomEvent("qterm:open-extension-chip", { detail: "script-runner:scripts" }));
-        },
-        (e) => toast.error(String((e as { message?: string })?.message || e || "Script runner unavailable")),
-      ),
-    );
+    // The top bar's Run script menu listens for this.
+    window.dispatchEvent(new CustomEvent("qterm:open-run-script"));
   },
   browserPanel: () => {
     void import("@/features/git").then(async ({ resolveGitTarget }) => {

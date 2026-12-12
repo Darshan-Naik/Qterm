@@ -6,6 +6,7 @@ import { BrowserTopChrome } from "@/features/browser";
 import { ExtensionBarItems, useShownBarItems } from "@/features/extensions";
 import { BranchBadge } from "@/features/git";
 import { KeepAwakeButton } from "@/features/keep-awake";
+import { RunScriptButton } from "@/features/run-script";
 import { UpdateButton } from "@/features/updates";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
@@ -141,6 +142,8 @@ export function WorkspaceTopBar() {
         <TerminalToggleButton />
 
         <BrowserTopChrome />
+
+        <RunScriptButton />
 
         <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"} shortcut={toolsShortcut}>
           <Button
