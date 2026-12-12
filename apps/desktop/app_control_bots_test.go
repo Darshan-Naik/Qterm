@@ -10,6 +10,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/project"
+	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -265,5 +266,113 @@ func TestUserCancelAndTakeOverNotifyBot(t *testing.T) {
 	taken := bots.ParseJobMessage(msgs[1])
 	if taken == nil || taken.What != bots.JobMessageTakenOver {
 		t.Fatalf("unexpected take-over msg: %q", msgs[1])
+	}
+}
+
+func TestCreateAndUpdateBotTools(t *testing.T) {
+	a, h, _ := newTestBotHarness(t)
+	a.pty = ptymgr.NewManager("/bin/sh", nil, nil)
+	t.Cleanup(func() { a.pty.CloseAll() })
+
+	// Ordinary session creates a bot.
+	res, err := control.RunTool(h, "create_bot", "user-s1", map[string]any{
+		"name":       "Deployer",
+		"purpose":    "Checks release readiness",
+		"soul":       "You verify releases and checklists.",
+		"showBubble": false,
+	})
+	if err != nil {
+		t.Fatalf("create_bot: %v", err)
+	}
+	m := res.(map[string]any)
+	if m["ok"] != true || m["name"] != "Deployer" || m["purpose"] != "Checks release readiness" {
+		t.Fatalf("unexpected create_bot result: %#v", m)
+	}
+
+	// Update by name (partial update keeps soul & adapterId).
+	upd, err := control.RunTool(h, "update_bot", "user-s1", map[string]any{
+		"bot":     "deployer",
+		"purpose": "Verifies staging and production releases",
+	})
+	if err != nil {
+		t.Fatalf("update_bot: %v", err)
+	}
+	um := upd.(map[string]any)
+	if um["ok"] != true || um["name"] != "Deployer" || um["purpose"] != "Verifies staging and production releases" {
+		t.Fatalf("unexpected update_bot result: %#v", um)
+	}
+	var saved config.BotMeta
+	for _, b := range a.ListBots() {
+		if b.ID == um["botId"] {
+			saved = b
+		}
+	}
+	if saved.Soul != "You verify releases and checklists." {
+		t.Fatalf("partial update_bot clobbered soul: %q", saved.Soul)
+	}
+
+	// Bots themselves cannot create or update bots.
+	if _, err := control.RunTool(h, "create_bot", "bot-s1", map[string]any{
+		"name": "X", "purpose": "Y", "soul": "Z",
+	}); err == nil {
+		t.Fatal("expected bot to be refused create_bot")
+	}
+}
+
+func TestUpdatePlanAndWrapUpTools(t *testing.T) {
+	a, h, _ := newTestBotHarness(t)
+
+	out, err := control.RunTool(h, "update_plan", "user-s1", map[string]any{
+		"items": []any{
+			map[string]any{"content": "Audit tools", "status": "in_progress"},
+			map[string]any{"content": "Add missing handlers", "status": "pending"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("update_plan set: %v", err)
+	}
+	if !strings.Contains(out.(string), "2 steps") {
+		t.Fatalf("unexpected plan reply: %v", out)
+	}
+	snap := a.chat.Snapshot("user-s1")
+	if len(snap.Items) != 1 || snap.Items[0].Kind != "plan" || len(snap.Items[0].Steps) != 2 {
+		t.Fatalf("expected plan item in chat snapshot, got %+v", snap.Items)
+	}
+
+	out, err = control.RunTool(h, "update_plan", "user-s1", map[string]any{"advance": true})
+	if err != nil {
+		t.Fatalf("update_plan advance: %v", err)
+	}
+	if !strings.Contains(out.(string), "1 of 2 done") || !strings.Contains(out.(string), "Add missing handlers") {
+		t.Fatalf("unexpected advance reply: %v", out)
+	}
+	snap = a.chat.Snapshot("user-s1")
+	if snap.Items[0].Steps[0].Status != "completed" || snap.Items[0].Steps[1].Status != "in_progress" {
+		t.Fatalf("unexpected advanced steps: %+v", snap.Items[0].Steps)
+	}
+
+	wrapOut, err := control.RunTool(h, "wrap_up", "user-s1", map[string]any{
+		"recap": "All handlers are ready and tested.",
+		"ask":   "Should I ship this build now?",
+		"actions": []any{
+			map[string]any{"label": "Ship it"},
+			map[string]any{"label": "Hold off"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("wrap_up: %v", err)
+	}
+	if !strings.Contains(wrapOut.(string), "next-step box") {
+		t.Fatalf("unexpected wrap_up reply: %v", wrapOut)
+	}
+	snap = a.chat.Snapshot("user-s1")
+	var nextItem *chat.Item
+	for i := range snap.Items {
+		if snap.Items[i].Kind == "nextstep" {
+			nextItem = &snap.Items[i]
+		}
+	}
+	if nextItem == nil || nextItem.Summary != "All handlers are ready and tested." || nextItem.Text != "Should I ship this build now?" || len(nextItem.Actions) != 2 {
+		t.Fatalf("unexpected nextstep item: %+v", nextItem)
 	}
 }

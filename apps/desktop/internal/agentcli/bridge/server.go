@@ -278,14 +278,18 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 		writeHTTPJSON(w, map[string]any{"ok": true}, s.api.WriteTerminal(id, data, req.Submit))
 	case path == "notify" && r.Method == http.MethodPost:
 		var req struct {
-			Title string `json:"title"`
-			Body  string `json:"body"`
-			ID    string `json:"id"`
-			Focus *bool  `json:"focus"`
+			Title   string `json:"title"`
+			Body    string `json:"body"`
+			Message string `json:"message"`
+			ID      string `json:"id"`
+			Focus   *bool  `json:"focus"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid json", http.StatusBadRequest)
 			return
+		}
+		if strings.TrimSpace(req.Body) == "" {
+			req.Body = req.Message
 		}
 		if req.ID == "" {
 			req.ID = strings.TrimSpace(r.Header.Get("X-Qterm-Terminal-Id"))

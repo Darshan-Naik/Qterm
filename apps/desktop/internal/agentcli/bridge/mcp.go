@@ -323,10 +323,11 @@ func mcpTools() []map[string]any {
 		tool("notify_user", "Ring attention on a pane, show a macOS notification, and optionally bring Qterm forward (focus defaults true).", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"title": map[string]any{"type": "string"},
-				"body":  map[string]any{"type": "string"},
-				"id":    map[string]any{"type": "string"},
-				"focus": map[string]any{"type": "boolean", "description": "Bring Qterm forward and focus the pane. Default true."},
+				"title":   map[string]any{"type": "string"},
+				"body":    map[string]any{"type": "string"},
+				"message": map[string]any{"type": "string", "description": "Alias for body."},
+				"id":      map[string]any{"type": "string"},
+				"focus":   map[string]any{"type": "boolean", "description": "Bring Qterm forward and focus the pane. Default true."},
 			},
 		}),
 		tool("jump_unread", "Focus the most recent terminal that needs attention (needs-input / notify).", map[string]any{

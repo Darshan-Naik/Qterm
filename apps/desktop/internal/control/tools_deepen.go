@@ -215,6 +215,41 @@ func deepenTools() []Tool {
 			},
 		},
 		{
+			Name:        "create_bot",
+			Description: "Set up a new standing bot for the user with a name, purpose, and role instructions (soul). Only when the user asked for one; check list_bots first to avoid duplicates.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"name", "purpose", "soul"},
+				"properties": map[string]any{
+					"name":       map[string]any{"type": "string", "description": "Short name, like \"Reviewer\"."},
+					"purpose":    map[string]any{"type": "string", "description": "One line describing what this bot is for."},
+					"soul":       map[string]any{"type": "string", "description": "Who the bot is and how it works: role, boundaries, and reporting style."},
+					"adapterId":  map[string]any{"type": "string", "description": "Agent CLI id. Defaults to the app's default agent."},
+					"color":      map[string]any{"type": "string", "description": "Optional hex colour for the bot."},
+					"icon":       map[string]any{"type": "string", "description": "Optional icon/avatar key."},
+					"showBubble": map[string]any{"type": "boolean", "description": "Show floating desktop bubble (defaults true)."},
+				},
+			},
+		},
+		{
+			Name:        "update_bot",
+			Description: "Change a bot's name, purpose, soul, agent, colour, icon, or floating bubble setting. Send only the fields that change.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"bot"},
+				"properties": map[string]any{
+					"bot":        map[string]any{"type": "string", "description": "Bot name or id from list_bots."},
+					"name":       map[string]any{"type": "string"},
+					"purpose":    map[string]any{"type": "string"},
+					"soul":       map[string]any{"type": "string", "description": "Full replacement role text."},
+					"adapterId":  map[string]any{"type": "string"},
+					"color":      map[string]any{"type": "string"},
+					"icon":       map[string]any{"type": "string"},
+					"showBubble": map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
 			Name:        "job_report",
 			Description: "Report the outcome of your job to the bot that dispatched it, and end the job.",
 			InputSchema: map[string]any{
@@ -507,6 +542,12 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		return out, err, true
 	case "ask_bot":
 		out, err := host.AskBot(caller, args)
+		return out, err, true
+	case "create_bot":
+		out, err := host.CreateBot(caller, args)
+		return out, err, true
+	case "update_bot":
+		out, err := host.UpdateBot(caller, args)
 		return out, err, true
 	case "job_report":
 		out, err := host.JobReport(caller, args)

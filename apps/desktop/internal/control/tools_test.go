@@ -12,7 +12,7 @@ func (stubHost) Caller(id string) (Caller, bool) {
 	if id == "" {
 		return Caller{}, false
 	}
-	return Caller{SessionID: id, Role: RoleSession}, true
+	return Caller{SessionID: id, Role: RoleSession, InChat: true}, true
 }
 func (stubHost) MoveSession(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
 func (stubHost) ReadTerminalOutput(string, map[string]any) (any, error) {
@@ -131,6 +131,18 @@ func (stubHost) BotUnfollowSession(string, map[string]any) (any, error) {
 }
 func (stubHost) AskBot(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
+}
+func (stubHost) CreateBot(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) UpdateBot(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) UpdatePlan(string, map[string]any) (any, error) {
+	return "Plan shown (1 step).", nil
+}
+func (stubHost) WrapUp(string, map[string]any) (any, error) {
+	return "Shown in the next-step box.", nil
 }
 func (stubHost) JobReport(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil

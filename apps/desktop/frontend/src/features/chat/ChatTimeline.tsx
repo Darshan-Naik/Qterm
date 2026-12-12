@@ -73,6 +73,7 @@ export function ChatTimeline({
   onRecovery,
   onForm,
   onRunShell,
+  onSendReply,
   onRewind,
   onFork,
 }: {
@@ -91,6 +92,7 @@ export function ChatTimeline({
   onRecovery: (itemId: string, action: string) => void;
   onForm: (itemId: string, approved: boolean) => void;
   onRunShell: (command: string) => void | Promise<void>;
+  onSendReply?: (text: string) => void;
   onRewind?: (item: ChatItem) => void;
   onFork?: (item: ChatItem) => void;
 }) {
@@ -248,6 +250,7 @@ export function ChatTimeline({
       retryItemId: tailError ?? undefined,
       onFix: readOnly ? undefined : onFix,
       onRunShell: readOnly ? undefined : onRunShell,
+      onSendReply: readOnly ? undefined : onSendReply,
       onOpenFile,
       onOpenDiff,
       onRewind: readOnly ? undefined : onRewind,
@@ -265,6 +268,7 @@ export function ChatTimeline({
       tailError,
       onFix,
       onRunShell,
+      onSendReply,
       onOpenFile,
       onOpenDiff,
       onRewind,

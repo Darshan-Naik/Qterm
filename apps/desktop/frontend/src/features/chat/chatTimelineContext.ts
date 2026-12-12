@@ -25,6 +25,7 @@ export type ChatTimelineActions = {
   retryItemId?: string;
   onFix?: (fix: ChatFix) => Promise<boolean>;
   onRunShell?: (command: string) => void | Promise<void>;
+  onSendReply?: (text: string) => void;
   onOpenFile?: (path: string) => void;
   onOpenDiff?: (path: string) => void;
   /** Rewind and fork from a user message, where the agent can. */

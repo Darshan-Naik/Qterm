@@ -89,6 +89,8 @@ type App struct {
 	botAskers       map[string]map[string]bool // bot id → session ids that called ask_bot
 	chatCtxMu        sync.Mutex
 	chatContext      map[string]chatContextSnap
+	planMu           sync.Mutex
+	sessionPlans     map[string][]chat.PlanStep
 	approvalMu       sync.Mutex
 	approvals        map[string]chan agentcli.ChatApprovalResponse
 	ready            bool

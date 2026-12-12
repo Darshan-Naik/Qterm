@@ -9,6 +9,7 @@ import (
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/control"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -405,6 +406,17 @@ func (a *App) acpMCPServers(sessionID string) []map[string]any {
 	envMap, _ := server["env"].(map[string]any)
 	if envMap == nil {
 		envMap = map[string]any{}
+	}
+	if a.bridge != nil {
+		if baseURL := a.bridge.BaseURL(); baseURL != "" {
+			envMap["QTERM_BRIDGE_URL"] = baseURL
+		}
+		if tok := a.bridge.Token(); tok != "" {
+			envMap["QTERM_BRIDGE_TOKEN"] = tok
+		}
+	}
+	if a.control != nil && a.control.Path() != "" {
+		envMap[control.EnvSocket] = a.control.Path()
 	}
 	envMap["QTERM_SESSION_ID"] = sessionID
 	envList := make([]any, 0, len(envMap))

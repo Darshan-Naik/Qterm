@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -114,6 +115,10 @@ func (a *App) startHarness() {
 		println("control server:", err.Error())
 		return
 	}
+	// Publish the live socket path to this process's environment as well as
+	// PTYs so headless chat providers and installed CLI plugins always reach
+	// this running app instance.
+	_ = os.Setenv(control.EnvSocket, a.control.Path())
 	if a.pty != nil {
 		a.pty.SetExtraEnv(map[string]string{
 			control.EnvSocket: a.control.Path(),

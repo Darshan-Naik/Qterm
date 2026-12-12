@@ -179,6 +179,34 @@ func moreBrowserTools() []Tool {
 			}),
 		},
 		{
+			Name:        "browser_click",
+			Description: "Click a page element, given its ref from browser_snapshot or a CSS selector. " + browserEffects,
+			InputSchema: objectSchema([]string{"tabId"}, map[string]any{
+				"tabId":    tabIDProp,
+				"ref":      refProp(),
+				"selector": selectorProp(),
+			}),
+		},
+		{
+			Name:        "browser_type",
+			Description: "Set the value of a text field, textarea, select, or editable region, replacing what was there. Pass submit: true to press Enter afterwards. " + browserEffects,
+			InputSchema: objectSchema([]string{"tabId", "text"}, map[string]any{
+				"tabId":    tabIDProp,
+				"ref":      refProp(),
+				"selector": selectorProp(),
+				"text":     map[string]any{"type": "string", "description": "The value to set."},
+				"submit":   map[string]any{"type": "boolean", "description": "Press Enter after setting the value."},
+			}),
+		},
+		{
+			Name:        "browser_press_key",
+			Description: "Press one key in a tab on whatever has focus: Enter, Escape, Tab, Backspace, ArrowDown, or a single character. " + browserEffects,
+			InputSchema: objectSchema([]string{"tabId", "key"}, map[string]any{
+				"tabId": tabIDProp,
+				"key":   map[string]any{"type": "string", "description": "A key name such as \"Enter\", or one character."},
+			}),
+		},
+		{
 			Name:        "browser_wait",
 			Description: "Wait until a page shows some text, has an element matching a selector, or its URL contains a string (all that are given must hold). Use it after an action that finishes asynchronously, instead of guessing a delay. Returns matched:false if the time ran out.",
 			InputSchema: objectSchema([]string{"tabId"}, map[string]any{
@@ -252,6 +280,74 @@ func IsMoreBrowserTool(tool string) bool {
 func runMoreBrowserTool(host Host, tool, caller string, args map[string]any) (any, error, bool) {
 	if !IsMoreBrowserTool(tool) {
 		return nil, nil, false
+	}
+	// Click, type and press_key delegate directly to Host.BrowserAct.
+	switch tool {
+	case "browser_click":
+		tabID, _ := args["tabId"].(string)
+		if strings.TrimSpace(tabID) == "" {
+			return nil, Fail("Need a tabId. Use browser_list_tabs to see the open ones."), true
+		}
+		ref, _ := args["ref"].(string)
+		sel, _ := args["selector"].(string)
+		if strings.TrimSpace(ref) == "" && strings.TrimSpace(sel) == "" {
+			return nil, Fail(`Give a "ref" from browser_snapshot or a CSS "selector".`), true
+		}
+		out, err := host.BrowserAct(caller, map[string]any{
+			"tabId":    tabID,
+			"kind":     "click",
+			"ref":      ref,
+			"selector": sel,
+		})
+		return out, err, true
+	case "browser_type":
+		tabID, _ := args["tabId"].(string)
+		if strings.TrimSpace(tabID) == "" {
+			return nil, Fail("Need a tabId. Use browser_list_tabs to see the open ones."), true
+		}
+		ref, _ := args["ref"].(string)
+		sel, _ := args["selector"].(string)
+		if strings.TrimSpace(ref) == "" && strings.TrimSpace(sel) == "" {
+			return nil, Fail(`Give a "ref" from browser_snapshot or a CSS "selector".`), true
+		}
+		text, ok := args["text"].(string)
+		if !ok {
+			return nil, Fail(`"text" is required.`), true
+		}
+		out, err := host.BrowserAct(caller, map[string]any{
+			"tabId":    tabID,
+			"kind":     "type",
+			"ref":      ref,
+			"selector": sel,
+			"text":     text,
+			"clear":    true,
+		})
+		if err != nil {
+			return nil, err, true
+		}
+		if submit, _ := args["submit"].(bool); submit {
+			out, err = host.BrowserAct(caller, map[string]any{
+				"tabId": tabID,
+				"kind":  "press",
+				"key":   "Enter",
+			})
+		}
+		return out, err, true
+	case "browser_press_key":
+		tabID, _ := args["tabId"].(string)
+		if strings.TrimSpace(tabID) == "" {
+			return nil, Fail("Need a tabId. Use browser_list_tabs to see the open ones."), true
+		}
+		key, _ := args["key"].(string)
+		if strings.TrimSpace(key) == "" {
+			return nil, Fail(`"key" is required.`), true
+		}
+		out, err := host.BrowserAct(caller, map[string]any{
+			"tabId": tabID,
+			"kind":  "press",
+			"key":   key,
+		})
+		return out, err, true
 	}
 	bh, ok := host.(BrowserHost)
 	if !ok {

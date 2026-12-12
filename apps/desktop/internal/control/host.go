@@ -87,6 +87,12 @@ type Host interface {
 	BotCancelJob(callerSessionID string, args map[string]any) (any, error)
 	BotUnfollowSession(callerSessionID string, args map[string]any) (any, error)
 	AskBot(callerSessionID string, args map[string]any) (any, error)
+	CreateBot(callerSessionID string, args map[string]any) (any, error)
+	UpdateBot(callerSessionID string, args map[string]any) (any, error)
+
+	// Chat plan / wrap-up
+	UpdatePlan(callerSessionID string, args map[string]any) (any, error)
+	WrapUp(callerSessionID string, args map[string]any) (any, error)
 
 	// Worker job tools
 	JobReport(callerSessionID string, args map[string]any) (any, error)

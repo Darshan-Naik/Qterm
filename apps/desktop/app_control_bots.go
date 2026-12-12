@@ -582,6 +582,80 @@ func (h *controlHost) AskBot(caller string, args map[string]any) (any, error) {
 	return map[string]any{"ok": true, "sentTo": target.Name, "botId": target.ID}, nil
 }
 
+func (h *controlHost) CreateBot(_ string, args map[string]any) (any, error) {
+	name := argString(args, "name")
+	purpose := argString(args, "purpose")
+	soul := argString(args, "soul")
+	if name == "" || purpose == "" || soul == "" {
+		return nil, control.Fail("Need name, purpose, and soul.")
+	}
+	in := bots.Input{
+		Name:      name,
+		Purpose:   purpose,
+		Soul:      soul,
+		AdapterID: argString(args, "adapterId"),
+		Color:     argString(args, "color"),
+		Icon:      argString(args, "icon"),
+	}
+	if v, ok := args["showBubble"].(bool); ok {
+		in.ShowBubble = &v
+	}
+	bot, err := h.app.CreateBot(in)
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	out := botView(bot)
+	out["ok"] = true
+	return out, nil
+}
+
+func (h *controlHost) UpdateBot(_ string, args map[string]any) (any, error) {
+	botKey := argString(args, "bot")
+	if botKey == "" {
+		return nil, control.Fail("Need bot (name or id from list_bots).")
+	}
+	existing, err := h.findBotByKey(botKey)
+	if err != nil {
+		return nil, err
+	}
+	in := bots.Input{
+		Name:      existing.Name,
+		Purpose:   existing.Purpose,
+		Soul:      existing.Soul,
+		AdapterID: existing.AdapterID,
+		Color:     existing.Color,
+		Icon:      existing.Icon,
+	}
+	if v := argString(args, "name"); v != "" {
+		in.Name = v
+	}
+	if v, ok := args["purpose"].(string); ok {
+		in.Purpose = strings.TrimSpace(v)
+	}
+	if v, ok := args["soul"].(string); ok {
+		in.Soul = strings.TrimSpace(v)
+	}
+	if v := argString(args, "adapterId"); v != "" {
+		in.AdapterID = v
+	}
+	if v := argString(args, "color"); v != "" {
+		in.Color = v
+	}
+	if v := argString(args, "icon"); v != "" {
+		in.Icon = v
+	}
+	if v, ok := args["showBubble"].(bool); ok {
+		in.ShowBubble = &v
+	}
+	updated, err := h.app.UpdateBot(existing.ID, in)
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	out := botView(updated)
+	out["ok"] = true
+	return out, nil
+}
+
 func (h *controlHost) JobReport(caller string, args map[string]any) (any, error) {
 	c := h.caller(caller)
 	if c.Role != control.RoleWorker {

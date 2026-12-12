@@ -27,11 +27,12 @@ func (h *roleHost) SendPrompt(caller, sid, prompt string) error {
 
 func newRoleHost() *roleHost {
 	return &roleHost{callers: map[string]Caller{
-		"user":   {SessionID: "user", ProjectID: "p1", Role: RoleSession},
-		"bot":    {SessionID: "bot", ProjectID: "home", Role: RoleBot, BotID: "b1"},
-		"worker": {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, BotID: "b1", JobID: "j1"},
-		"lead":   {SessionID: "lead", ProjectID: "p1", Role: RoleLead, TeamID: "t1"},
-		"member": {SessionID: "member", ProjectID: "p1", Role: RoleMember, TeamID: "t1"},
+		"user":     {SessionID: "user", ProjectID: "p1", Role: RoleSession, InChat: true},
+		"user-cli": {SessionID: "user-cli", ProjectID: "p1", Role: RoleSession, InChat: false},
+		"bot":      {SessionID: "bot", ProjectID: "home", Role: RoleBot, InChat: true, BotID: "b1"},
+		"worker":   {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, InChat: true, BotID: "b1", JobID: "j1"},
+		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, TeamID: "t1"},
+		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, TeamID: "t1"},
 	}}
 }
 
@@ -102,7 +103,20 @@ func TestVisible_ByRole(t *testing.T) {
 		{"user", "move_session", true},
 		{"user", "list_bots", true},
 		{"user", "ask_bot", true},
+		{"user", "create_bot", true},
+		{"user", "update_bot", true},
+		{"user", "update_plan", true},
+		{"user", "wrap_up", true},
+		{"user-cli", "update_plan", false},
+		{"user-cli", "wrap_up", false},
+		{"bot", "update_plan", true},
+		{"bot", "wrap_up", true},
+		{"bot", "create_bot", false},
+		{"bot", "update_bot", false},
 		{"bot", "ask_bot", false},
+		{"bot", "browser_click", true},
+		{"bot", "browser_type", true},
+		{"bot", "browser_press_key", true},
 		{"bot", "bot_jobs", true},
 		{"bot", "bot_message_job", true},
 		{"bot", "bot_save_note", true},

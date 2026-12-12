@@ -32,7 +32,12 @@ func resolveCaller(cfg config.AppConfig, sessionID string) (control.Caller, bool
 	if meta == nil {
 		return control.Caller{}, false
 	}
-	c := control.Caller{SessionID: sessionID, ProjectID: normProjectID(meta.ProjectID), Role: control.RoleSession}
+	c := control.Caller{
+		SessionID: sessionID,
+		ProjectID: normProjectID(meta.ProjectID),
+		Role:      control.RoleSession,
+		InChat:    sessionlaunch.NormalizeView(meta.View) == sessionlaunch.ViewChat,
+	}
 	for _, b := range cfg.Bots {
 		if b.SessionID == sessionID {
 			c.Role, c.BotID = control.RoleBot, b.ID

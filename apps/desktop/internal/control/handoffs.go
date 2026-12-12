@@ -59,14 +59,24 @@ func (s *HandoffStore) Create(sessionID, content string) (string, error) {
 }
 
 // Read loads a hand-off (from disk once, then memory) for the session.
+// When id is empty, it returns the most recent hand-off for the session.
 func (s *HandoffStore) Read(sessionID, id string) (string, error) {
 	sessionID = strings.TrimSpace(sessionID)
 	id = strings.TrimSpace(id)
-	if sessionID == "" || id == "" {
-		return "", Fail("Need a session and a hand-off id.")
+	if sessionID == "" {
+		return "", Fail("Need a session id.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if id == "" {
+		id = s.latestUnreadLocked(sessionID)
+		if id == "" {
+			if prev := s.read[sessionID]; len(prev) > 0 {
+				return prev[len(prev)-1].Content, nil
+			}
+			return "", Fail("There is no hand-off to read for this session.")
+		}
+	}
 	for _, h := range s.read[sessionID] {
 		if h.ID == id {
 			return h.Content, nil
@@ -85,6 +95,30 @@ func (s *HandoffStore) Read(sessionID, id string) (string, error) {
 	}
 	s.read[sessionID] = kept
 	return content, nil
+}
+
+func (s *HandoffStore) latestUnreadLocked(sessionID string) string {
+	entries, err := os.ReadDir(s.dir)
+	if err != nil {
+		return ""
+	}
+	prefix := sessionID + "."
+	var newestID string
+	var newestMod time.Time
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), prefix) || !strings.HasSuffix(e.Name(), handoffExt) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		if newestID == "" || info.ModTime().After(newestMod) {
+			newestMod = info.ModTime()
+			newestID = strings.TrimSuffix(strings.TrimPrefix(e.Name(), prefix), handoffExt)
+		}
+	}
+	return newestID
 }
 
 func (s *HandoffStore) sweepUnread() {

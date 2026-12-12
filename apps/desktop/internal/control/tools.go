@@ -115,24 +115,23 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "rename_session",
-			Description: "Rename a session.",
+			Description: "Rename a session (defaults to your own).",
 			InputSchema: map[string]any{
 				"type":     "object",
-				"required": []any{"sessionId", "name"},
+				"required": []any{"name"},
 				"properties": map[string]any{
-					"sessionId": map[string]any{"type": "string"},
+					"sessionId": map[string]any{"type": "string", "description": "Session to rename. Defaults to your own."},
 					"name":      map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
 			Name:        "read_handoff",
-			Description: "Read a hand-off blob the app prepared for this session.",
+			Description: "Read a hand-off blob the app prepared for this session. Omit id to read the most recent hand-off.",
 			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"id"},
+				"type": "object",
 				"properties": map[string]any{
-					"id": map[string]any{"type": "string"},
+					"id": map[string]any{"type": "string", "description": "Hand-off id named in the prompt. Omit for the latest."},
 				},
 			},
 		},
@@ -142,9 +141,58 @@ func coreTools() []Tool {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"title": map[string]any{"type": "string"},
-					"body":  map[string]any{"type": "string"},
-					"focus": map[string]any{"type": "boolean"},
+					"title":   map[string]any{"type": "string"},
+					"body":    map[string]any{"type": "string"},
+					"message": map[string]any{"type": "string", "description": "Alias for body."},
+					"focus":   map[string]any{"type": "boolean"},
+				},
+			},
+		},
+		{
+			Name:        "update_plan",
+			Description: "Show your plan for this piece of work as a live checklist in the chat, and keep it updated. Call with items (short imperative steps, one in_progress and the rest pending) to set or replace the plan, or with advance: true to mark the current step completed and start the next.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"items": map[string]any{
+						"type":        "array",
+						"description": "The full ordered plan (at most 20 steps). Replaces any existing plan.",
+						"items": map[string]any{
+							"type":     "object",
+							"required": []any{"content", "status"},
+							"properties": map[string]any{
+								"content": map[string]any{"type": "string", "description": "The step, in a few words."},
+								"status":  map[string]any{"type": "string", "enum": []any{"pending", "in_progress", "completed"}},
+							},
+						},
+					},
+					"advance": map[string]any{
+						"type":        "boolean",
+						"description": "true to mark the in_progress step completed and start the next pending step.",
+					},
+				},
+			},
+		},
+		{
+			Name:        "wrap_up",
+			Description: "End a turn that leaves the user with a decision by showing a next-step card with a recap, one question, and up to three quick-reply buttons. Skip when the work is simply done.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"recap", "ask"},
+				"properties": map[string]any{
+					"recap": map[string]any{"type": "string", "description": "Where things stand in two or three sentences."},
+					"ask":   map[string]any{"type": "string", "description": "The one question for the user."},
+					"actions": map[string]any{
+						"type":        "array",
+						"description": "Up to 3 short answer buttons, recommended first.",
+						"items": map[string]any{
+							"type":     "object",
+							"required": []any{"label"},
+							"properties": map[string]any{
+								"label": map[string]any{"type": "string", "description": "Short reply text."},
+							},
+						},
+					},
 				},
 			},
 		},
@@ -282,9 +330,10 @@ func coreTools() []Tool {
 					"prompt":       map[string]any{"type": "string"},
 					"everyMinutes": map[string]any{"type": "number"},
 					"cron":         map[string]any{"type": "string"},
-					"enabled":      map[string]any{"type": "boolean"},
-					"notify":       map[string]any{"type": "string"},
-					"session":      map[string]any{"type": "string"},
+					"enabled":       map[string]any{"type": "boolean"},
+					"notify":        map[string]any{"type": "string"},
+					"session":       map[string]any{"type": "string"},
+					"expiresInDays": map[string]any{"type": "number"},
 				},
 			},
 		},
@@ -592,6 +641,9 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.CloseTerminal(caller, args)
 	case "rename_session":
 		sid, _ := args["sessionId"].(string)
+		if strings.TrimSpace(sid) == "" {
+			sid = caller
+		}
 		name, _ := args["name"].(string)
 		return map[string]any{"ok": true}, host.RenameSession(caller, sid, name)
 	case "read_handoff":
@@ -604,8 +656,15 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 	case "notify_user":
 		title, _ := args["title"].(string)
 		body, _ := args["body"].(string)
+		if strings.TrimSpace(body) == "" {
+			body, _ = args["message"].(string)
+		}
 		focus, _ := args["focus"].(bool)
 		return map[string]any{"ok": true}, host.NotifyUser(caller, title, body, focus)
+	case "update_plan":
+		return host.UpdatePlan(caller, args)
+	case "wrap_up":
+		return host.WrapUp(caller, args)
 	case "browser_open":
 		return host.BrowserOpen(caller, args)
 	case "browser_list_tabs":

@@ -26,6 +26,8 @@ type Caller struct {
 	SessionID string
 	ProjectID string
 	Role      Role
+	// InChat is true when the session renders in the chat view (not a CLI pane).
+	InChat bool
 	// BotID is the caller's own bot (RoleBot) or the bot it works for (RoleWorker).
 	BotID string
 	// JobID is the worker's job (RoleWorker).
@@ -72,6 +74,13 @@ var leadOnlyTools = map[string]bool{
 	"send_team_prompt":      true,
 }
 
+// chatOnlyTools draw structured cards in the chat view; terminal panes do not
+// show them.
+var chatOnlyTools = map[string]bool{
+	"update_plan": true,
+	"wrap_up":     true,
+}
+
 // botOwnTools is what a bot may use besides its bot_ tools, the browser and the
 // computer: hand work out, watch it, and look around. It has no way to type
 // into a terminal or steer a session it doesn't follow.
@@ -93,6 +102,8 @@ var botOwnTools = map[string]bool{
 	"send_prompt":         true,
 	"interrupt_session":   true,
 	"notify_user":         true,
+	"update_plan":         true,
+	"wrap_up":             true,
 	"automations_list":    true,
 	"automations_create":  true,
 	"automations_update":  true,
@@ -107,6 +118,9 @@ var botOwnTools = map[string]bool{
 func Visible(c Caller, name string, opts ToolOpts) bool {
 	if isComputerTool(name) {
 		return opts.ComputerUse
+	}
+	if chatOnlyTools[name] {
+		return c.InChat
 	}
 	if c.Role == RoleBot {
 		return strings.HasPrefix(name, botToolPrefix) ||

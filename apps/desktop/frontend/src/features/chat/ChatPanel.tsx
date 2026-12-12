@@ -497,6 +497,7 @@ export function ChatPanel({
             onRecovery={handleRecovery}
             onForm={handleForm}
             onRunShell={handleRunShell}
+            onSendReply={readOnly ? undefined : (text) => composerActions.send(text, [])}
             onRewind={canBranch && !locked ? handleRewind : undefined}
             onFork={canBranch ? handleFork : undefined}
           />
