@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useExtensionRuntime } from "@/features/extensions";
+import { useAgentActivity } from "@/hooks/useAgentActivity";
 import { startNavHistory } from "@/lib/navHistory";
 import { applyTheme, useUI } from "@/store/ui";
 import { hydrateWorkspace } from "./hydrateWorkspace";
@@ -11,6 +12,7 @@ import { subscribeFileDrop } from "./subscribeFileDrop";
 export function useAppBootstrap() {
   const theme = useUI((s) => s.theme);
   useExtensionRuntime();
+  useAgentActivity();
 
   useEffect(() => {
     const onSplit = (e: Event) => {

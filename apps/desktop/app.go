@@ -465,6 +465,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	a.sessionEnded(sessionID)
 	a.removeSessionMeta(sessionID)
 	a.emit("sessions:changed")
+	a.refreshTrayMenu()
 }
 
 func (a *App) removeSessionMeta(sessionID string) {

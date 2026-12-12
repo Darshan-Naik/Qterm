@@ -19,10 +19,7 @@ func (a *App) initNotify() {
 	a.attentionText = map[string]string{}
 	a.lastNeeds = map[string]time.Time{}
 	a.poster.SetOnActivate(func(sessionID string) {
-		a.revealWindow()
-		if sessionID != "" && a.app != nil {
-			a.emit("app:focus-session", sessionID)
-		}
+		a.focusSessionInApp(sessionID)
 	})
 	a.poster.SetOnActiveChange(func() {
 		a.refreshBadge()
@@ -177,6 +174,15 @@ func (a *App) markWaiting(sessionID string, on bool) {
 	if a.poster != nil {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
 	}
+	a.refreshTrayMenu()
+}
+
+// focusSessionInApp brings the main window forward and focuses the target session.
+func (a *App) focusSessionInApp(sessionID string) {
+	a.revealWindow()
+	if sessionID != "" && a.app != nil {
+		a.emit("app:focus-session", sessionID)
+	}
 }
 
 // noteAttention marks a pane as needing attention and updates sidebar notice text.
@@ -271,13 +277,13 @@ func (a *App) jumpUnread() string {
 }
 
 func (a *App) refreshBadge() {
-	a.refreshTrayMenu()
 	a.waitingMu.Lock()
 	n, focusedWaiting := a.waitingSnapshotLocked()
 	a.waitingMu.Unlock()
 	if a.poster != nil {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
 	}
+	a.refreshTrayMenu()
 }
 
 func (a *App) waitingSnapshotLocked() (waiting int, focusedWaiting bool) {

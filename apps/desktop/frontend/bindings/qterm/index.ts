@@ -7,6 +7,8 @@ export {
 };
 
 export type {
+    AgentActivity,
+    AgentActivityRow,
     BotOverlaySnapshot,
     BusyTerminal,
     ChatModelsSnap,

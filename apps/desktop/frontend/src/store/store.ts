@@ -73,6 +73,8 @@ export const uiStore = createStore<UIState>({
   notifyAgent: true,
   notifyCommand: true,
   notifyCommandMinSec: NOTIFY_COMMAND_MIN_DEFAULT,
+  confirmQuitWhileWorking: true,
+  menuBarIcon: true,
   globalHotkey: null,
   quickEntryHotkey: null,
   quickEntryHotkeyDisabled: false,

@@ -54,6 +54,8 @@ export async function hydrateWorkspace() {
     notifyCommandMinSec: clampNotifyCommandMinSec(
       typeof cfg.notifyCommandMinSec === "number" ? cfg.notifyCommandMinSec : 0,
     ),
+    confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
+    menuBarIcon: cfg.menuBarIcon !== false,
     globalHotkey:
       cfg.globalHotkey && typeof cfg.globalHotkey === "object"
         ? {

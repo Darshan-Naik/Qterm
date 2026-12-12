@@ -3,12 +3,18 @@ package main
 import (
 	"fmt"
 	"runtime"
+	"sort"
+	"strings"
 	"sync"
 
+	"qterm/internal/bots"
+	"qterm/internal/config"
 	"qterm/internal/keepawake"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+const maxTrayRows = 8
 
 // AgentActivityRow is one session entry shown in the menu-bar icon.
 type AgentActivityRow struct {
@@ -26,12 +32,16 @@ type AgentActivity struct {
 }
 
 type appTray struct {
-	mu   sync.Mutex
-	tray *application.SystemTray
+	mu      sync.Mutex
+	tray    *application.SystemTray
+	visible bool
 }
 
 func (a *App) initTray() {
 	if a == nil || a.app == nil {
+		return
+	}
+	if a.store != nil && !config.MenuBarIconEnabled(a.store.Get()) {
 		return
 	}
 	tray := a.app.SystemTray.New()
@@ -39,53 +49,341 @@ func (a *App) initTray() {
 		return
 	}
 	tray.SetTooltip("Qterm")
-	if runtime.GOOS == "darwin" && len(appIcon) > 0 {
-		tray.SetIcon(appIcon)
-	} else if len(appIcon) > 0 {
+	if len(appIcon) > 0 {
 		tray.SetIcon(appIcon)
 	}
-	a.tray = &appTray{tray: tray}
+	if runtime.GOOS == "darwin" {
+		tray.SetIconPosition(application.NSImageLeading)
+	}
+	a.tray = &appTray{tray: tray, visible: true}
 	a.refreshTrayMenu()
 }
 
-func (a *App) refreshTrayMenu() {
-	if a == nil || a.app == nil || a.tray == nil || a.tray.tray == nil {
+// syncTray shows or hides the menu-bar icon to match the persisted setting.
+func (a *App) syncTray() {
+	if a == nil || a.app == nil {
+		return
+	}
+	wanted := true
+	if a.store != nil {
+		wanted = config.MenuBarIconEnabled(a.store.Get())
+	}
+	if wanted {
+		if a.tray == nil {
+			a.initTray()
+			return
+		}
+		a.tray.mu.Lock()
+		t := a.tray.tray
+		wasVisible := a.tray.visible
+		a.tray.visible = true
+		a.tray.mu.Unlock()
+		if t != nil && !wasVisible {
+			t.Show()
+		}
+		a.refreshTrayMenu()
+		return
+	}
+	if a.tray == nil {
 		return
 	}
 	a.tray.mu.Lock()
-	defer a.tray.mu.Unlock()
+	t := a.tray.tray
+	a.tray.visible = false
+	a.tray.mu.Unlock()
+	if t != nil {
+		t.Hide()
+	}
+}
 
+func (a *App) traySessionAlive(sessionID string) bool {
+	if sessionID == "" {
+		return false
+	}
+	if a.pty != nil {
+		_, ok := a.pty.Get(sessionID)
+		return ok
+	}
+	return true
+}
+
+func (a *App) trayRowForSession(sessionID, fallbackName, fallbackProject, fallbackColor string) AgentActivityRow {
+	name := strings.TrimSpace(fallbackName)
+	projectName := strings.TrimSpace(fallbackProject)
+	color := strings.TrimSpace(fallbackColor)
+	if a.pty != nil {
+		if s, ok := a.pty.Get(sessionID); ok {
+			if strings.TrimSpace(s.Name) != "" {
+				name = s.Name
+			}
+			if projectName == "" && s.ProjectID != "" && a.projects != nil {
+				if p, pok := a.projects.Get(s.ProjectID); pok {
+					projectName = p.Name
+					if color == "" {
+						color = p.Color
+					}
+				}
+			}
+		}
+	}
+	if name == "" {
+		name = strings.TrimSpace(a.sessionDisplayName(sessionID))
+	}
+	if name == "" {
+		name = "Session"
+	}
+	return AgentActivityRow{
+		SessionID: sessionID,
+		Name:      name,
+		Project:   projectName,
+		Color:     color,
+	}
+}
+
+// resolvedTrayActivity combines frontend-reported activity with live Go state
+// (waiting notifications, hook status, and chat turns) so the menu-bar icon
+// stays accurate regardless of which side observed the state change first.
+func (a *App) resolvedTrayActivity() AgentActivity {
+	a.activityMu.Lock()
+	front := a.activity
+	a.activityMu.Unlock()
+
+	goWaiting := map[string]struct{}{}
+	a.waitingMu.Lock()
+	for id := range a.waiting {
+		if a.traySessionAlive(id) {
+			goWaiting[id] = struct{}{}
+		}
+	}
+	a.waitingMu.Unlock()
+	if a.status != nil {
+		for _, id := range a.status.AwaitingSessionIDs() {
+			if a.traySessionAlive(id) {
+				goWaiting[id] = struct{}{}
+			}
+		}
+	}
+
+	goRunning := map[string]struct{}{}
+	if a.chat != nil {
+		for _, id := range a.chat.BusySessionIDs() {
+			if a.traySessionAlive(id) {
+				goRunning[id] = struct{}{}
+			}
+		}
+	}
+	if a.status != nil {
+		for _, id := range a.status.WorkingSessionIDs() {
+			if a.traySessionAlive(id) {
+				goRunning[id] = struct{}{}
+			}
+		}
+	}
+
+	seen := map[string]struct{}{}
+	var out AgentActivity
+
+	// 1. Needs-input (highest urgency): frontend input + Go waiting/awaiting.
+	for _, row := range front.Input {
+		if !a.traySessionAlive(row.SessionID) {
+			continue
+		}
+		if _, dup := seen[row.SessionID]; dup {
+			continue
+		}
+		seen[row.SessionID] = struct{}{}
+		out.Input = append(out.Input, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
+	}
+	extraWaiting := make([]string, 0, len(goWaiting))
+	for id := range goWaiting {
+		if _, ok := seen[id]; !ok {
+			extraWaiting = append(extraWaiting, id)
+		}
+	}
+	sort.Strings(extraWaiting)
+	for _, id := range extraWaiting {
+		seen[id] = struct{}{}
+		out.Input = append(out.Input, a.trayRowForSession(id, "", "", ""))
+	}
+
+	// 2. Done: frontend done sessions that are not currently working in Go.
+	for _, row := range front.Done {
+		if !a.traySessionAlive(row.SessionID) {
+			continue
+		}
+		if _, dup := seen[row.SessionID]; dup {
+			continue
+		}
+		if _, busy := goRunning[row.SessionID]; busy {
+			continue
+		}
+		seen[row.SessionID] = struct{}{}
+		out.Done = append(out.Done, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
+	}
+
+	// 3. Running: frontend running + Go working/busy sessions.
+	for _, row := range front.Running {
+		if !a.traySessionAlive(row.SessionID) {
+			continue
+		}
+		if _, dup := seen[row.SessionID]; dup {
+			continue
+		}
+		seen[row.SessionID] = struct{}{}
+		out.Running = append(out.Running, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
+	}
+	extraRunning := make([]string, 0, len(goRunning))
+	for id := range goRunning {
+		if _, ok := seen[id]; !ok {
+			extraRunning = append(extraRunning, id)
+		}
+	}
+	sort.Strings(extraRunning)
+	for _, id := range extraRunning {
+		seen[id] = struct{}{}
+		out.Running = append(out.Running, a.trayRowForSession(id, "", "", ""))
+	}
+
+	return out
+}
+
+func traySummary(act AgentActivity) string {
+	var parts []string
+	if n := len(act.Input); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d waiting on you", n))
+	}
+	if n := len(act.Done); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d done", n))
+	}
+	if n := len(act.Running); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d running", n))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func trayBadgeLabel(act AgentActivity) string {
+	if n := len(act.Input); n > 0 {
+		return fmt.Sprintf(" %d", n)
+	}
+	return ""
+}
+
+func formatTrayRowLabel(row AgentActivityRow) string {
+	name := strings.TrimSpace(row.Name)
+	if name == "" {
+		name = "Session"
+	}
+	project := strings.TrimSpace(row.Project)
+	if project == "" {
+		return name
+	}
+	return name + " · " + project
+}
+
+func pluralCount(count int, one, many string) string {
+	if count == 1 {
+		return fmt.Sprintf("1 %s", one)
+	}
+	return fmt.Sprintf("%d %s", count, many)
+}
+
+func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 	menu := a.app.NewMenu()
-	menu.Add("Show Qterm").OnClick(func(_ *application.Context) {
-		a.revealWindow()
-	})
-	menu.Add("Quick Entry").OnClick(func(_ *application.Context) {
-		a.toggleQuickEntry()
-	})
+
+	summary := traySummary(act)
+	header := summary
+	if header == "" {
+		header = "All quiet"
+	}
+	menu.Add(header).SetEnabled(false)
 	menu.AddSeparator()
 
-	waiting := 0
-	a.waitingMu.Lock()
-	waiting = len(a.waiting)
-	a.waitingMu.Unlock()
-	if waiting > 0 {
-		label := fmt.Sprintf("%d waiting on you", waiting)
-		if waiting == 1 {
-			label = "1 waiting on you"
+	addedSection := false
+	addSection := func(title string, rows []AgentActivityRow) {
+		if len(rows) == 0 {
+			return
 		}
-		menu.Add(label).OnClick(func(_ *application.Context) {
-			a.revealWindow()
-			a.emit("app:jump-unread")
-		})
+		if addedSection {
+			menu.AddSeparator()
+		}
+		addedSection = true
+		menu.AddSectionHeader(title)
+		shown := rows
+		if len(shown) > maxTrayRows {
+			shown = shown[:maxTrayRows]
+		}
+		for _, row := range shown {
+			sid := row.SessionID
+			menu.Add(formatTrayRowLabel(row)).OnClick(func(_ *application.Context) {
+				a.focusSessionInApp(sid)
+			})
+		}
+		if rem := len(rows) - len(shown); rem > 0 {
+			menu.Add(fmt.Sprintf("%d more in Qterm", rem)).OnClick(func(_ *application.Context) {
+				a.revealWindow()
+			})
+		}
+	}
+
+	addSection("Needs you", act.Input)
+	addSection("Done", act.Done)
+	addSection("Running", act.Running)
+
+	if a.store != nil {
+		botList := a.ListBots()
+		if len(botList) > 0 {
+			if addedSection {
+				menu.AddSeparator()
+			}
+			addedSection = true
+			menu.AddSectionHeader("Bots")
+			jobs := a.ListBotJobs()
+			for _, b := range botList {
+				live := 0
+				waiting := 0
+				for _, j := range jobs {
+					if j.BotID != b.ID || !bots.LiveJob(j.Status) {
+						continue
+					}
+					live++
+					if j.Status == bots.JobNeedsYou {
+						waiting++
+					}
+				}
+				label := b.Name
+				switch {
+				case waiting > 0:
+					label = fmt.Sprintf("%s · %s waiting on you", b.Name, pluralCount(waiting, "job", "jobs"))
+				case live > 0:
+					label = fmt.Sprintf("%s · %s running", b.Name, pluralCount(live, "job", "jobs"))
+				case strings.TrimSpace(b.Purpose) != "":
+					label = fmt.Sprintf("%s · %s", b.Name, strings.TrimSpace(b.Purpose))
+				}
+				sid := b.SessionID
+				menu.Add(label).OnClick(func(_ *application.Context) {
+					if sid != "" {
+						a.focusSessionInApp(sid)
+					} else {
+						a.revealWindow()
+					}
+				})
+			}
+		}
+	}
+
+	if addedSection {
 		menu.AddSeparator()
 	}
 
+	menu.Add("Quick Entry").OnClick(func(_ *application.Context) {
+		a.toggleQuickEntry()
+	})
+	menu.Add("Open Qterm").OnClick(func(_ *application.Context) {
+		a.revealWindow()
+	})
+
 	awake := keepawake.Active()
-	awakeLabel := "Keep awake"
-	if awake {
-		awakeLabel = "Allow sleep"
-	}
-	menu.Add(awakeLabel).OnClick(func(_ *application.Context) {
+	menu.AddCheckbox("Keep Awake", awake).OnClick(func(_ *application.Context) {
 		_ = keepawake.Set(!awake)
 		a.refreshTrayMenu()
 	})
@@ -93,7 +391,61 @@ func (a *App) refreshTrayMenu() {
 	menu.Add("Quit Qterm").OnClick(func(_ *application.Context) {
 		a.app.Quit()
 	})
-	a.tray.tray.SetMenu(menu)
+	return menu
+}
+
+func (a *App) refreshTrayMenu() {
+	if a == nil || a.app == nil || a.tray == nil {
+		return
+	}
+	act := a.resolvedTrayActivity()
+	summary := traySummary(act)
+	tooltip := "Qterm"
+	if summary != "" {
+		tooltip = "Qterm: " + summary
+	}
+	badge := trayBadgeLabel(act)
+	menu := a.buildTrayMenu(act)
+
+	a.tray.mu.Lock()
+	t := a.tray.tray
+	visible := a.tray.visible
+	a.tray.mu.Unlock()
+	if t == nil || !visible {
+		return
+	}
+	t.SetLabel(badge)
+	t.SetTooltip(tooltip)
+	t.SetMenu(menu)
+}
+
+// SetAgentActivity records live session activity from the renderer and updates
+// the menu-bar icon and menu.
+func (a *App) SetAgentActivity(activity AgentActivity) {
+	if a == nil {
+		return
+	}
+	cp := AgentActivity{
+		Input:   append([]AgentActivityRow(nil), activity.Input...),
+		Done:    append([]AgentActivityRow(nil), activity.Done...),
+		Running: append([]AgentActivityRow(nil), activity.Running...),
+	}
+	a.activityMu.Lock()
+	a.activity = cp
+	a.activityMu.Unlock()
+	a.refreshTrayMenu()
+}
+
+// SaveMenuBarIcon persists whether the menu-bar icon is shown and syncs it immediately.
+func (a *App) SaveMenuBarIcon(enabled bool) error {
+	if a == nil || a.store == nil {
+		return nil
+	}
+	err := a.store.Update(func(cfg *config.AppConfig) {
+		cfg.MenuBarIcon = boolPtr(enabled)
+	})
+	a.syncTray()
+	return err
 }
 
 // RefreshTrayMenu rebuilds the tray menu (exposed for the frontend after activity changes).
@@ -108,6 +460,7 @@ func (a *App) destroyTray() {
 	a.tray.mu.Lock()
 	t := a.tray.tray
 	a.tray.tray = nil
+	a.tray.visible = false
 	a.tray.mu.Unlock()
 	if t != nil {
 		t.Destroy()
