@@ -714,6 +714,7 @@ func (h *controlHost) JobAsk(caller string, args map[string]any) (any, error) {
 	if h.app.app != nil {
 		h.app.emit("bots:changed")
 	}
+	h.app.wakeBotBubble(job.BotID)
 	h.app.notifyBotForJob(job, bots.JobMessageNeedsYou, question)
 	return map[string]any{
 		"ok":      true,

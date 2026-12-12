@@ -95,3 +95,68 @@ func mustBot(a *App, id string) config.BotMeta {
 	}
 	return b
 }
+
+func TestBotPutAwayAndWake(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	store, err := config.NewStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	_ = store.Update(func(cfg *config.AppConfig) {
+		cfg.Bots = []config.BotMeta{{
+			ID: "b1", Name: "Scout", SessionID: "s-bot", Color: "#5B8DEF", ShowBubble: &on, CreatedAt: time.Now(),
+		}}
+		cfg.BotJobs = []config.BotJobMeta{{
+			ID: "j1", BotID: "b1", SessionID: "s-worker", Status: bots.JobRunning, CreatedAt: time.Now(),
+		}}
+	})
+	a := &App{store: store}
+
+	if err := a.PutAwayBotBubble("b1", true); err != nil {
+		t.Fatal(err)
+	}
+	if !a.isBotPutAway("b1") {
+		t.Fatal("expected b1 to be put away")
+	}
+	if got := a.ListPutAwayBots(); len(got) != 1 || got[0] != "b1" {
+		t.Fatalf("ListPutAwayBots = %v, want [b1]", got)
+	}
+
+	// Updating a job to needs-you wakes the put-away bot back up.
+	needs := bots.JobNeedsYou
+	if _, err := a.UpdateBotJob("j1", &needs, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if a.isBotPutAway("b1") {
+		t.Fatal("expected needs-you job to wake put-away bot")
+	}
+
+	// Put away again and verify session wake + ShowBotBubbleNow + PickBotBubbleMenu.
+	if err := a.PutAwayBotBubble("b1", true); err != nil {
+		t.Fatal(err)
+	}
+	a.wakeBotBubbleForSession("s-bot")
+	if a.isBotPutAway("b1") {
+		t.Fatal("expected session wake to clear put-away state")
+	}
+
+	if err := a.PickBotBubbleMenu("b1", "hide-until-needed"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.isBotPutAway("b1") {
+		t.Fatal("expected hide-until-needed menu action to put away bot")
+	}
+	if err := a.ShowBotBubbleNow("b1"); err != nil {
+		t.Fatal(err)
+	}
+	if a.isBotPutAway("b1") {
+		t.Fatal("expected ShowBotBubbleNow to clear put-away state")
+	}
+	if err := a.PickBotBubbleMenu("b1", "hide-bot"); err != nil {
+		t.Fatal(err)
+	}
+	if botWantsBubble(mustBot(a, "b1")) {
+		t.Fatal("expected hide-bot menu action to turn ShowBubble off")
+	}
+}

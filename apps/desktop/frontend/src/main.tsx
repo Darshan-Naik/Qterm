@@ -5,7 +5,12 @@ import { disableNativeContextMenu } from "./lib/disableNativeContextMenu";
 import "./styles/globals.css";
 
 const overlayWin = new URLSearchParams(window.location.search).get("window");
-if (overlayWin === "bot-bubble" || overlayWin === "bot-note" || overlayWin === "bot-chat") {
+if (
+  overlayWin === "bot-bubble" ||
+  overlayWin === "bot-note" ||
+  overlayWin === "bot-chat" ||
+  overlayWin === "bot-menu"
+) {
   document.documentElement.dataset.transparent = "";
 }
 

@@ -5,9 +5,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -227,7 +230,7 @@ export function CreateWorktreeDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[min(88vh,640px)] max-w-[26rem] overflow-y-auto p-4" showClose>
+      <DialogContent className="max-h-[min(88vh,680px)] max-w-[28rem] overflow-y-auto" showClose>
         <DialogHeader>
           <DialogTitle>New worktree</DialogTitle>
           <DialogDescription>
@@ -235,7 +238,7 @@ export function CreateWorktreeDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-3 flex gap-1 rounded-lg bg-muted/50 p-1">
+        <div className="mt-4 flex gap-1 rounded-lg bg-muted/50 p-1">
           {(
             [
               ["new-branch", "New branch"],
@@ -247,9 +250,9 @@ export function CreateWorktreeDialog({
               type="button"
               onClick={() => setMode(value)}
               className={cn(
-                "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                "flex-1 cursor-pointer rounded-md px-3 py-1.5 text-[12.5px] font-medium transition-colors",
                 mode === value
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -259,10 +262,10 @@ export function CreateWorktreeDialog({
         </div>
 
         {mode === "new-branch" ? (
-          <div className="mt-3 flex flex-col gap-3">
+          <div className="mt-4 flex flex-col gap-3.5">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Branch name</span>
-              <input
+              <span className="text-[12px] font-medium text-muted-foreground">Branch name</span>
+              <Input
                 value={branch}
                 onChange={(e) => {
                   setBranch(sanitizeBranchInput(e.target.value));
@@ -270,7 +273,6 @@ export function CreateWorktreeDialog({
                 }}
                 placeholder="e.g. feat/worktrees"
                 disabled={saving || loading}
-                className="h-8 rounded-md bg-secondary/70 px-2.5 text-[13px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
@@ -280,11 +282,11 @@ export function CreateWorktreeDialog({
               />
             </label>
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Start from</span>
+              <span className="text-[12px] font-medium text-muted-foreground">Start from</span>
               <DropdownMenu open={baseOpen} onOpenChange={setBaseOpen}>
                 <DropdownMenuTrigger
                   disabled={loading || saving}
-                  className="inline-flex h-8 w-full items-center gap-2 rounded-md border border-input bg-transparent px-3 text-xs hover:bg-accent/50 disabled:opacity-50"
+                  className="inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-[13px] shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80 disabled:opacity-50"
                 >
                   {loading ? (
                     <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
@@ -408,49 +410,49 @@ export function CreateWorktreeDialog({
 
         <button
           type="button"
-          className="mt-2 flex w-full items-center gap-1 text-left text-[11px] text-muted-foreground hover:text-foreground"
+          className="mt-3 flex w-full cursor-pointer items-center gap-1.5 text-left text-[12px] text-muted-foreground hover:text-foreground"
           onClick={() => setScriptsOpen((v) => !v)}
         >
-          <ChevronRight className={cn("size-3 transition-transform", scriptsOpen && "rotate-90")} />
+          <ChevronRight className={cn("size-3.5 transition-transform", scriptsOpen && "rotate-90")} />
           Setup, cleanup, and shared paths
         </button>
         {scriptsOpen ? (
-          <div className="mt-2 flex flex-col gap-2">
-            <textarea
+          <div className="mt-2.5 flex flex-col gap-2.5">
+            <Textarea
               value={setupScript}
               onChange={(e) => setSetupScript(e.target.value)}
               placeholder="Setup script (runs in the new worktree)"
               rows={3}
-              className="w-full resize-y rounded-md border border-input bg-transparent p-2 font-mono text-[11px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="min-h-[72px] font-mono text-[12px]"
             />
-            <textarea
+            <Textarea
               value={cleanupScript}
               onChange={(e) => setCleanupScript(e.target.value)}
               placeholder="Cleanup script (before remove)"
               rows={2}
-              className="w-full resize-y rounded-md border border-input bg-transparent p-2 font-mono text-[11px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="min-h-[60px] font-mono text-[12px]"
             />
-            <textarea
+            <Textarea
               value={sharedPaths}
               onChange={(e) => setSharedPaths(e.target.value)}
               placeholder={"Shared paths (one per line)\ne.g. node_modules"}
               rows={2}
-              className="w-full resize-y rounded-md border border-input bg-transparent p-2 font-mono text-[11px] leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              className="min-h-[60px] font-mono text-[12px]"
             />
           </div>
         ) : null}
 
-        {error ? <p className="mt-2 text-[11px] text-destructive">{error}</p> : null}
+        {error ? <p className="mt-3 text-[12px] text-destructive">{error}</p> : null}
 
-        <div className="mt-3 flex justify-end gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+        <DialogFooter className="mt-4">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" size="sm" disabled={!canSave} onClick={() => void create()}>
+          <Button type="button" disabled={!canSave} onClick={() => void create()}>
             {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
             Create
           </Button>
-        </div>
+        </DialogFooter>
 
         {extras.length > 0 ? (
           <div className="mt-3 max-h-36 overflow-auto border-t border-border/60 pt-2">

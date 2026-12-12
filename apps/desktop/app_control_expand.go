@@ -752,6 +752,9 @@ func (a *App) UpdateBotJob(jobID string, status, question, result *string) (conf
 	if !found {
 		return config.BotJobMeta{}, fmt.Errorf("job not found")
 	}
+	if out.Status == bots.JobNeedsYou {
+		a.wakeBotBubble(out.BotID)
+	}
 	if a.app != nil {
 		a.emit("bots:changed")
 	}

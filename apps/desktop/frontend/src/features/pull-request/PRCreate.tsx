@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useQuery } from "qortex-query-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { CreatePullRequest, PullRequestCreateDefaults } from "../../../wailsjs/go/main/App";
-import { TEXTAREA_CLASS } from "./PRComment";
 import type { ActionResult } from "./types";
 
 /** New PR for the checked-out branch, prefilled from its commits. */
@@ -74,24 +76,26 @@ export function PRCreate({
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void submit();
       }}
     >
-      <div className="flex min-w-0 items-center gap-2 text-[11.5px] text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
         <span className="truncate font-mono">{d.branch}</span>
         <span className="shrink-0">into</span>
-        <select
+        <NativeSelect
           value={base}
           onChange={(e) => setBase(e.target.value)}
           aria-label="Base branch"
-          className="h-7 min-w-0 max-w-[16rem] rounded-md bg-secondary/70 px-1.5 font-mono text-[11.5px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          controlSize="sm"
+          wrapperClassName="w-auto max-w-[16rem]"
+          className="font-mono text-[12px]"
         >
           {(d.bases?.length ? d.bases : [base]).map((b) => (
             <option key={b} value={b}>
               {b}
             </option>
           ))}
-        </select>
+        </NativeSelect>
         {d.commits > 0 ? <span className="shrink-0">· {d.commits} commit{d.commits === 1 ? "" : "s"}</span> : null}
       </div>
-      <input
+      <Input
         autoFocus
         value={title}
         onChange={(e) => {
@@ -100,9 +104,8 @@ export function PRCreate({
         }}
         placeholder="Title"
         aria-label="Title"
-        className="h-8 rounded-md bg-secondary/70 px-2.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
       />
-      <textarea
+      <Textarea
         value={body}
         onChange={(e) => {
           setTouched(true);
@@ -111,7 +114,7 @@ export function PRCreate({
         placeholder="Description"
         aria-label="Description"
         rows={8}
-        className={TEXTAREA_CLASS}
+        className="min-h-[168px]"
       />
       <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <Switch checked={draft} onCheckedChange={setDraft} aria-label="Draft" />

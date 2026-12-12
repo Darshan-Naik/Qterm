@@ -7,6 +7,8 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -252,9 +254,9 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
             void save();
           }}
         >
-          <div className="space-y-3 py-1">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Name</span>
+          <div className="mt-5 space-y-4">
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Name</span>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -262,20 +264,20 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                 autoFocus
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Prompt</span>
-              <textarea
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Prompt</span>
+              <Textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
                 rows={5}
                 spellCheck={false}
-                className="w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-[12.5px] leading-relaxed focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                className="min-h-[120px]"
                 placeholder="What should the agent do?"
               />
             </label>
 
-            <div className="space-y-2">
-              <span className="text-[11px] font-medium text-muted-foreground">Schedule</span>
+            <div className="space-y-2.5">
+              <span className="block text-[12px] font-medium text-muted-foreground">Schedule</span>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -288,10 +290,10 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                   <button
                     key={id}
                     type="button"
-                    className={`rounded-md border px-2.5 py-1 text-[11px] ${
+                    className={`h-8 cursor-pointer rounded-lg border px-3 text-[12.5px] transition-colors ${
                       preset === id
-                        ? "border-foreground/30 bg-accent"
-                        : "border-border/60 text-muted-foreground hover:bg-accent/50"
+                        ? "border-foreground/30 bg-accent text-foreground font-medium"
+                        : "border-input/80 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
                     }`}
                     onClick={() => setPreset(id)}
                   >
@@ -300,7 +302,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                 ))}
               </div>
               {preset === "interval" ? (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <Input
                     inputMode="numeric"
                     value={everyDraft}
@@ -310,14 +312,14 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                       if (Number.isFinite(n) && n >= 1) setEveryMinutes(n);
                     }}
                     onBlur={commitEvery}
-                    className="h-8 w-24"
+                    className="w-24"
                     aria-label="Interval minutes"
                   />
-                  <span className="text-[12px] text-muted-foreground">minutes</span>
+                  <span className="text-[13px] text-muted-foreground">minutes</span>
                 </div>
               ) : null}
               {preset === "daily" || preset === "weekdays" ? (
-                <div className="flex items-center gap-2 text-[12px]">
+                <div className="flex items-center gap-2 text-[13px]">
                   <Input
                     inputMode="numeric"
                     value={hourDraft}
@@ -327,10 +329,10 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                       if (Number.isFinite(n) && n >= 0 && n <= 23) setHour(n);
                     }}
                     onBlur={commitHour}
-                    className="h-8 w-16"
+                    className="w-20"
                     aria-label="Hour"
                   />
-                  <span>:</span>
+                  <span className="text-muted-foreground">:</span>
                   <Input
                     inputMode="numeric"
                     value={minuteDraft}
@@ -340,7 +342,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                       if (Number.isFinite(n) && n >= 0 && n <= 59) setMinute(n);
                     }}
                     onBlur={commitMinute}
-                    className="h-8 w-16"
+                    className="w-20"
                     aria-label="Minute"
                   />
                 </div>
@@ -349,7 +351,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                 <Input
                   value={cronExpr}
                   onChange={(e) => setCronExpr(e.target.value)}
-                  className="font-mono text-[12px]"
+                  className="font-mono text-[12.5px]"
                   placeholder="0 9 * * 1-5"
                   aria-label="Cron expression"
                 />
@@ -357,7 +359,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
               {preview ? (
                 <p
                   className={
-                    preview.ok ? "text-[11px] text-muted-foreground" : "text-[11px] text-destructive"
+                    preview.ok ? "text-[12px] text-muted-foreground" : "text-[12px] text-destructive"
                   }
                 >
                   {preview.text}
@@ -366,35 +368,32 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground">Session</span>
-                <select
+              <label className="block space-y-1.5">
+                <span className="text-[12px] font-medium text-muted-foreground">Session</span>
+                <NativeSelect
                   value={sessionMode}
                   onChange={(e) => setSessionMode(e.target.value)}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-[12px]"
                 >
                   <option value="same">Same session</option>
                   <option value="fresh">Fresh each run</option>
-                </select>
+                </NativeSelect>
               </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground">Notify</span>
-                <select
+              <label className="block space-y-1.5">
+                <span className="text-[12px] font-medium text-muted-foreground">Notify</span>
+                <NativeSelect
                   value={notify}
                   onChange={(e) => setNotify(e.target.value)}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-[12px]"
                 >
                   <option value="on-alert">On alert</option>
                   <option value="always">Always</option>
                   <option value="never">Never</option>
-                </select>
+                </NativeSelect>
               </label>
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground">Expires</span>
-                <select
+              <label className="block space-y-1.5">
+                <span className="text-[12px] font-medium text-muted-foreground">Expires</span>
+                <NativeSelect
                   value={expiry}
                   onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-[12px]"
                 >
                   {editing?.expiresAt ? (
                     <option value="keep">
@@ -404,17 +403,16 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                   <option value="never">Never</option>
                   <option value="7d">In 7 days</option>
                   <option value="30d">In 30 days</option>
-                </select>
+                </NativeSelect>
               </label>
             </div>
 
             {adapters.length > 0 ? (
-              <label className="block space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground">Agent</span>
-                <select
+              <label className="block space-y-1.5">
+                <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
+                <NativeSelect
                   value={adapterId}
                   onChange={(e) => setAdapterId(e.target.value)}
-                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-[12px]"
                 >
                   <option value="">Preferred default</option>
                   {adapters.map((a) => (
@@ -422,20 +420,19 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                       {a.name || a.id}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ) : null}
 
-            {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
+            {error ? <p className="text-[12.5px] text-destructive">{error}</p> : null}
           </div>
 
-          <DialogFooter className="mt-3">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <DialogFooter className="mt-5">
+            <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
             </Button>
             <Button
               type="submit"
-              size="sm"
               disabled={busy || !name.trim() || !prompt.trim() || scheduleInvalid}
             >
               {busy ? "Saving…" : editing ? "Save" : "Create"}

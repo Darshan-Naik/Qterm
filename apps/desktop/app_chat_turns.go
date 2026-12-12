@@ -64,6 +64,9 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		if _, _, isWorker := a.jobForSession(ev.SessionID); !isWorker {
 			body := summarizeChatReply(ev.Reply)
 			a.notifyKind(notify.KindTaskComplete, ev.SessionID, "finished", body)
+			if strings.TrimSpace(ev.Reply) != "" {
+				a.wakeBotBubbleForSession(ev.SessionID)
+			}
 		}
 	}
 	a.refreshTrayMenu()

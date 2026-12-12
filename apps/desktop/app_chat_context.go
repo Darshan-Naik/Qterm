@@ -225,6 +225,7 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "action_required", "text": text},
 	})
 	a.notifyKind(notify.KindNeedsInput, sessionID, "needs input", "The agent needs your approval.")
+	a.wakeBotBubbleForSession(sessionID)
 	detail := strings.TrimSpace(req.Title)
 	if detail == "" {
 		detail = "Waiting for approval."

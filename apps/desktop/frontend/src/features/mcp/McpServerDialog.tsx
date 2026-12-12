@@ -5,11 +5,12 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { Textarea } from "@/components/ui/textarea";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SaveMcpServer } from "./api";
 import type { McpScope, McpServerDraft, McpServerType, ServerConfig } from "./types";
@@ -172,9 +173,6 @@ export function McpServerDialog({
     }
   };
 
-  const fieldClass =
-    "w-full rounded-md bg-secondary/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30";
-
   const needsProject = scope !== "user" && !projectPath;
 
   return (
@@ -200,9 +198,9 @@ export function McpServerDialog({
             if (!needsProject) void save();
           }}
         >
-          <div className="mt-4 space-y-3">
-            <label className="block">
-              <span className="mb-1.5 block text-[12px] font-medium">Name</span>
+          <div className="mt-5 space-y-4">
+            <label className="block space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted-foreground">Name</span>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -211,9 +209,9 @@ export function McpServerDialog({
               />
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-[12px] font-medium">Type</span>
+            <div className="grid grid-cols-2 gap-3.5">
+              <label className="block min-w-0 space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Type</span>
                 <PillSelect
                   className="w-full"
                   value={type}
@@ -225,8 +223,8 @@ export function McpServerDialog({
                   onChange={(v) => setType(v as McpServerType)}
                 />
               </label>
-              <label className="block min-w-0">
-                <span className="mb-1.5 block text-[12px] font-medium">Scope</span>
+              <label className="block min-w-0 space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Scope</span>
                 <PillSelect
                   className="w-full"
                   value={scope}
@@ -242,8 +240,8 @@ export function McpServerDialog({
 
             {type === "stdio" ? (
               <>
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium">Command</span>
+                <label className="block space-y-1.5">
+                  <span className="block text-[12px] font-medium text-muted-foreground">Command</span>
                   <Input
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
@@ -251,8 +249,8 @@ export function McpServerDialog({
                     className="font-mono text-[12.5px]"
                   />
                 </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium">Args</span>
+                <label className="block space-y-1.5">
+                  <span className="block text-[12px] font-medium text-muted-foreground">Args</span>
                   <Input
                     value={argsText}
                     onChange={(e) => setArgsText(e.target.value)}
@@ -260,22 +258,22 @@ export function McpServerDialog({
                     className="font-mono text-[12.5px]"
                   />
                 </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium">Env</span>
-                  <textarea
+                <label className="block space-y-1.5">
+                  <span className="block text-[12px] font-medium text-muted-foreground">Env</span>
+                  <Textarea
                     value={envText}
                     onChange={(e) => setEnvText(e.target.value)}
                     placeholder={"API_KEY=\nOTHER=value"}
                     rows={3}
                     spellCheck={false}
-                    className={cn(fieldClass, "resize-y")}
+                    className="min-h-[80px] font-mono text-[12.5px]"
                   />
                 </label>
               </>
             ) : (
               <>
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium">URL</span>
+                <label className="block space-y-1.5">
+                  <span className="block text-[12px] font-medium text-muted-foreground">URL</span>
                   <Input
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
@@ -283,39 +281,37 @@ export function McpServerDialog({
                     className="font-mono text-[12.5px]"
                   />
                 </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium">Headers</span>
-                  <textarea
+                <label className="block space-y-1.5">
+                  <span className="block text-[12px] font-medium text-muted-foreground">Headers</span>
+                  <Textarea
                     value={headersText}
                     onChange={(e) => setHeadersText(e.target.value)}
                     placeholder={"Authorization=Bearer …"}
                     rows={3}
                     spellCheck={false}
-                    className={cn(fieldClass, "resize-y")}
+                    className="min-h-[80px] font-mono text-[12.5px]"
                   />
                 </label>
               </>
             )}
 
             {required.length > 0 ? (
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[12.5px] text-muted-foreground">
                 Fill in before use: {required.join(", ")}.
               </p>
             ) : null}
 
             {needsProject ? (
-              <p className="text-[12px] text-amber-600 dark:text-amber-400">
+              <p className="text-[12.5px] text-amber-600 dark:text-amber-400">
                 Open a project to save with {scope} scope.
               </p>
             ) : null}
           </div>
 
-          <div className="mt-5 flex justify-end gap-2">
+          <DialogFooter className="mt-5">
             <Button
               type="button"
-              size="sm"
               variant="ghost"
-              className="h-8 rounded-lg text-[12.5px]"
               disabled={saving}
               onClick={() => onOpenChange(false)}
             >
@@ -323,14 +319,11 @@ export function McpServerDialog({
             </Button>
             <Button
               type="submit"
-              size="sm"
-              variant="secondary"
-              className="h-8 rounded-lg text-[12.5px]"
               disabled={saving || !canSave || needsProject}
             >
               {saving ? "Saving…" : "Save"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

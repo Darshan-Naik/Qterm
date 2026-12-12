@@ -79,3 +79,36 @@ export function EndBotBubbleDrag(): Promise<boolean> {
 export function ToggleBotOverlayChat(botID: string): Promise<void> {
   return $Call.ByName(app("ToggleBotOverlayChat"), botID);
 }
+
+export type BotOverlayMenuState = {
+  botId: string;
+  botName: string;
+};
+
+export function OpenBotBubbleMenu(botID: string): Promise<void> {
+  return $Call.ByName(app("OpenBotBubbleMenu"), botID);
+}
+
+export function GetBotBubbleMenu(): Promise<BotOverlayMenuState | null> {
+  return $Call.ByName(app("GetBotBubbleMenu"));
+}
+
+export function PickBotBubbleMenu(botID: string, choice: string): Promise<void> {
+  return $Call.ByName(app("PickBotBubbleMenu"), botID, choice);
+}
+
+export function HideBotBubbleMenu(): Promise<void> {
+  return $Call.ByName(app("HideBotBubbleMenu"));
+}
+
+export function PutAwayBotBubble(botID: string, putAway: boolean): Promise<void> {
+  return $Call.ByName(app("PutAwayBotBubble"), botID, putAway);
+}
+
+export function ShowBotBubbleNow(botID: string): Promise<void> {
+  return $Call.ByName(app("ShowBotBubbleNow"), botID);
+}
+
+export function ListPutAwayBots(): Promise<string[]> {
+  return $Call.ByName(app("ListPutAwayBots"));
+}

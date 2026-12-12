@@ -18,6 +18,8 @@ const (
 	BotChatPrefix = "bot-chat:"
 	// BotNotePrefix + bot id → speech note beside a bot's face.
 	BotNotePrefix = "bot-note:"
+	// BotMenu is the shared floating right-click menu for bot faces.
+	BotMenu = "bot-menu"
 
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"

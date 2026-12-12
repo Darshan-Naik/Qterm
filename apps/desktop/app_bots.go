@@ -70,6 +70,7 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 		})
 	}
 	if input.ShowBubble != nil {
+		a.setBotPutAway(botID, false)
 		if *input.ShowBubble {
 			_ = a.ShowBotBubble(botID)
 		} else {

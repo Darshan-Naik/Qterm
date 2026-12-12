@@ -27,8 +27,8 @@ export function SnippetProjectPicker({ value, onChange }: { value?: string; onCh
           type="button"
           aria-label="Snippet project"
           className={cn(
-            "flex h-8 w-full items-center gap-2 rounded-md bg-secondary/60 px-3 text-left text-[12.5px]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+            "flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-input/90 bg-background/60 px-3 text-left text-[13px] shadow-xs transition-[border-color,background-color] duration-150 hover:border-foreground/20 hover:bg-background/80",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
           )}
         >
           {current ? dot(current.color) : null}

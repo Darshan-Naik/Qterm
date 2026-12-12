@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react";
 import { Plug } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { asRecord } from "./toolInput";
 import type { ChatApproval, ChatApprovalForm, ChatApprovalResponse } from "./types";
-
-const FIELD_CLASS =
-  "block w-full rounded-md border border-input bg-transparent px-2 py-1 text-[12px] leading-5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
 // The JSON type a field asks for, from the schema the server sent with it.
 function fieldTypes(input: unknown): Record<string, string> {
@@ -80,17 +79,17 @@ export function ChatMcpFormCard({
         </button>
       ) : null}
       {fields.map((f) => (
-        <label key={f.id} className="flex flex-col gap-1">
-          <span>
+        <label key={f.id} className="flex flex-col gap-1.5">
+          <span className="text-[12px] font-medium text-muted-foreground">
             {f.label || f.id}
-            {f.required ? <span className="text-muted-foreground"> (required)</span> : null}
+            {f.required ? <span className="font-normal"> (required)</span> : null}
           </span>
           {f.options?.length ? (
-            <select
+            <NativeSelect
+              controlSize="sm"
               value={values[f.id] ?? ""}
               disabled={disabled}
               onChange={(e) => setValues((cur) => ({ ...cur, [f.id]: e.target.value }))}
-              className={FIELD_CLASS}
             >
               <option value="">Choose…</option>
               {f.options.map((o) => (
@@ -98,14 +97,14 @@ export function ChatMcpFormCard({
                   {o}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           ) : (
-            <input
+            <Input
+              controlSize="sm"
               type={types[f.id] === "number" || types[f.id] === "integer" ? "number" : "text"}
               value={values[f.id] ?? ""}
               disabled={disabled}
               onChange={(e) => setValues((cur) => ({ ...cur, [f.id]: e.target.value }))}
-              className={FIELD_CLASS}
             />
           )}
         </label>

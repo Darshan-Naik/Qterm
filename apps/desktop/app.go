@@ -134,6 +134,10 @@ type App struct {
 	botChatDismissMu    sync.Mutex
 	botChatDismissed    map[string]time.Time
 	botChatAnchors      map[string]BotOverlayChatAnchor
+	botPutAwayMu        sync.Mutex
+	botPutAway          map[string]bool
+	botMenuMu           sync.Mutex
+	botMenuBotID        string
 }
 
 func NewApp() *App {

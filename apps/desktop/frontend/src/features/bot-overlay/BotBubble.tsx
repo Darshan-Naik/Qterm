@@ -3,7 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
-  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
@@ -16,6 +16,7 @@ import {
   HideBotNote,
   HideBotOverlayChat,
   MoveBotBubble,
+  OpenBotBubbleMenu,
   SaveBotBubblePosition,
   ShowBotNote,
   StartBotBubbleDrag,
@@ -150,7 +151,7 @@ export function BotBubble() {
   const needsYouJobs = snap?.needsYouJobs ?? 0;
 
   const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.ctrlKey) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     const entry = {
       pointerId: e.pointerId,
@@ -207,26 +208,25 @@ export function BotBubble() {
     void ToggleBotOverlayChat(botID);
   };
 
-  const onContextMenu = () => {
+  const onContextMenu = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
     if (drag.current) {
       cancelAnimationFrame(drag.current.frame);
       const wasNative = drag.current.native;
       drag.current = null;
       if (wasNative) void EndBotBubbleDrag();
     }
+    void OpenBotBubbleMenu(botID);
   };
 
-  // A right-click opens the native menu named here, with this bot as its data.
-  const menuStyle = {
-    "--custom-contextmenu": "bot-bubble",
-    "--custom-contextmenu-data": botID,
-  } as CSSProperties;
-
   return (
-    <div className="flex size-full select-none items-center justify-center bg-transparent">
+    <div
+      className="flex size-full select-none items-center justify-center bg-transparent"
+      onContextMenu={onContextMenu}
+    >
       <button
         type="button"
-        style={menuStyle}
         className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent outline-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-transform duration-150 hover:scale-110 active:scale-100"
         aria-label={snap?.name ? `${snap.name} bot` : "Bot"}
         title={snap?.name || "Bot"}

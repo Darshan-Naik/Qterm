@@ -69,7 +69,7 @@ export function PromptHost() {
           {state.description ? <DialogDescription>{state.description}</DialogDescription> : null}
         </DialogHeader>
         <form
-          className="flex flex-col gap-3"
+          className="mt-4 flex flex-col gap-4"
           onSubmit={(e) => {
             e.preventDefault();
             settle(value);
@@ -81,7 +81,7 @@ export function PromptHost() {
             placeholder={state.placeholder}
             onChange={(e) => setValue(e.target.value)}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2.5">
             <Button type="button" variant="ghost" onClick={() => settle(null)}>
               Cancel
             </Button>

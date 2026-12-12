@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  BellOff,
   ChevronRight,
   CircleStop,
   Eye,
@@ -32,7 +33,12 @@ import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { SetBotShowBubble } from "@/features/bot-overlay";
+import {
+  ListPutAwayBots,
+  PutAwayBotBubble,
+  SetBotShowBubble,
+  ShowBotBubbleNow,
+} from "@/features/bot-overlay";
 import { invalidateBots, useBotJobs, useBots } from "@/queries";
 import {
   useReportSidebarHit,
@@ -259,12 +265,14 @@ function BotWorkerRow({
 function BotRow({
   bot,
   jobs,
+  putAway,
   onEdit,
   onDelete,
   onRefresh,
 }: {
   bot: BotRowData;
   jobs: JobRowData[];
+  putAway: boolean;
   onEdit: (bot: BotRowData) => void;
   onDelete: (bot: BotRowData) => void;
   onRefresh: () => void;
@@ -352,16 +360,41 @@ function BotRow({
               Edit…
             </ContextMenuItem>
             {inBubble ? (
-              <ContextMenuItem
-                onClick={() =>
-                  void SetBotShowBubble(bot.id, false)
-                    .then(onRefresh)
-                    .catch(reportErr("Could not hide bubble"))
-                }
-              >
-                <EyeOff className="size-3.5 opacity-70" />
-                Hide bubble
-              </ContextMenuItem>
+              <>
+                {putAway ? (
+                  <ContextMenuItem
+                    onClick={() =>
+                      void ShowBotBubbleNow(bot.id)
+                        .then(onRefresh)
+                        .catch(reportErr("Could not show bubble"))
+                    }
+                  >
+                    <Eye className="size-3.5 opacity-70" />
+                    Show bubble now
+                  </ContextMenuItem>
+                ) : (
+                  <ContextMenuItem
+                    onClick={() =>
+                      void PutAwayBotBubble(bot.id, true)
+                        .then(onRefresh)
+                        .catch(reportErr("Could not hide bubble"))
+                    }
+                  >
+                    <BellOff className="size-3.5 opacity-70" />
+                    Hide until needed
+                  </ContextMenuItem>
+                )}
+                <ContextMenuItem
+                  onClick={() =>
+                    void SetBotShowBubble(bot.id, false)
+                      .then(onRefresh)
+                      .catch(reportErr("Could not hide bubble"))
+                  }
+                >
+                  <EyeOff className="size-3.5 opacity-70" />
+                  Hide bubble
+                </ContextMenuItem>
+              </>
             ) : (
               <ContextMenuItem
                 onClick={() =>
@@ -428,15 +461,28 @@ export function BotsSection() {
   const bots = useMemo(() => ((botsData as BotRowData[]) || []).slice(), [botsData]);
   const jobs = useMemo(() => ((jobsData as JobRowData[]) || []).slice(), [jobsData]);
   const [editor, setEditor] = useState<BotEditorTarget | null>(null);
+  const [putAwayIds, setPutAwayIds] = useState<Set<string>>(() => new Set());
 
-  const refresh = () => invalidateBots();
+  const loadPutAway = () => {
+    void ListPutAwayBots()
+      .then((ids) => setPutAwayIds(new Set(ids || [])))
+      .catch(() => {});
+  };
+
+  const refresh = () => {
+    invalidateBots();
+    loadPutAway();
+  };
 
   useEffect(() => {
-    const off = EventsOn("bots:changed", () => refresh());
+    loadPutAway();
+    const offBots = EventsOn("bots:changed", () => refresh());
+    const offOverlay = EventsOn("bot-overlay:changed", () => loadPutAway());
     const onNewBot = () => setEditor({ mode: "new" });
     window.addEventListener("qterm:new-bot", onNewBot);
     return () => {
-      off?.();
+      offBots?.();
+      offOverlay?.();
       window.removeEventListener("qterm:new-bot", onNewBot);
     };
   }, []);
@@ -490,6 +536,7 @@ export function BotsSection() {
                 key={bot.id}
                 bot={bot}
                 jobs={jobsByBot.get(bot.id) || []}
+                putAway={putAwayIds.has(bot.id)}
                 onEdit={(target) => setEditor({ mode: "edit", bot: target })}
                 onDelete={(target) => void removeBot(target)}
                 onRefresh={refresh}

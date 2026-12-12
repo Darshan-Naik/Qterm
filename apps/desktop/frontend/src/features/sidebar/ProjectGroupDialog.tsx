@@ -55,33 +55,31 @@ export function ProjectGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="md" className="gap-3 p-4">
+      <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle className="text-[14px]">{title}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           {description ? (
-            <DialogDescription className="text-[12px]">{description}</DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           ) : null}
         </DialogHeader>
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
+        <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
           <Input
             autoFocus
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Group name"
-            className="h-8 text-[12.5px]"
             aria-label="Group name"
           />
-          <DialogFooter className="gap-2">
+          <DialogFooter>
             <Button
               type="button"
-              size="sm"
               variant="ghost"
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" size="sm" disabled={busy || !name.trim()}>
+            <Button type="submit" disabled={busy || !name.trim()}>
               {busy ? "Saving…" : submitLabel}
             </Button>
           </DialogFooter>

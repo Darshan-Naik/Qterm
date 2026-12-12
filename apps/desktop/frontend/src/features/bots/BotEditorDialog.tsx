@@ -16,7 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { focusSession } from "@/lib/sessions";
 import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
 import { BOT_TEMPLATES } from "./botTemplates";
@@ -42,8 +45,7 @@ export type BotEditorTarget =
       };
     };
 
-const FIELD =
-  "w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-[12.5px] text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring";
+const ROW_LABEL = "w-20 shrink-0 pt-2 text-[12.5px] font-normal text-muted-foreground";
 
 export function BotEditorDialog({
   target,
@@ -195,7 +197,7 @@ export function BotEditorDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent size="lg" className="max-h-[min(90vh,720px)] overflow-y-auto">
+      <DialogContent size="lg" className="max-h-[min(90vh,760px)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{editing ? `Edit ${editing.name}` : "New bot"}</DialogTitle>
           <DialogDescription>
@@ -209,12 +211,12 @@ export function BotEditorDialog({
             void submit();
           }}
         >
-          <div className="mt-3 space-y-3">
+          <div className="mt-5 space-y-4">
             {!editing ? (
-              <label className="flex items-start gap-3">
-                <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Start</span>
-                <select
-                  className={cn(FIELD, "max-w-xs")}
+              <label className="flex items-start gap-4">
+                <span className={ROW_LABEL}>Start</span>
+                <NativeSelect
+                  wrapperClassName="max-w-sm"
                   value={templateId}
                   onChange={(e) => applyTemplate(e.target.value)}
                   aria-label="Start from"
@@ -224,28 +226,31 @@ export function BotEditorDialog({
                       {t.label}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ) : null}
 
-            <div className="flex items-start gap-3">
-              <span className="w-16 shrink-0 pt-2.5 text-[11px] text-muted-foreground">Face</span>
-              <Suspense fallback={<div className="h-[76px]" />}>
-                <BotFacePicker
-                  name={name}
-                  value={icon}
-                  onChange={(next, color) => {
-                    setIcon(next);
-                    setFaceColor(color);
-                  }}
-                />
-              </Suspense>
+            <div className="flex items-start gap-4">
+              <span className="w-20 shrink-0 pt-2.5 text-[12.5px] font-normal text-muted-foreground">
+                Face
+              </span>
+              <div className="min-w-0 flex-1">
+                <Suspense fallback={<div className="h-[88px]" />}>
+                  <BotFacePicker
+                    name={name}
+                    value={icon}
+                    onChange={(next, color) => {
+                      setIcon(next);
+                      setFaceColor(color);
+                    }}
+                  />
+                </Suspense>
+              </div>
             </div>
 
-            <label className="flex items-start gap-3">
-              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Name</span>
-              <input
-                className={FIELD}
+            <label className="flex items-start gap-4">
+              <span className={ROW_LABEL}>Name</span>
+              <Input
                 value={name}
                 autoFocus
                 onChange={(e) => setName(e.target.value)}
@@ -254,10 +259,9 @@ export function BotEditorDialog({
               />
             </label>
 
-            <label className="flex items-start gap-3">
-              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Purpose</span>
-              <input
-                className={FIELD}
+            <label className="flex items-start gap-4">
+              <span className={ROW_LABEL}>Purpose</span>
+              <Input
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
                 placeholder="One line: what this bot is for"
@@ -265,10 +269,10 @@ export function BotEditorDialog({
               />
             </label>
 
-            <label className="flex items-start gap-3">
-              <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Soul</span>
-              <textarea
-                className={cn(FIELD, "min-h-[140px] resize-y leading-relaxed")}
+            <label className="flex items-start gap-4">
+              <span className={ROW_LABEL}>Soul</span>
+              <Textarea
+                className="min-h-[168px]"
                 value={soul}
                 onChange={(e) => setSoul(e.target.value)}
                 placeholder="Who it is and how it works."
@@ -278,14 +282,14 @@ export function BotEditorDialog({
             </label>
 
             {adaptersLoaded && adapters.length === 0 ? (
-              <p className="text-[12px] text-amber-600 dark:text-amber-400">
+              <p className="pl-24 text-[12.5px] text-amber-600 dark:text-amber-400">
                 No agent CLI installed yet. Install one in Settings to run this bot.
               </p>
-            ) : adapters.length > 1 ? (
-              <label className="flex items-start gap-3">
-                <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Agent</span>
-                <select
-                  className={cn(FIELD, "max-w-xs")}
+            ) : adapters.length > 0 ? (
+              <label className="flex items-start gap-4">
+                <span className={ROW_LABEL}>Agent</span>
+                <NativeSelect
+                  wrapperClassName="max-w-sm"
                   value={adapterId}
                   onChange={(e) => setAdapterId(e.target.value)}
                   aria-label="Agent"
@@ -295,15 +299,15 @@ export function BotEditorDialog({
                       {a.name || a.id}
                     </option>
                   ))}
-                </select>
+                </NativeSelect>
               </label>
             ) : null}
 
             {editing ? (
-              <label className="flex items-start gap-3">
-                <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Memory</span>
-                <textarea
-                  className={cn(FIELD, "min-h-[88px] resize-y leading-relaxed disabled:opacity-60")}
+              <label className="flex items-start gap-4">
+                <span className={ROW_LABEL}>Memory</span>
+                <Textarea
+                  className="min-h-[96px]"
                   value={memory}
                   disabled={loadedMemory === null}
                   onChange={(e) => setMemory(e.target.value)}
@@ -314,33 +318,24 @@ export function BotEditorDialog({
               </label>
             ) : null}
 
-            <label className="flex items-center gap-3">
-              <span className="w-16 shrink-0 text-[11px] text-muted-foreground">Bubble</span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showBubble}
-                aria-label="Show floating bubble"
-                className={cn(
-                  "relative h-5 w-9 rounded-full transition-colors",
-                  showBubble ? "bg-primary" : "bg-muted",
-                )}
-                onClick={() => setShowBubble((v) => !v)}
-              >
-                <span
-                  className={cn(
-                    "absolute top-0.5 size-4 rounded-full bg-background shadow transition-transform",
-                    showBubble ? "left-4" : "left-0.5",
-                  )}
+            <label className="flex items-center gap-4 pt-0.5">
+              <span className="w-20 shrink-0 text-[12.5px] font-normal text-muted-foreground">
+                Bubble
+              </span>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={showBubble}
+                  onCheckedChange={setShowBubble}
+                  aria-label="Show floating bubble"
                 />
-              </button>
-              <span className="text-[12px] text-muted-foreground">Floating face on the desktop</span>
+                <span className="text-[13px] text-muted-foreground">Floating face on the desktop</span>
+              </div>
             </label>
 
-            {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
+            {error ? <p className="pl-24 text-[12.5px] text-destructive">{error}</p> : null}
           </div>
 
-          <DialogFooter className="mt-4">
+          <DialogFooter className="mt-6">
             <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
               Cancel
             </Button>

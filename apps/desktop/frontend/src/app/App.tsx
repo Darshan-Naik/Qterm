@@ -2,7 +2,7 @@ import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { Onboarding } from "@/features/onboarding";
 import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
-import { BotBubble, BotOverlayChat, BotOverlayNote } from "@/features/bot-overlay";
+import { BotBubble, BotOverlayChat, BotOverlayMenu, BotOverlayNote } from "@/features/bot-overlay";
 import { DictationPill } from "@/features/dictation";
 import { ExtensionStyles, ExtensionWindowPage } from "@/features/extensions";
 import { PanelWindow, readWindowKind } from "@/features/panels";
@@ -47,6 +47,13 @@ export default function App() {
       <BaseProviders>
         <ExtensionStyles scope="overlay" />
         <BotOverlayChat />
+      </BaseProviders>
+    );
+  }
+  if (rawWindowKind === "bot-menu") {
+    return (
+      <BaseProviders>
+        <BotOverlayMenu />
       </BaseProviders>
     );
   }

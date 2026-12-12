@@ -10,7 +10,7 @@ export const DialogClose = DialogPrimitive.Close
 export function DialogOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
   return (
     <DialogPrimitive.Overlay
-      className={cn("motion-dialog-overlay fixed inset-0 z-50 bg-black/40", className)}
+      className={cn("motion-dialog-overlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]", className)}
       {...props}
     />
   );
@@ -56,14 +56,17 @@ export function DialogContent({
       >
         <PortalZoom
           className={cn(
-            "relative rounded-lg bg-popover p-5 text-popover-foreground shadow-xl",
+            "relative rounded-xl border border-border/80 bg-popover p-6 text-popover-foreground shadow-[0_24px_64px_rgba(0,0,0,0.48)]",
             position === "top" && "flex min-h-0 flex-1 flex-col overflow-hidden p-0",
             className
           )}
         >
           {children}
           {showClose ? (
-            <DialogPrimitive.Close className="absolute right-3 top-3 cursor-pointer rounded-md p-1.5 opacity-70 hover:bg-accent hover:opacity-100">
+            <DialogPrimitive.Close
+              aria-label="Close"
+              className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
           ) : null}
@@ -74,14 +77,14 @@ export function DialogContent({
 }
 
 export function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex flex-col gap-1.5 text-left pr-6", className)} {...props} />
+  return <div className={cn("flex flex-col gap-1.5 pr-7 text-left", className)} {...props} />
 }
 export function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div className={cn("flex items-center justify-end gap-2 pt-2", className)} {...props} />
+  return <div className={cn("flex items-center justify-end gap-2.5 pt-3", className)} {...props} />
 }
 export function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-[15px] font-medium tracking-tight", className)} {...props} />
+  return <DialogPrimitive.Title className={cn("text-[16px] font-semibold tracking-tight", className)} {...props} />
 }
 export function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
-  return <DialogPrimitive.Description className={cn("text-[13px] text-muted-foreground", className)} {...props} />
+  return <DialogPrimitive.Description className={cn("text-[13px] leading-relaxed text-muted-foreground", className)} {...props} />
 }

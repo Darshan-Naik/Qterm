@@ -260,13 +260,11 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
               value={storeInput}
               onChange={(e) => setStoreInput(e.target.value)}
               placeholder="Chrome Web Store link or extension ID"
-              className="h-8 flex-1 text-[12.5px]"
+              className="flex-1"
               disabled={busy}
             />
             <Button
               type="submit"
-              size="sm"
-              className="h-8 px-3 text-[12px]"
               disabled={busy || !storeInput.trim()}
             >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : null}

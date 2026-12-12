@@ -152,15 +152,15 @@ export function TeamEditorDialog({
         </DialogHeader>
 
         <form
-          className="mt-3 space-y-3"
+          className="mt-5 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Team name</span>
+          <div className="grid grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Team name</span>
               <Input
                 autoFocus
                 value={title}
@@ -168,8 +168,8 @@ export function TeamEditorDialog({
                 placeholder="Release squad"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Project</span>
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Project</span>
               <PillSelect
                 className="w-full"
                 value={projectId}
@@ -179,9 +179,9 @@ export function TeamEditorDialog({
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Lead agent</span>
+          <div className="grid grid-cols-2 gap-3.5">
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Lead agent</span>
               <PillSelect
                 className="w-full"
                 value={leadAdapter}
@@ -189,8 +189,8 @@ export function TeamEditorDialog({
                 onChange={setLeadAdapter}
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground">Approval mode</span>
+            <label className="block space-y-1.5">
+              <span className="text-[12px] font-medium text-muted-foreground">Approval mode</span>
               <PillSelect
                 className="w-full"
                 value={approvalMode}
@@ -203,16 +203,16 @@ export function TeamEditorDialog({
             </label>
           </div>
 
-          <div className="space-y-2 pt-1">
+          <div className="space-y-2.5 pt-1">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-medium text-muted-foreground">
+              <span className="text-[12px] font-medium text-muted-foreground">
                 Members ({members.length})
               </span>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-7 gap-1 px-2 text-[11.5px]"
+                size="md"
+                className="gap-1.5"
                 onClick={addMember}
               >
                 <Plus className="size-3.5" />
@@ -221,7 +221,7 @@ export function TeamEditorDialog({
             </div>
 
             {members.length === 0 ? (
-              <p className="rounded-md border border-dashed border-border/60 px-3 py-2.5 text-[12px] text-muted-foreground">
+              <p className="rounded-lg border border-dashed border-border/70 px-3.5 py-3 text-[12.5px] text-muted-foreground">
                 Starts with a lead session only. Add members to give the team specialized roles.
               </p>
             ) : (
@@ -229,10 +229,11 @@ export function TeamEditorDialog({
                 {members.map((m) => (
                   <div
                     key={m.key}
-                    className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 rounded-md border border-border/60 bg-muted/20 p-2"
+                    className="grid grid-cols-[1fr_1fr_1fr_auto] items-center gap-2 rounded-lg border border-border/60 bg-muted/20 p-2"
                   >
                     <PillSelect
                       className="w-full"
+                      controlSize="sm"
                       value={m.roleId}
                       options={roleOptions}
                       onChange={(rid) => {
@@ -246,21 +247,22 @@ export function TeamEditorDialog({
                     />
                     <PillSelect
                       className="w-full"
+                      controlSize="sm"
                       value={m.adapterId}
                       options={adapterOptions}
                       onChange={(aid) => updateMember(m.key, { adapterId: aid })}
                     />
                     <Input
+                      controlSize="sm"
                       value={m.name}
                       onChange={(e) => updateMember(m.key, { name: e.target.value })}
                       placeholder="Display name"
-                      className="h-8 text-[12px]"
                     />
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="size-7 text-muted-foreground hover:text-destructive"
+                      className="size-8 text-muted-foreground hover:text-destructive"
                       aria-label="Remove member"
                       onClick={() => removeMember(m.key)}
                     >
@@ -272,7 +274,7 @@ export function TeamEditorDialog({
             )}
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-3">
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
               Cancel
             </Button>

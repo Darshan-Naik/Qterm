@@ -287,6 +287,7 @@ func (a *App) SetBotShowBubble(botID string, show bool) error {
 	if !found {
 		return fmt.Errorf("bot not found")
 	}
+	a.setBotPutAway(botID, false)
 	if show {
 		_ = a.ShowBotBubble(botID)
 	} else {
@@ -668,6 +669,7 @@ func (a *App) ToggleBotBubbles() error {
 		a.HideAllBotOverlays()
 		return nil
 	}
+	a.clearAllBotPutAway()
 	return a.SyncBotOverlays()
 }
 
@@ -676,6 +678,7 @@ func (a *App) HideAllBotOverlays() {
 	if a == nil || a.windows == nil || a.app == nil {
 		return
 	}
+	a.HideBotBubbleMenu()
 	for _, b := range a.ListBots() {
 		a.HideBotBubble(b.ID)
 		a.HideBotOverlayChat(b.ID)
@@ -687,12 +690,11 @@ func (a *App) SyncBotOverlays() error {
 	if a == nil || a.windows == nil || a.app == nil {
 		return nil
 	}
-	for i, b := range a.ListBots() {
-		if botWantsBubble(b) {
+	for _, b := range a.ListBots() {
+		if botWantsBubble(b) && !a.isBotPutAway(b.ID) {
 			if err := a.ShowBotBubble(b.ID); err != nil {
 				return err
 			}
-			_ = i
 			continue
 		}
 		a.HideBotBubble(b.ID)
@@ -710,7 +712,6 @@ func (a *App) ensureBotBubbleWindow(botID, title string) (application.Window, er
 	if title == "" {
 		title = "Bot"
 	}
-	a.ensureBotBubbleMenu()
 	w, err := a.windows.Ensure(application.WebviewWindowOptions{
 		Name:             name,
 		Title:            title,
@@ -838,4 +839,10 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 func (a *App) hideOverlaysForBot(botID string) {
 	a.HideBotBubble(botID)
 	a.HideBotOverlayChat(botID)
+	a.botMenuMu.Lock()
+	same := a.botMenuBotID == botID
+	a.botMenuMu.Unlock()
+	if same {
+		a.HideBotBubbleMenu()
+	}
 }

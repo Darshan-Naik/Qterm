@@ -54,14 +54,14 @@ export function TeamGateRequestDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="mt-3 space-y-3"
+          className="mt-4 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <label className="block space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">What needs approval?</span>
+          <label className="block space-y-1.5">
+            <span className="text-[12px] font-medium text-muted-foreground">What needs approval?</span>
             <Input
               autoFocus
               value={summary}

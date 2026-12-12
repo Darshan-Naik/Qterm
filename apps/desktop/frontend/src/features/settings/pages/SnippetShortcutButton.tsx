@@ -99,8 +99,10 @@ export function SnippetShortcutButton({
             setRecording(true);
           }}
           className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-lg px-1.5 transition-colors",
-            recording ? "bg-secondary text-foreground ring-1 ring-foreground/20" : "hover:bg-foreground/5",
+            "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-3 transition-colors",
+            recording
+              ? "border-ring/80 bg-secondary text-foreground ring-2 ring-ring/25"
+              : "hover:border-foreground/20 hover:bg-background/80",
           )}
         >
           {recording ? (

@@ -2,7 +2,6 @@ package main
 
 import (
 	"strings"
-	"sync"
 
 	"qterm/internal/appwin"
 
@@ -15,25 +14,7 @@ const (
 	botNoteHeight = 64
 	// botNoteInset tucks the note into the bubble window's transparent margin.
 	botNoteInset = 10
-	// botBubbleMenu is the native menu a right-click on a bot's face opens.
-	botBubbleMenu = "bot-bubble"
 )
-
-var botBubbleMenuOnce sync.Once
-
-// ensureBotBubbleMenu registers the face's right-click menu. The bubble names
-// it with --custom-contextmenu and passes its bot id as the menu data.
-func (a *App) ensureBotBubbleMenu() {
-	botBubbleMenuOnce.Do(func() {
-		menu := application.NewContextMenu(botBubbleMenu)
-		menu.Add("Hide bot").OnClick(func(ctx *application.Context) {
-			if id := strings.TrimSpace(ctx.ContextMenuData()); id != "" {
-				_ = a.SetBotShowBubble(id, false)
-			}
-		})
-		menu.Update()
-	})
-}
 
 // botNoteSide puts the note left of the face unless that runs off its screen.
 func (a *App) botNoteSide(bubbleX, bubbleY int) string {
