@@ -11,6 +11,7 @@ export function AgentMark({
   side = "right",
   orbSize,
   orbColor,
+  label,
 }: {
   agent?: string;
   state: AnimateState;
@@ -18,6 +19,8 @@ export function AgentMark({
   side?: "right" | "bottom" | "top";
   orbSize?: number;
   orbColor?: string;
+  /** Tooltip while live; defaults to the agent's name. */
+  label?: string;
 }) {
   const live = isLiveAgentStatus(state);
   const mark = live ? (
@@ -25,9 +28,9 @@ export function AgentMark({
   ) : (
     <AgentIcon agent={agent} className={iconClassName} />
   );
-  if (!agent) return mark;
+  if (!agent && !(live && label)) return mark;
   return (
-    <WithTooltip label={agentLabel(agent)} side={side}>
+    <WithTooltip label={live && label ? label : agentLabel(agent || "")} side={side}>
       <span className="inline-flex">{mark}</span>
     </WithTooltip>
   );

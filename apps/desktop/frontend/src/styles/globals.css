@@ -360,6 +360,15 @@ input[type="number"]::-webkit-outer-spin-button {
 .animate-collapsible-up {
   animation: collapsible-up var(--motion-duration-normal) var(--motion-ease-out);
 }
+/* A sidebar row arriving fades in rather than popping. */
+@keyframes sidebar-row-in {
+  from {
+    opacity: 0;
+  }
+}
+.sidebar-row-in {
+  animation: sidebar-row-in 160ms var(--motion-ease-out);
+}
 
 /* --- First-run welcome --- */
 .setup-welcome-bg {
@@ -531,7 +540,8 @@ input[type="number"]::-webkit-outer-spin-button {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-collapsible-down,
-  .animate-collapsible-up {
+  .animate-collapsible-up,
+  .sidebar-row-in {
     animation: none !important;
   }
   .setup-welcome-orb,
