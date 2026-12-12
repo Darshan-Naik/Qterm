@@ -35,11 +35,13 @@ export function DiffViewerOverlay({
   const name = path.split("/").pop() || path;
   const scopeLabel = commit
     ? `Commit ${commit.slice(0, 7)}`
-    : base
-      ? `vs ${base.replace(/^origin\//, "")}`
-      : staged
-        ? "Staged"
-        : "Working tree";
+    : base === "HEAD"
+      ? "Uncommitted"
+      : base
+        ? `vs ${base.replace(/^origin\//, "")}`
+        : staged
+          ? "Staged"
+          : "Working tree";
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">

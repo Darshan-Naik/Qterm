@@ -81,12 +81,15 @@ func parseFileLine(line string) (File, bool) {
 	if path == "" {
 		return File{}, false
 	}
+	oldPath := ""
 	if i := strings.LastIndex(path, " -> "); i >= 0 {
+		oldPath = unquoteGit(path[:i])
 		path = path[i+4:]
 	}
 	path = unquoteGit(path)
 	conflicted := isConflictCode(code)
 	return File{
+		OldPath:    oldPath,
 		Path:       path,
 		Code:       code,
 		Staged:     !conflicted && code[0] != ' ' && code[0] != '?',

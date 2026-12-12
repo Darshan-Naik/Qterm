@@ -47,6 +47,11 @@ export interface File {
     "staged": boolean;
     "unstaged": boolean;
     "conflicted"?: boolean;
+
+    /**
+     * renames: where the file came from
+     */
+    "oldPath"?: string;
 }
 
 /**
@@ -143,6 +148,11 @@ export interface Snapshot {
     "dirty": boolean;
     "ahead": number;
     "behind": number;
+
+    /**
+     * Error is set when git status failed, so a broken repo doesn't look clean.
+     */
+    "error"?: string;
     "upstream": string;
     "inProgress": string;
     "stashCount": number;
@@ -162,6 +172,11 @@ export interface Status {
     "dirty": boolean;
     "ahead": number;
     "behind": number;
+
+    /**
+     * Error is set when git status failed, so a broken repo doesn't look clean.
+     */
+    "error"?: string;
 }
 
 export interface Worktree {

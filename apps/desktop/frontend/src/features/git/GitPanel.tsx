@@ -502,6 +502,7 @@ export function GitPanel({
                 projectId,
                 repoPath: path,
                 path: file.path,
+                oldPath: file.oldPath,
                 staged,
               })
             }
@@ -535,6 +536,8 @@ export function GitPanel({
           loading={loading}
           ahead={snap?.ahead ?? 0}
           behind={snap?.behind ?? 0}
+          isRepo={snap ? snap.isRepo : true}
+          error={snap?.error}
         />
       )}
 

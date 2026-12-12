@@ -1,41 +1,54 @@
 package git
 
-import "sync"
+import (
+	"sync"
+	"sync/atomic"
+)
 
 // Coalesce in-flight status/snapshot reads so overlapping pollers share one
 // git status instead of stacking subprocesses on the same repo.
 
 var (
-	statusMu    sync.Mutex
-	statusIn    = map[string]*coalesceSlot[Status]{}
-	snapshotMu  sync.Mutex
-	snapshotIn  = map[string]*coalesceSlot[Snapshot]{}
+	statusMu   sync.Mutex
+	statusIn   = map[string]*coalesceSlot[Status]{}
+	snapshotMu sync.Mutex
+	snapshotIn = map[string]*coalesceSlot[Snapshot]{}
 )
 
 type coalesceSlot[T any] struct {
 	ready chan struct{}
 	value T
+	gen   uint64
 }
+
+// readGen moves on with every git mutation. A read started before the latest
+// mutation is not joined: it may predate a commit or checkout.
+var readGen atomic.Uint64
+
+func retireInflightReads() { readGen.Add(1) }
 
 func Probe(path string) Status {
 	key := path
 	if key == "" {
 		return Status{}
 	}
+	gen := readGen.Load()
 	statusMu.Lock()
-	if slot, ok := statusIn[key]; ok {
+	if slot, ok := statusIn[key]; ok && slot.gen == gen {
 		statusMu.Unlock()
 		<-slot.ready
 		return slot.value
 	}
-	slot := &coalesceSlot[Status]{ready: make(chan struct{})}
+	slot := &coalesceSlot[Status]{ready: make(chan struct{}), gen: gen}
 	statusIn[key] = slot
 	statusMu.Unlock()
 
 	slot.value = probeNow(path)
 
 	statusMu.Lock()
-	delete(statusIn, key)
+	if statusIn[key] == slot {
+		delete(statusIn, key)
+	}
 	statusMu.Unlock()
 	close(slot.ready)
 	return slot.value
@@ -46,20 +59,23 @@ func LoadSnapshot(path string) Snapshot {
 	if key == "" {
 		return Snapshot{Files: []File{}}
 	}
+	gen := readGen.Load()
 	snapshotMu.Lock()
-	if slot, ok := snapshotIn[key]; ok {
+	if slot, ok := snapshotIn[key]; ok && slot.gen == gen {
 		snapshotMu.Unlock()
 		<-slot.ready
 		return slot.value
 	}
-	slot := &coalesceSlot[Snapshot]{ready: make(chan struct{})}
+	slot := &coalesceSlot[Snapshot]{ready: make(chan struct{}), gen: gen}
 	snapshotIn[key] = slot
 	snapshotMu.Unlock()
 
 	slot.value = loadSnapshotNow(path)
 
 	snapshotMu.Lock()
-	delete(snapshotIn, key)
+	if snapshotIn[key] == slot {
+		delete(snapshotIn, key)
+	}
 	snapshotMu.Unlock()
 	close(slot.ready)
 	return slot.value

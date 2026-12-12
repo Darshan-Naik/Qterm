@@ -6,30 +6,62 @@ import (
 
 func Fetch(path string) Result {
 	return withRoot(path, func(root string) Result {
-		args := []string{"fetch"}
+		args := []string{"fetch", "--all", "--prune"}
 		out, errb, err := run(root, timeoutNetwork, args...)
 		return resultFrom(err, out, errb, args...)
 	})
 }
 
+// Pull fast-forwards only, so it never starts a merge the panel can't show.
+// A branch made here (every new worktree) has no upstream yet: adopt
+// origin/<branch> when that is unambiguous, else say what to do in one line.
 func Pull(path string) Result {
 	return withRoot(path, func(root string) Result {
-		args := []string{"pull"}
+		args := []string{"pull", "--ff-only"}
 		out, errb, err := run(root, timeoutNetwork, args...)
-		return resultFrom(err, out, errb, args...)
+		first := resultFrom(err, out, errb, args...)
+		if first.OK {
+			return first
+		}
+		lower := strings.ToLower(first.Stderr)
+		if strings.Contains(lower, "not possible to fast-forward") || strings.Contains(lower, "diverg") {
+			first.Stderr = "Your branch and its remote have diverged. Rebase or merge in a terminal."
+			return first
+		}
+		if !strings.Contains(lower, "no tracking information") {
+			return first
+		}
+		head, _, herr := runRead(root, timeoutQuick, "rev-parse", "--abbrev-ref", "HEAD")
+		branch := strings.TrimSpace(head)
+		if herr != nil || branch == "" || branch == "HEAD" {
+			return first
+		}
+		if _, _, verr := runRead(root, timeoutQuick, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch); verr != nil {
+			first.Stderr = "This branch isn't on origin yet. Push it first."
+			return first
+		}
+		if _, _, terr := run(root, timeoutMutate, "branch", "--set-upstream-to=origin/"+branch, branch); terr != nil {
+			return first
+		}
+		out, errb, err = run(root, timeoutNetwork, args...)
+		retry := resultFrom(err, out, errb, args...)
+		if retry.OK {
+			retry.Stdout = strings.TrimSpace("Tracking origin/" + branch + ".\n" + retry.Stdout)
+		}
+		return retry
 	})
 }
 
 func Push(path string) Result {
 	return withRoot(path, func(root string) Result {
 		args := []string{"push"}
-		out, errb, err := run(root, timeoutNetwork, args...)
+		out, errb, err := run(root, timeoutHooks, args...)
 		r := resultFrom(err, out, errb, args...)
 		if r.OK || !needsUpstream(r.Stderr) {
 			return r
 		}
 		up := []string{"push", "-u", "origin", "HEAD"}
-		out, errb, err = run(root, timeoutNetwork, up...)
+		out, errb, err = run(root, timeoutHooks, up...)
 		return resultFrom(err, out, errb, up...)
 	})
 }
@@ -73,7 +105,7 @@ func Commit(path, message string) Result {
 	}
 	return withRoot(path, func(root string) Result {
 		args := []string{"commit", "-m", msg}
-		out, errb, err := run(root, timeoutMutate, args...)
+		out, errb, err := run(root, timeoutHooks, args...)
 		return resultFrom(err, out, errb, "commit", "-m", msg)
 	})
 }

@@ -5,6 +5,8 @@ export type GitStatus = {
   dirty: boolean;
   ahead: number;
   behind: number;
+  /** git status failed; the repo is not simply clean. */
+  error?: string;
 };
 
 export type GitFile = {
@@ -13,6 +15,8 @@ export type GitFile = {
   staged: boolean;
   unstaged: boolean;
   conflicted?: boolean;
+  /** Renames: the path the file moved from. */
+  oldPath?: string;
 };
 
 export type GitGraphRef = {
@@ -93,6 +97,7 @@ export function asStatus(raw: unknown): GitStatus | undefined {
     dirty: !!s.dirty,
     ahead: Number(s.ahead) || 0,
     behind: Number(s.behind) || 0,
+    error: s.error || undefined,
   };
 }
 
@@ -109,6 +114,7 @@ export function asSnapshot(raw: unknown): GitSnapshot | undefined {
           staged: !!file.staged,
           unstaged: !!file.unstaged,
           conflicted: !!file.conflicted,
+          oldPath: file.oldPath || undefined,
         };
       })
     : [];

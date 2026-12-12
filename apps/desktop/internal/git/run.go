@@ -14,7 +14,9 @@ const (
 	timeoutQuick   = 8 * time.Second
 	timeoutMutate  = 15 * time.Second
 	timeoutNetwork = 60 * time.Second
-	lockRetries    = 6
+	// Commit and push run the repo's hooks (lint, tests), which can take minutes.
+	timeoutHooks = 10 * time.Minute
+	lockRetries  = 6
 )
 
 var (
@@ -46,12 +48,18 @@ func runRead(dir string, timeout time.Duration, args ...string) (stdout, stderr 
 	return runLocked(dir, timeout, true, nil, args...)
 }
 
+// runLocked serialises mutating calls per repo. Reads skip the lock (they pass
+// --no-optional-locks), so status and diffs stay live during a slow push or
+// fetch. Every mutation retires in-flight status reads so the next refresh
+// sees its result.
 func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, args ...string) (stdout, stderr string, err error) {
-	unlock := lockRepo(dir)
-	defer unlock()
 	gitArgs := args
 	if readOnly {
 		gitArgs = append([]string{"--no-optional-locks"}, args...)
+	} else {
+		unlock := lockRepo(dir)
+		defer unlock()
+		defer retireInflightReads()
 	}
 	for i := 0; i < lockRetries; i++ {
 		stdout, stderr, err = runOnce(dir, timeout, env, gitArgs...)

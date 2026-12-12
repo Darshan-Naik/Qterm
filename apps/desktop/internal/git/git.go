@@ -14,6 +14,8 @@ type Status struct {
 	Dirty  bool   `json:"dirty"`
 	Ahead  int    `json:"ahead"`
 	Behind int    `json:"behind"`
+	// Error is set when git status failed, so a broken repo doesn't look clean.
+	Error string `json:"error,omitempty"`
 }
 
 type File struct {
@@ -22,6 +24,7 @@ type File struct {
 	Staged     bool   `json:"staged"`
 	Unstaged   bool   `json:"unstaged"`
 	Conflicted bool   `json:"conflicted,omitempty"`
+	OldPath    string `json:"oldPath,omitempty"` // renames: where the file came from
 }
 
 type Snapshot struct {
@@ -148,8 +151,13 @@ func inspect(path string) (Status, branchInfo, []File) {
 	st.IsRepo = true
 	st.Path = root
 
-	out, _, err := runRead(root, timeoutQuick, "status", "--porcelain", "-b")
+	// -uall lists files inside new folders, so each can be diffed and staged.
+	out, errb, err := runRead(root, timeoutQuick, "status", "--porcelain", "-b", "-uall")
 	if err != nil {
+		st.Error = strings.TrimSpace(errb)
+		if st.Error == "" {
+			st.Error = err.Error()
+		}
 		return st, branchInfo{}, nil
 	}
 	br, files := parseStatus(out)

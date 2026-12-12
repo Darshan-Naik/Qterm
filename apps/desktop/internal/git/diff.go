@@ -120,6 +120,26 @@ func GetFileVersions(path, filePath string, staged bool, commit, oldPath, base s
 			Language: lang,
 		}
 	}
+	if commit == "" && base != "" {
+		// Branch review: the working tree against where this branch left base
+		// (base "HEAD" is every uncommitted change, staged or not).
+		if strings.HasPrefix(base, "-") {
+			return FileVersions{Language: lang}
+		}
+		if _, _, err := runRead(root, timeoutQuick, "rev-parse", "--verify", "--quiet", base+"^{commit}"); err != nil {
+			return FileVersions{Language: lang}
+		}
+		out, _, err := runRead(root, timeoutQuick, "merge-base", base, "HEAD")
+		from := strings.TrimSpace(out)
+		if err != nil || from == "" {
+			return FileVersions{Language: lang}
+		}
+		op := oldPath
+		if op == "" {
+			op = filePath
+		}
+		return FileVersions{Original: showAt(root, from, op), Modified: readWorking(root, filePath), Language: lang}
+	}
 	if commit != "" {
 		if !commitHashRE.MatchString(commit) {
 			return FileVersions{Language: lang}
@@ -135,8 +155,12 @@ func GetFileVersions(path, filePath string, staged bool, commit, oldPath, base s
 		}
 	}
 	if staged {
+		op := oldPath
+		if op == "" {
+			op = filePath
+		}
 		return FileVersions{
-			Original: showAt(root, "HEAD", filePath),
+			Original: showAt(root, "HEAD", op),
 			Modified: showAt(root, "", filePath),
 			Language: lang,
 		}

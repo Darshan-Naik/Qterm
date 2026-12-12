@@ -391,7 +391,12 @@ export function ChangesReviewPanel({
                         staged: false,
                         oldPath: file.oldPath,
                         commit: scopeKind === "commit" ? commitHash : undefined,
-                        base: scopeKind === "all" ? review.base || undefined : undefined,
+                        base:
+                          scopeKind === "all"
+                            ? review.base || undefined
+                            : scopeKind === "uncommitted"
+                              ? "HEAD"
+                              : undefined,
                       })
                     }
                   >
