@@ -1,6 +1,7 @@
 import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
 import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
+import { ownerOf } from "@/features/terminal/filePathLinks";
 
 export function openFilesPanel(projectId: string) {
   rememberToolsView("files");
@@ -39,6 +40,17 @@ export function openFileViewer(opts: {
     revealToken: opts.revealToken,
   };
   uiStore.set({ editorOverlay: overlay });
+}
+
+/** Open an absolute path in the viewer, in the project that owns it when there is one. */
+export function openAbsoluteFile(abs: string, line?: number) {
+  const owner = ownerOf(abs, uiStore.get().projects);
+  openFileViewer({
+    projectId: owner ? owner.project.id : null,
+    path: owner ? owner.rel : abs,
+    revealLine: line,
+    revealToken: Date.now(),
+  });
 }
 
 export function openDiffViewer(opts: {

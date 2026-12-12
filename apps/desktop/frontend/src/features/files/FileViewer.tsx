@@ -1,7 +1,7 @@
 import "@/lib/monaco/setup";
 import { useEffect, useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
-import { KeyCode, KeyMod, type editor as MonacoEditor, type IDisposable } from "monaco-editor";
+import { KeyCode, KeyMod, Uri, type editor as MonacoEditor } from "monaco-editor";
 import { Eye, EyeOff, GitCommitHorizontal, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
@@ -19,9 +19,8 @@ import { confirm } from "@/lib/confirm";
 import { dropUnsaved, setActiveEditor, stashUnsaved, takeUnsaved } from "./unsaved";
 import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
-import { didChange, didOpen, ensureLanguage, gotoDefinition, onDiagnostics, type LspDiagnostic } from "./lspClient";
+import { attachLsp } from "./lspClient";
 import { MarkdownPreview } from "./MarkdownPreview";
-import { openFileViewer } from "./open";
 
 function asFileRead(raw: unknown): FileRead {
   const r = (raw || {}) as Partial<FileRead>;
@@ -69,16 +68,13 @@ export function FileViewer({
   const [blameRefresh, setBlameRefresh] = useState(0);
   const [blameTip, setBlameTip] = useState<string | null>(null);
   const [diagCount, setDiagCount] = useState(0);
+  const [lspStatus, setLspStatus] = useState<string | null>(null);
+  // Bumped on each editor mount, so the language server re-attaches to it.
+  const [editorGen, setEditorGen] = useState(0);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
-  const versionRef = useRef(1);
-  const languageRef = useRef<string | null>(null);
   const valueRef = useRef("");
   const saveRef = useRef<() => Promise<void>>(async () => {});
-  const gotoRef = useRef<() => Promise<void>>(async () => {});
-  const didChangeTimer = useRef<number | null>(null);
   const blameDecorations = useRef<string[]>([]);
-  const diagDecorations = useRef<string[]>([]);
-  const disposables = useRef<IDisposable[]>([]);
 
   // Absolute paths are read directly; project-relative ones go through the
   // project so its root guard applies. Stat and stash always use the absolute.
@@ -95,6 +91,11 @@ export function FileViewer({
   savingRef.current = saving;
   diskMtimeRef.current = result?.mtimeMs;
 
+  // The editor model is keyed by the file's URI, which is also what the
+  // language server knows it by. It switches with the loaded text, so a new
+  // file's model is never created holding the previous file's content.
+  const fileUri = Uri.file(absPath).toString();
+  const [modelPath, setModelPath] = useState<string | undefined>(undefined);
   const media = mediaKindOf(path);
   const md = previewKindOf(path) === "markdown";
   const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
@@ -157,6 +158,7 @@ export function FileViewer({
         const disk = next.kind === "text" ? next.content || "" : "";
         const stashed = next.kind === "text" ? takeUnsaved(absPath) : undefined;
         setValue(stashed ?? disk);
+        setModelPath(fileUri);
         if (stashed !== undefined && stashed !== disk) setDirty(true);
       } catch (err) {
         if (!alive) return;
@@ -175,32 +177,24 @@ export function FileViewer({
     };
   }, [projectId, repoPath, storeProjectPath, path]);
 
+  // Project files talk to the project's language server (hover, completion,
+  // definitions, references, diagnostics). Attached per mounted editor and file.
+  const editorShown = result?.kind === "text" && !(md && preview);
   useEffect(() => {
-    if (!projectId || !projectPath || result?.kind !== "text") return;
-    let cancelled = false;
-    let off: (() => void) | undefined;
-    void (async () => {
-      const ensured = await ensureLanguage(projectId, path);
-      if (cancelled || !ensured || ensured.status.state === "unavailable") return;
-      languageRef.current = ensured.languageId;
-      versionRef.current = 1;
-      await didOpen({
-        projectId,
-        projectPath,
-        path,
-        languageId: ensured.languageId,
-        text: valueRef.current,
-      });
-      off = onDiagnostics(projectId, path, projectPath, (diags) => {
-        setDiagCount(diags.length);
-        applyDiagnostics(diags);
-      });
-    })();
+    const editor = editorRef.current;
+    if (!editor || !editorShown || !projectId || useAbs || modelPath !== fileUri) return;
+    const sub = attachLsp({
+      editor,
+      projectId,
+      relPath: path,
+      onStatus: setLspStatus,
+      onDiagnostics: setDiagCount,
+    });
     return () => {
-      cancelled = true;
-      off?.();
+      sub.dispose();
+      setLspStatus(null);
     };
-  }, [projectId, projectPath, path, result?.kind]);
+  }, [editorGen, editorShown, projectId, useAbs, path, modelPath, fileUri]);
 
   useEffect(() => {
     if (revealLine == null || !editorRef.current) return;
@@ -255,35 +249,6 @@ export function FileViewer({
     };
   }, [blameOn, projectPath, path, blameRefresh, result?.kind]);
 
-  const applyDiagnostics = (diags: LspDiagnostic[]) => {
-    const editor = editorRef.current;
-    if (!editor) return;
-    const decorations = diags
-      .map((d) => {
-        const start = d.range?.start;
-        const end = d.range?.end;
-        if (!start) return null;
-        const severity = d.severity ?? 2;
-        const cls =
-          severity <= 1 ? "qterm-diag-error" : severity === 2 ? "qterm-diag-warn" : "qterm-diag-info";
-        return {
-          range: {
-            startLineNumber: (start.line || 0) + 1,
-            startColumn: (start.character || 0) + 1,
-            endLineNumber: (end?.line || start.line || 0) + 1,
-            endColumn: (end?.character || start.character || 0) + 1,
-          },
-          options: {
-            inlineClassName: cls,
-            hoverMessage: { value: d.message || "Diagnostic" },
-            minimap: { color: severity <= 1 ? "#ef4444" : "#f59e0b", position: 1 as const },
-          },
-        };
-      })
-      .filter(Boolean) as MonacoEditor.IModelDeltaDecoration[];
-    diagDecorations.current = editor.deltaDecorations(diagDecorations.current, decorations);
-  };
-
   const save = async () => {
     const content = editorRef.current?.getValue() ?? valueRef.current;
     // Don't silently overwrite a change made on disk (often the agent's)
@@ -324,52 +289,17 @@ export function FileViewer({
     }
   };
   saveRef.current = save;
-  gotoRef.current = async () => {
-    const editor = editorRef.current;
-    if (!editor || !projectId || !projectPath || !languageRef.current) return;
-    const pos = editor.getPosition();
-    if (!pos) return;
-    const target = await gotoDefinition({
-      projectId,
-      projectPath,
-      path,
-      languageId: languageRef.current,
-      line: pos.lineNumber,
-      character: pos.column - 1,
-    });
-    if (!target) return;
-    openFileViewer({
-      projectId,
-      repoPath,
-      path: target.path,
-      revealLine: target.line,
-      revealToken: Date.now(),
-    });
-  };
-
-  useEffect(() => {
-    return () => {
-      if (didChangeTimer.current) window.clearTimeout(didChangeTimer.current);
-    };
-  }, []);
-
-  const onMount: OnMount = (editor, monaco) => {
+  // F12 and Cmd-click go to a definition and Shift-F12 finds references:
+  // Monaco's own commands, backed by the language server providers.
+  const onMount: OnMount = (editor) => {
     editorRef.current = editor;
-    for (const d of disposables.current) d.dispose();
-    disposables.current = [];
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyS, () => {
       void saveRef.current();
     });
-    editor.addCommand(KeyMod.CtrlCmd | KeyCode.F12, () => {
-      void gotoRef.current();
+    editor.onDidDispose(() => {
+      if (editorRef.current === editor) editorRef.current = null;
     });
-    // Inject calm blame gutter styles once.
-    monaco.editor.defineTheme("qterm-blame-dark", {
-      base: "vs-dark",
-      inherit: true,
-      rules: [],
-      colors: {},
-    });
+    setEditorGen((n) => n + 1);
   };
 
   if (media) {
@@ -429,6 +359,11 @@ export function FileViewer({
       <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1">
         {saveError ? (
           <span className="text-[11px] text-destructive">{saveError}</span>
+        ) : lspStatus ? (
+          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            {lspStatus.startsWith("Installing") ? <Loader2 className="size-3 animate-spin" /> : null}
+            {lspStatus}
+          </span>
         ) : dirty ? (
           <span className="text-[11px] text-muted-foreground">Unsaved</span>
         ) : diagCount > 0 ? (
@@ -481,6 +416,7 @@ export function FileViewer({
         ) : (
           <Editor
             height="100%"
+            path={modelPath}
             language={languageOf(path)}
             theme={monacoTheme}
             value={value}
@@ -488,22 +424,6 @@ export function FileViewer({
               const text = next ?? "";
               setValue(text);
               setDirty(true);
-              if (projectId && projectPath && languageRef.current) {
-                const langId = languageRef.current;
-                if (didChangeTimer.current) window.clearTimeout(didChangeTimer.current);
-                didChangeTimer.current = window.setTimeout(() => {
-                  didChangeTimer.current = null;
-                  versionRef.current += 1;
-                  void didChange({
-                    projectId,
-                    projectPath,
-                    path,
-                    languageId: langId,
-                    text: valueRef.current,
-                    version: versionRef.current,
-                  });
-                }, 150);
-              }
             }}
             onMount={onMount}
             options={{
@@ -522,9 +442,6 @@ export function FileViewer({
       <style>{`
         .qterm-blame-bar { border-left: 2px solid color-mix(in oklab, var(--muted-foreground) 45%, transparent); margin-left: 3px; }
         .qterm-blame-bar-empty { border-left: 2px solid transparent; margin-left: 3px; }
-        .qterm-diag-error { text-decoration: wavy underline #ef4444; }
-        .qterm-diag-warn { text-decoration: wavy underline #f59e0b; }
-        .qterm-diag-info { text-decoration: wavy underline #60a5fa; }
       `}</style>
     </div>
   );

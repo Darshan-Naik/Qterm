@@ -1,9 +1,8 @@
 import type { IBufferRange, IDisposable, ILink, Terminal } from "@xterm/xterm";
 import { toast } from "sonner";
-import { uiStore } from "@/store/store";
-import { openFileViewer } from "@/features/files/open";
+import { openAbsoluteFile } from "@/features/files/open";
 import { FsResolveExisting, OpenInFinder, OpenInIDE } from "../../../wailsjs/go/main/App";
-import { findPathCandidates, ownerOf } from "./filePathLinks";
+import { findPathCandidates } from "./filePathLinks";
 
 // File paths in terminal output become links once the file is known to
 // exist (resolved against the session's folder), so version numbers and
@@ -57,17 +56,6 @@ async function resolveAll(cwd: string, paths: string[]): Promise<Array<string | 
   );
 }
 
-/** Open an absolute file in the viewer, in the project that owns it when there is one. */
-export function openFileInApp(abs: string, line?: number) {
-  const owner = ownerOf(abs, uiStore.get().projects);
-  openFileViewer({
-    projectId: owner ? owner.project.id : null,
-    path: owner ? owner.rel : abs,
-    revealLine: line,
-    revealToken: Date.now(),
-  });
-}
-
 /** The default editor (Settings), falling back to the OS app for the file. */
 export async function openFileExternally(path: string): Promise<void> {
   try {
@@ -85,7 +73,7 @@ export async function openFileExternally(path: string): Promise<void> {
 export function activateFileLink(event: MouseEvent, abs: string, line?: number) {
   const external = IS_MAC ? event.metaKey : event.ctrlKey;
   if (external) void openFileExternally(abs);
-  else openFileInApp(abs, line);
+  else openAbsoluteFile(abs, line);
 }
 
 // The logical line around row `y` (1-based): a long path wraps across rows.
