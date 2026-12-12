@@ -8,6 +8,7 @@ import {
   SIDEBAR_FOOTER_DEFAULT,
   UI_ZOOM_DEFAULT,
   NOTIFY_COMMAND_MIN_DEFAULT,
+  COMPOSER_GLOW_DEFAULT,
 } from "./defaults";
 
 export {
@@ -27,6 +28,7 @@ export {
   UI_ZOOM_STEP,
   NOTIFY_COMMAND_MIN_DEFAULT,
   NOTIFY_COMMAND_MIN_MIN,
+  COMPOSER_GLOW_DEFAULT,
   NOTIFY_COMMAND_MIN_MAX,
   clampFontSize,
   clampSidebarWidth,
@@ -77,6 +79,7 @@ export const uiStore = createStore<UIState>({
   quickEntryHotkey: null,
   quickEntryHotkeyDisabled: false,
   zenMode: false,
+  composerGlow: COMPOSER_GLOW_DEFAULT,
   usageModalOpen: false,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
   sidebarView: "sessions",

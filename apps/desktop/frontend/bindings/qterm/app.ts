@@ -289,6 +289,14 @@ export function ChatContext(sessionID: string): $CancellablePromise<$models.chat
 }
 
 /**
+ * ChatContextBreakdown says what is taking up the conversation's space.
+ * Agents that report only how full it is give totals and no parts.
+ */
+export function ChatContextBreakdown(sessionID: string): $CancellablePromise<chat$0.ContextBreakdown> {
+    return $Call.ByID(343987009, sessionID);
+}
+
+/**
  * ChatHandOffAdapter opens a new chat session in the same project/folder using
  * another agent provider and optional model, preserving permission mode.
  */
@@ -297,7 +305,8 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
 }
 
 /**
- * ChatInterrupt stops the agent's turn at the user's request.
+ * ChatInterrupt stops the agent's turn at the user's request. What is
+ * queued waits until the user sends again.
  */
 export function ChatInterrupt(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2795013758, sessionID);
@@ -333,10 +342,32 @@ export function ChatPermissionModes(): $CancellablePromise<chat$0.PermissionMode
 }
 
 /**
+ * ChatPickFiles asks for files to go with a chat message. Empty when the
+ * user cancels.
+ */
+export function ChatPickFiles(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2083385977);
+}
+
+/**
  * ChatProposeSideChange creates an ask-before-change form on the main timeline.
  */
 export function ChatProposeSideChange(sessionID: string, summary: string, prompt: string): $CancellablePromise<chat$0.Item> {
     return $Call.ByID(1338193428, sessionID, summary, prompt);
+}
+
+/**
+ * ChatReadAttachment reads an image or PDF from disk to go with a message.
+ */
+export function ChatReadAttachment(path: string): $CancellablePromise<chat$0.Image> {
+    return $Call.ByID(3909557090, path);
+}
+
+/**
+ * ChatRemoveQueued drops a queued message unsent.
+ */
+export function ChatRemoveQueued(sessionID: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2564096358, sessionID, id);
 }
 
 /**
@@ -361,6 +392,15 @@ export function ChatRespondRecovery(sessionID: string, itemID: string, action: s
 }
 
 /**
+ * ChatRetract stops the agent and, when it hadn't got anywhere with the
+ * user's last message, takes that message back so it can be reworded. Nil
+ * when there was nothing to take back.
+ */
+export function ChatRetract(sessionID: string): $CancellablePromise<chat$0.TakenMessage | null> {
+    return $Call.ByID(1099167020, sessionID);
+}
+
+/**
  * ChatRetry resends the last user prompt.
  */
 export function ChatRetry(sessionID: string): $CancellablePromise<void> {
@@ -382,11 +422,20 @@ export function ChatRunShell(sessionID: string, command: string): $CancellablePr
 }
 
 /**
- * ChatSend sends the user's message. A send that fails is shown on the
- * timeline as one recovery card, so it is not returned as an error too.
+ * ChatSend sends the user's message with any attachments. While the agent
+ * is busy it waits in the queue. A send that fails is shown on the timeline
+ * as one recovery card, so it is not returned as an error too.
  */
-export function ChatSend(sessionID: string, prompt: string): $CancellablePromise<void> {
-    return $Call.ByID(3711275189, sessionID, prompt);
+export function ChatSend(sessionID: string, prompt: string, images: chat$0.Image[] | null): $CancellablePromise<$models.ChatSendResult> {
+    return $Call.ByID(3711275189, sessionID, prompt, images);
+}
+
+/**
+ * ChatSendQueuedNow hands a queued message to the agent now, within the turn
+ * it is on.
+ */
+export function ChatSendQueuedNow(sessionID: string, id: string): $CancellablePromise<void> {
+    return $Call.ByID(2565177948, sessionID, id);
 }
 
 /**
@@ -423,6 +472,24 @@ export function ChatSetPermissionMode(sessionID: string, mode: string): $Cancell
  */
 export function ChatSideSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(966715734, sessionID, prompt);
+}
+
+/**
+ * ChatSwitchAdapter moves a chat session to another agent in place: same
+ * session, same tab, the earlier timeline kept above. The old agent's chat
+ * is closed and the new one starts with a short hand-off of the
+ * conversation so far. The same agent just switches model.
+ */
+export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
+    return $Call.ByID(974412010, sessionID, adapterID, model);
+}
+
+/**
+ * ChatTakeQueued takes a queued message back into the composer to edit.
+ * Nil when it already went.
+ */
+export function ChatTakeQueued(sessionID: string, id: string): $CancellablePromise<chat$0.TakenMessage | null> {
+    return $Call.ByID(2053411585, sessionID, id);
 }
 
 /**
@@ -1429,6 +1496,13 @@ export function SaveAgentInstructions(spec: config$0.AgentInstructions): $Cancel
  */
 export function SaveBotBubblePosition(botID: string, x: number, y: number): $CancellablePromise<void> {
     return $Call.ByID(427120004, botID, x, y);
+}
+
+/**
+ * SaveComposerGlow turns the chat box's working glow on or off.
+ */
+export function SaveComposerGlow(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2070066951, on);
 }
 
 /**

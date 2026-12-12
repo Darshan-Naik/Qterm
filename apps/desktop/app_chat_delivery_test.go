@@ -163,7 +163,7 @@ func TestInternalDeliveryBypassesUserGuard(t *testing.T) {
 		}
 	})
 
-	if err := a.ChatSend("worker", "hi"); err == nil || !strings.Contains(err.Error(), managed.Refusal) {
+	if _, err := a.ChatSend("worker", "hi", nil); err == nil || !strings.Contains(err.Error(), managed.Refusal) {
 		t.Fatalf("user send to a bot worker should be refused, got %v", err)
 	}
 	if err := a.ChatInterrupt("worker"); err == nil {
@@ -180,7 +180,7 @@ func TestInternalDeliveryBypassesUserGuard(t *testing.T) {
 		t.Fatalf("worker start options: mode=%q instructions=%q", opts.PermissionMode, opts.Instructions)
 	}
 
-	if err := a.ChatSend("member", "status?"); err != nil {
+	if _, err := a.ChatSend("member", "status?", nil); err != nil {
 		t.Fatalf("a live team member takes the user's messages: %v", err)
 	}
 	if err := a.ChatInterrupt("member"); err != nil {

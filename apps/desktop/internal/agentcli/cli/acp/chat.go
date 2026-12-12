@@ -3,6 +3,7 @@ package acp
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -874,23 +875,39 @@ func (c *connection) toPrompt(text string, images []core.ChatImage) []any {
 		blocks = append(blocks, map[string]any{"type": "text", "text": message})
 	}
 	dropped := 0
-	for _, image := range images {
-		if image.MediaType == "application/pdf" {
+	for i, image := range images {
+		switch {
+		case !c.AcceptsAttachment(image.MediaType):
 			dropped++
-			continue
-		}
-		if c.promptCaps["image"] == true {
+		case image.IsPDF():
+			// A document goes as embedded context: a resource with its bytes.
+			blocks = append(blocks, map[string]any{
+				"type": "resource",
+				"resource": map[string]any{
+					"uri":      "attachment:///document-" + strconv.Itoa(i+1) + ".pdf",
+					"mimeType": image.MediaType,
+					"blob":     image.Data,
+				},
+			})
+		default:
 			blocks = append(blocks, map[string]any{
 				"type": "image", "mimeType": image.MediaType, "data": image.Data,
 			})
-		} else {
-			dropped++
 		}
 	}
 	if dropped > 0 {
 		c.notice("info", "This agent can’t take attachments sent this way, so they were left out.")
 	}
 	return blocks
+}
+
+// AcceptsAttachment: images when the agent says it takes them, PDFs when it
+// takes embedded documents.
+func (c *connection) AcceptsAttachment(mediaType string) bool {
+	if mediaType == chat.MediaTypePDF {
+		return c.promptCaps["embeddedContext"] == true
+	}
+	return c.promptCaps["image"] == true
 }
 
 func (c *connection) runTurn(prompt []any) {

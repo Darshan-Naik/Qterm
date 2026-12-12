@@ -4,6 +4,7 @@ import {
   applyConfigChrome,
   applyTheme,
   clampFontSize,
+  COMPOSER_GLOW_DEFAULT,
   clampNotifyCommandMinSec,
   DEFAULT_IDE,
   isThemeMode,
@@ -82,6 +83,7 @@ export async function hydrateWorkspace() {
         : null,
     quickEntryHotkeyDisabled: !!cfg.quickEntryHotkeyDisabled,
     zenMode: !!cfg.zenMode,
+    composerGlow: typeof cfg.composerGlow === "boolean" ? cfg.composerGlow : COMPOSER_GLOW_DEFAULT,
   });
   // Persist chrome after seed — never before, and never block listing.
   void persistUIPrefs();

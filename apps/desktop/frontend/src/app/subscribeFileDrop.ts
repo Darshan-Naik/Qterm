@@ -31,6 +31,12 @@ export function subscribeFileDrop(): () => void {
     }
     if (!sessionId) return;
 
+    // A chat takes the files in its composer, not in its hidden shell.
+    if (uiStore.get().sessions.find((s) => s.id === sessionId)?.view === "chat") {
+      window.dispatchEvent(new CustomEvent("qterm:chat-drop", { detail: { sessionId, paths } }));
+      return;
+    }
+
     const text = formatDroppedPaths(paths);
     if (!text) return;
 

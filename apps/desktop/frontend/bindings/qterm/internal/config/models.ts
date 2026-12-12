@@ -118,7 +118,13 @@ export interface AppConfig {
     "zenMode"?: boolean;
 
     /**
-     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
+     * ComposerGlow lights the chat box while the agent works. Nil means
+     * DefaultComposerGlow.
+     */
+    "composerGlow"?: boolean | null;
+
+    /**
+     * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;
 

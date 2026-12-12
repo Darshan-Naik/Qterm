@@ -49,7 +49,7 @@ func TestApprovalsLiveInState(t *testing.T) {
 }
 
 func TestMergeHistoryGoesAheadOfLiveItems(t *testing.T) {
-	m := NewManager(nil, func(string, string) error { return nil })
+	m := NewManager(nil, func(string, string, Delivery) error { return nil })
 	m.SetProviderCheck(func(string) bool { return true })
 	if err := m.Send("s1", "new question"); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestMergeHistoryGoesAheadOfLiveItems(t *testing.T) {
 }
 
 func TestProviderBackedSendHasNoThinkingCard(t *testing.T) {
-	m := NewManager(nil, func(string, string) error { return nil })
+	m := NewManager(nil, func(string, string, Delivery) error { return nil })
 	m.SetProviderCheck(func(id string) bool { return id == "acp" })
 	_ = m.Send("acp", "hi")
 	_ = m.Send("pty", "hi")
@@ -105,7 +105,7 @@ func TestFailedSendShowsOneCard(t *testing.T) {
 			errorEvents++
 			mu.Unlock()
 		}
-	}, func(string, string) error { return errors.New("agent is not installed") })
+	}, func(string, string, Delivery) error { return errors.New("agent is not installed") })
 	err := m.Send("s1", "hello")
 	var de *DeliveryError
 	if !errors.As(err, &de) {
@@ -132,7 +132,7 @@ func TestFailedSendShowsOneCard(t *testing.T) {
 }
 
 func TestTurnObserverSeesEndWithReply(t *testing.T) {
-	m := NewManager(nil, func(string, string) error { return nil })
+	m := NewManager(nil, func(string, string, Delivery) error { return nil })
 	got := make(chan TurnEvent, 8)
 	m.SetTurnObserver(func(ev TurnEvent) { got <- ev })
 	_ = m.Send("s1", "do it")

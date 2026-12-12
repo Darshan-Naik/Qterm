@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   applyTheme,
+  saveComposerGlow,
   setUiZoom,
   UI_ZOOM_MAX,
   UI_ZOOM_MIN,
@@ -45,6 +46,7 @@ function writeExtThemeId(id: string) {
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
+  const composerGlow = useUI((s) => s.composerGlow);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
   const [extThemeId, setExtThemeId] = useState(readExtThemeId);
@@ -139,6 +141,17 @@ export function AppearancePage() {
                   if (e.key === "Enter") e.currentTarget.blur();
                 }}
                 aria-label="UI scale percentage"
+              />
+            }
+          />
+          <SettingRow
+            title="Chat box glow"
+            description="Lights the chat box while the agent works."
+            control={
+              <Switch
+                checked={composerGlow}
+                onCheckedChange={(on) => void saveComposerGlow(on)}
+                aria-label="Chat box glow"
               />
             }
           />

@@ -4,9 +4,14 @@
 export type {
     Approval,
     BackgroundTask,
+    ContextBreakdown,
+    ContextEntry,
+    ContextGroup,
+    ContextRow,
     Fix,
     Form,
     FormField,
+    Image,
     Item,
     ModelInfo,
     ModelOption,
@@ -17,5 +22,6 @@ export type {
     QuestionOption,
     QueuedMessage,
     RecoveryAction,
-    State
+    State,
+    TakenMessage
 } from "./models.js";

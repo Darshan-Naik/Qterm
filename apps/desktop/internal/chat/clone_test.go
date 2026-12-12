@@ -3,7 +3,7 @@ package chat
 import "testing"
 
 func TestCloneTimeline(t *testing.T) {
-	m := NewManager(nil, func(string, string) error { return nil })
+	m := NewManager(nil, func(string, string, Delivery) error { return nil })
 	_ = m.Send("src", "hello")
 	m.AppendAssistant("src", "a1", "world")
 	m.CloneTimeline("src", "dst")

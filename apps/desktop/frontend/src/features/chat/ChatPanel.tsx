@@ -3,7 +3,6 @@ import { ArrowDown } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatAnswerApproval,
-  ChatHandOffAdapter,
   ChatInterrupt,
   ChatPermissionModes,
   ChatProposeSideChange,
@@ -12,7 +11,6 @@ import {
   ChatRespondRecovery,
   ChatRetry,
   ChatRunShell,
-  ChatSend,
   ChatSetEffort,
   ChatSetModel,
   ChatSetPermissionMode,
@@ -30,7 +28,6 @@ import {
 } from "@/features/extensions";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
-import { focusSession } from "@/lib/sessions";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer } from "./ChatComposer";
@@ -38,6 +35,7 @@ import { ChatItemView } from "./ChatItemView";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatStepGroup } from "./ChatStepGroup";
+import { useComposerActions } from "./composer/useComposerActions";
 import { isErrorNotice } from "./chatItemTone";
 import { findDockedPlan, isPlanLikeItem } from "./planSteps";
 import { useChatSession } from "./useChatSession";
@@ -139,6 +137,7 @@ export function ChatPanel({
     useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
   const sessionCwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
+  const sessionProjectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const sessionAdapterId = useUI(
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
@@ -280,15 +279,8 @@ export function ChatPanel({
     [sessionId, dismissApproval]
   );
 
-  const sendPrompt = useCallback(
-    async (text: string) => {
-      setPinnedToBottom(true);
-      // A send the agent couldn't take resolves and shows as a recovery card;
-      // only a refused send (a managed session) rejects here.
-      await ChatSend(sessionId, text);
-    },
-    [sessionId]
-  );
+  const pinToBottom = useCallback(() => setPinnedToBottom(true), []);
+  const composerActions = useComposerActions(sessionId, pinToBottom);
 
   const approvalBanners = approvals.map((approval) => (
     <ChatApprovalBanner
@@ -362,23 +354,6 @@ export function ChatPanel({
     [state.items]
   );
 
-  const handleSwitchProvider = useCallback(
-    (targetAdapterId: string, targetModelId: string) => {
-      void ChatHandOffAdapter(sessionId, targetAdapterId, targetModelId)
-        .then((created) => {
-          if (created?.id) {
-            void focusSession(created.id);
-          }
-        })
-        .catch((e) =>
-          toast.error(
-            String((e as { message?: string })?.message || e || "Could not switch provider")
-          )
-        );
-    },
-    [sessionId]
-  );
-
   const composerBlock = (
     <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
       {dockedPlan ? (
@@ -391,13 +366,20 @@ export function ChatPanel({
         />
       ) : null}
       {approvalBanners}
-      {!readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null}
       <ChatComposer
         sessionKey={sessionId}
+        projectId={sessionProjectId}
         adapterId={activeAdapterId}
         disabled={readOnly}
         modeLocked={locked}
         working={state.working}
+        waiting={approvals.length > 0}
+        queued={state.queued || []}
+        attachments
+        glow
+        toolbarActions={
+          !readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null
+        }
         canRetry={state.canRetry}
         suggestion={state.suggestion}
         activity={state.activity}
@@ -429,9 +411,13 @@ export function ChatPanel({
             )
           );
         }}
-        onSwitchProvider={handleSwitchProvider}
+        onSwitchProvider={composerActions.switchAgent}
         onToggleSide={() => setSideOpen((v) => !v)}
-        onSend={sendPrompt}
+        onSend={composerActions.send}
+        onSendQueuedNow={composerActions.sendQueuedNow}
+        onRemoveQueued={composerActions.removeQueued}
+        onTakeQueued={composerActions.takeQueued}
+        onRetract={composerActions.retract}
         onInterrupt={() => {
           void ChatInterrupt(sessionId).catch((e) =>
             toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
