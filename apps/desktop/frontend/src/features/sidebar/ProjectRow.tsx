@@ -70,6 +70,7 @@ import {
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
+import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
 import { useBotOwnSessionIds } from "./SessionLocks";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
@@ -399,6 +400,7 @@ export function ProjectRow({
               <Plus className="size-3.5 opacity-70" />
               New session
             </ContextMenuItem>
+            <NewSessionWithSubmenu projectId={id} />
             <ContextMenuItem onClick={() => void createDrawerTerminal(id)}>
               <SquareTerminal className="size-3.5 opacity-70" />
               New terminal

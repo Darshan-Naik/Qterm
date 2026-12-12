@@ -69,7 +69,14 @@ func (a *App) startAgentBridge() {
 }
 
 func (a *App) ListAgentCLIs() []agentcli.CLIInfo {
-	list := agentcli.ListCLIs(a.store.DataDir())
+	raw := agentcli.ListCLIs(a.store.DataDir())
+	list := make([]agentcli.CLIInfo, 0, len(raw))
+	for _, item := range raw {
+		if item.ID == "plain" {
+			continue
+		}
+		list = append(list, item)
+	}
 	recorded := a.store.Get().AgentCLIs
 	if recorded == nil {
 		recorded = map[string]string{}

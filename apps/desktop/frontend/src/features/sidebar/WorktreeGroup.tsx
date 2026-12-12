@@ -22,6 +22,7 @@ import { AgentStatusOrb } from "./AgentStatusOrb";
 import { collectNodeIds, type WorktreeBucket } from "./groupProjectSessions";
 import { toggleFolded, useIsFolded, worktreeFoldKey } from "./foldState";
 import { ROLLUP_LABEL, animForStatus, rollupStatus } from "./sidebarStatus";
+import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
 import { SessionTree } from "./SessionTree";
 import {
   TREE_ELBOW_TOP,
@@ -197,6 +198,7 @@ export function WorktreeGroup({
               <Plus className="size-3.5 opacity-70" />
               New session
             </ContextMenuItem>
+            <NewSessionWithSubmenu projectId={projectId} cwd={worktree.cwd} />
             <ContextMenuItem onClick={() => void createTerminal(projectId, undefined, worktree.cwd)}>
               <Terminal className="size-3.5 opacity-70" />
               New terminal

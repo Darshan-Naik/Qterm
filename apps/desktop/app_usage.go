@@ -12,7 +12,7 @@ func (a *App) ListAgentUsage() []agentusage.Report {
 	}
 	refs := make([]agentusage.AdapterRef, 0, 8)
 	for _, info := range agentcli.ListCLIs(a.store.DataDir()) {
-		if !info.Installed && !info.Available {
+		if info.ID == "plain" || (!info.Installed && !info.Available) || a.isProviderDisabled(info.ID) {
 			continue
 		}
 		refs = append(refs, agentusage.AdapterRef{

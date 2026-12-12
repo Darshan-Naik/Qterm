@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Call } from "@wailsio/runtime";
 import { invalidateQuery, useQuery } from "qortex-query-react";
 import {
   ListProjects,
@@ -141,8 +142,24 @@ export function useAgentCLIs(enabled = true) {
   });
 }
 
+export function useDisabledProviders(enabled = true) {
+  return useQuery(["disabled-providers"], {
+    fetcher: async () => {
+      try {
+        return ((await Call.ByName("main.App.DisabledProviders")) as Record<string, boolean> | null) ?? {};
+      } catch {
+        return {} as Record<string, boolean>;
+      }
+    },
+    enabled,
+    staleTime: 10_000,
+    persist: false,
+  });
+}
+
 export function invalidateAgentCLIs() {
   invalidateQuery(["agent-clis"]);
+  invalidateQuery(["disabled-providers"]);
 }
 
 export function useInstalledIDEs() {
