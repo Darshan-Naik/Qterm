@@ -20,6 +20,7 @@ import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { ContextBreadcrumb } from "./ContextBreadcrumb";
 import { contextBreadcrumb } from "./breadcrumb";
 import { NavHistoryButtons } from "./NavHistoryButtons";
+import { SnippetsButton } from "./SnippetsButton";
 import { TerminalToggleButton } from "./TerminalToggleButton";
 
 /** Window top bar: back/forward on the left, clickable context in the center, git/browser/tools on the right. */
@@ -144,6 +145,8 @@ export function WorkspaceTopBar() {
         <BrowserTopChrome />
 
         <RunScriptButton />
+
+        <SnippetsButton />
 
         <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"} shortcut={toolsShortcut}>
           <Button
