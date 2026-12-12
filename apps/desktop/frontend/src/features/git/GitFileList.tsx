@@ -19,7 +19,8 @@ export function GitFileList({
   onToggle: (file: GitFile) => void;
   onStageAll: () => void;
   onUnstageAll: () => void;
-  onDiscard: (file: GitFile) => void;
+  /** staged: the row is in the Staged list, so the whole change goes. */
+  onDiscard: (file: GitFile, staged: boolean) => void;
   onDiscardAll: () => void;
   onOpenFile?: (file: GitFile, staged: boolean) => void;
 }) {
@@ -27,14 +28,14 @@ export function GitFileList({
   const unstaged = files.filter((f) => f.unstaged);
   const split = staged.length > 0 && unstaged.length > 0;
 
-  const discard = async (file: GitFile) => {
+  const discard = async (file: GitFile, fromStaged: boolean) => {
     const ok = await confirm({
       title: "Discard changes?",
       description: `${file.path} will be restored. This cannot be undone.`,
       confirmLabel: "Discard",
       destructive: true,
     });
-    if (ok) onDiscard(file);
+    if (ok) onDiscard(file, fromStaged);
   };
 
   const discardAll = async () => {
@@ -70,7 +71,7 @@ export function GitFileList({
           busy={busy}
           action={changeAction}
           onToggle={onToggle}
-          onDiscard={discard}
+          onDiscard={(file) => void discard(file, changeAction === "unstage")}
           onOpenFile={onOpenFile}
         />
       </div>
@@ -89,7 +90,7 @@ export function GitFileList({
             busy={busy}
             action="unstage"
             onToggle={onToggle}
-            onDiscard={discard}
+            onDiscard={(file) => void discard(file, true)}
             onOpenFile={onOpenFile}
           />
         </div>

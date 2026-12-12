@@ -817,8 +817,8 @@ export function GitDeleteBranch(path: string, name: string, force: boolean): $Ca
     return $Call.ByID(2084539552, path, name, force);
 }
 
-export function GitDiscard(path: string, file: string): $CancellablePromise<git$0.Result> {
-    return $Call.ByID(3250690495, path, file);
+export function GitDiscard(path: string, file: string, staged: boolean): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(3250690495, path, file, staged);
 }
 
 export function GitDiscardAll(path: string): $CancellablePromise<git$0.Result> {

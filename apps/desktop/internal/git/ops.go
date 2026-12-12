@@ -130,7 +130,10 @@ func DeleteBranch(path, name string, force bool) Result {
 	})
 }
 
-func Discard(path, file string) Result {
+// Discard drops one file's changes. From the Changes list (staged=false) it
+// restores the working tree from the index, so the staged half survives; from
+// the Staged list it resets the file to HEAD. Untracked files are removed.
+func Discard(path, file string, staged bool) Result {
 	file = strings.TrimSpace(file)
 	if file == "" {
 		return Result{Stderr: "empty path", Cmd: "git restore"}
@@ -148,19 +151,23 @@ func Discard(path, file string) Result {
 			}
 		}
 		var args []string
-		if untracked {
+		switch {
+		case untracked:
 			args = []string{"clean", "-fd", "--", file}
-		} else {
+		case staged:
 			args = []string{"restore", "--staged", "--worktree", "--source=HEAD", "--", file}
+		default:
+			args = []string{"restore", "--worktree", "--", file}
 		}
 		out, errb, err := run(root, timeoutMutate, args...)
 		return resultFrom(err, out, errb, args...)
 	})
 }
 
+// DiscardAll drops unstaged and untracked changes, keeping what is staged.
 func DiscardAll(path string) Result {
 	return withRoot(path, func(root string) Result {
-		args := []string{"restore", "--worktree", "--source=HEAD", "."}
+		args := []string{"restore", "--worktree", "."}
 		out, errb, err := run(root, timeoutMutate, args...)
 		r := resultFrom(err, out, errb, args...)
 		if !r.OK && !strings.Contains(strings.ToLower(r.Stderr), "did not match") {

@@ -495,7 +495,7 @@ export function GitPanel({
             onToggle={toggleFile}
             onStageAll={() => void run("stage-all", () => GitStageAll(path))}
             onUnstageAll={() => void run("unstage-all", () => GitUnstageAll(path))}
-            onDiscard={(file) => void run(`discard:${file.path}`, () => GitDiscard(path, file.path))}
+            onDiscard={(file, staged) => void run(`discard:${file.path}`, () => GitDiscard(path, file.path, staged))}
             onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
             onOpenFile={(file, staged) =>
               openDiffViewer({
