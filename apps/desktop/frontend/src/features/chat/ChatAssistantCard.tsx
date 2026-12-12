@@ -1,22 +1,17 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChatChartCard } from "./ChatChartCard";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMermaidCard } from "./ChatMermaidCard";
 import { ChatShellCard } from "./ChatShellCard";
+import { useChatTimeline } from "./chatTimelineContext";
 import { parseAssistantBlocks } from "./parseAssistantBlocks";
 import type { ChatItem } from "./types";
 
-export function ChatAssistantCard({
-  item,
-  disabled,
-  onRunShell,
-}: {
-  item: ChatItem;
-  disabled?: boolean;
-  onRunShell?: (command: string) => void | Promise<void>;
-}) {
+/** A reply or a thought. Memoised on the item: a streaming reply re-parses only itself. */
+export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { item: ChatItem }) {
+  const { disabled, onRunShell } = useChatTimeline();
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
   const [thoughtOpen, setThoughtOpen] = useState(streaming);
@@ -121,4 +116,4 @@ export function ChatAssistantCard({
       ) : null}
     </div>
   );
-}
+});

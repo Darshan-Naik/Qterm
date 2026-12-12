@@ -35,6 +35,16 @@ export type ChatQuestion = {
   multiSelect?: boolean;
 };
 
+export type ChatApprovalPlan = {
+  text: string;
+  filePath?: string;
+};
+
+export type ChatApprovalForm = {
+  fields: ChatFormField[];
+  url?: string;
+};
+
 export type ChatApproval = {
   id: string;
   toolName?: string;
@@ -44,6 +54,26 @@ export type ChatApproval = {
   canAlwaysAllow?: boolean;
   readOnly?: boolean;
   questions?: ChatQuestion[];
+  plan?: ChatApprovalPlan;
+  form?: ChatApprovalForm;
+};
+
+/** The user's answer to an approval; mirrors chat.ApprovalResponse in Go. */
+export type ChatApprovalResponse = {
+  decision: "allow" | "allow-always" | "deny" | "submit" | "answer";
+  answers?: Record<string, string>;
+  values?: Record<string, unknown>;
+  plan?: string;
+  message?: string;
+};
+
+/** One way out of a failure, offered as a button under it. */
+export type ChatFix = {
+  kind: "sign-in" | "reconnect" | "authenticate" | "logs" | "run" | "open" | "retry" | string;
+  server?: string;
+  label?: string;
+  command?: string;
+  url?: string;
 };
 
 export type ChatBackgroundTask = {
@@ -65,6 +95,8 @@ export type ChatItem = {
     | "assistant"
     | "thinking"
     | "tool"
+    | "task"
+    | "report"
     | "plan"
     | "permission"
     | "notice"
@@ -88,8 +120,20 @@ export type ChatItem = {
   actions?: ChatRecoveryAction[];
   fields?: ChatFormField[];
   streaming?: boolean;
-  /** Notices: "info" | "error". */
+  answers?: Record<string, string>;
+  /** Tool calls: the raw input and, for edits, a unified diff. */
+  input?: unknown;
+  diff?: string;
+  /** The sub-agent a tool call ran under (or, on the delegating call, started). */
+  agentId?: string;
+  /** Notices: "info" | "warning" | "error". */
   tone?: string;
+  fixes?: ChatFix[];
+  /** Task items: a background task that ended. */
+  taskId?: string;
+  taskKind?: string;
+  /** User items: the agent's own message id, for rewind and fork. */
+  uuid?: string;
 };
 
 export type ChatState = {

@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   ChatAnswerApproval,
@@ -25,21 +24,17 @@ import { ManagedBar } from "@/features/managed";
 import {
   ExtensionChatTimeline,
   ExtensionComposerActions,
-  ExtensionMessageActions,
   useExtensionChatParts,
 } from "@/features/extensions";
-import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { focusSession } from "@/lib/sessions";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer } from "./ChatComposer";
-import { ChatItemView } from "./ChatItemView";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatSidePanel } from "./ChatSidePanel";
-import { ChatStepGroup } from "./ChatStepGroup";
-import { isErrorNotice } from "./chatItemTone";
-import { findDockedPlan, isPlanLikeItem } from "./planSteps";
+import { ChatTimeline } from "./ChatTimeline";
+import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
 import type { ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
 
@@ -63,71 +58,6 @@ const FALLBACK_MODES: ChatModeOption[] = [
   { id: "plan", label: "Plan only", hint: "Reads and plans; changes nothing" },
 ];
 
-function formatElapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return rem ? `${m}m ${rem}s` : `${m}m`;
-}
-
-function formatActivity(activity?: string): string {
-  if (!activity) return "Working…";
-  switch (activity) {
-    case "thinking":
-      return "Thinking…";
-    case "editing":
-      return "Editing files…";
-    case "tool_use":
-      return "Running a tool…";
-    case "running":
-      return "Running a command…";
-    default: {
-      const cleaned = activity.replaceAll("_", " ").trim();
-      return cleaned ? `${cleaned.charAt(0).toUpperCase() + cleaned.slice(1)}…` : "Working…";
-    }
-  }
-}
-
-/** Keep the live tail mounted; grow upward on demand for long chats. */
-const CHAT_MOUNT_TAIL = 80;
-
-type DisplayEntry =
-  | { kind: "item"; item: ChatItem }
-  | { kind: "steps"; key: string; items: ChatItem[]; live: boolean };
-
-function groupTimelineItems(items: ChatItem[], working: boolean): DisplayEntry[] {
-  const out: DisplayEntry[] = [];
-  let buf: ChatItem[] = [];
-
-  const flush = (isTail: boolean) => {
-    if (buf.length === 0) return;
-    if (buf.length === 1 && buf[0].kind === "thinking") {
-      out.push({ kind: "item", item: buf[0] });
-    } else {
-      out.push({
-        kind: "steps",
-        key: `steps-${buf[0].id}`,
-        items: buf,
-        live: isTail && working,
-      });
-    }
-    buf = [];
-  };
-
-  for (let i = 0; i < items.length; i++) {
-    const it = items[i];
-    if ((it.kind === "tool" && !isPlanLikeItem(it)) || it.kind === "thinking") {
-      buf.push(it);
-      continue;
-    }
-    flush(false);
-    out.push({ kind: "item", item: it });
-  }
-  flush(true);
-  return out;
-}
-
 export function ChatPanel({
   sessionId,
   paneId,
@@ -138,27 +68,18 @@ export function ChatPanel({
   const { state, side, commands, approvals, modelsSnap, dismissApproval, loaded } =
     useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
-  const sessionCwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const sessionAdapterId = useUI(
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [sideOpen, setSideOpen] = useState(false);
-  const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
-  const [pinnedToBottom, setPinnedToBottom] = useState(true);
-  const [workingSince, setWorkingSince] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
 
   // Reset per-session local UI state when switching sessions.
   useEffect(() => {
     let cancelled = false;
     setManager(null);
     setSideOpen(false);
-    setMountTail(CHAT_MOUNT_TAIL);
-    setPinnedToBottom(true);
 
     const refreshManager = () => {
       void SessionManager(sessionId)
@@ -202,40 +123,6 @@ export function ChatPanel({
     };
   }, []);
 
-  // Track elapsed working time cleanly (1s tick only while working).
-  useEffect(() => {
-    if (!state.working) {
-      setWorkingSince(null);
-      return;
-    }
-    const started = Date.now();
-    setWorkingSince(started);
-    setNow(started);
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [state.working, sessionId]);
-
-  // Track streaming tail text length so pinned auto-scroll follows tokens smoothly.
-  const lastItem = state.items[state.items.length - 1];
-  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}`;
-
-  useEffect(() => {
-    if (!pinnedToBottom) return;
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [tailSig, pinnedToBottom, approvals.length]);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 56;
-    setPinnedToBottom(atBottom);
-  }, []);
-
-  const jumpToBottom = useCallback(() => {
-    setPinnedToBottom(true);
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, []);
-
   const focusPane = useCallback(() => {
     dismissSessionComplete(sessionId);
     const st = uiStore.get();
@@ -249,24 +136,6 @@ export function ChatPanel({
   const locked = !!manager;
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const dockedPlanId = dockedPlan?.item.id ?? null;
-  const hiddenCount = Math.max(0, state.items.length - mountTail);
-  const visibleItems = useMemo(() => {
-    const sliced = hiddenCount > 0 ? state.items.slice(hiddenCount) : state.items;
-    return dockedPlanId ? sliced.filter((i) => i.id !== dockedPlanId) : sliced;
-  }, [state.items, hiddenCount, dockedPlanId]);
-  const entries = useMemo(
-    () => groupTimelineItems(visibleItems, state.working),
-    [visibleItems, state.working]
-  );
-
-  // A failed turn already shows as a card in the timeline; the banner is only for
-  // errors nothing else shows.
-  const showStateError = useMemo(() => {
-    if (!state.error) return false;
-    const tail = state.items.slice(-3);
-    return !tail.some((i) => i.kind === "error" || i.kind === "recovery" || isErrorNotice(i));
-  }, [state.error, state.items]);
-
   const answerApproval = useCallback(
     async (approvalId: string, decision: string, answers?: Record<string, string>) => {
       try {
@@ -282,7 +151,6 @@ export function ChatPanel({
 
   const sendPrompt = useCallback(
     async (text: string) => {
-      setPinnedToBottom(true);
       // A send the agent couldn't take resolves and shows as a recovery card;
       // only a refused send (a managed session) rejects here.
       await ChatSend(sessionId, text);
@@ -327,7 +195,6 @@ export function ChatPanel({
   );
 
   const handleRetry = useCallback(() => {
-    setPinnedToBottom(true);
     void ChatRetry(sessionId).catch((e) =>
       toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
     );
@@ -448,126 +315,31 @@ export function ChatPanel({
       onMouseDown={focusPane}
     >
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="relative min-h-0 flex-1 overflow-y-auto"
-        >
-          {chatParts.timeline ? (
-            <div className="h-full px-6 py-4">
-              <ExtensionChatTimeline
-                extensionId={chatParts.timeline.extensionId}
-                entry={chatParts.timeline.entry}
-                title={chatParts.timeline.title}
-              />
-            </div>
-          ) : !loaded && state.items.length === 0 ? (
-            <div className="flex h-full items-center justify-center px-6 py-10">
-              <span className="text-[12.5px] text-muted-foreground/70">Loading…</span>
-            </div>
-          ) : state.items.length === 0 && !state.error ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-              {activeAdapterId ? (
-                <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-[11.5px] text-muted-foreground">
-                  <AgentIcon agent={activeAdapterId} className="size-3.5" />
-                  <span>{agentLabel(activeAdapterId)}</span>
-                </div>
-              ) : null}
-              <p className="text-[14px] font-medium text-foreground/90">
-                What should the agent work on?
-              </p>
-              {sessionCwd ? (
-                <p className="max-w-md truncate text-[12.5px] text-muted-foreground">
-                  It works in <span className="font-mono text-[12px] text-foreground/80">{sessionCwd}</span>
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className="mx-auto w-full max-w-5xl space-y-2.5 px-8 py-6">
-              {hiddenCount > 0 ? (
-                <button
-                  type="button"
-                  className="w-full rounded-lg border border-border/60 px-3 py-1.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
-                  onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
-                >
-                  Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
-                  {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
-                </button>
-              ) : null}
-
-              {entries.map((entry) => {
-                if (entry.kind === "steps") {
-                  return (
-                    <ChatStepGroup
-                      key={entry.key}
-                      items={entry.items}
-                      live={entry.live}
-                      disabled={readOnly}
-                      onRunShell={handleRunShell}
-                    />
-                  );
-                }
-                const item = entry.item;
-                return (
-                  <div key={item.id}>
-                    <ChatItemView
-                      item={item}
-                      disabled={readOnly}
-                      onPermission={handlePermission}
-                      onRecovery={handleRecovery}
-                      onForm={handleForm}
-                      onRunShell={handleRunShell}
-                      onRetry={readOnly ? undefined : handleRetry}
-                    />
-                    {!readOnly ? (
-                      <ExtensionMessageActions
-                        actions={chatParts.messageActions}
-                        role={item.kind === "user" ? "user" : "assistant"}
-                      />
-                    ) : null}
-                  </div>
-                );
-              })}
-
-              {state.working ? (
-                <div className="mt-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
-                  <span className="relative flex size-2.5 shrink-0 items-center justify-center">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
-                    <span className="relative inline-flex size-2 rounded-full bg-primary" />
-                  </span>
-                  <span className="min-w-0 truncate text-foreground/85">
-                    {formatActivity(state.activity)}
-                  </span>
-                  {workingSince && now - workingSince >= 1000 ? (
-                    <span className="shrink-0 tabular-nums text-muted-foreground/80">
-                      {formatElapsed(now - workingSince)}
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-
-              {showStateError ? (
-                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-[12.5px] break-words text-destructive">
-                  {state.error}
-                </div>
-              ) : null}
-              <div ref={bottomRef} />
-            </div>
-          )}
-        </div>
-
-        {!pinnedToBottom && state.items.length > 0 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-[130px] z-20 flex justify-center">
-            <button
-              type="button"
-              onClick={jumpToBottom}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-[11.5px] font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent"
-            >
-              <ArrowDown className="size-3.5" />
-              <span>Jump to latest</span>
-            </button>
+        {chatParts.timeline ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+            <ExtensionChatTimeline
+              extensionId={chatParts.timeline.extensionId}
+              entry={chatParts.timeline.entry}
+              title={chatParts.timeline.title}
+            />
           </div>
-        ) : null}
+        ) : (
+          <ChatTimeline
+            sessionId={sessionId}
+            paneId={paneId}
+            state={state}
+            loaded={loaded}
+            readOnly={readOnly}
+            adapterId={activeAdapterId}
+            hiddenItemId={dockedPlanId}
+            messageActions={chatParts.messageActions}
+            extensionBlocks={chatParts.blocks}
+            onPermission={handlePermission}
+            onRecovery={handleRecovery}
+            onForm={handleForm}
+            onRunShell={handleRunShell}
+          />
+        )}
 
         {locked && readOnly ? (
           <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
