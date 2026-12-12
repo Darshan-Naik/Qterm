@@ -1,5 +1,6 @@
-# JS workspaces
+# JS workspaces (pnpm)
 node_modules
+.pnpm-store
 
 # Desktop (Wails)
 apps/desktop/build/bin

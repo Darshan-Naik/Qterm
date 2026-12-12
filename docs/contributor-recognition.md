@@ -184,7 +184,7 @@ The bot may add `first-contribution` on a first pull request. It does not add ca
 From the repo root:
 
 ```bash
-npm run test:contributors
+pnpm test:contributors
 ```
 
 That covers detection, badges, messages, idempotency markers, the SVG, release credits, and the workflow safety checks.

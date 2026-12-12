@@ -68,7 +68,7 @@ echo "==> Native helpers (computer use + dictation)"
 node build/build-native-helpers.cjs || true
 
 echo "==> Frontend"
-(cd frontend && npm run build)
+(cd frontend && pnpm run build)
 
 echo "==> Bindings"
 wails3 generate bindings -ts -i -d frontend/bindings -clean >/dev/null
