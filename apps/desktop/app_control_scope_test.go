@@ -91,17 +91,17 @@ func TestMayDrive(t *testing.T) {
 	}{
 		{"user-s", "user-s", true},
 		{"user-s", "child-s", true},
-		{"user-s", "other-s", false},  // not started by the caller
+		{"user-s", "other-s", true},   // nobody manages it
 		{"user-s", "worker-s", false}, // the bot's worker
 		{"user-s", "member-s", false}, // the lead's member
-		{"user-s", "bot-s", false},    // a bot's own conversation
+		{"user-s", "bot-s", true},     // a bot's own conversation is not managed
 		{"bot-s", "spawned-s", true},  // the bot started it
 		{"bot-s", "followed-s", true}, // the bot follows it
 		{"bot-s", "worker-s", true},   // the bot's worker
 		{"bot-s", "other-s", false},   // a user session it doesn't follow
 		{"bot-s", "member-s", false},
 		{"lead-s", "member-s", true},
-		{"member-s", "lead-s", false},
+		{"member-s", "lead-s", true}, // the lead is not managed
 		{"user-s", "ghost", false},
 	}
 	for _, tc := range cases {
