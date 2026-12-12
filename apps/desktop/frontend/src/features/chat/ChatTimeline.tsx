@@ -4,6 +4,7 @@ import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { useUI } from "@/store/ui";
+import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -125,7 +126,7 @@ export function ChatTimeline({
   }, [lastUserId]);
 
   // Streaming tail length, so the pinned view follows tokens.
-  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}`;
+  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
   useEffect(() => {
     if (!pinnedToBottom) return;
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -212,6 +213,7 @@ export function ChatTimeline({
     ]
   );
 
+  const backgroundTasks = state.backgroundTasks || [];
 
   return (
     <ChatTimelineContext.Provider value={actions}>
@@ -281,6 +283,8 @@ export function ChatTimeline({
                   </div>
                 );
               })}
+
+              <ChatBackgroundTasks tasks={backgroundTasks} />
 
               {state.working ? (
                 <div className="mt-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
