@@ -10,7 +10,14 @@ import {
   persistUIPrefs,
   openSettings,
 } from "@/store/ui";
-import { createTerminal, createDefaultTerminal, currentScope, DEFAULT_SCOPE } from "@/lib/sessions";
+import {
+  createAgentChat,
+  createDefaultAgentChat,
+  createTerminal,
+  createDefaultTerminal,
+  currentScope,
+  DEFAULT_SCOPE,
+} from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, requestDeleteSession } from "@/lib/panes";
 import {
@@ -306,6 +313,22 @@ export function CommandPalette() {
         },
       },
       {
+        id: "new-session",
+        label: "New session",
+        run: async () => {
+          await createDefaultAgentChat();
+        },
+      },
+      {
+        id: "new-session-scope",
+        label: "New session in current project",
+        run: async () => {
+          const scope = currentScope();
+          if (scope === DEFAULT_SCOPE) await createDefaultAgentChat();
+          else await createAgentChat(scope);
+        },
+      },
+      {
         id: "new-term",
         label: "New terminal",
         run: async () => {
@@ -557,7 +580,7 @@ async function splitCurrent(direction: "horizontal" | "vertical") {
   const paneId = state.focusedPaneId || listLeaves(state.splitTree)[0]?.id;
   const scope = currentScope();
   if (!paneId) {
-    await createDefaultTerminal();
+    await createDefaultAgentChat();
     return;
   }
   const projectId = scope === DEFAULT_SCOPE ? "" : scope;

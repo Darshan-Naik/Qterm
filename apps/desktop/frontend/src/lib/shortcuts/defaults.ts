@@ -72,8 +72,9 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "newTerminal",
-    label: "New terminal",
-    group: "Terminal",
+    label: "New session",
+    description: "Open an agent chat",
+    group: "Agents",
     whenSettings: "block",
   },
   {
@@ -132,7 +133,8 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "newTerminalInProject",
-    label: "New terminal in project",
+    label: "New session in project",
+    description: "Open an agent chat in the active project",
     group: "Project",
     whenSettings: "block",
   },
