@@ -14,7 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import {
   ContextMenu,
@@ -346,29 +345,21 @@ export function SessionRow({
           </div>
 
           {lock ? null : (
-            <div
-              className={cn(
-                "pointer-events-none absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center rounded-md bg-sidebar/90 opacity-0 transition-opacity delay-150 duration-200 ease-out group-hover/row:pointer-events-auto group-hover/row:bg-sidebar-accent/90 group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100",
-                focused && "bg-sidebar/95"
-              )}
-            >
-              <WithTooltip label="Archive">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  tabIndex={-1}
-                  className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void archiveSession(session.id);
-                  }}
-                  aria-label="Archive session"
-                >
-                  <Archive className="size-3.5" />
-                </Button>
-              </WithTooltip>
-            </div>
+            <WithTooltip label="Archive">
+              <button
+                type="button"
+                tabIndex={-1}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void archiveSession(session.id);
+                }}
+                aria-label="Archive session"
+                className="pointer-events-none absolute right-2 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100"
+              >
+                <Archive className="size-3" />
+              </button>
+            </WithTooltip>
           )}
           {showWorktree && project ? (
             <GitToolkitPopover
