@@ -2,7 +2,7 @@ import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
-import { closeTerminalDrawerTab, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
+import { closeTerminalDrawerTab, isPanelTerminal, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
 
@@ -14,10 +14,10 @@ export function cycleFocus(dir: number) {
   uiStore.set({ focusedPaneId: next.id, focusedSessionId: next.sessionId });
 }
 
-/** Next/previous terminal across all projects (sidebar order). */
+/** Next/previous session across all projects (sidebar order). */
 export async function cycleTerminal(dir: number) {
   const state = uiStore.get();
-  const sessions = state.sessions;
+  const sessions = state.sessions.filter((s) => !isPanelTerminal(s));
   if (!sessions.length) return;
   if (sessions.length === 1) {
     await focusSession(sessions[0].id);

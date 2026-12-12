@@ -1,6 +1,7 @@
 import type { SessionInfo, UIState } from "../store/types";
 
 export const TERMINAL_DRAWER_PANE_ID = "__terminal_drawer__";
+export const TERMINAL_PANEL_CREATED_BY = "terminal-panel";
 export const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
 export const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
 export const TERMINAL_DRAWER_MIN_HEIGHT = 140;
@@ -35,7 +36,12 @@ export function resolveTerminalDrawerScope(
   return "__default__";
 }
 
-/** A plain shell terminal (not an agent session or bot worker) in the given scope. */
+/** True when a session belongs exclusively to the bottom terminal panel. */
+export function isPanelTerminal(session: Pick<SessionInfo, "createdBy"> | undefined | null): boolean {
+  return session?.createdBy === TERMINAL_PANEL_CREATED_BY;
+}
+
+/** A terminal owned by the bottom terminal panel in the given scope. */
 export function isDrawerTerminal(
   sessionAgents: Record<string, string>,
   session: SessionInfo | undefined,
@@ -47,6 +53,7 @@ export function isDrawerTerminal(
     : session.projectId === scope;
   return (
     matchesScope &&
+    isPanelTerminal(session) &&
     (session.kind || "terminal") !== "agent" &&
     !session.botId &&
     !sessionAgents[session.id]

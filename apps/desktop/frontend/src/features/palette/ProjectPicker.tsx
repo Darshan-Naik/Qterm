@@ -6,6 +6,7 @@ import { MatchText } from "@/components/ui/match-text";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
 import { focusSession, isUnbound, setActiveScope } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
@@ -81,10 +82,12 @@ export function ProjectPicker() {
 
   const sessionEntries = useMemo<SessionEntry[]>(
     () =>
-      sessions.map((session) => ({
-        session,
-        project: !isUnbound(session.projectId) ? projectById.get(session.projectId) ?? null : null,
-      })),
+      sessions
+        .filter((session) => !isPanelTerminal(session))
+        .map((session) => ({
+          session,
+          project: !isUnbound(session.projectId) ? projectById.get(session.projectId) ?? null : null,
+        })),
     [sessions, projectById],
   );
 

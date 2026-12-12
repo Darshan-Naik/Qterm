@@ -7,7 +7,7 @@ import {
   isUnbound,
   setActiveScope,
 } from "@/lib/sessions";
-import { toggleProjectTerminal } from "@/lib/terminalPanel";
+import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
@@ -309,7 +309,9 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
         : !isUnbound(state.activeScope)
           ? state.activeScope
           : "";
-    const list = state.sessions.filter((s) => (scope ? s.projectId === scope : isUnbound(s.projectId)));
+    const list = state.sessions.filter(
+      (s) => !isPanelTerminal(s) && (scope ? s.projectId === scope : isUnbound(s.projectId))
+    );
     const target = list[idx];
     if (!target) return false;
     e.preventDefault();
@@ -323,7 +325,7 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
   e.preventDefault();
   e.stopPropagation();
   void setActiveScope(project.id);
-  const projSessions = state.sessions.filter((s) => s.projectId === project.id);
+  const projSessions = state.sessions.filter((s) => !isPanelTerminal(s) && s.projectId === project.id);
   const latest = projSessions[projSessions.length - 1];
   if (latest) void focusSession(latest.id);
   return true;

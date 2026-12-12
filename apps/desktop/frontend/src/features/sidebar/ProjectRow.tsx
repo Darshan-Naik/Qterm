@@ -60,6 +60,7 @@ import {
   useTeamsData,
 } from "@/features/teams";
 import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { requestDeleteProjectSessions } from "@/lib/panes";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
@@ -127,11 +128,11 @@ export function ProjectRow({
   );
   const teamSessionIds = useMemo(() => collectTeamSessionIds(projectTeams), [projectTeams]);
 
-  // Plain sessions exclude team sessions (and bot own chats for Home) so nothing is duplicated.
+  // Sidebar sessions exclude team sessions, bottom-panel terminals, and bot own chats.
   const sessions = useMemo(
     () =>
       allSessions.filter((s) => {
-        if (teamSessionIds.has(s.id)) return false;
+        if (teamSessionIds.has(s.id) || isPanelTerminal(s)) return false;
         if (isHome) return isUnbound(s.projectId) && !botOwnSessionIds.has(s.id);
         return s.projectId === id;
       }),

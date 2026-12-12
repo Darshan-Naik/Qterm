@@ -1,4 +1,5 @@
 import { currentScope, isUnbound } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { confirm } from "@/lib/confirm";
 import { disposeSession } from "@/features/terminal";
 import {
@@ -115,7 +116,7 @@ export async function requestDeleteProjectSessions(
 ) {
   const home = isUnbound(projectId);
   const sessions = uiStore.get().sessions.filter((s) => {
-    if (excludeIds?.has(s.id)) return false;
+    if (excludeIds?.has(s.id) || isPanelTerminal(s)) return false;
     return home ? isUnbound(s.projectId) : s.projectId === projectId;
   });
   if (!sessions.length) return;

@@ -16,12 +16,11 @@ import {
 import {
   createAgentChat,
   createDefaultAgentChat,
-  createDefaultTerminal,
-  createTerminal,
   focusSession,
   isUnbound,
   setActiveScope,
 } from "@/lib/sessions";
+import { createDrawerTerminal, isPanelTerminal } from "@/lib/terminalPanel";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { uiStore, useUI, type ProjectInfo } from "@/store/ui";
@@ -40,7 +39,7 @@ export function OpenWorkspace() {
   );
 
   const recentSessions = useMemo(() => {
-    const list = sessions.slice(-5).reverse();
+    const list = sessions.filter((s) => !isPanelTerminal(s)).slice(-5).reverse();
     return list.map((s) => ({
       session: s,
       projectName: !isUnbound(s.projectId)
@@ -84,8 +83,7 @@ export function OpenWorkspace() {
   };
 
   const startTerminal = () => {
-    if (project) void createTerminal(project.id);
-    else void createDefaultTerminal();
+    void createDrawerTerminal(project?.id);
   };
 
   const addProject = async () => {

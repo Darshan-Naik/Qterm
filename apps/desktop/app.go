@@ -938,6 +938,16 @@ func (a *App) ListSessions() []SessionDTO {
 }
 
 func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
+	return a.createShellSession(projectID, name, cwd, "", true)
+}
+
+// CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
+// isolated from project sidebar sessions.
+func (a *App) CreatePanelTerminal(projectID, name, cwd string) (SessionDTO, error) {
+	return a.createShellSession(projectID, name, cwd, "terminal-panel", false)
+}
+
+func (a *App) createShellSession(projectID, name, cwd, createdBy string, nudge bool) (SessionDTO, error) {
 	if cwd == "" && projectID != "" && projectID != project.HomeID {
 		if p, ok := a.projects.Get(projectID); ok {
 			cwd = p.Path
@@ -949,10 +959,15 @@ func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
 	if err != nil {
 		return SessionDTO{}, err
 	}
-	dto := a.sessionDTO(sess)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		meta := config.SessionMeta{
-			ID: sess.ID, Name: sess.Name, ProjectID: sess.ProjectID, Cwd: sess.Cwd, Pinned: sess.Pinned, CreatedAt: sess.CreatedAt,
+			ID:        sess.ID,
+			Name:      sess.Name,
+			ProjectID: sess.ProjectID,
+			Cwd:       sess.Cwd,
+			Pinned:    sess.Pinned,
+			CreatedAt: sess.CreatedAt,
+			CreatedBy: createdBy,
 		}
 		for i := range cfg.Sessions {
 			if cfg.Sessions[i].ID == sess.ID {
@@ -962,9 +977,15 @@ func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
+	dto := a.sessionDTO(sess)
+	if createdBy != "" && dto.CreatedBy == "" {
+		dto.CreatedBy = createdBy
+	}
 	a.emit("sessions:changed")
-	// New terminal → queue 10s / 20s / 50s connect-nudge checks.
-	a.enqueueConnectNudgeChecks(sess.ID)
+	if nudge {
+		// New terminal → queue 10s / 20s / 50s connect-nudge checks.
+		a.enqueueConnectNudgeChecks(sess.ID)
+	}
 	return dto, nil
 }
 

@@ -1,7 +1,7 @@
 import { toast } from "sonner";
-import { showSessionBelow } from "@/lib/terminalPanel";
+import { createPanelTerminalSession, showSessionBelow } from "@/lib/terminalPanel";
 import { uiStore, type SessionInfo } from "@/store/ui";
-import { CallAppExtension, CreateSession, WriteSession } from "../../../wailsjs/go/main/App";
+import { CallAppExtension, WriteSession } from "../../../wailsjs/go/main/App";
 import { rememberScriptTerminal, scriptTerminal } from "./scriptPrefs";
 import { scriptCommand, type PackageManager } from "./scripts";
 
@@ -39,16 +39,8 @@ export async function runProjectScript(opts: {
       return;
     }
     if (!session) {
-      const created = await CreateSession(projectId, name, dir);
-      session = {
-        id: created.id,
-        name: created.name,
-        projectId: created.projectId || projectId,
-        cwd: created.cwd,
-        kind: "terminal",
-        createdAt: new Date().toISOString(),
-      };
-      rememberScriptTerminal(dir, name, created.id);
+      session = await createPanelTerminalSession(projectId, name, dir);
+      rememberScriptTerminal(dir, name, session.id);
     }
     await showSessionBelow(session);
     await WriteSession(session.id, `${cmd}\n`);

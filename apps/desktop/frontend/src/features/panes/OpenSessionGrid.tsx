@@ -10,6 +10,7 @@ import {
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { createDefaultAgentChat, createDefaultTerminal, isUnbound } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { OpenProjectSection } from "./OpenProjectSection";
 import { OpenSessionTile } from "./OpenSessionTile";
 import { OPEN_PROJECT_STICKY_TOP, OPEN_STICKY_SEAL } from "./openWorkspaceLayout";
@@ -21,14 +22,14 @@ export function OpenSessionGrid() {
   const projects = useUI((s) => s.projects);
 
   const homeSessions = useMemo(
-    () => sessions.filter((s) => isUnbound(s.projectId)),
+    () => sessions.filter((s) => !isPanelTerminal(s) && isUnbound(s.projectId)),
     [sessions]
   );
 
   const sessionsByProject = useMemo(() => {
     const map = new Map<string, SessionInfo[]>();
     for (const s of sessions) {
-      if (isUnbound(s.projectId)) continue;
+      if (isPanelTerminal(s) || isUnbound(s.projectId)) continue;
       const list = map.get(s.projectId) || [];
       list.push(s);
       map.set(s.projectId, list);

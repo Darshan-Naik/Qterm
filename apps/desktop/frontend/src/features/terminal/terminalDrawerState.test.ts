@@ -3,12 +3,14 @@ import { describe, it } from "node:test";
 import {
   clampTerminalDrawerHeight,
   drawerTerminalsForScope,
+  isPanelTerminal,
   openDrawerTabIds,
   removeDrawerTab,
   resolveActiveDrawerTabId,
   resolveTerminalDrawerScope,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
+  TERMINAL_PANEL_CREATED_BY,
 } from "../../lib/terminalDrawerState.ts";
 import type { SessionInfo } from "../../store/types.ts";
 
@@ -50,17 +52,21 @@ describe("terminalDrawerState", () => {
     );
   });
 
-  it("filters only plain shells per scope and excludes agent and bot sessions", () => {
+  it("isolates bottom-panel terminals from sidebar sessions, agents, and bots", () => {
     const sessions = [
-      makeSession({ id: "t1", projectId: "p1", kind: "terminal" }),
-      makeSession({ id: "t2", projectId: "p1" }),
+      makeSession({ id: "t1", projectId: "p1", kind: "terminal", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "t2", projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "sidebar-term", projectId: "p1", kind: "terminal" }),
       makeSession({ id: "a1", projectId: "p1", kind: "agent" }),
       makeSession({ id: "b1", projectId: "p1", kind: "terminal", botId: "bot-1" }),
-      makeSession({ id: "h1", projectId: "p1", kind: "terminal" }),
-      makeSession({ id: "home1", projectId: "", kind: "terminal" }),
+      makeSession({ id: "h1", projectId: "p1", kind: "terminal", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "home1", projectId: "", kind: "terminal", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "home-sidebar", projectId: "", kind: "terminal" }),
     ];
     const sessionAgents = { h1: "claude" };
 
+    assert.equal(isPanelTerminal(sessions[0]), true);
+    assert.equal(isPanelTerminal(sessions[2]), false);
     assert.deepEqual(
       drawerTerminalsForScope({ sessions, sessionAgents }, "p1").map((s) => s.id),
       ["t1", "t2"]
@@ -73,8 +79,9 @@ describe("terminalDrawerState", () => {
 
   it("seeds tabs when untouched and respects explicit closed tabs while pruning dead ids", () => {
     const sessions = [
-      makeSession({ id: "t1", projectId: "p1" }),
-      makeSession({ id: "t2", projectId: "p1" }),
+      makeSession({ id: "t1", projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "t2", projectId: "p1", createdBy: TERMINAL_PANEL_CREATED_BY }),
+      makeSession({ id: "sidebar-t", projectId: "p1" }),
     ];
     assert.deepEqual(
       openDrawerTabIds({ sessions, sessionAgents: {}, terminalDrawerTabsByScope: {} }, "p1"),

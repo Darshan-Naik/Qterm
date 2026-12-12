@@ -1,3 +1,4 @@
+import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import { deleteSession } from "@/lib/panes";
 import { isUnbound } from "@/lib/sessions";
@@ -12,6 +13,7 @@ import {
   resolveTerminalDrawerScope,
   TERMINAL_DRAWER_HEIGHT_KEY,
   TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_PANEL_CREATED_BY,
 } from "@/lib/terminalDrawerState";
 import {
   listLeaves,
@@ -19,12 +21,13 @@ import {
   type SessionInfo,
   type UIState,
 } from "@/store/ui";
-import { CreateSession, RenameSession, SetFocusedSession } from "../../wailsjs/go/main/App";
+import { RenameSession, SetFocusedSession } from "../../wailsjs/go/main/App";
 
 export {
   clampTerminalDrawerHeight,
   drawerScopeKey,
   drawerTerminalsForScope,
+  isPanelTerminal,
   openDrawerTabIds,
   resolveActiveDrawerTabId,
   resolveTerminalDrawerScope,
@@ -32,7 +35,40 @@ export {
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
   TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_PANEL_CREATED_BY,
 } from "@/lib/terminalDrawerState";
+
+type CreatedPanelTerminalDTO = {
+  id: string;
+  name: string;
+  projectId?: string;
+  cwd: string;
+  createdBy?: string;
+};
+
+/** Spawn a shell owned exclusively by the bottom terminal panel. */
+export async function createPanelTerminalSession(
+  projectId: string,
+  name: string,
+  cwd: string
+): Promise<SessionInfo> {
+  const created = (await Call.ByName(
+    "main.App.CreatePanelTerminal",
+    projectId,
+    name,
+    cwd
+  )) as CreatedPanelTerminalDTO;
+  return {
+    id: created.id,
+    name: created.name,
+    projectId: created.projectId || projectId,
+    cwd: created.cwd,
+    kind: "terminal",
+    view: "cli",
+    createdBy: created.createdBy || TERMINAL_PANEL_CREATED_BY,
+    createdAt: new Date().toISOString(),
+  };
+}
 
 /** True when the dedicated bottom terminal panel is open. */
 export function isTerminalPanelOpen(s: UIState): boolean {
@@ -79,16 +115,7 @@ export async function createDrawerTerminal(scopeArg?: string): Promise<SessionIn
   const unbound = isUnbound(scope);
   const project = unbound ? undefined : s.projects.find((p) => p.id === scope);
   const name = randomTerminalName(s.sessions.map((x) => x.name));
-  const created = await CreateSession(unbound ? "" : scope, name, project?.path || "");
-  const info: SessionInfo = {
-    id: created.id,
-    name: created.name,
-    projectId: created.projectId || (unbound ? "" : scope),
-    cwd: created.cwd,
-    kind: "terminal",
-    view: "cli",
-    createdAt: new Date().toISOString(),
-  };
+  const info = await createPanelTerminalSession(unbound ? "" : scope, name, project?.path || "");
 
   // Re-read after await so concurrent state updates are preserved.
   const now = uiStore.get();
