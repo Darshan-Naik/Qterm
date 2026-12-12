@@ -13,6 +13,7 @@ import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
+import { useBots } from "@/queries";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ export function WorkspaceTopBar() {
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const activeScope = useUI((s) => s.activeScope);
   const extensionItems = useShownBarItems("titleBar");
+  const { data: botsData } = useBots();
   const session = sessions.find((s) => s.id === focusedSessionId);
   const project =
     session && !isUnbound(session.projectId)
@@ -41,14 +43,22 @@ export function WorkspaceTopBar() {
       : projects.find((p) => p.id === activeScope && !isUnbound(p.id));
 
   // Bound session uses its project. With no session, use the active project.
-  // An unbound session is not placed under the active project. Never use a product name.
+  // An unbound session belongs under Home unless it is a bot's own conversation.
   const crumbProject = !session || !isUnbound(session.projectId) ? project : undefined;
+  const isBotSession =
+    !!session &&
+    (!!session.botId ||
+      ((botsData as Array<{ sessionId?: string }> | undefined) || []).some(
+        (b) => b.sessionId === session.id
+      ));
+  const isHomeContext =
+    !crumbProject && (session ? isUnbound(session.projectId) && !isBotSession : isUnbound(activeScope));
   const group = useUI((s) =>
     crumbProject?.groupId ? s.projectGroups.find((g) => g.id === crumbProject.groupId) : undefined
   );
   const segments = contextBreadcrumb({
     session: session ?? null,
-    project: crumbProject ?? null,
+    project: crumbProject ?? (isHomeContext ? { name: "Home", path: "" } : null),
     group: group ?? null,
   });
   const gitPath = session?.cwd || crumbProject?.path || "";
