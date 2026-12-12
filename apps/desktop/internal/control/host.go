@@ -80,6 +80,8 @@ type Host interface {
 	AppExtensionInstall(callerSessionID string, args map[string]any) (any, error)
 	AppExtensionReload(callerSessionID string, args map[string]any) (any, error)
 	AppExtensionLogs(callerSessionID string, args map[string]any) (any, error)
+	ListExtensionAgentTools() []Tool
+	RunExtensionAgentTool(tool string, args map[string]any) (any, error)
 
 	// MCP live status / reconnect
 	ListMcpStatus(callerSessionID string, args map[string]any) (any, error)

@@ -5,18 +5,26 @@ import { FileViewerOverlay } from "@/features/files";
 import { DiffViewerOverlay } from "@/features/diff";
 import { ChangesReviewPanel } from "@/features/review";
 import { UsageModal } from "@/features/usage";
+import {
+  ExtensionDialogHost,
+  ExtensionPanelHost,
+  ExtensionStyles,
+  useOpenExtensionPanel,
+} from "@/features/extensions";
 import { useUI } from "@/store/ui";
 
 export function WorkspaceLayout() {
   const overlay = useUI((s) => s.editorOverlay);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
   const zenMode = useUI((s) => s.zenMode);
+  const extPanel = useOpenExtensionPanel();
 
   return (
     <div
       className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground"
       data-zen={zenMode ? "on" : "off"}
     >
+      <ExtensionStyles scope="app" />
       {zenMode ? <ZenTitleBar /> : <WorkspaceTopBar />}
       <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
@@ -51,12 +59,18 @@ export function WorkspaceLayout() {
             </div>
           ) : null}
         </div>
+        {extPanel ? (
+          <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
+            <ExtensionPanelHost />
+          </div>
+        ) : null}
         <div className={zenMode ? "hidden" : "contents"}>
           <ToolSidebar />
         </div>
       </div>
       {zenMode ? null : <WorkspaceBottomBar />}
       <UsageModal />
+      <ExtensionDialogHost />
     </div>
   );
 }

@@ -719,17 +719,31 @@ func (h *controlHost) AppExtensionInstall(caller string, args map[string]any) (a
 	if h.app.appext == nil {
 		return nil, control.Fail("Extensions are not ready.")
 	}
+	url := argString(args, "url")
 	path := argString(args, "path")
-	if path == "" {
+	if url == "" && path == "" {
 		// Fall back to the interactive picker (user chooses the file).
 		res := h.app.InstallAppExtension()
 		return res, nil
 	}
-	kind := appext.InstallFolder
-	if strings.EqualFold(argString(args, "kind"), "zip") || strings.HasSuffix(strings.ToLower(path), ".zip") {
-		kind = appext.InstallZip
+	if url != "" && path != "" {
+		return nil, control.Fail("Pass a path or a url, not both.")
 	}
-	res := h.app.appext.Install(kind, path)
+	var res appext.InstallResult
+	if url != "" {
+		res = h.app.appext.Install(appext.InstallURL, url)
+	} else {
+		kind := appext.InstallFolder
+		kindArg := argString(args, "kind")
+		if strings.EqualFold(kindArg, "url") {
+			res = h.app.appext.Install(appext.InstallURL, path)
+		} else {
+			if strings.EqualFold(kindArg, "zip") || strings.HasSuffix(strings.ToLower(path), ".zip") {
+				kind = appext.InstallZip
+			}
+			res = h.app.appext.Install(kind, path)
+		}
+	}
 	if !res.OK {
 		return map[string]any{"ok": false, "error": res.Error}, nil
 	}
@@ -741,6 +755,37 @@ func (h *controlHost) AppExtensionInstall(caller string, args map[string]any) (a
 		summary["logs"] = tailAppextLogs(logs, maxAppextLogTail)
 	}
 	return summary, nil
+}
+
+func (h *controlHost) ListExtensionAgentTools() []control.Tool {
+	if h.app.appext == nil {
+		return nil
+	}
+	listed := h.app.appext.ListAgentTools()
+	out := make([]control.Tool, 0, len(listed))
+	for _, t := range listed {
+		schema := t.InputSchema
+		if schema == nil {
+			schema = map[string]any{"type": "object", "properties": map[string]any{}}
+		}
+		desc := t.Description
+		if desc == "" {
+			desc = "Extension tool " + t.Name
+		}
+		out = append(out, control.Tool{
+			Name:        t.ToolName,
+			Description: desc + " (from extension " + t.ExtensionID + ")",
+			InputSchema: schema,
+		})
+	}
+	return out
+}
+
+func (h *controlHost) RunExtensionAgentTool(tool string, args map[string]any) (any, error) {
+	if h.app.appext == nil {
+		return nil, control.Fail("Extensions are not ready.")
+	}
+	return h.app.appext.RunAgentTool(tool, args)
 }
 
 func (h *controlHost) AppExtensionReload(caller string, args map[string]any) (any, error) {

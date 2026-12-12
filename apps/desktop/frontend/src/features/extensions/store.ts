@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { openSettings, uiStore } from "@/store/ui";
 import { ListAppExtensions } from "./api";
+import { handleExtensionAsk, setOpenExtensionDialog, setOpenExtensionPanel } from "./runtimeStore";
+import { applyExtensionTheme, findExtensionTheme } from "./themes";
 import type { AppExtUiEvent, BarItemRuntime, ExtensionInfo } from "./types";
 
 type Off = (() => void) | undefined;
@@ -44,9 +47,17 @@ function applyUiEvent(raw: unknown) {
   const action = String(payload.action || "").trim();
   const params = (payload.params || {}) as Record<string, unknown>;
   const item = String(params.item ?? payload.item ?? "").trim();
+  const requestId = String(payload.requestId || params.requestId || "").trim();
+
+  if (requestId && (action === "confirm" || action === "prompt" || action === "showMenu")) {
+    handleExtensionAsk(requestId, action, params);
+    return;
+  }
+
   if (!extId || !action) return;
 
   const key = `${extId}:${item || "*"}`;
+  const ext = extensions.find((e) => e.id === extId);
 
   if (action === "setLabel" || action === "ui.setLabel") {
     const text = String(params.text ?? payload.text ?? "");
@@ -69,10 +80,103 @@ function applyUiEvent(raw: unknown) {
     return;
   }
 
+  if (action === "setBadge" || action === "ui.setBadge") {
+    const badge = params.badge != null ? String(params.badge) : String(params.count ?? "");
+    barRuntime = {
+      ...barRuntime,
+      [key]: { ...barRuntime[key], badge },
+    };
+    emitUi();
+    return;
+  }
+
   if (action === "closePopover" || action === "ui.closePopover") {
     closePopoverKey = item ? `${extId}:${item}` : `${extId}:*`;
     closePopoverSeq += 1;
     emitUi();
+    return;
+  }
+
+  if (action === "openPanel" || action === "ui.openPanel") {
+    const panelId = String(params.panel || "").trim();
+    const panel = ext?.contributes?.panels?.find((p) => p.id === panelId);
+    if (panel) {
+      setOpenExtensionPanel({
+        extensionId: extId,
+        panelId,
+        title: panel.title,
+        entry: panel.entry,
+      });
+    }
+    return;
+  }
+
+  if (action === "openDialog" || action === "ui.openDialog") {
+    const dialogId = String(params.dialog || "").trim();
+    const dialog = ext?.contributes?.dialogs?.find((d) => d.id === dialogId);
+    if (dialog) {
+      setOpenExtensionDialog({
+        extensionId: extId,
+        dialogId,
+        title: dialog.title,
+        entry: dialog.entry,
+        width: dialog.width,
+        height: dialog.height,
+      });
+    }
+    return;
+  }
+
+  if (action === "closeDialog" || action === "ui.closeDialog") {
+    setOpenExtensionDialog(null);
+    return;
+  }
+
+  if (action === "setTheme" || action === "ui.setTheme") {
+    const themeId = String(params.theme || "").trim();
+    applyExtensionTheme(findExtensionTheme(extensions, themeId));
+    return;
+  }
+
+  if (action === "openSettings" || action === "ui.openSettings") {
+    const page = String(params.page || "extensions");
+    openSettings(page as "extensions");
+    return;
+  }
+
+  if (action === "showSidebar" || action === "setSidebar" || action === "ui.showSidebar" || action === "ui.setSidebar") {
+    const view = String(params.view || "").trim();
+    if (view) {
+      uiStore.set({ sidebarView: `ext:${extId}:${view}` });
+    }
+    return;
+  }
+
+  if (action === "insertInComposer" || action === "ui.insertInComposer") {
+    const text = String(params.text || "");
+    if (text) {
+      window.dispatchEvent(new CustomEvent("qterm:insert-composer", { detail: text }));
+    }
+    return;
+  }
+
+  if (action === "openFile" || action === "ui.openFile") {
+    const path = String(params.path || "");
+    if (path) {
+      window.dispatchEvent(
+        new CustomEvent("qterm:open-file", {
+          detail: { path, projectId: String(params.projectId || "") },
+        }),
+      );
+    }
+    return;
+  }
+
+  if (action === "revealTerminal" || action === "ui.revealTerminal") {
+    const sessionId = String(params.sessionId || "").trim();
+    if (sessionId) {
+      window.dispatchEvent(new CustomEvent("qterm:reveal-session", { detail: { id: sessionId } }));
+    }
   }
 }
 

@@ -20,6 +20,12 @@ import { ManagedBar } from "@/features/managed";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { forkSession, openHandoffTray } from "@/lib/sessionArchive";
+import {
+  ExtensionChatTimeline,
+  ExtensionComposerActions,
+  ExtensionMessageActions,
+  useExtensionChatParts,
+} from "@/features/extensions";
 import { ChatComposer } from "./ChatComposer";
 import { ChatItemView } from "./ChatItemView";
 import { ChatSidePanel } from "./ChatSidePanel";
@@ -47,6 +53,7 @@ const CHAT_MOUNT_TAIL = 80;
 
 export function ChatPanel({ sessionId }: { sessionId: string }) {
   const { state, side } = useChatSession(sessionId);
+  const chatParts = useExtensionChatParts();
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [models, setModels] = useState<ChatModelOption[]>(FALLBACK_MODELS);
@@ -125,15 +132,18 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
   );
 
   const composer = (
-    <ChatComposer
-      working={state.working}
-      canRetry={state.canRetry}
-      suggestion={state.suggestion}
-      activity={state.activity}
-      onSend={(text) => ChatSend(sessionId, text)}
-      onInterrupt={() => void ChatInterrupt(sessionId)}
-      onRetry={() => void ChatRetry(sessionId)}
-    />
+    <div className="space-y-1.5">
+      {!readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null}
+      <ChatComposer
+        working={state.working}
+        canRetry={state.canRetry}
+        suggestion={state.suggestion}
+        activity={state.activity}
+        onSend={(text) => ChatSend(sessionId, text)}
+        onInterrupt={() => void ChatInterrupt(sessionId)}
+        onRetry={() => void ChatRetry(sessionId)}
+      />
+    </div>
   );
 
   const proposeFromSide = async (item: ChatItem) => {
@@ -167,32 +177,49 @@ export function ChatPanel({ sessionId }: { sessionId: string }) {
           </div>
         )}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
-          {state.items.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">
-              Chat is connected to this agent session. Send a message to begin.
-            </p>
-          ) : null}
-          {hiddenCount > 0 ? (
-            <button
-              type="button"
-              className="w-full rounded-md border border-border/50 px-3 py-1.5 text-[11px] text-muted-foreground hover:bg-accent/40 hover:text-foreground"
-              onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
-            >
-              Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
-              {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
-            </button>
-          ) : null}
-          {visibleItems.map((item) => (
-            <ChatItemView
-              key={item.id}
-              item={item}
-              disabled={readOnly}
-              onPermission={(itemId, approved) => void ChatRespondPermission(sessionId, itemId, approved)}
-              onRecovery={(itemId, action) => void ChatRespondRecovery(sessionId, itemId, action)}
-              onForm={(itemId, approved) => void ChatRespondForm(sessionId, itemId, approved)}
-              onRunShell={(command) => ChatRunShell(sessionId, command)}
+          {chatParts.timeline ? (
+            <ExtensionChatTimeline
+              extensionId={chatParts.timeline.extensionId}
+              entry={chatParts.timeline.entry}
+              title={chatParts.timeline.title}
             />
-          ))}
+          ) : (
+            <>
+              {state.items.length === 0 ? (
+                <p className="text-[13px] text-muted-foreground">
+                  Chat is connected to this agent session. Send a message to begin.
+                </p>
+              ) : null}
+              {hiddenCount > 0 ? (
+                <button
+                  type="button"
+                  className="w-full rounded-md border border-border/50 px-3 py-1.5 text-[11px] text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+                  onClick={() => setMountTail((n) => n + CHAT_MOUNT_TAIL)}
+                >
+                  Show {Math.min(CHAT_MOUNT_TAIL, hiddenCount)} earlier
+                  {hiddenCount > CHAT_MOUNT_TAIL ? ` (${hiddenCount} hidden)` : ""}
+                </button>
+              ) : null}
+              {visibleItems.map((item) => (
+                <div key={item.id}>
+                  <ChatItemView
+                    item={item}
+                    disabled={readOnly}
+                    onPermission={(itemId, approved) => void ChatRespondPermission(sessionId, itemId, approved)}
+                    onRecovery={(itemId, action) => void ChatRespondRecovery(sessionId, itemId, action)}
+                    onForm={(itemId, approved) => void ChatRespondForm(sessionId, itemId, approved)}
+                    onRunShell={(command) => ChatRunShell(sessionId, command)}
+                  />
+                  {!readOnly ? (
+                    <ExtensionMessageActions
+                      actions={chatParts.messageActions}
+                      role={item.kind === "user" ? "user" : "assistant"}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </>
+          )}
           {state.error ? <p className="text-[12.5px] text-destructive">{state.error}</p> : null}
           <div ref={bottomRef} />
         </div>

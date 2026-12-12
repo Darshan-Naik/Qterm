@@ -11,10 +11,12 @@ import {
   ApproveAppExtension,
   AppExtensionLogs,
   InstallAppExtension,
+  InstallAppExtensionFromURL,
   ReloadAppExtension,
   SetAppExtensionEnabled,
   UninstallAppExtension,
 } from "./api";
+import { ExtensionSettings } from "./ExtensionSettings";
 import { refreshExtensions, useAppExtensions } from "./store";
 import type { ExtensionInfo, ExtensionLogLine } from "./types";
 
@@ -23,6 +25,7 @@ function sourceLabel(ext: ExtensionInfo) {
   if (kind === "builtin") return "Built-in";
   if (kind === "user") return "Installed";
   if (kind === "link") return "Linked";
+  if (kind === "url") return "From URL";
   return kind || "Extension";
 }
 
@@ -156,6 +159,10 @@ function ExtensionRow({
         </Button>
       </div>
 
+      {ext.enabled && ext.contributes?.settings?.length ? (
+        <ExtensionSettings extensionId={ext.id} settings={ext.contributes.settings} />
+      ) : null}
+
       {logsOpen ? (
         <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-secondary/40 p-2 font-mono text-[11px] leading-relaxed text-muted-foreground">
           {(logs || []).length === 0
@@ -175,6 +182,7 @@ function ExtensionRow({
 export function ExtensionsPage() {
   const extensions = useAppExtensions();
   const [busy, setBusy] = useState(false);
+  const [url, setUrl] = useState("");
 
   const install = async () => {
     setBusy(true);
@@ -193,12 +201,35 @@ export function ExtensionsPage() {
     }
   };
 
+  const installURL = async () => {
+    const next = url.trim();
+    if (!next) {
+      toast.error("Paste an https link to an extension zip.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await InstallAppExtensionFromURL(next);
+      if (!res?.ok) {
+        toast.error(res?.error || "Install failed");
+        return;
+      }
+      toast.success("Extension installed");
+      setUrl("");
+      await refreshExtensions();
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : String(e || "Install failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div>
       <PageTitle>Extensions</PageTitle>
       <p className="mb-6 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
-        Add panels and title-bar tools that run inside Qterm. Built-in extensions ship with the app;
-        you can install more from a folder or archive.
+        Add panels, windows, and title-bar tools that run inside Qterm. Built-in extensions ship with
+        the app; you can install more from a zip or an https link.
       </p>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -209,7 +240,7 @@ export function ExtensionsPage() {
           disabled={busy}
           onClick={() => void install()}
         >
-          Install extension
+          Install from zip
         </Button>
         <Button
           size="sm"
@@ -219,6 +250,29 @@ export function ExtensionsPage() {
           onClick={() => void refreshExtensions()}
         >
           Refresh
+        </Button>
+      </div>
+
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <input
+          type="url"
+          placeholder="https://…/extension.zip"
+          className="h-8 min-w-[16rem] flex-1 rounded-md border border-border/60 bg-background px-2 text-[12.5px]"
+          value={url}
+          disabled={busy}
+          onChange={(e) => setUrl(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void installURL();
+          }}
+        />
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-8 rounded-lg text-[12.5px]"
+          disabled={busy}
+          onClick={() => void installURL()}
+        >
+          Install from URL
         </Button>
       </div>
 

@@ -113,16 +113,108 @@ type Manifest struct {
 	Contributes     Contributes `json:"contributes"`
 }
 
+// BaseThemes an extension theme may build on (Qterm appearance modes).
+var BaseThemes = []string{"dark", "modern-dark", "light", "high-contrast"}
+
+// StyleScopes limit where an injected stylesheet applies.
+var StyleScopes = []string{"app", "panel", "overlay", "quick-entry"}
+
 // Contributes lists UI and tools the extension adds.
 type Contributes struct {
-	TitleBar  []BarItem      `json:"titleBar,omitempty"`
+	Themes    []Theme         `json:"themes,omitempty"`
+	Styles    []Style         `json:"styles,omitempty"`
+	TitleBar  []BarItem       `json:"titleBar,omitempty"`
 	BottomBar []BottomBarItem `json:"bottomBar,omitempty"`
-	Sidebar   []SidebarView  `json:"sidebar,omitempty"`
-	Commands  []Command      `json:"commands,omitempty"`
-	Settings  []Setting      `json:"settings,omitempty"`
-	Panels    []Panel        `json:"panels,omitempty"`
-	Windows   []Window       `json:"windows,omitempty"`
-	Tools     []Tool         `json:"tools,omitempty"`
+	Sidebar   []SidebarView   `json:"sidebar,omitempty"`
+	Commands  []Command       `json:"commands,omitempty"`
+	Settings  []Setting       `json:"settings,omitempty"`
+	Panels    []Panel         `json:"panels,omitempty"`
+	Windows   []Window        `json:"windows,omitempty"`
+	Dialogs   []Dialog        `json:"dialogs,omitempty"`
+	Chat      *ChatContribute `json:"chat,omitempty"`
+	Bots      *BotsContribute `json:"bots,omitempty"`
+	Orbs      *OrbsContribute `json:"orbs,omitempty"`
+	Tools     []Tool          `json:"tools,omitempty"`
+}
+
+// Theme is an appearance palette the extension adds.
+type Theme struct {
+	ID       string            `json:"id"`
+	Label    string            `json:"label"`
+	Base     string            `json:"base"` // one of BaseThemes
+	Colors   map[string]string `json:"colors"`
+	Terminal map[string]string `json:"terminal,omitempty"`
+}
+
+// Style is a CSS file injected into named scopes.
+type Style struct {
+	File    string   `json:"file"`
+	Windows []string `json:"windows,omitempty"` // StyleScopes; empty = all
+}
+
+// Dialog is a modal extension page.
+type Dialog struct {
+	ID     string `json:"id"`
+	Title  string `json:"title"`
+	Entry  string `json:"entry"`
+	Width  int    `json:"width,omitempty"`
+	Height int    `json:"height,omitempty"`
+}
+
+// ChatContribute adds chat blocks, actions, and optional timeline.
+type ChatContribute struct {
+	Blocks          []ChatBlock     `json:"blocks,omitempty"`
+	ComposerActions []ChatAction    `json:"composerActions,omitempty"`
+	MessageActions  []MessageAction `json:"messageActions,omitempty"`
+	Timeline        *ChatTimeline   `json:"timeline,omitempty"`
+}
+
+// ChatBlock renders a fenced language via an extension page.
+type ChatBlock struct {
+	Language string `json:"language"`
+	Entry    string `json:"entry"`
+	Height   int    `json:"height,omitempty"`
+}
+
+// ChatAction is a composer or message toolbar action.
+type ChatAction struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Icon    string `json:"icon,omitempty"`
+	Command string `json:"command"`
+}
+
+// MessageAction is a ChatAction limited to user/assistant/both.
+type MessageAction struct {
+	ChatAction
+	On string `json:"on,omitempty"` // user | assistant | both
+}
+
+// ChatTimeline replaces the conversation timeline with an extension page.
+type ChatTimeline struct {
+	Entry string `json:"entry"`
+	Title string `json:"title,omitempty"`
+}
+
+// BotsContribute supplies faces, poses, and moods for bots.
+type BotsContribute struct {
+	Faces []BotFace                   `json:"faces,omitempty"`
+	Poses map[string]map[string]any   `json:"poses,omitempty"`
+	Moods map[string]map[string]any   `json:"moods,omitempty"`
+}
+
+// BotFace is an avatar image (with optional pose/mood variants).
+type BotFace struct {
+	ID     string            `json:"id"`
+	Label  string            `json:"label"`
+	Image  string            `json:"image"`
+	Color  string            `json:"color,omitempty"`
+	States map[string]string `json:"states,omitempty"`
+}
+
+// OrbsContribute replaces activity orb art per state.
+type OrbsContribute struct {
+	States map[string]string `json:"states"`
 }
 
 // BarItem is a title-bar button or popover.
@@ -311,14 +403,39 @@ type HostCallbacks interface {
 	AppVersion() string
 	ListProjects() []ProjectInfo
 	ListSessions(projectID string) []SessionInfo
+	GetSession(sessionID string) (SessionInfo, bool)
+	CreateSession(projectID, name, cwd, adapterID, view, prompt string) (SessionInfo, error)
+	PromptSession(sessionID, prompt string) error
+	InterruptSession(sessionID string) error
 	GetActivity() Activity
+	ActiveWorkspace() map[string]any
+	GetChat(sessionID string) (any, error)
+	ListBots() []map[string]any
+	ExpressBot(botID, mood string, durationMs int64) error
+	GitStatus(projectID string) (any, error)
+	GitBranches(projectID string) (any, error)
+	ListFiles(projectID, relPath string) (any, error)
+	ReadFile(projectID, relPath string) (any, error)
+	WriteFile(projectID, relPath, content string) error
+	ListTerminals() []map[string]any
+	CreateTerminal(name, cwd string) (map[string]any, error)
+	ReadTerminal(sessionID string, maxBytes int) (string, error)
+	InterruptTerminal(sessionID string) error
 	RevealSession(sessionID string) error
 	NotifyToast(extensionID, message, description, tone string) error
+	ShowNotification(title, body string) error
+	ClipboardRead() (string, error)
+	ClipboardWrite(text string) error
 	UIRequest(extensionID, action string, params map[string]any) error
+	UIAsk(extensionID, action string, params map[string]any) (any, error)
 	OpenURL(url string) error
+	OpenExtensionWindow(extensionID, windowID string) error
+	CloseExtensionWindow(extensionID, windowID string) error
+	CloseExtensionWindows(extensionID string)
 	ProjectPath(projectID string) (string, error)
 	LinkedPullRequests(projectID string) ([]LinkedPullRequest, error)
 	OpenPullRequest(projectID string, number int) error
 	FocusedSessionID() string
 	WriteSession(sessionID, text string) error
+	UsageReport() (any, error)
 }

@@ -8,6 +8,11 @@ import {
   useUI,
   type ThemeMode,
 } from "@/store/ui";
+import {
+  applyExtensionTheme,
+  listExtensionThemes,
+  useAppExtensions,
+} from "@/features/extensions";
 import { GetOpenAtLogin, SaveTheme, SetOpenAtLogin } from "../../../../wailsjs/go/main/App";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -21,6 +26,9 @@ import { SidebarFooterSettings } from "../ui/SidebarFooterSettings";
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
+  const extensions = useAppExtensions();
+  const extThemes = listExtensionThemes(extensions);
+  const [extThemeId, setExtThemeId] = useState("");
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
 
   useEffect(() => {
@@ -48,11 +56,33 @@ export function AppearancePage() {
                 const t = v as ThemeMode;
                 uiStore.set({ theme: t });
                 applyTheme(t);
+                applyExtensionTheme(null);
+                setExtThemeId("");
                 await SaveTheme(t);
               }}
             />
           }
         />
+        {extThemes.length ? (
+          <SettingRow
+            title="Extension theme"
+            description="Optional palette contributed by an installed extension."
+            control={
+              <PillSelect
+                value={extThemeId}
+                options={[
+                  { value: "", label: "None" },
+                  ...extThemes.map((t) => ({ value: t.id, label: t.label })),
+                ]}
+                onChange={(v) => {
+                  setExtThemeId(v);
+                  const next = extThemes.find((t) => t.id === v) || null;
+                  applyExtensionTheme(next);
+                }}
+              />
+            }
+          />
+        ) : null}
       </SettingCard>
 
       <div className="mt-6">

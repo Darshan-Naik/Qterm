@@ -226,6 +226,406 @@ func parseBarItems(value any, where string) ([]BarItem, error) {
 	return items, nil
 }
 
+func knownBaseTheme(base string) bool {
+	for _, b := range BaseThemes {
+		if b == base {
+			return true
+		}
+	}
+	return false
+}
+
+func knownStyleScope(scope string) bool {
+	for _, s := range StyleScopes {
+		if s == scope {
+			return true
+		}
+	}
+	return false
+}
+
+func parseStringMap(raw any, where string) (map[string]string, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fail("%s must be an object.", where)
+	}
+	out := map[string]string{}
+	for k, v := range obj {
+		s, ok := v.(string)
+		if !ok {
+			return nil, fail("%s.%s must be a string.", where, k)
+		}
+		out[k] = s
+	}
+	return out, nil
+}
+
+func parseAnyMap(raw any, where string) (map[string]map[string]any, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	obj, ok := raw.(map[string]any)
+	if !ok {
+		return nil, fail("%s must be an object.", where)
+	}
+	out := map[string]map[string]any{}
+	for k, v := range obj {
+		inner, ok := v.(map[string]any)
+		if !ok {
+			return nil, fail("%s.%s must be an object.", where, k)
+		}
+		out[k] = inner
+	}
+	return out, nil
+}
+
+func parseThemes(value any) ([]Theme, error) {
+	list, err := objectList(value, "contributes.themes")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Theme, 0, len(list))
+	for i, item := range list {
+		where := fmt.Sprintf("contributes.themes[%d]", i)
+		id, err := partField(item, "id", where)
+		if err != nil {
+			return nil, err
+		}
+		label, err := textField(item, "label", where, 80)
+		if err != nil {
+			return nil, err
+		}
+		base, err := optTextField(item, "base", where, 40)
+		if err != nil {
+			return nil, err
+		}
+		if base == "" {
+			base = "dark"
+		}
+		if !knownBaseTheme(base) {
+			return nil, fail("%s.base must be one of %s.", where, strings.Join(BaseThemes, ", "))
+		}
+		colors, err := parseStringMap(item["colors"], where+".colors")
+		if err != nil {
+			return nil, err
+		}
+		if colors == nil {
+			colors = map[string]string{}
+		}
+		term, err := parseStringMap(item["terminal"], where+".terminal")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Theme{ID: id, Label: label, Base: base, Colors: colors, Terminal: term})
+	}
+	if err := uniqueIDs(out, func(t Theme) string { return t.ID }, "contributes.themes"); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func parseStyles(value any) ([]Style, error) {
+	list, err := objectList(value, "contributes.styles")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Style, 0, len(list))
+	for i, item := range list {
+		where := fmt.Sprintf("contributes.styles[%d]", i)
+		file, err := CleanFile(fmt.Sprint(item["file"]), where+".file")
+		if err != nil {
+			return nil, err
+		}
+		style := Style{File: file}
+		if wins, ok := item["windows"].([]any); ok {
+			if len(wins) > MaxContributeItems {
+				return nil, fail("%s.windows holds more than %d entries.", where, MaxContributeItems)
+			}
+			for j, w := range wins {
+				s, ok := w.(string)
+				if !ok || strings.TrimSpace(s) == "" {
+					return nil, fail("%s.windows[%d] must be a non-empty string.", where, j)
+				}
+				s = strings.TrimSpace(s)
+				if !knownStyleScope(s) {
+					return nil, fail("%s.windows[%d] must be one of %s.", where, j, strings.Join(StyleScopes, ", "))
+				}
+				style.Windows = append(style.Windows, s)
+			}
+		} else if item["windows"] != nil {
+			return nil, fail("%s.windows must be a list.", where)
+		}
+		out = append(out, style)
+	}
+	return out, nil
+}
+
+func parseDialogs(value any) ([]Dialog, error) {
+	list, err := objectList(value, "contributes.dialogs")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Dialog, 0, len(list))
+	for i, item := range list {
+		where := fmt.Sprintf("contributes.dialogs[%d]", i)
+		id, err := partField(item, "id", where)
+		if err != nil {
+			return nil, err
+		}
+		title, err := textField(item, "title", where, 80)
+		if err != nil {
+			return nil, err
+		}
+		entry, err := CleanFile(fmt.Sprint(item["entry"]), where+".entry")
+		if err != nil {
+			return nil, err
+		}
+		d := Dialog{ID: id, Title: title, Entry: entry}
+		if w, ok, err := optNumberField(item, "width", where, 200, 1600); err != nil {
+			return nil, err
+		} else if ok {
+			d.Width = w
+		}
+		if h, ok, err := optNumberField(item, "height", where, 120, 1200); err != nil {
+			return nil, err
+		} else if ok {
+			d.Height = h
+		}
+		out = append(out, d)
+	}
+	if err := uniqueIDs(out, func(d Dialog) string { return d.ID }, "contributes.dialogs"); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+var chatLangPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
+
+func parseChatAction(item map[string]any, where string) (ChatAction, error) {
+	id, err := partField(item, "id", where)
+	if err != nil {
+		return ChatAction{}, err
+	}
+	title, err := textField(item, "title", where, 80)
+	if err != nil {
+		return ChatAction{}, err
+	}
+	command, err := textField(item, "command", where, 120)
+	if err != nil {
+		return ChatAction{}, err
+	}
+	action := ChatAction{ID: id, Title: title, Command: command}
+	if icon, err := optTextField(item, "icon", where, 120); err != nil {
+		return ChatAction{}, err
+	} else {
+		action.Icon = icon
+	}
+	return action, nil
+}
+
+func parseChat(value any) (*ChatContribute, error) {
+	if value == nil {
+		return nil, nil
+	}
+	raw, ok := value.(map[string]any)
+	if !ok {
+		return nil, fail("contributes.chat must be an object.")
+	}
+	out := &ChatContribute{}
+
+	blocks, err := objectList(raw["blocks"], "contributes.chat.blocks")
+	if err != nil {
+		return nil, err
+	}
+	langs := map[string]struct{}{}
+	for i, item := range blocks {
+		where := fmt.Sprintf("contributes.chat.blocks[%d]", i)
+		lang, err := textField(item, "language", where, 40)
+		if err != nil {
+			return nil, err
+		}
+		lang = strings.ToLower(lang)
+		if !chatLangPattern.MatchString(lang) {
+			return nil, fail("%s.language %q must be a lowercase word.", where, lang)
+		}
+		if _, dup := langs[lang]; dup {
+			return nil, fail("contributes.chat.blocks has two entries for language %q.", lang)
+		}
+		langs[lang] = struct{}{}
+		entry, err := CleanFile(fmt.Sprint(item["entry"]), where+".entry")
+		if err != nil {
+			return nil, err
+		}
+		block := ChatBlock{Language: lang, Entry: entry}
+		if h, ok, err := optNumberField(item, "height", where, 40, 1200); err != nil {
+			return nil, err
+		} else if ok {
+			block.Height = h
+		}
+		out.Blocks = append(out.Blocks, block)
+	}
+
+	composer, err := objectList(raw["composerActions"], "contributes.chat.composerActions")
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range composer {
+		action, err := parseChatAction(item, fmt.Sprintf("contributes.chat.composerActions[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		out.ComposerActions = append(out.ComposerActions, action)
+	}
+	if err := uniqueIDs(out.ComposerActions, func(a ChatAction) string { return a.ID }, "contributes.chat.composerActions"); err != nil {
+		return nil, err
+	}
+
+	messages, err := objectList(raw["messageActions"], "contributes.chat.messageActions")
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range messages {
+		where := fmt.Sprintf("contributes.chat.messageActions[%d]", i)
+		action, err := parseChatAction(item, where)
+		if err != nil {
+			return nil, err
+		}
+		on, err := optTextField(item, "on", where, 20)
+		if err != nil {
+			return nil, err
+		}
+		if on == "" {
+			on = "both"
+		}
+		if on != "user" && on != "assistant" && on != "both" {
+			return nil, fail("%s.on must be \"user\", \"assistant\" or \"both\".", where)
+		}
+		out.MessageActions = append(out.MessageActions, MessageAction{ChatAction: action, On: on})
+	}
+	if err := uniqueIDs(out.MessageActions, func(a MessageAction) string { return a.ID }, "contributes.chat.messageActions"); err != nil {
+		return nil, err
+	}
+
+	if raw["timeline"] != nil {
+		tl, ok := raw["timeline"].(map[string]any)
+		if !ok {
+			return nil, fail("contributes.chat.timeline must be an object.")
+		}
+		entry, err := CleanFile(fmt.Sprint(tl["entry"]), "contributes.chat.timeline.entry")
+		if err != nil {
+			return nil, err
+		}
+		title, err := optTextField(tl, "title", "contributes.chat.timeline", 80)
+		if err != nil {
+			return nil, err
+		}
+		out.Timeline = &ChatTimeline{Entry: entry, Title: title}
+	}
+
+	if len(out.Blocks) == 0 && len(out.ComposerActions) == 0 && len(out.MessageActions) == 0 && out.Timeline == nil {
+		return nil, nil
+	}
+	return out, nil
+}
+
+func parseBots(value any) (*BotsContribute, error) {
+	if value == nil {
+		return nil, nil
+	}
+	raw, ok := value.(map[string]any)
+	if !ok {
+		return nil, fail("contributes.bots must be an object.")
+	}
+	out := &BotsContribute{}
+	faces, err := objectList(raw["faces"], "contributes.bots.faces")
+	if err != nil {
+		return nil, err
+	}
+	for i, item := range faces {
+		where := fmt.Sprintf("contributes.bots.faces[%d]", i)
+		id, err := partField(item, "id", where)
+		if err != nil {
+			return nil, err
+		}
+		label, err := textField(item, "label", where, 80)
+		if err != nil {
+			return nil, err
+		}
+		image, err := CleanFile(fmt.Sprint(item["image"]), where+".image")
+		if err != nil {
+			return nil, err
+		}
+		face := BotFace{ID: id, Label: label, Image: image}
+		if color, err := optTextField(item, "color", where, 40); err != nil {
+			return nil, err
+		} else {
+			face.Color = color
+		}
+		states, err := parseStringMap(item["states"], where+".states")
+		if err != nil {
+			return nil, err
+		}
+		if states != nil {
+			clean := map[string]string{}
+			for k, v := range states {
+				path, err := CleanFile(v, where+".states."+k)
+				if err != nil {
+					return nil, err
+				}
+				clean[k] = path
+			}
+			face.States = clean
+		}
+		out.Faces = append(out.Faces, face)
+	}
+	if err := uniqueIDs(out.Faces, func(f BotFace) string { return f.ID }, "contributes.bots.faces"); err != nil {
+		return nil, err
+	}
+	poses, err := parseAnyMap(raw["poses"], "contributes.bots.poses")
+	if err != nil {
+		return nil, err
+	}
+	out.Poses = poses
+	moods, err := parseAnyMap(raw["moods"], "contributes.bots.moods")
+	if err != nil {
+		return nil, err
+	}
+	out.Moods = moods
+	if len(out.Faces) == 0 && len(out.Poses) == 0 && len(out.Moods) == 0 {
+		return nil, nil
+	}
+	return out, nil
+}
+
+func parseOrbs(value any) (*OrbsContribute, error) {
+	if value == nil {
+		return nil, nil
+	}
+	raw, ok := value.(map[string]any)
+	if !ok {
+		return nil, fail("contributes.orbs must be an object.")
+	}
+	states, err := parseStringMap(raw["states"], "contributes.orbs.states")
+	if err != nil {
+		return nil, err
+	}
+	if len(states) == 0 {
+		return nil, fail("contributes.orbs.states needs at least one entry.")
+	}
+	clean := map[string]string{}
+	for k, v := range states {
+		path, err := CleanFile(v, "contributes.orbs.states."+k)
+		if err != nil {
+			return nil, err
+		}
+		clean[k] = path
+	}
+	return &OrbsContribute{States: clean}, nil
+}
+
 func parseContributes(value any) (Contributes, error) {
 	out := Contributes{}
 	if value == nil {
@@ -235,6 +635,18 @@ func parseContributes(value any) (Contributes, error) {
 	if !ok {
 		return out, fail("contributes must be an object.")
 	}
+
+	themes, err := parseThemes(raw["themes"])
+	if err != nil {
+		return out, err
+	}
+	out.Themes = themes
+
+	styles, err := parseStyles(raw["styles"])
+	if err != nil {
+		return out, err
+	}
+	out.Styles = styles
 
 	titleBar, err := parseBarItems(raw["titleBar"], "contributes.titleBar")
 	if err != nil {
@@ -490,11 +902,65 @@ func parseContributes(value any) (Contributes, error) {
 		} else if ok {
 			win.Height = h
 		}
+		if w, ok, err := optNumberField(item, "minWidth", where, 120, 4000); err != nil {
+			return out, err
+		} else if ok {
+			win.MinWidth = w
+		}
+		if h, ok, err := optNumberField(item, "minHeight", where, 80, 4000); err != nil {
+			return out, err
+		} else if ok {
+			win.MinHeight = h
+		}
+		if b, err := optBoolField(item, "resizable", where); err != nil {
+			return out, err
+		} else if b != nil {
+			win.Resizable = b
+		}
+		if b, err := optBoolField(item, "frame", where); err != nil {
+			return out, err
+		} else if b != nil {
+			win.Frame = b
+		}
+		if b, err := optBoolField(item, "transparent", where); err != nil {
+			return out, err
+		} else if b != nil {
+			win.Transparent = b
+		}
+		if b, err := optBoolField(item, "alwaysOnTop", where); err != nil {
+			return out, err
+		} else if b != nil {
+			win.AlwaysOnTop = b
+		}
 		out.Windows = append(out.Windows, win)
 	}
 	if err := uniqueIDs(out.Windows, func(w Window) string { return w.ID }, "contributes.windows"); err != nil {
 		return out, err
 	}
+
+	dialogs, err := parseDialogs(raw["dialogs"])
+	if err != nil {
+		return out, err
+	}
+	out.Dialogs = dialogs
+
+	chat, err := parseChat(raw["chat"])
+	if err != nil {
+		return out, err
+	}
+	out.Chat = chat
+
+	bots, err := parseBots(raw["bots"])
+	if err != nil {
+		return out, err
+	}
+	out.Bots = bots
+
+	orbs, err := parseOrbs(raw["orbs"])
+	if err != nil {
+		return out, err
+	}
+	out.Orbs = orbs
 
 	toolList, err := objectList(raw["tools"], "contributes.tools")
 	if err != nil {

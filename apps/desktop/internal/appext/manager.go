@@ -9,12 +9,13 @@ import (
 	"time"
 )
 
-// InstallKind is zip or folder.
+// InstallKind is zip, folder, or url.
 type InstallKind string
 
 const (
 	InstallZip    InstallKind = "zip"
 	InstallFolder InstallKind = "folder"
+	InstallURL    InstallKind = "url"
 )
 
 // InstallResult is the outcome of Install.
@@ -113,6 +114,8 @@ func (m *Manager) dirOf(id string, source Source) string {
 		return source.Location
 	case "builtin":
 		return filepath.Join(BuiltinDir(m.dataDir, ""), source.Location)
+	case "user", "url":
+		return filepath.Join(ExtensionsDir(m.dataDir), id)
 	default:
 		return filepath.Join(ExtensionsDir(m.dataDir), id)
 	}
@@ -239,6 +242,9 @@ func (m *Manager) SetEnabled(id string, enabled bool) {
 		if ext := m.registry.Get(id); ext != nil {
 			ext.Background = "none"
 		}
+		if m.cb != nil {
+			m.cb.CloseExtensionWindows(id)
+		}
 	}
 	m.notifyChanged()
 }
@@ -287,11 +293,15 @@ func (m *Manager) Install(kind InstallKind, path string) InstallResult {
 
 	var staged *Staged
 	var err error
+	sourceLoc := path
 	switch kind {
 	case InstallZip:
 		staged, err = StageZip(m.dataDir, path)
 	case InstallFolder:
 		staged, err = StageFolder(m.dataDir, path)
+	case InstallURL:
+		staged, err = StageURL(m.dataDir, path)
+		sourceLoc = path
 	default:
 		return InstallResult{OK: false, Error: "Unknown install kind."}
 	}
@@ -322,10 +332,14 @@ func (m *Manager) Install(kind InstallKind, path string) InstallResult {
 	if _, err := CommitStaged(m.dataDir, staged, manifest.ID); err != nil {
 		return InstallResult{OK: false, Error: err.Error()}
 	}
+	sourceKind := "user"
+	if kind == InstallURL {
+		sourceKind = "url"
+	}
 	m.persist.PutRecord(Record{
 		ID:                manifest.ID,
 		Enabled:           true,
-		Source:            Source{Kind: "user", Location: path},
+		Source:            Source{Kind: sourceKind, Location: sourceLoc},
 		InstalledAt:       time.Now().UnixMilli(),
 		Granted:           append([]string(nil), manifest.Capabilities...),
 		BackgroundGranted: manifest.Main != "",
@@ -349,6 +363,9 @@ func (m *Manager) Uninstall(id string) error {
 	if m.workers != nil {
 		m.workers.Stop(id)
 	}
+	if m.cb != nil {
+		m.cb.CloseExtensionWindows(id)
+	}
 	m.registry.Delete(id)
 	m.persist.RemoveRecord(id)
 	if rec.Source.Kind != "link" {
@@ -359,6 +376,84 @@ func (m *Manager) Uninstall(id string) error {
 	}
 	m.notifyChanged()
 	return nil
+}
+
+// AgentTool describes an extension tool exposed to agents.
+type AgentTool struct {
+	ExtensionID string         `json:"extensionId"`
+	Name        string         `json:"name"`
+	ToolName    string         `json:"toolName"` // control-plane name: ext_<id>_<name>
+	Description string         `json:"description"`
+	InputSchema map[string]any `json:"inputSchema,omitempty"`
+}
+
+// ListAgentTools returns tools from enabled extensions that hold agent:tools.
+func (m *Manager) ListAgentTools() []AgentTool {
+	if m == nil {
+		return nil
+	}
+	out := []AgentTool{}
+	for _, ext := range m.registry.All() {
+		if m.registry.Active(ext.ID) == nil || ext.Manifest == nil {
+			continue
+		}
+		if !m.registry.HasGrant(ext.ID, "agent:tools") {
+			continue
+		}
+		for _, tool := range ext.Manifest.Contributes.Tools {
+			out = append(out, AgentTool{
+				ExtensionID: ext.ID,
+				Name:        tool.Name,
+				ToolName:    AgentToolName(ext.ID, tool.Name),
+				Description: tool.Description,
+				InputSchema: tool.InputSchema,
+			})
+		}
+	}
+	return out
+}
+
+// RunAgentTool asks an extension worker to run a contributed tool.
+func (m *Manager) RunAgentTool(toolName string, args any) (any, error) {
+	extID, name, ok := ParseAgentToolName(toolName)
+	if !ok {
+		return nil, fmt.Errorf("Unknown extension tool %q.", toolName)
+	}
+	if m.registry.Active(extID) == nil {
+		return nil, fmt.Errorf("This extension is switched off.")
+	}
+	if !m.registry.HasGrant(extID, "agent:tools") {
+		return nil, fmt.Errorf("That extension was not granted agent tools.")
+	}
+	if m.workers == nil {
+		return nil, fmt.Errorf("This extension has no background script running.")
+	}
+	return m.workers.Request(extID, map[string]any{
+		"type": "tool",
+		"name": name,
+		"args": args,
+	}, ToolTimeout)
+}
+
+// AgentToolName builds the control-plane tool name for an extension tool.
+func AgentToolName(extensionID, toolName string) string {
+	id := strings.ReplaceAll(extensionID, "-", "_")
+	return "ext_" + id + "__" + toolName
+}
+
+// ParseAgentToolName splits ext_<extensionId>__<toolName>.
+func ParseAgentToolName(toolName string) (extensionID, name string, ok bool) {
+	toolName = strings.TrimSpace(toolName)
+	if !strings.HasPrefix(toolName, "ext_") {
+		return "", "", false
+	}
+	rest := strings.TrimPrefix(toolName, "ext_")
+	idPart, name, found := strings.Cut(rest, "__")
+	if !found || idPart == "" || name == "" {
+		return "", "", false
+	}
+	extensionID = strings.ReplaceAll(idPart, "_", "-")
+	return extensionID, name, true
 }
 
 // Call runs a host method for an extension (from a page or other bridge).

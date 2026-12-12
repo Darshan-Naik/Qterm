@@ -4,6 +4,7 @@ import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
 import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
 import { DictationPill } from "@/features/dictation";
+import { ExtensionWindowPage } from "@/features/extensions";
 import { PanelWindow, readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AppProviders } from "./AppProviders";
@@ -36,6 +37,13 @@ export default function App() {
     return (
       <AppProviders>
         <BotOverlayChat />
+      </AppProviders>
+    );
+  }
+  if (rawWindowKind === "extension") {
+    return (
+      <AppProviders>
+        <ExtensionWindowPage />
       </AppProviders>
     );
   }

@@ -1,5 +1,5 @@
 export type ExtensionSource = {
-  kind: string; // builtin | user | link
+  kind: string; // builtin | user | link | url
   location: string;
 };
 
@@ -68,6 +68,80 @@ export type ExtensionWindow = {
   entry: string;
   width?: number;
   height?: number;
+  minWidth?: number;
+  minHeight?: number;
+  resizable?: boolean;
+  frame?: boolean;
+  transparent?: boolean;
+  alwaysOnTop?: boolean;
+};
+
+export type ExtensionDialog = {
+  id: string;
+  title: string;
+  entry: string;
+  width?: number;
+  height?: number;
+};
+
+export type ExtensionTheme = {
+  id: string;
+  label: string;
+  base: string;
+  colors: Record<string, string>;
+  terminal?: Record<string, string>;
+};
+
+export type ExtensionStyle = {
+  file: string;
+  windows?: string[];
+};
+
+export type ExtensionChatBlock = {
+  language: string;
+  entry: string;
+  height?: number;
+};
+
+export type ExtensionChatAction = {
+  id: string;
+  title: string;
+  icon?: string;
+  command: string;
+};
+
+export type ExtensionMessageAction = ExtensionChatAction & {
+  on?: "user" | "assistant" | "both";
+};
+
+export type ExtensionChatTimeline = {
+  entry: string;
+  title?: string;
+};
+
+export type ExtensionChat = {
+  blocks?: ExtensionChatBlock[];
+  composerActions?: ExtensionChatAction[];
+  messageActions?: ExtensionMessageAction[];
+  timeline?: ExtensionChatTimeline;
+};
+
+export type ExtensionBotFace = {
+  id: string;
+  label: string;
+  image: string;
+  color?: string;
+  states?: Record<string, string>;
+};
+
+export type ExtensionBots = {
+  faces?: ExtensionBotFace[];
+  poses?: Record<string, Record<string, unknown>>;
+  moods?: Record<string, Record<string, unknown>>;
+};
+
+export type ExtensionOrbs = {
+  states: Record<string, string>;
 };
 
 export type ExtensionTool = {
@@ -77,6 +151,8 @@ export type ExtensionTool = {
 };
 
 export type ExtensionContributes = {
+  themes?: ExtensionTheme[];
+  styles?: ExtensionStyle[];
   titleBar?: ExtensionBarItem[];
   bottomBar?: ExtensionBottomBarItem[];
   sidebar?: ExtensionSidebarView[];
@@ -84,6 +160,10 @@ export type ExtensionContributes = {
   settings?: ExtensionSetting[];
   panels?: ExtensionPanel[];
   windows?: ExtensionWindow[];
+  dialogs?: ExtensionDialog[];
+  chat?: ExtensionChat;
+  bots?: ExtensionBots;
+  orbs?: ExtensionOrbs;
   tools?: ExtensionTool[];
 };
 
@@ -131,12 +211,30 @@ export type AppExtUiEvent = {
   text?: string;
   tone?: string;
   visible?: boolean;
+  requestId?: string;
 };
 
 export type BarItemRuntime = {
   label?: string;
   tone?: string;
   visible?: boolean;
+  badge?: string;
 };
+
+export type OpenPanelState = {
+  extensionId: string;
+  panelId: string;
+  title: string;
+  entry: string;
+} | null;
+
+export type OpenDialogState = {
+  extensionId: string;
+  dialogId: string;
+  title: string;
+  entry: string;
+  width?: number;
+  height?: number;
+} | null;
 
 export const MESSAGE_MARKER = "__qterm";

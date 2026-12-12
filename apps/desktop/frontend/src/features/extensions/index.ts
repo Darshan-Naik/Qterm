@@ -5,6 +5,8 @@ export type {
   ExtensionLogLine,
   ExtensionSidebarView,
   ExtensionSource,
+  ExtensionTheme,
+  ExtensionSetting,
 } from "./types";
 export {
   ListAppExtensions,
@@ -13,9 +15,12 @@ export {
   ApproveAppExtension,
   UninstallAppExtension,
   InstallAppExtension,
+  InstallAppExtensionFromURL,
   AppExtensionLogs,
   CallAppExtension,
   AppExtensionsAssetBase,
+  RunAppExtensionCommand,
+  ResolveAppExtensionUIAsk,
 } from "./api";
 export {
   useAppExtensions,
@@ -23,9 +28,34 @@ export {
   getAssetBase,
   setAssetBase,
 } from "./store";
+export {
+  useOpenExtensionPanel,
+  useOpenExtensionDialog,
+  setOpenExtensionPanel,
+  setOpenExtensionDialog,
+} from "./runtimeStore";
 export { useExtensionRuntime } from "./useExtensionRuntime";
 export { ExtensionFrame } from "./ExtensionFrame";
 export { ExtensionBarItems } from "./ExtensionBarItems";
 export { ExtensionPopover } from "./ExtensionPopover";
 export { ExtensionSidebar } from "./ExtensionSidebar";
 export { ExtensionsPage } from "./ExtensionsPage";
+export { ExtensionSettings } from "./ExtensionSettings";
+export { ExtensionPanelHost } from "./ExtensionPanelHost";
+export { ExtensionDialogHost } from "./ExtensionDialogHost";
+export { ExtensionWindowPage } from "./ExtensionWindowPage";
+export { ExtensionStyles } from "./ExtensionStyles";
+export {
+  ExtensionComposerActions,
+  ExtensionMessageActions,
+  ExtensionChatBlock,
+  ExtensionChatTimeline,
+  useExtensionChatParts,
+} from "./ExtensionChatParts";
+export { listExtensionThemes, applyExtensionTheme, findExtensionTheme } from "./themes";
+export {
+  listExtensionBotFaces,
+  resolveBotFaceImage,
+  resolveOrbImage,
+  extensionAssetURL,
+} from "./bots";

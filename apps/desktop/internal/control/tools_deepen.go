@@ -189,12 +189,13 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "app_extension_install",
-			Description: "Install an extension from a local folder or zip path. Asks the user; agents never force install.",
+			Description: "Install an extension from a local folder, zip path, or https URL. Asks the user; agents never force install.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"path": map[string]any{"type": "string"},
-					"kind": map[string]any{"type": "string", "description": "folder or zip"},
+					"url":  map[string]any{"type": "string", "description": "https URL of a zip archive"},
+					"kind": map[string]any{"type": "string", "description": "folder, zip, or url"},
 				},
 			},
 		},

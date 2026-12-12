@@ -49,6 +49,22 @@ export function InstallAppExtension(): Promise<InstallAppExtensionResult> {
   return call<InstallAppExtensionResult>("InstallAppExtension");
 }
 
+export function InstallAppExtensionFromURL(url: string): Promise<InstallAppExtensionResult> {
+  return call<InstallAppExtensionResult>("InstallAppExtensionFromURL", url);
+}
+
+export function ResolveAppExtensionUIAsk(requestId: string, resultJSON: string): Promise<void> {
+  return call<void>("ResolveAppExtensionUIAsk", requestId, resultJSON);
+}
+
+export function RunAppExtensionCommand(
+  extensionId: string,
+  commandId: string,
+  argsJSON: string,
+): Promise<CallAppExtensionResult> {
+  return call<CallAppExtensionResult>("RunAppExtensionCommand", extensionId, commandId, argsJSON);
+}
+
 export function AppExtensionLogs(id: string): Promise<ExtensionLogLine[]> {
   return call<ExtensionLogLine[]>("AppExtensionLogs", id);
 }

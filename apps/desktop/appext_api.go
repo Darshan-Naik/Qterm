@@ -391,6 +391,22 @@ func (a *App) InstallAppExtension() map[string]any {
 	return map[string]any{"ok": true, "extension": res.Extension}
 }
 
+// InstallAppExtensionFromURL downloads and installs an extension zip over https.
+func (a *App) InstallAppExtensionFromURL(rawURL string) map[string]any {
+	if a.appext == nil {
+		return map[string]any{"ok": false, "error": "Extensions are not ready."}
+	}
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return map[string]any{"ok": false, "error": "Need an https URL."}
+	}
+	res := a.appext.Install(appext.InstallURL, rawURL)
+	if !res.OK {
+		return map[string]any{"ok": false, "error": res.Error}
+	}
+	return map[string]any{"ok": true, "extension": res.Extension}
+}
+
 func (a *App) AppExtensionLogs(id string) []appext.LogLine {
 	if a.appext == nil {
 		return nil

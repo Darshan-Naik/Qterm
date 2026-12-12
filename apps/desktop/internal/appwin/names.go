@@ -19,6 +19,9 @@ const (
 
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"
+
+	// ExtensionPrefix names undocked extension windows as extension:<extID>/<winID>.
+	ExtensionPrefix = "extension:"
 )
 
 // PanelKinds are undockable workspace surfaces (not Main / Prompt).
@@ -87,4 +90,29 @@ func ParseBrowserTab(name string) (tabID string, ok bool) {
 		return "", false
 	}
 	return tabID, true
+}
+
+// Extension returns the named-window id for an extension window.
+func Extension(extensionID, windowID string) string {
+	extensionID = strings.TrimSpace(extensionID)
+	windowID = strings.TrimSpace(windowID)
+	if extensionID == "" || windowID == "" {
+		return ""
+	}
+	return ExtensionPrefix + extensionID + "/" + windowID
+}
+
+// ParseExtension extracts extension and window ids from a named window.
+func ParseExtension(name string) (extensionID, windowID string, ok bool) {
+	if !strings.HasPrefix(name, ExtensionPrefix) {
+		return "", "", false
+	}
+	rest := strings.TrimPrefix(name, ExtensionPrefix)
+	ext, win, found := strings.Cut(rest, "/")
+	ext = strings.TrimSpace(ext)
+	win = strings.TrimSpace(win)
+	if !found || ext == "" || win == "" {
+		return "", "", false
+	}
+	return ext, win, true
 }

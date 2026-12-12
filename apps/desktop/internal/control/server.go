@@ -122,6 +122,9 @@ func (s *Server) handleLine(conn net.Conn, line string) {
 	}
 	if req.Tool == "__list__" {
 		tools := ToolsForCaller(req.CallerSessionID, ToolOpts{ComputerUse: s.host.ComputerUseEnabled()})
+		if s.host != nil {
+			tools = append(tools, s.host.ListExtensionAgentTools()...)
+		}
 		out := make([]map[string]any, 0, len(tools))
 		for _, t := range tools {
 			out = append(out, map[string]any{
