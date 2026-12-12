@@ -1,8 +1,6 @@
 import { toast } from "sonner";
 import {
   createDefaultAgentChat,
-  currentScope,
-  DEFAULT_SCOPE,
   focusSession,
   isUnbound,
   setActiveScope,
@@ -158,13 +156,11 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/features/git").then(async ({ resolveGitTarget }) => {
       const { openFilesPanel } = await import("@/features/files");
       const target = resolveGitTarget();
-      const scope = currentScope();
-      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
-      if (!projectId) {
-        toast.message("Add or select a project first");
+      if (!target?.projectId) {
+        toast.message("Select a project first");
         return;
       }
-      openFilesPanel(projectId);
+      openFilesPanel(target.projectId);
     });
   },
   sessionInspector: () => {
@@ -178,13 +174,11 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/features/git").then(async ({ resolveGitTarget }) => {
       const { openChangesReview } = await import("@/features/files");
       const target = resolveGitTarget();
-      const scope = currentScope();
-      const projectId = target?.projectId || (!isUnbound(scope) ? scope : "");
-      if (!projectId) {
-        toast.message("Add or select a project first");
+      if (!target?.projectId) {
+        toast.message("Select a project first");
         return;
       }
-      openChangesReview(projectId);
+      openChangesReview(target.projectId);
     });
   },
   pullRequests: () => {
@@ -225,12 +219,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     window.dispatchEvent(new CustomEvent("qterm:open-run-script"));
   },
   browserPanel: () => {
-    void import("@/features/git").then(async ({ resolveGitTarget }) => {
-      const { openBrowserPanel } = await import("@/features/browser");
-      const target = resolveGitTarget();
-      const scope = currentScope();
-      const projectId = target?.projectId || (!isUnbound(scope) ? scope : DEFAULT_SCOPE);
-      openBrowserPanel(projectId);
+    void import("@/features/browser").then(({ browserProjectOf, openBrowserPanel }) => {
+      openBrowserPanel(browserProjectOf(uiStore.get()));
     });
   },
   newAutomation: () => {
@@ -303,12 +293,13 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
   if (e.altKey) {
     // ⌘⌥1–9: focus session by index within the active project (or home scope).
     const focused = state.sessions.find((s) => s.id === state.focusedSessionId);
-    const scope =
-      focused && !isUnbound(focused.projectId)
+    const scope = focused
+      ? !isUnbound(focused.projectId)
         ? focused.projectId
-        : !isUnbound(state.activeScope)
-          ? state.activeScope
-          : "";
+        : ""
+      : !isUnbound(state.activeScope)
+        ? state.activeScope
+        : "";
     const list = state.sessions.filter(
       (s) => !isPanelTerminal(s) && (scope ? s.projectId === scope : isUnbound(s.projectId))
     );

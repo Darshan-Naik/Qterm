@@ -24,6 +24,7 @@ import {
 } from "@/store/ui";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 
 export { DEFAULT_SCOPE };
 
@@ -33,6 +34,19 @@ export function isUnbound(projectId: string) {
 
 export function scopeKey(projectId: string) {
   return isUnbound(projectId) ? DEFAULT_SCOPE : projectId;
+}
+
+/** Synchronize open right/browser panels whenever the active project scope changes. */
+export function panelUpdatesForScope(
+  state: Pick<ReturnType<typeof uiStore.get>, "filesPanel" | "gitPanel" | "browserPanel">,
+  nextScope: string
+) {
+  const home = isUnbound(nextScope);
+  return {
+    filesPanel: home ? null : state.filesPanel ? { projectId: nextScope } : null,
+    gitPanel: home ? null : state.gitPanel ? { ...state.gitPanel, projectId: nextScope } : null,
+    browserPanel: state.browserPanel ? { projectId: home ? DEFAULT_SCOPE : nextScope } : null,
+  };
 }
 
 /** Active project/scope, always resolved (never empty). */
@@ -51,9 +65,14 @@ export function promotePreviewSession(sessionId?: string) {
 
 /** Mark which project “new session” / cwd context uses — does not touch the split tree. */
 export async function setActiveScope(scope: string) {
-  if (uiStore.get().activeScope === scope) return;
-  uiStore.set({ activeScope: scope });
-  void SaveActiveScope(scope);
+  const next = scopeKey(scope);
+  const state = uiStore.get();
+  if (state.activeScope === next) return;
+  uiStore.set({
+    activeScope: next,
+    ...panelUpdatesForScope(state, next),
+  });
+  void SaveActiveScope(next);
 }
 
 /**
@@ -107,14 +126,19 @@ async function showCreatedSession(info: SessionInfo) {
     tree = leaf(info.id);
   }
   const shown = findLeafBySession(tree, info.id);
+  const nextScope = scopeKey(info.projectId);
+  const scopeChanged = state.activeScope !== nextScope;
 
   uiStore.set({
     sessions,
+    activeScope: nextScope,
+    ...(scopeChanged ? panelUpdatesForScope(state, nextScope) : {}),
     splitTree: tree,
     focusedPaneId: shown?.id ?? paneId ?? null,
     focusedSessionId: info.id,
     editorOverlay: null,
   });
+  if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(info.id);
   await SaveLayout(layoutScope, tree as any);
   return info;
@@ -208,6 +232,12 @@ export async function focusSession(
 
   const layoutScope = currentScope();
   const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
+  const shouldSyncScope = !isPanelTerminal(session) && !session.botId;
+  const nextScope = shouldSyncScope ? scopeKey(session.projectId) : state.activeScope;
+  const scopeChanged = shouldSyncScope && nextScope !== state.activeScope;
+  const scopePatch = scopeChanged
+    ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) }
+    : {};
 
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
@@ -221,6 +251,7 @@ export async function focusSession(
           ? null
           : state.previewSessionId;
       uiStore.set({
+        ...scopePatch,
         appMode: nextAppMode,
         splitTree: nextTree,
         previewSessionId: nextPreview,
@@ -228,6 +259,7 @@ export async function focusSession(
         focusedSessionId: sessionId,
         editorOverlay: null,
       });
+      if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
       if (nextTree !== state.splitTree) {
         void SaveLayout(layoutScope, nextTree as any);
@@ -259,6 +291,7 @@ export async function focusSession(
             : leaf(sessionId);
       const shown = findLeafBySession(next, sessionId);
       uiStore.set({
+        ...scopePatch,
         appMode: nextAppMode,
         splitTree: next,
         previewSessionId: mode === "preview" ? sessionId : state.previewSessionId,
@@ -266,6 +299,7 @@ export async function focusSession(
         focusedSessionId: sessionId,
         editorOverlay: null,
       });
+      if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
       void SaveLayout(layoutScope, next as any);
       return;
@@ -274,6 +308,7 @@ export async function focusSession(
 
   const n = leaf(sessionId);
   uiStore.set({
+    ...scopePatch,
     appMode: nextAppMode,
     splitTree: n,
     previewSessionId: mode === "preview" ? sessionId : null,
@@ -281,6 +316,7 @@ export async function focusSession(
     focusedSessionId: sessionId,
     editorOverlay: null,
   });
+  if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(sessionId);
   void SaveLayout(layoutScope, n as any);
 }

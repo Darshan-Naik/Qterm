@@ -19,11 +19,11 @@ export function AutomationsHost() {
     (hint?: string | null) => {
       if (hint && projects.some((p) => p.id === hint)) return hint;
       const session = sessions.find((x) => x.id === focusedSessionId);
-      if (session && !isUnbound(session.projectId)) return session.projectId;
+      if (session) return !isUnbound(session.projectId) ? session.projectId : null;
       if (activeScope && !isUnbound(activeScope) && projects.some((p) => p.id === activeScope)) {
         return activeScope;
       }
-      return projects[0]?.id ?? null;
+      return null;
     },
     [projects, sessions, focusedSessionId, activeScope]
   );

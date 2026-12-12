@@ -25,11 +25,11 @@ export function ToolPanelHost() {
   }
 
   if (view === "files") {
-    const projectId = filesPanelProjectId || fallbackProjectId;
+    const projectId = focusedSessionId ? fallbackProjectId : filesPanelProjectId || fallbackProjectId;
     if (!projectId) {
       return (
         <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
-          Add a project to browse files.
+          Select a project to browse files.
         </div>
       );
     }
@@ -37,7 +37,7 @@ export function ToolPanelHost() {
   }
 
   if (view === "git") {
-    const targetId = gitPanelProjectId || fallbackProjectId;
+    const targetId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
     const project = targetId ? projectById(targetId) : undefined;
     const path =
       (project && focusedSessionProjectId === project.id && focusedSessionCwd) ||
@@ -46,7 +46,7 @@ export function ToolPanelHost() {
     if (!project || !path) {
       return (
         <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
-          Open a project with Git to use this panel.
+          Select a project with Git to use this panel.
         </div>
       );
     }

@@ -55,6 +55,10 @@ describe("terminalDrawerState", () => {
       resolveTerminalDrawerScope({ sessions, focusedSessionId: null, activeScope: "__default__", projects }),
       "__default__"
     );
+    assert.equal(
+      resolveTerminalDrawerScope({ sessions, focusedSessionId: null, activeScope: "_default", projects }),
+      "__default__"
+    );
   });
 
   it("auto-closes when switching to a scope with no terminals or when the last terminal exits", () => {

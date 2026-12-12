@@ -17,7 +17,7 @@ export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): 
 }
 
 function isUnboundScope(scope: string): boolean {
-  return !scope || scope === "home" || scope === "quick" || scope === "__default__";
+  return !scope || scope === "home" || scope === "quick" || scope === "_default" || scope === "__default__";
 }
 
 export function drawerScopeKey(projectId: string | null | undefined): string {

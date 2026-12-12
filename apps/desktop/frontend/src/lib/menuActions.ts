@@ -3,10 +3,9 @@ import {
   DEFAULT_SCOPE,
   createAgentChat,
   createDefaultAgentChat,
-  currentScope,
-  isUnbound,
   setActiveScope,
 } from "@/lib/sessions";
+import { selectActiveProjectId } from "@/lib/activeProject";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
@@ -25,9 +24,8 @@ function focusedSessionId() {
 }
 
 function activeProject() {
-  const scope = currentScope();
-  if (scope === DEFAULT_SCOPE || isUnbound(scope)) return null;
-  return uiStore.get().projects.find((p) => p.id === scope) || null;
+  const id = selectActiveProjectId(uiStore.get());
+  return id ? uiStore.get().projects.find((p) => p.id === id) || null : null;
 }
 
 /** Terminal — rename focused (pane title / sidebar row). */

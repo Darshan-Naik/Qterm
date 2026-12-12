@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -36,7 +37,10 @@ export function ToolPanelTabs({
   const projectId = useUI((s) => resolveToolsProjectId(s));
   const gitPath = useUI((s) => {
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (session?.cwd) return session.cwd;
+    if (session) {
+      if (isUnbound(session.projectId)) return "";
+      return session.cwd || s.projects.find((p) => p.id === session.projectId)?.path || "";
+    }
     const pid = resolveToolsProjectId(s);
     return pid ? s.projects.find((p) => p.id === pid)?.path || "" : "";
   });

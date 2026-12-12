@@ -1,6 +1,7 @@
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
-import { focusSession } from "@/lib/sessions";
+import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -17,7 +18,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
-import { ListSessions, SaveLayout } from "../../wailsjs/go/main/App";
+import { ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -28,7 +29,21 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
+  const offFocusScope = uiStore.subscribe((s, prev) => {
+    if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
+    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+    if (!session || isPanelTerminal(session) || session.botId) return;
+    const nextScope = scopeKey(session.projectId);
+    if (s.activeScope === nextScope) return;
+    uiStore.set({
+      activeScope: nextScope,
+      ...panelUpdatesForScope(s, nextScope),
+    });
+    void SaveActiveScope(nextScope);
+  });
+
   const offs: Off[] = [
+    offFocusScope,
     on("session:renamed", (payload?: { id?: string; name?: string }) => {
       const id = payload?.id;
       const name = String(payload?.name || "").trim();

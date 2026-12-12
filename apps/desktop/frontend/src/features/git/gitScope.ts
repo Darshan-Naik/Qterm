@@ -55,10 +55,15 @@ export function gitProjectForSession(sessionId: string | null): ProjectInfo | nu
 }
 
 export function resolveGitTarget(view: GitPanelView = "main"): GitPanelTarget | null {
-  const { focusedSessionId, focusedPaneId, splitTree } = uiStore.get();
-  const fromSession = gitProjectForSession(focusedSessionId);
-  if (fromSession && focusedPaneId) {
-    return { projectId: fromSession.id, paneId: focusedPaneId, view };
+  const { focusedSessionId, focusedPaneId, splitTree, sessions } = uiStore.get();
+  const session = focusedSessionId ? sessions.find((s) => s.id === focusedSessionId) : undefined;
+  if (session) {
+    if (isUnbound(session.projectId)) return null;
+    const fromSession = projectById(session.projectId);
+    if (fromSession && focusedPaneId) {
+      return { projectId: fromSession.id, paneId: focusedPaneId, view };
+    }
+    return null;
   }
   const scope = currentScope();
   if (!isUnbound(scope) && projectById(scope)) {

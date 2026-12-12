@@ -14,7 +14,7 @@ export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
 /** Shared project resolution across toolsToggle, ToolPanelTabs, and ToolPanelHost. */
 export function resolveToolsProjectId(state = uiStore.get()): string | null {
   const session = state.sessions.find((x) => x.id === state.focusedSessionId);
-  if (session && !isUnbound(session.projectId)) return session.projectId;
+  if (session) return !isUnbound(session.projectId) ? session.projectId : null;
   if (
     state.activeScope &&
     !isUnbound(state.activeScope) &&
@@ -22,7 +22,7 @@ export function resolveToolsProjectId(state = uiStore.get()): string | null {
   ) {
     return state.activeScope;
   }
-  return state.projects[0]?.id ?? null;
+  return null;
 }
 
 /** Close the right tools panel (nothing stays mounted on the right). */

@@ -177,7 +177,18 @@ export function ProjectRow({
   const [worktreeOpen, setWorktreeOpen] = useState(false);
   const [newGroupOpen, setNewGroupOpen] = useState(false);
   const accent = projectAccent(color);
-  const active = useUI((s) => s.activeScope === id);
+  const active = useUI((s) => {
+    const focused = s.sessions.find((x) => x.id === s.focusedSessionId);
+    if (
+      focused &&
+      !isPanelTerminal(focused) &&
+      !focused.botId &&
+      !botOwnSessionIds.has(focused.id)
+    ) {
+      return isHome ? isUnbound(focused.projectId) : focused.projectId === id;
+    }
+    return isHome ? isUnbound(s.activeScope) : s.activeScope === id;
+  });
   const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
   // Open, the row speaks for its own sessions (worktrees have their own
   // headers); folded, it rolls them all up.
