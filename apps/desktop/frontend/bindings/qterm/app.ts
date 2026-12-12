@@ -34,6 +34,9 @@ import * as browser$0 from "./internal/browser/models.js";
 import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as commitmsg$0 from "./internal/commitmsg/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as config$0 from "./internal/config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -296,6 +299,9 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
     return $Call.ByID(1002941646, sessionID, targetAdapterID, targetModel);
 }
 
+/**
+ * ChatInterrupt stops the agent's turn at the user's request.
+ */
 export function ChatInterrupt(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2795013758, sessionID);
 }
@@ -378,6 +384,10 @@ export function ChatRunShell(sessionID: string, command: string): $CancellablePr
     return $Call.ByID(278725654, sessionID, command);
 }
 
+/**
+ * ChatSend sends the user's message. A send that fails is shown on the
+ * timeline as one recovery card, so it is not returned as an error too.
+ */
 export function ChatSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(3711275189, sessionID, prompt);
 }
@@ -678,6 +688,14 @@ export function FsWriteFile(projectID: string, path: string, content: string): $
 }
 
 /**
+ * GenerateGitCommitMessage asks the default agent CLI (else the first one
+ * installed) to write a message for the staged diff.
+ */
+export function GenerateGitCommitMessage(path: string): $CancellablePromise<commitmsg$0.Result> {
+    return $Call.ByID(2986365670, path);
+}
+
+/**
  * GetAccountProfile returns the local Settings account (name and photo).
  */
 export function GetAccountProfile(): $CancellablePromise<account$0.Profile> {
@@ -709,6 +727,10 @@ export function GetChatSideState(sessionID: string): $CancellablePromise<chat$0.
     return $Call.ByID(1098318479, sessionID);
 }
 
+/**
+ * GetChatState returns the session's chat, with its earlier conversation
+ * loaded ahead of it the first time.
+ */
 export function GetChatState(sessionID: string): $CancellablePromise<chat$0.State> {
     return $Call.ByID(615700834, sessionID);
 }
@@ -733,6 +755,10 @@ export function GetDictationStatus(): $CancellablePromise<dictation$0.Status> {
 
 export function GetGitBlame(path: string, file: string): $CancellablePromise<git$0.Blame | null> {
     return $Call.ByID(805725620, path, file);
+}
+
+export function GetGitCommitDetail(path: string, hash: string): $CancellablePromise<git$0.CommitDetail> {
+    return $Call.ByID(1860976253, path, hash);
 }
 
 export function GetGitFileHistory(path: string, file: string, limit: number): $CancellablePromise<git$0.FileHistoryEntry[] | null> {
@@ -816,6 +842,18 @@ export function GitCheckout(path: string, branch: string): $CancellablePromise<g
     return $Call.ByID(1598126927, path, branch);
 }
 
+export function GitCheckoutCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4113883110, path, hash);
+}
+
+export function GitCheckoutRemoteBranch(path: string, remoteBranch: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2269084253, path, remoteBranch);
+}
+
+export function GitCherryPickCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4182633874, path, hash);
+}
+
 export function GitCommit(path: string, message: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1971060042, path, message);
 }
@@ -826,6 +864,14 @@ export function GitContinueOperation(path: string): $CancellablePromise<git$0.Re
 
 export function GitCreateBranch(path: string, name: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2582897723, path, name);
+}
+
+export function GitCreateBranchAt(path: string, name: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2967438350, path, name, hash);
+}
+
+export function GitCreateTag(path: string, name: string, hash: string, message: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1061221441, path, name, hash, message);
 }
 
 export function GitCreateWorktree(path: string, opts: git$0.WorktreeAddOptions): $CancellablePromise<git$0.WorktreeAddResult> {
@@ -844,6 +890,10 @@ export function GitDiscardAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(339749546, path);
 }
 
+export function GitDiscardPaths(path: string, files: string[] | null, staged: boolean): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1035481201, path, files, staged);
+}
+
 export function GitFetch(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(3453556797, path);
 }
@@ -860,6 +910,10 @@ export function GitPush(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4036251239, path);
 }
 
+export function GitPushTag(path: string, name: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2325757517, path, name);
+}
+
 export function GitRemoveWorktree(path: string, worktreePath: string, force: boolean): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4002429606, path, worktreePath, force);
 }
@@ -872,12 +926,20 @@ export function GitResolveConflict(path: string, files: string[] | null, side: s
     return $Call.ByID(2184497351, path, files, side);
 }
 
+export function GitRevertCommit(path: string, hash: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(3625319620, path, hash);
+}
+
 export function GitStage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1714641439, path, file);
 }
 
 export function GitStageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(548906954, path);
+}
+
+export function GitStagePaths(path: string, files: string[] | null): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(1215769745, path, files);
 }
 
 export function GitStash(path: string, message: string): $CancellablePromise<git$0.Result> {
@@ -896,12 +958,20 @@ export function GitStashPop(path: string, ref: string): $CancellablePromise<git$
     return $Call.ByID(3060662707, path, ref);
 }
 
+export function GitUndoLastCommit(path: string): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(2880050552, path);
+}
+
 export function GitUnstage(path: string, file: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2384683490, path, file);
 }
 
 export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(1358475513, path);
+}
+
+export function GitUnstagePaths(path: string, files: string[] | null): $CancellablePromise<git$0.Result> {
+    return $Call.ByID(4082545558, path, files);
 }
 
 /**

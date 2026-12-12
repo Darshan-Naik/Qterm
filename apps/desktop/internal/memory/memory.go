@@ -107,6 +107,14 @@ func botDir(dataDir, botID string) string {
 	return filepath.Join(dataDir, "bots", botID)
 }
 
+// BotDir is a bot's own folder (its MEMORY.md and notes live here).
+func BotDir(dataDir, botID string) string { return botDir(dataDir, botID) }
+
+// BotMemoryPath is the path of a bot's MEMORY.md.
+func BotMemoryPath(dataDir, botID string) string {
+	return filepath.Join(botDir(dataDir, botID), botMemoryFile)
+}
+
 // ReadBot returns a bot’s MEMORY.md (empty if missing).
 func ReadBot(dataDir, botID string) (string, error) {
 	botID = strings.TrimSpace(botID)

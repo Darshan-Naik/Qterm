@@ -27,12 +27,23 @@ type GraphCommit struct {
 type Graph struct {
 	Commits []GraphCommit `json:"commits"`
 	HasMore bool          `json:"hasMore"`
+	// Head is the checked-out commit; HeadUnpushed says no remote has it yet,
+	// so it can still be taken back.
+	Head         string `json:"head"`
+	HeadUnpushed bool   `json:"headUnpushed"`
 }
+
+// maxGraphLimit bounds one page request so "load more" can't ask for the
+// whole history of a huge repo at once.
+const maxGraphLimit = 5000
 
 // GetGraph returns recent history across branches, remotes, and tags.
 func GetGraph(cwd string, limit int) Graph {
 	if limit <= 0 {
 		limit = 100
+	}
+	if limit > maxGraphLimit {
+		limit = maxGraphLimit
 	}
 	root, err := findRoot(cwd)
 	if err != nil || root == "" {
@@ -79,7 +90,12 @@ func GetGraph(cwd string, limit int) Graph {
 	if hasMore {
 		commits = commits[:limit]
 	}
-	return Graph{Commits: commits, HasMore: hasMore}
+	g := Graph{Commits: commits, HasMore: hasMore}
+	if head, _, err := runRead(root, timeoutQuick, "rev-parse", "HEAD"); err == nil {
+		g.Head = strings.TrimSpace(head)
+		g.HeadUnpushed = headUnpushed(root)
+	}
+	return g
 }
 
 func parseGraphRefs(raw string) []GraphRef {

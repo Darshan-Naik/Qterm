@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { GetGitGraph } from "../../../wailsjs/go/main/App";
-import { buildGraphRows, GRAPH_LANE_COLORS } from "./graphLayout";
+import { GRAPH_PAGE, useGitGraph } from "@/queries";
+import { GitCommitFiles } from "./GitCommitFiles";
+import { GitGraphRow } from "./GitGraphRow";
+import { buildGraphRows } from "./graphLayout";
 import type { GitGraphCommit } from "./types";
 
 function asCommits(raw: unknown): GitGraphCommit[] {
@@ -31,135 +33,158 @@ function asCommits(raw: unknown): GitGraphCommit[] {
 }
 
 export function GitGraphView({
+  projectId,
   path,
+  refreshKey,
   onBack,
 }: {
+  projectId: string;
   path: string;
+  /** Changes when the repo may have moved (branch, ahead/behind), to refetch. */
+  refreshKey: string;
   onBack: () => void;
 }) {
-  const [loading, setLoading] = useState(true);
-  const [commits, setCommits] = useState<GitGraphCommit[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [limit, setLimit] = useState(GRAPH_PAGE);
+  const [openHash, setOpenHash] = useState<string | null>(null);
+  const [selected, setSelected] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const q = useGitGraph(path, limit, true);
+  const { refetch } = q;
+
+  const commits = useMemo(() => asCommits(q.data), [q.data]);
+  const rows = useMemo(() => buildGraphRows(commits), [commits]);
+  const head = q.data?.head || "";
+  const headUnpushed = !!q.data?.headUnpushed;
+  const hasMore = !!q.data?.hasMore;
+  const loadingMore = q.isFetching && commits.length > 0 && commits.length < limit && hasMore;
+
+  // Repo moved (commit, checkout, pull, agent in a terminal), or window
+  // refocused: refetch behind what's shown.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    void refetch();
+  }, [refreshKey, refetch]);
 
   useEffect(() => {
-    let alive = true;
-    setLoading(true);
-    setError(null);
-    void (async () => {
-      try {
-        const raw = await GetGitGraph(path, 80);
-        if (!alive) return;
-        setCommits(asCommits(raw));
-      } catch (err) {
-        if (alive) {
-          setCommits([]);
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [path]);
+    const onFocus = () => void refetch();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refetch]);
 
-  const rows = useMemo(() => buildGraphRows(commits), [commits]);
+  const loadMore = useCallback(() => {
+    if (!hasMore || q.isFetching) return;
+    setLimit((n) => n + GRAPH_PAGE);
+  }, [hasMore, q.isFetching]);
+
+  useEffect(() => {
+    if (limit > GRAPH_PAGE) void refetch();
+  }, [limit, refetch]);
+
+  const toggle = useCallback((hash: string) => {
+    setOpenHash((cur) => (cur === hash ? null : hash));
+    const idx = rows.findIndex((r) => r.commit.hash === hash);
+    if (idx >= 0) setSelected(idx);
+  }, [rows]);
+
+  const move = (delta: number) => {
+    if (rows.length === 0) return;
+    const next = Math.max(0, Math.min(rows.length - 1, selected + delta));
+    setSelected(next);
+    listRef.current
+      ?.querySelector(`[data-commit="${rows[next].commit.hash}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+    if (next === rows.length - 1) loadMore();
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-sidebar">
       <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border/80 px-2 py-1.5">
-        <Button type="button" size="icon" variant="ghost" className="size-7" onClick={onBack}>
-          <ArrowLeft className="size-3.5" />
-        </Button>
-        <span className="text-[13px] font-medium">History</span>
+        <WithTooltip label="Back (Esc)">
+          <Button type="button" size="icon" variant="ghost" className="size-7" aria-label="Back" onClick={onBack}>
+            <ArrowLeft className="size-3.5" />
+          </Button>
+        </WithTooltip>
+        <span className="flex-1 text-[13px] font-medium">History</span>
+        <WithTooltip label="Refresh">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 text-muted-foreground"
+            aria-label="Refresh history"
+            onClick={() => void refetch()}
+          >
+            <RefreshCw className={cn("size-3.5", q.isFetching && commits.length > 0 && "animate-spin")} />
+          </Button>
+        </WithTooltip>
       </div>
-      {error ? (
-        <div className="px-3 py-2 text-[11px] text-destructive">{error}</div>
+      {q.error && commits.length === 0 ? (
+        <div className="px-3 py-2 text-[11px] text-destructive">{String(q.error)}</div>
       ) : null}
-      {loading ? (
-        <div className="flex flex-1 items-center justify-center gap-2 text-[12px] text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          Loading…
-        </div>
-      ) : rows.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-          No commits yet.
+      {commits.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center gap-2 px-4 text-center text-[12px] text-muted-foreground">
+          {q.isFetching || !q.data ? <Loader2 className="size-4 animate-spin" /> : "No commits yet"}
         </div>
       ) : (
-        <ul className="min-h-0 flex-1 overflow-auto px-2 py-1">
-          {rows.map((row) => {
-            const laneW = Math.max(row.width, 1) * 12 + 8;
-            const color = GRAPH_LANE_COLORS[row.color % GRAPH_LANE_COLORS.length];
-            return (
-              <li key={row.commit.hash} className="flex min-w-0 items-center gap-2 py-1">
-                <svg width={laneW} height={22} className="shrink-0">
-                  {row.through.map((t) => (
-                    <line
-                      key={`t-${t.column}`}
-                      x1={8 + t.column * 12}
-                      y1={0}
-                      x2={8 + t.column * 12}
-                      y2={22}
-                      stroke={GRAPH_LANE_COLORS[t.color % GRAPH_LANE_COLORS.length]}
-                      strokeWidth={1.5}
-                      opacity={0.7}
-                    />
-                  ))}
-                  {row.incoming.map((e, i) => (
-                    <path
-                      key={`i-${i}`}
-                      d={`M ${8 + e.from * 12} 0 C ${8 + e.from * 12} 11, ${8 + e.to * 12} 11, ${8 + e.to * 12} 11`}
-                      fill="none"
-                      stroke={GRAPH_LANE_COLORS[e.color % GRAPH_LANE_COLORS.length]}
-                      strokeWidth={1.5}
-                      opacity={0.8}
-                    />
-                  ))}
-                  {row.outgoing.map((e, i) => (
-                    <path
-                      key={`o-${i}`}
-                      d={`M ${8 + e.from * 12} 11 C ${8 + e.from * 12} 22, ${8 + e.to * 12} 22, ${8 + e.to * 12} 22`}
-                      fill="none"
-                      stroke={GRAPH_LANE_COLORS[e.color % GRAPH_LANE_COLORS.length]}
-                      strokeWidth={1.5}
-                      opacity={0.8}
-                    />
-                  ))}
-                  <circle cx={8 + row.column * 12} cy={11} r={3.5} fill={color} />
-                </svg>
-                <button
-                  type="button"
-                  title="Copy commit hash"
-                  className="min-w-0 flex-1 rounded px-1 py-0.5 text-left hover:bg-accent/50"
-                  onClick={() => {
-                    void navigator.clipboard
-                      ?.writeText(row.commit.hash)
-                      .then(() => toast.message(`Copied ${row.commit.shortHash}`));
-                  }}
-                >
-                  <div className="truncate text-[12px]">{row.commit.subject || "(no subject)"}</div>
-                  <div className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground">
-                    <span className="font-mono">{row.commit.shortHash}</span>
-                    <span className="truncate">{row.commit.author}</span>
-                    {row.commit.refs.slice(0, 2).map((r) => (
-                      <span
-                        key={r.name}
-                        className={cn(
-                          "truncate rounded px-1 py-px",
-                          r.kind === "local" && "bg-sky-500/15 text-sky-600 dark:text-sky-400",
-                          r.kind === "remote" && "bg-muted text-muted-foreground",
-                          r.kind === "tag" && "bg-amber-500/15 text-amber-700 dark:text-amber-400"
-                        )}
-                      >
-                        {r.name}
-                      </span>
-                    ))}
-                  </div>
-                </button>
-              </li>
-            );
-          })}
+        <ul
+          ref={listRef}
+          tabIndex={0}
+          aria-label="Commit history"
+          className="group/list min-h-0 flex-1 overflow-auto px-1.5 py-1 focus-visible:outline-none"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              move(1);
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              move(-1);
+            } else if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              const row = rows[selected];
+              if (row) toggle(row.commit.hash);
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (openHash) setOpenHash(null);
+              else onBack();
+            }
+          }}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 200) loadMore();
+          }}
+        >
+          {rows.map((row, i) => (
+            <Fragment key={row.commit.hash}>
+              <GitGraphRow
+                path={path}
+                row={row}
+                isHead={row.commit.hash === head}
+                canUndo={row.commit.hash === head && headUnpushed && row.commit.parents.length === 1}
+                open={openHash === row.commit.hash}
+                selected={i === selected}
+                onToggle={toggle}
+              />
+              {openHash === row.commit.hash ? <GitCommitFiles projectId={projectId} path={path} row={row} /> : null}
+            </Fragment>
+          ))}
+          {hasMore ? (
+            <li className="flex justify-center py-2">
+              <button
+                type="button"
+                disabled={loadingMore}
+                className="flex cursor-pointer items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground disabled:cursor-default"
+                onClick={loadMore}
+              >
+                {loadingMore ? <Loader2 className="size-3 animate-spin" /> : null}
+                {loadingMore ? "Loading…" : "Load more"}
+              </button>
+            </li>
+          ) : null}
         </ul>
       )}
     </div>

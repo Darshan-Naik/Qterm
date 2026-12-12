@@ -10,6 +10,18 @@ func (a *App) startBrowser() {
 	if a.store == nil {
 		return
 	}
+	// file:// pages only from the projects open in the app.
+	browser.SetFileRoots(func() []string {
+		if a.projects == nil {
+			return nil
+		}
+		list := a.projects.List()
+		roots := make([]string, 0, len(list))
+		for _, p := range list {
+			roots = append(roots, p.Path)
+		}
+		return roots
+	})
 	hist := browser.NewHistory(a.store.DataDir())
 	a.browser = browser.NewManager(hist, func(url string) error {
 		if a.app == nil {

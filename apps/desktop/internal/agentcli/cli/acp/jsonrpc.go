@@ -306,3 +306,62 @@ func asInt(v any) (int, bool) {
 		return 0, false
 	}
 }
+
+// RPCHandlers receive what a stdio JSON-RPC server sends without being asked.
+type RPCHandlers struct {
+	OnNotification func(method string, params map[string]any)
+	// OnRequest is a request from the server: answer with Respond or Reject.
+	OnRequest func(id any, method string, params map[string]any)
+	OnExit    func(stderr string)
+}
+
+// RPCClient is the stdio JSON-RPC client for agents whose server speaks its
+// own protocol over the same NDJSON framing.
+type RPCClient struct{ r *jsonRPC }
+
+// OpenRPC starts bin with args and talks JSON-RPC over its stdio.
+func OpenRPC(bin string, args []string, cwd string, env map[string]string, h RPCHandlers) *RPCClient {
+	handlers := rpcHandlers{
+		onNotification: func(method string, params jsonValue) {
+			if h.OnNotification != nil {
+				h.OnNotification(method, params)
+			}
+		},
+		onRequest: func(id any, method string, params jsonValue) {
+			if h.OnRequest != nil {
+				h.OnRequest(id, method, params)
+			}
+		},
+		onExit: func(stderr string) {
+			if h.OnExit != nil {
+				h.OnExit(stderr)
+			}
+		},
+	}
+	return &RPCClient{r: openJSONRPC(bin, args, cwd, env, handlers)}
+}
+
+// Request sends a request and waits for its result.
+func (c *RPCClient) Request(method string, params any) (map[string]any, error) {
+	return c.r.request(method, params)
+}
+
+// Notify sends a notification; a nil params is left out.
+func (c *RPCClient) Notify(method string, params any) { c.r.notify(method, params) }
+
+// Respond answers a server request.
+func (c *RPCClient) Respond(id any, result any) { c.r.respond(id, result) }
+
+// Reject refuses a server request.
+func (c *RPCClient) Reject(id any, message string) { c.r.reject(id, message) }
+
+// Close stops the server; pending requests fail and OnExit is not called.
+func (c *RPCClient) Close() { c.r.close() }
+
+// RPCErrorCode is the server's error code for a failed request, if it gave one.
+func RPCErrorCode(err error) (int, bool) {
+	if re, ok := err.(*rpcError); ok {
+		return re.code, true
+	}
+	return 0, false
+}

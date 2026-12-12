@@ -34,6 +34,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { requestSessionRename } from "./PaneTitle";
 import { switchSessionView } from "./switchSessionView";
+import { useSessionViewLocked } from "./viewLock";
 
 export function PaneContextMenu({
   paneId,
@@ -51,6 +52,7 @@ export function PaneContextMenu({
   const pinned = !!session?.pinned;
   const isChat = session?.view === "chat";
   const canHandOff = !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
+  const viewLocked = useSessionViewLocked(sessionId);
 
   const startRename = () => {
     window.setTimeout(() => requestSessionRename(sessionId), 30);
@@ -75,7 +77,7 @@ export function PaneContextMenu({
           <Pencil className="size-3.5 opacity-70" />
           Rename…
         </ContextMenuItem>
-        {canHandOff ? (
+        {canHandOff && !viewLocked ? (
           <ContextMenuItem onClick={() => void switchSessionView(sessionId, isChat ? "cli" : "chat")}>
             {isChat ? (
               <Terminal className="size-3.5 opacity-70" />

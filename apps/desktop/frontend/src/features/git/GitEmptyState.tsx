@@ -6,12 +6,15 @@ export function GitEmptyState({
   behind,
   isRepo = true,
   error,
+  onReview,
 }: {
   loading: boolean;
   ahead: number;
   behind: number;
   isRepo?: boolean;
   error?: string;
+  /** Opens the branch review; shown when the branch is ahead. */
+  onReview?: () => void;
 }) {
   // A failed status or a folder outside git must not read as "No local changes".
   if (!loading && (!isRepo || error)) {
@@ -41,6 +44,15 @@ export function GitEmptyState({
           <Check className="mb-1 size-4 text-muted-foreground/80" />
           <p className="text-[13px] text-foreground">No local changes</p>
           <p className="text-[12px] text-muted-foreground">{sync}</p>
+          {onReview && ahead > 0 ? (
+            <button
+              type="button"
+              className="mt-1 cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
+              onClick={onReview}
+            >
+              Review branch
+            </button>
+          ) : null}
         </>
       )}
     </div>

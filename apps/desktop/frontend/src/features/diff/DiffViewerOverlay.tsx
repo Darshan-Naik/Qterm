@@ -97,6 +97,8 @@ export function DiffViewerOverlay({
         {effectivePath ? (
           <Suspense fallback={null}>
             <DiffView
+              // A new file starts fresh rather than showing the last one.
+              key={`${effectivePath}:${path}:${staged}:${commit ?? ""}:${base ?? ""}:${oldPath ?? ""}`}
               projectPath={effectivePath}
               path={path}
               staged={staged}

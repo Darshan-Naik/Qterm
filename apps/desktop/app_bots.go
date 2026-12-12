@@ -113,7 +113,7 @@ func (a *App) CancelBotJob(jobID string) error {
 		return fmt.Errorf("job not found")
 	}
 	if sessionID != "" {
-		_ = a.WriteSessionInternal(sessionID, "\x1b")
+		_ = a.interruptAgent(sessionID)
 	}
 	if a.app != nil {
 		a.emit("bots:changed")
@@ -202,10 +202,8 @@ func (a *App) ClearBotJob(jobID string) error {
 		return fmt.Errorf("stop the job before clearing it")
 	}
 	if sessionID != "" {
-		if a.pty != nil {
-			_ = a.pty.Kill(sessionID)
-		}
 		a.removeSessionMeta(sessionID)
+		a.stopSession(sessionID)
 	}
 	if a.app != nil {
 		a.emit("bots:changed")

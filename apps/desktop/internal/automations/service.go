@@ -15,6 +15,9 @@ type Host interface {
 	IsAlive(sessionID string) bool
 	StartSession(a Automation) (sessionID string, err error)
 	Deliver(sessionID, prompt string) error
+	// WaitTurn waits for the session's agent to finish the turn started
+	// after since, and returns its reply.
+	WaitTurn(sessionID string, since time.Time, timeout time.Duration) (string, error)
 	Notify(a Automation, title, body string)
 	Persist(list []Automation)
 	EmitChanged()
@@ -181,6 +184,7 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 	}
 
 	prompt := FormatScheduledPrompt(a.Name, a.Prompt, a.Notify)
+	since := time.Now()
 	if s.host != nil {
 		err = s.host.Deliver(sessionID, prompt)
 	}
@@ -192,13 +196,64 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 		s.finishRun(id, run, sessionID)
 		return
 	}
-	run.Status = StatusCompleted
-	run.EndedAt = time.Now().UnixMilli()
-	run.Summary = truncate(a.Prompt, 120)
+	// The run stays running until the agent finishes its reply.
 	s.finishRun(id, run, sessionID)
-	if s.host != nil && a.Notify == NotifyAlways {
-		s.host.Notify(a, a.Name, "Scheduled run finished.")
+	reply := ""
+	if s.host != nil {
+		reply, err = s.host.WaitTurn(sessionID, since, MaxRunWait)
 	}
+	summary := ""
+	s.updateRun(id, run.ID, func(r *Run) {
+		r.EndedAt = time.Now().UnixMilli()
+		if err != nil {
+			r.Status = StatusFailed
+			r.Error = err.Error()
+			return
+		}
+		r.Status = StatusCompleted
+		r.Summary = SummarizeReply(reply, 200)
+		if r.Summary == "" {
+			r.Summary = truncate(a.Prompt, 120)
+		}
+		summary = r.Summary
+	})
+	if err == nil && s.host != nil && a.Notify == NotifyAlways {
+		body := summary
+		if body == "" {
+			body = "Scheduled run finished."
+		}
+		s.host.Notify(a, a.Name, body)
+	}
+}
+
+// updateRun edits one recorded run in place and persists.
+func (s *Service) updateRun(id, runID string, edit func(*Run)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID != id {
+			continue
+		}
+		for j := range s.items[i].Runs {
+			if s.items[i].Runs[j].ID == runID {
+				edit(&s.items[i].Runs[j])
+				s.persistLocked()
+				return
+			}
+		}
+		return
+	}
+}
+
+// SummarizeReply is the first non-empty line of a reply, cut to n bytes.
+func SummarizeReply(reply string, n int) string {
+	for _, line := range strings.Split(reply, "\n") {
+		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#*->"))
+		if line != "" {
+			return truncate(line, n)
+		}
+	}
+	return ""
 }
 
 func (s *Service) finishRun(id string, run Run, sessionID string) {

@@ -8,6 +8,7 @@ import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 import { PaneViewSwitch } from "./PaneViewSwitch";
 import { switchSessionView } from "./switchSessionView";
+import { useSessionViewLocked } from "./viewLock";
 
 export { switchSessionView } from "./switchSessionView";
 
@@ -31,7 +32,9 @@ export function PaneChrome({
   const focused = focusedPaneId === paneId;
   const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
   const isChat = session?.view === "chat";
-  const canHandOff = !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
+  const viewLocked = useSessionViewLocked(sessionId);
+  const canHandOff =
+    !viewLocked && !!(session?.kind === "agent" || session?.adapterId || session?.agentCli);
   const accentColor = project?.color ? projectAccent(project.color) : null;
 
   return (

@@ -166,6 +166,8 @@ export function ChatComposer({
   const [text, setText] = useState(() => (sessionKey ? draftMemory.get(sessionKey) || "" : ""));
   const [sending, setSending] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
+  // Draft the slash menu was closed on with Esc; typing reopens it.
+  const [slashClosedFor, setSlashClosedFor] = useState<string | null>(null);
   const [recallIdx, setRecallIdx] = useState(-1);
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
@@ -204,7 +206,7 @@ export function ChatComposer({
   }, [commands.length, text]);
 
   const matchingCommands = useMemo(() => {
-    if (slashQuery === null) return [];
+    if (slashQuery === null || slashClosedFor === text) return [];
     return commands
       .filter(
         (c) =>
@@ -212,7 +214,7 @@ export function ChatComposer({
           (c.description || "").toLowerCase().includes(slashQuery)
       )
       .slice(0, 8);
-  }, [commands, slashQuery]);
+  }, [commands, slashQuery, slashClosedFor, text]);
 
   useEffect(() => {
     setSlashIndex(0);
@@ -229,12 +231,15 @@ export function ChatComposer({
     const next = text.trim();
     if (!next || disabled || sending || working) return;
     setSending(true);
+    // Clear right away and keep the box live: a first send may wait on the agent starting.
+    updateText("");
+    setRecallIdx(-1);
+    savedDraftRef.current = "";
+    areaRef.current?.focus();
     try {
       await onSend(next);
-      updateText("");
-      setRecallIdx(-1);
-      savedDraftRef.current = "";
     } catch (err) {
+      if (!areaRef.current?.value) updateText(next);
       toast.error(String((err as { message?: string })?.message || err || "Could not send message"));
     } finally {
       setSending(false);
@@ -268,7 +273,7 @@ export function ChatComposer({
       }
       if (e.key === "Escape") {
         e.preventDefault();
-        updateText("");
+        setSlashClosedFor(text);
         return;
       }
     }
@@ -421,7 +426,7 @@ export function ChatComposer({
             setRecallIdx(-1);
           }}
           onKeyDown={onKeyDown}
-          disabled={disabled || sending}
+          disabled={disabled}
           rows={compact ? 1 : 2}
           placeholder={
             placeholder ||
@@ -436,7 +441,7 @@ export function ChatComposer({
           className={cn(
             "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none",
             "placeholder:text-muted-foreground/65",
-            (disabled || sending) && "opacity-60"
+            disabled && "opacity-60"
           )}
         />
 

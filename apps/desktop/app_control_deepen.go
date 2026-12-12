@@ -401,13 +401,11 @@ func (h *controlHost) BotTell(caller string, args map[string]any) (any, error) {
 }
 
 func (h *controlHost) BotRemember(caller string, args map[string]any) (any, error) {
-	botID := argString(args, "botId")
-	if botID == "" {
-		botID = h.botIDForCaller(caller)
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
 	}
-	if botID == "" {
-		return nil, control.Fail("Need a bot id (or call from a bot session).")
-	}
+	botID := bot.ID
 	note := strings.TrimSpace(argString(args, "note"))
 	if note == "" {
 		return nil, control.Fail("Need a note.")
@@ -456,13 +454,11 @@ func (h *controlHost) BotCancelJob(caller string, args map[string]any) (any, err
 }
 
 func (h *controlHost) BotUnfollowSession(caller string, args map[string]any) (any, error) {
-	botID := argString(args, "botId")
-	if botID == "" {
-		botID = h.botIDForCaller(caller)
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
 	}
-	if botID == "" {
-		return nil, control.Fail("Need a bot id (or call from a bot session).")
-	}
+	botID := bot.ID
 	sid := argString(args, "sessionId")
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")

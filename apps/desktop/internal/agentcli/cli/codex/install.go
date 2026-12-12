@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/control"
 )
 
 const (
@@ -237,8 +238,17 @@ func writePluginHooks(root string) error {
 
 func writePluginMCP(root, mcpCommand, dataDir, token string) error {
 	return core.WriteConfigJSON(filepath.Join(root, ".mcp.json"), map[string]any{
-		"mcpServers": map[string]any{"qterm": core.QtermMCPServer(mcpCommand, dataDir, token)},
+		"mcpServers": map[string]any{"qterm": codexMCPServer(mcpCommand, dataDir, token)},
 	})
+}
+
+// codexMCPServer is the shared server entry plus env_vars: Codex starts MCP
+// servers with a minimal environment, so the session the agent runs in has to
+// be forwarded by name for the control tools to know their caller.
+func codexMCPServer(mcpCommand, dataDir, token string) map[string]any {
+	server := core.QtermMCPServer(mcpCommand, dataDir, token)
+	server["env_vars"] = []any{"QTERM_SESSION_ID", control.EnvSocket}
+	return server
 }
 
 func qtermMarketplacePluginEntry() map[string]any {

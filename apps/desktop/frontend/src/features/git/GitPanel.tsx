@@ -1,41 +1,42 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
-import { openChangesReview, openDiffViewer } from "@/features/files";
-import { invalidateGit, useGitBranches, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
+import { prompt } from "@/lib/prompt";
+import { openDiffViewer } from "@/features/files";
+import { openReview } from "@/features/review/openReview";
+import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
   GitAbortOperation,
   GitCheckout,
+  GitCheckoutRemoteBranch,
   GitCommit,
   GitContinueOperation,
   GitCreateBranch,
   GitDeleteBranch,
-  GitDiscard,
   GitDiscardAll,
+  GitDiscardPaths,
   GitFetch,
   GitPull,
   GitPush,
   GitPruneWorktrees,
   GitRemoveWorktreeWithCleanup,
   GitResolveConflict,
-  GitStage,
   GitStageAll,
+  GitStagePaths,
   GitStash,
   GitStashApply,
   GitStashDrop,
   GitStashPop,
-  GitUnstage,
   GitUnstageAll,
-  ListGitBranches,
-  SuggestGitCommitMessage,
+  GitUnstagePaths,
 } from "../../../wailsjs/go/main/App";
-import type { GitBranch } from "./types";
 import { PullRequestPanel } from "@/features/pull-request";
 import { openFileViewer } from "@/features/files";
 import { GitActionRow } from "./GitActionRow";
 import { GitBranchSwitcher } from "./GitBranchSwitcher";
 import { GitCommitBox } from "./GitCommitBox";
+import { setCommitDraft } from "./commitDraft";
 import { ConflictsSection } from "./ConflictsSection";
 import { CreateWorktreeDialog } from "./CreateWorktreeDialog";
 import { GitEmptyState } from "./GitEmptyState";
@@ -45,7 +46,7 @@ import { GitOverflowMenu } from "./GitOverflowMenu";
 import { GitStashList } from "./GitStashList";
 import { GitWorktreeList } from "./GitWorktreeList";
 import { runGitInTerminal, type GitToolkitScope } from "./gitScope";
-import { asSnapshot, asWorktrees, type GitFile, type GitResult } from "./types";
+import { asSnapshot, asWorktrees, type GitResult } from "./types";
 
 function asResult(raw: unknown): GitResult {
   const r = (raw || {}) as Partial<GitResult>;
@@ -78,10 +79,8 @@ export function GitPanel({
   const [view, setView] = useState<GitPanelView>(requestedView);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<GitResult | null>(null);
-  const [message, setMessage] = useState("");
   const [prOpen, setPrOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
-  const [suggesting, setSuggesting] = useState(false);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
   const cleanupScript = useUI((s) => {
     const id = projectId || s.gitPanel?.projectId || "";
@@ -98,23 +97,11 @@ export function GitPanel({
   }, [open, wantPullRequests]);
 
   const snapQuery = useGitSnapshot(path, open);
-  const branchQuery = useGitBranches(path, open && view === "branches");
+  const linked = scope === "worktree";
+  const branchQuery = useGitBranchSet(path, open && view === "branches" && !linked);
   const stashQuery = useGitStashes(path, open && view === "stashes");
   const worktreeQuery = useGitWorktrees(path, open && view === "worktrees");
   const snap = asSnapshot(snapQuery.data);
-  
-  // Direct fetch state for branches (more reliable than query)
-  const [fetchedBranches, setFallbackBranches] = useState<GitBranch[]>([]);
-  const [branchesLoading, setBranchesLoading] = useState(false);
-  
-  // Prefer directly fetched data, fall back to query data
-  const branches = (fetchedBranches.length > 0 ? fetchedBranches : branchQuery.data || []) as Array<{
-    name?: string;
-    current?: boolean;
-    date?: number;
-  }>;
-
-  const linked = scope === "worktree";
 
   useEffect(() => {
     if (!open) return;
@@ -124,33 +111,6 @@ export function GitPanel({
       setView(requestedView);
     }
   }, [open, requestedView, linked]);
-
-  // Always fetch branches directly when view becomes "branches"
-  // This ensures branches load reliably regardless of query state
-  const fetchBranches = useCallback(() => {
-    if (!path || linked) return;
-    setBranchesLoading(true);
-    ListGitBranches(path)
-      .then((data) => {
-        setFallbackBranches(data as GitBranch[]);
-      })
-      .catch((err) => {
-        console.error("Failed to fetch branches:", err);
-      })
-      .finally(() => {
-        setBranchesLoading(false);
-      });
-  }, [path, linked]);
-
-  useEffect(() => {
-    setFallbackBranches([]);
-  }, [path]);
-
-  useEffect(() => {
-    if (open && view === "branches" && !linked) {
-      fetchBranches();
-    }
-  }, [open, view, linked, fetchBranches]);
 
   useEffect(() => {
     if (!open || busy) return;
@@ -189,40 +149,53 @@ export function GitPanel({
     }
   };
 
-  const toggleFile = (file: GitFile) => {
-    const next = file.unstaged ? GitStage : GitUnstage;
-    void run(`file:${file.path}`, () => next(path, file.path));
-  };
-
-  const commit = async (andPush: boolean) => {
+  const commit = async (message: string, andPush: boolean) => {
     const ok = await run(andPush ? "commit-push" : "commit", () => GitCommit(path, message));
     if (!ok) return;
-    setMessage("");
+    setCommitDraft(path, "");
     if (andPush) await run("push", () => GitPush(path));
   };
 
+  const stash = async () => {
+    const name = await prompt({
+      title: "Stash changes",
+      placeholder: "Name (optional)",
+      confirmLabel: "Stash",
+    });
+    if (name === null) return;
+    await run("stash", () => GitStash(path, name.trim()));
+  };
+
   if (view === "graph") {
-    return <GitGraphView path={path} onBack={() => setView("main")} />;
+    return (
+      <GitGraphView
+        projectId={resolvedProjectId}
+        path={path}
+        refreshKey={`${snap?.branch}:${snap?.ahead}:${snap?.behind}:${snap?.inProgress}`}
+        onBack={() => setView("main")}
+      />
+    );
   }
 
   if (view === "branches" && !linked) {
-    const isLoading = branchesLoading || ((branchQuery.isLoading || branchQuery.isFetching) && branches.length === 0);
+    const set = branchQuery.data;
     const branchError = branchQuery.error ? String(branchQuery.error) : undefined;
     return (
       <GitBranchSwitcher
-        branches={branches.map((b) => ({
-          name: b.name || "",
-          current: !!b.current,
-          date: Number(b.date) || 0,
-        }))}
-        current={snap?.branch || ""}
+        local={set?.local ?? []}
+        remote={set?.remote ?? []}
+        current={set?.current || snap?.branch || ""}
         dirty={!!snap?.dirty}
         busy={busy}
-        loading={isLoading}
+        loading={!set && !branchQuery.error}
         error={branchError || (!error?.ok ? error?.stderr : undefined)}
         onBack={() => setView("main")}
         onCheckout={async (name) => {
           const ok = await run(`checkout:${name}`, () => GitCheckout(path, name));
+          if (ok) setView("main");
+        }}
+        onCheckoutRemote={async (name) => {
+          const ok = await run(`checkout:${name}`, () => GitCheckoutRemoteBranch(path, name));
           if (ok) setView("main");
         }}
         onCreate={async (name) => {
@@ -253,7 +226,6 @@ export function GitPanel({
               return;
             }
             invalidateGit(path);
-            fetchBranches();
           } catch (err) {
             setError({
               ok: false,
@@ -415,14 +387,8 @@ export function GitPanel({
           busy={busy}
           onSwitchBranch={() => setView("branches")}
           onFetch={() => void run("fetch", () => GitFetch(path))}
-          onStash={async () => {
-            const ok = await run("stash", () => GitStash(path, message.trim()));
-            if (ok) setMessage("");
-          }}
-          onPop={async () => {
-            const ok = await run("stash-pop", () => GitStashPop(path, ""));
-            if (ok) setMessage("");
-          }}
+          onStash={() => void stash()}
+          onPop={() => void run("stash-pop", () => GitStashPop(path, ""))}
           onOpenStashes={() => setView("stashes")}
           onOpenWorktrees={() => setView("worktrees")}
           onOpenGraph={() => setView("graph")}
@@ -438,7 +404,7 @@ export function GitPanel({
           openFileViewer({ projectId: resolvedProjectId || null, repoPath: path, path: file.path })
         }
         onAccept={(files, side) =>
-          void run(`resolve-${side}`, () =>
+          void run(files.length === 1 ? `resolve:${files[0].path}` : `resolve-${side}`, () =>
             GitResolveConflict(
               path,
               files.map((f) => f.path),
@@ -447,14 +413,12 @@ export function GitPanel({
           )
         }
         onMarkResolved={(files) =>
-          void run("mark-resolved", async () => {
-            let last: GitResult = { ok: true, stdout: "", stderr: "", cmd: "" };
-            for (const f of files) {
-              last = asResult(await GitStage(path, f.path));
-              if (!last.ok) return last;
-            }
-            return last;
-          })
+          void run("mark-resolved", () =>
+            GitStagePaths(
+              path,
+              files.map((f) => f.path)
+            )
+          )
         }
         onContinue={() => void run("continue", () => GitContinueOperation(path))}
         onAbort={() => void run("abort", () => GitAbortOperation(path))}
@@ -477,29 +441,44 @@ export function GitPanel({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-end px-3 py-1.5">
-        <button
-          type="button"
-          className="cursor-pointer text-[11px] text-muted-foreground hover:text-foreground"
-          onClick={() => openChangesReview(projectId, path)}
-        >
-          Review changes
-        </button>
-      </div>
 
       {dirty || changeFiles.length > 0 ? (
         <div className="flex min-h-0 flex-auto flex-col overflow-hidden">
           <GitFileList
             files={changeFiles}
             busy={busy}
-            onToggle={toggleFile}
+            onStage={(files, busyId) =>
+              void run(busyId || (files.length === 1 ? `file:${files[0].path}` : "stage-paths"), () =>
+                GitStagePaths(
+                  path,
+                  files.map((f) => f.path)
+                )
+              )
+            }
+            onUnstage={(files, busyId) =>
+              void run(busyId || (files.length === 1 ? `file:${files[0].path}` : "unstage-paths"), () =>
+                GitUnstagePaths(
+                  path,
+                  files.map((f) => f.path)
+                )
+              )
+            }
             onStageAll={() => void run("stage-all", () => GitStageAll(path))}
             onUnstageAll={() => void run("unstage-all", () => GitUnstageAll(path))}
-            onDiscard={(file, staged) => void run(`discard:${file.path}`, () => GitDiscard(path, file.path, staged))}
+            onDiscard={(files, staged, busyId) =>
+              void run(busyId || (files.length === 1 ? `discard:${files[0].path}` : "discard-paths"), () =>
+                GitDiscardPaths(
+                  path,
+                  files.map((f) => f.path),
+                  staged
+                )
+              )
+            }
             onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
+            onReview={() => openReview(projectId || resolvedProjectId, path, "uncommitted")}
             onOpenFile={(file, staged) =>
               openDiffViewer({
-                projectId,
+                projectId: projectId || resolvedProjectId,
                 repoPath: path,
                 path: file.path,
                 oldPath: file.oldPath,
@@ -508,27 +487,11 @@ export function GitPanel({
             }
           />
           <GitCommitBox
-            message={message}
-            onMessage={setMessage}
+            path={path}
             canCommit={stagedCount > 0}
             busy={busy}
-            onCommit={() => void commit(false)}
-            onCommitPush={() => void commit(true)}
-            suggesting={suggesting}
-            onSuggest={() => {
-              void (async () => {
-                setSuggesting(true);
-                try {
-                  const sug = await SuggestGitCommitMessage(path);
-                  if (sug?.ok && sug.message) setMessage(sug.message);
-                  else if (sug?.error) {
-                    setError({ ok: false, stdout: "", stderr: sug.error, cmd: "" });
-                  }
-                } finally {
-                  setSuggesting(false);
-                }
-              })();
-            }}
+            onCommit={(message) => void commit(message, false)}
+            onCommitPush={(message) => void commit(message, true)}
           />
         </div>
       ) : (
@@ -538,6 +501,7 @@ export function GitPanel({
           behind={snap?.behind ?? 0}
           isRepo={snap ? snap.isRepo : true}
           error={snap?.error}
+          onReview={() => openReview(projectId || resolvedProjectId, path, "all")}
         />
       )}
 

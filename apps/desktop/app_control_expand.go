@@ -115,11 +115,13 @@ func (h *controlHost) FollowSession(caller string, args map[string]any) (any, er
 	if !h.sessionExists(sid) {
 		return nil, control.Fail("Session not found.")
 	}
+	// A bot's follow lets it steer the session, so it goes through the same
+	// checks as bot_follow_session.
+	if c := h.caller(caller); c.Role == control.RoleBot {
+		return h.BotFollowSession(caller, map[string]any{"sessionId": sid})
+	}
 	if h.app.follows != nil {
 		h.app.follows.Follow(caller, sid)
-	}
-	if botID := h.botIDForCaller(caller); botID != "" {
-		_ = h.app.AddBotFollowedSession(botID, sid)
 	}
 	view := h.viewOfSessionID(sid)
 	return map[string]any{
@@ -284,8 +286,8 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 		}
 		return nil, control.Fail(msg)
 	}
-	if res.Setup != "" {
-		go runWorktreeSetup(res.Setup)
+	if res.Setup != "" && res.Path != "" {
+		go runWorktreeSetup(res.Path, res.Setup)
 	}
 	if botID := h.botIDForCaller(caller); botID != "" && res.Path != "" {
 		_ = h.app.AddBotWorktree(botID, res.Path)
@@ -296,12 +298,15 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 	}, nil
 }
 
-func runWorktreeSetup(cmd string) {
+// runWorktreeSetup runs the project's setup script inside the new worktree,
+// never in the app's own working directory.
+func runWorktreeSetup(dir, cmd string) {
 	cmd = strings.TrimSpace(cmd)
-	if cmd == "" {
+	if cmd == "" || strings.TrimSpace(dir) == "" {
 		return
 	}
 	c := exec.Command("bash", "-lc", cmd)
+	c.Dir = dir
 	_ = c.Run()
 }
 
@@ -315,14 +320,15 @@ func (h *controlHost) RemoveWorktree(caller string, args map[string]any) (any, e
 	if wtPath == "" {
 		return nil, control.Fail("Need a worktree path.")
 	}
-	force := argBool(args, "force", false)
-	res := h.app.GitRemoveWorktree(path, wtPath, force)
+	// Never forced: git's refusal on uncommitted or untracked work is the
+	// safeguard, and the agent is told why instead.
+	res := h.app.GitRemoveWorktree(path, wtPath, false)
 	if !res.OK {
 		msg := strings.TrimSpace(res.Stderr)
 		if msg == "" {
 			msg = "Could not remove worktree."
 		}
-		return nil, control.Fail(msg)
+		return nil, control.Fail(msg + " The worktree was left in place.")
 	}
 	if botID := h.botIDForCaller(caller); botID != "" {
 		_ = h.app.RemoveBotWorktree(botID, wtPath)
@@ -358,10 +364,11 @@ func (h *controlHost) ListBots(caller string, args map[string]any) (any, error) 
 }
 
 func (h *controlHost) ListBotJobs(caller string, args map[string]any) (any, error) {
-	botID := argString(args, "botId")
-	if botID == "" {
-		botID = h.botIDForCaller(caller)
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
 	}
+	botID := bot.ID
 	list := h.app.ListBotJobs()
 	out := make([]map[string]any, 0, len(list))
 	for _, j := range list {
@@ -374,16 +381,17 @@ func (h *controlHost) ListBotJobs(caller string, args map[string]any) (any, erro
 }
 
 func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, error) {
-	botID := argString(args, "botId")
-	if botID == "" {
-		botID = h.botIDForCaller(caller)
-	}
-	if botID == "" {
-		return nil, control.Fail("Need a bot id (or call from a bot session).")
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
 	}
 	sessionID := argString(args, "sessionId")
 	if sessionID == "" {
 		return nil, control.Fail("Need a session id.")
+	}
+	if err := botMayAttach(cfg, bot, sessionID); err != nil {
+		return nil, err
 	}
 	projectID := argString(args, "projectId")
 	if projectID == "" {
@@ -394,7 +402,7 @@ func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, err
 		}
 	}
 	job, err := h.app.AttachBotJob(
-		botID,
+		bot.ID,
 		argString(args, "title"),
 		argString(args, "brief"),
 		projectID,
@@ -406,15 +414,22 @@ func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, err
 	if h.app.follows != nil {
 		h.app.follows.Follow(caller, sessionID)
 	}
-	_ = h.app.AddBotFollowedSession(botID, sessionID)
+	_ = h.app.AddBotFollowedSession(bot.ID, sessionID)
 	return jobView(job), nil
 }
 
 func (h *controlHost) UpdateBotJob(caller string, args map[string]any) (any, error) {
-	_ = caller
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), "")
+	if err != nil {
+		return nil, err
+	}
 	jobID := argString(args, "jobId")
 	if jobID == "" {
 		return nil, control.Fail("Need a job id.")
+	}
+	if _, err := jobOfBot(cfg, bot, jobID); err != nil {
+		return nil, err
 	}
 	var status, question, result *string
 	if v, ok := args["status"].(string); ok {
@@ -437,21 +452,19 @@ func (h *controlHost) UpdateBotJob(caller string, args map[string]any) (any, err
 }
 
 func (h *controlHost) BotFollowSession(caller string, args map[string]any) (any, error) {
-	botID := argString(args, "botId")
-	if botID == "" {
-		botID = h.botIDForCaller(caller)
-	}
-	if botID == "" {
-		return nil, control.Fail("Need a bot id (or call from a bot session).")
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
 	}
 	sid := argString(args, "sessionId")
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")
 	}
-	if !h.sessionExists(sid) {
-		return nil, control.Fail("Session not found.")
+	if err := botMayFollow(cfg, bot, sid); err != nil {
+		return nil, err
 	}
-	if err := h.app.AddBotFollowedSession(botID, sid); err != nil {
+	if err := h.app.AddBotFollowedSession(bot.ID, sid); err != nil {
 		return nil, control.Fail(err.Error())
 	}
 	if h.app.follows != nil {
@@ -459,7 +472,7 @@ func (h *controlHost) BotFollowSession(caller string, args map[string]any) (any,
 	}
 	view := h.viewOfSessionID(sid)
 	return map[string]any{
-		"ok": true, "botId": botID, "sessionId": sid, "status": view.Status,
+		"ok": true, "botId": bot.ID, "sessionId": sid, "status": view.Status,
 	}, nil
 }
 

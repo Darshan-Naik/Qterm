@@ -1,0 +1,175 @@
+package control
+
+import (
+	"strings"
+	"testing"
+)
+
+// roleHost resolves callers from a fixed table.
+type roleHost struct {
+	stubHost
+	callers  map[string]Caller
+	computer bool
+	ran      []string
+}
+
+func (h *roleHost) Caller(id string) (Caller, bool) {
+	c, ok := h.callers[id]
+	return c, ok
+}
+
+func (h *roleHost) ComputerUseEnabled() bool { return h.computer }
+
+func (h *roleHost) SendPrompt(caller, sid, prompt string) error {
+	h.ran = append(h.ran, "send_prompt")
+	return nil
+}
+
+func newRoleHost() *roleHost {
+	return &roleHost{callers: map[string]Caller{
+		"user":   {SessionID: "user", ProjectID: "p1", Role: RoleSession},
+		"bot":    {SessionID: "bot", ProjectID: "home", Role: RoleBot, BotID: "b1"},
+		"worker": {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, BotID: "b1", JobID: "j1"},
+		"lead":   {SessionID: "lead", ProjectID: "p1", Role: RoleLead, TeamID: "t1"},
+		"member": {SessionID: "member", ProjectID: "p1", Role: RoleMember, TeamID: "t1"},
+	}}
+}
+
+func names(tools []Tool) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range tools {
+		out[t.Name] = true
+	}
+	return out
+}
+
+func TestVisible_ByRole(t *testing.T) {
+	h := newRoleHost()
+	cases := []struct {
+		caller string
+		tool   string
+		want   bool
+	}{
+		// Bot tools only for bots.
+		{"user", "bot_dispatch", false},
+		{"user", "attach_bot_job", false},
+		{"user", "update_bot_job", false},
+		{"user", "bot_follow_session", false},
+		{"worker", "bot_follow_session", false},
+		{"bot", "bot_follow_session", true},
+		{"bot", "attach_bot_job", true},
+		// A bot hands work out; it doesn't type into terminals or touch teams.
+		{"bot", "write_terminal", false},
+		{"bot", "create_terminal", false},
+		{"bot", "close_session", false},
+		{"bot", "move_session", false},
+		{"bot", "team_roster", false},
+		{"bot", "list_bots", false},
+		{"bot", "app_extension_install", false},
+		{"bot", "spawn_session", true},
+		{"bot", "send_prompt", true},
+		{"bot", "browser_open", true},
+		{"bot", "get_terminal_id", true},
+		// Team tools only on a team; lead-only ones only for the lead.
+		{"user", "team_roster", false},
+		{"user", "send_team_prompt", false},
+		{"member", "team_roster", true},
+		{"member", "team_message", true},
+		{"member", "team_hire", false},
+		{"member", "send_team_prompt", false},
+		{"lead", "team_hire", true},
+		{"lead", "send_team_prompt", true},
+		// Job tools only for workers.
+		{"user", "job_report", false},
+		{"lead", "job_ask", false},
+		{"worker", "job_report", true},
+		{"worker", "job_ask", true},
+		// Extensions are work for a session in a codebase, not a team member.
+		{"member", "app_extension_install", false},
+		{"lead", "ext_demo_tool", false},
+		{"user", "app_extension_install", true},
+		{"user", "ext_demo_tool", true},
+		// Ordinary tools.
+		{"user", "write_terminal", true},
+		{"user", "move_session", true},
+		{"user", "list_bots", true},
+		{"worker", "spawn_session", true},
+	}
+	for _, tc := range cases {
+		c := h.callers[tc.caller]
+		if got := Visible(c, tc.tool, ToolOpts{}); got != tc.want {
+			t.Errorf("Visible(%s, %s) = %v, want %v", tc.caller, tc.tool, got, tc.want)
+		}
+	}
+}
+
+func TestVisible_ComputerNeedsOptIn(t *testing.T) {
+	for _, role := range []Role{RoleSession, RoleBot, RoleWorker, RoleLead, RoleMember} {
+		c := Caller{SessionID: "x", Role: role, TeamID: "t"}
+		if Visible(c, "computer_click", ToolOpts{}) {
+			t.Fatalf("%s sees computer tools while off", role)
+		}
+		if !Visible(c, "computer_click", ToolOpts{ComputerUse: true}) {
+			t.Fatalf("%s misses computer tools while on", role)
+		}
+	}
+}
+
+func TestToolsForCaller_ByRole(t *testing.T) {
+	h := newRoleHost()
+	bot := names(ToolsForCaller(h.callers["bot"], ToolOpts{}))
+	for name := range bot {
+		if strings.HasPrefix(name, "team_") || name == "list_bots" || name == "close_session" {
+			t.Fatalf("bot sees %s", name)
+		}
+	}
+	if !bot["bot_dispatch"] || !bot["browser_snapshot"] {
+		t.Fatal("bot misses its own tools")
+	}
+	user := names(ToolsForCaller(h.callers["user"], ToolOpts{}))
+	for name := range user {
+		if strings.HasPrefix(name, "bot_") || strings.HasPrefix(name, "team_") || name == "attach_bot_job" {
+			t.Fatalf("user session sees %s", name)
+		}
+	}
+	member := names(ToolsForCaller(h.callers["member"], ToolOpts{}))
+	if !member["team_message"] || member["team_finish"] || member["app_extension_list"] {
+		t.Fatalf("member list wrong: %v", member)
+	}
+}
+
+func TestRunTool_RefusesHiddenTools(t *testing.T) {
+	h := newRoleHost()
+	if _, err := RunTool(h, "bot_follow_session", "user", map[string]any{"sessionId": "s"}); err == nil ||
+		!strings.Contains(err.Error(), "not available") {
+		t.Fatalf("user ran a bot tool: %v", err)
+	}
+	if _, err := RunTool(h, "team_hire", "member", nil); err == nil {
+		t.Fatal("member ran a lead-only tool")
+	}
+	if _, err := RunTool(h, "close_session", "bot", map[string]any{"sessionId": "s"}); err == nil {
+		t.Fatal("bot closed a session")
+	}
+	if _, err := RunTool(h, "computer_click", "user", nil); err == nil ||
+		!strings.Contains(err.Error(), "Computer use is off") {
+		t.Fatalf("computer tool ran while off: %v", err)
+	}
+	if _, err := RunTool(h, "list_projects", "stranger", nil); err == nil ||
+		!strings.Contains(err.Error(), "not known") {
+		t.Fatalf("unknown caller ran a tool: %v", err)
+	}
+	if _, err := RunTool(h, "send_prompt", "bot", map[string]any{"sessionId": "s", "prompt": "hi"}); err != nil {
+		t.Fatalf("bot send_prompt: %v", err)
+	}
+	if len(h.ran) != 1 || h.ran[0] != "send_prompt" {
+		t.Fatalf("ran %v", h.ran)
+	}
+}
+
+func TestAllowedNames(t *testing.T) {
+	h := newRoleHost()
+	got := AllowedNames(h.callers["bot"], []string{"get_terminal_id", "write_terminal", "list_projects"}, ToolOpts{})
+	if len(got) != 2 || got[0] != "get_terminal_id" || got[1] != "list_projects" {
+		t.Fatalf("got %v", got)
+	}
+}

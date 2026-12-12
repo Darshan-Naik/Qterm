@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { BotJobForSession, TakeOverBotJob } from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
@@ -27,17 +28,25 @@ export function ManagedBar({
       return;
     }
     let cancelled = false;
-    void BotJobForSession(sessionId)
-      .then((job) => {
-        if (cancelled) return;
-        const id = (job as { id?: string } | null)?.id;
-        setJobId(id || null);
-      })
-      .catch(() => {
-        if (!cancelled) setJobId(null);
-      });
+    const refresh = () => {
+      void BotJobForSession(sessionId)
+        .then((job) => {
+          if (cancelled) return;
+          const id = (job as { id?: string } | null)?.id;
+          setJobId(id || null);
+        })
+        .catch(() => {
+          if (!cancelled) setJobId(null);
+        });
+    };
+    refresh();
+    // Jobs end, get taken over or cleared while this bar is open.
+    const offBots = EventsOn("bots:changed", refresh);
+    const offTeams = EventsOn("teams:changed", refresh);
     return () => {
       cancelled = true;
+      offBots?.();
+      offTeams?.();
     };
   }, [sessionId, manager.kind]);
 

@@ -161,7 +161,7 @@ export async function createAgentChat(
     pinned: sess.pinned,
     createdAt: sess.createdAt,
     kind: "agent",
-    view,
+    view: sess.view === "cli" || sess.view === "chat" ? sess.view : view,
     adapterId: sess.adapterId || adapterID || undefined,
     agentCli: sess.agentCli,
   });

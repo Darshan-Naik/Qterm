@@ -1,5 +1,7 @@
 package automations
 
+import "time"
+
 // Schedule is when an automation runs.
 type Schedule struct {
 	Kind         string `json:"kind"` // interval | cron
@@ -29,6 +31,9 @@ const (
 	MinIntervalMinutes        = 1
 	DefaultExpiryDays         = 7
 )
+
+// MaxRunWait is how long a run may wait for the agent's reply.
+const MaxRunWait = 6 * time.Hour
 
 // Run is one past execution.
 type Run struct {
