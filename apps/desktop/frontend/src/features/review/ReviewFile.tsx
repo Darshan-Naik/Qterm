@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { memo, useMemo, useState } from "react";
+import { ArrowUpRight, ChevronRight, CircleCheck, FileDiff } from "lucide-react";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { DiffRow, type DiffFile } from "@/features/diff";
 import { cn } from "@/lib/utils";
+import { foldRows } from "./foldRows";
+import { ReviewFoldBar } from "./ReviewFoldBar";
 
 const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
   added: "Added",
@@ -9,84 +12,117 @@ const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
   renamed: "Renamed",
 };
 
-const LARGE_FILE_CHANGES = 800;
+const HEADER_BUTTON =
+  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground";
 
-export function ReviewFile({
+/**
+ * One file of the review: header, then its changed rows with unchanged runs
+ * folded. Memoized so ticking or folding another file leaves this one alone.
+ */
+export const ReviewFile = memo(function ReviewFile({
   file,
-  folded: foldedProp,
-  onToggleFold,
-  fileRef,
+  expanded,
+  viewed,
+  onToggleExpanded,
+  onToggleViewed,
+  onOpenFile,
+  onOpenDiff,
 }: {
   file: DiffFile;
-  folded?: boolean;
-  onToggleFold?: () => void;
-  fileRef?: (el: HTMLDivElement | null) => void;
+  expanded: boolean;
+  viewed: boolean;
+  onToggleExpanded: (path: string) => void;
+  onToggleViewed: (path: string) => void;
+  onOpenFile: (path: string) => void;
+  onOpenDiff: (file: DiffFile) => void;
 }) {
-  const defaultFolded = file.additions + file.deletions > LARGE_FILE_CHANGES;
-  const [localFolded, setLocalFolded] = useState(defaultFolded);
-  const folded = foldedProp ?? localFolded;
-  const toggle = onToggleFold ?? (() => setLocalFolded((v) => !v));
-
-  const hunks = useMemo(() => {
-    const groups: { header: string | null; lines: DiffFile["lines"] }[] = [];
-    let current: { header: string | null; lines: DiffFile["lines"] } = {
-      header: null,
-      lines: [],
-    };
-    for (const line of file.lines) {
-      if (line.kind === "hunk") {
-        if (current.lines.length || current.header) groups.push(current);
-        current = { header: line.text, lines: [line] };
-      } else {
-        current.lines.push(line);
-      }
-    }
-    if (current.lines.length || current.header) groups.push(current);
-    return groups;
-  }, [file.lines]);
-
-  const name = file.path.split("/").pop() || file.path;
-  const dir = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
+  const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
+  const blocks = useMemo(() => (expanded ? foldRows(file.lines, unfolded) : []), [expanded, file.lines, unfolded]);
+  const slash = file.path.lastIndexOf("/");
+  const name = slash >= 0 ? file.path.slice(slash + 1) : file.path;
+  const dir = slash >= 0 ? file.path.slice(0, slash) : "";
 
   return (
-    <div ref={fileRef} data-review-path={file.path} className="border-b border-border/60">
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-accent/40"
-        onClick={toggle}
-      >
-        <ChevronRight className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", !folded && "rotate-90")} />
-        <span className="min-w-0 flex-1 truncate text-[12px]">
-          <span className="font-medium">{name}</span>
-          {dir ? <span className="text-muted-foreground"> {dir}</span> : null}
-        </span>
-        {STATUS_TAG[file.status] ? (
-          <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
-            {STATUS_TAG[file.status]}
+    <div data-review-path={file.path} className="scroll-mt-0 border-b border-border/60">
+      <div className="sticky top-0 z-10 flex items-center gap-1.5 border-b border-border/40 bg-background px-2 py-1.5">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left"
+          onClick={() => onToggleExpanded(file.path)}
+        >
+          <ChevronRight
+            className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform", expanded && "rotate-90")}
+          />
+          <span className="min-w-0 truncate text-[12px]" title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}>
+            <span className={cn("font-medium", viewed && "text-muted-foreground")}>{name}</span>
+            {file.oldPath ? (
+              <span className="text-muted-foreground"> from {file.oldPath}</span>
+            ) : dir ? (
+              <span className="text-muted-foreground"> {dir}</span>
+            ) : null}
           </span>
-        ) : null}
+          {STATUS_TAG[file.status] ? (
+            <span className="shrink-0 text-[10px] text-muted-foreground">{STATUS_TAG[file.status]}</span>
+          ) : null}
+        </button>
         {file.additions > 0 ? (
           <span className="shrink-0 text-[11px] tabular-nums text-emerald-500">+{file.additions}</span>
         ) : null}
         {file.deletions > 0 ? (
           <span className="shrink-0 text-[11px] tabular-nums text-rose-500">−{file.deletions}</span>
         ) : null}
-      </button>
-      {!folded ? (
+        <WithTooltip label="Open diff">
+          <button type="button" aria-label="Open diff" className={HEADER_BUTTON} onClick={() => onOpenDiff(file)}>
+            <FileDiff className="size-3.5" />
+          </button>
+        </WithTooltip>
+        {file.status !== "deleted" ? (
+          <WithTooltip label="Open file">
+            <button type="button" aria-label="Open file" className={HEADER_BUTTON} onClick={() => onOpenFile(file.path)}>
+              <ArrowUpRight className="size-3.5" />
+            </button>
+          </WithTooltip>
+        ) : null}
+        <WithTooltip label={viewed ? "Mark as not viewed" : "Mark as viewed"}>
+          <button
+            type="button"
+            aria-pressed={viewed}
+            aria-label="Viewed"
+            className={cn(HEADER_BUTTON, viewed && "text-primary hover:text-primary")}
+            onClick={() => onToggleViewed(file.path)}
+          >
+            <CircleCheck className="size-3.5" />
+          </button>
+        </WithTooltip>
+      </div>
+      {expanded ? (
         file.binary ? (
-          <p className="px-3 pb-3 text-[11px] text-muted-foreground">Binary files differ</p>
+          <p className="px-3 py-3 text-[11px] text-muted-foreground">Binary file not shown</p>
+        ) : file.lines.length === 0 ? (
+          <p className="px-3 py-3 text-[11px] text-muted-foreground">No content changes</p>
         ) : (
-          <div className="overflow-x-auto pb-2">
-            {hunks.map((hunk, i) => (
-              <div key={`${file.path}:${i}`}>
-                {hunk.lines.map((line, j) => (
-                  <DiffRow key={`${i}:${j}:${line.kind}:${line.oldNo}:${line.newNo}`} line={line} />
-                ))}
-              </div>
-            ))}
+          <div className="overflow-x-auto pb-1">
+            {blocks.map((block) => {
+              if (block.kind === "fold") {
+                return (
+                  <ReviewFoldBar
+                    key={`fold-${block.id}`}
+                    count={block.to - block.from + 1}
+                    onOpen={() => setUnfolded((cur) => new Set(cur).add(block.id))}
+                  />
+                );
+              }
+              const rows = [];
+              for (let i = block.from; i <= block.to; i++) {
+                const line = file.lines[i];
+                rows.push(<DiffRow key={i} line={line} />);
+              }
+              return <div key={`rows-${block.from}`}>{rows}</div>;
+            })}
           </div>
         )
       ) : null}
     </div>
   );
-}
+});

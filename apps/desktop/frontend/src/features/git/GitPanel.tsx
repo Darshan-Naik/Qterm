@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
-import { openChangesReview, openDiffViewer } from "@/features/files";
+import { openDiffViewer } from "@/features/files";
+import { openReview } from "@/features/review/openReview";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
@@ -474,7 +475,7 @@ export function GitPanel({
               )
             }
             onDiscardAll={() => void run("discard-all", () => GitDiscardAll(path))}
-            onReview={() => openChangesReview(projectId || resolvedProjectId, path)}
+            onReview={() => openReview(projectId || resolvedProjectId, path, "uncommitted")}
             onOpenFile={(file, staged) =>
               openDiffViewer({
                 projectId: projectId || resolvedProjectId,
@@ -500,7 +501,7 @@ export function GitPanel({
           behind={snap?.behind ?? 0}
           isRepo={snap ? snap.isRepo : true}
           error={snap?.error}
-          onReview={() => openChangesReview(projectId || resolvedProjectId, path)}
+          onReview={() => openReview(projectId || resolvedProjectId, path, "all")}
         />
       )}
 

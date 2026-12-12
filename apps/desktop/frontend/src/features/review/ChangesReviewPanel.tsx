@@ -1,42 +1,46 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ChevronsDownUp,
-  ChevronsUpDown,
-  Loader2,
-  PanelLeftClose,
-  RefreshCw,
-  X,
-} from "lucide-react";
+import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Loader2, PanelLeftClose, RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DiffFileTree, parseDiff, reuseUnchanged, type DiffFile } from "@/features/diff";
+import { WithTooltip } from "@/components/ui/tooltip";
+import type { DiffFile } from "@/features/diff";
 import { closeEditorOverlay, openDiffViewer, openFileViewer } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
+import { cn } from "@/lib/utils";
+import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
-import { GetGitReviewDiff } from "../../../wailsjs/go/main/App";
+import { diffSignature } from "./diffSignature";
+import {
+  initialReviewScope,
+  onReviewScopeRequest,
+  rememberReviewScope,
+  type ReviewScopeKind,
+} from "./openReview";
+import { ReviewBasePicker } from "./ReviewBasePicker";
+import { ReviewCommitPicker } from "./ReviewCommitPicker";
 import { ReviewFile } from "./ReviewFile";
+import { ReviewFileSidebar } from "./ReviewFileSidebar";
+import { ReviewPrButton } from "./ReviewPrButton";
+import { useReviewData } from "./useReviewData";
+import { useViewedFiles } from "./useViewedFiles";
 
-/** Cap heavy review file mounts; grow on scroll to keep first paint light. */
+/** Cap heavy file mounts; grow on scroll so the first paint stays light. */
 const REVIEW_MOUNT_BATCH = 12;
+/** Files with more changed lines than this start folded. */
 const LARGE_FILE_CHANGES = 800;
 
-type ReviewScopeKind = "all" | "uncommitted" | "commit";
+const SCOPES: [ReviewScopeKind, string][] = [
+  ["uncommitted", "Uncommitted"],
+  ["all", "Branch"],
+  ["commit", "Commit"],
+];
 
-type ReviewCommit = {
-  hash: string;
-  subject: string;
-  author: string;
-  ts: number;
+const EMPTY: Record<ReviewScopeKind, string> = {
+  uncommitted: "Nothing uncommitted",
+  all: "No changes on this branch",
+  commit: "This commit changes no files",
 };
 
-type ReviewData = {
-  files: DiffFile[];
-  fullContext: boolean;
-  base: string | null;
-  head: string | null;
-  commits: ReviewCommit[];
-};
-
-const POLL_MS = 5000;
+const ICON_BUTTON = "size-7 text-muted-foreground";
 
 export function ChangesReviewPanel({
   projectId,
@@ -48,368 +52,290 @@ export function ChangesReviewPanel({
   undocked?: boolean;
 }) {
   const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
-  const effectivePath = repoPath || project?.path || "";
-  const [scopeKind, setScopeKind] = useState<ReviewScopeKind>("uncommitted");
+  const path = repoPath || project?.path || "";
+  const [kind, setKind] = useState<ReviewScopeKind>(() => initialReviewScope(path));
+  const [base, setBase] = useState("");
   const [commitHash, setCommitHash] = useState("");
-  const [review, setReview] = useState<ReviewData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [activePath, setActivePath] = useState<string | null>(null);
   const [mountLimit, setMountLimit] = useState(REVIEW_MOUNT_BATCH);
-  const lastPatch = useRef<string | null>(null);
-  const reqSeq = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  const scope = useMemo<GitReviewScopeInput>(
+    () =>
+      kind === "commit"
+        ? { kind, hash: commitHash }
+        : kind === "all"
+          ? { kind, base: base || undefined }
+          : { kind },
+    [kind, base, commitHash]
+  );
+  const review = useReviewData(path, scope);
+  // The commit picker lists the branch's commits from the branch review.
+  const branch = useReviewData(path, { kind: "all", base: base || undefined }, kind === "commit");
+  const data = review.data;
+  const files = data?.files ?? null;
 
   useEffect(() => {
     setMountLimit(REVIEW_MOUNT_BATCH);
     setFolded({});
-  }, [scopeKind, commitHash, projectId, effectivePath]);
+    setActivePath(null);
+    listRef.current?.scrollTo({ top: 0 });
+  }, [kind, base, commitHash, path]);
 
-  const scope = useMemo(() => {
-    if (scopeKind === "commit") return { kind: "commit", hash: commitHash };
-    if (scopeKind === "all") return { kind: "all" };
-    return { kind: "uncommitted" };
-  }, [scopeKind, commitHash]);
-
-  const applyResult = useCallback(
-    (result: {
-      ok?: boolean;
-      patch?: string;
-      fullContext?: boolean;
-      base?: string | null;
-      head?: string | null;
-      commits?: ReviewCommit[];
-      error?: string;
-    }) => {
-      if (!result?.ok) {
-        setError(result?.error || "Could not load review");
-        return;
-      }
-      setError(null);
-      const meta = {
-        fullContext: !!result.fullContext,
-        base: result.base ?? null,
-        head: result.head ?? null,
-        commits: result.commits || [],
-      };
-      if (result.patch === lastPatch.current) {
-        setReview((current) => (current ? { ...current, ...meta } : current));
-        return;
-      }
-      lastPatch.current = result.patch || "";
-      const parsed = parseDiff(result.patch || "");
-      const files = result.fullContext
-        ? parsed.map((file) => ({
-            ...file,
-            lines: file.lines.filter((l) => l.kind !== "hunk"),
-          }))
-        : parsed;
-      setReview((current) => ({
-        files: reuseUnchanged(current?.files, files),
-        ...meta,
-      }));
-    },
-    []
+  useEffect(
+    () =>
+      onReviewScopeRequest((repo, next) => {
+        if (repo === path) setKind(next);
+      }),
+    [path]
   );
 
-  const load = useCallback(
-    async (silent = false) => {
-      if (!effectivePath) return;
-      const seq = ++reqSeq.current;
-      if (scopeKind === "commit" && !commitHash.trim()) {
-        if (!silent) setLoading(true);
-        try {
-          const listing = (await GetGitReviewDiff(effectivePath, { kind: "all" })) as {
-            ok?: boolean;
-            commits?: ReviewCommit[];
-            base?: string | null;
-            head?: string | null;
-            error?: string;
-          };
-          if (seq !== reqSeq.current) return;
-          if (!listing?.ok) {
-            setError(listing?.error || "Could not load commits");
-            return;
-          }
-          setError(null);
-          setReview((current) => ({
-            files: current?.files ?? [],
-            fullContext: current?.fullContext ?? false,
-            base: listing.base ?? null,
-            head: listing.head ?? null,
-            commits: listing.commits || [],
-          }));
-        } catch (err) {
-          if (seq === reqSeq.current) {
-            setError(err instanceof Error ? err.message : String(err));
-          }
-        } finally {
-          if (seq === reqSeq.current && !silent) setLoading(false);
-        }
-        return;
-      }
-      if (!silent) setLoading(true);
-      try {
-        const result = (await GetGitReviewDiff(effectivePath, scope)) as {
-          ok?: boolean;
-          patch?: string;
-          fullContext?: boolean;
-          base?: string | null;
-          head?: string | null;
-          commits?: ReviewCommit[];
-          error?: string;
-        };
-        if (seq !== reqSeq.current) return;
-        applyResult(result);
-      } catch (err) {
-        if (seq === reqSeq.current) {
-          setError(err instanceof Error ? err.message : String(err));
-        }
-      } finally {
-        if (seq === reqSeq.current && !silent) setLoading(false);
-      }
+  const pickScope = (next: ReviewScopeKind) => {
+    setKind(next);
+    rememberReviewScope(path, next);
+  };
+
+  const scopeId = kind === "commit" ? `commit:${commitHash}` : kind === "all" ? `all:${base}` : "uncommitted";
+  const { viewed, setFileViewed } = useViewedFiles(`qterm.reviewViewed.${projectId}:${path}:${scopeId}`);
+
+  const isViewed = useCallback((file: DiffFile) => viewed[file.path] === diffSignature(file), [viewed]);
+
+  // Folded when the user folded it, else when it's ticked, else when it's big.
+  const isExpanded = useCallback(
+    (file: DiffFile) => {
+      const choice = folded[file.path];
+      if (choice !== undefined) return !choice;
+      if (isViewed(file)) return false;
+      return file.additions + file.deletions <= LARGE_FILE_CHANGES;
     },
-    [effectivePath, scope, scopeKind, commitHash, applyResult]
+    [folded, isViewed]
   );
 
-  useEffect(() => {
-    lastPatch.current = null;
-    setReview(null);
-    void load(false);
-  }, [load]);
+  const byPath = useMemo(() => new Map((files ?? []).map((f) => [f.path, f])), [files]);
+  // Row callbacks read the latest state through a ref so they stay stable
+  // and folding one file doesn't re-render the others.
+  const latest = useRef({ byPath, isExpanded, isViewed });
+  latest.current = { byPath, isExpanded, isViewed };
 
-  useEffect(() => {
-    if (scopeKind === "commit") return;
-    const t = window.setInterval(() => {
-      if (document.hidden) return;
-      void load(true);
-    }, POLL_MS);
-    return () => window.clearInterval(t);
-  }, [load, scopeKind]);
+  const onToggleExpanded = useCallback((p: string) => {
+    const { byPath: map, isExpanded: expanded } = latest.current;
+    const file = map.get(p);
+    if (file) setFolded((cur) => ({ ...cur, [p]: expanded(file) }));
+  }, []);
 
-  const jumpTo = (path: string) => {
-    setActivePath(path);
-    const idx = review?.files.findIndex((f) => f.path === path) ?? -1;
-    if (idx >= mountLimit) {
-      setMountLimit(idx + REVIEW_MOUNT_BATCH);
-      requestAnimationFrame(() => {
-        const el = listRef.current?.querySelector(`[data-review-path="${CSS.escape(path)}"]`);
-        el?.scrollIntoView({ block: "start" });
-      });
-      return;
+  const onToggleViewed = useCallback(
+    (p: string) => {
+      const { byPath: map, isViewed: seen } = latest.current;
+      const file = map.get(p);
+      if (!file) return;
+      const next = !seen(file);
+      setFileViewed(p, next ? diffSignature(file) : null);
+      // Ticking folds the file; unticking opens it back up.
+      setFolded((cur) => ({ ...cur, [p]: next }));
+    },
+    [setFileViewed]
+  );
+
+  const onOpenFile = useCallback(
+    (p: string) => openFileViewer({ projectId, repoPath: path, path: p }),
+    [projectId, path]
+  );
+
+  const onOpenDiff = useCallback(
+    (file: DiffFile) =>
+      openDiffViewer({
+        projectId,
+        repoPath: path,
+        path: file.path,
+        staged: false,
+        oldPath: file.oldPath,
+        commit: kind === "commit" ? commitHash : undefined,
+        base: kind === "all" ? data?.base || undefined : kind === "uncommitted" ? "HEAD" : undefined,
+      }),
+    [projectId, path, kind, commitHash, data?.base]
+  );
+
+  const jumpTo = (p: string) => {
+    setActivePath(p);
+    setFolded((cur) => ({ ...cur, [p]: false }));
+    const idx = files?.findIndex((f) => f.path === p) ?? -1;
+    if (idx >= mountLimit) setMountLimit(idx + REVIEW_MOUNT_BATCH);
+    requestAnimationFrame(() => {
+      listRef.current?.querySelector(`[data-review-path="${CSS.escape(p)}"]`)?.scrollIntoView({ block: "start" });
+    });
+  };
+
+  const totals = useMemo(() => {
+    let additions = 0;
+    let deletions = 0;
+    for (const f of files ?? []) {
+      additions += f.additions;
+      deletions += f.deletions;
     }
-    const el = listRef.current?.querySelector(`[data-review-path="${CSS.escape(path)}"]`);
-    el?.scrollIntoView({ block: "start" });
-  };
+    return { additions, deletions };
+  }, [files]);
 
-  const isFileFolded = (file: DiffFile) =>
-    folded[file.path] ?? file.additions + file.deletions > LARGE_FILE_CHANGES;
-
-  const foldAll = (next: boolean) => {
-    if (!review) return;
-    const map: Record<string, boolean> = {};
-    for (const file of review.files) map[file.path] = next;
-    setFolded(map);
+  const viewedCount = files?.filter(isViewed).length ?? 0;
+  const anyExpanded = files?.some(isExpanded) ?? false;
+  const setAllExpanded = (expanded: boolean) => {
+    if (files) setFolded(Object.fromEntries(files.map((f) => [f.path, !expanded])));
   };
+  const showSpinner = !files && !review.error && (kind !== "commit" || !!commitHash);
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border/70 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium">Review changes</p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            {project?.name || "Project"}
-            {review?.head ? ` · ${review.head}` : ""}
-            {scopeKind === "all" && review?.base ? ` vs ${review.base.replace(/^origin\//, "")}` : ""}
-          </p>
-        </div>
-        <div className="flex items-center gap-1 rounded-md border border-border/60 p-0.5">
-          {(
-            [
-              ["uncommitted", "Uncommitted"],
-              ["all", "Branch"],
-              ["commit", "Commit"],
-            ] as const
-          ).map(([kind, label]) => (
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/70 px-3 py-1.5">
+        <div className="flex items-center gap-0.5 rounded-md border border-border/60 p-0.5">
+          {SCOPES.map(([k, label]) => (
             <button
-              key={kind}
+              key={k}
               type="button"
-              className={`rounded px-2 py-0.5 text-[11px] ${
-                scopeKind === kind ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
-              }`}
-              onClick={() => setScopeKind(kind)}
+              aria-pressed={kind === k}
+              className={cn(
+                "cursor-pointer rounded px-2 py-0.5 text-[11px]",
+                kind === k ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"
+              )}
+              onClick={() => pickScope(k)}
             >
               {label}
             </button>
           ))}
         </div>
-        {scopeKind === "commit" ? (
-          <select
-            className="h-7 max-w-[14rem] rounded-md border border-border/60 bg-background px-2 text-[11px]"
-            value={commitHash}
-            onChange={(e) => setCommitHash(e.target.value)}
-            aria-label="Select commit"
-          >
-            <option value="">Select commit</option>
-            {(review?.commits || []).map((c) => (
-              <option key={c.hash} value={c.hash}>
-                {c.hash.slice(0, 7)} {c.subject}
-              </option>
-            ))}
-          </select>
+        {kind === "all" ? (
+          <>
+            <ReviewBasePicker path={path} base={data?.base ?? (base || null)} onPick={setBase} />
+            <ArrowRight className="size-3 shrink-0 text-muted-foreground" />
+            <span className="max-w-[10rem] truncate text-[11px]">{data?.head ?? "HEAD"}</span>
+          </>
+        ) : kind === "commit" ? (
+          <ReviewCommitPicker commits={branch.data?.commits ?? []} hash={commitHash} onPick={setCommitHash} />
+        ) : (
+          <span className="truncate text-[11px] text-muted-foreground">
+            {project?.name || "Project"}
+            {data?.head ? ` · ${data.head}` : ""}
+          </span>
+        )}
+        {files && files.length > 0 ? (
+          <span className="shrink-0 text-[11px] tabular-nums">
+            <span className="text-emerald-500">+{totals.additions}</span>
+            <span className="pl-1 text-rose-500">−{totals.deletions}</span>
+          </span>
         ) : null}
-        <div className="flex shrink-0 items-center gap-0.5">
+        <span className="flex-1" />
+        {path ? <ReviewPrButton projectId={projectId} path={path} /> : null}
+        <WithTooltip label={anyExpanded ? "Collapse all" : "Expand all"}>
           <Button
             type="button"
             size="icon"
             variant="ghost"
-            className="size-7"
-            title="Fold all"
-            aria-label="Fold all"
-            onClick={() => foldAll(true)}
+            className={ICON_BUTTON}
+            aria-label={anyExpanded ? "Collapse all" : "Expand all"}
+            onClick={() => setAllExpanded(!anyExpanded)}
           >
-            <ChevronsDownUp className="size-3.5" />
+            {anyExpanded ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
           </Button>
+        </WithTooltip>
+        <WithTooltip label="Refresh">
           <Button
             type="button"
             size="icon"
             variant="ghost"
-            className="size-7"
-            title="Expand all"
-            aria-label="Expand all"
-            onClick={() => foldAll(false)}
-          >
-            <ChevronsUpDown className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7"
-            title="Refresh"
+            className={ICON_BUTTON}
             aria-label="Refresh changes"
-            onClick={() => void load(false)}
+            onClick={() => void review.refetch()}
           >
-            {loading ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            <RefreshCw className={cn("size-3.5", review.fetching && files && "animate-spin")} />
           </Button>
-          {!undocked ? (
-            <>
+        </WithTooltip>
+        {!undocked ? (
+          <>
+            <WithTooltip label="Open in window">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-7"
-                title="Open in window"
+                className={ICON_BUTTON}
                 aria-label="Open review in window"
                 onClick={() => void undockEditorOverlay()}
               >
                 <PanelLeftClose className="size-3.5" />
               </Button>
+            </WithTooltip>
+            <WithTooltip label="Close (Esc)">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-7"
-                title="Close (Esc)"
+                className={ICON_BUTTON}
                 aria-label="Close review"
                 onClick={() => closeEditorOverlay()}
               >
                 <X className="size-3.5" />
               </Button>
-            </>
-          ) : null}
-        </div>
+            </WithTooltip>
+          </>
+        ) : null}
       </div>
 
-      {error ? (
-        <div className="border-b border-border/60 px-3 py-2 text-[12px] text-destructive">{error}</div>
+      {review.error && files ? (
+        <div className="border-b border-border/60 px-3 py-1.5 text-[11px] text-destructive">{review.error}</div>
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-56 shrink-0 flex-col border-r border-border/60">
-          <p className="px-3 py-2 text-[11px] text-muted-foreground">
-            Files
-            <span className="tabular-nums"> {review?.files.length ?? 0}</span>
-          </p>
-          <DiffFileTree
-            files={review?.files ?? []}
-            activePath={activePath}
-            onJump={jumpTo}
-            className="flex-1"
-          />
-        </div>
+        <ReviewFileSidebar
+          files={files ?? []}
+          activePath={activePath}
+          viewedCount={viewedCount}
+          isViewed={isViewed}
+          onJump={jumpTo}
+        />
         <div
           ref={listRef}
           className="min-h-0 min-w-0 flex-1 overflow-y-auto"
           onScroll={(e) => {
-            if (!review || mountLimit >= review.files.length) return;
+            if (!files || mountLimit >= files.length) return;
             const el = e.currentTarget;
-            if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
-            setMountLimit((n) => Math.min(review.files.length, n + REVIEW_MOUNT_BATCH));
+            if (el.scrollTop + el.clientHeight < el.scrollHeight - 400) return;
+            setMountLimit((n) => Math.min(files.length, n + REVIEW_MOUNT_BATCH));
           }}
         >
-          {loading && !review ? (
+          {review.error && !files ? (
+            <p className="px-4 py-8 text-center text-[12px] text-destructive">{review.error}</p>
+          ) : kind === "commit" && !commitHash ? (
+            <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">Pick a commit</p>
+          ) : showSpinner ? (
             <div className="flex h-40 items-center justify-center gap-2 text-[12px] text-muted-foreground">
               <Loader2 className="size-4 animate-spin" />
-              Loading…
+              Reading changes…
             </div>
-          ) : null}
-          {review && review.files.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">No changes</p>
-          ) : null}
-          {review?.files.slice(0, mountLimit).map((file) => {
-            const currentlyFolded = isFileFolded(file);
-            return (
-              <div key={file.path} className="group/review">
+          ) : files && files.length === 0 ? (
+            <p className="px-4 py-8 text-center text-[12px] text-muted-foreground">{EMPTY[kind]}</p>
+          ) : files ? (
+            <>
+              {!data?.fullContext ? (
+                <p className="border-b border-border/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+                  Large change: only lines near each edit are shown
+                </p>
+              ) : null}
+              {files.slice(0, mountLimit).map((file) => (
                 <ReviewFile
+                  key={file.path}
                   file={file}
-                  folded={currentlyFolded}
-                  onToggleFold={() =>
-                    setFolded((prev) => ({
-                      ...prev,
-                      [file.path]: !currentlyFolded,
-                    }))
-                  }
+                  expanded={isExpanded(file)}
+                  viewed={isViewed(file)}
+                  onToggleExpanded={onToggleExpanded}
+                  onToggleViewed={onToggleViewed}
+                  onOpenFile={onOpenFile}
+                  onOpenDiff={onOpenDiff}
                 />
-                <div className="flex gap-2 border-b border-border/40 px-3 py-1.5 opacity-0 transition-opacity group-hover/review:opacity-100 group-focus-within/review:opacity-100">
-                  <button
-                    type="button"
-                    className="text-[11px] text-muted-foreground hover:text-foreground"
-                    onClick={() => openFileViewer({ projectId, repoPath: effectivePath, path: file.path })}
-                  >
-                    Open file
-                  </button>
-                  <button
-                    type="button"
-                    className="text-[11px] text-muted-foreground hover:text-foreground"
-                    onClick={() =>
-                      openDiffViewer({
-                        projectId,
-                        repoPath: effectivePath,
-                        path: file.path,
-                        staged: false,
-                        oldPath: file.oldPath,
-                        commit: scopeKind === "commit" ? commitHash : undefined,
-                        base:
-                          scopeKind === "all"
-                            ? review.base || undefined
-                            : scopeKind === "uncommitted"
-                              ? "HEAD"
-                              : undefined,
-                      })
-                    }
-                  >
-                    Open diff
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          {review && mountLimit < review.files.length ? (
-            <p className="px-4 py-3 text-center text-[11px] text-muted-foreground">
-              Showing {mountLimit} of {review.files.length}. Scroll for more.
-            </p>
+              ))}
+              {mountLimit < files.length ? (
+                <p className="px-4 py-3 text-center text-[11px] text-muted-foreground">
+                  Showing {mountLimit} of {files.length}
+                </p>
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>
