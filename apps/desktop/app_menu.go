@@ -144,13 +144,10 @@ func (a *App) buildAppMenu() *application.Menu {
 		}
 	})
 
-	// Developer tools only when the inspector is compiled in (wails3 dev / debug).
-	if appmode.IsDev {
-		dev := menu.AddSubmenu("Developer")
-		dev.Add("Toggle Developer Tools").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
-			a.emit("app:open-inspector")
-		})
-	}
+	dev := menu.AddSubmenu("Developer")
+	dev.Add("Toggle Developer Tools").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
+		a.ToggleDevTools()
+	})
 
 	return menu
 }

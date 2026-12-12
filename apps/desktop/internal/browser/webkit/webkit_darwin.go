@@ -314,6 +314,18 @@ func OpenExtensionPage(key, pageURL, title string, timeout time.Duration) error 
 	return err
 }
 
+// OpenDevTools toggles Web Inspector on a built-in browser tab's WKWebView.
+func OpenDevTools(tabID string) {
+	withCStrings(func(c []*C.char) {
+		C.QBWOpenDevTools(c[0])
+	}, tabID)
+}
+
+// ToggleAppDevTools toggles Web Inspector on the main app window's WKWebView.
+func ToggleAppDevTools(nsWindow unsafe.Pointer) {
+	C.QBWToggleAppDevTools(nsWindow)
+}
+
 //export qbwOnResult
 func qbwOnResult(callID C.longlong, result *C.char, errText *C.char) {
 	res := callResult{value: C.GoString(result), err: C.GoString(errText)}

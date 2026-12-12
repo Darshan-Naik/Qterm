@@ -1,6 +1,7 @@
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 #include "webkit_darwin.h"
 #include "_cgo_export.h"
@@ -300,6 +301,10 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 			config.webExtensionController = sharedExtController();
 		}
 		config.preferences.javaScriptCanOpenWindowsAutomatically = YES;
+		@try {
+			[config.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
+		} @catch (NSException *ex) {
+		}
 		if (@available(macOS 12.3, *)) {
 			config.preferences.elementFullscreenEnabled = YES;
 		}
@@ -846,5 +851,64 @@ void QBWOpenExtensionPage(const char *key, const char *pageURL, const char *titl
 			return;
 		}
 		qbwOnResult(callID, cstr(@""), cstr(@"Browser extensions require macOS 15.4 or newer."));
+	});
+}
+
+// MARK: Web Inspector (DevTools)
+
+static void toggleWebViewInspector(WKWebView *wv, BOOL forceOpen) {
+	if (!wv) return;
+	@try {
+		[wv.configuration.preferences setValue:@YES forKey:@"developerExtrasEnabled"];
+		if (@available(macOS 13.3, *)) {
+			wv.inspectable = YES;
+		}
+		SEL inspSel = NSSelectorFromString(@"_inspector");
+		if (![wv respondsToSelector:inspSel]) return;
+		id inspector = ((id (*)(id, SEL))objc_msgSend)(wv, inspSel);
+		if (!inspector) return;
+		SEL isVisibleSel = NSSelectorFromString(@"isVisible");
+		SEL closeSel = NSSelectorFromString(@"close");
+		SEL showSel = NSSelectorFromString(@"show");
+		BOOL visible = NO;
+		if (!forceOpen && [inspector respondsToSelector:isVisibleSel]) {
+			visible = ((BOOL (*)(id, SEL))objc_msgSend)(inspector, isVisibleSel);
+		}
+		if (visible && [inspector respondsToSelector:closeSel]) {
+			((void (*)(id, SEL))objc_msgSend)(inspector, closeSel);
+		} else if ([inspector respondsToSelector:showSel]) {
+			((void (*)(id, SEL))objc_msgSend)(inspector, showSel);
+		}
+	} @catch (NSException *ex) {
+		// Ignore when the platform WebKit build does not expose _inspector.
+	}
+}
+
+void QBWOpenDevTools(const char *tabID) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e || !e.webView) return;
+		// When triggered from the browser overflow menu, wait briefly for the
+		// menu to dismiss and the native view to re-appear before opening.
+		if (e.webView.hidden && !e.popWindow) {
+			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(120 * NSEC_PER_MSEC)), dispatch_get_main_queue(), ^{
+				QBWEntry *later = entryFor(tid);
+				if (later && later.webView) toggleWebViewInspector(later.webView, YES);
+			});
+			return;
+		}
+		toggleWebViewInspector(e.webView, NO);
+	});
+}
+
+void QBWToggleAppDevTools(void *nsWindow) {
+	NSWindow *win = nsWindow ? (__bridge NSWindow *)nsWindow : nil;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		NSWindow *target = win ?: gHost;
+		if (!target || !target.contentView) return;
+		WKWebView *app = findAppWebView(target.contentView);
+		if (!app) return;
+		toggleWebViewInspector(app, NO);
 	});
 }

@@ -239,6 +239,29 @@ func (a *App) BrowserDock(tabID string) error {
 	return m.Dock(tabID)
 }
 
+// BrowserOpenDevTools toggles Web Inspector for a built-in browser tab.
+func (a *App) BrowserOpenDevTools(tabID string) error {
+	m, err := a.browserManager()
+	if err != nil {
+		return err
+	}
+	if !m.HasSurface() {
+		return &browserError{msg: "The built-in browser is not available."}
+	}
+	if _, ok := m.Get(tabID); !ok {
+		return &browserError{msg: "Browser tab not found."}
+	}
+	webkit.OpenDevTools(tabID)
+	return nil
+}
+
+// ToggleDevTools toggles Web Inspector for the main app window.
+func (a *App) ToggleDevTools() {
+	if w, ok := a.mainWindow(); ok && w != nil {
+		webkit.ToggleAppDevTools(w.NativeWindow())
+	}
+}
+
 // BrowserStartPick lets the user pick an element on a tab's page.
 func (a *App) BrowserStartPick(tabID string) error {
 	m, err := a.browserManager()

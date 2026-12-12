@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
   AppWindow,
@@ -14,6 +15,7 @@ import {
   Search,
   Settings,
   Smartphone,
+  Wrench,
   X,
   ZoomIn,
   ZoomOut,
@@ -237,6 +239,18 @@ export function BrowserMenu({
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={!live}
+            onSelect={() => {
+              if (!tab) return;
+              void Call.ByName("main.App.BrowserOpenDevTools", tab.id).catch((e) =>
+                toast.error(errorText(e, "Couldn't open developer tools"))
+              );
+            }}
+          >
+            <Wrench className="size-3.5 opacity-70" />
+            Open developer tools
+          </DropdownMenuItem>
           <DropdownMenuItem
             disabled={!live}
             onSelect={() => tab && runTabCommand(tab.id, "hard-reload")}

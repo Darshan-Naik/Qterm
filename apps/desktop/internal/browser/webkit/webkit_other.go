@@ -71,3 +71,5 @@ func LoadExtension(string, string, string, time.Duration) (LoadedExtension, erro
 func UnloadExtension(string) {}
 
 func OpenExtensionPage(string, string, string, time.Duration) error { return errUnsupported }
+func OpenDevTools(string)                                           {}
+func ToggleAppDevTools(unsafe.Pointer)                              {}

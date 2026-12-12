@@ -29,5 +29,7 @@ bool QBWExtensionsSupported(void);
 void QBWLoadExtension(const char *key, const char *dirPath, const char *uniqueID, long long callID);
 void QBWUnloadExtension(const char *key);
 void QBWOpenExtensionPage(const char *key, const char *pageURL, const char *title, long long callID);
+void QBWOpenDevTools(const char *tabID);
+void QBWToggleAppDevTools(void *nsWindow);
 
 #endif

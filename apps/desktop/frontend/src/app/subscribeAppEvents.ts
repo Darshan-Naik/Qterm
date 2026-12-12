@@ -1,3 +1,4 @@
+import { Call } from "@wailsio/runtime";
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
@@ -146,8 +147,7 @@ export function subscribeAppEvents(): () => void {
     }),
 
     on("app:open-inspector", () => {
-      const invoke = (window as unknown as { WailsInvoke?: (msg: string) => void }).WailsInvoke;
-      invoke?.("wails:openInspector");
+      void Call.ByName("main.App.ToggleDevTools").catch(() => {});
     }),
 
     on("app:theme", (theme?: string) => {
