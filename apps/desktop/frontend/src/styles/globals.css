@@ -638,3 +638,9 @@ input[type="number"]::-webkit-outer-spin-button {
     transition: none !important;
   }
 }
+
+.qterm-link-underline {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
