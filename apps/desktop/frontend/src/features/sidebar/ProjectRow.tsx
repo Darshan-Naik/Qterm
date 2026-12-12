@@ -46,12 +46,18 @@ import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
+import { openNewBot } from "@/features/bots/BotEditorHost";
+import { promptCreateTeam } from "@/features/teams/createTeam";
 import { groupProjectSessions } from "./groupProjectSessions";
 import { useSidebarQuery } from "./SidebarFilter";
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
-import { SessionTree } from "./SessionTree";
-import { WorktreeGroup } from "./WorktreeGroup";
-import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
+import { ProjectSessionList } from "./SessionTree";
+import {
+  PROJECT_COLOR_TICK_PX,
+  PROJECT_TREE_RAIL_PX,
+  SIDEBAR_PROJECT_STICKY_TOP,
+  SIDEBAR_STICKY_SEAL,
+} from "./sidebarLayout";
 
 export function ProjectRow({
   id,
@@ -115,6 +121,7 @@ export function ProjectRow({
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const accent = projectAccent(color);
   const expanded = filtering || !collapsed;
+  const showTree = expanded || peekSessions.length > 0;
 
   if (filtering && !projectHit && shownSessions.length === 0) return null;
 
@@ -156,15 +163,26 @@ export function ProjectRow({
           <ContextMenuTrigger asChild>
             <div
               className={cn(
-                "group relative flex w-full min-w-0 items-center rounded-lg py-0.5 pr-1 hover:bg-sidebar-accent/50",
+                "group relative flex w-full min-w-0 items-center rounded-lg py-0 pr-1 hover:bg-sidebar-accent/50",
                 rowActive && "bg-sidebar-accent/50"
               )}
             >
             <span
               aria-hidden
-              className="absolute bottom-1 left-0 top-1 w-[2px] rounded-full opacity-80"
-              style={{ backgroundColor: accent }}
+              className="pointer-events-none absolute left-0 top-1/2 z-[1] h-2.5 -translate-y-1/2 rounded-full"
+              style={{ backgroundColor: accent, width: PROJECT_COLOR_TICK_PX }}
             />
+            {showTree ? (
+              <span
+                aria-hidden
+                className="pointer-events-none absolute w-px bg-sidebar-foreground/60"
+                style={{
+                  left: PROJECT_TREE_RAIL_PX,
+                  top: "calc(50% + 5px)",
+                  bottom: -1,
+                }}
+              />
+            ) : null}
             <WithTooltip label={expanded ? "Collapse" : "Expand"} side="right">
               <button
                 type="button"
@@ -256,6 +274,12 @@ export function ProjectRow({
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void createTerminal(id)}>
                     New terminal
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => void promptCreateTeam(id)}>
+                    New team
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openNewBot()}>
+                    New bot
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => openFilesPanel(id)}>
                     <Files className="size-3.5 opacity-70" />
@@ -394,6 +418,12 @@ export function ProjectRow({
             <ContextMenuItem onClick={() => void createTerminal(id)}>
               New terminal
             </ContextMenuItem>
+            <ContextMenuItem onClick={() => void promptCreateTeam(id)}>
+              New team
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openNewBot()}>
+              New bot
+            </ContextMenuItem>
             <ContextMenuItem onClick={() => openFilesPanel(id)}>
               Files
             </ContextMenuItem>
@@ -457,43 +487,46 @@ export function ProjectRow({
         </ContextMenu>
       </div>
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
-      {!expanded && peekSessions.length > 0 && (
-        <>
-          <SessionTree roots={peekTree.roots} openIds={openSessionIds} />
-          {peekTree.worktrees.map((wt) => (
-            <div key={wt.cwd}>
-              <WorktreeGroup label={wt.label} path={wt.cwd} />
-              <SessionTree roots={wt.roots} openIds={openSessionIds} />
-            </div>
-          ))}
-        </>
-      )}
-      {expanded && shownSessions.length === 0 ? (
-        <button
-          type="button"
-          className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void createAgentChat(id)}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New session</span>
-        </button>
+      {!expanded && peekSessions.length > 0 ? (
+        <ProjectSessionList
+          roots={peekTree.roots}
+          worktrees={peekTree.worktrees}
+          openIds={openSessionIds}
+          accent={accent}
+        />
       ) : null}
-      {(expanded ? shownSessions.length > 0 : extraSessions.length > 0) && (
+      {expanded && shownSessions.length === 0 ? (
+        <ProjectSessionList
+          roots={[]}
+          worktrees={[]}
+          openIds={openSessionIds}
+          accent={accent}
+          trailing={
+            <button
+              type="button"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1 py-0.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+              onClick={() => void createAgentChat(id)}
+            >
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center">
+                <Plus className="size-4 opacity-60" />
+              </span>
+              <span>New session</span>
+            </button>
+          }
+        />
+      ) : null}
+      {(expanded ? shownSessions.length > 0 : extraSessions.length > 0) ? (
         <Collapsible open={expanded}>
           <CollapsibleContent>
-            <SessionTree
+            <ProjectSessionList
               roots={expanded ? tree.roots : extraTree.roots}
+              worktrees={expanded ? tree.worktrees : extraTree.worktrees}
               openIds={openSessionIds}
+              accent={accent}
             />
-            {(expanded ? tree.worktrees : extraTree.worktrees).map((wt) => (
-              <div key={wt.cwd}>
-                <WorktreeGroup label={wt.label} path={wt.cwd} />
-                <SessionTree roots={wt.roots} openIds={openSessionIds} />
-              </div>
-            ))}
           </CollapsibleContent>
         </Collapsible>
-      )}
+      ) : null}
       {git?.isRepo ? (
         <GitWorktreePicker
           open={worktreeOpen}

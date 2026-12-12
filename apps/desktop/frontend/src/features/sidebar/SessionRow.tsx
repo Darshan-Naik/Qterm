@@ -39,13 +39,10 @@ import { formatSessionAge } from "./sidebarQuery";
 export function SessionRow({
   session,
   openInPane: openInPaneProp,
-  depth = 0,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
   openInPane?: boolean;
-  /** Nest indent for sub-sessions under a parent in the project rail. */
-  depth?: number;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
@@ -162,16 +159,12 @@ export function SessionRow({
         <div
           className={cn(
             "group relative flex w-full items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground",
-            openInPane &&
-              !focused &&
-              "bg-sidebar-accent/80 text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary/55",
-            focused &&
-              "bg-sidebar-accent font-medium text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary",
+            openInPane && !focused && "bg-sidebar-accent/80 text-sidebar-foreground",
+            focused && "bg-sidebar-accent font-medium text-sidebar-foreground",
             selected && !focused && "bg-sidebar-accent/50 text-sidebar-foreground",
             rowActive && !focused && "bg-sidebar-accent/35 text-sidebar-foreground",
             dragging && "opacity-50"
           )}
-          style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 12 } : undefined}
           data-session-row={session.id}
         >
           <div
@@ -181,7 +174,7 @@ export function SessionRow({
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             className={cn(
-              "flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-1.5 text-left",
+              "flex min-w-0 flex-1 items-start gap-2 px-1 py-0.5 text-left",
               !showWorktree && "group-hover:pr-8",
               !showWorktree && rowActive && "pr-8",
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"

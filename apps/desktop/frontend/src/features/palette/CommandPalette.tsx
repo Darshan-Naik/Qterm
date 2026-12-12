@@ -345,6 +345,23 @@ export function CommandPalette() {
         },
       },
       {
+        id: "new-team",
+        label: "New team",
+        run: async () => {
+          const { promptCreateTeam } = await import("@/features/teams/createTeam");
+          const scope = currentScope();
+          await promptCreateTeam(scope === DEFAULT_SCOPE ? "" : scope);
+        },
+      },
+      {
+        id: "new-bot",
+        label: "New bot",
+        run: async () => {
+          const { openNewBot } = await import("@/features/bots/BotEditorHost");
+          openNewBot();
+        },
+      },
+      {
         id: "new-worktree-term",
         label: "New worktree terminal",
         run: async () => {

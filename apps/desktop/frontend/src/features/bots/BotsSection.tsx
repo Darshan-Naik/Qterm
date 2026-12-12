@@ -18,7 +18,7 @@ import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
-import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
+import { openBotEditor, openNewBot } from "./BotEditorHost";
 import { BotFace } from "./BotFace";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
@@ -56,14 +56,13 @@ function jobLabel(status: string): string {
   return status;
 }
 
-/** Compact bots list with editor and job take-over / cancel. */
+/** Compact bots list with job take-over / cancel. Hidden until a bot exists. */
 export function BotsSection() {
   const { data: botsData } = useBots();
   const { data: jobsData } = useBotJobs();
   const bots = useMemo(() => ((botsData as BotRow[]) || []).slice(), [botsData]);
   const jobs = useMemo(() => ((jobsData as JobRow[]) || []).slice(), [jobsData]);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [editor, setEditor] = useState<BotEditorTarget | null>(null);
 
   const refresh = () => invalidateBots();
 
@@ -90,12 +89,10 @@ export function BotsSection() {
       })
     : bots;
   useReportSidebarHit("bots", !query || visibleBots.length > 0);
-  const hideList = !!query && visibleBots.length === 0;
+  if (bots.length === 0 || (query && visibleBots.length === 0)) return null;
 
   return (
-    <div className={hideList ? undefined : "mt-1"}>
-      {hideList ? null : (
-      <>
+    <div className="mt-1">
       <div
         className={cn(
           "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
@@ -112,7 +109,7 @@ export function BotsSection() {
               size="icon"
               variant="ghost"
               className="size-7 shrink-0 text-muted-foreground opacity-75"
-              onClick={() => setEditor({ mode: "new" })}
+              onClick={() => openNewBot()}
             >
               <Plus className="size-4" />
             </Button>
@@ -120,17 +117,7 @@ export function BotsSection() {
         </div>
       </div>
 
-      {bots.length === 0 ? (
-        <button
-          type="button"
-          className="mt-0.5 flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => setEditor({ mode: "new" })}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New bot</span>
-        </button>
-      ) : (
-        <div className="mt-0.5 space-y-0.5">
+      <div className="mt-0.5 space-y-0.5">
           {visibleBots.map((bot) => {
             const expanded = openId === bot.id;
             const botJobs = jobsByBot.get(bot.id) || [];
@@ -160,7 +147,7 @@ export function BotsSection() {
                   <button
                     type="button"
                     className="hidden px-1.5 text-[11px] text-muted-foreground group-hover:inline hover:text-foreground"
-                    onClick={() => setEditor({ mode: "edit", bot })}
+                    onClick={() => openBotEditor({ mode: "edit", bot })}
                   >
                     Edit
                   </button>
@@ -284,16 +271,7 @@ export function BotsSection() {
               </div>
             );
           })}
-        </div>
-      )}
-      </>
-      )}
-
-      <BotEditorDialog
-        target={editor}
-        onClose={() => setEditor(null)}
-        onSaved={refresh}
-      />
+      </div>
     </div>
   );
 }

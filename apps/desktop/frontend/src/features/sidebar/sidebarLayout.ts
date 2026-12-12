@@ -14,6 +14,12 @@ export function toolShellWidth(panelOpen: boolean, panelWidth = TOOL_PANEL_DEFAU
   return panelOpen ? panelWidth : 0;
 }
 
+/** Project color tick width. The tree connector is centered on this tick. */
+export const PROJECT_COLOR_TICK_PX = 2;
+
+/** X of the 1px tree connector, centered on the project color tick. */
+export const PROJECT_TREE_RAIL_PX = PROJECT_COLOR_TICK_PX / 2;
+
 /** Projects label sticky bar — keep in sync with `SIDEBAR_PROJECT_STICKY_TOP`. */
 export const SIDEBAR_PROJECTS_STICKY_H = "h-9";
 
