@@ -1,6 +1,6 @@
 import { useUI } from "@/store/ui";
 import { BotFace, type BotFaceBot } from "./BotFace";
-import { botPoseTone, deriveBotPose } from "./botPose";
+import { deriveBotPose } from "./botPose";
 
 /** A bot's live face in a list row: its session's activity and its jobs. */
 export function BotListFace({
@@ -18,5 +18,5 @@ export function BotListFace({
 }) {
   const session = useUI((s) => s.paneAnimations[sessionId]);
   const pose = deriveBotPose({ session, liveJobs, needsYou });
-  return <BotFace bot={bot} pose={pose} tone={botPoseTone(pose)} size={size} />;
+  return <BotFace bot={bot} pose={pose} size={size} />;
 }

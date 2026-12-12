@@ -514,7 +514,7 @@ export function ChatComposer({
   const box = (
     <div
       className={cn(
-        "border border-border/70 bg-rail transition-colors focus-within:border-border",
+        "relative flex cursor-text flex-col gap-2 border border-border/70 bg-rail transition-colors focus-within:border-border",
         compact ? "rounded-xl px-3 pb-2 pt-2.5" : "rounded-2xl px-4 pb-2.5 pt-3.5",
         dictating && !glow && "border-[color:var(--color-status-waiting)]"
       )}
@@ -554,7 +554,7 @@ export function ChatComposer({
       />
 
       {/* Clicks on the controls shouldn't pull focus into the textarea. */}
-      <div className="mt-1.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {canAttach ? (
           <WithTooltip label="Attach images or files" side="top">
             <button
@@ -589,7 +589,7 @@ export function ChatComposer({
             currentModelId={model}
             disabled={disabled}
             allowSwitchProvider={!modeLocked}
-            triggerClassName={PICKER_TRIGGER_CLASS}
+            triggerClassName={cn(PICKER_TRIGGER_CLASS, "text-foreground")}
             onSelectModel={onModel}
             onSwitchProvider={onSwitchProvider}
           />

@@ -36,11 +36,12 @@ export function AgentStatusOrb({
 }) {
   if (state === "none") return null;
   const tint =
-    state === "action_required"
+    color ??
+    (state === "action_required"
       ? "var(--color-status-waiting)"
       : state === "task_complete"
-        ? (color ?? "var(--color-status-success)")
-        : color;
+        ? "var(--color-status-success)"
+        : "var(--color-status-running)");
   return (
     <AgentOrb look={ANIMATE_LOOK[state]} size={size} color={tint} label={LABEL[state]} className="shrink-0" />
   );

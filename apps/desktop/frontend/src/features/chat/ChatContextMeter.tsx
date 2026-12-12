@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
-import { Loader2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { ChatOrb } from "@/features/orb";
 import { fullTokens } from "@/lib/formatTokens";
 import { cn } from "@/lib/utils";
 import { ChatContextBreakdown as ReadContextBreakdown } from "../../../wailsjs/go/main/App";
@@ -89,7 +89,7 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
         </div>
         {breakdown === undefined ? (
           <div className="flex items-center gap-2 py-1 text-[12px] text-muted-foreground">
-            <Loader2 className="size-3.5 animate-spin" />
+            <ChatOrb size={16} />
             Counting…
           </div>
         ) : !breakdown || breakdown.rows.length === 0 ? (

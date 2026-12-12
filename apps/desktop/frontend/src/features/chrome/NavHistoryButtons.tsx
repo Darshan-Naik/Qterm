@@ -28,29 +28,29 @@ export function NavHistoryButtons() {
   const forwardShortcut = useShortcutLabel("navigateForward");
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5 titlebar-no-drag">
+    <div className="flex shrink-0 items-center titlebar-no-drag">
       <WithTooltip label="Back" shortcut={backShortcut}>
         <Button
           size="icon"
           variant="ghost"
-          className="size-7 text-muted-foreground"
+          className="size-7 text-foreground/80 disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
           disabled={!flags.back}
           aria-label="Back"
           onClick={() => navigateBack()}
         >
-          <ChevronLeft className="size-3.5" />
+          <ChevronLeft className="size-4" />
         </Button>
       </WithTooltip>
       <WithTooltip label="Forward" shortcut={forwardShortcut}>
         <Button
           size="icon"
           variant="ghost"
-          className="size-7 text-muted-foreground"
+          className="size-7 text-foreground/80 disabled:text-muted-foreground/40 disabled:hover:bg-transparent"
           disabled={!flags.forward}
           aria-label="Forward"
           onClick={() => navigateForward()}
         >
-          <ChevronRight className="size-3.5" />
+          <ChevronRight className="size-4" />
         </Button>
       </WithTooltip>
     </div>

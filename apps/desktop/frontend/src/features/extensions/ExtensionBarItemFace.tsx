@@ -12,7 +12,7 @@ export function ExtensionBarItemFace({ shown }: { shown: ShownBarItem }) {
         <ExtensionIcon
           extensionId={extension.id}
           icon={item.icon}
-          className={labelled ? "size-3" : "size-3.5"}
+          className={labelled ? "size-3" : "size-4"}
         />
       )}
       {runtime?.label ? <span className="max-w-[10rem] truncate">{runtime.label}</span> : null}

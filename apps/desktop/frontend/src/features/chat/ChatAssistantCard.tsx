@@ -1,6 +1,7 @@
 import { memo, useMemo, useState } from "react";
-import { Check, ChevronRight, Copy, Loader2 } from "lucide-react";
+import { Check, ChevronRight, Copy } from "lucide-react";
 import { ExtensionChatBlock } from "@/features/extensions";
+import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
 import { ChatChartCard } from "./ChatChartCard";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -38,7 +39,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           onClick={() => setThoughtOpen((v) => !v)}
         >
           {streaming ? (
-            <Loader2 className="size-3 shrink-0 animate-spin text-status-running" />
+            <ChatOrb size={14} className="shrink-0" />
           ) : (
             <ChevronRight
               className={cn("size-3.5 shrink-0 transition-transform", show && "rotate-90")}
@@ -71,7 +72,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           title="Copy reply"
           aria-label="Copy reply"
           onClick={copyReply}
-          className="absolute -left-7 top-0.5 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-muted/70 hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
+          className="absolute -left-6 top-0 flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/reply:opacity-100 focus-visible:opacity-100"
         >
           {copied ? <Check className="size-3.5 text-emerald-500" /> : <Copy className="size-3.5" />}
         </button>

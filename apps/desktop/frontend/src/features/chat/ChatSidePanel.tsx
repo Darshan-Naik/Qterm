@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChatOrb } from "@/features/orb";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -133,7 +134,7 @@ export function ChatSidePanel({
 
   return (
     <aside
-      className="relative flex h-full shrink-0 flex-col border-l border-border/60 bg-sidebar/95"
+      className="relative flex h-full shrink-0 flex-col border-l border-border/60 bg-panel"
       style={{ width, maxWidth: "70%" }}
     >
       <div
@@ -169,7 +170,7 @@ export function ChatSidePanel({
       </div>
 
       <ChatTimelineContext.Provider value={actions}>
-        <div ref={scrollRef} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3">
+        <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 py-3">
           {state.items.length === 0 && !state.error && !state.working ? (
             <p className="text-[12.5px] leading-relaxed text-muted-foreground">
               Ask about the conversation so far. The agent answers from a copy of it, without
@@ -197,11 +198,8 @@ export function ChatSidePanel({
           ))}
 
           {state.working ? (
-            <div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-              <span className="relative flex size-2 shrink-0 items-center justify-center">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
-              </span>
+            <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
+              <ChatOrb size={16} />
               <span>Thinking…</span>
             </div>
           ) : null}

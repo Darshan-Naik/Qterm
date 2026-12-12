@@ -205,11 +205,11 @@ export function SessionRow({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "group/row group relative flex min-h-8 w-full min-w-0 items-center rounded-md pr-1 text-[12.5px] leading-snug text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
-            openInPane && !focused && "text-sidebar-foreground/90",
-            focused && "bg-primary/12 font-medium text-foreground",
-            selected && !focused && "bg-sidebar-accent/55 text-sidebar-foreground",
-            rowActive && !focused && "bg-sidebar-accent/45 text-sidebar-foreground",
+            "group/row group relative flex min-h-8 w-full min-w-0 items-center rounded-md text-xs leading-tight text-muted-foreground transition-colors hover:text-foreground",
+            openInPane && !focused && "text-foreground/85 hover:text-foreground",
+            focused && "bg-primary/10 font-medium text-foreground",
+            selected && !focused && "bg-primary/20 text-foreground",
+            rowActive && !focused && "text-foreground",
             // What the agent needs from the user is said in the text colour.
             statusTextClass(statusOfAnim(anim)),
             dragging && "opacity-50",
@@ -235,7 +235,7 @@ export function SessionRow({
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             className={cn(
-              "flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left",
+              "flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left",
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
             onClick={(e) => {
@@ -275,7 +275,7 @@ export function SessionRow({
             <span
               className={cn(
                 "flex shrink-0 items-center justify-center transition-opacity",
-                nested ? "size-4" : "size-5",
+                nested ? "size-3" : "size-3.5",
                 hasFold && "group-hover/row:opacity-0"
               )}
             >
@@ -283,13 +283,13 @@ export function SessionRow({
                 agent={agent}
                 state={anim}
                 side="right"
-                iconClassName={nested ? "size-3" : undefined}
-                orbSize={nested ? 16 : undefined}
+                iconClassName={nested ? "size-3" : "size-3.5"}
+                orbSize={nested ? 16 : 20}
                 orbColor={accent}
                 label={detail || undefined}
               />
             </span>
-            <span className="flex h-5 min-w-0 flex-1 items-center gap-1.5">
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
               {pinned ? (
                 <Pin className="size-3 shrink-0 rotate-45 text-primary/70" aria-label="Pinned" />
               ) : null}
@@ -368,7 +368,7 @@ export function SessionRow({
                   void archiveSession(session.id);
                 }}
                 aria-label="Archive session"
-                className="pointer-events-none absolute right-2 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100"
+                className="pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100"
               >
                 <Archive className="size-3" />
               </button>

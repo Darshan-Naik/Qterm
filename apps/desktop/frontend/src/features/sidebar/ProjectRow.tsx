@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  Check,
   ChevronRight,
   Clock,
   FolderMinus,
@@ -229,23 +230,22 @@ export function ProjectRow({
   const hasAnySessions = sessions.length > 0;
 
   const colorSwatches = (
-    <div className="p-1.5">
-      <div className="grid grid-cols-5 gap-1.5">
+    <div className="p-2">
+      <div className="grid grid-cols-5 gap-1">
         {PROJECT_COLORS.map((swatch) => {
-          const active = swatch.toLowerCase() === accent.toLowerCase();
+          const selected = swatch.toLowerCase() === accent.toLowerCase();
           return (
             <button
               key={swatch}
               type="button"
               aria-label={`Set color ${swatch}`}
-              aria-pressed={active}
-              className={cn(
-                "size-5 cursor-pointer rounded-full transition-transform hover:scale-110",
-                active && "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
-              )}
+              aria-pressed={selected}
+              className="flex size-6 cursor-pointer items-center justify-center rounded-md transition-transform hover:scale-105"
               style={{ backgroundColor: swatch }}
               onClick={() => void setColor(swatch)}
-            />
+            >
+              {selected ? <Check className="size-3.5 text-white drop-shadow-xs" /> : null}
+            </button>
           );
         })}
       </div>
@@ -253,7 +253,7 @@ export function ProjectRow({
   );
 
   return (
-    <div className="min-w-0">
+    <div className={cn("min-w-0", expanded && "pb-1")}>
       <div
         className={cn(
           "sticky z-10 -mx-2 bg-sidebar px-2",
@@ -269,9 +269,9 @@ export function ProjectRow({
           <ContextMenuTrigger asChild>
             <div
               className={cn(
-                "group relative flex h-8 w-full min-w-0 items-center rounded-md pl-1 pr-1 transition-colors",
-                !active && "hover:bg-sidebar-accent/55",
-                rowActive && !active && "bg-sidebar-accent/55",
+                "group relative flex h-8 w-full min-w-0 items-center gap-2 rounded-md pl-2 pr-1 transition-colors",
+                !active && "hover:bg-muted/40",
+                rowActive && !active && "bg-muted/40",
                 dragging && "opacity-50"
               )}
               data-project-row={id}
@@ -292,7 +292,7 @@ export function ProjectRow({
                 ref={highlightRef}
                 aria-hidden
                 className={cn(
-                  "pointer-events-none absolute inset-0 rounded-md bg-sidebar-accent/70 transition-transform duration-200 ease-out",
+                  "pointer-events-none absolute inset-0 rounded-md bg-muted/70 transition-transform duration-200 ease-out",
                   active ? "opacity-100" : "opacity-0"
                 )}
               />
@@ -303,7 +303,7 @@ export function ProjectRow({
                 <button
                   type="button"
                   aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
-                  className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
+                  className="relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
                   onClick={(e) => {
                     e.stopPropagation();
                     if (filtering || isProjectDragClick()) return;
@@ -312,7 +312,7 @@ export function ProjectRow({
                 >
                   {/* At rest the colour swatch; while any session is live, one orb
                       for the loudest state, in the project colour. */}
-                  <span className="flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
+                  <span className="flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0">
                     {status ? (
                       <AgentStatusOrb state={animForStatus(status)} size={18} color={accent} />
                     ) : (
@@ -321,7 +321,7 @@ export function ProjectRow({
                   </span>
                   <ChevronRight
                     className={cn(
-                      "absolute size-3.5 opacity-0 transition-[transform,opacity] duration-150 group-hover:opacity-100",
+                      "absolute size-3.5 opacity-0 transition-[transform,opacity] duration-200 group-hover:opacity-100",
                       expanded && "rotate-90"
                     )}
                   />
@@ -330,9 +330,9 @@ export function ProjectRow({
               <button
                 type="button"
                 className={cn(
-                  "relative flex min-w-0 flex-1 items-center rounded-md py-1 pl-1.5 text-left text-[13.5px] leading-snug",
-                  active ? "font-medium text-foreground" : "text-sidebar-foreground/80",
-                  "pr-1.5 group-hover:[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]",
+                  "relative flex min-w-0 flex-1 items-center rounded-md py-1 pr-1 text-left text-[13.5px] leading-tight",
+                  active ? "font-medium text-foreground" : "text-foreground/80",
+                  "group-hover:[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]",
                   rowActive && "[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]"
                 )}
                 onClick={() => {
@@ -363,8 +363,8 @@ export function ProjectRow({
               <div
                 data-no-project-drag
                 className={cn(
-                  "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/95 opacity-0 transition-opacity group-hover:bg-sidebar-accent/90 group-hover:opacity-100 group-focus-within:opacity-100",
-                  rowActive && "bg-sidebar-accent/90 opacity-100"
+                  "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity delay-150 duration-200 ease-out group-hover:opacity-100 group-focus-within:opacity-100",
+                  rowActive && "opacity-100"
                 )}
               >
                 <WithTooltip label={`New session (${ProjectShortcuts.newTerminal.label})`}>
@@ -372,13 +372,13 @@ export function ProjectRow({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-7 shrink-0"
+                    className="size-6 shrink-0 text-muted-foreground hover:text-foreground [&_svg]:size-3.5"
                     onClick={(e) => {
                       e.stopPropagation();
                       void createAgentChat(id);
                     }}
                   >
-                    <Plus className="size-4" />
+                    <Plus className="size-3.5" />
                   </Button>
                 </WithTooltip>
                 <DropdownMenu modal={false} open={menuOpen} onOpenChange={onProjectMenuOpenChange}>
@@ -388,11 +388,14 @@ export function ProjectRow({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
+                        className={cn(
+                          "size-6 shrink-0 text-muted-foreground hover:text-foreground [&_svg]:size-3.5",
+                          menuOpen && "bg-accent text-foreground"
+                        )}
                         onClick={(e) => e.stopPropagation()}
                         {...tipTriggerProps}
                       >
-                        <MoreHorizontal className="size-4" />
+                        <MoreHorizontal className="size-3.5" />
                       </Button>
                     </DropdownMenuTrigger>
                   </WithTooltip>

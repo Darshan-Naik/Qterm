@@ -1,9 +1,9 @@
 import { RotateCcw, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { formatTime } from "@/lib/formatTime";
 import { deleteArchivedSession, unarchiveSession } from "@/lib/sessionArchive";
 import { useUI, type SessionInfo } from "@/store/ui";
+import { AgentIcon } from "./AgentIcon";
 import { useSidebarNow } from "./SidebarFilter";
 import { formatAge } from "./sidebarStatus";
 
@@ -13,43 +13,41 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
   const activity = useUI((s) => s.sessionActivityAt[session.id] || 0);
   const at = activity || (session.createdAt ? Date.parse(session.createdAt) : 0);
   const age = formatAge(at, now);
+  const agent = session.adapterId || session.agentCli || undefined;
   return (
-    <div className="group/arch relative flex h-7 items-center gap-1.5 rounded-md pl-5 pr-1 text-[12px] text-muted-foreground hover:bg-sidebar-accent/40 hover:text-sidebar-foreground">
+    <div className="group/arch relative flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+      <AgentIcon agent={agent} className="size-3 shrink-0 opacity-70" />
       <span className="min-w-0 flex-1 truncate" title={session.name}>
         {session.name}
       </span>
       {age ? (
         <span
-          className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground/40 transition-opacity group-hover/arch:opacity-0 group-focus-within/arch:opacity-0"
+          className="shrink-0 text-[10px] tabular-nums text-muted-foreground/40 transition-opacity group-hover/arch:opacity-0 group-focus-within/arch:opacity-0"
           title={`Last active ${formatTime(at, now)}`}
         >
           {age}
         </span>
       ) : null}
-      <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center opacity-0 transition-opacity group-hover/arch:opacity-100 group-focus-within/arch:opacity-100">
+      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/arch:opacity-100 group-focus-within/arch:opacity-100">
         <WithTooltip label="Restore">
-          <Button
+          <button
             type="button"
-            size="icon"
-            variant="ghost"
-            className="size-6 shrink-0"
+            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
             aria-label="Restore session"
             onClick={() => void unarchiveSession(session.id)}
           >
             <RotateCcw className="size-3" />
-          </Button>
+          </button>
         </WithTooltip>
         <WithTooltip label="Delete forever">
-          <Button
+          <button
             type="button"
-            size="icon"
-            variant="ghost"
-            className="size-6 shrink-0 text-destructive"
+            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
             aria-label="Delete session forever"
             onClick={() => void deleteArchivedSession(session.id)}
           >
             <Trash2 className="size-3" />
-          </Button>
+          </button>
         </WithTooltip>
       </div>
     </div>

@@ -101,8 +101,8 @@ export function PaneTitle({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-2 text-left text-xs leading-4 transition-opacity group-hover/tab:opacity-100",
-        focused || active ? "opacity-100" : "opacity-65"
+        "flex min-w-0 flex-1 items-center gap-3 text-left text-xs leading-4",
+        !focused && !active && "text-inherit"
       )}
       title={name}
       onDoubleClick={(e) => {

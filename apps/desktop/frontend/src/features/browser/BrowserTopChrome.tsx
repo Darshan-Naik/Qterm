@@ -26,8 +26,8 @@ export function BrowserTopChrome() {
           size="icon"
           variant="ghost"
           className={cn(
-            "size-7 shrink-0 text-muted-foreground",
-            open && "bg-accent/60 text-foreground"
+            "size-7 shrink-0",
+            open ? "bg-accent text-accent-foreground" : "text-foreground/80"
           )}
           aria-pressed={open}
           aria-label={open ? "Hide browser" : "Open browser"}

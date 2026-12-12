@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFixes } from "./ChatFixes";
@@ -55,7 +56,7 @@ export const ChatToolCard = memo(function ChatToolCard({
   const showResult = !!item.result && !(stats && item.status === "done");
 
   return (
-    <div className="text-[12.5px]">
+    <div className="text-[13px]">
       <div
         className={cn(
           "group/step relative flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left transition-colors",
@@ -73,30 +74,30 @@ export const ChatToolCard = memo(function ChatToolCard({
           className="absolute inset-0 rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         />
         {running ? (
-          <Loader2 className="pointer-events-none size-3.5 shrink-0 animate-spin text-status-running" />
+          <ChatOrb tool={item.name} size={16} className="pointer-events-none shrink-0" />
         ) : (
           <look.Icon className="pointer-events-none size-3.5 shrink-0 opacity-75" />
         )}
-        <span className="pointer-events-none shrink-0 font-medium text-foreground/85">{look.verb}</span>
+        <span className="pointer-events-none shrink-0 text-muted-foreground">{look.verb}</span>
         {filePath && onOpenFile && summary ? (
           <>
             <button
               type="button"
               onClick={() => onOpenFile(filePath)}
               title="Open the file"
-              className="relative z-10 min-w-0 truncate font-mono text-[11.5px] text-muted-foreground/90 underline-offset-2 transition-colors hover:text-primary hover:underline"
+              className="relative z-10 min-w-0 truncate font-mono text-[12px] text-foreground/85 underline-offset-2 transition-colors hover:text-primary hover:underline"
             >
               {summary}
             </button>
             <span className="flex-1" />
           </>
         ) : (
-          <span className="pointer-events-none min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80">
+          <span className="pointer-events-none min-w-0 flex-1 truncate font-mono text-[12px] text-foreground/85">
             {summary}
           </span>
         )}
         {stats && (stats.additions > 0 || stats.deletions > 0) ? (
-          <span className="pointer-events-none shrink-0 font-mono text-[11px] tabular-nums">
+          <span className="pointer-events-none shrink-0 font-mono text-[11.5px] tabular-nums">
             {stats.additions > 0 ? <span className="text-status-success">+{stats.additions}</span> : null}
             {stats.deletions > 0 ? (
               <span className="ml-1.5 text-status-error">-{stats.deletions}</span>
@@ -107,8 +108,8 @@ export const ChatToolCard = memo(function ChatToolCard({
         {hasDetails ? (
           <ChevronRight
             className={cn(
-              "pointer-events-none size-3.5 shrink-0 text-muted-foreground/60 transition-transform",
-              open && "rotate-90"
+              "pointer-events-none size-3 shrink-0 text-muted-foreground/60 transition-[transform,opacity]",
+              open ? "rotate-90 opacity-100" : "opacity-0 group-hover/step:opacity-100"
             )}
           />
         ) : null}

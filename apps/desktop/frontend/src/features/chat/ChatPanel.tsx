@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -30,6 +30,8 @@ import {
   useExtensionChatParts,
 } from "@/features/extensions";
 import { confirm } from "@/lib/confirm";
+import { projectAccent } from "@/lib/projectColors";
+import { isUnbound } from "@/lib/sessions";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { forkSessionFrom } from "@/lib/sessionArchive";
 import { uiStore, useUI } from "@/store/ui";
@@ -426,8 +428,19 @@ export function ChatPanel({
     </div>
   );
 
+  const orbColor = useUI((s) => {
+    const sess = s.sessions.find((x) => x.id === sessionId);
+    if (!sess || isUnbound(sess.projectId)) return undefined;
+    const proj = s.projects.find((p) => p.id === sess.projectId);
+    return proj?.color ? projectAccent(proj.color) : undefined;
+  });
+
   return (
-    <div className="flex h-full min-h-0 w-full bg-panel" onMouseDown={focusPane}>
+    <div
+      className="flex h-full min-h-0 w-full bg-panel"
+      style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
+      onMouseDown={focusPane}
+    >
       <div className="relative flex min-w-0 flex-1 flex-col">
         {chatParts.timeline ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">

@@ -21,7 +21,7 @@ export function ContextMenuContent({
       >
         <PortalZoom
           className={cn(
-            "min-w-[11rem] overflow-hidden rounded-md border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl",
+            "min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
@@ -40,7 +40,7 @@ export function ContextMenuSubTrigger({
   return (
     <ContextMenuPrimitive.SubTrigger
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1 text-[12.5px] leading-snug outline-none focus:bg-accent data-[state=open]:bg-accent",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
         className
       )}
       {...props}
@@ -66,7 +66,7 @@ export function ContextMenuSubContent({
       >
         <PortalZoom
           className={cn(
-            "min-w-[11rem] overflow-hidden rounded-md border border-border/60 bg-popover p-1 text-popover-foreground shadow-xl",
+            "min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
@@ -90,14 +90,14 @@ export function ContextMenuItem({
   return (
     <ContextMenuPrimitive.Item
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-sm px-2 py-1 text-[12.5px] leading-snug outline-none focus:bg-accent data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-[12.5px] leading-snug outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className
       )}
       {...props}
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
       {shortcut ? (
-        <span className="ml-3 shrink-0 text-[11px] tabular-nums tracking-wide text-muted-foreground">
+        <span className="ml-auto shrink-0 pl-3 text-[10.5px] tabular-nums tracking-widest text-muted-foreground">
           {shortcut}
         </span>
       ) : null}
@@ -106,5 +106,5 @@ export function ContextMenuItem({
 }
 
 export function ContextMenuSeparator({ className, ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Separator>) {
-  return <ContextMenuPrimitive.Separator className={cn("-mx-1 my-1 h-px bg-secondary", className)} {...props} />
+  return <ContextMenuPrimitive.Separator className={cn("-mx-1 my-1 h-px bg-border", className)} {...props} />
 }

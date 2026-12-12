@@ -125,28 +125,28 @@ export function WorktreeGroup({
         }}
       >
         <ContextMenuTrigger asChild>
-          <div className="group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors hover:bg-sidebar-accent/45">
+          <div className="group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors hover:bg-muted/40">
             <button
               type="button"
               aria-expanded={hasSessions ? !folded : undefined}
               aria-label={
                 hasSessions ? (folded ? `Expand ${label}` : `Collapse ${label}`) : label
               }
-              className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1.5 text-left"
+              className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1 text-left"
               onClick={() => {
                 if (hasSessions) toggleFolded(foldKey);
                 else if (projectId) void createAgentChat(projectId, { cwd: worktree.cwd });
               }}
             >
-              <span className="relative flex size-4 shrink-0 items-center justify-center">
+              <span className="relative flex size-[18px] shrink-0 items-center justify-center">
                 <span
                   className={cn(
-                    "flex items-center justify-center transition-opacity duration-150",
+                    "flex items-center justify-center transition-opacity duration-200",
                     hasSessions && "group-hover/wt:opacity-0"
                   )}
                 >
                   {status ? (
-                    <AgentStatusOrb state={animForStatus(status)} size={16} color={color} />
+                    <AgentStatusOrb state={animForStatus(status)} size={18} color={color} />
                   ) : (
                     <GitBranch className="size-3.5" strokeWidth={2.25} style={{ color }} aria-hidden />
                   )}
@@ -155,7 +155,7 @@ export function WorktreeGroup({
                   <ChevronRight
                     aria-hidden
                     className={cn(
-                      "absolute size-3.5 text-muted-foreground opacity-0 transition-[transform,opacity] duration-150 group-hover/wt:opacity-100",
+                      "absolute size-3.5 text-muted-foreground opacity-0 transition-[transform,opacity] duration-200 group-hover/wt:opacity-100",
                       !folded && "rotate-90"
                     )}
                   />
@@ -165,7 +165,7 @@ export function WorktreeGroup({
                 label={status ? `${worktree.cwd} · ${ROLLUP_LABEL[status]}` : worktree.cwd}
                 side="right"
               >
-                <span className="min-w-0 flex-1 truncate text-[12.5px] leading-tight text-sidebar-foreground/80 group-hover/wt:text-sidebar-foreground">
+                <span className="min-w-0 flex-1 truncate text-[13.5px] leading-tight text-foreground/80 group-hover/wt:text-foreground">
                   {label}
                 </span>
               </WithTooltip>

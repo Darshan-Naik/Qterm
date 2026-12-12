@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { Bot, SquareTerminal, Workflow } from "lucide-react";
+import { ChatOrb } from "@/features/orb";
 import type { ChatBackgroundTask } from "./types";
 
 function formatElapsed(ms: number): string {
@@ -36,13 +36,10 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
     <div className="flex flex-col gap-0.5 py-1" aria-label="Running in the background">
       {tasks.map((task) => {
         if (!starts.current.has(task.id)) starts.current.set(task.id, now);
-        const Icon = task.kind === "agent" ? Bot : task.kind === "command" ? SquareTerminal : Workflow;
+        const orbKind = task.kind === "agent" ? "agent" : task.kind === "command" ? "command" : "working";
         return (
           <div key={task.id} className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
-            <span className="relative flex size-3.5 shrink-0 items-center justify-center">
-              <Icon className="size-3.5 opacity-80" />
-              <span className="absolute -right-0.5 -top-0.5 size-1.5 animate-pulse rounded-full bg-status-running" />
-            </span>
+            <ChatOrb kind={orbKind} size={16} className="shrink-0" />
             <span className="min-w-0 truncate text-foreground/85">{task.description || "Background task"}</span>
             {task.agentType ? <span className="shrink-0">· {task.agentType}</span> : null}
             <span className="shrink-0 tabular-nums">

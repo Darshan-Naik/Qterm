@@ -29,10 +29,10 @@ export function ChatMessageAction({
         }}
         className={cn(
           "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors",
-          blocked ? "cursor-not-allowed opacity-50" : "hover:bg-muted/70 hover:text-foreground"
+          blocked ? "cursor-not-allowed opacity-50" : "hover:bg-accent hover:text-foreground"
         )}
       >
-        <Icon className="size-3" />
+        <Icon className="size-3.5" />
       </button>
     </WithTooltip>
   );

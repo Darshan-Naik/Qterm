@@ -139,21 +139,18 @@ export function ProjectsSection() {
           SIDEBAR_STICKY_SEAL
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-          <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase leading-none tracking-wider text-muted-foreground/70">
-            Projects
-            <span className="ml-1.5 tabular-nums opacity-70">{listedCount}</span>
-          </div>
+        <div className="min-w-0 flex-1 px-2 text-[8.5px] font-medium uppercase leading-none tracking-wider text-muted-foreground/45">
+          Projects
         </div>
       </div>
 
       {projects.length === 0 && !query ? (
         <button
           type="button"
-          className="mt-0.5 flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+          className="mt-0.5 flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[13px] leading-tight text-muted-foreground hover:bg-muted/40 hover:text-foreground"
           onClick={() => void addProjectFolder()}
         >
-          <FolderPlus className="size-4 shrink-0 opacity-60" />
+          <FolderPlus className="size-3.5 shrink-0 opacity-70" />
           <span className="truncate">Add project</span>
         </button>
       ) : null}

@@ -29,8 +29,8 @@ export function TerminalToggleButton() {
         aria-pressed={open}
         disabled={disabled}
         className={cn(
-          "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
-          open && "bg-accent/70 text-foreground"
+          "size-7 shrink-0 rounded-md titlebar-no-drag",
+          open ? "bg-accent text-accent-foreground" : "text-foreground/80"
         )}
         onClick={onClick}
       >

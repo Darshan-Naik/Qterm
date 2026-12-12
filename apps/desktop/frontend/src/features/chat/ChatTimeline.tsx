@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
+import { ChatOrb } from "@/features/orb";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
@@ -281,8 +282,9 @@ export function ChatTimeline({
       <div className="relative min-h-0 flex-1">
         <div ref={scrollRef} onScroll={handleScroll} className="relative h-full overflow-y-auto">
           {!loaded && state.items.length === 0 ? (
-            <div className="flex h-full items-center justify-center px-6 py-10">
-              <span className="text-[12.5px] text-muted-foreground/70">Loading…</span>
+            <div className="flex h-full items-center justify-center gap-2 px-6 py-10 text-[13px] text-muted-foreground">
+              <ChatOrb size={18} />
+              <span>Loading conversation…</span>
             </div>
           ) : state.items.length === 0 && !state.error ? (
             <ChatEmptyState
@@ -292,7 +294,7 @@ export function ChatTimeline({
               models={models}
             />
           ) : (
-            <div className="mx-auto w-full max-w-5xl space-y-2.5 px-8 py-6">
+            <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 py-6">
               {hiddenCount > 0 ? (
                 <button
                   type="button"
@@ -309,7 +311,7 @@ export function ChatTimeline({
                 // out by the side padding so the hover actions in the margin aren't clipped.
                 const lazy =
                   i < entries.length - ALWAYS_LAID_OUT
-                    ? "-mx-8 px-8 [contain-intrinsic-size:auto_80px] [content-visibility:auto]"
+                    ? "-mx-6 px-6 [contain-intrinsic-size:auto_80px] [content-visibility:auto]"
                     : undefined;
                 if (entry.kind === "steps") {
                   return (
@@ -340,14 +342,14 @@ export function ChatTimeline({
               <ChatBackgroundTasks tasks={backgroundTasks} />
 
               {state.working ? (
-                <div className="mt-2 flex items-center gap-2 text-[12.5px] text-muted-foreground">
-                  <span className="relative flex size-2.5 shrink-0 items-center justify-center">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
-                    <span className="relative inline-flex size-2 rounded-full bg-primary" />
-                  </span>
-                  <span className="min-w-0 truncate text-foreground/85">{formatActivity(state.activity)}</span>
+                <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
+                  <ChatOrb
+                    size={18}
+                    kind={state.activity === "compacting" ? "compacting" : "working"}
+                  />
+                  <span className="min-w-0 truncate">{formatActivity(state.activity)}</span>
                   {workingSince && now - workingSince >= 1000 ? (
-                    <span className="shrink-0 tabular-nums text-muted-foreground/80">
+                    <span className="shrink-0 tabular-nums text-muted-foreground/70">
                       {formatElapsed(now - workingSince)}
                     </span>
                   ) : null}
@@ -377,11 +379,11 @@ export function ChatTimeline({
         <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} onJump={jumpToMessage} />
 
         {!pinnedToBottom && state.items.length > 0 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
             <button
               type="button"
               onClick={jumpToBottom}
-              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-[11.5px] font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent"
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border/70 bg-popover/95 px-3 py-1 text-[12px] text-muted-foreground shadow-md backdrop-blur transition-colors hover:text-foreground"
             >
               <ArrowDown className="size-3.5" />
               <span>Jump to latest</span>

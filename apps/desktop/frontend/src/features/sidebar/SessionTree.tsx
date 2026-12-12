@@ -20,7 +20,7 @@ export function SessionTree({
   const rows = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
   if (rows.length === 0) return null;
   return (
-    <div className="mt-0.5 flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1 py-0.5">
       {rows.map((row) => (
         <SessionRow
           key={row.session.id}
@@ -46,7 +46,7 @@ export function FlatSessionList({
   openIds: Set<string>;
 }) {
   return (
-    <div className="ml-4 mt-0.5 space-y-0.5">
+    <div className="ml-4 flex flex-col gap-1 py-0.5">
       {sessions.map((s) => (
         <SessionRow key={s.id} session={s} openInPane={openIds.has(s.id)} />
       ))}

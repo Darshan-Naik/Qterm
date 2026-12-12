@@ -4,14 +4,14 @@
  */
 
 // ── Worktree connectors ───────────────────────────────────────────────────
-// Measured from the edge of a project's children block (indented 1rem = 13px
-// at the 13px root font-size). The project mark is centred 13px into its row,
-// right on that edge, so the 1px spine starts half a pixel before it. Each
-// worktree header is h-8 (2rem = 26px) tall: the elbow meets it at its exact
-// vertical centre (13px) and stops cleanly short of the header's GitBranch icon.
-export const TREE_SPINE_LEFT = -0.5;
-export const TREE_ELBOW_TOP = 13;
-export const TREE_ELBOW_WIDTH = 11;
+// Measured from the edge of a project's children block (indented 1rem = 16px).
+// The project mark (pl-2 = 8px, size-[18px]) is centred 17px into its row,
+// so the 1px spine sits at +0.5px from the 16px edge (16.5..17.5px). Each
+// worktree header is h-8 (32px) tall: the elbow meets it at its exact
+// vertical centre (16px) and stops cleanly short of the header's GitBranch icon.
+export const TREE_SPINE_LEFT = 0.5;
+export const TREE_ELBOW_TOP = 16;
+export const TREE_ELBOW_WIDTH = 13;
 
 /** A translucent wash of the project colour: the border token is too faint for a 1px line. */
 export function treeLineColor(color: string): string {
@@ -33,15 +33,15 @@ export function worktreeSpine(index: number, count: number): SpineBox {
 // ── Sub-session nesting guides ────────────────────────────────────────────
 /** Indent per nesting level, wide enough that a parent's icon clears its children. */
 export const INDENT_PX = 24;
-/** Rows sit in a gap-0.5 column; lines overshoot by the gap so they read as one spine. */
-export const GAP_PX = 2;
+/** Rows sit in a gap-1 column; lines overshoot by the gap so they read as one spine. */
+export const GAP_PX = 4;
 
 /**
- * Centre of a row's icon from the list edge: the indent, 10px of row padding,
- * then half the icon slot (20px at the root, 16px nested).
+ * Centre of a row's icon from the list edge: the indent, 12px of row padding,
+ * then half the icon slot (14px at the root, 12px nested).
  */
 export function iconCentre(depth: number): number {
-  return depth * INDENT_PX + (depth > 0 ? 18 : 20);
+  return depth * INDENT_PX + (depth > 0 ? 18 : 19);
 }
 
 /** A level's guide hangs under the middle of the parent's icon. */

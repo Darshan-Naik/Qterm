@@ -63,8 +63,8 @@ export function WorkspaceTopBar() {
       <button
         type="button"
         className={cn(
-          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 transition-colors hover:bg-accent/50 titlebar-no-drag",
-          menuOpen && "bg-accent/70"
+          "flex min-w-0 max-w-full cursor-pointer items-center rounded-md px-2 py-1 text-[12.5px] text-foreground/80 transition-colors hover:bg-accent/40 hover:text-foreground titlebar-no-drag",
+          menuOpen && "bg-accent/60 text-foreground"
         )}
         onClick={() => uiStore.set({ quickOpen: true, paletteOpen: false })}
       >
@@ -75,7 +75,7 @@ export function WorkspaceTopBar() {
 
   return (
     <header
-      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-2.5 titlebar-drag"
+      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >
@@ -89,14 +89,14 @@ export function WorkspaceTopBar() {
         />
       ) : null}
 
-      <div className="flex min-w-0 items-center gap-1">
+      <div className="flex min-w-0 items-center">
         <WithTooltip label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut={sidebarShortcut}>
           <Button
             size="icon"
             variant="ghost"
             className={cn(
               "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
-              sidebarOpen && "text-foreground/85"
+              sidebarOpen && "text-foreground/80"
             )}
             aria-pressed={sidebarOpen}
             aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
@@ -105,7 +105,7 @@ export function WorkspaceTopBar() {
               void persistUIPrefs();
             }}
           >
-            <PanelLeft className="size-3.5" />
+            <PanelLeft className="size-4" />
           </Button>
         </WithTooltip>
 
@@ -152,13 +152,13 @@ export function WorkspaceTopBar() {
             variant="ghost"
             className={cn(
               "size-7 shrink-0 rounded-md text-muted-foreground titlebar-no-drag",
-              toolsOpen && "bg-accent/70 text-foreground"
+              toolsOpen && "text-foreground/80"
             )}
             aria-pressed={toolsOpen}
             aria-label={toolsOpen ? "Hide tools" : "Show tools"}
             onClick={() => toggleToolsSidebar()}
           >
-            <PanelRight className="size-3.5" />
+            <PanelRight className="size-4" />
           </Button>
         </WithTooltip>
       </div>

@@ -16,10 +16,6 @@ import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { invalidateBots, useBotJobs, useBots } from "@/queries";
-import {
-  SIDEBAR_PROJECTS_STICKY_H,
-  SIDEBAR_STICKY_SEAL,
-} from "@/features/sidebar/sidebarLayout";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
 import { BotListFace } from "./BotListFace";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
@@ -129,47 +125,40 @@ export function BotsSection() {
   };
 
   return (
-    <div className={cn("min-w-0", !hideList && "mt-1")}>
+    <div className={cn("min-w-0", !hideList && "border-b border-border/60 pb-1.5")}>
       {hideList ? null : (
         <>
-          <div
-            className={cn(
-              "sticky top-0 z-20 -mx-2 flex items-center bg-sidebar px-2",
-              SIDEBAR_PROJECTS_STICKY_H,
-              SIDEBAR_STICKY_SEAL
-            )}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-              <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase tracking-[0.07em] text-muted-foreground/75">
-                Bots
-              </div>
-              <WithTooltip label="New bot">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="New bot"
-                  className="size-6 shrink-0 text-muted-foreground/80 hover:text-foreground"
-                  onClick={() => setEditor({ mode: "new" })}
-                >
-                  <Plus className="size-3.5" />
-                </Button>
-              </WithTooltip>
+          <div className="flex items-center px-2 pb-0.5 pt-1">
+            <div className="min-w-0 flex-1 text-[8.5px] font-medium uppercase leading-none tracking-wider text-muted-foreground/45">
+              Bots
             </div>
+            <WithTooltip label="New bot">
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="New bot"
+                className="size-5 shrink-0 text-muted-foreground/60 hover:text-foreground [&_svg]:size-3"
+                onClick={() => setEditor({ mode: "new" })}
+              >
+                <Plus className="size-3" />
+              </Button>
+            </WithTooltip>
           </div>
 
           {(
-            <div className="mt-0.5 min-w-0 space-y-0.5">
+            <div className="flex min-w-0 flex-col gap-0.5">
               {visibleBots.map((bot) => {
                 const expanded = openId === bot.id;
                 const botJobs = jobsByBot.get(bot.id) || [];
                 const live = botJobs.filter((j) => LIVE.has(j.status));
                 const ended = botJobs.filter((j) => !LIVE.has(j.status)).slice(0, 4);
+                const needsYou = live.some((j) => j.status === "needs-you");
                 return (
-                  <div key={bot.id} className="min-w-0 rounded-lg">
-                    <div className="group relative flex w-full min-w-0 items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground">
+                  <div key={bot.id} className="min-w-0">
+                    <div className="group relative flex min-h-8 w-full min-w-0 items-center rounded-md pr-1 text-xs leading-tight text-foreground/85 transition-colors hover:text-foreground">
                       <button
                         type="button"
-                        className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-left"
+                        className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left"
                         onClick={() => setOpenId(expanded ? null : bot.id)}
                         aria-expanded={expanded}
                       >
@@ -177,11 +166,22 @@ export function BotsSection() {
                           bot={bot}
                           sessionId={bot.sessionId}
                           liveJobs={live.length}
-                          needsYou={live.some((j) => j.status === "needs-you")}
+                          needsYou={needsYou}
                         />
-                        <span className="min-w-0 truncate">{bot.name}</span>
-                        {live.length > 0 ? (
-                          <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                        <span
+                          className={cn(
+                            "min-w-0 truncate",
+                            needsYou && "text-[color:var(--color-status-waiting)]"
+                          )}
+                        >
+                          {bot.name}
+                        </span>
+                        {needsYou ? (
+                          <span className="ml-auto shrink-0 text-[10.5px] text-[color:var(--color-status-waiting)]">
+                            needs you
+                          </span>
+                        ) : live.length > 0 ? (
+                          <span className="ml-auto shrink-0 text-[10.5px] tabular-nums text-muted-foreground/50">
                             {live.length}
                           </span>
                         ) : null}
