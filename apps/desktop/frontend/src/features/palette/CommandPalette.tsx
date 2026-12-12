@@ -54,7 +54,7 @@ export function CommandPalette() {
     () => [
       {
         id: "quick-open",
-        label: "Quick open terminals",
+        label: "Quick open files and terminals",
         run: async () => {
           uiStore.set({ quickOpen: true, paletteOpen: false, agentSessionsOpen: false, snippetsOpen: false });
         },

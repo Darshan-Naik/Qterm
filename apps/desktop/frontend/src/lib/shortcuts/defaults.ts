@@ -10,7 +10,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "quickOpen",
     label: "Quick open",
-    description: "Jump to a terminal (name, path, or output text)",
+    description: "Jump to a file, symbol or terminal",
     group: "General",
     whenSettings: "block",
   },
