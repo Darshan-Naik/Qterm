@@ -16,6 +16,8 @@ const (
 	BotBubblePrefix = "bot-bubble:"
 	// BotChatPrefix + bot id → floating chat popover.
 	BotChatPrefix = "bot-chat:"
+	// BotNotePrefix + bot id → speech note beside a bot's face.
+	BotNotePrefix = "bot-note:"
 
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"
@@ -45,6 +47,11 @@ func BotBubble(botID string) string {
 // BotChat returns the named-window id for a bot's floating chat popover.
 func BotChat(botID string) string {
 	return BotChatPrefix + strings.TrimSpace(botID)
+}
+
+// BotNote returns the named-window id for the speech note beside a bot's face.
+func BotNote(botID string) string {
+	return BotNotePrefix + strings.TrimSpace(botID)
 }
 
 // ParseBotBubbleID extracts the bot id from a bubble window name.

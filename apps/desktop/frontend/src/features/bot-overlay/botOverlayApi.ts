@@ -59,3 +59,11 @@ export function HideAllBotOverlays(): Promise<void> {
 export function BotBubbleVisible(botID: string): Promise<boolean> {
   return $Call.ByName(app("BotBubbleVisible"), botID);
 }
+
+export function ShowBotNote(botID: string): Promise<void> {
+  return $Call.ByName(app("ShowBotNote"), botID);
+}
+
+export function HideBotNote(botID: string): Promise<void> {
+  return $Call.ByName(app("HideBotNote"), botID);
+}

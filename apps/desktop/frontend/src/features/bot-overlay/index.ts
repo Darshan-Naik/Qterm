@@ -1,6 +1,6 @@
 export { BotBubble } from "./BotBubble";
 export { BotOverlayChat } from "./BotOverlayChat";
-export { BotFace } from "./BotFace";
+export { BotOverlayNote } from "./BotOverlayNote";
 export {
   SetBotShowBubble,
   SyncBotOverlays,

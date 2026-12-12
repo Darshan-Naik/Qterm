@@ -7,6 +7,7 @@ export {
 };
 
 export type {
+    BotOverlayNote,
     BotOverlaySnapshot,
     BusyTerminal,
     ChatModelsSnap,

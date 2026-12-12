@@ -2,7 +2,7 @@ import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { Onboarding } from "@/features/onboarding";
 import { SettingsMode } from "@/features/settings";
 import { QuickEntry } from "@/features/quick-entry";
-import { BotBubble, BotOverlayChat } from "@/features/bot-overlay";
+import { BotBubble, BotOverlayChat, BotOverlayNote } from "@/features/bot-overlay";
 import { DictationPill } from "@/features/dictation";
 import { ExtensionWindowPage } from "@/features/extensions";
 import { PanelWindow, readWindowKind } from "@/features/panels";
@@ -30,6 +30,13 @@ export default function App() {
     return (
       <BaseProviders>
         <BotBubble />
+      </BaseProviders>
+    );
+  }
+  if (rawWindowKind === "bot-note") {
+    return (
+      <BaseProviders>
+        <BotOverlayNote />
       </BaseProviders>
     );
   }

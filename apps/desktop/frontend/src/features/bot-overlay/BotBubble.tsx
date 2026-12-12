@@ -1,24 +1,51 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { BotFace } from "./BotFace";
+import { BotFace } from "@/features/bots/BotFace";
+import { deriveBotPose } from "@/features/bots/botPose";
+import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import {
   GetBotOverlay,
+  HideBotNote,
   HideBotOverlayChat,
   MoveBotBubble,
   OpenBotOverlayChat,
   SaveBotBubblePosition,
+  ShowBotNote,
 } from "./botOverlayApi";
+import { snapshotFaceBot } from "./snapshotFaceBot";
+import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlaySnapshot } from "./types";
+import { useBotSessionAnim } from "./useBotSessionAnim";
 
 function botIdFromQuery(): string {
   if (typeof window === "undefined") return "";
   return new URLSearchParams(window.location.search).get("bot") || "";
 }
 
-/** Floating always-on-top face. Drag to move; click to open chat. */
+/**
+ * Floating always-on-top face. No disc: the character is the bubble, with a
+ * soft shadow to read over whatever is underneath. Drag to move, click to
+ * open chat, right-click for the menu.
+ */
 export function BotBubble() {
   const botID = botIdFromQuery();
+  useExtensionRuntime();
+  useTransparentWindow();
   const [snap, setSnap] = useState<BotOverlaySnapshot | null>(null);
+  const [hovered, setHovered] = useState(false);
+  const [chatShown, setChatShown] = useState(false);
+  // A reply finished that the chat popover hasn't shown yet.
+  const [unread, setUnread] = useState(false);
+  const dismissedNote = useRef<string | null>(null);
+  const shownNote = useRef<string | null>(null);
+  const [noteTick, setNoteTick] = useState(0);
   const drag = useRef<{
     pointerId: number;
     startX: number;
@@ -50,12 +77,23 @@ export function BotBubble() {
       }),
       EventsOn("bots:changed", () => void refresh()),
       EventsOn("bot-overlay:chat-shown", (id: string) => {
-        if (id === botID) chatOpen.current = true;
+        if (id !== botID) return;
+        chatOpen.current = true;
+        setChatShown(true);
+        setUnread(false);
       }),
       EventsOn("bot-overlay:chat-hidden", (id: string) => {
-        if (!id || id === botID) chatOpen.current = false;
+        if (id && id !== botID) return;
+        chatOpen.current = false;
+        setChatShown(false);
       }),
       EventsOn("bot-overlay:synced", () => void refresh()),
+      EventsOn("bot-note:dismissed", (id: string, key: string) => {
+        if (id !== botID) return;
+        dismissedNote.current = key || null;
+        shownNote.current = null;
+        setNoteTick((n) => n + 1);
+      }),
     ];
     return () => offs.forEach((off) => off?.());
   }, [botID, refresh]);
@@ -72,9 +110,35 @@ export function BotBubble() {
     return () => window.removeEventListener("keydown", onKey);
   }, [botID]);
 
+  const anim = useBotSessionAnim(snap?.sessionId || "", () => {
+    if (!chatOpen.current) setUnread(true);
+  });
+
+  // The note beside the face: shown while a job waits on the user, unless
+  // dismissed or the chat is already open.
+  const noteKey = snap?.note?.key ?? null;
+  useEffect(() => {
+    if (!botID) return;
+    const want = !!noteKey && noteKey !== dismissedNote.current && !chatShown;
+    if (want && shownNote.current !== noteKey) {
+      shownNote.current = noteKey;
+      void ShowBotNote(botID).catch(() => undefined);
+    } else if (!want && shownNote.current) {
+      shownNote.current = null;
+      void HideBotNote(botID).catch(() => undefined);
+    }
+  }, [botID, noteKey, chatShown, noteTick]);
+
   if (!botID) {
     return <div className="size-full bg-transparent" />;
   }
+
+  const pose = deriveBotPose({
+    session: anim,
+    liveJobs: snap?.liveJobs ?? 0,
+    needsYou: !!snap?.needsYou,
+  });
+  const needsYouJobs = snap?.needsYouJobs ?? 0;
 
   const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -120,28 +184,39 @@ export function BotBubble() {
       return;
     }
     chatOpen.current = true;
+    setUnread(false);
     void OpenBotOverlayChat(botID);
   };
 
+  // A right-click opens the native menu named here, with this bot as its data.
+  const menuStyle = {
+    "--custom-contextmenu": "bot-bubble",
+    "--custom-contextmenu-data": botID,
+  } as CSSProperties;
+
   return (
-    <div className="flex size-full items-center justify-center bg-transparent">
+    <div className="flex size-full select-none items-center justify-center bg-transparent">
       <button
         type="button"
-        className="cursor-grab rounded-full outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-white/40"
+        style={menuStyle}
+        className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center outline-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-transform duration-150 hover:scale-110 active:scale-100 focus-visible:ring-2 focus-visible:ring-white/40 rounded-full"
         aria-label={snap?.name ? `${snap.name} bot` : "Bot"}
         title={snap?.name || "Bot"}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
       >
-        <BotFace
-          color={snap?.color || "#5B8DEF"}
-          mood={snap?.mood}
-          needsYou={snap?.needsYou}
-          liveJobs={snap?.liveJobs}
-          size={56}
-        />
+        <BotFace bot={snapshotFaceBot(snap)} pose={pose} followPointer={hovered} size={44} />
+        {pose === "needs-you" ? (
+          <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color:var(--color-status-waiting)] px-1 text-[10px] font-semibold leading-none text-background">
+            {needsYouJobs > 0 ? (needsYouJobs > 9 ? "9+" : needsYouJobs) : "!"}
+          </span>
+        ) : unread ? (
+          <span className="absolute bottom-0.5 right-0.5 size-3 rounded-full bg-primary" />
+        ) : null}
       </button>
     </div>
   );
