@@ -358,8 +358,8 @@ type connection struct {
 	pendMu  sync.Mutex
 	pending map[string]chan controlResult
 
-	closing  atomic.Bool
-	exited   atomic.Bool
+	closing atomic.Bool
+	exited  atomic.Bool
 	// live is set once the handshake succeeded; a start that failed is
 	// reported by StartChat's error, not as a closed chat.
 	live     atomic.Bool
