@@ -33,6 +33,30 @@ export interface BranchSet {
 }
 
 /**
+ * CommitDetail is what the history view shows when a commit is opened.
+ */
+export interface CommitDetail {
+    "ok": boolean;
+    "hash": string;
+    "body": string;
+    "parent": string;
+    "files": CommitFile[] | null;
+    "error"?: string;
+}
+
+/**
+ * CommitFile is one file a commit changed, relative to its first parent.
+ */
+export interface CommitFile {
+    /**
+     * A | M | D | R | C | T
+     */
+    "status": string;
+    "path": string;
+    "oldPath"?: string;
+}
+
+/**
  * CommitMessageSuggestion is a locally derived commit message from staged changes.
  */
 export interface CommitMessageSuggestion {
@@ -80,6 +104,13 @@ export interface FileVersions {
 export interface Graph {
     "commits": GraphCommit[] | null;
     "hasMore": boolean;
+
+    /**
+     * Head is the checked-out commit; HeadUnpushed says no remote has it yet,
+     * so it can still be taken back.
+     */
+    "head": string;
+    "headUnpushed": boolean;
 }
 
 /**

@@ -6,6 +6,8 @@ export type {
     BlameCommit,
     Branch,
     BranchSet,
+    CommitDetail,
+    CommitFile,
     CommitMessageSuggestion,
     File,
     FileHistoryEntry,
