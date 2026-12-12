@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { Check, ChevronLeft, Cloud, Loader2, Plus, Trash2 } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { MatchText } from "@/components/ui/match-text";
 import { confirm } from "@/lib/confirm";
+import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
 
@@ -55,6 +57,9 @@ export function GitBranchSwitcher({
     const have = new Set(local);
     return remote.filter((r) => !have.has(r.slice(r.indexOf("/") + 1)));
   }, [local, remote]);
+
+  const localHits = useMemo(() => fuzzySearch(query, local, { keys: TEXT_KEYS }), [query, local]);
+  const remoteHits = useMemo(() => fuzzySearch(query, remoteOnly, { keys: TEXT_KEYS }), [query, remoteOnly]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -118,7 +123,7 @@ export function GitBranchSwitcher({
         </WithTooltip>
         <span className="text-[13px] font-medium">Switch branch</span>
       </div>
-      <Command className="flex min-h-0 flex-1 flex-col" shouldFilter loop>
+      <Command className="flex min-h-0 flex-1 flex-col" shouldFilter={false} loop>
         <Command.Input
           ref={inputRef}
           value={q}
@@ -166,9 +171,9 @@ export function GitBranchSwitcher({
               Invalid name: use letters, numbers, - and /
             </p>
           ) : null}
-          {local.length > 0 ? (
+          {localHits.length > 0 ? (
             <Command.Group heading="Local" className={HEADING_CLASS}>
-              {local.map((name) => {
+              {localHits.map(({ item: name, indexes }) => {
                 const isCurrent = name === current;
                 const deleting = busy === `delete:${name}`;
                 return (
@@ -185,7 +190,9 @@ export function GitBranchSwitcher({
                         <Check className="size-3.5 opacity-80" />
                       ) : null}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{name}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <MatchText text={name} indexes={indexes[0]} />
+                    </span>
                     {!isCurrent ? (
                       <WithTooltip label="Delete branch">
                         <button
@@ -216,13 +223,12 @@ export function GitBranchSwitcher({
               })}
             </Command.Group>
           ) : null}
-          {remoteOnly.length > 0 ? (
+          {remoteHits.length > 0 ? (
             <Command.Group heading="Remote" className={HEADING_CLASS}>
-              {remoteOnly.map((name) => (
+              {remoteHits.map(({ item: name, indexes }) => (
                 <Command.Item
                   key={`remote:${name}`}
                   value={`remote ${name}`}
-                  keywords={[name]}
                   onSelect={() => void switchToRemote(name)}
                   className={ITEM_CLASS}
                 >
@@ -234,7 +240,7 @@ export function GitBranchSwitcher({
                     )}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-muted-foreground group-aria-selected/branch:text-foreground">
-                    {name}
+                    <MatchText text={name} indexes={indexes[0]} />
                   </span>
                 </Command.Item>
               ))}

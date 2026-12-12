@@ -32,6 +32,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "fuzzysort": "4.0.2",
     "lucide-react": "^1.26.0",
     "monaco-editor": "^0.58.0",
     "qortex-query": "^2.2.0",
