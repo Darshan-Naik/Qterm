@@ -83,7 +83,7 @@ export function BrowserAddressBar({ url, focusToken, onSubmit }: BrowserAddressB
           }
         }}
         placeholder="Search or type a URL"
-        className="h-7 w-full rounded-md border-border/50 bg-background/70 px-2.5 text-[12px] placeholder:text-muted-foreground"
+        className="h-7 w-full rounded-md border border-input bg-transparent px-2.5 text-[12px] placeholder:text-muted-foreground focus-visible:ring-1"
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"

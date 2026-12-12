@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserAddNote,
@@ -9,8 +8,8 @@ import {
   BrowserStartPick,
   BrowserStopPick,
 } from "../../../wailsjs/go/main/App";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
+import { projectAccent } from "@/lib/projectColors";
+import { isUnbound } from "@/lib/sessions";
 import { redockPanel } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AnnotationComposer } from "./AnnotationComposer";
@@ -34,9 +33,13 @@ type BrowserPanelProps = {
 /** The built-in browser: tabs, toolbar, and the page laid over its body. */
 export function BrowserPanel({ embedded = false, undocked = false }: BrowserPanelProps) {
   const projectId = useUI((s) => s.browserPanel?.projectId);
+  const projects = useUI((s) => s.projects);
   const tabs = useBrowserTabs(projectId);
   const active = activeTabOf(tabs);
   const activeId = active?.id ?? null;
+  const project =
+    projectId && !isUnbound(projectId) ? projects.find((p) => p.id === projectId) : undefined;
+  const accentColor = project?.color ? projectAccent(project.color) : null;
   const [findOpen, setFindOpen] = useState(false);
   const [focusToken, setFocusToken] = useState(0);
   const [picking, setPicking] = useState<string | null>(null);
@@ -102,14 +105,29 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       .catch((e) => toast.error(errorText(e, "Couldn't start commenting")));
   };
 
+  const closeBrowser = () => {
+    if (undocked) void redockPanel("browser");
+    else closeBrowserPanel();
+  };
+
+  const handleCloseTab = (tabId: string) => {
+    const wasLast = tabs.length <= 1;
+    closeTab(tabId);
+    if (wasLast) closeBrowser();
+  };
+
+  const handleNewTab = () => {
+    void openInBrowserTab(projectId, "about:blank").then(() => setFocusToken((n) => n + 1));
+  };
+
   const composer = picked && picked.tabId === activeId ? picked : null;
 
   return (
     <aside
       className={
         embedded
-          ? "flex h-full min-h-0 w-full flex-col bg-sidebar text-sidebar-foreground"
-          : "flex h-full w-[320px] shrink-0 flex-col border-r border-border/60 bg-background"
+          ? "flex h-full min-h-0 w-full flex-col bg-panel text-foreground"
+          : "flex h-full w-[320px] shrink-0 flex-col border-r border-border bg-panel text-foreground"
       }
       onKeyDown={(e) => {
         const mod = e.metaKey || e.ctrlKey;
@@ -125,35 +143,22 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       <BrowserTabStrip
         tabs={tabs}
         activeId={activeId}
+        accentColor={accentColor}
         undocked={undocked}
         onSelect={selectTab}
-        onClose={closeTab}
-        onNew={() => {
-          void openInBrowserTab(projectId, "about:blank").then(() => setFocusToken((n) => n + 1));
-        }}
-        trailing={
-          undocked ? (
-            <WithTooltip label="Dock browser">
-              <Button type="button" size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="Dock browser" onClick={() => void redockPanel("browser")}>
-                <X className="size-3.5" />
-              </Button>
-            </WithTooltip>
-          ) : (
-            <WithTooltip label="Close browser">
-              <Button type="button" size="icon" variant="ghost" className="size-7 text-muted-foreground" aria-label="Close browser" onClick={() => closeBrowserPanel()}>
-                <X className="size-3.5" />
-              </Button>
-            </WithTooltip>
-          )
-        }
+        onClose={handleCloseTab}
+        onCloseEmpty={closeBrowser}
       />
       <BrowserToolbar
         tab={active}
         picking={!!active && picking === active.id}
         focusToken={focusToken}
+        undocked={undocked}
         onSubmit={submitAddress}
+        onNewTab={handleNewTab}
         onFind={() => setFindOpen(true)}
         onTogglePick={togglePick}
+        onCloseBrowser={closeBrowser}
       />
       <BrowserProgressBar loading={!!active?.loading} progress={active?.progress ?? 0} />
       {active?.error && !active.loading ? (

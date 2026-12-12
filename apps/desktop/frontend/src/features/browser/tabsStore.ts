@@ -74,6 +74,12 @@ export function useBrowserTabs(projectId: string | undefined): BrowserTab[] {
   );
 }
 
+/** Snapshot of currently known tabs for a project. */
+export function getBrowserTabs(projectId: string): BrowserTab[] {
+  start();
+  return byProject.get(projectId) ?? EMPTY;
+}
+
 /** The tab a project's panel shows: its selected one, else the last. */
 export function activeTabOf(list: BrowserTab[]): BrowserTab | null {
   return list.find((t) => t.focused) ?? list[list.length - 1] ?? null;

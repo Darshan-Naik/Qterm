@@ -14,7 +14,7 @@ export function displayUrl(url: string): string {
 
 /** A tab's label: its title, else its address. */
 export function tabLabel(tab: { title: string; url: string }): string {
-  return tab.title.trim() || displayUrl(tab.url) || "New tab";
+  return tab.title.trim() || displayUrl(tab.url) || "Browser";
 }
 
 /** History rows matching what is typed, best first. */

@@ -69,7 +69,7 @@ export function BrowserSurface() {
 
   return (
     <div
-      className="relative flex h-full shrink-0 flex-col overflow-hidden border-l border-border/60"
+      className="relative flex h-full shrink-0 flex-col overflow-hidden border-l border-border"
       style={{ width: `min(${width}px, 70vw)` }}
       data-browser-surface=""
       aria-label="Browser"
