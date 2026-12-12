@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,50 +17,84 @@ func (h *controlHost) callerProjectID(caller string) string {
 	return ""
 }
 
+// Browser tools act only on tabs of the caller's own project. A tab belongs
+// to the project it was opened for (browser.ProjectOf).
+
+func (h *controlHost) browserProject(caller string, requested string) (string, error) {
+	own := h.callerProjectID(caller)
+	if requested = strings.TrimSpace(requested); requested != "" && normProjectID(requested) != normProjectID(own) {
+		return "", control.Fail("Browser tabs can only be opened in your own project.")
+	}
+	return own, nil
+}
+
+func (h *controlHost) scopedTab(caller string, args map[string]any) (string, error) {
+	tabID, _ := args["tabId"].(string)
+	tabID = strings.TrimSpace(tabID)
+	if tabID == "" {
+		return "", control.Fail("Need a tab id.")
+	}
+	if h.app.browser == nil {
+		return "", control.Fail(fmt.Sprintf("No browser tab %q. Use browser_list_tabs to see the open ones.", tabID))
+	}
+	if _, ok := h.app.browser.Get(tabID); !ok || normProjectID(h.app.browser.ProjectOf(tabID)) != normProjectID(h.callerProjectID(caller)) {
+		return "", control.Fail(fmt.Sprintf("No browser tab %q. Use browser_list_tabs to see the open ones.", tabID))
+	}
+	return tabID, nil
+}
+
+func tabView(t browser.Tab) map[string]any {
+	return map[string]any{
+		"tabId": t.ID, "url": t.URL, "title": t.Title, "projectId": t.ProjectID, "inApp": t.InApp,
+	}
+}
+
 func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, error) {
 	url, _ := args["url"].(string)
-	projectID, _ := args["projectId"].(string)
-	if projectID == "" {
-		projectID = h.callerProjectID(caller)
+	requested, _ := args["projectId"].(string)
+	projectID, err := h.browserProject(caller, requested)
+	if err != nil {
+		return nil, err
 	}
 	tab, err := h.app.BrowserOpen(projectID, url, false)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{
-		"tabId": tab.ID, "url": tab.URL, "title": tab.Title, "projectId": tab.ProjectID, "inApp": tab.InApp,
-	}, nil
+	return tabView(tab), nil
 }
 
 func (h *controlHost) BrowserListTabs(caller string, args map[string]any) (any, error) {
-	_ = caller
-	projectID, _ := args["projectId"].(string)
-	tabs := h.app.BrowserListTabs(projectID)
+	_ = args
+	own := normProjectID(h.callerProjectID(caller))
+	tabs := h.app.BrowserListTabs("")
 	out := make([]map[string]any, 0, len(tabs))
 	for _, t := range tabs {
-		out = append(out, map[string]any{
-			"tabId": t.ID, "url": t.URL, "title": t.Title, "projectId": t.ProjectID, "inApp": t.InApp,
-		})
+		if normProjectID(t.ProjectID) != own {
+			continue
+		}
+		out = append(out, tabView(t))
 	}
 	return out, nil
 }
 
 func (h *controlHost) BrowserNavigate(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
+	tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
 	url, _ := args["url"].(string)
 	tab, err := h.app.BrowserNavigate(tabID, url)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{
-		"tabId": tab.ID, "url": tab.URL, "title": tab.Title, "projectId": tab.ProjectID, "inApp": tab.InApp,
-	}, nil
+	return tabView(tab), nil
 }
 
 func (h *controlHost) BrowserClose(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
+	tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
 	if err := h.app.BrowserClose(tabID); err != nil {
 		return nil, control.Fail(err.Error())
 	}
@@ -67,8 +102,10 @@ func (h *controlHost) BrowserClose(caller string, args map[string]any) (any, err
 }
 
 func (h *controlHost) BrowserSnapshot(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
+	tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
 	maxNodes := anyInt(args["maxNodes"], 0)
 	maxText := anyInt(args["maxText"], 0)
 	out, err := h.app.BrowserSnapshot(tabID, maxNodes, maxText)
@@ -79,8 +116,10 @@ func (h *controlHost) BrowserSnapshot(caller string, args map[string]any) (any, 
 }
 
 func (h *controlHost) BrowserAct(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
+	tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
 	kind, _ := args["kind"].(string)
 	req := browser.ActRequest{
 		Kind:     kind,
@@ -100,8 +139,10 @@ func (h *controlHost) BrowserAct(caller string, args map[string]any) (any, error
 }
 
 func (h *controlHost) BrowserAnnotate(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
+	tabID, err := h.scopedTab(caller, args)
+	if err != nil {
+		return nil, err
+	}
 	req := browser.AnnotateRequest{
 		Ref:      asString(args["ref"]),
 		Selector: asString(args["selector"]),

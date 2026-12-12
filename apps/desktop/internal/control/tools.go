@@ -3,19 +3,44 @@ package control
 import (
 	"fmt"
 	"strings"
+	"sync"
 )
 
 const maxAgentSessions = 16
 
-// ToolsForCaller returns the control tools available to a session.
-// Pass ToolOpts{ComputerUse: true} when the user has computer use on.
-func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
-	_ = callerSessionID
-	var o ToolOpts
-	if len(opts) > 0 {
-		o = opts[0]
+var (
+	allToolsOnce sync.Once
+	allTools     []Tool
+)
+
+// builtinTools is every tool the app defines, before any caller filtering.
+// Built once: the definitions are static.
+func builtinTools() []Tool {
+	allToolsOnce.Do(func() {
+		allTools = append(allTools, coreTools()...)
+		allTools = append(allTools, terminalTools()...)
+		allTools = append(allTools, deepenTools()...)
+		allTools = append(allTools, computerTools()...)
+	})
+	return allTools
+}
+
+// ToolsForCaller returns the app's tools the caller may see. Computer tools
+// appear only with opts.ComputerUse (the user switched it on and the helper is
+// present).
+func ToolsForCaller(c Caller, opts ToolOpts) []Tool {
+	all := builtinTools()
+	out := make([]Tool, 0, len(all))
+	for _, t := range all {
+		if Visible(c, t.Name, opts) {
+			out = append(out, t)
+		}
 	}
-	tools := []Tool{
+	return out
+}
+
+func coreTools() []Tool {
+	return []Tool{
 		{
 			Name:        "list_projects",
 			Description: "List projects open in Qterm.",
@@ -32,9 +57,9 @@ func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Project to run in. Defaults to your own."},
 					"name":      map[string]any{"type": "string"},
-					"adapterId": map[string]any{"type": "string"},
+					"adapterId": map[string]any{"type": "string", "description": "Agent to run. Defaults to the one you run under, then the app's default agent."},
 					"view":      map[string]any{"type": "string", "description": "cli or chat"},
 					"prompt":    map[string]any{"type": "string"},
 					"cwd":       map[string]any{"type": "string"},
@@ -72,6 +97,19 @@ func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 				"required": []any{"sessionId"},
 				"properties": map[string]any{
 					"sessionId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "move_session",
+			Description: "Move a session (by default your own) into another project, keeping its conversation. The move happens when its current turn ends: the agent restarts in the new folder on the same conversation and is prompted to continue. If you move yourself, end your turn right after calling this.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"projectId"},
+				"properties": map[string]any{
+					"projectId": map[string]any{"type": "string", "description": "Project to move into (see list_projects)."},
+					"sessionId": map[string]any{"type": "string", "description": "Session to move. Defaults to your own."},
+					"prompt":    map[string]any{"type": "string", "description": "What to do once it runs in the new place. Defaults to continuing the work."},
 				},
 			},
 		},
@@ -371,14 +409,13 @@ func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 		},
 		{
 			Name:        "remove_worktree",
-			Description: "Remove a linked worktree by path.",
+			Description: "Remove a linked worktree by path. Git refuses when it has uncommitted or untracked work; that refusal is returned, and the worktree stays.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"path"},
 				"properties": map[string]any{
 					"projectId": map[string]any{"type": "string"},
 					"path":      map[string]any{"type": "string"},
-					"force":     map[string]any{"type": "boolean"},
 				},
 			},
 		},
@@ -486,24 +523,33 @@ func ToolsForCaller(callerSessionID string, opts ...ToolOpts) []Tool {
 			},
 		},
 	}
-	tools = append(tools, deepenTools()...)
-	if o.ComputerUse {
-		tools = append(tools, computerTools()...)
-	}
-	return tools
 }
 
-// RunTool dispatches one tool call.
-func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
+// RunTool dispatches one tool call for the session callerID. What a caller
+// may not see it may not run either: a model can call a tool by a name it was
+// never shown.
+func RunTool(host Host, tool, callerID string, args map[string]any) (any, error) {
 	if host == nil {
 		return nil, Fail("Control plane is not ready.")
 	}
-	if strings.TrimSpace(caller) == "" {
+	if strings.TrimSpace(callerID) == "" {
 		return nil, Fail("No caller session.")
+	}
+	c, ok := host.Caller(callerID)
+	if !ok {
+		return nil, Fail("This session is not known to Qterm. The control tools only work in a session the app started.")
 	}
 	if args == nil {
 		args = map[string]any{}
 	}
+	opts := ToolOpts{ComputerUse: host.ComputerUseEnabled()}
+	if !Visible(c, tool, opts) {
+		if isComputerTool(tool) {
+			return nil, Fail("Computer use is off. The user can turn it on under Settings > Permissions.")
+		}
+		return nil, Fail(fmt.Sprintf("%q is not available to this session.", tool))
+	}
+	caller := c.SessionID
 	switch tool {
 	case "list_projects":
 		return host.ListProjects(), nil
@@ -525,6 +571,14 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 	case "close_session":
 		sid, _ := args["sessionId"].(string)
 		return map[string]any{"ok": true}, host.CloseSession(caller, sid)
+	case "move_session":
+		return host.MoveSession(caller, args)
+	case "read_terminal_output":
+		return host.ReadTerminalOutput(caller, args)
+	case "interrupt_terminal":
+		return host.InterruptTerminal(caller, args)
+	case "close_terminal":
+		return host.CloseTerminal(caller, args)
 	case "rename_session":
 		sid, _ := args["sessionId"].(string)
 		name, _ := args["name"].(string)
@@ -608,12 +662,9 @@ func RunTool(host Host, tool, caller string, args map[string]any) (any, error) {
 			return out, err
 		}
 		if isComputerTool(tool) {
-			if !host.ComputerUseEnabled() {
-				return nil, Fail("Computer use is switched off. The user can turn it on under Settings > Permissions.")
-			}
 			return host.ComputerCall(caller, computerMethod(tool), args)
 		}
-		if strings.HasPrefix(tool, "ext_") {
+		if strings.HasPrefix(tool, extensionToolPrefix) {
 			return host.RunExtensionAgentTool(tool, args)
 		}
 		return nil, Fail(fmt.Sprintf("Unknown tool %q.", tool))
