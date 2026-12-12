@@ -17,6 +17,7 @@ export {
 } from "./chords";
 
 export {
+  BOTS_GLOBAL_HOTKEY,
   DEFAULT_BINDINGS,
   DEFAULT_GLOBAL_HOTKEY,
   DEFAULT_QUICK_ENTRY_HOTKEY,

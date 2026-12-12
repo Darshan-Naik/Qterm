@@ -19,9 +19,13 @@ import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { findDockedPlan } from "@/features/chat/planSteps";
 import { useChatSession } from "@/features/chat/useChatSession";
 import { Button } from "@/components/ui/button";
-import { BotFace } from "./BotFace";
+import { BotFace } from "@/features/bots/BotFace";
+import { deriveBotPose } from "@/features/bots/botPose";
+import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import { GetBotOverlay, HideBotOverlayChat } from "./botOverlayApi";
+import { snapshotFaceBot } from "./snapshotFaceBot";
 import type { BotOverlaySnapshot } from "./types";
+import { useBotSessionAnim } from "./useBotSessionAnim";
 
 function botIdFromQuery(): string {
   if (typeof window === "undefined") return "";
@@ -31,6 +35,7 @@ function botIdFromQuery(): string {
 /** Compact always-on-top chat popover for one standing bot. Quiet chrome. */
 export function BotOverlayChat() {
   const botID = botIdFromQuery();
+  useExtensionRuntime();
   const [snap, setSnap] = useState<BotOverlaySnapshot | null | undefined>(undefined);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +77,7 @@ export function BotOverlayChat() {
   }, [botID]);
 
   const sessionId = snap?.sessionId || "";
+  const anim = useBotSessionAnim(sessionId);
   const { state, commands, approvals, dismissApproval } = useChatSession(sessionId);
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const visibleItems = useMemo(
@@ -103,7 +109,15 @@ export function BotOverlayChat() {
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/50 bg-background/95 text-foreground shadow-xl backdrop-blur-md">
       <div className="flex shrink-0 items-center gap-2 border-b border-border/40 px-3 py-2">
-        <BotFace color={snap?.color || "#5B8DEF"} mood={snap?.mood} size={28} />
+        <BotFace
+          bot={snapshotFaceBot(snap)}
+          pose={deriveBotPose({
+            session: anim,
+            liveJobs: snap?.liveJobs ?? 0,
+            needsYou: !!snap?.needsYou,
+          })}
+          size={28}
+        />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium leading-tight">{snap?.name || "Bot"}</div>
           {snap?.purpose ? (

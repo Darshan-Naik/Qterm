@@ -346,6 +346,14 @@ export const DEFAULT_QUICK_ENTRY_HOTKEY: KeyChord = {
   alt: true,
 };
 
+/** System-wide show/hide bots. Option+Shift+B, registered in Go. Not rebindable. */
+export const BOTS_GLOBAL_HOTKEY: KeyChord = {
+  key: "b",
+  codes: ["KeyB"],
+  alt: true,
+  shift: true,
+};
+
 const mod = (key: string, extra?: Partial<KeyChord>): KeyChord => ({
   key,
   metaOrCtrl: true,

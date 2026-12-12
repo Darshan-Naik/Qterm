@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BotMemoryRead,
   BotMemoryWrite,
@@ -20,6 +20,10 @@ import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
 import { BOT_TEMPLATES } from "./botTemplates";
+import { parseExtensionFaceIcon } from "./botFaceIcon";
+
+// Loads with the face renderer, when the dialog first opens.
+const BotFacePicker = lazy(() => import("./BotFacePicker"));
 
 export type BotEditorTarget =
   | { mode: "new" }
@@ -33,6 +37,7 @@ export type BotEditorTarget =
         adapterId?: string;
         sessionId: string;
         color?: string;
+        icon?: string;
         showBubble?: boolean | null;
       };
     };
@@ -62,6 +67,9 @@ export function BotEditorDialog({
   const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("blank");
   const [showBubble, setShowBubble] = useState(true);
+  // Chosen face, or null for the one the name picks; colour of a picked extension face.
+  const [icon, setIcon] = useState<string | null>(null);
+  const [faceColor, setFaceColor] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +80,8 @@ export function BotEditorDialog({
     setSoul(editing?.soul ?? "");
     setAdapterId(editing?.adapterId ?? "");
     setShowBubble(editing ? !!editing.showBubble : true);
+    setIcon(editing?.icon || null);
+    setFaceColor(undefined);
     setTemplateId("blank");
     setMemory("");
     setLoadedMemory(null);
@@ -123,6 +133,7 @@ export function BotEditorDialog({
       setName("");
       setPurpose("");
       setSoul("");
+      setIcon(null);
       return;
     }
     const t = BOT_TEMPLATES.find((x) => x.id === id);
@@ -130,6 +141,15 @@ export function BotEditorDialog({
     setName(t.name);
     setPurpose(t.purpose);
     setSoul(t.soul);
+    setIcon(t.icon ?? null);
+  };
+
+  // A bot wears its character's colour; an extension face its own, if it has one.
+  const resolveFace = async (): Promise<{ icon: string; color?: string }> => {
+    if (icon && parseExtensionFaceIcon(icon)) return { icon, color: faceColor };
+    const { mascotFor, mascotColor } = await import("./mascots");
+    const type = mascotFor({ icon, name: name.trim() });
+    return { icon: type, color: mascotColor(type) };
   };
 
   const submit = async () => {
@@ -137,7 +157,10 @@ export function BotEditorDialog({
     setBusy(true);
     setError(null);
     try {
+      const face = await resolveFace();
       const input = {
+        icon: face.icon,
+        color: face.color,
         name: name.trim(),
         purpose: purpose.trim(),
         soul: soul.trim(),
@@ -204,6 +227,20 @@ export function BotEditorDialog({
                 </select>
               </label>
             ) : null}
+
+            <div className="flex items-start gap-3">
+              <span className="w-16 shrink-0 pt-2.5 text-[11px] text-muted-foreground">Face</span>
+              <Suspense fallback={<div className="h-[76px]" />}>
+                <BotFacePicker
+                  name={name}
+                  value={icon}
+                  onChange={(next, color) => {
+                    setIcon(next);
+                    setFaceColor(color);
+                  }}
+                />
+              </Suspense>
+            </div>
 
             <label className="flex items-start gap-3">
               <span className="w-16 shrink-0 pt-1.5 text-[11px] text-muted-foreground">Name</span>

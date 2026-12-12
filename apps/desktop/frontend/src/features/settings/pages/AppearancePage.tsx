@@ -21,6 +21,7 @@ import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
 import { Input } from "@/components/ui/input";
+import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
 import { Switch } from "@/components/ui/switch";
 
 const EXT_THEME_KEY = "qterm.extThemeId";
@@ -45,6 +46,7 @@ function writeExtThemeId(id: string) {
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
+  const motion = useMotionLevel();
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
   const [extThemeId, setExtThemeId] = useState(readExtThemeId);
@@ -139,6 +141,25 @@ export function AppearancePage() {
                   if (e.key === "Enter") e.currentTarget.blur();
                 }}
                 aria-label="UI scale percentage"
+              />
+            }
+          />
+          <SettingRow
+            title="Motion"
+            description="How much the interface animates."
+            control={
+              <PillSelect
+                value={motion}
+                options={[
+                  { value: "full", label: "Full" },
+                  { value: "reduced", label: "Reduced" },
+                  { value: "off", label: "Off" },
+                ]}
+                onChange={(v) => {
+                  void saveMotionLevel(v as MotionLevel).catch((e) =>
+                    toast.error(String((e as { message?: string })?.message || e || "Could not save motion"))
+                  );
+                }}
               />
             }
           />

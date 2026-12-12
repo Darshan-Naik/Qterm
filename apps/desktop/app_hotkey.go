@@ -37,3 +37,11 @@ func (a *App) SaveGlobalHotkey(chord config.KeyChord) error {
 		cfg.GlobalHotkey = &c
 	})
 }
+
+// initBotsHotkey registers Option+Shift+B: show or hide every bot's face
+// from any app.
+func (a *App) initBotsHotkey() {
+	_ = globhotkey.RegisterNamed(globhotkey.IDBots, globhotkey.DefaultBots(), func() {
+		_ = a.ToggleBotBubbles()
+	})
+}

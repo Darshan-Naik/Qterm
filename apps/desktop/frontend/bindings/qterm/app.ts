@@ -1133,6 +1133,13 @@ export function HideBotBubble(botID: string): $CancellablePromise<void> {
 }
 
 /**
+ * HideBotNote hides a bot's speech note when present.
+ */
+export function HideBotNote(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(755027370, botID);
+}
+
+/**
  * HideBotOverlayChat hides a bot's floating chat popover.
  */
 export function HideBotOverlayChat(botID: string): $CancellablePromise<void> {
@@ -1694,6 +1701,14 @@ export function SaveMcpServer(cliID: string, name: string, scope: string, config
 }
 
 /**
+ * SaveMotionLevel stores the animation level (full, reduced or off) and
+ * broadcasts it so floating windows follow without a reload.
+ */
+export function SaveMotionLevel(level: string): $CancellablePromise<void> {
+    return $Call.ByID(3723655616, level);
+}
+
+/**
  * SaveNotifyPrefs persists agent/command notification toggles.
  */
 export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number): $CancellablePromise<void> {
@@ -1891,6 +1906,13 @@ export function SetTeamMemberState(teamID: string, sessionID: string, state: str
  */
 export function ShowBotBubble(botID: string): $CancellablePromise<void> {
     return $Call.ByID(350976155, botID);
+}
+
+/**
+ * ShowBotNote shows the speech note beside a bot's face.
+ */
+export function ShowBotNote(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(1170965729, botID);
 }
 
 /**

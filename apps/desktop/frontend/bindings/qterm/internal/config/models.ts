@@ -181,6 +181,11 @@ export interface AppConfig {
     "releaseChannel"?: string;
 
     /**
+     * MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
+     */
+    "motionLevel"?: string;
+
+    /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
      */
     "tasks"?: TeamMeta[] | null;

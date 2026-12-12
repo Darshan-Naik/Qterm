@@ -6,6 +6,7 @@ import "qterm/internal/config"
 const (
 	IDVisor      = "visor"
 	IDQuickEntry = "quick-entry"
+	IDBots       = "bots"
 )
 
 // Default is Control+` (grave), a Visor-style show/hide chord.
@@ -23,6 +24,16 @@ func DefaultQuickEntry() config.KeyChord {
 		Key:   " ",
 		Codes: []string{"Space"},
 		Alt:   true,
+	}
+}
+
+// DefaultBots is Option+Shift+B: show or hide the bots' floating faces.
+func DefaultBots() config.KeyChord {
+	return config.KeyChord{
+		Key:   "b",
+		Codes: []string{"KeyB"},
+		Alt:   true,
+		Shift: true,
 	}
 }
 

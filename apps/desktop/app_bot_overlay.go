@@ -34,6 +34,27 @@ type BotOverlaySnapshot struct {
 	BubbleY    int    `json:"bubbleY"`
 	LiveJobs   int    `json:"liveJobs"`
 	NeedsYou   bool   `json:"needsYou"`
+	// NeedsYouJobs counts live jobs waiting on the user.
+	NeedsYouJobs int `json:"needsYouJobs"`
+	// Icon is the bot's face; empty picks one by name.
+	Icon string `json:"icon,omitempty"`
+	// LastPromptAt (ms) lets the face doze off after a quiet spell.
+	LastPromptAt int64 `json:"lastPromptAt,omitempty"`
+	// MoodUntil (ms) is when Mood wears off.
+	MoodUntil int64 `json:"moodUntil,omitempty"`
+	// Note is what the bot wants to say beside its face, if anything.
+	Note *BotOverlayNote `json:"note,omitempty"`
+}
+
+// BotOverlayNote is a short line beside a bot's face: a job waiting on the user.
+type BotOverlayNote struct {
+	// Key changes when the note does, so a dismissed note stays dismissed.
+	Key   string `json:"key"`
+	Kind  string `json:"kind"`
+	Title string `json:"title"`
+	Text  string `json:"text"`
+	// Side is where the note sits relative to the face: left or right.
+	Side string `json:"side"`
 }
 
 func botWantsBubble(b config.BotMeta) bool {
@@ -63,17 +84,21 @@ func (a *App) botMood(b config.BotMeta) string {
 	return strings.TrimSpace(b.Expression.Mood)
 }
 
-func (a *App) botJobStats(botID string) (live int, needsYou bool) {
+func (a *App) botJobStats(botID string) (live, needsYou int, waiting *config.BotJobMeta) {
 	for _, j := range a.ListBotJobs() {
 		if j.BotID != botID || !bots.LiveJob(j.Status) {
 			continue
 		}
 		live++
 		if j.Status == bots.JobNeedsYou {
-			needsYou = true
+			needsYou++
+			if waiting == nil {
+				job := j
+				waiting = &job
+			}
 		}
 	}
-	return live, needsYou
+	return live, needsYou, waiting
 }
 
 func (a *App) defaultBubblePos(index int) (x, y int) {
@@ -116,17 +141,35 @@ func (a *App) resolveBubblePos(b config.BotMeta, index int) (x, y int) {
 
 func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 	x, y := a.resolveBubblePos(b, index)
-	live, needs := a.botJobStats(b.ID)
+	live, needs, waiting := a.botJobStats(b.ID)
 	color := strings.TrimSpace(b.Color)
 	if color == "" {
 		color = "#5B8DEF"
 	}
-	return BotOverlaySnapshot{
+	snap := BotOverlaySnapshot{
 		ID: b.ID, Name: b.Name, Purpose: b.Purpose, Color: color,
 		SessionID: b.SessionID, ShowBubble: botWantsBubble(b),
 		Mood: a.botMood(b), BubbleX: x, BubbleY: y,
-		LiveJobs: live, NeedsYou: needs,
+		LiveJobs: live, NeedsYou: needs > 0, NeedsYouJobs: needs,
+		Icon: b.Icon, LastPromptAt: b.LastPromptAt,
 	}
+	if snap.Mood != "" && b.Expression != nil {
+		snap.MoodUntil = b.Expression.Until
+	}
+	if waiting != nil {
+		text := strings.TrimSpace(waiting.Question)
+		if text == "" {
+			text = "Waiting on you"
+		}
+		snap.Note = &BotOverlayNote{
+			Key:   waiting.ID + ":" + text,
+			Kind:  "needs-you",
+			Title: strings.TrimSpace(waiting.Title),
+			Text:  text,
+			Side:  a.botNoteSide(x, y),
+		}
+	}
+	return snap
 }
 
 // GetBotOverlay returns face/chat state for one bot.
@@ -214,6 +257,7 @@ func (a *App) MoveBotBubble(botID string, x, y int) {
 		return
 	}
 	w.SetPosition(x, y)
+	a.placeBotNote(botID, x, y)
 }
 
 // PlaceBotOverlayChat anchors the chat popover near a screen point (usually the bubble).
@@ -305,6 +349,7 @@ func (a *App) ShowBotBubble(botID string) error {
 // HideBotBubble hides a bot's floating face when present.
 func (a *App) HideBotBubble(botID string) {
 	a.HideNamedWindow(appwin.BotBubble(botID))
+	a.HideBotNote(botID)
 }
 
 // BotBubbleVisible reports whether a bubble window is showing.
@@ -414,6 +459,7 @@ func (a *App) ensureBotBubbleWindow(botID, title string) (application.Window, er
 	if title == "" {
 		title = "Bot"
 	}
+	a.ensureBotBubbleMenu()
 	w, err := a.windows.Ensure(application.WebviewWindowOptions{
 		Name:             name,
 		Title:            title,

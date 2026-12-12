@@ -144,6 +144,7 @@ func (a *App) startup() {
 	a.initShellTracker()
 	a.initGlobalHotkey()
 	a.initQuickEntryHotkey()
+	a.initBotsHotkey()
 	// Finder-launched apps miss Homebrew/nvm PATH — enrich before CLI detection.
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)

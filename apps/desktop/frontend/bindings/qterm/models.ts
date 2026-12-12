@@ -9,6 +9,24 @@ import * as chat$0 from "./internal/chat/models.js";
 import * as config$0 from "./internal/config/models.js";
 
 /**
+ * BotOverlayNote is a short line beside a bot's face: a job waiting on the user.
+ */
+export interface BotOverlayNote {
+    /**
+     * Key changes when the note does, so a dismissed note stays dismissed.
+     */
+    "key": string;
+    "kind": string;
+    "title": string;
+    "text": string;
+
+    /**
+     * Side is where the note sits relative to the face: left or right.
+     */
+    "side": string;
+}
+
+/**
  * BotOverlaySnapshot is the quiet face / chat payload for overlay windows.
  */
 export interface BotOverlaySnapshot {
@@ -23,6 +41,31 @@ export interface BotOverlaySnapshot {
     "bubbleY": number;
     "liveJobs": number;
     "needsYou": boolean;
+
+    /**
+     * NeedsYouJobs counts live jobs waiting on the user.
+     */
+    "needsYouJobs": number;
+
+    /**
+     * Icon is the bot's face; empty picks one by name.
+     */
+    "icon"?: string;
+
+    /**
+     * LastPromptAt (ms) lets the face doze off after a quiet spell.
+     */
+    "lastPromptAt"?: number;
+
+    /**
+     * MoodUntil (ms) is when Mood wears off.
+     */
+    "moodUntil"?: number;
+
+    /**
+     * Note is what the bot wants to say beside its face, if anything.
+     */
+    "note"?: BotOverlayNote | null;
 }
 
 /**

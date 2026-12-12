@@ -638,3 +638,29 @@ input[type="number"]::-webkit-outer-spin-button {
     transition: none !important;
   }
 }
+
+/* Motion setting (Settings > Appearance), set as html[data-motion].
+   reduced: transitions and animations run short.
+   off: state changes are instant. Orbs and bot faces read the same
+   attribute: reduced slows them, off holds them still. */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  transition-duration: 80ms !important;
+  animation-duration: 0.8s !important;
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  /* Not zero: a hair of time still fires animationend for menus and dialogs. */
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* Floating bot windows (face, note): only what they draw shows. */
+html[data-transparent],
+html[data-transparent] body,
+html[data-transparent] #root {
+  background: transparent;
+}

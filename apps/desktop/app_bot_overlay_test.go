@@ -54,9 +54,9 @@ func TestBotJobStatsAndShowBubble(t *testing.T) {
 		}
 	})
 	a := &App{store: store}
-	live, needs := a.botJobStats("b1")
-	if live != 2 || !needs {
-		t.Fatalf("got live=%d needs=%v", live, needs)
+	live, needs, waiting := a.botJobStats("b1")
+	if live != 2 || needs != 1 || waiting == nil || waiting.ID != "j2" {
+		t.Fatalf("got live=%d needs=%d waiting=%+v", live, needs, waiting)
 	}
 
 	if err := a.SetBotShowBubble("b1", true); err != nil {
@@ -67,8 +67,11 @@ func TestBotJobStatsAndShowBubble(t *testing.T) {
 		t.Fatalf("expected show bubble on: %+v", b)
 	}
 	snap, err := a.GetBotOverlay("b1")
-	if err != nil || !snap.ShowBubble || snap.LiveJobs != 2 || !snap.NeedsYou {
+	if err != nil || !snap.ShowBubble || snap.LiveJobs != 2 || !snap.NeedsYou || snap.NeedsYouJobs != 1 {
 		t.Fatalf("snapshot: %+v %v", snap, err)
+	}
+	if snap.Note == nil || snap.Note.Kind != "needs-you" || snap.Note.Text == "" {
+		t.Fatalf("expected a needs-you note: %+v", snap.Note)
 	}
 	if err := a.SaveBotBubblePosition("b1", 40, 80); err != nil {
 		t.Fatal(err)
