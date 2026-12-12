@@ -20,7 +20,7 @@ export function AppSidebar() {
       aria-hidden={!open}
       inert={!open || undefined}
     >
-      <div className="flex h-full min-w-0" style={{ width: shellWidth }}>
+      <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>
           <aside
             style={{ width }}

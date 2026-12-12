@@ -62,22 +62,15 @@ export function Splitter({
       role="separator"
       aria-orientation={horizontal ? "vertical" : "horizontal"}
       className={cn(
-        "group relative z-10 shrink-0 touch-none",
-        horizontal ? "w-1.5 cursor-col-resize self-stretch" : "h-1.5 w-full cursor-row-resize"
+        "group relative z-10 shrink-0 touch-none bg-border transition-colors hover:bg-foreground/25 active:bg-foreground/35 before:absolute before:content-['']",
+        horizontal
+          ? "w-px cursor-col-resize self-stretch before:inset-y-0 before:-inset-x-1"
+          : "h-px w-full cursor-row-resize before:inset-x-0 before:-inset-y-1"
       )}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-    >
-      <div
-        className={cn(
-          "absolute bg-border transition-colors group-hover:bg-foreground/25 group-active:bg-foreground/35",
-          horizontal
-            ? "inset-y-0 left-1/2 w-px -translate-x-1/2"
-            : "inset-x-0 top-1/2 h-px -translate-y-1/2"
-        )}
-      />
-    </div>
+    />
   );
 }

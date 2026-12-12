@@ -125,8 +125,9 @@ export function PaneChrome({
                 onDragStart={onTabDragStart(tabId)}
                 onDragEnd={() => finishSessionDragFromPoint(tabId)}
                 className={cn(
-                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden border-t-2 px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-[140ms] ease-out before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border [font-feature-settings:'tnum','cv11']",
-                  index > 0 && "-ml-px",
+                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden border-t-2 px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-[140ms] ease-out [font-feature-settings:'tnum','cv11']",
+                  index > 0 &&
+                    "-ml-px before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border",
                   isActiveTab
                     ? paneActive || menuOpen
                       ? "bg-panel text-foreground"

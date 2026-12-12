@@ -1,5 +1,5 @@
-/** Resize handle is `w-1` (4px). Keep shell width math in one place. */
-export const SIDEBAR_RESIZE_HANDLE_PX = 4;
+/** Resize handle overlays the sidebar edge without taking layout width. */
+export const SIDEBAR_RESIZE_HANDLE_PX = 0;
 
 /** Default width for the single right tools panel. */
 export const TOOL_PANEL_DEFAULT_PX = 280;
