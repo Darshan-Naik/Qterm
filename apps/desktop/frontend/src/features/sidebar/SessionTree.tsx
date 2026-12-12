@@ -1,44 +1,40 @@
+import { useMemo } from "react";
 import type { SessionInfo } from "@/store/ui";
 import type { SessionNode } from "./groupProjectSessions";
+import { flattenSessionTree } from "./flattenSessionTree";
+import { toggleFolded, useFoldedSet } from "./foldState";
 import { SessionRow } from "./SessionRow";
 
-function NestedSessions({
-  nodes,
-  openIds,
-  depth,
-}: {
-  nodes: SessionNode[];
-  openIds: Set<string>;
-  depth: number;
-}) {
-  if (nodes.length === 0) return null;
-  return (
-    <div className="mt-0.5 space-y-0.5">
-      {nodes.map((node) => (
-        <div key={node.session.id}>
-          <SessionRow
-            session={node.session}
-            openInPane={openIds.has(node.session.id)}
-            depth={depth}
-          />
-          <NestedSessions nodes={node.children} openIds={openIds} depth={depth + 1} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Renders a forest of sessions with indented sub-sessions. */
+/**
+ * A forest of sessions as one flat column, so nesting guides from row to row
+ * meet across the gap. Folded parents hide their sub-sessions.
+ */
 export function SessionTree({
   roots,
   openIds,
-  depth = 0,
 }: {
   roots: SessionNode[];
   openIds: Set<string>;
-  depth?: number;
 }) {
-  return <NestedSessions nodes={roots} openIds={openIds} depth={depth} />;
+  const folded = useFoldedSet();
+  const rows = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-0.5 flex flex-col gap-0.5">
+      {rows.map((row) => (
+        <SessionRow
+          key={row.session.id}
+          session={row.session}
+          openInPane={openIds.has(row.session.id)}
+          depth={row.depth}
+          trail={row.trail}
+          foldable={row.childCount}
+          folded={row.folded}
+          onToggleFold={toggleFolded}
+        />
+      ))}
+    </div>
+  );
 }
 
 /** Flat list helper for unbound / peek rows that are not a forest. */

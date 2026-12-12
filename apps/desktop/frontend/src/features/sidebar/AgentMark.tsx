@@ -9,15 +9,19 @@ export function AgentMark({
   state,
   iconClassName,
   side = "right",
+  orbSize,
+  orbColor,
 }: {
   agent?: string;
   state: AnimateState;
   iconClassName?: string;
   side?: "right" | "bottom" | "top";
+  orbSize?: number;
+  orbColor?: string;
 }) {
   const live = isLiveAgentStatus(state);
   const mark = live ? (
-    <AgentStatusOrb state={state} />
+    <AgentStatusOrb state={state} size={orbSize} color={orbColor} />
   ) : (
     <AgentIcon agent={agent} className={iconClassName} />
   );

@@ -32,6 +32,9 @@ import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { AgentMark } from "./AgentMark";
+import { SessionDisclosure } from "./SessionDisclosure";
+import { SessionNestingGuides } from "./SessionNestingGuides";
+import { INDENT_PX } from "./treeGeometry";
 import { SessionFlowTitle } from "./SessionFlowTitle";
 import { useSidebarNow } from "./SidebarFilter";
 import { formatSessionAge } from "./sidebarQuery";
@@ -40,12 +43,22 @@ export function SessionRow({
   session,
   openInPane: openInPaneProp,
   depth = 0,
+  trail = [],
+  foldable = 0,
+  folded = false,
+  onToggleFold,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
   openInPane?: boolean;
-  /** Nest indent for sub-sessions under a parent in the project rail. */
+  /** Nesting level for sub-sessions under a parent in the project rail. */
   depth?: number;
+  /** Per level on the path to this row: true where that level has a later sibling. */
+  trail?: readonly boolean[];
+  /** Number of sub-sessions; non-zero rows get a fold triangle. */
+  foldable?: number;
+  folded?: boolean;
+  onToggleFold?: (sessionId: string) => void;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
@@ -123,6 +136,8 @@ export function SessionRow({
     });
   };
 
+  const nested = depth > 0;
+  const hasFold = foldable > 0 && !!onToggleFold;
   const needsInput = anim === "action_required";
   const sidebarNow = useSidebarNow();
   const startedAge = formatSessionAge(session.createdAt, sidebarNow);
@@ -158,16 +173,26 @@ export function SessionRow({
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "group relative flex min-h-8 w-full min-w-0 items-center rounded-md pr-1 text-[12.5px] leading-snug text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
+            "group/row group relative flex min-h-8 w-full min-w-0 items-center rounded-md pr-1 text-[12.5px] leading-snug text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground",
             openInPane && !focused && "text-sidebar-foreground/90",
             focused && "bg-primary/12 font-medium text-foreground",
             selected && !focused && "bg-sidebar-accent/55 text-sidebar-foreground",
             rowActive && !focused && "bg-sidebar-accent/45 text-sidebar-foreground",
             dragging && "opacity-50"
           )}
-          style={depth > 0 ? { paddingLeft: Math.min(depth, 4) * 14 } : undefined}
+          style={depth > 0 ? { paddingLeft: depth * INDENT_PX } : undefined}
           data-session-row={session.id}
+          data-foldable={hasFold ? "" : undefined}
         >
+          <SessionNestingGuides depth={depth} trail={trail} hasDisclosure={hasFold} />
+          {hasFold ? (
+            <SessionDisclosure
+              depth={depth}
+              expanded={!folded}
+              count={foldable}
+              onToggle={() => onToggleFold?.(session.id)}
+            />
+          ) : null}
           <div
             role="button"
             tabIndex={0}
@@ -204,8 +229,20 @@ export function SessionRow({
               }
             }}
           >
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-              <AgentMark agent={agent} state={anim} side="right" />
+            <span
+              className={cn(
+                "flex shrink-0 items-center justify-center transition-opacity",
+                nested ? "size-4" : "size-5",
+                hasFold && "group-hover/row:opacity-0"
+              )}
+            >
+              <AgentMark
+                agent={agent}
+                state={anim}
+                side="right"
+                iconClassName={nested ? "size-3" : undefined}
+                orbSize={nested ? 16 : undefined}
+              />
             </span>
             <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
               <span className="flex h-5 min-w-0 items-center gap-1.5">
@@ -237,6 +274,7 @@ export function SessionRow({
                 ) : (
                   <SessionFlowTitle
                     name={session.name}
+                    className={nested ? "text-[11.5px]" : undefined}
                     onDoubleClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();

@@ -30,3 +30,64 @@ export function worktreeSpine(index: number, count: number): SpineBox {
     ? { left: TREE_SPINE_LEFT, top: 0, height: TREE_ELBOW_TOP }
     : { left: TREE_SPINE_LEFT, top: 0, bottom: 0 };
 }
+
+// ── Sub-session nesting guides ────────────────────────────────────────────
+/** Indent per nesting level, wide enough that a parent's icon clears its children. */
+export const INDENT_PX = 24;
+/** Rows sit in a gap-0.5 column; lines overshoot by the gap so they read as one spine. */
+export const GAP_PX = 2;
+
+/**
+ * Centre of a row's icon from the list edge: the indent, 10px of row padding,
+ * then half the icon slot (20px at the root, 16px nested).
+ */
+export function iconCentre(depth: number): number {
+  return depth * INDENT_PX + (depth > 0 ? 18 : 20);
+}
+
+/** A level's guide hangs under the middle of the parent's icon. */
+export function guideLeft(level: number): number {
+  return iconCentre(level - 1) - 0.5;
+}
+
+export type GuideSegment =
+  | { kind: "pass"; left: number; top: number; height: string }
+  | { kind: "own"; left: number; top: number; height: string }
+  | { kind: "elbow"; left: number; top: string; width: number };
+
+/**
+ * Lines for one nested row.
+ *
+ * `trail` has one entry per level on the path to the row, outermost first:
+ * true when the ancestor at that level has a later sibling, so its line keeps
+ * running past this row. The last entry is the row itself; false means it is
+ * the last child and its own line stops at the elbow.
+ *
+ * The elbow is left out when the row has a disclosure triangle, which sits on
+ * the junction instead.
+ */
+export function nestingGuides(depth: number, trail: readonly boolean[], hasDisclosure: boolean): GuideSegment[] {
+  if (depth <= 0) return [];
+  const out: GuideSegment[] = [];
+  const full = `calc(100% + ${GAP_PX * 2}px)`;
+  for (let i = 0; i < depth - 1; i++) {
+    if (trail[i]) out.push({ kind: "pass", left: guideLeft(i + 1), top: -GAP_PX, height: full });
+  }
+  const own = guideLeft(depth);
+  const continues = trail[depth - 1] === true;
+  out.push({
+    kind: "own",
+    left: own,
+    top: -GAP_PX,
+    height: continues ? full : `calc(50% + ${GAP_PX}px)`,
+  });
+  if (!hasDisclosure) {
+    out.push({ kind: "elbow", left: own, top: "50%", width: depth * INDENT_PX - own });
+  }
+  return out;
+}
+
+/** Left edge of a row's disclosure triangle (16px wide), centred on its icon. */
+export function disclosureLeft(depth: number): number {
+  return iconCentre(depth) - 8;
+}
