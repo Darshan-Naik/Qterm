@@ -355,6 +355,8 @@ const mod = (key: string, extra?: Partial<KeyChord>): KeyChord => ({
 const modShift = (key: string, extra?: Partial<KeyChord>): KeyChord =>
   mod(key, { shift: true, ...extra });
 
+// Option changes e.key on macOS (Option+B types "∫"), so Alt letter chords
+// also list the physical key code.
 export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   commandPalette: [mod("k")],
   quickOpen: [mod("p")],
@@ -366,7 +368,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   zoomOut: [mod("-", { codes: ["Minus", "NumpadSubtract"] })],
   zoomReset: [mod("0", { codes: ["Digit0", "Numpad0"] })],
   toggleSidebar: [mod("b")],
-  toggleToolsSidebar: [mod("b", { alt: true })],
+  toggleToolsSidebar: [mod("b", { alt: true, codes: ["KeyB"] })],
   newTerminal: [mod("t")],
   cyclePaneNext: [mod("]", { codes: ["BracketRight"] })],
   cyclePanePrev: [mod("[", { codes: ["BracketLeft"] })],
@@ -402,12 +404,12 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   scriptRunner: [modShift(";")],
   browserPanel: [modShift("b")],
   newAutomation: [modShift("m")],
-  toggleZenMode: [mod("z", { alt: true })],
-  openUsage: [mod("u", { alt: true })],
-  toggleBotBubbles: [mod("b", { alt: true })],
-  toggleDictation: [mod("d", { alt: true })],
-  toggleSideChat: [mod("s", { alt: true })],
-  undockPanel: [modShift("o")],
+  toggleZenMode: [mod("z", { alt: true, codes: ["KeyZ"] })],
+  openUsage: [mod("u", { alt: true, codes: ["KeyU"] })],
+  toggleBotBubbles: [mod("o", { alt: true, codes: ["KeyO"] })],
+  toggleDictation: [mod("d", { alt: true, codes: ["KeyD"] })],
+  toggleSideChat: [mod("s", { alt: true, codes: ["KeyS"] })],
+  undockPanel: [mod("n", { alt: true, codes: ["KeyN"] })],
   navigateBack: [{ key: "ArrowLeft", codes: ["ArrowLeft"], alt: true }],
   navigateForward: [{ key: "ArrowRight", codes: ["ArrowRight"], alt: true }],
 };
