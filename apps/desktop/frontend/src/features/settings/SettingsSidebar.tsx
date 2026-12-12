@@ -3,8 +3,8 @@ import { uiStore, useUI, type SettingsPage } from "@/store/ui";
 import { NAV, type SettingsNavGroup } from "./nav";
 
 const GROUPS: { id: SettingsNavGroup; heading?: string }[] = [
-  { id: "general" },
   { id: "agents", heading: "Agents" },
+  { id: "general", heading: "General" },
   { id: "tools", heading: "Extensions & App" },
 ];
 
