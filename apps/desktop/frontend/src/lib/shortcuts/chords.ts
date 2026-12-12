@@ -35,8 +35,10 @@ export function eventMatchesChord(e: KeyboardEvent, c: KeyChord): boolean {
   } else if (c.metaOrCtrl) {
     if (!(e.metaKey || e.ctrlKey)) return false;
     if (!!e.altKey !== !!c.alt) return false;
-  } else if (e.metaKey || e.ctrlKey || e.altKey) {
-    return false;
+  } else {
+    // Plain or Alt-only chords (e.g. Alt+Arrow for in-app history).
+    if (e.metaKey || e.ctrlKey) return false;
+    if (!!e.altKey !== !!c.alt) return false;
   }
 
   if (!!e.shiftKey !== !!c.shift) return false;
@@ -65,6 +67,8 @@ function codesForEvent(e: KeyboardEvent): string[] | undefined {
     case "Comma":
     case "ArrowUp":
     case "ArrowDown":
+    case "ArrowLeft":
+    case "ArrowRight":
     case "Backquote":
       return [e.code];
     default:

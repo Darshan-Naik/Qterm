@@ -11,7 +11,7 @@ export function ZenTitleBar() {
   const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const session = sessions.find((s) => s.id === focusedSessionId);
-  const title = session?.name || "Qterm";
+  const title = session?.name || "";
   const exitLabel = `Exit zen (${shortcutLabelFor("toggleZenMode", keybindings)})`;
 
   return (

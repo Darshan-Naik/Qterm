@@ -5,8 +5,9 @@ import { BranchBadge } from "@/features/git";
 import { isUnbound } from "@/lib/sessions";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
+import { NavHistoryButtons } from "./NavHistoryButtons";
 
-/** Window top bar: traffic drag region, sidebar toggle, calm project/session label. */
+/** Window top bar: traffic drag region, sidebar toggle, back/forward, calm location label. */
 export function WorkspaceTopBar() {
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const sessions = useUI((s) => s.sessions);
@@ -20,7 +21,8 @@ export function WorkspaceTopBar() {
       ? projects.find((p) => p.id === session.projectId)
       : projects.find((p) => p.id === activeScope && !isUnbound(p.id));
 
-  const title = session?.name || project?.name || "Qterm";
+  // Session or project label only. Never fall back to the product brand here.
+  const title = session?.name || project?.name || "";
   const gitPath = session?.cwd || project?.path || "";
 
   return (
@@ -58,6 +60,8 @@ export function WorkspaceTopBar() {
           </Button>
         </WithTooltip>
       )}
+
+      <NavHistoryButtons />
 
       <div className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/90">
         {title}

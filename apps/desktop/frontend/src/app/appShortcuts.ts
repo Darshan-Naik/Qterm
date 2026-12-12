@@ -9,6 +9,7 @@ import {
   renameFocusedTerminal,
   revealActiveProject,
 } from "@/lib/menuActions";
+import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
@@ -269,6 +270,12 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
         toast.message("Open a review, diff, browser, or session first");
       },
     );
+  },
+  navigateBack: () => {
+    goNavBack();
+  },
+  navigateForward: () => {
+    goNavForward();
   },
 };
 

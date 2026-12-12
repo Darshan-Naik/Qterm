@@ -44,7 +44,9 @@ export type ShortcutId =
   | "toggleBotBubbles"
   | "toggleDictation"
   | "toggleSideChat"
-  | "undockPanel";
+  | "undockPanel"
+  | "navigateBack"
+  | "navigateForward";
 
 export type ShortcutGroup = "General" | "View" | "Terminal" | "Project" | "Agents";
 

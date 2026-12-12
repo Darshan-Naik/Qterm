@@ -254,9 +254,22 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "navigateBack",
+    label: "Go back",
+    description: "Previous session, view, or panel",
+    group: "View",
+    whenSettings: "allow",
+  },
+  {
+    id: "navigateForward",
+    label: "Go forward",
+    description: "Next session, view, or panel",
+    group: "View",
+    whenSettings: "allow",
+  },
+  {
     id: "toggleZenMode",
-    label: "Toggle zen mode",
-    description: "Hide sidebar and chrome for a focus layout",
+    label: "Toggle zen mode",    description: "Hide sidebar and chrome for a focus layout",
     group: "View",
     whenSettings: "allow",
   },
@@ -294,6 +307,20 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     description: "Undock the current review, diff, browser, or focused session",
     group: "View",
     whenSettings: "block",
+  },
+  {
+    id: "navigateBack",
+    label: "Go back",
+    description: "Previous session, view, or panel",
+    group: "View",
+    whenSettings: "allow",
+  },
+  {
+    id: "navigateForward",
+    label: "Go forward",
+    description: "Next session, view, or panel",
+    group: "View",
+    whenSettings: "allow",
   },
 ];
 
@@ -372,6 +399,8 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   toggleDictation: [mod("d", { alt: true })],
   toggleSideChat: [mod("s", { alt: true })],
   undockPanel: [modShift("o")],
+  navigateBack: [{ key: "ArrowLeft", codes: ["ArrowLeft"], alt: true }],
+  navigateForward: [{ key: "ArrowRight", codes: ["ArrowRight"], alt: true }],
 };
 
 export const SHORTCUT_GROUPS: Array<ShortcutMeta["group"]> = ["General", "View", "Terminal", "Project", "Agents"];
