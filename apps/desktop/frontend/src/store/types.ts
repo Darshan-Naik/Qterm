@@ -61,7 +61,7 @@ export type AppUpdateInfo = {
 export type { KeybindingOverrides, Snippet };
 
 export type SplitNode =
-  | { type: "leaf"; id: string; sessionId: string }
+  | { type: "leaf"; id: string; sessionId: string; tabs?: string[] }
   | {
       type: "split";
       id: string;
@@ -154,6 +154,8 @@ export type UIState = {
   appMode: AppMode;
   settingsPage: SettingsPage;
   splitTree: SplitNode | null;
+  /** Session currently open in the ephemeral preview tab slot, or null. */
+  previewSessionId: string | null;
   sessions: SessionInfo[];
   /** Soft-removed sessions kept on disk until unarchived or deleted. */
   archivedSessions: SessionInfo[];

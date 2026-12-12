@@ -523,6 +523,7 @@ export interface SplitNode {
     "type": string;
     "id"?: string;
     "sessionId"?: string;
+    "tabs"?: string[] | null;
 
     /**
      * "horizontal" | "vertical"

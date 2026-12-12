@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import {
   Archive,
+  ChevronsRight,
   ClipboardCopy,
   Columns2,
   ExternalLink,
   GitFork,
+  Layers,
   MessageSquare,
   Pencil,
   Pin,
@@ -12,6 +14,7 @@ import {
   Terminal,
   Trash2,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { splitFocused } from "@/app/splitActions";
@@ -26,7 +29,13 @@ import { HandoffContextSubmenu } from "@/features/handoff";
 import { undockSession } from "@/features/panels";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import { closePane, requestDeleteSession } from "@/lib/panes";
+import {
+  closeAllTabsInPane,
+  closeOtherTabs,
+  closeTab,
+  closeTabsToRight,
+  requestDeleteSession,
+} from "@/lib/panes";
 import { archiveSession, forkSession } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { cn } from "@/lib/utils";
@@ -39,11 +48,15 @@ import { useSessionViewLocked } from "./viewLock";
 export function PaneContextMenu({
   paneId,
   sessionId,
+  tabIndex = 0,
+  tabCount = 1,
   onOpenChange,
   children,
 }: {
   paneId: string;
   sessionId: string;
+  tabIndex?: number;
+  tabCount?: number;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
 }) {
@@ -140,11 +153,30 @@ export function PaneContextMenu({
         <ContextMenuSeparator />
         <ContextMenuItem
           shortcut={TerminalShortcuts.close.label}
-          onClick={() => void closePane(paneId)}
+          onClick={() => void closeTab(paneId, sessionId)}
         >
           <X className="size-3.5 opacity-70" />
-          Close pane
+          Close tab
         </ContextMenuItem>
+        {tabCount > 1 ? (
+          <>
+            <ContextMenuItem onClick={() => void closeOtherTabs(paneId, sessionId)}>
+              <XCircle className="size-3.5 opacity-70" />
+              Close other tabs
+            </ContextMenuItem>
+            {tabIndex < tabCount - 1 ? (
+              <ContextMenuItem onClick={() => void closeTabsToRight(paneId, sessionId)}>
+                <ChevronsRight className="size-3.5 opacity-70" />
+                Close tabs to the right
+              </ContextMenuItem>
+            ) : null}
+            <ContextMenuItem onClick={() => void closeAllTabsInPane(paneId)}>
+              <Layers className="size-3.5 opacity-70" />
+              Close all tabs
+            </ContextMenuItem>
+          </>
+        ) : null}
+        <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void archiveSession(sessionId)}>
           <Archive className="size-3.5 opacity-70" />
           Archive

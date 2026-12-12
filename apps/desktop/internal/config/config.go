@@ -142,6 +142,7 @@ type SplitNode struct {
 	Type      string      `json:"type"` // "leaf" | "split"
 	ID        string      `json:"id,omitempty"`
 	SessionID string      `json:"sessionId,omitempty"`
+	Tabs      []string    `json:"tabs,omitempty"`
 	Direction string      `json:"direction,omitempty"` // "horizontal" | "vertical"
 	Size      float64     `json:"size,omitempty"`
 	Children  []SplitNode `json:"children,omitempty"`

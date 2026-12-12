@@ -16,10 +16,14 @@ export function PaneTitle({
   sessionId,
   active = false,
   focused = false,
+  italic = false,
+  onPromotePreview,
 }: {
   sessionId: string;
   active?: boolean;
   focused?: boolean;
+  italic?: boolean;
+  onPromotePreview?: () => void;
 }) {
   // Select sessions (not a prop-dependent slice) because qortex-store-react caches by store ref.
   const sessions = useUI((s) => s.sessions);
@@ -103,6 +107,10 @@ export function PaneTitle({
       title={name}
       onDoubleClick={(e) => {
         e.stopPropagation();
+        if (italic && onPromotePreview) {
+          onPromotePreview();
+          return;
+        }
         setDraft(name);
         setEditing(true);
       }}
@@ -116,7 +124,9 @@ export function PaneTitle({
       ) : (
         <AgentIcon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className="min-w-0 flex-1 truncate">{name}</span>
+      <span className={cn("min-w-0 flex-1 truncate", italic && "italic text-muted-foreground")}>
+        {name}
+      </span>
     </span>
   );
 }

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { promotePreviewSession } from "@/lib/sessions";
 import {
   ChatRemoveQueued,
   ChatRetract,
@@ -26,6 +27,7 @@ export function useComposerActions(sessionId: string, onSent?: () => void) {
       // A send the agent couldn't take shows as a recovery card; only a
       // refused send (a managed session) rejects here.
       send: async (text: string, images: ChatImage[]) => {
+        promotePreviewSession(sessionId);
         onSent?.();
         reportDropped(await ChatSend(sessionId, text, images));
       },

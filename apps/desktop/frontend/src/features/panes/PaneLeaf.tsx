@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { cn } from "@/lib/utils";
 import {
+  dropEdgeFromPoint,
   dropSessionOnPane,
   getActiveSessionDragId,
   isSessionDrag,
   markSessionDropHandled,
   readDraggedSessionId,
-  splitEdgeFromPoint,
   subscribeSessionDrag,
   trackSessionDragPoint,
   type DropEdge,
@@ -19,14 +19,16 @@ import { PaneChrome } from "./PaneChrome";
 export function PaneLeaf({
   paneId,
   sessionId,
+  tabs,
   undocked = false,
 }: {
   paneId: string;
   sessionId: string;
+  tabs?: string[];
   undocked?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState<Exclude<DropEdge, "center"> | null>(null);
+  const [edge, setEdge] = useState<DropEdge | null>(null);
   const [dragArmed, setDragArmed] = useState(false);
   const sessions = useUI((s) => s.sessions);
   const chatView = sessions.find((x) => x.id === sessionId)?.view === "chat";
@@ -51,7 +53,7 @@ export function PaneLeaf({
     trackSessionDragPoint(e.clientX, e.clientY);
     const el = rootRef.current;
     if (!el) return;
-    setEdge(splitEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY));
+    setEdge(dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY));
   };
 
   const onDrop = (e: DragEvent) => {
@@ -62,8 +64,8 @@ export function PaneLeaf({
     const id = readDraggedSessionId(e);
     const el = rootRef.current;
     const nextEdge = el
-      ? splitEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY)
-      : edge || "right";
+      ? dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY)
+      : edge || "center";
     clear();
     if (!id) return;
     markSessionDropHandled();
@@ -80,7 +82,9 @@ export function PaneLeaf({
       onDragOverCapture={onDragOver}
       onDropCapture={onDrop}
     >
-      {!undocked ? <PaneChrome paneId={paneId} sessionId={sessionId} /> : null}
+      {!undocked ? (
+        <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
+      ) : null}
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         {chatView ? (
           <ChatPanel sessionId={sessionId} paneId={paneId} />
@@ -105,12 +109,13 @@ export function PaneLeaf({
   );
 }
 
-function DropIndicator({ edge }: { edge: Exclude<DropEdge, "center"> }) {
+function DropIndicator({ edge }: { edge: DropEdge }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
       <div
         className={cn(
           "absolute bg-primary/25 ring-1 ring-inset ring-primary/50 transition-[inset]",
+          edge === "center" && "inset-1 rounded-md",
           edge === "left" && "inset-y-1 left-1 w-1/2 rounded-md",
           edge === "right" && "inset-y-1 right-1 w-1/2 rounded-md",
           edge === "top" && "inset-x-1 top-1 h-1/2 rounded-md",

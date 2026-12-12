@@ -86,12 +86,21 @@ export {
 } from "./prefs";
 export { addSnippet, newSnippet, removeSnippet, saveSnippet, saveSnippets, updateSnippet } from "./snippets";
 export {
+  activateTabInPane,
   collectSessionIds,
   findFirstLeaf,
   findLeafBySession,
   leaf,
+  leafTabs,
   listLeaves,
+  openTabInPane,
+  pruneLayoutSessions,
+  removeOtherTabsInPane,
   removePane,
+  removeSessionFromTree,
+  removeTabFromPane,
+  removeTabsToRightInPane,
+  removeUnpinnedTabsInPane,
   replaceLeafSession,
   setSplitSize,
   splitPane,

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { currentScope } from "@/lib/sessions";
-import { setSplitSize, uiStore, type SplitNode } from "@/store/ui";
+import { leafTabs, setSplitSize, uiStore, type SplitNode } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { SaveLayout } from "../../../wailsjs/go/main/App";
 import { PaneLeaf } from "./PaneLeaf";
@@ -32,7 +32,7 @@ export function SplitNodeView({ node }: { node: SplitNode }) {
   }, []);
 
   if (node.type === "leaf") {
-    return <PaneLeaf paneId={node.id} sessionId={node.sessionId} />;
+    return <PaneLeaf paneId={node.id} sessionId={node.sessionId} tabs={leafTabs(node)} />;
   }
 
   const horizontal = node.direction === "horizontal";

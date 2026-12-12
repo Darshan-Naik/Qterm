@@ -1,0 +1,82 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  activateTabInPane,
+  collectSessionIds,
+  findLeafBySession,
+  leaf,
+  leafTabs,
+  openTabInPane,
+  pruneLayoutSessions,
+  removeOtherTabsInPane,
+  removeSessionFromTree,
+  removeTabFromPane,
+  removeTabsToRightInPane,
+  removeUnpinnedTabsInPane,
+  splitPane,
+} from "./splits.ts";
+
+describe("multi-tab split tree helpers", () => {
+  it("opens new tabs without replacing existing tabs unless preview slot matches", () => {
+    const l = leaf("s1");
+    const withSecond = openTabInPane(l, l.id, "s2");
+    assert.deepEqual(collectSessionIds(withSecond), ["s1", "s2"]);
+    assert.equal(withSecond.type === "leaf" ? withSecond.sessionId : "", "s2");
+
+    // Replacing a preview tab replaces only that slot in place.
+    const replacedPreview = openTabInPane(withSecond, l.id, "s3", "s2");
+    assert.deepEqual(collectSessionIds(replacedPreview), ["s1", "s3"]);
+    assert.equal(replacedPreview.type === "leaf" ? replacedPreview.sessionId : "", "s3");
+
+    // Opening a session already in the pane simply activates it.
+    const activated = activateTabInPane(replacedPreview, l.id, "s1");
+    assert.deepEqual(collectSessionIds(activated), ["s1", "s3"]);
+    assert.equal(activated.type === "leaf" ? activated.sessionId : "", "s1");
+    assert.equal(findLeafBySession(activated, "s3")?.id, l.id);
+  });
+
+  it("removes a single tab and only collapses the pane when empty", () => {
+    const l = leaf("s1", ["s1", "s2", "s3"]);
+    const afterMiddle = removeTabFromPane(l, l.id, "s2");
+    assert.ok(afterMiddle && afterMiddle.type === "leaf");
+    assert.deepEqual(leafTabs(afterMiddle), ["s1", "s3"]);
+    assert.equal(afterMiddle.sessionId, "s1");
+
+    const afterActive = removeTabFromPane(afterMiddle, l.id, "s1");
+    assert.ok(afterActive && afterActive.type === "leaf");
+    assert.deepEqual(leafTabs(afterActive), ["s3"]);
+    assert.equal(afterActive.sessionId, "s3");
+
+    const afterLast = removeTabFromPane(afterActive, l.id, "s3");
+    assert.equal(afterLast, null);
+  });
+
+  it("keeps pinned tabs during bulk close operations", () => {
+    const l = leaf("s2", ["s1", "s2", "s3", "s4"]);
+    const pinned = new Set(["s4"]);
+
+    const others = removeOtherTabsInPane(l, l.id, "s2", pinned);
+    assert.deepEqual(collectSessionIds(others), ["s2", "s4"]);
+
+    const right = removeTabsToRightInPane(l, l.id, "s2", pinned);
+    assert.deepEqual(collectSessionIds(right), ["s1", "s2", "s4"]);
+
+    const unpinned = removeUnpinnedTabsInPane(l, l.id, pinned);
+    assert.deepEqual(collectSessionIds(unpinned), ["s4"]);
+  });
+
+  it("prunes dead sessions from persisted multi-tab splits without dropping live tabs", () => {
+    const base = openTabInPane(leaf("s1"), "x", "s2");
+    const l = leaf("s1", ["s1", "dead-1", "s2"]);
+    const split = splitPane(l, l.id, "horizontal", "dead-2");
+    assert.ok(base);
+    const pruned = pruneLayoutSessions(split, new Set(["s2"]));
+    assert.ok(pruned && pruned.type === "leaf");
+    assert.deepEqual(leafTabs(pruned), ["s2"]);
+    assert.equal(pruned.sessionId, "s2");
+
+    const removed = removeSessionFromTree(split, "s1");
+    assert.ok(removed && removed.type === "split");
+    assert.deepEqual(collectSessionIds(removed), ["dead-1", "s2", "dead-2"]);
+  });
+});

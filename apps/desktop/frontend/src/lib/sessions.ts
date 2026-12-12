@@ -10,11 +10,14 @@ import {
 } from "../../wailsjs/go/main/App";
 import {
   DEFAULT_SCOPE,
+  activateTabInPane,
   findFirstLeaf,
   findLeafBySession,
   leaf,
   listLeaves,
-  replaceLeafSession,
+  openTabInPane,
+  pruneLayoutSessions,
+  removeSessionFromTree,
   uiStore,
   type SessionInfo,
   type SplitNode,
@@ -37,12 +40,16 @@ export function currentScope() {
   return uiStore.get().activeScope || DEFAULT_SCOPE;
 }
 
-function layoutHasSessions(node: SplitNode, sessionIds: Set<string>): boolean {
-  if (node.type === "leaf") return sessionIds.has(node.sessionId);
-  return layoutHasSessions(node.children[0], sessionIds) && layoutHasSessions(node.children[1], sessionIds);
+/** Promote a preview tab to a permanent tab (e.g. on typing or clicking its tab). */
+export function promotePreviewSession(sessionId?: string) {
+  const cur = uiStore.get().previewSessionId;
+  if (!cur) return;
+  if (!sessionId || cur === sessionId) {
+    uiStore.set({ previewSessionId: null });
+  }
 }
 
-/** Mark which project “new terminal” / cwd context uses — does not touch the split tree. */
+/** Mark which project “new session” / cwd context uses — does not touch the split tree. */
 export async function setActiveScope(scope: string) {
   if (uiStore.get().activeScope === scope) return;
   uiStore.set({ activeScope: scope });
@@ -58,11 +65,13 @@ export async function loadScopeLayout(scope: string) {
   void SaveActiveScope(scope);
   const layout = (await GetLayout(scope)) as SplitNode | null;
   const sessionIds = new Set(uiStore.get().sessions.map((s) => s.id));
-  if (layout && layout.type && layoutHasSessions(layout, sessionIds)) {
-    const first = findFirstLeaf(layout);
+  const pruned = pruneLayoutSessions(layout, sessionIds);
+  if (pruned) {
+    const first = findFirstLeaf(pruned);
     const focused = first && first.type === "leaf" ? first.sessionId : null;
     uiStore.set({
-      splitTree: layout,
+      splitTree: pruned,
+      previewSessionId: null,
       focusedPaneId: first?.id ?? null,
       focusedSessionId: focused,
     });
@@ -71,7 +80,7 @@ export async function loadScopeLayout(scope: string) {
   }
 
   // No saved panes — keep the empty workspace. Do not auto-open a session.
-  uiStore.set({ splitTree: null, focusedPaneId: null, focusedSessionId: null });
+  uiStore.set({ splitTree: null, previewSessionId: null, focusedPaneId: null, focusedSessionId: null });
 }
 
 /** @deprecated Use setActiveScope (no layout swap) or loadScopeLayout (hydrate). */
@@ -79,7 +88,7 @@ export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
-/** Show a just-created session in the focused pane (or a new leaf). */
+/** Open a just-created session as a new permanent tab in the focused pane (or a new leaf). */
 async function showCreatedSession(info: SessionInfo) {
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
@@ -89,7 +98,7 @@ async function showCreatedSession(info: SessionInfo) {
   let tree = state.splitTree;
   const paneId = state.focusedPaneId || listLeaves(tree)[0]?.id;
   if (tree && paneId) {
-    tree = replaceLeafSession(tree, paneId, info.id);
+    tree = openTabInPane(tree, paneId, info.id);
   } else {
     tree = leaf(info.id);
   }
@@ -178,15 +187,19 @@ export async function createDefaultAgentChat() {
 
 /**
  * Focus an existing session in the current window layout.
- * Cross-project sessions share one split tree — do not load another scope layout.
+ * - Already open in any pane: switches to its tab and focuses that pane.
+ * - Not open + mode="preview" (default for single-click): opens in the focused
+ *   pane replacing only the current preview tab (if any), keeping permanent tabs.
+ * - Not open + mode="pinned": appends as a new permanent tab in the focused pane.
  */
-export async function focusSession(sessionId: string) {
+export async function focusSession(
+  sessionId: string,
+  opts?: { mode?: "preview" | "pinned" }
+) {
+  const mode = opts?.mode ?? "pinned";
   const state = uiStore.get();
   const session = state.sessions.find((s) => s.id === sessionId);
   if (!session) return;
-  // Always ack the green "done" highlight — even when this session is already focused
-  // (sidebar click / already-open pane does not change focusedSessionId).
-  // Needs-input stays until the user actually types in that terminal.
   dismissSessionComplete(sessionId);
 
   const layoutScope = currentScope();
@@ -195,26 +208,57 @@ export async function focusSession(sessionId: string) {
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
     if (existing) {
+      const nextTree =
+        existing.sessionId === sessionId
+          ? state.splitTree
+          : activateTabInPane(state.splitTree, existing.id, sessionId);
+      const nextPreview =
+        mode === "pinned" && state.previewSessionId === sessionId
+          ? null
+          : state.previewSessionId;
       uiStore.set({
         appMode: nextAppMode,
+        splitTree: nextTree,
+        previewSessionId: nextPreview,
         focusedPaneId: existing.id,
         focusedSessionId: sessionId,
         editorOverlay: null,
       });
       void SetFocusedSession(sessionId);
+      if (nextTree !== state.splitTree) {
+        void SaveLayout(layoutScope, nextTree as any);
+      }
       return;
     }
 
+    const leaves = listLeaves(state.splitTree);
     const targetId =
-      state.focusedPaneId && listLeaves(state.splitTree).some((l) => l.id === state.focusedPaneId)
+      state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
         ? state.focusedPaneId
         : findFirstLeaf(state.splitTree)?.id;
     if (targetId) {
-      const next = replaceLeafSession(state.splitTree, targetId, sessionId);
+      let base: SplitNode | null = state.splitTree;
+      let replaceId: string | null = null;
+      if (mode === "preview" && state.previewSessionId && state.previewSessionId !== sessionId) {
+        const previewLeaf = findLeafBySession(base, state.previewSessionId);
+        if (previewLeaf?.id === targetId) {
+          replaceId = state.previewSessionId;
+        } else if (previewLeaf) {
+          base = removeSessionFromTree(base, state.previewSessionId);
+        }
+      }
+      const next =
+        base && listLeaves(base).some((l) => l.id === targetId)
+          ? openTabInPane(base, targetId, sessionId, replaceId)
+          : base
+            ? openTabInPane(base, findFirstLeaf(base)!.id, sessionId)
+            : leaf(sessionId);
+      const shown = findLeafBySession(next, sessionId);
       uiStore.set({
         appMode: nextAppMode,
         splitTree: next,
-        focusedPaneId: targetId,
+        previewSessionId: mode === "preview" ? sessionId : state.previewSessionId,
+        focusedPaneId: shown?.id ?? targetId,
         focusedSessionId: sessionId,
         editorOverlay: null,
       });
@@ -228,6 +272,7 @@ export async function focusSession(sessionId: string) {
   uiStore.set({
     appMode: nextAppMode,
     splitTree: n,
+    previewSessionId: mode === "preview" ? sessionId : null,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
     editorOverlay: null,

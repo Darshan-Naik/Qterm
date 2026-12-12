@@ -1,14 +1,19 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
 import { X } from "lucide-react";
-import { SetFocusedSession } from "../../../wailsjs/go/main/App";
+import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { isSessionWorktree } from "@/features/git";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import { closePane } from "@/lib/panes";
+import { closeTab } from "@/lib/panes";
 import { projectAccent } from "@/lib/projectColors";
-import { isUnbound } from "@/lib/sessions";
+import {
+  SESSION_DRAG_MIME,
+  beginSessionDrag,
+  finishSessionDragFromPoint,
+} from "@/lib/sessionDrag";
+import { currentScope, isUnbound, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { uiStore, useUI } from "@/store/ui";
+import { activateTabInPane, uiStore, useUI } from "@/store/ui";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 
@@ -17,32 +22,48 @@ export { switchSessionView } from "./switchSessionView";
 export function PaneChrome({
   paneId,
   sessionId,
+  tabs,
 }: {
   paneId: string;
   sessionId: string;
+  tabs: string[];
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [openMenuTabId, setOpenMenuTabId] = useState<string | null>(null);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
+  const previewSessionId = useUI((s) => s.previewSessionId);
   const split = useUI((s) => s.splitTree?.type === "split");
-  const session = sessions.find((x) => x.id === sessionId);
-  const project =
-    session && !isUnbound(session.projectId)
-      ? projects.find((p) => p.id === session.projectId)
-      : undefined;
   const focused = focusedPaneId === paneId;
-  const active = focused || !split;
-  const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
-  const accentColor = project?.color ? projectAccent(project.color) : null;
+  const paneActive = focused || !split;
 
-  const topAccent = accentColor
-    ? active
-      ? accentColor
-      : `color-mix(in oklab, ${accentColor} 20%, transparent)`
-    : split && focused
-      ? "var(--primary)"
-      : "transparent";
+  const activeSession = sessions.find((x) => x.id === sessionId);
+  const activeProject =
+    activeSession && !isUnbound(activeSession.projectId)
+      ? projects.find((p) => p.id === activeSession.projectId)
+      : undefined;
+  const worktree =
+    !!activeProject && !!activeSession && isSessionWorktree(activeSession.cwd, activeProject.path);
+
+  const selectTab = (tabId: string, promoteIfPreview: boolean) => {
+    const cur = uiStore.get();
+    let nextTree = cur.splitTree;
+    if (nextTree && tabId !== sessionId) {
+      nextTree = activateTabInPane(nextTree, paneId, tabId);
+    }
+    const nextPreview =
+      promoteIfPreview && cur.previewSessionId === tabId ? null : cur.previewSessionId;
+    uiStore.set({
+      splitTree: nextTree,
+      previewSessionId: nextPreview,
+      focusedPaneId: paneId,
+      focusedSessionId: tabId,
+    });
+    void SetFocusedSession(tabId);
+    if (nextTree && nextTree !== cur.splitTree) {
+      void SaveLayout(currentScope(), nextTree as any);
+    }
+  };
 
   const focusThisPane = () => {
     const cur = uiStore.get();
@@ -52,52 +73,116 @@ export function PaneChrome({
     }
   };
 
+  const onTabDragStart = (tabId: string) => (e: DragEvent) => {
+    e.dataTransfer.setData(SESSION_DRAG_MIME, tabId);
+    e.dataTransfer.setData("text/plain", `qterm-session:${tabId}`);
+    e.dataTransfer.effectAllowed = "move";
+    beginSessionDrag(tabId);
+  };
+
+  const orderedTabs = tabs.length > 0 ? tabs : [sessionId];
+
   return (
-    <PaneContextMenu paneId={paneId} sessionId={sessionId} onOpenChange={setMenuOpen}>
-      <div
-        className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
-        onMouseDown={focusThisPane}
-      >
-        <div
-          className={cn(
-            "group/tab relative flex h-full min-w-0 max-w-[200px] items-center gap-3 overflow-hidden border-t-2 bg-panel px-3 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-colors [font-feature-settings:'tnum','cv11']",
-            active || menuOpen ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-          )}
-          style={{ borderTopColor: topAccent }}
-          onMouseDown={(e) => {
-            if (e.button === 1) {
-              e.preventDefault();
-              e.stopPropagation();
-              void closePane(paneId);
-            }
-          }}
-        >
-          <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} focused={active} />
+    <div
+      className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest("[data-pane-tab]")) return;
+        focusThisPane();
+      }}
+    >
+      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+        {orderedTabs.map((tabId, index) => {
+          const isActiveTab = tabId === sessionId;
+          const isPreview = previewSessionId === tabId;
+          const menuOpen = openMenuTabId === tabId;
+          const tabSession = sessions.find((x) => x.id === tabId);
+          const tabProject =
+            tabSession && !isUnbound(tabSession.projectId)
+              ? projects.find((p) => p.id === tabSession.projectId)
+              : undefined;
+          const accentColor = tabProject?.color ? projectAccent(tabProject.color) : null;
 
-          <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void closePane(paneId);
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              aria-label="Close tab"
-              className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          const topAccent = accentColor
+            ? isActiveTab && paneActive
+              ? accentColor
+              : `color-mix(in oklab, ${accentColor} 20%, transparent)`
+            : isActiveTab && split && focused
+              ? "var(--primary)"
+              : "transparent";
+
+          return (
+            <PaneContextMenu
+              key={tabId}
+              paneId={paneId}
+              sessionId={tabId}
+              tabIndex={index}
+              tabCount={orderedTabs.length}
+              onOpenChange={(open) => setOpenMenuTabId(open ? tabId : null)}
             >
-              <X className="size-3" />
-            </button>
-          </WithTooltip>
-        </div>
+              <div
+                data-pane-tab={tabId}
+                draggable
+                onDragStart={onTabDragStart(tabId)}
+                onDragEnd={() => finishSessionDragFromPoint(tabId)}
+                className={cn(
+                  "group/tab relative flex h-full min-w-[7rem] max-w-[200px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden border-t-2 px-3 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-150 [font-feature-settings:'tnum','cv11']",
+                  index > 0 && "-ml-px border-l border-border",
+                  isActiveTab
+                    ? paneActive || menuOpen
+                      ? "bg-panel text-foreground"
+                      : "bg-panel text-muted-foreground hover:text-foreground"
+                    : "bg-transparent text-muted-foreground opacity-65 hover:bg-accent/35 hover:text-foreground hover:opacity-95"
+                )}
+                style={{ borderTopColor: topAccent }}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void closeTab(paneId, tabId);
+                    return;
+                  }
+                  if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+                    // Clicking a tab in the strip activates it and promotes it out of preview.
+                    selectTab(tabId, true);
+                  }
+                }}
+              >
+                <PaneTitle
+                  key={tabId}
+                  sessionId={tabId}
+                  active={menuOpen}
+                  focused={isActiveTab && paneActive}
+                  italic={isPreview}
+                  onPromotePreview={() => promotePreviewSession(tabId)}
+                />
 
-        {worktree ? (
-          <div className="ml-auto flex items-center pr-2.5">
-            <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              Worktree
-            </span>
-          </div>
-        ) : null}
+                <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void closeTab(paneId, tabId);
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    aria-label="Close tab"
+                    className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </WithTooltip>
+              </div>
+            </PaneContextMenu>
+          );
+        })}
       </div>
-    </PaneContextMenu>
+
+      {worktree ? (
+        <div className="flex shrink-0 items-center px-2.5">
+          <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+            Worktree
+          </span>
+        </div>
+      ) : null}
+    </div>
   );
 }

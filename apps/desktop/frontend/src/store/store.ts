@@ -60,6 +60,7 @@ export const uiStore = createStore<UIState>({
   appMode: "workspace",
   settingsPage: "appearance",
   splitTree: null,
+  previewSessionId: null,
   sessions: [],
   archivedSessions: [],
   handoffSourceId: null,

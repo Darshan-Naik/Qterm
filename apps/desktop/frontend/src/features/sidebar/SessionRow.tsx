@@ -26,7 +26,7 @@ import { RenameSession } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
 import { projectAccent } from "@/lib/projectColors";
-import { focusSession } from "@/lib/sessions";
+import { focusSession, promotePreviewSession } from "@/lib/sessions";
 import { closeSessionPanes, requestDeleteSelectedSessions, requestDeleteSession } from "@/lib/panes";
 import {
   archiveSelectedSessions,
@@ -90,6 +90,8 @@ export function SessionRow({
   onToggleFold?: (sessionId: string) => void;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const previewSessionId = useUI((s) => s.previewSessionId);
+  const isPreview = previewSessionId === session.id;
   const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
   const openInTree = useUI((s) =>
     openInPaneProp != null ? openInPaneProp : collectSessionIds(s.splitTree).includes(session.id)
@@ -250,7 +252,15 @@ export function SessionRow({
               }
               selectSession(session.id);
               setSelectionAnchor(session.id);
-              void focusSession(session.id);
+              void focusSession(session.id, { mode: "preview" });
+            }}
+            onDoubleClick={(e) => {
+              if (editing || draggedRef.current) return;
+              if (isPreview) {
+                e.preventDefault();
+                e.stopPropagation();
+                promotePreviewSession(session.id);
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -308,11 +318,15 @@ export function SessionRow({
               ) : (
                 <SessionFlowTitle
                   name={session.name}
-                  className={nested ? "text-[11.5px]" : undefined}
+                  className={cn(nested && "text-[11.5px]", isPreview && "italic")}
                   title={sessionRowTitle(session.name, detail)}
                   onDoubleClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    if (isPreview) {
+                      promotePreviewSession(session.id);
+                      return;
+                    }
                     setDraft(session.name);
                     setEditing(true);
                   }}

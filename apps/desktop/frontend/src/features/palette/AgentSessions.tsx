@@ -3,7 +3,7 @@ import { Command } from "cmdk";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { uiStore, useUI, leaf, listLeaves, findLeafBySession, replaceLeafSession, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { uiStore, useUI, leaf, listLeaves, findLeafBySession, openTabInPane, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import {
@@ -151,7 +151,7 @@ export function AgentSessions() {
       let tree = state.splitTree;
       const paneId = state.focusedPaneId || listLeaves(tree)[0]?.id;
       if (tree && paneId) {
-        tree = replaceLeafSession(tree, paneId, info.id);
+        tree = openTabInPane(tree, paneId, info.id);
       } else {
         tree = leaf(info.id);
       }

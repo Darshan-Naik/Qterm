@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
-import { closePane } from "@/lib/panes";
+import { closePane, closeTab } from "@/lib/panes";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
 
@@ -73,7 +73,11 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
 }
 
 export async function closeFocused() {
-  const { focusedPaneId, splitTree } = uiStore.get();
+  const { focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
   if (!focusedPaneId || !splitTree) return;
+  if (focusedSessionId) {
+    await closeTab(focusedPaneId, focusedSessionId);
+    return;
+  }
   await closePane(focusedPaneId);
 }

@@ -10,7 +10,7 @@ import {
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
-import { findLeafBySession, listLeaves, removePane, uiStore } from "@/store/ui";
+import { listLeaves, removeSessionFromTree, uiStore } from "@/store/ui";
 import {
   AddProject,
   OpenInFinder,
@@ -125,7 +125,7 @@ export async function removeProjectById(id: string) {
     title: "Remove project?",
     description:
       sessionCount > 0
-        ? `Remove “${name}” from the sidebar? Its ${sessionCount} terminal${sessionCount === 1 ? "" : "s"} will also be removed. The folder on disk is kept.`
+        ? `Remove “${name}” from the sidebar? Its ${sessionCount} session${sessionCount === 1 ? "" : "s"} will also be removed. The folder on disk is kept.`
         : `Remove “${name}” from the sidebar? The folder on disk is kept.`,
     confirmLabel: "Remove",
     destructive: true,
@@ -138,11 +138,8 @@ export async function removeProjectById(id: string) {
   let tree = nextState.splitTree;
   if (tree && removedIds.size) {
     for (const sid of removedIds) {
-      const pane = findLeafBySession(tree, sid);
-      if (pane) {
-        tree = removePane(tree, pane.id);
-        if (!tree) break;
-      }
+      tree = removeSessionFromTree(tree, sid);
+      if (!tree) break;
     }
   }
   const leaves = listLeaves(tree);
