@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import {
   Archive,
-  ArrowRightLeft,
   ClipboardCopy,
   Columns2,
   ExternalLink,
@@ -23,11 +22,12 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { HandoffContextSubmenu } from "@/features/handoff";
 import { undockSession } from "@/features/panels";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { closePane, requestDeleteSession } from "@/lib/panes";
-import { archiveSession, forkSession, openHandoffTray } from "@/lib/sessionArchive";
+import { archiveSession, forkSession } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
@@ -109,10 +109,7 @@ export function PaneContextMenu({
               <GitFork className="size-3.5 opacity-70" />
               Fork session
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => openHandoffTray(sessionId)}>
-              <ArrowRightLeft className="size-3.5 opacity-70" />
-              Hand off…
-            </ContextMenuItem>
+            <HandoffContextSubmenu sourceId={sessionId} />
           </>
         ) : null}
         <ContextMenuItem onClick={() => void undockSession(sessionId)}>

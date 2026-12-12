@@ -64,6 +64,18 @@ type ChatHost interface {
 	Closed(errMsg string)
 }
 
+// ChatTitleHost is an optional ChatHost surface for agent-generated session titles.
+type ChatTitleHost interface {
+	SetTitle(title string)
+}
+
+// SetChatTitle forwards a session title when the host supports it.
+func SetChatTitle(host ChatHost, title string) {
+	if h, ok := host.(ChatTitleHost); ok && h != nil {
+		h.SetTitle(title)
+	}
+}
+
 // ChatMeta is soft session state pushed from the agent.
 type ChatMeta struct {
 	PermissionMode string

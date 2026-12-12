@@ -262,7 +262,15 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 
 // HandoffToNewSession creates a fresh agent session and delivers the hand-off into it.
 func (a *App) HandoffToNewSession(sourceID string) (SessionDTO, error) {
+	return a.HandoffToNewSessionWithAdapter(sourceID, "")
+}
+
+// HandoffToNewSessionWithAdapter creates a fresh agent session using the
+// requested adapter (falling back to the source's adapter) and delivers the
+// conversation hand-off into it.
+func (a *App) HandoffToNewSessionWithAdapter(sourceID, targetAdapterID string) (SessionDTO, error) {
 	sourceID = strings.TrimSpace(sourceID)
+	targetAdapterID = strings.TrimSpace(targetAdapterID)
 	meta, ok := a.sessionMeta(sourceID)
 	if !ok || meta.Archived {
 		return SessionDTO{}, fmt.Errorf("session not found")
@@ -271,7 +279,10 @@ func (a *App) HandoffToNewSession(sourceID string) (SessionDTO, error) {
 	if strings.TrimSpace(brief) == "" {
 		return SessionDTO{}, fmt.Errorf("nothing to hand off yet. Chat a bit first.")
 	}
-	adapter := meta.AdapterID
+	adapter := targetAdapterID
+	if adapter == "" {
+		adapter = meta.AdapterID
+	}
 	if adapter == "" {
 		adapter = meta.AgentCLI
 	}
@@ -279,11 +290,22 @@ func (a *App) HandoffToNewSession(sourceID string) (SessionDTO, error) {
 		adapter = a.defaultAdapterID()
 	}
 	view := sessionlaunch.NormalizeView(meta.View)
+	if targetAdapterID != "" {
+		if _, supportsChat := a.chatProvider(adapter); supportsChat {
+			view = sessionlaunch.ViewChat
+		} else {
+			view = sessionlaunch.ViewCLI
+		}
+	}
 	name := strings.TrimSpace(meta.Name)
 	if name == "" {
 		name = "Session"
 	}
 	name = name + " hand-off"
+	extraArgs := meta.ExtraArgs
+	if targetAdapterID != "" && targetAdapterID != meta.AdapterID {
+		extraArgs = ""
+	}
 	dto, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: meta.ProjectID,
 		Name:      name,
@@ -292,7 +314,7 @@ func (a *App) HandoffToNewSession(sourceID string) (SessionDTO, error) {
 		View:      view,
 		ParentID:  sourceID,
 		CreatedBy: "",
-		ExtraArgs: meta.ExtraArgs,
+		ExtraArgs: extraArgs,
 	})
 	if err != nil {
 		return SessionDTO{}, err

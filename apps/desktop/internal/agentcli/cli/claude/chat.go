@@ -627,6 +627,42 @@ func (c *connection) refreshContext() {
 	}
 }
 
+// refreshTitle checks Claude's transcript for an `ai-title` or `custom-title`
+// written at the end of a turn, polling briefly since the title write can land
+// slightly after the result message.
+func (c *connection) refreshTitle() {
+	read := func() bool {
+		if c.closing.Load() || c.exited.Load() {
+			return true
+		}
+		c.mu.Lock()
+		resumeID := c.sessionID
+		if resumeID == "" {
+			resumeID = c.opts.ResumeID
+		}
+		c.mu.Unlock()
+		path := transcriptPath(c.opts.Cwd, resumeID)
+		if path == "" {
+			return false
+		}
+		title, _ := core.LastTranscriptTitleFromJSONL(path)
+		if title == "" {
+			return false
+		}
+		core.SetChatTitle(c.host, title)
+		return true
+	}
+	if read() {
+		return
+	}
+	select {
+	case <-c.done:
+		return
+	case <-time.After(1500 * time.Millisecond):
+		read()
+	}
+}
+
 // reportModel tells the host the model in use when it changed.
 func (c *connection) reportModel(model string) {
 	c.mu.Lock()

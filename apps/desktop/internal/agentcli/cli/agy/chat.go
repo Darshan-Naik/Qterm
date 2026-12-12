@@ -37,8 +37,20 @@ func (adapter) Chat() core.ChatProvider {
 			chat.ModeAsk:         {"default"},
 			chat.ModeAcceptEdits: {"accept-edits"},
 			chat.ModeAuto:        {"auto"},
-			chat.ModePlan:        {},
+			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {},
+		},
+		AutoApprove: func(raw map[string]any) bool {
+			kind, _ := raw["kind"].(string)
+			if acp.IsReadOnlyKind(kind) {
+				return true
+			}
+			// Sandboxed commands stay inside the terminal sandbox; only commands
+			// requesting to leave the sandbox need approval.
+			if kind == "execute" {
+				return asMap(raw["rawInput"])["BypassSandbox"] != true
+			}
+			return false
 		},
 		UnsupportedVersion: func(version string) string {
 			installed := parseAgyVersion(version)

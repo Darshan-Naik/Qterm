@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
-import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
+import { ChatEmptyState } from "./ChatEmptyState";
 import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
 import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
@@ -20,7 +20,7 @@ import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
-import type { ChatItem, ChatState } from "./types";
+import type { ChatItem, ChatModelOption, ChatState } from "./types";
 
 /** Keep the live tail mounted; grow upward on demand for long chats. */
 const CHAT_MOUNT_TAIL = 80;
@@ -64,6 +64,7 @@ export function ChatTimeline({
   loaded,
   readOnly,
   adapterId,
+  models,
   hiddenItemId,
   messageActions,
   extensionBlocks,
@@ -80,6 +81,7 @@ export function ChatTimeline({
   loaded: boolean;
   readOnly: boolean;
   adapterId: string;
+  models?: ChatModelOption[];
   /** An item shown elsewhere (the plan docked above the composer). */
   hiddenItemId?: string | null;
   messageActions: Array<ExtensionMessageAction & { extensionId: string }>;
@@ -283,20 +285,12 @@ export function ChatTimeline({
               <span className="text-[12.5px] text-muted-foreground/70">Loading…</span>
             </div>
           ) : state.items.length === 0 && !state.error ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-              {adapterId ? (
-                <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-card/60 px-2.5 py-1 text-[11.5px] text-muted-foreground">
-                  <AgentIcon agent={adapterId} className="size-3.5" />
-                  <span>{agentLabel(adapterId)}</span>
-                </div>
-              ) : null}
-              <p className="text-[14px] font-medium text-foreground/90">What should the agent work on?</p>
-              {cwd ? (
-                <p className="max-w-md truncate text-[12.5px] text-muted-foreground">
-                  It works in <span className="font-mono text-[12px] text-foreground/80">{cwd}</span>
-                </p>
-              ) : null}
-            </div>
+            <ChatEmptyState
+              sessionId={sessionId}
+              adapterId={adapterId}
+              state={state}
+              models={models}
+            />
           ) : (
             <div className="mx-auto w-full max-w-5xl space-y-2.5 px-8 py-6">
               {hiddenCount > 0 ? (

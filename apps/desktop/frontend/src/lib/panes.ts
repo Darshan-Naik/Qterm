@@ -75,8 +75,8 @@ export async function requestDeleteProjectSessions(projectId: string) {
   const projectName =
     uiStore.get().projects.find((p) => p.id === projectId)?.name || "this project";
   const ok = await confirm({
-    title: "Delete all terminals?",
-    description: `Delete ${sessions.length} terminal${sessions.length === 1 ? "" : "s"} in “${projectName}”? This cannot be undone.`,
+    title: "Delete all sessions?",
+    description: `Delete ${sessions.length} session${sessions.length === 1 ? "" : "s"} in “${projectName}”? This cannot be undone.`,
     confirmLabel: "Delete all",
     destructive: true,
   });
@@ -88,9 +88,9 @@ export async function requestDeleteProjectSessions(projectId: string) {
 
 /** Ask to delete a session, then kill PTY / erase history if confirmed. */
 export async function requestDeleteSession(sessionId: string) {
-  const name = uiStore.get().sessions.find((s) => s.id === sessionId)?.name || "Terminal";
+  const name = uiStore.get().sessions.find((s) => s.id === sessionId)?.name || "Session";
   const ok = await confirm({
-    title: "Delete terminal?",
+    title: "Delete session?",
     description: `“${name}” will be removed permanently. This cannot be undone.`,
     confirmLabel: "Delete",
     destructive: true,

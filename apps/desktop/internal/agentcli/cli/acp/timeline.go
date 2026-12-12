@@ -13,6 +13,12 @@ var readOnlyKinds = map[string]struct{}{
 	"read": {}, "search": {}, "fetch": {}, "think": {},
 }
 
+// IsReadOnlyKind reports whether an ACP tool kind only inspects state.
+func IsReadOnlyKind(kind string) bool {
+	_, ok := readOnlyKinds[kind]
+	return ok
+}
+
 const (
 	instructionsOpen  = "<qterm-instructions>"
 	instructionsClose = "</qterm-instructions>"

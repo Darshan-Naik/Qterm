@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
-	"qterm/internal/agentcli/core"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -356,14 +355,13 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 		return ChatSendResult{}, err
 	}
 	kept, res := a.acceptedAttachments(sessionID, images)
-	first := a.chat.ItemCount(sessionID) == 0
 	queued, err := a.chat.SubmitUser(sessionID, prompt, kept)
 	res.Queued = queued
 	if err == nil {
 		// Sending from where a rewind left off makes that rewind final.
 		a.clearRewindHistory(sessionID)
-		if first && !queued && a.guardUserLifecycle(sessionID) == nil {
-			go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
+		if !queued && a.guardUserLifecycle(sessionID) == nil {
+			go a.applyChatPromptTitle(sessionID, prompt)
 		}
 		a.noteBotPrompt(sessionID)
 	}

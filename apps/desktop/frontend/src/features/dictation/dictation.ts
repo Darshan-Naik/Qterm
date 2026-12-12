@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useSyncExternalStore, type RefObject } from "react";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { WriteSession } from "../../../wailsjs/go/main/App";
@@ -12,6 +12,7 @@ export type DictationState = {
 let state: DictationState = { phase: "idle", text: "" };
 let level = 0;
 const listeners = new Set<() => void>();
+const inlineTargets = new Set<Element>();
 let target: Element | null = null;
 let discard = false;
 let subscribed = false;
@@ -207,3 +208,27 @@ export const useDictating = (): boolean =>
 
 export const useDictatingInto = (ref: RefObject<Element | null>): boolean =>
   useSyncExternalStore(onChange, () => state.phase !== "idle" && target === ref.current);
+
+/**
+ * Registers a box (like the chat composer) to show live dictation inline in
+ * place of its textarea, suppressing the floating pill while it is the target.
+ */
+export const useInlineDictation = (ref: RefObject<Element | null>): boolean => {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    inlineTargets.add(el);
+    listeners.forEach((l) => l());
+    return () => {
+      inlineTargets.delete(el);
+      listeners.forEach((l) => l());
+    };
+  }, [ref]);
+  return useDictatingInto(ref);
+};
+
+export const useDictationInlineActive = (): boolean =>
+  useSyncExternalStore(
+    onChange,
+    () => state.phase !== "idle" && target !== null && inlineTargets.has(target)
+  );

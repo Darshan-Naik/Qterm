@@ -24,6 +24,9 @@ type Agent struct {
 	InstructionsMeta func(capabilities map[string]any, instructions string) map[string]any
 	// IsQuestion reports whether a permission toolCallId is really a user question.
 	IsQuestion func(toolCallID string) bool
+	// AutoApprove decides in `auto` mode (when the agent has no native `auto`
+	// mode) whether a permission request can proceed without asking the user.
+	AutoApprove func(toolCall map[string]any) bool
 	// Steers means a mid-turn prompt joins the turn in progress.
 	Steers bool
 	// HiddenCommands are slash commands not offered in the chat view.

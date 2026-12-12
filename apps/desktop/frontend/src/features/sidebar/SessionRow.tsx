@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   Archive,
-  ArrowRightLeft,
   Copy,
   GitFork,
   Lock,
@@ -33,8 +32,8 @@ import {
   archiveSelectedSessions,
   archiveSession,
   forkSession,
-  openHandoffTray,
 } from "@/lib/sessionArchive";
+import { HandoffContextSubmenu } from "@/features/handoff";
 import { switchSessionView } from "@/features/panes/switchSessionView";
 import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
@@ -392,7 +391,7 @@ export function SessionRow({
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
           <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-          {pinned ? "Unpin terminal" : "Pin terminal"}
+          {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
         <ContextMenuItem onClick={() => void undockSession(session.id)}>
           <PanelLeftClose className="size-3.5 opacity-70" />
@@ -404,10 +403,7 @@ export function SessionRow({
               <GitFork className="size-3.5 opacity-70" />
               Fork session
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => openHandoffTray(session.id)}>
-              <ArrowRightLeft className="size-3.5 opacity-70" />
-              Hand off…
-            </ContextMenuItem>
+            <HandoffContextSubmenu sourceId={session.id} />
             <ContextMenuItem
               onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
             >

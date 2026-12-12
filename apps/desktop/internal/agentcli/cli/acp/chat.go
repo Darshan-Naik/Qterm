@@ -57,6 +57,9 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 	if opts.Effort != "" {
 		_ = c.applyEffort(opts.Effort)
 	}
+	if opts.ResumeID != "" {
+		go c.refreshTitle()
+	}
 	return c, nil
 }
 
@@ -191,10 +194,12 @@ type connection struct {
 	models         []core.ChatModel
 	configOptions  []jsonValue
 	commands       []core.ChatCommand
-	contextUsed    int
-	contextMax     int
-	hasContext     bool
-	instrPending   bool
+	contextUsed     int
+	contextMax      int
+	hasContext      bool
+	canListSessions bool
+	titledByAgent   bool
+	instrPending    bool
 	replaying      bool
 	turnsOpen      int
 	awake          bool
@@ -243,6 +248,7 @@ func (c *connection) openSession() error {
 	}
 	caps := asRecord(init["agentCapabilities"])
 	c.promptCaps = asRecord(caps["promptCapabilities"])
+	c.canListSessions = asRecord(caps["sessionCapabilities"])["list"] != nil && asRecord(caps["sessionCapabilities"])["list"] != false
 	mcpServers := c.opts.MCPServers
 	if mcpServers == nil {
 		mcpServers = []map[string]any{}
@@ -302,9 +308,35 @@ func (c *connection) openSession() error {
 			return err
 		}
 	}
-	c.host.SetResumeID(c.sessionID)
+	if c.host != nil {
+		c.host.SetResumeID(c.sessionID)
+	}
 	c.readSessionState(opened)
 	return nil
+}
+
+// refreshTitle asks session/list for the agent-generated title when the server
+// did not push one via session_info_update.
+func (c *connection) refreshTitle() {
+	if c.closing || c.exited || !c.canListSessions || c.titledByAgent || c.sessionID == "" {
+		return
+	}
+	res, err := c.rpc.request("session/list", map[string]any{"cwd": c.opts.Cwd})
+	if err != nil {
+		return
+	}
+	for _, raw := range asArray(res["sessions"]) {
+		entry := asRecord(raw)
+		if asString(entry["sessionId"]) != c.sessionID {
+			continue
+		}
+		title := strings.TrimSpace(asString(entry["title"]))
+		if title != "" && title != "(untitled)" {
+			c.titledByAgent = true
+			core.SetChatTitle(c.host, title)
+		}
+		return
+	}
 }
 
 func (c *connection) readSessionState(opened jsonValue) {
@@ -424,8 +456,23 @@ func (c *connection) modeIDFor(mode string) string {
 	return ""
 }
 
+// effectiveModeID resolves the agent mode id for an app mode. When an agent
+// has no native `auto` mode, run under `accept-edits` (if offered) so workspace
+// edits go through while autoDecision handles the remaining requests.
+func (c *connection) effectiveModeID(mode string) string {
+	if id := c.modeIDFor(mode); id != "" {
+		return id
+	}
+	if mode == chat.ModeAuto {
+		if id := c.modeIDFor(chat.ModeAcceptEdits); id != "" {
+			return id
+		}
+	}
+	return c.modeIDFor(chat.ModeAsk)
+}
+
 func (c *connection) appModeFor(modeID string) string {
-	if (c.modeIDFor(c.permissionMode) == modeID) || (c.modeIDFor(chat.ModeAsk) == modeID) {
+	if c.effectiveModeID(c.permissionMode) == modeID {
 		return c.permissionMode
 	}
 	for mode := range c.agent.Modes {
@@ -446,10 +493,7 @@ func (c *connection) setConfig(option jsonValue, value string) error {
 }
 
 func (c *connection) applyMode(mode string) error {
-	id := c.modeIDFor(mode)
-	if id == "" {
-		id = c.modeIDFor(chat.ModeAsk)
-	}
+	id := c.effectiveModeID(mode)
 	if id == "" || id == c.currentModeID {
 		return nil
 	}
@@ -507,7 +551,8 @@ func (c *connection) applyEffort(effort string) error {
 	return nil
 }
 
-func (c *connection) autoDecision(kind string) string {
+func (c *connection) autoDecision(raw jsonValue) string {
+	kind := asString(raw["kind"])
 	switch c.permissionMode {
 	case chat.ModeFullAccess:
 		return "allow"
@@ -517,6 +562,16 @@ func (c *connection) autoDecision(kind string) string {
 		}
 		if _, ok := readOnlyKinds[kind]; ok {
 			return "allow"
+		}
+	case chat.ModeAuto:
+		if c.modeIDFor(chat.ModeAuto) == "" {
+			if c.agent.AutoApprove != nil {
+				if c.agent.AutoApprove(raw) {
+					return "allow"
+				}
+			} else if kind == "edit" || IsReadOnlyKind(kind) {
+				return "allow"
+			}
 		}
 	case chat.ModePlan:
 		if _, ok := readOnlyKinds[kind]; !ok {
@@ -592,7 +647,7 @@ func (c *connection) answerPermission(id any, params jsonValue) {
 		return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
 	}
 	kind := asString(raw["kind"])
-	if auto := c.autoDecision(kind); auto != "" {
+	if auto := c.autoDecision(raw); auto != "" {
 		if auto == "allow" {
 			c.rpc.respond(id, choose("allow_once", "allow_always"))
 		} else {
@@ -764,6 +819,11 @@ func (c *connection) onNotification(method string, params jsonValue) {
 				c.host.SetMeta(meta)
 			}
 		}
+	case "session_info_update":
+		if title := strings.TrimSpace(asString(update["title"])); title != "" {
+			c.titledByAgent = true
+			core.SetChatTitle(c.host, title)
+		}
 	case "usage_update":
 		used, uOK := asInt(update["used"])
 		max, mOK := asInt(update["size"])
@@ -921,6 +981,7 @@ func (c *connection) runTurn(prompt []any) {
 			c.abortWaiting()
 			c.timeline.endTurn()
 			c.host.SetWorking(false)
+			go c.refreshTitle()
 		}
 	}()
 	result, err := c.rpc.request("session/prompt", map[string]any{

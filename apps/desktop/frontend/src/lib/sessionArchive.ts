@@ -1,9 +1,11 @@
 import {
   ArchiveSession,
   DeleteArchivedSession,
+  DeliverHandoff,
   EmptyArchivedSessions,
   ForkSession,
   ForkSessionFrom,
+  HandoffToNewSessionWithAdapter,
   ListArchivedSessions,
   UnarchiveSession,
 } from "../../wailsjs/go/main/App";
@@ -208,6 +210,51 @@ export async function forkSessionFrom(sessionId: string, fromItemId?: string) {
   } catch (e) {
     toast.error(errMessage(e, "Couldn’t fork the session"));
     return null;
+  }
+}
+
+export async function handOffToNewSession(sourceId: string, adapterId = "") {
+  try {
+    const dto = await HandoffToNewSessionWithAdapter(sourceId, adapterId);
+    const info: SessionInfo = {
+      id: dto.id,
+      name: dto.name,
+      projectId: dto.projectId || "",
+      cwd: dto.cwd,
+      pinned: dto.pinned,
+      createdAt: dto.createdAt,
+      kind: dto.kind || "agent",
+      view: dto.view === "chat" ? "chat" : "cli",
+      adapterId: dto.adapterId,
+      parentSessionId: dto.parentSessionId || sourceId,
+      createdBy: dto.createdBy,
+      botId: dto.botId,
+      agentCli: dto.agentCli,
+    };
+    uiStore.set({
+      sessions: sortSessionsByStart([
+        ...uiStore.get().sessions.filter((s) => s.id !== info.id),
+        info,
+      ]),
+    });
+    await focusSession(info.id);
+    toast.message("Handed off to a new session");
+    return info;
+  } catch (e) {
+    toast.error(errMessage(e, "Hand off failed"));
+    return null;
+  }
+}
+
+export async function handOffToExistingSession(sourceId: string, targetId: string) {
+  try {
+    await DeliverHandoff(sourceId, targetId);
+    await focusSession(targetId);
+    toast.message("Hand off delivered");
+    return true;
+  } catch (e) {
+    toast.error(errMessage(e, "Hand off failed"));
+    return false;
   }
 }
 

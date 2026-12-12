@@ -16,7 +16,12 @@ import {
 import { ArrowUp, MessagesSquare, Mic, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { toggleDictation, useDictatingInto } from "@/features/dictation";
+import {
+  DictationView,
+  toggleDictation,
+  useDictation,
+  useInlineDictation,
+} from "@/features/dictation";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
@@ -189,7 +194,8 @@ export function ChatComposer({
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const keyboardMoveRef = useRef(false);
-  const dictating = useDictatingInto(areaRef);
+  const dictating = useInlineDictation(areaRef);
+  const dictation = useDictation();
   const busy = working || waiting;
   const canQueue = queued !== undefined;
 
@@ -515,6 +521,14 @@ export function ChatComposer({
       onClick={() => areaRef.current?.focus()}
     >
       <ComposerAttachments attachments={attachments} onRemove={remove} />
+      {dictating && dictation.phase !== "idle" ? (
+        <DictationView
+          phase={dictation.phase}
+          text={dictation.text}
+          before={text}
+          className="-ml-1.5 -mt-1"
+        />
+      ) : null}
       <textarea
         ref={areaRef}
         value={text}
@@ -534,7 +548,8 @@ export function ChatComposer({
         className={cn(
           "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none",
           "placeholder:text-muted-foreground/70",
-          disabled && "opacity-60"
+          disabled && "opacity-60",
+          dictating && "sr-only"
         )}
       />
 

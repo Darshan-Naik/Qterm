@@ -615,6 +615,10 @@ func (h *chatHostBridge) SetBackgroundTasks(tasks []chat.BackgroundTask) {
 	}
 }
 
+func (h *chatHostBridge) SetTitle(title string) {
+	h.app.applyChatAgentTitle(h.sessionID, title)
+}
+
 // ChatContext returns the last reported context meter for a chat session.
 func (a *App) ChatContext(sessionID string) chatContextSnap {
 	sessionID = strings.TrimSpace(sessionID)

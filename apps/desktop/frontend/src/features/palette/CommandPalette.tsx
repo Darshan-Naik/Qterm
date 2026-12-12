@@ -685,12 +685,12 @@ export function CommandPalette() {
         keywords: ["attention", "waiting", "notification"],
         run: async () => {
           const { jumpToUnread } = await import("@/lib/jumpUnread");
-          if (!jumpToUnread()) toast.message("No unread agent terminals");
+          if (!jumpToUnread()) toast.message("No unread agent sessions");
         },
       },
       {
         id: "find-in-terminal",
-        label: "Find in Terminal",
+        label: "Find in Session",
         group: "Session",
         icon: Search,
         hotkey: key("findInTerminal"),
@@ -715,7 +715,7 @@ export function CommandPalette() {
         run: async () => {
           const id = uiStore.get().focusedSessionId;
           if (!id) {
-            toast.error("No focused terminal");
+            toast.error("No focused session");
             return;
           }
           try {
@@ -773,7 +773,7 @@ export function CommandPalette() {
       },
       {
         id: "delete-session",
-        label: "Delete Focused Terminal",
+        label: "Delete Focused Session",
         group: "Session",
         icon: Trash2,
         hotkey: key("deleteTerminal"),

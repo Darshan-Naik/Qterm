@@ -25,7 +25,7 @@ export function PaneTitle({
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
   const agent = sessionAgents[sessionId] || "";
-  const name = sessions.find((x) => x.id === sessionId)?.name || "Terminal";
+  const name = sessions.find((x) => x.id === sessionId)?.name || "Session";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,7 +37,7 @@ export function PaneTitle({
       // Edit inline in the pane header when the left sidebar is hidden or in Zen mode.
       const st = uiStore.get();
       if (st.zenMode || !st.sidebarOpen) {
-        setDraft(st.sessions.find((x) => x.id === sessionId)?.name || "Terminal");
+        setDraft(st.sessions.find((x) => x.id === sessionId)?.name || "Session");
         setEditing(true);
       }
     };

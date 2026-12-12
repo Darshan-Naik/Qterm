@@ -201,7 +201,7 @@ export function OpenProjectSection({
                     {git?.isRepo ? (
                       <DropdownMenuItem onClick={() => setWorktreeOpen(true)}>
                         <GitBranch className="size-3.5 opacity-70" />
-                        New worktree terminal
+                        New worktree session
                       </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuItem
@@ -285,7 +285,7 @@ export function OpenProjectSection({
             {git?.isRepo ? (
               <ContextMenuItem onClick={() => setWorktreeOpen(true)}>
                 <GitBranch className="size-3.5 opacity-70" />
-                New worktree terminal
+                New worktree session
               </ContextMenuItem>
             ) : null}
             <ContextMenuItem

@@ -445,6 +445,7 @@ export function ChatPanel({
             loaded={loaded}
             readOnly={readOnly}
             adapterId={activeAdapterId}
+            models={availableModels}
             hiddenItemId={dockedPlanId}
             messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}

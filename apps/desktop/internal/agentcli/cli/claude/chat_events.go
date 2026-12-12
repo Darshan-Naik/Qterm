@@ -460,6 +460,7 @@ func (c *connection) handleResult(msg jsonObj) {
 	c.streamed = map[string]bool{}
 	c.turn++
 	go c.refreshContext()
+	go c.refreshTitle()
 	// A failed request already reported this turn isn't reported again by
 	// the turn's result.
 	failureShown := c.failureShown

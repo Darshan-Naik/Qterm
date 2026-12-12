@@ -295,6 +295,17 @@ func (c *connection) onNotification(method string, params map[string]any) {
 		if item, ok := planItem(asString(params["turnId"]), params); ok {
 			c.upsert(item)
 		}
+	case "thread/name/updated":
+		title := asString(params["name"])
+		if title == "" {
+			title = asString(params["title"])
+		}
+		if title == "" {
+			title = asString(asRecord(params["thread"])["name"])
+		}
+		if title = strings.TrimSpace(title); title != "" {
+			core.SetChatTitle(c.host, title)
+		}
 	case "thread/tokenUsage/updated":
 		usage := asRecord(params["tokenUsage"])
 		used, uok := asNumber(asRecord(usage["last"])["totalTokens"])

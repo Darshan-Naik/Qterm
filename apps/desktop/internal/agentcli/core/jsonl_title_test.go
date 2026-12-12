@@ -24,4 +24,18 @@ func TestLastCustomTitleFromJSONL(t *testing.T) {
 	if LastCustomTitleFromJSONL(filepath.Join(dir, "missing.jsonl")) != "" {
 		t.Fatal("missing file should be empty")
 	}
+
+	aiPath := filepath.Join(dir, "ai.jsonl")
+	aiBody := "{\"type\":\"user\"}\n{\"type\":\"ai-title\",\"aiTitle\":\"Fix sidebar icons\"}\n"
+	if err := os.WriteFile(aiPath, []byte(aiBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	title, isUser := LastTranscriptTitleFromJSONL(aiPath)
+	if title != "Fix sidebar icons" || isUser {
+		t.Fatalf("got (%q, %v), want (Fix sidebar icons, false)", title, isUser)
+	}
+	title, isUser = LastTranscriptTitleFromJSONL(path)
+	if title != "fix-auth-token-expiry" || !isUser {
+		t.Fatalf("custom-title should outrank ai-title, got (%q, %v)", title, isUser)
+	}
 }

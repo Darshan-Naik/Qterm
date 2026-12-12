@@ -10,7 +10,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "quickOpen",
     label: "Quick open",
-    description: "Jump to a file, symbol or terminal",
+    description: "Jump to a file, symbol, or session",
     group: "General",
     whenSettings: "block",
   },
@@ -51,8 +51,8 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "findInTerminal",
-    label: "Find in terminal",
-    description: "Search within the focused terminal",
+    label: "Find in session",
+    description: "Search within the focused session",
     group: "Terminal",
     whenSettings: "block",
   },
@@ -119,13 +119,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "cycleTerminalNext",
-    label: "Next terminal",
+    label: "Next session",
     group: "Terminal",
     whenSettings: "block",
   },
   {
     id: "cycleTerminalPrev",
-    label: "Previous terminal",
+    label: "Previous session",
     group: "Terminal",
     whenSettings: "block",
   },
@@ -149,13 +149,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "renameTerminal",
-    label: "Rename terminal",
+    label: "Rename session",
     group: "Terminal",
     whenSettings: "block",
   },
   {
     id: "deleteTerminal",
-    label: "Delete terminal",
+    label: "Delete session",
     group: "Terminal",
     whenSettings: "block",
   },
@@ -215,14 +215,14 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "jumpUnread",
     label: "Jump to unread",
-    description: "Focus the most recent terminal that needs attention",
+    description: "Focus the most recent session that needs attention",
     group: "Agents",
     whenSettings: "block",
   },
   {
     id: "snippetPalette",
     label: "Insert snippet",
-    description: "Search saved commands and type them into the focused terminal",
+    description: "Search saved commands and insert them into the focused session",
     group: "Terminal",
     whenSettings: "block",
   },
@@ -326,7 +326,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "toggleDictation",
     label: "Dictation",
-    description: "Speak instead of type into the focused field or terminal",
+    description: "Speak instead of typing into the focused session or field",
     group: "General",
     whenSettings: "block",
   },

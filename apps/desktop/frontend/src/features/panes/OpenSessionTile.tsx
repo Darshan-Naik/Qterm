@@ -233,7 +233,7 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
                   ) : null}
                   <DropdownMenuItem onClick={() => void toggleSessionPin(session.id)}>
                     <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-                    {pinned ? "Unpin terminal" : "Pin terminal"}
+                    {pinned ? "Unpin session" : "Pin session"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -285,7 +285,7 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
           <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-          {pinned ? "Unpin terminal" : "Pin terminal"}
+          {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.close.label}

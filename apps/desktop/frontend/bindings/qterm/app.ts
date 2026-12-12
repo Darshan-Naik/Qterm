@@ -1241,6 +1241,15 @@ export function HandoffToNewSession(sourceID: string): $CancellablePromise<$mode
 }
 
 /**
+ * HandoffToNewSessionWithAdapter creates a fresh agent session using the
+ * requested adapter (falling back to the source's adapter) and delivers the
+ * conversation hand-off into it.
+ */
+export function HandoffToNewSessionWithAdapter(sourceID: string, targetAdapterID: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(3607400585, sourceID, targetAdapterID);
+}
+
+/**
  * HasNamedWindow reports whether a named window is currently registered.
  */
 export function HasNamedWindow(name: string): $CancellablePromise<boolean> {
@@ -1945,7 +1954,9 @@ export function SessionManager(sessionID: string): $CancellablePromise<managed$0
 }
 
 /**
- * SessionPullRequest is the PR for the branch a session has checked out.
+ * SessionPullRequest returns the branch's PR only when this session raised it.
+ * Every session of a project shares the same branch, so flagging by branch
+ * alone would mark unrelated sessions.
  */
 export function SessionPullRequest(sessionID: string): $CancellablePromise<pullrequest$0.Lookup> {
     return $Call.ByID(1121359537, sessionID);
