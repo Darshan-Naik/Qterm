@@ -460,6 +460,8 @@ export function FileViewer({
               renderWhitespace: "selection",
               padding: { top: 8, bottom: 8 },
               glyphMargin: blameOn,
+              multiCursorModifier: "alt",
+              gotoLocation: { multipleDefinitions: "goto" },
             }}
           />
         )}

@@ -58,6 +58,7 @@ export {
   closeAbout,
   closeSettings,
   openAbout,
+  openProjectPicker,
   openSettings,
   uiStore,
   useUI,

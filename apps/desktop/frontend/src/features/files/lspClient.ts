@@ -22,6 +22,7 @@ import {
   normalizeLocations,
   toLspPosition,
   toMonacoCompletions,
+  toMonacoDocumentSymbols,
   toMonacoHover,
   toMonacoMarker,
   toMonacoRange,
@@ -120,6 +121,10 @@ function installProviders() {
           }),
         ),
     });
+    monaco.languages.registerDocumentSymbolProvider(lang, {
+      provideDocumentSymbols: async (model) =>
+        toMonacoDocumentSymbols(await request(model, "textDocument/documentSymbol", {})),
+    });
     monaco.languages.registerCompletionItemProvider(lang, {
       triggerCharacters: [".", ":", ">", "/", "@", "<", '"', "'"],
       provideCompletionItems: async (model, position) => {
@@ -157,6 +162,7 @@ function quietBuiltinTypescript() {
     completionItems: false,
     definitions: false,
     references: false,
+    documentSymbols: false,
     documentHighlights: true,
     rename: false,
     signatureHelp: false,
@@ -239,17 +245,106 @@ export function attachLsp(opts: {
     }, SYNC_DEBOUNCE_MS);
   });
 
+  // Cmd/Ctrl+hover underline backed by textDocument/definition: only tokens
+  // with a resolved definition are underlined, matching Cmd-click navigation.
+  let linkDeco: string[] = [];
+  let hoverSeq = 0;
+  let hoverKey = "";
+  const clearUnderline = () => {
+    if (linkDeco.length > 0 && !model.isDisposed()) {
+      linkDeco = editor.deltaDecorations(linkDeco, []);
+    }
+    hoverKey = "";
+  };
+
+  const moveDisp = editor.onMouseMove(async (e) => {
+    if (!(e.event.metaKey || e.event.ctrlKey)) {
+      clearUnderline();
+      return;
+    }
+    const position = e.target.position;
+    if (!position || disposed || model.isDisposed()) {
+      clearUnderline();
+      return;
+    }
+    if (!docs.has(uri)) {
+      clearUnderline();
+      return;
+    }
+    const word = model.getWordAtPosition(position);
+    const key = `${position.lineNumber}:${word ? word.startColumn : position.column}`;
+    if (key === hoverKey) return;
+    hoverKey = key;
+    const seq = ++hoverSeq;
+    const res = await request(model, "textDocument/definition", { position: toLspPosition(position) }).catch(
+      () => null,
+    );
+    if (disposed || seq !== hoverSeq || model.isDisposed()) return;
+    const locations = normalizeLocations(res);
+    if (locations.length === 0) {
+      clearUnderline();
+      return;
+    }
+    const first = (Array.isArray(res) ? res[0] : res) as {
+      originSelectionRange?: { start: { line: number; character: number }; end: { line: number; character: number } };
+    } | null;
+    const range = first?.originSelectionRange
+      ? toMonacoRange(first.originSelectionRange)
+      : word
+        ? {
+            startLineNumber: position.lineNumber,
+            endLineNumber: position.lineNumber,
+            startColumn: word.startColumn,
+            endColumn: word.endColumn,
+          }
+        : null;
+    if (!range) {
+      clearUnderline();
+      return;
+    }
+    linkDeco = editor.deltaDecorations(linkDeco, [
+      {
+        range,
+        options: {
+          inlineClassName: "qterm-link-underline",
+          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
+        },
+      },
+    ]);
+  });
+  const leaveDisp = editor.onMouseLeave(() => clearUnderline());
+  const blurDisp = editor.onDidBlurEditorWidget(() => clearUnderline());
+  const keyUpDisp = editor.onKeyUp((e) => {
+    if (e.keyCode === monaco.KeyCode.Meta || e.keyCode === monaco.KeyCode.Ctrl) {
+      clearUnderline();
+    }
+  });
+
+  const closeDoc = () => {
+    const doc = docs.get(uri);
+    if (!doc) return;
+    docs.delete(uri);
+    void LspNotify(doc.projectId, doc.languageId, "textDocument/didClose", { textDocument: { uri } });
+  };
+  const modelDisp = editor.onDidChangeModel(() => {
+    clearUnderline();
+    closeDoc();
+  });
+
   return {
     dispose() {
       disposed = true;
       if (timer) window.clearTimeout(timer);
       change.dispose();
+      moveDisp.dispose();
+      leaveDisp.dispose();
+      blurDisp.dispose();
+      keyUpDisp.dispose();
+      modelDisp.dispose();
+      clearUnderline();
       for (const off of offs) off();
       if (!model.isDisposed()) monaco.editor.setModelMarkers(model, "lsp", []);
-      const doc = docs.get(uri);
-      if (!doc) return;
-      docs.delete(uri);
-      void LspNotify(doc.projectId, doc.languageId, "textDocument/didClose", { textDocument: { uri } });
+      closeDoc();
     },
   };
 }

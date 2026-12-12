@@ -1,5 +1,14 @@
 import { toast } from "sonner";
-import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
+import {
+  createDefaultAgentChat,
+  createDefaultTerminal,
+  createTerminal,
+  currentScope,
+  DEFAULT_SCOPE,
+  focusSession,
+  isUnbound,
+  setActiveScope,
+} from "@/lib/sessions";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
@@ -16,6 +25,7 @@ import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import {
   adjustUiZoom,
   closeSettings,
+  openProjectPicker,
   openSettings,
   persistUIPrefs,
   setThemeMode,
@@ -41,10 +51,48 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     uiStore.set({
       quickOpen: true,
       paletteOpen: false,
+      projectPickerOpen: false,
       agentSessionsOpen: false,
       snippetsOpen: false,
       terminalFindOpen: false,
     });
+  },
+  projectPicker: () => openProjectPicker(""),
+  sessionPicker: () => openProjectPicker("#"),
+  openShortcuts: () => {
+    const st = uiStore.get();
+    if (st.appMode === "settings" && st.settingsPage === "shortcuts") {
+      closeSettings();
+    } else {
+      openSettings("shortcuts");
+    }
+  },
+  toggleTerminal: () => {
+    const st = uiStore.get();
+    const focused = st.sessions.find((s) => s.id === st.focusedSessionId);
+    const scope =
+      focused && !isUnbound(focused.projectId)
+        ? focused.projectId
+        : !isUnbound(st.activeScope)
+          ? st.activeScope
+          : "";
+    const scopedSessions = st.sessions.filter((s) => (scope ? s.projectId === scope : isUnbound(s.projectId)));
+    const plainTerminals = scopedSessions.filter((s) => (s.kind || "terminal") !== "agent" || s.view === "cli");
+    if (focused && (focused.kind || "terminal") !== "agent") {
+      // Currently on a plain shell terminal: jump back to the latest agent session in this scope if any.
+      const agent = scopedSessions.find((s) => s.id !== focused.id && s.kind === "agent");
+      if (agent) {
+        void focusSession(agent.id);
+        return;
+      }
+    }
+    const existing = plainTerminals.find((s) => s.id !== st.focusedSessionId);
+    if (existing) {
+      void focusSession(existing.id);
+      return;
+    }
+    if (scope) void createTerminal(scope);
+    else void createDefaultTerminal();
   },
   agentSessions: () => {
     uiStore.set({
@@ -263,6 +311,52 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
 };
 
+function indexDigit(e: KeyboardEvent): number | null {
+  const m = /^Digit([1-9])$/.exec(e.code);
+  if (m) return Number(m[1]) - 1;
+  if (/^[1-9]$/.test(e.key)) return Number(e.key) - 1;
+  return null;
+}
+
+function handleIndexShortcut(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
+  const idx = indexDigit(e);
+  if (idx === null) return false;
+  const state = uiStore.get();
+  if (e.altKey) {
+    // ⌘⌥1–9: focus session by index within the active project (or home scope).
+    const focused = state.sessions.find((s) => s.id === state.focusedSessionId);
+    const scope =
+      focused && !isUnbound(focused.projectId)
+        ? focused.projectId
+        : !isUnbound(state.activeScope)
+          ? state.activeScope
+          : "";
+    const list = state.sessions.filter((s) => (scope ? s.projectId === scope : isUnbound(s.projectId)));
+    const target = list[idx];
+    if (!target) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    void focusSession(target.id);
+    return true;
+  }
+  // ⌘1–9: switch to project by index.
+  const project = state.projects[idx];
+  if (!project) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  void setActiveScope(project.id);
+  const projSessions = state.sessions.filter((s) => s.projectId === project.id);
+  const latest = projSessions[projSessions.length - 1];
+  if (latest) void focusSession(latest.id);
+  return true;
+}
+
+function isIndexShortcutEvent(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
+  return indexDigit(e) !== null;
+}
+
 /**
  * Handle an app shortcut. Returns true if the event was consumed.
  * Safe to call from capture-phase window listeners and xterm custom key handlers.
@@ -316,6 +410,10 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
   const id = matchShortcut(e, uiStore.get().keybindings);
   if (id) {
     if (settings && metaFor(id).whenSettings === "block") return false;
+    // Let Monaco handle ⌘/ (toggle line comment) while the code editor is focused.
+    if (id === "openShortcuts" && (e.target as HTMLElement | null)?.closest(".monaco-editor")) {
+      return false;
+    }
 
     e.preventDefault();
     e.stopPropagation();
@@ -324,6 +422,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
   }
 
   if (settings) return false;
+  if (handleIndexShortcut(e)) return true;
   const snippet = matchSnippetChord(e, uiStore.get().snippets);
   if (!snippet) return false;
   e.preventDefault();
@@ -347,6 +446,7 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   }
   return (
     matchShortcut(e, uiStore.get().keybindings) !== null ||
+    isIndexShortcutEvent(e) ||
     matchSnippetChord(e, uiStore.get().snippets) !== null
   );
 }

@@ -1,3 +1,5 @@
+import { fuzzyMatches } from "../../lib/fuzzy.ts";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -10,7 +12,7 @@ export function normalizeSidebarQuery(raw: string): string {
 
 export function textMatchesQuery(text: string | undefined, query: string): boolean {
   if (!query) return true;
-  return (text || "").toLowerCase().includes(query);
+  return fuzzyMatches(query, text || "");
 }
 
 export function sessionMatchesQuery(

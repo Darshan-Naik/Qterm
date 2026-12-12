@@ -1,9 +1,9 @@
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import * as React from "react";
+import { cn } from "@/lib/utils";
 
 /** Keycap chip for a formatted shortcut ("⌘⇧K"). */
 export function Kbd({ className, children, ...props }: React.ComponentProps<"kbd">) {
-  if (children == null || children === "") return null
+  if (children == null || children === "") return null;
   return (
     <kbd
       className={cn(
@@ -14,5 +14,5 @@ export function Kbd({ className, children, ...props }: React.ComponentProps<"kbd
     >
       {children}
     </kbd>
-  )
+  );
 }

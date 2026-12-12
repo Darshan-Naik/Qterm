@@ -65,6 +65,7 @@ function codesForEvent(e: KeyboardEvent): string[] | undefined {
     case "Tab":
     case "Backspace":
     case "Comma":
+    case "Slash":
     case "ArrowUp":
     case "ArrowDown":
     case "ArrowLeft":
@@ -93,6 +94,8 @@ function keyFromEvent(e: KeyboardEvent): string {
       return "]";
     case "Comma":
       return ",";
+    case "Slash":
+      return "/";
     case "Tab":
       return "Tab";
     case "Backspace":

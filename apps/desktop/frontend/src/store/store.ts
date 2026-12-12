@@ -51,6 +51,8 @@ export const uiStore = createStore<UIState>({
   shell: "",
   paletteOpen: false,
   quickOpen: false,
+  projectPickerOpen: false,
+  projectPickerInitialQuery: "",
   terminalFindOpen: false,
   agentSessionsOpen: false,
   snippetsOpen: false,
@@ -102,6 +104,7 @@ export function openSettings(page: SettingsPage = "appearance") {
     settingsPage: page,
     paletteOpen: false,
     quickOpen: false,
+    projectPickerOpen: false,
     terminalFindOpen: false,
     agentSessionsOpen: false,
     snippetsOpen: false,
@@ -109,6 +112,18 @@ export function openSettings(page: SettingsPage = "appearance") {
     filesPanel: null,
     browserPanel: null,
     editorOverlay: null,
+  });
+}
+
+export function openProjectPicker(initialQuery = "") {
+  uiStore.set({
+    projectPickerOpen: true,
+    projectPickerInitialQuery: initialQuery,
+    paletteOpen: false,
+    quickOpen: false,
+    agentSessionsOpen: false,
+    snippetsOpen: false,
+    terminalFindOpen: false,
   });
 }
 

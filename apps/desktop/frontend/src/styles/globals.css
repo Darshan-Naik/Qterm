@@ -699,3 +699,9 @@ html[data-transparent] #root {
   background-color: var(--primary);
   color: var(--primary-foreground);
 }
+
+.qterm-link-underline {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

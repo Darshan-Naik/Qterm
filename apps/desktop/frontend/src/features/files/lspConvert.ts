@@ -144,3 +144,76 @@ export function toMonacoMarker(d: LspDiagnostic): monaco.editor.IMarkerData | nu
     ...toMonacoRange(d.range),
   };
 }
+
+const SYMBOL_KIND: Record<number, monaco.languages.SymbolKind> = {
+  1: monaco.languages.SymbolKind.File,
+  2: monaco.languages.SymbolKind.Module,
+  3: monaco.languages.SymbolKind.Namespace,
+  4: monaco.languages.SymbolKind.Package,
+  5: monaco.languages.SymbolKind.Class,
+  6: monaco.languages.SymbolKind.Method,
+  7: monaco.languages.SymbolKind.Property,
+  8: monaco.languages.SymbolKind.Field,
+  9: monaco.languages.SymbolKind.Constructor,
+  10: monaco.languages.SymbolKind.Enum,
+  11: monaco.languages.SymbolKind.Interface,
+  12: monaco.languages.SymbolKind.Function,
+  13: monaco.languages.SymbolKind.Variable,
+  14: monaco.languages.SymbolKind.Constant,
+  15: monaco.languages.SymbolKind.String,
+  16: monaco.languages.SymbolKind.Number,
+  17: monaco.languages.SymbolKind.Boolean,
+  18: monaco.languages.SymbolKind.Array,
+  19: monaco.languages.SymbolKind.Object,
+  20: monaco.languages.SymbolKind.Key,
+  21: monaco.languages.SymbolKind.Null,
+  22: monaco.languages.SymbolKind.EnumMember,
+  23: monaco.languages.SymbolKind.Struct,
+  24: monaco.languages.SymbolKind.Event,
+  25: monaco.languages.SymbolKind.Operator,
+  26: monaco.languages.SymbolKind.TypeParameter,
+};
+
+type LspDocumentSymbol = {
+  name?: string;
+  detail?: string;
+  kind?: number;
+  range?: LspRange;
+  selectionRange?: LspRange;
+  children?: LspDocumentSymbol[];
+  containerName?: string;
+  location?: { range?: LspRange };
+};
+
+/** Hierarchical DocumentSymbol[] or flat SymbolInformation[] → Monaco DocumentSymbol[]. */
+export function toMonacoDocumentSymbols(result: unknown): monaco.languages.DocumentSymbol[] {
+  if (!Array.isArray(result)) return [];
+  const out: monaco.languages.DocumentSymbol[] = [];
+  for (const raw of result as LspDocumentSymbol[]) {
+    if (!raw || typeof raw !== "object" || !raw.name) continue;
+    const kind = (raw.kind ? SYMBOL_KIND[raw.kind] : undefined) ?? monaco.languages.SymbolKind.Variable;
+    if (raw.range && raw.selectionRange) {
+      out.push({
+        name: raw.name,
+        detail: raw.detail ?? "",
+        kind,
+        tags: [],
+        range: toMonacoRange(raw.range),
+        selectionRange: toMonacoRange(raw.selectionRange),
+        children: toMonacoDocumentSymbols(raw.children ?? []),
+      });
+    } else if (raw.location?.range) {
+      const range = toMonacoRange(raw.location.range);
+      out.push({
+        name: raw.name,
+        detail: raw.containerName ?? "",
+        kind,
+        tags: [],
+        range,
+        selectionRange: range,
+        children: [],
+      });
+    }
+  }
+  return out;
+}

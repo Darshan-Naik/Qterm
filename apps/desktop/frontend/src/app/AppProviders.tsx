@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AboutDialog } from "@/features/about";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
-import { CommandPalette, QuickOpen, AgentSessions, SnippetPalette } from "@/features/palette";
+import { CommandPalette, QuickOpen, ProjectPicker, AgentSessions, SnippetPalette } from "@/features/palette";
 import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
@@ -61,6 +61,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       {children}
       <CommandPalette />
       <QuickOpen />
+      <ProjectPicker />
       <AgentSessions />
       <SnippetPalette />
       <HandoffTray />

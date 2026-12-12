@@ -1,5 +1,6 @@
 export type {
   ExtensionBarItem,
+  ExtensionCommand,
   ExtensionContributes,
   ExtensionInfo,
   ExtensionLogLine,
@@ -60,7 +61,15 @@ export {
   ExtensionChatTimeline,
   useExtensionChatParts,
 } from "./ExtensionChatParts";
-export { listExtensionThemes, applyExtensionTheme, findExtensionTheme } from "./themes";
+export {
+  listExtensionThemes,
+  applyExtensionTheme,
+  findExtensionTheme,
+  getActiveExtensionThemeKey,
+  useActiveExtensionThemeKey,
+} from "./themes";
+export { resolveExtensionIcon } from "./icons";
+export { executeExtensionCommand } from "./commands";
 export {
   listExtensionBotFaces,
   resolveBotFaceImage,

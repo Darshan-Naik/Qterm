@@ -1,17 +1,19 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Command } from "cmdk";
-import { Braces, TerminalSquare, TextSearch } from "lucide-react";
+import { Braces, ChevronDown, ChevronRight, Search, TerminalSquare, TextSearch } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { MatchText } from "@/components/ui/match-text";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { focusSession, isUnbound } from "@/lib/sessions";
+import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
+import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
-import { openFileViewer } from "@/features/files";
+import { getFileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol } from "@/features/files";
 import { cn } from "@/lib/utils";
 import { SearchScrollback } from "../../../wailsjs/go/main/App";
-import { parseGlobs, scoreText, searchPaths, splitLineSuffix } from "./fuzzy";
+import { parseGlobs, searchPaths, splitLineSuffix } from "./fuzzy";
 import { useProjectFiles, useProjectSymbols, useTextSearch } from "./quickOpenData";
-import { MatchText } from "./MatchText";
 import { FileResultRow } from "./FileResultRow";
 import { TextResultRow } from "./TextResultRow";
 import { TextSearchToolbar } from "./TextSearchToolbar";
@@ -22,14 +24,34 @@ type TerminalItem = {
   projectLabel: string;
   agent: string;
   snippet?: string;
-  indexes?: number[];
-  score: number;
+  indexes?: readonly number[];
 };
 
 const MAX_FILES = 50;
 const MAX_FILES_EMPTY = 30;
 const MAX_SYMBOLS = 80;
 const MAX_TERMINALS_WITH_QUERY = 8;
+
+const SYMBOL_KEYS: readonly FuzzyKey<ProjectSymbol>[] = [
+  { text: (s) => s.name },
+  { text: (s) => s.path, weight: 0.35 },
+];
+
+type SessionSearchCandidate = {
+  session: SessionInfo;
+  projectLabel: string;
+  location: string;
+};
+
+const SESSION_KEYS: readonly FuzzyKey<SessionSearchCandidate>[] = [
+  { text: (c) => c.session.name },
+  { text: (c) => c.location, weight: 0.5 },
+];
+
+/** True when input looks like a literal filesystem path (`/`, `~/`, `./`, `~`). */
+function looksLikePath(raw: string): boolean {
+  return raw.startsWith("/") || raw.startsWith("~/") || raw.startsWith("./") || raw === "~";
+}
 
 const groupClass = cn(
   "relative mt-1 first:mt-0",
@@ -48,9 +70,8 @@ const itemClass =
 const emptyClass = "px-2 py-6 text-center text-[13px] text-muted-foreground";
 
 /**
- * Cmd-P: files by fuzzy name (add `:line` to open at a line), `#` for
- * symbols, `?` for text in files. Terminals match by name and output too.
- * The query and results stay between opens; each open refreshes behind them.
+ * Cmd-P: files by fuzzy name (add `:line` to open at a line, or type `/`, `~/`,
+ * `./` for a literal path), `#` for symbols, `?` for text in files.
  */
 export function QuickOpen() {
   const open = useUI((s) => s.quickOpen);
@@ -62,6 +83,8 @@ export function QuickOpen() {
   const [q, setQ] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
+  const [viewMode, setViewMode] = useState<SearchViewMode>("list");
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [include, setInclude] = useState("");
   const [exclude, setExclude] = useState("");
   const [contentHits, setContentHits] = useState<Record<string, string>>({});
@@ -85,7 +108,8 @@ export function QuickOpen() {
     if (activeScope && !isUnbound(activeScope) && projects.some((p) => p.id === activeScope)) return activeScope;
     return projects[0]?.id ?? null;
   }, [sessions, focusedSessionId, activeScope, projects]);
-  const projectName = projects.find((p) => p.id === projectId)?.name ?? "";
+  const project = useMemo(() => projects.find((p) => p.id === projectId) ?? null, [projects, projectId]);
+  const projectName = project?.name ?? "";
 
   const { files, loading: filesLoading } = useProjectFiles(projectId, open);
   const { symbols, loading: symbolsLoading } = useProjectSymbols(projectId, open && symbolMode);
@@ -94,6 +118,20 @@ export function QuickOpen() {
     [caseSensitive, wholeWord, include, exclude],
   );
   const text = useTextSearch(projectId, body, textOpts, open && textMode);
+
+  const treeRows = useMemo(
+    () => (textMode && viewMode === "tree" ? flattenSearchTree(buildSearchTree(text.matches), collapsed) : []),
+    [textMode, viewMode, text.matches, collapsed],
+  );
+
+  const toggleCollapsed = (path: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  };
 
   // The kept query is selected on open, so typing replaces it.
   useEffect(() => {
@@ -133,48 +171,72 @@ export function QuickOpen() {
     };
   }, [body, open, fileMode, sessions]);
 
+  const trimmedFileQuery = fileQuery.trim();
+  const literalPath = fileMode && looksLikePath(trimmedFileQuery) ? trimmedFileQuery : null;
+
   const fileHits = useMemo(
-    () => (fileMode ? searchPaths(fileQuery, files, fileQuery.trim() ? MAX_FILES : MAX_FILES_EMPTY) : []),
-    [fileMode, fileQuery, files],
+    () => (fileMode ? searchPaths(fileQuery, files, trimmedFileQuery ? MAX_FILES : MAX_FILES_EMPTY) : []),
+    [fileMode, fileQuery, trimmedFileQuery, files],
   );
 
-  const terminals = useMemo(() => {
+  const sessionCandidates = useMemo<SessionSearchCandidate[]>(
+    () =>
+      sessions.map((session) => {
+        const p = !isUnbound(session.projectId) ? projects.find((proj) => proj.id === session.projectId) : undefined;
+        const projectLabel = p?.name || "Home";
+        return { session, projectLabel, location: `${projectLabel} ${session.cwd}` };
+      }),
+    [sessions, projects],
+  );
+
+  const terminals = useMemo<TerminalItem[]>(() => {
     if (!fileMode) return [];
     const query = deferredBody.trim();
-    const out: TerminalItem[] = [];
-    for (const s of sessions as SessionInfo[]) {
-      const project = !isUnbound(s.projectId) ? projects.find((p) => p.id === s.projectId) : undefined;
-      const projectLabel = project?.name || "Home";
-      const snippet = contentHits[s.id];
-      const hit = query ? scoreText(query, s.name) : { score: 0, indexes: [] };
-      const where = query && !hit ? scoreText(query, `${projectLabel} ${s.cwd}`) : null;
-      if (query && !hit && !where && !snippet) continue;
+    if (!query) {
+      return sessionCandidates.map((c) => ({
+        id: c.session.id,
+        label: c.session.name,
+        projectLabel: c.projectLabel,
+        agent: sessionAgents[c.session.id] || "",
+      }));
+    }
+    const ranked = fuzzySearch(query, sessionCandidates, {
+      keys: SESSION_KEYS,
+      limit: MAX_TERMINALS_WITH_QUERY,
+      boost: (c) => (c.session.projectId === projectId ? 0.02 : 0),
+    });
+    const seen = new Set<string>();
+    const out: TerminalItem[] = ranked.map((hit) => {
+      seen.add(hit.item.session.id);
+      return {
+        id: hit.item.session.id,
+        label: hit.item.session.name,
+        projectLabel: hit.item.projectLabel,
+        agent: sessionAgents[hit.item.session.id] || "",
+        snippet: contentHits[hit.item.session.id],
+        indexes: hit.indexes[0],
+      };
+    });
+    // Include terminals whose scrollback matched even if their name didn't.
+    for (const c of sessionCandidates) {
+      if (out.length >= MAX_TERMINALS_WITH_QUERY) break;
+      if (seen.has(c.session.id)) continue;
+      const snippet = contentHits[c.session.id];
+      if (!snippet) continue;
       out.push({
-        id: s.id,
-        label: s.name,
-        projectLabel,
-        agent: sessionAgents[s.id] || "",
+        id: c.session.id,
+        label: c.session.name,
+        projectLabel: c.projectLabel,
+        agent: sessionAgents[c.session.id] || "",
         snippet,
-        indexes: hit?.indexes,
-        score: hit ? hit.score + 10 : (where?.score ?? 0),
       });
     }
-    if (!query) return out;
-    out.sort((a, b) => b.score - a.score);
-    return out.slice(0, MAX_TERMINALS_WITH_QUERY);
-  }, [fileMode, deferredBody, sessions, projects, sessionAgents, contentHits]);
+    return out;
+  }, [fileMode, deferredBody, sessionCandidates, sessionAgents, contentHits, projectId]);
 
   const symbolHits = useMemo(() => {
     if (!symbolMode) return [];
-    const query = deferredBody.trim();
-    if (!query) return symbols.slice(0, MAX_SYMBOLS).map((symbol) => ({ symbol, indexes: undefined as number[] | undefined }));
-    const ranked: { symbol: (typeof symbols)[number]; indexes: number[]; score: number }[] = [];
-    for (const symbol of symbols) {
-      const m = scoreText(query, symbol.name || "");
-      if (m) ranked.push({ symbol, indexes: m.indexes, score: m.score - (symbol.name?.length || 0) * 0.01 });
-    }
-    ranked.sort((a, b) => b.score - a.score);
-    return ranked.slice(0, MAX_SYMBOLS);
+    return fuzzySearch(deferredBody, symbols, { keys: SYMBOL_KEYS, limit: MAX_SYMBOLS });
   }, [symbolMode, deferredBody, symbols]);
 
   const close = () => uiStore.set({ quickOpen: false });
@@ -183,6 +245,22 @@ export function QuickOpen() {
     if (!projectId) return;
     close();
     openFileViewer({ projectId, path, revealLine: line, revealToken: line ? Date.now() : undefined });
+  };
+
+  const openLiteralPath = (raw: string, line?: number) => {
+    close();
+    if (raw.startsWith("./")) {
+      const rel = raw.slice(2);
+      if (projectId && rel) {
+        openFileViewer({ projectId, path: rel, revealLine: line, revealToken: line ? Date.now() : undefined });
+        return;
+      }
+      if (project?.path) {
+        openAbsoluteFile(`${project.path.replace(/\/+$/, "")}/${rel}`, line);
+        return;
+      }
+    }
+    openAbsoluteFile(raw, line);
   };
 
   const toggleTextMode = () => {
@@ -198,15 +276,19 @@ export function QuickOpen() {
 
   const status = symbolMode
     ? symbolsLoading && symbols.length === 0
-      ? ""
-      : `${symbolHits.length}`
+      ? "Indexing…"
+      : `${symbolHits.length}${symbols.length > symbolHits.length ? `/${symbols.length}` : ""}`
     : textMode
-      ? text.tooShort || (text.loading && text.matches.length === 0)
-        ? ""
-        : `${text.matches.length}`
-      : files.length && fileQuery.trim()
+      ? text.tooShort
+        ? "Type 2+ chars"
+        : text.loading && text.matches.length === 0
+          ? "Searching…"
+          : `${text.matches.length}`
+      : files.length && trimmedFileQuery
         ? `${fileHits.length}/${files.length}`
-        : "";
+        : filesLoading && files.length === 0
+          ? "Indexing…"
+          : "";
 
   let list: ReactNode;
   if (symbolMode) {
@@ -215,7 +297,7 @@ export function QuickOpen() {
         <div className={emptyClass}>{symbolsLoading ? "Indexing symbols…" : "No symbols"}</div>
       ) : (
         <Command.Group heading="Symbols" className={groupClass}>
-          {symbolHits.map(({ symbol, indexes }, i) => (
+          {symbolHits.map(({ item: symbol, indexes }, i) => (
             <Command.Item
               key={`${symbol.path}:${symbol.line}:${symbol.name}:${i}`}
               value={`s:${symbol.path}:${symbol.line}:${symbol.name}:${i}`}
@@ -225,7 +307,7 @@ export function QuickOpen() {
               <Braces className="size-4 shrink-0 opacity-50" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate">
-                  <MatchText text={symbol.name || ""} indexes={indexes} />
+                  <MatchText text={symbol.name || ""} indexes={indexes[0]} />
                 </span>
                 <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">
                   {symbol.kind} · {symbol.path}:{symbol.line}
@@ -240,6 +322,51 @@ export function QuickOpen() {
       <div className={emptyClass}>Type at least 2 characters</div>
     ) : text.matches.length === 0 ? (
       <div className={emptyClass}>{text.loading ? "Searching…" : "No matches"}</div>
+    ) : viewMode === "tree" ? (
+      treeRows.map((row, i) => {
+        if (row.kind === "folder" || row.kind === "file") {
+          const fileIcon = row.kind === "file" ? getFileIcon(row.path) : null;
+          const FileIcon = fileIcon?.Icon;
+          return (
+            <Command.Item
+              key={`${row.kind}:${row.path}`}
+              value={`tr:${row.kind}:${row.path}`}
+              onSelect={() => toggleCollapsed(row.path)}
+              style={{ paddingLeft: 10 + row.depth * 14 }}
+              className={cn(itemClass, "gap-1.5 py-1 text-[12px]")}
+            >
+              {row.collapsed ? (
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
+              )}
+              {FileIcon ? <FileIcon className={cn("size-3.5 shrink-0", fileIcon?.className)} /> : null}
+              <span
+                className={cn(
+                  "min-w-0 flex-1 truncate",
+                  row.kind === "folder" ? "font-medium text-muted-foreground" : "font-medium text-foreground",
+                )}
+              >
+                {row.label}
+              </span>
+              <span className="shrink-0 rounded-sm bg-muted/60 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
+                {row.count}
+              </span>
+            </Command.Item>
+          );
+        }
+        return (
+          <Command.Item
+            key={`${row.path}:${row.line}:${row.match.column}:${i}`}
+            value={`tm:${row.path}:${row.line}:${row.match.column}:${i}`}
+            onSelect={() => openFile(row.path, row.line)}
+            style={{ paddingLeft: 10 + row.depth * 14 }}
+            className={cn(itemClass, "gap-2 py-1")}
+          >
+            <TextResultRow match={row.match} query={body} caseSensitive={caseSensitive} hidePath />
+          </Command.Item>
+        );
+      })
     ) : (
       text.matches.map((m) => (
         <Command.Item
@@ -253,6 +380,19 @@ export function QuickOpen() {
       ))
     );
   } else {
+    const literalItem = literalPath ? (
+      <Command.Group key="literal" heading="Open path" className={groupClass}>
+        <Command.Item
+          key={`literal:${literalPath}`}
+          value={`literal:${literalPath}`}
+          onSelect={() => openLiteralPath(literalPath, fileLine)}
+          className={itemClass}
+        >
+          <FileResultRow path={literalPath} tag="Open path" />
+        </Command.Item>
+      </Command.Group>
+    ) : null;
+
     const filesGroup =
       fileHits.length > 0 ? (
         <Command.Group key="files" heading={projectName ? `Files in ${projectName}` : "Files"} className={groupClass}>
@@ -263,11 +403,17 @@ export function QuickOpen() {
               onSelect={() => openFile(hit.item, fileLine)}
               className={itemClass}
             >
-              <FileResultRow path={hit.item} indexes={hit.indexes} />
+              <FileResultRow
+                path={hit.item}
+                baseIndexes={hit.baseIndexes}
+                dirIndexes={hit.dirIndexes}
+                indexes={hit.indexes}
+              />
             </Command.Item>
           ))}
         </Command.Group>
       ) : null;
+
     const terminalsGroup =
       terminals.length > 0 ? (
         <Command.Group key="terminals" heading="Terminals" className={groupClass}>
@@ -295,7 +441,8 @@ export function QuickOpen() {
           ))}
         </Command.Group>
       ) : null;
-    if (!filesGroup && !terminalsGroup) {
+
+    if (!literalItem && !filesGroup && !terminalsGroup) {
       list = (
         <div className={emptyClass}>
           {filesLoading && files.length === 0 ? "Indexing files…" : "No matches"}
@@ -303,7 +450,7 @@ export function QuickOpen() {
       );
     } else {
       // Typing is mostly for files; with nothing typed, terminals come first.
-      list = fileQuery.trim() ? [filesGroup, terminalsGroup] : [terminalsGroup, filesGroup];
+      list = trimmedFileQuery ? [literalItem, filesGroup, terminalsGroup] : [terminalsGroup, filesGroup];
     }
   }
 
@@ -321,13 +468,14 @@ export function QuickOpen() {
       >
         <DialogTitle className="sr-only">Quick open</DialogTitle>
         <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Quick open" shouldFilter={false}>
-          <div className="flex shrink-0 items-center gap-2 pr-2.5">
+          <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-2.5">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
             <Command.Input
               ref={inputRef}
               value={q}
               onValueChange={setQ}
               placeholder={placeholder}
-              className="h-11 min-w-0 flex-1 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
+              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
             {status ? <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">{status}</span> : null}
             <WithTooltip label={textMode ? "Search file names" : "Search text in files"}>
@@ -350,10 +498,12 @@ export function QuickOpen() {
             <TextSearchToolbar
               caseSensitive={caseSensitive}
               wholeWord={wholeWord}
+              viewMode={viewMode}
               include={include}
               exclude={exclude}
               onToggleCase={() => setCaseSensitive((v) => !v)}
               onToggleWord={() => setWholeWord((v) => !v)}
+              onToggleViewMode={() => setViewMode((v) => (v === "list" ? "tree" : "list"))}
               onInclude={setInclude}
               onExclude={setExclude}
             />

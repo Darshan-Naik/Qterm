@@ -41,6 +41,10 @@ describe("sidebar query", () => {
       projectMatchesSidebarQuery({ id: "p1", name: "Harbor", path: "/work/harbor" }, [], "harb"),
       true
     );
+    // Fuzzy abbreviations match across word boundaries.
+    assert.equal(textMatchesQuery("Harbor API", "hapi"), true);
+    assert.equal(sessionMatchesQuery({ name: "Fix auth tests", cwd: "/work/app" }, "fat"), true);
+    assert.equal(textMatchesQuery("Harbor API", "zzz"), false);
   });
 });
 

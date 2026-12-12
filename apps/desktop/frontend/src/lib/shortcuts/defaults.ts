@@ -15,6 +15,34 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "projectPicker",
+    label: "Switch project",
+    description: "Jump to a project, or prefix # for sessions",
+    group: "Project",
+    whenSettings: "block",
+  },
+  {
+    id: "sessionPicker",
+    label: "Switch session",
+    description: "Search sessions across all projects",
+    group: "General",
+    whenSettings: "block",
+  },
+  {
+    id: "openShortcuts",
+    label: "Keyboard shortcuts",
+    description: "View and customize keyboard shortcuts",
+    group: "General",
+    whenSettings: "allow",
+  },
+  {
+    id: "toggleTerminal",
+    label: "Toggle terminal",
+    description: "Focus or open a shell terminal in the active project",
+    group: "Terminal",
+    whenSettings: "block",
+  },
+  {
     id: "agentSessions",
     label: "Agent sessions",
     description: "Resume an agent session from disk",
@@ -316,20 +344,6 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     group: "View",
     whenSettings: "block",
   },
-  {
-    id: "navigateBack",
-    label: "Go back",
-    description: "Previous session, view, or panel",
-    group: "View",
-    whenSettings: "allow",
-  },
-  {
-    id: "navigateForward",
-    label: "Go forward",
-    description: "Next session, view, or panel",
-    group: "View",
-    whenSettings: "allow",
-  },
 ];
 
 /** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
@@ -366,8 +380,12 @@ const modShift = (key: string, extra?: Partial<KeyChord>): KeyChord =>
 // Option changes e.key on macOS (Option+B types "∫"), so Alt letter chords
 // also list the physical key code.
 export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
-  commandPalette: [mod("k")],
+  commandPalette: [mod("k"), modShift("p")],
   quickOpen: [mod("p")],
+  projectPicker: [mod("o")],
+  sessionPicker: [modShift("o", { alt: true, codes: ["KeyO"] })],
+  openShortcuts: [mod("/", { codes: ["Slash"] })],
+  toggleTerminal: [mod("j")],
   agentSessions: [modShift("a")],
   findInTerminal: [mod("f")],
   openSettings: [mod(",", { codes: ["Comma"] })],
@@ -406,7 +424,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   filesPanel: [modShift("f")],
   sessionInspector: [modShift("i")],
   changesReview: [modShift("y")],
-  pullRequests: [modShift("p")],
+  pullRequests: [mod("p", { alt: true, codes: ["KeyP"] })],
   toggleChat: [modShift("h")],
   keepAwake: [modShift("k")],
   scriptRunner: [modShift(";")],
