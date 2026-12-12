@@ -126,6 +126,18 @@ func AsChatForker(p ChatProvider) (ChatForker, bool) {
 	return f, ok && f != nil
 }
 
+// PullRequestLinker is an optional ChatProvider surface that reports which
+// pull request URLs a specific session raised (from its own transcript).
+type PullRequestLinker interface {
+	PullRequestURLs(cwd, resumeID string) []string
+}
+
+// AsPullRequestLinker returns the PR-link surface when the provider has one.
+func AsPullRequestLinker(p ChatProvider) (PullRequestLinker, bool) {
+	l, ok := p.(PullRequestLinker)
+	return l, ok && l != nil
+}
+
 // ChatMCP is an optional ChatConnection surface for live MCP status / reconnect.
 type ChatMCP interface {
 	MCPServers() ([]map[string]any, error)

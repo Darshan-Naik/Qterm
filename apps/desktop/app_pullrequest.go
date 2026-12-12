@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"qterm/internal/agentcli/core"
 	"qterm/internal/pullrequest"
 	"qterm/internal/sessionhandoff"
 )
@@ -112,13 +113,47 @@ func (a *App) PullRequestBrief(path string, number int, kind string) pullrequest
 	return prs().ChecksBrief(path, number)
 }
 
-// SessionPullRequest is the PR for the branch a session has checked out.
+// SessionPullRequest returns the branch's PR only when this session raised it.
+// Every session of a project shares the same branch, so flagging by branch
+// alone would mark unrelated sessions.
 func (a *App) SessionPullRequest(sessionID string) pullrequest.Lookup {
 	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.Archived || strings.TrimSpace(meta.Cwd) == "" {
+	if !ok || meta.Archived || strings.TrimSpace(meta.Cwd) == "" || strings.TrimSpace(meta.AgentSessionID) == "" {
 		return pullrequest.Lookup{}
 	}
-	return prs().BranchPR(meta.Cwd)
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	provider, ok := a.chatProvider(adapterID)
+	if !ok {
+		return pullrequest.Lookup{}
+	}
+	linker, ok := core.AsPullRequestLinker(provider)
+	if !ok {
+		return pullrequest.Lookup{}
+	}
+	raised := linker.PullRequestURLs(a.chatCwd(meta), meta.AgentSessionID)
+	if len(raised) == 0 {
+		return pullrequest.Lookup{}
+	}
+	lookup := prs().BranchPR(meta.Cwd)
+	if lookup.PR == nil || !matchesRaisedPRURL(raised, lookup.PR.URL) {
+		return pullrequest.Lookup{}
+	}
+	return lookup
+}
+
+func samePullRequestURL(a, b string) bool {
+	na := strings.TrimRight(strings.ToLower(strings.TrimSpace(a)), "/")
+	nb := strings.TrimRight(strings.ToLower(strings.TrimSpace(b)), "/")
+	return na != "" && na == nb
+}
+
+func matchesRaisedPRURL(urls []string, target string) bool {
+	for _, u := range urls {
+		if samePullRequestURL(u, target) {
+			return true
+		}
+	}
+	return false
 }
 
 // DeliverPRBrief hands a PR brief to an agent session. It is the one place PR
