@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { openWebLink } from "@/features/browser/openLink";
 import { cn } from "@/lib/utils";
 
 function safeUrl(raw: string): string | null {
@@ -227,10 +227,7 @@ function renderInline(text: string): ReactNode[] {
             key={k++}
             href={safe}
             className="text-primary underline underline-offset-2 hover:opacity-80"
-            onClick={(e) => {
-              e.preventDefault();
-              BrowserOpenURL(safe);
-            }}
+            onClick={(e) => openWebLink(safe, e)}
           >
             {m[2]}
           </a>

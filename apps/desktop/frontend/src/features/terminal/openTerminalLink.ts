@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { OpenInFinder, OpenInIDE } from "../../../wailsjs/go/main/App";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { openWebLink } from "@/features/browser/openLink";
 import { resolveTerminalLink } from "./terminalLink";
 
 /** OSC 8 + regex web-link handler. Wails webviews ignore window.open. */
@@ -12,7 +12,7 @@ export function openTerminalLink(event: MouseEvent, uri: string): void {
     void openFileInEditor(link.path);
     return;
   }
-  BrowserOpenURL(link.href);
+  openWebLink(link.href, event);
 }
 
 /** Prefer Settings → Default IDE; fall back to the OS default app for that file. */

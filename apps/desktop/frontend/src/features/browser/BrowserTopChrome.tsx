@@ -1,11 +1,11 @@
 import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { toggleBrowserPanel } from "./open";
+import { browserProjectOf } from "./project";
 
 /**
  * Top-bar affordance only: open or hide the browser surface.
@@ -14,15 +14,7 @@ import { toggleBrowserPanel } from "./open";
 export function BrowserTopChrome() {
   const browserPanel = useUI((s) => s.browserPanel);
   const keybindings = useUI((s) => s.keybindings);
-  const projectId = useUI((s) => {
-    if (s.browserPanel?.projectId) return s.browserPanel.projectId;
-    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (session && !isUnbound(session.projectId)) return session.projectId;
-    if (s.activeScope && !isUnbound(s.activeScope) && s.projects.some((p) => p.id === s.activeScope)) {
-      return s.activeScope;
-    }
-    return s.projects[0]?.id ?? DEFAULT_SCOPE;
-  });
+  const projectId = useUI(browserProjectOf);
 
   const open = !!browserPanel;
   const label = `${open ? "Hide browser" : "Open browser"} (${shortcutLabelFor("browserPanel", keybindings)})`;
