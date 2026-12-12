@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { isUnbound } from "@/lib/sessions";
 import { collectSessionIds, useUI } from "@/store/ui";
-import { AutomationsSection } from "@/features/automations";
 import { BotsSection } from "@/features/bots";
 import { TeamsSection } from "@/features/teams";
 import { SessionRow } from "./SessionRow";
@@ -9,7 +8,7 @@ import { ProjectsSection } from "./ProjectsSection";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { SidebarSessionNav } from "./SidebarSessionNav";
 
-/** Calm left hierarchy: projects, sessions, worktrees, teams, bots. */
+/** Calm left hierarchy: projects, sessions, worktrees, teams, bots. Automations live elsewhere. */
 export function SessionsSidebarBody() {
   const sessions = useUI((s) => s.sessions);
   const splitTree = useUI((s) => s.splitTree);
@@ -40,7 +39,6 @@ export function SessionsSidebarBody() {
         <ProjectsSection />
         <TeamsSection />
         <BotsSection />
-        <AutomationsSection />
         <ArchivedSessionsSection />
       </div>
       <SidebarSessionNav />

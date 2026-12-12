@@ -194,7 +194,7 @@ export type UIState = {
   gitPanel: GitPanelTarget | null;
   /** Project for the right files panel. */
   filesPanel: FilesPanelState | null;
-  /** Project for top-bar browser chrome (independent of the right tools panel). */
+  /** Project for the dedicated browser surface (independent of the right tools panel). */
   browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;

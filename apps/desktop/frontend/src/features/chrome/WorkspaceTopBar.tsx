@@ -10,11 +10,10 @@ import { handleTitlebarDoubleClick } from "@/lib/window";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { NavHistoryButtons } from "./NavHistoryButtons";
 
-/** Window top bar: left/right toggles, back/forward, browser chrome, calm location (no brand). */
+/** Window top bar: left/right toggles, back/forward, open-browser, calm location (no brand). */
 export function WorkspaceTopBar() {
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const sidebarView = useUI((s) => s.sidebarView);
-  const browserPanel = useUI((s) => s.browserPanel);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -30,7 +29,6 @@ export function WorkspaceTopBar() {
   const title = session?.name || project?.name || "";
   const gitPath = session?.cwd || project?.path || "";
   const toolsOpen = isToolsSidebarOpen(sidebarView);
-  const browserOpen = !!browserPanel;
 
   return (
     <header
@@ -70,13 +68,7 @@ export function WorkspaceTopBar() {
 
       <NavHistoryButtons />
 
-      <div
-        className={
-          browserOpen
-            ? "min-w-0 max-w-[12rem] shrink truncate text-[12.5px] font-medium text-foreground/90"
-            : "min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/90"
-        }
-      >
+      <div className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground/90">
         {title}
       </div>
 

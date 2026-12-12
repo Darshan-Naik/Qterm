@@ -1,10 +1,12 @@
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
+import { BrowserSurface } from "@/features/browser";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
 import { FileViewerOverlay } from "@/features/files";
 import { DiffViewerOverlay } from "@/features/diff";
 import { ChangesReviewPanel } from "@/features/review";
 import { UsageModal } from "@/features/usage";
+import { AutomationsHost } from "@/features/automations";
 import {
   ExtensionDialogHost,
   ExtensionPanelHost,
@@ -59,6 +61,9 @@ export function WorkspaceLayout() {
             </div>
           ) : null}
         </div>
+        <div className={zenMode ? "hidden" : "contents"}>
+          <BrowserSurface />
+        </div>
         {extPanel ? (
           <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
             <ExtensionPanelHost />
@@ -70,6 +75,7 @@ export function WorkspaceLayout() {
       </div>
       {zenMode ? null : <WorkspaceBottomBar />}
       <UsageModal />
+      <AutomationsHost />
       <ExtensionDialogHost />
     </div>
   );

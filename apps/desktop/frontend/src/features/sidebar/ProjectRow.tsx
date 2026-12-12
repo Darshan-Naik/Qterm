@@ -38,7 +38,7 @@ import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
 import { openFilesPanel } from "@/features/files";
 import { openBrowserPanel } from "@/features/browser";
-import { ProjectAutomations } from "@/features/automations/ProjectAutomations";
+import { openAutomationsManager, openNewAutomation } from "@/features/automations";
 import { createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
 import { removeProjectById, renameProjectById } from "@/lib/menuActions";
@@ -239,6 +239,12 @@ export function ProjectRow({
                   <DropdownMenuItem onClick={() => openBrowserPanel(id)}>
                     Browser
                   </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openNewAutomation(id)}>
+                    New automation
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => openAutomationsManager(id)}>
+                    Automations…
+                  </DropdownMenuItem>
                   {git?.isRepo ? (
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.gitToolkit.label}
@@ -366,6 +372,12 @@ export function ProjectRow({
             <ContextMenuItem onClick={() => openBrowserPanel(id)}>
               Browser
             </ContextMenuItem>
+            <ContextMenuItem onClick={() => openNewAutomation(id)}>
+              New automation
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openAutomationsManager(id)}>
+              Automations…
+            </ContextMenuItem>
             {git?.isRepo ? (
               <ContextMenuItem
                 shortcut={ProjectShortcuts.gitToolkit.label}
@@ -454,7 +466,6 @@ export function ProjectRow({
           </CollapsibleContent>
         </Collapsible>
       )}
-      {!collapsed ? <ProjectAutomations projectId={id} /> : null}
       {git?.isRepo ? (
         <GitWorktreePicker
           open={worktreeOpen}

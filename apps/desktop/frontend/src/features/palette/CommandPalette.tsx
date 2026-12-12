@@ -191,7 +191,22 @@ export function CommandPalette() {
         id: "new-automation",
         label: "New automation",
         run: async () => {
-          window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+          const { openNewAutomation } = await import("@/features/automations");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          openNewAutomation(projectId || undefined);
+        },
+      },
+      {
+        id: "manage-automations",
+        label: "Automations",
+        run: async () => {
+          const { openAutomationsManager } = await import("@/features/automations");
+          const target = resolveGitTarget();
+          const scope = currentScope();
+          const projectId = target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "");
+          openAutomationsManager(projectId || undefined);
         },
       },
       {

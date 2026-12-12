@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLink, Globe, PanelLeftClose, Plus, RefreshCw, RotateCw, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ExternalLink,
+  Globe,
+  PanelLeftClose,
+  Plus,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserClose,
@@ -61,6 +70,7 @@ export function BrowserPanel({
   if (!projectId) return null;
 
   const active = tabs.find((t) => t.focused) || tabs[tabs.length - 1] || null;
+  const activeIndex = active ? tabs.findIndex((t) => t.id === active.id) : -1;
 
   const openUrl = async (raw: string, focus = true) => {
     const url = raw.trim();
@@ -94,6 +104,15 @@ export function BrowserPanel({
     }
   };
 
+  const focusAt = (index: number) => {
+    const tab = tabs[index];
+    if (!tab) return;
+    void BrowserFocus(tab.id).then(() => {
+      setUrlDraft(tab.url);
+      refresh();
+    });
+  };
+
   return (
     <aside
       className={
@@ -102,9 +121,10 @@ export function BrowserPanel({
           : "flex h-full w-[320px] shrink-0 flex-col border-r border-border/60 bg-background"
       }
     >
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/50 px-2 titlebar-no-drag">
-        <Globe className="size-3.5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1 truncate text-[12px] font-medium">
+      {/* Tab strip lives inside the browser surface */}
+      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/50 px-1.5 titlebar-no-drag">
+        <Globe className="ml-1 size-3.5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1 truncate px-1 text-[12px] font-medium">
           Browser{project?.name ? ` · ${project.name}` : ""}
         </div>
         <WithTooltip label="New tab">
@@ -115,33 +135,7 @@ export function BrowserPanel({
             disabled={busy}
             onClick={() => void newTab()}
           >
-            <Plus className="size-4" />
-          </Button>
-        </WithTooltip>
-        <WithTooltip label="Reload page">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            disabled={busy || !active}
-            onClick={() => {
-              if (!active) return;
-              void BrowserReload(active.id).catch((e) =>
-                setError(String((e as { message?: string })?.message || e || "Could not reload"))
-              );
-            }}
-          >
-            <RotateCw className="size-3.5" />
-          </Button>
-        </WithTooltip>
-        <WithTooltip label="Refresh list">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground"
-            onClick={() => refresh()}
-          >
-            <RefreshCw className="size-3.5" />
+            <Plus className="size-3.5" />
           </Button>
         </WithTooltip>
         {!undocked ? (
@@ -153,7 +147,7 @@ export function BrowserPanel({
                 className="size-7 text-muted-foreground"
                 onClick={() => void undockBrowserPanel()}
               >
-                <PanelLeftClose className="size-4" />
+                <PanelLeftClose className="size-3.5" />
               </Button>
             </WithTooltip>
             <WithTooltip label="Close browser">
@@ -163,13 +157,51 @@ export function BrowserPanel({
                 className="size-7 text-muted-foreground"
                 onClick={() => closeBrowserPanel()}
               >
-                <X className="size-4" />
+                <X className="size-3.5" />
               </Button>
             </WithTooltip>
           </>
         ) : null}
       </div>
 
+      {tabs.length > 0 ? (
+        <div className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-border/40 px-1.5 py-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={cn(
+                "group flex max-w-[9rem] items-center gap-1 rounded-md px-2 py-1 text-left text-[11px] leading-snug",
+                tab.focused || tab.id === active?.id
+                  ? "bg-accent/60 text-foreground"
+                  : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+              )}
+              onClick={() => {
+                void BrowserFocus(tab.id).then(() => {
+                  setUrlDraft(tab.url);
+                  refresh();
+                });
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{tab.title || tab.url}</span>
+              <span
+                role="button"
+                tabIndex={-1}
+                aria-label="Close tab"
+                className="shrink-0 rounded p-0.5 opacity-0 hover:bg-background group-hover:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void BrowserClose(tab.id).then(() => refresh());
+                }}
+              >
+                <X className="size-3" />
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {/* Address / nav chrome inside the browser surface */}
       <form
         className="flex shrink-0 items-center gap-1 border-b border-border/50 px-2 py-2"
         onSubmit={(e) => {
@@ -177,24 +209,70 @@ export function BrowserPanel({
           void openUrl(urlDraft);
         }}
       >
+        <WithTooltip label="Previous tab">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 shrink-0 text-muted-foreground"
+            disabled={activeIndex <= 0}
+            onClick={() => focusAt(activeIndex - 1)}
+          >
+            <ArrowLeft className="size-3.5" />
+          </Button>
+        </WithTooltip>
+        <WithTooltip label="Next tab">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 shrink-0 text-muted-foreground"
+            disabled={activeIndex < 0 || activeIndex >= tabs.length - 1}
+            onClick={() => focusAt(activeIndex + 1)}
+          >
+            <ArrowRight className="size-3.5" />
+          </Button>
+        </WithTooltip>
+        <WithTooltip label="Reload page">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 shrink-0 text-muted-foreground"
+            disabled={busy || !active}
+            onClick={() => {
+              if (!active) return;
+              void BrowserReload(active.id).catch((e) =>
+                setError(String((e as { message?: string })?.message || e || "Could not reload"))
+              );
+            }}
+          >
+            <RotateCw className="size-3.5" />
+          </Button>
+        </WithTooltip>
         <Input
           value={urlDraft}
           onChange={(e) => setUrlDraft(e.target.value)}
           placeholder="https://"
-          className="h-8 flex-1 font-mono text-[11px]"
+          className="h-8 min-w-0 flex-1 rounded-full border-border/50 bg-background/80 font-mono text-[11px]"
           spellCheck={false}
+          aria-label="Browser address"
         />
-        <WithTooltip label="Open in app">
-          <Button type="submit" size="sm" variant="secondary" className="h-8 px-2 text-[11px]" disabled={busy}>
-            Go
-          </Button>
-        </WithTooltip>
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          className="h-8 shrink-0 px-2 text-[11px]"
+          disabled={busy || !urlDraft.trim()}
+        >
+          Go
+        </Button>
         <WithTooltip label="Open in system browser">
           <Button
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8"
+            className="size-8 shrink-0"
             disabled={busy || !urlDraft.trim()}
             onClick={() => {
               void BrowserOpenExternal(urlDraft.trim()).catch((e) =>
@@ -212,57 +290,59 @@ export function BrowserPanel({
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <div className="mb-2 px-1 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-          Tabs
-        </div>
         {tabs.length === 0 ? (
           <p className="px-1 pb-3 text-[12px] leading-snug text-muted-foreground">
-            Open a URL to load it in an in-app browser window. Agents can snapshot, act, and annotate
-            the same tabs.
+            Enter a URL above to load an in-app browser window. Agents can snapshot, act, and
+            annotate the same tabs.
           </p>
         ) : (
-          <ul className="mb-4 space-y-0.5">
-            {tabs.map((tab) => (
-              <li key={tab.id}>
-                <button
-                  type="button"
-                  className={cn(
-                    "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent/60",
-                    tab.focused || tab.id === active?.id ? "bg-accent/50" : ""
-                  )}
-                  onClick={() => {
-                    void BrowserFocus(tab.id).then(() => {
-                      setUrlDraft(tab.url);
-                      refresh();
-                    });
-                  }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12.5px] font-medium leading-snug">
-                      {tab.title || tab.url}
-                    </div>
-                    <div className="truncate font-mono text-[10.5px] text-muted-foreground">
-                      {tab.url}
-                    </div>
-                    {tab.inApp === false ? (
-                      <div className="mt-0.5 text-[10px] text-muted-foreground">System browser</div>
-                    ) : null}
-                  </div>
+          <>
+            <div className="mb-2 px-1 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+              Open tabs
+            </div>
+            <ul className="mb-4 space-y-0.5">
+              {tabs.map((tab) => (
+                <li key={tab.id}>
                   <button
                     type="button"
-                    className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
-                    aria-label="Close tab"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void BrowserClose(tab.id).then(() => refresh());
+                    className={cn(
+                      "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent/60",
+                      tab.focused || tab.id === active?.id ? "bg-accent/50" : ""
+                    )}
+                    onClick={() => {
+                      void BrowserFocus(tab.id).then(() => {
+                        setUrlDraft(tab.url);
+                        refresh();
+                      });
                     }}
                   >
-                    <X className="size-3.5" />
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12.5px] font-medium leading-snug">
+                        {tab.title || tab.url}
+                      </div>
+                      <div className="truncate font-mono text-[10.5px] text-muted-foreground">
+                        {tab.url}
+                      </div>
+                      {tab.inApp === false ? (
+                        <div className="mt-0.5 text-[10px] text-muted-foreground">System browser</div>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                      aria-label="Close tab"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void BrowserClose(tab.id).then(() => refresh());
+                      }}
+                    >
+                      <X className="size-3.5" />
+                    </button>
                   </button>
-                </button>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
 
         {history.length > 0 ? (

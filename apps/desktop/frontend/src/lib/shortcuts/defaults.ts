@@ -248,7 +248,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "browserPanel",
     label: "Browser",
-    description: "Open browser controls in the top bar for the active project",
+    description: "Open or hide the browser surface for the active project",
     group: "Project",
     whenSettings: "block",
   },

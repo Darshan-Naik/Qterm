@@ -4,7 +4,7 @@ import type { SidebarView } from "@/store/ui";
 let lastToolsView: SidebarView = "files";
 
 function isToolsSection(view: SidebarView): boolean {
-  // Browser lives in the top bar, not the right tools panel.
+  // Browser is its own surface / window, not a right-tools section.
   return view !== "sessions" && view !== "browser";
 }
 

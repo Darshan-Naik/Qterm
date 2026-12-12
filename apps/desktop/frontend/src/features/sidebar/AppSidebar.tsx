@@ -9,7 +9,7 @@ import { SidebarResizeHandle } from "./SidebarResizeHandle";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
 import { SIDEBAR_STICKY_SEAL, sidebarShellWidth } from "./sidebarLayout";
 
-/** Left sidebar only: projects / sessions / worktrees / bots hierarchy. */
+/** Left sidebar only: projects / sessions / worktrees / bots / teams hierarchy. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);
