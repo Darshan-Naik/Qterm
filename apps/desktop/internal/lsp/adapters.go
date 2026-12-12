@@ -15,8 +15,11 @@ type adapter interface {
 	resolve(projectPath, dataDir string, onProgress func(string)) (LaunchSpec, error)
 }
 
+// registry is the set of servers the manager can start; tests swap it.
+var registry = []adapter{goplsAdapter{}, typescriptAdapter{}}
+
 func adapters() []adapter {
-	return []adapter{goplsAdapter{}, typescriptAdapter{}}
+	return registry
 }
 
 func adapterForLanguage(languageID string) adapter {

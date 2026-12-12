@@ -23,10 +23,16 @@ type entry struct {
 	adapter    adapter
 	projectID  string
 	languageID string
-	conn       *Connection
-	status     ServerStatus
-	startOnce  *sync.Once
-	mu         sync.Mutex
+	// startMu serialises starts: callers that arrive while the server is
+	// installing wait for that attempt instead of launching a second one,
+	// and a failed attempt can be retried by the next caller.
+	startMu sync.Mutex
+	mu      sync.Mutex
+	conn    *Connection
+	status  ServerStatus
+	// closed is set when the project's servers are shut down; a start that
+	// finishes after that disposes its connection instead of keeping it.
+	closed bool
 }
 
 func NewManager(dataDir string) *Manager {
@@ -67,8 +73,39 @@ func (m *Manager) Ensure(projectID, projectPath, languageID string) ServerStatus
 		}
 	}
 
+	e := m.entryFor(projectID, languageID, ad)
+	if st, ok := e.readyStatus(); ok {
+		return st
+	}
+
+	e.startMu.Lock()
+	defer e.startMu.Unlock()
+	// Another caller may have started it while this one waited.
+	if st, ok := e.readyStatus(); ok {
+		return st
+	}
+	e.mu.Lock()
+	closed := e.closed
+	old := e.conn
+	e.conn = nil
+	e.mu.Unlock()
+	if closed {
+		return ServerStatus{ProjectID: projectID, LanguageID: languageID, State: StateIdle}
+	}
+	if old != nil {
+		_ = old.Dispose()
+	}
+	m.start(e, projectPath)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.status
+}
+
+// entryFor returns the project's entry for this server, creating it once.
+func (m *Manager) entryFor(projectID, languageID string, ad adapter) *entry {
 	key := m.key(projectID, ad.id())
 	m.mu.Lock()
+	defer m.mu.Unlock()
 	e, ok := m.entries[key]
 	if !ok {
 		e = &entry{
@@ -76,53 +113,56 @@ func (m *Manager) Ensure(projectID, projectPath, languageID string) ServerStatus
 			projectID:  projectID,
 			languageID: languageID,
 			status:     ServerStatus{ProjectID: projectID, LanguageID: languageID, State: StateIdle},
-			startOnce:  &sync.Once{},
 		}
 		m.entries[key] = e
 	}
-	m.mu.Unlock()
+	return e
+}
 
+func (e *entry) readyStatus() (ServerStatus, bool) {
 	e.mu.Lock()
+	defer e.mu.Unlock()
 	if e.conn != nil && e.conn.IsReady() {
-		st := e.status
-		e.mu.Unlock()
-		return st
+		return e.status, true
 	}
-	e.mu.Unlock()
+	return ServerStatus{}, false
+}
 
-	e.startOnce.Do(func() {
-		m.setStatus(e, StateInstalling, "Preparing language server…")
-		launch, err := ad.resolve(projectPath, filepath.Join(m.dataDir, projectID), func(detail string) {
-			m.setStatus(e, StateInstalling, detail)
-		})
-		if err != nil {
-			m.setStatus(e, StateError, err.Error())
-			return
-		}
-		m.setStatus(e, StateStarting, "Starting…")
-		conn, err := startConnection(projectPath, launch, func(uri string, diags []interface{}) {
-			m.emitDiagnostics(e, uri, diags)
-		}, func() {
-			m.setStatus(e, StateError, "Language server exited")
-		})
-		if err != nil {
-			m.setStatus(e, StateError, err.Error())
-			return
-		}
-		e.mu.Lock()
-		e.conn = conn
-		e.mu.Unlock()
-		m.setStatus(e, StateReady, "")
+// start installs (when needed) and launches the server. Called with startMu held.
+func (m *Manager) start(e *entry, projectPath string) {
+	m.setStatus(e, StateStarting, "")
+	launch, err := e.adapter.resolve(projectPath, filepath.Join(m.dataDir, e.projectID), func(detail string) {
+		m.setStatus(e, StateInstalling, detail)
 	})
-
-	e.mu.Lock()
-	st := e.status
-	failed := st.State == StateError || st.State == StateUnavailable
-	e.mu.Unlock()
-	if failed {
-		e.startOnce = &sync.Once{}
+	if err != nil {
+		m.setStatus(e, StateError, err.Error())
+		return
 	}
-	return st
+	m.setStatus(e, StateStarting, "")
+	var conn *Connection
+	conn, err = startConnection(projectPath, launch, func(uri string, diags []interface{}) {
+		m.emitDiagnostics(e, uri, diags)
+	}, func() {
+		e.mu.Lock()
+		current := e.conn == conn
+		e.mu.Unlock()
+		if current {
+			m.setStatus(e, StateError, "Language server exited")
+		}
+	})
+	if err != nil {
+		m.setStatus(e, StateError, err.Error())
+		return
+	}
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		_ = conn.Dispose()
+		return
+	}
+	e.conn = conn
+	e.mu.Unlock()
+	m.setStatus(e, StateReady, "")
 }
 
 func (m *Manager) Request(projectID, projectPath, languageID, method string, params interface{}) Response {
@@ -134,13 +174,11 @@ func (m *Manager) Request(projectID, projectPath, languageID, method string, par
 	if ad == nil {
 		return Response{Error: "No language server"}
 	}
-	m.mu.Lock()
-	e := m.entries[m.key(projectID, ad.id())]
-	m.mu.Unlock()
-	if e == nil || e.conn == nil {
+	conn := m.conn(projectID, ad)
+	if conn == nil {
 		return Response{Error: "Language server not running"}
 	}
-	raw, err := e.conn.Request(method, params)
+	raw, err := conn.Request(method, params)
 	if err != nil {
 		return Response{Error: err.Error()}
 	}
@@ -160,37 +198,62 @@ func (m *Manager) Notify(projectID, projectPath, languageID, method string, para
 	if ad == nil {
 		return
 	}
+	if conn := m.conn(projectID, ad); conn != nil {
+		_ = conn.Notify(method, params)
+	}
+}
+
+func (m *Manager) conn(projectID string, ad adapter) *Connection {
 	m.mu.Lock()
 	e := m.entries[m.key(projectID, ad.id())]
 	m.mu.Unlock()
-	if e == nil || e.conn == nil {
-		return
+	if e == nil {
+		return nil
 	}
-	_ = e.conn.Notify(method, params)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.conn
 }
 
+// ShutdownProject stops a project's servers and forgets its diagnostics.
+// Servers are disposed outside the manager lock: Dispose waits up to a
+// second for a polite shutdown.
 func (m *Manager) ShutdownProject(projectID string) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	var doomed []*entry
 	for key, e := range m.entries {
 		if e.projectID != projectID {
 			continue
 		}
-		if e.conn != nil {
-			_ = e.conn.Dispose()
-		}
+		doomed = append(doomed, e)
 		delete(m.entries, key)
 	}
+	delete(m.lastDiags, projectID)
+	m.mu.Unlock()
+	disposeEntries(doomed)
 }
 
 func (m *Manager) ShutdownAll() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	doomed := make([]*entry, 0, len(m.entries))
 	for key, e := range m.entries {
-		if e.conn != nil {
-			_ = e.conn.Dispose()
-		}
+		doomed = append(doomed, e)
 		delete(m.entries, key)
+	}
+	m.mu.Unlock()
+	disposeEntries(doomed)
+}
+
+func disposeEntries(entries []*entry) {
+	for _, e := range entries {
+		e.mu.Lock()
+		e.closed = true
+		conn := e.conn
+		e.conn = nil
+		e.mu.Unlock()
+		if conn != nil {
+			_ = conn.Dispose()
+		}
 	}
 }
 
