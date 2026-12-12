@@ -92,6 +92,7 @@ func (a *App) ShowBotNote(botID string) error {
 		return err
 	}
 	w.Show()
+	makeOverlayWindowTransparent(w.NativeWindow())
 	a.placeBotNote(botID, snap.BubbleX, snap.BubbleY)
 	a.emit("bot-note:shown", botID)
 	return nil
@@ -151,6 +152,10 @@ func (a *App) ensureBotNoteWindow(botID string) (application.Window, error) {
 	if err != nil {
 		return nil, err
 	}
+	makeOverlayWindowTransparent(w.NativeWindow())
+	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		makeOverlayWindowTransparent(w.NativeWindow())
+	})
 	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if e != nil {
 			e.Cancel()

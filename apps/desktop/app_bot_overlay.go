@@ -550,6 +550,7 @@ func (a *App) ShowBotBubble(botID string) error {
 	}
 	w.SetPosition(snap.BubbleX, snap.BubbleY)
 	w.Show()
+	makeOverlayWindowTransparent(w.NativeWindow())
 	a.emit("bot-overlay:bubble-shown", botID)
 	return nil
 }
@@ -593,6 +594,7 @@ func (a *App) OpenBotOverlayChat(botID string) error {
 	}
 	a.PlaceBotOverlayChat(botID, snap.BubbleX, snap.BubbleY)
 	w.Show()
+	makeOverlayWindowTransparent(w.NativeWindow())
 	w.Focus()
 	a.emit("bot-overlay:chat-shown", botID)
 	return nil
@@ -707,6 +709,10 @@ func (a *App) ensureBotBubbleWindow(botID, title string) (application.Window, er
 	if err != nil {
 		return nil, err
 	}
+	makeOverlayWindowTransparent(w.NativeWindow())
+	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		makeOverlayWindowTransparent(w.NativeWindow())
+	})
 	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if e != nil {
 			e.Cancel()
@@ -764,6 +770,10 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 	if err != nil {
 		return nil, err
 	}
+	makeOverlayWindowTransparent(w.NativeWindow())
+	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
+		makeOverlayWindowTransparent(w.NativeWindow())
+	})
 	w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
 		a.botChatDismissMu.Lock()
 		if a.botChatDismissed == nil {

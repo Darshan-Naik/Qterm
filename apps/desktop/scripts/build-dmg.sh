@@ -83,7 +83,7 @@ echo "==> Building ${APP_NAME} v${VERSION} (darwin/arm64)"
 mkdir -p "$BIN_DIR"
 wails3 tool prepare-macos-output --dir "$BIN_DIR" || true
 CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 \
-  go build -tags production -trimpath -buildvcs=false -ldflags="-w -s" \
+  go build -tags "production private_mac_apis" -trimpath -buildvcs=false -ldflags="-w -s" \
   -o "$BIN_DIR/$BIN_NAME" .
 
 echo "==> Assembling .app"
