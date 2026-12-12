@@ -45,6 +45,7 @@ func (stubHost) AutomationsCreate(string, map[string]any) (any, error)    { retu
 func (stubHost) AutomationsUpdate(string, map[string]any) (any, error)    { return nil, nil }
 func (stubHost) AutomationsDelete(string, map[string]any) (any, error)    { return nil, nil }
 func (stubHost) AutomationsRunNow(string, map[string]any) (any, error)    { return nil, nil }
+func (stubHost) AutomationsCancel(string, map[string]any) (any, error)    { return nil, nil }
 func (stubHost) GetSessionStatus(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }

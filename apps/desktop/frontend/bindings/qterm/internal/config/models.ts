@@ -527,6 +527,9 @@ export interface TeamMemberMeta {
     "role": string;
     "roleId"?: string;
     "name"?: string;
+    "charter"?: string;
+    "reportsTo"?: string;
+    "writes"?: boolean;
     "adapterId"?: string;
 
     /**
@@ -547,6 +550,7 @@ export interface TeamMeta {
     "id": string;
     "title": string;
     "brief"?: string;
+    "plan"?: string;
     "projectId"?: string;
     "leadSessionId"?: string;
 

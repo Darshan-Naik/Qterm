@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarClock, Pause, Play, Plus } from "lucide-react";
+import { CalendarClock, Pause, Play, Plus, Square } from "lucide-react";
+import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
+  CancelAutomationRun,
   DeleteAutomation,
   RunAutomationNow,
   SetAutomationEnabled,
 } from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -17,7 +20,7 @@ import {
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
-import { formatNextRun, scheduleLabel } from "./format";
+import { formatNextRun, isAutomationRunning, scheduleLabel } from "./format";
 import type { Automation } from "./types";
 
 export function AutomationsSection() {
@@ -40,7 +43,7 @@ export function AutomationsSection() {
 
   const onCreate = useCallback(() => {
     if (!projectId) {
-      window.alert("Add a project first.");
+      toast.error("Add a project first.");
       return;
     }
     setEditing(null);
@@ -139,24 +142,66 @@ export function AutomationsSection() {
                         {item.enabled ? <Pause className="size-3" /> : <Play className="size-3" />}
                       </Button>
                     </WithTooltip>
-                    <WithTooltip label="Run now">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-6 text-muted-foreground"
-                        onClick={() => void RunAutomationNow(item.id).then(() => refresh())}
-                      >
-                        <Play className="size-3 fill-current" />
-                      </Button>
-                    </WithTooltip>
+                    {isAutomationRunning(item) ? (
+                      <WithTooltip label="Stop run">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-6 text-destructive"
+                          onClick={() =>
+                            void CancelAutomationRun(item.id)
+                              .then(() => refresh())
+                              .catch((e) =>
+                                toast.error(
+                                  String((e as { message?: string })?.message || e || "Stop failed")
+                                )
+                              )
+                          }
+                        >
+                          <Square className="size-3 fill-current" />
+                        </Button>
+                      </WithTooltip>
+                    ) : (
+                      <WithTooltip label="Run now">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-6 text-muted-foreground"
+                          onClick={() =>
+                            void RunAutomationNow(item.id)
+                              .then(() => refresh())
+                              .catch((e) =>
+                                toast.error(
+                                  String((e as { message?: string })?.message || e || "Run failed")
+                                )
+                              )
+                          }
+                        >
+                          <Play className="size-3 fill-current" />
+                        </Button>
+                      </WithTooltip>
+                    )}
                     <WithTooltip label="Delete">
                       <Button
                         size="icon"
                         variant="ghost"
                         className="size-6 text-muted-foreground"
                         onClick={() => {
-                          if (!window.confirm(`Delete “${item.name}”?`)) return;
-                          void DeleteAutomation(item.id).then(() => refresh());
+                          void confirm({
+                            title: `Delete “${item.name}”?`,
+                            description: "This scheduled automation will stop running.",
+                            confirmLabel: "Delete",
+                            destructive: true,
+                          }).then((ok) => {
+                            if (!ok) return;
+                            void DeleteAutomation(item.id)
+                              .then(() => refresh())
+                              .catch((e) =>
+                                toast.error(
+                                  String((e as { message?: string })?.message || e || "Delete failed")
+                                )
+                              );
+                          });
                         }}
                       >
                         <span className="text-[11px]">×</span>

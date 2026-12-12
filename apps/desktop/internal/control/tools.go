@@ -311,6 +311,17 @@ func coreTools() []Tool {
 			},
 		},
 		{
+			Name:        "automations_cancel",
+			Description: "Stop an in-flight run for an automation.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"automationId"},
+				"properties": map[string]any{
+					"automationId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
 			Name:        "get_session_status",
 			Description: "Live status for one session (alive, working, awaiting input, current tool).",
 			InputSchema: map[string]any{
@@ -619,6 +630,8 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.AutomationsDelete(caller, args)
 	case "automations_run_now":
 		return host.AutomationsRunNow(caller, args)
+	case "automations_cancel":
+		return host.AutomationsCancel(caller, args)
 	case "get_session_status":
 		return host.GetSessionStatus(caller, args)
 	case "follow_session":

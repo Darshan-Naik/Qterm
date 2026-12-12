@@ -36,6 +36,7 @@ type Host interface {
 	AutomationsUpdate(callerSessionID string, args map[string]any) (any, error)
 	AutomationsDelete(callerSessionID string, args map[string]any) (any, error)
 	AutomationsRunNow(callerSessionID string, args map[string]any) (any, error)
+	AutomationsCancel(callerSessionID string, args map[string]any) (any, error)
 
 	// Follow / status helpers
 	GetSessionStatus(callerSessionID string, args map[string]any) (any, error)

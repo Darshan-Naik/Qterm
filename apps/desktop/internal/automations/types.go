@@ -23,13 +23,15 @@ const (
 	StatusSkippedBusy = "skipped-busy"
 	StatusMissed      = "missed"
 	StatusFailed      = "failed"
+	StatusCancelled   = "cancelled"
 
 	TriggerScheduled = "scheduled"
 	TriggerManual    = "manual"
 
-	MaxRuns                   = 30
-	MinIntervalMinutes        = 1
-	DefaultExpiryDays         = 7
+	MaxRuns            = 30
+	MinIntervalMinutes = 1
+	MaxIntervalMinutes = 365 * 24 * 60
+	DefaultExpiryDays  = 7
 )
 
 // MaxRunWait is how long a run may wait for the agent's reply.

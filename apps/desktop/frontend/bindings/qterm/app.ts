@@ -358,7 +358,14 @@ export function CallAppExtension(extensionID: string, method: string, paramsJSON
 }
 
 /**
- * CancelBotJob stops a live job and keeps its session readable.
+ * CancelAutomationRun stops an in-flight run for an automation.
+ */
+export function CancelAutomationRun(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1580194865, id);
+}
+
+/**
+ * CancelBotJob stops a live job at the user's request and keeps its session readable.
  */
 export function CancelBotJob(jobID: string): $CancellablePromise<void> {
     return $Call.ByID(3320452819, jobID);
@@ -1881,6 +1888,9 @@ export function SetTeamApprovalMode(teamID: string, mode: string): $CancellableP
 
 /**
  * SetTeamMemberState updates a member's orchestration state.
+ * Transitioning a member to "dismissed" stops its live agent turn and closes
+ * its active chat connection while keeping its session and history readable
+ * (and read-only) until the team is deleted.
  */
 export function SetTeamMemberState(teamID: string, sessionID: string, state: string): $CancellablePromise<void> {
     return $Call.ByID(179647441, teamID, sessionID, state);

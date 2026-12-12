@@ -98,6 +98,7 @@ var botOwnTools = map[string]bool{
 	"automations_update":  true,
 	"automations_delete":  true,
 	"automations_run_now": true,
+	"automations_cancel":  true,
 }
 
 // Visible reports whether caller may see and run the tool called name. It

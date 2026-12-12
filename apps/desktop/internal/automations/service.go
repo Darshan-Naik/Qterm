@@ -1,6 +1,7 @@
 package automations
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
@@ -9,25 +10,34 @@ import (
 	"github.com/google/uuid"
 )
 
-// Host lets the scheduler start sessions and deliver prompts.
+// Host lets the scheduler start sessions, deliver prompts, and cancel active turns.
 type Host interface {
 	IsBusy(sessionID string) bool
 	IsAlive(sessionID string) bool
 	StartSession(a Automation) (sessionID string, err error)
 	Deliver(sessionID, prompt string) error
 	// WaitTurn waits for the session's agent to finish the turn started
-	// after since, and returns its reply.
-	WaitTurn(sessionID string, since time.Time, timeout time.Duration) (string, error)
+	// after since, and returns its reply (or stops promptly when ctx cancels).
+	WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error)
+	// Interrupt stops an in-flight turn on sessionID when a run is cancelled.
+	Interrupt(sessionID string) error
 	Notify(a Automation, title, body string)
 	Persist(list []Automation)
 	EmitChanged()
 }
 
 const (
-	tickMS       = 30 * time.Second
-	missedGrace  = 30 * time.Minute
-	settleMS     = 45 * time.Second
+	tickMS      = 30 * time.Second
+	missedGrace = 30 * time.Minute
+	settleMS    = 45 * time.Second
 )
+
+type activeRun struct {
+	runID     string
+	sessionID string
+	cancel    context.CancelFunc
+	cancelled bool
+}
 
 // Service owns automations and the slow schedule clock.
 type Service struct {
@@ -36,20 +46,42 @@ type Service struct {
 	host      Host
 	stopCh    chan struct{}
 	settledAt time.Time
-	running   map[string]bool // automation id → run in flight
+	running   map[string]*activeRun // automation id → active run
 }
 
-// NewService loads automations and starts the clock when Start is called.
+// NewService loads automations, reconciles any stale running entries from a
+// previous exit, and starts the clock when Start is called.
 func NewService(initial []Automation, host Host) *Service {
 	items := make([]Automation, len(initial))
-	copy(items, initial)
-	return &Service{
+	reconciled := false
+	now := time.Now().UnixMilli()
+	for i, a := range initial {
+		runs := make([]Run, len(a.Runs))
+		copy(runs, a.Runs)
+		for j := range runs {
+			if runs[j].Status == StatusRunning {
+				runs[j].Status = StatusFailed
+				runs[j].Error = "Interrupted when the app closed."
+				if runs[j].EndedAt == 0 {
+					runs[j].EndedAt = now
+				}
+				reconciled = true
+			}
+		}
+		a.Runs = runs
+		items[i] = a
+	}
+	svc := &Service{
 		items:     items,
 		host:      host,
 		stopCh:    make(chan struct{}),
 		settledAt: time.Now().Add(settleMS),
-		running:   map[string]bool{},
+		running:   map[string]*activeRun{},
 	}
+	if reconciled && host != nil {
+		svc.persistLocked()
+	}
+	return svc
 }
 
 // Start begins the tick loop.
@@ -57,12 +89,24 @@ func (s *Service) Start() {
 	go s.loop()
 }
 
-// Stop ends the tick loop.
+// Stop ends the tick loop and cancels any active runs.
 func (s *Service) Stop() {
 	select {
 	case <-s.stopCh:
 	default:
 		close(s.stopCh)
+	}
+	s.mu.Lock()
+	var cancels []context.CancelFunc
+	for _, ar := range s.running {
+		ar.cancelled = true
+		if ar.cancel != nil {
+			cancels = append(cancels, ar.cancel)
+		}
+	}
+	s.mu.Unlock()
+	for _, cancel := range cancels {
+		cancel()
 	}
 }
 
@@ -83,7 +127,10 @@ func (s *Service) tick() {
 	if time.Now().Before(s.settledAt) {
 		return
 	}
-	now := time.Now()
+	s.tickAt(time.Now())
+}
+
+func (s *Service) tickAt(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := false
@@ -100,7 +147,7 @@ func (s *Service) tick() {
 		if a.NextRunAt <= 0 || now.UnixMilli() < a.NextRunAt {
 			continue
 		}
-		if s.running[a.ID] {
+		if s.running[a.ID] != nil {
 			continue
 		}
 		scheduledFor := a.NextRunAt
@@ -118,8 +165,10 @@ func (s *Service) tick() {
 			continue
 		}
 		id := a.ID
-		s.running[id] = true
-		go s.execute(id, scheduledFor, TriggerScheduled)
+		ctx, cancel := context.WithCancel(context.Background())
+		ar := &activeRun{cancel: cancel}
+		s.running[id] = ar
+		go s.execute(ctx, ar, id, scheduledFor, TriggerScheduled)
 		next, err := NextRunAfter(a.Schedule, now)
 		if err == nil {
 			a.NextRunAt = next.UnixMilli()
@@ -131,10 +180,13 @@ func (s *Service) tick() {
 	}
 }
 
-func (s *Service) execute(id string, scheduledFor int64, trigger string) {
+func (s *Service) execute(ctx context.Context, ar *activeRun, id string, scheduledFor int64, trigger string) {
 	defer func() {
+		ar.cancel()
 		s.mu.Lock()
-		delete(s.running, id)
+		if s.running[id] == ar {
+			delete(s.running, id)
+		}
 		s.mu.Unlock()
 	}()
 
@@ -158,6 +210,9 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 		ID: uuid.NewString(), ScheduledFor: scheduledFor, StartedAt: now,
 		Status: StatusRunning, Trigger: trigger,
 	}
+	s.mu.Lock()
+	ar.runID = run.ID
+	s.mu.Unlock()
 
 	sessionID := a.SessionID
 	var err error
@@ -175,6 +230,18 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 		s.finishRun(id, run, sessionID)
 		return
 	}
+	s.mu.Lock()
+	ar.sessionID = sessionID
+	cancelledEarly := ar.cancelled
+	s.mu.Unlock()
+	if cancelledEarly || ctx.Err() != nil {
+		run.Status = StatusCancelled
+		run.SessionID = sessionID
+		run.EndedAt = time.Now().UnixMilli()
+		s.finishRun(id, run, sessionID)
+		return
+	}
+
 	if s.host != nil && s.host.IsBusy(sessionID) && trigger == TriggerScheduled {
 		run.Status = StatusSkippedBusy
 		run.SessionID = sessionID
@@ -196,15 +263,25 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 		s.finishRun(id, run, sessionID)
 		return
 	}
-	// The run stays running until the agent finishes its reply.
+	// Record the in-flight run before waiting for the turn to complete.
 	s.finishRun(id, run, sessionID)
+
 	reply := ""
 	if s.host != nil {
-		reply, err = s.host.WaitTurn(sessionID, since, MaxRunWait)
+		reply, err = s.host.WaitTurn(ctx, sessionID, since, MaxRunWait)
 	}
+	s.mu.Lock()
+	wasCancelled := ar.cancelled || ctx.Err() != nil
+	s.mu.Unlock()
+
 	summary := ""
 	s.updateRun(id, run.ID, func(r *Run) {
 		r.EndedAt = time.Now().UnixMilli()
+		if wasCancelled {
+			r.Status = StatusCancelled
+			r.Error = ""
+			return
+		}
 		if err != nil {
 			r.Status = StatusFailed
 			r.Error = err.Error()
@@ -217,13 +294,60 @@ func (s *Service) execute(id string, scheduledFor int64, trigger string) {
 		}
 		summary = r.Summary
 	})
-	if err == nil && s.host != nil && a.Notify == NotifyAlways {
+	if !wasCancelled && err == nil && s.host != nil && a.Notify == NotifyAlways {
 		body := summary
 		if body == "" {
 			body = "Scheduled run finished."
 		}
 		s.host.Notify(a, a.Name, body)
 	}
+}
+
+// CancelRun stops an in-flight run for automation id.
+func (s *Service) CancelRun(id string) error {
+	s.mu.Lock()
+	ar := s.running[id]
+	if ar == nil {
+		s.mu.Unlock()
+		return fmt.Errorf("That automation is not running.")
+	}
+	ar.cancelled = true
+	runID := ar.runID
+	sessionID := ar.sessionID
+	cancel := ar.cancel
+	if runID != "" {
+		for i := range s.items {
+			if s.items[i].ID != id {
+				continue
+			}
+			for j := range s.items[i].Runs {
+				if s.items[i].Runs[j].ID == runID && s.items[i].Runs[j].Status == StatusRunning {
+					s.items[i].Runs[j].Status = StatusCancelled
+					s.items[i].Runs[j].EndedAt = time.Now().UnixMilli()
+					s.items[i].Runs[j].Error = ""
+					s.persistLocked()
+					break
+				}
+			}
+			break
+		}
+	}
+	s.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if sessionID != "" && s.host != nil {
+		_ = s.host.Interrupt(sessionID)
+	}
+	return nil
+}
+
+// IsRunning reports whether automation id currently has a run in flight.
+func (s *Service) IsRunning(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.running[id] != nil
 }
 
 // updateRun edits one recorded run in place and persists.
@@ -300,17 +424,27 @@ func (s *Service) persistLocked() {
 		return
 	}
 	out := make([]Automation, len(s.items))
-	copy(out, s.items)
+	for i, a := range s.items {
+		runs := make([]Run, len(a.Runs))
+		copy(runs, a.Runs)
+		a.Runs = runs
+		out[i] = a
+	}
 	s.host.Persist(out)
 	s.host.EmitChanged()
 }
 
-// List returns a copy of all automations.
+// List returns a deep copy of all automations and their run histories.
 func (s *Service) List() []Automation {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := make([]Automation, len(s.items))
-	copy(out, s.items)
+	for i, a := range s.items {
+		runs := make([]Run, len(a.Runs))
+		copy(runs, a.Runs)
+		a.Runs = runs
+		out[i] = a
+	}
 	return out
 }
 
@@ -320,6 +454,9 @@ func (s *Service) Get(id string) (Automation, bool) {
 	defer s.mu.Unlock()
 	for _, a := range s.items {
 		if a.ID == id {
+			runs := make([]Run, len(a.Runs))
+			copy(runs, a.Runs)
+			a.Runs = runs
 			return a, true
 		}
 	}
@@ -449,10 +586,9 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 	return Automation{}, fmt.Errorf("Automation not found.")
 }
 
-// Delete removes an automation.
+// Delete removes an automation and cancels any active run for it.
 func (s *Service) Delete(id string) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	next := s.items[:0]
 	found := false
 	for _, a := range s.items {
@@ -463,10 +599,27 @@ func (s *Service) Delete(id string) error {
 		next = append(next, a)
 	}
 	if !found {
+		s.mu.Unlock()
 		return fmt.Errorf("Automation not found.")
 	}
 	s.items = next
+	ar := s.running[id]
+	var cancel context.CancelFunc
+	sessionID := ""
+	if ar != nil {
+		ar.cancelled = true
+		cancel = ar.cancel
+		sessionID = ar.sessionID
+	}
 	s.persistLocked()
+	s.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if sessionID != "" && s.host != nil {
+		_ = s.host.Interrupt(sessionID)
+	}
 	return nil
 }
 
@@ -478,13 +631,15 @@ func (s *Service) RunNow(id string) error {
 		s.mu.Unlock()
 		return fmt.Errorf("Automation not found.")
 	}
-	if s.running[id] {
+	if s.running[id] != nil {
 		s.mu.Unlock()
 		return fmt.Errorf("That automation is already running.")
 	}
-	s.running[id] = true
+	ctx, cancel := context.WithCancel(context.Background())
+	ar := &activeRun{cancel: cancel}
+	s.running[id] = ar
 	s.mu.Unlock()
-	go s.execute(id, time.Now().UnixMilli(), TriggerManual)
+	go s.execute(ctx, ar, id, time.Now().UnixMilli(), TriggerManual)
 	return nil
 }
 
