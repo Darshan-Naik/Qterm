@@ -69,7 +69,7 @@ export function PaneTitle({
 
   if (editing) {
     return (
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 px-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <AgentIcon agent={agent || undefined} className="size-3.5 shrink-0" />
         <input
           ref={inputRef}
@@ -87,7 +87,7 @@ export function PaneTitle({
               setEditing(false);
             }
           }}
-          className="h-6 min-w-0 flex-1 rounded border border-primary/50 bg-background px-1.5 text-[12.5px] text-foreground outline-none"
+          className="h-5.5 w-32 min-w-0 flex-1 rounded border border-primary/50 bg-background px-1.5 text-xs text-foreground outline-none"
           aria-label="Session name"
         />
       </div>
@@ -97,9 +97,10 @@ export function PaneTitle({
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-1.5 px-1 py-0.5 text-left text-[12.5px] leading-5 text-foreground transition-opacity group-hover/chrome:opacity-100",
-        focused || active ? "font-medium opacity-95" : "opacity-50"
+        "flex min-w-0 flex-1 items-center gap-2 text-left text-xs leading-4 transition-opacity group-hover/tab:opacity-100",
+        focused || active ? "opacity-100" : "opacity-65"
       )}
+      title={name}
       onDoubleClick={(e) => {
         e.stopPropagation();
         setDraft(name);
@@ -113,9 +114,9 @@ export function PaneTitle({
           </span>
         </WithTooltip>
       ) : (
-        <AgentIcon className="size-3.5 shrink-0" />
+        <AgentIcon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className="min-w-0 truncate leading-5">{name}</span>
+      <span className="min-w-0 flex-1 truncate">{name}</span>
     </span>
   );
 }
