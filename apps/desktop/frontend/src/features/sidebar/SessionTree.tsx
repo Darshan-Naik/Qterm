@@ -13,7 +13,7 @@ function NestedSessions({
 }) {
   if (nodes.length === 0) return null;
   return (
-    <div className={depth === 0 ? "ml-4 mt-0.5 space-y-0.5" : "mt-0.5 space-y-0.5"}>
+    <div className="mt-0.5 space-y-0.5">
       {nodes.map((node) => (
         <div key={node.session.id}>
           <SessionRow

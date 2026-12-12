@@ -89,3 +89,12 @@ export function groupProjectSessions(
 
   return { roots, worktrees };
 }
+
+/** Every session id in a forest, descendants included. */
+export function collectNodeIds(nodes: readonly SessionNode[], out: string[] = []): string[] {
+  for (const node of nodes) {
+    out.push(node.session.id);
+    collectNodeIds(node.children, out);
+  }
+  return out;
+}

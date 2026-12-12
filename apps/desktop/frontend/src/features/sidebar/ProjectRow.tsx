@@ -64,8 +64,7 @@ import { AgentIcon } from "./AgentIcon";
 import { groupProjectSessions } from "./groupProjectSessions";
 import { useSidebarQuery } from "./SidebarFilter";
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
-import { SessionTree } from "./SessionTree";
-import { WorktreeGroup } from "./WorktreeGroup";
+import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
@@ -580,15 +579,7 @@ export function ProjectRow({
 
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
       {!expanded && peekSessions.length > 0 && (
-        <>
-          <SessionTree roots={peekTree.roots} openIds={openSessionIds} />
-          {peekTree.worktrees.map((wt) => (
-            <div key={wt.cwd}>
-              <WorktreeGroup label={wt.label} path={wt.cwd} />
-              <SessionTree roots={wt.roots} openIds={openSessionIds} />
-            </div>
-          ))}
-        </>
+        <ProjectChildren tree={peekTree} openIds={openSessionIds} color={accent} />
       )}
 
       {expanded && totalPlainOrTeam === 0 ? (
@@ -605,29 +596,26 @@ export function ProjectRow({
       {(expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
         <Collapsible open={expanded}>
           <CollapsibleContent>
-            {expanded && shownTeams.length > 0 ? (
-              <div className="ml-4 mt-0.5 min-w-0 space-y-0.5">
-                {shownTeams.map((team) => (
-                  <TeamRow
-                    key={team.id}
-                    team={team}
-                    accent={accent}
-                    roles={roles}
-                    clis={teamClis}
-                  />
-                ))}
-              </div>
-            ) : null}
-            <SessionTree
-              roots={expanded ? tree.roots : extraTree.roots}
+            <ProjectChildren
+              tree={expanded ? tree : extraTree}
               openIds={openSessionIds}
+              color={accent}
+              teams={
+                expanded && shownTeams.length > 0 ? (
+                  <div className="mt-0.5 min-w-0 space-y-0.5">
+                    {shownTeams.map((team) => (
+                      <TeamRow
+                        key={team.id}
+                        team={team}
+                        accent={accent}
+                        roles={roles}
+                        clis={teamClis}
+                      />
+                    ))}
+                  </div>
+                ) : null
+              }
             />
-            {(expanded ? tree.worktrees : extraTree.worktrees).map((wt) => (
-              <div key={wt.cwd}>
-                <WorktreeGroup label={wt.label} path={wt.cwd} />
-                <SessionTree roots={wt.roots} openIds={openSessionIds} />
-              </div>
-            ))}
           </CollapsibleContent>
         </Collapsible>
       )}
