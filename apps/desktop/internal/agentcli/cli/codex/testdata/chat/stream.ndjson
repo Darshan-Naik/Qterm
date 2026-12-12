@@ -1,0 +1,13 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"th-1","turn":{"id":"turn-1","items":[],"status":"inProgress"}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"th-1","turnId":"turn-1","item":{"type":"userMessage","id":"u-1","content":[{"type":"text","text":"hi","text_elements":[]}]}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"th-1","turnId":"turn-1","item":{"type":"reasoning","id":"rs-1","summary":[],"content":[]}}}
+{"jsonrpc":"2.0","method":"item/reasoning/summaryTextDelta","params":{"threadId":"th-1","turnId":"turn-1","itemId":"rs-1","delta":"Looking at ","summaryIndex":0}}
+{"jsonrpc":"2.0","method":"item/reasoning/summaryTextDelta","params":{"threadId":"th-1","turnId":"turn-1","itemId":"rs-1","delta":"the files.","summaryIndex":0}}
+{"jsonrpc":"2.0","method":"item/reasoning/summaryTextDelta","params":{"threadId":"th-1","turnId":"turn-1","itemId":"rs-1","delta":"Then answering.","summaryIndex":1}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"th-1","turnId":"turn-1","item":{"type":"reasoning","id":"rs-1","summary":["Looking at the files.","Then answering."],"content":[]}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"th-1","turnId":"turn-1","item":{"type":"agentMessage","id":"msg-1","text":"","phase":null,"memoryCitation":null,"delivery":null}}}
+{"jsonrpc":"2.0","method":"item/agentMessage/delta","params":{"threadId":"th-1","turnId":"turn-1","itemId":"msg-1","delta":"Hello"}}
+{"jsonrpc":"2.0","method":"item/agentMessage/delta","params":{"threadId":"th-1","turnId":"turn-1","itemId":"msg-1","delta":", world"}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"th-1","turnId":"turn-1","item":{"type":"agentMessage","id":"msg-1","text":"Hello, world","phase":null,"memoryCitation":null,"delivery":null}}}
+{"jsonrpc":"2.0","method":"thread/tokenUsage/updated","params":{"threadId":"th-1","turnId":"turn-1","tokenUsage":{"total":{"totalTokens":9000,"inputTokens":8000,"cachedInputTokens":0,"cacheWriteInputTokens":0,"outputTokens":1000,"reasoningOutputTokens":10},"last":{"totalTokens":4200,"inputTokens":4000,"cachedInputTokens":3000,"cacheWriteInputTokens":0,"outputTokens":200,"reasoningOutputTokens":10},"modelContextWindow":258400}}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"th-1","turn":{"id":"turn-1","items":[],"status":"completed","error":null}}}
