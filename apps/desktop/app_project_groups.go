@@ -31,6 +31,11 @@ func (a *App) SetActiveProjectGroup(id string) error {
 	return a.projects.SetActiveGroup(id)
 }
 
+// ReorderProjects saves the sidebar order of projects.
+func (a *App) ReorderProjects(orderedIDs []string) error {
+	return a.projects.Reorder(orderedIDs)
+}
+
 func (a *App) MoveProjectToGroup(projectID, groupID string) error {
 	return a.projects.MoveProjectToGroup(projectID, groupID)
 }

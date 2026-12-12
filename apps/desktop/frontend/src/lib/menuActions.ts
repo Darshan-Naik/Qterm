@@ -11,7 +11,6 @@ import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
 import { findLeafBySession, listLeaves, removePane, uiStore } from "@/store/ui";
-import { sortProjectsByAdded } from "@/lib/sessionTitles";
 import {
   AddProject,
   OpenInFinder,
@@ -99,7 +98,7 @@ export async function addProjectFolder() {
     if (!path) return;
     const p = await AddProject(path, "");
     uiStore.set({
-      projects: sortProjectsByAdded([...uiStore.get().projects, p]),
+      projects: [...uiStore.get().projects, p],
     });
   } catch (e) {
     toast.error(String((e as { message?: string })?.message || e || "Could not add project"));

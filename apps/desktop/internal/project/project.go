@@ -104,3 +104,31 @@ func (s *Service) Get(id string) (config.ProjectMeta, bool) {
 	}
 	return config.ProjectMeta{}, false
 }
+
+// Reorder puts projects in the given order. Unknown ids are skipped and
+// projects missing from the list keep their relative order at the end.
+func (s *Service) Reorder(orderedIDs []string) error {
+	return s.store.Update(func(cfg *config.AppConfig) {
+		byID := make(map[string]config.ProjectMeta, len(cfg.Projects))
+		for _, p := range cfg.Projects {
+			byID[p.ID] = p
+		}
+		seen := make(map[string]struct{}, len(orderedIDs))
+		next := make([]config.ProjectMeta, 0, len(cfg.Projects))
+		for _, id := range orderedIDs {
+			if _, dup := seen[id]; dup {
+				continue
+			}
+			if p, ok := byID[id]; ok {
+				next = append(next, p)
+				seen[id] = struct{}{}
+			}
+		}
+		for _, p := range cfg.Projects {
+			if _, ok := seen[p.ID]; !ok {
+				next = append(next, p)
+			}
+		}
+		cfg.Projects = next
+	})
+}

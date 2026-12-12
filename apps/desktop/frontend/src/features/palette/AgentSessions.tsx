@@ -16,7 +16,6 @@ import {
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { currentScope, focusSession } from "@/lib/sessions";
-import { sortProjectsByAdded } from "@/lib/sessionTitles";
 
 type AgentHit = {
   id: string;
@@ -204,7 +203,7 @@ export function AgentSessions() {
     try {
       const p = await AddProject(pending.cwd, "");
       uiStore.set({
-        projects: sortProjectsByAdded([...uiStore.get().projects, p]),
+        projects: [...uiStore.get().projects, p],
       });
       await openResumed(pending, p.id);
     } catch (e) {

@@ -1529,6 +1529,13 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
     return $Call.ByID(2664388669, orderedIDs);
 }
 
+/**
+ * ReorderProjects saves the sidebar order of projects.
+ */
+export function ReorderProjects(orderedIDs: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(740296242, orderedIDs);
+}
+
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(2035078869, path, $number, threadID, body);
 }

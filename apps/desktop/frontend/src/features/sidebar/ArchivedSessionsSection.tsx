@@ -1,79 +1,81 @@
 import { useMemo, useState } from "react";
-import { Archive, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, ChevronRight, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { WithTooltip } from "@/components/ui/tooltip";
-import {
-  deleteArchivedSession,
-  emptyArchivedSessions,
-  unarchiveSession,
-} from "@/lib/sessionArchive";
+import { emptyArchivedSessions } from "@/lib/sessionArchive";
 import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
-import { useReportSidebarHit, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
-import { formatSessionAge, textMatchesQuery } from "./sidebarQuery";
+import { useUI, type SessionInfo } from "@/store/ui";
+import { ArchivedSessionRow } from "./ArchivedSessionRow";
+import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
+import { textMatchesQuery } from "./sidebarQuery";
 
-/** Collapsible archived sessions dock pinned to the bottom of the left sidebar. */
+type ArchiveGroup = { key: string; name: string; color?: string; sessions: SessionInfo[] };
+
+/** Archived sessions docked under the tree, grouped by project in sidebar order. */
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
   const query = useSidebarQuery();
-  const now = useSidebarNow();
   const [open, setOpen] = useState(false);
 
-  const rows = useMemo(() => {
-    return archived.map((s) => {
+  const groups = useMemo(() => {
+    const byProject = new Map<string, SessionInfo[]>();
+    for (const s of archived) {
       const project = projects.find((p) => p.id === s.projectId);
-      return {
-        session: s,
-        projectName: project?.name || (s.projectId ? "Project" : "Home"),
-        color: project?.color ? projectAccent(project.color) : undefined,
-      };
-    });
-  }, [archived, projects]);
+      if (
+        query &&
+        !textMatchesQuery(s.name, query) &&
+        !textMatchesQuery(project?.name || (s.projectId ? "Project" : "Home"), query)
+      ) {
+        continue;
+      }
+      const key = project ? project.id : "";
+      const list = byProject.get(key) || [];
+      list.push(s);
+      byProject.set(key, list);
+    }
+    const out: ArchiveGroup[] = [];
+    for (const p of projects) {
+      const list = byProject.get(p.id);
+      if (list) out.push({ key: p.id, name: p.name, color: projectAccent(p.color), sessions: list });
+    }
+    const loose = byProject.get("");
+    if (loose) out.push({ key: "", name: "Home", sessions: loose });
+    return out;
+  }, [archived, projects, query]);
 
-  const visible = useMemo(
-    () =>
-      query
-        ? rows.filter(
-            (row) => textMatchesQuery(row.session.name, query) || textMatchesQuery(row.projectName, query)
-          )
-        : rows,
-    [rows, query]
-  );
-  useReportSidebarHit("archive", !query || visible.length > 0);
+  const total = groups.reduce((sum, g) => sum + g.sessions.length, 0);
+  useReportSidebarHit("archive", !query || total > 0);
 
-  if (!query && !rows.length) return null;
-  if (query && !visible.length) return null;
+  if (total === 0) return null;
+  const shown = !!query || open;
 
   return (
     <div className="shrink-0 border-t border-border/60 bg-sidebar px-2 py-1">
-      <Collapsible open={!!query || open} onOpenChange={setOpen}>
-        <div className="flex items-center gap-1">
+      <Collapsible open={shown} onOpenChange={setOpen}>
+        <div className="group/archive flex items-center gap-0.5">
           <button
             type="button"
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+            aria-expanded={shown}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-[11.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
             onClick={() => setOpen((v) => !v)}
           >
-            <ChevronRight
-              className={cn(
-                "size-3.5 shrink-0 opacity-70 transition-transform",
-                (!!query || open) && "rotate-90"
-              )}
-            />
-            <Archive className="size-3.5 shrink-0 opacity-70" />
+            <ChevronRight className={cn("size-3 shrink-0 transition-transform", shown && "rotate-90")} />
+            <Archive className="size-3 shrink-0" />
             <span className="min-w-0 flex-1 truncate">Archived</span>
-            <span className="tabular-nums text-[11px] opacity-65">{visible.length}</span>
+            <span className="tabular-nums text-muted-foreground/70">{total}</span>
           </button>
-          {visible.length > 0 ? (
+          {/* Only with the list open, so what it empties is in view. */}
+          {shown && !query ? (
             <WithTooltip label="Empty archive">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
                 aria-label="Empty archive"
-                className="size-6 shrink-0 text-muted-foreground hover:text-destructive"
+                className="size-6 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/archive:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
                   void emptyArchivedSessions();
@@ -85,57 +87,23 @@ export function ArchivedSessionsSection() {
           ) : null}
         </div>
         <CollapsibleContent>
-          <div className="mt-1 max-h-[38vh] space-y-0.5 overflow-y-auto pb-1">
-            {visible.map(({ session, projectName, color }) => {
-              const age = formatSessionAge(session.createdAt, now);
-              return (
-                <div
-                  key={session.id}
-                  className="group flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] text-muted-foreground hover:bg-sidebar-accent/40 hover:text-sidebar-foreground"
-                >
+          <div className="max-h-[38vh] overflow-y-auto pb-1">
+            {groups.map((group) => (
+              <div key={group.key || "home"} className="pt-1">
+                <div className="flex h-6 items-center gap-1.5 px-2 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80">
                   <span
-                    className="size-2 shrink-0 rounded-[2px]"
-                    style={{ backgroundColor: color || "var(--muted-foreground)", opacity: color ? 0.85 : 0.35 }}
                     aria-hidden
+                    className="size-2 shrink-0 rounded-[3px]"
+                    style={{ backgroundColor: group.color || "var(--muted-foreground)", opacity: group.color ? 1 : 0.4 }}
                   />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <div className="min-w-0 flex-1 truncate leading-snug">{session.name}</div>
-                      {age ? (
-                        <span className="shrink-0 text-[10.5px] tabular-nums opacity-55" title={`Started ${age}`}>
-                          {age}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="truncate text-[10.5px] opacity-60">{projectName}</div>
-                  </div>
-                  <WithTooltip label="Restore">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-6 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                      aria-label="Restore session"
-                      onClick={() => void unarchiveSession(session.id)}
-                    >
-                      <RotateCcw className="size-3" />
-                    </Button>
-                  </WithTooltip>
-                  <WithTooltip label="Delete forever">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-6 shrink-0 text-destructive opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
-                      aria-label="Delete session forever"
-                      onClick={() => void deleteArchivedSession(session.id)}
-                    >
-                      <Trash2 className="size-3" />
-                    </Button>
-                  </WithTooltip>
+                  <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                  <span className="tabular-nums text-muted-foreground/60">{group.sessions.length}</span>
                 </div>
-              );
-            })}
+                {group.sessions.map((session) => (
+                  <ArchivedSessionRow key={session.id} session={session} />
+                ))}
+              </div>
+            ))}
           </div>
         </CollapsibleContent>
       </Collapsible>

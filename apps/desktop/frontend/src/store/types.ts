@@ -164,6 +164,8 @@ export type UIState = {
   sessionNotices: Record<string, string>;
   /** sessionId → ms timestamp when notice was last set (for jump-unread order) */
   sessionNoticeAt: Record<string, number>;
+  /** sessionId → ms timestamp of the last agent status change (sidebar last-activity). */
+  sessionActivityAt: Record<string, number>;
   pendingIntent: HookIntent | null;
   suggestText: string | null;
   collapsedProjects: Record<string, boolean>;

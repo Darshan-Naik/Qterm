@@ -797,13 +797,11 @@ func (a *App) ListProjects() []config.ProjectMeta {
 	copy(out, list)
 	for i := range out {
 		if out[i].AddedAt.IsZero() {
-			// Older configs: preserve prior config order as added time.
+			// Older configs: backfill an added time from config order.
 			out[i].AddedAt = time.Unix(0, int64(i+1)*int64(time.Millisecond))
 		}
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].AddedAt.Before(out[j].AddedAt)
-	})
+	// Config order is the sidebar order (new projects append; users reorder).
 	return out
 }
 

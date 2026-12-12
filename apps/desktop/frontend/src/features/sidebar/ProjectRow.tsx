@@ -44,6 +44,7 @@ import {
   SetProjectColor,
 } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
+import { formatTime } from "@/lib/formatTime";
 import { useAgentCLIs, useGitStatus } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
 import { openNewAutomation } from "@/features/automations";
@@ -61,11 +62,19 @@ import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMen
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
 import { AgentIcon } from "./AgentIcon";
-import { groupProjectSessions } from "./groupProjectSessions";
-import { useSidebarQuery } from "./SidebarFilter";
+import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions";
+import { useSidebarNow, useSidebarQuery } from "./SidebarFilter";
+import { AgentStatusOrb } from "./AgentStatusOrb";
+import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
+import { useSlidingHighlight } from "./useSlidingHighlight";
+import {
+  isProjectDragClick,
+  startProjectDrag,
+  useProjectDragging,
+  useProjectDropMark,
+} from "./projectDrag";
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
-import { SessionTree } from "./SessionTree";
-import { WorktreeGroup } from "./WorktreeGroup";
+import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
@@ -166,6 +175,18 @@ export function ProjectRow({
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const accent = projectAccent(color);
   const expanded = filtering || !collapsed;
+  const active = useUI((s) => s.activeScope === id);
+  const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
+  // Open, the row speaks for its own sessions (worktrees have their own
+  // headers); folded, it rolls them all up.
+  const ownIds = useMemo(() => collectNodeIds(groupProjectSessions(sessions, path).roots), [sessions, path]);
+  const allIds = useMemo(() => sessions.map((s) => s.id), [sessions]);
+  const statusIds = expanded ? ownIds : allIds;
+  const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds));
+  const lastActive = useUI((s) => latestActivity(sessions, s.sessionActivityAt));
+  const sidebarNow = useSidebarNow();
+  const dropMark = useProjectDropMark(id);
+  const dragging = useProjectDragging(id);
 
   if (filtering && !projectHit && shownSessions.length === 0 && shownTeams.length === 0) return null;
 
@@ -234,26 +255,56 @@ export function ProjectRow({
           <ContextMenuTrigger asChild>
             <div
               className={cn(
-                "group relative flex h-8 w-full min-w-0 items-center rounded-md pl-1 pr-1 transition-colors hover:bg-sidebar-accent/55",
-                rowActive && "bg-sidebar-accent/55"
+                "group relative flex h-8 w-full min-w-0 items-center rounded-md pl-1 pr-1 transition-colors",
+                !active && "hover:bg-sidebar-accent/55",
+                rowActive && !active && "bg-sidebar-accent/55",
+                dragging && "opacity-50"
               )}
+              data-project-row={id}
+              onPointerDown={(e) => {
+                if (!filtering) startProjectDrag(e, id);
+              }}
             >
-              <WithTooltip label={expanded ? "Collapse" : "Expand"} side="right">
+              {dropMark ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "pointer-events-none absolute inset-x-1 z-20 h-0.5 rounded-full bg-primary",
+                    dropMark === "before" ? "-top-px" : "-bottom-px"
+                  )}
+                />
+              ) : null}
+              <span
+                ref={highlightRef}
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-0 rounded-md bg-sidebar-accent/70 transition-transform duration-200 ease-out",
+                  active ? "opacity-100" : "opacity-0"
+                )}
+              />
+              <WithTooltip
+                label={status ? `${ROLLUP_LABEL[status]} · ${expanded ? "Collapse" : "Expand"}` : expanded ? "Collapse" : "Expand"}
+                side="right"
+              >
                 <button
                   type="button"
                   aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
                   className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (filtering) return;
+                    if (filtering || isProjectDragClick()) return;
                     toggleProjectCollapsed(id);
                   }}
                 >
-                  <span
-                    aria-hidden
-                    className="size-3 rounded-[4px] transition-opacity duration-150 group-hover:opacity-0"
-                    style={{ backgroundColor: accent }}
-                  />
+                  {/* At rest the colour swatch; while any session is live, one orb
+                      for the loudest state, in the project colour. */}
+                  <span className="flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
+                    {status ? (
+                      <AgentStatusOrb state={animForStatus(status)} size={18} color={accent} />
+                    ) : (
+                      <span aria-hidden className="size-3 rounded-[4px]" style={{ backgroundColor: accent }} />
+                    )}
+                  </span>
                   <ChevronRight
                     className={cn(
                       "absolute size-3.5 opacity-0 transition-[transform,opacity] duration-150 group-hover:opacity-100",
@@ -265,11 +316,13 @@ export function ProjectRow({
               <button
                 type="button"
                 className={cn(
-                  "flex min-w-0 flex-1 items-center rounded-md py-1 pl-1.5 text-left text-[13px] leading-snug text-sidebar-foreground",
+                  "relative flex min-w-0 flex-1 items-center rounded-md py-1 pl-1.5 text-left text-[13.5px] leading-snug",
+                  active ? "font-medium text-foreground" : "text-sidebar-foreground/80",
                   "pr-1.5 group-hover:[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]",
                   rowActive && "[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]"
                 )}
                 onClick={() => {
+                  if (isProjectDragClick()) return;
                   if (!expanded) toggleProjectCollapsed(id);
                   void setActiveScope(id);
                 }}
@@ -279,12 +332,22 @@ export function ProjectRow({
               >
                 <WithTooltip label={name} side="right">
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                    <span className="min-w-0 truncate font-normal">{name}</span>
+                    <span className="min-w-0 truncate">{name}</span>
                     {git?.dirty ? <GitDirtyDot /> : null}
+                    {/* The orb already says something is happening now. */}
+                    {lastActive && !status ? (
+                      <span
+                        className="ml-auto shrink-0 pl-1 text-[10.5px] font-normal tabular-nums text-muted-foreground/40"
+                        title={`Last active ${formatTime(lastActive, sidebarNow)}`}
+                      >
+                        {formatAge(lastActive, sidebarNow)}
+                      </span>
+                    ) : null}
                   </span>
                 </WithTooltip>
               </button>
               <div
+                data-no-project-drag
                 className={cn(
                   "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/95 opacity-0 transition-opacity group-hover:bg-sidebar-accent/90 group-hover:opacity-100 group-focus-within:opacity-100",
                   rowActive && "bg-sidebar-accent/90 opacity-100"
@@ -580,54 +643,38 @@ export function ProjectRow({
 
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
       {!expanded && peekSessions.length > 0 && (
-        <>
-          <SessionTree roots={peekTree.roots} openIds={openSessionIds} />
-          {peekTree.worktrees.map((wt) => (
-            <div key={wt.cwd}>
-              <WorktreeGroup label={wt.label} path={wt.cwd} />
-              <SessionTree roots={wt.roots} openIds={openSessionIds} />
-            </div>
-          ))}
-        </>
+        <ProjectChildren tree={peekTree} openIds={openSessionIds} color={accent} />
       )}
 
       {expanded && totalPlainOrTeam === 0 ? (
-        <button
-          type="button"
-          className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void createAgentChat(id)}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span className="truncate">New session</span>
-        </button>
+        <div className="pl-4">
+          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
+        </div>
       ) : null}
 
       {(expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
         <Collapsible open={expanded}>
           <CollapsibleContent>
-            {expanded && shownTeams.length > 0 ? (
-              <div className="ml-4 mt-0.5 min-w-0 space-y-0.5">
-                {shownTeams.map((team) => (
-                  <TeamRow
-                    key={team.id}
-                    team={team}
-                    accent={accent}
-                    roles={roles}
-                    clis={teamClis}
-                  />
-                ))}
-              </div>
-            ) : null}
-            <SessionTree
-              roots={expanded ? tree.roots : extraTree.roots}
+            <ProjectChildren
+              tree={expanded ? tree : extraTree}
               openIds={openSessionIds}
+              color={accent}
+              teams={
+                expanded && shownTeams.length > 0 ? (
+                  <div className="mt-0.5 min-w-0 space-y-0.5">
+                    {shownTeams.map((team) => (
+                      <TeamRow
+                        key={team.id}
+                        team={team}
+                        accent={accent}
+                        roles={roles}
+                        clis={teamClis}
+                      />
+                    ))}
+                  </div>
+                ) : null
+              }
             />
-            {(expanded ? tree.worktrees : extraTree.worktrees).map((wt) => (
-              <div key={wt.cwd}>
-                <WorktreeGroup label={wt.label} path={wt.cwd} />
-                <SessionTree roots={wt.roots} openIds={openSessionIds} />
-              </div>
-            ))}
           </CollapsibleContent>
         </Collapsible>
       )}

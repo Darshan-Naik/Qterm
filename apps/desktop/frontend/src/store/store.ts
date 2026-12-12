@@ -65,6 +65,7 @@ export const uiStore = createStore<UIState>({
   sessionAgents: {},
   sessionNotices: {},
   sessionNoticeAt: {},
+  sessionActivityAt: {},
   pendingIntent: null,
   suggestText: null,
   collapsedProjects: {},
