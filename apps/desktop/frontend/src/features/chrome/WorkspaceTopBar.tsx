@@ -6,6 +6,7 @@ import { BrowserTopChrome } from "@/features/browser";
 import { ExtensionBarItems, useShownBarItems } from "@/features/extensions";
 import { BranchBadge } from "@/features/git";
 import { KeepAwakeButton } from "@/features/keep-awake";
+import { UpdateButton } from "@/features/updates";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
@@ -122,6 +123,8 @@ export function WorkspaceTopBar() {
 
       <div className="flex min-w-0 items-center justify-end gap-1" data-region="titlebar-actions">
         <ExtensionBarItems items={extensionItems} />
+
+        <UpdateButton />
 
         {crumbProject && gitPath ? (
           <BranchBadge
