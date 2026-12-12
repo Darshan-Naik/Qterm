@@ -351,18 +351,15 @@ export function ProjectRow({
               <button
                 type="button"
                 className={cn(
-                  "relative flex min-w-0 flex-1 items-center rounded-md py-1 pr-1 text-left text-[13.5px] leading-tight",
+                  "relative flex min-w-0 flex-1 cursor-pointer items-center rounded-md py-1 pr-1 text-left text-[13.5px] leading-tight",
                   active ? "font-medium text-foreground" : "text-foreground/80",
                   "group-hover:[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]",
                   rowActive && "[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]"
                 )}
                 onClick={() => {
                   if (isProjectDragClick()) return;
-                  if (!expanded) toggleProjectCollapsed(id);
-                  void setActiveScope(id);
-                }}
-                onDoubleClick={() => {
                   if (!filtering) toggleProjectCollapsed(id);
+                  void setActiveScope(id);
                 }}
               >
                 <WithTooltip label={name} side="right">

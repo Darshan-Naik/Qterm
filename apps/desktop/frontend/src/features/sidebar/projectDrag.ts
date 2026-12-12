@@ -10,7 +10,7 @@ import { dropPlace, moveId, type DropPlace } from "./projectOrder";
  * drag and drop (the webview can drop `drop` events), hit-tested at most once
  * a frame, and saved once on release.
  */
-const START_PX = 4;
+const START_PX = 6;
 
 type DragState = { dragId: string; overId: string | null; place: DropPlace };
 

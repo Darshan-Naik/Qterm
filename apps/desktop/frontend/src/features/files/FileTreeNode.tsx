@@ -98,7 +98,7 @@ export const FileTreeNode = memo(function FileTreeNode({
           draggable
           title={entry.ignored ? `${entry.path} (ignored)` : entry.path}
           className={cn(
-            "flex w-full cursor-default select-none items-center gap-1 py-0.5 pr-2 text-left text-[12px] leading-tight",
+            "flex w-full cursor-pointer select-none items-center gap-1 py-0.5 pr-2 text-left text-[12px] leading-tight",
             "hover:bg-sidebar-accent/50",
             opened && "bg-sidebar-accent/60",
             active && "bg-sidebar-accent/80 text-sidebar-foreground",

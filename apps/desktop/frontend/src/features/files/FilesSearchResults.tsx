@@ -222,7 +222,7 @@ function SidebarFileRow({
       type="button"
       style={depth > 0 ? { paddingLeft: 10 + depth * INDENT_PX } : undefined}
       className={cn(
-        "flex w-full items-center gap-2 py-1 pr-2.5 text-left text-[12px] hover:bg-sidebar-accent/60",
+        "flex w-full cursor-pointer items-center gap-2 py-1 pr-2.5 text-left text-[12px] hover:bg-sidebar-accent/60",
         depth === 0 && "px-2.5",
       )}
       onClick={onClick}
@@ -261,7 +261,7 @@ function SectionLabel({
       type="button"
       onClick={onToggle}
       aria-expanded={!folded}
-      className="flex w-full items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-[10px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
+      className="flex w-full cursor-pointer items-center gap-0.5 px-2 pb-0.5 pt-1.5 text-left text-[10px] font-medium uppercase tracking-wide text-muted-foreground hover:text-foreground"
     >
       <Chevron className="size-3 shrink-0" />
       <span className="truncate">{children}</span>
@@ -294,7 +294,7 @@ function TreeHeaderRow({
       type="button"
       onClick={onClick}
       style={{ paddingLeft: 8 + depth * INDENT_PX }}
-      className="flex w-full items-center gap-1.5 py-1 pr-2 text-left text-[11.5px] hover:bg-sidebar-accent/60"
+      className="flex w-full cursor-pointer items-center gap-1.5 py-1 pr-2 text-left text-[11.5px] hover:bg-sidebar-accent/60"
     >
       {collapsed ? (
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
