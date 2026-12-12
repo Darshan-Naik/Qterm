@@ -38,7 +38,7 @@ export async function undockEditorOverlay() {
   uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, [kind]: true } });
 }
 
-/** Undock the browser sidebar panel into a named window. */
+/** Undock the browser into a named window. */
 export async function undockBrowserPanel() {
   const panel = uiStore.get().browserPanel;
   if (!panel?.projectId) return;

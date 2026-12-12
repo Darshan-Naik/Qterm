@@ -98,7 +98,6 @@ export async function openGitToolkitAt(
   uiStore.set({
     gitPanel: next,
     filesPanel: null,
-    browserPanel: null,
     sidebarView: "git",
     paletteOpen: false,
     quickOpen: false,

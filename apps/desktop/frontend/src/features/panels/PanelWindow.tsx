@@ -28,7 +28,6 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
     if (kind === "browser" && params.projectId) {
       uiStore.set({
         browserPanel: { projectId: params.projectId },
-        sidebarView: "browser",
       });
     }
     const off = EventsOn("panel:closed", (payload: { kind?: string }) => {

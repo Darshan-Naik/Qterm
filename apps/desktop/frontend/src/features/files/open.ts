@@ -6,7 +6,6 @@ export function openFilesPanel(projectId: string) {
   rememberToolsView("files");
   uiStore.set({
     filesPanel: { projectId },
-    browserPanel: null,
     gitPanel: null,
     sidebarView: "files",
     paletteOpen: false,

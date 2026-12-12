@@ -8,7 +8,6 @@ export function openSessionInspector() {
     sidebarView: "session",
     gitPanel: null,
     filesPanel: null,
-    browserPanel: null,
   });
 }
 
