@@ -455,6 +455,12 @@ func (a *App) adapterSupportsChat(sessionID string) bool {
 
 // ChatAnswerApproval answers a pending agent permission or question.
 func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers map[string]string) error {
+	return a.ChatRespondApproval(sessionID, approvalID, chat.ApprovalResponse{Decision: decision, Answers: answers})
+}
+
+// ChatRespondApproval answers a pending approval in full: an edited plan,
+// a tool server form's values, or a note sent back with a deny.
+func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.ApprovalResponse) error {
 	sessionID = strings.TrimSpace(sessionID)
 	approvalID = strings.TrimSpace(approvalID)
 	if sessionID == "" || approvalID == "" {
@@ -471,7 +477,6 @@ func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers
 	if ch == nil {
 		return fmt.Errorf("That approval is gone.")
 	}
-	resp := core.ChatApprovalResponse{Decision: decision, Answers: answers}
 	select {
 	case ch <- resp:
 		return nil

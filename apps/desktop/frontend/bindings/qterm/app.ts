@@ -340,6 +340,14 @@ export function ChatProposeSideChange(sessionID: string, summary: string, prompt
 }
 
 /**
+ * ChatRespondApproval answers a pending approval in full: an edited plan,
+ * a tool server form's values, or a note sent back with a deny.
+ */
+export function ChatRespondApproval(sessionID: string, approvalID: string, resp: chat$0.ApprovalResponse): $CancellablePromise<void> {
+    return $Call.ByID(1375125491, sessionID, approvalID, resp);
+}
+
+/**
  * ChatRespondForm answers an ask-before-change form card.
  */
 export function ChatRespondForm(sessionID: string, itemID: string, approved: boolean): $CancellablePromise<void> {

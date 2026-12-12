@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  ChatAnswerApproval,
   ChatHandOffAdapter,
   ChatInterrupt,
   ChatPermissionModes,
   ChatProposeSideChange,
+  ChatRespondApproval,
   ChatRespondForm,
   ChatRespondPermission,
   ChatRespondRecovery,
@@ -36,7 +36,7 @@ import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTimeline } from "./ChatTimeline";
 import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
-import type { ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
+import type { ChatApprovalResponse, ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
 
 const FALLBACK_MODES: ChatModeOption[] = [
   { id: "ask", label: "Ask first", hint: "Asks before editing files or running commands" },
@@ -137,9 +137,9 @@ export function ChatPanel({
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const dockedPlanId = dockedPlan?.item.id ?? null;
   const answerApproval = useCallback(
-    async (approvalId: string, decision: string, answers?: Record<string, string>) => {
+    async (approvalId: string, resp: ChatApprovalResponse) => {
       try {
-        await ChatAnswerApproval(sessionId, approvalId, decision, answers || {});
+        await ChatRespondApproval(sessionId, approvalId, resp);
       } catch (e) {
         // Stale or failed: drop the card rather than leave a dead one up.
         toast.error(String((e as { message?: string })?.message || e || "Could not answer"));
@@ -162,8 +162,9 @@ export function ChatPanel({
     <ChatApprovalBanner
       key={approval.id}
       approval={approval}
+      sessionId={sessionId}
       disabled={readOnly}
-      onAnswer={(decision, answers) => answerApproval(approval.id, decision, answers)}
+      onRespond={(resp) => answerApproval(approval.id, resp)}
     />
   ));
 
