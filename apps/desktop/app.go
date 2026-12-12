@@ -438,6 +438,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	a.cancelConnectNudgeChecks(sessionID)
 	a.markWaiting(sessionID, false)
 	a.clearAttentionText(sessionID)
+	a.clearSessionNotifications(sessionID)
 	if a.shells != nil {
 		a.shells.Remove(sessionID)
 	}
@@ -1090,6 +1091,9 @@ func (a *App) killSessionUnchecked(id string) error {
 // SetFocusedSession records which terminal the UI is focused on.
 func (a *App) SetFocusedSession(id string) {
 	a.focusedSessionID = id
+	if id != "" && a.appIsFront() {
+		a.clearSessionNotifications(id)
+	}
 	a.refreshBadge()
 }
 
@@ -1102,6 +1106,7 @@ func (a *App) AckSessionAttention(id string) {
 	}
 	a.markWaiting(id, false)
 	a.clearAttentionText(id)
+	a.clearSessionNotifications(id)
 }
 
 func (a *App) PromoteSession(id, projectID string) error {

@@ -122,7 +122,7 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	if !notify.Should(notify.Decision{
 		Kind:      kind,
 		SessionID: sessionID,
-		AppActive: a.poster.AppActive(),
+		AppActive: a.appIsFront(),
 		FocusedID: a.focusedSessionID,
 		Enabled:   enabled,
 		LastSent:  last,
@@ -132,7 +132,7 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	}
 	name := a.sessionNotifyName(sessionID)
 	a.poster.Post(notify.Note{
-		ID:        fmt.Sprintf("%s-%s-%d", kind, sessionID, time.Now().UnixNano()),
+		ID:        notificationTag(kind, sessionID),
 		Title:     name + " " + titleSuffix,
 		Body:      body,
 		SessionID: sessionID,
@@ -144,11 +144,29 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	}
 }
 
+func notificationTag(kind notify.Kind, sessionID string) string {
+	return fmt.Sprintf("%s-%s", kind, sessionID)
+}
+
+func (a *App) clearSessionNotifications(sessionID string) {
+	if a == nil || a.poster == nil || sessionID == "" {
+		return
+	}
+	a.poster.Remove(
+		notificationTag(notify.KindNeedsInput, sessionID),
+		notificationTag(notify.KindTaskComplete, sessionID),
+		notificationTag(notify.KindCommandDone, sessionID),
+	)
+}
+
 func (a *App) sessionNotifyName(id string) string {
 	if a.pty != nil {
 		if s, ok := a.pty.Get(id); ok && strings.TrimSpace(s.Name) != "" {
 			return s.Name
 		}
+	}
+	if meta, ok := a.sessionMeta(id); ok && strings.TrimSpace(meta.Name) != "" {
+		return meta.Name
 	}
 	return "Qterm"
 }

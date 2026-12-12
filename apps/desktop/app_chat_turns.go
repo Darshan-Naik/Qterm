@@ -6,9 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/notify"
 )
 
 // What happens when an agent finishes a turn or its session goes: a bot's
@@ -27,14 +29,65 @@ type turnEnd struct {
 
 func (a *App) onChatTurn(ev chat.TurnEvent) {
 	if ev.Working {
+		if a.status != nil {
+			a.status.Observe(ev.SessionID, "start", "thinking")
+		}
+		if a.chatRouted(ev.SessionID) && a.app != nil {
+			a.emit("hook:intent", agentcli.Intent{
+				ID:        "chat-turn-" + ev.SessionID,
+				HookID:    a.sessionAdapter(ev.SessionID),
+				SessionID: ev.SessionID,
+				Type:      agentcli.IntentAnimate,
+				Payload:   map[string]any{"state": "thinking"},
+			})
+		}
+		a.refreshTrayMenu()
 		go a.reviveJob(ev.SessionID)
 		return
 	}
+	if a.status != nil {
+		a.status.Observe(ev.SessionID, "stop", "task_complete")
+	}
 	a.recordTurnEnd(ev.SessionID, turnEnd{at: time.Now(), reply: ev.Reply})
+	if !a.shuttingDown {
+		if a.chatRouted(ev.SessionID) && a.app != nil {
+			a.emit("hook:intent", agentcli.Intent{
+				ID:        "chat-turn-" + ev.SessionID,
+				HookID:    a.sessionAdapter(ev.SessionID),
+				SessionID: ev.SessionID,
+				Type:      agentcli.IntentAnimate,
+				Payload:   map[string]any{"state": "task_complete"},
+			})
+		}
+		// Bot workers report back to their bot; user-visible sessions notify directly.
+		if _, _, isWorker := a.jobForSession(ev.SessionID); !isWorker {
+			body := summarizeChatReply(ev.Reply)
+			a.notifyKind(notify.KindTaskComplete, ev.SessionID, "finished", body)
+		}
+	}
+	a.refreshTrayMenu()
 	go func() {
 		a.finishJobTurn(ev.SessionID, ev.Reply)
 		a.reportToFollowers(ev.SessionID, bots.FollowFinished, ev.Reply)
 	}()
+}
+
+func summarizeChatReply(reply string) string {
+	line := strings.TrimSpace(reply)
+	if line == "" {
+		return "The agent finished a turn."
+	}
+	if idx := strings.IndexByte(line, '\n'); idx >= 0 {
+		line = strings.TrimSpace(line[:idx])
+	}
+	if line == "" {
+		return "The agent finished a turn."
+	}
+	runes := []rune(line)
+	if len(runes) > 120 {
+		return string(runes[:119]) + "…"
+	}
+	return line
 }
 
 // sessionEnded fails a worker's live job and wakes anything waiting on it.

@@ -200,6 +200,23 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 	}];
 }
 
+void QtermNotifyRemove(const char *ident) {
+	if (ident == NULL || ident[0] == 0) {
+		return;
+	}
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return;
+	}
+	NSString *nid = [NSString stringWithUTF8String:ident];
+	if (nid.length == 0) {
+		return;
+	}
+	NSArray<NSString *> *ids = @[ nid ];
+	[c removePendingNotificationRequestsWithIdentifiers:ids];
+	[c removeDeliveredNotificationsWithIdentifiers:ids];
+}
+
 int QtermAppIsActive(void) {
 	return qtermAppActive;
 }

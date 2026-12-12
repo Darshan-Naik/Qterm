@@ -186,11 +186,13 @@ export async function focusSession(sessionId: string) {
   dismissSessionComplete(sessionId);
 
   const layoutScope = currentScope();
+  const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
 
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
     if (existing) {
       uiStore.set({
+        appMode: nextAppMode,
         focusedPaneId: existing.id,
         focusedSessionId: sessionId,
         editorOverlay: null,
@@ -206,6 +208,7 @@ export async function focusSession(sessionId: string) {
     if (targetId) {
       const next = replaceLeafSession(state.splitTree, targetId, sessionId);
       uiStore.set({
+        appMode: nextAppMode,
         splitTree: next,
         focusedPaneId: targetId,
         focusedSessionId: sessionId,
@@ -219,6 +222,7 @@ export async function focusSession(sessionId: string) {
 
   const n = leaf(sessionId);
   uiStore.set({
+    appMode: nextAppMode,
     splitTree: n,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
