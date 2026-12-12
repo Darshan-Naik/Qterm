@@ -8,8 +8,38 @@ import { confirm } from "@/lib/confirm";
 const buffers = new Map<string, string>();
 let active: { path: string; dirty: boolean } | null = null;
 
+// A file renamed or moved while open is reopened at its new path; its
+// buffer follows it there. The editor stashes on unmount, which can land
+// just after the move, so a short-lived alias catches that late stash.
+const moved = new Map<string, { to: string; at: number }>();
+const MOVE_ALIAS_MS = 10_000;
+
+function followMoves(path: string): string {
+  const now = Date.now();
+  for (const [from, { to, at }] of moved) {
+    if (now - at > MOVE_ALIAS_MS) {
+      moved.delete(from);
+      continue;
+    }
+    if (path === from) return to;
+    if (path.startsWith(`${from}/`)) return to + path.slice(from.length);
+  }
+  return path;
+}
+
 export function stashUnsaved(path: string, text: string) {
-  buffers.set(path, text);
+  buffers.set(followMoves(path), text);
+}
+
+/** Carry unsaved edits for a file (or everything under a folder) to its new path. */
+export function moveUnsaved(from: string, to: string) {
+  moved.set(from, { to, at: Date.now() });
+  for (const [path, text] of [...buffers]) {
+    const next = followMoves(path);
+    if (next === path) continue;
+    buffers.delete(path);
+    buffers.set(next, text);
+  }
 }
 
 export function takeUnsaved(path: string): string | undefined {
