@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   applyTheme,
+  saveComposerGlow,
   setUiZoom,
   UI_ZOOM_MAX,
   UI_ZOOM_MIN,
@@ -47,6 +48,7 @@ export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
   const motion = useMotionLevel();
+  const composerGlow = useUI((s) => s.composerGlow);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
   const [extThemeId, setExtThemeId] = useState(readExtThemeId);
@@ -160,6 +162,17 @@ export function AppearancePage() {
                     toast.error(String((e as { message?: string })?.message || e || "Could not save motion"))
                   );
                 }}
+              />
+            }
+          />
+          <SettingRow
+            title="Chat box glow"
+            description="Lights the chat box while the agent works."
+            control={
+              <Switch
+                checked={composerGlow}
+                onCheckedChange={(on) => void saveComposerGlow(on)}
+                aria-label="Chat box glow"
               />
             }
           />

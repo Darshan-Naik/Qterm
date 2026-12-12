@@ -187,6 +187,8 @@ export type UIState = {
   quickEntryHotkeyDisabled: boolean;
   /** Hide sidebar / top / bottom chrome without touching stored open flags. */
   zenMode: boolean;
+  /** The chat box glows while the agent works. */
+  composerGlow: boolean;
   /** Usage modal open. */
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */

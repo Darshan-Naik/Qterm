@@ -1,142 +1,91 @@
 import {
+  useCallback,
+  useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ComponentType,
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import {
-  ArrowUp,
-  Check,
-  ChevronDown,
-  MessagesSquare,
-  Mic,
-  NotebookPen,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  ShieldOff,
-  Sparkles,
-  Square,
-} from "lucide-react";
+import { ArrowUp, MessagesSquare, Mic, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { toggleDictation, useDictatingInto } from "@/features/dictation";
 import { cn } from "@/lib/utils";
+import { useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
 import { ChatModelPicker } from "./ChatModelPicker";
+import { ComposerAttachments } from "./composer/ComposerAttachments";
+import { ComposerEffortPicker } from "./composer/ComposerEffortPicker";
+import { ComposerGlow } from "./composer/ComposerGlow";
+import { ComposerMenu, type ComposerMenuItem } from "./composer/ComposerMenu";
+import { ComposerModePicker } from "./composer/ComposerModePicker";
+import { ComposerQueue } from "./composer/ComposerQueue";
+import { appendText, type ComposerAttachment } from "./composer/attachments";
+import { readDraft, writeDraft } from "./composer/composerDrafts";
+import { enterAction, escapeAction } from "./composer/composerKeys";
+import {
+  baseName,
+  mentionToken,
+  rankCommands,
+  rankPaths,
+  replaceToken,
+  slashToken,
+  wrapIndex,
+} from "./composer/menuMatch";
+import { useComposerAttachments } from "./composer/useComposerAttachments";
+import { useProjectFiles } from "./composer/useProjectFiles";
 import type {
   ChatCommand,
+  ChatImage,
   ChatModeOption,
   ChatModelOption,
   ChatProviderModels,
+  ChatQueuedMessage,
+  ChatTakenMessage,
 } from "./types";
 
-/** Preserve unsent drafts per session when switching panes/sessions. */
-const draftMemory = new Map<string, string>();
+/** About ten lines of text; past that the box scrolls. */
+const MAX_TEXTAREA_HEIGHT = 224;
+/** The box's rounding (rounded-2xl), for the glow to follow. */
+const BOX_RADIUS = 16;
 
-const MAX_TEXTAREA_HEIGHT = 220;
+const PICKER_TRIGGER_CLASS =
+  "inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
+const ICON_BUTTON_CLASS =
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
-type ModeLook = {
-  label: string;
-  hint: string;
-  Icon: ComponentType<{ className?: string }>;
-  tone: string;
-};
+const NO_COMMANDS: ChatCommand[] = [];
+const NO_HISTORY: string[] = [];
 
-const MODE_ORDER = ["ask", "accept-edits", "auto", "full-access", "plan"] as const;
+const toImages = (attachments: ComposerAttachment[]): ChatImage[] =>
+  attachments.map(({ mediaType, data }) => ({ mediaType, data }));
 
-const PERMISSION_LOOKS: Record<string, ModeLook> = {
-  ask: {
-    label: "Ask first",
-    hint: "Asks before editing files or running commands",
-    Icon: ShieldCheck,
-    tone: "text-muted-foreground",
-  },
-  "accept-edits": {
-    label: "Auto-edit",
-    hint: "Edits files without asking; still asks before commands and background work",
-    Icon: ShieldAlert,
-    tone: "text-amber-500",
-  },
-  auto: {
-    label: "Auto",
-    hint: "The agent's own safety check decides each action and asks only when unsure",
-    Icon: Sparkles,
-    tone: "text-emerald-500",
-  },
-  "full-access": {
-    label: "Full access",
-    hint: "Never asks: edits, commands, and background work all run unprompted",
-    Icon: ShieldOff,
-    tone: "text-destructive",
-  },
-  plan: {
-    label: "Plan only",
-    hint: "Reads and plans; changes nothing",
-    Icon: NotebookPen,
-    tone: "text-primary",
-  },
-};
+const fromTaken = (taken: ChatTakenMessage): ComposerAttachment[] =>
+  (taken.images || []).map((img, i) => ({
+    id: crypto.randomUUID(),
+    name: img.mediaType === "application/pdf" ? `document-${i + 1}.pdf` : "image",
+    mediaType: img.mediaType,
+    data: img.data,
+  }));
 
-const EFFORT_LABELS: Record<string, string> = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-  xhigh: "Extra high",
-  max: "Max",
-};
+const errorText = (err: unknown, fallback: string) =>
+  String((err as { message?: string })?.message || err || fallback);
 
-function effortLabel(level: string): string {
-  return EFFORT_LABELS[level] ?? (level ? level.charAt(0).toUpperCase() + level.slice(1) : "Default");
-}
-
-export function ChatComposer({
-  sessionKey,
-  adapterId = "",
-  disabled,
-  modeLocked = false,
-  working,
-  canRetry,
-  suggestion,
-  activity,
-  commands = [],
-  userHistory = [],
-  permissionMode,
-  model,
-  effort,
-  modes,
-  models = [],
-  providers = [],
-  contextUsed,
-  contextMax,
-  sideOpen,
-  compact = false,
-  placeholder,
-  extraLeft,
-  onPermissionMode,
-  onModel,
-  onEffort,
-  onSwitchProvider,
-  onToggleSide,
-  onSend,
-  onInterrupt,
-  onRetry,
-}: {
+type ChatComposerProps = {
   sessionKey?: string;
+  /** Project whose files @ mentions search. None: no mentions. */
+  projectId?: string;
   adapterId?: string;
   disabled?: boolean;
   modeLocked?: boolean;
   working?: boolean;
+  /** Paused on an approval: the turn is the user's. */
+  waiting?: boolean;
   canRetry?: boolean;
   suggestion?: string;
   activity?: string;
@@ -150,135 +99,287 @@ export function ChatComposer({
   providers?: ChatProviderModels[];
   contextUsed?: number;
   contextMax?: number;
+  /** Messages waiting for the turn to end. Given: sending while busy queues. */
+  queued?: ChatQueuedMessage[];
+  /** Images and PDFs can go with a message. */
+  attachments?: boolean;
+  /** Glow while the agent works and while dictating. */
+  glow?: boolean;
   sideOpen?: boolean;
   compact?: boolean;
   placeholder?: string;
-  extraLeft?: ReactNode;
+  /** Buttons app extensions add, after the attach button. */
+  toolbarActions?: ReactNode;
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
   onSwitchProvider?: (adapterId: string, modelId: string) => void;
   onToggleSide?: () => void;
-  onSend: (text: string) => Promise<void> | void;
+  onSend: (text: string, images: ChatImage[]) => unknown;
   onInterrupt?: () => void;
   onRetry?: () => void;
-}) {
-  const [text, setText] = useState(() => (sessionKey ? draftMemory.get(sessionKey) || "" : ""));
-  const [sending, setSending] = useState(false);
-  const [slashIndex, setSlashIndex] = useState(0);
-  // Draft the slash menu was closed on with Esc; typing reopens it.
-  const [slashClosedFor, setSlashClosedFor] = useState<string | null>(null);
+  onSendQueuedNow?: (id: string) => void;
+  onRemoveQueued?: (id: string) => void;
+  onTakeQueued?: (id: string) => Promise<ChatTakenMessage | null>;
+  /** Stops the agent and hands back its last message if it hadn't used it. */
+  onRetract?: () => Promise<ChatTakenMessage | null>;
+};
+
+export function ChatComposer({
+  sessionKey,
+  projectId,
+  adapterId = "",
+  disabled,
+  modeLocked = false,
+  working = false,
+  waiting = false,
+  canRetry,
+  suggestion,
+  commands = NO_COMMANDS,
+  userHistory = NO_HISTORY,
+  permissionMode,
+  model,
+  effort,
+  modes,
+  models = [],
+  providers = [],
+  contextUsed,
+  contextMax,
+  queued,
+  attachments: canAttach = false,
+  glow = false,
+  sideOpen,
+  compact = false,
+  placeholder,
+  toolbarActions,
+  onPermissionMode,
+  onModel,
+  onEffort,
+  onSwitchProvider,
+  onToggleSide,
+  onSend,
+  onInterrupt,
+  onRetry,
+  onSendQueuedNow,
+  onRemoveQueued,
+  onTakeQueued,
+  onRetract,
+}: ChatComposerProps) {
+  const [text, setText] = useState(() => readDraft(sessionKey).text);
+  const [caret, setCaret] = useState(0);
+  const [highlight, setHighlight] = useState(0);
+  // Escape hides the menu for the text as it stands; typing brings it back.
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [recallIdx, setRecallIdx] = useState(-1);
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const keyboardMoveRef = useRef(false);
   const dictating = useDictatingInto(areaRef);
+  const busy = working || waiting;
+  const canQueue = queued !== undefined;
 
-  // Sync draft when switching sessions.
+  const projectRoot = useUI((s) => (projectId ? s.projects.find((p) => p.id === projectId)?.path || "" : ""));
+
+  const insertText = useCallback((inserted: string) => {
+    setText((cur) => appendText(cur, inserted));
+    areaRef.current?.focus();
+  }, []);
+
+  const { attachments, setAttachments, remove, attachFiles, attachPaths, pick } = useComposerAttachments({
+    initial: readDraft(sessionKey).attachments,
+    projectRoot,
+    insertText,
+  });
+
+  // Another session's composer: swap to its draft.
+  const ownerRef = useRef(sessionKey);
   useEffect(() => {
-    setText(sessionKey ? draftMemory.get(sessionKey) || "" : "");
-    setSlashIndex(0);
+    if (ownerRef.current === sessionKey) return;
+    ownerRef.current = sessionKey;
+    const draft = readDraft(sessionKey);
+    setText(draft.text);
+    setAttachments(draft.attachments);
+    setHighlight(0);
+    setDismissedFor(null);
     setRecallIdx(-1);
     savedDraftRef.current = "";
-  }, [sessionKey]);
+  }, [sessionKey, setAttachments]);
 
-  const updateText = (next: string) => {
-    setText(next);
-    if (sessionKey) {
-      if (next) draftMemory.set(sessionKey, next);
-      else draftMemory.delete(sessionKey);
-    }
-  };
-
-  // Auto-grow textarea up to MAX_TEXTAREA_HEIGHT.
   useEffect(() => {
+    if (ownerRef.current === sessionKey) writeDraft(sessionKey, { text, attachments });
+  }, [sessionKey, text, attachments]);
+
+  // A file dropped on this chat: images and PDFs attach, the rest go as paths.
+  useEffect(() => {
+    if (!sessionKey || !canAttach) return;
+    const onDrop = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string; paths?: string[] }>).detail;
+      if (detail?.sessionId !== sessionKey || !detail.paths?.length) return;
+      attachPaths(detail.paths);
+    };
+    window.addEventListener("qterm:chat-drop", onDrop);
+    return () => window.removeEventListener("qterm:chat-drop", onDrop);
+  }, [sessionKey, canAttach, attachPaths]);
+
+  // The box grows with what is in it, up to a limit, then scrolls.
+  useLayoutEffect(() => {
     const el = areaRef.current;
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 38 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
 
-  // Slash command completion when typing `/...` on the first token.
-  const slashQuery = useMemo(() => {
-    if (!commands.length) return null;
-    const trimmed = text.trimStart();
-    if (!trimmed.startsWith("/") || trimmed.includes(" ") || trimmed.includes("\n")) return null;
-    return trimmed.slice(1).toLowerCase();
-  }, [commands.length, text]);
+  // ── The menu: "/" commands and "@" files ──────────────────────────────
+  const typedCommand = commands.length ? slashToken(text, caret) : undefined;
+  const typedFile = typedCommand === undefined && projectId ? mentionToken(text, caret) : undefined;
+  const files = useProjectFiles(projectId, typedFile !== undefined);
+  const fileQuery = useDeferredValue(typedFile);
 
-  const matchingCommands = useMemo(() => {
-    if (slashQuery === null || slashClosedFor === text) return [];
-    return commands
-      .filter(
-        (c) =>
-          c.name.toLowerCase().includes(slashQuery) ||
-          (c.description || "").toLowerCase().includes(slashQuery)
-      )
-      .slice(0, 8);
-  }, [commands, slashQuery, slashClosedFor, text]);
+  const menu = useMemo((): { label: string; items: (ComposerMenuItem & { insert: string })[] } => {
+    if (typedCommand !== undefined) {
+      return {
+        label: "Commands",
+        items: rankCommands(typedCommand, commands).map((cmd) => {
+          const name = cmd.name.replace(/^\//, "");
+          return {
+            key: name,
+            label: `/${name}`,
+            hint: cmd.argumentHint || undefined,
+            detail: cmd.description,
+            insert: `/${name} `,
+          };
+        }),
+      };
+    }
+    if (fileQuery !== undefined && typedFile !== undefined) {
+      return {
+        label: "Files",
+        items: rankPaths(fileQuery, files).map((path) => ({
+          key: path,
+          label: baseName(path),
+          detail: path,
+          insert: `@${path} `,
+        })),
+      };
+    }
+    return { label: "", items: [] };
+  }, [typedCommand, typedFile, fileQuery, commands, files]);
 
-  useEffect(() => {
-    setSlashIndex(0);
-  }, [slashQuery]);
+  const menuOpen = menu.items.length > 0 && dismissedFor !== text;
+  const active = Math.min(highlight, Math.max(0, menu.items.length - 1));
 
-  const applySlashCommand = (cmd: ChatCommand) => {
-    const prefix = cmd.name.startsWith("/") ? cmd.name : `/${cmd.name}`;
-    updateText(`${prefix} `);
+  const pickMenu = (index: number) => {
+    const item = menu.items[index];
+    const token = typedCommand ?? typedFile;
+    if (!item || token === undefined) return;
+    const next = replaceToken(text, caret, token, item.insert);
+    setText(next.text);
+    setCaret(next.caret);
+    setHighlight(0);
     setRecallIdx(-1);
-    areaRef.current?.focus();
+    // Once React has the new text in the box, put the caret after the pick.
+    requestAnimationFrame(() => {
+      areaRef.current?.focus();
+      areaRef.current?.setSelectionRange(next.caret, next.caret);
+    });
   };
 
-  const submit = async () => {
-    const next = text.trim();
-    if (!next || disabled || sending || working) return;
-    setSending(true);
+  // ── Sending ────────────────────────────────────────────────────────────
+  const canSend = !disabled && (!!text.trim() || attachments.length > 0);
+  const queuedList = queued ?? [];
+
+  const send = () => {
+    if (!canSend || (busy && !canQueue)) return;
+    // An attachment needs words with it; without any, say what it is.
+    const body =
+      text.trim() || (attachments.length === 1 ? "See the attachment." : "See the attachments.");
+    const images = toImages(attachments);
+    const keptText = text;
+    const keptAttachments = attachments;
     // Clear right away and keep the box live: a first send may wait on the agent starting.
-    updateText("");
+    setText("");
+    setAttachments([]);
     setRecallIdx(-1);
     savedDraftRef.current = "";
     areaRef.current?.focus();
-    try {
-      await onSend(next);
-    } catch (err) {
-      if (!areaRef.current?.value) updateText(next);
-      toast.error(String((err as { message?: string })?.message || err || "Could not send message"));
-    } finally {
-      setSending(false);
-    }
+    Promise.resolve(onSend(body, images)).catch((err) => {
+      if (!areaRef.current?.value) {
+        setText(keptText);
+        setAttachments(keptAttachments);
+      }
+      toast.error(errorText(err, "Could not send message"));
+    });
   };
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
-    void submit();
+    send();
+  };
+
+  const takeBack = useCallback(
+    (taken: ChatTakenMessage | null) => {
+      if (!taken) return;
+      // Anything already typed stays, after the message taken back.
+      setText((cur) => (cur.trim() ? `${taken.text}\n${cur}` : taken.text));
+      setAttachments((cur) => [...cur, ...fromTaken(taken)]);
+      setRecallIdx(-1);
+      areaRef.current?.focus();
+    },
+    [setAttachments]
+  );
+
+  const editQueued = useCallback(
+    (id: string) => {
+      if (!onTakeQueued) return;
+      void onTakeQueued(id)
+        .then((taken) => (taken ? takeBack(taken) : toast.info("Already sent")))
+        .catch((err) => toast.error(errorText(err, "Could not edit that message")));
+    },
+    [onTakeQueued, takeBack]
+  );
+  const sendQueuedNow = useCallback((id: string) => onSendQueuedNow?.(id), [onSendQueuedNow]);
+  const removeQueued = useCallback((id: string) => onRemoveQueued?.(id), [onRemoveQueued]);
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!canAttach) return;
+    const pasted = [...e.clipboardData.files];
+    if (pasted.length === 0) return;
+    // A pasted screenshot is an image on the clipboard, not text.
+    e.preventDefault();
+    attachFiles(pasted);
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
+    const keyState = { menuOpen, busy, canSend, queuedCount: queuedList.length };
 
-    if (matchingCommands.length > 0) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setSlashIndex((i) => (i + 1) % matchingCommands.length);
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setSlashIndex((i) => (i - 1 + matchingCommands.length) % matchingCommands.length);
-        return;
-      }
-      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-        e.preventDefault();
-        const picked = matchingCommands[slashIndex] || matchingCommands[0];
-        if (picked) applySlashCommand(picked);
-        return;
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setSlashClosedFor(text);
-        return;
-      }
+    if (menuOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      keyboardMoveRef.current = true;
+      setHighlight(wrapIndex(active, e.key === "ArrowDown" ? 1 : -1, menu.items.length));
+      return;
+    }
+    if (menuOpen && e.key === "Tab") {
+      e.preventDefault();
+      pickMenu(active);
+      return;
     }
 
-    // Message recall with Up/Down when at start/end of a single-line or recalled draft.
+    if (e.key === "Escape") {
+      const action = escapeAction(keyState);
+      if (action === "none") return;
+      e.preventDefault();
+      if (action === "dismiss-menu") setDismissedFor(text);
+      else if (action === "retract" && onRetract) {
+        // Sent a moment too soon: it comes back to be reworded.
+        void onRetract()
+          .then(takeBack)
+          .catch((err) => toast.error(errorText(err, "Could not stop the agent")));
+      } else onInterrupt?.();
+      return;
+    }
+
+    // Up on the first line, Down on the last: move through earlier messages.
     if (
       !e.metaKey &&
       !e.ctrlKey &&
@@ -296,316 +397,253 @@ export function ChatComposer({
         if (nextIdx !== recallIdx) {
           e.preventDefault();
           setRecallIdx(nextIdx);
-          updateText(userHistory[nextIdx] || "");
+          setText(userHistory[nextIdx] || "");
           return;
         }
       } else if (e.key === "ArrowDown" && recallIdx >= 0 && atEnd) {
         e.preventDefault();
         if (recallIdx + 1 >= userHistory.length) {
           setRecallIdx(-1);
-          updateText(savedDraftRef.current);
+          setText(savedDraftRef.current);
         } else {
-          const nextIdx = recallIdx + 1;
-          setRecallIdx(nextIdx);
-          updateText(userHistory[nextIdx] || "");
+          setRecallIdx(recallIdx + 1);
+          setText(userHistory[recallIdx + 1] || "");
         }
         return;
       }
     }
 
-    if (e.key === "Tab" && suggestion && !text) {
+    // Tab in an empty box takes the agent's suggestion for what to say next.
+    if (e.key === "Tab" && suggestion && !text && !busy) {
       e.preventDefault();
-      updateText(suggestion);
+      setText(suggestion);
+      setCaret(suggestion.length);
       return;
     }
+
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      void submit();
-      return;
-    }
-    if (e.key === "Escape" && working && onInterrupt) {
-      e.preventDefault();
-      onInterrupt();
+      const action = enterAction(keyState);
+      if (action === "pick") pickMenu(active);
+      else if (action === "send") send();
+      // One press, one message: a held key would empty the queue unread.
+      else if (action === "send-queued" && !e.repeat && onSendQueuedNow) onSendQueuedNow(queuedList[0].id);
     }
   };
 
-  const modeKey = permissionMode || "ask";
-  const orderedModes = useMemo(() => {
-    const byId = new Map((modes || []).map((m) => [m.id, m]));
-    return MODE_ORDER.map((id) => {
-      const look = PERMISSION_LOOKS[id];
-      const server = byId.get(id);
-      return {
-        id,
-        label: server?.label || look.label,
-        hint: server?.hint || look.hint,
-        Icon: look.Icon,
-        tone: look.tone,
-      };
-    });
-  }, [modes]);
-
-  const activeMode = orderedModes.find((m) => m.id === modeKey) || orderedModes[0];
+  // ── Toolbar ────────────────────────────────────────────────────────────
   const activeModel = useMemo(() => {
     if (!models.length) return undefined;
-    if (model) return models.find((m) => m.id === model);
-    return models[0];
+    return model ? models.find((m) => m.id === model) : models[0];
   }, [models, model]);
   const efforts = activeModel?.efforts || [];
 
-  const showStop = !!working && !!onInterrupt && !text.trim();
-  const canSend = !disabled && !sending && !working && !!text.trim();
+  const showStop = busy && !!onInterrupt && !canSend;
+  const sendDisabled = !canSend || (busy && !canQueue);
+
+  const placeholderText =
+    placeholder ||
+    (disabled
+      ? "This session is managed"
+      : waiting
+        ? "Answer the request above, or send a message"
+        : suggestion && !busy
+          ? `Tab to use: ${suggestion}`
+          : projectId
+            ? "Ask anything: / for commands, @ for files"
+            : commands.length > 0
+              ? "Ask anything: / for commands"
+              : "Ask anything");
+
+  const box = (
+    <div
+      className={cn(
+        "border border-border/70 bg-rail transition-colors focus-within:border-border",
+        compact ? "rounded-xl px-3 pb-2 pt-2.5" : "rounded-2xl px-4 pb-2.5 pt-3.5",
+        dictating && !glow && "border-[color:var(--color-status-waiting)]"
+      )}
+      onClick={() => areaRef.current?.focus()}
+    >
+      <ComposerAttachments attachments={attachments} onRemove={remove} />
+      <textarea
+        ref={areaRef}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setCaret(e.target.selectionStart);
+          setHighlight(0);
+          // Editing a recalled message makes it the message being written.
+          setRecallIdx(-1);
+        }}
+        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        disabled={disabled}
+        rows={compact ? 1 : 2}
+        placeholder={placeholderText}
+        className={cn(
+          "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none",
+          "placeholder:text-muted-foreground/70",
+          disabled && "opacity-60"
+        )}
+      />
+
+      {/* Clicks on the controls shouldn't pull focus into the textarea. */}
+      <div className="mt-1.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        {canAttach ? (
+          <WithTooltip label="Attach images or files" side="top">
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Attach images or files"
+              onClick={pick}
+              className={cn(ICON_BUTTON_CLASS, "-ml-1")}
+            >
+              <Plus className="size-4" />
+            </button>
+          </WithTooltip>
+        ) : null}
+
+        {toolbarActions}
+
+        {!compact && !modeLocked && onPermissionMode ? (
+          <ComposerModePicker mode={permissionMode} modes={modes} disabled={disabled} onChange={onPermissionMode} />
+        ) : null}
+
+        <div className="flex-1" />
+
+        {!compact && sessionKey ? (
+          <ChatContextMeter sessionId={sessionKey} used={contextUsed} max={contextMax} />
+        ) : null}
+
+        {!compact && onModel ? (
+          <ChatModelPicker
+            adapterId={adapterId}
+            models={models}
+            providers={providers}
+            currentModelId={model}
+            disabled={disabled}
+            allowSwitchProvider={!modeLocked}
+            triggerClassName={PICKER_TRIGGER_CLASS}
+            onSelectModel={onModel}
+            onSwitchProvider={onSwitchProvider}
+          />
+        ) : null}
+
+        {!compact && efforts.length > 0 && onEffort ? (
+          <ComposerEffortPicker
+            effort={effort}
+            efforts={efforts}
+            disabled={disabled}
+            triggerClassName={PICKER_TRIGGER_CLASS}
+            onChange={onEffort}
+          />
+        ) : null}
+
+        {!compact && onToggleSide ? (
+          <WithTooltip label={sideOpen ? "Close side chat" : "Open side chat"} side="top">
+            <button
+              type="button"
+              aria-pressed={sideOpen}
+              aria-label={sideOpen ? "Close side chat" : "Open side chat"}
+              onClick={onToggleSide}
+              className={cn(ICON_BUTTON_CLASS, sideOpen && "bg-accent/70 text-foreground")}
+            >
+              <MessagesSquare className="size-3.5" />
+            </button>
+          </WithTooltip>
+        ) : null}
+
+        {canRetry && onRetry && !busy ? (
+          <WithTooltip label="Retry last turn" side="top">
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Retry last turn"
+              onClick={() => onRetry()}
+              className={ICON_BUTTON_CLASS}
+            >
+              <RotateCcw className="size-3.5" />
+            </button>
+          </WithTooltip>
+        ) : null}
+
+        <WithTooltip label={dictating ? "Stop dictating" : "Dictate"} side="top">
+          <button
+            type="button"
+            disabled={disabled}
+            aria-label={dictating ? "Stop dictating" : "Dictate"}
+            aria-pressed={dictating}
+            onClick={() => void toggleDictation(areaRef.current)}
+            className={cn(
+              "ml-1 flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent disabled:opacity-40",
+              dictating
+                ? "text-[color:var(--color-status-waiting)]"
+                : "text-muted-foreground hover:text-accent-foreground"
+            )}
+          >
+            <Mic className="size-4" />
+          </button>
+        </WithTooltip>
+
+        {/* Mid-turn with nothing typed, the button stops the agent; once
+            there is something to send it sends (queued behind the turn). */}
+        {showStop ? (
+          <WithTooltip label="Stop (Esc)" side="top">
+            <button
+              type="button"
+              aria-label="Stop the agent"
+              onClick={onInterrupt}
+              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85"
+            >
+              <Square className="size-3 fill-current" />
+            </button>
+          </WithTooltip>
+        ) : (
+          <WithTooltip label={busy && canQueue ? "Queue (Enter)" : "Send (Enter)"} side="top">
+            <button
+              type="submit"
+              aria-label="Send message"
+              disabled={sendDisabled}
+              className="ml-1 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-85 disabled:opacity-30"
+            >
+              <ArrowUp className="size-4" />
+            </button>
+          </WithTooltip>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <form onSubmit={onSubmit} className="relative">
-      {matchingCommands.length > 0 ? (
-        <div
-          role="listbox"
-          aria-label="Slash commands"
-          className="absolute inset-x-0 bottom-full z-30 mb-2 max-h-60 overflow-y-auto rounded-xl border border-border/70 bg-popover p-1 shadow-lg"
-        >
-          {matchingCommands.map((cmd, idx) => (
-            <button
-              key={cmd.name}
-              type="button"
-              role="option"
-              aria-selected={idx === slashIndex}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                applySlashCommand(cmd);
-              }}
-              className={cn(
-                "flex w-full items-baseline gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px]",
-                idx === slashIndex ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/50"
-              )}
-            >
-              <span className="shrink-0 font-mono font-medium text-foreground">
-                {cmd.name.startsWith("/") ? cmd.name : `/${cmd.name}`}
-              </span>
-              {cmd.argumentHint ? (
-                <span className="shrink-0 font-mono text-[11px] text-muted-foreground/80">
-                  {cmd.argumentHint}
-                </span>
-              ) : null}
-              {cmd.description ? (
-                <span className="min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground">
-                  {cmd.description}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {suggestion && !text && !working ? (
-        <button
-          type="button"
-          className="mb-2 flex max-w-full items-center gap-1.5 truncate rounded-lg border border-border/60 bg-card/70 px-2.5 py-1 text-left text-[12px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-          onClick={() => updateText(suggestion)}
-        >
-          <span className="truncate">{suggestion}</span>
-          <kbd className="shrink-0 rounded border border-border/70 bg-background/60 px-1 py-px font-mono text-[9.5px]">
-            Tab
-          </kbd>
-        </button>
-      ) : null}
-
-      <div
-        className={cn(
-          "border border-border/70 bg-rail transition-colors focus-within:border-border",
-          compact ? "rounded-xl px-3 pb-2 pt-2.5" : "rounded-2xl px-4 pb-2.5 pt-3",
-          dictating && "border-amber-500/60"
-        )}
-        onClick={() => areaRef.current?.focus()}
-      >
-        <textarea
-          ref={areaRef}
-          value={text}
-          onChange={(e) => {
-            updateText(e.target.value);
-            setRecallIdx(-1);
-          }}
-          onKeyDown={onKeyDown}
-          disabled={disabled}
-          rows={compact ? 1 : 2}
-          placeholder={
-            placeholder ||
-            (disabled
-              ? "This session is managed"
-              : working
-                ? `${(activity || "working").replaceAll("_", " ")}…`
-                : commands.length > 0
-                  ? "Ask anything (/ for commands)"
-                  : "Ask anything…")
-          }
-          className={cn(
-            "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none",
-            "placeholder:text-muted-foreground/65",
-            disabled && "opacity-60"
-          )}
+      {menuOpen ? (
+        <ComposerMenu
+          label={menu.label}
+          items={menu.items}
+          active={active}
+          keyboardMove={keyboardMoveRef}
+          onHover={setHighlight}
+          onPick={pickMenu}
         />
+      ) : null}
 
-        <div
-          className="mt-1.5 flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {extraLeft}
+      {canQueue ? (
+        <ComposerQueue
+          queued={queuedList}
+          onSendNow={sendQueuedNow}
+          onEdit={editQueued}
+          onRemove={removeQueued}
+        />
+      ) : null}
 
-          {!compact && !modeLocked && onPermissionMode ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={disabled}
-                aria-label="How much the agent may do without asking"
-                title={activeMode.hint}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-                  activeMode.tone
-                )}
-              >
-                <activeMode.Icon className="size-3.5 shrink-0" />
-                <span className="max-w-[7.5rem] truncate">{activeMode.label}</span>
-                <ChevronDown className="size-3 shrink-0 opacity-65" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="top" className="w-76">
-                {orderedModes.map((option) => (
-                  <DropdownMenuItem
-                    key={option.id}
-                    onClick={() => onPermissionMode(option.id)}
-                    className={cn("items-start py-1.5", option.id === modeKey && "bg-accent/55")}
-                  >
-                    <option.Icon className={cn("mt-0.5 size-3.5 shrink-0", option.tone)} />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="text-[12px] font-medium text-foreground">{option.label}</span>
-                      <span className="text-[11px] leading-snug text-muted-foreground">
-                        {option.hint}
-                      </span>
-                    </span>
-                    {option.id === modeKey ? (
-                      <Check className="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-
-          <div className="flex-1" />
-
-          {!compact ? <ChatContextMeter used={contextUsed} max={contextMax} /> : null}
-
-          {!compact && onModel ? (
-            <ChatModelPicker
-              adapterId={adapterId}
-              models={models}
-              providers={providers}
-              currentModelId={model}
-              disabled={disabled}
-              allowSwitchProvider={!modeLocked}
-              onSelectModel={onModel}
-              onSwitchProvider={onSwitchProvider}
-            />
-          ) : null}
-
-          {!compact && efforts.length > 0 && onEffort ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                disabled={disabled}
-                aria-label="Reasoning effort"
-                title="Reasoning effort"
-                className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
-              >
-                <span className="truncate">{effort ? effortLabel(effort) : "Default"}</span>
-                <ChevronDown className="size-3 shrink-0 opacity-60" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="top" className="w-44">
-                <DropdownMenuItem onClick={() => onEffort("")}>
-                  <span className="flex-1 text-[12px]">Default</span>
-                  {!effort ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
-                </DropdownMenuItem>
-                {efforts.map((level) => (
-                  <DropdownMenuItem key={level} onClick={() => onEffort(level)}>
-                    <span className="flex-1 text-[12px]">{effortLabel(level)}</span>
-                    {effort === level ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-
-          {!compact && onToggleSide ? (
-            <WithTooltip label={sideOpen ? "Close side chat" : "Open side chat"} side="top">
-              <button
-                type="button"
-                aria-pressed={sideOpen}
-                aria-label={sideOpen ? "Close side chat" : "Open side chat"}
-                onClick={onToggleSide}
-                className={cn(
-                  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground",
-                  sideOpen && "bg-accent/70 text-foreground"
-                )}
-              >
-                <MessagesSquare className="size-3.5" />
-              </button>
-            </WithTooltip>
-          ) : null}
-
-          {canRetry && onRetry && !working ? (
-            <WithTooltip label="Retry last turn" side="top">
-              <button
-                type="button"
-                disabled={disabled || sending}
-                aria-label="Retry last turn"
-                onClick={() => onRetry()}
-                className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground disabled:opacity-40"
-              >
-                <RotateCcw className="size-3.5" />
-              </button>
-            </WithTooltip>
-          ) : null}
-
-          <WithTooltip label={dictating ? "Stop dictating" : "Dictate"} side="top">
-            <button
-              type="button"
-              disabled={disabled || sending}
-              aria-label={dictating ? "Stop dictating" : "Dictate"}
-              aria-pressed={dictating}
-              onClick={() => void toggleDictation(areaRef.current)}
-              className={cn(
-                "flex size-7 items-center justify-center rounded-md transition-colors disabled:opacity-40",
-                dictating
-                  ? "bg-amber-500/20 text-amber-500"
-                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
-              )}
-            >
-              <Mic className="size-3.5" />
-            </button>
-          </WithTooltip>
-
-          {showStop ? (
-            <WithTooltip label="Stop (Esc)" side="top">
-              <button
-                type="button"
-                aria-label="Stop response"
-                onClick={onInterrupt}
-                className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90"
-              >
-                <Square className="size-3 fill-current" />
-              </button>
-            </WithTooltip>
-          ) : (
-            <WithTooltip label="Send (Enter)" side="top">
-              <button
-                type="submit"
-                aria-label="Send message"
-                disabled={!canSend}
-                className="ml-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:opacity-25"
-              >
-                <ArrowUp className="size-4" />
-              </button>
-            </WithTooltip>
-          )}
-        </div>
-      </div>
+      {glow ? (
+        <ComposerGlow busy={busy} waiting={waiting} dictating={dictating} radius={BOX_RADIUS}>
+          {box}
+        </ComposerGlow>
+      ) : (
+        box
+      )}
     </form>
   );
 }

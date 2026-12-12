@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/chat"
 	"qterm/internal/managed"
 	"qterm/internal/procs"
 	"qterm/internal/sessionlaunch"
@@ -84,9 +85,10 @@ func (a *App) typePrompt(sessionID, prompt string) error {
 
 // deliverChatPrompt is the chat timeline's delivery: the chat connection when
 // the adapter has one, else the PTY with standing instructions on first use.
-func (a *App) deliverChatPrompt(sessionID, prompt string) error {
+// A PTY can't take attachments; ChatSend tells the user before they get here.
+func (a *App) deliverChatPrompt(sessionID, prompt string, d chat.Delivery) error {
 	if a.adapterSupportsChat(sessionID) {
-		return a.deliverViaACP(sessionID, prompt)
+		return a.deliverViaACP(sessionID, prompt, d)
 	}
 	return a.typePrompt(sessionID, a.withStandingInstructions(sessionID, prompt))
 }

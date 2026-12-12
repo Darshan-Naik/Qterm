@@ -741,6 +741,11 @@ func lessField(a, b chat.FormField) bool {
 
 // ── To the server ───────────────────────────────────────────────────────────
 
+// AcceptsAttachment: the app server takes images; it has no input for PDFs.
+func (c *connection) AcceptsAttachment(mediaType string) bool {
+	return mediaType != chat.MediaTypePDF
+}
+
 func (c *connection) toInput(text string, images []core.ChatImage) []any {
 	input := []any{map[string]any{"type": "text", "text": text, "text_elements": []any{}}}
 	dropped := 0

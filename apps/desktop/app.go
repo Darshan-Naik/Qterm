@@ -70,6 +70,7 @@ type App struct {
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
+	switchBriefs     sync.Map             // sessionID → hand-off for the agent it just moved to
 	// chatProviderFor swaps the adapter → chat provider lookup (tests).
 	chatProviderFor func(adapterID string) (agentcli.ChatProvider, bool)
 	historyMu       sync.Mutex

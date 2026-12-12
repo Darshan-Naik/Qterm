@@ -102,6 +102,22 @@ export interface ChatProviderModels {
 }
 
 /**
+ * ChatSendResult says what became of a message the user sent.
+ */
+export interface ChatSendResult {
+    /**
+     * Queued: the agent was busy, so it waits for the turn to end.
+     */
+    "queued": boolean;
+
+    /**
+     * Attachments the agent can't take, left out of the message.
+     */
+    "droppedImages"?: number;
+    "droppedPdfs"?: number;
+}
+
+/**
  * CreateTeamInput creates a lead + optional members, each on a chosen agent.
  */
 export interface CreateTeamInput {

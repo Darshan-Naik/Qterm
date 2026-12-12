@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/lib/navHistory.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts src/features/diff/*.test.ts src/features/git/*.test.ts src/features/review/*.test.ts src/lib/fuzzy.test.ts src/features/sidebar/*.test.ts src/features/chat/*.test.ts src/features/chrome/*.test.ts src/lib/shortcuts/*.test.ts src/features/pull-request/*.test.ts src/features/files/*.test.ts src/features/palette/*.test.ts src/features/orb/*.test.ts src/features/run-script/*.test.ts"
+    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/lib/navHistory.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts src/features/diff/*.test.ts src/features/git/*.test.ts src/features/review/*.test.ts src/lib/fuzzy.test.ts src/features/sidebar/*.test.ts src/features/chat/*.test.ts src/features/chat/composer/*.test.ts src/features/chrome/*.test.ts src/lib/shortcuts/*.test.ts src/features/pull-request/*.test.ts src/features/files/*.test.ts src/features/palette/*.test.ts src/features/orb/*.test.ts src/features/run-script/*.test.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
@@ -30,6 +30,7 @@
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
     "bot-avatars": "0.2.2",
+    "border-beam": "1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -44,7 +45,8 @@
     "react-hotkeys-hook": "^5.3.3",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
-    "thinking-orbs": "^0.3.2"
+    "thinking-orbs": "^0.3.2",
+    "voice-glow": "0.5.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

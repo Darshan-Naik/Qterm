@@ -107,10 +107,29 @@ func AsChatMCP(c ChatConnection) (ChatMCP, bool) {
 	return m, ok && m != nil
 }
 
-// ChatImage is an inline attachment for a prompt.
-type ChatImage struct {
-	MediaType string
-	Data      string // base64
+// ChatImage is an inline attachment for a prompt: an image, or a PDF.
+type ChatImage = chat.Image
+
+// ChatAttachments is an optional ChatConnection surface saying which
+// attachments the agent takes, so the app can tell the user about the rest
+// instead of the agent dropping them unseen.
+type ChatAttachments interface {
+	AcceptsAttachment(mediaType string) bool
+}
+
+// AcceptsAttachment reports whether the connection takes the media type.
+// Connections that don't say are assumed to take images and PDFs alike.
+func AcceptsAttachment(c ChatConnection, mediaType string) bool {
+	if a, ok := c.(ChatAttachments); ok && a != nil {
+		return a.AcceptsAttachment(mediaType)
+	}
+	return true
+}
+
+// ChatContextReader is an optional ChatConnection surface that says what is
+// taking up the conversation's space, part by part.
+type ChatContextReader interface {
+	ReadContext() (*chat.ContextBreakdown, error)
 }
 
 // ChatModel is one selectable model the agent offers.

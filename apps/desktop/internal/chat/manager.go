@@ -14,8 +14,9 @@ const flushInterval = 40 * time.Millisecond
 // Emitter pushes chat events to the UI (typically Wails EventsEmit).
 type Emitter func(Event)
 
-// DeliverPrompt sends text into a live agent session (PTY or headless).
-type DeliverPrompt func(sessionID, prompt string) error
+// DeliverPrompt sends text (and any attachments) into a live agent session
+// (PTY or headless).
+type DeliverPrompt func(sessionID, prompt string, d Delivery) error
 
 // Manager owns per-session chat timelines.
 type Manager struct {
@@ -128,6 +129,13 @@ type chat struct {
 	side        bool // true when this timeline is a side (lookup) chat
 	bgTasks     []BackgroundTask
 	approvals   []Approval
+	lastImages  []Image
+	// Sent while the agent was busy: these go, in order, as turns end.
+	queue []queuedPrompt
+	// Set when the user stops a turn: the queue waits until they send again.
+	queueHeld bool
+	// A queued prompt is on its way out; later sends wait behind it.
+	draining bool
 }
 
 // NewManager builds a chat manager.
@@ -197,6 +205,7 @@ func (c *chat) snapshot() State {
 		NextStep:        c.nextStep,
 		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
 		Approvals:       append([]Approval(nil), c.approvals...),
+		Queued:          c.queuedView(),
 	}
 }
 
@@ -213,6 +222,11 @@ func (m *Manager) Snapshot(sessionID string) State {
 
 // Send appends a user message and delivers the prompt to the agent.
 func (m *Manager) Send(sessionID, prompt string) error {
+	return m.SendWith(sessionID, prompt, Delivery{})
+}
+
+// SendWith is Send with attachments, or handed to the agent mid-turn.
+func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	prompt = strings.TrimSpace(prompt)
 	if sessionID == "" || prompt == "" {
 		return errf("Need a session and a prompt.")
@@ -221,12 +235,13 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	c := m.get(sessionID)
 	was := c.working
 	id := shortID()
-	item := Item{Kind: "user", ID: id, Text: prompt}
+	item := Item{Kind: "user", ID: id, Text: prompt, ImageCount: len(d.Images)}
 	c.index[id] = len(c.items)
 	c.items = append(c.items, item)
 	c.working = true
 	c.canRetry = false
 	c.lastPrompt = prompt
+	c.lastImages = d.Images
 	c.turnStart = time.Now()
 	c.err = ""
 	c.activity = "thinking"
@@ -249,7 +264,7 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	if m.deliver == nil {
 		return errf("Chat delivery is not configured.")
 	}
-	if err := m.deliver(sessionID, prompt); err != nil {
+	if err := m.deliver(sessionID, prompt, d); err != nil {
 		m.failTurn(sessionID, id, err.Error())
 		return &DeliveryError{Err: err}
 	}
@@ -261,12 +276,13 @@ func (m *Manager) Retry(sessionID string) error {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	prompt := strings.TrimSpace(c.lastPrompt)
+	images := c.lastImages
 	if prompt == "" {
 		m.mu.Unlock()
 		return errf("Nothing to retry.")
 	}
 	m.mu.Unlock()
-	return m.Send(sessionID, prompt)
+	return m.SendWith(sessionID, prompt, Delivery{Images: images})
 }
 
 // SetPermissionMode updates the session mode and notifies the UI.
@@ -529,10 +545,15 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 		c.canRetry = false
 	}
 	turn, fire := m.turnChangeLocked(c, was)
+	side := c.side
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Working: &working})
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)
+	// The turn ended: the next queued message can go.
+	if !working && !side {
+		m.drainQueue(sessionID)
+	}
 }
 
 // AppendAssistant grows or starts an assistant message (streamed text).
@@ -853,7 +874,7 @@ func (m *Manager) SideSend(sessionID, prompt string) error {
 	if m.deliver == nil {
 		return errf("Chat delivery is not configured.")
 	}
-	if err := m.deliver(sessionID, framed); err != nil {
+	if err := m.deliver(sessionID, framed, Delivery{}); err != nil {
 		m.mu.Lock()
 		delete(m.sideRoute, sessionID)
 		m.mu.Unlock()

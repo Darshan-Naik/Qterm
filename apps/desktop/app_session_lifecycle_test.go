@@ -18,7 +18,7 @@ func testLifecycleApp(t *testing.T) *App {
 		t.Fatal(err)
 	}
 	a := &App{store: store}
-	a.chat = chat.NewManager(nil, func(string, string) error { return nil })
+	a.chat = chat.NewManager(nil, func(string, string, chat.Delivery) error { return nil })
 	a.handoffs = control.NewHandoffStore(t.TempDir())
 	return a
 }

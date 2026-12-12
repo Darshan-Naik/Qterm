@@ -214,7 +214,7 @@ export function BotOverlayChat() {
           suggestion={state.suggestion}
           activity={state.activity}
           commands={commands}
-          onSend={(text) => ChatSend(sessionId, text)}
+          onSend={(text) => ChatSend(sessionId, text, [])}
           onInterrupt={() => void ChatInterrupt(sessionId)}
           onRetry={() => void ChatRetry(sessionId)}
         />

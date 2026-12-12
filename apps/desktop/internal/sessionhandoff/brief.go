@@ -93,6 +93,12 @@ func renderItem(item Item) string {
 
 // Brief renders the conversation as markdown. Empty when there is nothing worth handing over.
 func Brief(sourceName, cwd, fromAgent string, items []Item) string {
+	return BriefWithin(sourceName, cwd, fromAgent, items, maxBriefChars)
+}
+
+// BriefWithin is Brief keeping only the latest parts that fit in limit
+// characters.
+func BriefWithin(sourceName, cwd, fromAgent string, items []Item, limit int) string {
 	parts := make([]string, 0, len(items))
 	for _, item := range items {
 		text := renderItem(item)
@@ -120,7 +126,7 @@ func Brief(sourceName, cwd, fromAgent string, items []Item) string {
 	size := 0
 	for i := len(parts) - 1; i >= 0; i-- {
 		size += len(parts[i]) + 2
-		if size > maxBriefChars && len(kept) > 0 {
+		if size > limit && len(kept) > 0 {
 			break
 		}
 		kept = append([]string{parts[i]}, kept...)

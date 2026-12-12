@@ -47,6 +47,9 @@ const (
 	KeepAwakeAlways = "always"
 	// DefaultKeepAwakeMode applies when the config has none.
 	DefaultKeepAwakeMode = KeepAwakeOff
+
+	// DefaultComposerGlow: the chat box glows while the agent works.
+	DefaultComposerGlow = true
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -351,6 +354,9 @@ type AppConfig struct {
 	QuickEntryHotkeyDisabled bool `json:"quickEntryHotkeyDisabled,omitempty"`
 	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
 	ZenMode bool `json:"zenMode,omitempty"`
+	// ComposerGlow lights the chat box while the agent works. Nil means
+	// DefaultComposerGlow.
+	ComposerGlow *bool `json:"composerGlow,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.

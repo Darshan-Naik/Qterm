@@ -15,7 +15,7 @@ func TestSendRetryAndPermissionMode(t *testing.T) {
 		mu.Lock()
 		events = append(events, ev)
 		mu.Unlock()
-	}, func(sessionID, prompt string) error {
+	}, func(sessionID, prompt string, _ Delivery) error {
 		mu.Lock()
 		delivered = append(delivered, prompt)
 		mu.Unlock()
@@ -150,7 +150,7 @@ func TestNormalizePermissionMode(t *testing.T) {
 
 func TestContextRecoveryRewindAndSideChat(t *testing.T) {
 	var delivered []string
-	m := NewManager(nil, func(sessionID, prompt string) error {
+	m := NewManager(nil, func(sessionID, prompt string, _ Delivery) error {
 		delivered = append(delivered, prompt)
 		return nil
 	})

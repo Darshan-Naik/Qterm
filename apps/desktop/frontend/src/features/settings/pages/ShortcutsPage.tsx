@@ -3,6 +3,7 @@ import { SHORTCUT_GROUPS, SHORTCUT_META } from "@/lib/shortcuts";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { BotsHotkeyRow } from "./BotsHotkeyRow";
+import { ComposerShortcutRows } from "./ComposerShortcutRows";
 import { GlobalHotkeyRow } from "./GlobalHotkeyRow";
 import { QuickEntryHotkeyRow } from "./QuickEntryHotkeyRow";
 import { ShortcutRow } from "./ShortcutRow";
@@ -48,6 +49,13 @@ export function ShortcutsPage() {
           </div>
         );
       })}
+
+      <div className="mt-6">
+        <SectionLabel>Chat box</SectionLabel>
+        <SettingCard>
+          <ComposerShortcutRows />
+        </SettingCard>
+      </div>
     </div>
   );
 }

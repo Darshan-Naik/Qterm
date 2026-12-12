@@ -338,18 +338,21 @@ func (a *App) GetChatState(sessionID string) chat.State {
 	return a.chat.Snapshot(sessionID)
 }
 
-// ChatSend sends the user's message. A send that fails is shown on the
-// timeline as one recovery card, so it is not returned as an error too.
-func (a *App) ChatSend(sessionID, prompt string) error {
+// ChatSend sends the user's message with any attachments. While the agent
+// is busy it waits in the queue. A send that fails is shown on the timeline
+// as one recovery card, so it is not returned as an error too.
+func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendResult, error) {
 	if a.chat == nil {
-		return fmt.Errorf("chat is not ready")
+		return ChatSendResult{}, fmt.Errorf("chat is not ready")
 	}
 	if err := a.guardChatUser(sessionID); err != nil {
-		return err
+		return ChatSendResult{}, err
 	}
+	kept, res := a.acceptedAttachments(sessionID, images)
 	first := a.chat.ItemCount(sessionID) == 0
-	err := a.chat.Send(sessionID, prompt)
-	if first && err == nil {
+	queued, err := a.chat.SubmitUser(sessionID, prompt, kept)
+	res.Queued = queued
+	if first && err == nil && !queued {
 		go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
 	}
 	if err == nil {
@@ -357,15 +360,19 @@ func (a *App) ChatSend(sessionID, prompt string) error {
 	}
 	var shown *chat.DeliveryError
 	if errors.As(err, &shown) {
-		return nil
+		return res, nil
 	}
-	return err
+	return res, err
 }
 
-// ChatInterrupt stops the agent's turn at the user's request.
+// ChatInterrupt stops the agent's turn at the user's request. What is
+// queued waits until the user sends again.
 func (a *App) ChatInterrupt(sessionID string) error {
 	if err := a.guardChatUser(sessionID); err != nil {
 		return err
+	}
+	if a.chat != nil {
+		a.chat.HoldQueue(sessionID)
 	}
 	return a.interruptAgent(sessionID)
 }
@@ -591,6 +598,12 @@ func permissionModeSlash(mode string) string {
 
 // ConversationBrief builds a hand-off markdown from the chat timeline.
 func (a *App) ConversationBrief(sessionID string) string {
+	return a.conversationBrief(sessionID, 0)
+}
+
+// conversationBrief is ConversationBrief kept within limit characters
+// (0: the hand-off default).
+func (a *App) conversationBrief(sessionID string, limit int) string {
 	meta, ok := a.sessionMeta(sessionID)
 	if !ok {
 		return ""
@@ -625,6 +638,9 @@ func (a *App) ConversationBrief(sessionID string) string {
 				})
 			}
 		}
+	}
+	if limit > 0 {
+		return sessionhandoff.BriefWithin(meta.Name, meta.Cwd, from, items, limit)
 	}
 	return sessionhandoff.Brief(meta.Name, meta.Cwd, from, items)
 }

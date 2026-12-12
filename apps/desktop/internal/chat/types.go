@@ -83,6 +83,63 @@ type QueuedMessage struct {
 	ImageCount int    `json:"imageCount,omitempty"`
 }
 
+// Image is an attachment the agent looks at: an image, or a PDF it reads
+// as a document.
+type Image struct {
+	MediaType string `json:"mediaType"`
+	Data      string `json:"data"` // base64, no data: prefix
+}
+
+// MediaTypePDF is the one non-image attachment agents read.
+const MediaTypePDF = "application/pdf"
+
+// IsPDF reports whether the attachment is a PDF.
+func (i Image) IsPDF() bool { return i.MediaType == MediaTypePDF }
+
+// TakenMessage is a user message handed back to the composer: a queued one
+// being edited, or the last one taken back before the agent used it.
+type TakenMessage struct {
+	Text   string  `json:"text"`
+	Images []Image `json:"images"`
+}
+
+// Delivery is how a prompt goes to the agent.
+type Delivery struct {
+	Images []Image
+	// Now hands it to the agent within the turn it is on (steer) instead of
+	// after it.
+	Now bool
+}
+
+// ContextRow is one part of the conversation's space.
+type ContextRow struct {
+	Label  string `json:"label"`
+	Tokens int    `json:"tokens"`
+	Kind   string `json:"kind"` // used | reserved | free | deferred
+}
+
+// ContextEntry is one item inside a bigger part (a tool, a memory file).
+type ContextEntry struct {
+	Name   string `json:"name"`
+	Tokens int    `json:"tokens"`
+}
+
+// ContextGroup lists what one bigger part is made of, largest first.
+type ContextGroup struct {
+	Label string         `json:"label"`
+	Items []ContextEntry `json:"items"`
+}
+
+// ContextBreakdown is what is taking up the conversation's space. Agents
+// that report only totals leave Rows empty.
+type ContextBreakdown struct {
+	Used    int            `json:"used"`
+	Max     int            `json:"max"`
+	Model   string         `json:"model,omitempty"`
+	Rows    []ContextRow   `json:"rows"`
+	Details []ContextGroup `json:"details,omitempty"`
+}
+
 // Approval is a permission, plan or question the agent needs answered.
 type Approval struct {
 	ID             string     `json:"id"`

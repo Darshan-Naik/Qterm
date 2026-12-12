@@ -148,8 +148,14 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
 		}
 	}
+	// Just moved here from another agent: start with the hand-off.
+	brief := a.takeSwitchBrief(sessionID)
+	opts.Instructions = withSwitchBrief(opts.Instructions, brief)
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
+		if brief != "" {
+			a.switchBriefs.Store(sessionID, brief)
+		}
 		return nil, nil, err
 	}
 	return conn, &acpSession{conn: conn, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
@@ -435,12 +441,12 @@ func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
 	return s.conn, true
 }
 
-func (a *App) deliverViaACP(sessionID, prompt string) error {
+func (a *App) deliverViaACP(sessionID, prompt string, d chat.Delivery) error {
 	conn, err := a.ensureACP(sessionID)
 	if err != nil {
 		return err
 	}
-	conn.Send(prompt, nil, false)
+	conn.Send(prompt, d.Images, d.Now)
 	return nil
 }
 

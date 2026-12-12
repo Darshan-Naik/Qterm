@@ -166,3 +166,19 @@ export type ChatModelsSnap = {
   models: ChatModelOption[];
   providers: ChatProviderModels[];
 };
+
+/** What is taking up the conversation's space, largest part first. */
+export type ChatContextBreakdown = {
+  used: number;
+  max: number;
+  model?: string;
+  rows: { label: string; tokens: number; kind: "used" | "reserved" | "free" | "deferred" | string }[];
+  /** What the bigger parts are made of, item by item. Absent when the agent doesn't say. */
+  details?: { label: string; items: { name: string; tokens: number }[] | null }[] | null;
+};
+
+/** An attachment as it goes to the agent: an image, or a PDF. */
+export type ChatImage = { mediaType: string; data: string };
+
+/** A user message handed back to the composer (edited from the queue, or taken back). */
+export type ChatTakenMessage = { text: string; images: ChatImage[] | null };

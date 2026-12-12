@@ -2,6 +2,7 @@ import { chordId, chordsEqual } from "@/lib/shortcuts/chords";
 import { DEFAULT_BINDINGS, DEFAULT_GLOBAL_HOTKEY, DEFAULT_QUICK_ENTRY_HOTKEY } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
 import {
+  SaveComposerGlow,
   SaveKeybindings,
   SaveNotifyPrefs,
   SaveGlobalHotkey,
@@ -183,6 +184,11 @@ export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: 
     notifyCommandMinSec: next,
   });
   await SaveNotifyPrefs(agent, command, next);
+}
+
+export async function saveComposerGlow(on: boolean) {
+  uiStore.set({ composerGlow: on });
+  await SaveComposerGlow(on);
 }
 
 export async function saveGlobalHotkey(chord: KeyChord | null) {

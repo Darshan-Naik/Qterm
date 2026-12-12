@@ -32,6 +32,47 @@ export interface BackgroundTask {
 }
 
 /**
+ * ContextBreakdown is what is taking up the conversation's space. Agents
+ * that report only totals leave Rows empty.
+ */
+export interface ContextBreakdown {
+    "used": number;
+    "max": number;
+    "model"?: string;
+    "rows": ContextRow[] | null;
+    "details"?: ContextGroup[] | null;
+}
+
+/**
+ * ContextEntry is one item inside a bigger part (a tool, a memory file).
+ */
+export interface ContextEntry {
+    "name": string;
+    "tokens": number;
+}
+
+/**
+ * ContextGroup lists what one bigger part is made of, largest first.
+ */
+export interface ContextGroup {
+    "label": string;
+    "items": ContextEntry[] | null;
+}
+
+/**
+ * ContextRow is one part of the conversation's space.
+ */
+export interface ContextRow {
+    "label": string;
+    "tokens": number;
+
+    /**
+     * used | reserved | free | deferred
+     */
+    "kind": string;
+}
+
+/**
  * Fix is one action offered on a notice or failed tool call.
  */
 export interface Fix {
@@ -62,6 +103,19 @@ export interface FormField {
     "value"?: string;
     "options"?: string[] | null;
     "required"?: boolean;
+}
+
+/**
+ * Image is an attachment the agent looks at: an image, or a PDF it reads
+ * as a document.
+ */
+export interface Image {
+    "mediaType": string;
+
+    /**
+     * base64, no data: prefix
+     */
+    "data": string;
 }
 
 /**
@@ -243,4 +297,13 @@ export interface State {
     "approvals"?: Approval[] | null;
     "backgroundTasks"?: BackgroundTask[] | null;
     "queued"?: QueuedMessage[] | null;
+}
+
+/**
+ * TakenMessage is a user message handed back to the composer: a queued one
+ * being edited, or the last one taken back before the agent used it.
+ */
+export interface TakenMessage {
+    "text": string;
+    "images": Image[] | null;
 }
