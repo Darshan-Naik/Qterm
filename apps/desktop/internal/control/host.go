@@ -71,10 +71,25 @@ type Host interface {
 
 	// Bot deepen
 	BotDispatch(callerSessionID string, args map[string]any) (any, error)
+	BotJobs(callerSessionID string, args map[string]any) (any, error)
+	BotMessageJob(callerSessionID string, args map[string]any) (any, error)
+	BotSessions(callerSessionID string, args map[string]any) (any, error)
+	BotRoster(callerSessionID string, args map[string]any) (any, error)
 	BotTell(callerSessionID string, args map[string]any) (any, error)
 	BotRemember(callerSessionID string, args map[string]any) (any, error)
+	BotReadMemory(callerSessionID string, args map[string]any) (any, error)
+	BotWriteMemory(callerSessionID string, args map[string]any) (any, error)
+	BotSaveNote(callerSessionID string, args map[string]any) (any, error)
+	BotDeleteNote(callerSessionID string, args map[string]any) (any, error)
+	BotExpress(callerSessionID string, args map[string]any) (any, error)
+	BotAnswerSession(callerSessionID string, args map[string]any) (any, error)
 	BotCancelJob(callerSessionID string, args map[string]any) (any, error)
 	BotUnfollowSession(callerSessionID string, args map[string]any) (any, error)
+	AskBot(callerSessionID string, args map[string]any) (any, error)
+
+	// Worker job tools
+	JobReport(callerSessionID string, args map[string]any) (any, error)
+	JobAsk(callerSessionID string, args map[string]any) (any, error)
 
 	// Team deepen
 	TeamRoster(callerSessionID string, args map[string]any) (any, error)

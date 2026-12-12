@@ -1,7 +1,17 @@
 import { memo, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, Copy, MessagesSquare, Network, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { ChatItem } from "./types";
+import {
+  parseBotFollowMessage,
+  parseBotJobMessage,
+  parseBotPeerMessage,
+  parseBotSessionMessage,
+  parseScheduledPrompt,
+  parseTeamMessage,
+  type BotJobMessage,
+} from "./botMessages";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFormCard } from "./ChatFormCard";
 import { ChatMermaidCard } from "./ChatMermaidCard";
@@ -34,6 +44,90 @@ export const ChatItemView = memo(function ChatItemView({
   const [copied, setCopied] = useState(false);
 
   if (item.kind === "user") {
+    const raw = item.text || "";
+    const scheduled = parseScheduledPrompt(raw);
+    if (scheduled) {
+      return (
+        <FramedNotice
+          icon={<CalendarClock className="size-3.5 shrink-0" />}
+          label={
+            <>
+              Scheduled run · <span className="font-medium text-foreground/85">{scheduled.name}</span>
+            </>
+          }
+          toggleLabel="prompt"
+          body={scheduled.prompt}
+        />
+      );
+    }
+    const report = parseBotJobMessage(raw);
+    if (report) {
+      return <WorkerReportNotice report={report} />;
+    }
+    const peer = parseBotPeerMessage(raw);
+    if (peer) {
+      return (
+        <FramedNotice
+          icon={<MessagesSquare className="size-3.5 shrink-0" />}
+          label={
+            <>
+              From bot · <span className="font-medium text-foreground/85">{peer.fromName}</span>
+            </>
+          }
+          toggleLabel="message"
+          body={peer.body}
+        />
+      );
+    }
+    const asked = parseBotSessionMessage(raw);
+    if (asked) {
+      return (
+        <FramedNotice
+          icon={<MessagesSquare className="size-3.5 shrink-0" />}
+          label={
+            <>
+              From session · <span className="font-medium text-foreground/85">{asked.fromName}</span>
+            </>
+          }
+          toggleLabel="message"
+          body={asked.body}
+        />
+      );
+    }
+    const followed = parseBotFollowMessage(raw);
+    if (followed) {
+      return (
+        <FramedNotice
+          icon={<MessagesSquare className="size-3.5 shrink-0" />}
+          label={
+            <>
+              Session ·{" "}
+              <span className="font-medium text-foreground/85">
+                {followed.name} · {followed.what}
+              </span>
+            </>
+          }
+          toggleLabel="update"
+          body={followed.body}
+        />
+      );
+    }
+    const teamMsg = parseTeamMessage(raw);
+    if (teamMsg) {
+      return (
+        <FramedNotice
+          icon={<Network className="size-3.5 shrink-0" />}
+          label={
+            <>
+              Team {teamMsg.kind} ·{" "}
+              <span className="font-medium text-foreground/85">{teamMsg.from}</span>
+            </>
+          }
+          toggleLabel="message"
+          body={teamMsg.body}
+        />
+      );
+    }
     return (
       <div className="group/user flex items-start justify-end gap-1.5 pt-2">
         {item.text ? (
@@ -126,6 +220,74 @@ export const ChatItemView = memo(function ChatItemView({
   }
   return <div className="text-[12px] break-words text-muted-foreground">{item.text}</div>;
 });
+
+const WORKER_STATUS_STYLE: Record<
+  BotJobMessage["what"],
+  { text: string; toneClass?: string }
+> = {
+  done: { text: "done", toneClass: "text-emerald-500" },
+  failed: { text: "failed", toneClass: "text-destructive" },
+  "needs input": { text: "needs input", toneClass: "text-amber-500" },
+  "cancelled by the user": { text: "cancelled" },
+  "taken over by the user": { text: "taken over" },
+};
+
+function WorkerReportNotice({ report }: { report: BotJobMessage }) {
+  const word = WORKER_STATUS_STYLE[report.what];
+  return (
+    <FramedNotice
+      icon={<Wrench className="size-3.5 shrink-0" />}
+      label={
+        <>
+          Job <span className={word.toneClass}>{word.text}</span> ·{" "}
+          <span className="font-medium text-foreground/85">{report.title}</span>
+          {report.projectName && report.projectName !== "no project" ? (
+            <span className="opacity-70"> · {report.projectName}</span>
+          ) : null}
+        </>
+      }
+      toggleLabel="report"
+      body={report.body}
+    />
+  );
+}
+
+function FramedNotice({
+  icon,
+  label,
+  toggleLabel,
+  body,
+}: {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  toggleLabel: string;
+  body: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex flex-col gap-1.5 pt-1">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex items-center gap-2 text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {icon}
+        <span className="min-w-0 truncate">{label}</span>
+        <span className="h-px min-w-4 flex-1 bg-border/60" aria-hidden />
+        <span className="flex shrink-0 items-center gap-0.5">
+          {toggleLabel}
+          <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+        </span>
+      </button>
+      {open ? (
+        <div className="whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85">
+          {body}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function formatMs(ms: number) {
   if (ms < 1000) return `${ms}ms`;

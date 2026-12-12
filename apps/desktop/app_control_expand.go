@@ -411,10 +411,11 @@ func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, err
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
+	// Workers report as jobs rather than followed user sessions.
+	_ = h.app.RemoveBotFollowedSession(bot.ID, sessionID)
 	if h.app.follows != nil {
-		h.app.follows.Follow(caller, sessionID)
+		h.app.follows.Unfollow(caller, sessionID)
 	}
-	_ = h.app.AddBotFollowedSession(bot.ID, sessionID)
 	return jobView(job), nil
 }
 

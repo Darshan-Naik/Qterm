@@ -741,11 +741,13 @@ func (a *App) DeleteBot(botID string) error {
 	}
 	var sessionID string
 	var jobSessions []string
+	var worktreePaths []string
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		kept := cfg.Bots[:0]
 		for _, b := range cfg.Bots {
 			if b.ID == botID {
 				sessionID = b.SessionID
+				worktreePaths = append([]string(nil), b.WorktreeIDs...)
 				continue
 			}
 			kept = append(kept, b)
@@ -770,6 +772,9 @@ func (a *App) DeleteBot(botID string) error {
 	if sessionID != "" {
 		a.removeSessionMeta(sessionID)
 		a.stopSession(sessionID)
+	}
+	if len(worktreePaths) > 0 {
+		go a.sweepWorktreePaths(worktreePaths)
 	}
 	a.hideOverlaysForBot(botID)
 	if a.app != nil {

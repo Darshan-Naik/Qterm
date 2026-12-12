@@ -92,16 +92,49 @@ func (stubHost) ReadProblems(string, map[string]any) (any, error) {
 	return map[string]any{"files": []any{}}, nil
 }
 func (stubHost) BotDispatch(string, map[string]any) (any, error) { return map[string]any{}, nil }
+func (stubHost) BotJobs(string, map[string]any) (any, error)     { return map[string]any{}, nil }
+func (stubHost) BotMessageJob(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) BotSessions(string, map[string]any) (any, error) { return map[string]any{}, nil }
+func (stubHost) BotRoster(string, map[string]any) (any, error)   { return map[string]any{}, nil }
 func (stubHost) BotTell(string, map[string]any) (any, error) {
 	return map[string]any{"sentTo": []any{}}, nil
 }
 func (stubHost) BotRemember(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
+func (stubHost) BotReadMemory(string, map[string]any) (any, error) {
+	return map[string]any{"memory": ""}, nil
+}
+func (stubHost) BotWriteMemory(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) BotSaveNote(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) BotDeleteNote(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) BotExpress(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) BotAnswerSession(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) BotCancelJob(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
 func (stubHost) BotUnfollowSession(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) AskBot(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) JobReport(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) JobAsk(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
 func (stubHost) TeamRoster(string, map[string]any) (any, error) { return map[string]any{}, nil }
@@ -181,6 +214,7 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 	// Every tool exists for some role; check the union.
 	tools := ToolsForCaller(Caller{SessionID: "x", Role: RoleSession}, ToolOpts{})
 	tools = append(tools, ToolsForCaller(Caller{SessionID: "b", Role: RoleBot}, ToolOpts{})...)
+	tools = append(tools, ToolsForCaller(Caller{SessionID: "w", Role: RoleWorker, BotID: "b", JobID: "j"}, ToolOpts{})...)
 	tools = append(tools, ToolsForCaller(Caller{SessionID: "l", Role: RoleLead, TeamID: "t"}, ToolOpts{})...)
 	need := []string{
 		"spawn_session",
@@ -190,6 +224,7 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"list_worktrees",
 		"create_worktree",
 		"list_bots",
+		"ask_bot",
 		"attach_bot_job",
 		"bot_follow_session",
 		"list_teams",
@@ -201,10 +236,22 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"reopen_session",
 		"read_problems",
 		"bot_dispatch",
+		"bot_jobs",
+		"bot_message_job",
+		"bot_sessions",
+		"bot_roster",
 		"bot_tell",
 		"bot_remember",
+		"bot_read_memory",
+		"bot_write_memory",
+		"bot_save_note",
+		"bot_delete_note",
+		"bot_express",
+		"bot_answer_session",
 		"bot_cancel_job",
 		"bot_unfollow_session",
+		"job_report",
+		"job_ask",
 		"team_roster",
 		"team_message",
 		"team_request_gate",

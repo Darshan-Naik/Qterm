@@ -93,6 +93,13 @@ func TestVisible_ByRole(t *testing.T) {
 		{"user", "write_terminal", true},
 		{"user", "move_session", true},
 		{"user", "list_bots", true},
+		{"user", "ask_bot", true},
+		{"bot", "ask_bot", false},
+		{"bot", "bot_jobs", true},
+		{"bot", "bot_message_job", true},
+		{"bot", "bot_save_note", true},
+		{"bot", "bot_express", true},
+		{"bot", "bot_answer_session", true},
 		{"worker", "spawn_session", true},
 	}
 	for _, tc := range cases {

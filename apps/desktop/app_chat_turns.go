@@ -103,9 +103,13 @@ func (a *App) waitTurnEnd(sessionID string, since time.Time, timeout time.Durati
 	}
 }
 
-// finishJobTurn ends a worker's live job when its turn ends, with its last
-// reply as the report.
+// finishJobTurn ends a worker's running job when its turn ends without an
+// explicit job_report or job_ask call, using its last reply as the report.
 func (a *App) finishJobTurn(sessionID, reply string) {
+	job, _, ok := a.jobForSession(sessionID)
+	if !ok || job.Status != bots.JobRunning {
+		return
+	}
 	reply = strings.TrimSpace(reply)
 	if reply == "" {
 		a.endJob(sessionID, bots.JobFailed, "The worker stopped without a reply.")
