@@ -37,8 +37,16 @@ export {
 export { useExtensionRuntime } from "./useExtensionRuntime";
 export { ExtensionFrame } from "./ExtensionFrame";
 export { ExtensionBarItems } from "./ExtensionBarItems";
+export { ExtensionIcon } from "./ExtensionIcon";
+export { useShownBarItems, type ShownBarItem } from "./barItems";
+export {
+  APP_TAB_ORDER,
+  DEFAULT_EXTENSION_TAB_ORDER,
+  useExtensionSidebarViews,
+  type ShownSidebarView,
+} from "./sidebarViews";
 export { ExtensionPopover } from "./ExtensionPopover";
-export { ExtensionSidebar } from "./ExtensionSidebar";
+export { ExtensionSidebar, ExtensionSidebarBlocks } from "./ExtensionSidebar";
 export { ExtensionsPage } from "./ExtensionsPage";
 export { ExtensionSettings } from "./ExtensionSettings";
 export { ExtensionPanelHost } from "./ExtensionPanelHost";

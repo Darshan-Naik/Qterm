@@ -14,6 +14,7 @@ export type {
     ChatProviderModels,
     CreateTeamInput,
     IDEInfo,
+    KeepAwakeStatus,
     QuickEntrySubmitResult,
     ResolveTeamGateDecision,
     SessionDTO,

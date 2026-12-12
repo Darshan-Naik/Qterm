@@ -72,15 +72,16 @@ func probeLidRule() bool {
 
 // setLidSleepDisabled flips lid-closed sleep when the admin rule is installed.
 // Without the rule keep awake still blocks idle sleep, so this is best effort.
-func setLidSleepDisabled(disabled bool) {
+// Reports whether pmset took the change.
+func setLidSleepDisabled(disabled bool) bool {
 	if !probeLidRule() {
-		return
+		return false
 	}
 	value := "0"
 	if disabled {
 		value = "1"
 	}
-	_ = exec.Command(sudoBin, "-n", pmsetBin, "-a", "disablesleep", value).Run()
+	return exec.Command(sudoBin, "-n", pmsetBin, "-a", "disablesleep", value).Run() == nil
 }
 
 func appleQuote(value string) string {

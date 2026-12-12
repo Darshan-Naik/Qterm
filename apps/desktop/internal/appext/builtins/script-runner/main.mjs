@@ -23,10 +23,8 @@ export default async function activate(qterm) {
     return parseScripts(settings.scripts);
   };
 
-  qterm.commands.register('open', async () => {
-    await qterm.ui.setVisible({ item: 'scripts', visible: true });
-    return { ok: true };
-  });
+  // The app's Run script menu lists these; the command is kept for callers.
+  qterm.commands.register('open', async () => ({ ok: true }));
 
   qterm.views.onRequest('list', async () => ({ scripts: await list() }));
 
@@ -38,7 +36,6 @@ export default async function activate(qterm) {
     const line = command.endsWith('\n') ? command : `${command}\n`;
     await qterm.terminals.write({ sessionId: focused.sessionId, text: line });
     await qterm.ui.toast({ message: 'Ran in focused terminal' });
-    await qterm.ui.closePopover({ item: 'scripts' });
     return { ok: true, sessionId: focused.sessionId };
   });
 }

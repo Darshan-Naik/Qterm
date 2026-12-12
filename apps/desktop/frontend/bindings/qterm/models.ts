@@ -123,6 +123,36 @@ export interface IDEInfo {
 }
 
 /**
+ * KeepAwakeStatus is what the keep awake button and settings show.
+ */
+export interface KeepAwakeStatus {
+    /**
+     * Mode is off | agents | always.
+     */
+    "mode": string;
+
+    /**
+     * Active is true while the machine is actually held awake.
+     */
+    "active": boolean;
+
+    /**
+     * Lid: a hold also keeps the machine awake with the lid closed.
+     */
+    "lid": boolean;
+
+    /**
+     * LidAvailable is true once the one-time admin rule is installed.
+     */
+    "lidAvailable": boolean;
+
+    /**
+     * LidSupported is false off macOS.
+     */
+    "lidSupported": boolean;
+}
+
+/**
  * QuickEntrySubmitResult is the outcome of submitting a floating prompt.
  */
 export interface QuickEntrySubmitResult {

@@ -39,6 +39,14 @@ const (
 	MotionOff     = "off"
 	// DefaultMotionLevel is what an empty MotionLevel means.
 	DefaultMotionLevel = MotionFull
+
+	// Keep awake modes. Off leaves sleep to the system; agents holds only while
+	// an agent session is working; always holds while Qterm is open.
+	KeepAwakeOff    = "off"
+	KeepAwakeAgents = "agents"
+	KeepAwakeAlways = "always"
+	// DefaultKeepAwakeMode applies when the config has none.
+	DefaultKeepAwakeMode = KeepAwakeOff
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -48,6 +56,16 @@ func NormalizeMotionLevel(level string) string {
 		return level
 	default:
 		return DefaultMotionLevel
+	}
+}
+
+// NormalizeKeepAwakeMode maps unknown or empty values to the default.
+func NormalizeKeepAwakeMode(mode string) string {
+	switch mode {
+	case KeepAwakeOff, KeepAwakeAgents, KeepAwakeAlways:
+		return mode
+	default:
+		return DefaultKeepAwakeMode
 	}
 }
 
@@ -362,6 +380,10 @@ type AppConfig struct {
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
 	MotionLevel string `json:"motionLevel,omitempty"`
+	// KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
+	KeepAwakeMode string `json:"keepAwakeMode,omitempty"`
+	// KeepAwakeLid also blocks lid-closed sleep while keep awake holds.
+	KeepAwakeLid bool `json:"keepAwakeLid,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
 	LegacyTasks []TeamMeta `json:"tasks,omitempty"`

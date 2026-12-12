@@ -15,7 +15,57 @@ var (
 	active  bool
 	cmd     *exec.Cmd
 	lastErr error
+	// lidWanted: a hold also blocks lid-closed sleep (needs the admin rule).
+	lidWanted bool
+	// lidHeld records a pmset flag we set, so we only ever clear our own.
+	lidHeld  bool
+	onChange func(active bool)
 )
+
+// OnChange registers who hears when the hold is taken or let go. It runs off
+// the caller's goroutine, so it may call back into this package.
+func OnChange(fn func(active bool)) {
+	mu.Lock()
+	defer mu.Unlock()
+	onChange = fn
+}
+
+func notifyLocked() {
+	if fn := onChange; fn != nil {
+		now := active
+		go fn(now)
+	}
+}
+
+// SetLid chooses whether a hold also keeps the machine awake with the lid closed.
+func SetLid(on bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	lidWanted = on
+	if active {
+		holdLidLocked(on)
+	}
+}
+
+// LidWanted reports the lid-closed choice.
+func LidWanted() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return lidWanted
+}
+
+func holdLidLocked(on bool) {
+	if on == lidHeld {
+		return
+	}
+	if on && !setLidSleepDisabled(true) {
+		return
+	}
+	if !on {
+		setLidSleepDisabled(false)
+	}
+	lidHeld = on
+}
 
 // Active reports whether keep-awake is currently on.
 func Active() bool {
@@ -33,18 +83,20 @@ func Set(on bool) error {
 	}
 	if !on {
 		stopLocked()
-		setLidSleepDisabled(false)
+		holdLidLocked(false)
 		active = false
 		lastErr = nil
+		notifyLocked()
 		return nil
 	}
 	if err := startLocked(); err != nil {
 		lastErr = err
 		return err
 	}
-	setLidSleepDisabled(true)
+	holdLidLocked(lidWanted)
 	active = true
 	lastErr = nil
+	notifyLocked()
 	return nil
 }
 
@@ -75,7 +127,8 @@ func startLocked() error {
 		if cmd == proc {
 			cmd = nil
 			active = false
-			setLidSleepDisabled(false)
+			holdLidLocked(false)
+			notifyLocked()
 		}
 	}(c)
 	return nil

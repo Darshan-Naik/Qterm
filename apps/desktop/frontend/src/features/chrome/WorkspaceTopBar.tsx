@@ -3,31 +3,37 @@ import { PanelLeft, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { BrowserTopChrome } from "@/features/browser";
+import { ExtensionBarItems, useShownBarItems } from "@/features/extensions";
 import { BranchBadge } from "@/features/git";
+import { KeepAwakeButton } from "@/features/keep-awake";
+import { RunScriptButton } from "@/features/run-script";
+import { UpdateButton } from "@/features/updates";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
-import { shortcutLabelFor } from "@/lib/shortcuts";
+import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { cn } from "@/lib/utils";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { ContextBreadcrumb } from "./ContextBreadcrumb";
 import { contextBreadcrumb } from "./breadcrumb";
 import { NavHistoryButtons } from "./NavHistoryButtons";
+import { SnippetsButton } from "./SnippetsButton";
+import { TerminalToggleButton } from "./TerminalToggleButton";
 
 /** Window top bar: back/forward on the left, clickable context in the center, git/browser/tools on the right. */
 export function WorkspaceTopBar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebarOpen = useUI((s) => s.sidebarOpen);
   const sidebarView = useUI((s) => s.sidebarView);
-  const keybindings = useUI((s) => s.keybindings);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const activeScope = useUI((s) => s.activeScope);
+  const extensionItems = useShownBarItems("titleBar");
   const session = sessions.find((s) => s.id === focusedSessionId);
   const project =
     session && !isUnbound(session.projectId)
@@ -37,19 +43,23 @@ export function WorkspaceTopBar() {
   // Bound session uses its project. With no session, use the active project.
   // An unbound session is not placed under the active project. Never use a product name.
   const crumbProject = !session || !isUnbound(session.projectId) ? project : undefined;
+  const group = useUI((s) =>
+    crumbProject?.groupId ? s.projectGroups.find((g) => g.id === crumbProject.groupId) : undefined
+  );
   const segments = contextBreadcrumb({
     session: session ?? null,
     project: crumbProject ?? null,
+    group: group ?? null,
   });
   const gitPath = session?.cwd || crumbProject?.path || "";
   const accentColor = crumbProject?.color ? projectAccent(crumbProject.color) : null;
   const toolsOpen = isToolsSidebarOpen(sidebarView);
-  const sidebarLabel = `${sidebarOpen ? "Hide sidebar" : "Show sidebar"} (${shortcutLabelFor("toggleSidebar", keybindings)})`;
-  const toolsLabel = `${toolsOpen ? "Hide tools" : "Show tools"} (${shortcutLabelFor("toggleToolsSidebar", keybindings)})`;
-  const quickOpenLabel = `Quick open (${shortcutLabelFor("quickOpen", keybindings)})`;
+  const sidebarShortcut = useShortcutLabel("toggleSidebar");
+  const toolsShortcut = useShortcutLabel("toggleToolsSidebar");
+  const quickOpenShortcut = useShortcutLabel("quickOpen");
 
   const breadcrumbButton = (
-    <WithTooltip label={quickOpenLabel} disabled={menuOpen}>
+    <WithTooltip label="Quick open" shortcut={quickOpenShortcut} disabled={menuOpen}>
       <button
         type="button"
         className={cn(
@@ -80,7 +90,7 @@ export function WorkspaceTopBar() {
       ) : null}
 
       <div className="flex min-w-0 items-center gap-1">
-        <WithTooltip label={sidebarLabel}>
+        <WithTooltip label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} shortcut={sidebarShortcut}>
           <Button
             size="icon"
             variant="ghost"
@@ -103,22 +113,20 @@ export function WorkspaceTopBar() {
       </div>
 
       <div className="flex min-w-0 max-w-[46vw] items-center justify-center overflow-hidden px-1">
-        {segments.length > 0 ? (
-          focusedPaneId && session ? (
-            <PaneContextMenu
-              paneId={focusedPaneId}
-              sessionId={session.id}
-              onOpenChange={setMenuOpen}
-            >
-              <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
-            </PaneContextMenu>
-          ) : (
-            breadcrumbButton
-          )
-        ) : null}
+        {segments.length > 0 && focusedPaneId && session ? (
+          <PaneContextMenu paneId={focusedPaneId} sessionId={session.id} onOpenChange={setMenuOpen}>
+            <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
+          </PaneContextMenu>
+        ) : (
+          breadcrumbButton
+        )}
       </div>
 
-      <div className="flex min-w-0 items-center justify-end gap-1">
+      <div className="flex min-w-0 items-center justify-end gap-1" data-region="titlebar-actions">
+        <ExtensionBarItems items={extensionItems} />
+
+        <UpdateButton />
+
         {crumbProject && gitPath ? (
           <BranchBadge
             projectId={crumbProject.id}
@@ -128,9 +136,17 @@ export function WorkspaceTopBar() {
           />
         ) : null}
 
+        <KeepAwakeButton />
+
+        <TerminalToggleButton />
+
         <BrowserTopChrome />
 
-        <WithTooltip label={toolsLabel}>
+        <RunScriptButton />
+
+        <SnippetsButton />
+
+        <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"} shortcut={toolsShortcut}>
           <Button
             size="icon"
             variant="ghost"

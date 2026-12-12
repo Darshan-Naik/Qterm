@@ -4,13 +4,17 @@ import { useUI } from "@/store/ui";
 import { openUpdateDialog } from "./checkAppUpdate";
 import { sidebarUpdateLabel } from "./updateInstallWarning";
 
-/** Floating chip when a newer release exists. Download stays in the background. */
+/**
+ * Floating chip when a newer release exists but is not coming in: the top
+ * bar's update button covers downloading and ready.
+ */
 export function SidebarUpdateOverlay() {
   const available = useUI((s) => s.appUpdate?.available ?? false);
   const skipped = useUI((s) => s.appUpdate?.skipped ?? false);
   const version = useUI((s) => s.appUpdate?.latestVersion ?? "");
+  const state = useUI((s) => s.appUpdate?.state ?? "");
 
-  if (!available || skipped) return null;
+  if (!available || skipped || state === "downloading" || state === "ready") return null;
 
   const label = sidebarUpdateLabel(version);
 

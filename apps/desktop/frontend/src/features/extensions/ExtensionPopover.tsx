@@ -1,54 +1,66 @@
-import { useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { ExtensionFrame } from "./ExtensionFrame";
 
+const MIN_HEIGHT = 60;
+const MAX_HEIGHT = 720;
+
+/** One of an extension's pages beside its bar item. The page may ask for a new height as it settles. */
 export function ExtensionPopover({
   extensionId,
   entry,
-  title,
   width = 320,
-  height = 160,
+  height = 240,
   open,
   onOpenChange,
   trigger,
+  tooltip,
   context,
+  side = "bottom",
+  align = "end",
 }: {
   extensionId: string;
   entry: string;
-  title: string;
   width?: number;
   height?: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  trigger: React.ReactNode;
+  trigger: ReactNode;
+  tooltip?: string;
   context?: Record<string, unknown>;
+  side?: "top" | "bottom";
+  align?: "start" | "end";
 }) {
   const [frameHeight, setFrameHeight] = useState(height);
+  const onHeight = useCallback(
+    (next: number) => setFrameHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, next))),
+    []
+  );
 
   return (
     <Popover modal={false} open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <WithTooltip label={tooltip} side={side} disabled={open}>
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      </WithTooltip>
       <PopoverContent
-        align="end"
-        side="bottom"
+        align={align}
+        side={side}
         sideOffset={6}
-        className={cn("overflow-hidden p-0")}
-        style={{ width, maxWidth: "min(100vw - 2rem, 28rem)" }}
+        className="w-auto max-h-none p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="border-b border-border/40 px-3 py-2">
-          <div className="truncate text-[12.5px] font-medium">{title}</div>
+        <div style={{ width, height: frameHeight, maxWidth: "calc(100vw - 2rem)" }}>
+          <ExtensionFrame
+            extensionId={extensionId}
+            entry={entry}
+            context={context}
+            minHeight={MIN_HEIGHT}
+            onHeight={onHeight}
+            fill
+            className="h-full"
+          />
         </div>
-        <ExtensionFrame
-          extensionId={extensionId}
-          entry={entry}
-          context={context}
-          minHeight={height}
-          onHeight={setFrameHeight}
-          className="block"
-        />
-        <span className="sr-only">{frameHeight}px</span>
       </PopoverContent>
     </Popover>
   );

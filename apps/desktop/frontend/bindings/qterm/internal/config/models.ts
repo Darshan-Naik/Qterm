@@ -186,6 +186,16 @@ export interface AppConfig {
     "motionLevel"?: string;
 
     /**
+     * KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
+     */
+    "keepAwakeMode"?: string;
+
+    /**
+     * KeepAwakeLid also blocks lid-closed sleep while keep awake holds.
+     */
+    "keepAwakeLid"?: boolean;
+
+    /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
      */
     "tasks"?: TeamMeta[] | null;

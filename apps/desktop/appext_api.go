@@ -154,14 +154,15 @@ func (c *appextCallbacks) GetActivity() appext.Activity {
 		if p, ok := projects[s.ProjectID]; ok {
 			bucket.Project = p.Name
 		}
-		if _, waiting := c.app.waiting[s.ID]; waiting {
+		input, done, running := c.app.activityBucketOf(s.ID)
+		if _, waiting := c.app.waiting[s.ID]; waiting || input {
 			activity.Input = append(activity.Input, bucket)
 			continue
 		}
-		if c.app.pty != nil {
-			if _, ok := c.app.pty.Get(s.ID); ok && s.AgentCLI != "" {
-				activity.Running = append(activity.Running, bucket)
-			}
+		if done {
+			activity.Done = append(activity.Done, bucket)
+		} else if running {
+			activity.Running = append(activity.Running, bucket)
 		}
 	}
 	return activity

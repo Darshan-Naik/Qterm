@@ -40,13 +40,11 @@ func EnsureDirs(dataDir string) error {
 }
 
 // ExtractBuiltins copies the embedded builtins tree into dataDir/app-extension-builtins
-// when that folder is missing or empty. Accepts either the package embed root
+// on every start, so an update's changes to a shipped extension (or its
+// removal) reach installed copies. Accepts either the package embed root
 // (paths under "builtins/...") or an already-subbed builtins FS.
 func ExtractBuiltins(dataDir string, src fs.FS) (string, error) {
 	dest := filepath.Join(dataDir, "app-extension-builtins")
-	if hasBuiltinManifests(dest) {
-		return dest, nil
-	}
 	if err := os.MkdirAll(dest, 0o755); err != nil {
 		return "", err
 	}
@@ -55,6 +53,20 @@ func ExtractBuiltins(dataDir string, src fs.FS) (string, error) {
 		if _, err := fs.Stat(sub, "."); err == nil {
 			if entries, err := fs.ReadDir(sub, "."); err == nil && len(entries) > 0 {
 				src = sub
+			}
+		}
+	}
+	shipped := map[string]struct{}{}
+	if entries, err := fs.ReadDir(src, "."); err == nil {
+		for _, e := range entries {
+			shipped[e.Name()] = struct{}{}
+		}
+	}
+	// A folder an update no longer ships goes, so its extension is unlisted.
+	if entries, err := os.ReadDir(dest); err == nil {
+		for _, e := range entries {
+			if _, ok := shipped[e.Name()]; !ok {
+				_ = os.RemoveAll(filepath.Join(dest, e.Name()))
 			}
 		}
 	}
@@ -73,6 +85,9 @@ func ExtractBuiltins(dataDir string, src fs.FS) (string, error) {
 		if err != nil {
 			return err
 		}
+		if current, err := os.ReadFile(target); err == nil && string(current) == string(data) {
+			return nil
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err
 		}
@@ -82,20 +97,4 @@ func ExtractBuiltins(dataDir string, src fs.FS) (string, error) {
 		return "", err
 	}
 	return dest, nil
-}
-
-func hasBuiltinManifests(dir string) bool {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return false
-	}
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		if _, err := os.Stat(filepath.Join(dir, e.Name(), ManifestFileName)); err == nil {
-			return true
-		}
-	}
-	return false
 }

@@ -1197,6 +1197,13 @@ export function KeepAwakeActive(): $CancellablePromise<boolean> {
     return $Call.ByID(463200909);
 }
 
+/**
+ * KeepAwakeStatus reports the mode and whether the machine is held right now.
+ */
+export function KeepAwakeStatus(): $CancellablePromise<$models.KeepAwakeStatus> {
+    return $Call.ByID(1919376821);
+}
+
 export function KillSession(id: string): $CancellablePromise<void> {
     return $Call.ByID(4280332547, id);
 }
@@ -1541,6 +1548,14 @@ export function ReplyPullRequestThread(path: string, $number: number, threadID: 
 }
 
 /**
+ * ReportAgentActivity takes which agent sessions need input, are done or are
+ * working. It feeds keep awake's agents mode and extensions' activity events.
+ */
+export function ReportAgentActivity(input: string[] | null, done: string[] | null, running: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1112925165, input, done, running);
+}
+
+/**
  * RequestDictationAccess prompts for microphone / speech recognition when unset.
  */
 export function RequestDictationAccess(): $CancellablePromise<dictation$0.Status> {
@@ -1849,10 +1864,24 @@ export function SetFocusedSession(id: string): $CancellablePromise<void> {
 }
 
 /**
- * SetKeepAwake turns idle/sleep inhibit on or off.
+ * SetKeepAwake switches between always and off (palette, shortcut, tray).
  */
 export function SetKeepAwake(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(66086809, on);
+}
+
+/**
+ * SetKeepAwakeLid chooses whether a hold also covers the lid being closed.
+ */
+export function SetKeepAwakeLid(on: boolean): $CancellablePromise<$models.KeepAwakeStatus> {
+    return $Call.ByID(3976237954, on);
+}
+
+/**
+ * SetKeepAwakeMode picks off | agents | always and applies it at once.
+ */
+export function SetKeepAwakeMode(mode: string): $CancellablePromise<$models.KeepAwakeStatus> {
+    return $Call.ByID(2668072470, mode);
 }
 
 /**
