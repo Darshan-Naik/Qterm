@@ -296,6 +296,9 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
     return $Call.ByID(1002941646, sessionID, targetAdapterID, targetModel);
 }
 
+/**
+ * ChatInterrupt stops the agent's turn at the user's request.
+ */
 export function ChatInterrupt(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(2795013758, sessionID);
 }
@@ -378,6 +381,10 @@ export function ChatRunShell(sessionID: string, command: string): $CancellablePr
     return $Call.ByID(278725654, sessionID, command);
 }
 
+/**
+ * ChatSend sends the user's message. A send that fails is shown on the
+ * timeline as one recovery card, so it is not returned as an error too.
+ */
 export function ChatSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(3711275189, sessionID, prompt);
 }
@@ -690,6 +697,10 @@ export function GetChatSideState(sessionID: string): $CancellablePromise<chat$0.
     return $Call.ByID(1098318479, sessionID);
 }
 
+/**
+ * GetChatState returns the session's chat, with its earlier conversation
+ * loaded ahead of it the first time.
+ */
 export function GetChatState(sessionID: string): $CancellablePromise<chat$0.State> {
     return $Call.ByID(615700834, sessionID);
 }

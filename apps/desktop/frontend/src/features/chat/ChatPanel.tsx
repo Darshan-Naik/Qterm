@@ -151,8 +151,6 @@ export function ChatPanel({
   const [now, setNow] = useState(() => Date.now());
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const itemsRef = useRef(state.items);
-  itemsRef.current = state.items;
 
   // Reset per-session local UI state when switching sessions.
   useEffect(() => {
@@ -285,15 +283,9 @@ export function ChatPanel({
   const sendPrompt = useCallback(
     async (text: string) => {
       setPinnedToBottom(true);
-      const before = new Set(itemsRef.current.map((i) => i.id));
-      try {
-        await ChatSend(sessionId, text);
-      } catch (e) {
-        // A turn that failed after it was accepted lands as a recovery card; show it once.
-        await new Promise((r) => window.setTimeout(r, 150));
-        const carded = itemsRef.current.some((i) => i.kind === "recovery" && !before.has(i.id));
-        if (!carded) throw e;
-      }
+      // A send the agent couldn't take resolves and shows as a recovery card;
+      // only a refused send (a managed session) rejects here.
+      await ChatSend(sessionId, text);
     },
     [sessionId]
   );
