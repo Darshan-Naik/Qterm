@@ -460,6 +460,17 @@ export interface Snippet {
     "keyword"?: string;
     "chord"?: KeyChord | null;
     "send"?: boolean;
+
+    /**
+     * ProjectID scopes the snippet to one project; empty means everywhere.
+     */
+    "projectId"?: string;
+
+    /**
+     * NewTerminal runs the snippet in a new terminal instead of typing it
+     * into the focused one.
+     */
+    "newTerminal"?: boolean;
 }
 
 export interface SplitNode {

@@ -35,7 +35,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { runManualUpdateCheck } from "@/features/updates";
-import { insertSnippet } from "@/lib/snippets";
+import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 
 export function CommandPalette() {
   const open = useUI((s) => s.paletteOpen);
@@ -571,7 +571,7 @@ export function CommandPalette() {
           await requestDeleteSession(focusedSessionId);
         },
       },
-      ...snippets.map((snippet) => ({
+      ...snippetsFor(snippets, open ? focusedProjectId() : null).map((snippet) => ({
         id: `snippet-${snippet.id}`,
         label: snippet.keyword ? `Snippet: ${snippet.name} (${snippet.keyword})` : `Snippet: ${snippet.name}`,
         run: async () => {
@@ -579,7 +579,7 @@ export function CommandPalette() {
         },
       })),
     ],
-    [snippets]
+    [snippets, open]
   );
 
   return (

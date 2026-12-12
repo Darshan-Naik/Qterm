@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { insertSnippet } from "@/lib/snippets";
+import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import { formatChords } from "@/lib/shortcuts";
 import { openSettings, uiStore, useUI } from "@/store/ui";
 
 export function SnippetPalette() {
   const open = useUI((s) => s.snippetsOpen);
-  const snippets = useUI((s) => s.snippets);
+  const allSnippets = useUI((s) => s.snippets);
+  // The focused project's snippets first, then the global ones.
+  const snippets = useMemo(() => (open ? snippetsFor(allSnippets, focusedProjectId()) : allSnippets), [allSnippets, open]);
   const [q, setQ] = useState("");
 
   useEffect(() => {

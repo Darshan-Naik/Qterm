@@ -15,7 +15,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
-import { keywordExpandPayload } from "@/lib/snippets";
+import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
 import { isDarkTheme, uiStore } from "@/store/ui";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
 import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
@@ -97,13 +97,15 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   if (line == null) return false;
   const sessions = uiStore.get().sessions;
   let cwd: string | undefined;
+  let projectId: string | undefined;
   for (let i = 0; i < sessions.length; i++) {
     if (sessions[i].id === sessionId) {
       cwd = sessions[i].cwd;
+      projectId = sessions[i].projectId;
       break;
     }
   }
-  const payload = keywordExpandPayload(line, snippets, cwd);
+  const payload = keywordExpandPayload(line, snippetsFor(snippets, projectId), cwd);
   if (!payload) return false;
   void WriteSession(sessionId, payload);
   return true;
