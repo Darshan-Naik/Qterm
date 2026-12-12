@@ -7,6 +7,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
+import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
 import { noticeTone } from "./chatItemTone";
@@ -55,7 +56,7 @@ function formatActivity(activity?: string): string {
   }
 }
 
-/** The conversation above the composer: grouped steps, cards, find and jump to latest. */
+/** The conversation above the composer: grouped steps, cards, find, minimap and jump to latest. */
 export function ChatTimeline({
   sessionId,
   paneId,
@@ -98,6 +99,7 @@ export function ChatTimeline({
   const [pinnedToBottom, setPinnedToBottom] = useState(true);
   const [workingSince, setWorkingSince] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [pendingJump, setPendingJump] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<Timeline | null>(null);
@@ -178,6 +180,50 @@ export function ChatTimeline({
   }, [state.items]);
   const showStateError =
     !!state.error && !tailError && !state.items.slice(-3).some((i) => i.kind === "recovery");
+
+  // The user's messages, for the minimap; the same array while they don't change.
+  const minimapRef = useRef<ChatMinimapEntry[]>([]);
+  const minimapEntries = useMemo(() => {
+    const next: ChatMinimapEntry[] = [];
+    for (const it of state.items) {
+      if (it.kind === "user" && it.text?.trim()) next.push({ id: it.id, prompt: it.text.trim() });
+    }
+    const prev = minimapRef.current;
+    if (prev.length === next.length && prev.every((e, i) => e.id === next[i].id && e.prompt === next[i].prompt)) {
+      return prev;
+    }
+    minimapRef.current = next;
+    return next;
+  }, [state.items]);
+
+  const jumpToMessage = useCallback(
+    (id: string) => {
+      const scroller = scrollRef.current;
+      const el = scroller ? userMessageElement(scroller, id) : null;
+      if (el) {
+        setPinnedToBottom(false);
+        el.scrollIntoView({ block: "start", behavior: "smooth" });
+        return;
+      }
+      // Out of the mounted tail: mount from it, then jump once it's laid out.
+      const at = state.items.findIndex((i) => i.id === id);
+      if (at < 0) return;
+      setMountTail(Math.max(mountTail, state.items.length - at + CHAT_MOUNT_TAIL / 2));
+      setPendingJump(id);
+    },
+    [state.items, mountTail]
+  );
+
+  useEffect(() => {
+    if (!pendingJump) return;
+    const scroller = scrollRef.current;
+    const el = scroller ? userMessageElement(scroller, pendingJump) : null;
+    setPendingJump(null);
+    if (el) {
+      setPinnedToBottom(false);
+      el.scrollIntoView({ block: "start" });
+    }
+  }, [pendingJump, entries]);
 
   const blocksKey = JSON.stringify(extensionBlocks);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -331,6 +377,7 @@ export function ChatTimeline({
             onClose={closeFind}
           />
         ) : null}
+        <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} onJump={jumpToMessage} />
 
         {!pinnedToBottom && state.items.length > 0 ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
