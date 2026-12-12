@@ -367,6 +367,7 @@ type PullRequest struct {
 	Title       string `json:"title"`
 	URL         string `json:"url"`
 	State       string `json:"state"`
+	Checks      string `json:"checks,omitempty"` // passing | failing | pending | none
 	IsDraft     bool   `json:"isDraft"`
 	HeadRefName string `json:"headRefName"`
 	BaseRefName string `json:"baseRefName"`
@@ -379,6 +380,7 @@ type PullRequestList struct {
 	Available bool          `json:"available"`
 	PRs       []PullRequest `json:"prs"`
 	More      bool          `json:"more"`
+	Reason    string        `json:"reason,omitempty"`
 }
 
 // LinkedPullRequest ties a PR URL to a session.
@@ -387,6 +389,9 @@ type LinkedPullRequest struct {
 	Number    *int   `json:"number"`
 	SessionID string `json:"sessionId"`
 	Session   string `json:"session"`
+	Title     string `json:"title,omitempty"`
+	State     string `json:"state,omitempty"`
+	Checks    string `json:"checks,omitempty"`
 }
 
 // Persistence stores enable/grant records outside this package.

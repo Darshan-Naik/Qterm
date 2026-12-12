@@ -3,7 +3,6 @@ package main
 import (
 	"qterm/internal/commitmsg"
 	"qterm/internal/git"
-	"qterm/internal/pullrequest"
 )
 
 func (a *App) GetGitBlame(path, file string) *git.Blame {
@@ -90,21 +89,4 @@ func (a *App) GitDiscardPaths(path string, files []string, staged bool) git.Resu
 
 func (a *App) GitRemoveWorktreeWithCleanup(path, worktreePath string, force bool, cleanupScript string) git.Result {
 	return git.RemoveWorktreeWithCleanup(path, worktreePath, force, cleanupScript)
-}
-
-func (a *App) ListPullRequestThreads(path string, number int) pullrequest.ThreadsResult {
-	return pullrequest.ListReviewThreads(path, number)
-}
-
-func (a *App) CommentPullRequestLine(path string, number int, target pullrequest.LineCommentTarget, body string) pullrequest.ActionResult {
-	return pullrequest.CommentOnLine(path, number, target, body)
-}
-
-func (a *App) GetPullRequestDiff(path string, number int, file string) pullrequest.DiffResult {
-	return pullrequest.GetDiff(path, number, file)
-}
-
-func (a *App) GetPullRequestHeadCommit(path string, number int) string {
-	sha, _ := pullrequest.HeadCommitSHA(path, number)
-	return sha
 }

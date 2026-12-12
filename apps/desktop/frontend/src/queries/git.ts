@@ -135,7 +135,7 @@ export function usePullRequestLookup(path: string | undefined, enabled: boolean)
     };
   }, [path, enabled]);
   return useQuery(["git-pr", path || ""], {
-    fetcher: () => LookupPullRequest(path || ""),
+    fetcher: () => LookupPullRequest(path || "", false),
     enabled: !!path && enabled,
     staleTime: 30_000,
     persist: false,

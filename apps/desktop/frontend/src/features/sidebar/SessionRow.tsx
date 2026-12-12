@@ -35,6 +35,7 @@ import { AgentMark } from "./AgentMark";
 import { SessionFlowTitle } from "./SessionFlowTitle";
 import { useSidebarNow } from "./SidebarFilter";
 import { formatSessionAge } from "./sidebarQuery";
+import { SessionPullRequestMark } from "./SessionPullRequestMark";
 
 export function SessionRow({
   session,
@@ -246,6 +247,7 @@ export function SessionRow({
                   />
                 )}
                 {git?.dirty ? <GitDirtyDot /> : null}
+                <SessionPullRequestMark session={session} />
                 {startedAge && !editing ? (
                   <span
                     className={cn(

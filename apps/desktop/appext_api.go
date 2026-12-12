@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
+
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/mcp"
+	"qterm/internal/pullrequest"
 )
 
 type appextPersist struct {
@@ -214,26 +217,58 @@ func (c *appextCallbacks) ProjectPath(projectID string) (string, error) {
 	return "", fmt.Errorf("No project %q.", projectID)
 }
 
+// LinkedPullRequests is each live session's branch PR in the project. Lookups
+// are cached per repository and branch, so sessions sharing one cost one call.
 func (c *appextCallbacks) LinkedPullRequests(projectID string) ([]appext.LinkedPullRequest, error) {
-	return []appext.LinkedPullRequest{}, nil
+	if _, err := c.ProjectPath(projectID); err != nil {
+		return nil, err
+	}
+	var sessions []config.SessionMeta
+	for _, s := range c.app.store.Get().Sessions {
+		if s.ProjectID == projectID && !s.Archived && strings.TrimSpace(s.Cwd) != "" {
+			sessions = append(sessions, s)
+		}
+	}
+	found := make([]*pullrequest.Summary, len(sessions))
+	var wg sync.WaitGroup
+	for i, s := range sessions {
+		wg.Add(1)
+		go func(i int, cwd string) {
+			defer wg.Done()
+			found[i] = pullrequest.Default().BranchPR(cwd).PR
+		}(i, s.Cwd)
+	}
+	wg.Wait()
+	out := []appext.LinkedPullRequest{}
+	for i, pr := range found {
+		if pr == nil {
+			continue
+		}
+		n := pr.Number
+		out = append(out, appext.LinkedPullRequest{
+			URL: pr.URL, Number: &n, SessionID: sessions[i].ID, Session: sessions[i].Name,
+			Title: pr.Title, State: pr.State, Checks: pr.Checks,
+		})
+	}
+	return out, nil
 }
 
+// OpenPullRequest shows the PR in the app's own panel. It is checked by
+// number first, so it opens whether the PR is open, closed or merged.
 func (c *appextCallbacks) OpenPullRequest(projectID string, number int) error {
 	path, err := c.ProjectPath(projectID)
 	if err != nil {
 		return err
 	}
-	_, pr := appext.PullRequestForBranch(path)
-	if pr != nil && pr.Number == number && pr.URL != "" {
-		return c.OpenURL(pr.URL)
+	if c.app.app == nil {
+		return fmt.Errorf("The app is not ready.")
 	}
-	list := appext.ListPullRequests(path, fmt.Sprintf("%d", number), "open")
-	for _, item := range list.PRs {
-		if item.Number == number && item.URL != "" {
-			return c.OpenURL(item.URL)
-		}
+	res := pullrequest.Default().GetDetail(path, number, false)
+	if !res.OK {
+		return fmt.Errorf("Could not open pull request #%d. %s", number, res.Error)
 	}
-	return fmt.Errorf("Could not open pull request #%d.", number)
+	c.app.emit("pr:open", map[string]any{"projectId": projectID, "number": number})
+	return nil
 }
 
 func (c *appextCallbacks) FocusedSessionID() string {

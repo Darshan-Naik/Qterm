@@ -565,6 +565,10 @@ export function DeleteBot(botID: string): $CancellablePromise<void> {
     return $Call.ByID(2398195659, botID);
 }
 
+export function DeletePullRequestComment(path: string, $number: number, commentID: string, kind: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1537053267, path, $number, commentID, kind);
+}
+
 /**
  * DeleteTeam removes a team and closes its sessions.
  */
@@ -580,10 +584,27 @@ export function DeliverHandoff(sourceID: string, targetID: string): $Cancellable
 }
 
 /**
+ * DeliverPRBrief hands a PR brief to an agent session. It is the one place PR
+ * briefs reach an agent: stored like a hand-off, then the session is told to
+ * read it, so a multi-line brief never goes through the terminal as typing.
+ */
+export function DeliverPRBrief(sessionID: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(2523934552, sessionID, text);
+}
+
+/**
  * DictationAvailable reports whether a helper binary is present.
  */
 export function DictationAvailable(): $CancellablePromise<boolean> {
     return $Call.ByID(3913399113);
+}
+
+export function DisablePullRequestAutoMerge(path: string, $number: number): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(636091022, path, $number);
+}
+
+export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(3694318128, path, $number, commentID, kind, body);
 }
 
 /**
@@ -785,12 +806,20 @@ export function GetOpenAtLogin(): $CancellablePromise<loginitem$0.Status> {
     return $Call.ByID(3790808707);
 }
 
-export function GetPullRequestDetail(path: string, $number: number): $CancellablePromise<pullrequest$0.DetailResult> {
-    return $Call.ByID(2660653008, path, $number);
+export function GetPullRequestCheckLog(path: string, jobID: string): $CancellablePromise<pullrequest$0.CheckLogResult> {
+    return $Call.ByID(1772584931, path, jobID);
 }
 
-export function GetPullRequestDiff(path: string, $number: number, file: string): $CancellablePromise<pullrequest$0.DiffResult> {
-    return $Call.ByID(1525335262, path, $number, file);
+export function GetPullRequestDetail(path: string, $number: number, force: boolean): $CancellablePromise<pullrequest$0.DetailResult> {
+    return $Call.ByID(2660653008, path, $number, force);
+}
+
+/**
+ * GetPullRequestDiff serves one file (or all when file is "") from the PR's
+ * patch, read once per head commit.
+ */
+export function GetPullRequestDiff(path: string, $number: number, file: string, head: string): $CancellablePromise<pullrequest$0.DiffResult> {
+    return $Call.ByID(1525335262, path, $number, file, head);
 }
 
 export function GetPullRequestHeadCommit(path: string, $number: number): $CancellablePromise<string> {
@@ -1149,8 +1178,8 @@ export function ListPullRequestThreads(path: string, $number: number): $Cancella
     return $Call.ByID(550427180, path, $number);
 }
 
-export function ListPullRequests(path: string, query: string, state: string): $CancellablePromise<pullrequest$0.List> {
-    return $Call.ByID(1549951948, path, query, state);
+export function ListPullRequests(path: string, query: string, state: string, force: boolean): $CancellablePromise<pullrequest$0.List> {
+    return $Call.ByID(1549951948, path, query, state, force);
 }
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
@@ -1178,8 +1207,8 @@ export function ListUpdateRisk(): $CancellablePromise<$models.UpdateRisk> {
     return $Call.ByID(59089387);
 }
 
-export function LookupPullRequest(path: string): $CancellablePromise<pullrequest$0.Lookup> {
-    return $Call.ByID(2454215301, path);
+export function LookupPullRequest(path: string, force: boolean): $CancellablePromise<pullrequest$0.Lookup> {
+    return $Call.ByID(2454215301, path, force);
 }
 
 export function LspEnsure(projectID: string, languageID: string): $CancellablePromise<lsp$0.ServerStatus> {
@@ -1234,8 +1263,8 @@ export function MemoryWrite(adapterID: string, content: string): $CancellablePro
     return $Call.ByID(3024820625, adapterID, content);
 }
 
-export function MergePullRequest(path: string, $number: number, method: string): $CancellablePromise<pullrequest$0.ActionResult> {
-    return $Call.ByID(2771083009, path, $number, method);
+export function MergePullRequest(path: string, $number: number, opts: pullrequest$0.MergeOptions): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2771083009, path, $number, opts);
 }
 
 /**
@@ -1309,6 +1338,22 @@ export function PromoteSession(id: string, projectID: string): $CancellablePromi
 }
 
 /**
+ * PullRequestBrief builds the hand-off text for the agent: kind "checks"
+ * (failing checks and their log tails) or "review" (unresolved threads).
+ */
+export function PullRequestBrief(path: string, $number: number, kind: string): $CancellablePromise<pullrequest$0.BriefResult> {
+    return $Call.ByID(2827707933, path, $number, kind);
+}
+
+export function PullRequestCreateDefaults(path: string): $CancellablePromise<pullrequest$0.CreateDefaults> {
+    return $Call.ByID(3376454829, path);
+}
+
+export function ReactPullRequestComment(path: string, $number: number, commentID: string, content: string, on: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1220175761, path, $number, commentID, content, on);
+}
+
+/**
  * Ready reports whether Go startup finished (store / projects / pty).
  */
 export function Ready(): $CancellablePromise<boolean> {
@@ -1372,6 +1417,10 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
     return $Call.ByID(2664388669, orderedIDs);
 }
 
+export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2035078869, path, $number, threadID, body);
+}
+
 /**
  * RequestDictationAccess prompts for microphone / speech recognition when unset.
  */
@@ -1391,6 +1440,10 @@ export function RequestSystemPermission(id: string): $CancellablePromise<sysperm
  */
 export function RequestTeamGate(teamID: string, sessionID: string, checkpoint: string, summary: string): $CancellablePromise<config$0.TeamGateMeta> {
     return $Call.ByID(14869020, teamID, sessionID, checkpoint, summary);
+}
+
+export function RerunPullRequestChecks(path: string, $number: number, runID: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(3348824202, path, $number, runID);
 }
 
 /**
@@ -1427,6 +1480,10 @@ export function ResolveAppExtensionUIAsk(requestID: string, resultJSON: string):
 
 export function ResolveHookIntent(intentID: string, approved: boolean): $CancellablePromise<{ [_ in string]?: any } | null> {
     return $Call.ByID(98063954, intentID, approved);
+}
+
+export function ResolvePullRequestThread(path: string, $number: number, threadID: string, resolved: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2040945049, path, $number, threadID, resolved);
 }
 
 /**
@@ -1593,6 +1650,13 @@ export function SearchScrollback(query: string, sessionIDs: string[] | null): $C
  */
 export function SessionManager(sessionID: string): $CancellablePromise<managed$0.Manager | null> {
     return $Call.ByID(834426966, sessionID);
+}
+
+/**
+ * SessionPullRequest is the PR for the branch a session has checked out.
+ */
+export function SessionPullRequest(sessionID: string): $CancellablePromise<pullrequest$0.Lookup> {
+    return $Call.ByID(1121359537, sessionID);
 }
 
 /**
@@ -1846,6 +1910,10 @@ export function UpdateBotJob(jobID: string, status: string | null, question: str
 
 export function UpdateProjectWorktreePrefs(id: string, setup: string, cleanup: string, shared: string): $CancellablePromise<void> {
     return $Call.ByID(3586783294, id, setup, cleanup, shared);
+}
+
+export function UpdatePullRequestBranch(path: string, $number: number, headOid: string): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(1514880804, path, $number, headOid);
 }
 
 export function WriteSession(id: string, data: string): $CancellablePromise<void> {
