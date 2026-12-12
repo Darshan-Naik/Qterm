@@ -352,6 +352,9 @@ func (a *App) ChatSend(sessionID, prompt string) error {
 	if first && err == nil {
 		go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
 	}
+	if err == nil {
+		a.noteBotPrompt(sessionID)
+	}
 	var shown *chat.DeliveryError
 	if errors.As(err, &shown) {
 		return nil

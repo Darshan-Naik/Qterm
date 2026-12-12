@@ -267,3 +267,32 @@ func (a *App) SetBotExpression(botID, mood string, durationMs int64) (config.Bot
 	}
 	return updated, nil
 }
+
+// noteBotPrompt stamps the bot whose own session the user just prompted, so
+// its face can doze off after a long quiet spell and wake when asked again.
+func (a *App) noteBotPrompt(sessionID string) {
+	if a == nil || a.store == nil || strings.TrimSpace(sessionID) == "" {
+		return
+	}
+	botID := ""
+	for _, b := range a.store.Get().Bots {
+		if b.SessionID == sessionID {
+			botID = b.ID
+			break
+		}
+	}
+	if botID == "" {
+		return
+	}
+	now := time.Now().UnixMilli()
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Bots {
+			if cfg.Bots[i].ID == botID {
+				cfg.Bots[i].LastPromptAt = now
+				return
+			}
+		}
+	})
+	a.emit("bots:changed")
+	a.emit("bot-overlay:changed", botID)
+}

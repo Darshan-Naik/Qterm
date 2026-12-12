@@ -21,7 +21,7 @@ import {
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
-import { BotFace } from "./BotFace";
+import { BotListFace } from "./BotListFace";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 
@@ -33,6 +33,8 @@ type BotRow = {
   adapterId?: string;
   sessionId: string;
   color?: string;
+  icon?: string;
+  lastPromptAt?: number;
   showBubble?: boolean | null;
   expression?: { mood?: string; until?: number } | null;
 };
@@ -171,11 +173,11 @@ export function BotsSection() {
                         onClick={() => setOpenId(expanded ? null : bot.id)}
                         aria-expanded={expanded}
                       >
-                        <BotFace
-                          mood={bot.expression?.mood}
-                          until={bot.expression?.until}
-                          liveCount={live.length}
-                          color={bot.color}
+                        <BotListFace
+                          bot={bot}
+                          sessionId={bot.sessionId}
+                          liveJobs={live.length}
+                          needsYou={live.some((j) => j.status === "needs-you")}
                         />
                         <span className="min-w-0 truncate">{bot.name}</span>
                         {live.length > 0 ? (
