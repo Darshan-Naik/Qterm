@@ -1,29 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import {
-  Archive,
-  ArrowRightLeft,
-  Copy,
-  FolderTree,
-  GitFork,
-  Lock,
-  MessageSquare,
-  MoreHorizontal,
-  PanelLeftClose,
-  Pin,
-  SquareTerminal,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Archive, Lock, Pin } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -53,8 +32,7 @@ import { undockSession } from "@/features/panels";
 import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { useGitStatus } from "@/queries";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
-import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
-import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
+import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { AgentMark } from "./AgentMark";
 import { SessionDisclosure } from "./SessionDisclosure";
 import { SessionNestingGuides } from "./SessionNestingGuides";
@@ -125,10 +103,7 @@ export function SessionRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.name);
   const [dragging, setDragging] = useState(false);
-  const [menuOpen, setMenuOpen] = useExclusiveMenu(`session:${session.id}`);
-  const gitOpen = useUI((s) => s.gitPanel?.paneId === `session:${session.id}`);
-  const rowActive = menuOpen || gitOpen;
-  const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
+  const rowActive = useUI((s) => s.gitPanel?.paneId === `session:${session.id}`);
   const draggedRef = useRef(false);
   const pendingRename = useRef(false);
 
@@ -160,11 +135,6 @@ export function SessionRow({
       return;
     }
     e.preventDefault();
-  };
-
-  const onSessionMenuOpenChange = (next: boolean) => {
-    setMenuOpen(next);
-    if (!next) suppressTipAfterMenuClose();
   };
 
   const commit = async () => {
@@ -362,34 +332,13 @@ export function SessionRow({
             </span>
           </div>
 
-          <div
-            className={cn(
-              "pointer-events-none absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/90 opacity-0 transition-opacity delay-150 duration-200 ease-out group-hover/row:pointer-events-auto group-hover/row:bg-sidebar-accent/90 group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100",
-              rowActive && "pointer-events-auto bg-sidebar-accent/90 opacity-100 delay-0",
-              focused && "bg-sidebar/95"
-            )}
-          >
-            {showWorktree && project ? (
-              <WithTooltip label="Open worktree git">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-7 shrink-0 text-muted-foreground hover:text-foreground"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void openGitToolkitAt(
-                      { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
-                      session.id
-                    );
-                  }}
-                  aria-label="Open worktree git"
-                >
-                  <FolderTree className="size-3.5 opacity-80" />
-                </Button>
-              </WithTooltip>
-            ) : null}
-            {lock ? null : (
+          {lock ? null : (
+            <div
+              className={cn(
+                "pointer-events-none absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center rounded-md bg-sidebar/90 opacity-0 transition-opacity delay-150 duration-200 ease-out group-hover/row:pointer-events-auto group-hover/row:bg-sidebar-accent/90 group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100",
+                focused && "bg-sidebar/95"
+              )}
+            >
               <WithTooltip label="Archive">
                 <Button
                   type="button"
@@ -406,119 +355,8 @@ export function SessionRow({
                   <Archive className="size-3.5" />
                 </Button>
               </WithTooltip>
-            )}
-            <DropdownMenu modal={false} open={menuOpen} onOpenChange={onSessionMenuOpenChange}>
-              <WithTooltip label="Session menu" disabled={menuOpen || suppressTip}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    aria-label="Session menu"
-                    className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
-                    onClick={(e) => e.stopPropagation()}
-                    {...tipTriggerProps}
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-              </WithTooltip>
-              <DropdownMenuContent
-                side="bottom"
-                align="start"
-                collisionPadding={8}
-                className="min-w-[16rem]"
-                onCloseAutoFocus={onMenuCloseAutoFocus}
-              >
-                <DropdownMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
-                  Rename…
-                </DropdownMenuItem>
-                {showWorktree && project ? (
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.gitToolkit.label}
-                    onClick={() =>
-                      void openGitToolkitAt(
-                        { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
-                        session.id
-                      )
-                    }
-                    >
-                    <GitMenuLabel branch={git?.branch} />
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onClick={() => void toggleSessionPin(session.id)}>
-                  <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-                  {pinned ? "Unpin terminal" : "Pin terminal"}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void undockSession(session.id)}>
-                  <PanelLeftClose className="size-3.5 opacity-70" />
-                  Open in window
-                </DropdownMenuItem>
-                {session.kind === "agent" || session.adapterId || session.agentCli ? (
-                  <>
-                    <DropdownMenuItem onClick={() => void forkSession(session.id)}>
-                      <GitFork className="size-3.5 opacity-70" />
-                      Fork session
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => openHandoffTray(session.id)}>
-                      <ArrowRightLeft className="size-3.5 opacity-70" />
-                      Hand off…
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
-                    >
-                      {isChat ? (
-                        <SquareTerminal className="size-3.5 opacity-70" />
-                      ) : (
-                        <MessageSquare className="size-3.5 opacity-70" />
-                      )}
-                      {isChat ? "Open as CLI" : "Open as chat"}
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-                <DropdownMenuItem onClick={() => copySessionId(session.id)}>
-                  <Copy className="size-3.5 opacity-70" />
-                  Copy session ID
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  shortcut={TerminalShortcuts.close.label}
-                  onClick={() => void closeSessionPanes(session.id)}
-                >
-                  <X className="size-3.5 opacity-70" />
-                  Close
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void archiveSession(session.id)}>
-                  <Archive className="size-3.5 opacity-70" />
-                  Archive
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  shortcut={TerminalShortcuts.delete.label}
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                  onClick={() => requestDeleteSession(session.id)}
-                >
-                  <Trash2 className="size-3.5 opacity-70" />
-                  Delete session and history
-                </DropdownMenuItem>
-                {bulkCount > 1 ? (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => void archiveSelectedSessions()}>
-                      <Archive className="size-3.5 opacity-70" />
-                      Archive {bulkCount} sessions
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                      onClick={() => void requestDeleteSelectedSessions()}
-                    >
-                      <Trash2 className="size-3.5 opacity-70" />
-                      Delete {bulkCount} sessions
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+            </div>
+          )}
           {showWorktree && project ? (
             <GitToolkitPopover
               projectId={project.id}
