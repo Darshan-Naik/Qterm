@@ -209,6 +209,15 @@ export function useChatSession(sessionId: string) {
       }
     );
 
+    const offProviders = EventsOn("providers:changed", () => {
+      void ChatSessionModels(sessionId)
+        .then((raw) => {
+          if (cancelled || !raw) return;
+          setModelsSnap(raw as ChatModelsSnap);
+        })
+        .catch(() => undefined);
+    });
+
     return () => {
       cancelled = true;
       offEvent?.();
@@ -216,6 +225,7 @@ export function useChatSession(sessionId: string) {
       offCommands?.();
       offApproval?.();
       offModels?.();
+      offProviders?.();
     };
   }, [sessionId]);
 

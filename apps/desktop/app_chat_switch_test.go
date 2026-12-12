@@ -107,6 +107,31 @@ func TestChatSwitchAdapterRefusesAnAgentWithoutChat(t *testing.T) {
 	}
 }
 
+func TestChatSwitchAdapterSilentOnEmptySession(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "fake":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", "fast-model"); err != nil {
+		t.Fatal(err)
+	}
+	st := a.chat.Snapshot("c1")
+	if len(st.Items) != 0 {
+		t.Fatalf("empty session switch should not inject a handoff notice: %+v", st.Items)
+	}
+	if st.Model != "fast-model" {
+		t.Fatalf("expected model fast-model, got %q", st.Model)
+	}
+}
+
 func TestChatSendDropsAttachmentsAPTYCantTake(t *testing.T) {
 	a, _ := newChatTestApp(t)
 	kept, res := a.acceptedAttachments("nope", []chat.Image{

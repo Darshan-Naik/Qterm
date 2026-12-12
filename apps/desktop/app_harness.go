@@ -849,7 +849,7 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 // installed (then the first one on PATH). "" when there is none.
 func (a *App) defaultAdapterID() string {
 	if a.store != nil {
-		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" {
+		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" && !a.isProviderDisabled(id) {
 			return id
 		}
 	}
@@ -859,19 +859,19 @@ func (a *App) defaultAdapterID() string {
 	}
 	clis := agentcli.ListCLIs(dataDir)
 	for _, cli := range clis {
-		if cli.ID != "plain" && cli.Installed {
+		if cli.ID != "plain" && cli.Installed && !a.isProviderDisabled(cli.ID) {
 			return cli.ID
 		}
 	}
 	for _, cli := range clis {
-		if cli.ID != "plain" && cli.Available {
+		if cli.ID != "plain" && cli.Available && !a.isProviderDisabled(cli.ID) {
 			return cli.ID
 		}
 	}
 	return ""
 }
 
-// DefaultAdapterID returns the preferred agent id for new bots and teams.
+// DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.
 func (a *App) DefaultAdapterID() string {
 	return a.defaultAdapterID()
 }
@@ -882,9 +882,18 @@ func (a *App) SaveDefaultAdapterID(id string) error {
 		return fmt.Errorf("not ready")
 	}
 	id = strings.TrimSpace(id)
-	return a.store.Update(func(cfg *config.AppConfig) {
+	if err := a.store.Update(func(cfg *config.AppConfig) {
 		cfg.DefaultAdapterID = id
-	})
+		if id != "" && cfg.DisabledProviders != nil {
+			delete(cfg.DisabledProviders, id)
+		}
+	}); err != nil {
+		return err
+	}
+	if a.app != nil && !a.shuttingDown {
+		a.emit("providers:changed", nil)
+	}
+	return nil
 }
 
 // Team APIs live in app_teams.go.

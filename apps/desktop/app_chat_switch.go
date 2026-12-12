@@ -71,9 +71,12 @@ func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsS
 	a.chatCtxMu.Lock()
 	delete(a.chatContext, sessionID)
 	a.chatCtxMu.Unlock()
-	notice := "Handed off to " + agentName(adapterID)
-	if model != "" {
-		notice += " · " + model
+	notice := ""
+	if strings.TrimSpace(brief) != "" {
+		notice = "Handed off to " + agentName(adapterID)
+		if model != "" {
+			notice += " · " + model
+		}
 	}
 	a.chat.SwitchAgent(sessionID, model, notice)
 	if a.app != nil {

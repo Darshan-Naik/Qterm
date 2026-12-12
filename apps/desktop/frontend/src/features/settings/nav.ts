@@ -24,7 +24,7 @@ export const NAV: {
   icon: typeof Palette;
   keywords: string;
 }[] = [
-  { id: "agent", label: "Agents & CLIs", group: "agents", icon: Bot, keywords: "cli hooks mcp plugin skills marketplace extension tools notify badge dock" },
+  { id: "agent", label: "Providers", group: "agents", icon: Bot, keywords: "providers agent cli models claude codex antigravity gemini cursor hooks mcp plugin skills tools notify badge dock" },
   { id: "teams", label: "Teams", group: "agents", icon: Users, keywords: "team roles lead planner builder reviewer tester gate pause hire" },
   { id: "instructions", label: "Instructions", group: "agents", icon: ScrollText, keywords: "instructions system prompt standing notes every agent" },
   { id: "memory", label: "Memory", group: "agents", icon: Brain, keywords: "memory remember agent bot notes standing instructions" },

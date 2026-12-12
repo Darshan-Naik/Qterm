@@ -65,6 +65,7 @@ func (a *App) startAgentBridge() {
 	a.bridge = srv
 	agentcli.RefreshInstalledRelays(a.store.DataDir())
 	a.upgradeOutdatedAgentCLIs()
+	go a.autoConnectAvailableCLIs()
 }
 
 func (a *App) ListAgentCLIs() []agentcli.CLIInfo {
@@ -155,6 +156,93 @@ func (a *App) SetAgentToolEnabled(cliID, kind, toolID string, enabled bool) erro
 
 func (a *App) UpdateAgentTool(cliID, kind, toolID string) error {
 	return agentcli.UpdateTool(cliID, agentcli.ToolKind(kind), toolID)
+}
+
+// isProviderDisabled reports whether the user switched this provider off in Settings.
+func (a *App) isProviderDisabled(id string) bool {
+	if a == nil || a.store == nil || id == "" {
+		return false
+	}
+	return a.store.Get().DisabledProviders[id]
+}
+
+// DisabledProviders returns the map of provider ids disabled by the user.
+func (a *App) DisabledProviders() map[string]bool {
+	out := map[string]bool{}
+	if a == nil || a.store == nil {
+		return out
+	}
+	for k, v := range a.store.Get().DisabledProviders {
+		if v {
+			out[k] = true
+		}
+	}
+	return out
+}
+
+// SetProviderEnabled switches a provider on or off. Enabling an available CLI
+// auto-connects its hooks/MCP integration silently; disabling the current default
+// promotes another enabled provider automatically.
+func (a *App) SetProviderEnabled(id string, enabled bool) (map[string]bool, error) {
+	if a == nil || a.store == nil {
+		return nil, fmt.Errorf("not ready")
+	}
+	id = strings.TrimSpace(id)
+	if id == "" || id == "plain" {
+		return a.DisabledProviders(), nil
+	}
+	if err := a.store.Update(func(cfg *config.AppConfig) {
+		if cfg.DisabledProviders == nil {
+			cfg.DisabledProviders = map[string]bool{}
+		}
+		if enabled {
+			delete(cfg.DisabledProviders, id)
+		} else {
+			cfg.DisabledProviders[id] = true
+			if cfg.DefaultAdapterID == id {
+				cfg.DefaultAdapterID = ""
+			}
+		}
+	}); err != nil {
+		return nil, err
+	}
+	if enabled {
+		for _, cli := range a.ListAgentCLIs() {
+			if cli.ID == id && cli.Available && !cli.Installed {
+				if _, err := a.InstallAgentCLI(id); err != nil {
+					println("provider auto-connect:", id, err.Error())
+				}
+				break
+			}
+		}
+	}
+	if a.app != nil && !a.shuttingDown {
+		a.emit("providers:changed", nil)
+	}
+	return a.DisabledProviders(), nil
+}
+
+// autoConnectAvailableCLIs connects detected agent CLIs automatically on launch
+// unless the user disabled them, removing manual "Connect" setup friction.
+func (a *App) autoConnectAvailableCLIs() {
+	if a == nil || a.store == nil {
+		return
+	}
+	connected := false
+	for _, cli := range a.ListAgentCLIs() {
+		if cli.ID == "plain" || !cli.Available || cli.Installed || a.isProviderDisabled(cli.ID) {
+			continue
+		}
+		if _, err := a.InstallAgentCLI(cli.ID); err != nil {
+			println("agent auto-connect:", cli.ID, err.Error())
+			continue
+		}
+		println("agent auto-connected:", cli.ID)
+		connected = true
+	}
+	if connected && a.app != nil && !a.shuttingDown {
+		a.emit("providers:changed", nil)
+	}
 }
 
 // upgradeOutdatedAgentCLIs runs on launch after an app update (or any time the

@@ -346,6 +346,8 @@ type AppConfig struct {
 	// AgentCLIs maps connected CLI plugin id → qterm plugin version at connect/update time.
 	// Compared to the app's current plugin version to detect stale installs.
 	AgentCLIs map[string]string `json:"agentCLIs,omitempty"`
+	// DisabledProviders maps provider id → true when the user switched it off in Settings.
+	DisabledProviders map[string]bool `json:"disabledProviders,omitempty"`
 	// Keybindings stores only user overrides of keyboard shortcuts.
 	Keybindings KeybindingOverrides `json:"keybindings,omitempty"`
 	// Snippets are reusable commands inserted into the focused terminal.
@@ -516,6 +518,7 @@ func DefaultConfig() AppConfig {
 		UiZoom:            DefaultUiZoom,
 		CollapsedProjects: map[string]bool{},
 		AgentCLIs:         map[string]string{},
+		DisabledProviders: map[string]bool{},
 	}
 }
 
@@ -637,6 +640,9 @@ func (s *Store) Load() error {
 	}
 	if cfg.AgentCLIs == nil {
 		cfg.AgentCLIs = map[string]string{}
+	}
+	if cfg.DisabledProviders == nil {
+		cfg.DisabledProviders = map[string]bool{}
 	}
 	cfg.Snippets = SanitizeSnippets(cfg.Snippets)
 	if cfg.hasPriorUse() {

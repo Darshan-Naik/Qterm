@@ -14,7 +14,6 @@ import {
   Palette,
   Pencil,
   Plus,
-  Terminal,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +48,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
-import { useAgentCLIs, useGitStatus, useGitWorktrees } from "@/queries";
+import { useGitStatus, useGitWorktrees } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
 import { asWorktrees } from "@/features/git/types";
 import { openNewAutomation } from "@/features/automations";
@@ -59,7 +58,7 @@ import {
   openNewTeam,
   useTeamsData,
 } from "@/features/teams";
-import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
+import { createAgentChat, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { requestDeleteProjectSessions } from "@/lib/panes";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
@@ -67,7 +66,6 @@ import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
-import { AgentIcon } from "./AgentIcon";
 import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions";
 import { useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { AgentStatusOrb } from "./AgentStatusOrb";
@@ -84,13 +82,6 @@ import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { useBotOwnSessionIds } from "./SessionLocks";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
-
-type CLIEntry = {
-  id: string;
-  name: string;
-  installed?: boolean;
-  available?: boolean;
-};
 
 export function ProjectRow({
   id,
@@ -114,13 +105,7 @@ export function ProjectRow({
   const allSessions = useUI((s) => s.sessions);
   const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
   const { teams, roles, clis: teamClis } = useTeamsData();
-  const { data: agentClisData } = useAgentCLIs();
   const botOwnSessionIds = useBotOwnSessionIds();
-
-  const launchableClis = useMemo(() => {
-    const list = (agentClisData as CLIEntry[] | undefined) || [];
-    return list.filter((c) => c.id !== "plain" && (c.installed || c.available));
-  }, [agentClisData]);
 
   const projectTeams = useMemo(
     () => teams.filter((t) => (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
@@ -431,28 +416,6 @@ export function ProjectRow({
                       <Plus className="size-3.5 opacity-70" />
                       New session
                     </DropdownMenuItem>
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger>
-                        <Terminal className="size-3.5 opacity-70" />
-                        New session with…
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="min-w-[12.5rem]">
-                        {launchableClis.map((cli) => (
-                          <DropdownMenuItem
-                            key={cli.id}
-                            onClick={() => void createAgentChat(id, { adapterId: cli.id, view: "chat" })}
-                          >
-                            <AgentIcon agent={cli.id} className="size-3.5" />
-                            <span className="truncate">{cli.name}</span>
-                          </DropdownMenuItem>
-                        ))}
-                        {launchableClis.length > 0 ? <DropdownMenuSeparator /> : null}
-                        <DropdownMenuItem onClick={() => void createTerminal(id)}>
-                          <Terminal className="size-3.5 opacity-70" />
-                          Terminal
-                        </DropdownMenuItem>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
                     <DropdownMenuItem onClick={() => openNewTeam(isHome ? "" : id)}>
                       <Network className="size-3.5 opacity-70" />
                       New team…
@@ -577,28 +540,6 @@ export function ProjectRow({
               <Plus className="size-3.5 opacity-70" />
               New session
             </ContextMenuItem>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>
-                <Terminal className="size-3.5 opacity-70" />
-                New session with…
-              </ContextMenuSubTrigger>
-              <ContextMenuSubContent className="min-w-[12.5rem]">
-                {launchableClis.map((cli) => (
-                  <ContextMenuItem
-                    key={cli.id}
-                    onClick={() => void createAgentChat(id, { adapterId: cli.id, view: "chat" })}
-                  >
-                    <AgentIcon agent={cli.id} className="size-3.5" />
-                    <span className="truncate">{cli.name}</span>
-                  </ContextMenuItem>
-                ))}
-                {launchableClis.length > 0 ? <ContextMenuSeparator /> : null}
-                <ContextMenuItem onClick={() => void createTerminal(id)}>
-                  <Terminal className="size-3.5 opacity-70" />
-                  Terminal
-                </ContextMenuItem>
-              </ContextMenuSubContent>
-            </ContextMenuSub>
             <ContextMenuItem onClick={() => openNewTeam(isHome ? "" : id)}>
               <Network className="size-3.5 opacity-70" />
               New team…

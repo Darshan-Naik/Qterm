@@ -214,6 +214,9 @@ func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat
 		if cli.ID == "plain" {
 			continue
 		}
+		if a.isProviderDisabled(cli.ID) && cli.ID != adapterID {
+			continue
+		}
 		if !cli.Installed && !cli.Available && cli.ID != adapterID {
 			continue
 		}

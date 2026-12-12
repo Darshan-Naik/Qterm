@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Call } from "@wailsio/runtime";
+import { Copy, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   DefaultAdapterID,
@@ -17,17 +19,21 @@ import {
   SaveDefaultAdapterID,
   UninstallAgentCLI,
 } from "../../../../wailsjs/go/main/App";
-import { connectSuccessToast } from "@/lib/agentConnect";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { confirm } from "@/lib/confirm";
 import { invalidateAgentCLIs } from "@/queries";
+import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
+import { AgentToolsPanel } from "../ui/AgentToolsPanel";
 import { PageTitle } from "../ui/PageTitle";
-import { PillSelect } from "../ui/PillSelect";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
-import { AgentToolsPanel } from "../ui/AgentToolsPanel";
-import { Switch } from "@/components/ui/switch";
-import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
+
+type CLIFeatures = {
+  chat?: boolean;
+  resume?: boolean;
+  fork?: boolean;
+};
 
 type CLIInfo = {
   id: string;
@@ -38,33 +44,46 @@ type CLIInfo = {
   version?: string;
   expectedVersion?: string;
   outdated?: boolean;
+  features?: CLIFeatures;
 };
 
-function statusFor(cli: CLIInfo): {
-  label: string;
-  tone: "ok" | "warn" | "muted";
-  hint?: string;
-} | null {
-  if (cli.installed && cli.outdated) {
-    return {
-      label: "Update available",
-      tone: "warn",
-      hint: cli.expectedVersion
-        ? `Installed ${cli.version || "unknown"} · app wants ${cli.expectedVersion}`
-        : undefined,
-    };
+const PROVIDER_BLURB: Record<string, string> = {
+  claude: "Anthropic Claude Code CLI with chat, resume, and session forking.",
+  codex: "OpenAI Codex CLI with chat and session resume.",
+  agy: "Antigravity CLI over ACP with native chat streaming.",
+  gemini: "Google Gemini CLI with chat and session resume.",
+  cursor: "Cursor Agent CLI with chat and session resume.",
+  grok: "xAI Grok CLI with chat and session resume.",
+};
+
+async function fetchDisabledProviders(): Promise<Record<string, boolean>> {
+  try {
+    const raw = (await Call.ByName("main.App.DisabledProviders")) as Record<string, boolean> | null;
+    return raw ?? {};
+  } catch {
+    return {};
   }
-  if (cli.installed) {
-    return { label: "Connected", tone: "ok" };
-  }
-  if (cli.available) {
-    return null;
-  }
-  return {
-    label: "CLI not found",
-    tone: "muted",
-    hint: "Install this agent CLI on your Mac, then connect here.",
-  };
+}
+
+async function setProviderEnabledRemote(
+  id: string,
+  enabled: boolean
+): Promise<Record<string, boolean>> {
+  const raw = (await Call.ByName(
+    "main.App.SetProviderEnabled",
+    id,
+    enabled
+  )) as Record<string, boolean> | null;
+  return raw ?? {};
+}
+
+function capabilitiesFor(cli: CLIInfo): string[] {
+  const out: string[] = [];
+  if (cli.features?.chat) out.push("Chat");
+  if (cli.features?.resume) out.push("Resume");
+  if (cli.features?.fork) out.push("Fork");
+  if (cli.installed) out.push("Tools");
+  return out;
 }
 
 function sameList(a: CLIInfo[], b: CLIInfo[]) {
@@ -77,7 +96,8 @@ function sameList(a: CLIInfo[], b: CLIInfo[]) {
         p.installed === b[i].installed &&
         p.outdated === b[i].outdated &&
         p.version === b[i].version &&
-        p.expectedVersion === b[i].expectedVersion,
+        p.expectedVersion === b[i].expectedVersion &&
+        p.path === b[i].path
     )
   );
 }
@@ -85,26 +105,30 @@ function sameList(a: CLIInfo[], b: CLIInfo[]) {
 export function AgentPage() {
   const notifyAgent = useUI((s) => s.notifyAgent);
   const [clis, setClis] = useState<CLIInfo[]>([]);
+  const [disabledMap, setDisabledMap] = useState<Record<string, boolean>>({});
+  const [defaultAdapter, setDefaultAdapter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [toolsOpen, setToolsOpen] = useState<string | null>(null);
-  const [defaultAdapter, setDefaultAdapter] = useState("");
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
     try {
-      const list = ((await ListAgentCLIs()) as CLIInfo[]) || [];
-      setClis((prev) => (sameList(prev, list) ? prev : list));
-      setToolsOpen((open) => {
-        if (!open) return open;
-        return list.some((c) => c.id === open && c.installed) ? open : null;
-      });
-      try {
-        setDefaultAdapter((await DefaultAdapterID()) || "");
-      } catch {
-        setDefaultAdapter("");
-      }
+      const [rawList, disabled, def] = await Promise.all([
+        ListAgentCLIs().then((l) => ((l as CLIInfo[]) || []).filter((c) => c.id !== "plain")),
+        fetchDisabledProviders(),
+        DefaultAdapterID().catch(() => ""),
+      ]);
+      setClis((prev) => (sameList(prev, rawList) ? prev : rawList));
+      setDisabledMap(disabled);
+      setDefaultAdapter(def || "");
+      setToolsOpen((open) =>
+        open && rawList.some((c) => c.id === open && c.installed) ? open : null
+      );
     } finally {
       setLoading(false);
+      if (manual) setRefreshing(false);
     }
   }, []);
 
@@ -120,7 +144,7 @@ export function AgentPage() {
     document.addEventListener("visibilitychange", onVisibility);
     const poll = window.setInterval(() => {
       if (!document.hidden) void refresh();
-    }, 4000);
+    }, 5000);
 
     return () => {
       window.removeEventListener("focus", onFocus);
@@ -129,53 +153,83 @@ export function AgentPage() {
     };
   }, [refresh]);
 
-  const connect = async (id: string) => {
-    setBusy(id);
+  const detected = useMemo(() => clis.filter((c) => c.available || c.installed), [clis]);
+  const missing = useMemo(() => clis.filter((c) => !c.available && !c.installed), [clis]);
+
+  const enabledDetectedCount = useMemo(
+    () => detected.filter((c) => !disabledMap[c.id]).length,
+    [detected, disabledMap]
+  );
+
+  const toggleEnabled = async (cli: CLIInfo, next: boolean) => {
+    setBusy(cli.id);
     try {
-      await InstallAgentCLI(id);
+      const updated = await setProviderEnabledRemote(cli.id, next);
+      setDisabledMap(updated);
       invalidateAgentCLIs();
       await refresh();
-      const name = clis.find((c) => c.id === id)?.name || id;
-      const msg = connectSuccessToast(name);
-      toast.success(msg.title, { description: msg.description, duration: 10000 });
-    } catch (e: any) {
-      toast.error(String(e?.message || e || "Connect failed"));
+      if (next) {
+        toast.success(`${cli.name} enabled`);
+      } else {
+        toast.message(`${cli.name} disabled`);
+      }
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update provider"));
     } finally {
       setBusy(null);
     }
   };
 
-  const update = async (id: string) => {
-    setBusy(id);
+  const makeDefault = async (cli: CLIInfo) => {
+    setBusy(cli.id);
     try {
-      await InstallAgentCLI(id);
+      await SaveDefaultAdapterID(cli.id);
+      setDefaultAdapter(cli.id);
+      setDisabledMap((prev) => {
+        if (!prev[cli.id]) return prev;
+        const next = { ...prev };
+        delete next[cli.id];
+        return next;
+      });
       invalidateAgentCLIs();
-      toast.success("Plugin updated");
-      await refresh();
-    } catch (e: any) {
-      toast.error(String(e?.message || e || "Update failed"));
+      toast.success(`${cli.name} set as default`);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not set default"));
     } finally {
       setBusy(null);
     }
   };
 
-  const disconnect = async (id: string) => {
-    const cliName = clis.find((c) => c.id === id)?.name || id;
+  const reconnect = async (cli: CLIInfo, label = "Updated") => {
+    setBusy(cli.id);
+    try {
+      await InstallAgentCLI(cli.id);
+      invalidateAgentCLIs();
+      await refresh();
+      toast.success(`${cli.name} ${label.toLowerCase()}`);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Setup failed"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const disconnect = async (cli: CLIInfo) => {
     const ok = await confirm({
-      title: `Disconnect ${cliName}?`,
-      description: "Qterm hooks and live status integration for this CLI will be removed.",
+      title: `Disconnect ${cli.name} hooks?`,
+      description: "Live terminal status hooks for this CLI will be removed.",
       confirmLabel: "Disconnect",
       destructive: true,
     });
     if (!ok) return;
-    setBusy(id);
+    setBusy(cli.id);
     try {
-      await UninstallAgentCLI(id);
+      await UninstallAgentCLI(cli.id);
       invalidateAgentCLIs();
-      if (toolsOpen === id) setToolsOpen(null);
+      if (toolsOpen === cli.id) setToolsOpen(null);
       await refresh();
-    } catch (e: any) {
-      toast.error(String(e?.message || e || "Disconnect failed"));
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Disconnect failed"));
     } finally {
       setBusy(null);
     }
@@ -183,188 +237,283 @@ export function AgentPage() {
 
   const toolsCLI = useMemo(
     () => (toolsOpen ? clis.find((c) => c.id === toolsOpen) : undefined),
-    [clis, toolsOpen],
+    [clis, toolsOpen]
   );
 
   return (
     <div>
-      <PageTitle>Agent</PageTitle>
-
-      <p className="mb-6 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
-        Connect your agent CLI to see live status in Qterm, get notified when it needs input, and
-        drive terminals, projects, and theme from the agent.
-      </p>
-
-      <SectionLabel>Notifications</SectionLabel>
-      <SettingCard>
-        <SettingRow
-          title="Agent status"
-          description="Alert and dock badge when an agent needs input or finishes and Qterm is in the background. Alerts stay until you dismiss them."
-          control={
-            <Switch
-              checked={notifyAgent}
-              onCheckedChange={(on) => {
-                const s = uiStore.get();
-                void saveNotifyPrefs(on, s.notifyCommand, s.notifyCommandMinSec);
-              }}
-            />
-          }
-        />
-      </SettingCard>
-
-      <div className="mt-6">
-        <SectionLabel>Defaults</SectionLabel>
-        <SettingCard>
-          <SettingRow
-            title="Preferred agent"
-            description="Used when you start a bot or team without picking an agent."
-            control={
-              <PillSelect
-                value={defaultAdapter}
-                options={[
-                  { value: "", label: "First connected" },
-                  ...clis
-                    .filter((c) => c.installed)
-                    .map((c) => ({ value: c.id, label: c.name || c.id })),
-                ]}
-                onChange={(next) => {
-                  setDefaultAdapter(next);
-                  void SaveDefaultAdapterID(next).then(
-                    () => toast.success("Preferred agent saved"),
-                    (err: unknown) =>
-                      toast.error(String((err as { message?: string })?.message || err || "Save failed")),
-                  );
-                }}
-              />
-            }
-          />
-        </SettingCard>
+      <div className="mb-1 flex items-center justify-between gap-4">
+        <PageTitle>Providers</PageTitle>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 gap-1.5 text-xs text-muted-foreground"
+          disabled={refreshing}
+          onClick={() => void refresh(true)}
+        >
+          <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
+          Rescan
+        </Button>
       </div>
 
-      <div className="mt-6">
-      <SectionLabel>CLI</SectionLabel>
+      <p className="mb-6 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
+        Installed agents are detected and connected automatically. Switch providers anytime from the
+        model picker in any session.
+      </p>
+
+      <SectionLabel>Detected</SectionLabel>
       <SettingCard>
         {loading && clis.length === 0 ? (
-          <div className="px-4 py-5 text-[12.5px] text-muted-foreground">Loading…</div>
-        ) : null}
+          <div className="px-4 py-5 text-[12.5px] text-muted-foreground">Scanning installed CLIs…</div>
+        ) : detected.length === 0 ? (
+          <div className="px-4 py-5 text-[12.5px] text-muted-foreground">
+            No supported agent CLIs found on PATH yet. Install one below and click Rescan.
+          </div>
+        ) : (
+          detected.map((cli) => {
+            const enabled = !disabledMap[cli.id];
+            const isDefault = enabled && defaultAdapter === cli.id;
+            const canDisable = enabledDetectedCount > 1;
+            const working = busy === cli.id;
+            const caps = capabilitiesFor(cli);
+            const blurb = PROVIDER_BLURB[cli.id];
 
-        {clis.map((cli) => {
-          const status = statusFor(cli);
-          const working = busy === cli.id;
+            const status = !enabled
+              ? { label: "Disabled", tone: "muted" as const }
+              : cli.installed && cli.outdated
+                ? { label: "Update available", tone: "warn" as const }
+                : cli.installed
+                  ? { label: "Ready", tone: "ok" as const }
+                  : { label: "Ready", tone: "ok" as const };
 
-          return (
-            <div key={cli.id} className="border-b border-border/40 last:border-b-0">
-              <div className="flex items-center gap-4 px-4 py-3.5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <div className="truncate text-[13px] font-medium leading-snug">{cli.name}</div>
-                    {status ? (
-                      <span
-                        className={cn(
-                          "inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium tracking-wide",
-                          status.tone === "ok" && "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
-                          status.tone === "warn" && "bg-amber-500/12 text-amber-600 dark:text-amber-400",
-                          status.tone === "muted" && "bg-secondary text-muted-foreground",
-                        )}
-                      >
+            return (
+              <div
+                key={cli.id}
+                className={cn(
+                  "border-b border-border/40 px-4 py-3.5 transition-colors last:border-b-0",
+                  isDefault && "bg-primary/[0.04]"
+                )}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className={cn("flex min-w-0 flex-1 items-start gap-3", !enabled && "opacity-55")}>
+                    <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md bg-muted/60">
+                      <AgentIcon agent={cli.id} className="size-4" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[13px] font-medium leading-snug">{cli.name}</span>
+                        <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                          {cli.id}
+                        </code>
+                        {isDefault ? (
+                          <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                            Default
+                          </span>
+                        ) : null}
                         <span
                           className={cn(
-                            "size-1.5 rounded-full",
-                            status.tone === "ok" && "bg-emerald-500 dark:bg-emerald-400",
-                            status.tone === "warn" && "bg-amber-500 dark:bg-amber-400",
-                            status.tone === "muted" && "bg-muted-foreground/50",
+                            "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium",
+                            status.tone === "ok" && "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+                            status.tone === "warn" && "bg-amber-500/12 text-amber-600 dark:text-amber-400",
+                            status.tone === "muted" && "bg-muted text-muted-foreground"
                           )}
-                        />
-                        {status.label}
-                      </span>
-                    ) : null}
+                        >
+                          <span
+                            className={cn(
+                              "size-1.5 rounded-full",
+                              status.tone === "ok" && "bg-emerald-500 dark:bg-emerald-400",
+                              status.tone === "warn" && "bg-amber-500 dark:bg-amber-400",
+                              status.tone === "muted" && "bg-muted-foreground/50"
+                            )}
+                          />
+                          {status.label}
+                        </span>
+                      </div>
+                      {blurb ? (
+                        <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
+                          {blurb}
+                        </p>
+                      ) : null}
+                      {caps.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {caps.map((cap) => (
+                            <span
+                              key={cap}
+                              className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                            >
+                              {cap}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
-                  {status?.hint ? (
-                    <div className="mt-1 text-[11px] text-muted-foreground">{status.hint}</div>
-                  ) : null}
+                  <Switch
+                    checked={enabled}
+                    disabled={working || (enabled && !canDisable)}
+                    aria-label={`Enable ${cli.name}`}
+                    onCheckedChange={(next) => void toggleEnabled(cli, next)}
+                  />
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1">
-                  {cli.installed ? (
-                    <>
-                      {cli.outdated ? (
+                {enabled ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9">
+                    <div className="flex items-center gap-1.5">
+                      {!isDefault ? (
                         <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[11.5px]"
+                          disabled={working}
+                          onClick={() => void makeDefault(cli)}
+                        >
+                          Set as default
+                        </Button>
+                      ) : null}
+                      {cli.installed && cli.outdated ? (
+                        <Button
+                          type="button"
                           size="sm"
                           variant="secondary"
-                          className="h-8 min-w-[5.5rem] rounded-lg text-[12.5px]"
+                          className="h-7 text-[11.5px]"
                           disabled={working}
-                          onClick={() => void update(cli.id)}
+                          onClick={() => void reconnect(cli, "Updated")}
                         >
-                          {working ? "Updating…" : "Update"}
+                          {working ? "Updating…" : "Update integration"}
                         </Button>
-                      ) : (
+                      ) : null}
+                      {!cli.installed && cli.available ? (
                         <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="h-7 text-[11.5px]"
+                          disabled={working}
+                          onClick={() => void reconnect(cli, "Connected")}
+                        >
+                          {working ? "Setting up…" : "Finish setup"}
+                        </Button>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {cli.installed ? (
+                        <Button
+                          type="button"
                           size="sm"
                           variant="ghost"
-                          className="h-8 px-2.5 text-[12.5px] text-muted-foreground"
+                          className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground"
                           disabled={working}
                           onClick={() => setToolsOpen(cli.id)}
                         >
+                          <Wrench className="size-3" />
                           Tools
                         </Button>
-                      )}
+                      ) : null}
                       <DropdownMenu modal={false}>
                         <DropdownMenuTrigger asChild>
                           <Button
                             type="button"
                             size="icon"
                             variant="ghost"
-                            className="size-8 text-muted-foreground"
+                            className="size-7 text-muted-foreground"
                             disabled={working}
-                            aria-label={`${cli.name} actions`}
+                            aria-label={`${cli.name} options`}
                           >
-                            <MoreHorizontal className="size-4" />
+                            <MoreHorizontal className="size-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-[9.5rem]">
-                          {cli.outdated ? (
+                        <DropdownMenuContent align="end" className="min-w-[11rem]">
+                          <DropdownMenuItem
+                            disabled={working || !cli.available}
+                            onSelect={() => void reconnect(cli, "Reconnected")}
+                          >
+                            <RefreshCw className="size-3.5 opacity-70" />
+                            Reconnect hooks
+                          </DropdownMenuItem>
+                          {cli.path ? (
                             <DropdownMenuItem
-                              disabled={working}
-                              onSelect={() => setToolsOpen(cli.id)}
+                              onSelect={() => {
+                                void navigator.clipboard.writeText(cli.path).then(
+                                  () => toast.success("CLI path copied"),
+                                  () => toast.error("Could not copy path")
+                                );
+                              }}
                             >
-                              Tools
+                              <Copy className="size-3.5 opacity-70" />
+                              Copy CLI path
                             </DropdownMenuItem>
                           ) : null}
-                          {cli.outdated ? <DropdownMenuSeparator /> : null}
-                          <DropdownMenuItem
-                            disabled={working}
-                            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                            onSelect={() => void disconnect(cli.id)}
-                          >
-                            Disconnect
-                          </DropdownMenuItem>
+                          {cli.installed ? (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                disabled={working}
+                                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                onSelect={() => void disconnect(cli)}
+                              >
+                                <Unplug className="size-3.5 opacity-70" />
+                                Disconnect hooks
+                              </DropdownMenuItem>
+                            </>
+                          ) : null}
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="h-8 min-w-[5.5rem] rounded-lg text-[12.5px]"
-                      disabled={!cli.available || working}
-                      title={!cli.available ? "Install the agent CLI first" : "Connect this CLI to Qterm"}
-                      onClick={() => void connect(cli.id)}
-                    >
-                      {working ? "Connecting…" : "Connect"}
-                    </Button>
-                  )}
-                </div>
+                    </div>
+                  </div>
+                ) : null}
               </div>
-            </div>
-          );
-        })}
-
-        {!loading && clis.length === 0 ? (
-          <div className="px-4 py-5 text-[12.5px] text-muted-foreground">
-            No agent CLIs registered.
-          </div>
-        ) : null}
+            );
+          })
+        )}
       </SettingCard>
+
+      {missing.length > 0 ? (
+        <div className="mt-6">
+          <SectionLabel>Not installed</SectionLabel>
+          <SettingCard>
+            {missing.map((cli) => (
+              <div
+                key={cli.id}
+                className="flex items-center gap-3 border-b border-border/40 px-4 py-2.5 opacity-65 last:border-b-0"
+              >
+                <div className="flex size-5 shrink-0 items-center justify-center">
+                  <AgentIcon agent={cli.id} className="size-3.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-[12.5px] font-medium">{cli.name}</span>
+                    <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      {cli.id}
+                    </code>
+                  </div>
+                </div>
+                <span className="shrink-0 text-[11px] text-muted-foreground">Not on PATH</span>
+              </div>
+            ))}
+          </SettingCard>
+        </div>
+      ) : null}
+
+      <div className="mt-6">
+        <SectionLabel>Notifications</SectionLabel>
+        <SettingCard>
+          <SettingRow
+            title="Agent status alerts"
+            description="Notify when an agent finishes or needs input in the background."
+            control={
+              <Switch
+                checked={notifyAgent}
+                onCheckedChange={(on) => {
+                  const s = uiStore.get();
+                  void saveNotifyPrefs(on, s.notifyCommand, s.notifyCommandMinSec);
+                }}
+              />
+            }
+          />
+        </SettingCard>
       </div>
 
       {toolsCLI ? (
