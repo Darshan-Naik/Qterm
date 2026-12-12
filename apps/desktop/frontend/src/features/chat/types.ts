@@ -25,10 +25,12 @@ export type ChatCommand = {
 
 export type ChatQuestionOption = {
   label: string;
+  description?: string;
 };
 
 export type ChatQuestion = {
   question: string;
+  header?: string;
   options: ChatQuestionOption[];
   multiSelect?: boolean;
 };
@@ -37,10 +39,24 @@ export type ChatApproval = {
   id: string;
   toolName?: string;
   title?: string;
+  reason?: string;
   input?: unknown;
   canAlwaysAllow?: boolean;
   readOnly?: boolean;
   questions?: ChatQuestion[];
+};
+
+export type ChatBackgroundTask = {
+  id: string;
+  kind: string;
+  description: string;
+  agentType?: string;
+};
+
+export type ChatQueuedMessage = {
+  id: string;
+  text: string;
+  imageCount?: number;
 };
 
 export type ChatItem = {
@@ -72,6 +88,8 @@ export type ChatItem = {
   actions?: ChatRecoveryAction[];
   fields?: ChatFormField[];
   streaming?: boolean;
+  /** Notices: "info" | "error". */
+  tone?: string;
 };
 
 export type ChatState = {
@@ -88,6 +106,10 @@ export type ChatState = {
   contextUsed?: number;
   contextMax?: number;
   nextStep?: string;
+  /** Pending approvals live in the snapshot so a remounted panel shows them. */
+  approvals?: ChatApproval[];
+  backgroundTasks?: ChatBackgroundTask[];
+  queued?: ChatQueuedMessage[];
 };
 
 export type ChatEvent = {

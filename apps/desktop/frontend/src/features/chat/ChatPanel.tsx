@@ -20,6 +20,7 @@ import {
   SessionManager,
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ManagedBar } from "@/features/managed";
 import {
   ExtensionChatTimeline,
@@ -37,6 +38,7 @@ import { ChatItemView } from "./ChatItemView";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatStepGroup } from "./ChatStepGroup";
+import { isErrorNotice } from "./chatItemTone";
 import { findDockedPlan, isPlanLikeItem } from "./planSteps";
 import { useChatSession } from "./useChatSession";
 import type { ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
@@ -133,7 +135,8 @@ export function ChatPanel({
   sessionId: string;
   paneId?: string;
 }) {
-  const { state, side, commands, approvals, modelsSnap, dismissApproval } = useChatSession(sessionId);
+  const { state, side, commands, approvals, modelsSnap, dismissApproval, loaded } =
+    useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
   const sessionCwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const sessionAdapterId = useUI(
@@ -148,6 +151,8 @@ export function ChatPanel({
   const [now, setNow] = useState(() => Date.now());
   const scrollRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const itemsRef = useRef(state.items);
+  itemsRef.current = state.items;
 
   // Reset per-session local UI state when switching sessions.
   useEffect(() => {
@@ -157,14 +162,20 @@ export function ChatPanel({
     setMountTail(CHAT_MOUNT_TAIL);
     setPinnedToBottom(true);
 
-    void SessionManager(sessionId)
-      .then((m) => {
-        if (cancelled) return;
-        setManager(m ? (m as SessionManagerInfo) : null);
-      })
-      .catch(() => {
-        if (!cancelled) setManager(null);
-      });
+    const refreshManager = () => {
+      void SessionManager(sessionId)
+        .then((m) => {
+          if (cancelled) return;
+          setManager(m ? (m as SessionManagerInfo) : null);
+        })
+        .catch(() => {
+          if (!cancelled) setManager(null);
+        });
+    };
+    refreshManager();
+    // A job taken over, a member released or a team deleted changes who owns this session.
+    const offBots = EventsOn("bots:changed", refreshManager);
+    const offTeams = EventsOn("teams:changed", refreshManager);
 
     const onToggle = (ev: Event) => {
       const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
@@ -174,6 +185,8 @@ export function ChatPanel({
     window.addEventListener("qterm:toggle-side-chat", onToggle);
     return () => {
       cancelled = true;
+      offBots?.();
+      offTeams?.();
       window.removeEventListener("qterm:toggle-side-chat", onToggle);
     };
   }, [sessionId]);
@@ -248,14 +261,51 @@ export function ChatPanel({
     [visibleItems, state.working]
   );
 
-  // Deduplicate error banner when the last item already renders that error/recovery message.
+  // A failed turn already shows as a card in the timeline; the banner is only for
+  // errors nothing else shows.
   const showStateError = useMemo(() => {
     if (!state.error) return false;
-    const tail = state.items.slice(-2);
-    return !tail.some(
-      (i) => (i.kind === "error" || i.kind === "recovery") && i.text === state.error
-    );
+    const tail = state.items.slice(-3);
+    return !tail.some((i) => i.kind === "error" || i.kind === "recovery" || isErrorNotice(i));
   }, [state.error, state.items]);
+
+  const answerApproval = useCallback(
+    async (approvalId: string, decision: string, answers?: Record<string, string>) => {
+      try {
+        await ChatAnswerApproval(sessionId, approvalId, decision, answers || {});
+      } catch (e) {
+        // Stale or failed: drop the card rather than leave a dead one up.
+        toast.error(String((e as { message?: string })?.message || e || "Could not answer"));
+      }
+      dismissApproval(approvalId);
+    },
+    [sessionId, dismissApproval]
+  );
+
+  const sendPrompt = useCallback(
+    async (text: string) => {
+      setPinnedToBottom(true);
+      const before = new Set(itemsRef.current.map((i) => i.id));
+      try {
+        await ChatSend(sessionId, text);
+      } catch (e) {
+        // A turn that failed after it was accepted lands as a recovery card; show it once.
+        await new Promise((r) => window.setTimeout(r, 150));
+        const carded = itemsRef.current.some((i) => i.kind === "recovery" && !before.has(i.id));
+        if (!carded) throw e;
+      }
+    },
+    [sessionId]
+  );
+
+  const approvalBanners = approvals.map((approval) => (
+    <ChatApprovalBanner
+      key={approval.id}
+      approval={approval}
+      disabled={readOnly}
+      onAnswer={(decision, answers) => answerApproval(approval.id, decision, answers)}
+    />
+  ));
 
   const handlePermission = useCallback(
     (itemId: string, approved: boolean) => {
@@ -283,6 +333,13 @@ export function ChatPanel({
     },
     [sessionId]
   );
+
+  const handleRetry = useCallback(() => {
+    setPinnedToBottom(true);
+    void ChatRetry(sessionId).catch((e) =>
+      toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
+    );
+  }, [sessionId]);
 
   const handleRunShell = useCallback(
     (command: string) =>
@@ -341,17 +398,7 @@ export function ChatPanel({
           className="mb-2"
         />
       ) : null}
-      {approvals.map((approval) => (
-        <ChatApprovalBanner
-          key={approval.id}
-          approval={approval}
-          disabled={readOnly}
-          onAnswer={async (decision, answers) => {
-            await ChatAnswerApproval(sessionId, approval.id, decision, answers || {});
-            dismissApproval(approval.id);
-          }}
-        />
-      ))}
+      {approvalBanners}
       {!readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null}
       <ChatComposer
         sessionKey={sessionId}
@@ -392,21 +439,13 @@ export function ChatPanel({
         }}
         onSwitchProvider={handleSwitchProvider}
         onToggleSide={() => setSideOpen((v) => !v)}
-        onSend={async (text) => {
-          setPinnedToBottom(true);
-          await ChatSend(sessionId, text);
-        }}
+        onSend={sendPrompt}
         onInterrupt={() => {
           void ChatInterrupt(sessionId).catch((e) =>
             toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
           );
         }}
-        onRetry={() => {
-          setPinnedToBottom(true);
-          void ChatRetry(sessionId).catch((e) =>
-            toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
-          );
-        }}
+        onRetry={handleRetry}
       />
     </div>
   );
@@ -429,6 +468,10 @@ export function ChatPanel({
                 entry={chatParts.timeline.entry}
                 title={chatParts.timeline.title}
               />
+            </div>
+          ) : !loaded && state.items.length === 0 ? (
+            <div className="flex h-full items-center justify-center px-6 py-10">
+              <span className="text-[12.5px] text-muted-foreground/70">Loading…</span>
             </div>
           ) : state.items.length === 0 && !state.error ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-10 text-center">
@@ -482,6 +525,7 @@ export function ChatPanel({
                       onRecovery={handleRecovery}
                       onForm={handleForm}
                       onRunShell={handleRunShell}
+                      onRetry={readOnly ? undefined : handleRetry}
                     />
                     {!readOnly ? (
                       <ExtensionMessageActions
@@ -543,6 +587,7 @@ export function ChatPanel({
                 docked
               />
             ) : null}
+            {approvalBanners}
             <ManagedBar manager={manager!} sessionId={sessionId} />
           </div>
         ) : locked && !readOnly ? (
