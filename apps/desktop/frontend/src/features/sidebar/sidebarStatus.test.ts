@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   animForStatus,
+  formatAge,
   latestActivity,
   rollupStatus,
   sessionRowTitle,
@@ -60,5 +61,16 @@ describe("latestActivity", () => {
     const late = Date.parse("2026-01-05T00:00:00Z");
     assert.equal(latestActivity(sessions, { a: late }), late);
     assert.equal(latestActivity([], {}), 0);
+  });
+});
+
+describe("formatAge", () => {
+  const now = Date.parse("2026-06-01T12:00:00Z");
+  it("reads as a short duration", () => {
+    assert.equal(formatAge(now - 10_000, now), "now");
+    assert.equal(formatAge(now - 5 * 60_000, now), "5m");
+    assert.equal(formatAge(now - 3 * 3_600_000, now), "3h");
+    assert.equal(formatAge(now - 2 * 86_400_000, now), "2d");
+    assert.equal(formatAge(0, now), "");
   });
 });

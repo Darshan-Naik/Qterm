@@ -102,3 +102,21 @@ export function latestActivity(
   }
   return best;
 }
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** Short age for a row tail ("now", "5m", "3h", "2d", "4w", "6mo", "2y"). */
+export function formatAge(at: number, now: number): string {
+  if (!at || !Number.isFinite(at)) return "";
+  const delta = now - at;
+  if (delta < 45_000) return "now";
+  if (delta < HOUR) return `${Math.max(1, Math.floor(delta / MINUTE))}m`;
+  if (delta < DAY) return `${Math.max(1, Math.floor(delta / HOUR))}h`;
+  if (delta < 14 * DAY) return `${Math.max(1, Math.floor(delta / DAY))}d`;
+  if (delta < 60 * DAY) return `${Math.max(1, Math.floor(delta / (7 * DAY)))}w`;
+  const months = Math.floor(delta / (30 * DAY));
+  if (months < 24) return `${Math.max(1, months)}mo`;
+  return `${Math.max(1, Math.floor(months / 12))}y`;
+}
