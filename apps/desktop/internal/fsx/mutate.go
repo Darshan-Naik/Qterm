@@ -39,11 +39,31 @@ func writeAbs(abs, content, projectPath string) WriteResult {
 	return WriteResult{OK: true, Size: st.Size(), MtimeMs: float64(st.ModTime().UnixMilli())}
 }
 
+// Rename renames or moves an entry inside the project. It never replaces an
+// existing entry (os.Rename would, silently) and never moves a folder into
+// itself. A case-only rename on a case-insensitive disk is the same file, so
+// it is allowed through.
 func Rename(projectPath, fromRel, toRel string) MutateResult {
 	from, ok1 := AbsInProject(projectPath, fromRel)
 	to, ok2 := AbsInProject(projectPath, toRel)
-	if !ok1 || !ok2 {
+	if !ok1 || !ok2 || CleanRel(fromRel) == "" || CleanRel(toRel) == "" {
 		return MutateResult{Error: "Path is outside the project root"}
+	}
+	if from == to {
+		return MutateResult{OK: true, Path: CleanRel(toRel)}
+	}
+	if IsInside(from, to) {
+		return MutateResult{Error: "Can't move a folder into itself"}
+	}
+	src, err := os.Lstat(from)
+	if err != nil {
+		return MutateResult{Error: err.Error()}
+	}
+	if dst, err := os.Lstat(to); err == nil && !os.SameFile(src, dst) {
+		return MutateResult{Error: "Already exists"}
+	}
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		return MutateResult{Error: err.Error()}
 	}
 	if err := os.Rename(from, to); err != nil {
 		return MutateResult{Error: err.Error()}
@@ -133,6 +153,9 @@ func Copy(projectPath, fromRel, toParent, newName string) MutateResult {
 	if err != nil {
 		return MutateResult{Error: err.Error()}
 	}
+	if IsInside(from, to) {
+		return MutateResult{Error: "Can't copy a folder into itself"}
+	}
 	rel = ToProjectRel(projectPath, to)
 	if err := copyPath(from, to); err != nil {
 		return MutateResult{Error: err.Error()}
@@ -143,12 +166,11 @@ func Copy(projectPath, fromRel, toParent, newName string) MutateResult {
 
 func ImportExternal(projectPath, parentPath, externalAbs string) MutateResult {
 	src := ExpandHome(externalAbs)
-	st, err := os.Stat(src)
-	if err != nil {
-		return MutateResult{Error: err.Error()}
+	if !filepath.IsAbs(src) {
+		return MutateResult{Error: "Path must be absolute"}
 	}
-	if st.IsDir() {
-		return MutateResult{Error: "Directories cannot be imported this way"}
+	if _, err := os.Stat(src); err != nil {
+		return MutateResult{Error: err.Error()}
 	}
 	name := filepath.Base(src)
 	rel := name
@@ -159,9 +181,13 @@ func ImportExternal(projectPath, parentPath, externalAbs string) MutateResult {
 	if !ok {
 		return MutateResult{Error: "Path is outside the project root"}
 	}
-	dst, err = ensureUnique(dst)
+	dst, err := ensureUnique(dst)
 	if err != nil {
 		return MutateResult{Error: err.Error()}
+	}
+	// A folder dropped into one of its own subfolders would copy forever.
+	if IsInside(src, dst) {
+		return MutateResult{Error: "Can't copy a folder into itself"}
 	}
 	if err := copyPath(src, dst); err != nil {
 		return MutateResult{Error: err.Error()}
@@ -214,18 +240,30 @@ func ensureUnique(target string) (string, error) {
 	return "", fmt.Errorf("could not find a free name")
 }
 
+// copyPath copies a file or folder. Symlinks are copied as links, so a link
+// that points back up the tree can't send a folder copy round in circles.
 func copyPath(src, dst string) error {
-	info, err := os.Stat(src)
+	info, err := os.Lstat(src)
 	if err != nil {
 		return err
 	}
-	if info.IsDir() {
+	switch {
+	case info.Mode()&os.ModeSymlink != 0:
+		target, err := os.Readlink(src)
+		if err != nil {
+			return err
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.Symlink(target, dst)
+	case info.IsDir():
 		return copyDir(src, dst)
 	}
-	return copyFile(src, dst)
+	return copyFile(src, dst, info.Mode().Perm())
 }
 
-func copyFile(src, dst string) error {
+func copyFile(src, dst string, perm os.FileMode) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 		return err
 	}
@@ -234,7 +272,10 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if perm == 0 {
+		perm = 0o644
+	}
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, perm)
 	if err != nil {
 		return err
 	}

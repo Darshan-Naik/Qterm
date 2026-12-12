@@ -811,7 +811,11 @@ func (a *App) AddProject(path, name string) (config.ProjectMeta, error) {
 }
 
 func (a *App) RemoveProject(id string) error {
-	return a.projects.Remove(id)
+	if err := a.projects.Remove(id); err != nil {
+		return err
+	}
+	a.LspShutdown(id)
+	return nil
 }
 
 func (a *App) RenameProject(id, name string) error {

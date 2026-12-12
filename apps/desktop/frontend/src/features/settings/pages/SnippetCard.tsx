@@ -8,6 +8,8 @@ import {
 } from "@/components/ui/context-menu";
 import { snippetCardPreview, snippetCardTitle, type Snippet } from "@/lib/snippets";
 import { ShortcutKeys } from "../ui/ShortcutKeys";
+import { useUI } from "@/store/ui";
+import { projectAccent } from "@/lib/projectColors";
 
 export function SnippetCard({
   snippet,
@@ -22,6 +24,7 @@ export function SnippetCard({
   const preview = snippetCardPreview(snippet);
   const keyword = snippet.keyword?.trim();
   const chords = snippet.chord ? [snippet.chord] : [];
+  const project = useUI((s) => (snippet.projectId ? s.projects.find((p) => p.id === snippet.projectId) : undefined));
 
   return (
     <ContextMenu>
@@ -33,6 +36,15 @@ export function SnippetCard({
               <p className="mt-0.5 truncate font-mono text-[12px] text-muted-foreground">{preview}</p>
             ) : null}
           </div>
+          {project ? (
+            <span className="flex max-w-[9rem] shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span
+                className="size-1.5 shrink-0 rounded-full bg-muted-foreground/50"
+                style={project.color ? { backgroundColor: projectAccent(project.color) } : undefined}
+              />
+              <span className="truncate">{project.name}</span>
+            </span>
+          ) : null}
           {keyword ? (
             <span className="shrink-0 rounded-md bg-secondary px-1.5 py-0.5 font-mono text-[11px] text-foreground/90">
               {keyword}

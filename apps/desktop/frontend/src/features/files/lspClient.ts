@@ -1,109 +1,255 @@
+// The editor's side of the language servers. Keeps each open file in sync
+// with its server (didOpen, debounced didChange, didClose on unmount),
+// registers Monaco hover, completion, definition and references providers
+// that forward to it, and shows its diagnostics as editor markers.
+//
+// A model's URI is its file's (the editor is given the absolute path), so
+// a definition or reference in another file is just another URI: Monaco
+// peeks it from a model loaded here, and opening it goes through the
+// editor opener below into the app's viewer.
+import * as monaco from "monaco-editor";
+import { typescript } from "monaco-editor";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
+  FsReadAbsolute,
   LspEnsure,
   LspLanguageForPath,
   LspNotify,
   LspRequest,
 } from "../../../wailsjs/go/main/App";
+import {
+  fileUriToPath,
+  normalizeLocations,
+  toLspPosition,
+  toMonacoCompletions,
+  toMonacoHover,
+  toMonacoMarker,
+  toMonacoRange,
+  type LspDiagnostic,
+} from "./lspConvert";
+import { openAbsoluteFile } from "./open";
 
-function fileUri(projectPath: string, relPath: string): string {
-  const joined = `${projectPath.replace(/\/+$/, "")}/${relPath.replace(/^\/+/, "")}`;
-  return `file://${joined}`;
-}
-
-export type LspDiagnostic = {
-  severity?: number;
-  message?: string;
-  range?: {
-    start?: { line?: number; character?: number };
-    end?: { line?: number; character?: number };
-  };
+type Doc = {
+  projectId: string;
+  languageId: string;
+  uri: string;
+  model: monaco.editor.ITextModel;
+  synced: number;
 };
 
-export async function ensureLanguage(projectId: string, path: string) {
-  const languageId = await LspLanguageForPath(path);
-  if (!languageId) return null;
-  const status = await LspEnsure(projectId, languageId);
-  return { languageId, status };
+/** Open documents by model URI (which is the file URI the server knows). */
+const docs = new Map<string, Doc>();
+
+// Monaco language ids served by a language server here.
+const MONACO_LANGUAGES = ["typescript", "javascript", "go"];
+const SYNC_DEBOUNCE_MS = 300;
+
+/** Servers are per family: a .tsx and a .js file share one TypeScript server. */
+const family = (languageId: string) =>
+  languageId.startsWith("typescript") || languageId.startsWith("javascript") ? "typescript" : languageId;
+
+async function syncIfChanged(doc: Doc) {
+  if (doc.model.isDisposed()) return;
+  const version = doc.model.getVersionId();
+  if (version === doc.synced) return;
+  doc.synced = version;
+  await LspNotify(doc.projectId, doc.languageId, "textDocument/didChange", {
+    textDocument: { uri: doc.uri, version },
+    contentChanges: [{ text: doc.model.getValue() }],
+  });
 }
 
-export async function didOpen(opts: {
-  projectId: string;
-  projectPath: string;
-  path: string;
-  languageId: string;
-  text: string;
-}) {
-  await LspNotify(opts.projectId, opts.languageId, "textDocument/didOpen", {
-    textDocument: {
-      uri: fileUri(opts.projectPath, opts.path),
-      languageId: opts.languageId,
-      version: 1,
-      text: opts.text,
+async function request(model: monaco.editor.ITextModel, method: string, params: Record<string, unknown>) {
+  const doc = docs.get(model.uri.toString());
+  if (!doc) return null;
+  await syncIfChanged(doc);
+  const res = await LspRequest(doc.projectId, doc.languageId, method, {
+    textDocument: { uri: doc.uri },
+    ...params,
+  });
+  return res?.ok ? res.result : null;
+}
+
+// Other files a peek shows need a model. Loaded on demand and capped, the
+// oldest dropped unless an editor is showing it.
+const PEEK_MODELS_MAX = 40;
+const peekModels: monaco.Uri[] = [];
+
+async function ensureModel(uriText: string): Promise<monaco.Uri> {
+  const uri = monaco.Uri.parse(uriText);
+  if (monaco.editor.getModel(uri)) return uri;
+  const read = await FsReadAbsolute(fileUriToPath(uriText)).catch(() => null);
+  if (!read || read.kind !== "text" || monaco.editor.getModel(uri)) return uri;
+  monaco.editor.createModel(read.content || "", undefined, uri);
+  peekModels.push(uri);
+  while (peekModels.length > PEEK_MODELS_MAX) {
+    const old = peekModels.shift()!;
+    if (!docs.has(old.toString())) monaco.editor.getModel(old)?.dispose();
+  }
+  return uri;
+}
+
+async function toMonacoLocations(result: unknown): Promise<monaco.languages.Location[]> {
+  const locations = normalizeLocations(result).slice(0, 200);
+  const files = [...new Set(locations.map((l) => l.uri))].slice(0, 20);
+  await Promise.all(files.map((uri) => ensureModel(uri)));
+  return locations.map((l) => ({ uri: monaco.Uri.parse(l.uri), range: toMonacoRange(l.range) }));
+}
+
+let installed = false;
+let builtinTsOff = false;
+
+function installProviders() {
+  if (installed) return;
+  installed = true;
+  for (const lang of MONACO_LANGUAGES) {
+    monaco.languages.registerHoverProvider(lang, {
+      provideHover: async (model, position) =>
+        toMonacoHover((await request(model, "textDocument/hover", { position: toLspPosition(position) })) as never),
+    });
+    monaco.languages.registerDefinitionProvider(lang, {
+      provideDefinition: async (model, position) =>
+        toMonacoLocations(await request(model, "textDocument/definition", { position: toLspPosition(position) })),
+    });
+    monaco.languages.registerReferenceProvider(lang, {
+      provideReferences: async (model, position, context) =>
+        toMonacoLocations(
+          await request(model, "textDocument/references", {
+            position: toLspPosition(position),
+            context: { includeDeclaration: context.includeDeclaration },
+          }),
+        ),
+    });
+    monaco.languages.registerCompletionItemProvider(lang, {
+      triggerCharacters: [".", ":", ">", "/", "@", "<", '"', "'"],
+      provideCompletionItems: async (model, position) => {
+        if (!docs.has(model.uri.toString())) return { suggestions: [] };
+        const result = await request(model, "textDocument/completion", { position: toLspPosition(position) });
+        const word = model.getWordUntilPosition(position);
+        const range = {
+          startLineNumber: position.lineNumber,
+          endLineNumber: position.lineNumber,
+          startColumn: word.startColumn,
+          endColumn: word.endColumn,
+        };
+        return { suggestions: toMonacoCompletions(result, range) };
+      },
+    });
+  }
+  // A definition in another file opens it in the viewer, at the line.
+  monaco.editor.registerEditorOpener({
+    openCodeEditor(source, resource, selectionOrPosition) {
+      if (resource.scheme !== "file") return false;
+      if (source.getModel()?.uri.toString() === resource.toString()) return false;
+      const sel = selectionOrPosition as { startLineNumber?: number; lineNumber?: number } | undefined;
+      openAbsoluteFile(resource.path, sel?.startLineNumber ?? sel?.lineNumber);
+      return true;
     },
   });
 }
 
-export async function didChange(opts: {
-  projectId: string;
-  projectPath: string;
-  path: string;
-  languageId: string;
-  text: string;
-  version: number;
-}) {
-  await LspNotify(opts.projectId, opts.languageId, "textDocument/didChange", {
-    textDocument: {
-      uri: fileUri(opts.projectPath, opts.path),
-      version: opts.version,
-    },
-    contentChanges: [{ text: opts.text }],
-  });
+/** Once a TypeScript server answers, Monaco's single-file one would only repeat it. */
+function quietBuiltinTypescript() {
+  if (builtinTsOff) return;
+  builtinTsOff = true;
+  const off = {
+    hovers: false,
+    completionItems: false,
+    definitions: false,
+    references: false,
+    documentHighlights: true,
+    rename: false,
+    signatureHelp: false,
+  };
+  typescript.typescriptDefaults.setModeConfiguration({ ...typescript.typescriptDefaults.modeConfiguration, ...off });
+  typescript.javascriptDefaults.setModeConfiguration({ ...typescript.javascriptDefaults.modeConfiguration, ...off });
 }
 
-export function onDiagnostics(
-  projectId: string,
-  path: string,
-  projectPath: string,
-  cb: (diags: LspDiagnostic[]) => void
-) {
-  const want = fileUri(projectPath, path);
-  return EventsOn("lsp:diagnostics", (payload: unknown) => {
-    const ev = (payload || {}) as {
-      projectId?: string;
-      uri?: string;
-      diagnostics?: LspDiagnostic[];
-    };
-    if (ev.projectId !== projectId) return;
-    if (ev.uri !== want) return;
-    cb(Array.isArray(ev.diagnostics) ? ev.diagnostics : []);
-  });
-}
+type ServerStatusEvent = { projectId?: string; languageId?: string; state?: string; detail?: string };
 
-export async function gotoDefinition(opts: {
+const payloadOf = <T,>(raw: unknown): T => (Array.isArray(raw) ? raw[0] : raw) as T;
+
+/**
+ * Connect an editor showing a project file to its language server. Status
+ * text ("Installing language server…") and the issue count come back
+ * through the callbacks. Dispose on unmount: it closes the document.
+ */
+export function attachLsp(opts: {
+  editor: monaco.editor.IStandaloneCodeEditor;
   projectId: string;
-  projectPath: string;
-  path: string;
-  languageId: string;
-  line: number;
-  character: number;
-}): Promise<{ path: string; line: number; character: number } | null> {
-  const res = await LspRequest(opts.projectId, opts.languageId, "textDocument/definition", {
-    textDocument: { uri: fileUri(opts.projectPath, opts.path) },
-    position: { line: Math.max(0, opts.line - 1), character: Math.max(0, opts.character) },
+  relPath: string;
+  onStatus: (text: string | null) => void;
+  onDiagnostics: (count: number) => void;
+}): monaco.IDisposable {
+  const { editor, projectId } = opts;
+  const model = editor.getModel();
+  if (!model) return { dispose() {} };
+  installProviders();
+  const uri = model.uri.toString();
+  let disposed = false;
+  let languageId = "";
+  let timer: number | null = null;
+  const offs: Array<() => void> = [];
+
+  offs.push(
+    EventsOn("lsp:status", (raw: unknown) => {
+      const st = payloadOf<ServerStatusEvent>(raw);
+      if (disposed || !languageId || st?.projectId !== projectId || family(st.languageId || "") !== family(languageId)) return;
+      if (st.state === "installing") opts.onStatus("Installing language server…");
+      else if (st.state === "error") opts.onStatus("Language server failed");
+      else opts.onStatus(null);
+    }),
+  );
+
+  offs.push(
+    EventsOn("lsp:diagnostics", (raw: unknown) => {
+      const ev = payloadOf<{ projectId?: string; uri?: string; diagnostics?: LspDiagnostic[] }>(raw);
+      if (disposed || ev?.projectId !== projectId || !ev.uri || fileUriToPath(ev.uri) !== model.uri.path) return;
+      if (model.isDisposed()) return;
+      const markers = (ev.diagnostics || []).map(toMonacoMarker).filter((m): m is monaco.editor.IMarkerData => !!m);
+      monaco.editor.setModelMarkers(model, "lsp", markers);
+      opts.onDiagnostics(markers.length);
+    }),
+  );
+
+  void (async () => {
+    languageId = (await LspLanguageForPath(opts.relPath).catch(() => "")) || "";
+    if (disposed || !languageId) return;
+    const status = await LspEnsure(projectId, languageId).catch(() => null);
+    if (disposed) return;
+    if (!status || status.state !== "ready") {
+      opts.onStatus(status?.state === "error" ? "Language server failed" : null);
+      return;
+    }
+    opts.onStatus(null);
+    if (family(languageId) === "typescript") quietBuiltinTypescript();
+    const doc: Doc = { projectId, languageId, uri, model, synced: model.getVersionId() };
+    docs.set(uri, doc);
+    await LspNotify(projectId, languageId, "textDocument/didOpen", {
+      textDocument: { uri, languageId, version: doc.synced, text: model.getValue() },
+    });
+  })();
+
+  const change = model.onDidChangeContent(() => {
+    if (timer) window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      timer = null;
+      const doc = docs.get(uri);
+      if (doc) void syncIfChanged(doc);
+    }, SYNC_DEBOUNCE_MS);
   });
-  if (res?.error || res?.result == null) return null;
-  const loc = Array.isArray(res.result) ? res.result[0] : res.result;
-  if (!loc || typeof loc !== "object") return null;
-  const uri = String((loc as { uri?: string }).uri || "");
-  const range = (loc as { range?: { start?: { line?: number; character?: number } } }).range;
-  if (!uri.startsWith("file://") || !range?.start) return null;
-  const abs = decodeURIComponent(uri.slice("file://".length));
-  const root = opts.projectPath.replace(/\/+$/, "");
-  const rel = abs.startsWith(root + "/") ? abs.slice(root.length + 1) : abs;
+
   return {
-    path: rel,
-    line: (range.start.line || 0) + 1,
-    character: range.start.character || 0,
+    dispose() {
+      disposed = true;
+      if (timer) window.clearTimeout(timer);
+      change.dispose();
+      for (const off of offs) off();
+      if (!model.isDisposed()) monaco.editor.setModelMarkers(model, "lsp", []);
+      const doc = docs.get(uri);
+      if (!doc) return;
+      docs.delete(uri);
+      void LspNotify(doc.projectId, doc.languageId, "textDocument/didClose", { textDocument: { uri } });
+    },
   };
 }

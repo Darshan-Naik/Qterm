@@ -15,9 +15,10 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
-import { keywordExpandPayload } from "@/lib/snippets";
+import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
 import { isDarkTheme, uiStore } from "@/store/ui";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
+import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
 
 const textEncoder = new TextEncoder();
 
@@ -96,13 +97,15 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   if (line == null) return false;
   const sessions = uiStore.get().sessions;
   let cwd: string | undefined;
+  let projectId: string | undefined;
   for (let i = 0; i < sessions.length; i++) {
     if (sessions[i].id === sessionId) {
       cwd = sessions[i].cwd;
+      projectId = sessions[i].projectId;
       break;
     }
   }
-  const payload = keywordExpandPayload(line, snippets, cwd);
+  const payload = keywordExpandPayload(line, snippetsFor(snippets, projectId), cwd);
   if (!payload) return false;
   void WriteSession(sessionId, payload);
   return true;
@@ -115,6 +118,7 @@ type Entry = {
   fit: FitAddon;
   search: SearchAddon;
   links: WebLinksAddon;
+  fileLinks: { dispose: () => void };
   appliedSeq: number;
   seeding: boolean;
   pending: Pending[];
@@ -245,6 +249,14 @@ function ensureListeners() {
   });
 }
 
+/** Where a session's relative paths are resolved: its folder, else its project's. */
+function sessionCwd(sessionId: string): string {
+  const { sessions, projects } = uiStore.get();
+  const session = sessions.find((s) => s.id === sessionId);
+  if (!session) return "";
+  return session.cwd || projects.find((p) => p.id === session.projectId)?.path || "";
+}
+
 export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number }): Entry {
   ensureListeners();
   let entry = entries.get(sessionId);
@@ -270,6 +282,8 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   term.loadAddon(search);
   const links = new WebLinksAddon(openTerminalLink);
   term.loadAddon(links);
+  // Paths in output open in the viewer. Resolved on hover, not per chunk.
+  const fileLinks = registerFileLinks(term, () => sessionCwd(sessionId));
   // Let app chords (⌘K, ⌘P, …) skip xterm so the capture-phase window
   // handler can open palettes instead of feeding the PTY.
   term.attachCustomKeyEventHandler((ev) => {
@@ -287,6 +301,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     fit,
     search,
     links,
+    fileLinks,
     appliedSeq: 0,
     seeding: true,
     pending: [],
@@ -437,6 +452,7 @@ export function disposeSession(sessionId: string) {
   entry.osc133.dispose();
   entry.search.dispose();
   entry.links.dispose();
+  entry.fileLinks.dispose();
   entry.term.dispose();
   entries.delete(sessionId);
 }

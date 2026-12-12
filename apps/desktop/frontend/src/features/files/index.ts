@@ -20,5 +20,6 @@ export { FilesPanel } from "./FilesPanel";
 export { FilesSearchResults } from "./FilesSearchResults";
 export { FileViewerOverlay } from "./FileViewerOverlay";
 export { FileTree } from "./FileTree";
+export { importDroppedFiles } from "./importDropped";
 export { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 export { getFileIcon, getFolderIcon } from "./fileIcons";

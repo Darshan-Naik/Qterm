@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FilePlus, FolderPlus, RefreshCw, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
-import { FsCreateDir, FsCreateFile, FsSearchInFiles } from "../../../wailsjs/go/main/App";
+import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
 import { closeFilesPanel, openFileViewer } from "./open";
-import { FileTree } from "./FileTree";
+import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilesSearchResults } from "./FilesSearchResults";
 import type { SearchMatch } from "./types";
-
-type DraftKind = "file" | "dir" | null;
 
 export function FilesPanel({
   embedded = false,
@@ -23,13 +22,13 @@ export function FilesPanel({
   const project = useUI((s) =>
     projectId ? s.projects.find((p) => p.id === projectId) ?? null : null
   );
+  // The file open in the editor, when it belongs to this project.
+  const openPath = useUI((s) => {
+    const o = s.editorOverlay;
+    return o?.kind === "file" && o.projectId === projectId && !o.repoPath ? o.path : null;
+  });
+  const treeRef = useRef<FileTreeHandle>(null);
   const [filter, setFilter] = useState("");
-  const [reloadToken, setReloadToken] = useState(0);
-  const [selectedPath, setSelectedPath] = useState<string | null>(null);
-  const [draft, setDraft] = useState<DraftKind>(null);
-  const [draftName, setDraftName] = useState("");
-  const [draftError, setDraftError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [searchHits, setSearchHits] = useState<SearchMatch[]>([]);
   const [searching, setSearching] = useState(false);
 
@@ -69,40 +68,30 @@ export function FilesPanel({
 
   if (!projectId) return null;
 
-  const startDraft = (kind: Exclude<DraftKind, null>) => {
-    setDraft(kind);
-    setDraftName("");
-    setDraftError(null);
-  };
-
-  const submitDraft = async () => {
-    if (!draft || !draftName.trim()) {
-      setDraft(null);
+  // The tree is hidden while searching; bring it back before adding to it.
+  const create = (kind: "file" | "dir") => {
+    if (!contentSearch) {
+      treeRef.current?.create(kind);
       return;
     }
-    setBusy(true);
-    setDraftError(null);
-    try {
-      const fn = draft === "file" ? FsCreateFile : FsCreateDir;
-      const result = await fn(projectId, "", draftName.trim());
-      if (result?.ok) {
-        const created = result.path || draftName.trim();
-        setDraft(null);
-        setDraftName("");
-        setReloadToken((n) => n + 1);
-        if (draft === "file") {
-          setSelectedPath(created);
-          openFileViewer({ projectId, path: created });
-        }
-      } else {
-        setDraftError(result?.error || "Could not create");
-      }
-    } catch (e) {
-      setDraftError(String((e as { message?: string })?.message || e || "Could not create"));
-    } finally {
-      setBusy(false);
-    }
+    setFilter("");
+    requestAnimationFrame(() => treeRef.current?.create(kind));
   };
+
+  const iconButton = (label: string, onClick: () => void, icon: ReactNode) => (
+    <WithTooltip label={label}>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        className="size-7 text-muted-foreground"
+        aria-label={label}
+        onClick={onClick}
+      >
+        {icon}
+      </Button>
+    </WithTooltip>
+  );
 
   return (
     <aside
@@ -114,97 +103,41 @@ export function FilesPanel({
     >
       <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
         <span className="min-w-0 flex-1 truncate px-1.5 text-[12px] font-medium">{title}</span>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          disabled={busy}
-          title="New file"
-          onClick={() => startDraft("file")}
-        >
-          <FilePlus className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          disabled={busy}
-          title="New folder"
-          onClick={() => startDraft("dir")}
-        >
-          <FolderPlus className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          title="Refresh"
-          onClick={() => setReloadToken((n) => n + 1)}
-        >
-          <RefreshCw className="size-3.5" />
-        </Button>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7 text-muted-foreground"
-          title="Close"
-          onClick={() => closeFilesPanel()}
-        >
-          <X className="size-3.5" />
-        </Button>
+        {iconButton("New file", () => create("file"), <FilePlus className="size-3.5" />)}
+        {iconButton("New folder", () => create("dir"), <FolderPlus className="size-3.5" />)}
+        {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw className="size-3.5" />)}
+        {iconButton("Close", () => closeFilesPanel(), <X className="size-3.5" />)}
       </div>
       <div className="relative shrink-0 px-2 pb-1.5">
         <Search className="pointer-events-none absolute left-4 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/70" />
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Search"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && filter) {
+              e.preventDefault();
+              e.stopPropagation();
+              setFilter("");
+            }
+          }}
+          placeholder="Search files"
           className="h-7 border-border/50 bg-background/30 pl-8 text-[12px]"
         />
       </div>
-      {draft ? (
-        <div className="shrink-0 space-y-1 px-2 pb-2">
-          <Input
-            autoFocus
-            value={draftName}
-            disabled={busy}
-            onChange={(e) => setDraftName(e.target.value)}
-            placeholder={draft === "file" ? "file name" : "folder name"}
-            className="h-7 border-border/50 bg-background/30 text-[12px]"
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void submitDraft();
-              if (e.key === "Escape") setDraft(null);
-            }}
-            onBlur={() => {
-              if (!draftName.trim() && !busy) setDraft(null);
-            }}
-          />
-          {draftError ? <p className="px-1 text-[11px] text-destructive">{draftError}</p> : null}
-        </div>
-      ) : null}
       {contentSearch ? (
         <FilesSearchResults
           matches={searchHits}
           loading={searching}
-          onOpen={(path, line) => {
-            setSelectedPath(path);
-            openFileViewer({ projectId, path, revealLine: line });
-          }}
+          onOpen={(path, line) => openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now() })}
         />
       ) : (
         <FileTree
+          key={projectId}
+          handleRef={treeRef}
           projectId={projectId}
-          selectedPath={selectedPath}
+          selectedPath={openPath}
           filter={filter}
-          reloadToken={reloadToken}
-          onSelectFile={(path) => {
-            setSelectedPath(path);
-            openFileViewer({ projectId, path });
-          }}
+          onOpenFile={(path) => openFileViewer({ projectId, path })}
         />
       )}
     </aside>
