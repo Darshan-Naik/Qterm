@@ -1,32 +1,28 @@
 import { useUI } from "@/store/ui";
-import { ToolActivityRail } from "./ToolActivityRail";
 import { ToolPanelHost } from "./ToolPanelHost";
+import { ToolPanelTabs } from "./ToolPanelTabs";
 import { TOOL_PANEL_DEFAULT_PX, toolShellWidth } from "./sidebarLayout";
+import { isToolsSidebarOpen } from "./toolsViewMemory";
 
-/** Right chrome: optional files/git/extension panel + thin activity strip. */
+/** Single right tools panel (files / git / browser / extensions), closed by default. */
 export function ToolSidebar() {
   const view = useUI((s) => s.sidebarView);
-  const panelOpen = view !== "sessions";
-  const shellWidth = toolShellWidth(panelOpen);
+  const panelOpen = isToolsSidebarOpen(view);
+  if (!panelOpen) return null;
+
+  const shellWidth = toolShellWidth(true);
 
   return (
-    <div
-      className="motion-sidebar flex h-full shrink-0 overflow-hidden"
+    <aside
+      className="motion-sidebar flex h-full shrink-0 flex-col overflow-hidden border-l border-sidebar-border/60 bg-sidebar text-sidebar-foreground titlebar-no-drag"
       style={{ width: shellWidth }}
-      data-tool-panel={panelOpen ? view : "closed"}
+      data-tool-panel={view}
+      aria-label="Tools"
     >
-      <div className="flex h-full min-w-0" style={{ width: shellWidth }}>
-        {panelOpen ? (
-          <aside
-            style={{ width: TOOL_PANEL_DEFAULT_PX }}
-            className="flex h-full min-w-0 flex-col border-l border-sidebar-border/60 bg-sidebar text-sidebar-foreground titlebar-no-drag"
-            aria-label="Tool panel"
-          >
-            <ToolPanelHost />
-          </aside>
-        ) : null}
-        <ToolActivityRail />
+      <ToolPanelTabs />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" style={{ width: TOOL_PANEL_DEFAULT_PX }}>
+        <ToolPanelHost />
       </div>
-    </div>
+    </aside>
   );
 }

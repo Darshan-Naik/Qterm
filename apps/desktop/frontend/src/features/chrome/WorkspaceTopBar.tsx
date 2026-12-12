@@ -1,15 +1,18 @@
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { BranchBadge } from "@/features/git";
+import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
+import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
 import { isUnbound } from "@/lib/sessions";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 import { NavHistoryButtons } from "./NavHistoryButtons";
 
-/** Window top bar: traffic drag region, sidebar toggle, back/forward, calm location label. */
+/** Window top bar: left/right toggles, back/forward, calm location label (no brand). */
 export function WorkspaceTopBar() {
   const sidebarOpen = useUI((s) => s.sidebarOpen);
+  const sidebarView = useUI((s) => s.sidebarView);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -24,6 +27,7 @@ export function WorkspaceTopBar() {
   // Session or project label only. Never fall back to the product brand here.
   const title = session?.name || project?.name || "";
   const gitPath = session?.cwd || project?.path || "";
+  const toolsOpen = isToolsSidebarOpen(sidebarView);
 
   return (
     <header
@@ -75,6 +79,19 @@ export function WorkspaceTopBar() {
           className="titlebar-no-drag"
         />
       ) : null}
+
+      <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"}>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-7 shrink-0 text-muted-foreground titlebar-no-drag"
+          aria-pressed={toolsOpen}
+          aria-label={toolsOpen ? "Hide tools" : "Show tools"}
+          onClick={() => toggleToolsSidebar()}
+        >
+          <PanelRight className="size-3.5" />
+        </Button>
+      </WithTooltip>
     </header>
   );
 }

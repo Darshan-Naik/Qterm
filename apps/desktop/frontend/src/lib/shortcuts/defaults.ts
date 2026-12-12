@@ -65,6 +65,12 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "toggleToolsSidebar",
+    label: "Toggle tools",
+    group: "View",
+    whenSettings: "block",
+  },
+  {
     id: "newTerminal",
     label: "New terminal",
     group: "Terminal",
@@ -358,6 +364,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   zoomOut: [mod("-", { codes: ["Minus", "NumpadSubtract"] })],
   zoomReset: [mod("0", { codes: ["Digit0", "Numpad0"] })],
   toggleSidebar: [mod("b")],
+  toggleToolsSidebar: [mod("b", { alt: true })],
   newTerminal: [mod("t")],
   cyclePaneNext: [mod("]", { codes: ["BracketRight"] })],
   cyclePanePrev: [mod("[", { codes: ["BracketLeft"] })],

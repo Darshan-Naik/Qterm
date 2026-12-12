@@ -1,7 +1,9 @@
 import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
+import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 
 export function openFilesPanel(projectId: string) {
+  rememberToolsView("files");
   uiStore.set({
     filesPanel: { projectId },
     browserPanel: null,

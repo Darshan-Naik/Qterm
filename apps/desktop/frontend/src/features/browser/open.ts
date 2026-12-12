@@ -1,6 +1,8 @@
 import { uiStore } from "@/store/store";
+import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 
 export function openBrowserPanel(projectId: string) {
+  rememberToolsView("browser");
   uiStore.set({
     browserPanel: { projectId },
     filesPanel: null,
