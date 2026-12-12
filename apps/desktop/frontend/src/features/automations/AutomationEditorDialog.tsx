@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
+import { formatRunTimestamp } from "./format";
 import type { Automation, AutomationInput, AutomationSchedule } from "./types";
 
 type Props = {
@@ -148,7 +149,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
           }
           setPreview(
             r.nextRunAt
-              ? { ok: true, text: `Next run ${new Date(r.nextRunAt).toLocaleString()}` }
+              ? { ok: true, text: `Next run ${formatRunTimestamp(r.nextRunAt)}` }
               : null
           );
         })
@@ -211,6 +212,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
           notify,
           adapterId,
           expiresAt,
+          expiresAtSet: true,
         });
       } else {
         const input: AutomationInput = {

@@ -84,6 +84,9 @@ type App struct {
 	turnWaiters     map[string][]chan turnEnd
 	followMu        sync.Mutex
 	followSent      map[string][]time.Time // bot id → recent follow updates
+	botPeerMu       sync.Mutex
+	botPeerSent     map[string][]time.Time     // sender id → recent peer/ask_bot sends
+	botAskers       map[string]map[string]bool // bot id → session ids that called ask_bot
 	chatCtxMu        sync.Mutex
 	chatContext      map[string]chatContextSnap
 	approvalMu       sync.Mutex

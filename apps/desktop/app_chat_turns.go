@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -121,6 +122,10 @@ func (a *App) recordTurnEnd(sessionID string, end turnEnd) {
 // waitTurnEnd waits for the session's first turn to end after since, and
 // returns the agent's reply.
 func (a *App) waitTurnEnd(sessionID string, since time.Time, timeout time.Duration) (string, error) {
+	return a.waitTurnEndCtx(context.Background(), sessionID, since, timeout)
+}
+
+func (a *App) waitTurnEndCtx(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error) {
 	a.turnMu.Lock()
 	if a.turnEnds == nil {
 		a.turnEnds = map[string]turnEnd{}
@@ -134,15 +139,7 @@ func (a *App) waitTurnEnd(sessionID string, since time.Time, timeout time.Durati
 	a.turnWaiters[sessionID] = append(a.turnWaiters[sessionID], ch)
 	a.turnMu.Unlock()
 
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-	select {
-	case end := <-ch:
-		if end.closed {
-			return "", errSessionClosed
-		}
-		return end.reply, nil
-	case <-timer.C:
+	removeWaiter := func() {
 		a.turnMu.Lock()
 		kept := a.turnWaiters[sessionID][:0]
 		for _, w := range a.turnWaiters[sessionID] {
@@ -152,13 +149,32 @@ func (a *App) waitTurnEnd(sessionID string, since time.Time, timeout time.Durati
 		}
 		a.turnWaiters[sessionID] = kept
 		a.turnMu.Unlock()
+	}
+
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case end := <-ch:
+		if end.closed {
+			return "", errSessionClosed
+		}
+		return end.reply, nil
+	case <-ctx.Done():
+		removeWaiter()
+		return "", ctx.Err()
+	case <-timer.C:
+		removeWaiter()
 		return "", errors.New("The run took too long.")
 	}
 }
 
-// finishJobTurn ends a worker's live job when its turn ends, with its last
-// reply as the report.
+// finishJobTurn ends a worker's running job when its turn ends without an
+// explicit job_report or job_ask call, using its last reply as the report.
 func (a *App) finishJobTurn(sessionID, reply string) {
+	job, _, ok := a.jobForSession(sessionID)
+	if !ok || job.Status != bots.JobRunning {
+		return
+	}
 	reply = strings.TrimSpace(reply)
 	if reply == "" {
 		a.endJob(sessionID, bots.JobFailed, "The worker stopped without a reply.")

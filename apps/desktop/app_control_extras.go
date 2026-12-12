@@ -138,8 +138,16 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 	}
 	adapterID, _ := args["adapterId"].(string)
 	session, _ := args["session"].(string)
-	if session == "" {
+	session = strings.TrimSpace(strings.ToLower(session))
+	if session == "" || session == "this" {
 		session = automations.SessionSame
+	}
+	sessionID := ""
+	if session == automations.SessionSame {
+		if h.caller(caller).OnTeam() {
+			return nil, control.Fail(`This session is on a team, so it cannot be scheduled. Use session "fresh".`)
+		}
+		sessionID = caller
 	}
 	notify, _ := args["notify"].(string)
 	if notify == "" {
@@ -147,8 +155,11 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 	}
 	var expiresAt *int64
 	if days, ok := args["expiresInDays"].(float64); ok {
+		if days < 0 {
+			return nil, control.Fail("expiresInDays must be 0 (never) or a positive number.")
+		}
 		if days > 0 {
-			ms := time.Now().Add(time.Duration(days) * 24 * time.Hour).UnixMilli()
+			ms := time.Now().Add(time.Duration(days * float64(24*time.Hour))).UnixMilli()
 			expiresAt = &ms
 		}
 	} else {
@@ -157,7 +168,7 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 	}
 	a, err := h.app.automations.Create(automations.Input{
 		ProjectID: projectID, Name: name, Prompt: prompt, Schedule: sched,
-		AdapterID: adapterID, SessionMode: session, Notify: notify, ExpiresAt: expiresAt,
+		AdapterID: adapterID, SessionMode: session, SessionID: sessionID, Notify: notify, ExpiresAt: expiresAt,
 	}, "agent")
 	if err != nil {
 		return nil, control.Fail(err.Error())
@@ -183,10 +194,26 @@ func (h *controlHost) AutomationsUpdate(caller string, args map[string]any) (any
 		patch.Notify = &notify
 	}
 	if session, ok := args["session"].(string); ok {
-		patch.SessionMode = &session
+		s := strings.TrimSpace(strings.ToLower(session))
+		if s == "this" {
+			s = automations.SessionSame
+		}
+		patch.SessionMode = &s
 	}
 	if enabled, ok := args["enabled"].(bool); ok {
 		patch.Enabled = &enabled
+	}
+	if days, ok := args["expiresInDays"].(float64); ok {
+		if days < 0 {
+			return nil, control.Fail("expiresInDays must be 0 (never) or a positive number.")
+		}
+		patch.ExpiresAtSet = true
+		if days > 0 {
+			ms := time.Now().Add(time.Duration(days * float64(24*time.Hour))).UnixMilli()
+			patch.ExpiresAtVal = &ms
+		} else {
+			patch.ExpiresAtVal = nil
+		}
 	}
 	if _, hasCron := args["cron"]; hasCron {
 		sched, err := scheduleFromArgs(args)
@@ -221,13 +248,29 @@ func (h *controlHost) AutomationsDelete(caller string, args map[string]any) (any
 }
 
 func (h *controlHost) AutomationsRunNow(caller string, args map[string]any) (any, error) {
+	if h.app.automations == nil {
+		return nil, control.Fail("Automations are not ready.")
+	}
+	id, _ := args["automationId"].(string)
+	id = strings.TrimSpace(id)
+	if a, ok := h.app.automations.Get(id); ok && a.SessionMode == automations.SessionSame && a.SessionID == caller {
+		return nil, control.Fail("That automation runs in this session, which is busy with this turn. Do the work now instead.")
+	}
+	if err := h.app.automations.RunNow(id); err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	return map[string]any{"ok": true, "automationId": id}, nil
+}
+
+func (h *controlHost) AutomationsCancel(caller string, args map[string]any) (any, error) {
 	_ = caller
 	if h.app.automations == nil {
 		return nil, control.Fail("Automations are not ready.")
 	}
 	id, _ := args["automationId"].(string)
-	if err := h.app.automations.RunNow(strings.TrimSpace(id)); err != nil {
+	id = strings.TrimSpace(id)
+	if err := h.app.automations.CancelRun(id); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true}, nil
+	return map[string]any{"ok": true, "automationId": id, "status": automations.StatusCancelled}, nil
 }

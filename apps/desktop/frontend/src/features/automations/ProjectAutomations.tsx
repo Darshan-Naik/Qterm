@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { focusSession } from "@/lib/sessions";
 import { invalidateAutomations, useAutomations } from "@/queries";
-import { formatNextRun, scheduleLabel } from "./format";
+import { formatNextRun, isAutomationRunning, scheduleLabel } from "./format";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
 import type { Automation } from "./types";
 
@@ -14,7 +14,12 @@ export function ProjectAutomations({ projectId }: { projectId: string }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const items = useMemo(() => {
     const list = ((data as Automation[]) || []).filter((a) => a.projectId === projectId);
@@ -57,7 +62,20 @@ export function ProjectAutomations({ projectId }: { projectId: string }) {
                   }}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate leading-snug">{item.name}</span>
+                    <span className="flex items-center gap-1.5 leading-snug">
+                      <span className="truncate">{item.name}</span>
+                      {isAutomationRunning(item) ? (
+                        <span
+                          className="size-1.5 shrink-0 animate-pulse rounded-full bg-sky-500"
+                          title="Running"
+                        />
+                      ) : item.runs?.[0]?.status === "failed" ? (
+                        <span
+                          className="size-1.5 shrink-0 rounded-full bg-destructive"
+                          title={item.runs[0].error || "Last run failed"}
+                        />
+                      ) : null}
+                    </span>
                     <span className="block truncate text-[10px] opacity-70">
                       {scheduleLabel(item.schedule)}
                       {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · Paused"}

@@ -242,6 +242,8 @@ export interface TeamDTO {
     "id": string;
     "title": string;
     "brief"?: string;
+    "plan"?: string;
+    "summary"?: string;
     "projectId"?: string;
     "leadSessionId"?: string;
     "status": string;

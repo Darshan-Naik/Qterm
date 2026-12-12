@@ -84,13 +84,18 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 	return updated, nil
 }
 
-// CancelBotJob stops a live job and keeps its session readable.
+// CancelBotJob stops a live job at the user's request and keeps its session readable.
 func (a *App) CancelBotJob(jobID string) error {
+	return a.cancelBotJob(jobID, "user")
+}
+
+func (a *App) cancelBotJob(jobID, by string) error {
 	jobID = strings.TrimSpace(jobID)
 	if jobID == "" {
 		return fmt.Errorf("job not found")
 	}
-	var sessionID string
+	var job config.BotJobMeta
+	wasLive := false
 	found := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.BotJobs {
@@ -102,18 +107,23 @@ func (a *App) CancelBotJob(jobID string) error {
 			if !bots.LiveJob(j.Status) {
 				return
 			}
-			sessionID = j.SessionID
+			wasLive = true
 			j.Status = bots.JobCancelled
 			j.EndedAt = time.Now().UnixMilli()
 			j.Question = ""
+			job = *j
 			return
 		}
 	})
 	if !found {
 		return fmt.Errorf("job not found")
 	}
-	if sessionID != "" {
-		_ = a.interruptAgent(sessionID)
+	if job.SessionID != "" {
+		_ = a.interruptAgent(job.SessionID)
+		a.closeACP(job.SessionID)
+	}
+	if wasLive && by == "user" {
+		a.notifyBotForJob(job, bots.JobMessageCancelledByUser, "The user stopped this job.")
 	}
 	if a.app != nil {
 		a.emit("bots:changed")
@@ -127,7 +137,7 @@ func (a *App) TakeOverBotJob(jobID string) (string, error) {
 	if jobID == "" {
 		return "", fmt.Errorf("job not found")
 	}
-	var sessionID string
+	var taken config.BotJobMeta
 	found := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		kept := cfg.BotJobs[:0]
@@ -137,18 +147,47 @@ func (a *App) TakeOverBotJob(jobID string) (string, error) {
 				continue
 			}
 			found = true
-			sessionID = j.SessionID
+			taken = j
 		}
 		cfg.BotJobs = kept
 	})
 	if !found {
 		return "", fmt.Errorf("job not found")
 	}
+	if taken.SessionID != "" {
+		// Drop the worker's ACP connection so the next user message starts without worker instructions.
+		a.closeACP(taken.SessionID)
+	}
+	if bots.LiveJob(taken.Status) {
+		a.notifyBotForJob(
+			taken,
+			bots.JobMessageTakenOver,
+			"The user took this session over and will finish it themselves. It is no longer your job.",
+		)
+	}
 	if a.app != nil {
 		a.emit("bots:changed")
 		a.emit("sessions:changed")
 	}
-	return sessionID, nil
+	return taken.SessionID, nil
+}
+
+func (a *App) notifyBotForJob(job config.BotJobMeta, kind bots.JobMessageKind, body string) {
+	if a.store == nil || job.BotID == "" {
+		return
+	}
+	var botSessionID string
+	for _, b := range a.ListBots() {
+		if b.ID == job.BotID {
+			botSessionID = b.SessionID
+			break
+		}
+	}
+	if botSessionID == "" {
+		return
+	}
+	msg := bots.FormatJobMessage(kind, job.Title, a.projectName(job.ProjectID), job.ID, body)
+	_ = a.submitPrompt(botSessionID, msg)
 }
 
 // StopAllBotJobs cancels every live job for a bot.
@@ -175,6 +214,7 @@ func (a *App) ClearBotJob(jobID string) error {
 	if jobID == "" {
 		return fmt.Errorf("job not found")
 	}
+	var botID string
 	var sessionID string
 	found := false
 	live := false
@@ -191,6 +231,7 @@ func (a *App) ClearBotJob(jobID string) error {
 				kept = append(kept, j)
 				continue
 			}
+			botID = j.BotID
 			sessionID = j.SessionID
 		}
 		cfg.BotJobs = kept
@@ -205,11 +246,93 @@ func (a *App) ClearBotJob(jobID string) error {
 		a.removeSessionMeta(sessionID)
 		a.stopSession(sessionID)
 	}
+	if botID != "" {
+		go a.sweepBotWorktrees(botID)
+	}
 	if a.app != nil {
 		a.emit("bots:changed")
 		a.emit("sessions:changed")
 	}
 	return nil
+}
+
+// sweepBotWorktrees removes worktrees a bot created that no session or job
+// still uses. Never forced: git's refusal on uncommitted work is the safeguard.
+func (a *App) sweepBotWorktrees(botID string) {
+	if a.store == nil || a.projects == nil {
+		return
+	}
+	cfg := a.store.Get()
+	var ids []string
+	for _, b := range cfg.Bots {
+		if b.ID == botID {
+			ids = append([]string(nil), b.WorktreeIDs...)
+			break
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	kept := a.sweepWorktreePaths(ids)
+	_ = a.store.Update(func(c *config.AppConfig) {
+		for i := range c.Bots {
+			if c.Bots[i].ID == botID {
+				c.Bots[i].WorktreeIDs = kept
+				return
+			}
+		}
+	})
+}
+
+func (a *App) sweepWorktreePaths(paths []string) []string {
+	if a.store == nil || a.projects == nil || len(paths) == 0 {
+		return nil
+	}
+	cfg := a.store.Get()
+	projects := a.ListProjects()
+	kept := make([]string, 0, len(paths))
+	for _, wtPath := range paths {
+		wtPath = strings.TrimSpace(wtPath)
+		if wtPath == "" {
+			continue
+		}
+		inUse := false
+		for _, s := range cfg.Sessions {
+			if s.Cwd == wtPath {
+				inUse = true
+				break
+			}
+		}
+		if inUse {
+			kept = append(kept, wtPath)
+			continue
+		}
+		rootPath := ""
+		for _, p := range projects {
+			if p.Path == "" {
+				continue
+			}
+			for _, wt := range a.ListGitWorktrees(p.Path) {
+				if wt.Path == wtPath && !wt.Main {
+					rootPath = p.Path
+					break
+				}
+			}
+			if rootPath != "" {
+				break
+			}
+		}
+		if rootPath == "" {
+			// Worktree already removed manually.
+			continue
+		}
+		// Never forced: dirty worktrees stay intact for the user.
+		res := a.GitRemoveWorktree(rootPath, wtPath, false)
+		if !res.OK {
+			kept = append(kept, wtPath)
+		}
+	}
+	return kept
 }
 
 // BotJobForSession returns the job locking a session, if any.

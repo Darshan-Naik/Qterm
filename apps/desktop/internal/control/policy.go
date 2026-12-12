@@ -65,6 +65,9 @@ var teamTools = map[string]bool{
 var leadOnlyTools = map[string]bool{
 	"team_finish":           true,
 	"team_hire":             true,
+	"team_dismiss":          true,
+	"team_interrupt":        true,
+	"team_update_plan":      true,
 	"set_team_member_state": true,
 	"send_team_prompt":      true,
 }
@@ -95,6 +98,7 @@ var botOwnTools = map[string]bool{
 	"automations_update":  true,
 	"automations_delete":  true,
 	"automations_run_now": true,
+	"automations_cancel":  true,
 }
 
 // Visible reports whether caller may see and run the tool called name. It

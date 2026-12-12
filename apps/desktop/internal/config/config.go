@@ -230,6 +230,7 @@ type TeamMeta struct {
 	ID            string    `json:"id"`
 	Title         string    `json:"title"`
 	Brief         string    `json:"brief,omitempty"`
+	Plan          string    `json:"plan,omitempty"`
 	ProjectID     string    `json:"projectId,omitempty"`
 	LeadSessionID string    `json:"leadSessionId,omitempty"`
 	Status        string    `json:"status,omitempty"` // active | paused | awaiting-approval | done | archived | cancelled
@@ -247,6 +248,9 @@ type TeamMemberMeta struct {
 	Role      string `json:"role"` // lead | planner | builder | …
 	RoleID    string `json:"roleId,omitempty"`
 	Name      string `json:"name,omitempty"`
+	Charter   string `json:"charter,omitempty"`
+	ReportsTo string `json:"reportsTo,omitempty"`
+	Writes    bool   `json:"writes,omitempty"`
 	AdapterID string `json:"adapterId,omitempty"`
 	State     string `json:"state,omitempty"` // active | waiting | done | dismissed | blocked
 	// LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
@@ -727,7 +731,18 @@ func (s *Store) persistLoop() {
 func (s *Store) Get() AppConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.cfg
+	cfg := s.cfg
+	if len(cfg.Sessions) > 0 {
+		sessions := make([]SessionMeta, len(cfg.Sessions))
+		copy(sessions, cfg.Sessions)
+		for i := range sessions {
+			if len(sessions[i].RewoundFrom) > 0 {
+				sessions[i].RewoundFrom = append([]string(nil), sessions[i].RewoundFrom...)
+			}
+		}
+		cfg.Sessions = sessions
+	}
+	return cfg
 }
 
 func (s *Store) Update(fn func(cfg *AppConfig)) error {

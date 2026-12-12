@@ -232,6 +232,9 @@ func (h *controlHost) ReadHandoff(callerSessionID, handoffID string) (string, er
 
 func (h *controlHost) SessionStatus(sessionID string) control.SessionStatus {
 	if h.app.status == nil {
+		if h.app.pty == nil {
+			return control.SessionStatus{}
+		}
 		_, alive := h.app.pty.Get(sessionID)
 		return control.SessionStatus{Alive: alive}
 	}

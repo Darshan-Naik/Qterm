@@ -97,11 +97,15 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 	var parts []string
 	if bot, ok := a.botForOwnSession(meta.ID); ok {
 		mem, path := "", ""
+		var notes []bots.NoteSummary
 		if a.store != nil {
 			mem, _ = memory.ReadBot(a.store.DataDir(), bot.ID)
 			path = memory.BotMemoryPath(a.store.DataDir(), bot.ID)
+			for _, n := range memory.ListBotNotes(a.store.DataDir(), bot.ID) {
+				notes = append(notes, bots.NoteSummary{Name: n.Name, Path: n.Path, FirstLine: n.FirstLine})
+			}
 		}
-		parts = append(parts, bots.Instructions(bot.Name, bot.Purpose, bot.Soul, path, mem))
+		parts = append(parts, bots.InstructionsWithNotes(bot.Name, bot.Purpose, bot.Soul, path, mem, notes))
 	} else if job, bot, ok := a.jobForSession(meta.ID); ok {
 		parts = append(parts, bots.WorkerInstructions(bot.Name, bot.Soul, job.Title))
 	} else if team, seat, ok := a.teamSeat(meta.ID); ok {
@@ -113,7 +117,12 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 		if !found {
 			role = teams.RoleSpec{Name: seat.Role, Label: seat.Role}
 		}
-		parts = append(parts, teams.MemberInstructions(role, team.Title, team.Brief, seat.Role == managed.LeadRoleName))
+		isLead := seat.Role == managed.LeadRoleName
+		var roster []teams.RoleSpec
+		if isLead {
+			roster = a.teamAllowedRoles(team)
+		}
+		parts = append(parts, teams.MemberInstructionsDetailed(role, team.Title, team.Brief, seat.Charter, isLead, roster))
 	}
 	if s := strings.TrimSpace(a.ResolveAgentInstructions(sessionAdapterID(meta.AdapterID, meta.AgentCLI))); s != "" {
 		parts = append(parts, s)

@@ -48,7 +48,7 @@ func (a *App) SetSessionName(id, name string) bool {
 // Skipped when the user locked the name or an auto/agent title was already applied.
 func (a *App) applyFirstPromptTitle(id, name string) bool {
 	name = strings.TrimSpace(name)
-	if name == "" || a.isNameLocked(id) || a.isAutoTitled(id) {
+	if name == "" || a.guardUserLifecycle(id) != nil || a.isNameLocked(id) || a.isAutoTitled(id) {
 		return false
 	}
 	if !shouldAdoptAutoTitle(name) || a.titleMatchesSessionContext(id, name) {
@@ -228,7 +228,7 @@ func (a *App) renameSession(id, name string, mode renameMode) bool {
 	if id == "" || id == "focused" || id == "current" || id == "." {
 		id = a.focusedSessionID
 	}
-	if id == "" {
+	if id == "" || a.pty == nil {
 		return false
 	}
 	if mode == renameAuto && a.isNameLocked(id) {

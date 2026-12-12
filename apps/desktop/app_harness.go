@@ -362,11 +362,9 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 	if err == nil {
 		// Sending from where a rewind left off makes that rewind final.
 		a.clearRewindHistory(sessionID)
-		if first && !queued {
+		if first && !queued && a.guardUserLifecycle(sessionID) == nil {
 			go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
 		}
-	}
-	if err == nil {
 		a.noteBotPrompt(sessionID)
 	}
 	var shown *chat.DeliveryError
@@ -760,11 +758,13 @@ func (a *App) DeleteBot(botID string) error {
 	}
 	var sessionID string
 	var jobSessions []string
+	var worktreePaths []string
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		kept := cfg.Bots[:0]
 		for _, b := range cfg.Bots {
 			if b.ID == botID {
 				sessionID = b.SessionID
+				worktreePaths = append([]string(nil), b.WorktreeIDs...)
 				continue
 			}
 			kept = append(kept, b)
@@ -789,6 +789,9 @@ func (a *App) DeleteBot(botID string) error {
 	if sessionID != "" {
 		a.removeSessionMeta(sessionID)
 		a.stopSession(sessionID)
+	}
+	if len(worktreePaths) > 0 {
+		go a.sweepWorktreePaths(worktreePaths)
 	}
 	a.hideOverlaysForBot(botID)
 	if a.app != nil {

@@ -91,7 +91,9 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	conn, sess, err := a.startACP(sessionID)
 
 	a.acpMu.Lock()
-	delete(a.acpStarts, sessionID)
+	if a.acpStarts[sessionID] == st {
+		delete(a.acpStarts, sessionID)
+	}
 	if err == nil && st.cancelled {
 		err = fmt.Errorf("The session was closed.")
 	} else if err == nil {
@@ -421,6 +423,7 @@ func (a *App) closeACP(sessionID string) {
 	delete(a.acpSessions, sessionID)
 	if st := a.acpStarts[sessionID]; st != nil {
 		st.cancelled = true
+		delete(a.acpStarts, sessionID)
 	}
 	a.acpMu.Unlock()
 	if s != nil && s.conn != nil {

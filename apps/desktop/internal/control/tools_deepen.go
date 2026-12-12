@@ -56,26 +56,126 @@ func deepenTools() []Tool {
 			},
 		},
 		{
-			Name:        "bot_tell",
-			Description: "Send a short message to other bots (by id) or all bots.",
+			Name:        "bot_jobs",
+			Description: "List this bot's jobs and where each stands (queued, running, needs-you, done, failed, cancelled).",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"live": map[string]any{"type": "boolean", "description": "Only jobs that have not ended."},
+				},
+			},
+		},
+		{
+			Name:        "bot_message_job",
+			Description: "Send a job's worker a message: answer its question, send a correction, or request another pass on an ended job.",
 			InputSchema: map[string]any{
 				"type":     "object",
-				"required": []any{"message"},
+				"required": []any{"jobId", "message"},
 				"properties": map[string]any{
-					"to":      map[string]any{"description": "Bot ids, or the string \"all\"."},
+					"jobId":   map[string]any{"type": "string"},
+					"message": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_sessions",
+			Description: "List the user sessions this bot follows, with project names and live status.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "bot_roster",
+			Description: "List the other bots the user keeps, each with its purpose.",
+			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		},
+		{
+			Name:        "bot_tell",
+			Description: "Send a message to other bots (by name or id), or \"all\" for every other bot.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"to", "message"},
+				"properties": map[string]any{
+					"to":      map[string]any{"description": "Bot names or ids (array or string), or \"all\"."},
 					"message": map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
 			Name:        "bot_remember",
-			Description: "Append one line to the caller's bot MEMORY.md.",
+			Description: "Append one dated line to the caller's bot MEMORY.md. Never store secrets.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"note"},
 				"properties": map[string]any{
 					"note":  map[string]any{"type": "string"},
 					"botId": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_read_memory",
+			Description: "Read the bot's MEMORY.md and list its saved notes, or read one named note when note is given.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"note": map[string]any{"type": "string", "description": "Optional note name to read."},
+				},
+			},
+		},
+		{
+			Name:        "bot_write_memory",
+			Description: "Replace the bot's MEMORY.md with updated content. Never store secrets.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"content"},
+				"properties": map[string]any{
+					"content": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_save_note",
+			Description: "Save or replace a named markdown note in this bot's notes folder.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"name", "content"},
+				"properties": map[string]any{
+					"name":    map[string]any{"type": "string", "description": "Short note name, e.g. review-style-guide."},
+					"content": map[string]any{"type": "string", "description": "Full markdown content."},
+				},
+			},
+		},
+		{
+			Name:        "bot_delete_note",
+			Description: "Remove one of this bot's saved notes by name.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"name"},
+				"properties": map[string]any{
+					"name": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_express",
+			Description: "Put a temporary mood on this bot's face, or \"neutral\" to clear it.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"mood"},
+				"properties": map[string]any{
+					"mood":    map[string]any{"type": "string", "description": "happy, excited, celebrating, proud, curious, focused, cool, sad, sleepy, or neutral."},
+					"seconds": map[string]any{"type": "number", "description": "Duration in seconds (default 60, max 600)."},
+				},
+			},
+		},
+		{
+			Name:        "bot_answer_session",
+			Description: "Answer an agent session that asked this bot a question via ask_bot.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"sessionId", "message"},
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string"},
+					"message":   map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -103,6 +203,41 @@ func deepenTools() []Tool {
 			},
 		},
 		{
+			Name:        "ask_bot",
+			Description: "Send a question or request to one of the user's bots (by name or id). Its answer arrives back marked as coming from that bot.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"bot", "message"},
+				"properties": map[string]any{
+					"bot":     map[string]any{"type": "string", "description": "Bot name or id from list_bots."},
+					"message": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "job_report",
+			Description: "Report the outcome of your job to the bot that dispatched it, and end the job.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"summary"},
+				"properties": map[string]any{
+					"summary": map[string]any{"type": "string", "description": "What you found or did."},
+					"status":  map[string]any{"type": "string", "description": "done (default) or failed."},
+				},
+			},
+		},
+		{
+			Name:        "job_ask",
+			Description: "Ask your bot for a decision you cannot make yourself, then wait for its reply.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"question"},
+				"properties": map[string]any{
+					"question": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
 			Name:        "team_roster",
 			Description: "Roster for the caller's team (or teamId) with live member status.",
 			InputSchema: map[string]any{
@@ -114,15 +249,69 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_message",
-			Description: "Send a team note or handoff body to a member session.",
+			Description: "Send a team note, question, answer, or handoff to an active member session.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"to", "body"},
 				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"to":        map[string]any{"type": "string", "description": "Member session id"},
+					"body":      map[string]any{"type": "string"},
+					"kind":      map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
+					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative file paths this message refers to."},
+				},
+			},
+		},
+		{
+			Name:        "team_report",
+			Description: "Report progress, final result, or a blocker to whoever you report to (defaults to the lead). Reporting result marks your seat done; blocked marks it blocked.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"kind", "body"},
+				"properties": map[string]any{
+					"teamId":    map[string]any{"type": "string"},
+					"kind":      map[string]any{"type": "string", "description": "progress, result, or blocked"},
+					"body":      map[string]any{"type": "string"},
+					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative files changed or referenced."},
+				},
+			},
+		},
+		{
+			Name:        "team_interrupt",
+			Description: "Lead-only: stop an active teammate mid-turn and redirect them with a reason.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"memberId", "reason"},
+				"properties": map[string]any{
+					"teamId":   map[string]any{"type": "string"},
+					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":   map[string]any{"type": "string", "description": "Why they were stopped and what to do instead."},
+				},
+			},
+		},
+		{
+			Name:        "team_dismiss",
+			Description: "Lead-only: release a teammate whose work is done. Their live session stops and becomes read-only while staying readable in the team panel.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"memberId"},
+				"properties": map[string]any{
+					"teamId":   map[string]any{"type": "string"},
+					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":   map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "team_update_plan",
+			Description: "Lead-only: update the team's standing plan, brief, or active/paused status.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
 					"teamId": map[string]any{"type": "string"},
-					"to":     map[string]any{"type": "string", "description": "Member session id"},
-					"body":   map[string]any{"type": "string"},
-					"kind":   map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
+					"plan":   map[string]any{"type": "string", "description": "Updated plan text visible to the team."},
+					"brief":  map[string]any{"type": "string", "description": "Optional updated brief."},
+					"status": map[string]any{"type": "string", "description": "Optional status: active or paused."},
 				},
 			},
 		},
@@ -274,11 +463,41 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 	case "bot_dispatch":
 		out, err := host.BotDispatch(caller, args)
 		return out, err, true
+	case "bot_jobs":
+		out, err := host.BotJobs(caller, args)
+		return out, err, true
+	case "bot_message_job":
+		out, err := host.BotMessageJob(caller, args)
+		return out, err, true
+	case "bot_sessions":
+		out, err := host.BotSessions(caller, args)
+		return out, err, true
+	case "bot_roster":
+		out, err := host.BotRoster(caller, args)
+		return out, err, true
 	case "bot_tell":
 		out, err := host.BotTell(caller, args)
 		return out, err, true
 	case "bot_remember":
 		out, err := host.BotRemember(caller, args)
+		return out, err, true
+	case "bot_read_memory":
+		out, err := host.BotReadMemory(caller, args)
+		return out, err, true
+	case "bot_write_memory":
+		out, err := host.BotWriteMemory(caller, args)
+		return out, err, true
+	case "bot_save_note":
+		out, err := host.BotSaveNote(caller, args)
+		return out, err, true
+	case "bot_delete_note":
+		out, err := host.BotDeleteNote(caller, args)
+		return out, err, true
+	case "bot_express":
+		out, err := host.BotExpress(caller, args)
+		return out, err, true
+	case "bot_answer_session":
+		out, err := host.BotAnswerSession(caller, args)
 		return out, err, true
 	case "bot_cancel_job":
 		out, err := host.BotCancelJob(caller, args)
@@ -286,11 +505,32 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 	case "bot_unfollow_session":
 		out, err := host.BotUnfollowSession(caller, args)
 		return out, err, true
+	case "ask_bot":
+		out, err := host.AskBot(caller, args)
+		return out, err, true
+	case "job_report":
+		out, err := host.JobReport(caller, args)
+		return out, err, true
+	case "job_ask":
+		out, err := host.JobAsk(caller, args)
+		return out, err, true
 	case "team_roster":
 		out, err := host.TeamRoster(caller, args)
 		return out, err, true
 	case "team_message":
 		out, err := host.TeamMessage(caller, args)
+		return out, err, true
+	case "team_report":
+		out, err := host.TeamReport(caller, args)
+		return out, err, true
+	case "team_interrupt":
+		out, err := host.TeamInterrupt(caller, args)
+		return out, err, true
+	case "team_dismiss":
+		out, err := host.TeamDismiss(caller, args)
+		return out, err, true
+	case "team_update_plan":
+		out, err := host.TeamUpdatePlan(caller, args)
 		return out, err, true
 	case "team_request_gate":
 		out, err := host.TeamRequestGate(caller, args)

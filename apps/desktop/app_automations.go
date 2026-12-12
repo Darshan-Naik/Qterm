@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -58,8 +59,12 @@ func (h *automationHost) Deliver(sessionID, prompt string) error {
 	return h.app.submitPrompt(sessionID, prompt)
 }
 
-func (h *automationHost) WaitTurn(sessionID string, since time.Time, timeout time.Duration) (string, error) {
-	return h.app.waitTurnEnd(sessionID, since, timeout)
+func (h *automationHost) WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error) {
+	return h.app.waitTurnEndCtx(ctx, sessionID, since, timeout)
+}
+
+func (h *automationHost) Interrupt(sessionID string) error {
+	return h.app.interruptAgent(sessionID)
 }
 
 func (h *automationHost) Notify(a automations.Automation, title, body string) {
@@ -181,6 +186,14 @@ func (a *App) RunAutomationNow(id string) error {
 		return fmt.Errorf("Automations are not ready.")
 	}
 	return a.automations.RunNow(strings.TrimSpace(id))
+}
+
+// CancelAutomationRun stops an in-flight run for an automation.
+func (a *App) CancelAutomationRun(id string) error {
+	if a.automations == nil {
+		return fmt.Errorf("Automations are not ready.")
+	}
+	return a.automations.CancelRun(strings.TrimSpace(id))
 }
 
 // PreviewAutomationSchedule returns the next run time for a schedule draft.
