@@ -2,10 +2,13 @@ export type {
   AnimateState,
   AppMode,
   AppUpdateInfo,
+  EditorOverlayState,
+  FilesPanelState,
   GitPanelTarget,
   GitPanelView,
   HookIntent,
   ProjectInfo,
+  ProjectGroupInfo,
   SessionInfo,
   SettingsPage,
   SplitLeaf,
@@ -13,10 +16,20 @@ export type {
   ThemeMode,
   UIState,
   SidebarFooterId,
+  SidebarView,
   Snippet,
 } from "./types";
 
 export { THEME_MODES, isThemeMode } from "./types";
+
+export {
+  closeEditorOverlay,
+  closeFilesPanel,
+  openChangesReview,
+  openDiffViewer,
+  openFileViewer,
+  openFilesPanel,
+} from "@/features/files/open";
 
 export {
   DEFAULT_SCOPE,
@@ -35,6 +48,7 @@ export {
   UI_ZOOM_STEP,
   NOTIFY_COMMAND_MIN_DEFAULT,
   NOTIFY_COMMAND_MIN_MIN,
+  COMPOSER_GLOW_DEFAULT,
   NOTIFY_COMMAND_MIN_MAX,
   clampFontSize,
   clampSidebarWidth,
@@ -44,12 +58,13 @@ export {
   closeAbout,
   closeSettings,
   openAbout,
+  openProjectPicker,
   openSettings,
   uiStore,
   useUI,
 } from "./store";
 
-export { applyTheme, setThemeMode } from "./theme";
+export { applyTheme, isDarkTheme, setThemeMode } from "./theme";
 export {
   adjustUiZoom,
   applyConfigChrome,
@@ -58,12 +73,16 @@ export {
   resetAllKeybindings,
   resetKeybinding,
   sanitizeKeybindings,
+  saveComposerGlow,
   saveGlobalHotkey,
   saveNotifyPrefs,
+  saveQuickEntryHotkey,
   setKeybinding,
   setSidebarFooterItem,
   setUiZoom,
+  setZenMode,
   toggleProjectCollapsed,
+  toggleZenMode,
 } from "./prefs";
 export { addSnippet, newSnippet, removeSnippet, saveSnippet, saveSnippets, updateSnippet } from "./snippets";
 export {

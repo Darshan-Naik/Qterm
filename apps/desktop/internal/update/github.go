@@ -19,8 +19,12 @@ const (
 
 	defaultAPI = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
 	defaultWeb = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest"
+	preAPI     = "https://api.github.com/repos/" + GitHubOwner + "/" + GitHubRepo + "/releases"
 	defaultUA  = "Qterm (+https://github.com/" + GitHubOwner + "/" + GitHubRepo + ")"
 	latestDMG  = "https://github.com/" + GitHubOwner + "/" + GitHubRepo + "/releases/latest/download/" + AssetARM64
+
+	ChannelStable = "stable"
+	ChannelPre    = "pre"
 
 	githubAccept = "application/vnd.github+json"
 	webAccept    = "application/json"
@@ -72,21 +76,31 @@ type Asset struct {
 
 // Client fetches GitHub Releases. HTTP and API are overridable in tests.
 type Client struct {
-	HTTP  *http.Client
-	API   string
-	Web   string
-	UA    string
-	Cache string
+	HTTP    *http.Client
+	API     string
+	Web     string
+	UA      string
+	Cache   string
+	Channel string // stable (default) | pre
 }
 
 func Default() *Client {
 	return &Client{
-		HTTP:  &http.Client{Timeout: 2 * httpTimeout},
-		API:   defaultAPI,
-		Web:   defaultWeb,
-		UA:    defaultUA,
-		Cache: defaultCacheFile(),
+		HTTP:    &http.Client{Timeout: 2 * httpTimeout},
+		API:     defaultAPI,
+		Web:     defaultWeb,
+		UA:      defaultUA,
+		Cache:   defaultCacheFile(),
+		Channel: ChannelStable,
 	}
+}
+
+// NormalizeChannel returns stable or pre.
+func NormalizeChannel(ch string) string {
+	if strings.EqualFold(strings.TrimSpace(ch), ChannelPre) {
+		return ChannelPre
+	}
+	return ChannelStable
 }
 
 // Check compares current to the latest GitHub Release (Apple Silicon DMG).
@@ -99,15 +113,22 @@ func (c *Client) Check(ctx context.Context, current, skipped string) (Status, er
 			return st, nil
 		}
 		if cached, ok := c.loadCachedRelease(); ok {
-			return Evaluate(current, skipped, cached), nil
+			return Evaluate(current, skipped, cached, c.allowPrerelease()), nil
 		}
 		return st, err
 	}
 	c.saveCachedRelease(rel)
-	return Evaluate(current, skipped, rel), nil
+	return Evaluate(current, skipped, rel, c.allowPrerelease()), nil
+}
+
+func (c *Client) allowPrerelease() bool {
+	return NormalizeChannel(c.Channel) == ChannelPre
 }
 
 func (c *Client) Latest(ctx context.Context) (Release, error) {
+	if c.allowPrerelease() {
+		return c.latestIncludingPre(ctx)
+	}
 	// Prefer github.com (no REST quota). api.github.com is 60/hour per IP and
 	// returns 403 when Cursor or the site has already used that budget.
 	var first error
@@ -131,6 +152,37 @@ func (c *Client) Latest(ctx context.Context) (Release, error) {
 		return Release{}, first
 	}
 	return Release{}, err
+}
+
+func (c *Client) latestIncludingPre(ctx context.Context) (Release, error) {
+	api := preAPI
+	if c.API != "" && c.API != defaultAPI {
+		api = strings.TrimSuffix(c.API, "/latest")
+	}
+	body, status, err := c.get(ctx, api, githubAccept, true)
+	if err != nil {
+		return Release{}, err
+	}
+	if status == http.StatusNotFound {
+		return Release{}, errNotFound
+	}
+	if status < 200 || status >= 300 {
+		return Release{}, &httpError{status: status}
+	}
+	var list []Release
+	if err := json.Unmarshal(body, &list); err != nil {
+		return Release{}, err
+	}
+	for _, rel := range list {
+		if rel.Draft {
+			continue
+		}
+		if Normalize(rel.TagName) == "" {
+			continue
+		}
+		return rel, nil
+	}
+	return Release{}, errNotFound
 }
 
 func (c *Client) latestFromWeb(ctx context.Context) (Release, error) {
@@ -309,10 +361,11 @@ func PickAsset(assets []Asset) string {
 }
 
 // Evaluate maps a GitHub release onto an in-app update status.
-func Evaluate(current, skipped string, rel Release) Status {
+// When allowPre is false, prereleases are ignored (stable channel).
+func Evaluate(current, skipped string, rel Release, allowPre bool) Status {
 	current = Normalize(current)
 	st := Status{CurrentVersion: current}
-	if rel.Draft || rel.Prerelease {
+	if rel.Draft || (rel.Prerelease && !allowPre) {
 		return st
 	}
 	latest := Normalize(rel.TagName)

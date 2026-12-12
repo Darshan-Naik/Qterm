@@ -51,3 +51,12 @@ func TestSanitizeSnippetsNilEmpty(t *testing.T) {
 		t.Fatal("empty in")
 	}
 }
+
+func TestSanitizeSnippetsKeepsScopeAndNewTerminal(t *testing.T) {
+	got := SanitizeSnippets([]Snippet{
+		{ID: "1", Name: "Dev", Body: "pnpm dev", ProjectID: "  p1 ", NewTerminal: true},
+	})
+	if len(got) != 1 || got[0].ProjectID != "p1" || !got[0].NewTerminal {
+		t.Fatalf("got %+v", got)
+	}
+}

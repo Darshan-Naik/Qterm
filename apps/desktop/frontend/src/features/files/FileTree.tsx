@@ -1,0 +1,465 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { ClipboardPaste, FilePlus, FolderOpen, FolderPlus, RefreshCw } from "lucide-react";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { cn } from "@/lib/utils";
+import type { DirEntry } from "./types";
+import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
+import { FileTreeNode } from "./FileTreeNode";
+import { TreeInputRow } from "./TreeInputRow";
+import { useFileTreeData } from "./useFileTreeData";
+import { onFileTree } from "./treeEvents";
+import { DROP_DIR_ATTR, DROP_PROJECT_ATTR, TREE_MOVE_MIME, isTreeMove, readTreeMove } from "./fileTreeDnd";
+import { flattenVisible, folderFor, isAncestorOf, parentOf, rowIndex } from "./treeModel";
+import {
+  copyPathText,
+  createEntry,
+  deleteEntry,
+  duplicateEntry,
+  moveEntries,
+  pasteEntries,
+  renameEntry,
+  revealEntry,
+  type TreeClipboard,
+} from "./treeActions";
+
+export type FileTreeHandle = {
+  /** Start a new file or folder in the selected row's folder. */
+  create: (kind: "file" | "dir") => void;
+  refresh: () => void;
+};
+
+const ROOT_ENTRY: DirEntry = { name: "", path: "", kind: "dir" };
+
+// Cut or copied entries outlive the tree: switching panels shouldn't drop them.
+let sharedClipboard: TreeClipboard | null = null;
+
+export function FileTree({
+  projectId,
+  selectedPath,
+  onOpenFile,
+  filter = "",
+  handleRef,
+}: {
+  projectId: string;
+  /** The file open in the editor; the tree reveals and highlights it. */
+  selectedPath: string | null;
+  onOpenFile: (path: string) => void;
+  filter?: string;
+  handleRef?: Ref<FileTreeHandle>;
+}) {
+  const { root, children, expanded, setExpanded, revealPath, refresh } = useFileTreeData(projectId);
+  const [activePath, setActivePath] = useState<string | null>(selectedPath);
+  const [renamingPath, setRenamingPath] = useState<string | null>(null);
+  const [creating, setCreating] = useState<{ parent: string; kind: "file" | "dir" } | null>(null);
+  const [clipboard, setClipboardState] = useState<TreeClipboard | null>(sharedClipboard);
+  const [dropDir, setDropDir] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const rows = useMemo(
+    () => (root ? flattenVisible(root, children, expanded, filter) : []),
+    [root, children, expanded, filter],
+  );
+
+  const setClipboard = useCallback((next: TreeClipboard | null) => {
+    sharedClipboard = next;
+    setClipboardState(next);
+  }, []);
+
+  const scrollToPath = useCallback((path: string, tries = 30) => {
+    const step = (left: number) => {
+      const el = containerRef.current?.querySelector(`[data-tree-path="${CSS.escape(path)}"]`);
+      if (el) el.scrollIntoView({ block: "nearest" });
+      else if (left > 0) requestAnimationFrame(() => step(left - 1));
+    };
+    requestAnimationFrame(() => step(tries));
+  }, []);
+
+  const focusTree = useCallback(() => {
+    containerRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  /** After a mutation: re-read, then select (and show) what it produced. */
+  const settle = useCallback(
+    async (select?: string | null) => {
+      await refresh();
+      if (!select) return;
+      revealPath(select);
+      setActivePath(select);
+      scrollToPath(select);
+    },
+    [refresh, revealPath, scrollToPath],
+  );
+
+  // A file opened elsewhere (quick open, a terminal link) is shown in the tree.
+  useEffect(() => {
+    if (!selectedPath) return;
+    setActivePath(selectedPath);
+    revealPath(selectedPath);
+    scrollToPath(selectedPath);
+  }, [selectedPath, revealPath, scrollToPath]);
+
+  useEffect(
+    () =>
+      onFileTree((ev) => {
+        if (ev.projectId === projectId) void settle(ev.reveal);
+      }),
+    [projectId, settle],
+  );
+
+  const startCreate = useCallback(
+    (kind: "file" | "dir", parent: string) => {
+      setRenamingPath(null);
+      if (parent) setExpanded(parent, true);
+      setCreating({ parent, kind });
+    },
+    [setExpanded],
+  );
+
+  // Rows hold one stable handler; it reads the clipboard through a ref.
+  const clipboardRef = useRef(clipboard);
+  clipboardRef.current = clipboard;
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+
+  const onAction = useCallback(
+    (action: TreeAction, entry: DirEntry) => {
+      const isDir = entry.kind === "dir";
+      switch (action) {
+        case "select":
+          setActivePath(entry.path);
+          return;
+        case "open":
+          setActivePath(entry.path);
+          if (isDir) setExpanded(entry.path, true);
+          else onOpenFile(entry.path);
+          return;
+        case "toggle":
+          setActivePath(entry.path);
+          setExpanded(entry.path, !expandedRef.current.has(entry.path));
+          return;
+        case "rename":
+          setCreating(null);
+          setRenamingPath(entry.path);
+          return;
+        case "duplicate":
+          void duplicateEntry(projectId, entry).then((out) => {
+            if (out) void settle(out);
+          });
+          return;
+        case "delete":
+          void deleteEntry(projectId, entry).then((ok) => {
+            focusTree();
+            if (!ok) return;
+            setActivePath(parentOf(entry.path) || null);
+            void settle();
+          });
+          return;
+        case "copy":
+        case "cut":
+          setClipboard({ projectId, mode: action, paths: [entry.path] });
+          return;
+        case "paste": {
+          const clip = clipboardRef.current;
+          if (!clip || clip.projectId !== projectId) return;
+          const dir = folderFor(entry);
+          void pasteEntries(clip, dir).then((out) => {
+            if (clip.mode === "cut") setClipboard(null);
+            if (dir) setExpanded(dir, true);
+            void settle(out[out.length - 1]);
+          });
+          return;
+        }
+        case "copyPath":
+        case "copyRelativePath":
+          copyPathText(projectId, entry.path, action === "copyRelativePath");
+          return;
+        case "reveal":
+          revealEntry(projectId, entry.path);
+          return;
+        case "newFile":
+        case "newFolder":
+          startCreate(action === "newFile" ? "file" : "dir", folderFor(entry));
+          return;
+      }
+    },
+    [projectId, setExpanded, onOpenFile, settle, setClipboard, startCreate, focusTree],
+  );
+
+  const onRename = useCallback(
+    (entry: DirEntry, name: string | null) => {
+      setRenamingPath(null);
+      focusTree();
+      if (name == null) return;
+      void renameEntry(projectId, entry, name).then((out) => {
+            if (out) void settle(out);
+          });
+    },
+    [projectId, settle, focusTree],
+  );
+
+  const commitCreate = useCallback(
+    (name: string) => {
+      const draft = creating;
+      setCreating(null);
+      focusTree();
+      if (!draft) return;
+      void createEntry(projectId, draft.kind, draft.parent, name).then((out) => {
+        if (!out) return;
+        void settle(out);
+        if (draft.kind === "file") onOpenFile(out);
+      });
+    },
+    [creating, projectId, settle, onOpenFile, focusTree],
+  );
+
+  // ── Drag to move ──────────────────────────────────────────────────────
+  // Finder drops don't come through here: the native drop lands in
+  // app/subscribeFileDrop, which reads the folder from DROP_DIR_ATTR.
+  const dropInto = useCallback(
+    (dir: string, e: DragEvent<HTMLElement>) => {
+      setDropDir(null);
+      const payload = readTreeMove(e);
+      if (!payload || payload.projectId !== projectId) return;
+      if (isAncestorOf(payload.path, dir) || parentOf(payload.path) === dir) return;
+      void moveEntries(projectId, [payload.path], dir).then((out) => {
+        if (dir) setExpanded(dir, true);
+        void settle(out[0]);
+      });
+    },
+    [projectId, setExpanded, settle],
+  );
+
+  const onDrag = useCallback(
+    (phase: TreeDragPhase, entry: DirEntry, e: DragEvent<HTMLElement>) => {
+      if (phase === "start") {
+        e.dataTransfer.setData(TREE_MOVE_MIME, JSON.stringify({ projectId, path: entry.path }));
+        e.dataTransfer.setData("text/plain", entry.path);
+        e.dataTransfer.effectAllowed = "copyMove";
+        setActivePath(entry.path);
+        return;
+      }
+      if (phase === "leave" || !isTreeMove(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dir = folderFor(entry);
+      if (phase === "over") {
+        e.dataTransfer.dropEffect = "move";
+        setDropDir((cur) => (cur === dir ? cur : dir));
+      } else {
+        dropInto(dir, e);
+      }
+    },
+    [projectId, dropInto],
+  );
+
+  // ── Keyboard ──────────────────────────────────────────────────────────
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).tagName === "INPUT") return;
+    const idx = rowIndex(rows, activePath);
+    const entry = idx >= 0 ? rows[idx].entry : null;
+    const mod = e.metaKey || e.ctrlKey;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const move = (to: number) => {
+      const row = rows[Math.max(0, Math.min(rows.length - 1, to))];
+      if (!row) return;
+      setActivePath(row.entry.path);
+      scrollToPath(row.entry.path, 0);
+    };
+    let handled = true;
+    if (mod && e.altKey && key === "c") {
+      if (entry) onAction(e.shiftKey ? "copyRelativePath" : "copyPath", entry);
+    } else if (mod && !e.altKey && !e.shiftKey && (key === "c" || key === "x" || key === "d")) {
+      if (entry) onAction(key === "c" ? "copy" : key === "x" ? "cut" : "duplicate", entry);
+    } else if (mod && !e.altKey && !e.shiftKey && key === "v") {
+      onAction("paste", entry ?? ROOT_ENTRY);
+    } else if (mod && key === "Backspace") {
+      if (entry) onAction("delete", entry);
+    } else if (mod || e.altKey) {
+      handled = false;
+    } else {
+      switch (key) {
+        case "ArrowDown":
+          move(idx + 1);
+          break;
+        case "ArrowUp":
+          move(idx < 0 ? rows.length - 1 : idx - 1);
+          break;
+        case "Home":
+          move(0);
+          break;
+        case "End":
+          move(rows.length - 1);
+          break;
+        case "ArrowRight":
+          if (entry?.kind !== "dir") break;
+          if (!expanded.has(entry.path)) setExpanded(entry.path, true);
+          else move(idx + 1);
+          break;
+        case "ArrowLeft":
+          if (!entry) break;
+          if (entry.kind === "dir" && expanded.has(entry.path)) setExpanded(entry.path, false);
+          else if (parentOf(entry.path)) move(rowIndex(rows, parentOf(entry.path)));
+          break;
+        case "Enter":
+          if (entry) onAction(entry.kind === "dir" ? "toggle" : "open", entry);
+          break;
+        case "F2":
+          if (entry) onAction("rename", entry);
+          break;
+        case "Delete":
+          if (entry) onAction("delete", entry);
+          break;
+        case "Escape":
+          if (clipboard?.mode === "cut") setClipboard(null);
+          else handled = false;
+          break;
+        default:
+          handled = false;
+      }
+    }
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      create: (kind) => {
+        const row = rows[rowIndex(rows, activePath)];
+        startCreate(kind, folderFor(row?.entry));
+      },
+      refresh: () => void refresh(),
+    }),
+    [rows, activePath, startCreate, refresh],
+  );
+
+  const canPaste = !!clipboard && clipboard.projectId === projectId;
+  const cutSet = clipboard?.mode === "cut" && clipboard.projectId === projectId ? new Set(clipboard.paths) : null;
+  const inputRow = (depth: number) =>
+    creating ? (
+      <TreeInputRow
+        key={`create:${creating.parent}:${creating.kind}`}
+        kind={creating.kind}
+        depth={depth}
+        onCommit={commitCreate}
+        onCancel={() => {
+          setCreating(null);
+          focusTree();
+        }}
+      />
+    ) : null;
+
+  let body: ReactNode = null;
+  // root === null is the first open of this project: rows arrive in a moment.
+  if (root !== null && rows.length === 0 && !creating) {
+    body = (
+      <p className="px-3 py-2 text-[11px] text-muted-foreground">
+        {filter.trim() ? "No matching files" : "Empty folder"}
+      </p>
+    );
+  } else if (root !== null) {
+    const out: ReactNode[] = [];
+    if (creating?.parent === "") out.push(inputRow(0));
+    for (const { entry, depth } of rows) {
+      out.push(
+        <FileTreeNode
+          key={entry.path}
+          entry={entry}
+          depth={depth}
+          expanded={expanded.has(entry.path)}
+          active={activePath === entry.path}
+          opened={selectedPath === entry.path}
+          cut={!!cutSet?.has(entry.path)}
+          dropTarget={!!dropDir && dropDir === entry.path}
+          renaming={renamingPath === entry.path}
+          canPaste={canPaste}
+          onAction={onAction}
+          onDrag={onDrag}
+          onRename={onRename}
+        />,
+      );
+      if (creating && creating.parent === entry.path && expanded.has(entry.path)) out.push(inputRow(depth + 1));
+    }
+    body = out;
+  }
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          ref={containerRef}
+          role="tree"
+          tabIndex={0}
+          aria-label="Files"
+          data-file-drop-target=""
+          {...{ [DROP_DIR_ATTR]: "", [DROP_PROJECT_ATTR]: projectId }}
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto py-1 outline-none",
+            dropDir === "" && "bg-primary/5 ring-1 ring-inset ring-primary/30",
+            "[&.file-drop-target-active]:bg-primary/5 [&.file-drop-target-active]:ring-1 [&.file-drop-target-active]:ring-inset [&.file-drop-target-active]:ring-primary/30",
+          )}
+          onKeyDown={onKeyDown}
+          onDragOver={(e) => {
+            if (!isTreeMove(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            setDropDir((cur) => (cur === "" ? cur : ""));
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropDir(null);
+          }}
+          onDrop={(e) => {
+            if (!isTreeMove(e)) return;
+            e.preventDefault();
+            dropInto("", e);
+          }}
+          onDragEnd={() => setDropDir(null)}
+        >
+          {body}
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-[11rem]">
+        <ContextMenuItem onSelect={() => startCreate("file", "")}>
+          <FilePlus className="size-3.5 opacity-70" />
+          New file
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => startCreate("dir", "")}>
+          <FolderPlus className="size-3.5 opacity-70" />
+          New folder
+        </ContextMenuItem>
+        <ContextMenuItem disabled={!canPaste} onSelect={() => onAction("paste", ROOT_ENTRY)} shortcut="⌘V">
+          <ClipboardPaste className="size-3.5 opacity-70" />
+          Paste
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem onSelect={() => revealEntry(projectId, "")}>
+          <FolderOpen className="size-3.5 opacity-70" />
+          Reveal in Finder
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => void refresh()}>
+          <RefreshCw className="size-3.5 opacity-70" />
+          Refresh
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}

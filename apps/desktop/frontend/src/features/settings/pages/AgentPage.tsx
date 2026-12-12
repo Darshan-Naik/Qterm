@@ -10,10 +10,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { InstallAgentCLI, ListAgentCLIs, UninstallAgentCLI } from "../../../../wailsjs/go/main/App";
+import {
+  DefaultAdapterID,
+  InstallAgentCLI,
+  ListAgentCLIs,
+  SaveDefaultAdapterID,
+  UninstallAgentCLI,
+} from "../../../../wailsjs/go/main/App";
 import { connectSuccessToast } from "@/lib/agentConnect";
+import { confirm } from "@/lib/confirm";
 import { invalidateAgentCLIs } from "@/queries";
 import { PageTitle } from "../ui/PageTitle";
+import { PillSelect } from "../ui/PillSelect";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
@@ -80,6 +88,7 @@ export function AgentPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [toolsOpen, setToolsOpen] = useState<string | null>(null);
+  const [defaultAdapter, setDefaultAdapter] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -89,6 +98,11 @@ export function AgentPage() {
         if (!open) return open;
         return list.some((c) => c.id === open && c.installed) ? open : null;
       });
+      try {
+        setDefaultAdapter((await DefaultAdapterID()) || "");
+      } catch {
+        setDefaultAdapter("");
+      }
     } finally {
       setLoading(false);
     }
@@ -104,7 +118,9 @@ export function AgentPage() {
 
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
-    const poll = window.setInterval(() => void refresh(), 4000);
+    const poll = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 4000);
 
     return () => {
       window.removeEventListener("focus", onFocus);
@@ -144,6 +160,14 @@ export function AgentPage() {
   };
 
   const disconnect = async (id: string) => {
+    const cliName = clis.find((c) => c.id === id)?.name || id;
+    const ok = await confirm({
+      title: `Disconnect ${cliName}?`,
+      description: "Qterm hooks and live status integration for this CLI will be removed.",
+      confirmLabel: "Disconnect",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(id);
     try {
       await UninstallAgentCLI(id);
@@ -189,6 +213,35 @@ export function AgentPage() {
       </SettingCard>
 
       <div className="mt-6">
+        <SectionLabel>Defaults</SectionLabel>
+        <SettingCard>
+          <SettingRow
+            title="Preferred agent"
+            description="Used when you start a bot or team without picking an agent."
+            control={
+              <PillSelect
+                value={defaultAdapter}
+                options={[
+                  { value: "", label: "First connected" },
+                  ...clis
+                    .filter((c) => c.installed)
+                    .map((c) => ({ value: c.id, label: c.name || c.id })),
+                ]}
+                onChange={(next) => {
+                  setDefaultAdapter(next);
+                  void SaveDefaultAdapterID(next).then(
+                    () => toast.success("Preferred agent saved"),
+                    (err: unknown) =>
+                      toast.error(String((err as { message?: string })?.message || err || "Save failed")),
+                  );
+                }}
+              />
+            }
+          />
+        </SettingCard>
+      </div>
+
+      <div className="mt-6">
       <SectionLabel>CLI</SectionLabel>
       <SettingCard>
         {loading && clis.length === 0 ? (
@@ -209,16 +262,16 @@ export function AgentPage() {
                       <span
                         className={cn(
                           "inline-flex shrink-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[10.5px] font-medium tracking-wide",
-                          status.tone === "ok" && "bg-emerald-500/12 text-emerald-400",
-                          status.tone === "warn" && "bg-amber-500/12 text-amber-400",
+                          status.tone === "ok" && "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
+                          status.tone === "warn" && "bg-amber-500/12 text-amber-600 dark:text-amber-400",
                           status.tone === "muted" && "bg-secondary text-muted-foreground",
                         )}
                       >
                         <span
                           className={cn(
                             "size-1.5 rounded-full",
-                            status.tone === "ok" && "bg-emerald-400",
-                            status.tone === "warn" && "bg-amber-400",
+                            status.tone === "ok" && "bg-emerald-500 dark:bg-emerald-400",
+                            status.tone === "warn" && "bg-amber-500 dark:bg-amber-400",
                             status.tone === "muted" && "bg-muted-foreground/50",
                           )}
                         />

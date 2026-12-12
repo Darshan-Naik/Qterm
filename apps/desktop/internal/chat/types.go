@@ -1,0 +1,283 @@
+// Package chat is the native chat view runtime for agent sessions.
+//
+// Timeline state lives here (not in React) so it survives tab switches. The
+// frontend subscribes via Wails EventsEmit. Sending a prompt goes through
+// agentcli launch/resume and the session's PTY (or a future headless adapter).
+package chat
+
+// PlanStep is one row in a plan card.
+type PlanStep struct {
+	ID      string `json:"id"`
+	Content string `json:"content"`
+	Status  string `json:"status,omitempty"` // pending | in_progress | completed | cancelled
+}
+
+// RecoveryAction is one button on a recovery card.
+type RecoveryAction struct {
+	ID    string `json:"id"` // retry | continue | rewind | dismiss
+	Label string `json:"label"`
+}
+
+// FormField is one field on a confirmation / ask-before-change card.
+type FormField struct {
+	ID       string   `json:"id"`
+	Label    string   `json:"label"`
+	Value    string   `json:"value,omitempty"`
+	Options  []string `json:"options,omitempty"`
+	Required bool     `json:"required,omitempty"`
+}
+
+// Item is one timeline entry. Id is stable while streaming updates replace it.
+type Item struct {
+	Kind       string            `json:"kind"` // user | assistant | thinking | tool | task | report | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
+	ID         string            `json:"id"`
+	Text       string            `json:"text,omitempty"`
+	Name       string            `json:"name,omitempty"`
+	Summary    string            `json:"summary,omitempty"`
+	Status     string            `json:"status,omitempty"` // running | done | error | pending | approved | denied
+	Result     string            `json:"result,omitempty"`
+	Language   string            `json:"language,omitempty"` // shell | mermaid | …
+	Code       string            `json:"code,omitempty"`
+	ImageCount int               `json:"imageCount,omitempty"`
+	Answers    map[string]string `json:"answers,omitempty"`
+	DurationMs int64             `json:"durationMs,omitempty"`
+	Steps      []PlanStep        `json:"steps,omitempty"`
+	Actions    []RecoveryAction  `json:"actions,omitempty"`
+	Fields     []FormField       `json:"fields,omitempty"`
+	Streaming  bool              `json:"streaming,omitempty"`
+	// Tool calls: the raw input and, for edits, a unified diff.
+	Input   any    `json:"input,omitempty"`
+	Diff    string `json:"diff,omitempty"`
+	AgentID string `json:"agentId,omitempty"` // sub-agent a tool call ran under
+	// Notices: info | error, and the actions that fix the problem.
+	Tone  string `json:"tone,omitempty"`
+	Fixes []Fix  `json:"fixes,omitempty"`
+	// Task items (Kind "task"): a background task that ended.
+	TaskID   string `json:"taskId,omitempty"`
+	TaskKind string `json:"taskKind,omitempty"` // agent | command | other
+	// User items: the agent's own message id, for rewind and fork.
+	UUID string `json:"uuid,omitempty"`
+}
+
+// Fix is one action offered on a notice or failed tool call.
+type Fix struct {
+	Kind    string `json:"kind"` // sign-in | reconnect | authenticate | logs | run | open | retry
+	Server  string `json:"server,omitempty"`
+	Label   string `json:"label,omitempty"`
+	Command string `json:"command,omitempty"`
+	URL     string `json:"url,omitempty"`
+}
+
+// BackgroundTask is work the agent left running between turns.
+type BackgroundTask struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"` // agent | command | other
+	Description string `json:"description"`
+	AgentType   string `json:"agentType,omitempty"`
+}
+
+// QueuedMessage is a prompt waiting for the current turn to end.
+type QueuedMessage struct {
+	ID         string `json:"id"`
+	Text       string `json:"text"`
+	ImageCount int    `json:"imageCount,omitempty"`
+}
+
+// Image is an attachment the agent looks at: an image, or a PDF it reads
+// as a document.
+type Image struct {
+	MediaType string `json:"mediaType"`
+	Data      string `json:"data"` // base64, no data: prefix
+}
+
+// MediaTypePDF is the one non-image attachment agents read.
+const MediaTypePDF = "application/pdf"
+
+// IsPDF reports whether the attachment is a PDF.
+func (i Image) IsPDF() bool { return i.MediaType == MediaTypePDF }
+
+// TakenMessage is a user message handed back to the composer: a queued one
+// being edited, or the last one taken back before the agent used it.
+type TakenMessage struct {
+	Text   string  `json:"text"`
+	Images []Image `json:"images"`
+}
+
+// Delivery is how a prompt goes to the agent.
+type Delivery struct {
+	Images []Image
+	// Now hands it to the agent within the turn it is on (steer) instead of
+	// after it.
+	Now bool
+}
+
+// ContextRow is one part of the conversation's space.
+type ContextRow struct {
+	Label  string `json:"label"`
+	Tokens int    `json:"tokens"`
+	Kind   string `json:"kind"` // used | reserved | free | deferred
+}
+
+// ContextEntry is one item inside a bigger part (a tool, a memory file).
+type ContextEntry struct {
+	Name   string `json:"name"`
+	Tokens int    `json:"tokens"`
+}
+
+// ContextGroup lists what one bigger part is made of, largest first.
+type ContextGroup struct {
+	Label string         `json:"label"`
+	Items []ContextEntry `json:"items"`
+}
+
+// ContextBreakdown is what is taking up the conversation's space. Agents
+// that report only totals leave Rows empty.
+type ContextBreakdown struct {
+	Used    int            `json:"used"`
+	Max     int            `json:"max"`
+	Model   string         `json:"model,omitempty"`
+	Rows    []ContextRow   `json:"rows"`
+	Details []ContextGroup `json:"details,omitempty"`
+}
+
+// Approval is a permission, plan or question the agent needs answered.
+type Approval struct {
+	ID             string     `json:"id"`
+	ToolName       string     `json:"toolName"`
+	Title          string     `json:"title"`
+	Reason         string     `json:"reason,omitempty"`
+	Input          any        `json:"input,omitempty"`
+	CanAlwaysAllow bool       `json:"canAlwaysAllow,omitempty"`
+	ReadOnly       bool       `json:"readOnly,omitempty"`
+	Questions      []Question `json:"questions,omitempty"`
+	Plan           *Plan      `json:"plan,omitempty"`
+	Form           *Form      `json:"form,omitempty"`
+}
+
+// Plan is a plan the agent wants approved before it starts.
+type Plan struct {
+	Text     string `json:"text"`
+	FilePath string `json:"filePath,omitempty"`
+}
+
+// Form asks the user for values (an MCP elicitation).
+type Form struct {
+	Fields []FormField `json:"fields"`
+	URL    string      `json:"url,omitempty"`
+}
+
+// Question is one multiple-choice prompt from the agent.
+type Question struct {
+	Question    string           `json:"question"`
+	Header      string           `json:"header,omitempty"`
+	Options     []QuestionOption `json:"options"`
+	MultiSelect bool             `json:"multiSelect,omitempty"`
+}
+
+// QuestionOption is one answer choice.
+type QuestionOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// ApprovalResponse is the user's answer to an Approval.
+type ApprovalResponse struct {
+	Decision string            `json:"decision"` // allow | allow-always | deny | submit | answer
+	Answers  map[string]string `json:"answers,omitempty"`
+	Values   map[string]any    `json:"values,omitempty"`  // submit
+	Plan     string            `json:"plan,omitempty"`    // allow: the plan as edited
+	Message  string            `json:"message,omitempty"` // deny: why, or what to change
+}
+
+// State is the snapshot sent to the frontend.
+type State struct {
+	SessionID      string `json:"sessionId"`
+	Items          []Item `json:"items"`
+	Working        bool   `json:"working"`
+	PermissionMode string `json:"permissionMode,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
+	Suggestion     string `json:"suggestion,omitempty"`
+	Error          string `json:"error,omitempty"`
+	CanRetry       bool   `json:"canRetry,omitempty"`
+	Activity       string `json:"activity,omitempty"` // thinking | tool_use | editing | …
+	ContextUsed    int    `json:"contextUsed,omitempty"`
+	ContextMax     int    `json:"contextMax,omitempty"`
+	NextStep       string `json:"nextStep,omitempty"`
+	// Pending approvals live in the snapshot so a remounted panel shows them.
+	Approvals       []Approval       `json:"approvals,omitempty"`
+	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
+	Queued          []QueuedMessage  `json:"queued,omitempty"`
+	CanUndoRewind   bool             `json:"canUndoRewind,omitempty"`
+}
+
+// Event is a coalesced push to the UI.
+type Event struct {
+	Type      string `json:"type"` // state | item | working | error | cleared | side-state | side-item | side-working | side-error | side-cleared
+	SessionID string `json:"sessionId"`
+	State     *State `json:"state,omitempty"`
+	Item      *Item  `json:"item,omitempty"`
+	Working   *bool  `json:"working,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// Permission modes (agent-agnostic labels).
+const (
+	ModeAsk         = "ask"
+	ModeAcceptEdits = "accept-edits"
+	ModeAuto        = "auto"
+	ModePlan        = "plan"
+	ModeFullAccess  = "full-access"
+)
+
+// ModelOption is one entry in the chat model picker.
+type ModelOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// PermissionModeOption is one entry in the permission mode picker.
+type PermissionModeOption struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Hint  string `json:"hint,omitempty"`
+}
+
+// DefaultPermissionModes returns the calm mode list for the chat toolbar.
+func DefaultPermissionModes() []PermissionModeOption {
+	return []PermissionModeOption{
+		{ID: ModeAsk, Label: "Ask first", Hint: "Asks before editing files or running commands"},
+		{ID: ModeAcceptEdits, Label: "Auto-edit", Hint: "Edits files without asking; still asks before commands and background work"},
+		{ID: ModeAuto, Label: "Auto", Hint: "The agent's own safety check decides each action and asks only when unsure"},
+		{ID: ModeFullAccess, Label: "Full access", Hint: "Never asks: edits, commands, and background work all run unprompted"},
+		{ID: ModePlan, Label: "Plan only", Hint: "Reads and plans; changes nothing"},
+	}
+}
+
+// DefaultModels returns a short first-pass model list (CLI tokens, calm labels).
+func DefaultModels() []ModelOption {
+	return []ModelOption{
+		{ID: "", Label: "Default"},
+		{ID: "sonnet", Label: "Sonnet"},
+		{ID: "opus", Label: "Opus"},
+		{ID: "haiku", Label: "Haiku"},
+	}
+}
+
+// NormalizePermissionMode maps UI / legacy values onto a known mode.
+func NormalizePermissionMode(mode string) string {
+	switch mode {
+	case ModeAsk, "default", "default_ask", "":
+		return ModeAsk
+	case ModeAcceptEdits, "acceptEdits", "accept_edits":
+		return ModeAcceptEdits
+	case ModePlan:
+		return ModePlan
+	case ModeAuto, "dontAsk", "dont_ask":
+		return ModeAuto
+	case ModeFullAccess, "bypassPermissions", "bypass_permissions":
+		return ModeFullAccess
+	default:
+		return ModeAsk
+	}
+}

@@ -1,0 +1,181 @@
+import { useEffect, useMemo } from "react";
+import { X } from "lucide-react";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
+import { Button } from "@/components/ui/button";
+import { BrowserPanel } from "@/features/browser";
+import { DiffViewerOverlay } from "@/features/diff";
+import { ChangesReviewPanel } from "@/features/review";
+import { PaneLeaf } from "@/features/panes/PaneLeaf";
+import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
+import { handleTitlebarDoubleClick } from "@/lib/window";
+import { applyTheme, isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { readPanelParams, type PanelWindowKind } from "./panelParams";
+import { clearUndockedFlag, redockPanel } from "./undock";
+
+/** Secondary-window shell for undocked review / diff / browser / session. */
+export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt"> }) {
+  useTrafficInsetVar();
+  const params = useMemo(() => readPanelParams(), []);
+  const sessions = useUI((s) => s.sessions);
+  const theme = useUI((s) => s.theme);
+
+  // Read-only hydration: never call persistUIPrefs() from a secondary window.
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const [cfg, projs, sess] = await Promise.all([GetConfig(), ListProjects(), ListSessions()]);
+        if (!alive) return;
+        const nextTheme = (cfg as { theme?: string } | null)?.theme;
+        uiStore.set({
+          ...(nextTheme && isThemeMode(nextTheme) ? { theme: nextTheme } : {}),
+          projects: ((projs as ProjectInfo[]) || []).slice(),
+          sessions: ((sess as SessionInfo[]) || []).slice(),
+          uiReady: true,
+        });
+      } catch {
+        /* ignore */
+      }
+    };
+    void load();
+    const offSessions = EventsOn("sessions:changed", () => {
+      void ListSessions()
+        .then((sess) => {
+          if (alive) uiStore.set({ sessions: ((sess as SessionInfo[]) || []).slice() });
+        })
+        .catch(() => undefined);
+    });
+    return () => {
+      alive = false;
+      offSessions?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (kind === "browser" && params.projectId) {
+      uiStore.set({
+        browserPanel: { projectId: params.projectId },
+      });
+    }
+    const off = EventsOn("panel:closed", (payload: { kind?: string }) => {
+      if (payload?.kind === kind) {
+        clearUndockedFlag(kind);
+      }
+    });
+    return () => off?.();
+  }, [kind, params.projectId]);
+
+  const title = useMemo(() => {
+    if (kind === "review") return "Review changes";
+    if (kind === "diff") return params.path?.split("/").pop() || "Diff";
+    if (kind === "browser") return "Browser";
+    if (kind === "session") {
+      const name = sessions.find((s) => s.id === params.sessionId)?.name;
+      return name || "Session";
+    }
+    return "Qterm";
+  }, [kind, params.path, params.sessionId, sessions]);
+
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col bg-background text-foreground">
+      {kind !== "browser" ? (
+        <header
+          className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 pr-2 titlebar-drag"
+          style={{ paddingLeft: "var(--traffic-inset)" }}
+          onDoubleClick={handleTitlebarDoubleClick}
+        >
+          <div className="min-w-0 flex-1 select-none truncate text-[12px] font-medium text-foreground/90">
+            {title}
+          </div>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 text-muted-foreground titlebar-no-drag"
+            title="Close window"
+            aria-label="Close window"
+            onClick={() => void redockPanel(kind)}
+          >
+            <X className="size-3.5" />
+          </Button>
+        </header>
+      ) : null}
+      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
+        <PanelBody kind={kind} params={params} />
+      </div>
+    </div>
+  );
+}
+
+function PanelBody({
+  kind,
+  params,
+}: {
+  kind: Exclude<PanelWindowKind, "prompt">;
+  params: Record<string, string>;
+}) {
+  if (kind === "review") {
+    if (!params.projectId) {
+      return <Empty message="Pick a project to review." />;
+    }
+    return (
+      <ChangesReviewPanel
+        projectId={params.projectId}
+        repoPath={params.repoPath || undefined}
+        undocked
+      />
+    );
+  }
+
+  if (kind === "diff") {
+    if (!params.projectId || !params.path) {
+      return <Empty message="No diff selected." />;
+    }
+    return (
+      <DiffViewerOverlay
+        projectId={params.projectId}
+        repoPath={params.repoPath || undefined}
+        path={params.path}
+        staged={params.staged === "1"}
+        commit={params.commit}
+        oldPath={params.oldPath}
+        base={params.base}
+        undocked
+      />
+    );
+  }
+
+  if (kind === "browser") {
+    return <BrowserPanel embedded undocked />;
+  }
+
+  if (kind === "session") {
+    if (!params.sessionId) {
+      return <Empty message="No session selected." />;
+    }
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <PaneLeaf
+          paneId={`undock-session:${params.sessionId}`}
+          sessionId={params.sessionId}
+          undocked
+        />
+      </div>
+    );
+  }
+
+  return null;
+}
+
+function Empty({ message }: { message: string }) {
+  return (
+    <div className="flex h-full items-center justify-center px-4 text-[12px] text-muted-foreground">
+      {message}
+    </div>
+  );
+}

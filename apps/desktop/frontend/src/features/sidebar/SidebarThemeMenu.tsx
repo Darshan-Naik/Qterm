@@ -13,7 +13,7 @@ import { shortcutLabelFor } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 import { setThemeMode, useUI, type ThemeMode } from "@/store/ui";
 
-const THEMES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
+export const THEMES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
   { id: "system", label: "System", icon: Monitor },
   { id: "dark", label: "Dark", icon: Moon },
   { id: "modern-dark", label: "Modern Dark", icon: MoonStar },

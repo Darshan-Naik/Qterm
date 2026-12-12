@@ -1,11 +1,16 @@
 import { useMemo, useState } from "react";
 import {
-  Folder,
-  FolderGit2,
-  MoreHorizontal,
   ChevronRight,
+  Clock,
+  FolderOpen,
+  FolderPlus,
+  GitBranch,
+  MoreHorizontal,
+  Network,
+  Palette,
+  Pencil,
   Plus,
-  X,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +20,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -22,46 +30,101 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
-import { collectSessionIds, toggleProjectCollapsed, useUI, type SessionInfo } from "@/store/ui";
-import { OpenInFinder } from "../../../wailsjs/go/main/App";
+import { collectSessionIds, toggleProjectCollapsed, uiStore, useUI } from "@/store/ui";
+import {
+  CreateProjectGroup,
+  MoveProjectToGroup,
+  OpenInFinder,
+  SetProjectColor,
+} from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
-import { useGitStatus } from "@/queries";
-import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
-import { createTerminal, setActiveScope } from "@/lib/sessions";
-import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
-import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
+import { formatTime } from "@/lib/formatTime";
+import { useAgentCLIs, useGitStatus } from "@/queries";
+import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
+import { openNewAutomation } from "@/features/automations";
+import {
+  TeamRow,
+  collectTeamSessionIds,
+  openNewTeam,
+  useTeamsData,
+} from "@/features/teams";
+import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
+import { requestDeleteProjectSessions } from "@/lib/panes";
+import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
-import { SessionRow } from "./SessionRow";
+import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
+import { AgentIcon } from "./AgentIcon";
+import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions";
+import { useSidebarNow, useSidebarQuery } from "./SidebarFilter";
+import { AgentStatusOrb } from "./AgentStatusOrb";
+import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
+import { useSlidingHighlight } from "./useSlidingHighlight";
+import {
+  isProjectDragClick,
+  startProjectDrag,
+  useProjectDragging,
+  useProjectDropMark,
+} from "./projectDrag";
+import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
+import { ProjectChildren } from "./ProjectChildren";
+import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
-function SessionList({
-  sessions,
-  openIds,
-}: {
-  sessions: SessionInfo[];
-  openIds: Set<string>;
-}) {
-  return (
-    <div className="ml-4 mt-0.5 space-y-0.5">
-      {sessions.map((s) => (
-        <SessionRow key={s.id} session={s} openInPane={openIds.has(s.id)} />
-      ))}
-    </div>
-  );
-}
+type CLIEntry = {
+  id: string;
+  name: string;
+  installed?: boolean;
+  available?: boolean;
+};
 
-export function ProjectRow({ id, name, path }: { id: string; name: string; path: string }) {
+export function ProjectRow({
+  id,
+  name,
+  path,
+  color,
+  groupId,
+  revealAll = false,
+}: {
+  id: string;
+  name: string;
+  path: string;
+  color?: string;
+  groupId?: string;
+  /** Group label matched the search, so every session in the project stays listed. */
+  revealAll?: boolean;
+}) {
   const allSessions = useUI((s) => s.sessions);
-  const splitTree = useUI((s) => s.splitTree);
-  const sessions = useMemo(() => allSessions.filter((s) => s.projectId === id), [allSessions, id]);
+  const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
+  const { teams, roles, clis: teamClis } = useTeamsData();
+  const { data: agentClisData } = useAgentCLIs();
+
+  const launchableClis = useMemo(() => {
+    const list = (agentClisData as CLIEntry[] | undefined) || [];
+    return list.filter((c) => c.id !== "plain" && (c.installed || c.available));
+  }, [agentClisData]);
+
+  const projectTeams = useMemo(
+    () => teams.filter((t) => t.projectId === id),
+    [teams, id]
+  );
+  const teamSessionIds = useMemo(() => collectTeamSessionIds(projectTeams), [projectTeams]);
+
+  // Plain sessions exclude sessions owned by teams so team sessions are never duplicated.
+  const sessions = useMemo(
+    () => allSessions.filter((s) => s.projectId === id && !teamSessionIds.has(s.id)),
+    [allSessions, id, teamSessionIds]
+  );
+
   const collapsed = useUI((s) => !!s.collapsedProjects[id]);
-  // Any session in the current window layout counts as open (incl. other projects).
-  const layoutIds = useMemo(() => new Set(collectSessionIds(splitTree)), [splitTree]);
+  const layoutIds = useMemo(() => new Set(layoutKey ? layoutKey.split("\0") : []), [layoutKey]);
   const openSessionIds = useMemo(
     () => new Set(sessions.map((s) => s.id).filter((sid) => layoutIds.has(sid))),
     [sessions, layoutIds]
@@ -77,25 +140,109 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
     [sessions, peekIds]
   );
 
+  const query = useSidebarQuery();
+  const filtering = query.length > 0;
+  const projectHit =
+    revealAll || !filtering || textMatchesQuery(name, query) || textMatchesQuery(path, query);
+  const shownSessions = useMemo(() => {
+    if (!filtering || projectHit) return sessions;
+    return sessions.filter((session) => sessionMatchesQuery(session, query));
+  }, [filtering, projectHit, sessions, query]);
+  const shownTeams = useMemo(() => {
+    if (!filtering || projectHit) return projectTeams;
+    return projectTeams.filter(
+      (t) =>
+        textMatchesQuery(t.title, query) ||
+        t.members.some((m) => textMatchesQuery(m.name || m.role, query))
+    );
+  }, [filtering, projectHit, projectTeams, query]);
+
+  const tree = useMemo(
+    () => groupProjectSessions(filtering ? shownSessions : sessions, path),
+    [filtering, shownSessions, sessions, path]
+  );
+  const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
+  const extraTree = useMemo(() => groupProjectSessions(extraSessions, path), [extraSessions, path]);
+
   const { data: gitData } = useGitStatus(path);
   const git = gitData as { isRepo?: boolean; branch?: string; dirty?: boolean } | undefined;
-  const ProjectIcon = git?.isRepo ? FolderGit2 : Folder;
   const [menuOpen, setMenuOpen] = useExclusiveMenu(`project:${id}`);
   const gitOpen = useUI((s) => s.gitPanel?.paneId === `project:${id}`);
+  const projectGroups = useUI((s) => s.projectGroups);
   const rowActive = menuOpen || gitOpen;
   const [worktreeOpen, setWorktreeOpen] = useState(false);
+  const [newGroupOpen, setNewGroupOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
+  const accent = projectAccent(color);
+  const expanded = filtering || !collapsed;
+  const active = useUI((s) => s.activeScope === id);
+  const highlightRef = useSlidingHighlight<HTMLSpanElement>(active);
+  // Open, the row speaks for its own sessions (worktrees have their own
+  // headers); folded, it rolls them all up.
+  const ownIds = useMemo(() => collectNodeIds(groupProjectSessions(sessions, path).roots), [sessions, path]);
+  const allIds = useMemo(() => sessions.map((s) => s.id), [sessions]);
+  const statusIds = expanded ? ownIds : allIds;
+  const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds));
+  const lastActive = useUI((s) => latestActivity(sessions, s.sessionActivityAt));
+  const sidebarNow = useSidebarNow();
+  const dropMark = useProjectDropMark(id);
+  const dragging = useProjectDragging(id);
+
+  if (filtering && !projectHit && shownSessions.length === 0 && shownTeams.length === 0) return null;
+
+  const setColor = async (next: string) => {
+    await SetProjectColor(id, next);
+    uiStore.set({
+      projects: uiStore.get().projects.map((p) => (p.id === id ? { ...p, color: next } : p)),
+    });
+  };
+
+  const moveToGroup = async (nextGroupId: string) => {
+    await MoveProjectToGroup(id, nextGroupId);
+    uiStore.set({
+      projects: uiStore.get().projects.map((p) =>
+        p.id === id ? { ...p, groupId: nextGroupId || undefined } : p
+      ),
+    });
+  };
 
   const onProjectMenuOpenChange = (next: boolean) => {
     setMenuOpen(next);
     if (!next) suppressTipAfterMenuClose();
   };
 
+  const totalPlainOrTeam = shownSessions.length + shownTeams.length;
+  const hasAnySessions = sessions.length > 0;
+
+  const colorSwatches = (
+    <div className="p-1.5">
+      <div className="grid grid-cols-5 gap-1.5">
+        {PROJECT_COLORS.map((swatch) => {
+          const active = swatch.toLowerCase() === accent.toLowerCase();
+          return (
+            <button
+              key={swatch}
+              type="button"
+              aria-label={`Set color ${swatch}`}
+              aria-pressed={active}
+              className={cn(
+                "size-5 cursor-pointer rounded-full transition-transform hover:scale-110",
+                active && "ring-2 ring-foreground ring-offset-2 ring-offset-popover"
+              )}
+              style={{ backgroundColor: swatch }}
+              onClick={() => void setColor(swatch)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
-    <div>
+    <div className="min-w-0">
       <div
         className={cn(
-          "sticky z-10 -mx-3 bg-sidebar px-3",
+          "sticky z-10 -mx-2 bg-sidebar px-2",
           SIDEBAR_PROJECT_STICKY_TOP,
           SIDEBAR_STICKY_SEAL
         )}
@@ -108,223 +255,384 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
           <ContextMenuTrigger asChild>
             <div
               className={cn(
-                "group relative flex w-full min-w-0 items-center rounded-lg py-0.5 pr-1 hover:bg-sidebar-accent/50",
-                rowActive && "bg-sidebar-accent/50"
+                "group relative flex h-8 w-full min-w-0 items-center rounded-md pl-1 pr-1 transition-colors",
+                !active && "hover:bg-sidebar-accent/55",
+                rowActive && !active && "bg-sidebar-accent/55",
+                dragging && "opacity-50"
               )}
+              data-project-row={id}
+              onPointerDown={(e) => {
+                if (!filtering) startProjectDrag(e, id);
+              }}
             >
-            <WithTooltip label={collapsed ? "Expand" : "Collapse"} side="right">
-              <button
-                type="button"
-                className="relative flex size-7 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleProjectCollapsed(id);
-                }}
-              >
-                <ProjectIcon className="size-4 opacity-70 transition-opacity duration-200 ease-[var(--motion-ease-out)] group-hover:opacity-0" />
-                <ChevronRight
+              {dropMark ? (
+                <span
+                  aria-hidden
                   className={cn(
-                    "absolute size-4 opacity-0 transition-[transform,opacity] duration-200 ease-[var(--motion-ease-out)] group-hover:opacity-100",
-                    !collapsed && "rotate-90"
+                    "pointer-events-none absolute inset-x-1 z-20 h-0.5 rounded-full bg-primary",
+                    dropMark === "before" ? "-top-px" : "-bottom-px"
                   )}
                 />
-              </button>
-            </WithTooltip>
-            <button
-              type="button"
-              className={cn(
-                "flex min-w-0 flex-1 items-center rounded-lg py-1 pl-1.5 text-left text-[13px] leading-snug text-sidebar-foreground",
-                "pr-1.5 group-hover:pr-16",
-                rowActive && "pr-16"
-              )}
-              onClick={() => {
-                if (collapsed) toggleProjectCollapsed(id);
-                void setActiveScope(id);
-              }}
-              onDoubleClick={() => toggleProjectCollapsed(id)}
-            >
-              <WithTooltip label={name} side="right">
-                <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span className="min-w-0 truncate font-normal">{name}</span>
-                  {git?.dirty ? <GitDirtyDot /> : null}
-                </span>
-              </WithTooltip>
-            </button>
-            <div
-              className={cn(
-                "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar opacity-0 group-hover:bg-sidebar-accent/50 group-hover:opacity-100",
-                rowActive && "bg-sidebar-accent/50 opacity-100"
-              )}
-            >
-              <WithTooltip label={`New terminal (${ProjectShortcuts.newTerminal.label})`}>
-                <Button
+              ) : null}
+              <span
+                ref={highlightRef}
+                aria-hidden
+                className={cn(
+                  "pointer-events-none absolute inset-0 rounded-md bg-sidebar-accent/70 transition-transform duration-200 ease-out",
+                  active ? "opacity-100" : "opacity-0"
+                )}
+              />
+              <WithTooltip
+                label={status ? `${ROLLUP_LABEL[status]} · ${expanded ? "Collapse" : "Expand"}` : expanded ? "Collapse" : "Expand"}
+                side="right"
+              >
+                <button
                   type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-7 shrink-0"
+                  aria-label={expanded ? `Collapse ${name}` : `Expand ${name}`}
+                  className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-sidebar-foreground"
                   onClick={(e) => {
                     e.stopPropagation();
-                    void createTerminal(id);
+                    if (filtering || isProjectDragClick()) return;
+                    toggleProjectCollapsed(id);
                   }}
                 >
-                  <Plus className="size-4" />
-                </Button>
+                  {/* At rest the colour swatch; while any session is live, one orb
+                      for the loudest state, in the project colour. */}
+                  <span className="flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
+                    {status ? (
+                      <AgentStatusOrb state={animForStatus(status)} size={18} color={accent} />
+                    ) : (
+                      <span aria-hidden className="size-3 rounded-[4px]" style={{ backgroundColor: accent }} />
+                    )}
+                  </span>
+                  <ChevronRight
+                    className={cn(
+                      "absolute size-3.5 opacity-0 transition-[transform,opacity] duration-150 group-hover:opacity-100",
+                      expanded && "rotate-90"
+                    )}
+                  />
+                </button>
               </WithTooltip>
-              <DropdownMenu modal={false} open={menuOpen} onOpenChange={onProjectMenuOpenChange}>
-                <WithTooltip label="Project menu" disabled={menuOpen || suppressTip}>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
-                      onClick={(e) => e.stopPropagation()}
-                      {...tipTriggerProps}
-                    >
-                      <MoreHorizontal className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
+              <button
+                type="button"
+                className={cn(
+                  "relative flex min-w-0 flex-1 items-center rounded-md py-1 pl-1.5 text-left text-[13.5px] leading-snug",
+                  active ? "font-medium text-foreground" : "text-sidebar-foreground/80",
+                  "pr-1.5 group-hover:[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]",
+                  rowActive && "[mask-image:linear-gradient(to_left,transparent_44px,black_68px)]"
+                )}
+                onClick={() => {
+                  if (isProjectDragClick()) return;
+                  if (!expanded) toggleProjectCollapsed(id);
+                  void setActiveScope(id);
+                }}
+                onDoubleClick={() => {
+                  if (!filtering) toggleProjectCollapsed(id);
+                }}
+              >
+                <WithTooltip label={name} side="right">
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="min-w-0 truncate">{name}</span>
+                    {git?.dirty ? <GitDirtyDot /> : null}
+                    {/* The orb already says something is happening now. */}
+                    {lastActive && !status ? (
+                      <span
+                        className="ml-auto shrink-0 pl-1 text-[10.5px] font-normal tabular-nums text-muted-foreground/40"
+                        title={`Last active ${formatTime(lastActive, sidebarNow)}`}
+                      >
+                        {formatAge(lastActive, sidebarNow)}
+                      </span>
+                    ) : null}
+                  </span>
                 </WithTooltip>
-                <DropdownMenuContent
-                  side="bottom"
-                  align="start"
-                  collisionPadding={8}
-                  className="min-w-[18rem]"
-                  onCloseAutoFocus={(e) => e.preventDefault()}
-                >
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.newTerminal.label}
-                    onClick={() => void createTerminal(id)}
+              </button>
+              <div
+                data-no-project-drag
+                className={cn(
+                  "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center gap-0.5 rounded-md bg-sidebar/95 opacity-0 transition-opacity group-hover:bg-sidebar-accent/90 group-hover:opacity-100 group-focus-within:opacity-100",
+                  rowActive && "bg-sidebar-accent/90 opacity-100"
+                )}
+              >
+                <WithTooltip label={`New session (${ProjectShortcuts.newTerminal.label})`}>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 shrink-0"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void createAgentChat(id);
+                    }}
                   >
-                    New terminal
-                  </DropdownMenuItem>
-                  {git?.isRepo ? (
+                    <Plus className="size-4" />
+                  </Button>
+                </WithTooltip>
+                <DropdownMenu modal={false} open={menuOpen} onOpenChange={onProjectMenuOpenChange}>
+                  <WithTooltip label="Project menu" disabled={menuOpen || suppressTip}>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
+                        onClick={(e) => e.stopPropagation()}
+                        {...tipTriggerProps}
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </WithTooltip>
+                  <DropdownMenuContent
+                    align="start"
+                    side="right"
+                    className="min-w-[13.5rem]"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <DropdownMenuItem
-                      shortcut={ProjectShortcuts.gitToolkit.label}
-                      onClick={() =>
-                        void openGitToolkitAt({ projectId: id, paneId: `project:${id}`, view: "main" }, null)
-                      }
+                      shortcut={ProjectShortcuts.newTerminal.label}
+                      onClick={() => void createAgentChat(id)}
                     >
-                      <GitMenuLabel branch={git?.branch} />
+                      <Plus className="size-3.5 opacity-70" />
+                      New session
                     </DropdownMenuItem>
-                  ) : null}
-                  {git?.isRepo ? (
-                    <DropdownMenuItem onClick={() => setWorktreeOpen(true)}>
-                      New worktree terminal
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Terminal className="size-3.5 opacity-70" />
+                        New session with…
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="min-w-[12.5rem]">
+                        {launchableClis.map((cli) => (
+                          <DropdownMenuItem
+                            key={cli.id}
+                            onClick={() => void createAgentChat(id, { adapterId: cli.id, view: "chat" })}
+                          >
+                            <AgentIcon agent={cli.id} className="size-3.5" />
+                            <span className="truncate">{cli.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                        {launchableClis.length > 0 ? <DropdownMenuSeparator /> : null}
+                        <DropdownMenuItem onClick={() => void createTerminal(id)}>
+                          <Terminal className="size-3.5 opacity-70" />
+                          Terminal
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem onClick={() => openNewTeam(id)}>
+                      <Network className="size-3.5 opacity-70" />
+                      New team…
                     </DropdownMenuItem>
-                  ) : null}
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.rename.label}
-                    onClick={() => void renameProjectById(id, name)}
-                  >
-                    Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.reveal.label}
-                    onClick={() => void OpenInFinder(path)}
-                  >
-                    Reveal in Finder
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.openInIDE.label}
-                    onClick={() => void openPathInIDE(path)}
-                  >
-                    Open in IDE
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    disabled={openSessionIds.size === 0}
-                    onClick={() => void closeProjectPanes(id)}
-                  >
-                    <X className="size-3.5 opacity-70" />
-                    Close all
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={sessions.length === 0}
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    onClick={() => void requestDeleteProjectSessions(id)}
-                  >
-                    <Trash2 className="size-3.5 opacity-70" />
-                    Delete all
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.remove.label}
-                    className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                    onClick={() => void removeProjectById(id)}
-                  >
-                    Remove
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            {git?.isRepo ? (
-              <GitToolkitPopover
-                projectId={id}
-                path={path}
-                projectName={name}
-                paneId={`project:${id}`}
-                side="right"
-              />
-            ) : null}
+                    <DropdownMenuItem onClick={() => openNewAutomation(id)}>
+                      <Clock className="size-3.5 opacity-70" />
+                      New automation…
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <Palette className="size-3.5 opacity-70" />
+                        Change color
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="min-w-0">
+                        {colorSwatches}
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    {git?.isRepo ? (
+                      <DropdownMenuItem onClick={() => setWorktreeOpen(true)}>
+                        <GitBranch className="size-3.5 opacity-70" />
+                        New worktree…
+                      </DropdownMenuItem>
+                    ) : null}
+                    <DropdownMenuItem
+                      shortcut={ProjectShortcuts.rename.label}
+                      onClick={() => void renameProjectById(id, name)}
+                    >
+                      <Pencil className="size-3.5 opacity-70" />
+                      Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      shortcut={ProjectShortcuts.reveal.label}
+                      onClick={() => void OpenInFinder(path)}
+                    >
+                      <FolderOpen className="size-3.5 opacity-70" />
+                      Reveal in Finder
+                    </DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger>
+                        <FolderPlus className="size-3.5 opacity-70" />
+                        Move to group
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent className="min-w-[11rem]">
+                        {groupId ? (
+                          <DropdownMenuItem onClick={() => void moveToGroup("")}>
+                            Remove from group
+                          </DropdownMenuItem>
+                        ) : null}
+                        {projectGroups.map((g) => (
+                          <DropdownMenuItem
+                            key={g.id}
+                            disabled={g.id === groupId}
+                            onClick={() => void moveToGroup(g.id)}
+                          >
+                            <span className="truncate">{g.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                        {projectGroups.length > 0 || groupId ? <DropdownMenuSeparator /> : null}
+                        <DropdownMenuItem onClick={() => setNewGroupOpen(true)}>
+                          New group…
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem onClick={() => void addProjectFolder()}>
+                      <FolderPlus className="size-3.5 opacity-70" />
+                      Add project…
+                    </DropdownMenuItem>
+                    {hasAnySessions ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                          onClick={() => void requestDeleteProjectSessions(id)}
+                        >
+                          <Trash2 className="size-3.5 opacity-70" />
+                          Delete all sessions
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      shortcut={ProjectShortcuts.remove.label}
+                      className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                      onClick={() => void removeProjectById(id)}
+                    >
+                      Remove project
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+              {git?.isRepo ? (
+                <GitToolkitPopover
+                  projectId={id}
+                  path={path}
+                  projectName={name}
+                  paneId={`project:${id}`}
+                  side="right"
+                />
+              ) : null}
             </div>
           </ContextMenuTrigger>
-          <ContextMenuContent className="min-w-[18rem]">
+          <ContextMenuContent className="min-w-[13.5rem]">
             <ContextMenuItem
               shortcut={ProjectShortcuts.newTerminal.label}
-              onClick={() => void createTerminal(id)}
+              onClick={() => void createAgentChat(id)}
             >
-              New terminal
+              <Plus className="size-3.5 opacity-70" />
+              New session
             </ContextMenuItem>
-            {git?.isRepo ? (
-              <ContextMenuItem
-                shortcut={ProjectShortcuts.gitToolkit.label}
-                onClick={() =>
-                  void openGitToolkitAt({ projectId: id, paneId: `project:${id}`, view: "main" }, null)
-                }
-              >
-                <GitMenuLabel branch={git?.branch} />
-              </ContextMenuItem>
-            ) : null}
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <Terminal className="size-3.5 opacity-70" />
+                New session with…
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="min-w-[12.5rem]">
+                {launchableClis.map((cli) => (
+                  <ContextMenuItem
+                    key={cli.id}
+                    onClick={() => void createAgentChat(id, { adapterId: cli.id, view: "chat" })}
+                  >
+                    <AgentIcon agent={cli.id} className="size-3.5" />
+                    <span className="truncate">{cli.name}</span>
+                  </ContextMenuItem>
+                ))}
+                {launchableClis.length > 0 ? <ContextMenuSeparator /> : null}
+                <ContextMenuItem onClick={() => void createTerminal(id)}>
+                  <Terminal className="size-3.5 opacity-70" />
+                  Terminal
+                </ContextMenuItem>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuItem onClick={() => openNewTeam(id)}>
+              <Network className="size-3.5 opacity-70" />
+              New team…
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => openNewAutomation(id)}>
+              <Clock className="size-3.5 opacity-70" />
+              New automation…
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <Palette className="size-3.5 opacity-70" />
+                Change color
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="min-w-0">
+                {colorSwatches}
+              </ContextMenuSubContent>
+            </ContextMenuSub>
             {git?.isRepo ? (
               <ContextMenuItem onClick={() => setWorktreeOpen(true)}>
-                New worktree terminal
+                <GitBranch className="size-3.5 opacity-70" />
+                New worktree…
               </ContextMenuItem>
             ) : null}
             <ContextMenuItem
               shortcut={ProjectShortcuts.rename.label}
               onClick={() => void renameProjectById(id, name)}
             >
+              <Pencil className="size-3.5 opacity-70" />
               Rename
             </ContextMenuItem>
             <ContextMenuItem
               shortcut={ProjectShortcuts.reveal.label}
               onClick={() => void OpenInFinder(path)}
             >
+              <FolderOpen className="size-3.5 opacity-70" />
               Reveal in Finder
             </ContextMenuItem>
-            <ContextMenuItem
-              shortcut={ProjectShortcuts.openInIDE.label}
-              onClick={() => void openPathInIDE(path)}
-            >
-              Open in IDE
+            <ContextMenuSub>
+              <ContextMenuSubTrigger>
+                <FolderPlus className="size-3.5 opacity-70" />
+                Move to group
+              </ContextMenuSubTrigger>
+              <ContextMenuSubContent className="min-w-[11rem]">
+                {groupId ? (
+                  <ContextMenuItem onClick={() => void moveToGroup("")}>
+                    Remove from group
+                  </ContextMenuItem>
+                ) : null}
+                {projectGroups.map((g) => (
+                  <ContextMenuItem
+                    key={g.id}
+                    disabled={g.id === groupId}
+                    onClick={() => void moveToGroup(g.id)}
+                  >
+                    <span className="truncate">{g.name}</span>
+                  </ContextMenuItem>
+                ))}
+                {projectGroups.length > 0 || groupId ? <ContextMenuSeparator /> : null}
+                <ContextMenuItem onClick={() => setNewGroupOpen(true)}>
+                  New group…
+                </ContextMenuItem>
+              </ContextMenuSubContent>
+            </ContextMenuSub>
+            <ContextMenuItem onClick={() => void addProjectFolder()}>
+              <FolderPlus className="size-3.5 opacity-70" />
+              Add project…
             </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              disabled={openSessionIds.size === 0}
-              onClick={() => void closeProjectPanes(id)}
-            >
-              Close all
-            </ContextMenuItem>
-            <ContextMenuItem
-              disabled={sessions.length === 0}
-              onClick={() => void requestDeleteProjectSessions(id)}
-            >
-              Delete all
-            </ContextMenuItem>
+            {hasAnySessions ? (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  onClick={() => void requestDeleteProjectSessions(id)}
+                >
+                  <Trash2 className="size-3.5 opacity-70" />
+                  Delete all sessions
+                </ContextMenuItem>
+              </>
+            ) : null}
             <ContextMenuSeparator />
             <ContextMenuItem
               shortcut={ProjectShortcuts.remove.label}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void removeProjectById(id)}
             >
               Remove project
@@ -332,30 +640,45 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
           </ContextMenuContent>
         </ContextMenu>
       </div>
-      {/* Peek only when collapsed — when expanded keep stable session order. */}
-      {collapsed && peekSessions.length > 0 && (
-        <SessionList sessions={peekSessions} openIds={openSessionIds} />
+
+      {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
+      {!expanded && peekSessions.length > 0 && (
+        <ProjectChildren tree={peekTree} openIds={openSessionIds} color={accent} />
       )}
-      {!collapsed && sessions.length === 0 ? (
-        <button
-          type="button"
-          className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void createTerminal(id)}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span>New terminal</span>
-        </button>
+
+      {expanded && totalPlainOrTeam === 0 ? (
+        <div className="pl-4">
+          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
+        </div>
       ) : null}
-      {(!collapsed ? sessions.length > 0 : extraSessions.length > 0) && (
-        <Collapsible open={!collapsed}>
+
+      {(expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
+        <Collapsible open={expanded}>
           <CollapsibleContent>
-            <SessionList
-              sessions={collapsed ? extraSessions : sessions}
+            <ProjectChildren
+              tree={expanded ? tree : extraTree}
               openIds={openSessionIds}
+              color={accent}
+              teams={
+                expanded && shownTeams.length > 0 ? (
+                  <div className="mt-0.5 min-w-0 space-y-0.5">
+                    {shownTeams.map((team) => (
+                      <TeamRow
+                        key={team.id}
+                        team={team}
+                        accent={accent}
+                        roles={roles}
+                        clis={teamClis}
+                      />
+                    ))}
+                  </div>
+                ) : null
+              }
             />
           </CollapsibleContent>
         </Collapsible>
       )}
+
       {git?.isRepo ? (
         <GitWorktreePicker
           open={worktreeOpen}
@@ -364,6 +687,20 @@ export function ProjectRow({ id, name, path }: { id: string; name: string; path:
           path={path}
         />
       ) : null}
+      <ProjectGroupDialog
+        open={newGroupOpen}
+        title="New project group"
+        description={`Create a group and move "${name}" into it.`}
+        submitLabel="Create"
+        onOpenChange={setNewGroupOpen}
+        onSubmit={async (groupName) => {
+          const g = await CreateProjectGroup(groupName);
+          uiStore.set({
+            projectGroups: [...uiStore.get().projectGroups, g],
+          });
+          await moveToGroup(g.id);
+        }}
+      />
     </div>
   );
 }

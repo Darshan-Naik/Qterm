@@ -1,10 +1,27 @@
 import { MockPane } from "./MockPane";
 
-export function MockSplit({ claude }: { claude: "thinking" | "input" }) {
+/** Hero main surface: chat steering beside a live terminal. */
+export function MockSplit({ agent }: { agent: "thinking" | "input" }) {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-1 sm:grid-cols-2">
       <MockPane
-        title="zsh"
+        title="chat"
+        agent="agent"
+        branch="main"
+        needsInput={agent === "input"}
+        reveal
+        lines={[
+          { text: "You", tone: "muted" },
+          { text: "Quiet the empty state on first open.", tone: "fg" },
+          { text: "Agent", tone: "muted" },
+          { text: "Inspecting the working tree.", tone: "dim" },
+          { text: "On branch main. Working tree is clean.", tone: "fg" },
+        ]}
+        working={agent === "thinking"}
+        prompt={agent === "input" ? { action: "Edit", path: "src/app/empty-state.tsx" } : undefined}
+      />
+      <MockPane
+        title="shell"
         branch="main"
         active
         lines={[
@@ -13,20 +30,6 @@ export function MockSplit({ claude }: { claude: "thinking" | "input" }) {
           { text: "nothing to commit, working tree clean", tone: "fg" },
         ]}
         caret
-      />
-      <MockPane
-        title="claude"
-        agent="claude"
-        branch="main"
-        needsInput={claude === "input"}
-        reveal
-        lines={[
-          { text: "Inspecting the working tree.", tone: "muted" },
-          { text: "On branch main. Working tree is clean.", tone: "fg" },
-          { text: "I can add a quieter empty state next.", tone: "dim" },
-        ]}
-        working={claude === "thinking"}
-        prompt={claude === "input" ? { action: "Edit", path: "src/app/empty-state.tsx" } : undefined}
       />
     </div>
   );

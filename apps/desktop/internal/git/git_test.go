@@ -175,6 +175,10 @@ func TestWorktreeAddListRemove(t *testing.T) {
 	if !added.OK || added.Path == "" {
 		t.Fatalf("add %+v", added)
 	}
+	wantPath := filepath.Join(dir, WorktreeDir, "feat-wt")
+	if !samePath(added.Path, wantPath) {
+		t.Fatalf("path %s want %s", added.Path, wantPath)
+	}
 	list = ListWorktrees(dir)
 	if len(list) != 2 {
 		t.Fatalf("after add %+v", list)
@@ -213,12 +217,18 @@ func TestWorktreeAddListRemove(t *testing.T) {
 	if !cased.OK {
 		t.Fatalf("add case %+v", cased)
 	}
-	if !samePath(worktreeSiblingPath(dir, "casepath"), cased.Path) {
-		return
+	if !samePath(filepath.Join(dir, WorktreeDir, "CasePath"), cased.Path) &&
+		!samePath(filepath.Join(dir, WorktreeDir, "casepath"), cased.Path) {
+		t.Fatalf("unexpected path %s", cased.Path)
 	}
-	again := AddWorktree(dir, "casepath")
+	again := AddWorktree(dir, "CasePath")
 	if !again.OK || !samePath(again.Path, cased.Path) {
-		t.Fatalf("attach case-fold %+v vs %+v", again, cased)
+		t.Fatalf("attach existing %+v vs %+v", again, cased)
+	}
+
+	sug := SuggestWorktree(dir)
+	if sug.Branch == "" || sug.Path == "" {
+		t.Fatalf("suggest %+v", sug)
 	}
 }
 

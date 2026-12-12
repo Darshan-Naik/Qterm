@@ -1,13 +1,86 @@
-import { AppSidebar } from "@/features/sidebar";
+import { AppSidebar, ToolSidebar } from "@/features/sidebar";
+import { BrowserSurface } from "@/features/browser";
+import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
+import { FileViewerOverlay } from "@/features/files";
+import { DiffViewerOverlay } from "@/features/diff";
+import { ChangesReviewPanel } from "@/features/review";
+import { UsageModal } from "@/features/usage";
+import { AutomationsHost } from "@/features/automations";
+import {
+  ExtensionDialogHost,
+  ExtensionPanelHost,
+  ExtensionSidebar,
+  ExtensionStyles,
+  useOpenExtensionPanel,
+} from "@/features/extensions";
+import { useUI } from "@/store/ui";
 
 export function WorkspaceLayout() {
+  const overlay = useUI((s) => s.editorOverlay);
+  // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
+  const zenMode = useUI((s) => s.zenMode);
+  const extPanel = useOpenExtensionPanel();
+
   return (
-    <div className="flex h-full min-h-0 w-full min-w-0 bg-background text-foreground">
-      <AppSidebar />
-      <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <SplitGrid />
+    <div
+      className="flex h-full min-h-0 w-full min-w-0 flex-col bg-background text-foreground"
+      data-zen={zenMode ? "on" : "off"}
+    >
+      <ExtensionStyles scope="app" />
+      {zenMode ? <ZenTitleBar /> : <WorkspaceTopBar />}
+      <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        {/* Keep the sidebar mounted (hidden) so project/session rows do not remount on zen exit. */}
+        <div className={zenMode ? "hidden" : "contents"}>
+          <AppSidebar />
+          <ExtensionSidebar />
+        </div>
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+          <SplitGrid />
+          {overlay ? (
+            <div className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background">
+              {overlay.kind === "file" ? (
+                <FileViewerOverlay
+                  projectId={overlay.projectId}
+                  repoPath={overlay.repoPath}
+                  path={overlay.path}
+                  revealLine={overlay.revealLine}
+                  revealToken={overlay.revealToken}
+                />
+              ) : null}
+              {overlay.kind === "diff" ? (
+                <DiffViewerOverlay
+                  projectId={overlay.projectId}
+                  repoPath={overlay.repoPath}
+                  path={overlay.path}
+                  staged={overlay.staged}
+                  commit={overlay.commit}
+                  oldPath={overlay.oldPath}
+                  base={overlay.base}
+                />
+              ) : null}
+              {overlay.kind === "review" ? (
+                <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        <div className={zenMode ? "hidden" : "contents"}>
+          <BrowserSurface />
+        </div>
+        {extPanel && !zenMode ? (
+          <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
+            <ExtensionPanelHost />
+          </div>
+        ) : null}
+        <div className={zenMode ? "hidden" : "contents"}>
+          <ToolSidebar />
+        </div>
       </div>
+      {zenMode ? null : <WorkspaceBottomBar />}
+      <UsageModal />
+      <AutomationsHost />
+      <ExtensionDialogHost />
     </div>
   );
 }

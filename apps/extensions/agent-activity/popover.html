@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script src="/__sdk.js"></script>
+<style>
+  body { font-size: 12px; padding: 8px; color: var(--foreground); font-family: var(--font-sans, system-ui, sans-serif); }
+  .empty { color: var(--muted-foreground); }
+  .row { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 4px; cursor: pointer; }
+  .row:hover { background: var(--accent); }
+  .head { font-size: 10.5px; font-weight: 600; color: var(--muted-foreground); margin: 8px 0 4px; }
+</style>
+<div id="list"></div>
+<script>
+  const BUCKETS = [
+    { key: 'input', label: 'Needs input' },
+    { key: 'done', label: 'Done' },
+    { key: 'running', label: 'Running' },
+  ];
+
+  const draw = (activity) => {
+    const root = document.getElementById('list');
+    root.replaceChildren();
+    let any = false;
+    for (const { key, label } of BUCKETS) {
+      const items = activity[key] || [];
+      if (!items.length) continue;
+      any = true;
+      const head = document.createElement('div');
+      head.className = 'head';
+      head.textContent = label + ' (' + items.length + ')';
+      root.append(head);
+      for (const session of items) {
+        const row = document.createElement('button');
+        row.className = 'row';
+        row.textContent = session.name + (session.project ? ' · ' + session.project : '');
+        row.onclick = async () => {
+          await qterm.ui.revealSession({ sessionId: session.sessionId });
+          await qterm.ui.closePopover({ item: 'activity' });
+        };
+        root.append(row);
+      }
+    }
+    if (!any) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Nothing needs you right now.';
+      root.append(empty);
+    }
+    qterm.resize();
+  };
+
+  qterm.events.on('activity.changed', draw);
+  qterm.ready.then(async () => draw(await qterm.activity.get()));
+</script>

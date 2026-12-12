@@ -4,7 +4,7 @@
 
 Qterm must feel **lightning fast**. That is why the stack is **Go + TypeScript** (Wails) — not Electron-heavy abstractions. Treat latency, jank, and unnecessary work as bugs.
 
-This repo is an npm + Go monorepo:
+This repo is a pnpm + Go monorepo:
 
 ```
 apps/desktop/   # Wails desktop app (Go + Vite frontend)
@@ -57,7 +57,7 @@ apps/web/
 
 App code talks to **agentcli** (not CLI paths). Resume = `adapter.Resume(id)` → open PTY → type command.
 
-Run Wails from `apps/desktop` (`wails dev` / `wails build`). The marketing site is `npm run dev:web` from the repo root.
+Install with `pnpm install` at the repo root. Desktop: `pnpm dev` (sets `WAILS_EXP_USE_WAKE=1` and runs `wails3 dev` in `apps/desktop`) or `cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev`. Marketing site: `pnpm dev:web` from the repo root.
 
 ## Releases
 

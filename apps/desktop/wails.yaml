@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://v3.wails.io/schemas/wails.v3.json
+version: 3
+project:
+  name: Qterm
+  product_name: Qterm
+  identifier: com.darshannaik.qterm
+  # Keep in sync with wails.json info.productVersion (release source of truth).
+  version: 1.10.1
+frontend:
+  directory: frontend
+  install: [pnpm, install, --frozen-lockfile]
+  build: [pnpm, run, build]
+  dev: [pnpm, run, dev]
+  output: frontend/dist
+build:
+  output: bin
+dev:
+  # The dev tag selects internal/appmode/mode_dev.go: own data dir and bridge port.
+  tags: [dev]
+  debounce_ms: 250
+  watch: ['**/*.go', wails.yaml]
+  exclude: [.wails, frontend, bin, .git, build]

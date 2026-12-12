@@ -81,16 +81,33 @@ func parseFileLine(line string) (File, bool) {
 	if path == "" {
 		return File{}, false
 	}
+	oldPath := ""
 	if i := strings.LastIndex(path, " -> "); i >= 0 {
+		oldPath = unquoteGit(path[:i])
 		path = path[i+4:]
 	}
 	path = unquoteGit(path)
+	conflicted := isConflictCode(code)
 	return File{
-		Path:     path,
-		Code:     code,
-		Staged:   code[0] != ' ' && code[0] != '?',
-		Unstaged: code[1] != ' ' || code == "??",
+		OldPath:    oldPath,
+		Path:       path,
+		Code:       code,
+		Staged:     !conflicted && code[0] != ' ' && code[0] != '?',
+		Unstaged:   conflicted || code[1] != ' ' || code == "??",
+		Conflicted: conflicted,
 	}, true
+}
+
+func isConflictCode(code string) bool {
+	if len(code) < 2 {
+		return false
+	}
+	x, y := code[0], code[1]
+	if x == 'U' || y == 'U' {
+		return true
+	}
+	// Both added / both deleted during a merge.
+	return x == y && (x == 'A' || x == 'D')
 }
 
 func unquoteGit(s string) string {

@@ -65,20 +65,26 @@ func ParseHook(in ParseInput) []Intent {
 			}
 		}
 	case "permission", "elicitation":
-		out = []Intent{anim("action_required")}
+		out = []Intent{enrichToolPayload(anim("action_required"), in, "permission")}
 	case "pre_tool", "before_tool":
-		out = []Intent{anim(toolActivity(in))}
+		out = []Intent{enrichToolPayload(anim(toolActivity(in)), in, "pre")}
 	case "post_tool", "after_tool", "post_invocation":
 		// A background task keeps running after the hook returns.
 		// A file-edit hook is the edit itself, so keep the editing orb until the next event.
+		var state string
+		phase := "post"
 		switch {
 		case isBackgroundTool(in.Raw):
-			out = []Intent{anim("background")}
+			state = "background"
 		case isFileEditEvent(in.Event):
-			out = []Intent{anim("editing")}
+			state = "editing"
 		default:
-			out = []Intent{anim("thinking")}
+			state = "thinking"
 		}
+		if isToolFailure(in.Event, in.Raw) {
+			phase = "error"
+		}
+		out = []Intent{enrichToolPayload(anim(state), in, phase)}
 		// Do not adopt OSC titles from shell printf — those are process/cwd noise.
 	default:
 		out = nil
@@ -381,6 +387,103 @@ func animateIntent(hookID, sessionID, state string) Intent {
 			"agent": hookID,
 		},
 	}
+}
+
+// enrichToolPayload attaches tool name/summary for chat streaming cards.
+func enrichToolPayload(intent Intent, in ParseInput, phase string) Intent {
+	if intent.Payload == nil {
+		intent.Payload = map[string]any{}
+	}
+	if phase != "" {
+		intent.Payload["phase"] = phase
+	}
+	name := toolNameFromRaw(in.Raw)
+	if name != "" {
+		intent.Payload["tool"] = name
+	}
+	if summary := toolSummary(in.Raw); summary != "" {
+		intent.Payload["summary"] = summary
+	}
+	if steps := planStepsFromRaw(in.Raw); len(steps) > 0 {
+		intent.Payload["planSteps"] = steps
+	}
+	return intent
+}
+
+func toolSummary(raw map[string]any) string {
+	input := toolInput(raw)
+	candidates := []string{
+		FirstString(raw, "command", "file_path", "filePath", "path", "pattern", "query", "description", "url"),
+		FirstString(input, "command", "file_path", "filePath", "path", "pattern", "query", "description", "url", "content"),
+	}
+	for _, s := range candidates {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if len(s) > 160 {
+			return s[:157] + "…"
+		}
+		return s
+	}
+	return ""
+}
+
+func planStepsFromRaw(raw map[string]any) []map[string]any {
+	name := compactHookName(toolNameFromRaw(raw))
+	switch name {
+	case "todowrite", "todo_write", "updatetodos", "update_todos",
+		"writetodos", "write_todos", "updatesteps", "update_steps",
+		"updateplan", "update_plan":
+	default:
+		return nil
+	}
+	input := toolInput(raw)
+	if input == nil {
+		return nil
+	}
+	var list []any
+	for _, key := range []string{"todos", "steps", "plan", "items"} {
+		if v, ok := input[key].([]any); ok {
+			list = v
+			break
+		}
+	}
+	if list == nil {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(list))
+	for i, entry := range list {
+		m, ok := entry.(map[string]any)
+		if !ok {
+			continue
+		}
+		content := FirstString(m, "content", "title", "step", "text", "label", "subject")
+		if content == "" {
+			continue
+		}
+		status := FirstString(m, "status", "state")
+		if status == "" {
+			status = "pending"
+		}
+		id := FirstString(m, "id")
+		if id == "" {
+			id = fmt.Sprintf("step-%d", i+1)
+		}
+		out = append(out, map[string]any{
+			"id":      id,
+			"content": content,
+			"status":  status,
+		})
+	}
+	return out
+}
+
+func isToolFailure(event string, raw map[string]any) bool {
+	if strings.Contains(compactEvent(event), "failure") || strings.Contains(compactEvent(event), "error") {
+		return true
+	}
+	return truthy(raw, "is_error", "isError", "failed") || FirstString(raw, "status", "error") == "error"
 }
 
 func animateIntentWithCwd(hookID, sessionID, state, cwd string) Intent {

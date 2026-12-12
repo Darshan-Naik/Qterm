@@ -7,13 +7,10 @@ import (
 	"strings"
 	"sync"
 	"time"
-
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/procs"
 	"qterm/internal/update"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const (
@@ -40,9 +37,6 @@ func (a *App) updateDL() *appUpdateDL {
 }
 
 func (a *App) updateContext() context.Context {
-	if a != nil && a.ctx != nil {
-		return a.ctx
-	}
 	return context.Background()
 }
 
@@ -53,10 +47,18 @@ func (a *App) skippedAppUpdate() string {
 	return ""
 }
 
+func (a *App) releaseChannel() string {
+	if a != nil && a.store != nil {
+		return update.NormalizeChannel(a.store.Get().ReleaseChannel)
+	}
+	return update.ChannelStable
+}
+
 func (a *App) checkAppUpdate() (update.Status, error) {
 	current := appmode.AppVersion
 	c := update.Default()
 	c.UA = "Qterm/" + current + " (+https://github.com/" + update.GitHubOwner + "/" + update.GitHubRepo + ")"
+	c.Channel = a.releaseChannel()
 	st, err := c.Check(a.updateContext(), current, a.skippedAppUpdate())
 	if err != nil {
 		return st, err
@@ -66,6 +68,23 @@ func (a *App) checkAppUpdate() (update.Status, error) {
 		a.dropStaleDownload(st.LatestVersion)
 	}
 	return overlayUpdateProgress(a, st), nil
+}
+
+// GetReleaseChannel returns stable or pre.
+func (a *App) GetReleaseChannel() string {
+	return a.releaseChannel()
+}
+
+// SaveReleaseChannel persists the update channel (stable | pre).
+func (a *App) SaveReleaseChannel(channel string) error {
+	channel = update.NormalizeChannel(channel)
+	return a.store.Update(func(cfg *config.AppConfig) {
+		if channel == update.ChannelStable {
+			cfg.ReleaseChannel = ""
+			return
+		}
+		cfg.ReleaseChannel = channel
+	})
 }
 
 // CheckForAppUpdate compares this build to the latest GitHub Release.
@@ -188,8 +207,9 @@ func (a *App) ApplyAppUpdateAndRestart() error {
 	if err := update.ApplyAndRelaunch(path); err != nil {
 		return err
 	}
-	if a.ctx != nil {
-		runtime.Quit(a.ctx)
+	a.markQuitConfirmed()
+	if a.app != nil {
+		a.app.Quit()
 	}
 	return nil
 }
@@ -292,10 +312,10 @@ func (a *App) publishUpdateProgress(p update.Progress) {
 }
 
 func (a *App) emitUpdateProgress(p update.Progress) {
-	if a == nil || a.ctx == nil || a.shuttingDown {
+	if a == nil || a.app == nil || a.shuttingDown {
 		return
 	}
-	runtime.EventsEmit(a.ctx, appUpdateProgressEvent, p)
+	a.emit(appUpdateProgressEvent, p)
 }
 
 // BusyTerminal is a live PTY with a non-shell child process.
@@ -373,8 +393,8 @@ func (a *App) emitAppUpdateIfAvailable() {
 	if err != nil || !st.Available || st.Skipped {
 		return
 	}
-	if a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "app:update-available", st)
+	if a.app != nil {
+		a.emit("app:update-available", st)
 	}
 }
 

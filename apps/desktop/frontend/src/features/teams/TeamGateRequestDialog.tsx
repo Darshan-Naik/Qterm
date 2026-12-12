@@ -1,0 +1,84 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { RequestTeamGate } from "../../../wailsjs/go/main/App";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+
+export function TeamGateRequestDialog({
+  target,
+  onClose,
+  onCreated,
+}: {
+  target: { teamId: string; teamTitle: string; askerSessionId: string } | null;
+  onClose: () => void;
+  onCreated: () => void;
+}) {
+  const [summary, setSummary] = useState("Ready to proceed?");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!target) return;
+    setSummary("Ready to proceed?");
+    setBusy(false);
+  }, [target]);
+
+  const submit = async () => {
+    if (!target || !summary.trim() || busy) return;
+    setBusy(true);
+    try {
+      await RequestTeamGate(target.teamId, target.askerSessionId, "checkpoint", summary.trim());
+      onCreated();
+      onClose();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not create gate"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={target !== null} onOpenChange={(next) => (!next ? onClose() : undefined)}>
+      <DialogContent className="max-w-md" showClose>
+        <DialogHeader>
+          <DialogTitle>Hold approval gate</DialogTitle>
+          <DialogDescription>
+            Pause {target?.teamTitle || "this team"} at a checkpoint until you approve or reject.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="mt-3 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <label className="block space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">What needs approval?</span>
+            <Input
+              autoFocus
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              placeholder="Ready to proceed?"
+            />
+          </label>
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!summary.trim() || busy}>
+              {busy ? "Holding…" : "Hold gate"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -34,7 +34,7 @@ export default async function OpengraphImage() {
           style={{ borderRadius: 18, marginBottom: 36 }}
         />
         <div style={{ fontSize: 72, fontWeight: 600, letterSpacing: -2 }}>{SITE.name}</div>
-        <div style={{ fontSize: 32, color: "#a3a3a3", marginTop: 12 }}>Fast agent terminal for Mac</div>
+        <div style={{ fontSize: 32, color: "#a3a3a3", marginTop: 12 }}>Fast native agent harness for Mac</div>
       </div>
     ),
     size,

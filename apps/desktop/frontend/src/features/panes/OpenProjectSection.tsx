@@ -30,9 +30,9 @@ import { OpenInFinder } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
-import { createTerminal, setActiveScope } from "@/lib/sessions";
+import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
-import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
+import { removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
@@ -139,7 +139,7 @@ export function OpenProjectSection({
                   rowActive && "bg-accent/40 opacity-100"
                 )}
               >
-                <WithTooltip label={`New terminal (${ProjectShortcuts.newTerminal.label})`}>
+                <WithTooltip label={`New session (${ProjectShortcuts.newTerminal.label})`}>
                   <Button
                     type="button"
                     size="icon"
@@ -147,7 +147,7 @@ export function OpenProjectSection({
                     className="size-7"
                     onClick={(e) => {
                       e.stopPropagation();
-                      void createTerminal(id);
+                      void createAgentChat(id);
                     }}
                   >
                     <Plus className="size-3.5" />
@@ -171,8 +171,11 @@ export function OpenProjectSection({
                   <DropdownMenuContent side="bottom" align="start" collisionPadding={8} className="min-w-[18rem]">
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.newTerminal.label}
-                      onClick={() => void createTerminal(id)}
+                      onClick={() => void createAgentChat(id)}
                     >
+                      New session
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void createTerminal(id)}>
                       New terminal
                     </DropdownMenuItem>
                     {git?.isRepo ? (
@@ -203,13 +206,7 @@ export function OpenProjectSection({
                       shortcut={ProjectShortcuts.reveal.label}
                       onClick={() => void OpenInFinder(path)}
                     >
-                      Reveal in Finder
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={ProjectShortcuts.openInIDE.label}
-                      onClick={() => void openPathInIDE(path)}
-                    >
-                      Open in IDE
+                      Reveal folder
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -252,8 +249,11 @@ export function OpenProjectSection({
           <ContextMenuContent className="min-w-[18rem]">
             <ContextMenuItem
               shortcut={ProjectShortcuts.newTerminal.label}
-              onClick={() => void createTerminal(id)}
+              onClick={() => void createAgentChat(id)}
             >
+              New session
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => void createTerminal(id)}>
               New terminal
             </ContextMenuItem>
             {git?.isRepo ? (
@@ -284,13 +284,7 @@ export function OpenProjectSection({
               shortcut={ProjectShortcuts.reveal.label}
               onClick={() => void OpenInFinder(path)}
             >
-              Reveal in Finder
-            </ContextMenuItem>
-            <ContextMenuItem
-              shortcut={ProjectShortcuts.openInIDE.label}
-              onClick={() => void openPathInIDE(path)}
-            >
-              Open in IDE
+              Reveal folder
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
@@ -326,11 +320,11 @@ export function OpenProjectSection({
       {!collapsed && sessions.length === 0 ? (
         <button
           type="button"
-          onClick={() => void createTerminal(id)}
+          onClick={() => void createAgentChat(id)}
           className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/50 text-[12px] text-muted-foreground transition-colors hover:border-border hover:bg-accent/40 hover:text-foreground"
         >
           <Plus className="size-3.5" />
-          New terminal
+          New session
         </button>
       ) : null}
       {(!collapsed ? sessions.length > 0 : extraSessions.length > 0) ? (

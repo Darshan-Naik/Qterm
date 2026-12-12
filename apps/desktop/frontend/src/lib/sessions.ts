@@ -1,4 +1,12 @@
-import { CreateSession, GetLayout, SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import {
+  CreateAgentSession,
+  CreateSession,
+  DefaultAdapterID,
+  GetLayout,
+  SaveActiveScope,
+  SaveLayout,
+  SetFocusedSession,
+} from "../../wailsjs/go/main/App";
 import {
   DEFAULT_SCOPE,
   findFirstLeaf,
@@ -70,25 +78,8 @@ export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
-/**
- * Create a terminal in a project (or home). Replaces the focused pane’s
- * session (sidebar “New” / project +). Use split actions or drag to split.
- */
-export async function createTerminal(projectId: string, name?: string, cwd?: string) {
-  const unbound = isUnbound(projectId);
-  const project = uiStore.get().projects.find((p) => p.id === projectId);
-  const dir = unbound ? "" : (cwd?.trim() || project?.path || "");
-  const pid = unbound ? "" : projectId;
-  const label = name || randomTerminalName(uiStore.get().sessions.map((s) => s.name));
-  const sess = await CreateSession(pid, label, dir);
-  const info: SessionInfo = {
-    id: sess.id,
-    name: sess.name,
-    projectId: sess.projectId || "",
-    cwd: sess.cwd,
-    pinned: sess.pinned,
-    createdAt: sess.createdAt,
-  };
+/** Show a just-created session in the focused pane (or a new leaf). */
+async function showCreatedSession(info: SessionInfo) {
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
   const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
@@ -108,15 +99,77 @@ export async function createTerminal(projectId: string, name?: string, cwd?: str
     splitTree: tree,
     focusedPaneId: shown?.id ?? paneId ?? null,
     focusedSessionId: info.id,
+    editorOverlay: null,
   });
   void SetFocusedSession(info.id);
   await SaveLayout(layoutScope, tree as any);
   return info;
 }
 
-/** New terminal on the default (user home) path. */
+/**
+ * Plain terminal in a project (or home). Explicit secondary choice.
+ * Replaces the focused pane’s session. Use split actions or drag to split.
+ */
+export async function createTerminal(projectId: string, name?: string, cwd?: string) {
+  const unbound = isUnbound(projectId);
+  const project = uiStore.get().projects.find((p) => p.id === projectId);
+  const dir = unbound ? "" : (cwd?.trim() || project?.path || "");
+  const pid = unbound ? "" : projectId;
+  const label = name || randomTerminalName(uiStore.get().sessions.map((s) => s.name));
+  const sess = await CreateSession(pid, label, dir);
+  return showCreatedSession({
+    id: sess.id,
+    name: sess.name,
+    projectId: sess.projectId || "",
+    cwd: sess.cwd,
+    pinned: sess.pinned,
+    createdAt: sess.createdAt,
+    kind: sess.kind || "terminal",
+    view: "cli",
+  });
+}
+
+/** Plain terminal on the default (user home) path. */
 export async function createDefaultTerminal() {
   return createTerminal("");
+}
+
+/**
+ * Agent session in a project (or home). Default for primary New actions.
+ * Replaces the focused pane's session.
+ */
+export async function createAgentChat(
+  projectId: string,
+  opts?: { adapterId?: string; view?: "chat" | "cli" }
+) {
+  const pid = isUnbound(projectId) ? "" : projectId;
+  let adapterID = opts?.adapterId?.trim() || "";
+  if (!adapterID) {
+    try {
+      adapterID = (await DefaultAdapterID()) || "";
+    } catch {
+      adapterID = "";
+    }
+  }
+  const view = opts?.view || "chat";
+  const sess = await CreateAgentSession(pid, "", adapterID, view);
+  return showCreatedSession({
+    id: sess.id,
+    name: sess.name,
+    projectId: sess.projectId || "",
+    cwd: sess.cwd,
+    pinned: sess.pinned,
+    createdAt: sess.createdAt,
+    kind: "agent",
+    view: sess.view === "cli" || sess.view === "chat" ? sess.view : view,
+    adapterId: sess.adapterId || adapterID || undefined,
+    agentCli: sess.agentCli,
+  });
+}
+
+/** Agent chat on the default (user home) path. */
+export async function createDefaultAgentChat() {
+  return createAgentChat("");
 }
 
 /**
@@ -133,11 +186,17 @@ export async function focusSession(sessionId: string) {
   dismissSessionComplete(sessionId);
 
   const layoutScope = currentScope();
+  const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
 
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
     if (existing) {
-      uiStore.set({ focusedPaneId: existing.id, focusedSessionId: sessionId });
+      uiStore.set({
+        appMode: nextAppMode,
+        focusedPaneId: existing.id,
+        focusedSessionId: sessionId,
+        editorOverlay: null,
+      });
       void SetFocusedSession(sessionId);
       return;
     }
@@ -149,9 +208,11 @@ export async function focusSession(sessionId: string) {
     if (targetId) {
       const next = replaceLeafSession(state.splitTree, targetId, sessionId);
       uiStore.set({
+        appMode: nextAppMode,
         splitTree: next,
         focusedPaneId: targetId,
         focusedSessionId: sessionId,
+        editorOverlay: null,
       });
       void SetFocusedSession(sessionId);
       void SaveLayout(layoutScope, next as any);
@@ -161,9 +222,11 @@ export async function focusSession(sessionId: string) {
 
   const n = leaf(sessionId);
   uiStore.set({
+    appMode: nextAppMode,
     splitTree: n,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
+    editorOverlay: null,
   });
   void SetFocusedSession(sessionId);
   void SaveLayout(layoutScope, n as any);

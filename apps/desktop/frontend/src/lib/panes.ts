@@ -99,6 +99,23 @@ export async function requestDeleteSession(sessionId: string) {
   await deleteSession(sessionId);
 }
 
+/** Ask once, then delete every selected session and its history. */
+export async function requestDeleteSelectedSessions() {
+  const ids = uiStore.get().selectedSessionIds.slice();
+  if (!ids.length) return;
+  const ok = await confirm({
+    title: `Delete ${ids.length} sessions?`,
+    description: "Their history goes too. This cannot be undone.",
+    confirmLabel: "Delete",
+    destructive: true,
+  });
+  if (!ok) return;
+  for (const id of ids) {
+    await deleteSession(id);
+  }
+  uiStore.set({ selectedSessionIds: [] });
+}
+
 /** Delete session: kill PTY, erase history, remove from sidebar and layouts. */
 export async function deleteSession(sessionId: string) {
   const { splitTree, sessions } = uiStore.get();

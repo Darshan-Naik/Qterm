@@ -20,13 +20,18 @@ export const FONT_SIZE_MIN = 10;
 export const FONT_SIZE_MAX = 24;
 export const FONT_SIZE_DEFAULT = 12;
 
-/** Empty = first installed editor from the Open in IDE catalog. */
+/** Empty = first installed external editor from the catalog. */
 export const DEFAULT_IDE = "";
 
 export const UI_ZOOM_MIN = 80;
 export const UI_ZOOM_MAX = 150;
 export const UI_ZOOM_DEFAULT = 100;
 export const UI_ZOOM_STEP = 10;
+
+/** Animation level, applied as `html[data-motion]`. Matches config.DefaultMotionLevel. */
+export type MotionLevel = "full" | "reduced" | "off";
+export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];
+export const DEFAULT_MOTION_LEVEL: MotionLevel = "full";
 
 export function clampFontSize(n: number) {
   const v = Math.round(Number(n) || FONT_SIZE_DEFAULT);
@@ -40,6 +45,9 @@ export function clampUiZoom(zoom: number) {
 }
 
 export const NOTIFY_COMMAND_MIN_DEFAULT = 8;
+
+/** The chat box glows while the agent works (`DefaultComposerGlow` in Go). */
+export const COMPOSER_GLOW_DEFAULT = true;
 export const NOTIFY_COMMAND_MIN_MIN = 3;
 export const NOTIFY_COMMAND_MIN_MAX = 120;
 

@@ -8,6 +8,7 @@ import {
   SIDEBAR_FOOTER_DEFAULT,
   UI_ZOOM_DEFAULT,
   NOTIFY_COMMAND_MIN_DEFAULT,
+  COMPOSER_GLOW_DEFAULT,
 } from "./defaults";
 
 export {
@@ -27,6 +28,7 @@ export {
   UI_ZOOM_STEP,
   NOTIFY_COMMAND_MIN_DEFAULT,
   NOTIFY_COMMAND_MIN_MIN,
+  COMPOSER_GLOW_DEFAULT,
   NOTIFY_COMMAND_MIN_MAX,
   clampFontSize,
   clampSidebarWidth,
@@ -49,6 +51,8 @@ export const uiStore = createStore<UIState>({
   shell: "",
   paletteOpen: false,
   quickOpen: false,
+  projectPickerOpen: false,
+  projectPickerInitialQuery: "",
   terminalFindOpen: false,
   agentSessionsOpen: false,
   snippetsOpen: false,
@@ -57,11 +61,15 @@ export const uiStore = createStore<UIState>({
   settingsPage: "appearance",
   splitTree: null,
   sessions: [],
+  archivedSessions: [],
+  handoffSourceId: null,
   projects: [],
+  projectGroups: [],
   paneAnimations: {},
   sessionAgents: {},
   sessionNotices: {},
   sessionNoticeAt: {},
+  sessionActivityAt: {},
   pendingIntent: null,
   suggestText: null,
   collapsedProjects: {},
@@ -70,9 +78,22 @@ export const uiStore = createStore<UIState>({
   notifyAgent: true,
   notifyCommand: true,
   notifyCommandMinSec: NOTIFY_COMMAND_MIN_DEFAULT,
+  confirmQuitWhileWorking: true,
+  menuBarIcon: true,
   globalHotkey: null,
+  quickEntryHotkey: null,
+  quickEntryHotkeyDisabled: false,
+  zenMode: false,
+  composerGlow: COMPOSER_GLOW_DEFAULT,
+  usageModalOpen: false,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
+  sidebarView: "sessions",
   gitPanel: null,
+  filesPanel: null,
+  browserPanel: null,
+  editorOverlay: null,
+  undockedPanels: {},
+  selectedSessionIds: [],
   appUpdate: null,
 });
 
@@ -85,10 +106,26 @@ export function openSettings(page: SettingsPage = "appearance") {
     settingsPage: page,
     paletteOpen: false,
     quickOpen: false,
+    projectPickerOpen: false,
     terminalFindOpen: false,
     agentSessionsOpen: false,
     snippetsOpen: false,
     gitPanel: null,
+    filesPanel: null,
+    browserPanel: null,
+    editorOverlay: null,
+  });
+}
+
+export function openProjectPicker(initialQuery = "") {
+  uiStore.set({
+    projectPickerOpen: true,
+    projectPickerInitialQuery: initialQuery,
+    paletteOpen: false,
+    quickOpen: false,
+    agentSessionsOpen: false,
+    snippetsOpen: false,
+    terminalFindOpen: false,
   });
 }
 

@@ -2,9 +2,9 @@
   "$schema": "https://wails.io/schemas/config.v2.json",
   "name": "Qterm",
   "outputfilename": "q-term",
-  "frontend:install": "npm install",
-  "frontend:build": "npm run build",
-  "frontend:dev:watcher": "npm run dev",
+  "frontend:install": "pnpm install --frozen-lockfile",
+  "frontend:build": "pnpm run build",
+  "frontend:dev:watcher": "pnpm run dev",
   "frontend:dev:serverUrl": "auto",
   "author": {
     "name": "Darshan-Naik",
@@ -13,8 +13,9 @@
   "info": {
     "companyName": "Darshan Naik",
     "productName": "Qterm",
-    "productVersion": "1.9.11",
+    "productVersion": "1.10.1",
     "copyright": "Copyright © Darshan Naik",
     "comments": "A fast terminal with project groups and agent hooks."
-  }
+  },
+  "wails": "v3.1.0"
 }

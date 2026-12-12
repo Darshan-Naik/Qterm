@@ -1,20 +1,12 @@
 # Qterm
 
-> Qterm is a fast, light agent terminal for Mac. Run Claude Code, Codex, Gemini CLI, Grok Build, Cursor Agent, and Antigravity in one quiet window with projects and splits. Agents stay in the terminal.
+> Qterm is a fast native agent harness for Mac. Projects and sessions, chat plus terminal, bots and teams, git and files, browser, extensions, and multi-window in one quiet workspace.
 
 ## Product
 - Home: https://qterm.darshannaik.com
-- Agent terminal: https://qterm.darshannaik.com/agent-terminal
+- Agent harness: https://qterm.darshannaik.com/agent-terminal
 - Download: https://qterm.darshannaik.com/#download
 - GitHub: https://github.com/Darshan-Naik/Qterm
-
-## Agents
-- Claude Code: https://qterm.darshannaik.com/agents/claude-code
-- Codex: https://qterm.darshannaik.com/agents/codex
-- Gemini CLI: https://qterm.darshannaik.com/agents/gemini-cli
-- Grok Build: https://qterm.darshannaik.com/agents/grok-build
-- Cursor Agent: https://qterm.darshannaik.com/agents/cursor-agent
-- Antigravity: https://qterm.darshannaik.com/agents/antigravity
 
 ## Optional
 - llms.txt: https://qterm.darshannaik.com/llms.txt

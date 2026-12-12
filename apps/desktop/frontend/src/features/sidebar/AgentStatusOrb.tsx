@@ -1,36 +1,47 @@
-import { ThinkingOrb, type OrbState } from "thinking-orbs";
+import { AgentOrb, ANIMATE_LOOK } from "@/features/orb";
 import type { AnimateState } from "@/store/ui";
 
-/** Statuses that replace the agent icon with a thinking orb. Idle and none keep the icon. */
+/** Statuses that replace the agent icon with an orb. Idle and none keep the icon. */
 type LiveStatus = Exclude<AnimateState, "none" | "idle">;
 
-const STATUS: Record<LiveStatus, { state: OrbState; color?: string; label: string }> = {
-  thinking: { state: "working", label: "Agent working" },
-  searching: { state: "searching", label: "Searching" },
-  tool_use: { state: "weaving", label: "Using a tool" },
-  editing: { state: "composing", label: "Editing" },
-  running: { state: "shaping", label: "Running a command" },
-  background: { state: "breathing", label: "Running in the background" },
-  connecting: { state: "connecting", label: "Connecting" },
-  action_required: { state: "listening", color: "#fbbf24", label: "Needs input" },
-  task_complete: { state: "solving", color: "#34d399", label: "Turn complete" },
+const LABEL: Record<Exclude<AnimateState, "none">, string> = {
+  thinking: "Agent working",
+  searching: "Searching",
+  tool_use: "Using a tool",
+  editing: "Editing",
+  running: "Running a command",
+  background: "Running in the background",
+  connecting: "Connecting",
+  action_required: "Needs input",
+  task_complete: "Turn complete",
+  idle: "Idle",
 };
 
 export function isLiveAgentStatus(state: AnimateState): state is LiveStatus {
   return state !== "none" && state !== "idle";
 }
 
-/** Thinking orb that stands in for the agent icon while a status is live. */
-export function AgentStatusOrb({ state }: { state: AnimateState }) {
-  if (!isLiveAgentStatus(state)) return null;
-  const spec = STATUS[state];
+/**
+ * Activity orb for a session's status. `color` tints it (the project
+ * colour); a state that needs the user wears the waiting colour instead.
+ */
+export function AgentStatusOrb({
+  state,
+  size = 20,
+  color,
+}: {
+  state: AnimateState;
+  size?: number;
+  color?: string;
+}) {
+  if (state === "none") return null;
+  const tint =
+    state === "action_required"
+      ? "var(--color-status-waiting)"
+      : state === "task_complete"
+        ? (color ?? "var(--color-status-success)")
+        : color;
   return (
-    <ThinkingOrb
-      state={spec.state}
-      size={20}
-      color={spec.color}
-      aria-label={spec.label}
-      className="shrink-0"
-    />
+    <AgentOrb look={ANIMATE_LOOK[state]} size={size} color={tint} label={LABEL[state]} className="shrink-0" />
   );
 }

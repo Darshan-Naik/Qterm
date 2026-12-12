@@ -1,8 +1,17 @@
 /** Resize handle is `w-1` (4px). Keep shell width math in one place. */
 export const SIDEBAR_RESIZE_HANDLE_PX = 4;
 
+/** Default width for the single right tools panel. */
+export const TOOL_PANEL_DEFAULT_PX = 280;
+
+/** Left sidebar shell: sessions column + resize handle (no activity rail). */
 export function sidebarShellWidth(sidebarWidth: number) {
   return sidebarWidth + SIDEBAR_RESIZE_HANDLE_PX;
+}
+
+/** Right tools shell: panel width when open, zero when closed (no permanent rail). */
+export function toolShellWidth(panelOpen: boolean, panelWidth = TOOL_PANEL_DEFAULT_PX) {
+  return panelOpen ? panelWidth : 0;
 }
 
 /** Projects label sticky bar — keep in sync with `SIDEBAR_PROJECT_STICKY_TOP`. */

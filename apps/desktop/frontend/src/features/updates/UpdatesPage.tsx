@@ -5,6 +5,7 @@ import { PageTitle } from "@/features/settings/ui/PageTitle";
 import { SectionLabel } from "@/features/settings/ui/SectionLabel";
 import { SettingCard } from "@/features/settings/ui/SettingCard";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
+import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { useUI } from "@/store/ui";
 import {
   fetchAppUpdate,
@@ -13,10 +14,11 @@ import {
   type AppUpdateStatus,
 } from "./checkAppUpdate";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { GetReleaseChannel, SaveReleaseChannel } from "../../../wailsjs/go/main/App";
 
 function statusHint(status: AppUpdateStatus | null, error: string | null): string {
   if (error) return error;
-  if (!status) return "Check GitHub Releases for a newer Qterm.";
+  if (!status) return "Check for a newer Qterm build.";
   if (status.available && status.skipped) {
     return `You skipped ${status.latestVersion}. Restart to update anytime, or turn reminders back on.`;
   }
@@ -29,7 +31,7 @@ function statusHint(status: AppUpdateStatus | null, error: string | null): strin
   if (status.latestVersion) {
     return `Qterm ${status.currentVersion} is the latest release.`;
   }
-  return "No GitHub Release was found yet.";
+  return "No release was found yet.";
 }
 
 export function UpdatesPage() {
@@ -37,6 +39,7 @@ export function UpdatesPage() {
   const [status, setStatus] = useState<AppUpdateStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [channel, setChannel] = useState<"stable" | "pre">("stable");
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -53,21 +56,32 @@ export function UpdatesPage() {
 
   useEffect(() => {
     void refresh();
+    void GetReleaseChannel()
+      .then((ch) => setChannel(ch === "pre" ? "pre" : "stable"))
+      .catch(() => setChannel("stable"));
   }, [refresh]);
 
   const shown = live ?? status;
 
   const skip = async () => {
     if (!shown?.latestVersion) return;
-    await skipAppUpdate(shown.latestVersion);
-    toast.message(`OK. The sidebar button is hidden for Qterm ${shown.latestVersion}.`);
-    await refresh();
+    try {
+      await skipAppUpdate(shown.latestVersion);
+      toast.message(`OK. The sidebar button is hidden for Qterm ${shown.latestVersion}.`);
+      await refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update preference"));
+    }
   };
 
   const remind = async () => {
-    await skipAppUpdate("");
-    toast.message("You'll be reminded when this update is available.");
-    await refresh();
+    try {
+      await skipAppUpdate("");
+      toast.message("You'll be reminded when this update is available.");
+      await refresh();
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not update preference"));
+    }
   };
 
   const latestLabel = shown?.latestVersion ? shown.latestVersion : busy ? "Checking" : "Unknown";
@@ -84,6 +98,33 @@ export function UpdatesPage() {
             <span className="text-[12.5px] text-muted-foreground">
               {shown?.currentVersion || (busy ? "…" : "Unknown")}
             </span>
+          }
+        />
+        <SettingRow
+          title="Release channel"
+          description="Stable stays on published releases. Pre-release includes preview builds."
+          control={
+            <PillSelect
+              value={channel}
+              options={[
+                { value: "stable", label: "Stable" },
+                { value: "pre", label: "Pre-release" },
+              ]}
+              onChange={async (v) => {
+                const prev = channel;
+                const next = v === "pre" ? "pre" : "stable";
+                setChannel(next);
+                try {
+                  await SaveReleaseChannel(next);
+                  await refresh();
+                } catch (e) {
+                  setChannel(prev);
+                  toast.error(
+                    String((e as { message?: string })?.message || e || "Could not save release channel")
+                  );
+                }
+              }}
+            />
           }
         />
         <SettingRow

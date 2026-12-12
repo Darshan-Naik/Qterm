@@ -54,7 +54,7 @@ func TestEvaluate(t *testing.T) {
 		},
 	}
 
-	newer := Evaluate("1.6.2", "", rel)
+	newer := Evaluate("1.6.2", "", rel, false)
 	if !newer.Available || newer.LatestVersion != "1.6.3" || newer.DownloadURL != "https://ex/Qterm-macos-arm64.dmg" {
 		t.Fatalf("newer: %+v", newer)
 	}
@@ -70,32 +70,32 @@ func TestEvaluate(t *testing.T) {
 		HTMLURL: rel.HTMLURL,
 		Body:    "## What's Changed\n* fix login",
 		Assets:  rel.Assets,
-	})
+	}, false)
 	if withNotes.ReleaseNotes != "## What's Changed\n* fix login" {
 		t.Fatalf("notes: %q", withNotes.ReleaseNotes)
 	}
 
-	same := Evaluate("1.6.3", "", rel)
+	same := Evaluate("1.6.3", "", rel, false)
 	if same.Available {
 		t.Fatalf("same should not be available: %+v", same)
 	}
 
-	olderSkip := Evaluate("1.6.2", "1.6.1", rel)
+	olderSkip := Evaluate("1.6.2", "1.6.1", rel, false)
 	if !olderSkip.Available || olderSkip.Skipped {
 		t.Fatalf("older skip should not suppress a newer release: %+v", olderSkip)
 	}
 
-	skipped := Evaluate("1.6.2", "1.6.3", rel)
+	skipped := Evaluate("1.6.2", "1.6.3", rel, false)
 	if !skipped.Available || !skipped.Skipped {
 		t.Fatalf("skipped: %+v", skipped)
 	}
 
-	noAsset := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", HTMLURL: rel.HTMLURL})
+	noAsset := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", HTMLURL: rel.HTMLURL}, false)
 	if !noAsset.Available || noAsset.DownloadURL != rel.HTMLURL {
 		t.Fatalf("fallback download should be release page: %+v", noAsset)
 	}
 
-	draft := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", Draft: true})
+	draft := Evaluate("1.6.2", "", Release{TagName: "v1.6.3", Draft: true}, false)
 	if draft.Available {
 		t.Fatalf("draft: %+v", draft)
 	}

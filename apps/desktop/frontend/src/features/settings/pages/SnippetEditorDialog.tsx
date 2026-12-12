@@ -8,11 +8,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import type { KeyChord } from "@/lib/shortcuts";
 import { canSaveSnippet, type Snippet } from "@/lib/snippets";
 import { cn } from "@/lib/utils";
 import { saveSnippet, uiStore } from "@/store/ui";
 import { SnippetShortcutButton } from "./SnippetShortcutButton";
+import { SnippetProjectPicker } from "./SnippetProjectPicker";
 
 export function SnippetEditorDialog({
   open,
@@ -63,7 +65,9 @@ export function SnippetEditorDialog({
       <DialogContent showClose>
         <DialogHeader>
           <DialogTitle>{isNew ? "New snippet" : "Edit snippet"}</DialogTitle>
-          <DialogDescription>Typed into the focused terminal.</DialogDescription>
+          <DialogDescription>
+            {draft?.newTerminal ? "Runs in a new terminal." : "Typed into the focused terminal."}
+          </DialogDescription>
         </DialogHeader>
 
         {draft ? (
@@ -120,6 +124,21 @@ export function SnippetEditorDialog({
                   onChange={(chord: KeyChord | undefined) => patch({ chord })}
                 />
               </div>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 items-end gap-3">
+              <div className="min-w-0">
+                <span className="mb-1.5 block text-[12px] font-medium">Project</span>
+                <SnippetProjectPicker value={draft.projectId} onChange={(projectId) => patch({ projectId })} />
+              </div>
+              <label className="flex h-8 min-w-0 cursor-pointer items-center justify-between gap-3">
+                <span className="text-[12px] font-medium">Run in a new terminal</span>
+                <Switch
+                  aria-label="Run in a new terminal"
+                  checked={draft.newTerminal === true}
+                  onCheckedChange={(on) => patch({ newTerminal: on || undefined })}
+                />
+              </label>
             </div>
 
             <div className="mt-5 flex items-center justify-end gap-2">

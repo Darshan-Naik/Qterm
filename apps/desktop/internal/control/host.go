@@ -1,0 +1,104 @@
+package control
+
+// Host is implemented by the app so control tools can drive sessions.
+type Host interface {
+	// Caller resolves a session id to who it is. ok is false for a session the
+	// app doesn't know (one it didn't start).
+	Caller(sessionID string) (Caller, bool)
+
+	ListProjects() []map[string]any
+	ListSessions(callerSessionID string) []SessionView
+	SpawnSession(callerSessionID string, args map[string]any) (SessionView, error)
+	SendPrompt(callerSessionID, sessionID, prompt string) error
+	InterruptSession(callerSessionID, sessionID string) error
+	CloseSession(callerSessionID, sessionID string) error
+	RenameSession(callerSessionID, sessionID, name string) error
+	NotifyUser(callerSessionID, title, body string, focus bool) error
+	ReadHandoff(callerSessionID, handoffID string) (string, error)
+	SessionStatus(sessionID string) SessionStatus
+	MoveSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Terminals (sessions that run a shell rather than an agent)
+	ReadTerminalOutput(callerSessionID string, args map[string]any) (any, error)
+	InterruptTerminal(callerSessionID string, args map[string]any) (any, error)
+	CloseTerminal(callerSessionID string, args map[string]any) (any, error)
+
+	BrowserOpen(callerSessionID string, args map[string]any) (any, error)
+	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)
+	BrowserNavigate(callerSessionID string, args map[string]any) (any, error)
+	BrowserClose(callerSessionID string, args map[string]any) (any, error)
+	BrowserSnapshot(callerSessionID string, args map[string]any) (any, error)
+	BrowserAct(callerSessionID string, args map[string]any) (any, error)
+	BrowserAnnotate(callerSessionID string, args map[string]any) (any, error)
+
+	AutomationsList(callerSessionID string, args map[string]any) (any, error)
+	AutomationsCreate(callerSessionID string, args map[string]any) (any, error)
+	AutomationsUpdate(callerSessionID string, args map[string]any) (any, error)
+	AutomationsDelete(callerSessionID string, args map[string]any) (any, error)
+	AutomationsRunNow(callerSessionID string, args map[string]any) (any, error)
+
+	// Follow / status helpers
+	GetSessionStatus(callerSessionID string, args map[string]any) (any, error)
+	FollowSession(callerSessionID string, args map[string]any) (any, error)
+	UnfollowSession(callerSessionID string, args map[string]any) (any, error)
+	ListFollowed(callerSessionID string, args map[string]any) (any, error)
+	WaitSession(callerSessionID string, args map[string]any) (any, error)
+	ReadSessionOutput(callerSessionID string, args map[string]any) (any, error)
+
+	// Worktree helpers
+	ListWorktrees(callerSessionID string, args map[string]any) (any, error)
+	SuggestWorktree(callerSessionID string, args map[string]any) (any, error)
+	CreateWorktree(callerSessionID string, args map[string]any) (any, error)
+	RemoveWorktree(callerSessionID string, args map[string]any) (any, error)
+
+	// Bot helpers
+	ListBots(callerSessionID string, args map[string]any) (any, error)
+	ListBotJobs(callerSessionID string, args map[string]any) (any, error)
+	AttachBotJob(callerSessionID string, args map[string]any) (any, error)
+	UpdateBotJob(callerSessionID string, args map[string]any) (any, error)
+	BotFollowSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Team helpers
+	ListTeams(callerSessionID string, args map[string]any) (any, error)
+	GetTeam(callerSessionID string, args map[string]any) (any, error)
+	SetTeamMemberState(callerSessionID string, args map[string]any) (any, error)
+	SendTeamPrompt(callerSessionID string, args map[string]any) (any, error)
+
+	// Past sessions / diagnostics
+	FindPastSessions(callerSessionID string, args map[string]any) (any, error)
+	ReopenSession(callerSessionID string, args map[string]any) (any, error)
+	ReadProblems(callerSessionID string, args map[string]any) (any, error)
+
+	// Bot deepen
+	BotDispatch(callerSessionID string, args map[string]any) (any, error)
+	BotTell(callerSessionID string, args map[string]any) (any, error)
+	BotRemember(callerSessionID string, args map[string]any) (any, error)
+	BotCancelJob(callerSessionID string, args map[string]any) (any, error)
+	BotUnfollowSession(callerSessionID string, args map[string]any) (any, error)
+
+	// Team deepen
+	TeamRoster(callerSessionID string, args map[string]any) (any, error)
+	TeamMessage(callerSessionID string, args map[string]any) (any, error)
+	TeamRequestGate(callerSessionID string, args map[string]any) (any, error)
+	TeamFinish(callerSessionID string, args map[string]any) (any, error)
+	TeamHire(callerSessionID string, args map[string]any) (any, error)
+
+	// App extensions
+	AppExtensionGuide(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionList(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionValidate(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionInstall(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionReload(callerSessionID string, args map[string]any) (any, error)
+	AppExtensionLogs(callerSessionID string, args map[string]any) (any, error)
+	ListExtensionAgentTools() []Tool
+	RunExtensionAgentTool(tool string, args map[string]any) (any, error)
+
+	// MCP live status / reconnect
+	ListMcpStatus(callerSessionID string, args map[string]any) (any, error)
+	ChatMcpServers(callerSessionID string, args map[string]any) (any, error)
+	ReconnectMcp(callerSessionID string, args map[string]any) (any, error)
+
+	// Computer use (gated by Settings → Permissions)
+	ComputerUseEnabled() bool
+	ComputerCall(callerSessionID, method string, params map[string]any) (map[string]any, error)
+}

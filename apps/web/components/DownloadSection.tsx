@@ -13,8 +13,8 @@ export async function DownloadSection() {
               Get {SITE.name}
             </h2>
             <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
-              Download the latest release, open {SITE.name}, and create a terminal, or add a project folder and
-              go.
+              Download the latest release, open {SITE.name}, and start a project session. Chat, terminal, and
+              tools are ready when you are.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <GithubLink />

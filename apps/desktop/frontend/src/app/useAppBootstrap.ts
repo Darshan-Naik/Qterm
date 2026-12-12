@@ -1,4 +1,8 @@
 import { useEffect } from "react";
+import { useExtensionRuntime } from "@/features/extensions";
+import { startAgentActivityReport } from "@/lib/agentActivityReport";
+import { useAgentActivity } from "@/hooks/useAgentActivity";
+import { startNavHistory } from "@/lib/navHistory";
 import { applyTheme, useUI } from "@/store/ui";
 import { hydrateWorkspace } from "./hydrateWorkspace";
 import { splitFocused } from "./splitActions";
@@ -8,6 +12,8 @@ import { subscribeFileDrop } from "./subscribeFileDrop";
 /** App shell bootstrap: hydrate store, subscribe to backend events, keep theme in sync. */
 export function useAppBootstrap() {
   const theme = useUI((s) => s.theme);
+  useExtensionRuntime();
+  useAgentActivity();
 
   useEffect(() => {
     const onSplit = (e: Event) => {
@@ -19,12 +25,21 @@ export function useAppBootstrap() {
   }, []);
 
   useEffect(() => {
-    void hydrateWorkspace();
+    let cancelled = false;
+    let offNav: (() => void) | undefined;
+    void hydrateWorkspace().then(() => {
+      if (cancelled) return;
+      offNav = startNavHistory();
+    });
     const offEvents = subscribeAppEvents();
     const offDrop = subscribeFileDrop();
+    const offActivity = startAgentActivityReport();
     return () => {
+      cancelled = true;
+      offNav?.();
       offEvents();
       offDrop();
+      offActivity();
     };
   }, []);
 

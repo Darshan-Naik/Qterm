@@ -2,7 +2,7 @@ import { MockProjectRow } from "./MockProjectRow";
 import { MockSidebarFooter } from "./MockSidebarFooter";
 import { MockSidebarRow } from "./MockSidebarRow";
 
-export function MockSidebar({ claude }: { claude: "thinking" | "input" }) {
+export function MockSidebar({ agent }: { agent: "thinking" | "input" }) {
   return (
     <aside className="hidden w-[220px] shrink-0 flex-col border-r border-white/6 bg-sidebar sm:flex">
       <div className="flex items-center gap-2 px-4 py-3 text-[12px] text-muted-foreground">
@@ -15,20 +15,20 @@ export function MockSidebar({ claude }: { claude: "thinking" | "input" }) {
         <div className="px-2 pb-1 text-[11px] uppercase tracking-wider text-muted-foreground/70">Projects</div>
         <MockProjectRow name="acme" branch="main" />
         <div className="mt-0.5 space-y-0.5">
-          <MockSidebarRow label="zsh" focused open indent />
+          <MockSidebarRow label="shell" focused open indent />
           <MockSidebarRow
-            label="claude"
-            agent="claude"
+            label="review"
+            agent="agent"
             open
             indent
-            thinking={claude === "thinking"}
-            needsInput={claude === "input"}
+            thinking={agent === "thinking"}
+            needsInput={agent === "input"}
           />
-          <MockSidebarRow label="cursor" agent="cursor" indent status="background" />
+          <MockSidebarRow label="bot · fix-auth" agent="agent" indent status="background" />
         </div>
         <div className="mt-2">
           <MockProjectRow name="notes" />
-          <MockSidebarRow label="zsh" indent />
+          <MockSidebarRow label="shell" indent />
         </div>
       </div>
       <MockSidebarFooter />

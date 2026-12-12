@@ -1,0 +1,6 @@
+export { BrowserPanel } from "./BrowserPanel";
+export { BrowserSurface } from "./BrowserSurface";
+export { BrowserTopChrome } from "./BrowserTopChrome";
+export { closeBrowserPanel, openBrowserPanel, toggleBrowserPanel } from "./open";
+export { popOutActiveTab } from "./actions";
+export type { BrowserHistoryEntry, BrowserNote, BrowserTab } from "./types";

@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
+import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { invalidateGit } from "@/queries";
 import { uiStore, type GitPanelTarget, type GitPanelView, type ProjectInfo } from "@/store/ui";
@@ -91,9 +92,13 @@ export async function openGitToolkitAt(
     projectId: target.projectId,
     paneId: target.paneId,
     view: target.view,
+    openPullRequests: target.openPullRequests,
   };
+  rememberToolsView("git");
   uiStore.set({
     gitPanel: next,
+    filesPanel: null,
+    sidebarView: "git",
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
@@ -112,11 +117,16 @@ export async function openGitToolkit(view: GitPanelView = "main"): Promise<GitPa
 }
 
 export function closeGitToolkit() {
-  if (uiStore.get().gitPanel) uiStore.set({ gitPanel: null });
+  const s = uiStore.get();
+  if (!s.gitPanel && s.sidebarView !== "git") return;
+  uiStore.set({
+    gitPanel: null,
+    sidebarView: s.sidebarView === "git" ? "sessions" : s.sidebarView,
+  });
 }
 
 export function toggleGitToolkit() {
-  if (uiStore.get().gitPanel) {
+  if (uiStore.get().gitPanel || uiStore.get().sidebarView === "git") {
     closeGitToolkit();
     dismissExclusiveMenus();
     return;

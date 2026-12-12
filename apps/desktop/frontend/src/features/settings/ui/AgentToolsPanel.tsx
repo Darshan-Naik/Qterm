@@ -11,7 +11,18 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
+import { currentScope, isUnbound } from "@/lib/sessions";
+import { useUI } from "@/store/ui";
+import {
+  InstallMcpExtension,
+  McpDirectoryDialog,
+  McpServerDialog,
+  type DirectoryEntry,
+  type McpServerDraft,
+  type ServerConfig,
+} from "@/features/mcp";
 import {
   GetAgentToolsCaps,
   InstallAgentTool,
@@ -21,6 +32,24 @@ import {
   UpdateAgentTool,
 } from "../../../../wailsjs/go/main/App";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
+
+function normalizeServerConfig(raw: unknown): ServerConfig {
+  const c = (raw || {}) as Record<string, unknown>;
+  const type = String(c.type || c.Type || "stdio").toLowerCase();
+  if (type === "http" || type === "sse") {
+    return {
+      type,
+      url: String(c.url ?? c.URL ?? ""),
+      headers: (c.headers ?? c.Headers ?? {}) as Record<string, string>,
+    };
+  }
+  return {
+    type: "stdio",
+    command: String(c.command ?? c.Command ?? ""),
+    args: (c.args ?? c.Args ?? []) as string[],
+    env: (c.env ?? c.Env ?? {}) as Record<string, string>,
+  };
+}
 
 type ToolsCaps = {
   list: boolean;
@@ -80,6 +109,21 @@ export function AgentToolsPanel({
   const [marketplaceSource, setMarketplaceSource] = useState("");
   const [showQuickInstall, setShowQuickInstall] = useState(false);
   const [quickSource, setQuickSource] = useState("");
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [serverDraft, setServerDraft] = useState<McpServerDraft | null>(null);
+  const [serverOpen, setServerOpen] = useState(false);
+  const projects = useUI((s) => s.projects);
+
+  const projectPath = useMemo(() => {
+    const scope = currentScope();
+    if (isUnbound(scope)) return "";
+    return projects.find((p) => p.id === scope)?.path || "";
+  }, [projects]);
+
+  const openServerEditor = (draft: McpServerDraft) => {
+    setServerDraft(draft);
+    setServerOpen(true);
+  };
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -213,7 +257,50 @@ export function AgentToolsPanel({
 
   const hasSkills = kinds.includes("skill") || skillRows.length > 0 || plugins.some((p) => (p.skills?.length || 0) > 0);
   const hasMCP =
-    kinds.includes("mcp") || mcpRows.length > 0 || plugins.some((p) => (p.mcpServers?.length || 0) > 0);
+    kinds.includes("mcp") ||
+    mcpRows.length > 0 ||
+    plugins.some((p) => (p.mcpServers?.length || 0) > 0) ||
+    !!caps?.list;
+
+  const installMcpb = async () => {
+    setBusy(true);
+    try {
+      const res = await InstallMcpExtension();
+      if (!res?.ok) {
+        if (res?.error) toast.error(res.error);
+        return;
+      }
+      const draft = res.draft;
+      if (!draft) {
+        toast.error("Install returned no draft");
+        return;
+      }
+      openServerEditor({
+        name: draft.name || "",
+        title: draft.title,
+        description: draft.description,
+        scope: projectPath ? "project" : "user",
+        config: normalizeServerConfig(draft.config),
+        required: draft.required,
+      });
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : String(e || "Install failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addDirectoryEntry = (entry: DirectoryEntry) => {
+    setDirectoryOpen(false);
+    openServerEditor({
+      name: entry.name || "",
+      title: entry.title,
+      description: entry.description,
+      scope: projectPath ? "project" : "user",
+      config: normalizeServerConfig(entry.config),
+      required: entry.required,
+    });
+  };
   const hasMarketplace = kinds.includes("marketplace") || !!caps?.browse || marketplaces.length > 0;
 
   const isInstalled = (tool: AgentToolItem) => {
@@ -270,6 +357,13 @@ export function AgentToolsPanel({
 
   const uninstall = async (tool: AgentToolItem) => {
     if (tool.managedBy) return;
+    const ok = await confirm({
+      title: `Remove “${tool.name}”?`,
+      description: `This will uninstall the ${tool.kind} from ${cliName}.`,
+      confirmLabel: "Uninstall",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     try {
       await UninstallAgentTool(cliID, tool.kind, tool.id);
@@ -327,6 +421,7 @@ export function AgentToolsPanel({
   );
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="p-0" showClose size="xl" aria-describedby={undefined}>
         <div className="flex max-h-[min(40rem,calc(100vh-3rem))] flex-col overflow-hidden">
@@ -448,21 +543,46 @@ export function AgentToolsPanel({
               ) : null}
 
               {tab === "mcp" ? (
-                mcpRows.length === 0 ? (
-                  emptyState("No MCP servers", "Plugin and user MCP servers appear here.")
-                ) : (
-                  <div className="divide-y divide-border/40">
-                    {mcpRows.map((tool) => (
-                      <AgentToolRow
-                        key={`${tool.kind}:${tool.id}`}
-                        tool={tool}
-                        canUninstall={!tool.managedBy && !tool.system && !!caps.uninstall}
-                        busy={busy}
-                        onUninstall={() => void uninstall(tool)}
-                      />
-                    ))}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-5 py-3">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 rounded-lg text-[12.5px]"
+                      disabled={busy}
+                      onClick={() => setDirectoryOpen(true)}
+                    >
+                      Browse directory
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 text-[12.5px] text-muted-foreground"
+                      disabled={busy}
+                      onClick={() => void installMcpb()}
+                    >
+                      Install .mcpb
+                    </Button>
                   </div>
-                )
+                  {mcpRows.length === 0 ? (
+                    emptyState(
+                      "No MCP servers",
+                      "Browse the directory or install a .mcpb package, then save a server for this CLI.",
+                    )
+                  ) : (
+                    <div className="divide-y divide-border/40">
+                      {mcpRows.map((tool) => (
+                        <AgentToolRow
+                          key={`${tool.kind}:${tool.id}`}
+                          tool={tool}
+                          canUninstall={!tool.managedBy && !tool.system && !!caps.uninstall}
+                          busy={busy}
+                          onUninstall={() => void uninstall(tool)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
               ) : null}
 
               {tab === "marketplace" ? (
@@ -641,6 +761,24 @@ export function AgentToolsPanel({
         </div>
       </DialogContent>
     </Dialog>
+
+    <McpDirectoryDialog
+      open={directoryOpen}
+      onOpenChange={setDirectoryOpen}
+      onAdd={addDirectoryEntry}
+    />
+    <McpServerDialog
+      open={serverOpen}
+      onOpenChange={(next) => {
+        setServerOpen(next);
+        if (!next) setServerDraft(null);
+      }}
+      cliID={cliID}
+      projectPath={projectPath}
+      draft={serverDraft}
+      onSaved={() => void refresh()}
+    />
+    </>
   );
 }
 

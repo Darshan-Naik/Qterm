@@ -4,11 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-
 	"qterm/internal/agentcli/core"
 	"qterm/internal/config"
-
-	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 const slashAutoTitleWait = 90 * time.Second
@@ -36,6 +33,9 @@ const (
 
 // RenameSession is the Wails entrypoint for a user (UI) rename.
 func (a *App) RenameSession(id, name string) bool {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return false
+	}
 	return a.renameSession(id, name, renameUser)
 }
 
@@ -154,7 +154,7 @@ func (a *App) clearSlashAutoTitle(id string) {
 // folder — already visible in the sidebar, not a useful terminal label.
 func (a *App) titleMatchesSessionContext(id, name string) bool {
 	name = strings.TrimSpace(name)
-	if name == "" {
+	if name == "" || a.pty == nil {
 		return false
 	}
 	sess, ok := a.pty.Get(id)
@@ -218,7 +218,7 @@ func (a *App) isNameLocked(id string) bool {
 
 func (a *App) renameSession(id, name string, mode renameMode) bool {
 	name = strings.TrimSpace(name)
-	if name == "" {
+	if name == "" || a.pty == nil {
 		return false
 	}
 	// Ignore shell OSC titles like user@host — those are not session labels.
@@ -266,9 +266,9 @@ func (a *App) renameSession(id, name string, mode renameMode) bool {
 				}
 			}
 		})
-		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "session:renamed", map[string]any{"id": id, "name": name})
-			runtime.EventsEmit(a.ctx, "sessions:changed", nil)
+		if a.app != nil {
+			a.emit("session:renamed", map[string]any{"id": id, "name": name})
+			a.emit("sessions:changed")
 		}
 	}
 	return ok

@@ -12,15 +12,7 @@ function liveSplitSize(tree: SplitNode, id: string): number | null {
   return liveSplitSize(tree.children[0], id) ?? liveSplitSize(tree.children[1], id);
 }
 
-export function SplitNodeView({
-  node,
-  primaryPaneId,
-  sidebarOpen,
-}: {
-  node: SplitNode;
-  primaryPaneId: string | null;
-  sidebarOpen: boolean;
-}) {
+export function SplitNodeView({ node }: { node: SplitNode }) {
   const onResize = useCallback(
     (delta: number) => {
       if (node.type !== "split") return;
@@ -40,18 +32,7 @@ export function SplitNodeView({
   }, []);
 
   if (node.type === "leaf") {
-    const isPrimary = node.id === primaryPaneId;
-    const showSidebarToggle = !sidebarOpen && isPrimary;
-    const trafficInset = !sidebarOpen && isPrimary;
-
-    return (
-      <PaneLeaf
-        paneId={node.id}
-        sessionId={node.sessionId}
-        showSidebarToggle={showSidebarToggle}
-        trafficInset={trafficInset}
-      />
-    );
+    return <PaneLeaf paneId={node.id} sessionId={node.sessionId} />;
   }
 
   const horizontal = node.direction === "horizontal";
@@ -66,14 +47,14 @@ export function SplitNodeView({
           ...(horizontal ? { height: "100%" } : { width: "100%" }),
         }}
       >
-        <SplitNodeView node={node.children[0]} primaryPaneId={primaryPaneId} sidebarOpen={sidebarOpen} />
+        <SplitNodeView node={node.children[0]} />
       </div>
       <Splitter direction={node.direction} onDrag={onResize} onDragEnd={onResizeEnd} />
       <div
         className="min-h-0 min-w-0 flex-1 overflow-hidden"
         style={horizontal ? { height: "100%" } : { width: "100%" }}
       >
-        <SplitNodeView node={node.children[1]} primaryPaneId={primaryPaneId} sidebarOpen={sidebarOpen} />
+        <SplitNodeView node={node.children[1]} />
       </div>
     </div>
   );

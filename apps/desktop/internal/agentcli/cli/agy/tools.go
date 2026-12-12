@@ -78,7 +78,7 @@ func (adapter) SetToolEnabled(kind core.ToolKind, id string, enabled bool) error
 }
 
 func (adapter) UpdateTool(core.ToolKind, string) error {
-	return fmt.Errorf("agy: plugin update not supported — reinstall from source to refresh")
+	return fmt.Errorf("agy: plugin update not supported: reinstall from source to refresh")
 }
 
 func pluginsRoot() string {

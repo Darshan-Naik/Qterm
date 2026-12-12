@@ -1,0 +1,668 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
+	"qterm/internal/chat"
+	"qterm/internal/config"
+	"qterm/internal/sessionlaunch"
+)
+
+type acpSession struct {
+	conn     core.ChatConnection
+	adapter  string
+	cwd      string
+	resumeID string
+}
+
+// ChatProviderModels groups the known models for one agent provider in the model picker.
+type ChatProviderModels struct {
+	AdapterID    string           `json:"adapterId"`
+	Name         string           `json:"name"`
+	Installed    bool             `json:"installed"`
+	Available    bool             `json:"available"`
+	SupportsChat bool             `json:"supportsChat"`
+	SupportsFork bool             `json:"supportsFork"`
+	Models       []chat.ModelInfo `json:"models"`
+}
+
+// ChatModelsSnap is the complete model & provider snapshot for one chat session.
+type ChatModelsSnap struct {
+	SessionID     string               `json:"sessionId"`
+	AdapterID     string               `json:"adapterId"`
+	CurrentModel  string               `json:"currentModel,omitempty"`
+	CurrentEffort string               `json:"currentEffort,omitempty"`
+	SupportsFork  bool                 `json:"supportsFork"`
+	Models        []chat.ModelInfo     `json:"models"`
+	Providers     []ChatProviderModels `json:"providers"`
+}
+
+type chatContextSnap struct {
+	Used  int    `json:"used"`
+	Max   int    `json:"max"`
+	Model string `json:"model,omitempty"`
+}
+
+type chatHostBridge struct {
+	app       *App
+	sessionID string
+}
+
+// acpStart is a connection being opened; later callers wait on done.
+type acpStart struct {
+	done      chan struct{}
+	conn      core.ChatConnection
+	err       error
+	cancelled bool // closed while starting: drop the connection when it lands
+}
+
+// ensureACP returns the session's chat connection, opening it if needed.
+// Concurrent callers share one start.
+func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" {
+		return nil, fmt.Errorf("session not found")
+	}
+	a.acpMu.Lock()
+	if a.acpSessions == nil {
+		a.acpSessions = map[string]*acpSession{}
+	}
+	if a.acpStarts == nil {
+		a.acpStarts = map[string]*acpStart{}
+	}
+	if s := a.acpSessions[sessionID]; s != nil && s.conn != nil {
+		conn := s.conn
+		a.acpMu.Unlock()
+		return conn, nil
+	}
+	if st := a.acpStarts[sessionID]; st != nil {
+		a.acpMu.Unlock()
+		<-st.done
+		return st.conn, st.err
+	}
+	st := &acpStart{done: make(chan struct{})}
+	a.acpStarts[sessionID] = st
+	a.acpMu.Unlock()
+
+	conn, sess, err := a.startACP(sessionID)
+
+	a.acpMu.Lock()
+	delete(a.acpStarts, sessionID)
+	if err == nil && st.cancelled {
+		err = fmt.Errorf("The session was closed.")
+	} else if err == nil {
+		a.acpSessions[sessionID] = sess
+	}
+	a.acpMu.Unlock()
+	if err != nil && conn != nil {
+		conn.Close()
+		conn = nil
+	}
+	st.conn, st.err = conn, err
+	close(st.done)
+	if err == nil {
+		go a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
+	}
+	return conn, err
+}
+
+// startACP opens a chat connection for the session.
+func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, error) {
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return nil, nil, fmt.Errorf("session not found")
+	}
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	provider, ok := a.chatProvider(adapterID)
+	if !ok {
+		return nil, nil, fmt.Errorf("This agent has no chat mode.")
+	}
+	cwd := a.chatCwd(meta)
+	host := &chatHostBridge{app: a, sessionID: sessionID}
+	opts := core.ChatStartOptions{
+		SessionID:      sessionID,
+		Cwd:            cwd,
+		ResumeID:       meta.AgentSessionID,
+		PermissionMode: chat.ModeAsk,
+		Instructions:   a.chatInstructions(meta),
+		MCPServers:     a.acpMCPServers(sessionID),
+	}
+	if a.chat != nil {
+		st := a.chat.Snapshot(sessionID)
+		if st.PermissionMode != "" {
+			opts.PermissionMode = st.PermissionMode
+		}
+		if st.Model != "" {
+			opts.Model = st.Model
+		}
+		if st.Effort != "" {
+			opts.Effort = st.Effort
+		}
+	}
+	// Bots, their workers and team members run unattended.
+	if a.runsUnattended(sessionID) {
+		opts.PermissionMode = chat.ModeAuto
+		if a.chat != nil {
+			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
+		}
+	}
+	// Just moved here from another agent: start with the hand-off.
+	brief := a.takeSwitchBrief(sessionID)
+	opts.Instructions = withSwitchBrief(opts.Instructions, brief)
+	conn, err := provider.StartChat(opts, host)
+	if err != nil {
+		if brief != "" {
+			a.switchBriefs.Store(sessionID, brief)
+		}
+		return nil, nil, err
+	}
+	return conn, &acpSession{conn: conn, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
+}
+
+func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
+	if conn == nil {
+		return
+	}
+	if list, err := conn.ListModels(); err == nil && len(list) > 0 {
+		mapped := make([]chat.ModelInfo, 0, len(list))
+		for _, m := range list {
+			mapped = append(mapped, chat.ModelInfo{
+				ID:          m.ID,
+				Label:       m.Label,
+				Description: m.Description,
+				Efforts:     append([]string(nil), m.Efforts...),
+			})
+		}
+		if a.chatCatalog != nil {
+			a.chatCatalog.RememberModels(adapterID, mapped)
+		}
+		a.emit("chat:models", a.buildChatModelsSnap(sessionID, adapterID, mapped))
+	}
+	if cmds, err := conn.ListCommands(); err == nil && len(cmds) > 0 {
+		if a.chatCatalog != nil {
+			mapped := make([]chat.CommandInfo, 0, len(cmds))
+			for _, c := range cmds {
+				mapped = append(mapped, chat.CommandInfo{
+					Name:         c.Name,
+					Description:  c.Description,
+					ArgumentHint: c.ArgumentHint,
+				})
+			}
+			a.chatCatalog.RememberCommands(adapterID, cwd, mapped)
+		}
+		a.emit("chat:commands", map[string]any{
+			"sessionId": sessionID,
+			"commands":  cmds,
+		})
+	}
+}
+
+func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat.ModelInfo) ChatModelsSnap {
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.DataDir()
+	}
+	clis := agentcli.ListCLIs(dataDir)
+	providers := make([]ChatProviderModels, 0, len(clis))
+	for _, cli := range clis {
+		if cli.ID == "plain" {
+			continue
+		}
+		if !cli.Installed && !cli.Available && cli.ID != adapterID {
+			continue
+		}
+		var list []chat.ModelInfo
+		if cli.ID == adapterID && len(liveModels) > 0 {
+			list = liveModels
+		} else if a.chatCatalog != nil {
+			list = a.chatCatalog.KnownModels(cli.ID)
+		} else {
+			list = chat.DefaultModelsForAdapter(cli.ID)
+		}
+		if list == nil {
+			list = []chat.ModelInfo{}
+		}
+		providers = append(providers, ChatProviderModels{
+			AdapterID:    cli.ID,
+			Name:         cli.Name,
+			Installed:    cli.Installed,
+			Available:    cli.Available,
+			SupportsChat: cli.Features.Chat,
+			SupportsFork: cli.Features.Fork,
+			Models:       list,
+		})
+	}
+
+	var currentModels []chat.ModelInfo
+	if len(liveModels) > 0 {
+		currentModels = liveModels
+	} else if adapterID != "" {
+		if a.chatCatalog != nil {
+			currentModels = a.chatCatalog.KnownModels(adapterID)
+		} else {
+			currentModels = chat.DefaultModelsForAdapter(adapterID)
+		}
+	}
+	if currentModels == nil {
+		currentModels = []chat.ModelInfo{}
+	}
+
+	curModel := ""
+	curEffort := ""
+	if a.chat != nil && sessionID != "" {
+		st := a.chat.Snapshot(sessionID)
+		curModel = st.Model
+		curEffort = st.Effort
+	}
+
+	_, canFork := a.chatForker(adapterID)
+	return ChatModelsSnap{
+		SessionID:     sessionID,
+		AdapterID:     adapterID,
+		CurrentModel:  curModel,
+		CurrentEffort: curEffort,
+		SupportsFork:  canFork,
+		Models:        currentModels,
+		Providers:     providers,
+	}
+}
+
+// ChatSessionModels returns the live or remembered model catalog for a chat session
+// along with every available provider and its models.
+func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
+	sessionID = strings.TrimSpace(sessionID)
+	adapterID := ""
+	cwd := ""
+	if meta, ok := a.sessionMeta(sessionID); ok {
+		adapterID = sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		cwd = a.chatCwd(meta)
+	}
+	if adapterID == "" {
+		adapterID = a.defaultAdapterID()
+	}
+
+	var liveModels []chat.ModelInfo
+	if conn, ok := a.acpConn(sessionID); ok {
+		if list, err := conn.ListModels(); err == nil && len(list) > 0 {
+			liveModels = make([]chat.ModelInfo, 0, len(list))
+			for _, m := range list {
+				liveModels = append(liveModels, chat.ModelInfo{
+					ID:          m.ID,
+					Label:       m.Label,
+					Description: m.Description,
+					Efforts:     append([]string(nil), m.Efforts...),
+				})
+			}
+			if a.chatCatalog != nil {
+				a.chatCatalog.RememberModels(adapterID, liveModels)
+			}
+		}
+	} else if sessionID != "" && a.chatRouted(sessionID) {
+		// Warm the connection in the background so real models arrive promptly.
+		a.warmChat(sessionID)
+	}
+
+	// Push remembered slash commands for this adapter + folder right away.
+	if a.chatCatalog != nil && sessionID != "" && cwd != "" {
+		if cmds := a.chatCatalog.KnownCommands(adapterID, cwd); len(cmds) > 0 {
+			a.emit("chat:commands", map[string]any{
+				"sessionId": sessionID,
+				"commands":  cmds,
+			})
+		}
+	}
+
+	return a.buildChatModelsSnap(sessionID, adapterID, liveModels)
+}
+
+// ChatSetEffort updates reasoning effort for a chat session.
+func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
+	if a.chat == nil {
+		return chat.State{SessionID: sessionID}, fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return a.chat.Snapshot(sessionID), err
+	}
+	effort = strings.TrimSpace(effort)
+	st := a.chat.SetEffort(sessionID, effort)
+	if conn, ok := a.acpConn(sessionID); ok {
+		if err := conn.SetEffort(effort); err != nil {
+			return st, err
+		}
+	}
+	return st, nil
+}
+
+// ChatHandOffAdapter opens a new chat session in the same project/folder using
+// another agent provider and optional model, preserving permission mode.
+func (a *App) ChatHandOffAdapter(sessionID, targetAdapterID, targetModel string) (SessionDTO, error) {
+	sessionID = strings.TrimSpace(sessionID)
+	targetAdapterID = strings.TrimSpace(targetAdapterID)
+	targetModel = strings.TrimSpace(targetModel)
+	if targetAdapterID == "" {
+		return SessionDTO{}, fmt.Errorf("Need a target agent provider.")
+	}
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return SessionDTO{}, fmt.Errorf("session not found")
+	}
+	if err := a.guardUserInput(sessionID); err != nil {
+		return SessionDTO{}, err
+	}
+
+	newSess, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: meta.ProjectID,
+		Cwd:       meta.Cwd,
+		AdapterID: targetAdapterID,
+		View:      sessionlaunch.ViewChat,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+
+	if a.chat != nil {
+		prev := a.chat.Snapshot(sessionID)
+		mode := prev.PermissionMode
+		if mode == "" {
+			mode = chat.ModeAsk
+		}
+		a.chat.SyncMeta(newSess.ID, mode, targetModel, "")
+		if len(prev.Items) > 0 {
+			summary := fmt.Sprintf("Continued from %s (%d messages in previous session).", meta.Name, len(prev.Items))
+			a.chat.UpsertItem(newSess.ID, chat.Item{
+				Kind: "notice",
+				ID:   "handoff-from-" + sessionID,
+				Text: summary,
+			})
+		}
+	}
+	return newSess, nil
+}
+
+func (a *App) acpMCPServers(sessionID string) []map[string]any {
+	exe, _ := os.Executable()
+	if exe == "" {
+		return nil
+	}
+	token := ""
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.DataDir()
+		if t, err := core.LoadOrCreateToken(dataDir); err == nil {
+			token = t
+		}
+	}
+	server := core.QtermMCPServer(exe, dataDir, token)
+	envMap, _ := server["env"].(map[string]any)
+	if envMap == nil {
+		envMap = map[string]any{}
+	}
+	envMap["QTERM_SESSION_ID"] = sessionID
+	envList := make([]any, 0, len(envMap))
+	for k, v := range envMap {
+		envList = append(envList, map[string]any{"name": k, "value": fmt.Sprint(v)})
+	}
+	args, _ := server["args"].([]any)
+	return []map[string]any{{
+		"name":    "qterm",
+		"command": server["command"],
+		"args":    args,
+		"env":     envList,
+	}}
+}
+
+func (a *App) closeACP(sessionID string) {
+	a.acpMu.Lock()
+	s := a.acpSessions[sessionID]
+	delete(a.acpSessions, sessionID)
+	if st := a.acpStarts[sessionID]; st != nil {
+		st.cancelled = true
+	}
+	a.acpMu.Unlock()
+	if s != nil && s.conn != nil {
+		s.conn.Close()
+	}
+	a.approvalMu.Lock()
+	for id, ch := range a.approvals {
+		if strings.HasPrefix(id, sessionID+"\x00") {
+			close(ch)
+			delete(a.approvals, id)
+		}
+	}
+	a.approvalMu.Unlock()
+}
+
+// closeAllACP tears down every live chat connection and pending approval so
+// quitting never leaves agent subprocesses running in the background.
+func (a *App) closeAllACP() {
+	a.acpMu.Lock()
+	conns := make([]core.ChatConnection, 0, len(a.acpSessions))
+	for id, s := range a.acpSessions {
+		if s != nil && s.conn != nil {
+			conns = append(conns, s.conn)
+		}
+		delete(a.acpSessions, id)
+	}
+	for _, st := range a.acpStarts {
+		if st != nil {
+			st.cancelled = true
+		}
+	}
+	a.acpMu.Unlock()
+
+	for _, c := range conns {
+		c.Close()
+	}
+
+	a.approvalMu.Lock()
+	for id, ch := range a.approvals {
+		close(ch)
+		delete(a.approvals, id)
+	}
+	a.approvalMu.Unlock()
+}
+
+func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
+	a.acpMu.Lock()
+	defer a.acpMu.Unlock()
+	s := a.acpSessions[sessionID]
+	if s == nil || s.conn == nil {
+		return nil, false
+	}
+	return s.conn, true
+}
+
+func (a *App) deliverViaACP(sessionID, prompt string, d chat.Delivery) error {
+	conn, err := a.ensureACP(sessionID)
+	if err != nil {
+		return err
+	}
+	conn.Send(prompt, d.Images, d.Now)
+	return nil
+}
+
+func (a *App) adapterSupportsChat(sessionID string) bool {
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return false
+	}
+	_, ok = a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
+	return ok
+}
+
+// ChatAnswerApproval answers a pending agent permission or question.
+func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers map[string]string) error {
+	return a.ChatRespondApproval(sessionID, approvalID, chat.ApprovalResponse{Decision: decision, Answers: answers})
+}
+
+// ChatRespondApproval answers a pending approval in full: an edited plan,
+// a tool server form's values, or a note sent back with a deny.
+func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.ApprovalResponse) error {
+	sessionID = strings.TrimSpace(sessionID)
+	approvalID = strings.TrimSpace(approvalID)
+	if sessionID == "" || approvalID == "" {
+		return fmt.Errorf("Need a session and an approval id.")
+	}
+	if err := a.guardChatUser(sessionID); err != nil {
+		return err
+	}
+	key := sessionID + "\x00" + approvalID
+	a.approvalMu.Lock()
+	ch := a.approvals[key]
+	delete(a.approvals, key)
+	a.approvalMu.Unlock()
+	if ch == nil {
+		return fmt.Errorf("That approval is gone.")
+	}
+	select {
+	case ch <- resp:
+		return nil
+	default:
+		return fmt.Errorf("That approval is gone.")
+	}
+}
+
+func (h *chatHostBridge) UpsertItem(item chat.Item) {
+	if h.app.chat != nil {
+		h.app.chat.UpsertItem(h.sessionID, item)
+	}
+}
+
+func (h *chatHostBridge) SetWorking(working bool) {
+	if h.app.chat != nil {
+		h.app.chat.SetWorking(h.sessionID, working)
+	}
+}
+
+func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
+	if h.app.chat == nil {
+		return
+	}
+	h.app.chat.SyncMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
+	if meta.Model != "" || meta.EffortInUse != "" {
+		h.app.acpMu.Lock()
+		s := h.app.acpSessions[h.sessionID]
+		h.app.acpMu.Unlock()
+		if s != nil && s.conn != nil {
+			go h.app.syncACPCatalog(h.sessionID, s.adapter, s.cwd, s.conn)
+		}
+	}
+}
+
+func (h *chatHostBridge) SetResumeID(id string) {
+	id = strings.TrimSpace(id)
+	if id == "" || h.app.store == nil {
+		return
+	}
+	_ = h.app.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == h.sessionID {
+				cfg.Sessions[i].AgentSessionID = id
+				return
+			}
+		}
+	})
+	h.app.acpMu.Lock()
+	if s := h.app.acpSessions[h.sessionID]; s != nil {
+		s.resumeID = id
+	}
+	h.app.acpMu.Unlock()
+}
+
+func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
+	h.app.emit("chat:commands", map[string]any{
+		"sessionId": h.sessionID,
+		"commands":  commands,
+	})
+}
+
+func (h *chatHostBridge) SetContext(used, max int) {
+	model := ""
+	if h.app.chat != nil {
+		h.app.chat.SetContext(h.sessionID, used, max)
+		model = h.app.chat.Snapshot(h.sessionID).Model
+	}
+	h.app.chatCtxMu.Lock()
+	if h.app.chatContext == nil {
+		h.app.chatContext = map[string]chatContextSnap{}
+	}
+	h.app.chatContext[h.sessionID] = chatContextSnap{Used: used, Max: max, Model: model}
+	h.app.chatCtxMu.Unlock()
+	h.app.emit("chat:context", map[string]any{
+		"sessionId": h.sessionID,
+		"used":      used,
+		"max":       max,
+		"model":     model,
+	})
+}
+
+func (h *chatHostBridge) SetSuggestion(text string) {
+	if h.app.chat != nil {
+		h.app.chat.SetSuggestion(h.sessionID, strings.TrimSpace(text))
+	}
+}
+
+func (h *chatHostBridge) SetBackgroundTasks(tasks []chat.BackgroundTask) {
+	if h.app.chat != nil {
+		h.app.chat.SetBackgroundTasks(h.sessionID, tasks)
+	}
+}
+
+// ChatContext returns the last reported context meter for a chat session.
+func (a *App) ChatContext(sessionID string) chatContextSnap {
+	sessionID = strings.TrimSpace(sessionID)
+	a.chatCtxMu.Lock()
+	defer a.chatCtxMu.Unlock()
+	if a.chatContext == nil {
+		return chatContextSnap{}
+	}
+	return a.chatContext[sessionID]
+}
+
+func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan struct{}) (core.ChatApprovalResponse, error) {
+	id := strings.TrimSpace(req.ID)
+	if id == "" {
+		id = "approval"
+	}
+	req.ID = id
+	key := h.sessionID + "\x00" + id
+	ch := make(chan core.ChatApprovalResponse, 1)
+	h.app.approvalMu.Lock()
+	if h.app.approvals == nil {
+		h.app.approvals = map[string]chan core.ChatApprovalResponse{}
+	}
+	h.app.approvals[key] = ch
+	h.app.approvalMu.Unlock()
+
+	h.app.approvalAdded(h.sessionID, req)
+	answered := false
+	defer func() { h.app.approvalSettled(h.sessionID, id, answered) }()
+
+	select {
+	case <-abort:
+		h.app.approvalMu.Lock()
+		delete(h.app.approvals, key)
+		h.app.approvalMu.Unlock()
+		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
+	case resp, ok := <-ch:
+		if !ok {
+			return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
+		}
+		answered = true
+		return resp, nil
+	}
+}
+
+func (h *chatHostBridge) Closed(errMsg string) {
+	h.app.closeACP(h.sessionID)
+	if errMsg != "" && h.app.chat != nil {
+		h.app.chat.UpsertItem(h.sessionID, chat.Item{
+			Kind: "notice", ID: "acp-closed", Text: errMsg, Tone: "error",
+		})
+		h.app.chat.SetWorking(h.sessionID, false)
+	}
+}

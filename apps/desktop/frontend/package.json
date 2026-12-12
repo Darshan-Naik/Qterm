@@ -8,9 +8,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts"
+    "test": "node --experimental-strip-types --test src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/lib/agentActivity.test.ts src/lib/navHistory.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts src/features/diff/*.test.ts src/features/git/*.test.ts src/features/review/*.test.ts src/lib/fuzzy.test.ts src/features/sidebar/*.test.ts src/features/chat/*.test.ts src/features/chat/composer/*.test.ts src/features/chrome/*.test.ts src/lib/shortcuts/*.test.ts src/features/pull-request/*.test.ts src/features/files/*.test.ts src/features/palette/*.test.ts src/features/orb/*.test.ts src/features/run-script/*.test.ts"
   },
   "dependencies": {
+    "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-collapsible": "^1.1.20",
     "@radix-ui/react-context-menu": "^2.3.7",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -22,15 +23,20 @@
     "@radix-ui/react-slot": "^1.3.3",
     "@radix-ui/react-switch": "^1.3.7",
     "@radix-ui/react-tooltip": "^1.2.16",
+    "@wailsio/runtime": "3.1.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-search": "^0.16.0",
     "@xterm/addon-web-links": "^0.12.0",
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
+    "bot-avatars": "0.2.2",
+    "border-beam": "1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
+    "fuzzysort": "4.0.2",
     "lucide-react": "^1.26.0",
+    "monaco-editor": "^0.58.0",
     "qortex-query": "^2.2.0",
     "qortex-query-react": "^2.2.0",
     "qortex-store": "^2.2.0",
@@ -40,7 +46,8 @@
     "react-hotkeys-hook": "^5.3.3",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.6.0",
-    "thinking-orbs": "^0.3.2"
+    "thinking-orbs": "^0.3.2",
+    "voice-glow": "0.5.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

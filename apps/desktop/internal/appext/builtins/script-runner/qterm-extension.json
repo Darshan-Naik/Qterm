@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "script-runner",
+  "name": "Script runner",
+  "version": "1.0.0",
+  "description": "Your own shell scripts in the Run script menu, run in the focused terminal.",
+  "author": "Qterm",
+  "main": "main.mjs",
+  "capabilities": ["terminals:read", "terminals:control"],
+  "contributes": {
+    "commands": [
+      { "id": "open", "title": "Script runner", "icon": "terminal" }
+    ],
+    "settings": [
+      {
+        "key": "scripts",
+        "title": "Scripts (one per line: name | command)",
+        "type": "string",
+        "default": "List files | ls -la\nGit status | git status -sb"
+      }
+    ]
+  }
+}

@@ -15,9 +15,12 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
-import { keywordExpandPayload } from "@/lib/snippets";
-import { uiStore } from "@/store/ui";
+import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
+import { isDarkTheme, uiStore } from "@/store/ui";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
+import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
+
+const textEncoder = new TextEncoder();
 
 function b64encode(u8: Uint8Array) {
   const CHUNK = 0x8000;
@@ -43,7 +46,7 @@ function cssColor(name: string, fallback: string) {
 /** Terminal theme pulled from app CSS tokens so the pane blends with the chrome. */
 export function terminalThemeFromCss(): ITheme {
   const fg = cssColor("--muted-foreground", "#a1a1a1");
-  const bg = cssColor("--background", "#252525");
+  const bg = cssColor("--panel", cssColor("--background", "#252525"));
   return {
     background: bg,
     foreground: cssColor("--foreground", "#fafafa"),
@@ -94,13 +97,15 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   if (line == null) return false;
   const sessions = uiStore.get().sessions;
   let cwd: string | undefined;
+  let projectId: string | undefined;
   for (let i = 0; i < sessions.length; i++) {
     if (sessions[i].id === sessionId) {
       cwd = sessions[i].cwd;
+      projectId = sessions[i].projectId;
       break;
     }
   }
-  const payload = keywordExpandPayload(line, snippets, cwd);
+  const payload = keywordExpandPayload(line, snippetsFor(snippets, projectId), cwd);
   if (!payload) return false;
   void WriteSession(sessionId, payload);
   return true;
@@ -113,6 +118,7 @@ type Entry = {
   fit: FitAddon;
   search: SearchAddon;
   links: WebLinksAddon;
+  fileLinks: { dispose: () => void };
   appliedSeq: number;
   seeding: boolean;
   pending: Pending[];
@@ -121,6 +127,7 @@ type Entry = {
   osc133: { dispose: () => void };
   commandMarks: IMarker[];
   commandMarkIdx: number;
+  fitRaf: number;
 };
 
 const OSC8_LINK_HANDLER: ILinkHandler = {
@@ -144,7 +151,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
   entry.dataDisposable = entry.term.onData((data) => {
     // During seed, don't forward anything to PTY
     if (entry.seeding) return;
-    const bytes = new TextEncoder().encode(data);
+    const bytes = textEncoder.encode(data);
     void WriteSessionBytes(sessionId, b64encode(bytes));
   });
 
@@ -165,6 +172,8 @@ function ensurePtyWriters(entry: Entry, sessionId: string) {
 }
 
 const entries = new Map<string, Entry>();
+type FindResultCb = (ev: { resultIndex: number; resultCount: number }) => void;
+const pendingFindListeners = new Map<string, Set<FindResultCb>>();
 let listening = false;
 
 const MAX_MARKS = 80;
@@ -188,7 +197,7 @@ function installOsc133(entry: Entry) {
   });
 }
 
-const FIND_DECORATIONS: NonNullable<ISearchOptions["decorations"]> = {
+const FIND_DECORATIONS_DARK: NonNullable<ISearchOptions["decorations"]> = {
   matchBackground: "#5c4b1f",
   matchBorder: "#b58900",
   matchOverviewRuler: "#b58900",
@@ -196,6 +205,19 @@ const FIND_DECORATIONS: NonNullable<ISearchOptions["decorations"]> = {
   activeMatchBorder: "#ff6b2d",
   activeMatchColorOverviewRuler: "#cb4b16",
 };
+
+const FIND_DECORATIONS_LIGHT: NonNullable<ISearchOptions["decorations"]> = {
+  matchBackground: "#fde68a",
+  matchBorder: "#d97706",
+  matchOverviewRuler: "#d97706",
+  activeMatchBackground: "#fb923c",
+  activeMatchBorder: "#ea580c",
+  activeMatchColorOverviewRuler: "#ea580c",
+};
+
+function findDecorations(): NonNullable<ISearchOptions["decorations"]> {
+  return isDarkTheme(uiStore.get().theme) ? FIND_DECORATIONS_DARK : FIND_DECORATIONS_LIGHT;
+}
 
 /**
  * Write PTY data to terminal.
@@ -227,6 +249,14 @@ function ensureListeners() {
   });
 }
 
+/** Where a session's relative paths are resolved: its folder, else its project's. */
+function sessionCwd(sessionId: string): string {
+  const { sessions, projects } = uiStore.get();
+  const session = sessions.find((s) => s.id === sessionId);
+  if (!session) return "";
+  return session.cwd || projects.find((p) => p.id === session.projectId)?.path || "";
+}
+
 export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number }): Entry {
   ensureListeners();
   let entry = entries.get(sessionId);
@@ -252,6 +282,8 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   term.loadAddon(search);
   const links = new WebLinksAddon(openTerminalLink);
   term.loadAddon(links);
+  // Paths in output open in the viewer. Resolved on hover, not per chunk.
+  const fileLinks = registerFileLinks(term, () => sessionCwd(sessionId));
   // Let app chords (⌘K, ⌘P, …) skip xterm so the capture-phase window
   // handler can open palettes instead of feeding the PTY.
   term.attachCustomKeyEventHandler((ev) => {
@@ -269,6 +301,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     fit,
     search,
     links,
+    fileLinks,
     appliedSeq: 0,
     seeding: true,
     pending: [],
@@ -277,10 +310,18 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     osc133: noop,
     commandMarks: [],
     commandMarkIdx: -1,
+    fitRaf: 0,
   };
   ensurePtyWriters(entry, sessionId);
   installOsc133(entry);
   entries.set(sessionId, entry);
+  const queued = pendingFindListeners.get(sessionId);
+  if (queued) {
+    for (const cb of queued) {
+      entry.search.onDidChangeResults(cb);
+    }
+    pendingFindListeners.delete(sessionId);
+  }
 
   // Restore scrollback asynchronously
   // Following VS Code/Hyper: simple write without state manipulation
@@ -365,7 +406,10 @@ export function attachTerminal(sessionId: string, host: HTMLElement, opts: { fon
   term.options.overviewRuler = { width: 4 };
 
   // Fit to container size after layout settles
-  requestAnimationFrame(() => {
+  if (entry.fitRaf) cancelAnimationFrame(entry.fitRaf);
+  entry.fitRaf = requestAnimationFrame(() => {
+    entry.fitRaf = 0;
+    if (!term.element || term.element.parentElement !== host) return;
     fit.fit();
     void ResizeSession(sessionId, term.cols, term.rows);
   });
@@ -373,9 +417,23 @@ export function attachTerminal(sessionId: string, host: HTMLElement, opts: { fon
   return entry;
 }
 
+export function updateTerminalFontSize(sessionId: string, fontSize: number) {
+  const entry = entries.get(sessionId);
+  if (!entry) return;
+  if (entry.term.options.fontSize === fontSize) return;
+  entry.term.options.fontSize = fontSize;
+  entry.fit.fit();
+  void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+}
+
 export function detachTerminal(sessionId: string, host: HTMLElement) {
   const entry = entries.get(sessionId);
-  if (!entry?.term.element) return;
+  if (!entry) return;
+  if (entry.fitRaf) {
+    cancelAnimationFrame(entry.fitRaf);
+    entry.fitRaf = 0;
+  }
+  if (!entry.term.element) return;
   if (entry.term.element.parentElement === host) {
     host.removeChild(entry.term.element);
   }
@@ -384,11 +442,17 @@ export function detachTerminal(sessionId: string, host: HTMLElement) {
 export function disposeSession(sessionId: string) {
   const entry = entries.get(sessionId);
   if (!entry) return;
+  if (entry.fitRaf) {
+    cancelAnimationFrame(entry.fitRaf);
+    entry.fitRaf = 0;
+  }
+  pendingFindListeners.delete(sessionId);
   entry.dataDisposable.dispose();
   entry.binaryDisposable.dispose();
   entry.osc133.dispose();
   entry.search.dispose();
   entry.links.dispose();
+  entry.fileLinks.dispose();
   entry.term.dispose();
   entries.delete(sessionId);
 }
@@ -420,7 +484,7 @@ export function findInSession(
   const opts: ISearchOptions = {
     caseSensitive: false,
     incremental,
-    decorations: FIND_DECORATIONS,
+    decorations: findDecorations(),
   };
   return direction === "next" ? entry.search.findNext(term, opts) : entry.search.findPrevious(term, opts);
 }
@@ -450,7 +514,19 @@ export function onSessionFindResults(
   cb: (ev: { resultIndex: number; resultCount: number }) => void
 ): (() => void) | undefined {
   const entry = entries.get(sessionId);
-  if (!entry) return undefined;
-  const sub = entry.search.onDidChangeResults(cb);
-  return () => sub.dispose();
+  if (entry) {
+    const sub = entry.search.onDidChangeResults(cb);
+    return () => sub.dispose();
+  }
+  let set = pendingFindListeners.get(sessionId);
+  if (!set) {
+    set = new Set();
+    pendingFindListeners.set(sessionId, set);
+  }
+  set.add(cb);
+  return () => {
+    const current = pendingFindListeners.get(sessionId);
+    current?.delete(cb);
+    if (current && current.size === 0) pendingFindListeners.delete(sessionId);
+  };
 }

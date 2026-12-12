@@ -1,0 +1,92 @@
+import { useMemo, useState } from "react";
+import { buildFileTree, compactTree, flattenTree } from "./fileTree";
+import { GitFileGroupHeader, type GitHeaderAction } from "./GitFileGroupHeader";
+import { GitFileRow } from "./GitFileRow";
+import { GitFolderRow } from "./GitFolderRow";
+import type { GitFile } from "./types";
+import type { GitFilesViewMode } from "./viewMode";
+
+/** One section of the changes list (Changes or Staged), flat or as a tree. */
+export function GitFileGroup({
+  label,
+  files,
+  mode,
+  action,
+  busy,
+  actions,
+  onToggle,
+  onDiscard,
+  onOpenFile,
+}: {
+  label: string;
+  files: GitFile[];
+  mode: GitFilesViewMode;
+  action: "stage" | "unstage";
+  busy: string | null;
+  actions: GitHeaderAction[];
+  /** busyId: what to spin while it runs (a folder's row). */
+  onToggle: (files: GitFile[], busyId?: string) => void;
+  onDiscard: (files: GitFile[], what: string, busyId?: string) => void;
+  onOpenFile: (file: GitFile) => void;
+}) {
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const rows = useMemo(
+    () => (mode === "tree" ? flattenTree(compactTree(buildFileTree(files)), collapsed) : null),
+    [mode, files, collapsed]
+  );
+
+  const toggleOpen = (path: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+
+  const fileRow = (file: GitFile, depth: number) => (
+    <GitFileRow
+      key={`${label}:${file.path}`}
+      file={file}
+      depth={depth}
+      showDir={mode === "flat"}
+      action={action}
+      busy={busy}
+      onToggle={() => onToggle([file])}
+      onDiscard={() => onDiscard([file], file.path)}
+      onOpen={() => onOpenFile(file)}
+    />
+  );
+
+  return (
+    <div>
+      <GitFileGroupHeader label={label} count={files.length} busy={busy} actions={actions} />
+      {rows
+        ? rows.map(({ node, depth }) =>
+            node.kind === "file" ? (
+              fileRow(node.file, depth)
+            ) : (
+              <GitFolderRow
+                key={`${label}:dir:${node.path}`}
+                name={node.name}
+                path={node.path}
+                count={node.files.length}
+                depth={depth}
+                open={!collapsed.has(node.path)}
+                action={action}
+                busy={busy}
+                onToggleOpen={() => toggleOpen(node.path)}
+                onToggle={() => onToggle(node.files, `folder:${node.path}`)}
+                onDiscard={() =>
+                  onDiscard(
+                    node.files,
+                    `${node.files.length} file${node.files.length === 1 ? "" : "s"} in ${node.path}`,
+                    `folder:${node.path}`
+                  )
+                }
+              />
+            )
+          )
+        : files.map((file) => fileRow(file, 0))}
+    </div>
+  );
+}

@@ -4,8 +4,10 @@ import {
   ApplyAppUpdateAndRestart,
   CheckForAppUpdate,
   ConsumeAppUpdated,
+  ListUpdateRisk,
   SkipAppUpdate,
 } from "../../../wailsjs/go/main/App";
+import { countAgentTasks, updateInstallWarning } from "./updateInstallWarning";
 import { applyUpdateProgress, applyUpdateStatus, pluginRefreshToast, updatedToastCopy } from "./updateStatus";
 import { ConsumePluginRefresh } from "../../../wailsjs/go/main/App";
 
@@ -83,17 +85,41 @@ export async function remindLaterAppUpdate(status?: AppUpdateStatus | null): Pro
   toast.dismiss(TOAST_ID);
 }
 
-export async function applyReadyAppUpdate(): Promise<void> {
+/** What restarting now would kill, as restart-confirm copy. Null when nothing is running. */
+export async function loadUpdateRiskWarning(): Promise<ReturnType<typeof updateInstallWarning>> {
+  let busy: { name: string; commands: string[] }[] = [];
+  try {
+    const risk = await ListUpdateRisk();
+    if (Array.isArray(risk?.busy)) {
+      busy = risk.busy.map((row) => ({
+        name: String(row?.name || "Terminal"),
+        commands: Array.isArray(row?.commands) ? row.commands.map(String) : [],
+      }));
+    }
+  } catch {
+    // Agent-hook activity still covers in-progress work.
+  }
+  return updateInstallWarning({
+    sessionCount: 0,
+    busy,
+    agentTasks: countAgentTasks(uiStore.get().paneAnimations),
+  });
+}
+
+/** Restart into the downloaded update. False when it could not (the error is toasted). */
+export async function applyReadyAppUpdate(): Promise<boolean> {
   const status = uiStore.get().appUpdate;
-  if (!status || status.state !== "ready") return;
+  if (!status || status.state !== "ready") return false;
   try {
     await ApplyAppUpdateAndRestart();
+    return true;
   } catch (e: unknown) {
     const err = e as { message?: string };
     toast.error("Could not install the update", {
       id: TOAST_ID,
       description: String(err?.message || e || "Try again in a bit."),
     });
+    return false;
   }
 }
 
