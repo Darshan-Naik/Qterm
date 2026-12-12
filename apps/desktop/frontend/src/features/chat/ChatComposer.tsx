@@ -259,7 +259,7 @@ export function ChatComposer({
     const el = areaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 38 : 48, el.scrollHeight))}px`;
+    el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
 
   // Combine app-owned /btw with the agent's own slash commands.
@@ -514,8 +514,8 @@ export function ChatComposer({
   const box = (
     <div
       className={cn(
-        "relative flex cursor-text flex-col gap-2 border border-border/70 bg-rail transition-colors focus-within:border-border",
-        compact ? "rounded-xl px-3 pb-2 pt-2.5" : "rounded-2xl px-4 pb-2.5 pt-3.5",
+        "relative flex cursor-text flex-col border border-border/70 bg-rail transition-colors focus-within:border-border",
+        compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",
         dictating && !glow && "border-[color:var(--color-status-waiting)]"
       )}
       onClick={() => areaRef.current?.focus()}

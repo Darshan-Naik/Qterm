@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, Loader2, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatAnswerApproval,
@@ -7,13 +7,11 @@ import {
   ChatRespondForm,
   ChatRespondPermission,
   ChatRespondRecovery,
-  ChatRetry,
   ChatRunShell,
   ChatSend,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
-import { ChatComposer } from "@/features/chat/ChatComposer";
 import { ChatItemView } from "@/features/chat/ChatItemView";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { findDockedPlan } from "@/features/chat/planSteps";
@@ -39,7 +37,32 @@ export function BotOverlayChat() {
   useExtensionRuntime();
   useTransparentWindow();
   const [snap, setSnap] = useState<BotOverlaySnapshot | null | undefined>(undefined);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(112, Math.max(28, el.scrollHeight))}px`;
+  }, [draft]);
+
+  const sendDraft = async () => {
+    const text = draft.trim();
+    if (!text || !snap?.sessionId || sending) return;
+    setDraft("");
+    setSending(true);
+    try {
+      await ChatSend(snap.sessionId, text, []);
+    } catch (e) {
+      setDraft(text);
+      toast.error(String((e as { message?: string })?.message || e || "Could not send message"));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const refresh = useCallback(async () => {
     if (!botID) {
@@ -80,7 +103,7 @@ export function BotOverlayChat() {
 
   const sessionId = snap?.sessionId || "";
   const anim = useBotSessionAnim(sessionId);
-  const { state, commands, approvals, dismissApproval } = useChatSession(sessionId);
+  const { state, approvals, dismissApproval } = useChatSession(sessionId);
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const visibleItems = useMemo(
     () => (dockedPlan ? state.items.filter((i) => i.id !== dockedPlan.item.id) : state.items),
@@ -109,8 +132,9 @@ export function BotOverlayChat() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-2xl border border-border/50 bg-background/95 text-foreground shadow-xl backdrop-blur-md">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/40 px-3 py-2">
+    <div className="h-full bg-transparent p-3">
+      <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-popover text-foreground shadow-[0_10px_28px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06]">
+        <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
         <BotFace
           bot={snapshotFaceBot(snap)}
           pose={deriveBotPose({
@@ -209,17 +233,49 @@ export function BotOverlayChat() {
         </div>
       ) : null}
 
-      <div className="shrink-0">
-        <ChatComposer
-          working={state.working}
-          canRetry={state.canRetry}
-          suggestion={state.suggestion}
-          activity={state.activity}
-          commands={commands}
-          onSend={(text) => ChatSend(sessionId, text, [])}
-          onInterrupt={() => void ChatInterrupt(sessionId)}
-          onRetry={() => void ChatRetry(sessionId)}
-        />
+      <div className="shrink-0 border-t border-border/60 p-2">
+        <div className="flex items-end gap-1.5">
+          <textarea
+            ref={inputRef}
+            autoFocus
+            rows={1}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void sendDraft();
+              }
+            }}
+            placeholder={`Message ${snap?.name || "bot"}…`}
+            className="max-h-28 min-h-7 w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70"
+          />
+          {state.working ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className="size-7 shrink-0 rounded-full"
+              onClick={() => void ChatInterrupt(sessionId)}
+              aria-label="Stop"
+              title="Stop"
+            >
+              <Square className="size-3" />
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="icon"
+            className="size-7 shrink-0 rounded-full"
+            disabled={!draft.trim() || sending}
+            onClick={() => void sendDraft()}
+            aria-label="Send"
+            title="Send"
+          >
+            <ArrowUp className="size-3.5" />
+          </Button>
+        </div>
+      </div>
       </div>
     </div>
   );

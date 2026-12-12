@@ -15,10 +15,10 @@ import (
 
 const (
 	botBubbleSize      = 72
-	botChatWidth       = 380
-	botChatHeight      = 520
-	botChatMinWidth    = 320
-	botChatMinH        = 360
+	botChatWidth       = 404
+	botChatHeight      = 544
+	botChatMinWidth    = 344
+	botChatMinH        = 384
 	botScreenEdge      = 12
 	botDragThresholdPx = 4
 	botDragTick        = 16 * time.Millisecond
@@ -479,11 +479,11 @@ func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	}
 	area := a.workAreaForPoint(anchorX+botBubbleSize/2, anchorY+botBubbleSize/2)
 	onRightHalf := anchorX+botBubbleSize/2 > area.X+area.Width/2
-	x := anchorX + botBubbleSize + 6
+	x := anchorX + botBubbleSize
 	if onRightHalf {
-		x = anchorX - botChatWidth - 6
+		x = anchorX - botChatWidth
 	}
-	y := anchorY - 24
+	y := anchorY - 32
 	x, y = clampToRect(area, botChatWidth, botChatHeight, x, y)
 	w.SetPosition(x, y)
 }
