@@ -1,0 +1,5 @@
+{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"bash1","task_type":"local_bash","description":"npm run dev"},{"task_id":"amb","task_type":"local_agent","description":"housekeeping","ambient":true},{"task_id":"agent9","task_type":"local_agent","description":"Review the diff","subagent_type":"code-reviewer"}],"session_id":"sess-4","uuid":"b1"}
+{"type":"system","subtype":"task_notification","task_id":"bash1","status":"completed","output_file":"/tmp/x.output","summary":"Background command \"npm run dev\" completed","session_id":"sess-4","uuid":"b2"}
+{"type":"system","subtype":"task_notification","task_id":"unknown","status":"completed","session_id":"sess-4","uuid":"b3"}
+{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"agent9","task_type":"local_agent","description":"Review the diff"}],"session_id":"sess-4","uuid":"b4"}
+{"type":"system","subtype":"commands_changed","commands":[{"name":"review","description":"Review a PR","argumentHint":"[pr]"}],"session_id":"sess-4","uuid":"b5"}
