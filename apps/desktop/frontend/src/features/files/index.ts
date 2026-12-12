@@ -18,7 +18,6 @@ export {
 } from "./open";
 export { FilesPanel } from "./FilesPanel";
 export { FilesSearchResults } from "./FilesSearchResults";
-export { FileViewer } from "./FileViewer";
 export { FileViewerOverlay } from "./FileViewerOverlay";
 export { FileTree } from "./FileTree";
 export { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";

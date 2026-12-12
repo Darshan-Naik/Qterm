@@ -25,6 +25,7 @@ import {
   uiStore,
 } from "@/store/ui";
 import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/splitActions";
+import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
 
 const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   commandPalette: () => {
@@ -322,7 +323,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       }
       e.preventDefault();
       e.stopPropagation();
-      uiStore.set({ editorOverlay: null });
+      void closeEditorOverlayGuarded();
       return true;
     }
     return false;

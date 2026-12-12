@@ -1,3 +1,4 @@
+import "@/lib/monaco/setup";
 import { useEffect, useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, type editor as MonacoEditor, type IDisposable } from "monaco-editor";
@@ -5,7 +6,17 @@ import { Eye, EyeOff, GitCommitHorizontal, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { useUI, isDarkTheme } from "@/store/ui";
-import { FsReadAbsolute, FsReadFile, FsWriteAbsolute, FsWriteFile, GetGitBlame, OpenInFinder } from "../../../wailsjs/go/main/App";
+import {
+  FsMtimeAbsolute,
+  FsReadAbsolute,
+  FsReadFile,
+  FsWriteAbsolute,
+  FsWriteFile,
+  GetGitBlame,
+  OpenInFinder,
+} from "../../../wailsjs/go/main/App";
+import { confirm } from "@/lib/confirm";
+import { dropUnsaved, setActiveEditor, stashUnsaved, takeUnsaved } from "./unsaved";
 import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { didChange, didOpen, ensureLanguage, gotoDefinition, onDiagnostics, type LspDiagnostic } from "./lspClient";
@@ -23,6 +34,9 @@ function asFileRead(raw: unknown): FileRead {
     error: r.error || (r.kind === "error" ? "Could not read file" : undefined),
   };
 }
+
+/** How often an open, unedited file checks for changes on disk. */
+const DISK_CHECK_MS = 4000;
 
 export function FileViewer({
   projectId,
@@ -66,6 +80,21 @@ export function FileViewer({
   const diagDecorations = useRef<string[]>([]);
   const disposables = useRef<IDisposable[]>([]);
 
+  // Absolute paths are read directly; project-relative ones go through the
+  // project so its root guard applies. Stat and stash always use the absolute.
+  const useAbs = !projectId || (!!repoPath && repoPath !== storeProjectPath);
+  const targetPath =
+    useAbs && repoPath && !path.startsWith("/")
+      ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
+      : path;
+  const absPath = useAbs || path.startsWith("/") ? targetPath : `${(projectPath || "").replace(/\/+$/, "")}/${path}`;
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const diskMtimeRef = useRef<number | undefined>(undefined);
+  dirtyRef.current = dirty;
+  savingRef.current = saving;
+  diskMtimeRef.current = result?.mtimeMs;
+
   const media = mediaKindOf(path);
   const md = previewKindOf(path) === "markdown";
   const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
@@ -73,7 +102,44 @@ export function FileViewer({
 
   useEffect(() => {
     onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
+    setActiveEditor({ path: absPath, dirty });
+  }, [dirty, onDirtyChange, absPath]);
+
+  // Leaving the file keeps its unsaved edits for when it is opened again.
+  useEffect(() => {
+    return () => {
+      setActiveEditor(null);
+      if (dirtyRef.current) stashUnsaved(absPath, editorRef.current?.getValue() ?? valueRef.current);
+      else dropUnsaved(absPath);
+    };
+  }, [absPath]);
+
+  // Agents edit files while they are open: reload a clean buffer when the
+  // file changes on disk. A dirty buffer is left alone; Save asks first.
+  useEffect(() => {
+    if (result?.kind !== "text") return;
+    let alive = true;
+    const check = async () => {
+      if (document.hidden || dirtyRef.current || savingRef.current) return;
+      const known = diskMtimeRef.current;
+      const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
+      if (!alive || !onDisk || !known || Math.round(onDisk) === Math.round(known)) return;
+      const raw = useAbs ? await FsReadAbsolute(targetPath) : await FsReadFile(projectId!, path);
+      if (!alive || dirtyRef.current) return;
+      const next = asFileRead(raw);
+      if (next.kind !== "text") return;
+      setResult(next);
+      setValue(next.content || "");
+    };
+    const timer = window.setInterval(() => void check(), DISK_CHECK_MS);
+    const onFocus = () => void check();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [result?.kind, absPath, useAbs, targetPath, projectId, path]);
 
   useEffect(() => {
     let alive = true;
@@ -84,16 +150,14 @@ export function FileViewer({
     setDiagCount(0);
     const load = async () => {
       try {
-        const useAbs = !projectId || (!!repoPath && repoPath !== storeProjectPath);
-        const targetPath =
-          useAbs && repoPath && !path.startsWith("/")
-            ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
-            : path;
         const raw = useAbs ? await FsReadAbsolute(targetPath) : await FsReadFile(projectId!, path);
         if (!alive) return;
         const next = asFileRead(raw);
         setResult(next);
-        setValue(next.kind === "text" ? next.content || "" : "");
+        const disk = next.kind === "text" ? next.content || "" : "";
+        const stashed = next.kind === "text" ? takeUnsaved(absPath) : undefined;
+        setValue(stashed ?? disk);
+        if (stashed !== undefined && stashed !== disk) setDirty(true);
       } catch (err) {
         if (!alive) return;
         setResult({
@@ -222,14 +286,24 @@ export function FileViewer({
 
   const save = async () => {
     const content = editorRef.current?.getValue() ?? valueRef.current;
+    // Don't silently overwrite a change made on disk (often the agent's)
+    // since this file was loaded.
+    const known = diskMtimeRef.current;
+    if (known) {
+      const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
+      if (onDisk && Math.round(onDisk) !== Math.round(known)) {
+        const overwrite = await confirm({
+          title: "File changed on disk",
+          description: "Saving replaces the newer version.",
+          confirmLabel: "Overwrite",
+          destructive: true,
+        });
+        if (!overwrite) return;
+      }
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      const useAbs = !projectId || (!!repoPath && repoPath !== storeProjectPath);
-      const targetPath =
-        useAbs && repoPath && !path.startsWith("/")
-          ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
-          : path;
       const raw = useAbs
         ? await FsWriteAbsolute(targetPath, content)
         : await FsWriteFile(projectId!, path, content);
@@ -238,6 +312,7 @@ export function FileViewer({
         return;
       }
       setDirty(false);
+      dropUnsaved(absPath);
       setBlameRefresh((n) => n + 1);
       setResult((prev) =>
         prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+
 	"qterm/internal/fsx"
 	"qterm/internal/git"
 	"qterm/internal/symbols"
@@ -47,6 +49,16 @@ func (a *App) FsWriteFile(projectID, path, content string) fsx.WriteResult {
 
 func (a *App) FsWriteAbsolute(path, content string) fsx.WriteResult {
 	return fsx.WriteAbsolute(path, content)
+}
+
+// FsMtimeAbsolute is a cheap change check for an open editor: the file's
+// modification time in ms, or 0 when it is gone.
+func (a *App) FsMtimeAbsolute(path string) int64 {
+	st, err := os.Stat(path)
+	if err != nil {
+		return 0
+	}
+	return st.ModTime().UnixMilli()
 }
 
 func (a *App) FsListFiles(projectID string) []string {

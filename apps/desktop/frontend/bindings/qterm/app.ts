@@ -622,6 +622,14 @@ export function FsListFiles(projectID: string): $CancellablePromise<string[] | n
     return $Call.ByID(3561846565, projectID);
 }
 
+/**
+ * FsMtimeAbsolute is a cheap change check for an open editor: the file's
+ * modification time in ms, or 0 when it is gone.
+ */
+export function FsMtimeAbsolute(path: string): $CancellablePromise<number> {
+    return $Call.ByID(2744974685, path);
+}
+
 export function FsReadAbsolute(path: string): $CancellablePromise<fsx$0.FileRead> {
     return $Call.ByID(3802018975, path);
 }

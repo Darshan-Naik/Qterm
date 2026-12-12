@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Columns2, PanelLeftClose, Rows2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
 import { closeEditorOverlay } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
-import { DiffView } from "./DiffView";
+// Monaco is heavy; it loads the first time a diff is opened.
+const DiffView = lazy(() => import("./DiffView").then((m) => ({ default: m.DiffView })));
 
 export function DiffViewerOverlay({
   projectId,
@@ -92,15 +93,17 @@ export function DiffViewerOverlay({
       </div>
       <div className="min-h-0 flex-1">
         {effectivePath ? (
-          <DiffView
-            projectPath={effectivePath}
-            path={path}
-            staged={staged}
-            commit={commit}
-            oldPath={oldPath}
-            base={base}
-            sideBySide={sideBySide}
-          />
+          <Suspense fallback={null}>
+            <DiffView
+              projectPath={effectivePath}
+              path={path}
+              staged={staged}
+              commit={commit}
+              oldPath={oldPath}
+              base={base}
+              sideBySide={sideBySide}
+            />
+          </Suspense>
         ) : (
           <div className="flex h-full items-center justify-center text-[12px] text-muted-foreground">
             Project not found

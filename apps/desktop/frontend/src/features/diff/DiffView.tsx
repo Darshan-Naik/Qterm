@@ -1,3 +1,4 @@
+import "@/lib/monaco/setup";
 import { useEffect, useState } from "react";
 import { DiffEditor } from "@monaco-editor/react";
 import { Loader2 } from "lucide-react";

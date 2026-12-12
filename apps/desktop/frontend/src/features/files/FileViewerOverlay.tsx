@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { lazy, Suspense } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { confirm } from "@/lib/confirm";
-import { closeEditorOverlay } from "./open";
-import { FileViewer } from "./FileViewer";
+import { closeEditorOverlayGuarded } from "./unsaved";
+
+// Monaco is heavy; it loads the first time a file is opened.
+const FileViewer = lazy(() => import("./FileViewer").then((m) => ({ default: m.FileViewer })));
 
 export function FileViewerOverlay({
   projectId,
@@ -18,21 +19,8 @@ export function FileViewerOverlay({
   revealLine?: number;
   revealToken?: number;
 }) {
-  const dirtyRef = useRef(false);
   const name = path.split("/").pop() || path;
-
-  const handleClose = async () => {
-    if (dirtyRef.current) {
-      const discard = await confirm({
-        title: `Discard unsaved changes to ${name}?`,
-        description: "Your edits haven't been saved yet.",
-        confirmLabel: "Discard",
-        destructive: true,
-      });
-      if (!discard) return;
-    }
-    closeEditorOverlay();
-  };
+  const handleClose = () => closeEditorOverlayGuarded();
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
@@ -54,16 +42,15 @@ export function FileViewerOverlay({
         </Button>
       </div>
       <div className="min-h-0 flex-1">
-        <FileViewer
-          projectId={projectId}
-          repoPath={repoPath}
-          path={path}
-          revealLine={revealLine}
-          revealToken={revealToken}
-          onDirtyChange={(next) => {
-            dirtyRef.current = next;
-          }}
-        />
+        <Suspense fallback={null}>
+          <FileViewer
+            projectId={projectId}
+            repoPath={repoPath}
+            path={path}
+            revealLine={revealLine}
+            revealToken={revealToken}
+          />
+        </Suspense>
       </div>
     </div>
   );
