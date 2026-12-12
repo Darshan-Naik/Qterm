@@ -14,12 +14,30 @@ import (
 )
 
 const (
-	botBubbleSize   = 72
-	botChatWidth    = 380
-	botChatHeight   = 520
-	botChatMinWidth = 320
-	botChatMinH     = 360
+	botBubbleSize      = 72
+	botChatWidth       = 380
+	botChatHeight      = 520
+	botChatMinWidth    = 320
+	botChatMinH        = 360
+	botScreenEdge      = 12
+	botDragThresholdPx = 4
+	botDragTick        = 16 * time.Millisecond
+	botDragLimit       = 20 * time.Second
+	botChatReopenGuard = 400 * time.Millisecond
 )
+
+type botBubbleDrag struct {
+	botID     string
+	originX   int
+	originY   int
+	startX    int
+	startY    int
+	lastX     int
+	lastY     int
+	moved     bool
+	startedAt time.Time
+	stop      chan struct{}
+}
 
 // BotOverlaySnapshot is the quiet face / chat payload for overlay windows.
 type BotOverlaySnapshot struct {
@@ -101,35 +119,78 @@ func (a *App) botJobStats(botID string) (live, needsYou int, waiting *config.Bot
 	return live, needsYou, waiting
 }
 
-func (a *App) defaultBubblePos(index int) (x, y int) {
-	// Stack from the lower-right of the primary screen when known.
-	margin := 24
-	gap := 12
-	x = 1200 - margin - botBubbleSize
-	y = 800 - margin - botBubbleSize - index*(botBubbleSize+gap)
-	if y < margin {
-		y = margin
+func screenWorkArea(s *application.Screen) application.Rect {
+	if s == nil {
+		return application.Rect{X: 0, Y: 0, Width: 1200, Height: 800}
 	}
+	if s.WorkArea.Width > 0 && s.WorkArea.Height > 0 {
+		return s.WorkArea
+	}
+	if s.Bounds.Width > 0 && s.Bounds.Height > 0 {
+		return s.Bounds
+	}
+	return application.Rect{X: s.X, Y: s.Y, Width: s.Size.Width, Height: s.Size.Height}
+}
+
+func (a *App) workAreaForPoint(x, y int) application.Rect {
 	if a == nil || a.app == nil {
-		return x, y
+		return screenWorkArea(nil)
 	}
 	screens := a.app.Screen.GetAll()
 	if len(screens) == 0 {
-		return x, y
+		return screenWorkArea(nil)
 	}
-	s := screens[0]
-	for _, cand := range screens {
-		if cand.IsPrimary {
-			s = cand
-			break
+	primary := screens[0]
+	for _, s := range screens {
+		if s.IsPrimary {
+			primary = s
+		}
+		b := s.Bounds
+		if b.Width <= 0 || b.Height <= 0 {
+			b = application.Rect{X: s.X, Y: s.Y, Width: s.Size.Width, Height: s.Size.Height}
+		}
+		if x >= b.X && x < b.X+b.Width && y >= b.Y && y < b.Y+b.Height {
+			return screenWorkArea(s)
 		}
 	}
-	x = s.X + s.Size.Width - margin - botBubbleSize
-	y = s.Y + s.Size.Height - margin - botBubbleSize - index*(botBubbleSize+gap)
-	if y < s.Y+margin {
-		y = s.Y + margin
+	return screenWorkArea(primary)
+}
+
+func clampToRect(area application.Rect, width, height, x, y int) (int, int) {
+	maxX := area.X + area.Width - width
+	if maxX < area.X {
+		maxX = area.X
+	}
+	maxY := area.Y + area.Height - height
+	if maxY < area.Y {
+		maxY = area.Y
+	}
+	if x < area.X {
+		x = area.X
+	} else if x > maxX {
+		x = maxX
+	}
+	if y < area.Y {
+		y = area.Y
+	} else if y > maxY {
+		y = maxY
 	}
 	return x, y
+}
+
+func (a *App) defaultBubblePos(index int) (x, y int) {
+	area := a.workAreaForPoint(0, 0)
+	if a != nil && a.app != nil {
+		for _, s := range a.app.Screen.GetAll() {
+			if s.IsPrimary {
+				area = screenWorkArea(s)
+				break
+			}
+		}
+	}
+	x = area.X + area.Width - botBubbleSize - botScreenEdge
+	y = area.Y + (area.Height*4)/10 - botBubbleSize/2 + index*botBubbleSize
+	return clampToRect(area, botBubbleSize, botBubbleSize, x, y)
 }
 
 func (a *App) resolveBubblePos(b config.BotMeta, index int) (x, y int) {
@@ -260,7 +321,151 @@ func (a *App) MoveBotBubble(botID string, x, y int) {
 	a.placeBotNote(botID, x, y)
 }
 
-// PlaceBotOverlayChat anchors the chat popover near a screen point (usually the bubble).
+func (a *App) stepBotBubbleDrag(d *botBubbleDrag) {
+	if a == nil || a.windows == nil || d == nil {
+		return
+	}
+	cx, cy, ok := cursorScreenPoint()
+	if !ok {
+		return
+	}
+	dx := cx - d.originX
+	dy := cy - d.originY
+	if !d.moved && dx*dx+dy*dy < botDragThresholdPx*botDragThresholdPx {
+		return
+	}
+	d.moved = true
+	nx := d.startX + dx
+	ny := d.startY + dy
+	if nx == d.lastX && ny == d.lastY {
+		return
+	}
+	d.lastX = nx
+	d.lastY = ny
+	if w, ok := a.windows.Get(appwin.BotBubble(d.botID)); ok && w != nil {
+		w.SetPosition(nx, ny)
+		a.placeBotNote(d.botID, nx, ny)
+	}
+}
+
+// StartBotBubbleDrag tracks the OS cursor so dragging a small floating face
+// works reliably across screens and never loses pointer capture.
+func (a *App) StartBotBubbleDrag(botID string) bool {
+	botID = strings.TrimSpace(botID)
+	if a == nil || a.windows == nil || botID == "" {
+		return false
+	}
+	w, ok := a.windows.Get(appwin.BotBubble(botID))
+	if !ok || w == nil {
+		return false
+	}
+	originX, originY, ok := cursorScreenPoint()
+	if !ok {
+		return false
+	}
+	a.EndBotBubbleDrag()
+	a.HideBotNote(botID)
+	startX, startY := w.Position()
+	d := &botBubbleDrag{
+		botID:     botID,
+		originX:   originX,
+		originY:   originY,
+		startX:    startX,
+		startY:    startY,
+		lastX:     startX,
+		lastY:     startY,
+		startedAt: time.Now(),
+		stop:      make(chan struct{}),
+	}
+	a.botDragMu.Lock()
+	a.botDrag = d
+	a.botDragMu.Unlock()
+
+	go func() {
+		ticker := time.NewTicker(botDragTick)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-d.stop:
+				return
+			case <-ticker.C:
+				a.botDragMu.Lock()
+				active := a.botDrag == d
+				if active && time.Since(d.startedAt) > botDragLimit {
+					a.botDragMu.Unlock()
+					a.EndBotBubbleDrag()
+					return
+				}
+				if active {
+					a.stepBotBubbleDrag(d)
+				}
+				a.botDragMu.Unlock()
+				if !active {
+					return
+				}
+			}
+		}
+	}()
+	return true
+}
+
+// EndBotBubbleDrag finishes an active cursor drag, clamps the bubble inside its
+// display work area, persists the new position, and reports whether it moved.
+func (a *App) EndBotBubbleDrag() bool {
+	if a == nil {
+		return false
+	}
+	a.botDragMu.Lock()
+	d := a.botDrag
+	if d == nil {
+		a.botDragMu.Unlock()
+		return false
+	}
+	a.stepBotBubbleDrag(d)
+	a.botDrag = nil
+	close(d.stop)
+	moved := d.moved
+	botID := d.botID
+	a.botDragMu.Unlock()
+
+	if !moved || a.windows == nil {
+		return moved
+	}
+	if w, ok := a.windows.Get(appwin.BotBubble(botID)); ok && w != nil {
+		x, y := w.Position()
+		area := a.workAreaForPoint(x+botBubbleSize/2, y+botBubbleSize/2)
+		cx, cy := clampToRect(area, botBubbleSize, botBubbleSize, x, y)
+		if cx != x || cy != y {
+			w.SetPosition(cx, cy)
+		}
+		_ = a.SaveBotBubblePosition(botID, cx, cy)
+		a.placeBotNote(botID, cx, cy)
+	}
+	return true
+}
+
+// ToggleBotOverlayChat opens or closes the floating chat popover for a bot,
+// guarding against immediately reopening right after focus-loss dismissed it.
+func (a *App) ToggleBotOverlayChat(botID string) error {
+	botID = strings.TrimSpace(botID)
+	if a == nil || a.windows == nil || botID == "" {
+		return nil
+	}
+	if w, ok := a.windows.Get(appwin.BotChat(botID)); ok && w != nil && w.IsVisible() {
+		a.HideBotOverlayChat(botID)
+		return nil
+	}
+	a.botChatDismissMu.Lock()
+	dismissedAt := a.botChatDismissed[botID]
+	delete(a.botChatDismissed, botID)
+	a.botChatDismissMu.Unlock()
+	if !dismissedAt.IsZero() && time.Since(dismissedAt) < botChatReopenGuard {
+		return nil
+	}
+	return a.OpenBotOverlayChat(botID)
+}
+
+// PlaceBotOverlayChat anchors the chat popover beside the bot's face, clamped to its screen.
 func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	if a == nil || a.windows == nil {
 		return
@@ -269,14 +474,17 @@ func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	if !ok || w == nil {
 		return
 	}
-	x := anchorX - botChatWidth + botBubbleSize
-	y := anchorY - botChatHeight - 12
-	if y < 24 {
-		y = anchorY + botBubbleSize + 12
+	if bw, ok := a.windows.Get(appwin.BotBubble(botID)); ok && bw != nil && bw.IsVisible() {
+		anchorX, anchorY = bw.Position()
 	}
-	if x < 24 {
-		x = 24
+	area := a.workAreaForPoint(anchorX+botBubbleSize/2, anchorY+botBubbleSize/2)
+	onRightHalf := anchorX+botBubbleSize/2 > area.X+area.Width/2
+	x := anchorX + botBubbleSize + 6
+	if onRightHalf {
+		x = anchorX - botChatWidth - 6
 	}
+	y := anchorY - 24
+	x, y = clampToRect(area, botChatWidth, botChatHeight, x, y)
 	w.SetPosition(x, y)
 }
 
@@ -472,13 +680,25 @@ func (a *App) ensureBotBubbleWindow(botID, title string) (application.Window, er
 		Frameless:        true,
 		AlwaysOnTop:      true,
 		DisableResize:    true,
+		BackgroundType:   application.BackgroundTypeTransparent,
 		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/?window=bot-bubble&bot=" + botID,
 		Hidden:           true,
 		Mac: application.MacWindow{
-			Backdrop:   application.MacBackdropTransparent,
-			TitleBar:   application.MacTitleBarHidden,
-			Appearance: application.NSAppearanceNameDarkAqua,
+			Backdrop:      application.MacBackdropTransparent,
+			DisableShadow: true,
+			CornerType:    application.MacWindowCornerTypeSquare,
+			TitleBar:      application.MacTitleBarHidden,
+			Appearance:    application.NSAppearanceNameDarkAqua,
+			WindowClass:   application.MacWindowClassPanel,
+			PanelPreferences: application.MacPanelPreferences{
+				FloatingPanel: true,
+				NonActivating: true,
+			},
+			WindowLevel: application.MacWindowLevelFloating,
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
+				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
+				application.MacWindowCollectionBehaviorIgnoresCycle,
 		},
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
@@ -514,13 +734,28 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 		MinHeight:        botChatMinH,
 		Frameless:        true,
 		AlwaysOnTop:      true,
-		BackgroundColour: application.NewRGB(28, 28, 28),
+		HideOnFocusLost:  true,
+		HideOnEscape:     true,
+		BackgroundType:   application.BackgroundTypeTransparent,
+		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/?window=bot-chat&bot=" + botID,
 		Hidden:           true,
 		Mac: application.MacWindow{
-			Backdrop:   application.MacBackdropTransparent,
-			TitleBar:   application.MacTitleBarHidden,
-			Appearance: application.NSAppearanceNameDarkAqua,
+			Backdrop:      application.MacBackdropTransparent,
+			DisableShadow: true,
+			CornerType:    application.MacWindowCornerTypeSquare,
+			TitleBar:      application.MacTitleBarHidden,
+			Appearance:    application.NSAppearanceNameDarkAqua,
+			WindowClass:   application.MacWindowClassPanel,
+			PanelPreferences: application.MacPanelPreferences{
+				FloatingPanel:          true,
+				NonActivating:          true,
+				BecomesKeyOnlyIfNeeded: true,
+			},
+			WindowLevel: application.MacWindowLevelFloating,
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
+				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
+				application.MacWindowCollectionBehaviorIgnoresCycle,
 		},
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
@@ -529,6 +764,17 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 	if err != nil {
 		return nil, err
 	}
+	w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
+		a.botChatDismissMu.Lock()
+		if a.botChatDismissed == nil {
+			a.botChatDismissed = map[string]time.Time{}
+		}
+		a.botChatDismissed[botID] = time.Now()
+		a.botChatDismissMu.Unlock()
+		if a.app != nil {
+			a.emit("bot-overlay:chat-hidden", botID)
+		}
+	})
 	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if e != nil {
 			e.Cancel()

@@ -24,6 +24,7 @@ import { deriveBotPose } from "@/features/bots/botPose";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import { GetBotOverlay, HideBotOverlayChat } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
+import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlaySnapshot } from "./types";
 import { useBotSessionAnim } from "./useBotSessionAnim";
 
@@ -36,6 +37,7 @@ function botIdFromQuery(): string {
 export function BotOverlayChat() {
   const botID = botIdFromQuery();
   useExtensionRuntime();
+  useTransparentWindow();
   const [snap, setSnap] = useState<BotOverlaySnapshot | null | undefined>(undefined);
   const bottomRef = useRef<HTMLDivElement>(null);
 

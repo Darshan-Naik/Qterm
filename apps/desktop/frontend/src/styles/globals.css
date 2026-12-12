@@ -689,11 +689,11 @@ html[data-motion="off"] *::after {
   animation-iteration-count: 1 !important;
 }
 
-/* Floating bot windows (face, note): only what they draw shows. */
+/* Floating bot windows (face, note, popover): only what they draw shows. */
 html[data-transparent],
 html[data-transparent] body,
 html[data-transparent] #root {
-  background: transparent;
+  background: transparent !important;
 }
 
 /* Find in chat: every match, and the one being looked at. */

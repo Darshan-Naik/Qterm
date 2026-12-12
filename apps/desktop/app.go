@@ -125,6 +125,10 @@ type App struct {
 	quitPrompter        func(working []string, onDecision func(confirm bool))
 	shutdownOnce        sync.Once
 	menuSetup           bool
+	botDragMu           sync.Mutex
+	botDrag             *botBubbleDrag
+	botChatDismissMu    sync.Mutex
+	botChatDismissed    map[string]time.Time
 }
 
 func NewApp() *App {

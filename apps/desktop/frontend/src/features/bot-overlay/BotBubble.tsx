@@ -11,13 +11,15 @@ import { BotFace } from "@/features/bots/BotFace";
 import { deriveBotPose } from "@/features/bots/botPose";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
 import {
+  EndBotBubbleDrag,
   GetBotOverlay,
   HideBotNote,
   HideBotOverlayChat,
   MoveBotBubble,
-  OpenBotOverlayChat,
   SaveBotBubblePosition,
   ShowBotNote,
+  StartBotBubbleDrag,
+  ToggleBotOverlayChat,
 } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import { useTransparentWindow } from "./useTransparentWindow";
@@ -48,6 +50,7 @@ export function BotBubble() {
   const [noteTick, setNoteTick] = useState(0);
   const drag = useRef<{
     pointerId: number;
+    native: boolean;
     startX: number;
     startY: number;
     originX: number;
@@ -147,9 +150,11 @@ export function BotBubble() {
   const needsYouJobs = snap?.needsYouJobs ?? 0;
 
   const onPointerDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = {
+    const entry = {
       pointerId: e.pointerId,
+      native: true,
       startX: e.screenX,
       startY: e.screenY,
       originX: pos.current.x,
@@ -157,11 +162,19 @@ export function BotBubble() {
       moved: false,
       frame: 0,
     };
+    drag.current = entry;
+    void StartBotBubbleDrag(botID)
+      .then((ok) => {
+        if (!ok && drag.current === entry) entry.native = false;
+      })
+      .catch(() => {
+        if (drag.current === entry) entry.native = false;
+      });
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
     const d = drag.current;
-    if (!d || d.pointerId !== e.pointerId) return;
+    if (!d || d.native || d.pointerId !== e.pointerId) return;
     const dx = e.screenX - d.startX;
     const dy = e.screenY - d.startY;
     if (!d.moved && dx * dx + dy * dy < 16) return;
@@ -175,23 +188,32 @@ export function BotBubble() {
     });
   };
 
-  const onPointerUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+  const releaseDrag = async (e: ReactPointerEvent<HTMLButtonElement>, cancelled: boolean) => {
     const d = drag.current;
     if (!d || d.pointerId !== e.pointerId) return;
     cancelAnimationFrame(d.frame);
     drag.current = null;
+    if (d.native) {
+      const moved = await EndBotBubbleDrag().catch(() => false);
+      if (moved || cancelled) return;
+      void ToggleBotOverlayChat(botID);
+      return;
+    }
     if (d.moved) {
       void SaveBotBubblePosition(botID, pos.current.x, pos.current.y);
       return;
     }
-    if (chatOpen.current) {
-      chatOpen.current = false;
-      void HideBotOverlayChat(botID);
-      return;
+    if (cancelled) return;
+    void ToggleBotOverlayChat(botID);
+  };
+
+  const onContextMenu = () => {
+    if (drag.current) {
+      cancelAnimationFrame(drag.current.frame);
+      const wasNative = drag.current.native;
+      drag.current = null;
+      if (wasNative) void EndBotBubbleDrag();
     }
-    chatOpen.current = true;
-    setUnread(false);
-    void OpenBotOverlayChat(botID);
   };
 
   // A right-click opens the native menu named here, with this bot as its data.
@@ -205,13 +227,14 @@ export function BotBubble() {
       <button
         type="button"
         style={menuStyle}
-        className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center outline-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-transform duration-150 hover:scale-110 active:scale-100 focus-visible:ring-2 focus-visible:ring-white/40 rounded-full"
+        className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full bg-transparent outline-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)] transition-transform duration-150 hover:scale-110 active:scale-100"
         aria-label={snap?.name ? `${snap.name} bot` : "Bot"}
         title={snap?.name || "Bot"}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerUp={(e) => void releaseDrag(e, false)}
+        onPointerCancel={(e) => void releaseDrag(e, true)}
+        onContextMenu={onContextMenu}
         onPointerEnter={() => setHovered(true)}
         onPointerLeave={() => setHovered(false)}
       >

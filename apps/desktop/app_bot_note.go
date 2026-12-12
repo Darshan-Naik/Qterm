@@ -124,13 +124,25 @@ func (a *App) ensureBotNoteWindow(botID string) (application.Window, error) {
 		Frameless:        true,
 		AlwaysOnTop:      true,
 		DisableResize:    true,
+		BackgroundType:   application.BackgroundTypeTransparent,
 		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
 		URL:              "/?window=bot-note&bot=" + botID,
 		Hidden:           true,
 		Mac: application.MacWindow{
-			Backdrop:   application.MacBackdropTransparent,
-			TitleBar:   application.MacTitleBarHidden,
-			Appearance: application.NSAppearanceNameDarkAqua,
+			Backdrop:      application.MacBackdropTransparent,
+			DisableShadow: true,
+			CornerType:    application.MacWindowCornerTypeSquare,
+			TitleBar:      application.MacTitleBarHidden,
+			Appearance:    application.NSAppearanceNameDarkAqua,
+			WindowClass:   application.MacWindowClassPanel,
+			PanelPreferences: application.MacPanelPreferences{
+				FloatingPanel: true,
+				NonActivating: true,
+			},
+			WindowLevel: application.MacWindowLevelFloating,
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
+				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
+				application.MacWindowCollectionBehaviorIgnoresCycle,
 		},
 		Windows: application.WindowsWindow{
 			HiddenOnTaskbar: true,
