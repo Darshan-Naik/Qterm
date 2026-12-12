@@ -1,4 +1,5 @@
 export { AgentOrb, type AgentOrbProps } from "./AgentOrb";
+export { ChatOrb, type ChatOrbKind, type ChatOrbProps } from "./ChatOrb";
 export { Orb } from "./Orb";
 export {
   ANIMATE_LOOK,
