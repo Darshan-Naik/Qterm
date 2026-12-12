@@ -50,6 +50,16 @@ type chatHostBridge struct {
 	sessionID string
 }
 
+// acpStart is a connection being opened; later callers wait on done.
+type acpStart struct {
+	done      chan struct{}
+	conn      core.ChatConnection
+	err       error
+	cancelled bool // closed while starting: drop the connection when it lands
+}
+
+// ensureACP returns the session's chat connection, opening it if needed.
+// Concurrent callers share one start.
 func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	sessionID = strings.TrimSpace(sessionID)
 	if sessionID == "" {
@@ -59,32 +69,64 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	if a.acpSessions == nil {
 		a.acpSessions = map[string]*acpSession{}
 	}
+	if a.acpStarts == nil {
+		a.acpStarts = map[string]*acpStart{}
+	}
 	if s := a.acpSessions[sessionID]; s != nil && s.conn != nil {
 		conn := s.conn
 		a.acpMu.Unlock()
 		return conn, nil
 	}
+	if st := a.acpStarts[sessionID]; st != nil {
+		a.acpMu.Unlock()
+		<-st.done
+		return st.conn, st.err
+	}
+	st := &acpStart{done: make(chan struct{})}
+	a.acpStarts[sessionID] = st
 	a.acpMu.Unlock()
 
+	conn, sess, err := a.startACP(sessionID)
+
+	a.acpMu.Lock()
+	delete(a.acpStarts, sessionID)
+	if err == nil && st.cancelled {
+		err = fmt.Errorf("The session was closed.")
+	} else if err == nil {
+		a.acpSessions[sessionID] = sess
+	}
+	a.acpMu.Unlock()
+	if err != nil && conn != nil {
+		conn.Close()
+		conn = nil
+	}
+	st.conn, st.err = conn, err
+	close(st.done)
+	if err == nil {
+		go a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
+	}
+	return conn, err
+}
+
+// startACP opens a chat connection for the session.
+func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, error) {
 	meta, ok := a.sessionMeta(sessionID)
 	if !ok {
-		return nil, fmt.Errorf("session not found")
+		return nil, nil, fmt.Errorf("session not found")
 	}
-	adapterID := strings.TrimSpace(meta.AdapterID)
-	if adapterID == "" {
-		adapterID = strings.TrimSpace(meta.AgentCLI)
-	}
-	provider, ok := agentcli.ChatFor(adapterID)
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	provider, ok := a.chatProvider(adapterID)
 	if !ok {
-		return nil, fmt.Errorf("This agent has no chat mode.")
+		return nil, nil, fmt.Errorf("This agent has no chat mode.")
 	}
-
+	cwd := a.chatCwd(meta)
 	host := &chatHostBridge{app: a, sessionID: sessionID}
 	opts := core.ChatStartOptions{
 		SessionID:      sessionID,
-		Cwd:            meta.Cwd,
+		Cwd:            cwd,
 		ResumeID:       meta.AgentSessionID,
 		PermissionMode: chat.ModeAsk,
+		Instructions:   a.chatInstructions(meta),
 		MCPServers:     a.acpMCPServers(sessionID),
 	}
 	if a.chat != nil {
@@ -99,15 +141,18 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 			opts.Effort = st.Effort
 		}
 	}
+	// Bots, their workers and team members run unattended.
+	if a.runsUnattended(sessionID) {
+		opts.PermissionMode = chat.ModeAuto
+		if a.chat != nil {
+			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
+		}
+	}
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	a.acpMu.Lock()
-	a.acpSessions[sessionID] = &acpSession{conn: conn, adapter: adapterID, cwd: meta.Cwd, resumeID: opts.ResumeID}
-	a.acpMu.Unlock()
-	go a.syncACPCatalog(sessionID, adapterID, meta.Cwd, conn)
-	return conn, nil
+	return conn, &acpSession{conn: conn, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
 }
 
 func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
@@ -222,11 +267,8 @@ func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
 	adapterID := ""
 	cwd := ""
 	if meta, ok := a.sessionMeta(sessionID); ok {
-		adapterID = strings.TrimSpace(meta.AdapterID)
-		if adapterID == "" {
-			adapterID = strings.TrimSpace(meta.AgentCLI)
-		}
-		cwd = meta.Cwd
+		adapterID = sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		cwd = a.chatCwd(meta)
 	}
 	if adapterID == "" {
 		adapterID = a.defaultAdapterID()
@@ -248,11 +290,9 @@ func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
 				a.chatCatalog.RememberModels(adapterID, liveModels)
 			}
 		}
-	} else if sessionID != "" && a.adapterSupportsChat(sessionID) {
-		// Warm the ACP connection in the background so real models arrive promptly.
-		go func(id string) {
-			_, _ = a.ensureACP(id)
-		}(sessionID)
+	} else if sessionID != "" && a.chatRouted(sessionID) {
+		// Warm the connection in the background so real models arrive promptly.
+		a.warmChat(sessionID)
 	}
 
 	// Push remembered slash commands for this adapter + folder right away.
@@ -368,6 +408,9 @@ func (a *App) closeACP(sessionID string) {
 	a.acpMu.Lock()
 	s := a.acpSessions[sessionID]
 	delete(a.acpSessions, sessionID)
+	if st := a.acpStarts[sessionID]; st != nil {
+		st.cancelled = true
+	}
 	a.acpMu.Unlock()
 	if s != nil && s.conn != nil {
 		s.conn.Close()
@@ -406,11 +449,7 @@ func (a *App) adapterSupportsChat(sessionID string) bool {
 	if !ok {
 		return false
 	}
-	id := meta.AdapterID
-	if id == "" {
-		id = meta.AgentCLI
-	}
-	_, ok = agentcli.ChatFor(id)
+	_, ok = a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
 	return ok
 }
 
@@ -420,6 +459,9 @@ func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers
 	approvalID = strings.TrimSpace(approvalID)
 	if sessionID == "" || approvalID == "" {
 		return fmt.Errorf("Need a session and an approval id.")
+	}
+	if err := a.guardChatUser(sessionID); err != nil {
+		return err
 	}
 	key := sessionID + "\x00" + approvalID
 	a.approvalMu.Lock()
@@ -540,6 +582,7 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 	if id == "" {
 		id = "approval"
 	}
+	req.ID = id
 	key := h.sessionID + "\x00" + id
 	ch := make(chan core.ChatApprovalResponse, 1)
 	h.app.approvalMu.Lock()
@@ -549,10 +592,9 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 	h.app.approvals[key] = ch
 	h.app.approvalMu.Unlock()
 
-	h.app.emit("chat:approval", map[string]any{
-		"sessionId": h.sessionID,
-		"approval":  req,
-	})
+	h.app.approvalAdded(h.sessionID, req)
+	answered := false
+	defer func() { h.app.approvalSettled(h.sessionID, id, answered) }()
 
 	select {
 	case <-abort:
@@ -564,6 +606,7 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 		if !ok {
 			return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
 		}
+		answered = true
 		return resp, nil
 	}
 }
@@ -572,7 +615,7 @@ func (h *chatHostBridge) Closed(errMsg string) {
 	h.app.closeACP(h.sessionID)
 	if errMsg != "" && h.app.chat != nil {
 		h.app.chat.UpsertItem(h.sessionID, chat.Item{
-			Kind: "error", ID: "acp-closed", Text: errMsg,
+			Kind: "notice", ID: "acp-closed", Text: errMsg, Tone: "error",
 		})
 		h.app.chat.SetWorking(h.sessionID, false)
 	}

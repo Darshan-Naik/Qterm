@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatSessionModels, GetChatSideState, GetChatState } from "../../../wailsjs/go/main/App";
 import type {
@@ -32,6 +32,9 @@ function mapState(sessionId: string, raw: Partial<ChatState> | null | undefined)
     contextUsed: raw.contextUsed,
     contextMax: raw.contextMax,
     nextStep: raw.nextStep,
+    approvals: Array.isArray(raw.approvals) ? (raw.approvals as ChatApproval[]) : [],
+    backgroundTasks: Array.isArray(raw.backgroundTasks) ? raw.backgroundTasks : [],
+    queued: Array.isArray(raw.queued) ? raw.queued : [],
   };
 }
 
@@ -48,11 +51,19 @@ export function useChatSession(sessionId: string) {
   const [state, setState] = useState<ChatState>(() => empty(sessionId));
   const [side, setSide] = useState<ChatState>(() => empty(sessionId));
   const [commands, setCommands] = useState<ChatCommand[]>([]);
-  const [approvals, setApprovals] = useState<ChatApproval[]>([]);
+  // Answered (or failed) approvals hidden until the next state drops them.
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set());
   const [modelsSnap, setModelsSnap] = useState<ChatModelsSnap | null>(null);
+  // False until the first snapshot lands, so the panel never flashes the empty prompt.
+  const [loaded, setLoaded] = useState(false);
 
   const dismissApproval = useCallback((approvalId: string) => {
-    setApprovals((prev) => prev.filter((a) => a.id !== approvalId));
+    setDismissed((prev) => {
+      if (prev.has(approvalId)) return prev;
+      const next = new Set(prev);
+      next.add(approvalId);
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -60,15 +71,19 @@ export function useChatSession(sessionId: string) {
     setState(empty(sessionId));
     setSide(empty(sessionId));
     setCommands([]);
-    setApprovals([]);
+    setDismissed(new Set());
     setModelsSnap(null);
+    setLoaded(false);
 
     void GetChatState(sessionId)
       .then((raw) => {
-        if (cancelled || !raw) return;
-        setState(mapState(sessionId, raw as ChatState));
+        if (cancelled) return;
+        if (raw) setState(mapState(sessionId, raw as ChatState));
+        setLoaded(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLoaded(true);
+      });
 
     void GetChatSideState(sessionId)
       .then((raw) => {
@@ -102,6 +117,7 @@ export function useChatSession(sessionId: string) {
         setSide((prev) => ({ ...prev, error: ev.error, working: false, activity: undefined }));
         return;
       }
+      if (ev.type === "state" && ev.state) setLoaded(true);
       setState((prev) => {
         if (ev.type === "cleared") return empty(sessionId);
         if (ev.type === "working" && typeof ev.working === "boolean") {
@@ -156,10 +172,11 @@ export function useChatSession(sessionId: string) {
           ...payload.approval,
           id: payload.approval.id || "approval",
         };
-        setApprovals((prev) => [
-          ...prev.filter((a) => a.id !== incoming.id),
-          incoming,
-        ]);
+        // The state snapshot is the record; this only shows a new card before it lands.
+        setState((prev) => ({
+          ...prev,
+          approvals: [...(prev.approvals || []).filter((a) => a.id !== incoming.id), incoming],
+        }));
       }
     );
 
@@ -181,5 +198,20 @@ export function useChatSession(sessionId: string) {
     };
   }, [sessionId]);
 
-  return { state, side, commands, approvals, modelsSnap, dismissApproval };
+  // Forget dismissals once Go drops the approval, so a reused id shows again.
+  useEffect(() => {
+    setDismissed((prev) => {
+      if (prev.size === 0) return prev;
+      const live = new Set((state.approvals || []).map((a) => a.id));
+      const next = new Set([...prev].filter((id) => live.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [state.approvals]);
+
+  const approvals = useMemo(() => {
+    const list = state.approvals || [];
+    return dismissed.size ? list.filter((a) => !dismissed.has(a.id)) : list;
+  }, [state.approvals, dismissed]);
+
+  return { state, side, commands, approvals, modelsSnap, dismissApproval, loaded };
 }

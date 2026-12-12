@@ -134,11 +134,14 @@ export function SessionInspector() {
   useEffect(() => {
     refreshContext();
     if (!session?.id || session.view !== "chat") return;
-    const off = EventsOn("chat:context", (ev: { sessionId?: string; context?: ChatContextSnap }) => {
-      if (ev?.sessionId === session.id && ev.context) {
-        setContext(ev.context);
+    // The event payload is flat: { sessionId, used, max, model }.
+    const off = EventsOn(
+      "chat:context",
+      (ev: { sessionId?: string; used?: number; max?: number; model?: string }) => {
+        if (ev?.sessionId !== session.id || typeof ev.max !== "number" || ev.max <= 0) return;
+        setContext({ used: ev.used ?? 0, max: ev.max, model: ev.model || undefined });
       }
-    });
+    );
     return () => {
       off?.();
     };

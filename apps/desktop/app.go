@@ -34,6 +34,7 @@ import (
 	"qterm/internal/ptyemit"
 	"qterm/internal/pullrequest"
 	"qterm/internal/scrollback"
+	"qterm/internal/sessionlaunch"
 	"qterm/internal/shellint"
 	"qterm/internal/termquery"
 	"sort"
@@ -69,6 +70,17 @@ type App struct {
 	nudgeTimers      map[string][]*time.Timer // sessionID → 10s/20s/50s checks
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
+	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
+	// chatProviderFor swaps the adapter → chat provider lookup (tests).
+	chatProviderFor func(adapterID string) (agentcli.ChatProvider, bool)
+	historyMu       sync.Mutex
+	historyLoads    map[string]chan struct{}
+	historyDone     map[string]bool
+	turnMu          sync.Mutex
+	turnEnds        map[string]turnEnd
+	turnWaiters     map[string][]chan turnEnd
+	followMu        sync.Mutex
+	followSent      map[string][]time.Time // bot id → recent follow updates
 	chatCtxMu        sync.Mutex
 	chatContext      map[string]chatContextSnap
 	approvalMu       sync.Mutex
@@ -352,7 +364,10 @@ func (a *App) restoreSessions() {
 		}
 		if resumeAgent {
 			a.bindAgentSession(meta.AgentSessionID, meta.ID)
-			a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+			// A chat-view session continues in its chat, not in the hidden shell.
+			if meta.View != sessionlaunch.ViewChat {
+				a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+			}
 		}
 	}
 	// Tell the UI restore finished — bootstrap may have raced ListSessions.
@@ -437,6 +452,8 @@ func (a *App) onPtyExit(sessionID string, code int) {
 		a.emit("sessions:archived-changed")
 		return
 	}
+	a.closeACP(sessionID)
+	a.sessionEnded(sessionID)
 	a.removeSessionMeta(sessionID)
 	a.emit("sessions:changed")
 }
@@ -744,7 +761,8 @@ func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
 	}
 	go func(id, payload string) {
 		time.Sleep(350 * time.Millisecond)
-		_ = a.WriteSession(id, payload)
+		// The app typing it, not the user: managed sessions resume too.
+		_ = a.WriteSessionInternal(id, payload)
 	}(qtermID, cmd)
 }
 
@@ -1079,21 +1097,12 @@ func (a *App) KillSession(id string) error {
 
 func (a *App) killSessionUnchecked(id string) error {
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
-	a.closeACP(id)
 	a.removeSessionMeta(id)
-	a.cancelConnectNudgeChecks(id)
-	a.instrOnce.Delete(id)
-	if a.chat != nil {
-		a.chat.Clear(id)
-	}
-	if a.status != nil {
-		a.status.Clear(id)
-	}
-	err := a.pty.Kill(id)
+	a.stopSession(id)
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}
-	return err
+	return nil
 }
 
 // SetFocusedSession records which terminal the UI is focused on.

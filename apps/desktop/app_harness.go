@@ -1,11 +1,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -106,6 +108,8 @@ func (a *App) startHarness() {
 		},
 		a.deliverChatPrompt,
 	)
+	a.chat.SetProviderCheck(a.chatRouted)
+	a.chat.SetTurnObserver(a.onChatTurn)
 	a.control = control.NewServer(a.store.DataDir(), &controlHost{app: a})
 	if err := a.control.Start(); err != nil {
 		println("control server:", err.Error())
@@ -124,20 +128,8 @@ func (a *App) stopHarness() {
 	}
 }
 
-func (a *App) deliverChatPrompt(sessionID, prompt string) error {
-	st := a.harnessState()
-	// User composer path: refuse read-only managed workers.
-	if managed.IsReadOnly(st, sessionID) && !a.userMayType(sessionID) {
-		return fmt.Errorf("%s", managed.Refusal)
-	}
-	prompt = a.withStandingInstructions(sessionID, prompt)
-	if a.adapterSupportsChat(sessionID) {
-		return a.deliverViaACP(sessionID, prompt)
-	}
-	return a.submitPrompt(sessionID, prompt)
-}
-
-// withStandingInstructions prepends settings instructions once per chat session.
+// withStandingInstructions prepends settings instructions once per session
+// whose prompts are typed into the PTY (chat connections get them at start).
 func (a *App) withStandingInstructions(sessionID, prompt string) string {
 	if sessionID == "" {
 		return prompt
@@ -158,24 +150,6 @@ func (a *App) withStandingInstructions(sessionID, prompt string) string {
 		return prompt
 	}
 	return instructions.WrapPrompt(text, prompt)
-}
-
-func (a *App) submitPrompt(sessionID, prompt string) error {
-	prompt = strings.TrimSpace(prompt)
-	if sessionID == "" || prompt == "" {
-		return fmt.Errorf("need a session and a prompt")
-	}
-	if a.pty == nil {
-		return fmt.Errorf("no terminal")
-	}
-	if _, ok := a.pty.Get(sessionID); !ok {
-		return fmt.Errorf("session not found")
-	}
-	data := prompt
-	if !strings.HasSuffix(data, "\r") && !strings.HasSuffix(data, "\n") {
-		data += "\r"
-	}
-	return a.WriteSessionInternal(sessionID, data)
 }
 
 // WriteSessionInternal writes to a PTY without user managed locks (control / owner path).
@@ -206,13 +180,32 @@ func (a *App) CreateAgentSession(projectID, name, adapterID, view string) (Sessi
 		AdapterID: adapterID,
 		View:      sessionlaunch.NormalizeView(view),
 	}
-	if view == "" && a.store != nil {
-		spec.View = sessionlaunch.NormalizeView(a.store.Get().DefaultSessionView)
+	if strings.TrimSpace(view) == "" {
+		spec.View = a.defaultSessionView()
+	}
+	if strings.TrimSpace(spec.AdapterID) == "" {
+		spec.AdapterID = a.defaultAdapterID()
 	}
 	return a.createAgentSession(spec)
 }
 
+// defaultSessionView is chat unless the user chose the terminal.
+func (a *App) defaultSessionView() string {
+	if a.store != nil && strings.EqualFold(strings.TrimSpace(a.store.Get().DefaultSessionView), sessionlaunch.ViewCLI) {
+		return sessionlaunch.ViewCLI
+	}
+	return sessionlaunch.ViewChat
+}
+
+// createAgentSession creates a session and, for an ordinary chat session,
+// warms its chat connection. Sessions a bot or team owns are warmed by the
+// caller once their records exist, so their standing instructions are known.
 func (a *App) createAgentSession(spec sessionlaunch.Spec) (SessionDTO, error) {
+	warm := spec.BotID == "" && spec.CreatedBy != "bot" && spec.CreatedBy != "team"
+	return a.createAgentSessionWarm(spec, warm)
+}
+
+func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (SessionDTO, error) {
 	projectID := spec.ProjectID
 	cwd := spec.Cwd
 	if cwd == "" && projectID != "" && projectID != project.HomeID {
@@ -266,15 +259,19 @@ func (a *App) createAgentSession(spec sessionlaunch.Spec) (SessionDTO, error) {
 			}(sess.ID, cmd)
 		}
 	}
-	// Chat view with ACP: warm the headless connection in the background.
-	if view == sessionlaunch.ViewChat {
-		go func(id string) {
-			if a.adapterSupportsChat(id) {
-				_, _ = a.ensureACP(id)
-			}
-		}(sess.ID)
+	if view == sessionlaunch.ViewChat && warm {
+		a.warmChat(sess.ID)
 	}
 	return a.sessionDTO(sess), nil
+}
+
+// warmChat starts a chat session's connection in the background.
+func (a *App) warmChat(sessionID string) {
+	go func(id string) {
+		if a.chatRouted(id) {
+			_, _ = a.ensureACP(id)
+		}
+	}(sessionID)
 }
 
 // SetSessionView switches cli/chat when not view-locked.
@@ -291,7 +288,7 @@ func (a *App) SetSessionView(sessionID, view string) error {
 	if !ok {
 		return fmt.Errorf("session not found")
 	}
-	if meta.View == view {
+	if sessionlaunch.NormalizeView(meta.View) == view {
 		return nil
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
@@ -308,53 +305,66 @@ func (a *App) SetSessionView(sessionID, view string) error {
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}
-	if view == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
-		go func(id string) { _, _ = a.ensureACP(id) }(sessionID)
+	if !a.adapterSupportsChat(sessionID) {
+		return nil
 	}
+	if view == sessionlaunch.ViewChat {
+		// Stop the CLI in the terminal, then continue its conversation in chat.
+		go func(id string) {
+			a.stopCLIInPTY(id)
+			a.reloadChatHistory(id)
+			_, _ = a.ensureACP(id)
+		}(sessionID)
+		return nil
+	}
+	// Chat to terminal: the CLI continues the same conversation in the PTY.
+	a.closeACP(sessionID)
+	if a.chat != nil {
+		a.chat.SetWorking(sessionID, false)
+	}
+	a.launchCLIInPTY(sessionID)
 	return nil
 }
 
 // --- Chat Wails bindings ---
 
+// GetChatState returns the session's chat, with its earlier conversation
+// loaded ahead of it the first time.
 func (a *App) GetChatState(sessionID string) chat.State {
 	if a.chat == nil {
 		return chat.State{SessionID: sessionID, Items: []chat.Item{}}
 	}
+	a.loadChatHistory(sessionID)
 	return a.chat.Snapshot(sessionID)
 }
 
+// ChatSend sends the user's message. A send that fails is shown on the
+// timeline as one recovery card, so it is not returned as an error too.
 func (a *App) ChatSend(sessionID, prompt string) error {
 	if a.chat == nil {
 		return fmt.Errorf("chat is not ready")
 	}
-	if err := a.guardUserInput(sessionID); err != nil {
+	if err := a.guardChatUser(sessionID); err != nil {
 		return err
 	}
-	return a.chat.Send(sessionID, prompt)
+	first := a.chat.ItemCount(sessionID) == 0
+	err := a.chat.Send(sessionID, prompt)
+	if first && err == nil {
+		go a.applyFirstPromptTitle(sessionID, core.TitleFromPrompt(prompt))
+	}
+	var shown *chat.DeliveryError
+	if errors.As(err, &shown) {
+		return nil
+	}
+	return err
 }
 
+// ChatInterrupt stops the agent's turn at the user's request.
 func (a *App) ChatInterrupt(sessionID string) error {
-	if err := a.guardUserInput(sessionID); err != nil {
+	if err := a.guardChatUser(sessionID); err != nil {
 		return err
 	}
-	if conn, ok := a.acpConn(sessionID); ok {
-		return conn.Interrupt()
-	}
-	if a.adapterSupportsChat(sessionID) {
-		conn, err := a.ensureACP(sessionID)
-		if err != nil {
-			return err
-		}
-		return conn.Interrupt()
-	}
-	// Escape — same as the user pressing Esc in a CLI.
-	if err := a.WriteSessionInternal(sessionID, "\x1b"); err != nil {
-		return err
-	}
-	if a.chat != nil {
-		a.chat.MarkInterrupted(sessionID)
-	}
-	return nil
+	return a.interruptAgent(sessionID)
 }
 
 // ChatRetry resends the last user prompt.
@@ -362,10 +372,15 @@ func (a *App) ChatRetry(sessionID string) error {
 	if a.chat == nil {
 		return fmt.Errorf("chat is not ready")
 	}
-	if err := a.guardUserInput(sessionID); err != nil {
+	if err := a.guardChatUser(sessionID); err != nil {
 		return err
 	}
-	return a.chat.Retry(sessionID)
+	err := a.chat.Retry(sessionID)
+	var shown *chat.DeliveryError
+	if errors.As(err, &shown) {
+		return nil
+	}
+	return err
 }
 
 // ChatSetPermissionMode updates chat permission mode and nudges the agent CLI or ACP connection.
@@ -553,7 +568,7 @@ func (a *App) deliverChatControl(sessionID, prompt string) error {
 	if prompt == "" {
 		return nil
 	}
-	return a.submitPrompt(sessionID, prompt)
+	return a.typePrompt(sessionID, prompt)
 }
 
 func permissionModeSlash(mode string) string {
@@ -708,6 +723,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = append(cfg.Bots, bot)
 	})
+	a.warmChat(sess.ID)
 	if a.app != nil {
 		a.emit("bots:changed")
 		if showBubble {
@@ -748,12 +764,12 @@ func (a *App) DeleteBot(botID string) error {
 		cfg.BotJobs = jobs
 	})
 	for _, sid := range jobSessions {
-		_ = a.pty.Kill(sid)
 		a.removeSessionMeta(sid)
+		a.stopSession(sid)
 	}
 	if sessionID != "" {
-		_ = a.pty.Kill(sessionID)
 		a.removeSessionMeta(sessionID)
+		a.stopSession(sessionID)
 	}
 	a.hideOverlaysForBot(botID)
 	if a.app != nil {
@@ -802,15 +818,30 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 	return job, nil
 }
 
+// defaultAdapterID is the configured default agent, else the first one
+// installed (then the first one on PATH). "" when there is none.
 func (a *App) defaultAdapterID() string {
-	if a.store == nil {
-		return "agent"
+	if a.store != nil {
+		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" {
+			return id
+		}
 	}
-	id := strings.TrimSpace(a.store.Get().DefaultAdapterID)
-	if id != "" {
-		return id
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.DataDir()
 	}
-	return "agent"
+	clis := agentcli.ListCLIs(dataDir)
+	for _, cli := range clis {
+		if cli.ID != "plain" && cli.Installed {
+			return cli.ID
+		}
+	}
+	for _, cli := range clis {
+		if cli.ID != "plain" && cli.Available {
+			return cli.ID
+		}
+	}
+	return ""
 }
 
 // DefaultAdapterID returns the preferred agent id for new bots and teams.
@@ -846,6 +877,10 @@ func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[str
 		case "none", "task_complete", "idle":
 			a.status.Observe(sessionID, "stop", state)
 		}
+	}
+	// A live chat connection streams its own timeline; hook cards would repeat it.
+	if _, live := a.acpConn(sessionID); live {
+		return
 	}
 	if a.chat != nil {
 		a.chat.ObserveAgent(sessionID, intentType, payload)

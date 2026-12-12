@@ -40,7 +40,7 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 		onRequest:      c.onRequest,
 		onExit:         c.onExit,
 	}
-	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, p.agent.Env, handlers)
+	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, sessionEnv(p.agent.Env, opts.SessionID), handlers)
 	c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
 
 	if err := c.openSession(); err != nil {
@@ -57,6 +57,19 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 		_ = c.applyEffort(opts.Effort)
 	}
 	return c, nil
+}
+
+// sessionEnv adds the app session id, so the agent's hooks and tools know
+// which session they run in.
+func sessionEnv(base map[string]string, sessionID string) map[string]string {
+	env := make(map[string]string, len(base)+1)
+	for k, v := range base {
+		env[k] = v
+	}
+	if sessionID != "" {
+		env["QTERM_SESSION_ID"] = sessionID
+	}
+	return env
 }
 
 func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {

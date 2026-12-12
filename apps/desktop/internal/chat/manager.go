@@ -25,7 +25,83 @@ type Manager struct {
 	deliver   DeliverPrompt
 	dirty     map[string]map[string]Item
 	flushing  *time.Timer
+	flushMu   sync.Mutex
 	sideRoute map[string]bool // sessionID → route next agent turn onto side timeline
+	// providerBacked reports sessions whose agent streams its own timeline
+	// (thinking, tools), so the manager adds no synthetic cards for them.
+	providerBacked func(sessionID string) bool
+	onTurn         func(TurnEvent)
+}
+
+// TurnEvent is a main-timeline turn starting or ending.
+type TurnEvent struct {
+	SessionID string
+	Working   bool
+	// Reply is the agent's last message in the turn that just ended.
+	Reply string
+}
+
+// DeliveryError is a send the timeline already shows as failed (a recovery
+// card), so user-facing callers need not report it again.
+type DeliveryError struct{ Err error }
+
+func (e *DeliveryError) Error() string { return e.Err.Error() }
+func (e *DeliveryError) Unwrap() error { return e.Err }
+
+// SetProviderCheck marks which sessions stream their own thinking and tools.
+func (m *Manager) SetProviderCheck(fn func(sessionID string) bool) {
+	m.mu.Lock()
+	m.providerBacked = fn
+	m.mu.Unlock()
+}
+
+// SetTurnObserver is told when a main timeline starts or finishes a turn.
+func (m *Manager) SetTurnObserver(fn func(TurnEvent)) {
+	m.mu.Lock()
+	m.onTurn = fn
+	m.mu.Unlock()
+}
+
+func (m *Manager) isProviderBackedLocked(sessionID string) bool {
+	return m.providerBacked != nil && m.providerBacked(sessionID)
+}
+
+// turnChangeLocked returns the event to fire (outside the lock) when the
+// main timeline's working flag flipped.
+func (m *Manager) turnChangeLocked(c *chat, was bool) (TurnEvent, bool) {
+	if c.side || c.working == was || m.onTurn == nil {
+		return TurnEvent{}, false
+	}
+	ev := TurnEvent{SessionID: c.sessionID, Working: c.working}
+	if !c.working {
+		ev.Reply = lastReplyLocked(c)
+	}
+	return ev, true
+}
+
+func (m *Manager) fireTurn(ev TurnEvent, ok bool) {
+	if !ok {
+		return
+	}
+	m.mu.Lock()
+	fn := m.onTurn
+	m.mu.Unlock()
+	if fn != nil {
+		fn(ev)
+	}
+}
+
+// lastReplyLocked is the last assistant message after the last user message.
+func lastReplyLocked(c *chat) string {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		switch c.items[i].Kind {
+		case "assistant":
+			return strings.TrimSpace(c.items[i].Text)
+		case "user":
+			return ""
+		}
+	}
+	return ""
 }
 
 type chat struct {
@@ -51,6 +127,7 @@ type chat struct {
 	nextStep    string
 	side        bool // true when this timeline is a side (lookup) chat
 	bgTasks     []BackgroundTask
+	approvals   []Approval
 }
 
 // NewManager builds a chat manager.
@@ -119,6 +196,7 @@ func (c *chat) snapshot() State {
 		ContextMax:      c.contextMax,
 		NextStep:        c.nextStep,
 		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
+		Approvals:       append([]Approval(nil), c.approvals...),
 	}
 }
 
@@ -141,6 +219,7 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	}
 	m.mu.Lock()
 	c := m.get(sessionID)
+	was := c.working
 	id := shortID()
 	item := Item{Kind: "user", ID: id, Text: prompt}
 	c.index[id] = len(c.items)
@@ -157,18 +236,22 @@ func (m *Manager) Send(sessionID, prompt string) error {
 	c.planID = ""
 	delete(m.sideRoute, sessionID) // main send owns the next agent turn
 	m.markDirty(sessionID, item)
-	m.ensureThinkingLocked(c)
+	if !m.isProviderBackedLocked(sessionID) {
+		m.ensureThinkingLocked(c)
+	}
+	turn, fire := m.turnChangeLocked(c, was)
 	working := true
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
 	m.scheduleFlush()
+	m.fireTurn(turn, fire)
 
 	if m.deliver == nil {
 		return errf("Chat delivery is not configured.")
 	}
 	if err := m.deliver(sessionID, prompt); err != nil {
 		m.failTurn(sessionID, id, err.Error())
-		return err
+		return &DeliveryError{Err: err}
 	}
 	return nil
 }
@@ -300,6 +383,9 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 	phase, _ := payload["phase"].(string)
 	steps := planStepsFromPayload(payload["planSteps"])
 
+	var turn TurnEvent
+	fire := false
+	defer func() { m.fireTurn(turn, fire) }()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	target := m.routeSession(sessionID)
@@ -309,6 +395,8 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 	} else {
 		c = m.get(sessionID)
 	}
+	was := c.working
+	defer func() { turn, fire = m.turnChangeLocked(c, was) }()
 	c.activity = state
 
 	switch state {
@@ -411,6 +499,7 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 	} else {
 		c = m.get(sessionID)
 	}
+	was := c.working
 	c.working = working
 	emitType := "working"
 	emitSID := sessionID
@@ -439,9 +528,11 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 	} else {
 		c.canRetry = false
 	}
+	turn, fire := m.turnChangeLocked(c, was)
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Working: &working})
 	m.scheduleFlush()
+	m.fireTurn(turn, fire)
 }
 
 // AppendAssistant grows or starts an assistant message (streamed text).
@@ -478,6 +569,7 @@ func (m *Manager) AppendAssistant(sessionID, itemID, text string) {
 func (m *Manager) MarkInterrupted(sessionID string) {
 	m.mu.Lock()
 	c := m.get(sessionID)
+	was := c.working
 	c.working = false
 	c.canRetry = c.lastPrompt != ""
 	c.activity = ""
@@ -486,10 +578,12 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	c.thinkID = ""
 	m.finishRunningToolsLocked(c)
 	m.upsertRecoveryLocked(c, "Stopped", "Pick up from here, retry, or rewind the last turn.")
+	turn, fire := m.turnChangeLocked(c, was)
 	working := false
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
 	m.scheduleFlush()
+	m.fireTurn(turn, fire)
 }
 
 // SetContext stores a calm context-window meter (not a dump of contents).
@@ -748,7 +842,9 @@ func (m *Manager) SideSend(sessionID, prompt string) error {
 	c.thinkID = ""
 	m.sideRoute[sessionID] = true
 	m.markDirty(c.sessionID, item)
-	m.ensureThinkingLocked(c)
+	if !m.isProviderBackedLocked(sessionID) {
+		m.ensureThinkingLocked(c)
+	}
 	working := true
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "side-working", SessionID: sessionID, Working: &working})
@@ -915,16 +1011,23 @@ func (m *Manager) Model(sessionID string) string {
 func (m *Manager) failTurn(sessionID, userID, msg string) {
 	m.mu.Lock()
 	c := m.get(sessionID)
+	was := c.working
 	c.working = false
 	c.canRetry = c.lastPrompt != ""
-	c.err = msg
 	c.activity = ""
 	m.finishThinkingLocked(c)
-	errItem := Item{Kind: "error", ID: "err-" + userID, Text: msg}
-	c.index[errItem.ID] = len(c.items)
-	c.items = append(c.items, errItem)
-	m.markDirty(sessionID, errItem)
-	m.upsertRecoveryLocked(c, "Something went wrong", msg)
+	if c.side {
+		c.err = msg
+		errItem := Item{Kind: "error", ID: "err-" + userID, Text: msg}
+		c.index[errItem.ID] = len(c.items)
+		c.items = append(c.items, errItem)
+		m.markDirty(sessionID, errItem)
+	} else {
+		// One card says what failed and offers retry; no banner or extra row.
+		c.err = ""
+	}
+	m.upsertRecoveryLocked(c, "Couldn't send", msg)
+	turn, fire := m.turnChangeLocked(c, was)
 	emitID := sessionID
 	isSide := c.side
 	if isSide {
@@ -940,9 +1043,9 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 		m.emitEvent(Event{Type: "side-error", SessionID: emitID, Error: msg})
 	} else {
 		m.emitEvent(Event{Type: "working", SessionID: emitID, Working: &falseWorking})
-		m.emitEvent(Event{Type: "error", SessionID: emitID, Error: msg})
 	}
 	m.scheduleFlush()
+	m.fireTurn(turn, fire)
 }
 
 func (m *Manager) itemByID(c *chat, id string) (Item, bool) {
@@ -1168,6 +1271,9 @@ func (m *Manager) markDirty(sessionID string, item Item) {
 }
 
 func (m *Manager) scheduleFlush() {
+	// Called with and without m.mu held, so the timer has its own lock.
+	m.flushMu.Lock()
+	defer m.flushMu.Unlock()
 	if m.flushing != nil {
 		return
 	}
@@ -1175,8 +1281,10 @@ func (m *Manager) scheduleFlush() {
 }
 
 func (m *Manager) flush() {
-	m.mu.Lock()
+	m.flushMu.Lock()
 	m.flushing = nil
+	m.flushMu.Unlock()
+	m.mu.Lock()
 	batch := m.dirty
 	m.dirty = make(map[string]map[string]Item)
 	m.mu.Unlock()

@@ -311,7 +311,7 @@ type AppConfig struct {
 	QuickEntryHotkeyDisabled bool `json:"quickEntryHotkeyDisabled,omitempty"`
 	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
 	ZenMode bool `json:"zenMode,omitempty"`
-	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = cli.
+	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`

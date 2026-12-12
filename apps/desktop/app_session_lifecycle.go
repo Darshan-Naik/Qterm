@@ -73,19 +73,8 @@ func (a *App) ArchiveSession(id string) error {
 			}
 		}
 	})
-	a.cancelConnectNudgeChecks(id)
-	if a.chat != nil {
-		a.chat.Clear(id)
-	}
-	if a.status != nil {
-		a.status.Clear(id)
-	}
 	a.clearAgentBindsForQterm(id)
-	if a.pty != nil {
-		if _, live := a.pty.Get(id); live {
-			_ = a.pty.Kill(id)
-		}
-	}
+	a.stopSession(id)
 	// Drop leaves that pointed at this session from layouts (keep meta).
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for key, layout := range cfg.Layouts {
@@ -162,7 +151,9 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 	})
 	if meta.AgentCLI != "" && meta.AgentSessionID != "" {
 		a.bindAgentSession(meta.AgentSessionID, meta.ID)
-		a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+		if meta.View != sessionlaunch.ViewChat {
+			a.writeResumeCommand(meta.ID, meta.AgentCLI, meta.AgentSessionID)
+		}
 	}
 	a.enqueueConnectNudgeChecks(meta.ID)
 	if a.app != nil {
@@ -299,7 +290,8 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	}
 	prompt := sessionhandoff.ReadToolPrompt(hid, instructions)
 	go func(sid, p string) {
-		if a.status != nil {
+		// A terminal CLI needs a moment to start; a chat starts on send.
+		if a.status != nil && !a.isChatView(sid) {
 			_ = a.status.WaitForEvent(sid, 20*time.Second)
 		}
 		_ = a.submitPrompt(sid, p)

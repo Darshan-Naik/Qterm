@@ -14,10 +14,13 @@ import (
 type automationHost struct{ app *App }
 
 func (h *automationHost) IsBusy(sessionID string) bool {
-	if h.app.status == nil || sessionID == "" {
+	if sessionID == "" {
 		return false
 	}
-	return h.app.status.Snapshot(sessionID).Working
+	if h.app.chat != nil && h.app.chat.Snapshot(sessionID).Working {
+		return true
+	}
+	return h.app.status != nil && h.app.status.Snapshot(sessionID).Working
 }
 
 func (h *automationHost) IsAlive(sessionID string) bool {
@@ -48,10 +51,15 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 }
 
 func (h *automationHost) Deliver(sessionID, prompt string) error {
-	if h.app.status != nil {
+	// A terminal CLI needs a moment to start; a chat starts on send.
+	if h.app.status != nil && !h.app.isChatView(sessionID) {
 		_ = h.app.status.WaitForEvent(sessionID, 20*time.Second)
 	}
 	return h.app.submitPrompt(sessionID, prompt)
+}
+
+func (h *automationHost) WaitTurn(sessionID string, since time.Time, timeout time.Duration) (string, error) {
+	return h.app.waitTurnEnd(sessionID, since, timeout)
 }
 
 func (h *automationHost) Notify(a automations.Automation, title, body string) {
@@ -60,9 +68,7 @@ func (h *automationHost) Notify(a automations.Automation, title, body string) {
 			ID: "automation-" + a.ID, Title: title, Body: body, SessionID: a.SessionID,
 		})
 	}
-	if a.SessionID != "" {
-		h.app.emit("app:focus-session", a.SessionID)
-	}
+	// Clicking the notification focuses the session; a run never steals focus.
 }
 
 func (h *automationHost) Persist(list []automations.Automation) {

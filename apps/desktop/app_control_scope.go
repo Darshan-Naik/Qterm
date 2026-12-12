@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"qterm/internal/config"
@@ -107,15 +108,6 @@ func sessionByID(cfg config.AppConfig, id string) (config.SessionMeta, bool) {
 	return config.SessionMeta{}, false
 }
 
-func containsString(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
-}
-
 // mayDrive decides whether caller may prompt, interrupt, rename or close
 // target. A session someone else manages is that owner's alone. A bot steers
 // only what it started or follows; any other session steers only what it
@@ -142,7 +134,7 @@ func mayDrive(cfg config.AppConfig, c control.Caller, targetID string) error {
 		return nil
 	}
 	if c.Role == control.RoleBot {
-		if b, ok := botByID(cfg, c.BotID); ok && containsString(b.FollowedSessionIDs, targetID) {
+		if b, ok := botByID(cfg, c.BotID); ok && slices.Contains(b.FollowedSessionIDs, targetID) {
 			return nil
 		}
 		return control.Fail(fmt.Sprintf("You cannot steer %q: you do not follow it. Follow it with bot_follow_session first, and only if the user asked you to look after it.", target.Name))
@@ -200,7 +192,7 @@ func botMayFollow(cfg config.AppConfig, b config.BotMeta, targetID string) error
 	if !ok {
 		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
 	}
-	if containsString(b.FollowedSessionIDs, targetID) {
+	if slices.Contains(b.FollowedSessionIDs, targetID) {
 		return nil
 	}
 	st := harnessStateOf(cfg)

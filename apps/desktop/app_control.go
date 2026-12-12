@@ -81,6 +81,9 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 	if err != nil {
 		return control.SessionView{}, err
 	}
+	if strings.TrimSpace(view) == "" {
+		view = h.app.defaultSessionView()
+	}
 	view = sessionlaunch.NormalizeView(view)
 
 	// Cap agent-created sessions in this project.
@@ -113,7 +116,7 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 
 	if strings.TrimSpace(prompt) != "" {
 		go func(sid, p string) {
-			if h.app.status != nil {
+			if h.app.status != nil && !h.app.isChatView(sid) {
 				_ = h.app.status.WaitForEvent(sid, 20*time.Second)
 			}
 			_ = h.app.submitPrompt(sid, p)
@@ -160,7 +163,7 @@ func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error 
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
-	return h.app.WriteSessionInternal(sessionID, "\x1b")
+	return h.app.interruptAgent(sessionID)
 }
 
 func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
