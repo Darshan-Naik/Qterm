@@ -16,6 +16,10 @@ import {
   ListIDEs,
 } from "../../wailsjs/go/main/App";
 
+import { invalidateGitViews } from "./git";
+
+export * from "./git";
+
 export type IDEInfo = { id: string; label: string };
 
 const gitPaths = new Set<string>();
@@ -105,6 +109,7 @@ export function invalidateGit(path: string) {
   invalidateQuery(["git-branches", path]);
   invalidateQuery(["git-stashes", path]);
   invalidateQuery(["git-worktrees", path]);
+  invalidateGitViews(path);
 }
 
 export function useAppConfig() {
