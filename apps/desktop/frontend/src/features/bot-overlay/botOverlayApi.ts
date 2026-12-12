@@ -1,8 +1,8 @@
 import { Call as $Call } from "@wailsio/runtime";
 import type { BotOverlaySnapshot } from "./types";
 
-/** Overlay IPC via Wails v3 service FQN (`qterm.App.<Method>`). */
-const app = (method: string) => `qterm.App.${method}`;
+/** Overlay IPC via Wails v3 service FQN (`main.App.<Method>`). */
+const app = (method: string) => `main.App.${method}`;
 
 export function GetBotOverlay(botID: string): Promise<BotOverlaySnapshot> {
   return $Call.ByName(app("GetBotOverlay"), botID);

@@ -39,6 +39,7 @@ static void QtermMakeOverlayWindowTransparent(void *nsWindowPtr) {
 			[win setOpaque:NO];
 			[win setBackgroundColor:[NSColor clearColor]];
 			[win setHasShadow:NO];
+			[win setMovableByWindowBackground:NO];
 			NSView *content = [win contentView];
 			if (content != nil) {
 				content.wantsLayer = YES;
