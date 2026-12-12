@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatHandOffAdapter,
   ChatInterrupt,
   ChatPermissionModes,
-  ChatProposeSideChange,
   ChatRespondApproval,
   ChatRespondForm,
   ChatRespondPermission,
   ChatRespondRecovery,
   ChatRetry,
+  ChatRewindTo,
   ChatRunShell,
   ChatSend,
   ChatSetEffort,
   ChatSetModel,
   ChatSetPermissionMode,
+  ChatSideClose,
+  ChatSideInterrupt,
+  ChatSideRespondApproval,
   ChatSideSend,
+  ChatUndoRewind,
   SessionManager,
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
@@ -26,11 +31,13 @@ import {
   ExtensionComposerActions,
   useExtensionChatParts,
 } from "@/features/extensions";
+import { confirm } from "@/lib/confirm";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { forkSessionFrom } from "@/lib/sessionArchive";
 import { focusSession } from "@/lib/sessions";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
-import { ChatComposer } from "./ChatComposer";
+import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatPlanCard } from "./ChatPlanCard";
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTimeline } from "./ChatTimeline";
@@ -58,6 +65,9 @@ const FALLBACK_MODES: ChatModeOption[] = [
   { id: "plan", label: "Plan only", hint: "Reads and plans; changes nothing" },
 ];
 
+/** Sessions whose side chat drawer is currently open (survives tab switches until closed). */
+const openSideSessions = new Set<string>();
+
 export function ChatPanel({
   sessionId,
   paneId,
@@ -65,21 +75,44 @@ export function ChatPanel({
   sessionId: string;
   paneId?: string;
 }) {
-  const { state, side, commands, approvals, modelsSnap, dismissApproval, loaded } =
-    useChatSession(sessionId);
+  const {
+    state,
+    side,
+    commands,
+    approvals,
+    sideApprovals,
+    modelsSnap,
+    dismissApproval,
+    dismissSideApproval,
+    loaded,
+  } = useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
   const sessionAdapterId = useUI(
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
-  const [sideOpen, setSideOpen] = useState(false);
+  const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
+  const composerRef = useRef<ChatComposerHandle>(null);
+
+  const canBranch = !!modelsSnap?.supportsFork;
+
+  const openSide = useCallback(() => {
+    openSideSessions.add(sessionId);
+    setSideOpen(true);
+  }, [sessionId]);
+
+  const closeSide = useCallback(() => {
+    openSideSessions.delete(sessionId);
+    setSideOpen(false);
+    void ChatSideClose(sessionId).catch(() => undefined);
+  }, [sessionId]);
 
   // Reset per-session local UI state when switching sessions.
   useEffect(() => {
     let cancelled = false;
     setManager(null);
-    setSideOpen(false);
+    setSideOpen(openSideSessions.has(sessionId));
 
     const refreshManager = () => {
       void SessionManager(sessionId)
@@ -96,19 +129,36 @@ export function ChatPanel({
     const offBots = EventsOn("bots:changed", refreshManager);
     const offTeams = EventsOn("teams:changed", refreshManager);
 
-    const onToggle = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
-      if (detail?.sessionId && detail.sessionId !== sessionId) return;
-      setSideOpen((v) => !v);
-    };
-    window.addEventListener("qterm:toggle-side-chat", onToggle);
     return () => {
       cancelled = true;
       offBots?.();
       offTeams?.();
-      window.removeEventListener("qterm:toggle-side-chat", onToggle);
     };
   }, [sessionId]);
+
+  // Reopen the drawer if a live side chat is already running for this session.
+  useEffect(() => {
+    if (side.items.length > 0 || side.working) {
+      openSideSessions.add(sessionId);
+      setSideOpen(true);
+    }
+  }, [sessionId, side.items.length, side.working]);
+
+  // Keyboard shortcut toggles the side chat drawer (closing discards it).
+  useEffect(() => {
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
+      if (detail?.sessionId && detail.sessionId !== sessionId) return;
+      if (!canBranch) return;
+      if (openSideSessions.has(sessionId)) {
+        closeSide();
+      } else {
+        openSide();
+      }
+    };
+    window.addEventListener("qterm:toggle-side-chat", onToggle);
+    return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
+  }, [sessionId, canBranch, openSide, closeSide]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,6 +186,7 @@ export function ChatPanel({
   const locked = !!manager;
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const dockedPlanId = dockedPlan?.item.id ?? null;
+
   const answerApproval = useCallback(
     async (approvalId: string, resp: ChatApprovalResponse) => {
       try {
@@ -147,6 +198,18 @@ export function ChatPanel({
       dismissApproval(approvalId);
     },
     [sessionId, dismissApproval]
+  );
+
+  const answerSideApproval = useCallback(
+    async (approvalId: string, resp: ChatApprovalResponse) => {
+      try {
+        await ChatSideRespondApproval(sessionId, approvalId, resp);
+      } catch (e) {
+        toast.error(String((e as { message?: string })?.message || e || "Could not answer"));
+      }
+      dismissSideApproval(approvalId);
+    },
+    [sessionId, dismissSideApproval]
   );
 
   const sendPrompt = useCallback(
@@ -209,15 +272,66 @@ export function ChatPanel({
     [sessionId]
   );
 
-  const proposeFromSide = useCallback(
+  // ── Rewind, fork and side chat ──────────────────────────────────────────
+
+  const handleRewind = useCallback(
     async (item: ChatItem) => {
-      const prompt = (item.text || item.summary || "").trim();
-      if (!prompt) return;
-      await ChatProposeSideChange(sessionId, item.summary || prompt.slice(0, 120), prompt);
-      setSideOpen(true);
+      const confirmed = await confirm({
+        title: "Rewind to this message?",
+        description:
+          "The conversation goes back to just before this message, and everything after it is removed. The message is put back in the box to edit and send again. Until you send, the rewind can be undone.",
+        confirmLabel: "Rewind",
+        destructive: true,
+      });
+      if (!confirmed) return;
+      try {
+        const result = await ChatRewindTo(sessionId, item.id);
+        if (result?.text) {
+          composerRef.current?.setText(result.text);
+          composerRef.current?.focus();
+        }
+        toast.success("Conversation rewound");
+      } catch (e) {
+        toast.error(
+          String((e as { message?: string })?.message || e || "Couldn’t rewind the conversation")
+        );
+      }
     },
     [sessionId]
   );
+
+  const handleUndoRewind = useCallback(async () => {
+    try {
+      await ChatUndoRewind(sessionId);
+      toast.success("Rewind undone");
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Couldn’t undo the rewind"));
+    }
+  }, [sessionId]);
+
+  const handleFork = useCallback(
+    (item: ChatItem) => {
+      void forkSessionFrom(sessionId, item.id);
+    },
+    [sessionId]
+  );
+
+  const handleAskSide = useCallback(
+    (question: string) => {
+      openSide();
+      const text = question.trim();
+      if (!text) return;
+      void ChatSideSend(sessionId, text).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Couldn’t ask the side question"))
+      );
+    },
+    [sessionId, openSide]
+  );
+
+  const handleToggleSide = useCallback(() => {
+    if (sideOpen) closeSide();
+    else openSide();
+  }, [sideOpen, closeSide, openSide]);
 
   const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
   const availableModels = modelsSnap?.models || [];
@@ -259,8 +373,23 @@ export function ChatPanel({
         />
       ) : null}
       {approvalBanners}
+      {state.canUndoRewind && !locked ? (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
+          <span>Conversation rewound.</span>
+          <button
+            type="button"
+            onClick={() => void handleUndoRewind()}
+            disabled={state.working || approvals.length > 0}
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent"
+          >
+            <Undo2 className="size-3.5" />
+            Undo rewind
+          </button>
+        </div>
+      ) : null}
       {!readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null}
       <ChatComposer
+        composerRef={composerRef}
         sessionKey={sessionId}
         adapterId={activeAdapterId}
         disabled={readOnly}
@@ -279,7 +408,7 @@ export function ChatPanel({
         providers={availableProviders}
         contextUsed={state.contextUsed}
         contextMax={state.contextMax}
-        sideOpen={sideOpen}
+        sideOpen={sideOpen && canBranch}
         onPermissionMode={(mode) => {
           void ChatSetPermissionMode(sessionId, mode).catch((e) =>
             toast.error(String((e as { message?: string })?.message || e || "Could not change mode"))
@@ -298,7 +427,8 @@ export function ChatPanel({
           );
         }}
         onSwitchProvider={handleSwitchProvider}
-        onToggleSide={() => setSideOpen((v) => !v)}
+        onToggleSide={canBranch ? handleToggleSide : undefined}
+        onSideChat={canBranch ? handleAskSide : undefined}
         onSend={sendPrompt}
         onInterrupt={() => {
           void ChatInterrupt(sessionId).catch((e) =>
@@ -311,10 +441,7 @@ export function ChatPanel({
   );
 
   return (
-    <div
-      className="flex h-full min-h-0 w-full bg-panel"
-      onMouseDown={focusPane}
-    >
+    <div className="flex h-full min-h-0 w-full bg-panel" onMouseDown={focusPane}>
       <div className="relative flex min-w-0 flex-1 flex-col">
         {chatParts.timeline ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
@@ -339,6 +466,8 @@ export function ChatPanel({
             onRecovery={handleRecovery}
             onForm={handleForm}
             onRunShell={handleRunShell}
+            onRewind={canBranch && !locked ? handleRewind : undefined}
+            onFork={canBranch ? handleFork : undefined}
           />
         )}
 
@@ -372,16 +501,17 @@ export function ChatPanel({
       </div>
 
       <ChatSidePanel
-        open={sideOpen}
-        sessionKey={`side:${sessionId}`}
+        open={sideOpen && canBranch}
+        sessionId={sessionId}
         state={side}
-        disabled={readOnly}
-        onClose={() => setSideOpen(false)}
+        approvals={sideApprovals}
+        readOnly={readOnly}
+        onClose={closeSide}
         onSend={(text) => ChatSideSend(sessionId, text)}
         onInterrupt={() => {
-          void ChatInterrupt(sessionId).catch(() => undefined);
+          void ChatSideInterrupt(sessionId).catch(() => undefined);
         }}
-        onPropose={proposeFromSide}
+        onRespondApproval={answerSideApproval}
       />
     </div>
   );

@@ -405,6 +405,12 @@ export interface SessionMeta {
     "agentSessionId"?: string;
 
     /**
+     * RewoundFrom holds the agent session ids this session moved off on rewind
+     * (newest last), so a rewind can be undone until the user sends again.
+     */
+    "rewoundFrom"?: string[] | null;
+
+    /**
      * Kind is "agent" or "terminal" (empty = terminal).
      */
     "kind"?: string;

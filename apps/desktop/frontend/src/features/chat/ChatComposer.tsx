@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -7,6 +8,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   ArrowUp,
@@ -45,6 +47,13 @@ import type {
 const draftMemory = new Map<string, string>();
 
 const MAX_TEXTAREA_HEIGHT = 220;
+
+const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
+
+export type ChatComposerHandle = {
+  setText: (next: string) => void;
+  focus: () => void;
+};
 
 type ModeLook = {
   label: string;
@@ -121,13 +130,16 @@ export function ChatComposer({
   contextMax,
   sideOpen,
   compact = false,
+  autoFocus = false,
   placeholder,
   extraLeft,
+  composerRef,
   onPermissionMode,
   onModel,
   onEffort,
   onSwitchProvider,
   onToggleSide,
+  onSideChat,
   onSend,
   onInterrupt,
   onRetry,
@@ -152,13 +164,17 @@ export function ChatComposer({
   contextMax?: number;
   sideOpen?: boolean;
   compact?: boolean;
+  autoFocus?: boolean;
   placeholder?: string;
   extraLeft?: ReactNode;
+  composerRef?: Ref<ChatComposerHandle>;
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
   onSwitchProvider?: (adapterId: string, modelId: string) => void;
   onToggleSide?: () => void;
+  /** Ask a side question (/btw) — works even while the main agent is busy. */
+  onSideChat?: (question: string) => void;
   onSend: (text: string) => Promise<void> | void;
   onInterrupt?: () => void;
   onRetry?: () => void;
@@ -189,6 +205,18 @@ export function ChatComposer({
     }
   };
 
+  useImperativeHandle(composerRef, () => ({
+    setText: (next: string) => {
+      updateText(next);
+      setRecallIdx(-1);
+    },
+    focus: () => areaRef.current?.focus(),
+  }));
+
+  useEffect(() => {
+    if (autoFocus) areaRef.current?.focus();
+  }, [autoFocus]);
+
   // Auto-grow textarea up to MAX_TEXTAREA_HEIGHT.
   useEffect(() => {
     const el = areaRef.current;
@@ -197,24 +225,34 @@ export function ChatComposer({
     el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 38 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
 
+  // Combine app-owned /btw with the agent's own slash commands.
+  const allCommands = useMemo(() => {
+    if (compact || !onSideChat) return commands;
+    const btw: ChatCommand = {
+      name: "btw",
+      description: "Ask a side question without interrupting",
+    };
+    return [btw, ...commands.filter((c) => c.name.replace(/^\//, "").toLowerCase() !== "btw")];
+  }, [compact, onSideChat, commands]);
+
   // Slash command completion when typing `/...` on the first token.
   const slashQuery = useMemo(() => {
-    if (!commands.length) return null;
+    if (!allCommands.length) return null;
     const trimmed = text.trimStart();
     if (!trimmed.startsWith("/") || trimmed.includes(" ") || trimmed.includes("\n")) return null;
     return trimmed.slice(1).toLowerCase();
-  }, [commands.length, text]);
+  }, [allCommands.length, text]);
 
   const matchingCommands = useMemo(() => {
     if (slashQuery === null || slashClosedFor === text) return [];
-    return commands
+    return allCommands
       .filter(
         (c) =>
           c.name.toLowerCase().includes(slashQuery) ||
           (c.description || "").toLowerCase().includes(slashQuery)
       )
       .slice(0, 8);
-  }, [commands, slashQuery, slashClosedFor, text]);
+  }, [allCommands, slashQuery, slashClosedFor, text]);
 
   useEffect(() => {
     setSlashIndex(0);
@@ -229,7 +267,18 @@ export function ChatComposer({
 
   const submit = async () => {
     const next = text.trim();
-    if (!next || disabled || sending || working) return;
+    if (!next || disabled || sending) return;
+    if (onSideChat) {
+      const sideMatch = SIDE_CHAT_COMMAND.exec(next);
+      if (sideMatch) {
+        updateText("");
+        setRecallIdx(-1);
+        savedDraftRef.current = "";
+        onSideChat((sideMatch[1] || "").trim());
+        return;
+      }
+    }
+    if (working) return;
     setSending(true);
     // Clear right away and keep the box live: a first send may wait on the agent starting.
     updateText("");
@@ -353,8 +402,9 @@ export function ChatComposer({
   }, [models, model]);
   const efforts = activeModel?.efforts || [];
 
+  const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(text.trim());
   const showStop = !!working && !!onInterrupt && !text.trim();
-  const canSend = !disabled && !sending && !working && !!text.trim();
+  const canSend = !disabled && !sending && !!text.trim() && (!working || isSideCommand);
 
   return (
     <form onSubmit={onSubmit} className="relative">

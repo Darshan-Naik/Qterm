@@ -26,6 +26,7 @@ type ChatProviderModels struct {
 	Installed    bool             `json:"installed"`
 	Available    bool             `json:"available"`
 	SupportsChat bool             `json:"supportsChat"`
+	SupportsFork bool             `json:"supportsFork"`
 	Models       []chat.ModelInfo `json:"models"`
 }
 
@@ -35,6 +36,7 @@ type ChatModelsSnap struct {
 	AdapterID     string               `json:"adapterId"`
 	CurrentModel  string               `json:"currentModel,omitempty"`
 	CurrentEffort string               `json:"currentEffort,omitempty"`
+	SupportsFork  bool                 `json:"supportsFork"`
 	Models        []chat.ModelInfo     `json:"models"`
 	Providers     []ChatProviderModels `json:"providers"`
 }
@@ -224,6 +226,7 @@ func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat
 			Installed:    cli.Installed,
 			Available:    cli.Available,
 			SupportsChat: cli.Features.Chat,
+			SupportsFork: cli.Features.Fork,
 			Models:       list,
 		})
 	}
@@ -250,11 +253,13 @@ func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat
 		curEffort = st.Effort
 	}
 
+	_, canFork := a.chatForker(adapterID)
 	return ChatModelsSnap{
 		SessionID:     sessionID,
 		AdapterID:     adapterID,
 		CurrentModel:  curModel,
 		CurrentEffort: curEffort,
+		SupportsFork:  canFork,
 		Models:        currentModels,
 		Providers:     providers,
 	}

@@ -210,48 +210,9 @@ func (a *App) sessionDTOFromID(id string) SessionDTO {
 	return SessionDTO{ID: id}
 }
 
-// ForkSession opens a sibling agent session and copies the chat timeline when present.
+// ForkSession opens a sibling agent session on a copy of this conversation.
 func (a *App) ForkSession(sessionID string) (SessionDTO, error) {
-	sessionID = strings.TrimSpace(sessionID)
-	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.Archived {
-		return SessionDTO{}, fmt.Errorf("session not found")
-	}
-	if err := a.guardUserLifecycle(sessionID); err != nil {
-		return SessionDTO{}, err
-	}
-	adapter := meta.AdapterID
-	if adapter == "" {
-		adapter = meta.AgentCLI
-	}
-	if adapter == "" {
-		adapter = a.defaultAdapterID()
-	}
-	view := sessionlaunch.NormalizeView(meta.View)
-	name := strings.TrimSpace(meta.Name)
-	if name == "" {
-		name = "Session"
-	}
-	if !strings.HasSuffix(strings.ToLower(name), "fork") {
-		name = name + " fork"
-	}
-	dto, err := a.createAgentSession(sessionlaunch.Spec{
-		ProjectID: meta.ProjectID,
-		Name:      name,
-		Cwd:       meta.Cwd,
-		AdapterID: adapter,
-		View:      view,
-		ParentID:  sessionID,
-		CreatedBy: "",
-		ExtraArgs: meta.ExtraArgs,
-	})
-	if err != nil {
-		return SessionDTO{}, err
-	}
-	if a.chat != nil {
-		a.chat.CloneTimeline(sessionID, dto.ID)
-	}
-	return dto, nil
+	return a.ForkSessionFrom(sessionID, "")
 }
 
 // DeliverHandoff builds a conversation brief, stores it for the target, and prompts the target to read_handoff.

@@ -71,6 +71,9 @@ type App struct {
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
+	sideMu           sync.Mutex
+	sideChats        map[string]*sideChatSession // parentSessionID → live side chat
+	sideStarts       map[string]*sideChatStart   // in-flight side chat starts
 	// chatProviderFor swaps the adapter → chat provider lookup (tests).
 	chatProviderFor func(adapterID string) (agentcli.ChatProvider, bool)
 	historyMu       sync.Mutex
@@ -297,6 +300,7 @@ func (a *App) shutdown() {
 	a.stopAutomations()
 	a.stopComputerUse()
 	a.stopDictation()
+	a.closeAllSideChats()
 	a.stopHarness()
 	if a.bridge != nil {
 		_ = a.bridge.Stop(context.Background())

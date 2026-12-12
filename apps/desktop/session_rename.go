@@ -154,7 +154,7 @@ func (a *App) clearSlashAutoTitle(id string) {
 // folder — already visible in the sidebar, not a useful terminal label.
 func (a *App) titleMatchesSessionContext(id, name string) bool {
 	name = strings.TrimSpace(name)
-	if name == "" {
+	if name == "" || a.pty == nil {
 		return false
 	}
 	sess, ok := a.pty.Get(id)
@@ -218,7 +218,7 @@ func (a *App) isNameLocked(id string) bool {
 
 func (a *App) renameSession(id, name string, mode renameMode) bool {
 	name = strings.TrimSpace(name)
-	if name == "" {
+	if name == "" || a.pty == nil {
 		return false
 	}
 	// Ignore shell OSC titles like user@host — those are not session labels.

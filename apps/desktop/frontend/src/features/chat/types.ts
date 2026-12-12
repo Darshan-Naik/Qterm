@@ -154,6 +154,7 @@ export type ChatState = {
   approvals?: ChatApproval[];
   backgroundTasks?: ChatBackgroundTask[];
   queued?: ChatQueuedMessage[];
+  canUndoRewind?: boolean;
 };
 
 export type ChatEvent = {
@@ -163,9 +164,11 @@ export type ChatEvent = {
     | "working"
     | "error"
     | "cleared"
+    | "side-state"
     | "side-item"
     | "side-working"
-    | "side-error";
+    | "side-error"
+    | "side-cleared";
   sessionId: string;
   state?: ChatState;
   item?: ChatItem;
@@ -199,6 +202,7 @@ export type ChatProviderModels = {
   installed: boolean;
   available: boolean;
   supportsChat: boolean;
+  supportsFork?: boolean;
   models: ChatModelOption[];
 };
 
@@ -207,6 +211,7 @@ export type ChatModelsSnap = {
   adapterId: string;
   currentModel?: string;
   currentEffort?: string;
+  supportsFork?: boolean;
   models: ChatModelOption[];
   providers: ChatProviderModels[];
 };

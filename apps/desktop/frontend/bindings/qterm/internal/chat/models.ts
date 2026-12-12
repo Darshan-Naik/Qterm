@@ -269,4 +269,5 @@ export interface State {
     "approvals"?: Approval[] | null;
     "backgroundTasks"?: BackgroundTask[] | null;
     "queued"?: QueuedMessage[] | null;
+    "canUndoRewind"?: boolean;
 }

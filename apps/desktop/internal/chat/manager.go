@@ -125,9 +125,10 @@ type chat struct {
 	contextUsed int
 	contextMax  int
 	nextStep    string
-	side        bool // true when this timeline is a side (lookup) chat
-	bgTasks     []BackgroundTask
-	approvals   []Approval
+	side          bool // true when this timeline is a side (lookup) chat
+	bgTasks       []BackgroundTask
+	approvals     []Approval
+	canUndoRewind bool
 }
 
 // NewManager builds a chat manager.
@@ -197,6 +198,7 @@ func (c *chat) snapshot() State {
 		NextStep:        c.nextStep,
 		BackgroundTasks: append([]BackgroundTask(nil), c.bgTasks...),
 		Approvals:       append([]Approval(nil), c.approvals...),
+		CanUndoRewind:   c.canUndoRewind,
 	}
 }
 

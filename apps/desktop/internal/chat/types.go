@@ -151,11 +151,12 @@ type State struct {
 	Approvals       []Approval       `json:"approvals,omitempty"`
 	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
 	Queued          []QueuedMessage  `json:"queued,omitempty"`
+	CanUndoRewind   bool             `json:"canUndoRewind,omitempty"`
 }
 
 // Event is a coalesced push to the UI.
 type Event struct {
-	Type      string `json:"type"` // state | item | working | error | cleared | side-item | side-working
+	Type      string `json:"type"` // state | item | working | error | cleared | side-state | side-item | side-working | side-error | side-cleared
 	SessionID string `json:"sessionId"`
 	State     *State `json:"state,omitempty"`
 	Item      *Item  `json:"item,omitempty"`

@@ -383,6 +383,15 @@ export function ChatRewind(sessionID: string): $CancellablePromise<void> {
 }
 
 /**
+ * ChatRewindTo moves a chat session back to just before the given user message,
+ * saving the previous conversation id so the rewind can be undone until the
+ * user sends again.
+ */
+export function ChatRewindTo(sessionID: string, itemID: string): $CancellablePromise<$models.ChatRewindResult> {
+    return $Call.ByID(4126594985, sessionID, itemID);
+}
+
+/**
  * ChatRunShell types a shell command into the session PTY (runnable chat card).
  */
 export function ChatRunShell(sessionID: string, command: string): $CancellablePromise<void> {
@@ -427,10 +436,39 @@ export function ChatSetPermissionMode(sessionID: string, mode: string): $Cancell
 }
 
 /**
- * ChatSideSend sends a lookup-only prompt on the side chat timeline.
+ * ChatSideClose closes the session's side chat and discards its temporary transcript.
+ */
+export function ChatSideClose(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(3222442668, sessionID);
+}
+
+/**
+ * ChatSideInterrupt stops the side chat's current turn without touching the main session.
+ */
+export function ChatSideInterrupt(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(873430523, sessionID);
+}
+
+/**
+ * ChatSideRespondApproval answers a pending approval raised inside a side chat.
+ */
+export function ChatSideRespondApproval(sessionID: string, approvalID: string, resp: chat$0.ApprovalResponse): $CancellablePromise<void> {
+    return $Call.ByID(2613735038, sessionID, approvalID, resp);
+}
+
+/**
+ * ChatSideSend asks the session's side chat a question, starting it from a
+ * temporary copy of the conversation on the first question.
  */
 export function ChatSideSend(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(966715734, sessionID, prompt);
+}
+
+/**
+ * ChatUndoRewind restores the conversation to where it stood before the last rewind.
+ */
+export function ChatUndoRewind(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(3496167686, sessionID);
 }
 
 /**
@@ -607,10 +645,19 @@ export function FetchAppReleaseNotes(version: string): $CancellablePromise<strin
 }
 
 /**
- * ForkSession opens a sibling agent session and copies the chat timeline when present.
+ * ForkSession opens a sibling agent session on a copy of this conversation.
  */
 export function ForkSession(sessionID: string): $CancellablePromise<$models.SessionDTO> {
     return $Call.ByID(119140555, sessionID);
+}
+
+/**
+ * ForkSessionFrom opens a sibling agent session on a copy of this conversation.
+ * When fromItemID is given, the copy stops just before that user message; when
+ * empty, the whole conversation is copied.
+ */
+export function ForkSessionFrom(sessionID: string, fromItemID: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(3002599239, sessionID, fromItemID);
 }
 
 export function FsCopy(projectID: string, fromPath: string, toParentPath: string, newName: string): $CancellablePromise<fsx$0.MutateResult> {
@@ -707,7 +754,7 @@ export function GetBotOverlay(botID: string): $CancellablePromise<$models.BotOve
 }
 
 /**
- * GetChatSideState returns the side (lookup) chat timeline.
+ * GetChatSideState returns the side chat timeline.
  */
 export function GetChatSideState(sessionID: string): $CancellablePromise<chat$0.State> {
     return $Call.ByID(1098318479, sessionID);

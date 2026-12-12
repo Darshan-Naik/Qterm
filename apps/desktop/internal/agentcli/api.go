@@ -32,8 +32,10 @@ type (
 	ToolItem      = core.ToolItem
 	ToolsCaps     = core.ToolsCaps
 	Features      = core.Features
-	ChatProvider  = core.ChatProvider
-	ChatConnection = core.ChatConnection
+	ChatProvider         = core.ChatProvider
+	ChatForker           = core.ChatForker
+	ChatForkOptions      = core.ChatForkOptions
+	ChatConnection       = core.ChatConnection
 	ChatStartOptions = core.ChatStartOptions
 	ChatHost      = core.ChatHost
 	ChatMeta      = core.ChatMeta

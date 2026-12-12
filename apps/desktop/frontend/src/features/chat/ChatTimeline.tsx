@@ -230,7 +230,10 @@ export function ChatTimeline({
   const stableBlocks = useMemo(() => extensionBlocks, [blocksKey]);
   const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
-  const branchBlocked = state.working ? "Stop the agent first" : undefined;
+  const branchBlocked =
+    state.working || (state.approvals?.length ?? 0) > 0 || (state.queued?.length ?? 0) > 0
+      ? "The agent is still working. Stop it first."
+      : undefined;
 
   const actions = useMemo<ChatTimelineActions>(
     () => ({

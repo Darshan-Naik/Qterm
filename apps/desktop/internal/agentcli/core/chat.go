@@ -14,6 +14,7 @@ var ErrMCPReconnectUnsupported = errors.New("mcp reconnect unsupported")
 type Features struct {
 	Chat   bool `json:"chat,omitempty"`
 	Resume bool `json:"resume,omitempty"`
+	Fork   bool `json:"fork,omitempty"`
 }
 
 // Featured is implemented by adapters that advertise capability flags.
@@ -41,6 +42,8 @@ type ChatStartOptions struct {
 	Model          string
 	Effort         string
 	Instructions   string
+	// SideChat marks an ephemeral side conversation forked from a session.
+	SideChat bool
 	// MCPServers are ACP mcpServers entries (name/command/args/env).
 	MCPServers []map[string]any
 }
@@ -93,6 +96,34 @@ type ChatConnection interface {
 	SetModel(model string) error
 	SetEffort(effort string) error
 	Close()
+}
+
+// ChatForker is a ChatProvider that can copy a conversation into a new one
+// the agent can resume, leaving the original as it was. Rewind, fork and the
+// side chat are built on it; agents without it don't offer them.
+type ChatForker interface {
+	// ForkChat returns the copy's resume id, or "" when the copy would be
+	// empty (the message to stop short of is the first).
+	ForkChat(opts ChatForkOptions) (string, error)
+	// DiscardChat deletes a copy nobody will resume (a closed side chat).
+	DiscardChat(cwd, resumeID string) error
+}
+
+// ChatForkOptions names the conversation to copy and where the copy stops.
+type ChatForkOptions struct {
+	Cwd      string
+	ResumeID string
+	// The user message the copy stops short of: its id in the agent's
+	// record, and its text for when the id never reached the timeline. Both
+	// empty copies the whole conversation.
+	BeforeUUID string
+	BeforeText string
+}
+
+// AsChatForker returns the fork surface when the provider has one.
+func AsChatForker(p ChatProvider) (ChatForker, bool) {
+	f, ok := p.(ChatForker)
+	return f, ok && f != nil
 }
 
 // ChatMCP is an optional ChatConnection surface for live MCP status / reconnect.

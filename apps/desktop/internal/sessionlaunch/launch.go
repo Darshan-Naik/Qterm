@@ -27,6 +27,7 @@ type Spec struct {
 	AutomationID string
 	BotID        string
 	ExtraArgs    string
+	ResumeID     string
 }
 
 // NormalizeView returns cli or chat.
