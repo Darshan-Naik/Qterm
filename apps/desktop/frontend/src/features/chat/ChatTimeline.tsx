@@ -3,8 +3,9 @@ import { ArrowDown } from "lucide-react";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
-import { useUI } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
+import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -16,6 +17,7 @@ import {
 } from "./chatTimelineContext";
 import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
+import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import type { ChatItem, ChatState } from "./types";
 
@@ -53,7 +55,7 @@ function formatActivity(activity?: string): string {
   }
 }
 
-/** The conversation above the composer: grouped steps, cards and jump to latest. */
+/** The conversation above the composer: grouped steps, cards, find and jump to latest. */
 export function ChatTimeline({
   sessionId,
   paneId,
@@ -90,6 +92,7 @@ export function ChatTimeline({
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
+  const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
   const onFix = useChatFixes(sessionId, paneId);
   const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
   const [pinnedToBottom, setPinnedToBottom] = useState(true);
@@ -104,6 +107,12 @@ export function ChatTimeline({
     setPinnedToBottom(true);
     timelineRef.current = null;
   }, [sessionId]);
+
+  // Find searches what is mounted, so the whole conversation is mounted while it's open.
+  useEffect(() => {
+    if (findOpen) setMountTail(Number.POSITIVE_INFINITY);
+  }, [findOpen]);
+  const find = useChatFind(scrollRef, findOpen);
 
   // Elapsed working time (1s tick only while working).
   useEffect(() => {
@@ -128,9 +137,9 @@ export function ChatTimeline({
   // Streaming tail length, so the pinned view follows tokens.
   const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
   useEffect(() => {
-    if (!pinnedToBottom) return;
+    if (!pinnedToBottom || findOpen) return;
     bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [tailSig, pinnedToBottom]);
+  }, [tailSig, pinnedToBottom, findOpen]);
 
   const handleScroll = useCallback(() => {
     const el = scrollRef.current;
@@ -213,6 +222,7 @@ export function ChatTimeline({
     ]
   );
 
+  const closeFind = useCallback(() => uiStore.set({ terminalFindOpen: false }), []);
   const backgroundTasks = state.backgroundTasks || [];
 
   return (
@@ -310,6 +320,17 @@ export function ChatTimeline({
             </div>
           )}
         </div>
+
+        {findOpen ? (
+          <ChatFindBar
+            query={find.query}
+            current={find.current}
+            count={find.count}
+            onQuery={find.search}
+            onStep={find.step}
+            onClose={closeFind}
+          />
+        ) : null}
 
         {!pinnedToBottom && state.items.length > 0 ? (
           <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">

@@ -638,3 +638,12 @@ input[type="number"]::-webkit-outer-spin-button {
     transition: none !important;
   }
 }
+
+/* Find in chat: every match, and the one being looked at. */
+::highlight(chat-find) {
+  background-color: color-mix(in oklab, var(--primary) 30%, transparent);
+}
+::highlight(chat-find-current) {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
