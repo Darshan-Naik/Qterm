@@ -14,6 +14,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  SquareTerminal,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ import {
 } from "@/features/teams";
 import { createAgentChat, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { createDrawerTerminal } from "@/lib/terminalPanel";
 import { requestDeleteProjectSessions } from "@/lib/panes";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
@@ -416,6 +418,10 @@ export function ProjectRow({
                       <Plus className="size-3.5 opacity-70" />
                       New session
                     </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void createDrawerTerminal(id)}>
+                      <SquareTerminal className="size-3.5 opacity-70" />
+                      New terminal
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => openNewTeam(isHome ? "" : id)}>
                       <Network className="size-3.5 opacity-70" />
                       New team…
@@ -539,6 +545,10 @@ export function ProjectRow({
             >
               <Plus className="size-3.5 opacity-70" />
               New session
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => void createDrawerTerminal(id)}>
+              <SquareTerminal className="size-3.5 opacity-70" />
+              New terminal
             </ContextMenuItem>
             <ContextMenuItem onClick={() => openNewTeam(isHome ? "" : id)}>
               <Network className="size-3.5 opacity-70" />

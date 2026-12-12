@@ -45,7 +45,8 @@ export function subscribeAppEvents(): () => void {
       const alive = new Set(live.map((s) => s.id));
       const agents = agentsFromLiveSessions(raw);
       for (const [id, v] of Object.entries(uiStore.get().sessionAgents)) {
-        if (alive.has(id)) agents[id] = v;
+        // Keep hook-detected CLI only when backend session metadata doesn't already name one.
+        if (alive.has(id) && !agents[id]) agents[id] = v;
       }
       const anims = Object.fromEntries(
         Object.entries(uiStore.get().paneAnimations).filter(([id]) => alive.has(id)),

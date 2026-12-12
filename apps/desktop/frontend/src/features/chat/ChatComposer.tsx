@@ -128,6 +128,8 @@ type ChatComposerProps = {
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
+  /** True when the session already has messages (provider switches go through handoff). */
+  hasConversation?: boolean;
   onSwitchProvider?: (adapterId: string, modelId: string) => void;
   onToggleSide?: () => void;
   /** Ask a side question (/btw) — works even while the main agent is busy. */
@@ -174,6 +176,7 @@ export function ChatComposer({
   onPermissionMode,
   onModel,
   onEffort,
+  hasConversation,
   onSwitchProvider,
   onToggleSide,
   onSideChat,
@@ -589,6 +592,7 @@ export function ChatComposer({
             currentModelId={model}
             disabled={disabled}
             allowSwitchProvider={!modeLocked}
+            hasConversation={hasConversation}
             triggerClassName={cn(PICKER_TRIGGER_CLASS, "text-foreground")}
             onSelectModel={onModel}
             onSwitchProvider={onSwitchProvider}

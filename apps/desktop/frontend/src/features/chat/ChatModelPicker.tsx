@@ -52,6 +52,8 @@ type ChatModelPickerProps = {
   currentModelId?: string;
   disabled?: boolean;
   allowSwitchProvider?: boolean;
+  /** True once conversation turns exist (switching provider hands off context). */
+  hasConversation?: boolean;
   triggerClassName: string;
   /** A model of this agent: switches in place. */
   onSelectModel: (modelId: string) => void;
@@ -71,6 +73,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   currentModelId,
   disabled,
   allowSwitchProvider = true,
+  hasConversation = false,
   triggerClassName,
   onSelectModel,
   onSwitchProvider,
@@ -201,7 +204,12 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                 {idx > 0 ? <DropdownMenuSeparator className="mx-0" /> : null}
                 <DropdownMenuLabel className={SECTION_LABEL}>
                   <AgentIcon agent={group.adapterId} className="size-3 shrink-0" />
-                  <span className="truncate">{group.name}</span>
+                  <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                  {!group.isCurrent && hasConversation ? (
+                    <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
+                      Handoff
+                    </span>
+                  ) : null}
                 </DropdownMenuLabel>
                 {group.models.map((m) => {
                   const selected = group.isCurrent && m.id === (current?.id ?? "");

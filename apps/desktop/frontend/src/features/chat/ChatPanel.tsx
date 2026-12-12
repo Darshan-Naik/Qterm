@@ -38,6 +38,10 @@ import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
 import { ChatPlanCard } from "./ChatPlanCard";
+import {
+  ChatProviderHandoffDialog,
+  type PendingProviderSwitch,
+} from "./ChatProviderHandoffDialog";
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTimeline } from "./ChatTimeline";
 import { useComposerActions } from "./composer/useComposerActions";
@@ -94,6 +98,7 @@ export function ChatPanel({
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
+  const [pendingSwitch, setPendingSwitch] = useState<PendingProviderSwitch | null>(null);
   const composerRef = useRef<ChatComposerHandle>(null);
 
   const canBranch = !!modelsSnap?.supportsFork;
@@ -114,6 +119,7 @@ export function ChatPanel({
     let cancelled = false;
     setManager(null);
     setSideOpen(openSideSessions.has(sessionId));
+    setPendingSwitch(null);
 
     const refreshManager = () => {
       void SessionManager(sessionId)
@@ -338,6 +344,30 @@ export function ChatPanel({
     [state.items]
   );
 
+  const hasConversation = useMemo(
+    () => state.items.some((it) => it.kind === "user" || it.kind === "assistant"),
+    [state.items]
+  );
+
+  const handleRequestSwitchProvider = useCallback(
+    (adapterId: string, modelId: string) => {
+      if (!hasConversation) {
+        void composerActions.switchAgent(adapterId, modelId).catch(() => undefined);
+        return;
+      }
+      const targetProvider = availableProviders.find((p) => p.adapterId === adapterId);
+      const targetModel = targetProvider?.models?.find((m) => m.id === modelId);
+      setPendingSwitch({
+        fromAdapterId: activeAdapterId,
+        toAdapterId: adapterId,
+        toProviderName: targetProvider?.name || adapterId,
+        modelId,
+        modelLabel: targetModel?.label || modelId,
+      });
+    },
+    [hasConversation, composerActions, availableProviders, activeAdapterId]
+  );
+
   const composerBlock = (
     <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
       {dockedPlan ? (
@@ -410,7 +440,8 @@ export function ChatPanel({
             )
           );
         }}
-        onSwitchProvider={composerActions.switchAgent}
+        hasConversation={hasConversation}
+        onSwitchProvider={handleRequestSwitchProvider}
         onToggleSide={canBranch ? handleToggleSide : undefined}
         onSideChat={canBranch ? handleAskSide : undefined}
         onSend={composerActions.send}
@@ -512,6 +543,18 @@ export function ChatPanel({
           void ChatSideInterrupt(sessionId).catch(() => undefined);
         }}
         onRespondApproval={answerSideApproval}
+      />
+
+      <ChatProviderHandoffDialog
+        sessionId={sessionId}
+        target={pendingSwitch}
+        onCancel={() => setPendingSwitch(null)}
+        onConfirm={async (brief) => {
+          if (!pendingSwitch) return;
+          const next = pendingSwitch;
+          await composerActions.switchAgent(next.toAdapterId, next.modelId, brief);
+          setPendingSwitch(null);
+        }}
       />
     </div>
   );

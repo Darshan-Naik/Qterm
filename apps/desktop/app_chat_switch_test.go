@@ -132,6 +132,35 @@ func TestChatSwitchAdapterSilentOnEmptySession(t *testing.T) {
 	}
 }
 
+func TestChatSwitchAdapterWithCustomBrief(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "fake":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+
+	if _, err := a.ChatSwitchAdapterWithBrief("c1", "fake2", "pro", "Summary: finish auth refactor"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "new agent starts", func() bool { return other.conn("c1") != nil })
+	other.mu.Lock()
+	opts := other.opts["c1"]
+	other.mu.Unlock()
+	if !strings.Contains(opts.Instructions, "Summary: finish auth refactor") {
+		t.Fatalf("expected custom brief in instructions, got %q", opts.Instructions)
+	}
+	st := a.chat.Snapshot("c1")
+	if len(st.Items) == 0 || st.Items[len(st.Items)-1].Kind != "notice" {
+		t.Fatalf("expected handoff notice when brief is present: %+v", st.Items)
+	}
+}
+
 func TestChatSendDropsAttachmentsAPTYCantTake(t *testing.T) {
 	a, _ := newChatTestApp(t)
 	kept, res := a.acceptedAttachments("nope", []chat.Image{

@@ -98,7 +98,9 @@ export function SessionRow({
   );
   const projects = useUI((s) => s.projects);
   const anim = useUI((s) => s.paneAnimations[session.id] || "none");
-  const agent = useUI((s) => s.sessionAgents[session.id] || "");
+  const agent = useUI(
+    (s) => s.sessionAgents[session.id] || session.adapterId || session.agentCli || ""
+  );
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
   const selectedCount = useUI((s) => s.selectedSessionIds.length);

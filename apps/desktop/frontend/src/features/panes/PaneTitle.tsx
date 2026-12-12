@@ -28,8 +28,9 @@ export function PaneTitle({
   // Select sessions (not a prop-dependent slice) because qortex-store-react caches by store ref.
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
-  const agent = sessionAgents[sessionId] || "";
-  const name = sessions.find((x) => x.id === sessionId)?.name || "Session";
+  const activeSession = sessions.find((x) => x.id === sessionId);
+  const agent = sessionAgents[sessionId] || activeSession?.adapterId || activeSession?.agentCli || "";
+  const name = activeSession?.name || "Session";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);

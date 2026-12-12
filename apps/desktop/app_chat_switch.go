@@ -13,13 +13,23 @@ import (
 const switchBriefChars = 24_000
 
 // switchBriefIntro frames the hand-off in the new agent's instructions.
-const switchBriefIntro = "You are continuing a conversation the user started with another coding agent, in this same chat. Read the hand-off below as context only. Don't act on it or reply to it; pick up from the user's next message."
+const switchBriefIntro = "You are continuing an in-progress coding session handed off from another agent in this same chat. Treat the context hand-off below as prior history: verify current files on disk before editing, avoid redoing completed work, and pick up cleanly from the user's next message without replying to this hand-off."
 
 // ChatSwitchAdapter moves a chat session to another agent in place: same
 // session, same tab, the earlier timeline kept above. The old agent's chat
 // is closed and the new one starts with a short hand-off of the
 // conversation so far. The same agent just switches model.
 func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsSnap, error) {
+	return a.chatSwitchAdapter(sessionID, adapterID, model, "")
+}
+
+// ChatSwitchAdapterWithBrief moves a chat session to another agent using an
+// explicit context hand-off brief reviewed or edited by the user.
+func (a *App) ChatSwitchAdapterWithBrief(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
+	return a.chatSwitchAdapter(sessionID, adapterID, model, customBrief)
+}
+
+func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
 	sessionID = strings.TrimSpace(sessionID)
 	adapterID = strings.TrimSpace(adapterID)
 	model = strings.TrimSpace(model)
@@ -46,8 +56,13 @@ func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsS
 	}
 
 	// Written before anything changes, while it still names the old agent.
-	brief := a.conversationBrief(sessionID, switchBriefChars)
-	if strings.TrimSpace(brief) != "" {
+	brief := strings.TrimSpace(customBrief)
+	if brief == "" {
+		brief = strings.TrimSpace(a.conversationBrief(sessionID, switchBriefChars))
+	} else if len(brief) > switchBriefChars {
+		brief = brief[len(brief)-switchBriefChars:]
+	}
+	if brief != "" {
 		a.switchBriefs.Store(sessionID, switchBriefIntro+"\n\n"+brief)
 	} else {
 		a.switchBriefs.Delete(sessionID)

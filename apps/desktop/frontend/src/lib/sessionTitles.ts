@@ -56,10 +56,13 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
 }
 
 /** sessionId → agent CLI while that conversation is still live in the terminal. */
-export function agentsFromLiveSessions(live: Array<{ id?: string; agentCli?: string }>): Record<string, string> {
+export function agentsFromLiveSessions(
+  live: Array<{ id?: string; agentCli?: string; adapterId?: string }>
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const s of live) {
-    if (s.id && s.agentCli) out[s.id] = s.agentCli;
+    const agent = s.adapterId || s.agentCli;
+    if (s.id && agent) out[s.id] = agent;
   }
   return out;
 }
