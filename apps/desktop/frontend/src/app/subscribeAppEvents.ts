@@ -95,6 +95,7 @@ export function subscribeAppEvents(): () => void {
     on("app:open-settings", (page?: string) => {
       const p =
         page === "terminal" ||
+        page === "browser" ||
         page === "agent" ||
         page === "appearance" ||
         page === "shortcuts" ||

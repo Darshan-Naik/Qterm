@@ -23,6 +23,7 @@ export type AnimateState =
 export type SettingsPage =
   | "appearance"
   | "terminal"
+  | "browser"
   | "agent"
   | "shortcuts"
   | "snippets"

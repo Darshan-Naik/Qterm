@@ -13,7 +13,6 @@ import {
   useUI,
 } from "@/store/ui";
 import { SaveFontSize, SaveShell } from "../../../../wailsjs/go/main/App";
-import { OpenLinksRow } from "./OpenLinksRow";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
@@ -152,12 +151,6 @@ export function TerminalPage() {
               />
             }
           />
-        </SettingCard>
-      </div>
-      <div className="mt-6">
-        <SectionLabel>Links</SectionLabel>
-        <SettingCard>
-          <OpenLinksRow />
         </SettingCard>
       </div>
     </div>

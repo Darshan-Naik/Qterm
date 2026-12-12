@@ -10,6 +10,7 @@ import { SettingsSidebar } from "./SettingsSidebar";
 import { ExtensionsPage } from "@/features/extensions";
 import { AppearancePage } from "./pages/AppearancePage";
 import { TerminalPage } from "./pages/TerminalPage";
+import { BrowserPage } from "./pages/BrowserPage";
 import { AgentPage } from "./pages/AgentPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
@@ -105,6 +106,7 @@ export function SettingsMode() {
               {page === "appearance" && <AppearancePage />}
               {page === "permissions" && <PermissionsPage />}
               {page === "terminal" && <TerminalPage />}
+              {page === "browser" && <BrowserPage />}
               {page === "shortcuts" && <ShortcutsPage />}
               {page === "snippets" && <SnippetsPage />}
               {page === "agent" && <AgentPage />}
