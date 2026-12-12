@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Bot, Clock, Command, FolderPlus, History, Layers, Settings } from "lucide-react";
+import { BarChart3, Bot, Clock, Command, FolderPlus, History, Layers, Settings } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -23,6 +23,7 @@ import { SessionLocksProvider } from "./SessionLocks";
 import { SessionRow } from "./SessionRow";
 import { ProjectsSection } from "./ProjectsSection";
 import { SidebarSessionNav } from "./SidebarSessionNav";
+import { ThemeContextSubmenu } from "./ThemeContextSubmenu";
 import { useReportSidebarHit, useSidebarAnyHit, useSidebarQuery } from "./SidebarFilter";
 import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 
@@ -96,7 +97,7 @@ export function SessionsSidebarBody() {
           <ContextMenuTrigger asChild>
             <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-6">
               {query && anyHit === false ? (
-                <div className="px-2.5 py-2 text-[12px] text-muted-foreground/70">No matches</div>
+                <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No matching sessions</div>
               ) : null}
               <BotsSection />
               {(visibleUnboundTeams.length > 0 || visibleUnbound.length > 0) && (
@@ -136,6 +137,10 @@ export function SessionsSidebarBody() {
               <History className="size-3.5 opacity-70" />
               Session history
             </ContextMenuItem>
+            <ContextMenuItem onClick={() => uiStore.set({ usageModalOpen: true })}>
+              <BarChart3 className="size-3.5 opacity-70" />
+              Usage
+            </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
               onClick={() =>
@@ -151,6 +156,7 @@ export function SessionsSidebarBody() {
               <Command className="size-3.5 opacity-70" />
               Command palette…
             </ContextMenuItem>
+            <ThemeContextSubmenu />
             <ContextMenuItem onClick={() => openSettings()}>
               <Settings className="size-3.5 opacity-70" />
               Settings…

@@ -645,14 +645,9 @@ export function ProjectRow({
       )}
 
       {expanded && totalPlainOrTeam === 0 ? (
-        <button
-          type="button"
-          className="ml-4 mt-0.5 flex w-[calc(100%-1rem)] min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-          onClick={() => void createAgentChat(id)}
-        >
-          <Plus className="size-4 shrink-0 opacity-60" />
-          <span className="truncate">New session</span>
-        </button>
+        <div className="pl-4">
+          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
+        </div>
       ) : null}
 
       {(expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (

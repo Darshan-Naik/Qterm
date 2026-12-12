@@ -140,9 +140,9 @@ export function ProjectsSection() {
         )}
       >
         <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-          <div className="min-w-0 flex-1 px-1.5 text-[12px] leading-none text-muted-foreground">
+          <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase leading-none tracking-wider text-muted-foreground/70">
             Projects
-            <span className="ml-1.5 tabular-nums opacity-60">{listedCount}</span>
+            <span className="ml-1.5 tabular-nums opacity-70">{listedCount}</span>
           </div>
         </div>
       </div>
@@ -154,7 +154,7 @@ export function ProjectsSection() {
           onClick={() => void addProjectFolder()}
         >
           <FolderPlus className="size-4 shrink-0 opacity-60" />
-          <span className="truncate">Add project folder</span>
+          <span className="truncate">Add project</span>
         </button>
       ) : null}
 
