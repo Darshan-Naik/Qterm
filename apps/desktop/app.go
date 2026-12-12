@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 	"os"
 	"path/filepath"
 	"qterm/internal/account"
@@ -93,6 +94,7 @@ type App struct {
 	dictation        *dictation.Service
 	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
 	tray             *appTray
+	menuSetup        bool
 }
 
 func NewApp() *App {
@@ -142,7 +144,12 @@ func (a *App) startup() {
 
 	// Recreate terminals from last session
 	a.restoreSessions()
-	a.setupMenu()
+	// Menu.Update no-ops while app.running is false, and Menu.Set then panics
+	// on a nil macosMenu. ServiceStartup runs before that flag flips, so wire
+	// the menu on ApplicationStarted (after the native loop is live).
+	a.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
+		application.InvokeAsync(a.setupMenu)
+	})
 	a.ready = true
 	a.noteLaunchVersion()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
@@ -164,9 +171,10 @@ func (a *App) Ready() bool {
 }
 
 func (a *App) setupMenu() {
-	if a.app == nil {
+	if a.app == nil || a.menuSetup {
 		return
 	}
+	a.menuSetup = true
 	// First submenu is the macOS app menu. Custom so we can keep About + Settings together
 	// (Wails AppMenu role can't be extended with extra items).
 	menu := a.app.NewMenu()

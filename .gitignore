@@ -3,6 +3,7 @@ node_modules
 .pnpm-store
 
 # Desktop (Wails)
+apps/desktop/.wails/
 apps/desktop/build/bin
 apps/desktop/frontend/dist/**
 !apps/desktop/frontend/dist/.gitkeep
