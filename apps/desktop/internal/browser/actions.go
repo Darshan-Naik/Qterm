@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const defaultEvalTimeout = 8 * time.Second
+const defaultEvalTimeout = 10 * time.Second
 
 // SnapshotResult is a compact page summary for agents.
 type SnapshotResult struct {
@@ -58,60 +58,6 @@ type AnnotationView struct {
 	Selector string `json:"selector,omitempty"`
 	Label    string `json:"label"`
 	Color    string `json:"color,omitempty"`
-}
-
-func snapshotJS(maxNodes, maxText int) string {
-	if maxNodes <= 0 {
-		maxNodes = 80
-	}
-	if maxText <= 0 {
-		maxText = 8000
-	}
-	return fmt.Sprintf(`
-  const maxNodes = %d, maxText = %d;
-  if (!window.__qtermBrowser) window.__qtermBrowser = { seq: 0, refs: new Map() };
-  const store = window.__qtermBrowser;
-  const interesting = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="textbox"], [contenteditable="true"], [onclick]';
-  const nodes = [];
-  const seen = new Set();
-  const push = (el, roleHint) => {
-    if (!el || seen.has(el) || nodes.length >= maxNodes) return;
-    seen.add(el);
-    store.seq += 1;
-    const ref = 'e' + store.seq;
-    store.refs.set(ref, el);
-    el.setAttribute('data-qterm-ref', ref);
-    const style = window.getComputedStyle(el);
-    const rect = el.getBoundingClientRect();
-    const visible = style.visibility !== 'hidden' && style.display !== 'none' && rect.width + rect.height > 0;
-    const name = (el.getAttribute('aria-label') || el.getAttribute('title') || el.innerText || el.value || el.placeholder || '').trim().slice(0, 120);
-    nodes.push({
-      ref,
-      role: roleHint || el.getAttribute('role') || el.tagName.toLowerCase(),
-      name,
-      tag: el.tagName.toLowerCase(),
-      href: el.href || undefined,
-      value: (typeof el.value === 'string' ? el.value : '').slice(0, 200) || undefined,
-      visible,
-    });
-  };
-  document.querySelectorAll(interesting).forEach((el) => push(el));
-  let text = (document.body && (document.body.innerText || document.body.textContent) || '').replace(/\s+\n/g, '\n').trim();
-  if (text.length > maxText) text = text.slice(0, maxText);
-  const marks = Array.from(document.querySelectorAll('[data-qterm-annotate]')).map((el) => ({
-    id: el.getAttribute('data-qterm-annotate') || '',
-    ref: el.getAttribute('data-qterm-ref') || undefined,
-    label: el.getAttribute('data-qterm-label') || '',
-    color: el.getAttribute('data-qterm-color') || undefined,
-  }));
-  return {
-    url: location.href,
-    title: document.title || '',
-    text,
-    nodes,
-    annotations: marks,
-  };
-`, maxNodes, maxText)
 }
 
 func actJS(req ActRequest) (string, error) {

@@ -170,6 +170,12 @@ export interface AppConfig {
     "computerUse"?: boolean | null;
 
     /**
+     * OpenLinksInApp: nil means on. Web links in chat and terminals open in
+     * the built-in browser; off sends them to the system browser.
+     */
+    "openLinksInApp"?: boolean | null;
+
+    /**
      * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
      */
     "releaseChannel"?: string;

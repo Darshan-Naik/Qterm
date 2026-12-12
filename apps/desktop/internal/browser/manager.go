@@ -3,6 +3,9 @@ package browser
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -10,8 +13,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Tab is one tracked browser page backed by an in-app webview when a Surface
-// is attached. Agents and the panel share this list.
+// Tab is one tracked browser page. Agents and the panel share this list.
 type Tab struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"projectId"`
@@ -19,52 +21,111 @@ type Tab struct {
 	Title     string `json:"title"`
 	OpenedAt  int64  `json:"openedAt"`
 	UpdatedAt int64  `json:"updatedAt"`
-	// Focused means the user should see this tab selected in the panel.
+	// Focused is the tab selected in its project's panel.
 	Focused bool `json:"focused"`
-	// InApp is true when the page is shown in a Qterm webview window.
-	InApp bool `json:"inApp"`
+	// InApp is true when the page is shown in the built-in browser (false
+	// when it went to the system browser instead).
+	InApp        bool    `json:"inApp"`
+	Loading      bool    `json:"loading"`
+	Progress     float64 `json:"progress"`
+	CanGoBack    bool    `json:"canGoBack"`
+	CanGoForward bool    `json:"canGoForward"`
+	Favicon      string  `json:"favicon,omitempty"`
+	// Device is the screen the page is sized to; nil is the full panel.
+	Device *Device `json:"device,omitempty"`
+	// Zoom is the page zoom, 1 for 100%.
+	Zoom float64 `json:"zoom"`
+	// PoppedOut means the page lives in its own window.
+	PoppedOut bool `json:"poppedOut"`
+	// Error is the last failed load, cleared by the next navigation.
+	Error string `json:"error,omitempty"`
 }
 
-// Manager tracks tabs and history for the built-in browser surface.
+// PageState is a tab's live page state as reported by its view.
+type PageState struct {
+	URL          string
+	Title        string
+	Loading      bool
+	Progress     float64
+	CanGoBack    bool
+	CanGoForward bool
+	Finished     bool
+}
+
+const (
+	defaultLoadTimeout = 15 * time.Second
+	minZoom            = 0.3
+	maxZoom            = 3
+)
+
+// Manager tracks tabs, their logs and notes, and history.
 type Manager struct {
 	mu       sync.Mutex
 	tabs     map[string]*Tab
 	order    []string
 	marks    map[string][]AnnotationView
+	notes    map[string][]Note
+	logs     map[string]*tabLogs
+	loads    map[string]chan struct{}
 	surface  Surface
 	external OpenExternalFunc
 	hist     *History
-	bridge   *EvalBridge
+	roots    func() []string
 }
 
 // NewManager creates an empty tab registry.
 func NewManager(hist *History, external OpenExternalFunc) *Manager {
 	return &Manager{
 		tabs:     make(map[string]*Tab),
-		order:    nil,
 		marks:    make(map[string][]AnnotationView),
+		notes:    make(map[string][]Note),
+		logs:     make(map[string]*tabLogs),
+		loads:    make(map[string]chan struct{}),
 		external: external,
 		hist:     hist,
 	}
 }
 
-// SetSurface attaches the in-app webview driver.
+// SetSurface attaches the native view driver. Without one, pages open in
+// the system browser.
 func (m *Manager) SetSurface(surface Surface) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.surface = surface
 }
 
-// SetBridge attaches the JS eval callback server.
-func (m *Manager) SetBridge(bridge *EvalBridge) {
+// HasSurface reports whether pages show in the app.
+func (m *Manager) HasSurface() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.bridge = bridge
+	return m.surface != nil
 }
 
-// Open creates a tab, records history, and loads the URL in-app when possible.
-func (m *Manager) Open(projectID, rawURL string, focus bool) (Tab, error) {
-	u, err := NormalizeURL(rawURL)
+// SetRoots supplies the folders file URLs may point into (open projects).
+func (m *Manager) SetRoots(roots func() []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.roots = roots
+}
+
+// Roots returns the folders file URLs may point into.
+func (m *Manager) Roots() []string {
+	m.mu.Lock()
+	roots := m.roots
+	m.mu.Unlock()
+	if roots == nil {
+		return nil
+	}
+	return roots()
+}
+
+func errNoTab(tabID string) error {
+	return fmt.Errorf("No browser tab %q. Use browser_list_tabs to see the open ones.", tabID)
+}
+
+// Open creates a tab for what the user or an agent typed and loads it.
+func (m *Manager) Open(projectID, input string, focus bool) (Tab, error) {
+	u, err := CheckURL(ResolveInput(input), m.Roots())
 	if err != nil {
 		return Tab{}, err
 	}
@@ -73,18 +134,34 @@ func (m *Manager) Open(projectID, rawURL string, focus bool) (Tab, error) {
 		ID:        uuid.NewString(),
 		ProjectID: projectID,
 		URL:       u,
-		Title:     u,
 		OpenedAt:  now,
 		UpdatedAt: now,
-		Focused:   focus,
 		InApp:     true,
+		Loading:   u != BlankURL,
+		Zoom:      1,
 	}
 	m.mu.Lock()
 	surface := m.surface
-	if focus {
-		for _, t := range m.tabs {
-			t.Focused = false
+	hasFocus := false
+	for _, t := range m.tabs {
+		if t.ProjectID == projectID && t.Focused {
+			hasFocus = true
 		}
+	}
+	// The first tab in a project is its selected one either way.
+	if focus || !hasFocus {
+		for _, t := range m.tabs {
+			if t.ProjectID == projectID {
+				t.Focused = false
+			}
+		}
+		tab.Focused = true
+	}
+	if surface == nil {
+		tab.InApp = false
+		tab.Loading = false
+	} else if tab.Loading {
+		m.loads[tab.ID] = make(chan struct{})
 	}
 	m.tabs[tab.ID] = tab
 	m.order = append(m.order, tab.ID)
@@ -92,33 +169,22 @@ func (m *Manager) Open(projectID, rawURL string, focus bool) (Tab, error) {
 	m.mu.Unlock()
 
 	if surface != nil {
-		if err := surface.EnsurePage(out.ID, out.Title, out.URL); err != nil {
-			_ = m.forget(out.ID)
-			return Tab{}, fmt.Errorf("Couldn’t open that page: %w", err)
+		if err := surface.EnsurePage(out.ID, out.URL, ""); err != nil {
+			m.forget(out.ID)
+			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
 		}
-		// Always reveal in-app pages so the user can see agent browsing;
-		// focus=true also raises the window to the front.
-		_ = surface.FocusPage(out.ID)
-	} else if m.external != nil {
+	} else if m.external != nil && u != BlankURL {
 		if err := m.external(u); err != nil {
-			return Tab{}, fmt.Errorf("Couldn’t open that page: %w", err)
+			m.forget(out.ID)
+			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
 		}
-		m.mu.Lock()
-		if t, ok := m.tabs[out.ID]; ok {
-			t.InApp = false
-			out = *t
-		}
-		m.mu.Unlock()
-	}
-	if m.hist != nil {
-		m.hist.RecordVisit(u, "")
 	}
 	return out, nil
 }
 
-// Navigate updates a tab’s URL and loads it in-app.
-func (m *Manager) Navigate(tabID, rawURL string) (Tab, error) {
-	u, err := NormalizeURL(rawURL)
+// Navigate loads what the user or an agent typed in an existing tab.
+func (m *Manager) Navigate(tabID, input string) (Tab, error) {
+	u, err := CheckURL(ResolveInput(input), m.Roots())
 	if err != nil {
 		return Tab{}, err
 	}
@@ -126,29 +192,144 @@ func (m *Manager) Navigate(tabID, rawURL string) (Tab, error) {
 	tab, ok := m.tabs[tabID]
 	if !ok {
 		m.mu.Unlock()
-		return Tab{}, fmt.Errorf("No browser tab %q.", tabID)
+		return Tab{}, errNoTab(tabID)
 	}
 	tab.URL = u
-	tab.Title = u
 	tab.UpdatedAt = time.Now().UnixMilli()
-	tab.InApp = m.surface != nil
-	out := *tab
+	tab.Error = ""
 	surface := m.surface
+	if surface != nil {
+		tab.Loading = true
+		m.resetLoadLocked(tabID)
+	}
+	out := *tab
 	m.mu.Unlock()
 
 	if surface != nil {
-		if err := surface.NavigatePage(out.ID, out.Title, out.URL); err != nil {
-			return Tab{}, fmt.Errorf("Couldn’t open that page: %w", err)
+		if err := surface.NavigatePage(tabID, u); err != nil {
+			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
 		}
 	} else if m.external != nil {
 		if err := m.external(u); err != nil {
-			return Tab{}, fmt.Errorf("Couldn’t open that page: %w", err)
+			return Tab{}, fmt.Errorf("Couldn't open that page: %w", err)
 		}
 	}
-	if m.hist != nil {
-		m.hist.RecordVisit(u, "")
-	}
 	return out, nil
+}
+
+// Command goes back, forward, reloads or stops a tab.
+func (m *Manager) Command(tabID string, cmd NavCommand) (Tab, error) {
+	m.mu.Lock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		m.mu.Unlock()
+		return Tab{}, errNoTab(tabID)
+	}
+	surface := m.surface
+	if surface == nil {
+		m.mu.Unlock()
+		return Tab{}, fmt.Errorf("The built-in browser is not available.")
+	}
+	switch cmd {
+	case NavBack:
+		if !tab.CanGoBack {
+			m.mu.Unlock()
+			return Tab{}, fmt.Errorf("Nothing to go back to.")
+		}
+	case NavForward:
+		if !tab.CanGoForward {
+			m.mu.Unlock()
+			return Tab{}, fmt.Errorf("Nothing to go forward to.")
+		}
+	}
+	if cmd != NavStop {
+		tab.Error = ""
+		m.resetLoadLocked(tabID)
+	}
+	out := *tab
+	m.mu.Unlock()
+	return out, surface.Command(tabID, cmd)
+}
+
+func (m *Manager) resetLoadLocked(tabID string) {
+	if ch := m.loads[tabID]; ch != nil {
+		close(ch)
+	}
+	m.loads[tabID] = make(chan struct{})
+}
+
+// WaitLoad blocks until the tab's current navigation finishes or timeout.
+// It returns the tab and whether the page finished loading.
+func (m *Manager) WaitLoad(tabID string, timeout time.Duration) (Tab, bool) {
+	if timeout <= 0 {
+		timeout = defaultLoadTimeout
+	}
+	m.mu.Lock()
+	ch := m.loads[tabID]
+	m.mu.Unlock()
+	done := true
+	if ch != nil {
+		timer := time.NewTimer(timeout)
+		select {
+		case <-ch:
+		case <-timer.C:
+			done = false
+		}
+		timer.Stop()
+	}
+	t, _ := m.Get(tabID)
+	return t, done && !t.Loading
+}
+
+// ApplyState records what a tab's view reported. It returns the updated tab
+// and whether anything the panel shows changed.
+func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		return Tab{}, false
+	}
+	before := *tab
+	if st.URL != "" {
+		tab.URL = st.URL
+	}
+	tab.Title = st.Title
+	tab.Loading = st.Loading && !st.Finished
+	tab.Progress = st.Progress
+	tab.CanGoBack = st.CanGoBack
+	tab.CanGoForward = st.CanGoForward
+	if before.URL != tab.URL {
+		tab.Favicon = ""
+		// Agent marks belong to the page they were drawn on.
+		delete(m.marks, tabID)
+	}
+	if st.Finished {
+		if ch := m.loads[tabID]; ch != nil {
+			close(ch)
+			delete(m.loads, tabID)
+		}
+		if m.hist != nil && strings.HasPrefix(tab.URL, "http") {
+			m.hist.RecordVisit(tab.URL, tab.Title)
+		}
+	}
+	changed := before.URL != tab.URL || before.Title != tab.Title || before.Loading != tab.Loading ||
+		before.CanGoBack != tab.CanGoBack || before.CanGoForward != tab.CanGoForward ||
+		math.Abs(before.Progress-tab.Progress) >= 0.1
+	if changed {
+		tab.UpdatedAt = time.Now().UnixMilli()
+	}
+	return *tab, changed
+}
+
+// LoadFailed records a page that didn't load.
+func (m *Manager) LoadFailed(tabID, url, errText string) {
+	m.mu.Lock()
+	if t, ok := m.tabs[tabID]; ok {
+		t.Error = errText
+	}
+	m.mu.Unlock()
+	m.AddConsole(tabID, "error", "Failed to load "+url+": "+errText, "")
 }
 
 // OpenExternal opens the URL in the system browser without changing in-app state.
@@ -163,21 +344,21 @@ func (m *Manager) OpenExternal(rawURL string) error {
 	return m.external(u)
 }
 
-// Close removes a tab and its webview.
+// Close removes a tab and its view.
 func (m *Manager) Close(tabID string) error {
-	if !m.forget(tabID) {
-		return fmt.Errorf("No browser tab %q.", tabID)
-	}
 	m.mu.Lock()
 	surface := m.surface
 	m.mu.Unlock()
+	if !m.forget(tabID) {
+		return errNoTab(tabID)
+	}
 	if surface != nil {
 		_ = surface.ClosePage(tabID)
 	}
 	return nil
 }
 
-// Forget drops a tab after its webview was closed by the user.
+// Forget drops a tab whose view is already gone.
 func (m *Manager) Forget(tabID string) bool {
 	return m.forget(tabID)
 }
@@ -185,18 +366,45 @@ func (m *Manager) Forget(tabID string) bool {
 func (m *Manager) forget(tabID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.tabs[tabID]; !ok {
+	tab, ok := m.tabs[tabID]
+	if !ok {
 		return false
 	}
 	delete(m.tabs, tabID)
 	delete(m.marks, tabID)
+	delete(m.notes, tabID)
+	delete(m.logs, tabID)
+	if ch := m.loads[tabID]; ch != nil {
+		close(ch)
+		delete(m.loads, tabID)
+	}
+	idx := 0
 	next := m.order[:0]
-	for _, id := range m.order {
-		if id != tabID {
-			next = append(next, id)
+	for i, id := range m.order {
+		if id == tabID {
+			idx = i
+			continue
 		}
+		next = append(next, id)
 	}
 	m.order = next
+	// Closing the selected tab selects its neighbour in the same project.
+	if tab.Focused {
+		var pick *Tab
+		for i := idx; i < len(m.order) && pick == nil; i++ {
+			if t := m.tabs[m.order[i]]; t != nil && t.ProjectID == tab.ProjectID {
+				pick = t
+			}
+		}
+		for i := min(idx, len(m.order)) - 1; i >= 0 && pick == nil; i-- {
+			if t := m.tabs[m.order[i]]; t != nil && t.ProjectID == tab.ProjectID {
+				pick = t
+			}
+		}
+		if pick != nil {
+			pick.Focused = true
+		}
+	}
 	return true
 }
 
@@ -206,9 +414,7 @@ func (m *Manager) List(projectIDs []string) []Tab {
 	defer m.mu.Unlock()
 	allow := map[string]struct{}{}
 	for _, id := range projectIDs {
-		if id != "" {
-			allow[id] = struct{}{}
-		}
+		allow[id] = struct{}{}
 	}
 	out := make([]Tab, 0, len(m.order))
 	for _, id := range m.order {
@@ -237,79 +443,131 @@ func (m *Manager) Get(tabID string) (Tab, bool) {
 	return *t, true
 }
 
-// ProjectOf returns the project owning a tab.
-func (m *Manager) ProjectOf(tabID string) string {
+// ProjectOf returns the project owning a tab and whether the tab exists.
+func (m *Manager) ProjectOf(tabID string) (string, bool) {
 	t, ok := m.Get(tabID)
-	if !ok {
-		return ""
-	}
-	return t.ProjectID
+	return t.ProjectID, ok
 }
 
-// Focus marks a tab as the active one and shows its webview.
+// Focus selects a tab in its project's panel.
 func (m *Manager) Focus(tabID string) error {
 	m.mu.Lock()
-	if _, ok := m.tabs[tabID]; !ok {
-		m.mu.Unlock()
-		return fmt.Errorf("No browser tab %q.", tabID)
+	defer m.mu.Unlock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		return errNoTab(tabID)
 	}
-	for id, t := range m.tabs {
-		t.Focused = id == tabID
-	}
-	surface := m.surface
-	m.mu.Unlock()
-	if surface != nil {
-		_ = surface.FocusPage(tabID)
+	for _, t := range m.tabs {
+		if t.ProjectID == tab.ProjectID {
+			t.Focused = t.ID == tabID
+		}
 	}
 	return nil
 }
 
-// Reload reloads the focused page for a tab.
-func (m *Manager) Reload(tabID string) error {
-	m.mu.Lock()
-	if _, ok := m.tabs[tabID]; !ok {
-		m.mu.Unlock()
-		return fmt.Errorf("No browser tab %q.", tabID)
+// SetDevice sizes a tab as a device ("desktop" or "" for the full panel),
+// switches its user agent and reloads it.
+func (m *Manager) SetDevice(tabID, spec string) (*Device, error) {
+	device, err := ResolveDevice(spec)
+	if err != nil {
+		return nil, err
 	}
+	m.mu.Lock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		m.mu.Unlock()
+		return nil, errNoTab(tabID)
+	}
+	tab.Device = device
+	tab.UpdatedAt = time.Now().UnixMilli()
+	surface := m.surface
+	if surface != nil {
+		m.resetLoadLocked(tabID)
+	}
+	m.mu.Unlock()
+	if surface != nil {
+		ua := ""
+		if device != nil {
+			ua = device.UserAgent
+		}
+		_ = surface.SetUserAgent(tabID, ua)
+		_ = surface.Command(tabID, NavReload)
+	}
+	return device, nil
+}
+
+// SetZoom sets a tab's page zoom (1 is 100%), clamped to a sane range.
+func (m *Manager) SetZoom(tabID string, zoom float64) (float64, error) {
+	if zoom <= 0 || math.IsNaN(zoom) {
+		zoom = 1
+	}
+	zoom = math.Max(minZoom, math.Min(maxZoom, zoom))
+	zoom = math.Round(zoom*100) / 100
+	m.mu.Lock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		m.mu.Unlock()
+		return 0, errNoTab(tabID)
+	}
+	tab.Zoom = zoom
 	surface := m.surface
 	m.mu.Unlock()
+	if surface != nil {
+		_ = surface.SetZoom(tabID, zoom)
+	}
+	return zoom, nil
+}
+
+// PopOut moves a tab's page into its own window.
+func (m *Manager) PopOut(tabID string) error {
+	m.mu.Lock()
+	tab, ok := m.tabs[tabID]
+	if !ok {
+		m.mu.Unlock()
+		return errNoTab(tabID)
+	}
+	surface := m.surface
 	if surface == nil {
-		return fmt.Errorf("In-app browser is not ready.")
+		m.mu.Unlock()
+		return fmt.Errorf("The built-in browser is not available.")
 	}
-	return surface.ReloadPage(tabID)
+	tab.PoppedOut = true
+	title := tab.Title
+	if title == "" {
+		title = tab.URL
+	}
+	m.mu.Unlock()
+	return surface.PopOut(tabID, title)
 }
 
-// SetTitle updates a tab title.
-func (m *Manager) SetTitle(tabID, title string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if t, ok := m.tabs[tabID]; ok {
-		t.Title = title
-		t.UpdatedAt = time.Now().UnixMilli()
-		if m.hist != nil {
-			m.hist.RecordVisit(t.URL, title)
-		}
-	}
-}
-
-// SyncURL updates the tracked URL after in-page navigation.
-func (m *Manager) SyncURL(tabID, rawURL, title string) {
-	u, err := NormalizeURL(rawURL)
+// Dock brings a popped-out tab back into the panel.
+func (m *Manager) Dock(tabID string) error {
+	surface, err := m.surfaceFor(tabID)
 	if err != nil {
-		return
+		return err
 	}
+	return surface.Dock(tabID)
+}
+
+// MarkDocked records that a tab's own window closed and its page is back.
+func (m *Manager) MarkDocked(tabID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if t, ok := m.tabs[tabID]; ok {
-		t.URL = u
-		if title != "" {
-			t.Title = title
-		}
-		t.UpdatedAt = time.Now().UnixMilli()
-		if m.hist != nil {
-			m.hist.RecordVisit(u, title)
-		}
+	t, ok := m.tabs[tabID]
+	if !ok || !t.PoppedOut {
+		return false
 	}
+	t.PoppedOut = false
+	return true
+}
+
+// Find highlights the next match of text in a tab.
+func (m *Manager) Find(tabID, text string, backwards bool) (bool, error) {
+	surface, err := m.surfaceFor(tabID)
+	if err != nil {
+		return false, err
+	}
+	return surface.Find(tabID, text, backwards)
 }
 
 // History returns recent visits.
@@ -320,98 +578,29 @@ func (m *Manager) History(limit int) []HistoryEntry {
 	return m.hist.List(limit)
 }
 
-// Snapshot captures a compact DOM summary for agents.
-func (m *Manager) Snapshot(tabID string, maxNodes, maxText int) (SnapshotResult, error) {
-	raw, err := m.eval(tabID, snapshotJS(maxNodes, maxText), defaultEvalTimeout)
-	if err != nil {
-		return SnapshotResult{}, err
-	}
-	out, err := DecodeSnapshot(raw)
-	if err != nil {
-		return SnapshotResult{}, err
-	}
+func (m *Manager) surfaceFor(tabID string) (Surface, error) {
 	m.mu.Lock()
-	if marks := m.marks[tabID]; len(marks) > 0 {
-		out.Marks = append([]AnnotationView(nil), marks...)
+	defer m.mu.Unlock()
+	if _, ok := m.tabs[tabID]; !ok {
+		return nil, errNoTab(tabID)
 	}
-	if t, ok := m.tabs[tabID]; ok {
-		if out.Title != "" {
-			t.Title = out.Title
-		}
-		if out.URL != "" {
-			t.URL = out.URL
-		}
-		t.UpdatedAt = time.Now().UnixMilli()
+	if m.surface == nil {
+		return nil, fmt.Errorf("The built-in browser is not available.")
 	}
-	m.mu.Unlock()
-	return out, nil
+	return m.surface, nil
 }
 
-// Act performs a page interaction.
-func (m *Manager) Act(tabID string, req ActRequest) (json.RawMessage, error) {
-	body, err := actJS(req)
+// eval runs agent tooling in the isolated world, so a page's globals don't
+// get in the way and the page can't see it.
+func (m *Manager) eval(tabID, body string, timeout time.Duration) (json.RawMessage, error) {
+	surface, err := m.surfaceFor(tabID)
 	if err != nil {
 		return nil, err
 	}
-	return m.eval(tabID, body, defaultEvalTimeout)
+	return surface.Eval(tabID, body, false, timeout)
 }
 
-// Annotate draws or clears marks on the page.
-func (m *Manager) Annotate(tabID string, req AnnotateRequest) (AnnotationView, error) {
-	if req.Clear && strings.TrimSpace(req.Label) == "" && strings.TrimSpace(req.Ref) == "" && strings.TrimSpace(req.Selector) == "" {
-		_, err := m.eval(tabID, annotateJS(req, ""), defaultEvalTimeout)
-		if err != nil {
-			return AnnotationView{}, err
-		}
-		m.mu.Lock()
-		delete(m.marks, tabID)
-		m.mu.Unlock()
-		return AnnotationView{}, nil
-	}
-	id := uuid.NewString()
-	raw, err := m.eval(tabID, annotateJS(req, id), defaultEvalTimeout)
-	if err != nil {
-		return AnnotationView{}, err
-	}
-	view := AnnotationView{
-		ID:       id,
-		Ref:      req.Ref,
-		Selector: req.Selector,
-		Label:    req.Label,
-		Color:    req.Color,
-	}
-	if len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &view)
-		if view.ID == "" {
-			view.ID = id
-		}
-		if view.Label == "" {
-			view.Label = req.Label
-		}
-	}
-	m.mu.Lock()
-	m.marks[tabID] = append(m.marks[tabID], view)
-	m.mu.Unlock()
-	return view, nil
-}
-
-// Annotations returns stored marks for a tab.
-func (m *Manager) Annotations(tabID string) []AnnotationView {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return append([]AnnotationView(nil), m.marks[tabID]...)
-}
-
-func (m *Manager) eval(tabID, body string, timeout time.Duration) (json.RawMessage, error) {
-	m.mu.Lock()
-	if _, ok := m.tabs[tabID]; !ok {
-		m.mu.Unlock()
-		return nil, fmt.Errorf("No browser tab %q.", tabID)
-	}
-	surface := m.surface
-	m.mu.Unlock()
-	if surface == nil {
-		return nil, fmt.Errorf("In-app browser is not ready.")
-	}
-	return surface.Eval(tabID, body, timeout)
+// ScreenshotDir is where captured PNGs go.
+func ScreenshotDir() string {
+	return filepath.Join(os.TempDir(), "qterm-browser")
 }

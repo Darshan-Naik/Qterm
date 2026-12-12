@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"qterm/internal/automations"
-	"qterm/internal/browser"
 	"qterm/internal/control"
 )
 
@@ -14,106 +13,6 @@ func (h *controlHost) callerProjectID(caller string) string {
 		return meta.ProjectID
 	}
 	return ""
-}
-
-func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, error) {
-	url, _ := args["url"].(string)
-	projectID, _ := args["projectId"].(string)
-	if projectID == "" {
-		projectID = h.callerProjectID(caller)
-	}
-	tab, err := h.app.BrowserOpen(projectID, url, false)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return map[string]any{
-		"tabId": tab.ID, "url": tab.URL, "title": tab.Title, "projectId": tab.ProjectID, "inApp": tab.InApp,
-	}, nil
-}
-
-func (h *controlHost) BrowserListTabs(caller string, args map[string]any) (any, error) {
-	_ = caller
-	projectID, _ := args["projectId"].(string)
-	tabs := h.app.BrowserListTabs(projectID)
-	out := make([]map[string]any, 0, len(tabs))
-	for _, t := range tabs {
-		out = append(out, map[string]any{
-			"tabId": t.ID, "url": t.URL, "title": t.Title, "projectId": t.ProjectID, "inApp": t.InApp,
-		})
-	}
-	return out, nil
-}
-
-func (h *controlHost) BrowserNavigate(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
-	url, _ := args["url"].(string)
-	tab, err := h.app.BrowserNavigate(tabID, url)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return map[string]any{
-		"tabId": tab.ID, "url": tab.URL, "title": tab.Title, "projectId": tab.ProjectID, "inApp": tab.InApp,
-	}, nil
-}
-
-func (h *controlHost) BrowserClose(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
-	if err := h.app.BrowserClose(tabID); err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return map[string]any{"ok": true}, nil
-}
-
-func (h *controlHost) BrowserSnapshot(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
-	maxNodes := anyInt(args["maxNodes"], 0)
-	maxText := anyInt(args["maxText"], 0)
-	out, err := h.app.BrowserSnapshot(tabID, maxNodes, maxText)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return out, nil
-}
-
-func (h *controlHost) BrowserAct(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
-	kind, _ := args["kind"].(string)
-	req := browser.ActRequest{
-		Kind:     kind,
-		Ref:      asString(args["ref"]),
-		Selector: asString(args["selector"]),
-		Text:     asString(args["text"]),
-		Key:      asString(args["key"]),
-		DeltaX:   anyFloat(args["deltaX"]),
-		DeltaY:   anyFloat(args["deltaY"]),
-		Clear:    asBool(args["clear"]),
-	}
-	out, err := h.app.BrowserAct(tabID, req)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return out, nil
-}
-
-func (h *controlHost) BrowserAnnotate(caller string, args map[string]any) (any, error) {
-	_ = caller
-	tabID, _ := args["tabId"].(string)
-	req := browser.AnnotateRequest{
-		Ref:      asString(args["ref"]),
-		Selector: asString(args["selector"]),
-		Label:    asString(args["label"]),
-		Color:    asString(args["color"]),
-		Clear:    asBool(args["clear"]),
-	}
-	out, err := h.app.BrowserAnnotate(tabID, req)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return out, nil
 }
 
 func asString(v any) string {

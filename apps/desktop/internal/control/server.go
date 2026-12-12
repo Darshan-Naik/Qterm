@@ -122,6 +122,7 @@ func (s *Server) handleLine(conn net.Conn, line string) {
 	}
 	if req.Tool == "__list__" {
 		tools := ToolsForCaller(req.CallerSessionID, ToolOpts{ComputerUse: s.host.ComputerUseEnabled()})
+		tools = WithBrowserTools(tools)
 		if s.host != nil {
 			tools = append(tools, s.host.ListExtensionAgentTools()...)
 		}

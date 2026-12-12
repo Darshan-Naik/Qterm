@@ -180,42 +180,71 @@ export function BotMemoryWrite(botID: string, content: string): $CancellableProm
 }
 
 /**
- * BrowserAct runs a page interaction (click, type, press, scroll, select).
+ * BrowserAddNote stores the user's comment on a picked element.
  */
-export function BrowserAct(tabID: string, req: browser$0.ActRequest): $CancellablePromise<{ [_ in string]?: any } | null> {
-    return $Call.ByID(1147066885, tabID, req);
+export function BrowserAddNote(tabID: string, comment: string, element: browser$0.NoteElement): $CancellablePromise<browser$0.Note> {
+    return $Call.ByID(3263369454, tabID, comment, element);
 }
 
 /**
- * BrowserAnnotate draws or clears a labeled mark on the page.
- */
-export function BrowserAnnotate(tabID: string, req: browser$0.AnnotateRequest): $CancellablePromise<browser$0.AnnotationView> {
-    return $Call.ByID(1934996743, tabID, req);
-}
-
-/**
- * BrowserAnnotations lists stored marks for a tab.
- */
-export function BrowserAnnotations(tabID: string): $CancellablePromise<browser$0.AnnotationView[] | null> {
-    return $Call.ByID(2453088759, tabID);
-}
-
-/**
- * BrowserClose removes a tracked tab and its webview.
+ * BrowserClose closes a tab and its page.
  */
 export function BrowserClose(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(255634381, tabID);
 }
 
 /**
- * BrowserFocus selects a tab and shows its webview.
+ * BrowserCommand runs back, forward, reload, stop or hard-reload on a tab.
+ */
+export function BrowserCommand(tabID: string, command: string): $CancellablePromise<void> {
+    return $Call.ByID(2058292932, tabID, command);
+}
+
+/**
+ * BrowserDevices lists the device presets.
+ */
+export function BrowserDevices(): $CancellablePromise<browser$0.Device[] | null> {
+    return $Call.ByID(2243718698);
+}
+
+/**
+ * BrowserDock brings a popped-out tab back into the panel.
+ */
+export function BrowserDock(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(1951349144, tabID);
+}
+
+/**
+ * BrowserFind highlights the next (or previous) match in a tab's page.
+ */
+export function BrowserFind(tabID: string, text: string, backwards: boolean): $CancellablePromise<boolean> {
+    return $Call.ByID(2889117948, tabID, text, backwards);
+}
+
+/**
+ * BrowserFocus selects a tab in its project's panel.
  */
 export function BrowserFocus(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(3419110937, tabID);
 }
 
 /**
- * BrowserHistory returns recent visits.
+ * BrowserHideAllViews hides every docked page.
+ */
+export function BrowserHideAllViews(): $CancellablePromise<void> {
+    return $Call.ByID(2694671016);
+}
+
+/**
+ * BrowserHideView hides one tab's page (the panel closed, or something
+ * covers it).
+ */
+export function BrowserHideView(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(4143551618, tabID);
+}
+
+/**
+ * BrowserHistory returns recent visits, newest first.
  */
 export function BrowserHistory(limit: number): $CancellablePromise<browser$0.HistoryEntry[] | null> {
     return $Call.ByID(4249911209, limit);
@@ -229,17 +258,24 @@ export function BrowserListTabs(projectID: string): $CancellablePromise<browser$
 }
 
 /**
- * BrowserNavigate updates a tab URL and loads it in the in-app webview.
+ * BrowserNavigate loads a URL (or search) in a tab.
  */
-export function BrowserNavigate(tabID: string, url: string): $CancellablePromise<browser$0.Tab> {
-    return $Call.ByID(2081686820, tabID, url);
+export function BrowserNavigate(tabID: string, input: string): $CancellablePromise<browser$0.Tab> {
+    return $Call.ByID(2081686820, tabID, input);
 }
 
 /**
- * BrowserOpen opens a URL in an in-app webview and tracks a tab.
+ * BrowserNotes lists the notes on a tab.
  */
-export function BrowserOpen(projectID: string, url: string, focus: boolean): $CancellablePromise<browser$0.Tab> {
-    return $Call.ByID(2736215355, projectID, url, focus);
+export function BrowserNotes(tabID: string): $CancellablePromise<browser$0.Note[] | null> {
+    return $Call.ByID(2373515740, tabID);
+}
+
+/**
+ * BrowserOpen opens a URL (or search) in a new tab of a project.
+ */
+export function BrowserOpen(projectID: string, input: string, focus: boolean): $CancellablePromise<browser$0.Tab> {
+    return $Call.ByID(2736215355, projectID, input, focus);
 }
 
 /**
@@ -250,17 +286,68 @@ export function BrowserOpenExternal(url: string): $CancellablePromise<void> {
 }
 
 /**
- * BrowserReload reloads the tab webview.
+ * BrowserPopOut moves a tab's live page into its own window.
+ */
+export function BrowserPopOut(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(648107806, tabID);
+}
+
+/**
+ * BrowserReload reloads a tab.
  */
 export function BrowserReload(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(959390894, tabID);
 }
 
 /**
- * BrowserSnapshot returns a compact page summary for agents and tools.
+ * BrowserRemoveNote deletes a note ("" clears every note on the tab).
  */
-export function BrowserSnapshot(tabID: string, maxNodes: number, maxText: number): $CancellablePromise<browser$0.SnapshotResult> {
-    return $Call.ByID(1534087151, tabID, maxNodes, maxText);
+export function BrowserRemoveNote(tabID: string, noteID: string): $CancellablePromise<void> {
+    return $Call.ByID(3040659355, tabID, noteID);
+}
+
+/**
+ * BrowserSetDevice sizes a tab as a device id, "WIDTHxHEIGHT", or "desktop".
+ */
+export function BrowserSetDevice(tabID: string, device: string): $CancellablePromise<browser$0.Device | null> {
+    return $Call.ByID(159003275, tabID, device);
+}
+
+/**
+ * BrowserSetZoom sets a tab's page zoom (1 is 100%) and returns what was applied.
+ */
+export function BrowserSetZoom(tabID: string, zoom: number): $CancellablePromise<number> {
+    return $Call.ByID(1676484698, tabID, zoom);
+}
+
+/**
+ * BrowserShowView lays a tab's page over the panel rectangle (x, y, w, h in
+ * the app page's CSS pixels; vw, vh its viewport) and hides the other tabs.
+ * The panel calls it at most once per frame, and only when something moved.
+ */
+export function BrowserShowView(tabID: string, x: number, y: number, w: number, h: number, vw: number, vh: number): $CancellablePromise<void> {
+    return $Call.ByID(1386518403, tabID, x, y, w, h, vw, vh);
+}
+
+/**
+ * BrowserStartPick lets the user pick an element on a tab's page.
+ */
+export function BrowserStartPick(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(3394115984, tabID);
+}
+
+/**
+ * BrowserStopPick ends pick mode.
+ */
+export function BrowserStopPick(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(3445501762, tabID);
+}
+
+/**
+ * BrowserSupported reports whether pages show inside the app (macOS).
+ */
+export function BrowserSupported(): $CancellablePromise<boolean> {
+    return $Call.ByID(222658563);
 }
 
 export function CallAppExtension(extensionID: string, method: string, paramsJSON: string): $CancellablePromise<{ [_ in string]?: any } | null> {
@@ -757,6 +844,13 @@ export function GetLayout(key: string): $CancellablePromise<config$0.SplitNode> 
  */
 export function GetOpenAtLogin(): $CancellablePromise<loginitem$0.Status> {
     return $Call.ByID(3790808707);
+}
+
+/**
+ * GetOpenLinksInApp reports whether web links open in the built-in browser.
+ */
+export function GetOpenLinksInApp(): $CancellablePromise<boolean> {
+    return $Call.ByID(1135267542);
 }
 
 export function GetPullRequestDetail(path: string, $number: number): $CancellablePromise<pullrequest$0.DetailResult> {
@@ -1599,6 +1693,13 @@ export function SetKeepAwake(on: boolean): $CancellablePromise<void> {
  */
 export function SetOpenAtLogin(enabled: boolean): $CancellablePromise<loginitem$0.Status> {
     return $Call.ByID(446646039, enabled);
+}
+
+/**
+ * SetOpenLinksInApp saves the links setting.
+ */
+export function SetOpenLinksInApp(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(998888338, on);
 }
 
 export function SetProjectColor(id: string, color: string): $CancellablePromise<void> {

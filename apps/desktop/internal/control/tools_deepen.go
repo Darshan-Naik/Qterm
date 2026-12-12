@@ -329,6 +329,6 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		out, err := host.ReconnectMcp(caller, args)
 		return out, err, true
 	default:
-		return nil, nil, false
+		return runMoreBrowserTool(host, tool, caller, args)
 	}
 }

@@ -62,6 +62,11 @@ func NotifyCommandEnabled(cfg AppConfig) bool {
 	return BoolOr(cfg.NotifyCommand, true)
 }
 
+// OpenLinksInAppEnabled reports whether web links open in the built-in browser.
+func OpenLinksInAppEnabled(cfg AppConfig) bool {
+	return BoolOr(cfg.OpenLinksInApp, true)
+}
+
 func ClampNotifyCommandMinSec(n int) int {
 	if n <= 0 {
 		return DefaultNotifyCommandMinSec
@@ -333,6 +338,9 @@ type AppConfig struct {
 	AgentInstructions *AgentInstructions `json:"agentInstructions,omitempty"`
 	// ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
 	ComputerUse *bool `json:"computerUse,omitempty"`
+	// OpenLinksInApp: nil means on. Web links in chat and terminals open in
+	// the built-in browser; off sends them to the system browser.
+	OpenLinksInApp *bool `json:"openLinksInApp,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 

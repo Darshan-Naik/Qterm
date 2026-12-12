@@ -1,0 +1,26 @@
+// Native pages for the built-in browser: one WKWebView per tab, laid over the
+// app window's own web view at a rectangle the panel reports. All calls hop to
+// the main thread; results come back through the Go callbacks in
+// webkit_darwin.go.
+#ifndef QTERM_BROWSER_WEBKIT_H
+#define QTERM_BROWSER_WEBKIT_H
+
+#include <stdbool.h>
+
+void QBWSetHost(void *nsWindow);
+void QBWCreate(const char *tabID, const char *url, const char *userScript, const char *userAgent);
+void QBWShow(const char *tabID, double x, double y, double w, double h, double vw, double vh);
+void QBWHide(const char *tabID);
+void QBWHideAll(void);
+void QBWLoad(const char *tabID, const char *url);
+void QBWCommand(const char *tabID, int cmd);
+void QBWDestroy(const char *tabID);
+void QBWEval(const char *tabID, const char *js, bool pageWorld, long long callID);
+void QBWSnapshot(const char *tabID, const char *path, double x, double y, double w, double h, long long callID);
+void QBWFind(const char *tabID, const char *text, bool backwards, long long callID);
+void QBWSetZoom(const char *tabID, double zoom);
+void QBWSetUserAgent(const char *tabID, const char *ua);
+void QBWPopOut(const char *tabID, const char *title);
+void QBWDock(const char *tabID);
+
+#endif
