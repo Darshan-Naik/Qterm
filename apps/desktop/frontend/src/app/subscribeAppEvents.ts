@@ -3,11 +3,14 @@ import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
+  adjustUiZoom,
   applyTheme,
   openAbout,
   openSettings,
+  setUiZoom,
   splitPane,
   toggleZenMode,
+  UI_ZOOM_DEFAULT,
   uiStore,
   isThemeMode,
   findLeafBySession,
@@ -143,6 +146,12 @@ export function subscribeAppEvents(): () => void {
 
     on("app:toggle-zen", () => {
       toggleZenMode();
+    }),
+
+    on("app:zoom", (direction?: string) => {
+      if (direction === "in") void adjustUiZoom(1);
+      else if (direction === "out") void adjustUiZoom(-1);
+      else if (direction === "reset") void setUiZoom(UI_ZOOM_DEFAULT);
     }),
 
     on("app:open-usage", () => {

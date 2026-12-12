@@ -80,6 +80,7 @@ func main() {
 		StartState:       application.WindowStateNormal,
 		BackgroundColour: application.NewRGB(37, 37, 37),
 		EnableFileDrop:   true,
+		KeyBindings:      host.mainWindowKeyBindings(),
 		Mac: application.MacWindow{
 			TitleBar:   application.MacTitleBarHidden,
 			Appearance: application.NSAppearanceNameDarkAqua,
