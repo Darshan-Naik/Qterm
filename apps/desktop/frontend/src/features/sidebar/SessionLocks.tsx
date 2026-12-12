@@ -3,10 +3,11 @@ import { useBotJobs, useBots } from "@/queries";
 
 export type SessionLock = { owner: string; color?: string };
 
-type BotLite = { id: string; name: string; color?: string };
+type BotLite = { id: string; name: string; color?: string; sessionId?: string };
 type JobLite = { botId: string; sessionId?: string };
 
 const LocksCtx = createContext<ReadonlyMap<string, SessionLock>>(new Map());
+const BotOwnSessionsCtx = createContext<ReadonlySet<string>>(new Set());
 
 /**
  * Which rail sessions a bot runs as its workers, built once for the whole
@@ -16,20 +17,33 @@ const LocksCtx = createContext<ReadonlyMap<string, SessionLock>>(new Map());
 export function SessionLocksProvider({ children }: { children: ReactNode }) {
   const { data: botsData } = useBots();
   const { data: jobsData } = useBotJobs();
-  const locks = useMemo(() => {
+  const { locks, botOwnSessions } = useMemo(() => {
     const bots = new Map<string, BotLite>();
-    for (const bot of (botsData as BotLite[] | undefined) || []) bots.set(bot.id, bot);
+    const own = new Set<string>();
+    for (const bot of (botsData as BotLite[] | undefined) || []) {
+      bots.set(bot.id, bot);
+      if (bot.sessionId) own.add(bot.sessionId);
+    }
     const out = new Map<string, SessionLock>();
     for (const job of (jobsData as JobLite[] | undefined) || []) {
       const bot = job.sessionId ? bots.get(job.botId) : undefined;
       if (bot && job.sessionId) out.set(job.sessionId, { owner: bot.name, color: bot.color });
     }
-    return out;
+    return { locks: out, botOwnSessions: own };
   }, [botsData, jobsData]);
-  return <LocksCtx.Provider value={locks}>{children}</LocksCtx.Provider>;
+  return (
+    <LocksCtx.Provider value={locks}>
+      <BotOwnSessionsCtx.Provider value={botOwnSessions}>{children}</BotOwnSessionsCtx.Provider>
+    </LocksCtx.Provider>
+  );
 }
 
 /** Who manages this session, or undefined when it is the user's. */
 export function useSessionLock(sessionId: string): SessionLock | undefined {
   return useContext(LocksCtx).get(sessionId);
+}
+
+/** Session ids that are a bot's own conversation (shown in BotsSection, not under Home). */
+export function useBotOwnSessionIds(): ReadonlySet<string> {
+  return useContext(BotOwnSessionsCtx);
 }

@@ -1,14 +1,4 @@
-import { Plus, Terminal } from "lucide-react";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
 import { SidebarUpdateOverlay } from "@/features/updates";
-import { createDefaultAgentChat, createDefaultTerminal } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { SidebarFilterProvider } from "./SidebarFilter";
@@ -17,7 +7,7 @@ import { SidebarSearch } from "./SidebarSearch";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
 import { sidebarShellWidth } from "./sidebarLayout";
 
-/** Left sidebar: quiet search + projects/sessions/worktrees/bots/teams hierarchy + docked archive. */
+/** Left sidebar: quiet search + bots/projects/sessions/worktrees/teams hierarchy + docked archive. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);
@@ -37,48 +27,8 @@ export function AppSidebar() {
             className="flex h-full min-w-0 flex-col select-none bg-sidebar text-sidebar-foreground titlebar-no-drag"
             aria-label="Projects and sessions"
           >
-            <div className="relative z-30 flex shrink-0 items-center gap-0.5 bg-sidebar px-2 pb-1.5 pt-2">
-              <div className="min-w-0 flex-1">
-                <SidebarSearch />
-              </div>
-              <ContextMenu>
-                <WithTooltip label="New session" side="bottom">
-                  <ContextMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="size-7 shrink-0 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                      aria-label="New session"
-                      onClick={() => void createDefaultAgentChat()}
-                    >
-                      <Plus className="size-3.5" />
-                    </Button>
-                  </ContextMenuTrigger>
-                </WithTooltip>
-                <ContextMenuContent>
-                  <ContextMenuItem onClick={() => void createDefaultAgentChat()}>
-                    <Plus className="size-3.5 opacity-70" />
-                    New session
-                  </ContextMenuItem>
-                  <ContextMenuItem onClick={() => void createDefaultTerminal()}>
-                    <Terminal className="size-3.5 opacity-70" />
-                    New terminal
-                  </ContextMenuItem>
-                </ContextMenuContent>
-              </ContextMenu>
-              <WithTooltip label="New terminal" side="bottom">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="size-7 shrink-0 text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
-                  aria-label="New terminal"
-                  onClick={() => void createDefaultTerminal()}
-                >
-                  <Terminal className="size-3.5" />
-                </Button>
-              </WithTooltip>
+            <div className="relative z-30 shrink-0 bg-sidebar px-2 pb-1.5 pt-2">
+              <SidebarSearch />
             </div>
 
             <div className="relative min-h-0 flex-1">

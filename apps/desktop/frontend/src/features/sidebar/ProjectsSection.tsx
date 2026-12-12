@@ -11,12 +11,13 @@ import {
 import { confirm } from "@/lib/confirm";
 import { addProjectFolder } from "@/lib/menuActions";
 import { cn } from "@/lib/utils";
-import { isUnbound } from "@/lib/sessions";
+import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { useTeamsData } from "@/features/teams";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { ProjectRow } from "./ProjectRow";
+import { useBotOwnSessionIds } from "./SessionLocks";
 import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
-import { projectMatchesSidebarQuery, textMatchesQuery } from "./sidebarQuery";
+import { projectMatchesSidebarQuery, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
@@ -41,10 +42,24 @@ export function ProjectsSection() {
     | null
   >(null);
 
-  const unboundSessions = useMemo(
-    () => sessions.filter((s) => isUnbound(s.projectId)),
-    [sessions]
-  );
+  const botOwnSessionIds = useBotOwnSessionIds();
+  const homeMatchesQuery = useMemo(() => {
+    if (!query) return true;
+    if (textMatchesQuery("Home", query)) return true;
+    if (
+      sessions.some(
+        (s) => isUnbound(s.projectId) && !botOwnSessionIds.has(s.id) && sessionMatchesQuery(s, query)
+      )
+    ) {
+      return true;
+    }
+    return teams.some(
+      (t) =>
+        isUnbound(t.projectId || "") &&
+        (textMatchesQuery(t.title, query) ||
+          t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
+    );
+  }, [query, sessions, teams, botOwnSessionIds]);
 
   const buckets = useMemo(() => {
     const byGroup = new Map<string, ProjectInfo[]>();
@@ -100,7 +115,7 @@ export function ProjectsSection() {
       .filter((bucket) => bucket.projects.length > 0);
   }, [buckets, query, sessions, teams]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
-  useReportSidebarHit("projects", !query || listedCount > 0);
+  useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 
   useEffect(() => {
     const onNewGroup = () => setGroupDialog({ mode: "create" });
@@ -128,10 +143,10 @@ export function ProjectsSection() {
     }
   };
 
-  if (query && listedCount === 0) return null;
+  if (query && !homeMatchesQuery && listedCount === 0) return null;
 
   return (
-    <div className={cn("min-w-0", unboundSessions.length > 0 ? "mt-4" : "mt-2")}>
+    <div className="mt-1.5 min-w-0">
       <div
         className={cn(
           "sticky top-0 z-20 -mx-2 flex items-center bg-sidebar px-2",
@@ -143,6 +158,11 @@ export function ProjectsSection() {
           Projects
         </div>
       </div>
+
+      {/* Built-in Home project for root sessions, pinned above user projects. */}
+      {homeMatchesQuery ? (
+        <ProjectRow key={DEFAULT_SCOPE} id={DEFAULT_SCOPE} name="Home" path="" isHome />
+      ) : null}
 
       {projects.length === 0 && !query ? (
         <button

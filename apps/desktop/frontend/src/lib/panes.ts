@@ -1,4 +1,4 @@
-import { currentScope } from "@/lib/sessions";
+import { currentScope, isUnbound } from "@/lib/sessions";
 import { confirm } from "@/lib/confirm";
 import { disposeSession } from "@/features/terminal";
 import {
@@ -108,12 +108,20 @@ export async function closeProjectPanes(projectId: string) {
   await persistLayout(currentScope(), next);
 }
 
-/** Ask to delete every session in a project, then kill PTYs / erase history. */
-export async function requestDeleteProjectSessions(projectId: string) {
-  const sessions = uiStore.get().sessions.filter((s) => s.projectId === projectId);
+/** Ask to delete every session in a project (or Home), then kill PTYs / erase history. */
+export async function requestDeleteProjectSessions(
+  projectId: string,
+  excludeIds?: ReadonlySet<string>
+) {
+  const home = isUnbound(projectId);
+  const sessions = uiStore.get().sessions.filter((s) => {
+    if (excludeIds?.has(s.id)) return false;
+    return home ? isUnbound(s.projectId) : s.projectId === projectId;
+  });
   if (!sessions.length) return;
-  const projectName =
-    uiStore.get().projects.find((p) => p.id === projectId)?.name || "this project";
+  const projectName = home
+    ? "Home"
+    : uiStore.get().projects.find((p) => p.id === projectId)?.name || "this project";
   const ok = await confirm({
     title: "Delete all sessions?",
     description: `Delete ${sessions.length} session${sessions.length === 1 ? "" : "s"} in “${projectName}”? This cannot be undone.`,
