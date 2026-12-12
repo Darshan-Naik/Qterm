@@ -11,3 +11,5 @@ func LidClosedState() string {
 func AuthorizeLidClosed() (ok bool, message string) {
 	return true, ""
 }
+
+func setLidSleepDisabled(bool) {}

@@ -33,6 +33,7 @@ func Set(on bool) error {
 	}
 	if !on {
 		stopLocked()
+		setLidSleepDisabled(false)
 		active = false
 		lastErr = nil
 		return nil
@@ -41,6 +42,7 @@ func Set(on bool) error {
 		lastErr = err
 		return err
 	}
+	setLidSleepDisabled(true)
 	active = true
 	lastErr = nil
 	return nil
@@ -73,6 +75,7 @@ func startLocked() error {
 		if cmd == proc {
 			cmd = nil
 			active = false
+			setLidSleepDisabled(false)
 		}
 	}(c)
 	return nil

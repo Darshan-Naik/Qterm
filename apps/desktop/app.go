@@ -23,6 +23,7 @@ import (
 	"qterm/internal/dictation"
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
+	"qterm/internal/keepawake"
 	"qterm/internal/hooks"
 	"qterm/internal/lsp"
 	"qterm/internal/notify"
@@ -272,6 +273,8 @@ func (a *App) shutdown() {
 		return
 	}
 	a.shuttingDown = true
+	// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
+	_ = keepawake.Set(false)
 	globhotkey.UnregisterAll()
 	if a.lsp != nil {
 		a.lsp.ShutdownAll()
