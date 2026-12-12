@@ -1,130 +1,122 @@
-import { useEffect, useMemo, useState } from "react";
+import { forwardRef, useEffect, useState, type ComponentProps } from "react";
+import { toast } from "sonner";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { RunAppExtensionCommand } from "./api";
+import { ExtensionBarItemFace } from "./ExtensionBarItemFace";
 import { ExtensionPopover } from "./ExtensionPopover";
+import { useClosePopoverSignal } from "./store";
 import {
-  useAppExtensions,
-  useBarRuntime,
-  useClosePopoverSignal,
-} from "./store";
-import type { ExtensionBarItem, ExtensionInfo } from "./types";
+  BAR_BUTTON_CLASS,
+  BAR_CHIP_CLASS,
+  hasLabel,
+  TONE_COLOR,
+  useBarContext,
+  type ShownBarItem,
+} from "./barItems";
 
-type Chip = {
-  key: string;
-  extension: ExtensionInfo;
-  item: ExtensionBarItem;
-  label: string;
-  visible: boolean;
-  tone?: string;
-};
+type TItemButtonProps = ComponentProps<"button"> & { shown: ShownBarItem; active?: boolean };
 
-function toneClass(tone?: string) {
-  if (tone === "warning" || tone === "warn") return "text-amber-600 dark:text-amber-400";
-  if (tone === "error" || tone === "critical") return "text-destructive";
-  if (tone === "ok" || tone === "success") return "text-emerald-600 dark:text-emerald-400";
-  return "text-muted-foreground";
+const ItemButton = forwardRef<HTMLButtonElement, TItemButtonProps>(
+  ({ shown, active, className, ...props }, ref) => {
+    const tone = shown.runtime?.tone;
+    return (
+      <button
+        ref={ref}
+        type="button"
+        aria-label={shown.item.title}
+        data-extension-item={shown.key}
+        className={cn(
+          hasLabel(shown.runtime) ? BAR_CHIP_CLASS : BAR_BUTTON_CLASS,
+          shown.runtime?.segments?.length && "gap-2",
+          active && "bg-accent text-accent-foreground",
+          className
+        )}
+        style={tone ? { color: TONE_COLOR[tone] } : undefined}
+        {...props}
+      >
+        <ExtensionBarItemFace shown={shown} />
+      </button>
+    );
+  }
+);
+ItemButton.displayName = "ItemButton";
+
+async function runCommand(shown: ShownBarItem) {
+  const command = shown.item.command;
+  if (!command) return;
+  try {
+    const res = await RunAppExtensionCommand(shown.extension.id, command, "");
+    if (res && res.ok === false) toast.error(res.error || `${shown.item.title} failed`);
+  } catch (e) {
+    toast.error(String((e as { message?: string })?.message || e || `${shown.item.title} failed`));
+  }
 }
 
+/** Buttons and chips app extensions add to a bar. Popovers open away from the bar. */
 export function ExtensionBarItems({
-  className,
-  context,
+  items,
+  side = "bottom",
+  align = "end",
 }: {
-  className?: string;
-  context?: Record<string, unknown>;
+  items: ShownBarItem[];
+  side?: "top" | "bottom";
+  align?: "start" | "end";
 }) {
-  const extensions = useAppExtensions();
-  const runtime = useBarRuntime();
+  const context = useBarContext();
   const closeSignal = useClosePopoverSignal();
   const [openKey, setOpenKey] = useState<string | null>(null);
 
-  const chips = useMemo(() => {
-    const out: Chip[] = [];
-    for (const ext of extensions) {
-      if (!ext.enabled) continue;
-      const items = ext.contributes?.titleBar || [];
-      for (const item of items) {
-        const key = `${ext.id}:${item.id}`;
-        const rt = runtime[key];
-        const visible =
-          rt?.visible !== undefined ? rt.visible : !item.hidden;
-        out.push({
-          key,
-          extension: ext,
-          item,
-          label: rt?.label || item.title,
-          visible,
-          tone: rt?.tone,
-        });
-      }
-    }
-    out.sort((a, b) => (a.item.order || 0) - (b.item.order || 0));
-    return out;
-  }, [extensions, runtime]);
-
   useEffect(() => {
-    if (!closeSignal.key || !openKey) return;
-    if (closeSignal.key === openKey || closeSignal.key.endsWith(":*")) {
-      const [extId] = closeSignal.key.split(":");
-      if (closeSignal.key.endsWith(":*") && openKey.startsWith(`${extId}:`)) {
-        setOpenKey(null);
-      } else if (closeSignal.key === openKey) {
-        setOpenKey(null);
-      }
+    const key = closeSignal.key;
+    if (!key || !openKey) return;
+    if (key === openKey || (key.endsWith(":*") && openKey.startsWith(key.slice(0, -1)))) {
+      setOpenKey(null);
     }
   }, [closeSignal.seq, closeSignal.key, openKey]);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
       const key = (e as CustomEvent<string>).detail;
-      if (typeof key === "string" && key.includes(":")) setOpenKey(key);
+      if (typeof key === "string" && items.some((i) => i.key === key && i.item.entry)) setOpenKey(key);
     };
     window.addEventListener("qterm:open-extension-chip", onOpen);
     return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
-  }, []);
-
-  const visible = chips.filter((c) => c.visible);
-  if (visible.length === 0) return null;
+  }, [items]);
 
   return (
-    <div className={cn("flex items-center gap-1 titlebar-no-drag", className)}>
-      {visible.map((chip) => {
-        const { item, extension } = chip;
-        const button = (
-          <button
-            type="button"
-            className={cn(
-              "max-w-[10rem] truncate rounded-md px-1.5 py-0.5 text-[11.5px] font-medium transition-colors",
-              "hover:bg-secondary/70",
-              toneClass(chip.tone),
-            )}
-            title={item.title}
-          >
-            {chip.label}
-          </button>
-        );
-
-        if (!item.entry) {
+    <>
+      {items.map((shown) => {
+        const { item, extension, key } = shown;
+        if (item.entry) {
+          const open = openKey === key;
           return (
-            <span key={chip.key} className="inline-flex">
-              {button}
-            </span>
+            <ExtensionPopover
+              key={key}
+              extensionId={extension.id}
+              entry={item.entry}
+              width={item.width}
+              height={item.height}
+              open={open}
+              onOpenChange={(next) => setOpenKey(next ? key : null)}
+              side={side}
+              align={align}
+              context={context}
+              tooltip={item.title}
+              trigger={<ItemButton shown={shown} active={open} />}
+            />
           );
         }
-
         return (
-          <ExtensionPopover
-            key={chip.key}
-            extensionId={extension.id}
-            entry={item.entry}
-            title={item.title}
-            width={item.width || 320}
-            height={item.height || 140}
-            open={openKey === chip.key}
-            onOpenChange={(next) => setOpenKey(next ? chip.key : null)}
-            trigger={button}
-            context={context}
-          />
+          <WithTooltip key={key} label={item.title} side={side}>
+            <ItemButton
+              shown={shown}
+              disabled={!item.command}
+              onClick={() => void runCommand(shown)}
+            />
+          </WithTooltip>
         );
       })}
-    </div>
+    </>
   );
 }

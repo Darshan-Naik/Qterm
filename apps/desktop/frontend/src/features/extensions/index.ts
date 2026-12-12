@@ -37,6 +37,8 @@ export {
 export { useExtensionRuntime } from "./useExtensionRuntime";
 export { ExtensionFrame } from "./ExtensionFrame";
 export { ExtensionBarItems } from "./ExtensionBarItems";
+export { ExtensionIcon } from "./ExtensionIcon";
+export { useShownBarItems, type ShownBarItem } from "./barItems";
 export { ExtensionPopover } from "./ExtensionPopover";
 export { ExtensionSidebar } from "./ExtensionSidebar";
 export { ExtensionsPage } from "./ExtensionsPage";

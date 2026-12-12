@@ -3,6 +3,7 @@ import { PanelLeft, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { BrowserTopChrome } from "@/features/browser";
+import { ExtensionBarItems, useShownBarItems } from "@/features/extensions";
 import { BranchBadge } from "@/features/git";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
@@ -27,6 +28,7 @@ export function WorkspaceTopBar() {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const activeScope = useUI((s) => s.activeScope);
+  const extensionItems = useShownBarItems("titleBar");
   const session = sessions.find((s) => s.id === focusedSessionId);
   const project =
     session && !isUnbound(session.projectId)
@@ -117,7 +119,9 @@ export function WorkspaceTopBar() {
         ) : null}
       </div>
 
-      <div className="flex min-w-0 items-center justify-end gap-1">
+      <div className="flex min-w-0 items-center justify-end gap-1" data-region="titlebar-actions">
+        <ExtensionBarItems items={extensionItems} />
+
         {crumbProject && gitPath ? (
           <BranchBadge
             projectId={crumbProject.id}

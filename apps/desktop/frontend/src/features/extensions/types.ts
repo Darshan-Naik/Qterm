@@ -214,9 +214,18 @@ export type AppExtUiEvent = {
   requestId?: string;
 };
 
+export type ExtensionTone = "warning" | "error" | "success" | "running";
+
+/** One coloured count on a bar item ("3" in amber). */
+export type BarLabelSegment = {
+  text: string;
+  tone?: ExtensionTone;
+};
+
 export type BarItemRuntime = {
   label?: string;
-  tone?: string;
+  tone?: ExtensionTone;
+  segments?: BarLabelSegment[];
   visible?: boolean;
   badge?: string;
 };

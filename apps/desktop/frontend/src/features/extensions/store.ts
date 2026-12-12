@@ -5,7 +5,7 @@ import { openSettings, uiStore } from "@/store/ui";
 import { ListAppExtensions } from "./api";
 import { handleExtensionAsk, setOpenExtensionDialog, setOpenExtensionPanel } from "./runtimeStore";
 import { applyExtensionTheme, findExtensionTheme } from "./themes";
-import type { AppExtUiEvent, BarItemRuntime, ExtensionInfo } from "./types";
+import type { AppExtUiEvent, BarItemRuntime, BarLabelSegment, ExtensionInfo, ExtensionTone } from "./types";
 
 type Off = (() => void) | undefined;
 
@@ -42,6 +42,47 @@ function extensionIdOf(payload: AppExtUiEvent): string {
   return String(payload.extensionId || payload.extensionID || "").trim();
 }
 
+/** Older names map onto the four tones the bar draws. */
+export function toneOf(value: unknown): ExtensionTone | undefined {
+  switch (value) {
+    case "warning":
+    case "warn":
+      return "warning";
+    case "error":
+    case "critical":
+      return "error";
+    case "success":
+    case "ok":
+      return "success";
+    case "running":
+      return "running";
+    default:
+      return undefined;
+  }
+}
+
+function segmentsOf(value: unknown): BarLabelSegment[] {
+  if (!Array.isArray(value)) return [];
+  const out: BarLabelSegment[] = [];
+  for (const raw of value) {
+    const seg = (raw || {}) as { text?: unknown; tone?: unknown };
+    const text = typeof seg.text === "string" ? seg.text : "";
+    if (text) out.push({ text, tone: toneOf(seg.tone) });
+  }
+  return out;
+}
+
+function badgeOf(params: Record<string, unknown>): string {
+  const raw = params.badge ?? params.text ?? params.count;
+  if (raw == null || raw === "" || raw === 0 || raw === false) return "";
+  return String(raw).slice(0, 4);
+}
+
+function patchRuntime(key: string, patch: BarItemRuntime) {
+  barRuntime = { ...barRuntime, [key]: { ...barRuntime[key], ...patch } };
+  emitUi();
+}
+
 function applyUiEvent(raw: unknown) {
   const payload = (raw || {}) as AppExtUiEvent;
   const extId = extensionIdOf(payload);
@@ -61,33 +102,22 @@ function applyUiEvent(raw: unknown) {
   const ext = extensions.find((e) => e.id === extId);
 
   if (action === "setLabel" || action === "ui.setLabel") {
-    const text = String(params.text ?? payload.text ?? "");
-    const tone = params.tone != null ? String(params.tone) : payload.tone;
-    barRuntime = {
-      ...barRuntime,
-      [key]: { ...barRuntime[key], label: text, ...(tone != null ? { tone } : {}) },
-    };
-    emitUi();
+    const segments = segmentsOf(params.segments);
+    patchRuntime(key, {
+      label: String(params.text ?? payload.text ?? ""),
+      tone: toneOf(params.tone ?? payload.tone),
+      segments: segments.length > 0 ? segments : undefined,
+    });
     return;
   }
 
   if (action === "setVisible" || action === "ui.setVisible") {
-    const visible = Boolean(params.visible ?? payload.visible);
-    barRuntime = {
-      ...barRuntime,
-      [key]: { ...barRuntime[key], visible },
-    };
-    emitUi();
+    patchRuntime(key, { visible: (params.visible ?? payload.visible) !== false });
     return;
   }
 
   if (action === "setBadge" || action === "ui.setBadge") {
-    const badge = params.badge != null ? String(params.badge) : String(params.count ?? "");
-    barRuntime = {
-      ...barRuntime,
-      [key]: { ...barRuntime[key], badge },
-    };
-    emitUi();
+    patchRuntime(key, { badge: badgeOf(params) });
     return;
   }
 
@@ -147,7 +177,15 @@ function applyUiEvent(raw: unknown) {
 
   if (action === "showSidebar" || action === "setSidebar" || action === "ui.showSidebar" || action === "ui.setSidebar") {
     const view = String(params.view || "").trim();
-    if (view) {
+    const slot = ext?.contributes?.sidebar?.find((v) => v.id === view);
+    if (!slot) return;
+    const visible = action.endsWith("setSidebar") ? params.visible !== false : true;
+    patchRuntime(`${extId}:${view}`, { visible });
+    if (!visible) return;
+    if (slot.side === "left") {
+      uiStore.set({ sidebarOpen: true });
+      window.dispatchEvent(new CustomEvent("qterm:show-extension-left", { detail: `${extId}:${view}` }));
+    } else if ((slot.placement || "tab") === "tab") {
       uiStore.set({ sidebarView: `ext:${extId}:${view}` });
     }
     return;
