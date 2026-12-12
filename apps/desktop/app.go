@@ -242,6 +242,9 @@ func (a *App) setupMenu() {
 	themeMenu.Add("Dark").OnClick(func(_ *application.Context) {
 		a.emit("app:theme", "dark")
 	})
+	themeMenu.Add("Modern Dark").OnClick(func(_ *application.Context) {
+		a.emit("app:theme", "modern-dark")
+	})
 	themeMenu.Add("Light").OnClick(func(_ *application.Context) {
 		a.emit("app:theme", "light")
 	})

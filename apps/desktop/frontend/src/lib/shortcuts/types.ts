@@ -2,6 +2,10 @@
 export type ShortcutId =
   | "commandPalette"
   | "quickOpen"
+  | "projectPicker"
+  | "sessionPicker"
+  | "openShortcuts"
+  | "toggleTerminal"
   | "agentSessions"
   | "findInTerminal"
   | "openSettings"

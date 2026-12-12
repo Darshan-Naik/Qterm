@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_BINDINGS } from "./defaults.ts";
+import { DEFAULT_BINDINGS, SHORTCUT_META } from "./defaults.ts";
 import type { KeyChord } from "./types.ts";
 
 // Same shape as chordId, minus the codes: two defaults on one key collide
@@ -20,6 +20,14 @@ describe("DEFAULT_BINDINGS", () => {
         assert.equal(owner, undefined, `${id} and ${owner} share ${key}`);
         owners.set(key, id);
       }
+    }
+  });
+
+  it("has no duplicate ids in SHORTCUT_META", () => {
+    const seen = new Set<string>();
+    for (const meta of SHORTCUT_META) {
+      assert.ok(!seen.has(meta.id), `duplicate shortcut meta id: ${meta.id}`);
+      seen.add(meta.id);
     }
   });
 });
