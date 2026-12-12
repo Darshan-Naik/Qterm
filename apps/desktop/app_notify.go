@@ -19,10 +19,7 @@ func (a *App) initNotify() {
 	a.attentionText = map[string]string{}
 	a.lastNeeds = map[string]time.Time{}
 	a.poster.SetOnActivate(func(sessionID string) {
-		a.revealWindow()
-		if sessionID != "" && a.app != nil {
-			a.emit("app:focus-session", sessionID)
-		}
+		a.focusSessionInApp(sessionID)
 	})
 	a.poster.SetOnActiveChange(func() {
 		a.refreshBadge()
@@ -125,7 +122,7 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	if !notify.Should(notify.Decision{
 		Kind:      kind,
 		SessionID: sessionID,
-		AppActive: a.poster.AppActive(),
+		AppActive: a.appIsFront(),
 		FocusedID: a.focusedSessionID,
 		Enabled:   enabled,
 		LastSent:  last,
@@ -135,7 +132,7 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	}
 	name := a.sessionNotifyName(sessionID)
 	a.poster.Post(notify.Note{
-		ID:        fmt.Sprintf("%s-%s-%d", kind, sessionID, time.Now().UnixNano()),
+		ID:        notificationTag(kind, sessionID),
 		Title:     name + " " + titleSuffix,
 		Body:      body,
 		SessionID: sessionID,
@@ -147,11 +144,29 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	}
 }
 
+func notificationTag(kind notify.Kind, sessionID string) string {
+	return fmt.Sprintf("%s-%s", kind, sessionID)
+}
+
+func (a *App) clearSessionNotifications(sessionID string) {
+	if a == nil || a.poster == nil || sessionID == "" {
+		return
+	}
+	a.poster.Remove(
+		notificationTag(notify.KindNeedsInput, sessionID),
+		notificationTag(notify.KindTaskComplete, sessionID),
+		notificationTag(notify.KindCommandDone, sessionID),
+	)
+}
+
 func (a *App) sessionNotifyName(id string) string {
 	if a.pty != nil {
 		if s, ok := a.pty.Get(id); ok && strings.TrimSpace(s.Name) != "" {
 			return s.Name
 		}
+	}
+	if meta, ok := a.sessionMeta(id); ok && strings.TrimSpace(meta.Name) != "" {
+		return meta.Name
 	}
 	return "Qterm"
 }
@@ -176,6 +191,15 @@ func (a *App) markWaiting(sessionID string, on bool) {
 	a.waitingMu.Unlock()
 	if a.poster != nil {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
+	}
+	a.refreshTrayMenu()
+}
+
+// focusSessionInApp brings the main window forward and focuses the target session.
+func (a *App) focusSessionInApp(sessionID string) {
+	a.revealWindow()
+	if sessionID != "" && a.app != nil {
+		a.emit("app:focus-session", sessionID)
 	}
 }
 
@@ -271,13 +295,13 @@ func (a *App) jumpUnread() string {
 }
 
 func (a *App) refreshBadge() {
-	a.refreshTrayMenu()
 	a.waitingMu.Lock()
 	n, focusedWaiting := a.waitingSnapshotLocked()
 	a.waitingMu.Unlock()
 	if a.poster != nil {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
 	}
+	a.refreshTrayMenu()
 }
 
 func (a *App) waitingSnapshotLocked() (waiting int, focusedWaiting bool) {
@@ -301,6 +325,14 @@ func (a *App) appIsFront() bool {
 func (a *App) markMainVisible() {
 	a.windowMu.Lock()
 	a.windowHidden = false
+	a.hideAfterFullscreen = false
+	a.windowMu.Unlock()
+	a.refreshBadge()
+}
+
+func (a *App) markMainHidden() {
+	a.windowMu.Lock()
+	a.windowHidden = true
 	a.windowMu.Unlock()
 	a.refreshBadge()
 }
@@ -312,8 +344,31 @@ func (a *App) hideMainWindow() {
 	}
 	a.windowMu.Lock()
 	a.windowHidden = true
+	if w.IsFullscreen() {
+		// Leaving fullscreen before hiding avoids leaving an empty black Space on macOS.
+		a.hideAfterFullscreen = true
+		a.windowMu.Unlock()
+		w.UnFullscreen()
+		a.refreshBadge()
+		return
+	}
+	a.hideAfterFullscreen = false
 	a.windowMu.Unlock()
 	w.Hide()
+	a.refreshBadge()
+}
+
+func (a *App) onMainWindowExitedFullscreen() {
+	a.windowMu.Lock()
+	shouldHide := a.hideAfterFullscreen && !a.shuttingDown
+	a.hideAfterFullscreen = false
+	a.windowMu.Unlock()
+	if !shouldHide {
+		return
+	}
+	if w, ok := a.mainWindow(); ok {
+		w.Hide()
+	}
 	a.refreshBadge()
 }
 
@@ -324,13 +379,14 @@ func (a *App) revealWindow() {
 	}
 	a.windowMu.Lock()
 	a.windowHidden = false
+	a.hideAfterFullscreen = false
 	a.windowMu.Unlock()
-	w.Show()
-	w.UnMinimise()
-	w.Focus()
 	if a.poster != nil {
 		a.poster.BringToFront()
 	}
+	w.Show()
+	w.UnMinimise()
+	w.Focus()
 	a.refreshBadge()
 }
 

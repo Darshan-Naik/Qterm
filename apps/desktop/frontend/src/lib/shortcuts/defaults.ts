@@ -390,7 +390,10 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   findInTerminal: [mod("f")],
   openSettings: [mod(",", { codes: ["Comma"] })],
   toggleTheme: [modShift("d")],
-  zoomIn: [mod("=", { codes: ["Equal", "NumpadAdd"] })],
+  zoomIn: [
+    mod("=", { codes: ["Equal", "NumpadAdd"] }),
+    modShift("=", { codes: ["Equal"] }),
+  ],
   zoomOut: [mod("-", { codes: ["Minus", "NumpadSubtract"] })],
   zoomReset: [mod("0", { codes: ["Digit0", "Numpad0"] })],
   toggleSidebar: [mod("b")],

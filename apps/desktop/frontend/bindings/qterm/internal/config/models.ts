@@ -182,6 +182,16 @@ export interface AppConfig {
     "openLinksInApp"?: boolean | null;
 
     /**
+     * ConfirmQuitWhileWorking: nil means on. Ask before quitting when agents are mid-turn.
+     */
+    "confirmQuitWhileWorking"?: boolean | null;
+
+    /**
+     * MenuBarIcon: nil means on. Show live agent activity in the menu bar.
+     */
+    "menuBarIcon"?: boolean | null;
+
+    /**
      * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
      */
     "releaseChannel"?: string;

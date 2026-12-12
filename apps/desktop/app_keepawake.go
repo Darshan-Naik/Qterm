@@ -103,6 +103,7 @@ func (a *App) SetKeepAwake(on bool) error {
 		mode = config.KeepAwakeAlways
 	}
 	_, err := a.SetKeepAwakeMode(mode)
+	a.refreshTrayMenu()
 	return err
 }
 
@@ -133,7 +134,9 @@ func (a *App) syncKeepAwakeNow(immediate bool) error {
 			a.keepAwake.release = nil
 		}
 		a.keepAwake.mu.Unlock()
-		return keepawake.Set(wanted)
+		err := keepawake.Set(wanted)
+		a.refreshTrayMenu()
+		return err
 	}
 	if keepawake.Active() && a.keepAwake.release == nil {
 		a.keepAwake.release = time.AfterFunc(keepAwakeRelease, func() {

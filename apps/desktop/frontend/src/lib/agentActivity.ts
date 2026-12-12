@@ -1,46 +1,106 @@
-import { isWorkingAnim } from "@/lib/sessionAnim";
-import { uiStore, type AnimateState } from "@/store/ui";
-import { ReportAgentActivity } from "../../wailsjs/go/main/App";
+export type ActivityRow = {
+  sessionId: string;
+  name: string;
+  project?: string;
+  color?: string;
+};
 
-export type AgentActivityBuckets = { input: string[]; done: string[]; running: string[] };
+export type ActivitySnapshot = {
+  input: ActivityRow[];
+  done: ActivityRow[];
+  running: ActivityRow[];
+};
 
-/** Sessions that need input, are done or are working, from the hook states behind the orbs. */
-export function agentActivityBuckets(anims: Record<string, AnimateState>): AgentActivityBuckets {
-  const out: AgentActivityBuckets = { input: [], done: [], running: [] };
-  for (const [id, state] of Object.entries(anims)) {
-    if (state === "action_required") out.input.push(id);
-    else if (state === "task_complete") out.done.push(id);
-    else if (isWorkingAnim(state)) out.running.push(id);
-  }
-  return out;
-}
+const WORKING_STATES = new Set([
+  "thinking",
+  "searching",
+  "tool_use",
+  "editing",
+  "running",
+  "background",
+  "connecting",
+]);
 
-const REPORT_DELAY_MS = 250;
+export type ActivitySessionInput = {
+  id: string;
+  name: string;
+  projectId?: string;
+  createdAt?: string;
+};
+
+export type ActivityProjectInput = {
+  id: string;
+  name: string;
+  color?: string;
+};
 
 /**
- * Tell main which agents are working (keep awake, extensions' activity).
- * Coalesced: hook bursts settle into one call.
+ * Derive cross-project agent activity ordered by urgency (needs-input, done, running)
+ * and recency within each bucket.
  */
-export function startAgentActivityReport(): () => void {
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let last = "";
-  const flush = () => {
-    timer = null;
-    const buckets = agentActivityBuckets(uiStore.get().paneAnimations);
-    const key = JSON.stringify(buckets);
-    if (key === last) return;
-    last = key;
-    void ReportAgentActivity(buckets.input, buckets.done, buckets.running).catch(() => {
-      last = "";
-    });
+export function deriveAgentActivity(opts: {
+  sessions: ActivitySessionInput[];
+  projects: ActivityProjectInput[];
+  paneAnimations: Record<string, string | undefined>;
+  sessionNoticeAt?: Record<string, number | undefined>;
+  chatWorkingIds?: ReadonlySet<string>;
+}): ActivitySnapshot {
+  const projectsById = new Map<string, ActivityProjectInput>();
+  for (const p of opts.projects) {
+    projectsById.set(p.id, p);
+  }
+
+  const input: ActivitySessionInput[] = [];
+  const done: ActivitySessionInput[] = [];
+  const running: ActivitySessionInput[] = [];
+
+  for (const s of opts.sessions) {
+    const anim = opts.paneAnimations[s.id];
+    const chatBusy = opts.chatWorkingIds?.has(s.id) ?? false;
+    if (anim === "action_required") {
+      input.push(s);
+    } else if (chatBusy || (anim && WORKING_STATES.has(anim))) {
+      running.push(s);
+    } else if (anim === "task_complete") {
+      done.push(s);
+    }
+  }
+
+  const recency = (s: ActivitySessionInput): number => {
+    const noticeAt = opts.sessionNoticeAt?.[s.id];
+    if (typeof noticeAt === "number" && Number.isFinite(noticeAt) && noticeAt > 0) {
+      return noticeAt;
+    }
+    const created = s.createdAt ? Date.parse(s.createdAt) : NaN;
+    return Number.isFinite(created) ? created : 0;
   };
-  const unsub = uiStore.subscribe((s, prev) => {
-    if (s.paneAnimations === prev.paneAnimations || timer) return;
-    timer = setTimeout(flush, REPORT_DELAY_MS);
-  });
-  flush();
-  return () => {
-    unsub();
-    if (timer) clearTimeout(timer);
+
+  const byRecency = (a: ActivitySessionInput, b: ActivitySessionInput) => {
+    const diff = recency(b) - recency(a);
+    if (diff !== 0) return diff;
+    return a.id.localeCompare(b.id);
   };
+
+  const toRow = (s: ActivitySessionInput): ActivityRow => {
+    const project = s.projectId ? projectsById.get(s.projectId) : undefined;
+    return {
+      sessionId: s.id,
+      name: s.name || "Session",
+      ...(project?.name ? { project: project.name } : {}),
+      ...(project?.color ? { color: project.color } : {}),
+    };
+  };
+
+  return {
+    input: input.sort(byRecency).map(toRow),
+    done: done.sort(byRecency).map(toRow),
+    running: running.sort(byRecency).map(toRow),
+  };
+}
+
+/** Compact fingerprint so hooks only push to Go when the visible snapshot changes. */
+export function agentActivityKey(snap: ActivitySnapshot): string {
+  const part = (rows: ActivityRow[]) =>
+    rows.map((r) => `${r.sessionId}|${r.name}|${r.project || ""}|${r.color || ""}`).join(",");
+  return `${part(snap.input)}#${part(snap.done)}#${part(snap.running)}`;
 }

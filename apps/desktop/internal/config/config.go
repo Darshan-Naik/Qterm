@@ -105,6 +105,16 @@ func OpenLinksInAppEnabled(cfg AppConfig) bool {
 	return BoolOr(cfg.OpenLinksInApp, true)
 }
 
+// ConfirmQuitWhileWorkingEnabled reports whether quitting asks first while agents are active.
+func ConfirmQuitWhileWorkingEnabled(cfg AppConfig) bool {
+	return BoolOr(cfg.ConfirmQuitWhileWorking, true)
+}
+
+// MenuBarIconEnabled reports whether the macOS menu-bar icon is shown.
+func MenuBarIconEnabled(cfg AppConfig) bool {
+	return BoolOr(cfg.MenuBarIcon, true)
+}
+
 func ClampNotifyCommandMinSec(n int) int {
 	if n <= 0 {
 		return DefaultNotifyCommandMinSec
@@ -385,6 +395,10 @@ type AppConfig struct {
 	// OpenLinksInApp: nil means on. Web links in chat and terminals open in
 	// the built-in browser; off sends them to the system browser.
 	OpenLinksInApp *bool `json:"openLinksInApp,omitempty"`
+	// ConfirmQuitWhileWorking: nil means on. Ask before quitting when agents are mid-turn.
+	ConfirmQuitWhileWorking *bool `json:"confirmQuitWhileWorking,omitempty"`
+	// MenuBarIcon: nil means on. Show live agent activity in the menu bar.
+	MenuBarIcon *bool `json:"menuBarIcon,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.

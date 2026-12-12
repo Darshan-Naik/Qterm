@@ -1818,6 +1818,13 @@ export function SaveComputerUse(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SaveConfirmQuitWhileWorking persists whether quitting confirms while agents are busy.
+ */
+export function SaveConfirmQuitWhileWorking(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3111532739, enabled);
+}
+
+/**
  * SaveDefaultAdapterID stores the preferred agent id (empty clears).
  */
 export function SaveDefaultAdapterID(id: string): $CancellablePromise<void> {
@@ -1849,6 +1856,13 @@ export function SaveLayout(key: string, layout: config$0.SplitNode): $Cancellabl
 
 export function SaveMcpServer(cliID: string, name: string, scope: string, configJSON: string, previousJSON: string, projectPath: string): $CancellablePromise<void> {
     return $Call.ByID(2517791159, cliID, name, scope, configJSON, previousJSON, projectPath);
+}
+
+/**
+ * SaveMenuBarIcon persists whether the menu-bar icon is shown and syncs it immediately.
+ */
+export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2367471481, enabled);
 }
 
 /**
@@ -1946,6 +1960,14 @@ export function SetAccountName(name: string): $CancellablePromise<account$0.Resu
 
 export function SetActiveProjectGroup(id: string): $CancellablePromise<void> {
     return $Call.ByID(2064360513, id);
+}
+
+/**
+ * SetAgentActivity records live session activity from the renderer and updates
+ * the menu-bar icon and menu.
+ */
+export function SetAgentActivity(activity: $models.AgentActivity): $CancellablePromise<void> {
+    return $Call.ByID(1893895317, activity);
 }
 
 export function SetAgentToolEnabled(cliID: string, kind: string, toolID: string, enabled: boolean): $CancellablePromise<void> {

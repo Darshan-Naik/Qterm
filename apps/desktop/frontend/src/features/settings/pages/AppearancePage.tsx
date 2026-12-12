@@ -15,7 +15,13 @@ import {
   listExtensionThemes,
   useAppExtensions,
 } from "@/features/extensions";
-import { GetOpenAtLogin, SaveTheme, SetOpenAtLogin } from "../../../../wailsjs/go/main/App";
+import {
+  GetOpenAtLogin,
+  SaveConfirmQuitWhileWorking,
+  SaveMenuBarIcon,
+  SaveTheme,
+  SetOpenAtLogin,
+} from "../../../../wailsjs/go/main/App";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
@@ -49,6 +55,8 @@ export function AppearancePage() {
   const uiZoom = useUI((s) => s.uiZoom);
   const motion = useMotionLevel();
   const composerGlow = useUI((s) => s.composerGlow);
+  const menuBarIcon = useUI((s) => s.menuBarIcon);
+  const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
   const [extThemeId, setExtThemeId] = useState(readExtThemeId);
@@ -173,6 +181,42 @@ export function AppearancePage() {
                 checked={composerGlow}
                 onCheckedChange={(on) => void saveComposerGlow(on)}
                 aria-label="Chat box glow"
+              />
+            }
+          />
+          <SettingRow
+            title="Menu bar icon"
+            description="Show live agent activity and quick jump links in the macOS menu bar."
+            control={
+              <Switch
+                checked={menuBarIcon}
+                onCheckedChange={(on) => {
+                  uiStore.set({ menuBarIcon: on });
+                  void SaveMenuBarIcon(on).catch((e) => {
+                    uiStore.set({ menuBarIcon: !on });
+                    toast.error(
+                      String((e as { message?: string })?.message || e || "Could not update menu bar icon"),
+                    );
+                  });
+                }}
+              />
+            }
+          />
+          <SettingRow
+            title="Confirm before quitting"
+            description="Ask before quitting while an agent is working or waiting on you."
+            control={
+              <Switch
+                checked={confirmQuitWhileWorking}
+                onCheckedChange={(on) => {
+                  uiStore.set({ confirmQuitWhileWorking: on });
+                  void SaveConfirmQuitWhileWorking(on).catch((e) => {
+                    uiStore.set({ confirmQuitWhileWorking: !on });
+                    toast.error(
+                      String((e as { message?: string })?.message || e || "Could not save quit preference"),
+                    );
+                  });
+                }}
               />
             }
           />

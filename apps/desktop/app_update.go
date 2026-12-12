@@ -207,6 +207,7 @@ func (a *App) ApplyAppUpdateAndRestart() error {
 	if err := update.ApplyAndRelaunch(path); err != nil {
 		return err
 	}
+	a.markQuitConfirmed()
 	if a.app != nil {
 		a.app.Quit()
 	}

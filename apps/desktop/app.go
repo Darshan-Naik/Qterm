@@ -102,18 +102,26 @@ type App struct {
 	lastNeeds        map[string]time.Time
 	shells           *osc133.Tracker
 	oscNotes         *oscnotify.Tracker
-	windowMu         sync.Mutex
-	windowHidden     bool
-	lsp              *lsp.Manager
-	appext           *appext.Manager
-	browser          *browser.Manager
-	automations      *automations.Service
-	accounts         *account.Store
-	computer         *computeruse.Service
-	dictation        *dictation.Service
-	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
-	tray             *appTray
-	menuSetup        bool
+	windowMu            sync.Mutex
+	windowHidden        bool
+	hideAfterFullscreen bool
+	lsp                 *lsp.Manager
+	appext              *appext.Manager
+	browser             *browser.Manager
+	automations         *automations.Service
+	accounts            *account.Store
+	computer            *computeruse.Service
+	dictation           *dictation.Service
+	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
+	tray                *appTray
+	activityMu          sync.Mutex
+	activity            AgentActivity
+	quitMu              sync.Mutex
+	quitConfirmed       bool
+	quitPromptOpen      bool
+	quitPrompter        func(working []string, onDecision func(confirm bool))
+	shutdownOnce        sync.Once
+	menuSetup           bool
 }
 
 func NewApp() *App {
@@ -192,146 +200,50 @@ func (a *App) Ready() bool {
 	return a != nil && a.ready
 }
 
-func (a *App) setupMenu() {
-	if a.app == nil || a.menuSetup {
-		return
-	}
-	a.menuSetup = true
-	// First submenu is the macOS app menu. Custom so we can keep About + Settings together
-	// (Wails AppMenu role can't be extended with extra items).
-	menu := a.app.NewMenu()
-	appMenu := menu.AddSubmenu(appmode.AppTitle)
-	appMenu.Add("About " + appmode.AppTitle).OnClick(func(_ *application.Context) {
-		a.emit("app:open-about")
-	})
-	appMenu.AddSeparator()
-	appMenu.Add("Check for Updates…").OnClick(func(_ *application.Context) {
-		a.emit("app:check-updates")
-	})
-	appMenu.AddSeparator()
-	appMenu.Add("Settings…").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
-		a.emit("app:open-settings", "appearance")
-	})
-	appMenu.Add("Usage…").OnClick(func(_ *application.Context) {
-		a.emit("app:open-usage")
-	})
-	appMenu.AddSeparator()
-	appMenu.Add("Add Project…").OnClick(func(_ *application.Context) {
-		a.emit("app:menu-command", "add-project")
-	})
-	appMenu.Add("Session History…").OnClick(func(_ *application.Context) {
-		a.emit("app:menu-command", "session-history")
-	})
-	appMenu.Add("New Automation…").OnClick(func(_ *application.Context) {
-		a.emit("app:menu-command", "new-automation")
-	})
-	appMenu.Add("New Bot…").OnClick(func(_ *application.Context) {
-		a.emit("app:menu-command", "new-bot")
-	})
-	appMenu.AddSeparator()
-	appMenu.Add("Quit " + appmode.AppTitle).SetAccelerator("CmdOrCtrl+q").OnClick(func(_ *application.Context) {
-		a.app.Quit()
-	})
-
-	menu.AddRole(application.EditMenu)
-
-	view := menu.AddSubmenu("View")
-	view.Add("Command Palette…").OnClick(func(_ *application.Context) {
-		a.emit("app:menu-command", "command-palette")
-	})
-	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
-		a.emit("app:toggle-zen")
-	})
-	view.Add("Quick Entry").OnClick(func(_ *application.Context) {
-		a.toggleQuickEntry()
-	})
-	view.AddSeparator()
-	themeMenu := view.AddSubmenu("Theme")
-	themeMenu.Add("Dark").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "dark")
-	})
-	themeMenu.Add("Modern Dark").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "modern-dark")
-	})
-	themeMenu.Add("Light").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "light")
-	})
-	themeMenu.Add("System").OnClick(func(_ *application.Context) {
-		a.emit("app:theme", "system")
-	})
-
-	win := menu.AddSubmenu("Window")
-	win.Add("Minimize").SetAccelerator("CmdOrCtrl+m").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.Minimise()
-		}
-	})
-	win.Add("Zoom").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.ToggleMaximise()
-		}
-	})
-	win.AddSeparator()
-	win.Add("Reload Window").OnClick(func(_ *application.Context) {
-		if w, ok := a.mainWindow(); ok {
-			w.Reload()
-		}
-	})
-
-	// Developer tools only when the inspector is compiled in (wails3 dev / debug).
-	if appmode.IsDev {
-		dev := menu.AddSubmenu("Developer")
-		dev.Add("Toggle Developer Tools").SetAccelerator("CmdOrCtrl+Option+i").OnClick(func(_ *application.Context) {
-			a.emit("app:open-inspector")
-		})
-	}
-
-	a.app.Menu.Set(menu)
-	a.initTray()
-}
-
 func (a *App) shutdown() {
-	if a.shuttingDown {
-		return
-	}
-	a.shuttingDown = true
-	// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
-	_ = keepawake.Set(false)
-	globhotkey.UnregisterAll()
-	if a.lsp != nil {
-		a.lsp.ShutdownAll()
-	}
-	if a.ptyOut != nil {
-		a.ptyOut.FlushAll()
-	}
-	a.stopAutomations()
-	a.stopComputerUse()
-	a.stopDictation()
-	a.closeAllSideChats()
-	a.stopHarness()
-	if a.bridge != nil {
-		_ = a.bridge.Stop(context.Background())
-	}
-	if a.appext != nil {
-		a.appext.Stop()
-	}
-	if a.chatCatalog != nil {
-		a.chatCatalog.Flush()
-	}
-	if a.scrollback != nil {
-		a.scrollback.Close()
-	}
-	if a.store != nil {
-		a.store.Close()
-	}
-	if a.pty != nil {
-		a.pty.CloseAll()
-	}
-	if a.hooks != nil {
-		for _, h := range a.hooks.List() {
-			_ = a.hooks.Deactivate(h.Manifest.ID)
+	a.shutdownOnce.Do(func() {
+		a.shuttingDown = true
+		// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
+		_ = keepawake.Set(false)
+		globhotkey.UnregisterAll()
+		a.destroyTray()
+		a.closeSecondaryWindows()
+		a.closeAllSideChats()
+		a.closeAllACP()
+		if a.lsp != nil {
+			a.lsp.ShutdownAll()
 		}
-	}
+		if a.ptyOut != nil {
+			a.ptyOut.FlushAll()
+		}
+		a.stopAutomations()
+		a.stopComputerUse()
+		a.stopDictation()
+		a.stopHarness()
+		if a.bridge != nil {
+			_ = a.bridge.Stop(context.Background())
+		}
+		if a.appext != nil {
+			a.appext.Stop()
+		}
+		if a.chatCatalog != nil {
+			a.chatCatalog.Flush()
+		}
+		if a.scrollback != nil {
+			a.scrollback.Close()
+		}
+		if a.store != nil {
+			a.store.Close()
+		}
+		if a.pty != nil {
+			a.pty.CloseAll()
+		}
+		if a.hooks != nil {
+			for _, h := range a.hooks.List() {
+				_ = a.hooks.Deactivate(h.Manifest.ID)
+			}
+		}
+	})
 }
 
 func (a *App) restoreSessions() {
@@ -440,6 +352,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	a.cancelConnectNudgeChecks(sessionID)
 	a.markWaiting(sessionID, false)
 	a.clearAttentionText(sessionID)
+	a.clearSessionNotifications(sessionID)
 	if a.shells != nil {
 		a.shells.Remove(sessionID)
 	}
@@ -467,6 +380,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	a.sessionEnded(sessionID)
 	a.removeSessionMeta(sessionID)
 	a.emit("sessions:changed")
+	a.refreshTrayMenu()
 }
 
 func (a *App) removeSessionMeta(sessionID string) {
@@ -1089,6 +1003,9 @@ func (a *App) killSessionUnchecked(id string) error {
 // SetFocusedSession records which terminal the UI is focused on.
 func (a *App) SetFocusedSession(id string) {
 	a.focusedSessionID = id
+	if id != "" && a.appIsFront() {
+		a.clearSessionNotifications(id)
+	}
 	a.refreshBadge()
 }
 
@@ -1101,6 +1018,7 @@ func (a *App) AckSessionAttention(id string) {
 	}
 	a.markWaiting(id, false)
 	a.clearAttentionText(id)
+	a.clearSessionNotifications(id)
 }
 
 func (a *App) PromoteSession(id, projectID string) error {

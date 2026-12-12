@@ -182,6 +182,10 @@ export type UIState = {
   /** Banner when a long command finishes in the background. Default on. */
   notifyCommand: boolean;
   notifyCommandMinSec: number;
+  /** Confirm before quitting while agents are working. Default on. */
+  confirmQuitWhileWorking: boolean;
+  /** Show live agent activity in the menu bar. Default on. */
+  menuBarIcon: boolean;
   /** System-wide show/hide. Null means Control+`. */
   globalHotkey: KeyChord | null;
   /** System-wide Quick Entry. Null means Option+Space; disabled stores a sentinel via prefs. */

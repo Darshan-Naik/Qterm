@@ -896,6 +896,7 @@ func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[str
 		case "none", "task_complete", "idle":
 			a.status.Observe(sessionID, "stop", state)
 		}
+		a.refreshTrayMenu()
 	}
 	// A live chat connection streams its own timeline; hook cards would repeat it.
 	if _, live := a.acpConn(sessionID); live {
