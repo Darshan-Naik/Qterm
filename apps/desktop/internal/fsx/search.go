@@ -3,12 +3,15 @@ package fsx
 import (
 	"bufio"
 	"bytes"
+	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -16,6 +19,7 @@ const (
 	maxSearchResults = 200
 	maxPerFile       = 5
 	snippetMax       = 240
+	searchTimeout    = 10 * time.Second
 )
 
 func Search(projectPath, query string, opts SearchOptions) []SearchMatch {
@@ -29,13 +33,32 @@ func Search(projectPath, query string, opts SearchOptions) []SearchMatch {
 	return searchScan(projectPath, q, opts)
 }
 
+// rgMatch is the part of ripgrep's --json "match" message that is read.
+type rgMatch struct {
+	Type string `json:"type"`
+	Data struct {
+		Path       struct{ Text string } `json:"path"`
+		Lines      struct{ Text string } `json:"lines"`
+		LineNumber int                   `json:"line_number"`
+		Submatches []struct {
+			Start int `json:"start"`
+		} `json:"submatches"`
+	} `json:"data"`
+}
+
+// searchRipgrep runs a literal search (the box is a text search, not a regex:
+// "foo(" must find foo calls). Output is streamed and the process stopped at
+// the result cap, so a broad query in a big repo returns at once.
 func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch {
-	args := []string{"--json", "--max-count", strconv.Itoa(maxPerFile), "-m", strconv.Itoa(maxSearchResults)}
+	if _, err := exec.LookPath("rg"); err != nil {
+		return nil
+	}
+	args := []string{"--json", "--fixed-strings", "--max-count", strconv.Itoa(maxPerFile)}
 	if !opts.CaseSensitive {
-		args = append(args, "-i")
+		args = append(args, "--ignore-case")
 	}
 	if opts.WholeWord {
-		args = append(args, "-w")
+		args = append(args, "--word-regexp")
 	}
 	for _, g := range opts.Include {
 		if g = strings.TrimSpace(g); g != "" {
@@ -47,46 +70,51 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 			args = append(args, "-g", "!"+g)
 		}
 	}
-	args = append(args, "--", query, ".")
-	cmd := exec.Command("rg", args...)
+	args = append(args, "--", query)
+	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "rg", args...)
 	cmd.Dir = projectPath
-	out, err := cmd.Output()
+	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		// rg exits 1 when no matches; still parse stdout.
-		if len(out) == 0 {
-			if _, lookErr := exec.LookPath("rg"); lookErr != nil {
-				return nil
-			}
-			return []SearchMatch{}
-		}
+		return nil
+	}
+	if err := cmd.Start(); err != nil {
+		return nil
 	}
 	hits := make([]SearchMatch, 0, 32)
-	sc := bufio.NewScanner(bytes.NewReader(out))
+	sc := bufio.NewScanner(stdout)
+	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for sc.Scan() {
 		line := sc.Bytes()
 		if !bytes.Contains(line, []byte(`"type":"match"`)) {
 			continue
 		}
-		path := jsonString(line, "path", "text")
-		text := jsonString(line, "lines", "text")
-		lineNo := jsonInt(line, "line_number")
-		col := 1
-		if i := bytes.Index(line, []byte(`"start"`)); i >= 0 {
-			col = jsonInt(line[i:], "start") + 1
-		}
-		if path == "" || lineNo <= 0 {
+		var m rgMatch
+		if json.Unmarshal(line, &m) != nil || m.Data.Path.Text == "" || m.Data.LineNumber <= 0 {
 			continue
 		}
+		text := strings.TrimRight(m.Data.Lines.Text, "\r\n")
+		col := 1
+		if len(m.Data.Submatches) > 0 {
+			start := m.Data.Submatches[0].Start
+			if start > len(text) {
+				start = len(text)
+			}
+			col = utf8.RuneCountInString(text[:start]) + 1
+		}
 		hits = append(hits, SearchMatch{
-			Path:    filepath.ToSlash(path),
-			Line:    lineNo,
+			Path:    strings.TrimPrefix(filepath.ToSlash(filepath.Clean(m.Data.Path.Text)), "./"),
+			Line:    m.Data.LineNumber,
 			Column:  col,
-			Snippet: trimSnippet(strings.TrimRight(text, "\n")),
+			Snippet: trimSnippet(text),
 		})
 		if len(hits) >= maxSearchResults {
 			break
 		}
 	}
+	cancel()
+	_ = cmd.Wait()
 	return hits
 }
 
@@ -95,6 +123,10 @@ func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
 	needle := query
 	if !opts.CaseSensitive {
 		needle = strings.ToLower(needle)
+	}
+	var word *regexp.Regexp
+	if opts.WholeWord {
+		word = wordRegexp(needle, opts.CaseSensitive)
 	}
 	hits := make([]SearchMatch, 0, 32)
 	for _, rel := range files {
@@ -117,9 +149,8 @@ func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
 				hay = strings.ToLower(hay)
 			}
 			idx := -1
-			if opts.WholeWord {
-				re := wordRegexp(needle, opts.CaseSensitive)
-				loc := re.FindStringIndex(line)
+			if word != nil {
+				loc := word.FindStringIndex(line)
 				if loc != nil {
 					idx = loc[0]
 				}
@@ -226,48 +257,4 @@ func trimSnippet(line string) string {
 		return s[:snippetMax-1] + "…"
 	}
 	return s
-}
-
-func jsonString(line []byte, keys ...string) string {
-	cur := line
-	for _, key := range keys {
-		needle := []byte(`"` + key + `":`)
-		i := bytes.Index(cur, needle)
-		if i < 0 {
-			return ""
-		}
-		cur = cur[i+len(needle):]
-		cur = bytes.TrimLeft(cur, " \t")
-		if len(cur) == 0 {
-			return ""
-		}
-		if cur[0] == '{' {
-			continue
-		}
-		if cur[0] != '"' {
-			return ""
-		}
-		cur = cur[1:]
-		j := bytes.IndexByte(cur, '"')
-		if j < 0 {
-			return ""
-		}
-		return string(cur[:j])
-	}
-	return ""
-}
-
-func jsonInt(line []byte, key string) int {
-	needle := []byte(`"` + key + `":`)
-	i := bytes.Index(line, needle)
-	if i < 0 {
-		return 0
-	}
-	rest := bytes.TrimLeft(line[i+len(needle):], " \t")
-	n := 0
-	for len(rest) > 0 && rest[0] >= '0' && rest[0] <= '9' {
-		n = n*10 + int(rest[0]-'0')
-		rest = rest[1:]
-	}
-	return n
 }
