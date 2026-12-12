@@ -7,6 +7,7 @@ export type ShortcutId =
   | "openSettings"
   | "newTerminal"
   | "toggleSidebar"
+  | "toggleToolsSidebar"
   | "cyclePaneNext"
   | "cyclePanePrev"
   | "cycleTerminalNext"

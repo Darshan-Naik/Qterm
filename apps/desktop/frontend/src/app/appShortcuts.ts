@@ -77,6 +77,9 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     uiStore.set({ sidebarOpen: !uiStore.get().sidebarOpen });
     void persistUIPrefs();
   },
+  toggleToolsSidebar: () => {
+    void import("@/features/sidebar/toolsToggle").then((m) => m.toggleToolsSidebar());
+  },
   newTerminal: () => void createDefaultTerminal(),
   cyclePaneNext: () => cycleFocus(1),
   cyclePanePrev: () => cycleFocus(-1),

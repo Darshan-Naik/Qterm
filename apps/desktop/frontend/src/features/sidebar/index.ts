@@ -1,7 +1,14 @@
 export { AppSidebar } from "./AppSidebar";
 export { ToolSidebar } from "./ToolSidebar";
-export { ToolActivityRail } from "./ToolActivityRail";
+export { ToolPanelTabs } from "./ToolPanelTabs";
 export { ToolPanelHost } from "./ToolPanelHost";
+export {
+  closeToolsSidebar,
+  openToolsSidebar,
+  toggleToolsSection,
+  toggleToolsSidebar,
+} from "./toolsToggle";
+export { isToolsSidebarOpen, rememberToolsView } from "./toolsViewMemory";
 export { SessionsSidebarBody } from "./SessionsSidebarBody";
 export { ProjectRow } from "./ProjectRow";
 export { ProjectsSection } from "./ProjectsSection";
@@ -16,6 +23,5 @@ export {
   sidebarShellWidth,
   toolShellWidth,
   SIDEBAR_RESIZE_HANDLE_PX,
-  TOOL_ACTIVITY_RAIL_PX,
   TOOL_PANEL_DEFAULT_PX,
 } from "./sidebarLayout";

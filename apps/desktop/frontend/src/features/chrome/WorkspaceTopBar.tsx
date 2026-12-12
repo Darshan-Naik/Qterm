@@ -1,14 +1,17 @@
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { BranchBadge } from "@/features/git";
+import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
+import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
 import { isUnbound } from "@/lib/sessions";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { persistUIPrefs, uiStore, useUI } from "@/store/ui";
 
-/** Window top bar: traffic drag region, sidebar toggle, calm project/session label. */
+/** Window top bar: traffic drag region, sidebar toggles, calm project/session label. */
 export function WorkspaceTopBar() {
   const sidebarOpen = useUI((s) => s.sidebarOpen);
+  const sidebarView = useUI((s) => s.sidebarView);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -22,6 +25,7 @@ export function WorkspaceTopBar() {
 
   const title = session?.name || project?.name || "Qterm";
   const gitPath = session?.cwd || project?.path || "";
+  const toolsOpen = isToolsSidebarOpen(sidebarView);
 
   return (
     <header
@@ -71,6 +75,19 @@ export function WorkspaceTopBar() {
           className="titlebar-no-drag"
         />
       ) : null}
+
+      <WithTooltip label={toolsOpen ? "Hide tools" : "Show tools"}>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-7 shrink-0 text-muted-foreground titlebar-no-drag"
+          aria-pressed={toolsOpen}
+          aria-label={toolsOpen ? "Hide tools" : "Show tools"}
+          onClick={() => toggleToolsSidebar()}
+        >
+          <PanelRight className="size-3.5" />
+        </Button>
+      </WithTooltip>
     </header>
   );
 }

@@ -1,5 +1,5 @@
 export { SessionInspector } from "./SessionInspector";
-export { openSessionInspector } from "./open";
+export { openSessionInspector, closeSessionInspector } from "./open";
 export type {
   ChatMcpServer,
   ChatMcpReconnectResult,
