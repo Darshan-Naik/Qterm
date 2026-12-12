@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { closeEditorOverlayGuarded } from "./unsaved";
 
 // Monaco is heavy; it loads the first time a file is opened.
@@ -29,17 +30,18 @@ export function FileViewerOverlay({
           <p className="truncate text-[13px] font-medium">{name}</p>
           <p className="truncate text-[11px] text-muted-foreground">{path}</p>
         </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="size-7"
-          title="Close (Esc)"
-          aria-label="Close file viewer"
-          onClick={() => void handleClose()}
-        >
-          <X className="size-3.5" />
-        </Button>
+        <WithTooltip label="Close (Esc)">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7"
+            aria-label="Close file viewer"
+            onClick={() => void handleClose()}
+          >
+            <X className="size-3.5" />
+          </Button>
+        </WithTooltip>
       </div>
       <div className="min-h-0 flex-1">
         <Suspense fallback={null}>

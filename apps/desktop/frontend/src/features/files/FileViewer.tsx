@@ -35,6 +35,19 @@ function asFileRead(raw: unknown): FileRead {
   };
 }
 
+// The last read of recently opened files: a file opens on it at once and is
+// re-read behind it. Small text files only.
+const lastRead = new Map<string, FileRead>();
+const LAST_READ_MAX = 30;
+const LAST_READ_MAX_BYTES = 512 * 1024;
+
+function rememberRead(absPath: string, read: FileRead) {
+  lastRead.delete(absPath);
+  if (read.kind !== "text" || (read.content?.length ?? 0) > LAST_READ_MAX_BYTES) return;
+  lastRead.set(absPath, read);
+  if (lastRead.size > LAST_READ_MAX) lastRead.delete(lastRead.keys().next().value as string);
+}
+
 /** How often an open, unedited file checks for changes on disk. */
 const DISK_CHECK_MS = 4000;
 
@@ -130,6 +143,7 @@ export function FileViewer({
       if (!alive || dirtyRef.current) return;
       const next = asFileRead(raw);
       if (next.kind !== "text") return;
+      rememberRead(absPath, next);
       setResult(next);
       setValue(next.content || "");
     };
@@ -145,18 +159,35 @@ export function FileViewer({
 
   useEffect(() => {
     let alive = true;
-    setLoading(true);
     setDirty(false);
     setSaveError(null);
     setBlameTip(null);
     setDiagCount(0);
+    const cached = takeUnsaved(absPath) === undefined ? lastRead.get(absPath) : undefined;
+    if (cached) {
+      setResult(cached);
+      setValue(cached.content || "");
+      setModelPath(fileUri);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     const load = async () => {
       try {
         const raw = useAbs ? await FsReadAbsolute(targetPath) : await FsReadFile(projectId!, path);
         if (!alive) return;
         const next = asFileRead(raw);
-        setResult(next);
+        rememberRead(absPath, next);
         const disk = next.kind === "text" ? next.content || "" : "";
+        if (cached) {
+          // Opened on the last read: only take the fresh one if it differs
+          // and nothing was typed meanwhile.
+          if (dirtyRef.current) return;
+          setResult(next);
+          if (next.kind === "text" && disk !== cached.content) setValue(disk);
+          return;
+        }
+        setResult(next);
         const stashed = next.kind === "text" ? takeUnsaved(absPath) : undefined;
         setValue(stashed ?? disk);
         setModelPath(fileUri);
@@ -280,9 +311,11 @@ export function FileViewer({
       setDirty(false);
       dropUnsaved(absPath);
       setBlameRefresh((n) => n + 1);
-      setResult((prev) =>
-        prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev
-      );
+      setResult((prev) => {
+        const next = prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev;
+        if (next) rememberRead(absPath, next);
+        return next;
+      });
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -311,9 +344,8 @@ export function FileViewer({
 
   if (loading && !result) {
     return (
-      <div className="flex h-full items-center justify-center gap-2 text-[12px] text-muted-foreground">
+      <div className="flex h-full items-center justify-center text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
-        Loading…
       </div>
     );
   }
