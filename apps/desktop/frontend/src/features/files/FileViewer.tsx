@@ -5,7 +5,6 @@ import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, Uri, type editor as MonacoEditor } from "monaco-editor";
 import { Eye, EyeOff, GitCommitHorizontal, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { useUI, isDarkTheme } from "@/store/ui";
 import {
   FsMtimeAbsolute,
@@ -14,7 +13,6 @@ import {
   FsWriteAbsolute,
   FsWriteFile,
   GetGitBlame,
-  OpenInFinder,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { dropUnsaved, setActiveEditor, stashUnsaved, takeUnsaved } from "./unsaved";
@@ -22,6 +20,8 @@ import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { attachLsp } from "./lspClient";
 import { MarkdownPreview } from "./MarkdownPreview";
+import { MediaViewer } from "./viewers/MediaViewer";
+import { FileHistoryButton } from "./FileHistoryButton";
 
 function asFileRead(raw: unknown): FileRead {
   const r = (raw || {}) as Partial<FileRead>;
@@ -304,19 +304,8 @@ export function FileViewer({
   };
 
   if (media) {
-    const abs = projectPath ? `${projectPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}` : path;
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center text-[12px] text-muted-foreground">
-        <p>{media === "image" ? "Image preview opens via Finder or your default viewer." : "Open this file on disk to preview media."}</p>
-        <div className="flex items-center gap-2">
-          <Button type="button" size="sm" variant="secondary" onClick={() => void OpenInFinder(abs)}>
-            Reveal in Finder
-          </Button>
-          <Button type="button" size="sm" variant="outline" onClick={() => BrowserOpenURL(`file://${abs}`)}>
-            Open externally
-          </Button>
-        </div>
-      </div>
+      <MediaViewer kind={media} projectId={projectId} path={useAbs ? targetPath : path} absPath={absPath} absolute={useAbs} />
     );
   }
 
@@ -385,6 +374,9 @@ export function FileViewer({
               {preview ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
               {preview ? "Edit" : "Preview"}
             </Button>
+          ) : null}
+          {projectId && projectPath && !path.startsWith("/") ? (
+            <FileHistoryButton projectId={projectId} repoPath={projectPath} path={path} />
           ) : null}
           {projectPath ? (
             <Button
