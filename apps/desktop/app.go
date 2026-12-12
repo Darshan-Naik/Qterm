@@ -93,6 +93,7 @@ type App struct {
 	waitingMu        sync.Mutex
 	waiting          map[string]struct{}
 	waitingAt        map[string]time.Time
+	agentActivity    reportedActivity
 	attentionText    map[string]string
 	lastNeeds        map[string]time.Time
 	shells           *osc133.Tracker

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useExtensionRuntime } from "@/features/extensions";
+import { startAgentActivityReport } from "@/lib/agentActivity";
 import { startNavHistory } from "@/lib/navHistory";
 import { applyTheme, useUI } from "@/store/ui";
 import { hydrateWorkspace } from "./hydrateWorkspace";
@@ -30,11 +31,13 @@ export function useAppBootstrap() {
     });
     const offEvents = subscribeAppEvents();
     const offDrop = subscribeFileDrop();
+    const offActivity = startAgentActivityReport();
     return () => {
       cancelled = true;
       offNav?.();
       offEvents();
       offDrop();
+      offActivity();
     };
   }, []);
 

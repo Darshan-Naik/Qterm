@@ -1314,6 +1314,14 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
 }
 
 /**
+ * ReportAgentActivity takes which agent sessions need input, are done or are
+ * working. It feeds extensions' activity events.
+ */
+export function ReportAgentActivity(input: string[] | null, done: string[] | null, running: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(1112925165, input, done, running);
+}
+
+/**
  * RequestDictationAccess prompts for microphone / speech recognition when unset.
  */
 export function RequestDictationAccess(): $CancellablePromise<dictation$0.Status> {
