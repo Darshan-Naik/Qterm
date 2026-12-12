@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 type cpuSample struct {
@@ -17,21 +16,14 @@ type cpuSample struct {
 }
 
 var (
-	cpuMu       sync.Mutex
-	lastCPU     cpuSample
-	lastCPUPct  float64
-	cpuPrimed   bool
+	cpuMu      sync.Mutex
+	lastCPU    cpuSample
+	lastCPUPct float64
+	cpuPrimed  bool
 )
 
 func readCPUSample() (cpuSample, bool) {
-	switch runtime.GOOS {
-	case "linux":
-		return readProcStat()
-	default:
-		// Best-effort: Go's runtime stats are not system-wide; return zeros
-		// and let percent stay at the last known value when unavailable.
-		return cpuSample{}, false
-	}
+	return readPlatformCPU()
 }
 
 func readProcStat() (cpuSample, bool) {
@@ -67,6 +59,15 @@ func readProcStat() (cpuSample, bool) {
 	return cpuSample{idle: idle, total: total}, true
 }
 
+// CPU use is a rate between two readings; the first is taken at load so the
+// first answer covers "since the app started" without blocking a caller.
+func init() {
+	if now, ok := readCPUSample(); ok {
+		lastCPU = now
+		cpuPrimed = true
+	}
+}
+
 func systemCPUPercent() float64 {
 	cpuMu.Lock()
 	defer cpuMu.Unlock()
@@ -81,10 +82,12 @@ func systemCPUPercent() float64 {
 	}
 	totalDelta := now.total - lastCPU.total
 	idleDelta := now.idle - lastCPU.idle
-	lastCPU = now
+	// Two callers a moment apart: too short a window to mean anything, so keep
+	// the last answer and the older baseline.
 	if totalDelta < 10 {
 		return lastCPUPct
 	}
+	lastCPU = now
 	busy := float64(totalDelta-idleDelta) / float64(totalDelta) * 100
 	if busy < 0 {
 		busy = 0
@@ -223,9 +226,6 @@ func memoryPressure() *string {
 func GetSystemUsage(breakdown bool) SystemUsage {
 	_ = breakdown
 	used, total := systemMemory()
-	// Prime CPU sample so a follow-up call yields a rate.
-	_ = systemCPUPercent()
-	time.Sleep(50 * time.Millisecond)
 	return SystemUsage{
 		CPUPercent:       systemCPUPercent(),
 		MemoryUsedBytes:  used,
