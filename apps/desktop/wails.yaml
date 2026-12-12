@@ -15,6 +15,8 @@ frontend:
 build:
   output: bin
 dev:
+  # The dev tag selects internal/appmode/mode_dev.go: own data dir and bridge port.
+  tags: [dev]
   debounce_ms: 250
   watch: ['**/*.go', wails.yaml]
   exclude: [.wails, frontend, bin, .git, build]
