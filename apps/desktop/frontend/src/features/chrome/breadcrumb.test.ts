@@ -17,6 +17,28 @@ describe("contextBreadcrumb", () => {
     );
   });
 
+  it("leads with the project's group", () => {
+    assert.deepEqual(
+      contextBreadcrumb({
+        session: { name: "shell", cwd: "/repo" },
+        project: { name: "qterm", path: "/repo" },
+        group: { name: "Work" },
+      }),
+      [
+        { kind: "group", label: "Work" },
+        { kind: "project", label: "qterm" },
+        { kind: "session", label: "shell" },
+      ]
+    );
+  });
+
+  it("drops the group without a project", () => {
+    assert.deepEqual(
+      contextBreadcrumb({ session: { name: "shell", cwd: "/" }, project: null, group: { name: "Work" } }),
+      [{ kind: "session", label: "shell" }]
+    );
+  });
+
   it("shows the session alone when it has no project", () => {
     assert.deepEqual(
       contextBreadcrumb({

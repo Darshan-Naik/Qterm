@@ -43,9 +43,13 @@ export function WorkspaceTopBar() {
   // Bound session uses its project. With no session, use the active project.
   // An unbound session is not placed under the active project. Never use a product name.
   const crumbProject = !session || !isUnbound(session.projectId) ? project : undefined;
+  const group = useUI((s) =>
+    crumbProject?.groupId ? s.projectGroups.find((g) => g.id === crumbProject.groupId) : undefined
+  );
   const segments = contextBreadcrumb({
     session: session ?? null,
     project: crumbProject ?? null,
+    group: group ?? null,
   });
   const gitPath = session?.cwd || crumbProject?.path || "";
   const accentColor = crumbProject?.color ? projectAccent(crumbProject.color) : null;
@@ -109,19 +113,13 @@ export function WorkspaceTopBar() {
       </div>
 
       <div className="flex min-w-0 max-w-[46vw] items-center justify-center overflow-hidden px-1">
-        {segments.length > 0 ? (
-          focusedPaneId && session ? (
-            <PaneContextMenu
-              paneId={focusedPaneId}
-              sessionId={session.id}
-              onOpenChange={setMenuOpen}
-            >
-              <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
-            </PaneContextMenu>
-          ) : (
-            breadcrumbButton
-          )
-        ) : null}
+        {segments.length > 0 && focusedPaneId && session ? (
+          <PaneContextMenu paneId={focusedPaneId} sessionId={session.id} onOpenChange={setMenuOpen}>
+            <span className="inline-flex min-w-0 max-w-full">{breadcrumbButton}</span>
+          </PaneContextMenu>
+        ) : (
+          breadcrumbButton
+        )}
       </div>
 
       <div className="flex min-w-0 items-center justify-end gap-1" data-region="titlebar-actions">

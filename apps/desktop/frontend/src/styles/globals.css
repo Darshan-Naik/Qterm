@@ -629,11 +629,27 @@ input[type="number"]::-webkit-outer-spin-button {
   animation: motion-popover-in var(--motion-duration-fast) var(--motion-ease-out) both;
 }
 
+/* Breadcrumb text slides up into place when a segment changes. */
+@keyframes motion-crumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.motion-crumb {
+  animation: motion-crumb-in 180ms var(--motion-ease-out) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-sidebar,
   .motion-dialog-overlay,
   .motion-dialog-content,
-  .motion-popover {
+  .motion-popover,
+  .motion-crumb {
     animation: none !important;
     transition: none !important;
   }
