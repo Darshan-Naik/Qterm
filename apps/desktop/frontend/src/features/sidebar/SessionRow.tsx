@@ -124,6 +124,7 @@ export function SessionRow({
   foldable = 0,
   folded = false,
   onToggleFold,
+  trunkElbow = null,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
@@ -136,6 +137,8 @@ export function SessionRow({
   foldable?: number;
   folded?: boolean;
   onToggleFold?: (sessionId: string) => void;
+  /** Elbow from the project or worktree spine. Root rows only. */
+  trunkElbow?: { left: number; width: number } | null;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const previewSessionId = useUI((s) => s.previewSessionId);
@@ -349,7 +352,12 @@ export function SessionRow({
           data-session-row={session.id}
           data-foldable={hasFold ? "" : undefined}
         >
-          <SessionNestingGuides depth={depth} trail={trail} hasDisclosure={hasFold} />
+          <SessionNestingGuides
+            depth={depth}
+            trail={trail}
+            hasDisclosure={hasFold}
+            trunkElbow={trunkElbow}
+          />
           {hasFold ? (
             <SessionDisclosure
               depth={depth}

@@ -524,9 +524,9 @@ export function BotsSection() {
   };
 
   return (
-    <div className={cn("min-w-0", !hideList && "border-b border-border/60 pb-1")}>
+    <>
       {hideList ? null : (
-        <>
+        <div className="min-w-0 border-b border-border/60 pb-1">
           <div className="select-none px-2 pb-0.5 pt-1 text-[8.5px] font-medium uppercase tracking-wider text-muted-foreground/45">
             Bots
           </div>
@@ -543,7 +543,7 @@ export function BotsSection() {
               />
             ))}
           </div>
-        </>
+        </div>
       )}
 
       <BotEditorDialog
@@ -551,6 +551,6 @@ export function BotsSection() {
         onClose={() => setEditor(null)}
         onSaved={refresh}
       />
-    </div>
+    </>
   );
 }
