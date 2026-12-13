@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && NODE_OPTIONS=--max-old-space-size=4096 vite build",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test src/features/browser/*.test.ts src/features/terminal/*.test.ts src/features/updates/*.test.ts src/lib/snippets/*.test.ts src/lib/jumpUnread.test.ts src/lib/agentActivity.test.ts src/lib/navHistory.test.ts src/lib/findController.test.ts src/lib/providers.test.ts src/queries/*.test.ts src/features/onboarding/*.test.ts src/store/*.test.ts src/features/diff/*.test.ts src/features/git/*.test.ts src/features/review/*.test.ts src/lib/fuzzy.test.ts src/features/sidebar/*.test.ts src/features/chat/*.test.ts src/features/chat/composer/*.test.ts src/features/chrome/*.test.ts src/lib/shortcuts/*.test.ts src/features/pull-request/*.test.ts src/features/files/*.test.ts src/features/palette/*.test.ts src/features/orb/*.test.ts src/features/run-script/*.test.ts src/features/bots/*.test.ts src/features/teams/*.test.ts src/features/automations/*.test.ts src/features/settings/ui/*.test.ts"
   },
