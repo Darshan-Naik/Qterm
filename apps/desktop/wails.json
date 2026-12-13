@@ -13,9 +13,9 @@
   "info": {
     "companyName": "Darshan Naik",
     "productName": "Qterm",
-    "productVersion": "1.10.1",
+    "productVersion": "2.0.0",
     "copyright": "Copyright © Darshan Naik",
-    "comments": "A fast terminal with project groups and agent hooks."
+    "comments": "A fast native agent harness for Mac with chat, terminal, bots, teams, git, files, and browser."
   },
   "wails": "v3.1.0"
 }
