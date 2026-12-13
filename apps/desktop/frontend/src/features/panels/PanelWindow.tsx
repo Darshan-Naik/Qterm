@@ -8,10 +8,11 @@ import { DiffViewerOverlay } from "@/features/diff/DiffViewerOverlay";
 import { ChangesReviewPanel } from "@/features/review/ChangesReviewPanel";
 import { PaneLeaf } from "@/features/panes/PaneLeaf";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
+import { triggerAppFind } from "@/lib/findController";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { applyTheme, isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import { readPanelParams, type PanelWindowKind } from "./panelParams";
-import { clearUndockedFlag, redockPanel } from "./undock";
+import { clearUndockedFlag, redockPanel, sessionUndockKey, type UndockKind } from "./undock";
 
 /** Secondary-window shell for undocked review / diff / browser / session. */
 export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt"> }) {
@@ -19,6 +20,8 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
   const params = useMemo(() => readPanelParams(), []);
   const sessions = useUI((s) => s.sessions);
   const theme = useUI((s) => s.theme);
+  const panelKey: UndockKind =
+    kind === "session" && params.sessionId ? sessionUndockKey(params.sessionId) : kind;
 
   // Read-only hydration: never call persistUIPrefs() from a secondary window.
   useEffect(() => {
@@ -62,13 +65,35 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
         browserPanel: { projectId: params.projectId },
       });
     }
+    if (kind === "session" && params.sessionId) {
+      uiStore.set({
+        focusedPaneId: `undock-session:${params.sessionId}`,
+        focusedSessionId: params.sessionId,
+      });
+    }
     const off = EventsOn("panel:closed", (payload: { kind?: string }) => {
-      if (payload?.kind === kind) {
-        clearUndockedFlag(kind);
+      if (payload?.kind === panelKey) {
+        clearUndockedFlag(panelKey);
       }
     });
-    return () => off?.();
-  }, [kind, params.projectId]);
+    const offFind = EventsOn("app:find", (target?: string) => {
+      if (target && target !== panelKey && target !== kind) return;
+      triggerAppFind();
+    });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerAppFind();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, { capture: true });
+    return () => {
+      off?.();
+      offFind?.();
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+    };
+  }, [kind, panelKey, params.projectId, params.sessionId]);
 
   const title = useMemo(() => {
     if (kind === "review") return "Review changes";
@@ -99,7 +124,7 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
             className="size-7 text-muted-foreground titlebar-no-drag"
             title="Close window"
             aria-label="Close window"
-            onClick={() => void redockPanel(kind)}
+            onClick={() => void redockPanel(panelKey)}
           >
             <X className="size-3.5" />
           </Button>

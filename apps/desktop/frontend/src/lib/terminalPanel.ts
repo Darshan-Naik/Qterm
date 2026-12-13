@@ -5,14 +5,18 @@ import { isUnbound } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import {
   clampTerminalDrawerHeight,
+  clampTerminalDrawerSplitRatio,
   drawerScopeKey,
   drawerTerminalsForScope,
+  isTerminalDrawerPaneId,
   openDrawerTabIds,
   removeDrawerTab,
   resolveActiveDrawerTabId,
+  resolveDrawerSplitId,
   resolveTerminalDrawerScope,
   TERMINAL_DRAWER_HEIGHT_KEY,
   TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_PANE_ID,
   TERMINAL_PANEL_CREATED_BY,
 } from "@/lib/terminalDrawerState";
 import {
@@ -25,17 +29,25 @@ import { RenameSession, SetFocusedSession } from "../../wailsjs/go/main/App";
 
 export {
   clampTerminalDrawerHeight,
+  clampTerminalDrawerSplitRatio,
   drawerScopeKey,
   drawerTerminalsForScope,
   isPanelTerminal,
+  isTerminalDrawerPaneId,
   openDrawerTabIds,
   resolveActiveDrawerTabId,
+  resolveDrawerSplitId,
   resolveTerminalDrawerScope,
   shouldAutoCloseTerminalDrawer,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
   TERMINAL_DRAWER_MAX_HEIGHT,
   TERMINAL_DRAWER_MIN_HEIGHT,
   TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO,
+  TERMINAL_DRAWER_SPLIT_MAX_RATIO,
+  TERMINAL_DRAWER_SPLIT_MIN_RATIO,
+  TERMINAL_DRAWER_SPLIT_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_RATIO_KEY,
   TERMINAL_PANEL_CREATED_BY,
 } from "@/lib/terminalDrawerState";
 
@@ -92,7 +104,7 @@ export function setTerminalDrawerHeight(px: number) {
 /** Restore focus to a live pane in the main workspace when the drawer closes or empties. */
 function restoreWorkspaceFocus() {
   const cur = uiStore.get();
-  if (cur.focusedPaneId !== TERMINAL_DRAWER_PANE_ID) return;
+  if (!isTerminalDrawerPaneId(cur.focusedPaneId)) return;
   const leaves = listLeaves(cur.splitTree);
   const target = leaves[0] ?? null;
   uiStore.set({
@@ -141,6 +153,72 @@ export async function createDrawerTerminal(scopeArg?: string): Promise<SessionIn
   return info;
 }
 
+/** Spawn a new panel terminal and open it side-by-side in the right split pane of the bottom drawer. */
+export async function splitDrawerTerminal(scopeArg?: string): Promise<SessionInfo> {
+  const s = uiStore.get();
+  const scope = scopeArg ? drawerScopeKey(scopeArg) : resolveTerminalDrawerScope(s);
+  const unbound = isUnbound(scope);
+  const project = unbound ? undefined : s.projects.find((p) => p.id === scope);
+  const name = randomTerminalName(s.sessions.map((x) => x.name));
+  const info = await createPanelTerminalSession(unbound ? "" : scope, name, project?.path || "");
+
+  const now = uiStore.get();
+  const sessions = now.sessions.some((x) => x.id === info.id)
+    ? now.sessions
+    : [...now.sessions, info];
+  const prevTabs = openDrawerTabIds(now, scope);
+  const nextTabs = prevTabs.includes(info.id) ? prevTabs : [...prevTabs, info.id];
+  const primaryId = resolveActiveDrawerTabId(prevTabs, now.terminalDrawerActiveId);
+
+  if (!primaryId || primaryId === info.id) {
+    uiStore.set({
+      sessions,
+      terminalDrawerOpen: true,
+      terminalDrawerActiveId: info.id,
+      terminalDrawerSplitId: null,
+      terminalDrawerTabsByScope: {
+        ...now.terminalDrawerTabsByScope,
+        [scope]: nextTabs,
+      },
+      focusedPaneId: TERMINAL_DRAWER_PANE_ID,
+      focusedSessionId: info.id,
+    });
+  } else {
+    uiStore.set({
+      sessions,
+      terminalDrawerOpen: true,
+      terminalDrawerActiveId: primaryId,
+      terminalDrawerSplitId: info.id,
+      terminalDrawerTabsByScope: {
+        ...now.terminalDrawerTabsByScope,
+        [scope]: nextTabs,
+      },
+      focusedPaneId: TERMINAL_DRAWER_SPLIT_PANE_ID,
+      focusedSessionId: info.id,
+    });
+  }
+  void SetFocusedSession(info.id);
+  return info;
+}
+
+/** Close the secondary side-by-side split pane in the bottom drawer without killing its PTY. */
+export function closeDrawerSplit() {
+  const now = uiStore.get();
+  if (!now.terminalDrawerSplitId) return;
+  const activeId = now.terminalDrawerActiveId;
+  const wasSplitFocused = now.focusedPaneId === TERMINAL_DRAWER_SPLIT_PANE_ID;
+  uiStore.set({
+    terminalDrawerSplitId: null,
+    ...(wasSplitFocused && activeId
+      ? { focusedPaneId: TERMINAL_DRAWER_PANE_ID, focusedSessionId: activeId }
+      : {}),
+  });
+  if (wasSplitFocused) {
+    if (activeId) void SetFocusedSession(activeId);
+    else restoreWorkspaceFocus();
+  }
+}
+
 /** Focus (and reopen tab if needed) an existing terminal inside the bottom drawer. */
 export function selectDrawerTerminal(sessionId: string) {
   const now = uiStore.get();
@@ -149,10 +227,32 @@ export function selectDrawerTerminal(sessionId: string) {
   const scope = drawerScopeKey(session.projectId);
   const prevTabs = openDrawerTabIds(now, scope);
   const nextTabs = prevTabs.includes(sessionId) ? prevTabs : [...prevTabs, sessionId];
+  const scopeIds = drawerTerminalsForScope(now, scope).map((t) => t.id);
+  const liveSplitId = resolveDrawerSplitId({
+    activeId: resolveActiveDrawerTabId(nextTabs, now.terminalDrawerActiveId),
+    splitId: now.terminalDrawerSplitId,
+    scopeTerminalIds: scopeIds,
+  });
+
+  // Clicking the terminal already shown in the right split focuses that split pane directly.
+  if (liveSplitId === sessionId) {
+    uiStore.set({
+      terminalDrawerOpen: true,
+      terminalDrawerTabsByScope: {
+        ...now.terminalDrawerTabsByScope,
+        [scope]: nextTabs,
+      },
+      focusedPaneId: TERMINAL_DRAWER_SPLIT_PANE_ID,
+      focusedSessionId: sessionId,
+    });
+    void SetFocusedSession(sessionId);
+    return;
+  }
 
   uiStore.set({
     terminalDrawerOpen: true,
     terminalDrawerActiveId: sessionId,
+    ...(now.terminalDrawerSplitId === sessionId ? { terminalDrawerSplitId: null } : {}),
     terminalDrawerTabsByScope: {
       ...now.terminalDrawerTabsByScope,
       [scope]: nextTabs,
@@ -170,9 +270,15 @@ export function closeTerminalDrawerTab(sessionId: string) {
   const scope = session ? drawerScopeKey(session.projectId) : resolveTerminalDrawerScope(now);
   const currentTabs = openDrawerTabIds(now, scope);
   const { tabs, activeId } = removeDrawerTab(currentTabs, sessionId, now.terminalDrawerActiveId);
+  const clearSplit =
+    now.terminalDrawerSplitId === sessionId ||
+    !activeId ||
+    now.terminalDrawerSplitId === activeId;
+  const nextSplitId = clearSplit ? null : (now.terminalDrawerSplitId ?? null);
 
   uiStore.set({
     terminalDrawerActiveId: activeId,
+    terminalDrawerSplitId: nextSplitId,
     terminalDrawerTabsByScope: {
       ...now.terminalDrawerTabsByScope,
       [scope]: tabs,
@@ -180,8 +286,11 @@ export function closeTerminalDrawerTab(sessionId: string) {
   });
 
   if (activeId) {
-    if (now.focusedPaneId === TERMINAL_DRAWER_PANE_ID) {
-      uiStore.set({ focusedSessionId: activeId });
+    if (
+      now.focusedPaneId === TERMINAL_DRAWER_PANE_ID ||
+      (now.focusedPaneId === TERMINAL_DRAWER_SPLIT_PANE_ID && clearSplit)
+    ) {
+      uiStore.set({ focusedPaneId: TERMINAL_DRAWER_PANE_ID, focusedSessionId: activeId });
       void SetFocusedSession(activeId);
     }
   } else {
@@ -197,6 +306,7 @@ export function closeOtherTerminalDrawerTabs(sessionId: string) {
   const scope = drawerScopeKey(session.projectId);
   uiStore.set({
     terminalDrawerActiveId: sessionId,
+    terminalDrawerSplitId: null,
     terminalDrawerTabsByScope: {
       ...now.terminalDrawerTabsByScope,
       [scope]: [sessionId],
@@ -205,6 +315,56 @@ export function closeOtherTerminalDrawerTabs(sessionId: string) {
     focusedSessionId: sessionId,
   });
   void SetFocusedSession(sessionId);
+}
+
+/** Close every tab to the right of `sessionId` in the same scope's drawer tab bar (PTYs stay alive). */
+export function closeTerminalDrawerTabsToRight(sessionId: string) {
+  const now = uiStore.get();
+  const session = now.sessions.find((x) => x.id === sessionId);
+  const scope = session ? drawerScopeKey(session.projectId) : resolveTerminalDrawerScope(now);
+  const currentTabs = openDrawerTabIds(now, scope);
+  const idx = currentTabs.indexOf(sessionId);
+  if (idx < 0 || idx >= currentTabs.length - 1) return;
+  const nextTabs = currentTabs.slice(0, idx + 1);
+  const nextActive = resolveActiveDrawerTabId(nextTabs, now.terminalDrawerActiveId);
+  const splitDropped =
+    !!now.terminalDrawerSplitId &&
+    (!nextTabs.includes(now.terminalDrawerSplitId) || now.terminalDrawerSplitId === nextActive);
+  const nextSplitId = splitDropped ? null : (now.terminalDrawerSplitId ?? null);
+  const refocusPrimary =
+    nextActive &&
+    (now.focusedPaneId === TERMINAL_DRAWER_PANE_ID ||
+      (now.focusedPaneId === TERMINAL_DRAWER_SPLIT_PANE_ID && splitDropped));
+
+  uiStore.set({
+    terminalDrawerActiveId: nextActive,
+    terminalDrawerSplitId: nextSplitId,
+    terminalDrawerTabsByScope: {
+      ...now.terminalDrawerTabsByScope,
+      [scope]: nextTabs,
+    },
+    ...(refocusPrimary
+      ? { focusedPaneId: TERMINAL_DRAWER_PANE_ID, focusedSessionId: nextActive }
+      : {}),
+  });
+  if (refocusPrimary) {
+    void SetFocusedSession(nextActive);
+  }
+}
+
+/** Close every open tab in the given scope's drawer tab bar (PTYs stay alive in the rail). */
+export function closeAllTerminalDrawerTabs(scopeArg?: string) {
+  const now = uiStore.get();
+  const scope = scopeArg ? drawerScopeKey(scopeArg) : resolveTerminalDrawerScope(now);
+  uiStore.set({
+    terminalDrawerActiveId: null,
+    terminalDrawerSplitId: null,
+    terminalDrawerTabsByScope: {
+      ...now.terminalDrawerTabsByScope,
+      [scope]: [],
+    },
+  });
+  restoreWorkspaceFocus();
 }
 
 /** Rename a terminal shown in the bottom drawer. */
@@ -230,9 +390,14 @@ export async function deleteDrawerTerminal(sessionId: string) {
   const scope = session ? drawerScopeKey(session.projectId) : resolveTerminalDrawerScope(before);
   const currentTabs = openDrawerTabIds(before, scope);
   const { tabs, activeId } = removeDrawerTab(currentTabs, sessionId, before.terminalDrawerActiveId);
+  const clearBeforeSplit =
+    before.terminalDrawerSplitId === sessionId ||
+    !activeId ||
+    before.terminalDrawerSplitId === activeId;
 
   uiStore.set({
     terminalDrawerActiveId: activeId,
+    terminalDrawerSplitId: clearBeforeSplit ? null : (before.terminalDrawerSplitId ?? null),
     terminalDrawerTabsByScope: {
       ...before.terminalDrawerTabsByScope,
       [scope]: tabs,
@@ -244,13 +409,22 @@ export async function deleteDrawerTerminal(sessionId: string) {
   const after = uiStore.get();
   const remaining = drawerTerminalsForScope(after, scope);
   if (remaining.length === 0) {
-    uiStore.set({ terminalDrawerOpen: false, terminalDrawerActiveId: null });
+    uiStore.set({
+      terminalDrawerOpen: false,
+      terminalDrawerActiveId: null,
+      terminalDrawerSplitId: null,
+    });
     restoreWorkspaceFocus();
     return;
   }
 
   const nextActive = resolveActiveDrawerTabId(openDrawerTabIds(after, scope), after.terminalDrawerActiveId);
-  uiStore.set({ terminalDrawerActiveId: nextActive });
+  const nextSplit = resolveDrawerSplitId({
+    activeId: nextActive,
+    splitId: after.terminalDrawerSplitId,
+    scopeTerminalIds: remaining.map((t) => t.id),
+  });
+  uiStore.set({ terminalDrawerActiveId: nextActive, terminalDrawerSplitId: nextSplit });
   if (nextActive && after.terminalDrawerOpen) {
     uiStore.set({ focusedPaneId: TERMINAL_DRAWER_PANE_ID, focusedSessionId: nextActive });
     void SetFocusedSession(nextActive);

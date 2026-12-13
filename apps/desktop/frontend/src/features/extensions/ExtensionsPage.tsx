@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Call } from "@wailsio/runtime";
+import { ChevronRight, FolderOpen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { confirm } from "@/lib/confirm";
+import { formatTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import { PageTitle } from "@/features/settings/ui/PageTitle";
 import { SectionLabel } from "@/features/settings/ui/SectionLabel";
 import { SettingCard } from "@/features/settings/ui/SettingCard";
+import { FsReveal, PickFolder } from "../../../wailsjs/go/main/App";
 import {
   ApproveAppExtension,
   AppExtensionLogs,
@@ -19,7 +22,29 @@ import {
 } from "./api";
 import { ExtensionSettings } from "./ExtensionSettings";
 import { refreshExtensions, useAppExtensions } from "./store";
-import type { ExtensionInfo, ExtensionLogLine } from "./types";
+import type { ExtensionInfo, ExtensionLogLine, InstallAppExtensionResult } from "./types";
+
+const CAPABILITY_LABELS: Record<string, string> = {
+  "workspace:read": "Projects & sessions",
+  "sessions:control": "Control sessions",
+  "chat:read": "Read conversations",
+  "bots:read": "Read bots",
+  "bots:control": "Control bots",
+  "pullRequests:read": "Pull requests",
+  "git:read": "Git status & branches",
+  "files:read": "Read files",
+  "files:write": "Write files",
+  "terminals:read": "Read terminals",
+  "terminals:control": "Control terminals",
+  "usage:read": "Agent usage",
+  "system:control": "Keep awake",
+  notifications: "Notifications",
+  clipboard: "Clipboard",
+  "shell:open": "Open browser links",
+  "system:read": "CPU & memory",
+  network: "Network access",
+  "agent:tools": "Agent tools",
+};
 
 function sourceLabel(ext: ExtensionInfo) {
   const kind = ext.source?.kind || "";
@@ -27,6 +52,7 @@ function sourceLabel(ext: ExtensionInfo) {
   if (kind === "user") return "Installed";
   if (kind === "link") return "Linked";
   if (kind === "url") return "From URL";
+  if (kind === "folder") return "From folder";
   return kind || "Extension";
 }
 
@@ -45,6 +71,24 @@ function backgroundLabel(bg: string) {
     default:
       return bg || "";
   }
+}
+
+async function revealExtensionFolder(ext: ExtensionInfo): Promise<void> {
+  try {
+    await Call.ByName("main.App.RevealAppExtension", ext.id);
+    return;
+  } catch {
+    // Fall back to direct path reveal when dedicated RPC is absent.
+  }
+  const loc = ext.source?.location?.trim() || "";
+  if (loc.startsWith("/")) {
+    const res = await FsReveal("", loc);
+    if (res && !res.ok) {
+      toast.error(res.error || "Could not reveal extension folder");
+    }
+    return;
+  }
+  toast.error("No local folder available to reveal for this extension.");
 }
 
 function ExtensionRow({
@@ -83,6 +127,8 @@ function ExtensionRow({
     }
   };
 
+  const grantedCaps = Array.isArray(ext.granted) ? ext.granted : [];
+
   return (
     <div className="px-4 py-3.5">
       <div className="flex items-start gap-3">
@@ -104,6 +150,19 @@ function ExtensionRow({
             {backgroundLabel(ext.background)}
             {ext.author ? ` · ${ext.author}` : ""}
           </p>
+          {grantedCaps.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {grantedCaps.map((cap) => (
+                <span
+                  key={cap}
+                  title={cap}
+                  className="rounded-full border border-border/60 bg-secondary/40 px-2 py-0.5 text-[10.5px] text-muted-foreground"
+                >
+                  {CAPABILITY_LABELS[cap] ?? cap}
+                </span>
+              ))}
+            </div>
+          ) : null}
         </div>
         <Switch
           checked={!!ext.enabled}
@@ -123,6 +182,20 @@ function ExtensionRow({
           onClick={() => void run("Reload", () => ReloadAppExtension(ext.id))}
         >
           Reload
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 gap-1.5 rounded-md px-2 text-[12px]"
+          disabled={busy}
+          onClick={() =>
+            void revealExtensionFolder(ext).catch((e: unknown) =>
+              toast.error(e instanceof Error ? e.message : String(e || "Could not reveal folder"))
+            )
+          }
+        >
+          <FolderOpen className="size-3.5" />
+          Reveal in Finder
         </Button>
         {ext.background === "needs-approval" ? (
           <Button
@@ -179,7 +252,7 @@ function ExtensionRow({
             ? "No log lines yet."
             : (logs || [])
                 .map((l) => {
-                  const t = l.ts ? new Date(l.ts).toLocaleTimeString() : "";
+                  const t = l.ts ? formatTime(l.ts) : "";
                   return `${t} [${l.level || "info"}] ${l.text}`;
                 })
                 .join("\n")}
@@ -206,6 +279,32 @@ export function ExtensionsPage() {
       await refreshExtensions();
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : String(e || "Install failed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const installFromFolder = async () => {
+    setBusy(true);
+    try {
+      const folder = (await PickFolder())?.trim() || "";
+      if (!folder) return;
+      const res = (await Call.ByName(
+        "main.App.InstallAppExtensionFromFolder",
+        folder,
+      )) as InstallAppExtensionResult | null;
+      if (!res?.ok) {
+        toast.error(res?.error || "Could not install extension from folder");
+        return;
+      }
+      toast.success("Extension installed");
+      await refreshExtensions();
+    } catch (e: unknown) {
+      toast.error(
+        e instanceof Error
+          ? e.message
+          : String(e || "Install from folder is not available in this build."),
+      );
     } finally {
       setBusy(false);
     }
@@ -239,7 +338,7 @@ export function ExtensionsPage() {
       <PageTitle>Extensions</PageTitle>
       <p className="mb-6 max-w-xl text-[12.5px] leading-relaxed text-muted-foreground">
         Add panels, windows, and title-bar tools that run inside Qterm. Built-in extensions ship with
-        the app; you can install more from a zip or an https link.
+        the app; you can install more from a zip, a folder, or an https link.
       </p>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -251,6 +350,16 @@ export function ExtensionsPage() {
           onClick={() => void install()}
         >
           Install from zip
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="h-8 gap-1.5 rounded-lg text-[12.5px]"
+          disabled={busy}
+          onClick={() => void installFromFolder()}
+        >
+          <FolderOpen className="size-3.5" />
+          Install from folder
         </Button>
         <Button
           size="sm"

@@ -49,6 +49,7 @@ const BUILTIN_PROVIDERS: readonly ProviderDescriptor[] = [
     description: "Antigravity CLI over ACP with native chat streaming.",
     aliases: ["antigravity"],
     prefixes: ["agy"],
+    signInCommand: "sh -c 'agy; agy login --status'",
   },
   {
     id: "gemini",

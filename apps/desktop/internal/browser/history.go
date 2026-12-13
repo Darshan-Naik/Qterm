@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -123,4 +124,44 @@ func (h *History) List(limit int) []HistoryEntry {
 	out := make([]HistoryEntry, limit)
 	copy(out, h.rows[:limit])
 	return out
+}
+
+// Delete removes every entry matching rawURL and persists immediately.
+func (h *History) Delete(rawURL string) bool {
+	if h == nil {
+		return false
+	}
+	target := strings.TrimSpace(rawURL)
+	if target == "" {
+		return false
+	}
+	h.mu.Lock()
+	kept := make([]HistoryEntry, 0, len(h.rows))
+	removed := false
+	for _, row := range h.rows {
+		if row.URL == target {
+			removed = true
+			continue
+		}
+		kept = append(kept, row)
+	}
+	if !removed {
+		h.mu.Unlock()
+		return false
+	}
+	h.rows = kept
+	if h.saveT != nil {
+		h.saveT.Stop()
+		h.saveT = nil
+	}
+	data, err := json.MarshalIndent(h.rows, "", "  ")
+	path := h.path
+	h.mu.Unlock()
+	if err == nil {
+		tmp := path + ".tmp"
+		if os.WriteFile(tmp, data, 0o644) == nil {
+			_ = os.Rename(tmp, path)
+		}
+	}
+	return true
 }

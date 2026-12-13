@@ -16,6 +16,7 @@ import {
 import { ArrowUp, MessagesSquare, Mic, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
 import {
   DictationView,
   toggleDictation,
@@ -23,7 +24,7 @@ import {
   useInlineDictation,
 } from "@/features/dictation";
 import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
 import { ChatModelPicker } from "./ChatModelPicker";
 import { ComposerAttachments } from "./composer/ComposerAttachments";
@@ -69,10 +70,14 @@ const ICON_BUTTON_CLASS =
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_HISTORY: string[] = [];
 const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
+const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
 export type ChatComposerHandle = {
   setText: (next: string) => void;
   focus: () => void;
+  insertText: (inserted: string) => void;
+  attachPaths: (paths: string[]) => void;
+  dropFiles: (files: File[]) => void;
 };
 
 const toImages = (attachments: ComposerAttachment[]): ChatImage[] =>
@@ -229,6 +234,35 @@ export function ChatComposer({
     savedDraftRef.current = "";
   }, [sessionKey, setAttachments]);
 
+  const dropFiles = useCallback(
+    (files: File[]) => {
+      if (!canAttach || files.length === 0) return;
+      const attachable: File[] = [];
+      const paths: string[] = [];
+      const fallbackMentions: string[] = [];
+      for (const file of files) {
+        const fsPath = (file as File & { path?: string }).path;
+        if (fsPath) {
+          paths.push(fsPath);
+          continue;
+        }
+        const isAttachable =
+          file.type === "application/pdf" ||
+          file.type.startsWith("image/") ||
+          /\.(png|jpe?g|gif|webp|pdf)$/i.test(file.name);
+        if (isAttachable) {
+          attachable.push(file);
+        } else if (file.name) {
+          fallbackMentions.push(`@${/\s/.test(file.name) ? `"${file.name}"` : file.name}`);
+        }
+      }
+      if (paths.length) attachPaths(paths);
+      if (attachable.length) attachFiles(attachable);
+      if (fallbackMentions.length) insertText(fallbackMentions.join(" "));
+    },
+    [canAttach, attachPaths, attachFiles, insertText]
+  );
+
   useImperativeHandle(composerRef, () => ({
     setText: (next: string) => {
       setText(next);
@@ -236,6 +270,9 @@ export function ChatComposer({
       setRecallIdx(-1);
     },
     focus: () => areaRef.current?.focus(),
+    insertText,
+    attachPaths,
+    dropFiles,
   }));
 
   useEffect(() => {
@@ -265,14 +302,25 @@ export function ChatComposer({
     el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
 
-  // Combine app-owned /btw with the agent's own slash commands.
+  // Combine app-owned slash commands (/btw, /chrome) with the agent's own commands.
   const allCommands = useMemo(() => {
-    if (compact || !onSideChat) return commands;
-    const btw: ChatCommand = {
-      name: "btw",
-      description: "Ask a side question without interrupting",
-    };
-    return [btw, ...commands.filter((c) => c.name.replace(/^\//, "").toLowerCase() !== "btw")];
+    if (compact) return commands;
+    const builtIns: ChatCommand[] = [];
+    if (onSideChat) {
+      builtIns.push({
+        name: "btw",
+        description: "Ask a side question without interrupting",
+      });
+    }
+    builtIns.push({
+      name: "chrome",
+      description: "Toggle the built-in browser panel",
+    });
+    const builtInNames = new Set(builtIns.map((c) => c.name));
+    return [
+      ...builtIns,
+      ...commands.filter((c) => !builtInNames.has(c.name.replace(/^\//, "").toLowerCase())),
+    ];
   }, [compact, onSideChat, commands]);
 
   // ── The menu: "/" commands and "@" files ──────────────────────────────
@@ -331,14 +379,28 @@ export function ChatComposer({
   };
 
   // ── Sending ────────────────────────────────────────────────────────────
-  const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(text.trim());
-  const canSend = !disabled && (!!text.trim() || attachments.length > 0);
+  const trimmedText = text.trim();
+  const isChromeCommand = !compact && CHROME_COMMAND.test(trimmedText);
+  const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(trimmedText);
+  const isLocalCommand = isChromeCommand || isSideCommand;
+  const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
 
   const send = () => {
     if (!canSend) return;
+    if (!compact && CHROME_COMMAND.test(trimmedText)) {
+      setText("");
+      setRecallIdx(-1);
+      savedDraftRef.current = "";
+      areaRef.current?.focus();
+      const targetProjectId = projectId || browserProjectOf(uiStore.get());
+      const wasOpen = uiStore.get().browserPanel?.projectId === targetProjectId;
+      toggleBrowserPanel(targetProjectId);
+      toast.info(wasOpen ? "Browser closed" : "Browser opened");
+      return;
+    }
     if (onSideChat) {
-      const sideMatch = SIDE_CHAT_COMMAND.exec(text.trim());
+      const sideMatch = SIDE_CHAT_COMMAND.exec(trimmedText);
       if (sideMatch) {
         setText("");
         setRecallIdx(-1);
@@ -498,7 +560,7 @@ export function ChatComposer({
   const efforts = activeModel?.efforts || [];
 
   const showStop = busy && !!onInterrupt && !canSend;
-  const sendDisabled = !canSend || (busy && !canQueue && !isSideCommand);
+  const sendDisabled = !canSend || (busy && !canQueue && !isLocalCommand);
 
   const placeholderText =
     placeholder ||

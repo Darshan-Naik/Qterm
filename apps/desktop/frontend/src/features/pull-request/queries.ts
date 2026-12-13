@@ -29,7 +29,7 @@ export function usePullRequestDetail(path: string, number: number | null, enable
     staleTime: 15_000,
     refetchOnSubscribe: "always",
     usePreviousDataOnError: true,
-    persist: false,
+    persist: true,
   });
 }
 
@@ -40,7 +40,7 @@ export function usePullRequestLookup(path: string, enabled: boolean) {
     staleTime: 15_000,
     refetchOnSubscribe: "always",
     usePreviousDataOnError: true,
-    persist: false,
+    persist: true,
   });
 }
 
@@ -51,7 +51,7 @@ export function usePullRequestList(path: string, query: string, state: "open" | 
     staleTime: 15_000,
     refetchOnSubscribe: "always",
     usePreviousDataOnError: true,
-    persist: false,
+    persist: true,
   });
 }
 

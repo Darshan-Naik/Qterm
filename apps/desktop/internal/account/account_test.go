@@ -1,8 +1,14 @@
 package account
 
 import (
+	"bytes"
+	"encoding/hex"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -60,6 +66,63 @@ func TestInitials(t *testing.T) {
 	}
 	if Initials("") != "?" {
 		t.Fatalf("empty initials")
+	}
+}
+
+func TestParseDSCLJPEGPhotoAndEncode(t *testing.T) {
+	// Generate a small real JPEG.
+	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			img.Set(x, y, color.RGBA{R: 120, G: 80, B: 200, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 85}); err != nil {
+		t.Fatal(err)
+	}
+	rawJPEG := buf.Bytes()
+
+	// 1. Hex-encoded dscl output with whitespace and header.
+	hexOut := "JPEGPhoto:\n " + hex.EncodeToString(rawJPEG[:8]) + " \n " + hex.EncodeToString(rawJPEG[8:]) + "\n"
+	parsed, err := parseDSCLJPEGPhoto([]byte(hexOut))
+	if err != nil {
+		t.Fatalf("parse hex: %v", err)
+	}
+	if !bytes.Equal(parsed, rawJPEG) {
+		t.Fatalf("parsed hex mismatch")
+	}
+	url, err := encodeAvatarJPEG(parsed)
+	if err != nil || !strings.HasPrefix(url, photoPrefix) || CleanPhoto(url) == "" {
+		t.Fatalf("encodeAvatarJPEG failed: err=%v urlLen=%d", err, len(url))
+	}
+
+	// 2. Raw binary JPEG after JPEGPhoto: header.
+	binOut := append([]byte("JPEGPhoto:\n"), rawJPEG...)
+	parsedBin, err := parseDSCLJPEGPhoto(binOut)
+	if err != nil || !bytes.Equal(parsedBin, rawJPEG) {
+		t.Fatalf("parse binary: err=%v", err)
+	}
+
+	// 3. Invalid non-JPEG output is rejected.
+	if _, err := parseDSCLJPEGPhoto([]byte("JPEGPhoto:\n 00112233\n")); err == nil {
+		t.Fatal("expected error for non-JPEG bytes")
+	}
+
+	// 4. Oversized JPEG gets cropped and resized to fit PhotoMax.
+	big := image.NewRGBA(image.Rect(0, 0, 640, 480))
+	for y := 0; y < 480; y++ {
+		for x := 0; x < 640; x++ {
+			big.Set(x, y, color.RGBA{R: uint8(x * 3 % 255), G: uint8(y * 5 % 255), B: uint8((x + y) % 255), A: 255})
+		}
+	}
+	var bigBuf bytes.Buffer
+	if err := jpeg.Encode(&bigBuf, big, &jpeg.Options{Quality: 95}); err != nil {
+		t.Fatal(err)
+	}
+	shrunk, err := encodeAvatarJPEG(bigBuf.Bytes())
+	if err != nil || CleanPhoto(shrunk) == "" {
+		t.Fatalf("shrunk encode failed: err=%v len=%d", err, len(shrunk))
 	}
 }
 

@@ -1,11 +1,25 @@
 import type { SessionInfo, UIState } from "../store/types";
 
 export const TERMINAL_DRAWER_PANE_ID = "__terminal_drawer__";
+export const TERMINAL_DRAWER_SPLIT_PANE_ID = "__terminal_drawer_split__";
 export const TERMINAL_PANEL_CREATED_BY = "terminal-panel";
 export const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
 export const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
 export const TERMINAL_DRAWER_MIN_HEIGHT = 140;
 export const TERMINAL_DRAWER_MAX_HEIGHT = 720;
+export const TERMINAL_DRAWER_SPLIT_RATIO_KEY = "qterm.terminalDrawerSplitRatio";
+export const TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO = 0.5;
+export const TERMINAL_DRAWER_SPLIT_MIN_RATIO = 0.2;
+export const TERMINAL_DRAWER_SPLIT_MAX_RATIO = 0.8;
+
+export function isTerminalDrawerPaneId(paneId: string | null | undefined): boolean {
+  return paneId === TERMINAL_DRAWER_PANE_ID || paneId === TERMINAL_DRAWER_SPLIT_PANE_ID;
+}
+
+export function clampTerminalDrawerSplitRatio(ratio: number): number {
+  if (!Number.isFinite(ratio)) return TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO;
+  return Math.max(TERMINAL_DRAWER_SPLIT_MIN_RATIO, Math.min(TERMINAL_DRAWER_SPLIT_MAX_RATIO, ratio));
+}
 
 export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): number {
   const maxByViewport =
@@ -124,4 +138,15 @@ export function removeDrawerTab(
   if (tabs.length === 0) return { tabs, activeId: null };
   const nextIdx = idx >= 0 ? Math.min(idx, tabs.length - 1) : tabs.length - 1;
   return { tabs, activeId: tabs[nextIdx] ?? null };
+}
+
+/** Resolve the live secondary split terminal id for the current drawer scope, or null. */
+export function resolveDrawerSplitId(opts: {
+  activeId: string | null;
+  splitId: string | null | undefined;
+  scopeTerminalIds: string[];
+}): string | null {
+  const { activeId, splitId, scopeTerminalIds } = opts;
+  if (!activeId || !splitId || splitId === activeId) return null;
+  return scopeTerminalIds.includes(splitId) ? splitId : null;
 }

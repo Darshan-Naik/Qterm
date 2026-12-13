@@ -1,6 +1,7 @@
-import { Loader2 } from "lucide-react";
+import { FileSymlink, Loader2 } from "lucide-react";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { getFileIcon } from "@/features/files/fileIcons";
-import { openDiffViewer } from "@/features/files/open";
+import { openDiffViewer, openFileViewer } from "@/features/files/open";
 import { cn } from "@/lib/utils";
 import { useGitCommitDetail } from "@/queries";
 import { GitGraphLanes } from "./GitGraphLanes";
@@ -50,7 +51,11 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
         const name = slash === -1 ? file.path : file.path.slice(slash + 1);
         const dir = file.oldPath ? `${file.oldPath} →` : slash === -1 ? "" : file.path.slice(0, slash);
         return (
-          <li key={file.path} className="flex items-center rounded-md hover:bg-accent/50" style={{ height: FILE_ROW }}>
+          <li
+            key={file.path}
+            className="group/commit-file flex items-center rounded-md hover:bg-accent/50"
+            style={{ height: FILE_ROW }}
+          >
             <GitGraphLanes row={row} height={FILE_ROW} continuation />
             <button
               type="button"
@@ -71,6 +76,21 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
               <span className="truncate">{name}</span>
               {dir ? <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">{dir}</span> : null}
             </button>
+            {file.status !== "D" ? (
+              <WithTooltip label="Open file">
+                <button
+                  type="button"
+                  aria-label="Open file"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openFileViewer({ projectId, repoPath: path, path: file.path });
+                  }}
+                  className="flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/commit-file:opacity-100 group-focus-within/commit-file:opacity-100"
+                >
+                  <FileSymlink className="size-3" />
+                </button>
+              </WithTooltip>
+            ) : null}
             <span className={cn("w-6 shrink-0 text-center font-mono text-[10.5px] font-medium", statusTone(file.status))}>
               {file.status}
             </span>

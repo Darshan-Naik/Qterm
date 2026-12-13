@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { uiStore } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 import {
   clearSessionFind,
   findInSession,
@@ -11,6 +11,7 @@ import {
 
 export function TerminalFindBar({ sessionId }: { sessionId: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const focusToken = useUI((s) => s.terminalFindFocusToken);
   const [q, setQ] = useState("");
   const [resultIndex, setResultIndex] = useState(-1);
   const [resultCount, setResultCount] = useState(0);
@@ -18,6 +19,9 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
+  }, [sessionId, focusToken]);
+
+  useEffect(() => {
     return () => clearSessionFind(sessionId);
   }, [sessionId]);
 
@@ -59,20 +63,20 @@ export function TerminalFindBar({ sessionId }: { sessionId: string }) {
       ? resultCount === 0 && q
         ? "No results"
         : ""
-      : `${Math.max(1, resultIndex + 1)} / ${resultCount}`;
+      : `${Math.max(1, resultIndex + 1)}/${resultCount}`;
 
   return (
     <div
-      className="absolute right-3 top-2 z-20 flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-1 shadow-lg backdrop-blur-sm"
+      className="absolute right-3 top-2 z-20 flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-1 shadow-md backdrop-blur"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <input
         ref={inputRef}
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Find"
+        placeholder="Find in terminal"
         aria-label="Find in terminal"
-        className="h-7 w-44 bg-transparent px-2 text-[12px] outline-none placeholder:text-muted-foreground"
+        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();

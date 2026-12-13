@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, Hand, MessageSquare, Network, Pause, Play, ShieldCheck, Trash2 } from "lucide-react";
+import { ChevronRight, Hand, MessageSquare, Network, Pause, Play, ShieldCheck, Trash2, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import {
   DeleteTeam,
@@ -15,6 +15,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import type { TeamRoleOpt } from "./TeamEditorDialog";
 import { TeamGateBar } from "./TeamGateBar";
+import { TeamCanvasModal } from "./TeamCanvasModal";
 import { openHoldTeamGate } from "./TeamDialogs";
 import { refreshTeams, type TeamItem, type TeamMember } from "./useTeams";
 
@@ -170,6 +172,7 @@ export function TeamRow({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const [canvasOpen, setCanvasOpen] = useState(false);
   const pulseRaw = useUI((s) => teamPulseKey(team, s.paneAnimations));
   const leadFocused = useUI(
     (s) => Boolean(team.leadSessionId && s.focusedSessionId === team.leadSessionId)
@@ -246,9 +249,26 @@ export function TeamRow({
                 title={pulseLabel}
               />
             </button>
+            <WithTooltip label="Open team canvas">
+              <button
+                type="button"
+                aria-label={`Open team canvas for ${team.title}`}
+                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/team:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCanvasOpen(true);
+                }}
+              >
+                <Workflow className="size-3.5" />
+              </button>
+            </WithTooltip>
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-[13rem]">
+          <ContextMenuItem onClick={() => setCanvasOpen(true)}>
+            <Workflow className="size-3.5 opacity-75" />
+            Open team canvas
+          </ContextMenuItem>
           {team.leadSessionId ? (
             <ContextMenuItem onClick={() => void focusSession(team.leadSessionId!)}>
               <MessageSquare className="size-3.5 opacity-70" />
@@ -323,6 +343,15 @@ export function TeamRow({
           ))}
         </div>
       ) : null}
+
+      <TeamCanvasModal
+        open={canvasOpen}
+        team={team}
+        accent={accent}
+        roles={roles}
+        clis={clis}
+        onClose={() => setCanvasOpen(false)}
+      />
     </div>
   );
 }

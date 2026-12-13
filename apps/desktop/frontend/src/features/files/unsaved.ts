@@ -46,8 +46,15 @@ export function takeUnsaved(path: string): string | undefined {
   return buffers.get(path);
 }
 
+export function hasUnsaved(path: string): boolean {
+  if (active?.path === path && active.dirty) return true;
+  return buffers.has(followMoves(path));
+}
+
 export function dropUnsaved(path: string) {
   buffers.delete(path);
+  buffers.delete(followMoves(path));
+  if (active?.path === path) active = null;
 }
 
 /** The editor on screen reports its file and whether it has unsaved edits. */
@@ -55,19 +62,30 @@ export function setActiveEditor(next: { path: string; dirty: boolean } | null) {
   active = next;
 }
 
-/** Close the editor overlay, asking first when the open file has unsaved edits. */
+export async function confirmDiscardUnsaved(absPath: string, dirtyHint?: boolean): Promise<boolean> {
+  if (!dirtyHint && !hasUnsaved(absPath)) return true;
+  const name = absPath.split("/").pop() || absPath;
+  const ok = await confirm({
+    title: `Discard unsaved changes to ${name}?`,
+    confirmLabel: "Discard",
+    destructive: true,
+  });
+  if (!ok) return false;
+  dropUnsaved(absPath);
+  return true;
+}
+
+/** Close the active editor overlay, asking first when the open file has unsaved edits. */
 export async function closeEditorOverlayGuarded(): Promise<boolean> {
+  const overlay = uiStore.get().editorOverlay;
+  if (overlay?.kind === "file") {
+    const { closeFileTab, fileTabId } = await import("./open");
+    return closeFileTab(fileTabId(overlay));
+  }
   const current = active;
   if (current?.dirty) {
-    const name = current.path.split("/").pop() || current.path;
-    const ok = await confirm({
-      title: `Discard unsaved changes to ${name}?`,
-      confirmLabel: "Discard",
-      destructive: true,
-    });
+    const ok = await confirmDiscardUnsaved(current.path, true);
     if (!ok) return false;
-    dropUnsaved(current.path);
-    active = null;
   }
   uiStore.set({ editorOverlay: null });
   return true;

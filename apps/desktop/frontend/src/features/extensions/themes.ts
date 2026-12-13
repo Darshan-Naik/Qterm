@@ -4,13 +4,14 @@ import type { ExtensionInfo, ExtensionTheme } from "./types";
 const THEME_STYLE_ID = "qterm-ext-theme-vars";
 
 let activeThemeKey: string | null = null;
+let activeThemeObj: (ExtensionTheme & { key?: string; extensionId?: string }) | null = null;
 const themeListeners = new Set<() => void>();
 
 function emitThemeChange() {
   for (const l of themeListeners) l();
 }
 
-function subscribeTheme(onStoreChange: () => void): () => void {
+export function subscribeExtensionTheme(onStoreChange: () => void): () => void {
   themeListeners.add(onStoreChange);
   return () => {
     themeListeners.delete(onStoreChange);
@@ -21,8 +22,12 @@ export function getActiveExtensionThemeKey(): string | null {
   return activeThemeKey;
 }
 
+export function getActiveExtensionTheme(): (ExtensionTheme & { key?: string; extensionId?: string }) | null {
+  return activeThemeObj;
+}
+
 export function useActiveExtensionThemeKey(): string | null {
-  return useSyncExternalStore(subscribeTheme, getActiveExtensionThemeKey, getActiveExtensionThemeKey);
+  return useSyncExternalStore(subscribeExtensionTheme, getActiveExtensionThemeKey, getActiveExtensionThemeKey);
 }
 
 export function listExtensionThemes(
@@ -48,8 +53,9 @@ export function applyExtensionTheme(theme: (ExtensionTheme & { key?: string; ext
   let style = document.getElementById(THEME_STYLE_ID) as HTMLStyleElement | null;
   if (!theme) {
     style?.remove();
-    if (activeThemeKey !== null) {
+    if (activeThemeKey !== null || activeThemeObj !== null) {
       activeThemeKey = null;
+      activeThemeObj = null;
       emitThemeChange();
     }
     return;
@@ -70,6 +76,7 @@ export function applyExtensionTheme(theme: (ExtensionTheme & { key?: string; ext
   }
   style.textContent = `:root { ${lines.join(" ")} }`;
   const nextKey = theme.key ?? (theme.extensionId ? `${theme.extensionId}:${theme.id}` : theme.id);
+  activeThemeObj = theme;
   if (activeThemeKey !== nextKey) {
     activeThemeKey = nextKey;
     emitThemeChange();

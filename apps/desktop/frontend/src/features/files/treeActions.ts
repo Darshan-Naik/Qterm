@@ -14,6 +14,7 @@ import {
   FsReveal,
 } from "../../../wailsjs/go/main/App";
 import type { DirEntry, MutateResult } from "./types";
+import { fileTabId } from "./open";
 import { moveUnsaved } from "./unsaved";
 import { baseName, invalidName, isAncestorOf, joinPath, parentOf, remapPath } from "./treeModel";
 
@@ -38,21 +39,54 @@ function projectRoot(projectId: string): string {
   return uiStore.get().projects.find((p) => p.id === projectId)?.path?.replace(/\/+$/, "") || "";
 }
 
-/** Keep an open editor (and its unsaved edits) on a file that moved. */
+/** Keep open file tabs and the active editor (and unsaved edits) on a file that moved. */
 function followOpenFile(projectId: string, from: string, to: string) {
   const root = projectRoot(projectId);
   if (root) moveUnsaved(`${root}/${from}`, `${root}/${to}`);
-  const overlay = uiStore.get().editorOverlay;
-  if (overlay?.kind !== "file" || overlay.projectId !== projectId || overlay.repoPath) return;
-  const next = remapPath(overlay.path, from, to);
-  if (next !== overlay.path) uiStore.set({ editorOverlay: { ...overlay, path: next } });
+  const cur = uiStore.get();
+  let tabsChanged = false;
+  const nextTabs = cur.openFileTabs.map((t) => {
+    if (t.projectId !== projectId || t.repoPath) return t;
+    const next = remapPath(t.path, from, to);
+    if (next === t.path) return t;
+    tabsChanged = true;
+    return { ...t, path: next, id: fileTabId({ projectId: t.projectId, repoPath: t.repoPath, path: next }) };
+  });
+  let nextOverlay = cur.editorOverlay;
+  if (nextOverlay?.kind === "file" && nextOverlay.projectId === projectId && !nextOverlay.repoPath) {
+    const next = remapPath(nextOverlay.path, from, to);
+    if (next !== nextOverlay.path) nextOverlay = { ...nextOverlay, path: next };
+  }
+  if (tabsChanged || nextOverlay !== cur.editorOverlay) {
+    uiStore.set({
+      ...(tabsChanged ? { openFileTabs: nextTabs } : {}),
+      ...(nextOverlay !== cur.editorOverlay ? { editorOverlay: nextOverlay } : {}),
+    });
+  }
 }
 
-/** Close the editor when the file it shows was deleted. */
+/** Close open file tabs and editor when the file they show was deleted. */
 function closeIfDeleted(projectId: string, path: string) {
-  const overlay = uiStore.get().editorOverlay;
-  if (overlay?.kind !== "file" || overlay.projectId !== projectId || overlay.repoPath) return;
-  if (isAncestorOf(path, overlay.path)) uiStore.set({ editorOverlay: null });
+  const cur = uiStore.get();
+  const nextTabs = cur.openFileTabs.filter(
+    (t) => !(t.projectId === projectId && !t.repoPath && isAncestorOf(path, t.path)),
+  );
+  const tabsChanged = nextTabs.length !== cur.openFileTabs.length;
+  let nextOverlay = cur.editorOverlay;
+  if (
+    nextOverlay?.kind === "file" &&
+    nextOverlay.projectId === projectId &&
+    !nextOverlay.repoPath &&
+    isAncestorOf(path, nextOverlay.path)
+  ) {
+    nextOverlay = null;
+  }
+  if (tabsChanged || nextOverlay !== cur.editorOverlay) {
+    uiStore.set({
+      ...(tabsChanged ? { openFileTabs: nextTabs } : {}),
+      ...(nextOverlay !== cur.editorOverlay ? { editorOverlay: nextOverlay } : {}),
+    });
+  }
 }
 
 export async function createEntry(

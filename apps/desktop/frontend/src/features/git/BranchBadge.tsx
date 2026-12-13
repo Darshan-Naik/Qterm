@@ -17,11 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { invalidateGit, useGitStatus } from "@/queries";
+import { invalidateGit, useGitSnapshot, useGitStatus } from "@/queries";
 import { cn } from "@/lib/utils";
 import { GitFetch, GitPull, GitPush } from "../../../wailsjs/go/main/App";
 import { BranchPickerMenu } from "./BranchPickerMenu";
-import { asStatus, trackingLabel } from "./types";
+import { asSnapshot, asStatus, trackingLabel } from "./types";
 import { openGitToolkitAt } from "./gitScope";
 
 type RemoteOp = "push" | "pull" | "fetch";
@@ -43,6 +43,8 @@ export function BranchBadge({
   const git = asStatus(data);
   const [open, setOpen] = useState(false);
   const [activeOp, setActiveOp] = useState<RemoteOp | null>(null);
+  const { data: snapData, refetch: refetchSnap } = useGitSnapshot(path, open);
+  const snap = asSnapshot(snapData);
 
   if (!git?.isRepo || !git.branch) return null;
 
@@ -57,6 +59,7 @@ export function BranchBadge({
       }
       invalidateGit(path);
       await refetch();
+      void refetchSnap();
       toast.message(`${opLabels[op]} complete`);
     } catch (err) {
       toast.error(String((err as { message?: string })?.message || err || `${opLabels[op]} failed`));
@@ -66,6 +69,8 @@ export function BranchBadge({
   };
 
   const track = trackingLabel(git.ahead, git.behind);
+  const upstream = snap?.upstream ?? (data as { upstream?: string } | undefined)?.upstream;
+  const hasUpstream = upstream !== undefined ? Boolean(upstream) : git.ahead > 0 || git.behind > 0;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -106,7 +111,10 @@ export function BranchBadge({
           path={path}
           open={open}
           onClose={() => setOpen(false)}
-          onAfterCheckout={() => void refetch()}
+          onAfterCheckout={() => {
+            void refetch();
+            void refetchSnap();
+          }}
         />
         <DropdownMenuSeparator className="shrink-0" />
         <DropdownMenuItem
@@ -134,7 +142,7 @@ export function BranchBadge({
           className="shrink-0 text-xs"
         >
           <ArrowUpFromLine className="size-3.5 opacity-70" />
-          <span className="flex-1">{git.ahead > 0 ? "Push" : "Publish branch"}</span>
+          <span className="flex-1">{hasUpstream ? "Push" : "Publish branch"}</span>
           {git.ahead > 0 ? (
             <span className="text-[10px] tabular-nums text-muted-foreground">↑{git.ahead}</span>
           ) : null}

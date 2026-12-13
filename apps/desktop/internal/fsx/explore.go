@@ -2,19 +2,23 @@ package fsx
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
 const (
-	maxFileBytes     = 2 * 1024 * 1024
-	defaultMaxFiles  = 50_000
-	fileCacheTTL     = 30 * time.Second
-	indexSkipWarmTTL = 5 * time.Minute
+	maxFileBytes       = 2 * 1024 * 1024
+	defaultMaxFiles    = 50_000
+	fileCacheTTL       = 30 * time.Second
+	watchedFileTTL     = 5 * time.Minute
+	watchDebounceDelay = 400 * time.Millisecond
+	rewalkDelay        = 2 * time.Second
+	keepWarmWindow     = 10 * time.Minute
+	walkConcurrency    = 32
 	// maxResolve bounds one ResolveExisting call (one terminal line's worth).
 	maxResolve = 64
 )
@@ -25,10 +29,22 @@ var indexSkipDirs = map[string]struct{}{
 	"target": {}, "dist": {}, "build": {},
 }
 
+type projectWatcher interface {
+	Close()
+}
+
 type fileCacheEntry struct {
-	files   []string
-	expires time.Time
-	mu      sync.Mutex
+	mu       sync.Mutex
+	files    []string
+	expires  time.Time
+	version  uint64 // bumps on every invalidation / completed fresh walk
+	fileVer  uint64 // version tag of `files`
+	usedAt   time.Time
+	watcher  projectWatcher
+	debounce *time.Timer
+	rewalk   *time.Timer
+	pending  chan struct{}
+	closed   bool
 }
 
 var (
@@ -36,21 +52,92 @@ var (
 	fileCache   = map[string]*fileCacheEntry{}
 )
 
-func MarkFileCacheStale(projectPath string) {
-	fileCacheMu.Lock()
-	defer fileCacheMu.Unlock()
-	if e, ok := fileCache[projectPath]; ok {
-		e.mu.Lock()
-		e.files = nil
-		e.expires = time.Time{}
-		e.mu.Unlock()
+func (e *fileCacheEntry) invalidateLocked() {
+	e.files = nil
+	e.expires = time.Time{}
+	e.version++
+}
+
+func (e *fileCacheEntry) stopTimersLocked() {
+	if e.debounce != nil {
+		e.debounce.Stop()
+		e.debounce = nil
+	}
+	if e.rewalk != nil {
+		e.rewalk.Stop()
+		e.rewalk = nil
 	}
 }
 
-func InvalidateFileCache(projectPath string) {
+func hasSkippedSegment(relPath string) bool {
+	if relPath == "" {
+		return false
+	}
+	for _, seg := range strings.Split(relPath, "/") {
+		if _, skip := indexSkipDirs[seg]; skip {
+			return true
+		}
+	}
+	return false
+}
+
+// MarkFileCacheStale marks a project's cached file list stale while keeping
+// its filesystem watcher attached.
+func MarkFileCacheStale(projectPath string) {
 	fileCacheMu.Lock()
-	defer fileCacheMu.Unlock()
-	delete(fileCache, projectPath)
+	e := fileCache[projectPath]
+	fileCacheMu.Unlock()
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	e.invalidateLocked()
+	e.mu.Unlock()
+}
+
+// InvalidateFileCache drops a project's cache entry and closes its watcher.
+func InvalidateFileCache(projectPath string) {
+	clearCommonDirCache(projectPath)
+	fileCacheMu.Lock()
+	e, ok := fileCache[projectPath]
+	if ok {
+		delete(fileCache, projectPath)
+	}
+	fileCacheMu.Unlock()
+	if !ok {
+		return
+	}
+	e.mu.Lock()
+	e.closed = true
+	e.stopTimersLocked()
+	w := e.watcher
+	e.watcher = nil
+	e.mu.Unlock()
+	if w != nil {
+		w.Close()
+	}
+}
+
+// CloseWatchers stops every active project filesystem watcher (called on shutdown).
+func CloseWatchers() {
+	fileCacheMu.Lock()
+	entries := make([]*fileCacheEntry, 0, len(fileCache))
+	for k, e := range fileCache {
+		entries = append(entries, e)
+		delete(fileCache, k)
+	}
+	fileCacheMu.Unlock()
+	for _, e := range entries {
+		e.mu.Lock()
+		e.closed = true
+		e.stopTimersLocked()
+		w := e.watcher
+		e.watcher = nil
+		e.mu.Unlock()
+		if w != nil {
+			w.Close()
+		}
+	}
 }
 
 func ReadDir(projectPath, relPath string) []DirEntry {
@@ -62,25 +149,27 @@ func ReadDir(projectPath, relPath string) []DirEntry {
 	if err != nil {
 		return []DirEntry{}
 	}
-	ignored := checkIgnored(projectPath, relPath, entries)
+	frames := loadIgnoreChain(projectPath, relPath)
+	cleanRel := CleanRel(relPath)
 	out := make([]DirEntry, 0, len(entries))
 	for _, e := range entries {
 		childRel := e.Name()
-		if relPath != "" {
-			childRel = CleanRel(relPath) + "/" + e.Name()
+		if cleanRel != "" {
+			childRel = cleanRel + "/" + e.Name()
 		}
 		kind := KindFile
+		isDir := e.IsDir()
 		switch {
 		case e.Type()&os.ModeSymlink != 0:
 			kind = KindSymlink
-		case e.IsDir():
+		case isDir:
 			kind = KindDir
 		}
 		out = append(out, DirEntry{
 			Name:    e.Name(),
 			Path:    childRel,
 			Kind:    kind,
-			Ignored: ignored[e.Name()],
+			Ignored: isIgnored(frames, childRel, isDir),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -94,35 +183,6 @@ func ReadDir(projectPath, relPath string) []DirEntry {
 		}
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
-	return out
-}
-
-func checkIgnored(projectPath, relPath string, entries []os.DirEntry) map[string]bool {
-	out := map[string]bool{}
-	paths := make([]string, 0, len(entries))
-	for _, e := range entries {
-		child := e.Name()
-		if CleanRel(relPath) != "" {
-			child = CleanRel(relPath) + "/" + e.Name()
-		}
-		paths = append(paths, child)
-	}
-	if len(paths) == 0 {
-		return out
-	}
-	cmd := exec.Command("git", "-C", projectPath, "check-ignore", "-z", "--stdin")
-	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00") + "\x00")
-	raw, err := cmd.Output()
-	if err != nil {
-		return out
-	}
-	for _, p := range strings.Split(string(raw), "\x00") {
-		if p == "" {
-			continue
-		}
-		base := filepath.Base(p)
-		out[base] = true
-	}
 	return out
 }
 
@@ -179,66 +239,262 @@ func looksBinary(buf []byte) bool {
 	return false
 }
 
-func ListFiles(projectPath string) []string {
+func getOrCreateEntry(projectPath string) *fileCacheEntry {
 	fileCacheMu.Lock()
 	entry, ok := fileCache[projectPath]
 	if !ok {
-		entry = &fileCacheEntry{}
+		entry = &fileCacheEntry{version: 1}
 		fileCache[projectPath] = entry
 	}
 	fileCacheMu.Unlock()
 
 	entry.mu.Lock()
-	defer entry.mu.Unlock()
-	if entry.files != nil && time.Now().Before(entry.expires) {
-		return append([]string(nil), entry.files...)
+	if entry.watcher == nil && !entry.closed {
+		entry.watcher = startProjectWatcher(projectPath, func(relPath string) {
+			if hasSkippedSegment(relPath) {
+				return
+			}
+			onProjectFSEvent(projectPath, entry)
+		})
 	}
-	files := walkProjectFiles(projectPath, defaultMaxFiles)
-	entry.files = files
-	entry.expires = time.Now().Add(fileCacheTTL)
-	return append([]string(nil), files...)
+	entry.mu.Unlock()
+	return entry
 }
 
-func walkProjectFiles(projectPath string, maxFiles int) []string {
-	out := make([]string, 0, 256)
-	var walk func(rel string)
-	walk = func(rel string) {
-		if len(out) >= maxFiles {
+func onProjectFSEvent(projectPath string, entry *fileCacheEntry) {
+	entry.mu.Lock()
+	defer entry.mu.Unlock()
+	if entry.closed {
+		return
+	}
+	if entry.debounce != nil {
+		entry.debounce.Stop()
+	}
+	entry.debounce = time.AfterFunc(watchDebounceDelay, func() {
+		entry.mu.Lock()
+		if entry.closed {
+			entry.mu.Unlock()
 			return
+		}
+		entry.debounce = nil
+		entry.invalidateLocked()
+		keepWarm := !entry.usedAt.IsZero() && time.Since(entry.usedAt) <= keepWarmWindow
+		if keepWarm && entry.rewalk == nil {
+			entry.rewalk = time.AfterFunc(rewalkDelay, func() {
+				entry.mu.Lock()
+				if entry.closed {
+					entry.mu.Unlock()
+					return
+				}
+				entry.rewalk = nil
+				entry.mu.Unlock()
+				_, _ = refreshFileList(projectPath, entry)
+			})
+		}
+		entry.mu.Unlock()
+	})
+}
+
+// ListFiles returns all non-ignored project-relative file paths.
+func ListFiles(projectPath string) []string {
+	files, _ := ListFilesWithVersion(projectPath)
+	return files
+}
+
+// ListFilesWithVersion returns the cached/refreshed file list along with its
+// version number (which stays constant while the file set is unchanged).
+func ListFilesWithVersion(projectPath string) ([]string, uint64) {
+	if strings.TrimSpace(projectPath) == "" {
+		return []string{}, 0
+	}
+	entry := getOrCreateEntry(projectPath)
+
+	entry.mu.Lock()
+	entry.usedAt = time.Now()
+	if entry.files != nil && time.Now().Before(entry.expires) {
+		out := append([]string(nil), entry.files...)
+		ver := entry.fileVer
+		entry.mu.Unlock()
+		return out, ver
+	}
+	entry.mu.Unlock()
+
+	return refreshFileList(projectPath, entry)
+}
+
+// ListFilesVersioned avoids re-sending the file slice when the caller already
+// holds the current version.
+func ListFilesVersioned(projectPath string, knownVersion uint64) VersionedFiles {
+	files, ver := ListFilesWithVersion(projectPath)
+	if knownVersion > 0 && knownVersion == ver {
+		return VersionedFiles{Version: ver, Files: nil}
+	}
+	return VersionedFiles{Version: ver, Files: files}
+}
+
+func refreshFileList(projectPath string, entry *fileCacheEntry) ([]string, uint64) {
+	for {
+		entry.mu.Lock()
+		if entry.files != nil && time.Now().Before(entry.expires) {
+			out := append([]string(nil), entry.files...)
+			ver := entry.fileVer
+			entry.mu.Unlock()
+			return out, ver
+		}
+		if entry.pending != nil {
+			wait := entry.pending
+			entry.mu.Unlock()
+			<-wait
+			continue
+		}
+		startVer := entry.version
+		wait := make(chan struct{})
+		entry.pending = wait
+		entry.mu.Unlock()
+
+		files := walkProjectFiles(projectPath, defaultMaxFiles)
+
+		entry.mu.Lock()
+		entry.pending = nil
+		var ver uint64
+		if !entry.closed && entry.version == startVer {
+			if entry.fileVer == 0 || !equalStringSlices(entry.files, files) {
+				entry.version++
+				entry.fileVer = entry.version
+			}
+			entry.files = files
+			ttl := fileCacheTTL
+			if entry.watcher != nil {
+				ttl = watchedFileTTL
+			}
+			entry.expires = time.Now().Add(ttl)
+			ver = entry.fileVer
+		} else {
+			ver = entry.version
+		}
+		close(wait)
+		out := append([]string(nil), files...)
+		entry.mu.Unlock()
+		return out, ver
+	}
+}
+
+func equalStringSlices(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// walkProjectFiles walks the project tree concurrently while respecting both
+// indexSkipDirs and the project's .gitignore / .git/info/exclude chain.
+func walkProjectFiles(projectPath string, maxFiles int) []string {
+	seedFrames := loadIgnoreChain(projectPath, "")
+	sem := make(chan struct{}, walkConcurrency)
+	var found atomic.Int64
+
+	var walk func(relDir string, parentFrames []*ignoreFrame) []string
+	walk = func(relDir string, parentFrames []*ignoreFrame) []string {
+		if int(found.Load()) >= maxFiles {
+			return nil
 		}
 		abs := projectPath
-		if rel != "" {
-			abs = filepath.Join(projectPath, filepath.FromSlash(rel))
+		if relDir != "" {
+			abs = filepath.Join(projectPath, filepath.FromSlash(relDir))
+		}
+		sem <- struct{}{}
+		frames := parentFrames
+		if relDir != "" {
+			if local := loadDirIgnore(projectPath, relDir); local != nil {
+				next := make([]*ignoreFrame, len(parentFrames)+1)
+				copy(next, parentFrames)
+				next[len(parentFrames)] = local
+				frames = next
+			}
 		}
 		entries, err := os.ReadDir(abs)
+		<-sem
 		if err != nil {
-			return
+			return nil
 		}
+
+		localFiles := make([]string, 0, len(entries))
+		var subDirs []string
 		for _, e := range entries {
-			if len(out) >= maxFiles {
-				return
+			if int(found.Load()) >= maxFiles {
+				break
 			}
 			name := e.Name()
 			childRel := name
-			if rel != "" {
-				childRel = rel + "/" + name
+			if relDir != "" {
+				childRel = relDir + "/" + name
 			}
 			if e.IsDir() {
 				if _, skip := indexSkipDirs[name]; skip {
 					continue
 				}
-				walk(childRel)
+				if isIgnored(frames, childRel, true) {
+					continue
+				}
+				subDirs = append(subDirs, childRel)
 				continue
 			}
 			if e.Type()&os.ModeSymlink != 0 {
 				continue
 			}
-			out = append(out, childRel)
+			if isIgnored(frames, childRel, false) {
+				continue
+			}
+			if int(found.Add(1)) > maxFiles {
+				break
+			}
+			localFiles = append(localFiles, childRel)
 		}
+
+		if len(subDirs) == 0 {
+			return localFiles
+		}
+		if len(subDirs) == 1 {
+			sub := walk(subDirs[0], frames)
+			return append(localFiles, sub...)
+		}
+
+		results := make([][]string, len(subDirs))
+		var wg sync.WaitGroup
+		for i, dir := range subDirs {
+			if int(found.Load()) >= maxFiles {
+				break
+			}
+			wg.Add(1)
+			go func(idx int, rel string) {
+				defer wg.Done()
+				results[idx] = walk(rel, frames)
+			}(i, dir)
+		}
+		wg.Wait()
+
+		total := len(localFiles)
+		for _, sub := range results {
+			total += len(sub)
+		}
+		out := make([]string, 0, total)
+		out = append(out, localFiles...)
+		for _, sub := range results {
+			out = append(out, sub...)
+		}
+		return out
 	}
-	walk("")
+
+	out := walk("", seedFrames)
 	sort.Strings(out)
-	_ = indexSkipWarmTTL
+	if len(out) > maxFiles {
+		out = out[:maxFiles]
+	}
 	return out
 }
 

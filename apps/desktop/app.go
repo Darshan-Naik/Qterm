@@ -10,6 +10,7 @@ import (
 	"qterm/internal/account"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
+	"qterm/internal/agentusage"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -20,6 +21,8 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/dictation"
+	"qterm/internal/fsx"
+	"qterm/internal/git"
 	"qterm/internal/globhotkey"
 	"qterm/internal/keepawake"
 	"qterm/internal/hooks"
@@ -33,6 +36,9 @@ import (
 	"qterm/internal/scrollback"
 	"qterm/internal/sessionlaunch"
 	"qterm/internal/shellint"
+	"qterm/internal/symbols"
+	"qterm/internal/sysperm"
+	"qterm/internal/teams"
 	"qterm/internal/termquery"
 	"sync"
 	"time"
@@ -113,6 +119,8 @@ type App struct {
 	browserExt          *browser.ExtensionManager
 	automations         *automations.Service
 	accounts            *account.Store
+	teamMessagesMu      sync.Mutex
+	teamMessages        *teams.MessageStore
 	computer            *computeruse.Service
 	dictation           *dictation.Service
 	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
@@ -183,6 +191,17 @@ func (a *App) startup() {
 	a.startAutomations()
 	a.startComputerUse()
 	a.startDictation()
+	sysperm.ConfigureTCC(store.DataDir(), appmode.AppVersion)
+	go sysperm.ClearStaleTCC(func() bool {
+		if a.dictation == nil {
+			return false
+		}
+		st := a.dictation.Status()
+		if !st.Supported {
+			return false
+		}
+		return st.Speech == "granted"
+	})
 	a.startAppExtensions()
 	a.startKeepAwake()
 
@@ -199,6 +218,36 @@ func (a *App) startup() {
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
 	a.emit("app:ready")
 	go a.notifyAppUpdate()
+	go a.prewarmWorkspace()
+}
+
+// prewarmWorkspace populates file indexes, FSEvents watchers, git status,
+// symbol index for the primary project, and transcript usage caches behind
+// first paint so Quick Open, Git, and Usage open warm.
+func (a *App) prewarmWorkspace() {
+	time.Sleep(800 * time.Millisecond)
+	if a.shuttingDown || a.projects == nil {
+		return
+	}
+	list := a.projects.List()
+	warmedSymbols := false
+	for _, p := range list {
+		if a.shuttingDown {
+			return
+		}
+		if p.ID == project.HomeID || p.Path == "" {
+			continue
+		}
+		fsx.ListFiles(p.Path)
+		git.Probe(p.Path)
+		if !warmedSymbols {
+			symbols.List(p.Path)
+			warmedSymbols = true
+		}
+	}
+	if !a.shuttingDown {
+		agentusage.WarmTranscripts()
+	}
 }
 
 // onMainReady runs when the main window runtime is ready — reliable emit point.
@@ -234,6 +283,7 @@ func (a *App) shutdown() {
 		a.stopComputerUse()
 		a.stopDictation()
 		a.stopHarness()
+		fsx.CloseWatchers()
 		if a.bridge != nil {
 			_ = a.bridge.Stop(context.Background())
 		}

@@ -1,19 +1,114 @@
 import { useEffect, useState } from "react";
-import { FsListFiles, FsSearchInFiles, ListProjectSymbols } from "../../../wailsjs/go/main/App";
+import { Call } from "@wailsio/runtime";
+import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
 import type { ProjectSymbol, SearchMatch, SearchOptions } from "@/features/files";
 
-// Quick open opens on its last answers and refreshes them behind: the file
-// list, symbols and the last text search are kept per project here. The
-// backend keeps its own short cache and drops it when files change.
-const filesByProject = new Map<string, string[]>();
-const symbolsByProject = new Map<string, ProjectSymbol[]>();
+type HeldList<T> = { version: number; items: T[] };
+type VersionedFilesRes = { version: number; files: string[] | null };
+type VersionedSymbolsRes = { version: number; symbols: ProjectSymbol[] | null };
+
+export type AgentPlan = {
+  path: string;
+  name?: string;
+  title?: string;
+  source?: string;
+  mtimeMs?: number;
+};
+
+// Quick open opens on its last answers and refreshes them behind using
+// versioned IPC: when the backend's list version still matches, the payload
+// is omitted and the held array reference stays untouched so fuzzy indexes
+// are not rebuilt.
+const filesByProject = new Map<string, HeldList<string>>();
+const symbolsByProject = new Map<string, HeldList<ProjectSymbol>>();
 const textResults = new Map<string, SearchMatch[]>();
 
 const EMPTY: never[] = [];
+const PLANS_REFRESH_MS = 5_000;
+let heldPlans: AgentPlan[] = EMPTY;
 
-/** The project's files: the last list at once, then a fresh read while open. */
+function normalizeAgentPlans(raw: unknown): AgentPlan[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (raw && typeof raw === "object") {
+    const obj = raw as { plans?: unknown; files?: unknown };
+    if (Array.isArray(obj.plans)) list = obj.plans;
+    else if (Array.isArray(obj.files)) list = obj.files;
+  }
+  const out: AgentPlan[] = [];
+  const seen = new Set<string>();
+  for (const item of list) {
+    if (typeof item === "string") {
+      const p = item.trim();
+      if (!p || seen.has(p)) continue;
+      seen.add(p);
+      out.push({ path: p });
+      continue;
+    }
+    if (!item || typeof item !== "object") continue;
+    const rec = item as Record<string, unknown>;
+    const p = typeof rec.path === "string" ? rec.path.trim() : "";
+    if (!p || seen.has(p)) continue;
+    seen.add(p);
+    out.push({
+      path: p,
+      name: typeof rec.name === "string" ? rec.name : undefined,
+      title: typeof rec.title === "string" ? rec.title : undefined,
+      source: typeof rec.source === "string" ? rec.source : undefined,
+      mtimeMs: typeof rec.mtimeMs === "number" ? rec.mtimeMs : undefined,
+    });
+  }
+  return out;
+}
+
+function samePlans(a: readonly AgentPlan[], b: readonly AgentPlan[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].path !== b[i].path || a[i].mtimeMs !== b[i].mtimeMs) return false;
+  }
+  return true;
+}
+
+/** Agent plan markdown files: opens on the last list and refreshes while open. */
+export function useAgentPlans(open: boolean) {
+  const [plans, setPlans] = useState<AgentPlan[]>(() => heldPlans);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setPlans(heldPlans);
+    if (!open) return;
+    let alive = true;
+    const load = () => {
+      setLoading(true);
+      void Call.ByName("main.App.ListAgentPlans")
+        .then((res) => {
+          if (!alive) return;
+          const next = normalizeAgentPlans(res);
+          if (!samePlans(heldPlans, next)) {
+            heldPlans = next.length > 0 ? next : EMPTY;
+            setPlans(heldPlans);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (alive) setLoading(false);
+        });
+    };
+    load();
+    const timer = window.setInterval(load, PLANS_REFRESH_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [open]);
+
+  return { plans, loading };
+}
+
+/** The project's files: the last list at once, then a versioned check while open. */
 export function useProjectFiles(projectId: string | null, open: boolean) {
-  const [files, setFiles] = useState<string[]>(() => (projectId && filesByProject.get(projectId)) || EMPTY);
+  const [files, setFiles] = useState<string[]>(() => (projectId && filesByProject.get(projectId)?.items) || EMPTY);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -21,18 +116,21 @@ export function useProjectFiles(projectId: string | null, open: boolean) {
       setFiles(EMPTY);
       return;
     }
-    setFiles(filesByProject.get(projectId) || EMPTY);
+    const held = filesByProject.get(projectId);
+    setFiles(held?.items || EMPTY);
     if (!open) return;
     let alive = true;
     setLoading(true);
-    void FsListFiles(projectId)
-      .then((list) => {
-        if (!alive) return;
-        const next = list || EMPTY;
-        const prev = filesByProject.get(projectId);
-        // Same list: keep the old array so the search index is reused.
-        if (prev && prev.length === next.length && prev.every((p, i) => p === next[i])) return;
-        filesByProject.set(projectId, next);
+    void (Call.ByName("main.App.FsListFilesVersioned", projectId, held?.version ?? 0) as Promise<VersionedFilesRes>)
+      .then((res) => {
+        if (!alive || !res) return;
+        if (res.files === null) {
+          // Backend confirmed our held version is still current.
+          if (held && held.version === res.version) return;
+          return;
+        }
+        const next = res.files || EMPTY;
+        filesByProject.set(projectId, { version: res.version, items: next });
         setFiles(next);
       })
       .catch(() => {})
@@ -48,7 +146,9 @@ export function useProjectFiles(projectId: string | null, open: boolean) {
 }
 
 export function useProjectSymbols(projectId: string | null, enabled: boolean) {
-  const [symbols, setSymbols] = useState<ProjectSymbol[]>(() => (projectId && symbolsByProject.get(projectId)) || EMPTY);
+  const [symbols, setSymbols] = useState<ProjectSymbol[]>(
+    () => (projectId && symbolsByProject.get(projectId)?.items) || EMPTY,
+  );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -56,15 +156,24 @@ export function useProjectSymbols(projectId: string | null, enabled: boolean) {
       setSymbols(EMPTY);
       return;
     }
-    setSymbols(symbolsByProject.get(projectId) || EMPTY);
+    const held = symbolsByProject.get(projectId);
+    setSymbols(held?.items || EMPTY);
     if (!enabled) return;
     let alive = true;
     setLoading(true);
-    void ListProjectSymbols(projectId)
-      .then((list) => {
-        if (!alive) return;
-        const next = (list || EMPTY) as ProjectSymbol[];
-        symbolsByProject.set(projectId, next);
+    void (Call.ByName(
+      "main.App.ListProjectSymbolsVersioned",
+      projectId,
+      held?.version ?? 0,
+    ) as Promise<VersionedSymbolsRes>)
+      .then((res) => {
+        if (!alive || !res) return;
+        if (res.symbols === null) {
+          if (held && held.version === res.version) return;
+          return;
+        }
+        const next = (res.symbols || EMPTY) as ProjectSymbol[];
+        symbolsByProject.set(projectId, { version: res.version, items: next });
         setSymbols(next);
       })
       .catch(() => {})

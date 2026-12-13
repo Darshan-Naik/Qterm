@@ -30,6 +30,49 @@ import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 
+export type ProviderSessionView = "chat" | "cli";
+
+const PROVIDER_DEFAULT_VIEW_KEY = "qterm.providerDefaultView";
+
+const VIEW_OPTIONS: ReadonlyArray<{ value: ProviderSessionView; label: string }> = [
+  { value: "chat", label: "Chat" },
+  { value: "cli", label: "Terminal" },
+];
+
+function readProviderDefaultViews(): Record<string, ProviderSessionView> {
+  try {
+    const raw = window.localStorage.getItem(PROVIDER_DEFAULT_VIEW_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== "object") return {};
+    const out: Record<string, ProviderSessionView> = {};
+    for (const [id, val] of Object.entries(parsed)) {
+      if (val === "chat" || val === "cli") out[id] = val;
+      else if (val === "terminal") out[id] = "cli";
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function getProviderDefaultView(providerId: string): ProviderSessionView {
+  return readProviderDefaultViews()[providerId] ?? "chat";
+}
+
+function saveProviderDefaultView(
+  providerId: string,
+  view: ProviderSessionView
+): Record<string, ProviderSessionView> {
+  const next = { ...readProviderDefaultViews(), [providerId]: view };
+  try {
+    window.localStorage.setItem(PROVIDER_DEFAULT_VIEW_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore storage failures */
+  }
+  return next;
+}
+
 type CLIFeatures = {
   chat?: boolean;
   resume?: boolean;
@@ -98,6 +141,9 @@ export function AgentPage() {
   const notifyAgent = useUI((s) => s.notifyAgent);
   const [clis, setClis] = useState<CLIInfo[]>([]);
   const [disabledMap, setDisabledMap] = useState<Record<string, boolean>>({});
+  const [providerViews, setProviderViews] = useState<Record<string, ProviderSessionView>>(
+    readProviderDefaultViews
+  );
   const [defaultAdapter, setDefaultAdapter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -350,109 +396,154 @@ export function AgentPage() {
                 </div>
 
                 {enabled ? (
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9">
-                    <div className="flex items-center gap-1.5">
-                      {!isDefault ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-[11.5px]"
-                          disabled={working}
-                          onClick={() => void makeDefault(cli)}
-                        >
-                          Set as default
-                        </Button>
-                      ) : null}
-                      {cli.installed && cli.outdated ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-7 text-[11.5px]"
-                          disabled={working}
-                          onClick={() => void reconnect(cli, "Updated")}
-                        >
-                          {working ? "Updating…" : "Update integration"}
-                        </Button>
-                      ) : null}
-                      {!cli.installed && cli.available ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="secondary"
-                          className="h-7 text-[11.5px]"
-                          disabled={working}
-                          onClick={() => void reconnect(cli, "Connected")}
-                        >
-                          {working ? "Setting up…" : "Finish setup"}
-                        </Button>
-                      ) : null}
+                  <div className="mt-3 space-y-2.5 pl-9">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {cli.features?.chat !== false ? (
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-[11.5px] text-muted-foreground">
+                            Default session view
+                          </span>
+                          <div
+                            role="radiogroup"
+                            aria-label={`Default session view for ${cli.name}`}
+                            className="inline-flex items-center rounded-md border border-border/60 bg-secondary/40 p-0.5"
+                          >
+                            {VIEW_OPTIONS.map((opt) => {
+                              const currentView = providerViews[cli.id] ?? "chat";
+                              const active = currentView === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  onClick={() =>
+                                    setProviderViews(saveProviderDefaultView(cli.id, opt.value))
+                                  }
+                                  className={cn(
+                                    "cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors",
+                                    active
+                                      ? "bg-background text-foreground shadow-xs"
+                                      : "text-muted-foreground hover:text-foreground"
+                                  )}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-[11.5px] text-muted-foreground">
+                          Opens in Terminal — chat view is unavailable for this provider.
+                        </span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                      {cli.installed ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground"
-                          disabled={working}
-                          onClick={() => setToolsOpen(cli.id)}
-                        >
-                          <Wrench className="size-3" />
-                          Tools
-                        </Button>
-                      ) : null}
-                      <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger asChild>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {!isDefault ? (
                           <Button
                             type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="size-7 text-muted-foreground"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11.5px]"
                             disabled={working}
-                            aria-label={`${cli.name} options`}
+                            onClick={() => void makeDefault(cli)}
                           >
-                            <MoreHorizontal className="size-3.5" />
+                            Set as default
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-[11rem]">
-                          <DropdownMenuItem
-                            disabled={working || !cli.available}
-                            onSelect={() => void reconnect(cli, "Reconnected")}
+                        ) : null}
+                        {cli.installed && cli.outdated ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-7 text-[11.5px]"
+                            disabled={working}
+                            onClick={() => void reconnect(cli, "Updated")}
                           >
-                            <RefreshCw className="size-3.5 opacity-70" />
-                            Reconnect hooks
-                          </DropdownMenuItem>
-                          {cli.path ? (
-                            <DropdownMenuItem
-                              onSelect={() => {
-                                void navigator.clipboard.writeText(cli.path).then(
-                                  () => toast.success("CLI path copied"),
-                                  () => toast.error("Could not copy path")
-                                );
-                              }}
+                            {working ? "Updating…" : "Update integration"}
+                          </Button>
+                        ) : null}
+                        {!cli.installed && cli.available ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="h-7 text-[11.5px]"
+                            disabled={working}
+                            onClick={() => void reconnect(cli, "Connected")}
+                          >
+                            {working ? "Setting up…" : "Finish setup"}
+                          </Button>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        {cli.installed ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 gap-1.5 px-2 text-[11.5px] text-muted-foreground"
+                            disabled={working}
+                            onClick={() => setToolsOpen(cli.id)}
+                          >
+                            <Wrench className="size-3" />
+                            Tools
+                          </Button>
+                        ) : null}
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-7 text-muted-foreground"
+                              disabled={working}
+                              aria-label={`${cli.name} options`}
                             >
-                              <Copy className="size-3.5 opacity-70" />
-                              Copy CLI path
+                              <MoreHorizontal className="size-3.5" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="min-w-[11rem]">
+                            <DropdownMenuItem
+                              disabled={working || !cli.available}
+                              onSelect={() => void reconnect(cli, "Reconnected")}
+                            >
+                              <RefreshCw className="size-3.5 opacity-70" />
+                              Reconnect hooks
                             </DropdownMenuItem>
-                          ) : null}
-                          {cli.installed ? (
-                            <>
-                              <DropdownMenuSeparator />
+                            {cli.path ? (
                               <DropdownMenuItem
-                                disabled={working}
-                                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                                onSelect={() => void disconnect(cli)}
+                                onSelect={() => {
+                                  void navigator.clipboard.writeText(cli.path).then(
+                                    () => toast.success("CLI path copied"),
+                                    () => toast.error("Could not copy path")
+                                  );
+                                }}
                               >
-                                <Unplug className="size-3.5 opacity-70" />
-                                Disconnect hooks
+                                <Copy className="size-3.5 opacity-70" />
+                                Copy CLI path
                               </DropdownMenuItem>
-                            </>
-                          ) : null}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                            ) : null}
+                            {cli.installed ? (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  disabled={working}
+                                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                                  onSelect={() => void disconnect(cli)}
+                                >
+                                  <Unplug className="size-3.5 opacity-70" />
+                                  Disconnect hooks
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
                   </div>
                 ) : null}

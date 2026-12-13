@@ -13,12 +13,22 @@ import (
 
 // Chat over the CLI's ACP server (`agy acp`).
 
-const agyWanted = "1.5.5"
+const (
+	agyWanted = "1.5.5"
+	// Plain `agy` while signed out offers a Google Cloud project (Gemini Enterprise);
+	// once signed in it stays open, so the status check confirms sign-in succeeded.
+	agySignInCommand = "sh -c 'agy; agy login --status'"
+)
 
 var agyVersionRE = regexp.MustCompile(`(\d+\.\d+\.\d+)`)
 
 func (adapter) Features() core.Features {
-	return core.Features{Chat: true}
+	return core.Features{Chat: true, Resume: true}
+}
+
+// SignInCommand returns the shell command used to authenticate the CLI.
+func (adapter) SignInCommand() string {
+	return agySignInCommand
 }
 
 func (adapter) Chat() core.ChatProvider {

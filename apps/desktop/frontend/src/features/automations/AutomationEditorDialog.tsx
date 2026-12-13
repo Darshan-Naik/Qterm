@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
+import { useUI } from "@/store/ui";
 import { formatRunTimestamp } from "./format";
 import type { Automation, AutomationInput, AutomationSchedule } from "./types";
 
@@ -25,15 +26,29 @@ type Props = {
   open: boolean;
   projectId: string;
   editing: Automation | null;
+  sessionId?: string;
   onClose: () => void;
   onSaved: () => void;
 };
 
-type Preset = "interval" | "daily" | "weekdays" | "cron";
-type ExpiryChoice = "keep" | "never" | "7d" | "30d";
+type Preset = "interval" | "daily" | "weekdays" | "weekly" | "cron";
+type ExpiryChoice = "keep" | "never" | "1d" | "7d" | "30d";
 
-function parseCronPreset(expr: string): { preset: Preset; hour: number; minute: number } | null {
-  const mDaily = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/.exec(expr.trim());
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
+function parseCronPreset(
+  expr: string
+): { preset: Preset; hour: number; minute: number; weekday?: number } | null {
+  const normalized = expr.trim().replace(/\s+/g, " ");
+  const mDaily = /^(\d{1,2}) (\d{1,2}) \* \* \*$/.exec(normalized);
   if (mDaily) {
     const minute = Number(mDaily[1]);
     const hour = Number(mDaily[2]);
@@ -41,12 +56,21 @@ function parseCronPreset(expr: string): { preset: Preset; hour: number; minute: 
       return { preset: "daily", hour, minute };
     }
   }
-  const mWeekdays = /^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+1-5$/.exec(expr.trim());
+  const mWeekdays = /^(\d{1,2}) (\d{1,2}) \* \* 1-5$/.exec(normalized);
   if (mWeekdays) {
     const minute = Number(mWeekdays[1]);
     const hour = Number(mWeekdays[2]);
     if (minute >= 0 && minute <= 59 && hour >= 0 && hour <= 23) {
       return { preset: "weekdays", hour, minute };
+    }
+  }
+  const mWeekly = /^(\d{1,2}) (\d{1,2}) \* \* ([0-6])$/.exec(normalized);
+  if (mWeekly) {
+    const minute = Number(mWeekly[1]);
+    const hour = Number(mWeekly[2]);
+    const weekday = Number(mWeekly[3]);
+    if (minute >= 0 && minute <= 59 && hour >= 0 && hour <= 23) {
+      return { preset: "weekly", hour, minute, weekday };
     }
   }
   return null;
@@ -57,11 +81,13 @@ function scheduleFromPreset(
   everyMinutes: number,
   hour: number,
   minute: number,
+  weekday: number,
   cronExpr: string
 ): AutomationSchedule {
   if (preset === "interval") return { kind: "interval", everyMinutes: Math.max(1, everyMinutes) };
   if (preset === "daily") return { kind: "cron", expr: `${minute} ${hour} * * *` };
   if (preset === "weekdays") return { kind: "cron", expr: `${minute} ${hour} * * 1-5` };
+  if (preset === "weekly") return { kind: "cron", expr: `${minute} ${hour} * * ${weekday}` };
   return { kind: "cron", expr: cronExpr.trim() };
 }
 
@@ -71,7 +97,21 @@ function clampInt(raw: string, min: number, max: number, fallback: number): numb
   return Math.min(max, Math.max(min, n));
 }
 
-export function AutomationEditorDialog({ open, projectId, editing, onClose, onSaved }: Props) {
+export function AutomationEditorDialog({
+  open,
+  projectId,
+  editing,
+  sessionId,
+  onClose,
+  onSaved,
+}: Props) {
+  const sessions = useUI((s) => s.sessions);
+  const boundSessionId = editing?.sessionId || sessionId || "";
+  const boundSession = useMemo(
+    () => (boundSessionId ? sessions.find((s) => s.id === boundSessionId) ?? null : null),
+    [sessions, boundSessionId]
+  );
+
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
   const [preset, setPreset] = useState<Preset>("interval");
@@ -81,6 +121,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
   const [hourDraft, setHourDraft] = useState("9");
   const [minute, setMinute] = useState(0);
   const [minuteDraft, setMinuteDraft] = useState("0");
+  const [weekday, setWeekday] = useState(1);
   const [cronExpr, setCronExpr] = useState("0 9 * * 1-5");
   const [sessionMode, setSessionMode] = useState("same");
   const [notify, setNotify] = useState("on-alert");
@@ -114,6 +155,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
         setHourDraft(String(parsed.hour));
         setMinute(parsed.minute);
         setMinuteDraft(String(parsed.minute));
+        if (parsed.weekday !== undefined) setWeekday(parsed.weekday);
       } else {
         setPreset("cron");
       }
@@ -126,12 +168,13 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
       setHourDraft("9");
       setMinute(0);
       setMinuteDraft("0");
+      setWeekday(1);
     }
   }, [open, editing]);
 
   const schedule = useMemo(
-    () => scheduleFromPreset(preset, everyMinutes, hour, minute, cronExpr),
-    [preset, everyMinutes, hour, minute, cronExpr]
+    () => scheduleFromPreset(preset, everyMinutes, hour, minute, weekday, cronExpr),
+    [preset, everyMinutes, hour, minute, weekday, cronExpr]
   );
 
   useEffect(() => {
@@ -182,6 +225,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
 
   const resolveExpiresAt = (): number | null => {
     if (expiry === "keep") return editing?.expiresAt ?? null;
+    if (expiry === "1d") return Date.now() + 24 * 60 * 60 * 1000;
     if (expiry === "7d") return Date.now() + 7 * 24 * 60 * 60 * 1000;
     if (expiry === "30d") return Date.now() + 30 * 24 * 60 * 60 * 1000;
     return null;
@@ -198,6 +242,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
       clampInt(everyDraft, 1, 10080, everyMinutes),
       clampInt(hourDraft, 0, 23, hour),
       clampInt(minuteDraft, 0, 59, minute),
+      weekday,
       cronExpr
     );
     try {
@@ -208,6 +253,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
           prompt,
           schedule: finalSchedule,
           sessionMode,
+          sessionId: sessionMode === "same" ? boundSessionId : "",
           notify,
           adapterId,
           expiresAt,
@@ -220,6 +266,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
           prompt,
           schedule: finalSchedule,
           sessionMode,
+          sessionId: sessionMode === "same" && boundSessionId ? boundSessionId : undefined,
           notify,
           adapterId: adapterId || undefined,
           expiresAt,
@@ -281,6 +328,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                     ["interval", "Every…"],
                     ["daily", "Daily"],
                     ["weekdays", "Weekdays"],
+                    ["weekly", "Weekly"],
                     ["cron", "Cron"],
                   ] as const
                 ).map(([id, label]) => (
@@ -315,8 +363,22 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                   <span className="text-[13px] text-muted-foreground">minutes</span>
                 </div>
               ) : null}
-              {preset === "daily" || preset === "weekdays" ? (
-                <div className="flex items-center gap-2 text-[13px]">
+              {preset === "daily" || preset === "weekdays" || preset === "weekly" ? (
+                <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                  {preset === "weekly" ? (
+                    <NativeSelect
+                      value={String(weekday)}
+                      onChange={(e) => setWeekday(Number(e.target.value))}
+                      className="w-36"
+                      aria-label="Day of week"
+                    >
+                      {WEEKDAYS.map((day, index) => (
+                        <option key={day} value={index}>
+                          {day}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  ) : null}
                   <Input
                     inputMode="numeric"
                     value={hourDraft}
@@ -371,7 +433,9 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                   value={sessionMode}
                   onChange={(e) => setSessionMode(e.target.value)}
                 >
-                  <option value="same">Same session</option>
+                  <option value="same">
+                    {boundSession ? `Continue in “${boundSession.name}”` : "Same session"}
+                  </option>
                   <option value="fresh">Fresh each run</option>
                 </NativeSelect>
               </label>
@@ -397,12 +461,19 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
                       {new Date(editing.expiresAt).toLocaleDateString()}
                     </option>
                   ) : null}
-                  <option value="never">Never</option>
+                  <option value="1d">After 1 day</option>
                   <option value="7d">In 7 days</option>
                   <option value="30d">In 30 days</option>
+                  <option value="never">Never</option>
                 </NativeSelect>
               </label>
             </div>
+            {boundSession && sessionMode === "same" ? (
+              <p className="text-[11.5px] text-muted-foreground">
+                Scheduled prompts will be delivered to{" "}
+                <span className="font-medium text-foreground">{boundSession.name}</span>.
+              </p>
+            ) : null}
 
             {adapters.length > 0 ? (
               <label className="block space-y-1.5">

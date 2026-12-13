@@ -145,12 +145,16 @@ export type UIState = {
   projectPickerInitialQuery: string;
   /** ⌘F find-in-terminal bar on the focused session */
   terminalFindOpen: boolean;
+  /** Bumped on every ⌘F so an already-open find bar refocuses its input. */
+  terminalFindFocusToken: number;
   /** Dedicated bottom terminal panel open state. */
   terminalDrawerOpen: boolean;
   /** Bottom terminal panel height in px. */
   terminalDrawerHeight: number;
   /** Active terminal session id inside the bottom terminal panel. */
   terminalDrawerActiveId: string | null;
+  /** Secondary terminal session id shown side-by-side in the bottom terminal panel. */
+  terminalDrawerSplitId?: string | null;
   /** Open terminal tab ids inside the bottom terminal panel, keyed by scope. */
   terminalDrawerTabsByScope: Record<string, string[]>;
   /** ⌘⇧A agent session history palette */
@@ -220,6 +224,8 @@ export type UIState = {
   browserPanel: BrowserPanelState | null;
   /** File / diff / review overlay covering the split grid. */
   editorOverlay: EditorOverlayState | null;
+  /** Open file tabs shown alongside session tabs in the pane tab bar. */
+  openFileTabs: OpenFileTab[];
   /** Named panel windows currently undocked (review/diff/browser/session). */
   undockedPanels: Record<string, boolean>;
   /** Multi-selected live session ids (sidebar). */
@@ -231,6 +237,18 @@ export type UIState = {
 export type FilesPanelState = { projectId: string };
 
 export type BrowserPanelState = { projectId: string };
+
+export type OpenFileTab = {
+  id: string;
+  projectId: string | null;
+  repoPath?: string;
+  path: string;
+  preview?: boolean;
+  pinned?: boolean;
+  dirty?: boolean;
+  revealLine?: number;
+  revealToken?: number;
+};
 
 export type EditorOverlayState =
   | {

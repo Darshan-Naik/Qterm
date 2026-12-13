@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
@@ -23,6 +23,7 @@ import {
   SIDEBAR_STICKY_SEAL,
 } from "@/features/sidebar/sidebarLayout";
 import { adapterLabel, installedAdapters, type AgentCLIOption } from "./adapterLabels";
+import { TeamCanvasModal } from "./TeamCanvasModal";
 import { TeamEditorDialog, type TeamRoleOpt } from "./TeamEditorDialog";
 import { TeamGateBar } from "./TeamGateBar";
 import { TeamGateRequestDialog } from "./TeamGateRequestDialog";
@@ -190,6 +191,7 @@ function TeamRowItem({
   roles,
   clis,
   onToggle,
+  onOpenCanvas,
   onRemove,
   onHoldGate,
   onChanged,
@@ -199,6 +201,7 @@ function TeamRowItem({
   roles: TeamRoleOpt[];
   clis: AgentCLIOption[];
   onToggle: () => void;
+  onOpenCanvas: () => void;
   onRemove: () => void;
   onHoldGate: (askerSessionId: string) => void;
   onChanged: () => void;
@@ -233,6 +236,19 @@ function TeamRowItem({
             </span>
           ) : null}
         </button>
+        <WithTooltip label="Open team canvas">
+          <button
+            type="button"
+            aria-label={`Open team canvas for ${team.title}`}
+            className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover:opacity-100"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenCanvas();
+            }}
+          >
+            <Workflow className="size-3.5" />
+          </button>
+        </WithTooltip>
         <button
           type="button"
           className="rounded px-1.5 py-0.5 text-[11px] text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100 hover:text-destructive"
@@ -333,6 +349,7 @@ export function TeamsSection() {
   const [clis, setClis] = useState<AgentCLIOption[]>([]);
   const [roles, setRoles] = useState<TeamRoleOpt[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [canvasTeamId, setCanvasTeamId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [gateTarget, setGateTarget] = useState<{
     teamId: string;
@@ -437,6 +454,7 @@ export function TeamsSection() {
                   roles={roles}
                   clis={clis}
                   onToggle={() => setOpenId(openId === team.id ? null : team.id)}
+                  onOpenCanvas={() => setCanvasTeamId(team.id)}
                   onRemove={() => void removeTeam(team)}
                   onHoldGate={(askerSessionId) =>
                     setGateTarget({ teamId: team.id, teamTitle: team.title, askerSessionId })
@@ -465,6 +483,19 @@ export function TeamsSection() {
         onClose={() => setGateTarget(null)}
         onCreated={refresh}
       />
+
+      {canvasTeamId ? (() => {
+        const activeTeam = teams.find((t) => t.id === canvasTeamId);
+        return activeTeam ? (
+          <TeamCanvasModal
+            open
+            team={activeTeam}
+            roles={roles}
+            clis={clis}
+            onClose={() => setCanvasTeamId(null)}
+          />
+        ) : null;
+      })() : null}
     </div>
   );
 }

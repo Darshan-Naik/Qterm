@@ -43,3 +43,65 @@ func TestFindRole(t *testing.T) {
 		t.Fatalf("builder: ok=%v %+v", ok, r)
 	}
 }
+
+func TestDeleteRoleRejectsBuiltInsAndRemovesCustom(t *testing.T) {
+	stored := append(BuiltInRoles(), Role{
+		ID:             "custom-security",
+		Name:           "security",
+		Label:          "Security",
+		Description:    "Audits auth and crypto.",
+		SystemPrompt:   "Check threat models.",
+		Icon:           "shield",
+		RequiredSkills: []string{"owasp", "threat-modeling"},
+		Resources:      []string{"docs/security.md"},
+		Writes:         false,
+		BuiltIn:        false,
+		Enabled:        true,
+	})
+
+	if _, err := DeleteRole(stored, "builtin-builder"); err == nil {
+		t.Fatal("expected error deleting built-in role by id")
+	}
+	if _, err := DeleteRole(stored, LeadRoleID); err == nil {
+		t.Fatal("expected error deleting lead role")
+	}
+	if _, err := DeleteRole(stored, "custom-nonexistent"); err == nil {
+		t.Fatal("expected error deleting missing role")
+	}
+
+	next, err := DeleteRole(stored, "custom-security")
+	if err != nil {
+		t.Fatalf("DeleteRole custom: %v", err)
+	}
+	if _, ok := FindRole(next, "custom-security"); ok {
+		t.Fatal("expected custom role to be removed")
+	}
+	if len(next) != len(BuiltInRoles()) {
+		t.Fatalf("len=%d want %d", len(next), len(BuiltInRoles()))
+	}
+}
+
+func TestRoleExtrasPersistence(t *testing.T) {
+	dir := t.TempDir()
+	extras := map[string]RoleExtra{
+		"custom-sec": {
+			Icon:           "shield",
+			RequiredSkills: CleanStringList([]string{" owasp ", "owasp", "", "audit"}),
+			Resources:      CleanStringList([]string{"docs/sec.md"}),
+		},
+	}
+	if err := SaveRoleExtras(dir, extras); err != nil {
+		t.Fatalf("SaveRoleExtras: %v", err)
+	}
+	loaded := LoadRoleExtras(dir)
+	roles := ApplyRoleExtras([]RoleSpec{{ID: "custom-sec", Name: "sec", Label: "Sec"}}, loaded)
+	if roles[0].Icon != "shield" {
+		t.Fatalf("icon=%q want shield", roles[0].Icon)
+	}
+	if len(roles[0].RequiredSkills) != 2 || roles[0].RequiredSkills[0] != "owasp" || roles[0].RequiredSkills[1] != "audit" {
+		t.Fatalf("skills=%+v", roles[0].RequiredSkills)
+	}
+	if len(roles[0].Resources) != 1 || roles[0].Resources[0] != "docs/sec.md" {
+		t.Fatalf("resources=%+v", roles[0].Resources)
+	}
+}

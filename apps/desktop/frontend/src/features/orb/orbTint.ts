@@ -15,7 +15,8 @@ export function cssColorToRgb(color: string): string | undefined {
   probe.clearRect(0, 0, 1, 1);
   probe.fillStyle = color;
   probe.fillRect(0, 0, 1, 1);
-  const [r, g, b] = probe.getImageData(0, 0, 1, 1).data;
+  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+  if (a === 0) return undefined;
   const rgb = `rgb(${r}, ${g}, ${b})`;
   cache.set(color, rgb);
   return rgb;

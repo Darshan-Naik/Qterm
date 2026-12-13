@@ -6,14 +6,14 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { MatchText } from "@/components/ui/match-text";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
+import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib/fuzzy";
 import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { getFileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol } from "@/features/files";
 import { cn } from "@/lib/utils";
 import { SearchScrollback } from "../../../wailsjs/go/main/App";
-import { parseGlobs, searchPaths, splitLineSuffix } from "./fuzzy";
-import { useProjectFiles, useProjectSymbols, useTextSearch } from "./quickOpenData";
+import { parseGlobs, splitLineSuffix } from "./fuzzy";
+import { useAgentPlans, useProjectFiles, useProjectSymbols, useTextSearch } from "./quickOpenData";
 import { FileResultRow } from "./FileResultRow";
 import { TextResultRow } from "./TextResultRow";
 import { TextSearchToolbar } from "./TextSearchToolbar";
@@ -27,10 +27,19 @@ type TerminalItem = {
   indexes?: readonly number[];
 };
 
+type QuickOpenFileEntry =
+  | { kind: "project"; path: string; displayPath: string }
+  | { kind: "plan"; path: string; displayPath: string };
+
 const MAX_FILES = 50;
 const MAX_FILES_EMPTY = 30;
+const MAX_PLANS_EMPTY = 6;
 const MAX_SYMBOLS = 80;
 const MAX_TERMINALS_WITH_QUERY = 8;
+
+function shortenHomePath(path: string): string {
+  return path.replace(/^\/(?:Users|home)\/[^/]+\//, "~/");
+}
 
 const SYMBOL_KEYS: readonly FuzzyKey<ProjectSymbol>[] = [
   { text: (s) => s.name },
@@ -112,6 +121,7 @@ export function QuickOpen() {
   const projectName = project?.name ?? "";
 
   const { files, loading: filesLoading } = useProjectFiles(projectId, open);
+  const { plans } = useAgentPlans(open);
   const { symbols, loading: symbolsLoading } = useProjectSymbols(projectId, open && symbolMode);
   const textOpts = useMemo(
     () => ({ caseSensitive, wholeWord, include: parseGlobs(include), exclude: parseGlobs(exclude) }),
@@ -174,10 +184,46 @@ export function QuickOpen() {
   const trimmedFileQuery = fileQuery.trim();
   const literalPath = fileMode && looksLikePath(trimmedFileQuery) ? trimmedFileQuery : null;
 
-  const fileHits = useMemo(
-    () => (fileMode ? searchPaths(fileQuery, files, trimmedFileQuery ? MAX_FILES : MAX_FILES_EMPTY) : []),
-    [fileMode, fileQuery, trimmedFileQuery, files],
+  const fileEntries = useMemo<QuickOpenFileEntry[]>(
+    () => [
+      ...files.map((p): QuickOpenFileEntry => ({ kind: "project", path: p, displayPath: p })),
+      ...plans.map(
+        (plan): QuickOpenFileEntry => ({
+          kind: "plan",
+          path: plan.path,
+          displayPath: shortenHomePath(plan.path),
+        }),
+      ),
+    ],
+    [files, plans],
   );
+
+  const searchFileEntries = useMemo(
+    () => createPathIndex(fileEntries, (entry) => entry.displayPath),
+    [fileEntries],
+  );
+
+  const fileHits = useMemo<PathHit<QuickOpenFileEntry>[]>(() => {
+    if (!fileMode) return [];
+    if (trimmedFileQuery) {
+      return searchFileEntries(fileQuery, MAX_FILES);
+    }
+    const projectSlice = files
+      .slice(0, MAX_FILES_EMPTY)
+      .map((p): PathHit<QuickOpenFileEntry> => ({
+        item: { kind: "project", path: p, displayPath: p },
+        score: 0,
+        indexes: [],
+      }));
+    const planSlice = plans
+      .slice(0, MAX_PLANS_EMPTY)
+      .map((plan): PathHit<QuickOpenFileEntry> => ({
+        item: { kind: "plan", path: plan.path, displayPath: shortenHomePath(plan.path) },
+        score: 0,
+        indexes: [],
+      }));
+    return [...planSlice, ...projectSlice];
+  }, [fileMode, fileQuery, trimmedFileQuery, searchFileEntries, files, plans]);
 
   const sessionCandidates = useMemo<SessionSearchCandidate[]>(
     () =>
@@ -247,6 +293,11 @@ export function QuickOpen() {
     openFileViewer({ projectId, path, revealLine: line, revealToken: line ? Date.now() : undefined });
   };
 
+  const openPlan = (path: string, line?: number) => {
+    close();
+    openAbsoluteFile(path, line);
+  };
+
   const openLiteralPath = (raw: string, line?: number) => {
     close();
     if (raw.startsWith("./")) {
@@ -284,8 +335,8 @@ export function QuickOpen() {
         : text.loading && text.matches.length === 0
           ? "Searching…"
           : `${text.matches.length}`
-      : files.length && trimmedFileQuery
-        ? `${fileHits.length}/${files.length}`
+      : fileEntries.length && trimmedFileQuery
+        ? `${fileHits.length}/${fileEntries.length}`
         : filesLoading && files.length === 0
           ? "Indexing…"
           : "";
@@ -396,21 +447,31 @@ export function QuickOpen() {
     const filesGroup =
       fileHits.length > 0 ? (
         <Command.Group key="files" heading={projectName ? `Files in ${projectName}` : "Files"} className={groupClass}>
-          {fileHits.map((hit) => (
-            <Command.Item
-              key={hit.item}
-              value={`f:${hit.item}`}
-              onSelect={() => openFile(hit.item, fileLine)}
-              className={itemClass}
-            >
-              <FileResultRow
-                path={hit.item}
-                baseIndexes={hit.baseIndexes}
-                dirIndexes={hit.dirIndexes}
-                indexes={hit.indexes}
-              />
-            </Command.Item>
-          ))}
+          {fileHits.map((hit) => {
+            const isPlan = hit.item.kind === "plan";
+            return (
+              <Command.Item
+                key={`${hit.item.kind}:${hit.item.path}`}
+                value={`${isPlan ? "p" : "f"}:${hit.item.path}`}
+                onSelect={() =>
+                  isPlan ? openPlan(hit.item.path, fileLine) : openFile(hit.item.path, fileLine)
+                }
+                className={itemClass}
+              >
+                <FileResultRow
+                  path={hit.item.displayPath}
+                  baseIndexes={hit.baseIndexes}
+                  dirIndexes={hit.dirIndexes}
+                  indexes={hit.indexes}
+                />
+                {isPlan ? (
+                  <span className="shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                    Plan
+                  </span>
+                ) : null}
+              </Command.Item>
+            );
+          })}
         </Command.Group>
       ) : null;
 

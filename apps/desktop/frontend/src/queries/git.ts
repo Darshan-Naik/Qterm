@@ -46,7 +46,7 @@ export function useGitBranchSet(path: string | undefined, enabled: boolean) {
     fetcher: () => ListGitBranchSet(path || ""),
     enabled: active,
     staleTime: 5_000,
-    persist: false,
+    persist: true,
     refetchOnSubscribe: "always",
   });
   useEnabledRefetch(active, res.refetch, path || "");
@@ -155,7 +155,7 @@ export function usePullRequestLookup(path: string | undefined, enabled: boolean)
     fetcher: () => LookupPullRequest(path || "", false),
     enabled: active,
     staleTime: 30_000,
-    persist: false,
+    persist: true,
   });
   useEnabledRefetch(active, res.refetch, path || "");
   return res;

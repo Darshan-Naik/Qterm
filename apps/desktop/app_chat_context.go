@@ -127,6 +127,7 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 	if s := strings.TrimSpace(a.ResolveAgentInstructions(sessionAdapterID(meta.AdapterID, meta.AgentCLI))); s != "" {
 		parts = append(parts, s)
 	}
+	parts = append(parts, chat.ChatViewGuide)
 	return strings.Join(parts, "\n\n")
 }
 

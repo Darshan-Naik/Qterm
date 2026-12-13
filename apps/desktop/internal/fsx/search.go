@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 )
@@ -20,6 +22,7 @@ const (
 	maxPerFile       = 5
 	snippetMax       = 240
 	searchTimeout    = 10 * time.Second
+	scanWorkers      = 16
 )
 
 func Search(projectPath, query string, opts SearchOptions) []SearchMatch {
@@ -53,7 +56,16 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 	if _, err := exec.LookPath("rg"); err != nil {
 		return nil
 	}
-	args := []string{"--json", "--fixed-strings", "--max-count", strconv.Itoa(maxPerFile)}
+	args := []string{
+		"--json",
+		"--fixed-strings",
+		"--no-messages",
+		"--max-count", strconv.Itoa(maxPerFile),
+		"--max-filesize", "2M",
+		"--glob", "!.git",
+		"--glob", "!.worktree",
+		"--glob", "!node_modules",
+	}
 	if !opts.CaseSensitive {
 		args = append(args, "--ignore-case")
 	}
@@ -70,7 +82,7 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 			args = append(args, "-g", "!"+g)
 		}
 	}
-	args = append(args, "--", query)
+	args = append(args, "--", query, ".")
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "rg", args...)
@@ -119,7 +131,16 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 }
 
 func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
-	files := ListFiles(projectPath)
+	allFiles := ListFiles(projectPath)
+	files := make([]string, 0, len(allFiles))
+	for _, rel := range allFiles {
+		if passesGlobs(rel, opts.Include, opts.Exclude) {
+			files = append(files, rel)
+		}
+	}
+	if len(files) == 0 {
+		return []SearchMatch{}
+	}
 	needle := query
 	if !opts.CaseSensitive {
 		needle = strings.ToLower(needle)
@@ -128,54 +149,92 @@ func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
 	if opts.WholeWord {
 		word = wordRegexp(needle, opts.CaseSensitive)
 	}
-	hits := make([]SearchMatch, 0, 32)
-	for _, rel := range files {
-		if !passesGlobs(rel, opts.Include, opts.Exclude) {
-			continue
-		}
-		abs := filepath.Join(projectPath, filepath.FromSlash(rel))
-		st, err := os.Stat(abs)
-		if err != nil || st.Size() > maxFileBytes {
-			continue
-		}
-		buf, err := os.ReadFile(abs)
-		if err != nil || looksBinary(buf) {
-			continue
-		}
-		perFile := 0
-		for i, line := range strings.Split(string(buf), "\n") {
-			hay := line
-			if !opts.CaseSensitive {
-				hay = strings.ToLower(hay)
-			}
-			idx := -1
-			if word != nil {
-				loc := word.FindStringIndex(line)
-				if loc != nil {
-					idx = loc[0]
+
+	workers := scanWorkers
+	if len(files) < workers {
+		workers = len(files)
+	}
+	jobs := make(chan string, workers*2)
+	var (
+		mu    sync.Mutex
+		count atomic.Int32
+		hits  = make([]SearchMatch, 0, 32)
+		wg    sync.WaitGroup
+	)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for rel := range jobs {
+				if int(count.Load()) >= maxSearchResults {
+					continue
 				}
-			} else {
-				idx = strings.Index(hay, needle)
+				found := scanFile(projectPath, rel, needle, opts.CaseSensitive, word)
+				if len(found) == 0 {
+					continue
+				}
+				mu.Lock()
+				remaining := maxSearchResults - len(hits)
+				if remaining > 0 {
+					if len(found) > remaining {
+						found = found[:remaining]
+					}
+					hits = append(hits, found...)
+					count.Store(int32(len(hits)))
+				}
+				mu.Unlock()
 			}
-			if idx < 0 {
-				continue
-			}
-			hits = append(hits, SearchMatch{
-				Path:    rel,
-				Line:    i + 1,
-				Column:  utf8.RuneCountInString(line[:idx]) + 1,
-				Snippet: trimSnippet(line),
-			})
-			perFile++
-			if perFile >= maxPerFile || len(hits) >= maxSearchResults {
-				break
-			}
+		}()
+	}
+	for _, rel := range files {
+		if int(count.Load()) >= maxSearchResults {
+			break
 		}
-		if len(hits) >= maxSearchResults {
+		jobs <- rel
+	}
+	close(jobs)
+	wg.Wait()
+	return hits
+}
+
+func scanFile(projectPath, rel, needle string, caseSensitive bool, word *regexp.Regexp) []SearchMatch {
+	abs := filepath.Join(projectPath, filepath.FromSlash(rel))
+	st, err := os.Stat(abs)
+	if err != nil || st.Size() > maxFileBytes {
+		return nil
+	}
+	buf, err := os.ReadFile(abs)
+	if err != nil || looksBinary(buf) {
+		return nil
+	}
+	var out []SearchMatch
+	for i, line := range strings.Split(string(buf), "\n") {
+		hay := line
+		if !caseSensitive {
+			hay = strings.ToLower(hay)
+		}
+		idx := -1
+		if word != nil {
+			if loc := word.FindStringIndex(line); loc != nil {
+				idx = loc[0]
+			}
+		} else {
+			idx = strings.Index(hay, needle)
+		}
+		if idx < 0 {
+			continue
+		}
+		out = append(out, SearchMatch{
+			Path:    rel,
+			Line:    i + 1,
+			Column:  utf8.RuneCountInString(line[:idx]) + 1,
+			Snippet: trimSnippet(line),
+		})
+		if len(out) >= maxPerFile {
 			break
 		}
 	}
-	return hits
+	return out
 }
 
 func wordRegexp(needle string, caseSensitive bool) *regexp.Regexp {

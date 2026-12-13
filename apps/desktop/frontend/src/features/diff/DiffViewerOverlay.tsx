@@ -1,10 +1,12 @@
-import { lazy, Suspense, useState } from "react";
-import { Columns2, PanelLeftClose, Rows2, X } from "lucide-react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Columns2, FileSymlink, PanelLeftClose, Rows2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useUI } from "@/store/ui";
-import { closeEditorOverlay } from "@/features/files/open";
+import { closeEditorOverlay, openFileViewer } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
+import { addReviewNote, useReviewNotes } from "@/features/review/reviewNotes";
+import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 // Monaco is heavy; it loads the first time a diff is opened.
 const DiffView = lazy(() => import("./DiffView").then((m) => ({ default: m.DiffView })));
 
@@ -29,8 +31,14 @@ export function DiffViewerOverlay({
 }) {
   const storeProjectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
   const effectivePath = repoPath || storeProjectPath;
+  const notesScopeKey = effectivePath || projectId;
+  const notes = useReviewNotes(notesScopeKey);
+  const notedRanges = useMemo(
+    () => notes.filter((n) => n.path === path),
+    [notes, path],
+  );
   const [sideBySide, setSideBySide] = useState(
-    () => typeof window === "undefined" || window.innerWidth >= 900
+    () => typeof window === "undefined" || window.innerWidth >= 900,
   );
   const name = path.split("/").pop() || path;
   const scopeLabel = commit
@@ -54,6 +62,24 @@ export function DiffViewerOverlay({
             {path}
           </p>
         </div>
+        <WithTooltip label="Open file">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-7 text-muted-foreground"
+            aria-label="Open file"
+            onClick={() =>
+              openFileViewer({
+                projectId,
+                repoPath: effectivePath || undefined,
+                path,
+              })
+            }
+          >
+            <FileSymlink className="size-3.5" />
+          </Button>
+        </WithTooltip>
         <WithTooltip label={sideBySide ? "Switch to inline diff" : "Switch to side-by-side diff"}>
           <Button
             type="button"
@@ -106,6 +132,17 @@ export function DiffViewerOverlay({
               oldPath={oldPath}
               base={base}
               sideBySide={sideBySide}
+              notedRanges={notedRanges}
+              onAddNote={(note) => {
+                addReviewNote(notesScopeKey, {
+                  path,
+                  line: note.line,
+                  endLine: note.endLine,
+                  side: note.side,
+                  text: note.text,
+                  codeSnippet: note.codeSnippet,
+                });
+              }}
             />
           </Suspense>
         ) : (
@@ -114,6 +151,7 @@ export function DiffViewerOverlay({
           </div>
         )}
       </div>
+      <ReviewNotesTray scopeKey={notesScopeKey} projectId={projectId} />
     </div>
   );
 }

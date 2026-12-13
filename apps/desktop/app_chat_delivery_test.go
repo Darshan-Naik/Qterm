@@ -390,3 +390,27 @@ func TestWaitTurnEnd(t *testing.T) {
 		t.Fatal("a closed session should end the wait with an error")
 	}
 }
+
+func TestChatSendWithoutAgentRefusesInsteadOfSticking(t *testing.T) {
+	noAgent := config.SessionMeta{
+		ID:        "s-no-agent",
+		Name:      "no-agent",
+		Kind:      sessionlaunch.KindAgent,
+		View:      sessionlaunch.ViewChat,
+		AdapterID: "",
+	}
+	a, _ := newChatTestApp(t, noAgent)
+	if _, err := a.ChatSend("s-no-agent", "hello", nil); err == nil {
+		t.Fatal("expected ChatSend without an agent to return an error")
+	}
+	snap := a.GetChatState("s-no-agent")
+	if snap.Working {
+		t.Fatal("session without an agent must never stay stuck in Working state")
+	}
+	// Even if a session was previously left Working, GetChatState clears it.
+	a.chat.SetWorking("s-no-agent", true)
+	snap = a.GetChatState("s-no-agent")
+	if snap.Working {
+		t.Fatal("GetChatState should clear stale Working state on agent-less sessions")
+	}
+}

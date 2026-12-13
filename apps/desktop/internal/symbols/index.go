@@ -7,8 +7,9 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
+	"sync/atomic"
 
+	"qterm/internal/filecache"
 	"qterm/internal/fsx"
 )
 
@@ -24,12 +25,24 @@ const (
 	KindMethod    Kind = "method"
 )
 
+const (
+	maxSymbolFileBytes = 1536 * 1024 // 1.5 MB — skip generated/minified bundles
+	maxCachedFiles     = 50_000
+	indexConcurrency   = 16
+)
+
 type Symbol struct {
 	Name string `json:"name"`
 	Kind Kind   `json:"kind"`
 	Path string `json:"path"`
 	Line int    `json:"line"`
 	Col  int    `json:"col"`
+}
+
+// VersionedSymbols omits Symbols (nil) when the caller's known version matches.
+type VersionedSymbols struct {
+	Version uint64   `json:"version"`
+	Symbols []Symbol `json:"symbols"`
 }
 
 type pattern struct {
@@ -63,14 +76,17 @@ var (
 	}
 )
 
-type fileCache struct {
-	mtime time.Time
-	syms  []Symbol
+type builtProject struct {
+	filesVer uint64
+	symVer   uint64
+	symbols  []Symbol
 }
 
 var (
-	cacheMu sync.Mutex
-	cache   = map[string]map[string]fileCache{} // project → rel → entry
+	perFileCache = filecache.New[[]Symbol](maxCachedFiles)
+	builtMu      sync.RWMutex
+	built        = map[string]builtProject{}
+	symVerSeq    atomic.Uint64
 )
 
 func patternsFor(path string) []pattern {
@@ -90,43 +106,96 @@ func patternsFor(path string) []pattern {
 }
 
 func List(projectPath string) []Symbol {
-	files := fsx.ListFiles(projectPath)
-	out := make([]Symbol, 0, 256)
+	syms, _ := listWithVersion(projectPath)
+	return syms
+}
 
-	cacheMu.Lock()
-	proj := cache[projectPath]
-	if proj == nil {
-		proj = map[string]fileCache{}
-		cache[projectPath] = proj
+func ListVersioned(projectPath string, knownVersion uint64) VersionedSymbols {
+	syms, ver := listWithVersion(projectPath)
+	if knownVersion > 0 && knownVersion == ver {
+		return VersionedSymbols{Version: ver, Symbols: nil}
 	}
-	cacheMu.Unlock()
+	return VersionedSymbols{Version: ver, Symbols: syms}
+}
 
+func listWithVersion(projectPath string) ([]Symbol, uint64) {
+	if strings.TrimSpace(projectPath) == "" {
+		return []Symbol{}, 0
+	}
+	files, filesVer := fsx.ListFilesWithVersion(projectPath)
+
+	if filesVer > 0 {
+		builtMu.RLock()
+		prev, ok := built[projectPath]
+		builtMu.RUnlock()
+		if ok && prev.filesVer == filesVer {
+			return prev.symbols, prev.symVer
+		}
+	}
+
+	type workItem struct {
+		rel  string
+		abs  string
+		pats []pattern
+	}
+	items := make([]workItem, 0, len(files))
 	for _, rel := range files {
 		pats := patternsFor(rel)
 		if pats == nil {
 			continue
 		}
-		abs := filepath.Join(projectPath, filepath.FromSlash(rel))
-		st, err := os.Stat(abs)
-		if err != nil {
-			continue
+		items = append(items, workItem{
+			rel:  rel,
+			abs:  filepath.Join(projectPath, filepath.FromSlash(rel)),
+			pats: pats,
+		})
+	}
+
+	perFile := make([][]Symbol, len(items))
+	if len(items) > 0 {
+		workers := indexConcurrency
+		if len(items) < workers {
+			workers = len(items)
 		}
-		cacheMu.Lock()
-		cached, ok := proj[rel]
-		cacheMu.Unlock()
-		if ok && cached.mtime.Equal(st.ModTime()) {
-			out = append(out, cached.syms...)
-			continue
+		var idx atomic.Int64
+		var wg sync.WaitGroup
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for {
+					i := int(idx.Add(1) - 1)
+					if i >= len(items) {
+						return
+					}
+					it := items[i]
+					syms, _, ok := perFileCache.Get(it.abs, func() ([]Symbol, bool) {
+						st, err := os.Stat(it.abs)
+						if err != nil || st.Size() > maxSymbolFileBytes {
+							return nil, false
+						}
+						buf, err := os.ReadFile(it.abs)
+						if err != nil {
+							return nil, false
+						}
+						return extract(it.rel, string(buf), it.pats), true
+					})
+					if ok {
+						perFile[i] = syms
+					}
+				}
+			}()
 		}
-		buf, err := os.ReadFile(abs)
-		if err != nil {
-			continue
-		}
-		syms := extract(rel, string(buf), pats)
-		cacheMu.Lock()
-		proj[rel] = fileCache{mtime: st.ModTime(), syms: syms}
-		cacheMu.Unlock()
-		out = append(out, syms...)
+		wg.Wait()
+	}
+
+	total := 0
+	for _, s := range perFile {
+		total += len(s)
+	}
+	out := make([]Symbol, 0, total)
+	for _, s := range perFile {
+		out = append(out, s...)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Name != out[j].Name {
@@ -134,19 +203,53 @@ func List(projectPath string) []Symbol {
 		}
 		return out[i].Path < out[j].Path
 	})
-	return out
+
+	builtMu.Lock()
+	prev, had := built[projectPath]
+	ver := symVerSeq.Add(1)
+	if had && equalSymbols(prev.symbols, out) {
+		ver = prev.symVer
+		out = prev.symbols
+	}
+	built[projectPath] = builtProject{
+		filesVer: filesVer,
+		symVer:   ver,
+		symbols:  out,
+	}
+	builtMu.Unlock()
+	return out, ver
+}
+
+func equalSymbols(a, b []Symbol) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func Invalidate(projectPath string) {
-	cacheMu.Lock()
-	defer cacheMu.Unlock()
-	delete(cache, projectPath)
+	builtMu.Lock()
+	delete(built, projectPath)
+	builtMu.Unlock()
 }
 
 func extract(rel, content string, pats []pattern) []Symbol {
+	// Precompute byte offsets of every line start so offset -> (line, col) is O(log lines).
+	lineStarts := make([]int, 1, 64)
+	lineStarts[0] = 0
+	for i := 0; i < len(content); i++ {
+		if content[i] == '\n' {
+			lineStarts = append(lineStarts, i+1)
+		}
+	}
+
 	seen := map[string]struct{}{}
 	out := make([]Symbol, 0, 16)
-	lines := strings.Split(content, "\n")
 	for _, pat := range pats {
 		for _, m := range pat.re.FindAllStringSubmatchIndex(content, -1) {
 			if len(m) < (pat.group+1)*2 {
@@ -158,7 +261,7 @@ func extract(rel, content string, pats []pattern) []Symbol {
 				continue
 			}
 			name := content[nameStart:nameEnd]
-			line, col := offsetToLineCol(content, nameStart, lines)
+			line, col := lineColFor(lineStarts, nameStart)
 			key := name + "\x00" + rel + "\x00" + itoa(line)
 			if _, ok := seen[key]; ok {
 				continue
@@ -170,22 +273,18 @@ func extract(rel, content string, pats []pattern) []Symbol {
 	return out
 }
 
-func offsetToLineCol(content string, offset int, lines []string) (int, int) {
-	if offset < 0 {
+func lineColFor(lineStarts []int, offset int) (int, int) {
+	if offset <= 0 {
 		return 1, 1
 	}
-	if offset > len(content) {
-		offset = len(content)
+	// Find largest index i where lineStarts[i] <= offset.
+	idx := sort.Search(len(lineStarts), func(i int) bool {
+		return lineStarts[i] > offset
+	}) - 1
+	if idx < 0 {
+		idx = 0
 	}
-	before := content[:offset]
-	line := strings.Count(before, "\n") + 1
-	last := strings.LastIndexByte(before, '\n')
-	col := offset + 1
-	if last >= 0 {
-		col = offset - last
-	}
-	_ = lines
-	return line, col
+	return idx + 1, offset - lineStarts[idx] + 1
 }
 
 func itoa(n int) string {

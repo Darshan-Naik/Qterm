@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, Loader2, RefreshCw } from "lucide-react";
 import {
   Dialog,
@@ -10,72 +10,79 @@ import {
 import { Button } from "@/components/ui/button";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
+import { refreshAgentUsage, useAgentUsage } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
-import { DefaultAdapterID, ListAgentUsage } from "../../../wailsjs/go/main/App";
+import { DefaultAdapterID } from "../../../wailsjs/go/main/App";
 import { AgentUsageCard } from "./AgentUsageCard";
 import type { AgentUsageReport } from "./types";
 
 export function UsageModal() {
   const open = useUI((s) => s.usageModalOpen);
-  const [reports, setReports] = useState<AgentUsageReport[]>([]);
+  const usageQuery = useAgentUsage(open);
   const [defaultAdapterId, setDefaultAdapterId] = useState<string>("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fetchedAt, setFetchedAt] = useState<number | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const seqRef = useRef(0);
 
-  const load = useCallback((pickDefault: boolean) => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    setError(null);
-    void Promise.all([
-      ListAgentUsage(),
-      DefaultAdapterID().catch(() => ""),
-    ])
-      .then(([raw, defId]) => {
-        if (seqRef.current !== seq) return;
-        const list = ((Array.isArray(raw) ? raw : []) as AgentUsageReport[]).filter(
-          (r) => r.adapterId && r.adapterId !== "plain"
-        );
-        const def = String(defId || "");
-        setReports(list);
-        setDefaultAdapterId(def);
-        setFetchedAt(Date.now());
-        if (pickDefault) {
-          const populated = list.filter((r) => (r.totals?.totalTokens || 0) > 0 || r.limits !== null);
-          const preferred =
-            populated.find((r) => r.adapterId === def) ??
-            populated[0] ??
-            list.find((r) => r.adapterId === def) ??
-            list[0] ??
-            null;
-          setViewing(preferred?.adapterId ?? null);
-        }
-      })
-      .catch((e) => {
-        if (seqRef.current !== seq) return;
-        setError(String((e as { message?: string })?.message || e || "Failed"));
-      })
-      .finally(() => {
-        if (seqRef.current === seq) setLoading(false);
-      });
-  }, []);
+  const reports = useMemo(
+    () =>
+      ((Array.isArray(usageQuery.data) ? usageQuery.data : []) as AgentUsageReport[]).filter(
+        (r) => r.adapterId && r.adapterId !== "plain",
+      ),
+    [usageQuery.data],
+  );
 
   useEffect(() => {
     if (!open) return;
-    load(true);
+    let alive = true;
+    void DefaultAdapterID()
+      .then((defId) => {
+        if (alive) setDefaultAdapterId(String(defId || ""));
+      })
+      .catch(() => {});
     return () => {
-      seqRef.current += 1;
+      alive = false;
     };
-  }, [open, load]);
+  }, [open]);
 
   const withData = useMemo(
     () => reports.filter((r) => (r.totals?.totalTokens || 0) > 0 || r.limits !== null),
-    [reports]
+    [reports],
   );
-
   const shown = withData.length > 0 ? withData : reports;
+
+  // Pick a sensible initial tab when reports arrive and none is selected yet.
+  useEffect(() => {
+    if (!open || shown.length === 0) return;
+    if (viewing && shown.some((r) => r.adapterId === viewing)) return;
+    const preferred =
+      withData.find((r) => r.adapterId === defaultAdapterId) ??
+      withData[0] ??
+      reports.find((r) => r.adapterId === defaultAdapterId) ??
+      reports[0] ??
+      null;
+    setViewing(preferred?.adapterId ?? null);
+  }, [open, shown, withData, reports, defaultAdapterId, viewing]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    setRefreshError(null);
+    void refreshAgentUsage()
+      .catch((e) => {
+        setRefreshError(String((e as { message?: string })?.message || e || "Failed"));
+      })
+      .finally(() => {
+        setRefreshing(false);
+      });
+  }, []);
+
+  const loading = refreshing || usageQuery.isFetching;
+  const error =
+    refreshError ??
+    (usageQuery.isError
+      ? String((usageQuery.error as { message?: string })?.message || usageQuery.error || "Failed")
+      : null);
+  const fetchedAt = usageQuery.updatedAt ?? null;
   const active = shown.find((r) => r.adapterId === viewing) ?? shown[0] ?? null;
 
   return (
@@ -97,7 +104,7 @@ export function UsageModal() {
               disabled={loading}
               title="Refresh"
               aria-label="Refresh usage"
-              onClick={() => load(false)}
+              onClick={handleRefresh}
             >
               <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
             </Button>
@@ -135,7 +142,7 @@ export function UsageModal() {
                         "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors",
                         isActive
                           ? "bg-accent text-accent-foreground"
-                          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"
+                          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground",
                       )}
                     >
                       <AgentIcon agent={r.adapterId} className="size-3.5 shrink-0" />
@@ -167,7 +174,7 @@ export function UsageModal() {
                 report={active}
                 fetchedAt={fetchedAt}
                 refreshing={loading}
-                onRefresh={() => load(false)}
+                onRefresh={handleRefresh}
               />
             ) : null}
           </div>

@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { motion } from "motion/react";
-import { X } from "lucide-react";
+import { Pin, X } from "lucide-react";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
@@ -12,9 +12,11 @@ import {
   beginSessionDrag,
   finishSessionDragFromPoint,
 } from "@/lib/sessionDrag";
+import { toggleSessionPin } from "@/lib/sessionPin";
 import { currentScope, isUnbound, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { activateTabInPane, uiStore, useUI } from "@/store/ui";
+import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
+import { FileTabsStrip } from "@/features/files/FileTabsStrip";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 
@@ -34,9 +36,12 @@ export function PaneChrome({
   const projects = useUI((s) => s.projects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const previewSessionId = useUI((s) => s.previewSessionId);
-  const split = useUI((s) => s.splitTree?.type === "split");
+  const splitTree = useUI((s) => s.splitTree);
+  const split = splitTree?.type === "split";
   const focused = focusedPaneId === paneId;
   const paneActive = focused || !split;
+  const showFileTabs =
+    paneActive || (!focusedPaneId && findFirstLeaf(splitTree)?.id === paneId);
 
   const selectTab = (tabId: string, promoteIfPreview: boolean) => {
     const cur = uiStore.get();
@@ -73,13 +78,18 @@ export function PaneChrome({
     beginSessionDrag(tabId);
   };
 
-  const orderedTabs = tabs.length > 0 ? tabs : [sessionId];
+  const rawTabs = tabs.length > 0 ? tabs : [sessionId];
+  const pinnedIds = new Set(sessions.filter((s) => s.pinned).map((s) => s.id));
+  const orderedTabs = [
+    ...rawTabs.filter((id) => pinnedIds.has(id)),
+    ...rawTabs.filter((id) => !pinnedIds.has(id)),
+  ];
 
   return (
     <div
       className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
       onMouseDown={(e) => {
-        if ((e.target as HTMLElement).closest("[data-pane-tab]")) return;
+        if ((e.target as HTMLElement).closest("[data-pane-tab],[data-file-tab]")) return;
         focusThisPane();
       }}
     >
@@ -167,24 +177,42 @@ export function PaneChrome({
                   onPromotePreview={() => promotePreviewSession(tabId)}
                 />
 
-                <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void closeTab(paneId, tabId);
-                    }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    aria-label="Close tab"
-                    className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </WithTooltip>
+                {tabSession?.pinned ? (
+                  <WithTooltip label="Unpin tab" side="bottom">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleSessionPin(tabId);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      aria-label="Unpin tab"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Pin className="size-3" />
+                    </button>
+                  </WithTooltip>
+                ) : (
+                  <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void closeTab(paneId, tabId);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      aria-label="Close tab"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </WithTooltip>
+                )}
               </div>
             </PaneContextMenu>
           );
         })}
+        {showFileTabs ? <FileTabsStrip hasPrecedingTabs={orderedTabs.length > 0} /> : null}
       </div>
     </div>
   );

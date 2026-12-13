@@ -701,6 +701,58 @@ void QBWSetCookies(const char *cookiesJSON, long long callID) {
 	});
 }
 
+void QBWClearSiteData(const char *host, long long callID) {
+	NSString *targetHost = bareHost(str(host));
+	dispatch_async(dispatch_get_main_queue(), ^{
+		WKWebsiteDataStore *store = [WKWebsiteDataStore defaultDataStore];
+		NSSet<NSString *> *types = [WKWebsiteDataStore allWebsiteDataTypes];
+		if (!targetHost.length) {
+			[store removeDataOfTypes:types modifiedSince:[NSDate distantPast] completionHandler:^{
+				qbwOnResult(callID, cstr(@"ok"), cstr(@""));
+			}];
+			return;
+		}
+		[store fetchDataRecordsOfTypes:types completionHandler:^(NSArray<WKWebsiteDataRecord *> *records) {
+			NSMutableArray<WKWebsiteDataRecord *> *matched = [NSMutableArray new];
+			NSString *dotTarget = [@"." stringByAppendingString:targetHost];
+			for (WKWebsiteDataRecord *rec in records) {
+				NSString *name = bareHost(rec.displayName);
+				if (!name.length) continue;
+				if ([name isEqualToString:targetHost] ||
+				    [targetHost hasSuffix:[@"." stringByAppendingString:name]] ||
+				    [name hasSuffix:dotTarget]) {
+					[matched addObject:rec];
+				}
+			}
+			WKHTTPCookieStore *cookieStore = store.httpCookieStore;
+			[cookieStore getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+				dispatch_group_t g = dispatch_group_create();
+				for (NSHTTPCookie *c in cookies) {
+					NSString *ch = bareHost(c.domain);
+					if (!ch.length) continue;
+					if ([ch isEqualToString:targetHost] ||
+					    [targetHost hasSuffix:[@"." stringByAppendingString:ch]] ||
+					    [ch hasSuffix:dotTarget]) {
+						dispatch_group_enter(g);
+						[cookieStore deleteCookie:c completionHandler:^{
+							dispatch_group_leave(g);
+						}];
+					}
+				}
+				if (matched.count > 0) {
+					dispatch_group_enter(g);
+					[store removeDataOfTypes:types forDataRecords:matched completionHandler:^{
+						dispatch_group_leave(g);
+					}];
+				}
+				dispatch_group_notify(g, dispatch_get_main_queue(), ^{
+					qbwOnResult(callID, cstr(@"ok"), cstr(@""));
+				});
+			}];
+		}];
+	});
+}
+
 bool QBWExtensionsSupported(void) {
 	if (@available(macOS 15.4, *)) {
 		return true;

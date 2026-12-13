@@ -7,6 +7,8 @@ export function ChatFindBar({
   query,
   current,
   count,
+  focusToken = 0,
+  placeholder = "Find in conversation",
   onQuery,
   onStep,
   onClose,
@@ -14,6 +16,8 @@ export function ChatFindBar({
   query: string;
   current: number;
   count: number;
+  focusToken?: number;
+  placeholder?: string;
   onQuery: (q: string) => void;
   onStep: (by: 1 | -1) => void;
   onClose: () => void;
@@ -23,22 +27,22 @@ export function ChatFindBar({
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
-  }, []);
+  }, [focusToken]);
 
-  const label = !query ? "" : count === 0 ? "No results" : `${current + 1} / ${count}`;
+  const label = !query ? "" : count === 0 ? "No results" : `${current + 1}/${count}`;
 
   return (
     <div
-      className="absolute right-3 top-2 z-20 flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-1 shadow-lg backdrop-blur-sm"
+      className="absolute right-3 top-2 z-20 flex items-center gap-1 rounded-md border border-border bg-popover/95 px-1.5 py-1 shadow-md backdrop-blur"
       onMouseDown={(e) => e.stopPropagation()}
     >
       <input
         ref={inputRef}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
-        placeholder="Find in chat"
-        aria-label="Find in chat"
-        className="h-7 w-44 bg-transparent px-2 text-[12px] outline-none placeholder:text-muted-foreground"
+        placeholder={placeholder}
+        aria-label={placeholder}
+        className="h-6 w-44 rounded-sm bg-transparent px-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground/60"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();

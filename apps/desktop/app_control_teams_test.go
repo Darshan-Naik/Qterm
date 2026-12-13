@@ -33,9 +33,9 @@ func newTestTeamHarness(t *testing.T) (*App, *controlHost, *map[string][]string)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Projects = []config.ProjectMeta{{ID: "p1", Name: "Core", Path: t.TempDir()}}
 		cfg.Sessions = []config.SessionMeta{
-			{ID: "lead-s", Name: "Ship · lead", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat},
-			{ID: "builder-s", Name: "api middleware", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, ParentSessionID: "lead-s", CreatedBy: "team"},
-			{ID: "tester-s", Name: "e2e suite", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, ParentSessionID: "lead-s", CreatedBy: "team"},
+			{ID: "lead-s", Name: "Ship · lead", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, AdapterID: "claude"},
+			{ID: "builder-s", Name: "api middleware", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, AdapterID: "claude", ParentSessionID: "lead-s", CreatedBy: "team"},
+			{ID: "tester-s", Name: "e2e suite", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, AdapterID: "claude", ParentSessionID: "lead-s", CreatedBy: "team"},
 		}
 		cfg.Teams = []config.TeamMeta{{
 			ID: "t1", Title: "Ship", Brief: "Ship API v2", ProjectID: "p1",

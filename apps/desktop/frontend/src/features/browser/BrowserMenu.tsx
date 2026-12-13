@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
@@ -8,13 +8,19 @@ import {
   ExternalLink,
   LogIn,
   MoreHorizontal,
+  Network,
   PanelRightOpen,
   Plus,
   Puzzle,
   RefreshCcw,
+  RotateCw,
   Search,
   Settings,
+  ShieldOff,
+  SlidersHorizontal,
   Smartphone,
+  Terminal,
+  Trash2,
   Wrench,
   X,
   ZoomIn,
@@ -39,6 +45,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { confirm } from "@/lib/confirm";
+import { prompt } from "@/lib/prompt";
 import { errorText } from "./address";
 import { dockTab, popOutTab, runTabCommand } from "./actions";
 import { openBrowserExtensionPage, useBrowserExtensions } from "./browserExtrasApi";
@@ -50,6 +58,15 @@ import type { BrowserDevice, BrowserTab } from "./types";
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
 let devicesCache: BrowserDevice[] = [];
+
+export type BrowserInspectorTab = "network" | "console";
+
+export type BrowserInspectorContextValue = {
+  activeInspector: BrowserInspectorTab | null;
+  onToggleInspector: (tab: BrowserInspectorTab) => void;
+};
+
+export const BrowserInspectorContext = createContext<BrowserInspectorContextValue | null>(null);
 
 type BrowserMenuProps = {
   tab: BrowserTab | null;
@@ -78,6 +95,7 @@ export function BrowserMenu({
   const [extensionsOpen, setExtensionsOpen] = useState(false);
   const extensions = useBrowserExtensions();
   const runningExtensions = extensions.filter((e) => e.enabled && e.loaded);
+  const inspector = useContext(BrowserInspectorContext);
 
   useEffect(() => {
     if (devicesCache.length) return;
@@ -99,6 +117,57 @@ export function BrowserMenu({
   const setDevice = (id: string) => {
     if (!tab) return;
     BrowserSetDevice(tab.id, id).catch((e) => toast.error(errorText(e, "Couldn't change the device")));
+  };
+  const rotateDevice = () => {
+    if (!tab?.device) return;
+    setDevice(`${tab.device.height}x${tab.device.width}`);
+  };
+  const promptCustomSize = async () => {
+    if (!tab) return;
+    setMenuOpen(false);
+    const val = await prompt({
+      title: "Custom screen size",
+      description: "Width and height in pixels (240 to 4000).",
+      placeholder: "390x844",
+      defaultValue: tab.device ? `${tab.device.width}x${tab.device.height}` : "390x844",
+      confirmLabel: "Apply",
+    });
+    if (val && val.trim()) setDevice(val.trim());
+  };
+  const clearSiteData = async () => {
+    if (!tab) return;
+    setMenuOpen(false);
+    const ok = await confirm({
+      title: "Clear site data?",
+      description: "Clears cookies and storage for this site and reloads the page.",
+      confirmLabel: "Clear",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await Call.ByName("main.App.BrowserClearSiteData", tab.id);
+      runTabCommand(tab.id, "hard-reload");
+      toast.success("Site data cleared");
+    } catch {
+      runTabCommand(tab.id, "hard-reload");
+      toast.info("Reloaded without cache");
+    }
+  };
+  const resetSitePermissions = async () => {
+    if (!tab) return;
+    setMenuOpen(false);
+    let origin = tab.url;
+    try {
+      origin = new URL(tab.url).origin;
+    } catch {
+      // Keep raw URL if origin cannot be parsed.
+    }
+    try {
+      await Call.ByName("main.App.BrowserResetPermissions", origin);
+      toast.success("Site permissions reset");
+    } catch (e) {
+      toast.error(errorText(e, "Couldn't reset site permissions"));
+    }
   };
 
   return (
@@ -236,9 +305,38 @@ export function BrowserMenu({
                   </span>
                 </DropdownMenuItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!tab?.device} onSelect={rotateDevice}>
+                <RotateCw className="size-3.5 opacity-70" />
+                Rotate
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void promptCustomSize()}>
+                <SlidersHorizontal className="size-3.5 opacity-70" />
+                Custom size…
+              </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
           <DropdownMenuSeparator />
+          {inspector ? (
+            <>
+              <DropdownMenuItem
+                disabled={!live}
+                onSelect={() => inspector.onToggleInspector("network")}
+              >
+                <Network className="size-3.5 opacity-70" />
+                <span className="flex-1">Network requests</span>
+                {inspector.activeInspector === "network" ? <Check className="size-3.5" /> : null}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!live}
+                onSelect={() => inspector.onToggleInspector("console")}
+              >
+                <Terminal className="size-3.5 opacity-70" />
+                <span className="flex-1">Console logs</span>
+                {inspector.activeInspector === "console" ? <Check className="size-3.5" /> : null}
+              </DropdownMenuItem>
+            </>
+          ) : null}
           <DropdownMenuItem
             disabled={!live}
             onSelect={() => {
@@ -257,6 +355,20 @@ export function BrowserMenu({
           >
             <RefreshCcw className="size-3.5 opacity-70" />
             Reload without cache
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!live || !web}
+            onSelect={() => void resetSitePermissions()}
+          >
+            <ShieldOff className="size-3.5 opacity-70" />
+            Reset site permissions
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!live || !web}
+            onSelect={() => void clearSiteData()}
+          >
+            <Trash2 className="size-3.5 opacity-70" />
+            Clear site data
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <div className="flex items-center justify-between pr-1">

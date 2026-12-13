@@ -71,9 +71,13 @@ func (a *App) syncMenuTheme(theme string) {
 
 // mainWindowKeyBindings registers alternate native accelerators that are handled
 // at the NSWindow performKeyEquivalent: layer before xterm or embedded webviews
-// see the keypress (such as Cmd+Shift+= for Zoom In alongside the menu's Cmd+=).
+// see the keypress (such as Cmd+F so macOS WKWebView does not swallow it, and
+// Cmd+Shift+= for Zoom In alongside the menu's Cmd+=).
 func (a *App) mainWindowKeyBindings() map[string]func(window application.Window) {
 	return map[string]func(window application.Window){
+		"CmdOrCtrl+f": func(_ application.Window) {
+			a.emit("app:find", "main")
+		},
 		"CmdOrCtrl+Shift+=": func(_ application.Window) {
 			a.sendZoomCommand("in")
 		},

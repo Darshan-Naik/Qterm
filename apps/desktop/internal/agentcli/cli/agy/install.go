@@ -39,7 +39,52 @@ func (adapter) SnapshotRoots() []string {
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "scripts", "relay.sh")
 }
+// canonicalTool maps Antigravity's snake_case tool names onto canonical names.
+var canonicalTool = map[string]string{
+	"read_file":       "Read",
+	"edit_file":       "Edit",
+	"write_file":      "Write",
+	"run_command":     "Bash",
+	"search_web":      "WebSearch",
+	"invoke_subagent": "Agent",
+}
+
+func normalizeAgyToolName(name string) string {
+	if mapped, ok := canonicalTool[name]; ok {
+		return mapped
+	}
+	return name
+}
+
+func normalizeAgyRaw(raw map[string]any) map[string]any {
+	if raw == nil {
+		return nil
+	}
+	toolName := core.FirstString(raw, "tool_name", "toolName", "tool")
+	if toolName == "" {
+		toolName = core.NestedString(raw, "tool", "name")
+	}
+	if toolName == "" {
+		toolName = core.NestedString(raw, "toolCall", "name")
+	}
+	normalized := normalizeAgyToolName(toolName)
+	needsCopy := normalized != "" && normalized != toolName
+	if !needsCopy && toolName != "" && core.FirstString(raw, "tool_name", "toolName", "tool") == "" && core.NestedString(raw, "toolCall", "name") != "" {
+		needsCopy = true
+	}
+	if !needsCopy {
+		return raw
+	}
+	cp := make(map[string]any, len(raw)+1)
+	for k, v := range raw {
+		cp[k] = v
+	}
+	cp["tool_name"] = normalized
+	return cp
+}
+
 func (adapter) MapHook(raw map[string]any) []core.Intent {
+	raw = normalizeAgyRaw(raw)
 	return core.ParseHook(core.ParseInput{
 		Source:    "agy",
 		Title:     "Antigravity CLI",

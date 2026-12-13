@@ -96,19 +96,52 @@ func Get() Snapshot {
 	if bool(C.qtermScreenOK(false)) {
 		screen = Granted
 	}
+	mic := mediaState("audio")
+	cam := mediaState("video")
+
+	NoteTCCGrant(TCCAccessibility, ax == Granted)
+	NoteTCCGrant(TCCScreenCapture, screen == Granted)
+	NoteTCCGrant(TCCMicrophone, mic == Granted)
+	NoteTCCGrant(TCCCamera, cam == Granted)
+
 	return Snapshot{
 		Accessibility:        ax,
 		ScreenRecording:      screen,
-		Microphone:           mediaState("audio"),
-		Camera:               mediaState("video"),
+		Microphone:           mic,
+		Camera:               cam,
 		ComputerUseAvailable: false,
 		KeepAwakeLidClosed:   lidState(),
+	}
+}
+
+func stateForID(snap Snapshot, id ID) State {
+	switch id {
+	case Accessibility:
+		return snap.Accessibility
+	case ScreenRecording:
+		return snap.ScreenRecording
+	case Microphone:
+		return snap.Microphone
+	case Camera:
+		return snap.Camera
+	default:
+		return Unsupported
 	}
 }
 
 // Request prompts or opens System Settings for one permission.
 func Request(id ID) Snapshot {
 	before := Get()
+	if stateForID(before, id) == Granted {
+		return before
+	}
+	// If denied, reset any stale TCC grant from an earlier build before re-prompting.
+	if stateForID(before, id) == Denied {
+		if svc := id.TCCService(); svc != "" {
+			_ = ResetTCC(svc)
+			before = Get()
+		}
+	}
 	switch id {
 	case Accessibility:
 		_ = C.qtermAXTrusted(true)

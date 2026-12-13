@@ -18,6 +18,7 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { cn } from "@/lib/utils";
 import { openSettings, useUI } from "@/store/ui";
+import { RunScriptPaletteModal } from "./RunScriptPaletteModal";
 import { ScriptRow } from "./ScriptRow";
 import {
   USER_SCRIPTS_EXTENSION,
@@ -46,6 +47,7 @@ export function RunScriptButton() {
     return s.projects.find((p) => p.id === projectId)?.path || "";
   });
   const [open, setOpen] = useExclusiveMenu("titlebar-run-script");
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = useShortcutLabel("scriptRunner");
   const [filter, setFilter] = useState("");
@@ -69,7 +71,12 @@ export function RunScriptButton() {
   useEffect(() => {
     const onOpen = (e: Event) => {
       const detail = (e as CustomEvent<unknown>).detail;
-      if (e.type === OPEN_RUN_SCRIPT_EVENT || detail === LEGACY_CHIP_KEY) setOpen(true);
+      if (e.type === OPEN_RUN_SCRIPT_EVENT) {
+        setOpen(false);
+        setPaletteOpen(true);
+      } else if (detail === LEGACY_CHIP_KEY) {
+        setOpen(true);
+      }
     };
     window.addEventListener(OPEN_RUN_SCRIPT_EVENT, onOpen);
     window.addEventListener("qterm:open-extension-chip", onOpen);
@@ -146,17 +153,18 @@ export function RunScriptButton() {
   }
 
   return (
-    <DropdownMenu
-      modal={false}
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) {
-          setFilter("");
-          suppressTipAfterMenuClose();
-        }
-      }}
-    >
+    <>
+      <DropdownMenu
+        modal={false}
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setFilter("");
+            suppressTipAfterMenuClose();
+          }
+        }}
+      >
       <WithTooltip label="Run script" shortcut={shortcut} disabled={open || suppressTip}>
         <DropdownMenuTrigger asChild disabled={disabled}>
           <Button
@@ -234,6 +242,8 @@ export function RunScriptButton() {
           </>
         ) : null}
       </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenu>
+      <RunScriptPaletteModal open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </>
   );
 }

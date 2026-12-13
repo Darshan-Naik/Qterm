@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ReplyPullRequestThread, ResolvePullRequestThread } from "../../../wailsjs/go/main/App";
 import { PRComment, TEXTAREA_CLASS } from "./PRComment";
+import { usePRThreadQueue } from "./threadQueue";
 import type { PRAct, PullRequestThread } from "./types";
 
 const HUNK_TAIL = 6;
@@ -59,6 +60,8 @@ export function PRThread({
   }, [thread.resolved]);
   const [reply, setReply] = useState("");
   const [pending, setPending] = useState(false);
+  const { queuedIds, canQueue, toggleThread } = usePRThreadQueue();
+  const queued = queuedIds.has(thread.id);
 
   const send = () => {
     const body = reply.trim();
@@ -80,7 +83,12 @@ export function PRThread({
   const first = thread.comments[0]?.author ?? "Conversation";
 
   return (
-    <div className="overflow-hidden rounded-md border border-border/60 bg-background">
+    <div
+      className={cn(
+        "overflow-hidden rounded-md border bg-background transition-colors",
+        queued ? "border-primary/60 ring-1 ring-primary/20" : "border-border/60"
+      )}
+    >
       <div className="flex min-w-0 items-center gap-1.5 bg-muted/40 px-2 py-1 text-[11.5px]">
         <button
           type="button"
@@ -111,6 +119,27 @@ export function PRThread({
         <span className="flex-1" />
         {thread.outdated ? <span className="shrink-0 text-[10.5px] text-muted-foreground">Outdated</span> : null}
         {thread.resolved ? <span className="shrink-0 text-[10.5px] text-status-success">Resolved</span> : null}
+        {canQueue ? (
+          <WithTooltip label={queued ? "Remove from agent brief" : "Queue for agent"}>
+            <button
+              type="button"
+              aria-pressed={queued}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleThread(thread.id);
+              }}
+              className={cn(
+                "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-[10.5px] font-medium transition-colors",
+                queued
+                  ? "bg-primary/15 text-primary hover:bg-primary/20"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+              )}
+            >
+              {queued ? <Check className="size-3" /> : <Plus className="size-3" />}
+              <span>{queued ? "Queued" : "Queue"}</span>
+            </button>
+          </WithTooltip>
+        ) : null}
       </div>
       {open ? (
         <>

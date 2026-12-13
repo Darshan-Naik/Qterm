@@ -9,10 +9,12 @@ import {
   FilePlus,
   FolderOpen,
   FolderPlus,
+  History,
   Link,
   Pencil,
   Scissors,
   Trash2,
+  UserRound,
 } from "lucide-react";
 import {
   ContextMenu,
@@ -25,6 +27,7 @@ import { cn } from "@/lib/utils";
 import type { DirEntry } from "./types";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
 import { getFileIcon, getFolderIcon } from "./fileIcons";
+import { useLineBlameEnabled } from "./fileBlamePref";
 import { DROP_DIR_ATTR } from "./fileTreeDnd";
 import { parentOf } from "./treeModel";
 import { RenameInput } from "./RenameInput";
@@ -41,7 +44,9 @@ export const FileTreeNode = memo(function FileTreeNode({
   dropTarget,
   renaming,
   canPaste,
+  modified = false,
   onAction,
+  onOpenPinned,
   onDrag,
   onRename,
 }: {
@@ -54,11 +59,14 @@ export const FileTreeNode = memo(function FileTreeNode({
   dropTarget: boolean;
   renaming: boolean;
   canPaste: boolean;
+  modified?: boolean;
   onAction: (action: TreeAction, entry: DirEntry) => void;
+  onOpenPinned?: (entry: DirEntry) => void;
   onDrag: (phase: TreeDragPhase, entry: DirEntry, e: DragEvent<HTMLElement>) => void;
   onRename: (entry: DirEntry, name: string | null) => void;
 }) {
   const isDir = entry.kind === "dir";
+  const blameOn = useLineBlameEnabled();
   const { Icon, className: iconClass } = isDir ? getFolderIcon(expanded) : getFileIcon(entry.path);
   const act = (action: TreeAction) => () => onAction(action, entry);
 
@@ -109,7 +117,16 @@ export const FileTreeNode = memo(function FileTreeNode({
           style={{ paddingLeft: 8 + depth * INDENT }}
           onClick={(e) => {
             if (e.detail > 1) return;
+            if (!isDir && (e.metaKey || e.ctrlKey) && onOpenPinned) {
+              onOpenPinned(entry);
+              return;
+            }
             onAction(isDir ? "toggle" : "open", entry);
+          }}
+          onDoubleClick={(e) => {
+            if (isDir || !onOpenPinned) return;
+            e.stopPropagation();
+            onOpenPinned(entry);
           }}
           onDragStart={(e) => onDrag("start", entry, e)}
           onDragOver={(e) => onDrag("over", entry, e)}
@@ -117,7 +134,14 @@ export const FileTreeNode = memo(function FileTreeNode({
           onDrop={(e) => onDrag("drop", entry, e)}
         >
           {label}
-          <span className="min-w-0 truncate">{entry.name}</span>
+          <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+          {modified ? (
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-amber-400/85"
+              title={isDir ? "Contains modified files" : "Modified in git"}
+              aria-label={isDir ? "Contains modified files" : "Modified in git"}
+            />
+          ) : null}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[12rem]">
@@ -131,10 +155,20 @@ export const FileTreeNode = memo(function FileTreeNode({
             {expanded ? "Collapse" : "Expand"}
           </ContextMenuItem>
         ) : (
-          <ContextMenuItem onSelect={act("open")} shortcut="↵">
-            <File className="size-3.5 opacity-70" />
-            Open
-          </ContextMenuItem>
+          <>
+            <ContextMenuItem onSelect={act("open")} shortcut="↵">
+              <File className="size-3.5 opacity-70" />
+              Open
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={act("toggleBlame")}>
+              <UserRound className="size-3.5 opacity-70" />
+              {blameOn ? "Hide Blame" : "Show Blame"}
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={act("history")}>
+              <History className="size-3.5 opacity-70" />
+              File History
+            </ContextMenuItem>
+          </>
         )}
         <ContextMenuItem onSelect={act("reveal")}>
           <FolderOpen className="size-3.5 opacity-70" />

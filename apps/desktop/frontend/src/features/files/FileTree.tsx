@@ -20,6 +20,9 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { useUI } from "@/store/ui";
+import { toggleLineBlame } from "./fileBlamePref";
+import { FileHistoryDialog } from "./FileHistoryButton";
 import type { DirEntry } from "./types";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
 import { FileTreeNode } from "./FileTreeNode";
@@ -60,13 +63,16 @@ export function FileTree({
   projectId,
   selectedPath,
   onOpenFile,
+  modifiedPaths,
   filter = "",
   handleRef,
 }: {
   projectId: string;
   /** The file open in the editor; the tree reveals and highlights it. */
   selectedPath: string | null;
-  onOpenFile: (path: string) => void;
+  onOpenFile: (path: string, opts?: { preview?: boolean }) => void;
+  /** Project-relative paths of modified files and their ancestor folders. */
+  modifiedPaths?: ReadonlySet<string>;
   filter?: string;
   handleRef?: Ref<FileTreeHandle>;
 }) {
@@ -76,6 +82,8 @@ export function FileTree({
   const [creating, setCreating] = useState<{ parent: string; kind: "file" | "dir" } | null>(null);
   const [clipboard, setClipboardState] = useState<TreeClipboard | null>(sharedClipboard);
   const [dropDir, setDropDir] = useState<string | null>(null);
+  const [historyPath, setHistoryPath] = useState<string | null>(null);
+  const repoPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
   const containerRef = useRef<HTMLDivElement>(null);
 
   const rows = useMemo(
@@ -229,13 +237,28 @@ export function FileTree({
         case "reveal":
           revealEntry(projectId, entry.path);
           return;
+        case "toggleBlame":
+          toggleLineBlame();
+          return;
+        case "history":
+          if (entry.kind === "file" && repoPath) setHistoryPath(entry.path);
+          return;
         case "newFile":
         case "newFolder":
           startCreate(action === "newFile" ? "file" : "dir", folderFor(entry));
           return;
       }
     },
-    [projectId, setExpanded, onOpenFile, settle, setClipboard, startCreate, focusTree],
+    [projectId, repoPath, setExpanded, onOpenFile, settle, setClipboard, startCreate, focusTree],
+  );
+
+  const onOpenPinned = useCallback(
+    (entry: DirEntry) => {
+      setActivePath(entry.path);
+      if (entry.kind === "dir") setExpanded(entry.path, true);
+      else onOpenFile(entry.path, { preview: false });
+    },
+    [setExpanded, onOpenFile],
   );
 
   const onRename = useCallback(
@@ -259,7 +282,7 @@ export function FileTree({
       void createEntry(projectId, draft.kind, draft.parent, name).then((out) => {
         if (!out) return;
         void settle(out);
-        if (draft.kind === "file") onOpenFile(out);
+        if (draft.kind === "file") onOpenFile(out, { preview: false });
       });
     },
     [creating, projectId, settle, onOpenFile, focusTree],
@@ -437,7 +460,9 @@ export function FileTree({
                   dropTarget={!!dropDir && dropDir === item.entry.path}
                   renaming={renamingPath === item.entry.path}
                   canPaste={canPaste}
+                  modified={Boolean(modifiedPaths?.has(item.entry.path))}
                   onAction={onAction}
+                  onOpenPinned={onOpenPinned}
                   onDrag={onDrag}
                   onRename={onRename}
                 />
@@ -450,6 +475,7 @@ export function FileTree({
   }
 
   return (
+    <>
     <ContextMenu>
       <ContextMenuTrigger asChild>
         <div
@@ -508,5 +534,17 @@ export function FileTree({
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
+    {historyPath && repoPath ? (
+      <FileHistoryDialog
+        open={true}
+        onOpenChange={(next) => {
+          if (!next) setHistoryPath(null);
+        }}
+        projectId={projectId}
+        repoPath={repoPath}
+        path={historyPath}
+      />
+    ) : null}
+    </>
   );
 }

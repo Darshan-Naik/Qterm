@@ -574,6 +574,9 @@ func (a *App) DeleteTeam(teamID string) error {
 		a.removeSessionMeta(sid)
 		a.stopSession(sid)
 	}
+	if ms := a.teamMessageStore(); ms != nil {
+		ms.DeleteTeam(teamID)
+	}
 	if a.app != nil {
 		a.emit("teams:changed")
 		a.emit("sessions:changed")
@@ -581,23 +584,143 @@ func (a *App) DeleteTeam(teamID string) error {
 	return nil
 }
 
-// ListTeamRoles returns the seeded roles library.
-func (a *App) ListTeamRoles() []config.TeamRoleMeta {
-	specs := a.teamRoleLibrary()
-	out := make([]config.TeamRoleMeta, 0, len(specs))
-	for _, s := range specs {
-		out = append(out, roleSpecToMeta(s))
+func (a *App) teamMessageStore() *teams.MessageStore {
+	if a.store == nil {
+		return nil
 	}
-	return out
+	a.teamMessagesMu.Lock()
+	defer a.teamMessagesMu.Unlock()
+	if a.teamMessages == nil {
+		a.teamMessages = teams.NewMessageStore(a.store.DataDir())
+	}
+	return a.teamMessages
+}
+
+func (a *App) recordTeamMessage(rec teams.MessageRecord) teams.MessageRecord {
+	if ms := a.teamMessageStore(); ms != nil {
+		if saved, err := ms.Append(rec); err == nil {
+			rec = saved
+		}
+	}
+	if a.app != nil {
+		a.emit("team:message", rec)
+	}
+	return rec
+}
+
+// ListTeamMessages returns the coordination message log for a team.
+func (a *App) ListTeamMessages(teamID string) []teams.MessageRecord {
+	ms := a.teamMessageStore()
+	if ms == nil {
+		return []teams.MessageRecord{}
+	}
+	return ms.List(teamID)
+}
+
+// SendTeamMessage delivers a direct unframed user message to a team member, or
+// a relay instruction asking that member to pass the message to relayToSessionID.
+func (a *App) SendTeamMessage(teamID, toSessionID, body, relayToSessionID string) error {
+	teamID = strings.TrimSpace(teamID)
+	toSessionID = strings.TrimSpace(toSessionID)
+	body = strings.TrimSpace(body)
+	relayToSessionID = strings.TrimSpace(relayToSessionID)
+	if teamID == "" || toSessionID == "" || body == "" {
+		return fmt.Errorf("team, recipient, and message body are required")
+	}
+	var team *TeamDTO
+	for _, t := range a.ListTeams() {
+		if t.ID == teamID {
+			cp := t
+			team = &cp
+			break
+		}
+	}
+	if team == nil {
+		return fmt.Errorf("team not found")
+	}
+	target, ok := findTeamMember(*team, toSessionID)
+	if !ok {
+		return fmt.Errorf("member not found on this team")
+	}
+	if target.State == "dismissed" {
+		return fmt.Errorf("%s has already been released", target.Name)
+	}
+
+	prompt := body
+	kind := teams.MessageKindUser
+	if relayToSessionID != "" {
+		if relayToSessionID == toSessionID {
+			return fmt.Errorf("cannot relay a message to the same member")
+		}
+		relayTarget, ok := findTeamMember(*team, relayToSessionID)
+		if !ok {
+			return fmt.Errorf("relay target not found on this team")
+		}
+		if relayTarget.State == "dismissed" {
+			return fmt.Errorf("%s has already been released", relayTarget.Name)
+		}
+		prompt = teams.RelayInstruction(relayTarget.Name, relayTarget.Role, body)
+		kind = teams.MessageKindRelay
+	}
+
+	if err := a.submitPrompt(target.SessionID, prompt); err != nil {
+		return err
+	}
+	a.recordTeamMessage(teams.MessageRecord{
+		TeamID:           team.ID,
+		ToSessionID:      target.SessionID,
+		FromName:         "User",
+		ToName:           target.Name,
+		Kind:             kind,
+		Body:             body,
+		RelayToSessionID: relayToSessionID,
+	})
+	return nil
+}
+
+// ListTeamRoles returns the seeded roles library including extended metadata.
+func (a *App) ListTeamRoles() []teams.Role {
+	return a.teamRoleLibrary()
 }
 
 // SaveTeamRole updates or inserts one role (built-ins cannot be deleted).
 func (a *App) SaveTeamRole(role config.TeamRoleMeta) (config.TeamRoleMeta, error) {
+	spec := teams.Role{
+		ID:           role.ID,
+		Name:         role.Name,
+		Label:        role.Label,
+		Description:  role.Description,
+		SystemPrompt: role.SystemPrompt,
+		Writes:       role.Writes,
+		BuiltIn:      role.BuiltIn,
+		Enabled:      role.Enabled,
+	}
+	// Preserve any extended metadata already saved for this role ID.
+	if a.store != nil && strings.TrimSpace(role.ID) != "" {
+		if ex, ok := teams.LoadRoleExtras(a.store.DataDir())[strings.TrimSpace(role.ID)]; ok {
+			spec.Icon = ex.Icon
+			spec.RequiredSkills = ex.RequiredSkills
+			spec.Resources = ex.Resources
+		}
+	}
+	saved, err := a.SaveCustomTeamRole(spec)
+	if err != nil {
+		return config.TeamRoleMeta{}, err
+	}
+	return roleSpecToMeta(saved), nil
+}
+
+// SaveCustomTeamRole updates or inserts a full teams.Role including icon,
+// required skills, and resource references.
+func (a *App) SaveCustomTeamRole(role teams.Role) (teams.Role, error) {
+	if a.store == nil {
+		return teams.Role{}, fmt.Errorf("store is not ready")
+	}
 	id := strings.TrimSpace(role.ID)
 	name := strings.TrimSpace(role.Name)
 	label := strings.TrimSpace(role.Label)
 	if name == "" {
-		return config.TeamRoleMeta{}, fmt.Errorf("a role needs a name")
+		return teams.Role{}, fmt.Errorf("a role needs a name")
 	}
 	if label == "" {
 		label = name
@@ -611,11 +734,15 @@ func (a *App) SaveTeamRole(role config.TeamRoleMeta) (config.TeamRoleMeta, error
 	role.Label = label
 	role.Description = strings.TrimSpace(role.Description)
 	role.SystemPrompt = strings.TrimSpace(role.SystemPrompt)
+	role.Icon = strings.TrimSpace(role.Icon)
+	role.RequiredSkills = teams.CleanStringList(role.RequiredSkills)
+	role.Resources = teams.CleanStringList(role.Resources)
 	if role.ID == teams.LeadRoleID || role.Name == teams.LeadRoleName {
 		role.Enabled = true
 		role.BuiltIn = true
 		role.Name = teams.LeadRoleName
 	}
+	var saved teams.Role
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		lib := a.teamRoleLibraryFrom(cfg.TeamRoles)
 		found := false
@@ -625,6 +752,7 @@ func (a *App) SaveTeamRole(role config.TeamRoleMeta) (config.TeamRoleMeta, error
 				lib[i] = teams.RoleSpec{
 					ID: role.ID, Name: role.Name, Label: role.Label,
 					Description: role.Description, SystemPrompt: role.SystemPrompt,
+					Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources,
 					Writes: role.Writes, BuiltIn: prev.BuiltIn || role.BuiltIn, Enabled: role.Enabled,
 				}
 				if lib[i].ID == teams.LeadRoleID {
@@ -633,7 +761,7 @@ func (a *App) SaveTeamRole(role config.TeamRoleMeta) (config.TeamRoleMeta, error
 					lib[i].Name = teams.LeadRoleName
 				}
 				found = true
-				role = roleSpecToMeta(lib[i])
+				saved = lib[i]
 				break
 			}
 		}
@@ -641,17 +769,63 @@ func (a *App) SaveTeamRole(role config.TeamRoleMeta) (config.TeamRoleMeta, error
 			spec := teams.RoleSpec{
 				ID: role.ID, Name: role.Name, Label: role.Label,
 				Description: role.Description, SystemPrompt: role.SystemPrompt,
+				Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources,
 				Writes: role.Writes, BuiltIn: false, Enabled: role.Enabled,
 			}
 			lib = append(lib, spec)
-			role = roleSpecToMeta(spec)
+			saved = spec
 		}
 		cfg.TeamRoles = roleSpecsToMeta(lib)
 	})
+	extras := teams.LoadRoleExtras(a.store.DataDir())
+	if saved.Icon != "" || len(saved.RequiredSkills) > 0 || len(saved.Resources) > 0 {
+		extras[saved.ID] = teams.RoleExtra{
+			Icon:           saved.Icon,
+			RequiredSkills: saved.RequiredSkills,
+			Resources:      saved.Resources,
+		}
+	} else {
+		delete(extras, saved.ID)
+	}
+	_ = teams.SaveRoleExtras(a.store.DataDir(), extras)
 	if a.app != nil {
 		a.emit("teams:changed")
 	}
-	return role, nil
+	return saved, nil
+}
+
+// DeleteTeamRole removes a custom role from the library. Built-in roles cannot
+// be deleted.
+func (a *App) DeleteTeamRole(id string) error {
+	if a.store == nil {
+		return fmt.Errorf("store is not ready")
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fmt.Errorf("role id is required")
+	}
+	var delErr error
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		lib := a.teamRoleLibraryFrom(cfg.TeamRoles)
+		next, err := teams.DeleteRole(lib, id)
+		if err != nil {
+			delErr = err
+			return
+		}
+		cfg.TeamRoles = roleSpecsToMeta(next)
+	})
+	if delErr != nil {
+		return delErr
+	}
+	extras := teams.LoadRoleExtras(a.store.DataDir())
+	if _, ok := extras[id]; ok {
+		delete(extras, id)
+		_ = teams.SaveRoleExtras(a.store.DataDir(), extras)
+	}
+	if a.app != nil {
+		a.emit("teams:changed")
+	}
+	return nil
 }
 
 // ResetTeamRole restores a built-in role to its shipped text.
@@ -677,6 +851,13 @@ func (a *App) ResetTeamRole(roleID string) (config.TeamRoleMeta, error) {
 		}
 		cfg.TeamRoles = roleSpecsToMeta(lib)
 	})
+	if a.store != nil {
+		extras := teams.LoadRoleExtras(a.store.DataDir())
+		if _, ok := extras[shipped.ID]; ok {
+			delete(extras, shipped.ID)
+			_ = teams.SaveRoleExtras(a.store.DataDir(), extras)
+		}
+	}
 	if a.app != nil {
 		a.emit("teams:changed")
 	}
@@ -687,7 +868,8 @@ func (a *App) teamRoleLibrary() []teams.RoleSpec {
 	if a.store == nil {
 		return teams.BuiltInRoles()
 	}
-	return a.teamRoleLibraryFrom(a.store.Get().TeamRoles)
+	roles := a.teamRoleLibraryFrom(a.store.Get().TeamRoles)
+	return teams.ApplyRoleExtras(roles, teams.LoadRoleExtras(a.store.DataDir()))
 }
 
 func (a *App) teamRoleLibraryFrom(stored []config.TeamRoleMeta) []teams.RoleSpec {

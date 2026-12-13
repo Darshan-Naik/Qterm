@@ -8,7 +8,15 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/filecache"
 )
+
+type claudePromptScan struct {
+	title   string
+	prompts []string
+}
+
+var claudeHeaderCache = filecache.New[claudePromptScan](4000)
 
 type sessionAgg struct {
 	title   string
@@ -169,6 +177,18 @@ func decodeClaudeProjectDir(name string) string {
 }
 
 func firstUserPrompts(path string, limit int) (title string, prompts []string) {
+	if limit == 12 {
+		if cached, _, ok := claudeHeaderCache.Get(path, func() (claudePromptScan, bool) {
+			t, p := scanFirstUserPrompts(path, 12)
+			return claudePromptScan{title: t, prompts: p}, true
+		}); ok {
+			return cached.title, cached.prompts
+		}
+	}
+	return scanFirstUserPrompts(path, limit)
+}
+
+func scanFirstUserPrompts(path string, limit int) (title string, prompts []string) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", nil

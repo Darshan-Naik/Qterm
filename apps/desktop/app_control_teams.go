@@ -144,6 +144,15 @@ func (h *controlHost) TeamMessage(caller string, args map[string]any) (any, erro
 	if err := h.app.submitPrompt(target.SessionID, framed); err != nil {
 		return nil, control.Fail(err.Error())
 	}
+	h.app.recordTeamMessage(teams.MessageRecord{
+		TeamID:        t.ID,
+		FromSessionID: me.SessionID,
+		ToSessionID:   target.SessionID,
+		FromName:      me.Name,
+		ToName:        target.Name,
+		Kind:          teams.MessageKindMessage,
+		Body:          body,
+	})
 	return map[string]any{"ok": true, "teamId": t.ID, "to": target.SessionID, "deliveredTo": target.Name, "kind": kind}, nil
 }
 
@@ -177,6 +186,7 @@ func (h *controlHost) TeamReport(caller string, args map[string]any) (any, error
 		recipientID = t.LeadSessionID
 	}
 	reportedTo := "the user"
+	reportedToID := ""
 	if recipientID != "" && recipientID != me.SessionID {
 		if target, ok := findTeamMember(t, recipientID); ok && target.State != "dismissed" {
 			framed := teams.FormatTeamMessage(kind, me.Role, me.Name, body, argStrings(args, "artifacts"))
@@ -184,8 +194,18 @@ func (h *controlHost) TeamReport(caller string, args map[string]any) (any, error
 				return nil, control.Fail(err.Error())
 			}
 			reportedTo = target.Name
+			reportedToID = target.SessionID
 		}
 	}
+	h.app.recordTeamMessage(teams.MessageRecord{
+		TeamID:        t.ID,
+		FromSessionID: me.SessionID,
+		ToSessionID:   reportedToID,
+		FromName:      me.Name,
+		ToName:        reportedTo,
+		Kind:          teams.MessageKindReport,
+		Body:          body,
+	})
 	return map[string]any{
 		"ok":         true,
 		"teamId":     t.ID,

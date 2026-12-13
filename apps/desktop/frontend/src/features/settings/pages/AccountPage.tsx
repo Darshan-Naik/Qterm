@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Call } from "@wailsio/runtime";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,6 +44,7 @@ function initials(name: string) {
 export function AccountPage() {
   const [account, setAccount] = useState<Profile | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [hasMacPhoto, setHasMacPhoto] = useState(false);
   const [name, setName] = useState("");
   const [editing, setEditing] = useState(false);
   const editingRef = useRef(editing);
@@ -66,6 +68,14 @@ export function AccountPage() {
 
   useEffect(() => {
     void refresh();
+    void (async () => {
+      try {
+        const available = Boolean(await Call.ByName("main.App.HasMacAccountPhoto"));
+        setHasMacPhoto(available);
+      } catch {
+        setHasMacPhoto(false);
+      }
+    })();
   }, [refresh]);
 
   const typing = loaded && (editing || !account);
@@ -132,6 +142,28 @@ export function AccountPage() {
                 >
                   Choose a photo…
                 </DropdownMenuItem>
+                {hasMacPhoto ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      void (async () => {
+                        try {
+                          const next = (await Call.ByName("main.App.UseMacAccountPhoto")) as Profile;
+                          if (next?.name) {
+                            setAccount(next);
+                          } else {
+                            await refresh();
+                          }
+                        } catch (err) {
+                          toast.error("Couldn't change the photo", {
+                            description: err instanceof Error ? err.message : String(err),
+                          });
+                        }
+                      })();
+                    }}
+                  >
+                    Use Mac photo
+                  </DropdownMenuItem>
+                ) : null}
                 {account.photo ? (
                   <DropdownMenuItem
                     onClick={() => {

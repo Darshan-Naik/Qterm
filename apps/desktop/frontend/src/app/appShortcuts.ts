@@ -1,8 +1,13 @@
 import { toast } from "sonner";
 import {
   createDefaultAgentChat,
+  createDefaultTerminal,
+  createTerminal,
+  currentScope,
+  DEFAULT_SCOPE,
   focusSession,
   isUnbound,
+  promotePreviewSession,
   setActiveScope,
 } from "@/lib/sessions";
 import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
@@ -17,6 +22,7 @@ import {
 } from "@/lib/menuActions";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
+import { triggerAppFind } from "@/lib/findController";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import {
@@ -32,7 +38,40 @@ import {
   uiStore,
 } from "@/store/ui";
 import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/splitActions";
+import { fileTabId, promoteFileTab } from "@/features/files/open";
 import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
+
+async function cycleProject(dir: number) {
+  const state = uiStore.get();
+  if (state.projects.length === 0) return;
+  const curIdx = state.projects.findIndex((p) => p.id === state.activeScope);
+  const nextIdx =
+    curIdx < 0
+      ? dir > 0
+        ? 0
+        : state.projects.length - 1
+      : (curIdx + dir + state.projects.length) % state.projects.length;
+  const project = state.projects[nextIdx];
+  if (!project) return;
+  await setActiveScope(project.id);
+  const projSessions = state.sessions.filter(
+    (s) => !isPanelTerminal(s) && s.projectId === project.id,
+  );
+  const latest = projSessions[projSessions.length - 1];
+  if (latest) await focusSession(latest.id);
+}
+
+function isTerminalClearCmdK(e: KeyboardEvent, id: ShortcutId): boolean {
+  return (
+    id === "commandPalette" &&
+    e.metaKey &&
+    !e.ctrlKey &&
+    !e.shiftKey &&
+    !e.altKey &&
+    e.key.toLowerCase() === "k" &&
+    Boolean((e.target as HTMLElement | null)?.closest(".xterm"))
+  );
+}
 
 const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   commandPalette: () => {
@@ -79,15 +118,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   findInTerminal: () => {
-    const { focusedSessionId, appMode } = uiStore.get();
-    if (appMode !== "workspace" || !focusedSessionId) return;
-    uiStore.set({
-      terminalFindOpen: true,
-      paletteOpen: false,
-      quickOpen: false,
-      agentSessionsOpen: false,
-      snippetsOpen: false,
-    });
+    triggerAppFind();
   },
   openSettings: () => openSettings(),
   toggleTheme: () => {
@@ -113,6 +144,21 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   splitRight: () => void splitFocused("horizontal"),
   splitDown: () => void splitFocused("vertical"),
   closePane: () => void closeFocused(),
+  keepTabOpen: () => {
+    const { editorOverlay, focusedSessionId } = uiStore.get();
+    if (editorOverlay?.kind === "file") {
+      promoteFileTab(fileTabId(editorOverlay));
+      return;
+    }
+    if (focusedSessionId) promotePreviewSession(focusedSessionId);
+  },
+  newPlainTerminal: () => {
+    const scope = currentScope();
+    if (scope === DEFAULT_SCOPE) void createDefaultTerminal();
+    else void createTerminal(scope);
+  },
+  nextProject: () => void cycleProject(1),
+  prevProject: () => void cycleProject(-1),
   renameTerminal: () => renameFocusedTerminal(),
   deleteTerminal: () => void deleteFocusedTerminal(),
   newTerminalInProject: () => void newSessionInActiveProject(),
@@ -384,6 +430,10 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
     if (id === "openShortcuts" && (e.target as HTMLElement | null)?.closest(".monaco-editor")) {
       return false;
     }
+    // Let ⌘K clear the terminal when xterm has focus; ⌘⇧P still opens Command Palette everywhere.
+    if (isTerminalClearCmdK(e, id)) {
+      return false;
+    }
 
     e.preventDefault();
     e.stopPropagation();
@@ -414,8 +464,10 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   ) {
     return true;
   }
+  const matched = matchShortcut(e, uiStore.get().keybindings);
+  if (matched && isTerminalClearCmdK(e, matched)) return false;
   return (
-    matchShortcut(e, uiStore.get().keybindings) !== null ||
+    matched !== null ||
     isIndexShortcutEvent(e) ||
     matchSnippetChord(e, uiStore.get().snippets) !== null
   );

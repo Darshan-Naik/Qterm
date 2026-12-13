@@ -175,6 +175,16 @@ func finalizeReport(r *Report) {
 	}
 }
 
+// CollectFresh clears the live-limit TTL cache before collecting usage reports.
+func CollectFresh(adapters []AdapterRef) []Report {
+	ResetLiveLimitsCache()
+	return Collect(adapters)
+}
+
+func userHomeDir() (string, error) {
+	return os.UserHomeDir()
+}
+
 // ── Shared helpers ──────────────────────────────────────────────────────────
 
 func runCommandWithTimeout(bin string, args []string, timeout time.Duration) ([]byte, bool) {

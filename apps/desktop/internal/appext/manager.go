@@ -108,6 +108,11 @@ func (m *Manager) Stop() {
 	m.started = false
 }
 
+// DirOf resolves an extension's on-disk directory for its id and source.
+func (m *Manager) DirOf(id string, source Source) string {
+	return m.dirOf(id, source)
+}
+
 func (m *Manager) dirOf(id string, source Source) string {
 	switch source.Kind {
 	case "link":

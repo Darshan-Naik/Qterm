@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, Loader2, Square, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Loader2, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import {
-  ChatAnswerApproval,
   ChatInterrupt,
+  ChatRespondApproval,
   ChatRespondForm,
   ChatRespondPermission,
   ChatRespondRecovery,
@@ -15,12 +15,13 @@ import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
 import { ChatItemView } from "@/features/chat/ChatItemView";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { findDockedPlan } from "@/features/chat/planSteps";
+import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
 import { Button } from "@/components/ui/button";
 import { BotFace } from "@/features/bots/BotFace";
 import { deriveBotPose } from "@/features/bots/botPose";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
-import { GetBotOverlay, HideBotOverlayChat } from "./botOverlayApi";
+import { GetBotOverlay, HideBotOverlayChat, PickBotBubbleMenu } from "./botOverlayApi";
 import { snapshotFaceBot } from "./snapshotFaceBot";
 import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlayChatAnchor, BotOverlaySnapshot } from "./types";
@@ -163,11 +164,35 @@ export function BotOverlayChat() {
           size={28}
         />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium leading-tight">{snap?.name || "Bot"}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[13px] font-medium leading-tight">{snap?.name || "Bot"}</span>
+            {(snap?.needsYouJobs ?? 0) > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-waiting)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-waiting)]">
+                <span className="size-1.5 rounded-full bg-[color:var(--color-status-waiting)]" />
+                {snap!.needsYouJobs} needs you
+              </span>
+            ) : (snap?.liveJobs ?? 0) > 0 ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-running)]">
+                <span className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-status-running)]" />
+                {snap!.liveJobs} running
+              </span>
+            ) : null}
+          </div>
           {snap?.purpose ? (
             <div className="truncate text-[11px] text-muted-foreground">{snap.purpose}</div>
           ) : null}
         </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-7 shrink-0 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+          title="Open in Qterm"
+          onClick={() => void PickBotBubbleMenu(botID, "open-bot")}
+        >
+          <span>Open in Qterm</span>
+          <ArrowUpRight className="size-3" />
+        </Button>
         <Button
           type="button"
           size="icon"
@@ -236,15 +261,16 @@ export function BotOverlayChat() {
             <ChatApprovalBanner
               key={approval.id}
               approval={approval}
-              onAnswer={async (decision, answers) => {
+              sessionId={sessionId}
+              onRespond={async (resp: ChatApprovalResponse) => {
                 try {
-                  await ChatAnswerApproval(sessionId, approval.id, decision, answers ?? {});
-                  dismissApproval(approval.id);
+                  await ChatRespondApproval(sessionId, approval.id, resp);
                 } catch (e) {
                   toast.error(
                     String((e as { message?: string })?.message || e || "Could not answer approval")
                   );
                 }
+                dismissApproval(approval.id);
               }}
             />
           ))}

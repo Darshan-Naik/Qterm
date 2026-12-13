@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { ExternalLink, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
+import { Bot, ExternalLink, GitPullRequest, Loader2, RefreshCw } from "lucide-react";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { toast } from "sonner";
+import { AgentTargetPicker, findProjectIdForPath, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { ChatFindBar } from "@/features/chat/ChatFindBar";
+import { useChatFind } from "@/features/chat/useChatFind";
+import { registerFindHandler } from "@/lib/findController";
 import { cn } from "@/lib/utils";
+import { useUI } from "@/store/ui";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
-import { sendBriefToAgent, type BriefKind } from "./agentBrief";
+import { deliverBriefToTarget, sendBriefToAgent, type BriefKind } from "./agentBrief";
 import {
   clearRequestedPullRequest,
   listenForPullRequestOpens,
@@ -28,6 +33,7 @@ import {
   usePullRequestLookup,
   usePullRequestPolling,
 } from "./queries";
+import { formatQueuedThreadsBrief, PRThreadQueueContext } from "./threadQueue";
 import { errorText, type PRAct, type PullRequestCheck } from "./types";
 
 listenForPullRequestOpens();
@@ -65,7 +71,27 @@ export function PullRequestPanel({
   const [logCheck, setLogCheck] = useState<PullRequestCheck | null>(null);
   const [writes, setWrites] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findFocus, setFindFocus] = useState(0);
+  const [queuedThreadIds, setQueuedThreadIds] = useState<Set<string>>(() => new Set());
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const find = useChatFind(bodyRef, open && findOpen);
   const requested = useRequestedPullRequest();
+  const projects = useUI((s) => s.projects);
+  const repoProjectId = useMemo(() => findProjectIdForPath(projects, path), [projects, path]);
+  const agentTarget = useAgentTarget(repoProjectId);
+
+  useEffect(() => {
+    if (!open) {
+      setFindOpen(false);
+      return;
+    }
+    return registerFindHandler("modal", () => {
+      setFindOpen(true);
+      setFindFocus((n) => n + 1);
+      return true;
+    });
+  }, [open]);
 
   const lookup = usePullRequestLookup(path, open);
   const branchPR = lookup.data?.pr ?? null;
@@ -73,6 +99,65 @@ export function PullRequestPanel({
   const detail = usePullRequestDetail(path, number, open);
   const pr = detail.data && detail.data.number === number ? detail.data : null;
   usePullRequestPolling(path, number, open);
+
+  // Reset queued review threads when switching repo or PR.
+  useEffect(() => {
+    setQueuedThreadIds(new Set());
+  }, [path, number]);
+
+  // Drop queued IDs that disappear after a refresh.
+  useEffect(() => {
+    if (!pr) return;
+    setQueuedThreadIds((prev) => {
+      if (prev.size === 0) return prev;
+      const valid = new Set(pr.threads.map((t) => t.id));
+      const next = new Set([...prev].filter((id) => valid.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [pr]);
+
+  const toggleThreadQueue = useCallback((threadId: string) => {
+    setQueuedThreadIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(threadId)) next.delete(threadId);
+      else next.add(threadId);
+      return next;
+    });
+  }, []);
+
+  const canQueueThreads = !!pr && (pr.state === "open" || pr.state === "draft");
+  const queuedThreads = useMemo(
+    () => (pr ? pr.threads.filter((t) => queuedThreadIds.has(t.id)) : []),
+    [pr, queuedThreadIds]
+  );
+  const threadQueueValue = useMemo(
+    () => ({ queuedIds: queuedThreadIds, canQueue: canQueueThreads, toggleThread: toggleThreadQueue }),
+    [queuedThreadIds, canQueueThreads, toggleThreadQueue]
+  );
+
+  const sendQueuedThreads = async () => {
+    if (!pr || queuedThreads.length === 0) return;
+    setWrites((n) => n + 1);
+    try {
+      const text = formatQueuedThreadsBrief(pr, queuedThreads);
+      const destination = await deliverBriefToTarget(text, {
+        sessionId: agentTarget.target,
+        projectId: agentTarget.targetProjectId,
+        cwd: path,
+      });
+      if (!destination) return;
+      const count = queuedThreads.length;
+      toast.success(
+        `Sent ${count} review ${count === 1 ? "conversation" : "conversations"} to ${destination.name}`
+      );
+      setQueuedThreadIds(new Set());
+      onOpenChange(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setWrites((n) => n - 1);
+    }
+  };
 
   useEffect(() => {
     if (!open || !requested) return;
@@ -124,7 +209,11 @@ export function PullRequestPanel({
     if (!number) return;
     setWrites((n) => n + 1);
     try {
-      const sent = await sendBriefToAgent(path, number, kind);
+      const sent = await sendBriefToAgent(path, number, kind, {
+        sessionId: agentTarget.target,
+        projectId: agentTarget.targetProjectId,
+        cwd: path,
+      });
       if (sent) onOpenChange(false);
     } finally {
       setWrites((n) => n - 1);
@@ -239,6 +328,11 @@ export function PullRequestPanel({
         className="flex h-[min(88vh,52rem)] w-[min(56rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0"
         showClose
         onEscapeKeyDown={(e) => {
+          if (findOpen) {
+            e.preventDefault();
+            setFindOpen(false);
+            return;
+          }
           // Esc in a field with text leaves the field instead of the panel.
           const el = document.activeElement;
           if ((el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && el.type === "text")) && el.value) {
@@ -260,6 +354,17 @@ export function PullRequestPanel({
             </DialogTitle>
             <DialogDescription className="sr-only">Pull requests for {projectName}</DialogDescription>
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              {pr ? (
+                <AgentTargetPicker
+                  candidates={agentTarget.candidates}
+                  target={agentTarget.target}
+                  onChange={agentTarget.setTarget}
+                  projectId={agentTarget.targetProjectId}
+                  onProjectChange={agentTarget.setTargetProjectId}
+                  label="Send PR briefs to"
+                  disabled={writes > 0}
+                />
+              ) : null}
               {picked !== null && branchPR && picked !== branchPR.number ? (
                 <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => show(null)}>
                   This branch
@@ -320,18 +425,78 @@ export function PullRequestPanel({
           </div>
         ) : null}
 
-        {logCheck && pr ? (
-          <PRCheckLog path={path} number={pr.number} check={logCheck} act={act} onBack={() => setLogCheck(null)} />
-        ) : (
-          <div
-            className={cn(
-              "min-h-0 flex-1 px-4 py-3",
-              tab === "list" || (tab === "files" && pr) ? "flex flex-col overflow-hidden" : "overflow-auto"
+        <PRThreadQueueContext.Provider value={threadQueueValue}>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {findOpen ? (
+              <ChatFindBar
+                query={find.query}
+                current={find.current}
+                count={find.count}
+                focusToken={findFocus}
+                placeholder="Find in pull request"
+                onQuery={find.search}
+                onStep={find.step}
+                onClose={() => setFindOpen(false)}
+              />
+            ) : null}
+            {logCheck && pr ? (
+              <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col">
+                <PRCheckLog path={path} number={pr.number} check={logCheck} act={act} onBack={() => setLogCheck(null)} />
+              </div>
+            ) : (
+              <div
+                ref={bodyRef}
+                className={cn(
+                  "min-h-0 flex-1 px-4 py-3",
+                  tab === "list" || (tab === "files" && pr) ? "flex flex-col overflow-hidden" : "overflow-auto"
+                )}
+              >
+                {body}
+              </div>
             )}
-          >
-            {body}
           </div>
-        )}
+
+          {pr && queuedThreads.length > 0 && !logCheck ? (
+            <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/70 bg-muted/30 px-4 py-2 text-[12px]">
+              <span className="text-foreground/90">
+                <span className="font-medium tabular-nums">{queuedThreads.length}</span>{" "}
+                review {queuedThreads.length === 1 ? "conversation" : "conversations"} queued
+              </span>
+              <div className="flex items-center gap-1.5">
+                <AgentTargetPicker
+                  candidates={agentTarget.candidates}
+                  target={agentTarget.target}
+                  onChange={agentTarget.setTarget}
+                  projectId={agentTarget.targetProjectId}
+                  onProjectChange={agentTarget.setTargetProjectId}
+                  side="top"
+                  label="Send review threads to"
+                  disabled={writes > 0}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-[11.5px]"
+                  disabled={writes > 0}
+                  onClick={() => setQueuedThreadIds(new Set())}
+                >
+                  Clear
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-7 gap-1.5 px-2.5 text-[11.5px]"
+                  disabled={writes > 0}
+                  onClick={() => void sendQueuedThreads()}
+                >
+                  <Bot className="size-3.5" />
+                  Send to agent
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </PRThreadQueueContext.Provider>
       </DialogContent>
     </Dialog>
   );

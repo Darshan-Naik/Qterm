@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Pencil,
   Pin,
+  RotateCw,
   Rows2,
   Terminal,
   Trash2,
@@ -27,6 +28,7 @@ import {
 } from "@/components/ui/context-menu";
 import { HandoffContextSubmenu } from "@/features/handoff";
 import { undockSession } from "@/features/panels";
+import { restartTerminal } from "@/features/terminal/sessionTerminals";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import {
@@ -116,6 +118,20 @@ export function PaneContextMenu({
           <ClipboardCopy className="size-3.5 opacity-70" />
           Copy last output
         </ContextMenuItem>
+        {!isChat ? (
+          <ContextMenuItem
+            onClick={() => {
+              void restartTerminal(sessionId).catch((e) =>
+                toast.error(
+                  String((e as { message?: string })?.message || e || "Could not restart terminal"),
+                ),
+              );
+            }}
+          >
+            <RotateCw className="size-3.5 opacity-70" />
+            Restart terminal
+          </ContextMenuItem>
+        ) : null}
         {canHandOff ? (
           <>
             <ContextMenuItem onClick={() => void forkSession(sessionId)}>

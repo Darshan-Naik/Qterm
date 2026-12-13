@@ -85,14 +85,15 @@ export const ChatModelPicker = memo(function ChatModelPicker({
     if (!open) setQuery("");
   }, [open]);
 
+  const hasAgent = Boolean(adapterId && adapterId !== "plain");
   // Build ordered provider groups: active provider first, then every other enabled chat provider.
   const groups = useMemo<ProviderGroup[]>(() => {
     const out: ProviderGroup[] = [];
     const currentName =
       providers.find((p) => p.adapterId === adapterId)?.name ||
-      (adapterId ? agentLabel(adapterId) : "Agent");
+      (hasAgent ? agentLabel(adapterId) : "Select agent");
 
-    if (adapterId) {
+    if (hasAgent) {
       out.push({
         adapterId,
         name: currentName,
@@ -103,7 +104,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
 
     if (allowSwitchProvider && onSwitchProvider) {
       for (const p of providers) {
-        if (p.adapterId === adapterId) continue;
+        if (hasAgent && p.adapterId === adapterId) continue;
         if (!p.supportsChat || (!p.installed && !p.available)) continue;
         const pModels = p.models && p.models.length > 0 ? p.models : [{ id: "", label: "Default model" }];
         out.push({
@@ -115,7 +116,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
       }
     }
     return out;
-  }, [adapterId, models, providers, allowSwitchProvider, onSwitchProvider]);
+  }, [adapterId, hasAgent, models, providers, allowSwitchProvider, onSwitchProvider]);
 
   const trimmed = query.trim();
   const filteredGroups = useMemo(() => {
@@ -137,11 +138,11 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   }, [groups, trimmed]);
 
   // With nothing chosen the agent runs its default, which it lists first.
-  const current = currentModelId ? models.find((m) => m.id === currentModelId) : models[0];
+  const current = hasAgent ? (currentModelId ? models.find((m) => m.id === currentModelId) : models[0]) : undefined;
   const agentName =
     providers.find((p) => p.adapterId === adapterId)?.name ||
-    (adapterId ? agentLabel(adapterId) : "Agent");
-  const label = current?.label || currentModelId || agentName;
+    (hasAgent ? agentLabel(adapterId) : "Select agent");
+  const label = hasAgent ? current?.label || currentModelId || agentName : "Select agent";
 
   const totalModels = groups.reduce((sum, g) => sum + g.models.length, 0);
   const showSearch = totalModels > 5 || groups.length > 1;

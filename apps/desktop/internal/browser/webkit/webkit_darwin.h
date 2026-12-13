@@ -25,6 +25,7 @@ void QBWDock(const char *tabID);
 
 // Cookies and native WebExtensions (macOS 15.4+ for extensions).
 void QBWSetCookies(const char *cookiesJSON, long long callID);
+void QBWClearSiteData(const char *host, long long callID);
 bool QBWExtensionsSupported(void);
 void QBWLoadExtension(const char *key, const char *dirPath, const char *uniqueID, long long callID);
 void QBWUnloadExtension(const char *key);

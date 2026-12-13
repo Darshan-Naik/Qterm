@@ -153,6 +153,11 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
 		}
 	}
+	// A bot's own chat is where the user is, so a safety-check block becomes
+	// a question there rather than a dead end.
+	if _, isBot := a.botForOwnSession(sessionID); isBot {
+		opts.AskWhenBlocked = true
+	}
 	// Just moved here from another agent: start with the hand-off.
 	brief := a.takeSwitchBrief(sessionID)
 	opts.Instructions = withSwitchBrief(opts.Instructions, brief)

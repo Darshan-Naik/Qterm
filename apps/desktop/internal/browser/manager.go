@@ -559,6 +559,14 @@ func (m *Manager) History(limit int) []HistoryEntry {
 	return m.hist.List(limit)
 }
 
+// DeleteHistory removes entries matching rawURL from persistent history.
+func (m *Manager) DeleteHistory(rawURL string) bool {
+	if m.hist == nil {
+		return false
+	}
+	return m.hist.Delete(rawURL)
+}
+
 func (m *Manager) surfaceFor(tabID string) (Surface, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

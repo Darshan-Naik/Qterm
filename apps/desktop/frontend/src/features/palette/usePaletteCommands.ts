@@ -54,6 +54,8 @@ import {
 import { toast } from "sonner";
 import {
   applyTheme,
+  collectSessionIds,
+  listLeaves,
   openProjectPicker,
   openSettings,
   persistUIPrefs,
@@ -62,6 +64,8 @@ import {
   useUI,
   type ThemeMode,
 } from "@/store/ui";
+import { removeAllUnpinnedTabsInTree } from "@/store/splits";
+import { fileTabId, promoteFileTab, toggleFileTabPin } from "@/features/files/open";
 import {
   createAgentChat,
   createDefaultAgentChat,
@@ -71,6 +75,7 @@ import {
   DEFAULT_SCOPE,
   focusSession,
   isUnbound,
+  promotePreviewSession,
 } from "@/lib/sessions";
 import { errorMessage } from "@/lib/errorMessage";
 import { formatChord, shortcutLabelFor, type ShortcutId } from "@/lib/shortcuts";
@@ -81,10 +86,10 @@ import {
   dispatchNewBot,
   dispatchNewTeam,
 } from "@/lib/workspaceEvents";
-import { cycleTerminal, splitFocused } from "@/app/splitActions";
+import { closeFocused, cycleTerminal, splitFocused } from "@/app/splitActions";
 import { switchSessionView } from "@/features/panes/PaneChrome";
 import { openToolsSidebar, toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
-import { closePane, requestDeleteSession } from "@/lib/panes";
+import { requestDeleteSession } from "@/lib/panes";
 import {
   openGitToolkit,
   openGitToolkitAt,
@@ -110,6 +115,7 @@ import {
   KeepAwakeActive,
   SaveLayout,
   SaveTheme,
+  SetFocusedSession,
   SetKeepAwake,
   ShowQuickEntry,
 } from "../../../wailsjs/go/main/App";
@@ -134,6 +140,9 @@ export function usePaletteCommands(
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const splitTree = useUI((s) => s.splitTree);
+  const editorOverlay = useUI((s) => s.editorOverlay);
+  const openFileTabs = useUI((s) => s.openFileTabs);
+  const previewSessionId = useUI((s) => s.previewSessionId);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const activeScope = useUI((s) => s.activeScope);
@@ -147,6 +156,11 @@ export function usePaletteCommands(
     () => sessions.find((s) => s.id === focusedSessionId) ?? null,
     [sessions, focusedSessionId],
   );
+  const activeFileTab = useMemo(() => {
+    if (editorOverlay?.kind !== "file") return null;
+    const id = fileTabId(editorOverlay);
+    return openFileTabs.find((t) => t.id === id) ?? null;
+  }, [editorOverlay, openFileTabs]);
   const hasProject = projects.length > 0;
   const activeProjectId = useMemo(() => {
     if (focusedSession && !isUnbound(focusedSession.projectId)) return focusedSession.projectId;
@@ -609,6 +623,7 @@ export function usePaletteCommands(
         label: "New Terminal in Current Project",
         group: "Session",
         icon: Terminal,
+        hotkey: key("newPlainTerminal"),
         keywords: ["shell", "cli", "project"],
         available: Boolean(activeProjectId),
         run: async () => {
@@ -668,11 +683,11 @@ export function usePaletteCommands(
         keywords: ["search", "scrollback"],
         available: Boolean(focusedSessionId),
         run: () => {
-          if (!uiStore.get().focusedSessionId) {
-            toast.message("Focus a session first");
-            return;
-          }
-          uiStore.set({ terminalFindOpen: true });
+          void import("@/lib/findController").then(({ triggerAppFind }) => {
+            if (!triggerAppFind({ dedupMs: 0 })) {
+              toast.message("Focus a session first");
+            }
+          });
         },
       },
       {
@@ -799,17 +814,55 @@ export function usePaletteCommands(
         run: async () => cycleTerminal(-1),
       },
       {
+        id: "pin-active-tab",
+        label: activeFileTab
+          ? activeFileTab.pinned
+            ? "Unpin Active Tab"
+            : "Pin Active Tab"
+          : focusedSession?.pinned
+            ? "Unpin Active Tab"
+            : "Pin Active Tab",
+        group: "Tabs",
+        icon: (activeFileTab ? activeFileTab.pinned : focusedSession?.pinned) ? PinOff : Pin,
+        keywords: ["pin", "unpin", "tab", "keep", "lock"],
+        available: Boolean(activeFileTab || focusedSession),
+        run: async () => {
+          if (activeFileTab) {
+            toggleFileTabPin(activeFileTab.id);
+            return;
+          }
+          if (focusedSession) await toggleSessionPin(focusedSession.id);
+        },
+      },
+      {
+        id: "keep-tab-open",
+        label: "Keep Preview Tab Open",
+        group: "Tabs",
+        icon: Pin,
+        hotkey: key("keepTabOpen"),
+        keywords: ["preview", "permanent", "keep", "tab"],
+        available: Boolean(
+          activeFileTab?.preview ||
+            (focusedSessionId && previewSessionId === focusedSessionId),
+        ),
+        run: () => {
+          if (activeFileTab) {
+            promoteFileTab(activeFileTab.id);
+            return;
+          }
+          if (focusedSessionId) promotePreviewSession(focusedSessionId);
+        },
+      },
+      {
         id: "close-pane",
         label: "Close Active Tab",
         group: "Tabs",
         icon: X,
         hotkey: key("closePane"),
         keywords: ["pane", "close"],
-        available: Boolean(focusedPaneId && splitTree),
+        available: Boolean(editorOverlay || (focusedPaneId && splitTree)),
         run: async () => {
-          const { focusedPaneId: pid, splitTree: tree } = uiStore.get();
-          if (!pid || !tree) return;
-          await closePane(pid);
+          await closeFocused();
         },
       },
       {
@@ -820,8 +873,28 @@ export function usePaletteCommands(
         keywords: ["panes", "clear", "workspace"],
         available: Boolean(splitTree),
         run: async () => {
-          uiStore.set({ splitTree: null, focusedPaneId: null, focusedSessionId: null });
-          await SaveLayout(currentScope(), { type: "" } as never);
+          const cur = uiStore.get();
+          if (!cur.splitTree) return;
+          const pinnedIds = new Set(cur.sessions.filter((s) => s.pinned).map((s) => s.id));
+          const next = removeAllUnpinnedTabsInTree(cur.splitTree, pinnedIds);
+          const leaves = listLeaves(next);
+          const kept =
+            (cur.focusedPaneId && leaves.find((l) => l.id === cur.focusedPaneId)) ||
+            leaves[0] ||
+            null;
+          const remaining = new Set(collectSessionIds(next));
+          const nextPreview =
+            cur.previewSessionId && remaining.has(cur.previewSessionId)
+              ? cur.previewSessionId
+              : null;
+          uiStore.set({
+            splitTree: next,
+            previewSessionId: nextPreview,
+            focusedPaneId: kept?.id ?? null,
+            focusedSessionId: kept?.sessionId ?? null,
+          });
+          if (kept?.sessionId) void SetFocusedSession(kept.sessionId);
+          await SaveLayout(currentScope(), (next || { type: "" }) as never);
         },
       },
 
@@ -1014,6 +1087,9 @@ export function usePaletteCommands(
     focusedSessionId,
     focusedPaneId,
     splitTree,
+    editorOverlay,
+    activeFileTab,
+    previewSessionId,
     hasProject,
     activeProjectId,
     snippets,

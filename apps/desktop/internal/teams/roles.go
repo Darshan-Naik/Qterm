@@ -1,17 +1,36 @@
 package teams
 
-import "strings"
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // RoleSpec is one seat in the team roles library.
 type RoleSpec struct {
-	ID           string `json:"id"`
-	Name         string `json:"name"`
-	Label        string `json:"label"`
-	Description  string `json:"description"`
-	SystemPrompt string `json:"systemPrompt"`
-	Writes       bool   `json:"writes"`
-	BuiltIn      bool   `json:"builtIn,omitempty"`
-	Enabled      bool   `json:"enabled"`
+	ID             string   `json:"id"`
+	Name           string   `json:"name"`
+	Label          string   `json:"label"`
+	Description    string   `json:"description"`
+	SystemPrompt   string   `json:"systemPrompt"`
+	Icon           string   `json:"icon,omitempty"`
+	RequiredSkills []string `json:"requiredSkills,omitempty"`
+	Resources      []string `json:"resources,omitempty"`
+	Writes         bool     `json:"writes"`
+	BuiltIn        bool     `json:"builtIn,omitempty"`
+	Enabled        bool     `json:"enabled"`
+}
+
+// Role aliases RoleSpec for callers referring to team roles as teams.Role.
+type Role = RoleSpec
+
+// RoleExtra holds optional extended metadata persisted alongside role definitions.
+type RoleExtra struct {
+	Icon           string   `json:"icon,omitempty"`
+	RequiredSkills []string `json:"requiredSkills,omitempty"`
+	Resources      []string `json:"resources,omitempty"`
 }
 
 // BuiltInRoles is the shipped palette. Leads may only hire from the library.
@@ -150,4 +169,140 @@ func FindRole(library []RoleSpec, key string) (RoleSpec, bool) {
 		}
 	}
 	return RoleSpec{}, false
+}
+
+// IsBuiltInRoleID reports whether id matches a shipped built-in role.
+func IsBuiltInRoleID(id string) bool {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return false
+	}
+	lower := strings.ToLower(id)
+	for _, b := range BuiltInRoles() {
+		if b.ID == id || strings.ToLower(b.Name) == lower {
+			return true
+		}
+	}
+	return false
+}
+
+// CleanStringList trims entries, drops blanks, and removes duplicates while
+// preserving order.
+func CleanStringList(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(in))
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			continue
+		}
+		if _, dup := seen[s]; dup {
+			continue
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// DeleteRole removes a custom role from stored, refusing built-in roles.
+func DeleteRole(stored []RoleSpec, id string) ([]RoleSpec, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return stored, fmt.Errorf("role id is required")
+	}
+	if IsBuiltInRoleID(id) {
+		return stored, fmt.Errorf("built-in roles cannot be deleted")
+	}
+	lib := SeedRoles(stored)
+	out := make([]RoleSpec, 0, len(lib))
+	removed := false
+	for _, r := range lib {
+		if r.ID == id {
+			if r.BuiltIn {
+				return stored, fmt.Errorf("built-in roles cannot be deleted")
+			}
+			removed = true
+			continue
+		}
+		out = append(out, r)
+	}
+	if !removed {
+		return stored, fmt.Errorf("role not found")
+	}
+	return out, nil
+}
+
+const roleExtrasFilename = "team-roles-extra.json"
+
+// LoadRoleExtras loads optional extended role metadata (icon, skills, resources)
+// stored under dataDir.
+func LoadRoleExtras(dataDir string) map[string]RoleExtra {
+	out := map[string]RoleExtra{}
+	if strings.TrimSpace(dataDir) == "" {
+		return out
+	}
+	raw, err := os.ReadFile(filepath.Join(dataDir, roleExtrasFilename))
+	if err != nil {
+		return out
+	}
+	_ = json.Unmarshal(raw, &out)
+	if out == nil {
+		return map[string]RoleExtra{}
+	}
+	return out
+}
+
+// SaveRoleExtras persists extended role metadata atomically under dataDir.
+func SaveRoleExtras(dataDir string, extras map[string]RoleExtra) error {
+	if strings.TrimSpace(dataDir) == "" {
+		return nil
+	}
+	if err := os.MkdirAll(dataDir, 0o755); err != nil {
+		return err
+	}
+	if extras == nil {
+		extras = map[string]RoleExtra{}
+	}
+	data, err := json.MarshalIndent(extras, "", "  ")
+	if err != nil {
+		return err
+	}
+	dst := filepath.Join(dataDir, roleExtrasFilename)
+	tmp := dst + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+// ApplyRoleExtras merges persisted RoleExtra fields onto roles by ID.
+func ApplyRoleExtras(roles []RoleSpec, extras map[string]RoleExtra) []RoleSpec {
+	if len(roles) == 0 || len(extras) == 0 {
+		return roles
+	}
+	out := make([]RoleSpec, len(roles))
+	copy(out, roles)
+	for i := range out {
+		ex, ok := extras[out[i].ID]
+		if !ok {
+			continue
+		}
+		if out[i].Icon == "" {
+			out[i].Icon = ex.Icon
+		}
+		if len(out[i].RequiredSkills) == 0 && len(ex.RequiredSkills) > 0 {
+			out[i].RequiredSkills = append([]string(nil), ex.RequiredSkills...)
+		}
+		if len(out[i].Resources) == 0 && len(ex.Resources) > 0 {
+			out[i].Resources = append([]string(nil), ex.Resources...)
+		}
+	}
+	return out
 }

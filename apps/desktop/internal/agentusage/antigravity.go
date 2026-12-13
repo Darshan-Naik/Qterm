@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"qterm/internal/filecache"
 )
 
 func init() {
@@ -35,6 +37,18 @@ type agyTranscriptLine struct {
 	CacheCreationTokens int64  `json:"cache_creation_tokens"`
 }
 
+type agyUsageRec struct {
+	model               string
+	inputTokens         int64
+	outputTokens        int64
+	cacheReadTokens     int64
+	cacheCreationTokens int64
+	totalTokens         int64
+	tsMs                int64
+}
+
+var agyTranscriptCache = filecache.New[[]agyUsageRec](10_000)
+
 func fillAntigravity(r *Report, bin string) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -52,12 +66,54 @@ func fillAntigravity(r *Report, bin string) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			limits = fetchAntigravityLimits(bin)
+			limits = liveLimits.get("agy:"+bin, false, func() *Limits {
+				return fetchAntigravityLimits(bin)
+			})
 		}()
 	}
 	scanAntigravityBrain(r, brainDir)
 	wg.Wait()
 	r.Limits = limits
+}
+
+func parseAgyTranscriptFile(file string) ([]agyUsageRec, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+
+	var recs []agyUsageRec
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 || !strings.Contains(string(line), `"PLANNER_RESPONSE"`) {
+			continue
+		}
+		var row agyTranscriptLine
+		if json.Unmarshal(line, &row) != nil || row.Type != "PLANNER_RESPONSE" {
+			continue
+		}
+		model := strings.TrimSpace(row.Model)
+		if model == "" {
+			continue
+		}
+		total := row.InputTokens + row.OutputTokens + row.CacheReadTokens + row.CacheCreationTokens
+		if total <= 0 {
+			continue
+		}
+		recs = append(recs, agyUsageRec{
+			model:               model,
+			inputTokens:         row.InputTokens,
+			outputTokens:        row.OutputTokens,
+			cacheReadTokens:     row.CacheReadTokens,
+			cacheCreationTokens: row.CacheCreationTokens,
+			totalTokens:         total,
+			tsMs:                parseTS(row.CreatedAt),
+		})
+	}
+	return recs, true
 }
 
 func scanAntigravityBrain(r *Report, brainDir string) {
@@ -79,45 +135,24 @@ func scanAntigravityBrain(r *Report, brainDir string) {
 				continue
 			}
 		}
-		f, err := os.Open(file)
-		if err != nil {
+		recs, _, ok := agyTranscriptCache.Get(file, func() ([]agyUsageRec, bool) {
+			return parseAgyTranscriptFile(file)
+		})
+		if !ok || len(recs) == 0 {
 			continue
 		}
-		contributed := false
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			line := sc.Bytes()
-			if len(line) == 0 || !strings.Contains(string(line), `"PLANNER_RESPONSE"`) {
-				continue
-			}
-			var row agyTranscriptLine
-			if json.Unmarshal(line, &row) != nil || row.Type != "PLANNER_RESPONSE" {
-				continue
-			}
-			model := strings.TrimSpace(row.Model)
-			if model == "" {
-				continue
-			}
-			total := row.InputTokens + row.OutputTokens + row.CacheReadTokens + row.CacheCreationTokens
-			if total <= 0 {
-				continue
-			}
-			contributed = true
+		for _, rec := range recs {
 			acc.add(
-				model,
-				row.InputTokens,
-				row.OutputTokens,
-				row.CacheReadTokens,
-				row.CacheCreationTokens,
-				total,
-				parseTS(row.CreatedAt),
+				rec.model,
+				rec.inputTokens,
+				rec.outputTokens,
+				rec.cacheReadTokens,
+				rec.cacheCreationTokens,
+				rec.totalTokens,
+				rec.tsMs,
 			)
 		}
-		_ = f.Close()
-		if contributed {
-			acc.addSession()
-		}
+		acc.addSession()
 	}
 
 	acc.flush(r)

@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"qterm/internal/filecache"
 )
 
 func init() {
@@ -58,12 +60,76 @@ type codexLine struct {
 	} `json:"payload"`
 }
 
+type codexFileScan struct {
+	usage        *codexTotalTokenUsage
+	model        string
+	at           int64
+	rateLimits   *codexRateLimits
+	rateLimitsAt int64
+}
+
+var codexSessionCache = filecache.New[codexFileScan](10_000)
+
 func fillCodex(r *Report) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return
 	}
 	scanCodexSessions(r, filepath.Join(home, ".codex", "sessions"))
+}
+
+func parseCodexSessionFile(file string) (codexFileScan, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return codexFileScan{}, false
+	}
+	defer f.Close()
+
+	var scan codexFileScan
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 {
+			continue
+		}
+		var row codexLine
+		if json.Unmarshal(line, &row) != nil || row.Payload == nil {
+			continue
+		}
+		p := row.Payload
+		switch row.Type {
+		case "session_meta":
+			if scan.at == 0 {
+				ts := p.Timestamp
+				if ts == "" {
+					ts = row.Timestamp
+				}
+				scan.at = parseTS(ts)
+			}
+		case "turn_context":
+			if strings.TrimSpace(p.Model) != "" {
+				scan.model = strings.TrimSpace(p.Model)
+			}
+		case "event_msg":
+			if p.Type == "token_count" {
+				if p.Info != nil && p.Info.TotalTokenUsage != nil {
+					cp := *p.Info.TotalTokenUsage
+					scan.usage = &cp
+				}
+				if p.RateLimits != nil {
+					cp := *p.RateLimits
+					scan.rateLimits = &cp
+					ts := p.Timestamp
+					if ts == "" {
+						ts = row.Timestamp
+					}
+					scan.rateLimitsAt = parseTS(ts)
+				}
+			}
+		}
+	}
+	return scan, true
 }
 
 func scanCodexSessions(r *Report, root string) {
@@ -73,93 +139,43 @@ func scanCodexSessions(r *Report, root string) {
 	var latestLimitsAt int64 = -1
 
 	for _, file := range files {
-		f, err := os.Open(file)
-		if err != nil {
+		scan, mtimeMs, ok := codexSessionCache.Get(file, func() (codexFileScan, bool) {
+			return parseCodexSessionFile(file)
+		})
+		if !ok {
 			continue
 		}
-		var (
-			usage        *codexTotalTokenUsage
-			model        string
-			at           int64
-			rateLimits   *codexRateLimits
-			rateLimitsAt int64
-		)
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			line := sc.Bytes()
-			if len(line) == 0 {
-				continue
-			}
-			var row codexLine
-			if json.Unmarshal(line, &row) != nil || row.Payload == nil {
-				continue
-			}
-			p := row.Payload
-			switch row.Type {
-			case "session_meta":
-				if at == 0 {
-					ts := p.Timestamp
-					if ts == "" {
-						ts = row.Timestamp
-					}
-					at = parseTS(ts)
-				}
-			case "turn_context":
-				if strings.TrimSpace(p.Model) != "" {
-					model = strings.TrimSpace(p.Model)
-				}
-			case "event_msg":
-				if p.Type == "token_count" {
-					if p.Info != nil && p.Info.TotalTokenUsage != nil {
-						cp := *p.Info.TotalTokenUsage
-						usage = &cp
-					}
-					if p.RateLimits != nil {
-						cp := *p.RateLimits
-						rateLimits = &cp
-						ts := p.Timestamp
-						if ts == "" {
-							ts = row.Timestamp
-						}
-						rateLimitsAt = parseTS(ts)
-					}
-				}
-			}
-		}
-		_ = f.Close()
 
-		when := rateLimitsAt
+		when := scan.rateLimitsAt
 		if when == 0 {
-			when = at
+			when = scan.at
 		}
-		if rateLimits != nil && when >= latestLimitsAt {
-			if built := buildCodexLimits(rateLimits, rateLimitsAt); built != nil {
+		if scan.rateLimits != nil && when >= latestLimitsAt {
+			if built := buildCodexLimits(scan.rateLimits, scan.rateLimitsAt); built != nil {
 				latestLimits = built
 				latestLimitsAt = when
 			}
 		}
 
-		if usage == nil {
+		if scan.usage == nil {
 			continue
 		}
-		total := usage.TotalTokens
+		total := scan.usage.TotalTokens
 		if total == 0 {
-			total = usage.InputTokens + usage.OutputTokens
+			total = scan.usage.InputTokens + scan.usage.OutputTokens
 		}
 		if total <= 0 {
 			continue
 		}
+		at := scan.at
 		if at == 0 {
-			if info, err := os.Stat(file); err == nil {
-				at = info.ModTime().UnixMilli()
-			}
+			at = mtimeMs
 		}
-		key := model
+		key := scan.model
 		if key == "" {
 			key = "codex"
 		}
-		acc.add(key, usage.InputTokens, usage.OutputTokens, usage.CachedInputTokens, 0, total, at)
+		acc.add(key, scan.usage.InputTokens, scan.usage.OutputTokens, scan.usage.CachedInputTokens, 0, total, at)
 		acc.addSession()
 	}
 

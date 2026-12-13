@@ -5,8 +5,7 @@ import (
 	"qterm/internal/agentusage"
 )
 
-// ListAgentUsage returns token usage and live limits per connected agent CLI.
-func (a *App) ListAgentUsage() []agentusage.Report {
+func (a *App) usageAdapterRefs() []agentusage.AdapterRef {
 	if a == nil || a.store == nil {
 		return nil
 	}
@@ -21,5 +20,25 @@ func (a *App) ListAgentUsage() []agentusage.Report {
 			Path: info.Path,
 		})
 	}
+	return refs
+}
+
+// ListAgentUsage returns token usage and live limits per connected agent CLI,
+// using cached transcript scans and fresh live-limit snapshots.
+func (a *App) ListAgentUsage() []agentusage.Report {
+	refs := a.usageAdapterRefs()
+	if len(refs) == 0 {
+		return nil
+	}
 	return agentusage.Collect(refs)
+}
+
+// RefreshAgentUsage forces fresh live-limit probes while reusing unchanged
+// transcript file-cache entries.
+func (a *App) RefreshAgentUsage() []agentusage.Report {
+	refs := a.usageAdapterRefs()
+	if len(refs) == 0 {
+		return nil
+	}
+	return agentusage.CollectFresh(refs)
 }

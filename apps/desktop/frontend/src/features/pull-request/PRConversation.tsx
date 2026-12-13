@@ -10,6 +10,7 @@ import { PRMarkdown } from "./PRMarkdown";
 import { PRMergeBox } from "./PRMergeBox";
 import { PRStateIcon } from "./PRStateIcon";
 import { PRThread } from "./PRThread";
+import { usePRThreadQueue } from "./threadQueue";
 import { STATE_LABEL, STATE_TONE, type PRAct, type PullRequestCheck, type PullRequestComment, type PullRequestDetail } from "./types";
 
 const REVIEW_VERB: Record<string, { verb: string; tone?: string }> = {
@@ -51,7 +52,9 @@ export function PRConversation({
   onBrief: (kind: "checks" | "review") => void;
 }) {
   const [comment, setComment] = useState("");
+  const { queuedIds } = usePRThreadQueue();
   const unresolved = pr.threads.filter((t) => !t.resolved).length;
+  const queuedCount = pr.threads.filter((t) => queuedIds.has(t.id)).length;
 
   // Reviews read as comments in one time-ordered stream with the discussion.
   const stream = useMemo(() => {
@@ -151,7 +154,7 @@ export function PRConversation({
 
       {pr.threads.length > 0 ? (
         <Section
-          title={`Review threads${unresolved ? ` · ${unresolved} open` : ""}`}
+          title={`Review threads${unresolved ? ` · ${unresolved} open` : ""}${queuedCount ? ` · ${queuedCount} queued` : ""}`}
           action={
             unresolved > 0 && live ? (
               <WithTooltip label="Send unresolved comments to the focused agent">

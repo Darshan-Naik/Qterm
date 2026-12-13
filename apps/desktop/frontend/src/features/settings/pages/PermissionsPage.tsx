@@ -3,6 +3,11 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
+import {
+  getDictationStatus,
+  requestDictationAccess,
+  type DictationStatus,
+} from "@/features/dictation/api";
 import { KEEP_AWAKE_OPTIONS, setKeepAwakeLid, setKeepAwakeMode, useKeepAwake } from "@/features/keep-awake";
 import {
   AuthorizeKeepAwakeLid,
@@ -61,18 +66,31 @@ function StateBadge({ state }: { state: PermState }) {
   );
 }
 
+function toPermState(value?: string): PermState {
+  if (value === "granted" || value === "denied" || value === "unsupported") return value;
+  if (value === "not-asked" || value === "unset" || !value) return "unset";
+  return "unsupported";
+}
+
 export function PermissionsPage() {
   const [perms, setPerms] = useState<Snapshot | null>(null);
+  const [dictation, setDictation] = useState<DictationStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [computerUse, setComputerUse] = useState(false);
   const [busyLid, setBusyLid] = useState(false);
+  const [busyDictation, setBusyDictation] = useState(false);
   const keepAwake = useKeepAwake();
 
   const refresh = useCallback(async () => {
     try {
-      const [nextPerms, nextCu] = await Promise.all([GetSystemPermissions(), GetComputerUse()]);
+      const [nextPerms, nextCu, nextDictation] = await Promise.all([
+        GetSystemPermissions(),
+        GetComputerUse(),
+        getDictationStatus().catch(() => null),
+      ]);
       setPerms(nextPerms as Snapshot);
       setComputerUse(Boolean(nextCu));
+      setDictation(nextDictation);
       setError(null);
     } catch (e) {
       setError(String((e as { message?: string })?.message || e || "Could not read system permissions."));
@@ -144,6 +162,21 @@ export function PermissionsPage() {
     }
   };
 
+  const allowDictation = async () => {
+    setBusyDictation(true);
+    try {
+      const next = await requestDictationAccess();
+      setDictation(next);
+      await refresh();
+    } catch (e) {
+      toast.error(
+        String((e as { message?: string })?.message || e || "Could not request dictation access"),
+      );
+    } finally {
+      setBusyDictation(false);
+    }
+  };
+
   const computerUseReady = perms.accessibility === "granted";
 
   return (
@@ -203,6 +236,50 @@ export function PermissionsPage() {
             description="For pages you allow in the built-in browser."
             control={control(perms.camera, () => request("camera"))}
           />
+        </SettingCard>
+      </div>
+
+      <div className="mt-6">
+        <SectionLabel>Dictation &amp; Speech Recognition</SectionLabel>
+        <SettingCard>
+          {dictation && !dictation.available ? (
+            <SettingRow
+              title="Dictation"
+              description="Not available in this build."
+              control={<StateBadge state="unsupported" />}
+            />
+          ) : dictation && !dictation.supported ? (
+            <SettingRow
+              title="Dictation"
+              description="Works in the installed app, not in a development build."
+              control={<StateBadge state="unsupported" />}
+            />
+          ) : (
+            <>
+              <SettingRow
+                title="Microphone"
+                description="Needed to hear your voice while dictating."
+                control={control(
+                  toPermState(dictation?.microphone ?? perms.microphone),
+                  () => void allowDictation(),
+                  busyDictation,
+                )}
+              />
+              <SettingRow
+                title="Speech Recognition"
+                description={
+                  dictation?.onDevice
+                    ? "Turns what you say into text, on this Mac."
+                    : "Turns what you say into text, using Apple's servers."
+                }
+                control={control(
+                  toPermState(dictation?.speech ?? "not-asked"),
+                  () => void allowDictation(),
+                  busyDictation,
+                )}
+              />
+            </>
+          )}
         </SettingCard>
       </div>
 

@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, Pencil, Plus, SquareTerminal, Trash2, X } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsRight,
+  Columns2,
+  Layers,
+  Pencil,
+  Plus,
+  SquareTerminal,
+  Trash2,
+  X,
+  XCircle,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
@@ -15,29 +26,58 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
 import {
+  clampTerminalDrawerSplitRatio,
+  closeAllTerminalDrawerTabs,
+  closeDrawerSplit,
   closeOtherTerminalDrawerTabs,
   closeTerminalDrawer,
   closeTerminalDrawerTab,
+  closeTerminalDrawerTabsToRight,
   createDrawerTerminal,
   deleteDrawerTerminal,
   drawerTerminalsForScope,
+  isTerminalDrawerPaneId,
   openDrawerTabIds,
   renameDrawerTerminal,
   resolveActiveDrawerTabId,
+  resolveDrawerSplitId,
   resolveTerminalDrawerScope,
   selectDrawerTerminal,
   setTerminalDrawerHeight,
   shouldAutoCloseTerminalDrawer,
+  splitDrawerTerminal,
   TERMINAL_DRAWER_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO,
+  TERMINAL_DRAWER_SPLIT_PANE_ID,
+  TERMINAL_DRAWER_SPLIT_RATIO_KEY,
 } from "@/lib/terminalPanel";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { TerminalView } from "./TerminalView";
 
+function loadSplitRatio(): number {
+  try {
+    const raw = window.localStorage.getItem(TERMINAL_DRAWER_SPLIT_RATIO_KEY);
+    if (raw) return clampTerminalDrawerSplitRatio(Number(raw));
+  } catch {
+    // ignore storage errors
+  }
+  return TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO;
+}
+
+function saveSplitRatio(ratio: number) {
+  try {
+    window.localStorage.setItem(TERMINAL_DRAWER_SPLIT_RATIO_KEY, String(ratio));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function TerminalDrawer() {
   const open = useUI((s) => s.terminalDrawerOpen);
   const height = useUI((s) => s.terminalDrawerHeight);
   const activeIdState = useUI((s) => s.terminalDrawerActiveId);
+  const splitIdState = useUI((s) => s.terminalDrawerSplitId ?? null);
   const tabsByScope = useUI((s) => s.terminalDrawerTabsByScope);
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
@@ -72,12 +112,25 @@ export function TerminalDrawer() {
     return map;
   }, [scopeTerminals]);
 
+  const splitId = useMemo(
+    () =>
+      resolveDrawerSplitId({
+        activeId,
+        splitId: splitIdState,
+        scopeTerminalIds: scopeTerminals.map((t) => t.id),
+      }),
+    [activeId, splitIdState, scopeTerminals]
+  );
+  const splitSession = splitId ? terminalById.get(splitId) ?? null : null;
+
   const scopeProject = useMemo(
     () => (!isUnbound(scope) ? projects.find((p) => p.id === scope) : undefined),
     [scope, projects]
   );
   const accentColor = scopeProject?.color ? projectAccent(scopeProject.color) : null;
-  const drawerFocused = focusedPaneId === TERMINAL_DRAWER_PANE_ID;
+  const drawerFocused = isTerminalDrawerPaneId(focusedPaneId);
+  const primaryFocused = focusedPaneId === TERMINAL_DRAWER_PANE_ID;
+  const splitFocused = focusedPaneId === TERMINAL_DRAWER_SPLIT_PANE_ID;
 
   // Inline rename state shared by rail rows and double-clicked tabs.
   const [renaming, setRenaming] = useState<{ id: string; surface: "tab" | "rail" } | null>(null);
@@ -144,6 +197,39 @@ export function TerminalDrawer() {
     }
   };
 
+  // Side-by-side split divider drag.
+  const [splitRatio, setSplitRatio] = useState<number>(loadSplitRatio);
+  const [splitResizing, setSplitResizing] = useState(false);
+  const splitContainerRef = useRef<HTMLDivElement>(null);
+  const splitRatioRef = useRef(splitRatio);
+  splitRatioRef.current = splitRatio;
+
+  const onSplitPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setSplitResizing(true);
+  };
+
+  const onSplitPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!splitResizing) return;
+    const rect = splitContainerRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return;
+    const next = clampTerminalDrawerSplitRatio((e.clientX - rect.left) / rect.width);
+    setSplitRatio(next);
+  };
+
+  const onSplitPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!splitResizing) return;
+    setSplitResizing(false);
+    saveSplitRatio(splitRatioRef.current);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore release errors
+    }
+  };
+
   const startRename = (session: SessionInfo, surface: "tab" | "rail") => {
     setRenaming({ id: session.id, surface });
     setRenameDraft(session.name);
@@ -159,6 +245,12 @@ export function TerminalDrawer() {
   const handleCreate = () => {
     void createDrawerTerminal(scope).catch((e) =>
       toast.error(String((e as { message?: string })?.message || e || "Could not create terminal"))
+    );
+  };
+
+  const handleSplit = () => {
+    void splitDrawerTerminal(scope).catch((e) =>
+      toast.error(String((e as { message?: string })?.message || e || "Could not split terminal"))
     );
   };
 
@@ -213,16 +305,22 @@ export function TerminalDrawer() {
                 const session = terminalById.get(tabId);
                 if (!session) return null;
                 const isActive = tabId === activeId;
+                const isSplitTab = tabId === splitId;
+                const isVisibleTab = isActive || isSplitTab;
+                const isTabFocused =
+                  (isActive && primaryFocused) || (isSplitTab && splitFocused);
                 const isRenamingTab = renaming?.id === tabId && renaming.surface === "tab";
                 const topAccent = accentColor
-                  ? isActive && drawerFocused
+                  ? isTabFocused
                     ? accentColor
-                    : isActive
+                    : isVisibleTab
                       ? `color-mix(in oklab, ${accentColor} 55%, transparent)`
                       : `color-mix(in oklab, ${accentColor} 20%, transparent)`
-                  : isActive && drawerFocused
+                  : isTabFocused
                     ? "var(--primary)"
-                    : "transparent";
+                    : isVisibleTab && drawerFocused
+                      ? "color-mix(in oklab, var(--primary) 45%, transparent)"
+                      : "transparent";
 
                 return (
                   <ContextMenu key={tabId}>
@@ -245,7 +343,7 @@ export function TerminalDrawer() {
                         className={cn(
                           "group/dtab relative flex min-w-[96px] max-w-[200px] shrink-0 cursor-pointer items-center gap-2 border-r border-border px-2.5 text-[12px] transition-colors",
                           index === 0 && "border-l-0",
-                          isActive
+                          isVisibleTab
                             ? "bg-panel text-foreground"
                             : "text-muted-foreground hover:bg-muted/30 hover:text-foreground/90"
                         )}
@@ -304,6 +402,10 @@ export function TerminalDrawer() {
                         <Plus className="size-3.5 opacity-70" />
                         New terminal
                       </ContextMenuItem>
+                      <ContextMenuItem onClick={handleSplit}>
+                        <Columns2 className="size-3.5 opacity-70" />
+                        Split right
+                      </ContextMenuItem>
                       <ContextMenuItem onClick={() => startRename(session, "tab")}>
                         <Pencil className="size-3.5 opacity-70" />
                         Rename terminal
@@ -317,8 +419,22 @@ export function TerminalDrawer() {
                         disabled={openTabs.length <= 1}
                         onClick={() => closeOtherTerminalDrawerTabs(tabId)}
                       >
-                        <X className="size-3.5 opacity-70" />
+                        <XCircle className="size-3.5 opacity-70" />
                         Close other tabs
+                      </ContextMenuItem>
+                      <ContextMenuItem
+                        disabled={index >= openTabs.length - 1}
+                        onClick={() => closeTerminalDrawerTabsToRight(tabId)}
+                      >
+                        <ChevronsRight className="size-3.5 opacity-70" />
+                        Close tabs to the right
+                      </ContextMenuItem>
+                      <ContextMenuItem
+                        disabled={openTabs.length === 0}
+                        onClick={() => closeAllTerminalDrawerTabs(scope)}
+                      >
+                        <Layers className="size-3.5 opacity-70" />
+                        Close all tabs
                       </ContextMenuItem>
                       <ContextMenuSeparator />
                       <ContextMenuItem
@@ -344,15 +460,114 @@ export function TerminalDrawer() {
                 </button>
               </WithTooltip>
             </div>
+            <div className="flex shrink-0 items-center border-l border-border/60 px-1">
+              <WithTooltip label="Split terminal">
+                <button
+                  type="button"
+                  aria-label="Split terminal"
+                  onClick={handleSplit}
+                  className="inline-flex size-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                >
+                  <Columns2 className="size-3.5" />
+                </button>
+              </WithTooltip>
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-hidden">
             {activeId && terminalById.has(activeId) ? (
-              <TerminalView
-                key={activeId}
-                sessionId={activeId}
-                paneId={TERMINAL_DRAWER_PANE_ID}
-              />
+              splitId && splitSession ? (
+                <div
+                  ref={splitContainerRef}
+                  className="flex h-full min-h-0 w-full overflow-hidden"
+                >
+                  <div
+                    className="flex min-h-0 min-w-0 flex-none flex-col overflow-hidden"
+                    style={{ flexBasis: `${splitRatio * 100}%` }}
+                  >
+                    <TerminalView
+                      key={activeId}
+                      sessionId={activeId}
+                      paneId={TERMINAL_DRAWER_PANE_ID}
+                    />
+                  </div>
+                  <div
+                    role="separator"
+                    aria-orientation="vertical"
+                    aria-label="Resize split terminal"
+                    onPointerDown={onSplitPointerDown}
+                    onPointerMove={onSplitPointerMove}
+                    onPointerUp={onSplitPointerUp}
+                    onPointerCancel={onSplitPointerUp}
+                    onDoubleClick={() => {
+                      setSplitRatio(TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO);
+                      saveSplitRatio(TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO);
+                    }}
+                    className="group/split relative z-10 -mx-[2px] w-[5px] shrink-0 cursor-col-resize"
+                  >
+                    <div
+                      className={cn(
+                        "mx-auto h-full w-[1px] transition-colors",
+                        splitResizing
+                          ? "w-[2px] bg-primary/70"
+                          : "bg-border group-hover/split:w-[2px] group-hover/split:bg-primary/50"
+                      )}
+                    />
+                  </div>
+                  <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel">
+                    <div
+                      onMouseDown={() => selectDrawerTerminal(splitId)}
+                      className="relative flex h-6 shrink-0 select-none items-center justify-between gap-1.5 border-b border-border/60 bg-rail/60 px-2 text-[11px]"
+                    >
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-colors"
+                        style={{
+                          backgroundColor: splitFocused
+                            ? accentColor || "var(--primary)"
+                            : "transparent",
+                        }}
+                      />
+                      <div
+                        className={cn(
+                          "flex min-w-0 items-center gap-1.5",
+                          splitFocused ? "text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        <SquareTerminal className="size-3 shrink-0 opacity-70" />
+                        <span className="truncate">{splitSession.name}</span>
+                      </div>
+                      <WithTooltip label="Close split">
+                        <button
+                          type="button"
+                          aria-label="Close split"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            closeDrawerSplit();
+                          }}
+                          className="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </WithTooltip>
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-hidden">
+                      <TerminalView
+                        key={splitId}
+                        sessionId={splitId}
+                        paneId={TERMINAL_DRAWER_SPLIT_PANE_ID}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <TerminalView
+                  key={activeId}
+                  sessionId={activeId}
+                  paneId={TERMINAL_DRAWER_PANE_ID}
+                />
+              )
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
                 <span>
@@ -382,6 +597,16 @@ export function TerminalDrawer() {
               Terminals
             </span>
             <div className="flex items-center gap-0.5">
+              <WithTooltip label="Split terminal">
+                <button
+                  type="button"
+                  aria-label="Split terminal"
+                  onClick={handleSplit}
+                  className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                  <Columns2 className="size-3" />
+                </button>
+              </WithTooltip>
               <WithTooltip label="New terminal">
                 <button
                   type="button"

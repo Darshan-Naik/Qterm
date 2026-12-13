@@ -189,6 +189,16 @@ func (m *Manager) Network(tabID string, q NetworkQuery) ([]NetworkEntry, error) 
 	return out, nil
 }
 
+// ClearLogs empties a tab's recorded console and network buffers.
+func (m *Manager) ClearLogs(tabID string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if l := m.logs[tabID]; l != nil {
+		l.console = nil
+		l.network = nil
+	}
+}
+
 func (m *Manager) consoleErrorCount(tabID string) int {
 	n := 0
 	for _, e := range m.logsFor(tabID).console {

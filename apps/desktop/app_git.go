@@ -4,8 +4,10 @@ import (
 	"time"
 
 	"qterm/internal/config"
+	"qterm/internal/fsx"
 	"qterm/internal/git"
 	"qterm/internal/project"
+	"qterm/internal/symbols"
 )
 
 func (a *App) ListProjects() []config.ProjectMeta {
@@ -30,8 +32,16 @@ func (a *App) AddProject(path, name string) (config.ProjectMeta, error) {
 }
 
 func (a *App) RemoveProject(id string) error {
+	var oldPath string
+	if p, ok := a.projects.Get(id); ok {
+		oldPath = p.Path
+	}
 	if err := a.projects.Remove(id); err != nil {
 		return err
+	}
+	if oldPath != "" {
+		fsx.InvalidateFileCache(oldPath)
+		symbols.Invalidate(oldPath)
 	}
 	a.LspShutdown(id)
 	return nil

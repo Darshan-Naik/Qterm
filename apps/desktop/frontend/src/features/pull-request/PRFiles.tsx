@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, MessageSquare } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { PRFileDiff } from "./PRFileDiff";
+import { usePRThreadQueue } from "./threadQueue";
 import type { PRAct, PullRequestDetail } from "./types";
 
 const PR_FILE_ROW_HEIGHT = 30;
@@ -23,17 +24,19 @@ export function PRFiles({
   onSelect: (file: string | null) => void;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { queuedIds } = usePRThreadQueue();
 
   const threadCounts = useMemo(() => {
-    const map = new Map<string, { total: number; open: number }>();
+    const map = new Map<string, { total: number; open: number; queued: number }>();
     for (const t of pr.threads) {
-      const cur = map.get(t.path) ?? { total: 0, open: 0 };
+      const cur = map.get(t.path) ?? { total: 0, open: 0, queued: 0 };
       cur.total++;
       if (!t.resolved) cur.open++;
+      if (queuedIds.has(t.id)) cur.queued++;
       map.set(t.path, cur);
     }
     return map;
-  }, [pr.threads]);
+  }, [pr.threads, queuedIds]);
 
   const virtualizer = useVirtualizer({
     count: selected ? 0 : pr.files.length,
@@ -49,7 +52,9 @@ export function PRFiles({
   };
 
   if (selected) {
-    const open = threadCounts.get(selected)?.open ?? 0;
+    const counts = threadCounts.get(selected);
+    const open = counts?.open ?? 0;
+    const queued = counts?.queued ?? 0;
     return (
       <div
         className="flex min-h-0 flex-1 flex-col gap-2"
@@ -68,6 +73,11 @@ export function PRFiles({
           <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]" title={selected}>
             {selected}
           </span>
+          {queued > 0 ? (
+            <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
+              {queued} queued
+            </span>
+          ) : null}
           {open > 0 ? (
             <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-status-waiting">
               <MessageSquare className="size-3" />
@@ -113,6 +123,7 @@ export function PRFiles({
           const counts = threadCounts.get(f.path);
           const total = counts?.total ?? 0;
           const open = counts?.open ?? 0;
+          const queued = counts?.queued ?? 0;
           return (
             <div
               key={f.path}
@@ -127,6 +138,11 @@ export function PRFiles({
                 <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
                   {f.path}
                 </span>
+                {queued > 0 ? (
+                  <span className="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
+                    {queued} queued
+                  </span>
+                ) : null}
                 {total > 0 ? (
                   <span
                     className={

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Loader2, X } from "lucide-react";
+import { Call } from "@wailsio/runtime";
+import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -11,6 +12,35 @@ import {
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
 type Project = { id: string; name: string; path: string };
+type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
+
+function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; error?: string } {
+  if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return { dataUrl: null };
+    return {
+      dataUrl: trimmed.startsWith("data:") ? trimmed : `data:image/png;base64,${trimmed}`,
+    };
+  }
+  if (raw && typeof raw === "object") {
+    const obj = raw as {
+      ok?: boolean;
+      dataUrl?: string;
+      imageDataUrl?: string;
+      data?: string;
+      error?: string;
+    };
+    if (obj.ok === false) {
+      return { dataUrl: null, error: obj.error || "Couldn't capture screenshot" };
+    }
+    const value = (obj.dataUrl || obj.imageDataUrl || obj.data || "").trim();
+    if (!value) return { dataUrl: null };
+    return {
+      dataUrl: value.startsWith("data:") ? value : `data:image/png;base64,${value}`,
+    };
+  }
+  return { dataUrl: null };
+}
 
 const LAST_PROJECT_KEY = "qterm.quickEntryProject";
 
@@ -35,6 +65,8 @@ export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [screenshot, setScreenshot] = useState<string | null>(null);
+  const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -119,18 +151,46 @@ export function QuickEntry() {
     inputRef.current?.focus();
   };
 
+  const captureScreenshot = async () => {
+    if (capturing || busy) return;
+    setCapturing(true);
+    setError(null);
+    try {
+      const raw = await Call.ByName("main.App.CaptureQuickEntryScreenshot");
+      const parsed = normalizeScreenshotResult(raw);
+      if (parsed.error) {
+        setError(parsed.error);
+      } else if (parsed.dataUrl) {
+        setScreenshot(parsed.dataUrl);
+      }
+    } catch (e) {
+      setError(String((e as { message?: string })?.message || e || "Couldn't capture screenshot"));
+    } finally {
+      setCapturing(false);
+      inputRef.current?.focus();
+    }
+  };
+
   const submit = async () => {
-    if (busy || !projectId || !text.trim()) return;
+    if (busy || !projectId || (!text.trim() && !screenshot)) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await SubmitQuickEntry(projectId, text);
+      const result = screenshot
+        ? ((await Call.ByName(
+            "main.App.SubmitQuickEntryWithImage",
+            projectId,
+            text,
+            screenshot
+          )) as SubmitResult | null)
+        : await SubmitQuickEntry(projectId, text);
       if (!result?.ok) {
         setError(result?.error || "Could not start session");
         return;
       }
       writeLastProject(projectId);
       setText("");
+      setScreenshot(null);
     } catch (e) {
       setError(String((e as { message?: string })?.message || e || "Failed"));
     } finally {
@@ -237,13 +297,53 @@ export function QuickEntry() {
               }
             }}
           />
+          {screenshot ? (
+            <div className="relative mt-2 w-fit">
+              <img
+                src={screenshot}
+                alt="Attached screenshot"
+                className="h-20 rounded-md border border-border/70 bg-muted/30 object-cover"
+              />
+              <button
+                type="button"
+                aria-label="Remove screenshot"
+                title="Remove screenshot"
+                onClick={() => {
+                  setScreenshot(null);
+                  inputRef.current?.focus();
+                }}
+                className="absolute -right-1.5 -top-1.5 flex size-5 cursor-pointer items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
+              >
+                <X className="size-3" />
+              </button>
+            </div>
+          ) : null}
           {error ? <p className="mt-1 text-[12px] text-destructive">{error}</p> : null}
-          <div className="mt-2 flex items-center justify-end">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={busy || capturing}
+              onClick={() => void captureScreenshot()}
+              aria-label="Capture screenshot"
+              className={cn(
+                "h-7 gap-1.5 px-2 text-[12px] text-muted-foreground hover:text-foreground",
+                screenshot && "text-foreground"
+              )}
+            >
+              {capturing ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Camera className="size-3.5" />
+              )}
+              Screenshot
+            </Button>
             <Button
               type="button"
               size="icon"
               className="size-8 rounded-full"
-              disabled={busy || !projectId || !text.trim()}
+              disabled={busy || !projectId || (!text.trim() && !screenshot)}
               onClick={() => void submit()}
               aria-label="Send"
             >

@@ -21,6 +21,33 @@ const (
 	Camera          ID = "camera"
 )
 
+// TCCService names a macOS TCC privacy service understood by tccutil.
+type TCCService string
+
+const (
+	TCCAccessibility     TCCService = "Accessibility"
+	TCCScreenCapture     TCCService = "ScreenCapture"
+	TCCMicrophone        TCCService = "Microphone"
+	TCCCamera            TCCService = "Camera"
+	TCCSpeechRecognition TCCService = "SpeechRecognition"
+)
+
+// TCCService maps a permission ID to its tccutil service name.
+func (id ID) TCCService() TCCService {
+	switch id {
+	case Accessibility:
+		return TCCAccessibility
+	case ScreenRecording:
+		return TCCScreenCapture
+	case Microphone:
+		return TCCMicrophone
+	case Camera:
+		return TCCCamera
+	default:
+		return ""
+	}
+}
+
 // Snapshot is everything the Permissions page shows.
 type Snapshot struct {
 	Accessibility        State `json:"accessibility"`

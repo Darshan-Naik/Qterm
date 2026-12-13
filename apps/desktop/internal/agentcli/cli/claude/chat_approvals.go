@@ -37,9 +37,10 @@ func (c *connection) answerRequest(id string, req jsonObj) {
 	case "elicitation":
 		g := c.openGate(id)
 		go c.answerElicitation(id, req, g)
+	case "hook_callback":
+		g := c.openGate(id)
+		go c.answerHookCallback(id, req, g)
 	default:
-		// Hooks and in-process MCP servers aren't registered by this client,
-		// so nothing else should arrive; say so rather than leave it hanging.
 		_ = c.send(map[string]any{
 			"type": "control_response",
 			"response": map[string]any{
@@ -395,4 +396,133 @@ func jsonText(v any) string {
 		return ""
 	}
 	return string(b)
+}
+
+func initPayload(opts core.ChatStartOptions, servers map[string]any) map[string]any {
+	init := map[string]any{"promptSuggestions": !opts.SideChat}
+	if instructions := strings.TrimSpace(opts.Instructions); instructions != "" {
+		init["appendSystemPrompt"] = instructions
+	}
+	if len(servers) > 0 {
+		init["mcpServers"] = servers
+	}
+	if opts.AskWhenBlocked {
+		init["hooks"] = blockedHooks()
+	}
+	return init
+}
+
+// blockedHooks registers the PermissionDenied + PreToolUse pair used when
+// AskWhenBlocked turns an auto-mode classifier block into a user question.
+func blockedHooks() map[string]any {
+	return map[string]any{
+		"PermissionDenied": []any{
+			map[string]any{
+				"hookCallbackIds": []string{hookBlockedDenied},
+				"timeout":         blockedAskTimeoutS,
+			},
+		},
+		"PreToolUse": []any{
+			map[string]any{
+				"hookCallbackIds": []string{hookBlockedAllow},
+			},
+		},
+	}
+}
+
+func callKey(toolName string, input any) string {
+	b, err := json.Marshal(input)
+	if err != nil {
+		return toolName + "\nnull"
+	}
+	return toolName + "\n" + string(b)
+}
+
+func (c *connection) answerHookCallback(id string, req jsonObj, g *gate) {
+	callbackID := str(req["callback_id"])
+	input := rec(req["input"])
+	eventName := str(input["hook_event_name"])
+
+	switch callbackID {
+	case hookBlockedDenied:
+		if eventName != "PermissionDenied" {
+			c.closeGate(id)
+			c.reply(id, map[string]any{})
+			return
+		}
+		toolName := str(input["tool_name"])
+		rawInput := input["tool_input"]
+		inputObj := rec(rawInput)
+		summary := toolSummary(toolName, inputObj)
+		title := toolName
+		if summary != "" {
+			title = toolName + ": " + summary
+		}
+		reason := strings.TrimSpace("The agent’s safety check blocked this. " + str(input["reason"]))
+		approvalID := str(input["tool_use_id"])
+		if approvalID == "" {
+			approvalID = str(req["tool_use_id"])
+		}
+		if approvalID == "" {
+			approvalID = id
+		}
+		resp, ok := c.ask(id, core.ChatApproval{
+			ID:             approvalID,
+			ToolName:       toolName,
+			Title:          title,
+			Reason:         reason,
+			Input:          inputObj,
+			CanAlwaysAllow: false,
+		}, g)
+		if !ok {
+			if !g.interrupted.Load() || c.exited.Load() {
+				return
+			}
+			c.reply(id, map[string]any{})
+			return
+		}
+		if resp.Decision != "allow" && resp.Decision != "allow-always" {
+			c.reply(id, map[string]any{})
+			return
+		}
+		c.grantedMu.Lock()
+		if c.granted == nil {
+			c.granted = map[string]struct{}{}
+		}
+		c.granted[callKey(toolName, rawInput)] = struct{}{}
+		c.grantedMu.Unlock()
+		c.reply(id, map[string]any{
+			"hookSpecificOutput": map[string]any{
+				"hookEventName": "PermissionDenied",
+				"retry":         true,
+			},
+		})
+	case hookBlockedAllow:
+		c.closeGate(id)
+		if eventName != "PreToolUse" {
+			c.reply(id, map[string]any{})
+			return
+		}
+		key := callKey(str(input["tool_name"]), input["tool_input"])
+		c.grantedMu.Lock()
+		_, allowed := c.granted[key]
+		if allowed {
+			delete(c.granted, key)
+		}
+		c.grantedMu.Unlock()
+		if !allowed {
+			c.reply(id, map[string]any{})
+			return
+		}
+		c.reply(id, map[string]any{
+			"hookSpecificOutput": map[string]any{
+				"hookEventName":            "PreToolUse",
+				"permissionDecision":       "allow",
+				"permissionDecisionReason": "The user allowed this call.",
+			},
+		})
+	default:
+		c.closeGate(id)
+		c.reply(id, map[string]any{})
+	}
 }

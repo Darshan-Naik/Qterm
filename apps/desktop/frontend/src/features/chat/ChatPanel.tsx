@@ -1,5 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Undo2 } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+} from "react";
+import { Paperclip, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatInterrupt,
@@ -23,6 +31,8 @@ import {
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { BotJobsPanel } from "@/features/bots";
+import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import {
   ExtensionChatTimeline,
@@ -34,6 +44,7 @@ import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { forkSessionFrom } from "@/lib/sessionArchive";
+import { useBots } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
@@ -99,7 +110,16 @@ export function ChatPanel({
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
   const [pendingSwitch, setPendingSwitch] = useState<PendingProviderSwitch | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const dragDepthRef = useRef(0);
   const composerRef = useRef<ChatComposerHandle>(null);
+  const { data: botsData } = useBots();
+  const ownBot = useMemo(() => {
+    const list = Array.isArray(botsData)
+      ? (botsData as Array<{ id: string; name: string; sessionId?: string }>)
+      : [];
+    return list.find((b) => b.sessionId === sessionId) ?? null;
+  }, [botsData, sessionId]);
 
   const canBranch = !!modelsSnap?.supportsFork;
 
@@ -466,13 +486,126 @@ export function ChatPanel({
     return proj?.color ? projectAccent(proj.color) : undefined;
   });
 
+  const isAttachableDrag = useCallback((e: DragEvent<HTMLElement>): boolean => {
+    if (readOnly) return false;
+    const types = e.dataTransfer?.types;
+    if (!types) return false;
+    return (
+      types.includes(TREE_MOVE_MIME) ||
+      types.includes("Files") ||
+      types.includes("text/uri-list")
+    );
+  }, [readOnly]);
+
+  const handleDragEnter = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (!isAttachableDrag(e)) return;
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setDragActive(true);
+    },
+    [isAttachableDrag]
+  );
+
+  const handleDragOver = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (!isAttachableDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      if (!dragActive) setDragActive(true);
+    },
+    [isAttachableDrag, dragActive]
+  );
+
+  const handleDragLeave = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (dragDepthRef.current <= 0) return;
+      e.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) setDragActive(false);
+    },
+    []
+  );
+
+  const handleDrop = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      dragDepthRef.current = 0;
+      setDragActive(false);
+      if (readOnly) return;
+
+      const treeMove = readTreeMove(e);
+      if (treeMove) {
+        e.preventDefault();
+        e.stopPropagation();
+        const sourceProject = uiStore.get().projects.find((p) => p.id === treeMove.projectId);
+        const absPath =
+          sourceProject?.path && !treeMove.path.startsWith("/")
+            ? `${sourceProject.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`
+            : treeMove.path;
+        composerRef.current?.attachPaths([absPath]);
+        composerRef.current?.focus();
+        return;
+      }
+
+      const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+      if (files.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        composerRef.current?.dropFiles(files);
+        composerRef.current?.focus();
+        return;
+      }
+
+      const uriList = e.dataTransfer?.getData("text/uri-list") || "";
+      const plain = e.dataTransfer?.getData("text/plain") || "";
+      const rawLines = (uriList || plain)
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"));
+      const extractedPaths = rawLines
+        .map((line) => {
+          if (/^file:\/\//i.test(line)) {
+            try {
+              return decodeURIComponent(line.replace(/^file:\/\//i, ""));
+            } catch {
+              return line.replace(/^file:\/\//i, "");
+            }
+          }
+          if (line.startsWith("/") || line.startsWith("./") || line.startsWith("../")) return line;
+          return null;
+        })
+        .filter((p): p is string => !!p);
+      if (extractedPaths.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        composerRef.current?.attachPaths(extractedPaths);
+        composerRef.current?.focus();
+      }
+    },
+    [readOnly]
+  );
+
   return (
     <div
       className="flex h-full min-h-0 w-full bg-panel"
       style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
       onMouseDown={focusPane}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
     >
       <div className="relative flex min-w-0 flex-1 flex-col">
+        {dragActive ? (
+          <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-background/85 backdrop-blur-xs">
+            <div className="flex items-center gap-2 rounded-full border border-border/70 bg-popover px-4 py-2 text-[13px] font-medium text-foreground shadow-md">
+              <Paperclip className="size-4 text-primary" />
+              <span>Drop to attach</span>
+            </div>
+          </div>
+        ) : null}
+
+        {ownBot ? <BotJobsPanel botId={ownBot.id} botName={ownBot.name} /> : null}
         {chatParts.timeline ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             <ExtensionChatTimeline

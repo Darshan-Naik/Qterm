@@ -3,9 +3,14 @@
 package account
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"image"
+	"image/jpeg"
 	"os"
 	"os/exec"
 	"os/user"
@@ -305,4 +310,129 @@ func Initials(name string) string {
 		return "?"
 	}
 	return strings.ToUpper(string(letters))
+}
+
+const macPhotoPX = 192
+
+// ReadMacUserPhoto reads the macOS login user's JPEGPhoto via dscl and returns
+// a data:image/jpeg;base64,... URL sized to fit PhotoMax.
+func ReadMacUserPhoto() (string, error) {
+	if runtime.GOOS != "darwin" {
+		return "", errors.New("Mac user photo is only available on macOS.")
+	}
+	u, err := user.Current()
+	if err != nil || strings.TrimSpace(u.Username) == "" {
+		return "", errors.New("Could not determine the current macOS user.")
+	}
+	record := "/Users/" + u.Username
+	out, err := exec.Command("/usr/bin/dscl", ".", "-read", record, "JPEGPhoto").Output()
+	if err != nil {
+		return "", errors.New("No Mac user photo found.")
+	}
+	raw, err := parseDSCLJPEGPhoto(out)
+	if err != nil {
+		return "", err
+	}
+	return encodeAvatarJPEG(raw)
+}
+
+// HasMacUserPhoto reports whether a readable macOS login JPEGPhoto exists for the current user.
+func HasMacUserPhoto() bool {
+	photo, err := ReadMacUserPhoto()
+	return err == nil && photo != ""
+}
+
+// parseDSCLJPEGPhoto extracts JPEG bytes from `dscl . -read /Users/<user> JPEGPhoto` output,
+// accepting either hex-encoded text or raw JPEG binary after the JPEGPhoto: header.
+func parseDSCLJPEGPhoto(out []byte) ([]byte, error) {
+	trimmed := bytes.TrimSpace(out)
+	if len(trimmed) == 0 {
+		return nil, errors.New("No Mac user photo found.")
+	}
+	if bytes.HasPrefix(trimmed, []byte("JPEGPhoto:")) {
+		trimmed = bytes.TrimSpace(trimmed[len("JPEGPhoto:"):])
+	}
+	if len(trimmed) >= 2 && trimmed[0] == 0xff && trimmed[1] == 0xd8 {
+		return trimmed, nil
+	}
+	var hexBuf strings.Builder
+	hexBuf.Grow(len(trimmed))
+	for _, b := range trimmed {
+		if b == ' ' || b == '\t' || b == '\n' || b == '\r' {
+			continue
+		}
+		hexBuf.WriteByte(b)
+	}
+	hexStr := hexBuf.String()
+	if len(hexStr) < 4 || len(hexStr)%2 != 0 {
+		return nil, errors.New("No Mac user photo found.")
+	}
+	raw, err := hex.DecodeString(hexStr)
+	if err != nil || len(raw) < 2 || raw[0] != 0xff || raw[1] != 0xd8 {
+		return nil, errors.New("Mac user photo is not a valid JPEG.")
+	}
+	return raw, nil
+}
+
+// encodeAvatarJPEG returns a JPEG data URL within PhotoMax, cropping and shrinking
+// large photos to a square 192x192 avatar when needed.
+func encodeAvatarJPEG(raw []byte) (string, error) {
+	if len(raw) < 2 || raw[0] != 0xff || raw[1] != 0xd8 {
+		return "", errors.New("Mac user photo is not a valid JPEG.")
+	}
+	direct := photoPrefix + base64.StdEncoding.EncodeToString(raw)
+	if CleanPhoto(direct) != "" {
+		if img, err := jpeg.Decode(bytes.NewReader(raw)); err == nil {
+			b := img.Bounds()
+			if b.Dx() <= macPhotoPX*2 && b.Dy() <= macPhotoPX*2 {
+				return direct, nil
+			}
+			if shrunk, err := shrinkSquareJPEG(img); err == nil {
+				return shrunk, nil
+			}
+		}
+		return direct, nil
+	}
+	img, err := jpeg.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return "", errors.New("That photo is too large or not a readable JPEG.")
+	}
+	return shrinkSquareJPEG(img)
+}
+
+func shrinkSquareJPEG(src image.Image) (string, error) {
+	b := src.Bounds()
+	w, h := b.Dx(), b.Dy()
+	side := w
+	if h < side {
+		side = h
+	}
+	if side <= 0 {
+		return "", errors.New("Photo is empty.")
+	}
+	ox := b.Min.X + (w-side)/2
+	oy := b.Min.Y + (h-side)/2
+	dstSize := macPhotoPX
+	if side < dstSize {
+		dstSize = side
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, dstSize, dstSize))
+	for y := 0; y < dstSize; y++ {
+		sy := oy + (y*side)/dstSize
+		for x := 0; x < dstSize; x++ {
+			sx := ox + (x*side)/dstSize
+			dst.Set(x, y, src.At(sx, sy))
+		}
+	}
+	for _, q := range []int{82, 70, 55} {
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: q}); err != nil {
+			return "", err
+		}
+		encoded := photoPrefix + base64.StdEncoding.EncodeToString(buf.Bytes())
+		if CleanPhoto(encoded) != "" {
+			return encoded, nil
+		}
+	}
+	return "", errors.New("That photo is too large.")
 }

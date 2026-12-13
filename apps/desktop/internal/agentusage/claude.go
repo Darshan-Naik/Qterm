@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"qterm/internal/filecache"
 )
 
 func init() {
@@ -24,6 +26,19 @@ func (claudeProvider) IDs() []string { return []string{"claude"} }
 func (claudeProvider) Fill(r *Report, ref AdapterRef) {
 	fillClaude(r, ref.Path)
 }
+
+type claudeUsageRec struct {
+	key                 string
+	model               string
+	inputTokens         int64
+	outputTokens        int64
+	cacheReadTokens     int64
+	cacheCreationTokens int64
+	totalTokens         int64
+	tsMs                int64
+}
+
+var claudeTranscriptCache = filecache.New[[]claudeUsageRec](10_000)
 
 func fillClaude(r *Report, bin string) {
 	home, err := os.UserHomeDir()
@@ -42,7 +57,9 @@ func fillClaude(r *Report, bin string) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			limits = fetchClaudeUsageLimits(bin)
+			limits = liveLimits.get("claude:"+bin, false, func() *Limits {
+				return fetchClaudeUsageLimits(bin)
+			})
 		}()
 	}
 	scanTranscripts(r, root)
@@ -68,53 +85,77 @@ type assistantLine struct {
 	RequestID string `json:"requestId"`
 }
 
+func parseClaudeTranscriptFile(file string) ([]claudeUsageRec, bool) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+
+	var recs []claudeUsageRec
+	sc := bufio.NewScanner(f)
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if len(line) == 0 || !strings.Contains(string(line), `"assistant"`) {
+			continue
+		}
+		var row assistantLine
+		if json.Unmarshal(line, &row) != nil || row.Type != "assistant" || row.Message == nil || row.Message.Usage == nil {
+			continue
+		}
+		u := row.Message.Usage
+		total := u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreationTokens
+		if total == 0 {
+			continue
+		}
+		key := row.Message.ID + ":" + row.RequestID
+		if key == ":" {
+			key = string(line)
+		}
+		recs = append(recs, claudeUsageRec{
+			key:                 key,
+			model:               strings.TrimSpace(row.Message.Model),
+			inputTokens:         u.InputTokens,
+			outputTokens:        u.OutputTokens,
+			cacheReadTokens:     u.CacheReadTokens,
+			cacheCreationTokens: u.CacheCreationTokens,
+			totalTokens:         total,
+			tsMs:                parseTS(row.Timestamp),
+		})
+	}
+	return recs, true
+}
+
 func scanTranscripts(r *Report, root string) {
 	files := listJSONL(root)
 	seen := map[string]struct{}{}
 	acc := newReportAccumulator()
 
 	for _, file := range files {
-		f, err := os.Open(file)
-		if err != nil {
+		recs, _, ok := claudeTranscriptCache.Get(file, func() ([]claudeUsageRec, bool) {
+			return parseClaudeTranscriptFile(file)
+		})
+		if !ok || len(recs) == 0 {
 			continue
 		}
 		contributed := false
-		sc := bufio.NewScanner(f)
-		sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-		for sc.Scan() {
-			line := sc.Bytes()
-			if len(line) == 0 || !strings.Contains(string(line), `"assistant"`) {
+		for _, rec := range recs {
+			if _, dup := seen[rec.key]; dup {
 				continue
 			}
-			var row assistantLine
-			if json.Unmarshal(line, &row) != nil || row.Type != "assistant" || row.Message == nil || row.Message.Usage == nil {
-				continue
-			}
-			key := row.Message.ID + ":" + row.RequestID
-			if key == ":" {
-				key = string(line)
-			}
-			if _, ok := seen[key]; ok {
-				continue
-			}
-			seen[key] = struct{}{}
-			u := row.Message.Usage
-			total := u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreationTokens
-			if total == 0 {
-				continue
-			}
+			seen[rec.key] = struct{}{}
 			contributed = true
 			acc.add(
-				strings.TrimSpace(row.Message.Model),
-				u.InputTokens,
-				u.OutputTokens,
-				u.CacheReadTokens,
-				u.CacheCreationTokens,
-				total,
-				parseTS(row.Timestamp),
+				rec.model,
+				rec.inputTokens,
+				rec.outputTokens,
+				rec.cacheReadTokens,
+				rec.cacheCreationTokens,
+				rec.totalTokens,
+				rec.tsMs,
 			)
 		}
-		_ = f.Close()
 		if contributed {
 			acc.addSession()
 		}

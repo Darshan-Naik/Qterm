@@ -48,9 +48,8 @@ import {
   openNewTeam,
   useTeamsData,
 } from "@/features/teams";
-import { createAgentChat, isUnbound, setActiveScope } from "@/lib/sessions";
+import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { createDrawerTerminal } from "@/lib/terminalPanel";
 import { requestDeleteProjectSessions } from "@/lib/panes";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
@@ -401,7 +400,7 @@ export function ProjectRow({
               New session
             </ContextMenuItem>
             <NewSessionWithSubmenu projectId={id} />
-            <ContextMenuItem onClick={() => void createDrawerTerminal(id)}>
+            <ContextMenuItem onClick={() => void createTerminal(id)}>
               <SquareTerminal className="size-3.5 opacity-70" />
               New terminal
             </ContextMenuItem>

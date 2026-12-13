@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
-import { ArrowRight, ChevronsDownUp, ChevronsUpDown, Loader2, PanelLeftClose, RefreshCw, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  Loader2,
+  PanelLeft,
+  PanelLeftClose,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import type { DiffFile } from "@/features/diff";
@@ -21,7 +30,9 @@ import { ReviewBasePicker } from "./ReviewBasePicker";
 import { ReviewCommitPicker } from "./ReviewCommitPicker";
 import { ReviewFile } from "./ReviewFile";
 import { ReviewFileSidebar } from "./ReviewFileSidebar";
+import { ReviewNotesTray } from "./ReviewNotesTray";
 import { ReviewPrButton } from "./ReviewPrButton";
+import { addReviewNote, useReviewNotes, type ReviewNote, type ReviewNoteInput } from "./reviewNotes";
 import { useReviewData } from "./useReviewData";
 import { useViewedFiles } from "./useViewedFiles";
 
@@ -43,6 +54,23 @@ const EMPTY: Record<ReviewScopeKind, string> = {
 };
 
 const ICON_BUTTON = "size-7 text-muted-foreground";
+const SIDEBAR_OPEN_KEY = "qterm.reviewSidebarOpen";
+
+function loadSidebarOpen(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_OPEN_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+function saveSidebarOpen(open: boolean) {
+  try {
+    window.localStorage.setItem(SIDEBAR_OPEN_KEY, open ? "true" : "false");
+  } catch {
+    // Per-device convenience only.
+  }
+}
 
 export function ChangesReviewPanel({
   projectId,
@@ -60,8 +88,35 @@ export function ChangesReviewPanel({
   const [commitHash, setCommitHash] = useState("");
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [activePath, setActivePath] = useState<string | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(loadSidebarOpen);
   const [mountLimit, setMountLimit] = useState(REVIEW_MOUNT_BATCH);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const notesScopeKey = path || projectId;
+  const reviewNotes = useReviewNotes(notesScopeKey);
+  const notesByFile = useMemo(() => {
+    const map = new Map<string, ReviewNote[]>();
+    for (const note of reviewNotes) {
+      const list = map.get(note.path);
+      if (list) list.push(note);
+      else map.set(note.path, [note]);
+    }
+    return map;
+  }, [reviewNotes]);
+
+  const onAddNote = useCallback(
+    (note: ReviewNoteInput) => {
+      addReviewNote(notesScopeKey, note);
+    },
+    [notesScopeKey],
+  );
+
+  const toggleSidebar = () => {
+    setSidebarOpen((cur) => {
+      const next = !cur;
+      saveSidebarOpen(next);
+      return next;
+    });
+  };
 
   const scope = useMemo<GitReviewScopeInput>(
     () =>
@@ -188,6 +243,19 @@ export function ChangesReviewPanel({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-border/70 px-3 py-1.5">
+        <WithTooltip label={sidebarOpen ? "Hide file sidebar" : "Show file sidebar"}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={sidebarOpen ? "Hide file sidebar" : "Show file sidebar"}
+            aria-pressed={sidebarOpen}
+            className={cn(ICON_BUTTON, sidebarOpen && "bg-accent/70 text-foreground")}
+            onClick={toggleSidebar}
+          >
+            <PanelLeft className="size-3.5" />
+          </Button>
+        </WithTooltip>
         <div className="flex items-center gap-0.5 rounded-md border border-border/60 p-0.5">
           {SCOPES.map(([k, label]) => (
             <button
@@ -293,13 +361,15 @@ export function ChangesReviewPanel({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <ReviewFileSidebar
-          files={files ?? []}
-          activePath={activePath}
-          viewedCount={viewedCount}
-          isViewed={isViewed}
-          onJump={jumpTo}
-        />
+        {sidebarOpen ? (
+          <ReviewFileSidebar
+            files={files ?? []}
+            activePath={activePath}
+            viewedCount={viewedCount}
+            isViewed={isViewed}
+            onJump={jumpTo}
+          />
+        ) : null}
         <div
           ref={listRef}
           className="min-h-0 min-w-0 flex-1 overflow-y-auto"
@@ -334,10 +404,12 @@ export function ChangesReviewPanel({
                   file={file}
                   expanded={isExpanded(file)}
                   viewed={isViewed(file)}
+                  notes={notesByFile.get(file.path)}
                   onToggleExpanded={onToggleExpanded}
                   onToggleViewed={onToggleViewed}
                   onOpenFile={onOpenFile}
                   onOpenDiff={onOpenDiff}
+                  onAddNote={onAddNote}
                 />
               ))}
               {mountLimit < files.length ? (
@@ -349,6 +421,7 @@ export function ChangesReviewPanel({
           ) : null}
         </div>
       </div>
+      <ReviewNotesTray scopeKey={notesScopeKey} projectId={projectId} />
     </div>
   );
 }

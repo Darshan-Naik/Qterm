@@ -1,11 +1,28 @@
 import { memo } from "react";
 import { AlertTriangle, ArrowRightLeft, Info, XCircle } from "lucide-react";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { getProvider } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { ChatFixes } from "./ChatFixes";
 import { noticeTone } from "./chatItemTone";
 import type { ChatFix, ChatItem } from "./types";
 
 const RETRY_ONLY: ChatFix[] = [{ kind: "retry" }];
+const HANDOFF_TARGET_RE = /^Handed off to\s+([^·\n]+)/i;
+
+function resolveSwitchAgent(item: ChatItem): string | null {
+  const fromName = item.name?.trim();
+  if (fromName) {
+    const provider = getProvider(fromName);
+    if (provider) return provider.id;
+  }
+  const match = HANDOFF_TARGET_RE.exec(item.text || "");
+  if (match?.[1]) {
+    const provider = getProvider(match[1].trim());
+    if (provider) return provider.id;
+  }
+  return null;
+}
 
 /** A note from the app or the agent: info is quiet text, warnings and errors carry their fixes. */
 export const ChatNotice = memo(function ChatNotice({
@@ -24,11 +41,16 @@ export const ChatNotice = memo(function ChatNotice({
   const fixes = item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
 
   if (tone === "info" && item.id.startsWith("switch-")) {
+    const targetAgent = resolveSwitchAgent(item);
     return (
       <div className="my-2 flex items-center gap-3 text-[11.5px] text-muted-foreground">
         <div className="h-px flex-1 bg-border/60" />
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-muted/30 px-2.5 py-0.5 text-foreground/85">
-          <ArrowRightLeft className="size-3 shrink-0 opacity-70" />
+          {targetAgent ? (
+            <AgentIcon agent={targetAgent} className="size-3.5 shrink-0" />
+          ) : (
+            <ArrowRightLeft className="size-3 shrink-0 opacity-70" />
+          )}
           <span>{item.text}</span>
         </span>
         <div className="h-px flex-1 bg-border/60" />

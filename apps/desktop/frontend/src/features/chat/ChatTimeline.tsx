@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, FileDiff } from "lucide-react";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
+import { openAbsoluteFile } from "@/features/files/open";
 import { ChatOrb } from "@/features/orb";
+import { openReview } from "@/features/review/openReview";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
@@ -17,6 +19,11 @@ import {
   type ChatExtensionBlock,
   type ChatTimelineActions,
 } from "./chatTimelineContext";
+import {
+  closingReplyPreview,
+  computeTurnSummaries,
+  splitPathAndLine,
+} from "./markdownHelpers";
 import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import { useChatFind } from "./useChatFind";
@@ -99,6 +106,7 @@ export function ChatTimeline({
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
+  const findFocusToken = useUI((s) => s.terminalFindFocusToken);
   const onFix = useChatFixes(sessionId, paneId);
   const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
   const [pinnedToBottom, setPinnedToBottom] = useState(true);
@@ -186,20 +194,40 @@ export function ChatTimeline({
   const showStateError =
     !!state.error && !tailError && !state.items.slice(-3).some((i) => i.kind === "recovery");
 
-  // The user's messages, for the minimap; the same array while they don't change.
+  // The user's messages + closing reply preview, for the minimap; same array while unchanged.
   const minimapRef = useRef<ChatMinimapEntry[]>([]);
   const minimapEntries = useMemo(() => {
     const next: ChatMinimapEntry[] = [];
-    for (const it of state.items) {
-      if (it.kind === "user" && it.text?.trim()) next.push({ id: it.id, prompt: it.text.trim() });
+    for (let i = 0; i < state.items.length; i++) {
+      const it = state.items[i];
+      if (it.kind !== "user" || !it.text?.trim()) continue;
+      let closing = "";
+      for (let j = i + 1; j < state.items.length; j++) {
+        const after = state.items[j];
+        if (after.kind === "user") break;
+        if (after.kind === "assistant" && after.text?.trim()) {
+          closing = after.text;
+        }
+      }
+      const reply = closing ? closingReplyPreview(closing) : undefined;
+      next.push(reply ? { id: it.id, prompt: it.text.trim(), reply } : { id: it.id, prompt: it.text.trim() });
     }
     const prev = minimapRef.current;
-    if (prev.length === next.length && prev.every((e, i) => e.id === next[i].id && e.prompt === next[i].prompt)) {
+    if (
+      prev.length === next.length &&
+      prev.every((e, i) => e.id === next[i].id && e.prompt === next[i].prompt && e.reply === next[i].reply)
+    ) {
       return prev;
     }
     minimapRef.current = next;
     return next;
   }, [state.items]);
+
+  // Per-turn edited files & duration summary, keyed by the last item id of each completed turn.
+  const turnSummaries = useMemo(
+    () => computeTurnSummaries(state.items, state.working, cwd),
+    [state.items, state.working, cwd]
+  );
 
   const jumpToMessage = useCallback(
     (id: string) => {
@@ -233,8 +261,32 @@ export function ChatTimeline({
   const blocksKey = JSON.stringify(extensionBlocks);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableBlocks = useMemo(() => extensionBlocks, [blocksKey]);
-  const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
+  const onOpenFile = useCallback(
+    (rawPath: string) => {
+      const { path: cleanPath, line } = splitPathAndLine(rawPath);
+      if (line !== undefined) {
+        const abs =
+          cleanPath.startsWith("/") || !cwd
+            ? cleanPath
+            : `${cwd.replace(/\/+$/, "")}/${cleanPath.replace(/^\.\//, "")}`;
+        openAbsoluteFile(abs, line);
+        return;
+      }
+      openChatFile(cwd, cleanPath);
+    },
+    [cwd]
+  );
   const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
+  const openTurnChanges = useCallback(
+    (firstFile: string) => {
+      if (projectId && cwd) {
+        openReview(projectId, cwd, "uncommitted");
+        return;
+      }
+      openChatDiff(projectId, cwd, firstFile);
+    },
+    [projectId, cwd]
+  );
   const branchBlocked =
     state.working || (state.approvals?.length ?? 0) > 0 || (state.queued?.length ?? 0) > 0
       ? "The agent is still working. Stop it first."
@@ -311,20 +363,45 @@ export function ChatTimeline({
               ) : null}
 
               {entries.map((entry, i) => {
-                // Older rows cost no layout or paint off screen. The edge moves
-                // out by the side padding so the hover actions in the margin aren't clipped.
+                // Older rows cost no layout or paint off screen. Disabled while find is
+                // open so CSS highlights and scrollIntoView reach every message.
                 const lazy =
-                  i < entries.length - ALWAYS_LAID_OUT
+                  !findOpen && i < entries.length - ALWAYS_LAID_OUT
                     ? "-mx-6 px-6 [contain-intrinsic-size:auto_80px] [content-visibility:auto]"
                     : undefined;
                 if (entry.kind === "steps") {
+                  const lastStepId = entry.items[entry.items.length - 1]?.id;
+                  const summary = lastStepId ? turnSummaries.get(lastStepId) : undefined;
                   return (
                     <div key={entry.key} className={lazy}>
                       <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
+                      {summary ? (
+                        <div className="mt-1 flex items-center">
+                          <button
+                            type="button"
+                            onClick={() => openTurnChanges(summary.files[0])}
+                            title={summary.files.slice(0, 8).join("\n")}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                          >
+                            <FileDiff className="size-3 shrink-0 opacity-75" />
+                            <span>
+                              {summary.files.length === 1
+                                ? "1 file changed"
+                                : `${summary.files.length} files changed`}
+                            </span>
+                            {summary.durationMs >= 1000 ? (
+                              <span className="tabular-nums text-muted-foreground/75">
+                                · {formatElapsed(summary.durationMs)}
+                              </span>
+                            ) : null}
+                          </button>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 }
                 const item = entry.item;
+                const summary = turnSummaries.get(item.id);
                 return (
                   <div key={entry.key} className={lazy}>
                     <ChatItemView
@@ -333,6 +410,28 @@ export function ChatTimeline({
                       onRecovery={onRecovery}
                       onForm={onForm}
                     />
+                    {summary ? (
+                      <div className="mt-1.5 flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => openTurnChanges(summary.files[0])}
+                          title={summary.files.slice(0, 8).join("\n")}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+                        >
+                          <FileDiff className="size-3 shrink-0 opacity-75" />
+                          <span>
+                            {summary.files.length === 1
+                              ? "1 file changed"
+                              : `${summary.files.length} files changed`}
+                          </span>
+                          {summary.durationMs >= 1000 ? (
+                            <span className="tabular-nums text-muted-foreground/75">
+                              · {formatElapsed(summary.durationMs)}
+                            </span>
+                          ) : null}
+                        </button>
+                      </div>
+                    ) : null}
                     {!readOnly && (item.kind === "user" || item.kind === "assistant") ? (
                       <ExtensionMessageActions
                         actions={messageActions}
@@ -375,6 +474,7 @@ export function ChatTimeline({
             query={find.query}
             current={find.current}
             count={find.count}
+            focusToken={findFocusToken}
             onQuery={find.search}
             onStep={find.step}
             onClose={closeFind}

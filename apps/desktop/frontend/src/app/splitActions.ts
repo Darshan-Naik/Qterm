@@ -3,6 +3,7 @@ import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } fro
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
 import { closeTerminalDrawerTab, isPanelTerminal, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
+import { closeEditorOverlay, closeFileTab, fileTabId } from "@/features/files/open";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
 
@@ -78,7 +79,15 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
 }
 
 export async function closeFocused() {
-  const { focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
+  const { editorOverlay, focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
+  if (editorOverlay?.kind === "file") {
+    await closeFileTab(fileTabId(editorOverlay));
+    return;
+  }
+  if (editorOverlay?.kind === "diff" || editorOverlay?.kind === "review") {
+    closeEditorOverlay();
+    return;
+  }
   if (focusedPaneId === TERMINAL_DRAWER_PANE_ID && focusedSessionId) {
     closeTerminalDrawerTab(focusedSessionId);
     return;

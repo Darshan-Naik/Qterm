@@ -11,6 +11,8 @@ export type TreeAction =
   | "copyPath"
   | "copyRelativePath"
   | "reveal"
+  | "toggleBlame"
+  | "history"
   | "newFile"
   | "newFolder";
 

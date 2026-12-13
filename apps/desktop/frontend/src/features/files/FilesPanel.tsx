@@ -27,6 +27,8 @@ import { createPathIndex } from "@/lib/fuzzy";
 import type { SearchViewMode } from "@/lib/textSearchTree";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
+import { asSnapshot, asStatus } from "@/features/git/types";
+import { useGitSnapshot, useGitStatus } from "@/queries";
 import { useProjectFiles } from "@/features/palette/quickOpenData";
 import { parseGlobs } from "@/features/palette/fuzzy";
 import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
@@ -77,6 +79,28 @@ export function FilesPanel({
   const narrowed = caseSensitive || wholeWord || filtering;
 
   const { files } = useProjectFiles(projectId, hasQuery);
+  const { data: gitStatusData } = useGitStatus(project?.path);
+  const gitStatus = asStatus(gitStatusData);
+  const { data: gitSnapData } = useGitSnapshot(
+    project?.path,
+    Boolean(project?.path && gitStatus?.isRepo !== false),
+  );
+  const modifiedPaths = useMemo(() => {
+    const snap = asSnapshot(gitSnapData);
+    const out = new Set<string>();
+    if (!snap?.isRepo || snap.files.length === 0) return out;
+    for (const file of snap.files) {
+      const norm = file.path.replace(/^\/+|\/+$/g, "");
+      if (!norm) continue;
+      out.add(norm);
+      let slash = norm.lastIndexOf("/");
+      while (slash > 0) {
+        out.add(norm.slice(0, slash));
+        slash = norm.lastIndexOf("/", slash - 1);
+      }
+    }
+    return out;
+  }, [gitSnapData]);
   const searchFiles = useMemo(() => createPathIndex(files, (p) => p), [files]);
   const fileHits = useMemo(
     () => (deferredQuery ? searchFiles(deferredQuery, MAX_FILE_HITS) : []),
@@ -292,7 +316,7 @@ export function FilesPanel({
           viewMode={viewMode}
           collapsed={collapsed}
           onTogglePath={toggleCollapsed}
-          onOpenFile={(path) => openFileViewer({ projectId, path })}
+          onOpenFile={(path) => openFileViewer({ projectId, path, preview: true })}
           onOpenMatch={(path, line) =>
             openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now() })
           }
@@ -303,8 +327,11 @@ export function FilesPanel({
           handleRef={treeRef}
           projectId={projectId}
           selectedPath={openPath}
+          modifiedPaths={modifiedPaths}
           filter=""
-          onOpenFile={(path) => openFileViewer({ projectId, path })}
+          onOpenFile={(path, opts) =>
+            openFileViewer({ projectId, path, preview: opts?.preview ?? true })
+          }
         />
       )}
     </aside>

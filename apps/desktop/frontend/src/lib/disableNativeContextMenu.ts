@@ -10,11 +10,14 @@ export function disableNativeContextMenu() {
   document.addEventListener(
     "contextmenu",
     (e) => {
+      // Radix ContextMenu handlers already ran on the React tree and prevented
+      // the native menu; leave handled events untouched.
+      if (e.defaultPrevented) return;
+
       const target = e.target as Element | null;
       if (!target) return;
 
-      // Block native menu only on terminal canvas and other non-interactive areas
-      // that don't have their own context menu
+      // Block native menu on terminal canvas and canvases without a custom menu.
       const isTerminalCanvas = target.closest(".xterm-screen, .xterm-viewport, canvas");
       if (isTerminalCanvas) {
         e.preventDefault();

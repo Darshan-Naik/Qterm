@@ -353,7 +353,15 @@ func (a *App) GetChatState(sessionID string) chat.State {
 	if meta, ok := a.sessionMeta(sessionID); ok {
 		a.chat.SetCanUndoRewind(sessionID, len(meta.RewoundFrom) > 0)
 	}
-	return a.chat.Snapshot(sessionID)
+	snap := a.chat.Snapshot(sessionID)
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat {
+		adapter := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		if (adapter == "" || adapter == "plain") && snap.Working {
+			a.chat.SetWorking(sessionID, false)
+			snap = a.chat.Snapshot(sessionID)
+		}
+	}
+	return snap
 }
 
 // ChatSend sends the user's message with any attachments. While the agent
@@ -365,6 +373,12 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 	}
 	if err := a.guardChatUser(sessionID); err != nil {
 		return ChatSendResult{}, err
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat {
+		adapter := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		if adapter == "" || adapter == "plain" {
+			return ChatSendResult{}, fmt.Errorf("Select an agent from the model menu before sending.")
+		}
 	}
 	kept, res := a.acceptedAttachments(sessionID, images)
 	queued, err := a.chat.SubmitUser(sessionID, prompt, kept)
@@ -854,7 +868,7 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 // installed (then the first one on PATH). "" when there is none.
 func (a *App) defaultAdapterID() string {
 	if a.store != nil {
-		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" && !a.isProviderDisabled(id) {
+		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" && id != "plain" && !a.isProviderDisabled(id) {
 			return id
 		}
 	}

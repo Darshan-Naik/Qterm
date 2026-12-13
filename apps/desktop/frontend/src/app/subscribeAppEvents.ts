@@ -1,4 +1,6 @@
 import { Call } from "@wailsio/runtime";
+import { triggerAppFind } from "@/lib/findController";
+import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
@@ -169,6 +171,12 @@ export function subscribeAppEvents(): () => void {
       if (direction === "in") void adjustUiZoom(1);
       else if (direction === "out") void adjustUiZoom(-1);
       else if (direction === "reset") void setUiZoom(UI_ZOOM_DEFAULT);
+    }),
+
+    on("app:find", (target?: string) => {
+      if (target && target !== "main") return;
+      if (isKeybindingCapturing()) return;
+      triggerAppFind();
     }),
 
     on("app:open-usage", () => {

@@ -1,6 +1,8 @@
 package git
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -23,6 +25,32 @@ type Blame struct {
 
 var blameHeader = regexp.MustCompile(`^([0-9a-f]{40}) \d+ \d+`)
 
+// relToRoot normalizes a file path (repo-relative, cwd-relative, or absolute)
+// to be relative to the git repository root.
+func relToRoot(root, cwd, path string) string {
+	p := strings.TrimSpace(path)
+	if p == "" {
+		return ""
+	}
+	if filepath.IsAbs(p) {
+		if rel, err := filepath.Rel(root, p); err == nil && !strings.HasPrefix(rel, "..") {
+			return filepath.ToSlash(rel)
+		}
+		return p
+	}
+	if cwd != "" && filepath.Clean(cwd) != filepath.Clean(root) {
+		if _, err := os.Stat(filepath.Join(root, p)); err != nil {
+			cand := filepath.Join(cwd, p)
+			if _, err2 := os.Stat(cand); err2 == nil {
+				if rel, err3 := filepath.Rel(root, cand); err3 == nil && !strings.HasPrefix(rel, "..") {
+					return filepath.ToSlash(rel)
+				}
+			}
+		}
+	}
+	return p
+}
+
 // GetBlame returns porcelain blame for path relative to the repo, or nil when
 // git cannot blame (untracked file, missing path, not a repo).
 func GetBlame(cwd, path string) *Blame {
@@ -30,7 +58,8 @@ func GetBlame(cwd, path string) *Blame {
 	if err != nil || root == "" || strings.TrimSpace(path) == "" {
 		return nil
 	}
-	out, _, err := runRead(root, timeoutQuick, "blame", "--porcelain", "--", path)
+	rel := relToRoot(root, cwd, path)
+	out, _, err := runRead(root, timeoutQuick, "blame", "--porcelain", "--", rel)
 	if err != nil {
 		return nil
 	}
@@ -102,12 +131,13 @@ func GetFileHistory(cwd, path string, limit int) []FileHistoryEntry {
 	if err != nil || root == "" || strings.TrimSpace(path) == "" {
 		return []FileHistoryEntry{}
 	}
+	rel := relToRoot(root, cwd, path)
 	sep := "\x1f"
 	mark := "\x1e"
 	format := mark + strings.Join([]string{"%H", "%h", "%an", "%ae", "%at", "%s"}, sep)
 	out, _, err := runRead(root, timeoutQuick,
 		"log", "--follow", "-M", "-n"+strconv.Itoa(limit),
-		"--name-status", "--pretty=format:"+format, "--", path,
+		"--name-status", "--pretty=format:"+format, "--", rel,
 	)
 	if err != nil {
 		return []FileHistoryEntry{}

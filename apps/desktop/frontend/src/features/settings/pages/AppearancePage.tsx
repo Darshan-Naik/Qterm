@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
   applyTheme,
@@ -16,11 +17,14 @@ import {
   useAppExtensions,
 } from "@/features/extensions";
 import {
+  BotBubbleVisible,
   GetOpenAtLogin,
+  ListBots,
   SaveConfirmQuitWhileWorking,
   SaveMenuBarIcon,
   SaveTheme,
   SetOpenAtLogin,
+  ToggleBotBubbles,
 } from "../../../../wailsjs/go/main/App";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -32,6 +36,41 @@ import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion"
 import { Switch } from "@/components/ui/switch";
 
 const EXT_THEME_KEY = "qterm.extThemeId";
+const EDITOR_AUTO_SAVE_KEY = "qterm.editorAutoSave";
+export const EDITOR_AUTO_SAVE_EVENT = "qterm:editor-autosave-changed";
+
+function readEditorAutoSave(): boolean {
+  try {
+    return window.localStorage.getItem(EDITOR_AUTO_SAVE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function writeEditorAutoSave(enabled: boolean) {
+  try {
+    window.localStorage.setItem(EDITOR_AUTO_SAVE_KEY, enabled ? "true" : "false");
+  } catch {
+    /* ignore */
+  }
+  window.dispatchEvent(new CustomEvent(EDITOR_AUTO_SAVE_EVENT, { detail: { enabled } }));
+}
+
+async function queryBotBubblesVisible(): Promise<{ visible: boolean; optedInCount: number }> {
+  try {
+    const direct = await Call.ByName("main.App.BotBubblesVisible");
+    if (typeof direct === "boolean") return { visible: direct, optedInCount: 1 };
+  } catch {
+    // Fall back to checking individual bot bubble visibility.
+  }
+  const bots = (await ListBots().catch(() => null)) ?? [];
+  const optedIn = bots.filter((b) => Boolean(b.showBubble));
+  if (optedIn.length === 0) return { visible: false, optedInCount: 0 };
+  const states = await Promise.all(
+    optedIn.map((b) => BotBubbleVisible(b.id).catch(() => false))
+  );
+  return { visible: states.some(Boolean), optedInCount: optedIn.length };
+}
 
 function readExtThemeId(): string {
   try {
@@ -62,6 +101,16 @@ export function AppearancePage() {
   const [extThemeId, setExtThemeId] = useState(readExtThemeId);
   const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
+  const [botBubbles, setBotBubbles] = useState(false);
+  const [botBubblesOptedIn, setBotBubblesOptedIn] = useState(0);
+  const [busyBubbles, setBusyBubbles] = useState(false);
+  const [editorAutoSave, setEditorAutoSave] = useState(readEditorAutoSave);
+
+  const refreshBotBubbles = useCallback(async () => {
+    const status = await queryBotBubblesVisible().catch(() => ({ visible: false, optedInCount: 0 }));
+    setBotBubbles(status.visible);
+    setBotBubblesOptedIn(status.optedInCount);
+  }, []);
 
   useEffect(() => {
     setZoomDraft(String(uiZoom));
@@ -69,7 +118,42 @@ export function AppearancePage() {
 
   useEffect(() => {
     void GetOpenAtLogin().then((s) => setLogin(s)).catch(() => setLogin(null));
+    void refreshBotBubbles();
+  }, [refreshBotBubbles]);
+
+  useEffect(() => {
+    const syncAutoSave = () => setEditorAutoSave(readEditorAutoSave());
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === EDITOR_AUTO_SAVE_KEY) syncAutoSave();
+    };
+    window.addEventListener(EDITOR_AUTO_SAVE_EVENT, syncAutoSave);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(EDITOR_AUTO_SAVE_EVENT, syncAutoSave);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
+
+  const handleToggleBotBubbles = async (next: boolean) => {
+    setBusyBubbles(true);
+    setBotBubbles(next);
+    try {
+      await ToggleBotBubbles();
+      const status = await queryBotBubblesVisible();
+      setBotBubbles(status.visible);
+      setBotBubblesOptedIn(status.optedInCount);
+      if (next && !status.visible && status.optedInCount === 0) {
+        toast.message("No bots have floating faces enabled yet.");
+      }
+    } catch (e) {
+      setBotBubbles(!next);
+      toast.error(
+        String((e as { message?: string })?.message || e || "Could not toggle bot bubbles"),
+      );
+    } finally {
+      setBusyBubbles(false);
+    }
+  };
 
   const commitZoom = () => {
     const n = Number(zoomDraft);
@@ -181,6 +265,36 @@ export function AppearancePage() {
                 checked={composerGlow}
                 onCheckedChange={(on) => void saveComposerGlow(on)}
                 aria-label="Chat box glow"
+              />
+            }
+          />
+          <SettingRow
+            title="Show bot bubbles"
+            description={
+              botBubblesOptedIn > 0
+                ? "Show floating bot faces on screen."
+                : "Show floating bot faces on screen for bots with bubbles enabled."
+            }
+            control={
+              <Switch
+                checked={botBubbles}
+                disabled={busyBubbles}
+                onCheckedChange={(on) => void handleToggleBotBubbles(on)}
+                aria-label="Show bot bubbles"
+              />
+            }
+          />
+          <SettingRow
+            title="Editor auto-save"
+            description="Automatically save file edits after a short pause."
+            control={
+              <Switch
+                checked={editorAutoSave}
+                onCheckedChange={(on) => {
+                  setEditorAutoSave(on);
+                  writeEditorAutoSave(on);
+                }}
+                aria-label="Editor auto-save"
               />
             }
           />

@@ -2,7 +2,7 @@ import { memo, useEffect, useState, type RefObject } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-export type ChatMinimapEntry = { id: string; prompt: string };
+export type ChatMinimapEntry = { id: string; prompt: string; reply?: string };
 
 // Not worth a map until there is somewhere to go.
 const MIN_ENTRIES = 3;
@@ -88,8 +88,13 @@ export const ChatMinimap = memo(function ChatMinimap({
                 />
               </button>
             </TooltipTrigger>
-            <TooltipContent side="left" align="center" className="max-w-sm px-3 py-2">
-              <p className="line-clamp-2 text-[12px] leading-snug">{entry.prompt}</p>
+            <TooltipContent side="left" align="center" className="max-w-sm space-y-1 px-3 py-2">
+              <p className="line-clamp-2 text-[12px] font-medium leading-snug">{entry.prompt}</p>
+              {entry.reply ? (
+                <p className="line-clamp-2 border-t border-border/50 pt-1 text-[11px] leading-snug text-muted-foreground">
+                  {entry.reply}
+                </p>
+              ) : null}
             </TooltipContent>
           </Tooltip>
         );

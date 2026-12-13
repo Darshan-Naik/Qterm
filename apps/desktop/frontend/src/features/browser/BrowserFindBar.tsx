@@ -6,18 +6,20 @@ import { Input } from "@/components/ui/input";
 
 type BrowserFindBarProps = {
   tabId: string;
+  focusToken?: number;
   onClose: () => void;
 };
 
 /** Find in page, on the page's own find (matches highlight in the page). */
-export function BrowserFindBar({ tabId, onClose }: BrowserFindBarProps) {
+export function BrowserFindBar({ tabId, focusToken = 0, onClose }: BrowserFindBarProps) {
   const [text, setText] = useState("");
   const [missing, setMissing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
-  }, []);
+    inputRef.current?.select();
+  }, [focusToken]);
 
   const find = (backwards: boolean) => {
     if (!text.trim()) return;

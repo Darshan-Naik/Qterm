@@ -48,7 +48,7 @@ func MemberInstructionsDetailed(role RoleSpec, teamTitle, brief, charter string,
 		}
 		b.WriteString("The user works through you. Use team_roster, team_hire, team_dismiss, team_interrupt, team_message, team_update_plan, team_request_gate and team_finish to run the team.")
 	} else {
-		b.WriteString("You report to the team's lead. Use team_roster, team_message, team_report (progress / result / blocked) and team_request_gate to coordinate. A message with no team frame is from the user: pass it on to the lead when it matters to the team.")
+		b.WriteString("You report to the team's lead. Use team_roster, team_message, team_report (progress / result / blocked) and team_request_gate to coordinate. Use team_message to message any teammate directly — go straight to whoever has the answer or needs the handoff instead of routing through the lead. A message with no team frame is from the user: pass it on to the lead when it matters to the team.")
 	}
 	return b.String()
 }
@@ -109,4 +109,23 @@ func FormatTeamCharter(title, charter, leadName string) string {
 		body = "Charter (" + t + "):\n\n" + body
 	}
 	return FormatTeamMessage("charter", LeadRoleName, leadName, body, nil)
+}
+
+// RelayInstruction builds an unframed user instruction asking one team member
+// to pass a message along to another teammate via team_message.
+func RelayInstruction(targetName, targetRole, body string) string {
+	name := cleanHeader(targetName)
+	role := cleanHeader(targetRole)
+	label := name
+	if role != "" && !strings.EqualFold(role, name) {
+		if label != "" {
+			label = label + " (" + role + ")"
+		} else {
+			label = role
+		}
+	}
+	if label == "" {
+		label = "your teammate"
+	}
+	return "Pass this to " + label + " with `team_message`, in your own words where that helps, and carry on with your work:\n\n" + strings.TrimSpace(body)
 }

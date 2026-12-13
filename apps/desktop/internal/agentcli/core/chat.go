@@ -44,6 +44,8 @@ type ChatStartOptions struct {
 	Instructions   string
 	// SideChat marks an ephemeral side conversation forked from a session.
 	SideChat bool
+	// AskWhenBlocked asks the user when auto-mode's safety check denies a call.
+	AskWhenBlocked bool
 	// MCPServers are ACP mcpServers entries (name/command/args/env).
 	MCPServers []map[string]any
 }

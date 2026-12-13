@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"qterm/internal/account"
 )
 
@@ -48,6 +50,31 @@ func (a *App) ChooseAccountPhoto() account.Result {
 		return account.Result{OK: false, Error: "No file selected."}
 	}
 	return s.SetPhotoFromFile(path)
+}
+
+// HasMacAccountPhoto reports whether the macOS user account has a readable login photo.
+func (a *App) HasMacAccountPhoto() bool {
+	return account.HasMacUserPhoto()
+}
+
+// UseMacAccountPhoto imports the macOS login user's JPEGPhoto into the local account profile.
+func (a *App) UseMacAccountPhoto() (account.Profile, error) {
+	s := a.accountStore()
+	if s == nil {
+		return account.Profile{}, errAppNotReady()
+	}
+	if _, err := s.Get(); err != nil {
+		return account.Profile{}, err
+	}
+	photo, err := account.ReadMacUserPhoto()
+	if err != nil {
+		return account.Profile{}, err
+	}
+	res := s.SetPhoto(&photo)
+	if !res.OK {
+		return account.Profile{}, fmt.Errorf("%s", res.Error)
+	}
+	return s.Get()
 }
 
 // RemoveAccountPhoto clears the account photo.

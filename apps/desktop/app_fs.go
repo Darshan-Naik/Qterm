@@ -5,6 +5,7 @@ import (
 
 	"qterm/internal/fsx"
 	"qterm/internal/git"
+	"qterm/internal/project"
 	"qterm/internal/symbols"
 )
 
@@ -75,6 +76,9 @@ func (a *App) FsMtimeAbsolute(path string) int64 {
 }
 
 func (a *App) FsListFiles(projectID string) []string {
+	if projectID == project.HomeID {
+		return []string{}
+	}
 	root, ok := a.projectPath(projectID)
 	if !ok {
 		return []string{}
@@ -82,7 +86,21 @@ func (a *App) FsListFiles(projectID string) []string {
 	return fsx.ListFiles(root)
 }
 
+func (a *App) FsListFilesVersioned(projectID string, knownVersion uint64) fsx.VersionedFiles {
+	if projectID == project.HomeID {
+		return fsx.VersionedFiles{Version: 0, Files: []string{}}
+	}
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return fsx.VersionedFiles{Version: 0, Files: []string{}}
+	}
+	return fsx.ListFilesVersioned(root, knownVersion)
+}
+
 func (a *App) FsSearchInFiles(projectID, query string, opts fsx.SearchOptions) []fsx.SearchMatch {
+	if projectID == project.HomeID {
+		return []fsx.SearchMatch{}
+	}
 	root, ok := a.projectPath(projectID)
 	if !ok {
 		return []fsx.SearchMatch{}
@@ -154,11 +172,25 @@ func (a *App) FsResolveExisting(cwd string, paths []string) []string {
 }
 
 func (a *App) ListProjectSymbols(projectID string) []symbols.Symbol {
+	if projectID == project.HomeID {
+		return []symbols.Symbol{}
+	}
 	root, ok := a.projectPath(projectID)
 	if !ok {
 		return []symbols.Symbol{}
 	}
 	return symbols.List(root)
+}
+
+func (a *App) ListProjectSymbolsVersioned(projectID string, knownVersion uint64) symbols.VersionedSymbols {
+	if projectID == project.HomeID {
+		return symbols.VersionedSymbols{Version: 0, Symbols: []symbols.Symbol{}}
+	}
+	root, ok := a.projectPath(projectID)
+	if !ok {
+		return symbols.VersionedSymbols{Version: 0, Symbols: []symbols.Symbol{}}
+	}
+	return symbols.ListVersioned(root, knownVersion)
 }
 
 func (a *App) GetGitReviewDiff(path string, scope git.ReviewScope) git.ReviewDiff {

@@ -443,6 +443,43 @@ func (a *App) InstallAppExtensionFromURL(rawURL string) map[string]any {
 	return map[string]any{"ok": true, "extension": res.Extension}
 }
 
+// InstallAppExtensionFromFolder installs an unpacked extension directory.
+func (a *App) InstallAppExtensionFromFolder(folder string) map[string]any {
+	if a.appext == nil {
+		return map[string]any{"ok": false, "error": "Extensions are not ready."}
+	}
+	folder = strings.TrimSpace(folder)
+	if folder == "" {
+		return map[string]any{"ok": false, "error": "Choose an extension folder."}
+	}
+	res := a.appext.Install(appext.InstallFolder, folder)
+	if !res.OK {
+		return map[string]any{"ok": false, "error": res.Error}
+	}
+	return map[string]any{"ok": true, "extension": res.Extension}
+}
+
+// RevealAppExtension reveals an installed extension's directory in Finder.
+func (a *App) RevealAppExtension(id string) error {
+	if a.appext == nil {
+		return fmt.Errorf("Extensions are not ready.")
+	}
+	for _, info := range a.appext.List() {
+		if info.ID == id {
+			dir := strings.TrimSpace(a.appext.DirOf(info.ID, info.Source))
+			if dir == "" {
+				break
+			}
+			res := a.FsReveal("", dir)
+			if !res.OK {
+				return fmt.Errorf("%s", res.Error)
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("Extension folder not found.")
+}
+
 func (a *App) AppExtensionLogs(id string) []appext.LogLine {
 	if a.appext == nil {
 		return nil

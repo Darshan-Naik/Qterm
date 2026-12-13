@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"qterm/internal/browser"
@@ -438,6 +440,154 @@ func (a *App) BrowserHistory(limit int) []browser.HistoryEntry {
 		return nil
 	}
 	return a.browser.History(limit)
+}
+
+// BrowserDeleteHistory removes entries matching rawURL from persistent history.
+func (a *App) BrowserDeleteHistory(rawURL string) error {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return nil
+	}
+	deleted := false
+	if a.browser != nil {
+		deleted = a.browser.DeleteHistory(rawURL)
+	} else if a.browserHist != nil {
+		deleted = a.browserHist.Delete(rawURL)
+	}
+	if deleted {
+		a.emit("browser:changed", nil)
+	}
+	return nil
+}
+
+// BrowserClearSiteData clears cookies, storage, and caches for origin (or host).
+func (a *App) BrowserClearSiteData(origin string) error {
+	host := extractBrowserHost(origin)
+	var firstErr error
+	if webkit.Supported() {
+		if err := webkit.ClearSiteData(host, 10*time.Second); err != nil {
+			firstErr = err
+		}
+	}
+	// Best-effort in-page storage clear on open tabs matching the host so live
+	// pages drop in-memory localStorage/sessionStorage/CacheStorage immediately.
+	if a.browser != nil && a.browser.HasSurface() {
+		const clearJS = `
+			try { localStorage.clear(); } catch {}
+			try { sessionStorage.clear(); } catch {}
+			try {
+				if (typeof caches !== 'undefined') {
+					const keys = await caches.keys();
+					await Promise.all(keys.map((k) => caches.delete(k)));
+				}
+			} catch {}
+			try {
+				document.cookie.split(';').forEach((c) => {
+					const eq = c.indexOf('=');
+					const name = (eq > -1 ? c.slice(0, eq) : c).trim();
+					if (name) document.cookie = name + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+				});
+			} catch {}
+			return true;
+		`
+		for _, tab := range a.browser.List(nil) {
+			if host != "" && !hostMatches(extractBrowserHost(tab.URL), host) {
+				continue
+			}
+			_, _ = webkit.Eval(tab.ID, clearJS, true, 2*time.Second)
+		}
+	}
+	return firstErr
+}
+
+var (
+	browserPermsMu sync.Mutex
+	browserPerms   = map[string]map[string]string{}
+)
+
+// BrowserResetPermissions clears any stored site permissions for origin.
+func (a *App) BrowserResetPermissions(origin string) error {
+	key := normalizeBrowserOrigin(origin)
+	browserPermsMu.Lock()
+	if key == "" {
+		clear(browserPerms)
+	} else {
+		delete(browserPerms, key)
+		if host := extractBrowserHost(origin); host != "" {
+			delete(browserPerms, host)
+		}
+	}
+	browserPermsMu.Unlock()
+	return nil
+}
+
+// BrowserGetNetworkLog returns the captured fetch/XHR entries for a tab.
+func (a *App) BrowserGetNetworkLog(tabID string) []browser.NetworkEntry {
+	if a.browser == nil {
+		return []browser.NetworkEntry{}
+	}
+	entries, err := a.browser.Network(strings.TrimSpace(tabID), browser.NetworkQuery{})
+	if err != nil || entries == nil {
+		return []browser.NetworkEntry{}
+	}
+	return entries
+}
+
+// BrowserGetConsoleLog returns the captured console entries for a tab.
+func (a *App) BrowserGetConsoleLog(tabID string) []browser.ConsoleEntry {
+	if a.browser == nil {
+		return []browser.ConsoleEntry{}
+	}
+	entries, err := a.browser.Console(strings.TrimSpace(tabID), false)
+	if err != nil || entries == nil {
+		return []browser.ConsoleEntry{}
+	}
+	return entries
+}
+
+// BrowserClearLogs empties the captured console and network buffers for a tab.
+func (a *App) BrowserClearLogs(tabID string) {
+	if a.browser == nil {
+		return
+	}
+	a.browser.ClearLogs(strings.TrimSpace(tabID))
+}
+
+func extractBrowserHost(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(strings.TrimPrefix(u.Hostname(), "."))
+}
+
+func normalizeBrowserOrigin(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		return extractBrowserHost(raw)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return extractBrowserHost(raw)
+	}
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+func hostMatches(candidate, target string) bool {
+	if candidate == "" || target == "" {
+		return false
+	}
+	return candidate == target || strings.HasSuffix(candidate, "."+target) || strings.HasSuffix(target, "."+candidate)
 }
 
 // GetOpenLinksInApp reports whether web links open in the built-in browser.

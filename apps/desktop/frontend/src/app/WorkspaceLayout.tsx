@@ -57,13 +57,13 @@ export function WorkspaceLayout() {
               {overlay ? (
                 <motion.div
                   key={`${overlay.kind}:${"path" in overlay ? overlay.path : overlay.projectId}`}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 4 }}
-                  transition={{ duration: 0.17, ease: MOTION_EASE }}
-                  className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14, ease: MOTION_EASE }}
+                  className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-panel"
                 >
-                  <Suspense fallback={<div className="size-full bg-background" />}>
+                  <Suspense fallback={<div className="size-full bg-panel" />}>
                     {overlay.kind === "file" ? (
                       <FileViewerOverlay
                         projectId={overlay.projectId}

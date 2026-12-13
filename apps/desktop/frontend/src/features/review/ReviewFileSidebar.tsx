@@ -1,9 +1,35 @@
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ChevronRight, CircleCheck, List, ListTree, Search, X } from "lucide-react";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { DiffFileTree, type DiffFile } from "@/features/diff";
+import { getFileIcon, getFolderIcon } from "@/features/files/fileIcons";
+import { buildFileTree, compactTree, flattenTree } from "@/features/git/fileTree";
 import { fuzzyFilter } from "@/lib/fuzzy";
+import { cn } from "@/lib/utils";
 
-/** The review's file list with a search box; Enter jumps to the first match. */
+type ReviewSidebarMode = "list" | "tree";
+
+const VIEW_MODE_KEY = "qterm.reviewFilesViewMode";
+const TREE_ROW_HEIGHT = 26;
+
+function loadViewMode(): ReviewSidebarMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_KEY) === "tree" ? "tree" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+function saveViewMode(mode: ReviewSidebarMode) {
+  try {
+    window.localStorage.setItem(VIEW_MODE_KEY, mode);
+  } catch {
+    // Per-device convenience only.
+  }
+}
+
+/** The review's file list with search and list/tree view toggle; Enter jumps to the first match. */
 export function ReviewFileSidebar({
   files,
   activePath,
@@ -18,11 +44,43 @@ export function ReviewFileSidebar({
   onJump: (path: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [mode, setMode] = useState<ReviewSidebarMode>(loadViewMode);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const treeScrollRef = useRef<HTMLDivElement>(null);
+
   const shown = useMemo(() => fuzzyFilter(query, files, (f) => f.path), [query, files]);
+
+  const treeRows = useMemo(
+    () => (mode === "tree" ? flattenTree(compactTree(buildFileTree(shown)), collapsed) : []),
+    [mode, shown, collapsed],
+  );
+
+  const treeVirtualizer = useVirtualizer({
+    count: treeRows.length,
+    getScrollElement: () => treeScrollRef.current,
+    estimateSize: () => TREE_ROW_HEIGHT,
+    overscan: 20,
+  });
+
+  const toggleMode = () => {
+    const next: ReviewSidebarMode = mode === "tree" ? "list" : "tree";
+    setMode(next);
+    saveViewMode(next);
+  };
+
+  const toggleFolder = (folderPath: string) => {
+    setCollapsed((cur) => {
+      const next = new Set(cur);
+      if (next.has(folderPath)) next.delete(folderPath);
+      else next.add(folderPath);
+      return next;
+    });
+  };
+
   return (
     <div className="flex w-56 shrink-0 flex-col border-r border-border/60">
-      <div className="px-2 pb-1 pt-2">
-        <div className="flex h-7 items-center gap-1.5 rounded-md bg-secondary/70 px-2">
+      <div className="flex items-center gap-1 px-2 pb-1 pt-2">
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-secondary/70 px-2">
           <Search className="size-3 shrink-0 text-muted-foreground" />
           <input
             value={query}
@@ -35,20 +93,153 @@ export function ReviewFileSidebar({
                 setQuery("");
               }
             }}
-            placeholder="Search files"
+            placeholder="Search changed files"
             aria-label="Search changed files"
             className="min-w-0 flex-1 bg-transparent text-[12px] outline-none placeholder:text-muted-foreground"
           />
+          {query ? (
+            <button
+              type="button"
+              aria-label="Clear file search"
+              onClick={() => setQuery("")}
+              className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="size-3" />
+            </button>
+          ) : null}
         </div>
+        <WithTooltip label={mode === "tree" ? "Show as list" : "Show as tree"}>
+          <button
+            type="button"
+            aria-label={mode === "tree" ? "Show as list" : "Show as tree"}
+            aria-pressed={mode === "tree"}
+            onClick={toggleMode}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            {mode === "tree" ? <List className="size-3.5" /> : <ListTree className="size-3.5" />}
+          </button>
+        </WithTooltip>
       </div>
       <p className="px-3 py-1 text-[11px] text-muted-foreground">
+        {query ? `${shown.length} of ` : ""}
         {files.length} file{files.length === 1 ? "" : "s"}
         {files.length > 0 ? ` · ${viewedCount} viewed` : ""}
       </p>
       {shown.length === 0 && query ? (
         <p className="px-3 py-2 text-[12px] text-muted-foreground">No matching files</p>
+      ) : mode === "list" ? (
+        <DiffFileTree
+          files={shown}
+          activePath={activePath}
+          onJump={onJump}
+          isViewed={isViewed}
+          className="flex-1"
+        />
       ) : (
-        <DiffFileTree files={shown} activePath={activePath} onJump={onJump} isViewed={isViewed} className="flex-1" />
+        <div
+          ref={treeScrollRef}
+          role="tree"
+          aria-label="Changed files"
+          className="min-h-0 flex-1 overflow-y-auto py-1 text-[12px]"
+        >
+          <div className="relative w-full" style={{ height: treeVirtualizer.getTotalSize() }}>
+            {treeVirtualizer.getVirtualItems().map((vItem) => {
+              const row = treeRows[vItem.index];
+              if (!row) return null;
+              const { node, depth } = row;
+              if (node.kind === "dir") {
+                const open = !collapsed.has(node.path);
+                const { Icon: FolderIcon, className: folderClass } = getFolderIcon(open);
+                return (
+                  <div
+                    key={`dir:${node.path}`}
+                    role="treeitem"
+                    aria-expanded={open}
+                    className="absolute left-0 top-0 w-full"
+                    style={{
+                      transform: `translateY(${vItem.start}px)`,
+                      height: TREE_ROW_HEIGHT,
+                    }}
+                  >
+                    <button
+                      type="button"
+                      title={node.path}
+                      onClick={() => toggleFolder(node.path)}
+                      style={{ paddingLeft: 8 + depth * 12 }}
+                      className="flex h-full w-full cursor-pointer items-center gap-1 pr-2.5 text-left text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                    >
+                      <ChevronRight
+                        className={cn(
+                          "size-3 shrink-0 transition-transform",
+                          open && "rotate-90",
+                        )}
+                      />
+                      <FolderIcon className={cn("size-3.5 shrink-0", folderClass)} />
+                      <span className="min-w-0 flex-1 truncate">{node.name}</span>
+                      <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">
+                        {node.files.length}
+                      </span>
+                    </button>
+                  </div>
+                );
+              }
+              const { file } = node;
+              const { Icon, className: iconClass } = getFileIcon(file.path);
+              const viewed = isViewed(file);
+              return (
+                <div
+                  key={`file:${file.path}`}
+                  role="treeitem"
+                  aria-selected={activePath === file.path}
+                  className="absolute left-0 top-0 w-full"
+                  style={{
+                    transform: `translateY(${vItem.start}px)`,
+                    height: TREE_ROW_HEIGHT,
+                  }}
+                >
+                  <button
+                    type="button"
+                    title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
+                    onClick={() => onJump(file.path)}
+                    style={{ paddingLeft: 20 + depth * 12 }}
+                    className={cn(
+                      "flex h-full w-full cursor-pointer items-center gap-1.5 pr-2.5 text-left hover:bg-accent/60",
+                      activePath === file.path && "bg-accent text-accent-foreground",
+                    )}
+                  >
+                    <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+                    <span
+                      className={cn(
+                        "min-w-0 flex-1 truncate",
+                        file.status === "deleted" &&
+                          "line-through decoration-muted-foreground/60",
+                        viewed && "text-muted-foreground",
+                      )}
+                    >
+                      {node.name}
+                    </span>
+                    {viewed ? (
+                      <CircleCheck
+                        className="size-3 shrink-0 text-primary"
+                        aria-label="Viewed"
+                      />
+                    ) : null}
+                    {file.additions > 0 ? (
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-emerald-500">
+                        +{file.additions}
+                      </span>
+                    ) : null}
+                    {file.deletions > 0 ? (
+                      <span className="shrink-0 text-[10.5px] tabular-nums text-rose-500">
+                        −{file.deletions}
+                      </span>
+                    ) : null}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );

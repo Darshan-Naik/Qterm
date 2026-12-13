@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
+import { Network, Terminal, X } from "lucide-react";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
@@ -9,17 +10,22 @@ import {
   BrowserStartPick,
   BrowserStopPick,
 } from "../../../wailsjs/go/main/App";
+import { registerFindHandler } from "@/lib/findController";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
+import { cn } from "@/lib/utils";
 import { redockPanel } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AnnotationComposer } from "./AnnotationComposer";
 import { AnnotationTray } from "./AnnotationTray";
 import { BrowserFindBar } from "./BrowserFindBar";
+import { BrowserInspectorContext, type BrowserInspectorTab } from "./BrowserMenu";
 import { BrowserPageHost } from "./BrowserPageHost";
 import { BrowserProgressBar } from "./BrowserProgressBar";
 import { BrowserTabStrip } from "./BrowserTabStrip";
 import { BrowserToolbar } from "./BrowserToolbar";
+import { ConsolePanel } from "./ConsolePanel";
+import { NetworkPanel } from "./NetworkPanel";
 import {
   PageSketchBar,
   PageSketchCanvas,
@@ -43,6 +49,32 @@ type BrowserPanelProps = {
   undocked?: boolean;
 };
 
+const INSPECTOR_HEIGHT_KEY = "qterm.browserInspectorHeight";
+const MIN_INSPECTOR_HEIGHT = 140;
+const MAX_INSPECTOR_HEIGHT = 480;
+const DEFAULT_INSPECTOR_HEIGHT = 220;
+
+function loadInspectorHeight(): number {
+  try {
+    const raw = window.localStorage.getItem(INSPECTOR_HEIGHT_KEY);
+    const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
+    if (Number.isFinite(parsed)) {
+      return Math.min(MAX_INSPECTOR_HEIGHT, Math.max(MIN_INSPECTOR_HEIGHT, parsed));
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_INSPECTOR_HEIGHT;
+}
+
+function saveInspectorHeight(height: number) {
+  try {
+    window.localStorage.setItem(INSPECTOR_HEIGHT_KEY, String(Math.round(height)));
+  } catch {
+    // ignore
+  }
+}
+
 /** The built-in browser: tabs, toolbar, annotation studio, and the page laid over its body. */
 export function BrowserPanel({ embedded = false, undocked = false }: BrowserPanelProps) {
   const projectId = useUI((s) => s.browserPanel?.projectId);
@@ -55,10 +87,43 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
   const accentColor = project?.color ? projectAccent(project.color) : null;
 
   const [findOpen, setFindOpen] = useState(false);
+  const [findFocusToken, setFindFocusToken] = useState(0);
   const [focusToken, setFocusToken] = useState(0);
+  const panelRef = useRef<HTMLElement>(null);
   const [annotatingTabId, setAnnotatingTabId] = useState<string | null>(null);
   const [picked, setPicked] = useState<{ tabId: string; element: BrowserNoteElement } | null>(null);
   const [notes, setNotes] = useState<BrowserNote[]>([]);
+  const [inspectorTab, setInspectorTab] = useState<BrowserInspectorTab | null>(null);
+  const [inspectorHeight, setInspectorHeight] = useState<number>(loadInspectorHeight);
+
+  const onToggleInspector = useCallback((next: BrowserInspectorTab) => {
+    setInspectorTab((cur) => (cur === next ? null : next));
+  }, []);
+
+  const inspectorContext = useMemo(
+    () => ({ activeInspector: inspectorTab, onToggleInspector }),
+    [inspectorTab, onToggleInspector]
+  );
+
+  const startResizeInspector = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startHeight = inspectorHeight;
+    let latest = startHeight;
+    const onMove = (ev: PointerEvent) => {
+      const panelHeight = panelRef.current?.getBoundingClientRect().height ?? 720;
+      const maxH = Math.min(MAX_INSPECTOR_HEIGHT, Math.max(MIN_INSPECTOR_HEIGHT, Math.floor(panelHeight * 0.65)));
+      latest = Math.min(maxH, Math.max(MIN_INSPECTOR_HEIGHT, startHeight + (startY - ev.clientY)));
+      setInspectorHeight(latest);
+    };
+    const onUp = () => {
+      saveInspectorHeight(latest);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  };
 
   // Sketch drawing state when annotating a tab.
   const svgRef = useRef<SVGSVGElement>(null);
@@ -269,10 +334,35 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
     void openInBrowserTab(projectId, "about:blank").then(() => setFocusToken((n) => n + 1));
   };
 
+  useEffect(() => {
+    if (!activeId) return;
+    return registerFindHandler(
+      "browser",
+      () => {
+        setFindOpen(true);
+        setFindFocusToken((n) => n + 1);
+        return true;
+      },
+      () => {
+        if (undocked) return true;
+        const el = panelRef.current;
+        if (!el) return false;
+        const activeEl = document.activeElement;
+        if (activeEl && el.contains(activeEl)) return true;
+        // When the native child webview holds focus, document.hasFocus() is false
+        // on the host webview while the browser panel is open.
+        if (!document.hasFocus()) return true;
+        return false;
+      },
+    );
+  }, [activeId, undocked]);
+
   const composer = picked && picked.tabId === activeId ? picked : null;
 
   return (
     <aside
+      ref={panelRef}
+      data-browser-panel=""
       className={
         embedded
           ? "flex h-full min-h-0 w-full flex-col bg-panel text-foreground"
@@ -283,6 +373,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
         if (mod && e.key.toLowerCase() === "f" && active) {
           e.preventDefault();
           setFindOpen(true);
+          setFindFocusToken((n) => n + 1);
         } else if (mod && e.key.toLowerCase() === "l") {
           e.preventDefault();
           setFocusToken((n) => n + 1);
@@ -298,24 +389,35 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
         onClose={handleCloseTab}
         onCloseEmpty={closeBrowser}
       />
-      <BrowserToolbar
-        tab={active}
-        picking={annotating}
-        focusToken={focusToken}
-        undocked={undocked}
-        onSubmit={submitAddress}
-        onNewTab={handleNewTab}
-        onFind={() => setFindOpen(true)}
-        onTogglePick={toggleAnnotate}
-        onCloseBrowser={closeBrowser}
-      />
+      <BrowserInspectorContext.Provider value={inspectorContext}>
+        <BrowserToolbar
+          tab={active}
+          picking={annotating}
+          focusToken={focusToken}
+          undocked={undocked}
+          onSubmit={submitAddress}
+          onNewTab={handleNewTab}
+          onFind={() => {
+            setFindOpen(true);
+            setFindFocusToken((n) => n + 1);
+          }}
+          onTogglePick={toggleAnnotate}
+          onCloseBrowser={closeBrowser}
+        />
+      </BrowserInspectorContext.Provider>
       <BrowserProgressBar loading={!!active?.loading} progress={active?.progress ?? 0} />
       {active?.error && !active.loading ? (
         <div className="shrink-0 truncate px-3 py-1 text-[11px] text-destructive" title={active.error}>
           {active.error}
         </div>
       ) : null}
-      {findOpen && active ? <BrowserFindBar tabId={active.id} onClose={() => setFindOpen(false)} /> : null}
+      {findOpen && active ? (
+        <BrowserFindBar
+          tabId={active.id}
+          focusToken={findFocusToken}
+          onClose={() => setFindOpen(false)}
+        />
+      ) : null}
       {annotating && active ? (
         <PageSketchBar
           tool={tool}
@@ -383,6 +485,67 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
         }
         onOpen={submitAddress}
       />
+      {inspectorTab && active ? (
+        <div
+          style={{ height: inspectorHeight }}
+          className="flex shrink-0 flex-col border-t border-border/70 bg-panel"
+        >
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize inspector"
+            onPointerDown={startResizeInspector}
+            className="h-1 shrink-0 cursor-row-resize transition-colors hover:bg-primary/40"
+          />
+          <div className="flex h-7 shrink-0 items-center gap-1 border-b border-border/60 px-2">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inspectorTab === "network"}
+              onClick={() => setInspectorTab("network")}
+              className={cn(
+                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[11px] transition-colors",
+                inspectorTab === "network"
+                  ? "bg-accent font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Network className="size-3" />
+              Network
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inspectorTab === "console"}
+              onClick={() => setInspectorTab("console")}
+              className={cn(
+                "inline-flex h-5 cursor-pointer items-center gap-1 rounded px-2 text-[11px] transition-colors",
+                inspectorTab === "console"
+                  ? "bg-accent font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <Terminal className="size-3" />
+              Console
+            </button>
+            <span className="flex-1" />
+            <button
+              type="button"
+              aria-label="Close inspector"
+              title="Close inspector"
+              onClick={() => setInspectorTab(null)}
+              className="inline-flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          {inspectorTab === "network" ? (
+            <NetworkPanel tabId={active.id} />
+          ) : (
+            <ConsolePanel tabId={active.id} />
+          )}
+        </div>
+      ) : null}
       {active ? (
         <AnnotationTray
           tabId={active.id}

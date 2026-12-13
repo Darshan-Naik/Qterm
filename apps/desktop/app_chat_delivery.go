@@ -85,10 +85,17 @@ func (a *App) typePrompt(sessionID, prompt string) error {
 
 // deliverChatPrompt is the chat timeline's delivery: the chat connection when
 // the adapter has one, else the PTY with standing instructions on first use.
-// A PTY can't take attachments; ChatSend tells the user before they get here.
+// A chat session without an agent adapter is refused rather than typing into
+// a plain shell (which would leave the timeline stuck in Working forever).
 func (a *App) deliverChatPrompt(sessionID, prompt string, d chat.Delivery) error {
 	if a.adapterSupportsChat(sessionID) {
 		return a.deliverViaACP(sessionID, prompt, d)
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat {
+		adapter := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		if adapter == "" || adapter == "plain" {
+			return fmt.Errorf("Select an agent from the model menu before sending.")
+		}
 	}
 	return a.typePrompt(sessionID, a.withStandingInstructions(sessionID, prompt))
 }
@@ -104,6 +111,15 @@ func (a *App) interruptAgent(sessionID string) error {
 			a.chat.SetWorking(sessionID, false)
 		}
 		return nil
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat {
+		adapter := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		if adapter == "" || adapter == "plain" {
+			if a.chat != nil {
+				a.chat.MarkInterrupted(sessionID)
+			}
+			return nil
+		}
 	}
 	// Escape, as if the user pressed Esc in the CLI.
 	if err := a.WriteSessionInternal(sessionID, "\x1b"); err != nil {

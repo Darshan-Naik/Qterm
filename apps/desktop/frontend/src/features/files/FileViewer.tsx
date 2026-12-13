@@ -1,15 +1,44 @@
 import "@/lib/monaco/setup";
 import "./mergeConflicts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, Uri, type editor as MonacoEditor } from "monaco-editor";
-import { Eye, EyeOff, GitCommitHorizontal, Loader2, Save } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useUI, isDarkTheme } from "@/store/ui";
+import {
+  Check,
+  Clock,
+  Copy,
+  ExternalLink,
+  Eye,
+  Globe,
+  History,
+  Loader2,
+  Pencil,
+  RotateCcw,
+  Save,
+  UserRound,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { ChatFindBar } from "@/features/chat/ChatFindBar";
+import { useChatFind } from "@/features/chat/useChatFind";
+import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
+import { registerFindHandler } from "@/lib/findController";
+import { useMonacoTheme } from "@/lib/monaco/setup";
+import { browserProjectOf, openBrowserPanel } from "@/features/browser";
+import { openInBrowserTab } from "@/features/browser/actions";
+import { cn } from "@/lib/utils";
+import { uiStore, useUI } from "@/store/ui";
 import {
   FsMtimeAbsolute,
   FsReadAbsolute,
   FsReadFile,
+  FsReveal,
   FsWriteAbsolute,
   FsWriteFile,
   GetGitBlame,
@@ -20,9 +49,12 @@ import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { attachLsp } from "./lspClient";
 import { MarkdownPreview } from "./MarkdownPreview";
+import { SvgPreview } from "./SvgPreview";
 import { MediaViewer } from "./viewers/MediaViewer";
 import { TablePreview } from "./viewers/TablePreview";
-import { FileHistoryButton } from "./FileHistoryButton";
+import { toggleLineBlame, useLineBlameEnabled } from "./fileBlamePref";
+import { FileHistoryDialog } from "./FileHistoryButton";
+import { resolveFileGitTarget } from "./open";
 
 function asFileRead(raw: unknown): FileRead {
   const r = (raw || {}) as Partial<FileRead>;
@@ -35,6 +67,36 @@ function asFileRead(raw: unknown): FileRead {
     error: r.error || (r.kind === "error" ? "Could not read file" : undefined),
   };
 }
+
+function formatSize(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+}
+
+const BLAME_UNITS: [number, string][] = [
+  [365 * 24 * 3600_000, "year"],
+  [30 * 24 * 3600_000, "month"],
+  [7 * 24 * 3600_000, "week"],
+  [24 * 3600_000, "day"],
+  [3600_000, "hour"],
+  [60_000, "minute"],
+];
+
+function formatAgo(ts: number): string {
+  const ms = ts < 1e12 ? ts * 1000 : ts;
+  const diff = Date.now() - ms;
+  for (const [size, name] of BLAME_UNITS) {
+    const count = Math.floor(diff / size);
+    if (count >= 1) return `${count} ${name}${count === 1 ? "" : "s"} ago`;
+  }
+  return "just now";
+}
+
+type GitBlameData = {
+  lines: string[];
+  commits: Record<string, { author: string; summary: string; ts: number }>;
+};
 
 // The last read of recently opened files: a file opens on it at once and is
 // re-read behind it. Small text files only.
@@ -51,6 +113,32 @@ function rememberRead(absPath: string, read: FileRead) {
 
 /** How often an open, unedited file checks for changes on disk. */
 const DISK_CHECK_MS = 4000;
+const AUTO_SAVE_KEY = "qterm.editorAutoSave";
+const AUTO_SAVE_DEBOUNCE_MS = 1000;
+
+function loadAutoSavePref(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_SAVE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function persistAutoSavePref(enabled: boolean) {
+  try {
+    window.localStorage.setItem(AUTO_SAVE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Per-device convenience only.
+  }
+}
+
+function fileUrlFor(absPath: string): string {
+  const encoded = absPath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+  return `file://${encoded.startsWith("/") ? encoded : `/${encoded}`}`;
+}
 
 export function FileViewer({
   projectId,
@@ -67,11 +155,20 @@ export function FileViewer({
   revealToken?: number;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const theme = useUI((s) => s.theme);
-  const storeProjectPath = useUI((s) =>
-    projectId ? s.projects.find((p) => p.id === projectId)?.path ?? null : null
+  const monacoTheme = useMonacoTheme();
+  const prefFontSize = useUI((s) => s.fontSize);
+  const editorFontSize = Math.min(18, Math.max(11, Math.round(prefFontSize || 13)));
+  const editorLineHeight = Math.round(editorFontSize * 1.55);
+  const projects = useUI((s) => s.projects);
+  const storeProjectPath = useMemo(
+    () => (projectId ? projects.find((p) => p.id === projectId)?.path ?? null : null),
+    [projectId, projects],
   );
   const projectPath = repoPath || storeProjectPath;
+  const gitTarget = useMemo(
+    () => resolveFileGitTarget({ projectId, repoPath, path }, projects),
+    [projectId, repoPath, path, projects],
+  );
   const [result, setResult] = useState<FileRead | null>(null);
   const [value, setValue] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -79,17 +176,23 @@ export function FileViewer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState(true);
-  const [blameOn, setBlameOn] = useState(false);
+  const [autoSave, setAutoSave] = useState<boolean>(loadAutoSavePref);
+  const blameOn = useLineBlameEnabled();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [previewFindOpen, setPreviewFindOpen] = useState(false);
+  const [previewFindFocus, setPreviewFindFocus] = useState(0);
+  const previewContainerRef = useRef<HTMLDivElement>(null);
   const [blameRefresh, setBlameRefresh] = useState(0);
-  const [blameTip, setBlameTip] = useState<string | null>(null);
+  const [blameData, setBlameData] = useState<GitBlameData | null>(null);
   const [diagCount, setDiagCount] = useState(0);
   const [lspStatus, setLspStatus] = useState<string | null>(null);
-  // Bumped on each editor mount, so the language server re-attaches to it.
+  // Bumped on each editor mount, so the language server & blame re-attach.
   const [editorGen, setEditorGen] = useState(0);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
   const valueRef = useRef("");
-  const saveRef = useRef<() => Promise<void>>(async () => {});
-  const blameDecorations = useRef<string[]>([]);
+  const saveRef = useRef<(opts?: { silentConflict?: boolean }) => Promise<void>>(async () => {});
+  const gitTargetRef = useRef(gitTarget);
+  gitTargetRef.current = gitTarget;
 
   // Absolute paths are read directly; project-relative ones go through the
   // project so its root guard applies. Stat and stash always use the absolute.
@@ -98,7 +201,10 @@ export function FileViewer({
     useAbs && repoPath && !path.startsWith("/")
       ? `${repoPath.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`
       : path;
-  const absPath = useAbs || path.startsWith("/") ? targetPath : `${(projectPath || "").replace(/\/+$/, "")}/${path}`;
+  const absPath =
+    useAbs || path.startsWith("/")
+      ? targetPath
+      : `${(projectPath || "").replace(/\/+$/, "")}/${path}`;
   const dirtyRef = useRef(false);
   const savingRef = useRef(false);
   const diskMtimeRef = useRef<number | undefined>(undefined);
@@ -106,14 +212,11 @@ export function FileViewer({
   savingRef.current = saving;
   diskMtimeRef.current = result?.mtimeMs;
 
-  // The editor model is keyed by the file's URI, which is also what the
-  // language server knows it by. It switches with the loaded text, so a new
-  // file's model is never created holding the previous file's content.
   const fileUri = Uri.file(absPath).toString();
   const [modelPath, setModelPath] = useState<string | undefined>(undefined);
   const media = mediaKindOf(path);
   const previewKind = previewKindOf(path);
-  const monacoTheme = isDarkTheme(theme) ? "vs-dark" : "vs";
+  const isHtml = /\.html?$/i.test(path);
   valueRef.current = value;
 
   useEffect(() => {
@@ -162,7 +265,6 @@ export function FileViewer({
     let alive = true;
     setDirty(false);
     setSaveError(null);
-    setBlameTip(null);
     setDiagCount(0);
     const cached = takeUnsaved(absPath) === undefined ? lastRead.get(absPath) : undefined;
     if (cached) {
@@ -181,8 +283,6 @@ export function FileViewer({
         rememberRead(absPath, next);
         const disk = next.kind === "text" ? next.content || "" : "";
         if (cached) {
-          // Opened on the last read: only take the fresh one if it differs
-          // and nothing was typed meanwhile.
           if (dirtyRef.current) return;
           setResult(next);
           if (next.kind === "text" && disk !== cached.content) setValue(disk);
@@ -210,9 +310,31 @@ export function FileViewer({
     };
   }, [projectId, repoPath, storeProjectPath, path]);
 
-  // Project files talk to the project's language server (hover, completion,
-  // definitions, references, diagnostics). Attached per mounted editor and file.
   const editorShown = result?.kind === "text" && !(previewKind && preview);
+  const previewShown = result?.kind === "text" && Boolean(previewKind && preview);
+  const previewFind = useChatFind(previewContainerRef, previewFindOpen && previewShown);
+
+  useEffect(() => {
+    if (!previewShown && previewFindOpen) setPreviewFindOpen(false);
+  }, [previewShown, previewFindOpen]);
+
+  // Register Cmd+F for this file view (Monaco find widget or preview find bar).
+  useEffect(() => {
+    return registerFindHandler("editor", () => {
+      if (editorShown && editorRef.current) {
+        editorRef.current.focus();
+        void editorRef.current.getAction("actions.find")?.run();
+        return true;
+      }
+      if (previewShown) {
+        setPreviewFindOpen(true);
+        setPreviewFindFocus((n) => n + 1);
+        return true;
+      }
+      return false;
+    });
+  }, [editorShown, previewShown]);
+
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !editorShown || !projectId || useAbs || modelPath !== fileUri) return;
@@ -237,59 +359,100 @@ export function FileViewer({
     editorRef.current.focus();
   }, [revealLine, revealToken, result?.kind]);
 
+  // Fetch git blame for the file when enabled and when the file is saved/updated.
   useEffect(() => {
-    if (!blameOn || !projectPath || !editorRef.current) {
-      if (editorRef.current) {
-        blameDecorations.current = editorRef.current.deltaDecorations(blameDecorations.current, []);
-      }
+    if (!blameOn || !gitTarget || result?.kind !== "text") {
+      setBlameData(null);
       return;
     }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const blame = await GetGitBlame(projectPath, path);
-        if (cancelled || !editorRef.current || !blame?.lines) return;
-        const decorations = blame.lines.map((hash, idx) => {
-          const commit = hash && blame.commits ? blame.commits[hash] : null;
-          const tip = commit
-            ? `${commit.author} · ${(commit.summary || "").slice(0, 80)}`
-            : "Not committed";
-          return {
-            range: {
-              startLineNumber: idx + 1,
-              startColumn: 1,
-              endLineNumber: idx + 1,
-              endColumn: 1,
-            },
-            options: {
-              isWholeLine: true,
-              linesDecorationsClassName: hash ? "qterm-blame-bar" : "qterm-blame-bar-empty",
-              overviewRuler: undefined,
-              hoverMessage: { value: tip },
-            },
-          };
-        });
-        blameDecorations.current = editorRef.current.deltaDecorations(
-          blameDecorations.current,
-          decorations
-        );
-      } catch {
-        /* ignore */
-      }
-    })();
+    let alive = true;
+    void GetGitBlame(gitTarget.repoPath, gitTarget.relPath)
+      .then((blame) => {
+        if (!alive) return;
+        const parsed = blame as GitBlameData | null;
+        if (parsed && Array.isArray(parsed.lines) && parsed.lines.length > 0) {
+          setBlameData(parsed);
+        } else {
+          setBlameData(null);
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setBlameData(null);
+      });
     return () => {
-      cancelled = true;
+      alive = false;
     };
-  }, [blameOn, projectPath, path, blameRefresh, result?.kind]);
+  }, [blameOn, gitTarget?.repoPath, gitTarget?.relPath, blameRefresh, result?.kind, result?.mtimeMs]);
 
-  const save = async () => {
+  // Inline end-of-line blame note on the cursor's current line.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !blameOn || !blameData || dirty || !editorShown) return;
+    const decorations = editor.createDecorationsCollection();
+    const show = () => {
+      const model = editor.getModel();
+      const line = editor.getPosition()?.lineNumber;
+      if (!model || !line) {
+        decorations.clear();
+        return;
+      }
+      const hash = blameData.lines[line - 1];
+      if (hash === undefined) {
+        decorations.clear();
+        return;
+      }
+      const commit = hash && blameData.commits ? blameData.commits[hash] : null;
+      const note = commit
+        ? `${commit.author}, ${formatAgo(commit.ts)} · ${commit.summary}`
+        : "Not committed yet";
+      const column = model.getLineMaxColumn(line);
+      decorations.set([
+        {
+          range: {
+            startLineNumber: line,
+            startColumn: column,
+            endLineNumber: line,
+            endColumn: column,
+          },
+          options: {
+            after: { content: `    ${note}`, inlineClassName: "line-blame-note" },
+            showIfCollapsed: true,
+          },
+        },
+      ]);
+    };
+    show();
+    const sub = editor.onDidChangeCursorPosition(show);
+    return () => {
+      sub.dispose();
+      try {
+        decorations.clear();
+      } catch {
+        /* editor already disposed */
+      }
+    };
+  }, [editorGen, blameOn, blameData, dirty, editorShown]);
+
+  const revert = () => {
+    if (result?.kind !== "text") return;
+    const disk = result.content ?? "";
+    setValue(disk);
+    setDirty(false);
+    setSaveError(null);
+    dropUnsaved(absPath);
+  };
+
+  const save = async (opts?: { silentConflict?: boolean }) => {
     const content = editorRef.current?.getValue() ?? valueRef.current;
-    // Don't silently overwrite a change made on disk (often the agent's)
-    // since this file was loaded.
     const known = diskMtimeRef.current;
     if (known) {
       const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
       if (onDisk && Math.round(onDisk) !== Math.round(known)) {
+        if (opts?.silentConflict) {
+          setSaveError("Changed on disk — click Save to overwrite");
+          return;
+        }
         const overwrite = await confirm({
           title: "File changed on disk",
           description: "Saving replaces the newer version.",
@@ -324,12 +487,47 @@ export function FileViewer({
     }
   };
   saveRef.current = save;
-  // F12 and Cmd-click go to a definition and Shift-F12 finds references:
-  // Monaco's own commands, backed by the language server providers.
+
+  // Debounced auto-save for clean edits without disk conflicts.
+  useEffect(() => {
+    if (!autoSave || !dirty || result?.kind !== "text") return;
+    const timer = window.setTimeout(() => {
+      if (!dirtyRef.current || savingRef.current) return;
+      void saveRef.current({ silentConflict: true });
+    }, AUTO_SAVE_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [autoSave, dirty, value, result?.kind, absPath]);
+
+  const toggleAutoSave = () => {
+    setAutoSave((cur) => {
+      const next = !cur;
+      persistAutoSavePref(next);
+      return next;
+    });
+  };
+
   const onMount: OnMount = (editor) => {
     editorRef.current = editor;
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyS, () => {
       void saveRef.current();
+    });
+    editor.addAction({
+      id: "qterm.toggleBlame",
+      label: "Toggle Git Blame",
+      contextMenuGroupId: "navigation",
+      contextMenuOrder: 90,
+      run: () => {
+        toggleLineBlame();
+      },
+    });
+    editor.addAction({
+      id: "qterm.fileHistory",
+      label: "File History",
+      contextMenuGroupId: "navigation",
+      contextMenuOrder: 91,
+      run: () => {
+        if (gitTargetRef.current) setHistoryOpen(true);
+      },
     });
     editor.onDidDispose(() => {
       if (editorRef.current === editor) editorRef.current = null;
@@ -339,14 +537,21 @@ export function FileViewer({
 
   if (media) {
     return (
-      <MediaViewer kind={media} projectId={projectId} path={useAbs ? targetPath : path} absPath={absPath} absolute={useAbs} />
+      <MediaViewer
+        kind={media}
+        projectId={projectId}
+        path={useAbs ? targetPath : path}
+        absPath={absPath}
+        absolute={useAbs}
+      />
     );
   }
 
   if (loading && !result) {
     return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
+      <div className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />
+        Loading…
       </div>
     );
   }
@@ -355,7 +560,7 @@ export function FileViewer({
 
   if (result.kind === "error") {
     return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-destructive">
+      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-destructive">
         {result.error || "Could not read file"}
       </div>
     );
@@ -363,84 +568,217 @@ export function FileViewer({
 
   if (result.kind === "binary") {
     return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-        Binary file
+      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+        Binary file{typeof result.size === "number" ? ` (${formatSize(result.size)})` : ""}.
       </div>
     );
   }
 
   if (result.kind === "too-large") {
     return (
-      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
-        File is too large to open here
+      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+        File is {typeof result.size === "number" ? formatSize(result.size) : "too large"} — too large to preview.
       </div>
     );
   }
 
+  const displayPath = result.path || path;
+
+  const handleReveal = () => {
+    void FsReveal(projectId && !repoPath ? projectId : "", projectId && !repoPath ? path : absPath)
+      .then((res) => {
+        if (res && !res.ok) toast.error(res.error || "Could not reveal file");
+      })
+      .catch(() => toast.error("Could not reveal file"));
+  };
+
+  const handleCopyPath = () => {
+    void navigator.clipboard?.writeText(absPath).then(
+      () => toast.success("Path copied", { description: absPath }),
+      () => toast.error("Could not copy path"),
+    );
+  };
+
+  const handleCopyRelativePath = () => {
+    const rel = gitTarget?.relPath || path;
+    void navigator.clipboard?.writeText(rel).then(
+      () => toast.success("Relative path copied", { description: rel }),
+      () => toast.error("Could not copy path"),
+    );
+  };
+
+  const handleOpenInBrowser = () => {
+    if (!absPath) return;
+    const targetProjectId = projectId || browserProjectOf(uiStore.get());
+    openBrowserPanel(targetProjectId);
+    void openInBrowserTab(targetProjectId, fileUrlFor(absPath));
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1">
-        {saveError ? (
-          <span className="text-[11px] text-destructive">{saveError}</span>
-        ) : lspStatus ? (
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            {lspStatus.startsWith("Installing") ? <Loader2 className="size-3 animate-spin" /> : null}
-            {lspStatus}
-          </span>
-        ) : dirty ? (
-          <span className="text-[11px] text-muted-foreground">Unsaved</span>
-        ) : diagCount > 0 ? (
-          <span className="text-[11px] text-muted-foreground">{diagCount} issue{diagCount === 1 ? "" : "s"}</span>
-        ) : (
-          <span className="text-[11px] text-muted-foreground">{path.split("/").pop()}</span>
-        )}
-        {blameTip ? <span className="truncate text-[11px] text-muted-foreground">{blameTip}</span> : null}
-        <div className="ml-auto flex items-center gap-0.5">
-          {previewKind ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-7 gap-1.5 px-2 text-[11px]"
-              onClick={() => setPreview((v) => !v)}
-            >
-              {preview ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              {preview ? "Edit" : "Preview"}
-            </Button>
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (open) dismissExclusiveMenus();
+        }}
+      >
+        <ContextMenuTrigger asChild>
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-sidebar/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-mono">{displayPath}</span>
+              {dirty ? (
+                <span
+                  className="inline-block size-1.5 shrink-0 rounded-full bg-amber-400"
+                  title="Unsaved changes"
+                />
+              ) : null}
+              {lspStatus ? (
+                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground/80">
+                  {lspStatus.startsWith("Installing") ? (
+                    <Loader2 className="size-2.5 animate-spin" />
+                  ) : null}
+                  {lspStatus}
+                </span>
+              ) : diagCount > 0 ? (
+                <span className="shrink-0 text-[10px] text-muted-foreground/80">
+                  {diagCount} issue{diagCount === 1 ? "" : "s"}
+                </span>
+              ) : null}
+            </span>
+
+            <span className="flex shrink-0 items-center gap-2">
+              {saveError ? <span className="text-destructive">{saveError}</span> : null}
+              {isHtml && absPath ? (
+                <button
+                  type="button"
+                  onClick={handleOpenInBrowser}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                  title="Open in built-in browser"
+                >
+                  <Globe className="size-3" />
+                  Open in browser
+                </button>
+              ) : null}
+              {previewKind ? (
+                <button
+                  type="button"
+                  onClick={() => setPreview((v) => !v)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
+                  title={preview ? "Show source" : "Show preview"}
+                >
+                  {preview ? (
+                    <>
+                      <Pencil className="size-3" />
+                      Edit
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="size-3" />
+                      Preview
+                    </>
+                  )}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-pressed={autoSave}
+                onClick={toggleAutoSave}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors",
+                  autoSave
+                    ? "bg-primary/15 text-primary hover:bg-primary/25"
+                    : "text-muted-foreground hover:bg-muted/40 hover:text-foreground",
+                )}
+                title={autoSave ? "Auto-save enabled" : "Enable auto-save"}
+              >
+                <Clock className="size-3" />
+                Auto-save
+              </button>
+              {saving ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded px-1 text-muted-foreground"
+                  aria-label="Saving"
+                >
+                  <Loader2 className="size-3 animate-spin" />
+                  Saving…
+                </span>
+              ) : dirty ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={revert}
+                    disabled={saving}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground disabled:opacity-50"
+                  >
+                    <RotateCcw className="size-3" />
+                    Revert
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void save()}
+                    disabled={saving}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-primary transition-colors hover:bg-primary/25 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Save className="size-3" />
+                    Save
+                  </button>
+                </span>
+              ) : (
+                <span
+                  className="inline-flex items-center gap-1 rounded px-1 text-muted-foreground"
+                  title="Saved"
+                  aria-label="Saved"
+                >
+                  <Check className="size-3.5 text-emerald-500" />
+                  <span>Saved</span>
+                </span>
+              )}
+            </span>
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent
+          className="w-48"
+          onCloseAutoFocus={(e) => e.preventDefault()}
+        >
+          {gitTarget ? (
+            <>
+              <ContextMenuItem onSelect={() => toggleLineBlame()}>
+                <UserRound className="size-3.5 opacity-70" />
+                {blameOn ? "Hide Blame" : "Show Blame"}
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => setHistoryOpen(true)}>
+                <History className="size-3.5 opacity-70" />
+                File History
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
           ) : null}
-          {projectId && projectPath && !path.startsWith("/") ? (
-            <FileHistoryButton projectId={projectId} repoPath={projectPath} path={path} />
-          ) : null}
-          {projectPath ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="h-7 gap-1.5 px-2 text-[11px]"
-              onClick={() => setBlameOn((v) => !v)}
-            >
-              <GitCommitHorizontal className="size-3.5" />
-              {blameOn ? "Hide blame" : "Blame"}
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 gap-1.5 px-2 text-[11px]"
-            disabled={!dirty || saving}
-            onClick={() => void save()}
-          >
-            {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
-            Save
-          </Button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1">
+          <ContextMenuItem onSelect={handleReveal}>
+            <ExternalLink className="size-3.5 opacity-70" />
+            Reveal in Finder
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={handleCopyPath}>
+            <Copy className="size-3.5 opacity-70" />
+            Copy Path
+          </ContextMenuItem>
+          <ContextMenuItem onSelect={handleCopyRelativePath}>
+            <Copy className="size-3.5 opacity-70" />
+            Copy Relative Path
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+      <div className="relative min-h-0 flex-1">
         {previewKind === "markdown" && preview ? (
-          <MarkdownPreview source={value} />
+          <div ref={previewContainerRef} className="h-full min-h-0">
+            <MarkdownPreview source={value} />
+          </div>
         ) : previewKind === "table" && preview ? (
-          <TablePreview source={value} path={path} />
+          <div ref={previewContainerRef} className="h-full min-h-0">
+            <TablePreview source={value} path={path} />
+          </div>
+        ) : previewKind === "svg" && preview ? (
+          <div ref={previewContainerRef} className="h-full min-h-0">
+            <SvgPreview source={value} name={path.split("/").pop() || path} />
+          </div>
         ) : (
           <Editor
             height="100%"
@@ -455,24 +793,47 @@ export function FileViewer({
             }}
             onMount={onMount}
             options={{
-              automaticLayout: true,
-              fontSize: 13,
+              fontFamily: "SF Mono, JetBrains Mono, Menlo, monospace",
+              fontSize: editorFontSize,
+              lineHeight: editorLineHeight,
               minimap: { enabled: false },
               scrollBeyondLastLine: false,
-              wordWrap: "on",
               renderWhitespace: "selection",
+              tabSize: 2,
+              automaticLayout: true,
+              wordWrap: "off",
+              smoothScrolling: true,
+              cursorBlinking: "smooth",
               padding: { top: 8, bottom: 8 },
-              glyphMargin: blameOn,
               multiCursorModifier: "alt",
               gotoLocation: { multipleDefinitions: "goto" },
             }}
           />
         )}
+        {previewFindOpen && previewShown ? (
+          <ChatFindBar
+            query={previewFind.query}
+            current={previewFind.current}
+            count={previewFind.count}
+            focusToken={previewFindFocus}
+            placeholder="Find in file"
+            onQuery={previewFind.search}
+            onStep={previewFind.step}
+            onClose={() => setPreviewFindOpen(false)}
+          />
+        ) : null}
       </div>
-      <style>{`
-        .qterm-blame-bar { border-left: 2px solid color-mix(in oklab, var(--muted-foreground) 45%, transparent); margin-left: 3px; }
-        .qterm-blame-bar-empty { border-left: 2px solid transparent; margin-left: 3px; }
-      `}</style>
+      {historyOpen && gitTarget ? (
+        <FileHistoryDialog
+          open={true}
+          onOpenChange={(next) => {
+            if (!next) setHistoryOpen(false);
+          }}
+          projectId={gitTarget.projectId}
+          repoPath={gitTarget.repoPath}
+          path={gitTarget.relPath}
+        />
+      ) : null}
     </div>
   );
 }

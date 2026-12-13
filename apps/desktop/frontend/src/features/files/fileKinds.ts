@@ -19,7 +19,7 @@ const MEDIA_EXTENSIONS: Record<string, MediaKind> = {
   m4a: "audio",
 };
 
-export type PreviewKind = "markdown" | "table";
+export type PreviewKind = "markdown" | "table" | "svg";
 
 function extensionOf(path: string): string {
   const base = path.split("/").pop() || path;
@@ -35,6 +35,7 @@ export function previewKindOf(path: string): PreviewKind | null {
   const ext = extensionOf(path);
   if (ext === "md" || ext === "mdx" || ext === "markdown") return "markdown";
   if (ext === "csv" || ext === "tsv") return "table";
+  if (ext === "svg") return "svg";
   return null;
 }
 
@@ -69,6 +70,9 @@ export function languageOf(path: string): string {
     case "html":
     case "htm":
       return "html";
+    case "svg":
+    case "xml":
+      return "xml";
     case "yml":
     case "yaml":
       return "yaml";

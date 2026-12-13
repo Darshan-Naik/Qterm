@@ -176,7 +176,7 @@ export function removeOtherTabsInPane(
   };
 }
 
-/** Close unpinned tabs strictly to the right of `sessionId` in `paneId`. */
+/** Close unpinned tabs strictly to the right of `sessionId` in visual (pinned-first) order. */
 export function removeTabsToRightInPane(
   node: SplitNode,
   paneId: string,
@@ -186,9 +186,15 @@ export function removeTabsToRightInPane(
   if (node.type === "leaf") {
     if (node.id !== paneId) return node;
     const tabs = leafTabs(node);
-    const idx = tabs.indexOf(sessionId);
-    if (idx < 0) return node;
-    const nextTabs = tabs.filter((id, i) => i <= idx || pinnedIds?.has(id));
+    const visual = pinnedIds
+      ? [...tabs.filter((id) => pinnedIds.has(id)), ...tabs.filter((id) => !pinnedIds.has(id))]
+      : tabs;
+    const visualIdx = visual.indexOf(sessionId);
+    if (visualIdx < 0) return node;
+    const toRemove = new Set(
+      visual.slice(visualIdx + 1).filter((id) => !pinnedIds?.has(id))
+    );
+    const nextTabs = tabs.filter((id) => !toRemove.has(id));
     const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : sessionId;
     return { ...node, sessionId: nextActive, tabs: nextTabs };
   }
@@ -217,6 +223,25 @@ export function removeUnpinnedTabsInPane(
   }
   const left = removeUnpinnedTabsInPane(node.children[0], paneId, pinnedIds);
   const right = removeUnpinnedTabsInPane(node.children[1], paneId, pinnedIds);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
+}
+
+/** Close every unpinned tab across the entire split tree; collapses empty panes. */
+export function removeAllUnpinnedTabsInTree(
+  node: SplitNode,
+  pinnedIds?: ReadonlySet<string>
+): SplitNode | null {
+  if (node.type === "leaf") {
+    const tabs = leafTabs(node);
+    const nextTabs = pinnedIds ? tabs.filter((id) => pinnedIds.has(id)) : [];
+    if (nextTabs.length === 0) return null;
+    const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : nextTabs[0];
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  const left = removeAllUnpinnedTabsInTree(node.children[0], pinnedIds);
+  const right = removeAllUnpinnedTabsInTree(node.children[1], pinnedIds);
   if (!left) return right;
   if (!right) return left;
   return { ...node, children: [left, right] };

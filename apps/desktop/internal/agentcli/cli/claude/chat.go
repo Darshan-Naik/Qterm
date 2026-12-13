@@ -55,6 +55,11 @@ const (
 	deltaFlush = 50 * time.Millisecond
 	// Grace before a closed agent that hasn't exited is killed.
 	killGrace = 3 * time.Second
+	// How long a blocked auto-mode call waits for the user's answer (seconds).
+	blockedAskTimeoutS = 24 * 60 * 60
+	// Callback ids registered on initialize when AskWhenBlocked is enabled.
+	hookBlockedDenied = "blocked-denied"
+	hookBlockedAllow  = "blocked-allow"
 )
 
 // Permission modes as the agent names them.
@@ -271,13 +276,7 @@ func (chatProvider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (c
 		c.onExit(detail)
 	}()
 
-	init := map[string]any{"promptSuggestions": !opts.SideChat}
-	if instructions := strings.TrimSpace(opts.Instructions); instructions != "" {
-		init["appendSystemPrompt"] = instructions
-	}
-	if len(servers) > 0 {
-		init["mcpServers"] = servers
-	}
+	init := initPayload(opts, servers)
 	resp, err := c.request("initialize", init, startTimeout)
 	if err != nil {
 		c.closing.Store(true)
@@ -372,6 +371,10 @@ type connection struct {
 	gateMu sync.Mutex
 	gates  map[string]*gate
 
+	// One-time retry grants the user allowed after a classifier block.
+	grantedMu sync.Mutex
+	granted   map[string]struct{}
+
 	// Everything below is conversation state, touched by the reader and by
 	// the timers and approvals it starts.
 	mu        sync.Mutex
@@ -415,6 +418,7 @@ func newConnection(opts core.ChatStartOptions, host core.ChatHost) *connection {
 		pending:       map[string]chan controlResult{},
 		done:          make(chan struct{}),
 		gates:         map[string]*gate{},
+		granted:       map[string]struct{}{},
 		streamed:      map[string]bool{},
 		blocks:        map[string]*streamBlock{},
 		taskInfo:      map[string]chat.BackgroundTask{},

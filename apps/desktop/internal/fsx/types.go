@@ -51,3 +51,11 @@ type SearchOptions struct {
 	Include       []string `json:"include"`
 	Exclude       []string `json:"exclude"`
 }
+
+// VersionedFiles carries a monotonically increasing version per project.
+// When the caller's known version still matches, Files is nil (unchanged) so
+// nothing is re-serialized or re-indexed downstream.
+type VersionedFiles struct {
+	Version uint64   `json:"version"`
+	Files   []string `json:"files"` // nil means unchanged
+}

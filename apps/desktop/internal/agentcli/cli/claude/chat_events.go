@@ -158,13 +158,22 @@ func (c *connection) handleSystem(msg jsonObj) {
 		})
 	case "permission_denied":
 		// The agent's own safety check refused an action (auto mode).
+		// Where the user is asked about it instead, this is only the note
+		// of what was held; their answer is on the card.
+		asked := c.opts.AskWhenBlocked && str(msg["decision_reason_type"]) == "classifier"
 		reason := str(msg["decision_reason"])
 		if reason == "" {
 			reason = str(msg["message"])
 		}
+		tone := "error"
+		prefix := "Not allowed"
+		if asked {
+			tone = "info"
+			prefix = "Held for your answer"
+		}
 		c.host.UpsertItem(chat.Item{
-			Kind: "notice", ID: "denied:" + uuid, Tone: "error",
-			Text: strings.TrimSpace("Not allowed: " + str(msg["tool_name"]) + ". " + reason),
+			Kind: "notice", ID: "denied:" + uuid, Tone: tone,
+			Text: strings.TrimSpace(prefix + ": " + str(msg["tool_name"]) + ". " + reason),
 		})
 	case "informational":
 		if str(msg["level"]) == "warning" && strings.TrimSpace(str(msg["content"])) != "" {

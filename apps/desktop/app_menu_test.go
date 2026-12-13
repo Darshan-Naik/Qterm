@@ -57,7 +57,7 @@ func TestBuildAppMenuMatchesStructureAndThemeSync(t *testing.T) {
 	}
 
 	bindings := a.mainWindowKeyBindings()
-	for _, accel := range []string{"CmdOrCtrl+Shift+=", "CmdOrCtrl+Plus"} {
+	for _, accel := range []string{"CmdOrCtrl+f", "CmdOrCtrl+Shift+=", "CmdOrCtrl+Plus"} {
 		if _, ok := bindings[accel]; !ok {
 			t.Errorf("mainWindowKeyBindings missing %q", accel)
 		}

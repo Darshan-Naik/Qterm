@@ -261,6 +261,20 @@ func SetCookies(cookies []Cookie, timeout time.Duration) (CookieSetResult, error
 	return res, nil
 }
 
+// ClearSiteData removes cookies, storage, and caches for host (or all sites
+// when host is empty) from WebKit's default website data store.
+func ClearSiteData(host string, timeout time.Duration) error {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
+	id := newCall()
+	withCStrings(func(c []*C.char) {
+		C.QBWClearSiteData(c[0], C.longlong(id))
+	}, host)
+	_, err := await(id, timeout)
+	return err
+}
+
 // ExtensionsSupported reports whether native WebKit extensions are available.
 func ExtensionsSupported() bool {
 	return bool(C.QBWExtensionsSupported())

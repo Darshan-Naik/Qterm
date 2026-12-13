@@ -7,7 +7,19 @@ import { closeEditorOverlay } from "@/features/files/open";
 import { uiStore } from "@/store/store";
 import type { EditorOverlayState } from "@/store/types";
 
-export type UndockKind = "review" | "diff" | "browser" | "session";
+export type UndockKind = "review" | "diff" | "browser" | "session" | `session:${string}`;
+
+export function sessionUndockKey(sessionId: string): `session:${string}` {
+  return `session:${sessionId.trim()}`;
+}
+
+export function isSessionUndocked(
+  undockedPanels: Record<string, boolean>,
+  sessionId: string
+): boolean {
+  const id = sessionId.trim();
+  return id ? Boolean(undockedPanels[sessionUndockKey(id)]) : false;
+}
 
 function paramsFromOverlay(overlay: EditorOverlayState): Record<string, string> {
   if (overlay.kind === "review") {
@@ -48,12 +60,13 @@ export async function undockBrowserPanel() {
   await popOutActiveTab(panel.projectId);
 }
 
-/** Undock a session into its own window. */
+/** Undock a session into its own window, keyed per session so multiple can stay open. */
 export async function undockSession(sessionId: string) {
   const id = sessionId.trim();
   if (!id) return;
-  await OpenPanelWindow("session", { sessionId: id });
-  uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, session: true } });
+  const key = sessionUndockKey(id);
+  await OpenPanelWindow(key, { sessionId: id });
+  uiStore.set({ undockedPanels: { ...uiStore.get().undockedPanels, [key]: true } });
 }
 
 export function clearUndockedFlag(kind: UndockKind) {
@@ -68,12 +81,20 @@ export async function redockPanel(kind: UndockKind) {
 }
 
 export async function syncUndockedFlags() {
-  const kinds: UndockKind[] = ["review", "diff", "browser", "session"];
+  const cur = uiStore.get();
+  const keys = new Set<UndockKind>(["review", "diff", "browser", "session"]);
+  for (const s of cur.sessions) {
+    const id = s.id?.trim();
+    if (id) keys.add(sessionUndockKey(id));
+  }
+  for (const k of Object.keys(cur.undockedPanels)) {
+    if (k.startsWith("session:")) keys.add(k as `session:${string}`);
+  }
   const undockedPanels: Record<string, boolean> = {};
   await Promise.all(
-    kinds.map(async (kind) => {
+    Array.from(keys).map(async (key) => {
       try {
-        if (await IsPanelWindowOpen(kind)) undockedPanels[kind] = true;
+        if (await IsPanelWindowOpen(key)) undockedPanels[key] = true;
       } catch {
         /* ignore */
       }

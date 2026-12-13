@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { Call } from "@wailsio/runtime";
-import { invalidateQuery, useQuery } from "qortex-query-react";
+import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
 import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
+  ListAgentUsage,
   ListAutomations,
   ListBots,
   ListBotJobs,
@@ -85,7 +86,7 @@ export function useGitBranches(path: string | undefined, enabled: boolean) {
     fetcher: () => ListGitBranches(path || ""),
     enabled: active,
     staleTime: 5_000,
-    persist: false,
+    persist: true,
     refetchOnSubscribe: "always",
   });
   useEnabledRefetch(active, res.refetch, path || "");
@@ -138,8 +139,29 @@ export function useAgentCLIs(enabled = true) {
     fetcher: () => ListAgentCLIs(),
     enabled,
     staleTime: 10_000,
-    persist: false,
+    persist: true,
+    refetchOnSubscribe: "always",
   });
+}
+
+export function useAgentUsage(enabled = true) {
+  const res = useQuery(["agent-usage"], {
+    fetcher: () => ListAgentUsage(),
+    enabled,
+    staleTime: 30_000,
+    persist: true,
+    refetchOnSubscribe: "always",
+    usePreviousDataOnError: true,
+  });
+  useEnabledRefetch(enabled, res.refetch, "agent-usage");
+  return res;
+}
+
+export async function refreshAgentUsage() {
+  const raw = await Call.ByName("main.App.RefreshAgentUsage");
+  const list = Array.isArray(raw) ? raw : [];
+  setQueryData(["agent-usage"], list);
+  return list;
 }
 
 export function useDisabledProviders(enabled = true) {
@@ -166,7 +188,7 @@ export function useInstalledIDEs() {
   return useQuery(["ides"], {
     fetcher: () => ListIDEs() as Promise<IDEInfo[]>,
     staleTime: 60_000,
-    persist: false,
+    persist: true,
   });
 }
 

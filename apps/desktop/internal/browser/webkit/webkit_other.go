@@ -62,6 +62,8 @@ func SetCookies([]Cookie, time.Duration) (CookieSetResult, error) {
 	return CookieSetResult{}, errUnsupported
 }
 
+func ClearSiteData(string, time.Duration) error { return errUnsupported }
+
 func ExtensionsSupported() bool { return false }
 
 func LoadExtension(string, string, string, time.Duration) (LoadedExtension, error) {
