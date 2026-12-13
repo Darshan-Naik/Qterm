@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   CreateAutomation,
-  ListAgentCLIs,
   PreviewAutomationSchedule,
   UpdateAutomation,
 } from "../../../wailsjs/go/main/App";
@@ -17,7 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
+import { errorMessage } from "@/lib/errorMessage";
 import { formatRunTimestamp } from "./format";
 import type { Automation, AutomationInput, AutomationSchedule } from "./types";
 
@@ -86,16 +86,13 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
   const [notify, setNotify] = useState("on-alert");
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
   const [adapterId, setAdapterId] = useState("");
-  const [adapters, setAdapters] = useState<AgentCLIOption[]>([]);
+  const { adapters } = useInstalledAdapters(open);
   const [preview, setPreview] = useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (!open) return;
-    void ListAgentCLIs()
-      .then((list) => setAdapters(installedAdapters((list as AgentCLIOption[]) || [])))
-      .catch(() => {});
     setName(editing?.name ?? "");
     setPrompt(editing?.prompt ?? "");
     setSessionMode(editing?.sessionMode ?? "same");
@@ -232,7 +229,7 @@ export function AutomationEditorDialog({ open, projectId, editing, onClose, onSa
       onSaved();
       onClose();
     } catch (e) {
-      setError(String((e as { message?: string })?.message || e || "Could not save"));
+      setError(errorMessage(e, "Could not save"));
     } finally {
       setBusy(false);
     }

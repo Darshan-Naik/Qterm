@@ -2,22 +2,13 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import { openSessionInspector } from "@/features/session-inspector";
 import { ChatMcpReconnect } from "@/features/session-inspector/api";
-import { normalizeAgentId } from "@/features/sidebar/AgentIcon";
+import { errorMessage } from "@/lib/errorMessage";
+import { providerSignInCommand } from "@/lib/providers";
 import { useUI } from "@/store/ui";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { ChatRetry } from "../../../wailsjs/go/main/App";
 import { runInTerminal } from "./runInTerminal";
 import type { ChatFix } from "./types";
-
-// The agent CLI's own sign-in, for agents whose fix doesn't carry one.
-const SIGN_IN_COMMAND: Record<string, string> = {
-  claude: "claude auth login",
-  codex: "codex login",
-};
-
-function errorText(e: unknown, fallback: string): string {
-  return String((e as { message?: string })?.message || e || fallback);
-}
 
 function safeUrl(raw?: string): string | null {
   if (!raw) return null;
@@ -44,7 +35,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           await runInTerminal({ projectId, cwd, name, command, besidePaneId: paneId });
           return true;
         } catch (e) {
-          toast.error(errorText(e, "Couldn't open a terminal"));
+          toast.error(errorMessage(e, "Couldn't open a terminal"));
           return false;
         }
       };
@@ -55,14 +46,14 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           if (!res.ok) toast.error(res.error || "Couldn't reconnect");
           return res.ok;
         } catch (e) {
-          toast.error(errorText(e, "Couldn't reconnect"));
+          toast.error(errorMessage(e, "Couldn't reconnect"));
           return false;
         }
       };
 
       switch (fix.kind) {
         case "sign-in": {
-          const command = fix.command || SIGN_IN_COMMAND[normalizeAgentId(adapterId)];
+          const command = fix.command || providerSignInCommand(adapterId);
           if (!command) {
             toast.error("No sign-in command for this agent");
             return false;
@@ -96,7 +87,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           try {
             await ChatRetry(sessionId);
           } catch (e) {
-            toast.error(errorText(e, "Couldn't retry"));
+            toast.error(errorMessage(e, "Couldn't retry"));
           }
           return false;
         default:

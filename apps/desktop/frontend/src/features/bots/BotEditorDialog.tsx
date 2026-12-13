@@ -3,8 +3,6 @@ import {
   BotMemoryRead,
   BotMemoryWrite,
   CreateBot,
-  DefaultAdapterID,
-  ListAgentCLIs,
   UpdateBot,
 } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
@@ -20,8 +18,9 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
+import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
-import { installedAdapters, type AgentCLIOption } from "@/features/teams/adapterLabels";
 import { BOT_TEMPLATES } from "./botTemplates";
 import { parseExtensionFaceIcon } from "./botFaceIcon";
 
@@ -63,8 +62,7 @@ export function BotEditorDialog({
   const [purpose, setPurpose] = useState("");
   const [soul, setSoul] = useState("");
   const [adapterId, setAdapterId] = useState("");
-  const [adapters, setAdapters] = useState<AgentCLIOption[]>([]);
-  const [adaptersLoaded, setAdaptersLoaded] = useState(false);
+  const { adapters, defaultAdapterId, loaded: adaptersLoaded } = useInstalledAdapters(open);
   const [memory, setMemory] = useState("");
   const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("blank");
@@ -87,47 +85,32 @@ export function BotEditorDialog({
     setTemplateId("blank");
     setMemory("");
     setLoadedMemory(null);
-    setAdaptersLoaded(false);
     setBusy(false);
     setError(null);
 
+    if (!editing) return;
     let cancelled = false;
-    void ListAgentCLIs()
-      .then((list) => {
+    void BotMemoryRead(editing.id)
+      .then((text) => {
         if (cancelled) return;
-        const installed = installedAdapters((list as AgentCLIOption[]) || []);
-        setAdapters(installed);
-        setAdaptersLoaded(true);
-        if (!editing) {
-          void DefaultAdapterID()
-            .then((id) => {
-              if (!cancelled) setAdapterId(id || installed[0]?.id || "");
-            })
-            .catch(() => {
-              if (!cancelled) setAdapterId(installed[0]?.id || "");
-            });
-        }
+        setMemory(text ?? "");
+        setLoadedMemory(text ?? "");
       })
       .catch(() => {
-        if (!cancelled) setAdaptersLoaded(true);
+        if (cancelled) return;
+        setMemory("");
+        setLoadedMemory("");
       });
-    if (editing) {
-      void BotMemoryRead(editing.id)
-        .then((text) => {
-          if (cancelled) return;
-          setMemory(text ?? "");
-          setLoadedMemory(text ?? "");
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setMemory("");
-          setLoadedMemory("");
-        });
-    }
     return () => {
       cancelled = true;
     };
   }, [open, editing]);
+
+  useEffect(() => {
+    if (open && !editing && !adapterId && defaultAdapterId) {
+      setAdapterId(defaultAdapterId);
+    }
+  }, [open, editing, adapterId, defaultAdapterId]);
 
   const applyTemplate = (id: string) => {
     setTemplateId(id);
@@ -189,7 +172,7 @@ export function BotEditorDialog({
       }
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save");
+      setError(errorMessage(e, "Could not save"));
     } finally {
       setBusy(false);
     }

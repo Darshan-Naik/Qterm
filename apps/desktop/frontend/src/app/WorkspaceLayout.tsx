@@ -1,13 +1,10 @@
+import { lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
 import { SplitGrid } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
-import { FileViewerOverlay } from "@/features/files";
-import { DiffViewerOverlay } from "@/features/diff";
-import { ChangesReviewPanel } from "@/features/review";
-import { UsageModal } from "@/features/usage";
 import { AutomationsHost } from "@/features/automations";
 import {
   ExtensionDialogHost,
@@ -19,8 +16,23 @@ import {
 import { MOTION_EASE } from "@/lib/motion";
 import { useUI } from "@/store/ui";
 
+// Heavy editor/diff/review/usage overlays load on demand so initial workspace paint stays fast.
+const FileViewerOverlay = lazy(() =>
+  import("@/features/files/FileViewerOverlay").then((m) => ({ default: m.FileViewerOverlay })),
+);
+const DiffViewerOverlay = lazy(() =>
+  import("@/features/diff/DiffViewerOverlay").then((m) => ({ default: m.DiffViewerOverlay })),
+);
+const ChangesReviewPanel = lazy(() =>
+  import("@/features/review/ChangesReviewPanel").then((m) => ({ default: m.ChangesReviewPanel })),
+);
+const UsageModal = lazy(() =>
+  import("@/features/usage/UsageModal").then((m) => ({ default: m.UsageModal })),
+);
+
 export function WorkspaceLayout() {
   const overlay = useUI((s) => s.editorOverlay);
+  const usageModalOpen = useUI((s) => s.usageModalOpen);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
   const zenMode = useUI((s) => s.zenMode);
   const extPanel = useOpenExtensionPanel();
@@ -51,29 +63,31 @@ export function WorkspaceLayout() {
                   transition={{ duration: 0.17, ease: MOTION_EASE }}
                   className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-background"
                 >
-                  {overlay.kind === "file" ? (
-                    <FileViewerOverlay
-                      projectId={overlay.projectId}
-                      repoPath={overlay.repoPath}
-                      path={overlay.path}
-                      revealLine={overlay.revealLine}
-                      revealToken={overlay.revealToken}
-                    />
-                  ) : null}
-                  {overlay.kind === "diff" ? (
-                    <DiffViewerOverlay
-                      projectId={overlay.projectId}
-                      repoPath={overlay.repoPath}
-                      path={overlay.path}
-                      staged={overlay.staged}
-                      commit={overlay.commit}
-                      oldPath={overlay.oldPath}
-                      base={overlay.base}
-                    />
-                  ) : null}
-                  {overlay.kind === "review" ? (
-                    <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
-                  ) : null}
+                  <Suspense fallback={<div className="size-full bg-background" />}>
+                    {overlay.kind === "file" ? (
+                      <FileViewerOverlay
+                        projectId={overlay.projectId}
+                        repoPath={overlay.repoPath}
+                        path={overlay.path}
+                        revealLine={overlay.revealLine}
+                        revealToken={overlay.revealToken}
+                      />
+                    ) : null}
+                    {overlay.kind === "diff" ? (
+                      <DiffViewerOverlay
+                        projectId={overlay.projectId}
+                        repoPath={overlay.repoPath}
+                        path={overlay.path}
+                        staged={overlay.staged}
+                        commit={overlay.commit}
+                        oldPath={overlay.oldPath}
+                        base={overlay.base}
+                      />
+                    ) : null}
+                    {overlay.kind === "review" ? (
+                      <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
+                    ) : null}
+                  </Suspense>
                 </motion.div>
               ) : null}
             </AnimatePresence>
@@ -104,7 +118,11 @@ export function WorkspaceLayout() {
         </div>
       </div>
       {zenMode ? null : <WorkspaceBottomBar />}
-      <UsageModal />
+      {usageModalOpen ? (
+        <Suspense fallback={null}>
+          <UsageModal />
+        </Suspense>
+      ) : null}
       <AutomationsHost />
       <ExtensionDialogHost />
     </div>

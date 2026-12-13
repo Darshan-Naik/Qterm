@@ -99,3 +99,25 @@ func TestScanAntigravityBrain(t *testing.T) {
 		t.Fatalf("expected non-zero agy cost estimate, got %#v", r.Totals.CostUSD)
 	}
 }
+
+type fakeUsageProvider struct{}
+
+func (fakeUsageProvider) IDs() []string { return []string{"custom-test-provider"} }
+
+func (fakeUsageProvider) Fill(r *Report, _ AdapterRef) {
+	acc := newReportAccumulator()
+	acc.add("custom-model", 100, 50, 0, 0, 150, 1750000000000)
+	acc.addSession()
+	acc.flush(r)
+}
+
+func TestProviderRegistryPluggable(t *testing.T) {
+	Register(fakeUsageProvider{})
+	if _, ok := Lookup("custom-test-provider"); !ok {
+		t.Fatal("expected custom-test-provider to be registered")
+	}
+	got := Collect([]AdapterRef{{ID: "custom-test-provider", Name: "Custom"}})
+	if len(got) != 1 || got[0].Totals.TotalTokens != 150 || got[0].Totals.Sessions != 1 {
+		t.Fatalf("unexpected custom provider report: %#v", got)
+	}
+}

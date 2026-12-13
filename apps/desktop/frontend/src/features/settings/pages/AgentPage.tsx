@@ -21,6 +21,7 @@ import {
 } from "../../../../wailsjs/go/main/App";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { confirm } from "@/lib/confirm";
+import { providerDescription } from "@/lib/providers";
 import { invalidateAgentCLIs } from "@/queries";
 import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
 import { AgentToolsPanel } from "../ui/AgentToolsPanel";
@@ -45,15 +46,6 @@ type CLIInfo = {
   expectedVersion?: string;
   outdated?: boolean;
   features?: CLIFeatures;
-};
-
-const PROVIDER_BLURB: Record<string, string> = {
-  claude: "Anthropic Claude Code CLI with chat, resume, and session forking.",
-  codex: "OpenAI Codex CLI with chat and session resume.",
-  agy: "Antigravity CLI over ACP with native chat streaming.",
-  gemini: "Google Gemini CLI with chat and session resume.",
-  cursor: "Cursor Agent CLI with chat and session resume.",
-  grok: "xAI Grok CLI with chat and session resume.",
 };
 
 async function fetchDisabledProviders(): Promise<Record<string, boolean>> {
@@ -277,7 +269,7 @@ export function AgentPage() {
             const canDisable = enabledDetectedCount > 1;
             const working = busy === cli.id;
             const caps = capabilitiesFor(cli);
-            const blurb = PROVIDER_BLURB[cli.id];
+            const blurb = providerDescription(cli.id);
 
             const status = !enabled
               ? { label: "Disabled", tone: "muted" as const }

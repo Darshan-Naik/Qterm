@@ -1,8 +1,6 @@
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AboutDialog } from "@/features/about";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
-import { CommandPalette, QuickOpen, ProjectPicker, AgentSessions, SnippetPalette } from "@/features/palette";
 import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
@@ -15,6 +13,66 @@ import { MotionProvider } from "./MotionProvider";
 import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
+
+// On-demand palettes and dialogs: skip mounting & bundling them into the critical startup path.
+const CommandPalette = lazy(() =>
+  import("@/features/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const QuickOpen = lazy(() =>
+  import("@/features/palette/QuickOpen").then((m) => ({ default: m.QuickOpen })),
+);
+const ProjectPicker = lazy(() =>
+  import("@/features/palette/ProjectPicker").then((m) => ({ default: m.ProjectPicker })),
+);
+const AgentSessions = lazy(() =>
+  import("@/features/palette/AgentSessions").then((m) => ({ default: m.AgentSessions })),
+);
+const SnippetPalette = lazy(() =>
+  import("@/features/palette/SnippetPalette").then((m) => ({ default: m.SnippetPalette })),
+);
+const AboutDialog = lazy(() =>
+  import("@/features/about/AboutDialog").then((m) => ({ default: m.AboutDialog })),
+);
+
+function MountOnFirstOpen({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  return mounted ? <>{children}</> : null;
+}
+
+function LazyGlobalModals() {
+  const paletteOpen = useUI((s) => s.paletteOpen);
+  const quickOpen = useUI((s) => s.quickOpen);
+  const projectPickerOpen = useUI((s) => s.projectPickerOpen);
+  const agentSessionsOpen = useUI((s) => s.agentSessionsOpen);
+  const snippetsOpen = useUI((s) => s.snippetsOpen);
+  const aboutOpen = useUI((s) => s.aboutOpen);
+
+  return (
+    <Suspense fallback={null}>
+      <MountOnFirstOpen open={paletteOpen}>
+        <CommandPalette />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={quickOpen}>
+        <QuickOpen />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={projectPickerOpen}>
+        <ProjectPicker />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={agentSessionsOpen}>
+        <AgentSessions />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={snippetsOpen}>
+        <SnippetPalette />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={aboutOpen}>
+        <AboutDialog />
+      </MountOnFirstOpen>
+    </Suspense>
+  );
+}
 
 /** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
 export function BaseProviders({ children }: { children: ReactNode }) {
@@ -63,15 +121,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <MotionProvider>
       <TooltipProvider delayDuration={500} skipDelayDuration={0}>
         {children}
-        <CommandPalette />
-        <QuickOpen />
-        <ProjectPicker />
-        <AgentSessions />
-        <SnippetPalette />
+        <LazyGlobalModals />
         <HandoffTray />
         <HookIntentListener />
         <ConnectNudgeListener />
-        <AboutDialog />
         <UpdateListener />
         <UpdateDialog />
         <ExtensionAskHost />

@@ -199,10 +199,10 @@ export function subscribeAppEvents(): () => void {
           });
           break;
         case "new-automation":
-          void import("@/features/automations").then((m) => m.openNewAutomation(""));
+          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewAutomation(""));
           break;
         case "new-bot":
-          void import("@/features/bots/BotsSection").then((m) => m.openNewBot());
+          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewBot());
           break;
         default:
           break;

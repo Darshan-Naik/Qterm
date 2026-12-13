@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/config"
 )
@@ -377,6 +379,21 @@ func looksLikeShellTitle(name string) bool {
 	return true
 }
 
+// isGenericProcessTitle filters shell, runtime, and registered agent CLI labels
+// that should not replace a session's title.
+func isGenericProcessTitle(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return true
+	}
+	switch lower {
+	case "bash", "zsh", "sh", "fish", "terminal", "qterm", "tmux", "screen",
+		"agent", "node", "python", "python3", "vim", "nvim", "cursor-agent":
+		return true
+	}
+	return agentcli.IsAdapterLabel(lower)
+}
+
 // shouldAdoptChatPromptTitle filters shell/status/CLI-binary noise while
 // allowing short single-word chat prompts (later upgraded by agent titles).
 func shouldAdoptChatPromptTitle(name string) bool {
@@ -387,13 +404,7 @@ func shouldAdoptChatPromptTitle(name string) bool {
 	if len(name) > 80 {
 		return false
 	}
-	switch strings.ToLower(name) {
-	case "bash", "zsh", "sh", "fish", "terminal", "qterm", "tmux", "screen",
-		"codex", "claude", "claude code", "gemini", "agy", "antigravity",
-		"cursor", "cursor-agent", "agent", "node", "python", "python3", "vim", "nvim":
-		return false
-	}
-	return true
+	return !isGenericProcessTitle(name)
 }
 
 // shouldAdoptAutoTitle filters process/folder/status titles that shouldn't
@@ -406,11 +417,7 @@ func shouldAdoptAutoTitle(name string) bool {
 	if len(name) > 80 {
 		return false
 	}
-	lower := strings.ToLower(name)
-	switch lower {
-	case "bash", "zsh", "sh", "fish", "terminal", "qterm", "tmux", "screen",
-		"codex", "claude", "claude code", "gemini", "agy", "antigravity",
-		"cursor", "cursor-agent", "agent", "node", "python", "python3", "vim", "nvim":
+	if isGenericProcessTitle(name) {
 		return false
 	}
 	// Bare single tokens are almost always the CLI binary or project folder.

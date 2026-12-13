@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MOTION_EASE } from "@/lib/motion";
 import { useUI } from "@/store/ui";
-import { FilesPanel } from "@/features/files";
+import { FilesPanel } from "@/features/files/FilesPanel";
 import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
 import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
 import { SessionInspector } from "@/features/session-inspector";

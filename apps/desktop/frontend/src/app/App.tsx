@@ -1,16 +1,33 @@
+import { lazy, Suspense } from "react";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
-import { Onboarding } from "@/features/onboarding";
-import { SettingsMode } from "@/features/settings";
-import { QuickEntry } from "@/features/quick-entry";
-import { BotBubble, BotOverlayChat, BotOverlayMenu, BotOverlayNote } from "@/features/bot-overlay";
-import { DictationPill } from "@/features/dictation";
-import { ExtensionStyles, ExtensionWindowPage } from "@/features/extensions";
-import { PanelWindow, readWindowKind } from "@/features/panels";
+import { ExtensionStyles } from "@/features/extensions";
+import { readWindowKind } from "@/features/panels";
 import { useUI } from "@/store/ui";
 import { AppProviders, BaseProviders } from "./AppProviders";
 import { useAppBootstrap } from "./useAppBootstrap";
 import { useAppHotkeys } from "./useAppHotkeys";
-import { WorkspaceLayout } from "./WorkspaceLayout";
+
+// Lazy-load every window root so lightweight overlay windows (bot bubbles,
+// bot menus, notes, quick entry) never parse or evaluate the full workspace.
+const Onboarding = lazy(() => import("@/features/onboarding").then((m) => ({ default: m.Onboarding })));
+const SettingsMode = lazy(() => import("@/features/settings").then((m) => ({ default: m.SettingsMode })));
+const QuickEntry = lazy(() => import("@/features/quick-entry").then((m) => ({ default: m.QuickEntry })));
+const BotBubble = lazy(() => import("@/features/bot-overlay/BotBubble").then((m) => ({ default: m.BotBubble })));
+const BotOverlayNote = lazy(() =>
+  import("@/features/bot-overlay/BotOverlayNote").then((m) => ({ default: m.BotOverlayNote })),
+);
+const BotOverlayChat = lazy(() =>
+  import("@/features/bot-overlay/BotOverlayChat").then((m) => ({ default: m.BotOverlayChat })),
+);
+const BotOverlayMenu = lazy(() =>
+  import("@/features/bot-overlay/BotOverlayMenu").then((m) => ({ default: m.BotOverlayMenu })),
+);
+const DictationPill = lazy(() => import("@/features/dictation").then((m) => ({ default: m.DictationPill })));
+const ExtensionWindowPage = lazy(() =>
+  import("@/features/extensions/ExtensionWindowPage").then((m) => ({ default: m.ExtensionWindowPage })),
+);
+const PanelWindow = lazy(() => import("@/features/panels/PanelWindow").then((m) => ({ default: m.PanelWindow })));
+const WorkspaceLayout = lazy(() => import("./WorkspaceLayout").then((m) => ({ default: m.WorkspaceLayout })));
 
 const rawWindowKind =
   typeof window !== "undefined"
@@ -23,7 +40,9 @@ export default function App() {
     return (
       <BaseProviders>
         <ExtensionStyles scope="quick-entry" />
-        <QuickEntry />
+        <Suspense fallback={null}>
+          <QuickEntry />
+        </Suspense>
       </BaseProviders>
     );
   }
@@ -31,14 +50,18 @@ export default function App() {
     return (
       <BaseProviders>
         <ExtensionStyles scope="overlay" />
-        <BotBubble />
+        <Suspense fallback={null}>
+          <BotBubble />
+        </Suspense>
       </BaseProviders>
     );
   }
   if (rawWindowKind === "bot-note") {
     return (
       <BaseProviders>
-        <BotOverlayNote />
+        <Suspense fallback={null}>
+          <BotOverlayNote />
+        </Suspense>
       </BaseProviders>
     );
   }
@@ -46,21 +69,27 @@ export default function App() {
     return (
       <BaseProviders>
         <ExtensionStyles scope="overlay" />
-        <BotOverlayChat />
+        <Suspense fallback={null}>
+          <BotOverlayChat />
+        </Suspense>
       </BaseProviders>
     );
   }
   if (rawWindowKind === "bot-menu") {
     return (
       <BaseProviders>
-        <BotOverlayMenu />
+        <Suspense fallback={null}>
+          <BotOverlayMenu />
+        </Suspense>
       </BaseProviders>
     );
   }
   if (rawWindowKind === "extension") {
     return (
       <BaseProviders>
-        <ExtensionWindowPage />
+        <Suspense fallback={null}>
+          <ExtensionWindowPage />
+        </Suspense>
       </BaseProviders>
     );
   }
@@ -74,7 +103,9 @@ export default function App() {
     return (
       <BaseProviders>
         <ExtensionStyles scope="panel" />
-        <PanelWindow kind={windowKind} />
+        <Suspense fallback={null}>
+          <PanelWindow kind={windowKind} />
+        </Suspense>
       </BaseProviders>
     );
   }
@@ -94,20 +125,28 @@ function MainApp() {
       {!uiReady ? (
         <div className="h-full w-full bg-background" />
       ) : appMode === "setup" ? (
-        <Onboarding />
+        <Suspense fallback={<div className="h-full w-full bg-background" />}>
+          <Onboarding />
+        </Suspense>
       ) : (
         <div className="relative h-full w-full overflow-hidden">
           <div className="h-full w-full" inert={appMode === "settings" || undefined}>
-            <WorkspaceLayout />
+            <Suspense fallback={<div className="h-full w-full bg-background" />}>
+              <WorkspaceLayout />
+            </Suspense>
           </div>
           {appMode === "settings" ? (
             <div className="absolute inset-0 z-30 flex h-full w-full bg-background">
-              <SettingsMode />
+              <Suspense fallback={<div className="h-full w-full bg-background" />}>
+                <SettingsMode />
+              </Suspense>
             </div>
           ) : null}
         </div>
       )}
-      <DictationPill />
+      <Suspense fallback={null}>
+        <DictationPill />
+      </Suspense>
     </AppProviders>
   );
 }

@@ -99,6 +99,29 @@ func FindBySource(source string) (core.Adapter, bool) {
 	return nil, false
 }
 
+// IsAdapterLabel reports whether label matches any registered adapter's ID,
+// display name, or base display name (without a trailing "CLI"/"Agent"/"Code"),
+// so callers avoid hardcoding vendor names.
+func IsAdapterLabel(label string) bool {
+	lower := strings.ToLower(strings.TrimSpace(label))
+	if lower == "" {
+		return false
+	}
+	for _, a := range All() {
+		id := strings.ToLower(strings.TrimSpace(a.ID()))
+		name := strings.ToLower(strings.TrimSpace(a.Name()))
+		if lower == id || lower == name {
+			return true
+		}
+		for _, suffix := range []string{" cli", " agent", " code"} {
+			if base, ok := strings.CutSuffix(name, suffix); ok && lower == strings.TrimSpace(base) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // ListCLIs returns settings rows for every adapter.
 func ListCLIs(dataDir string) []core.CLIInfo {
 	out := make([]core.CLIInfo, 0, 8)
