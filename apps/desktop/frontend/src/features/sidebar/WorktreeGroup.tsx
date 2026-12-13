@@ -21,14 +21,15 @@ import { useUI } from "@/store/ui";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { collectNodeIds, type WorktreeBucket } from "./groupProjectSessions";
 import { toggleFolded, useIsFolded, worktreeFoldKey } from "./foldState";
+import { ProjectColorTick } from "./ProjectColorTick";
 import { ROLLUP_LABEL, animForStatus, rollupStatus } from "./sidebarStatus";
 import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
 import { SessionTree } from "./SessionTree";
 import {
   TREE_ELBOW_TOP,
   TREE_ELBOW_WIDTH,
+  TREE_LINE_CLASS,
   TREE_SPINE_LEFT,
-  treeLineColor,
   worktreeSpine,
 } from "./treeGeometry";
 
@@ -48,7 +49,7 @@ export function WorktreeGroup({
   /** Position among the project's worktrees, for where the spine stops. */
   index: number;
   count: number;
-  /** Project accent; lines, mark and orb wear it. */
+  /** Project accent. The tick and a live orb wear it. The connector stays light. */
   color: string;
   openIds: Set<string>;
 }) {
@@ -59,9 +60,8 @@ export function WorktreeGroup({
   const folded = useIsFolded(foldKey);
   const ids = useMemo(() => collectNodeIds(worktree.roots), [worktree.roots]);
   const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
-  const line = treeLineColor(color);
-  const spine = worktreeSpine(index, count);
   const hasSessions = worktree.roots.length > 0;
+  const spine = worktreeSpine(index, count, hasSessions && !folded);
 
   const removeWorktree = async () => {
     if (!projectPath) return;
@@ -81,17 +81,16 @@ export function WorktreeGroup({
     <div className="relative pl-2">
       <span
         aria-hidden
-        className="pointer-events-none absolute border-l"
-        style={{ ...spine, borderColor: line }}
+        className={cn("pointer-events-none absolute w-px", TREE_LINE_CLASS)}
+        style={spine}
       />
       <span
         aria-hidden
-        className="pointer-events-none absolute border-t"
+        className={cn("pointer-events-none absolute h-px", TREE_LINE_CLASS)}
         style={{
           left: TREE_SPINE_LEFT,
           top: TREE_ELBOW_TOP - 0.5,
           width: TREE_ELBOW_WIDTH,
-          borderColor: line,
         }}
       />
       <ContextMenu
@@ -123,7 +122,7 @@ export function WorktreeGroup({
                   {status ? (
                     <AgentStatusOrb state={animForStatus(status)} size={18} color={color} />
                   ) : (
-                    <GitBranch className="size-3.5" strokeWidth={2.25} style={{ color }} aria-hidden />
+                    <ProjectColorTick color={color} />
                   )}
                 </span>
                 {hasSessions ? (
@@ -136,6 +135,7 @@ export function WorktreeGroup({
                   />
                 ) : null}
               </span>
+              <GitBranch className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={2.25} aria-hidden />
               <WithTooltip
                 label={status ? `${worktree.cwd} · ${ROLLUP_LABEL[status]}` : worktree.cwd}
                 side="right"
