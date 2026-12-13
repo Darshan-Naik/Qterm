@@ -3,7 +3,6 @@ import { motion } from "motion/react";
 import { X } from "lucide-react";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { isSessionWorktree } from "@/features/git";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { closeTab } from "@/lib/panes";
@@ -38,14 +37,6 @@ export function PaneChrome({
   const split = useUI((s) => s.splitTree?.type === "split");
   const focused = focusedPaneId === paneId;
   const paneActive = focused || !split;
-
-  const activeSession = sessions.find((x) => x.id === sessionId);
-  const activeProject =
-    activeSession && !isUnbound(activeSession.projectId)
-      ? projects.find((p) => p.id === activeSession.projectId)
-      : undefined;
-  const worktree =
-    !!activeProject && !!activeSession && isSessionWorktree(activeSession.cwd, activeProject.path);
 
   const selectTab = (tabId: string, promoteIfPreview: boolean) => {
     const cur = uiStore.get();
@@ -195,14 +186,6 @@ export function PaneChrome({
           );
         })}
       </div>
-
-      {worktree ? (
-        <div className="flex shrink-0 items-center px-2.5">
-          <span className="shrink-0 rounded bg-secondary/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-            Worktree
-          </span>
-        </div>
-      ) : null}
     </div>
   );
 }
