@@ -7,9 +7,9 @@ import { RelatedLinks } from "@/components/RelatedLinks";
 import { AGENT_TERMINAL_FAQ } from "@/lib/faq";
 import { articleLd, breadcrumbLd, faqPageLd, pageMeta } from "@/lib/seo";
 
-const title = "Agent Harness for Mac";
+const title = "Native AI Agent Harness for Mac";
 const description =
-  "Qterm is a fast native agent harness for Mac. Projects and sessions, chat plus terminal, bots and teams, git and files, browser, extensions, and multi-window.";
+  "Qterm 2.0 is a fast native agent harness for Mac built on Go and Wails v3. Run Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok with chat, live terminals, teams, diff review, and a built-in browser.";
 const path = "/agent-terminal";
 const crumbs = [
   { href: "/", label: "Qterm" },
@@ -25,33 +25,41 @@ export default function AgentTerminalPage() {
       <JsonLd data={faqPageLd(AGENT_TERMINAL_FAQ)} />
       <JsonLd data={articleLd({ title, description, path })} />
       <PageHero
-        kicker="Agent harness"
-        title="Agent harness"
+        kicker="Qterm 2.0"
+        title="Native AI agent harness for Mac"
         body={description}
         crumbs={crumbs}
       />
       <article className="mx-auto max-w-3xl space-y-6 px-5 pb-8 text-[15px] leading-relaxed text-muted-foreground">
         <p>
-          An <strong className="font-medium text-foreground">agent harness</strong> is the workspace around
-          your agents: projects, sessions, chat, a real terminal, review tools, and calm chrome. Qterm is that
-          host on Mac.
+          An <strong className="font-medium text-foreground">agent harness</strong> is the native workspace
+          around your coding agents: projects, isolated git worktrees, dual-mode chat and terminal, inline code
+          review, and quiet chrome. Qterm 2.0 brings Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and
+          Grok together on Mac.
         </p>
         <p>
-          It is not a terminal-only app. The shell stays first-class, and so do the surfaces you need to steer
-          agents, review diffs, open a browser, and extend the workspace.
+          Start a session in chat with inline live shell execution, SVG charts, Mermaid diagrams, and voice
+          dictation, or drop straight into a full terminal. Switch models or hand context off to another agent
+          mid-conversation without starting over.
         </p>
         <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
-          Fast native workspace
+          Built on Go and Wails v3, not Electron
         </h2>
         <p>
-          Qterm is built to feel light: typing and PTY stay responsive, the left rail stays projects and
-          sessions, and one tools panel opens from the top bar when you need files, git, or extensions.
+          Qterm keeps hot paths off the UI thread. PTY streams write straight to xterm, macOS FSEvents and an
+          in-process .gitignore matcher keep file and symbol search instantaneous, and native multi-window
+          undocking lets you pull sessions, diffs, and browser tabs out without spinning up extra browser
+          runtimes.
         </p>
-        <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">What you get</h2>
+        <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
+          Teams, bots, review, and browser in one flow
+        </h2>
         <p>
-          Projects and sessions with worktrees and bots. Chat plus terminal dual-mode. Teams for parallel
-          workers. Git and files in the right panel. Browser in the top bar. Extensions and Wails v3
-          multi-window when undocking helps.
+          Orchestrate multi-agent teams on a live Mission Control canvas with message sparks and drag-to-relay.
+          Keep standing desktop bots with custom memory and schedules. Review changes with Shiki syntax
+          highlighting, right-click blame and file history, line-anchored diff notes, and GitHub Pull Request
+          thread queues, alongside a built-in browser with visual annotations and Network and Console
+          inspectors.
         </p>
       </article>
       <PageCta />
@@ -61,17 +69,17 @@ export default function AgentTerminalPage() {
           {
             href: "/#features",
             label: "Features",
-            body: "Projects, chat, tools, and multi-window.",
+            body: "Worktrees, chat handoff, live teams, review, browser, and extensions.",
           },
           {
             href: "/#workspace",
             label: "Workspace",
-            body: "Bots, git, browser, and extensions.",
+            body: "Standing bots, inline diff notes, voice dictation, and Quick Entry.",
           },
           {
             href: "/#download",
             label: "Download",
-            body: "Get the latest Mac release.",
+            body: "Get Qterm 2.0 for Mac on Apple Silicon.",
           },
         ]}
       />

@@ -1,11 +1,12 @@
 export const SITE = {
   name: "Qterm",
-  tagline: "A fast native agent harness.",
+  version: "2.0",
+  tagline: "One calm Mac workspace for every coding agent.",
   description:
-    "Projects, sessions, chat and terminal, bots, git, files, browser, and extensions in one quiet Mac workspace.",
-  seoTitle: "Qterm: Fast Native Agent Harness for Mac",
+    "Native Go and Wails speed without Electron bloat. Run Claude Code, Codex, Antigravity, Gemini, Cursor, and Grok side by side with chat, terminals, live team graphs, diff reviews, and a built-in browser.",
+  seoTitle: "Qterm 2.0: Fast Native AI Agent Workspace for Mac",
   seoDescription:
-    "Qterm is a fast native agent harness for Mac. Projects and sessions, chat plus terminal, bots and teams, git and files, browser, extensions, and multi-window.",
+    "Qterm 2.0 is a fast native agent harness for Mac built on Go and Wails. Run Claude Code, Codex, Antigravity, Gemini, Cursor, and Grok with chat and terminal, live team graphs, inline diff review, built-in browser, and extensions.",
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
@@ -27,56 +28,96 @@ export function siteUrl() {
 export const NAV = [
   { href: "/#features", label: "Features" },
   { href: "/#workspace", label: "Workspace" },
+  { href: "/agent-terminal", label: "Agent harness" },
   { href: "/contributors", label: "Contributors" },
   { href: "/#download", label: "Download" },
 ] as const;
 
+export const SUPPORTED_AGENTS = [
+  { id: "claude", name: "Claude Code", icon: "/agents/claude.png" },
+  { id: "codex", name: "Codex", icon: "/agents/codex.png" },
+  { id: "agy", name: "Antigravity", icon: "/agents/agy.png" },
+  { id: "gemini", name: "Gemini CLI", icon: "/agents/gemini.png" },
+  { id: "cursor", name: "Cursor", icon: "/agents/cursor.png" },
+  { id: "grok", name: "Grok", icon: "/agents/grok.png" },
+] as const;
+
+export const PERFORMANCE_PILLARS = [
+  {
+    eyebrow: "Native Go + Wails v3",
+    title: "Fast without Electron weight",
+    body: "System WebKit and a single Go backend keep memory low, launches crisp, and fans silent during long sessions.",
+  },
+  {
+    eyebrow: "FSEvents + In-Process Index",
+    title: "Instant files, symbols, and search",
+    body: "Native macOS file watching, parallel walks, and in-process .gitignore filtering make Quick Open feel immediate.",
+  },
+  {
+    eyebrow: "Zero-Lag PTY Path",
+    title: "Built for streaming output",
+    body: "Terminal output bypasses React state completely. Switch tabs, split drawers, and scroll huge logs without stutter.",
+  },
+] as const;
+
 export const FEATURES = [
   {
-    title: "Projects and sessions",
+    title: "Projects, worktrees, and pinned tabs",
     visual: "projects" as const,
-    body: "Map folders as projects. Nest sessions, worktrees, and bots in a calm left rail so parallel work stays readable.",
+    body: "Group folders, isolated git worktrees, and sessions in a quiet left rail. Pin session and file tabs so bulk closes never interrupt active work.",
   },
   {
-    title: "Chat and terminal together",
+    title: "Chat, terminal, and in-place handoff",
     visual: "chat" as const,
-    body: "Steer agents in chat without losing the shell. Dual-mode keeps context in one place instead of bouncing between windows.",
+    body: "Steer in rich chat with live shell cards, charts, Mermaid diagrams, and voice dictation. Switch models or agents mid-thread without losing context.",
   },
   {
-    title: "Tools when you need them",
-    visual: "tools" as const,
-    body: "Git, files, browser, and extensions live in a single right panel, toggled from the top bar. Browser opens from the chrome, not a second rail.",
+    title: "Live teams and floating bots",
+    visual: "teams" as const,
+    body: "Orchestrate multi-agent teams on a live Mission Control canvas with message sparks and drag-to-relay, or keep standing bots on your desktop.",
   },
   {
-    title: "Native multi-window",
+    title: "Editor, diff review, and pull requests",
+    visual: "review" as const,
+    body: "Theme-synced syntax highlighting, right-click blame and history, line-anchored diff review notes, and full GitHub PR checks and thread queues.",
+  },
+  {
+    title: "Built-in browser and inspector",
+    visual: "browser" as const,
+    body: "Preview local apps beside your agent, annotate elements or sketch feedback straight into chat, inspect Network and Console logs, and import browser profiles.",
+  },
+  {
+    title: "Extensions, MCP, and multi-window",
     visual: "windows" as const,
-    body: "Built on Wails v3 for a light Mac app. Undock review, prompts, and overlays when they help. Keep the main workspace quiet.",
+    body: "Install app extensions and live MCP servers, trigger Quick Entry with screenshots, and undock sessions, diffs, or browser tabs into native Mac windows.",
   },
 ] as const;
 
 export const QUIET_POINTS = [
-  "Left rail for projects, sessions, worktrees, and bots",
-  "Top bar with back and forward, no brand chrome",
-  "One tools panel for files, git, extensions, and session",
-  "Bottom bar for status without crowding the work",
+  "One left rail for Home, projects, worktrees, bots, and teams",
+  "Split panes, persistent file tabs, and a split bottom terminal drawer",
+  "One right tools panel for files, git, pull requests, and session details",
+  "Universal Cmd+F across editor, diff, chat, terminal, browser, and PRs",
 ] as const;
 
 export const WORKSPACE_POINTS = [
   {
-    title: "Bots and teams",
-    body: "Spin up bots, group them into teams, and steer parallel workers without a dashboard of clutter.",
+    title: "Bots, teams, and schedules",
+    body: "Give standing bots a soul and memory, schedule recurring session prompts, or coordinate parallel team members with live message sparks.",
   },
   {
-    title: "Git and files",
-    body: "Review diffs, browse the tree, and keep path context next to the session that owns the change.",
+    title: "Review without leaving flow",
+    body: "Attach inline notes directly to diff lines, queue specific PR review threads, and hand the brief straight to any live or new agent session.",
   },
   {
-    title: "Browser and extensions",
-    body: "Open the in-app browser from the top bar. Extend the harness with slots that stay out of the typing path.",
+    title: "Voice, Quick Entry, and scripts",
+    body: "Dictate directly inside the composer, capture a screenshot from Quick Entry anywhere on macOS, and run project scripts from a fuzzy palette.",
   },
 ] as const;
 
 export const FOOTER_LINKS = [
-  { href: "/contributors", label: "Contributors" },
+  { href: "/#features", label: "Features" },
   { href: "/agent-terminal", label: "Agent harness" },
+  { href: "/contributors", label: "Contributors" },
+  { href: "/#download", label: "Download" },
 ] as const;

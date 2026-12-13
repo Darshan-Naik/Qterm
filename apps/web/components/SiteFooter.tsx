@@ -10,7 +10,7 @@ export function SiteFooter() {
             {SITE.name}: {SITE.tagline}
           </p>
           <p className="mt-1 max-w-sm">
-            Fast native agent harness for Mac. Projects, sessions, chat and terminal, bots, git, and more.
+            Native Go and Wails agent workspace for Mac. Free and open source.
           </p>
         </div>
         <nav className="flex flex-wrap gap-x-5 gap-y-2">

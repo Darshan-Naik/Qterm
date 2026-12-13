@@ -5,34 +5,34 @@ export type FaqItem = {
 
 export const HOME_FAQ: FaqItem[] = [
   {
-    question: "What is an agent harness?",
+    question: "What is Qterm 2.0?",
     answer:
-      "An agent harness is a workspace that hosts coding agents with projects, sessions, chat, and a real terminal. Qterm is a fast native harness for Mac: steer agents, review diffs, and keep tools calm in one window.",
+      "Qterm 2.0 is a fast native AI coding workspace and agent harness for Mac built with Go and Wails v3. It brings projects, git worktrees, chat and live terminals, standing bots, multi-agent teams, diff review, pull requests, a built-in browser, and extensions into one calm window.",
   },
   {
-    question: "Is Qterm only a terminal?",
+    question: "Which coding agents work with Qterm?",
     answer:
-      "No. The shell stays first-class, but Qterm is built as a harness: projects and sessions, chat plus terminal, bots and teams, git and files, browser, and extensions.",
+      "Qterm works with the agent CLIs you already use on your Mac: Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok. You can start any session in chat or terminal and switch models or hand off context between agents mid-conversation.",
   },
   {
-    question: "Why does Qterm feel fast?",
+    question: "Why is Qterm built on Go and Wails instead of Electron?",
     answer:
-      "The hot paths stay light. Typing, PTY output, and resize work stay off unnecessary UI work, so the window stays responsive while agents run.",
+      "Shipping a single Go binary with macOS native WebKit keeps memory low and interactions sharp. Terminal PTY streams stay off React state, file indexing uses native FSEvents and in-process .gitignore filtering, and large diffs or scrollback stay smooth.",
   },
   {
-    question: "How do chat and terminal work together?",
+    question: "How do bots and multi-agent teams work?",
     answer:
-      "You can steer in chat and still keep a live shell in the same session. Dual-mode keeps context together instead of splitting your attention across apps.",
+      "Create standing bots with custom souls, memory, and optional floating desktop bubbles, or spin up a team of specialized roles. The Mission Control canvas shows live message sparks between teammates and lets you drag to relay tasks directly.",
   },
   {
-    question: "What about bots, git, and browser?",
+    question: "Can I review code, diffs, and GitHub pull requests inside Qterm?",
     answer:
-      "Bots and teams live in the left hierarchy. Git and files open in the right tools panel. Browser sits in the top bar so it never becomes a second left rail.",
+      "Yes. Open files with theme-synced Shiki highlighting, right-click for inline git blame and file history, attach line-anchored notes inside diffs and changes review, and queue GitHub PR review threads straight into any agent session.",
   },
   {
-    question: "Does Qterm work on Mac?",
+    question: "Is Qterm free and open source for Mac?",
     answer:
-      "Qterm is designed for Mac on Apple Silicon. Download the latest DMG, open a project, and start a session.",
+      "Yes. Qterm is free and open source for macOS on Apple Silicon. Download the latest DMG from GitHub Releases, open a folder, and start a session in seconds.",
   },
 ];
 
@@ -40,26 +40,26 @@ export const AGENT_TERMINAL_FAQ: FaqItem[] = [
   {
     question: "What does agent harness mean?",
     answer:
-      "A harness wraps agents with the workspace around them: projects, sessions, chat, terminal, review, and tools. Qterm is that host on Mac.",
+      "An agent harness wraps coding agents with the workspace around them: projects, isolated worktrees, chat and terminal dual-mode, diff review, built-in browser, MCP servers, and calm chrome. Qterm is that native host on Mac.",
   },
   {
-    question: "How is this different from a plain terminal?",
+    question: "How is Qterm 2.0 different from a plain terminal?",
     answer:
-      "A plain terminal runs shells. Qterm also manages sessions, chat dual-mode, bots and teams, git and files, browser, extensions, and optional multi-window.",
+      "A plain terminal runs shells. Qterm keeps the shell first-class while adding chat with inline live shell cards, charts and Mermaid diagrams, mid-thread agent switching, teams and bots, code and diff review, pull requests, and a developer browser.",
   },
   {
-    question: "Can I run multiple agents at once?",
+    question: "Can I run multiple agents in parallel without file conflicts?",
     answer:
-      "Yes. Open sessions under a project, use worktrees when you need isolation, and group bots into teams when you want parallel workers.",
+      "Yes. Open sessions under any project, create isolated git worktrees with one dialog, and orchestrate parallel workers through bots or a live team canvas.",
+  },
+  {
+    question: "Does Qterm support voice dictation and Quick Entry?",
+    answer:
+      "Yes. Dictate straight into the chat composer with live audio feedback, or invoke Quick Entry from anywhere on macOS to send a prompt and optional screenshot directly to a project.",
   },
   {
     question: "Does multi-window require a heavy runtime?",
     answer:
-      "No. Qterm uses Wails v3 for a native multi-window Mac app. Undock review or prompts when it helps, and keep the main workspace quiet.",
-  },
-  {
-    question: "Where do tools live?",
-    answer:
-      "One right tools panel toggled from the top bar holds files, git, extensions, and session details. The left rail stays projects and sessions only.",
+      "No. Qterm uses Wails v3 for native multi-window macOS support. Undock multiple sessions, diffs, changes reviews, or browser tabs into their own windows while keeping the main workspace quiet.",
   },
 ];

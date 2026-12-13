@@ -1,10 +1,20 @@
-# Qterm
+# Qterm 2.0
 
-> Qterm is a fast native agent harness for Mac. Projects and sessions, chat plus terminal, bots and teams, git and files, browser, extensions, and multi-window in one quiet workspace.
+> Qterm 2.0 is a fast native AI agent harness and coding workspace for Mac built with Go and Wails v3. Run Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok with chat and live terminals, multi-agent team graphs, standing bots, git worktrees, inline diff review, pull requests, a built-in developer browser, MCP servers, and extensions.
 
-## Product
+## Highlights
+- Native Go + Wails v3 macOS app (no Electron bloat, low memory, instant launch)
+- Dual-mode Chat and live Terminal with mid-conversation agent switching and context handoff
+- Live Team Mission Control canvas with animated message sparks and drag-to-relay
+- Standing desktop bots with memory, floating bubbles, and scheduled session automations
+- Theme-synced Shiki code editor, right-click git blame and file history, and line-anchored diff review notes
+- Built-in developer browser with element annotations, sketch markup, Network and Console panels
+- Native macOS FSEvents indexing, Quick Open, voice dictation, Quick Entry screenshots, and extensions
+
+## Links
 - Home: https://qterm.darshannaik.com
 - Agent harness: https://qterm.darshannaik.com/agent-terminal
+- Contributors: https://qterm.darshannaik.com/contributors
 - Download: https://qterm.darshannaik.com/#download
 - GitHub: https://github.com/Darshan-Naik/Qterm
 

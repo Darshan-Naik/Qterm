@@ -19,22 +19,52 @@ export default async function OpengraphImage() {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "center",
+          justifyContent: "space-between",
           padding: 72,
-          background: "#171717",
+          background: "linear-gradient(180deg, #1a1a1d 0%, #131315 100%)",
           color: "#fafafa",
           fontFamily: "sans-serif",
         }}
       >
-        <img
-          src={src}
-          width={72}
-          height={72}
-          alt=""
-          style={{ borderRadius: 18, marginBottom: 36 }}
-        />
-        <div style={{ fontSize: 72, fontWeight: 600, letterSpacing: -2 }}>{SITE.name}</div>
-        <div style={{ fontSize: 32, color: "#a3a3a3", marginTop: 12 }}>Fast native agent harness for Mac</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+          <img
+            src={src}
+            width={64}
+            height={64}
+            alt=""
+            style={{ borderRadius: 16 }}
+          />
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              padding: "6px 16px",
+              borderRadius: 999,
+              border: "1px solid rgba(255,255,255,0.14)",
+              background: "rgba(255,255,255,0.06)",
+              fontSize: 20,
+              color: "#d4d4d8",
+            }}
+          >
+            Qterm 2.0 · Native Go + Wails for Mac
+          </div>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ fontSize: 64, fontWeight: 600, letterSpacing: -2, lineHeight: 1.06 }}>
+            One calm Mac workspace for every coding agent.
+          </div>
+          <div style={{ fontSize: 26, color: "#a1a1aa", lineHeight: 1.4 }}>
+            Claude Code · Codex · Antigravity · Gemini · Cursor · Grok
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 28, fontSize: 20, color: "#71717a" }}>
+          <span>Chat + Terminal</span>
+          <span>Live Team Canvas</span>
+          <span>Diff Review + PRs</span>
+          <span>Built-in Browser</span>
+        </div>
       </div>
     ),
     size,
