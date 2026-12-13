@@ -3,31 +3,56 @@
  * the components only turn these numbers into absolutely positioned spans.
  */
 
-// ── Worktree connectors ───────────────────────────────────────────────────
-// Measured from the edge of a project's children block (indented 1rem = 16px).
-// The project mark (pl-2 = 8px, size-[18px]) is centred 17px into its row,
-// so the 1px spine sits at +0.5px from the 16px edge (16.5..17.5px). Each
-// worktree header is h-8 (32px) tall: the elbow meets it at its exact
-// vertical centre (16px) and stops cleanly short of the header's GitBranch icon.
+// ── Project connector ─────────────────────────────────────────────────────
+// The row's icon slot (pl-2 = 8px, 18px wide) is centred 17px into the row.
+// Children indent 1rem (16px), so a 1px spine at +0.5px from that edge sits
+// on the same x (16.5..17.5) as the color tick in the slot. The line itself
+// stays a light neutral. Project color is only the tick.
+export const PROJECT_ROW_PAD_PX = 8;
+export const PROJECT_ICON_PX = 18;
+export const CHILDREN_INDENT_PX = 16;
+/** Width of the only project-color mark. Worktrees reuse this tick. */
+export const PROJECT_COLOR_TICK_PX = 2;
+/** Left edge of the 1px connector on the project row, centered on the icon slot. */
+export const PROJECT_ROW_RAIL_LEFT = PROJECT_ROW_PAD_PX + PROJECT_ICON_PX / 2 - 0.5;
+
 export const TREE_SPINE_LEFT = 0.5;
 export const TREE_ELBOW_TOP = 16;
 export const TREE_ELBOW_WIDTH = 13;
 
-/** A translucent wash of the project colour: the border token is too faint for a 1px line. */
-export function treeLineColor(color: string): string {
-  return `color-mix(in oklab, ${color} 55%, transparent)`;
+/** Light connector. Not the project color, so the tick stays the only color cue. */
+export const TREE_LINE_CLASS = "bg-foreground/30";
+
+/** Session body padding (`px-3`) where the icon starts. */
+export const SESSION_ICON_LEFT_PX = 12;
+
+/** Worktree header is `pl-2`; its sessions add another `pl-4`. */
+export const WORKTREE_GROUP_PAD_PX = 8;
+export const WORKTREE_SESSIONS_PAD_PX = 16;
+
+/**
+ * Left of the worktree spine in a session row's coordinates. Negative: the
+ * row sits inside the worktree's padding, to the right of the spine.
+ */
+export const WORKTREE_SESSION_RAIL_LEFT =
+  TREE_SPINE_LEFT - WORKTREE_GROUP_PAD_PX - WORKTREE_SESSIONS_PAD_PX;
+
+/** Elbow from a spine to just short of the session icon. */
+export function railElbowWidth(railLeft: number): number {
+  return Math.max(2, SESSION_ICON_LEFT_PX - railLeft - 1);
 }
 
 export type SpineBox = { left: number; top: number; height?: number; bottom?: number };
 
 /**
  * The spine segment beside one worktree. It runs the full height so it joins
- * the next worktree, except on the last one, where it stops at the elbow.
+ * the next worktree. On the last one it stops at the header elbow, unless
+ * that worktree's sessions are open, in which case it continues to their middle.
  */
-export function worktreeSpine(index: number, count: number): SpineBox {
-  return index === count - 1
-    ? { left: TREE_SPINE_LEFT, top: 0, height: TREE_ELBOW_TOP }
-    : { left: TREE_SPINE_LEFT, top: 0, bottom: 0 };
+export function worktreeSpine(index: number, count: number, continuesDown = false): SpineBox {
+  if (index !== count - 1) return { left: TREE_SPINE_LEFT, top: 0, bottom: 0 };
+  if (!continuesDown) return { left: TREE_SPINE_LEFT, top: 0, height: TREE_ELBOW_TOP };
+  return { left: TREE_SPINE_LEFT, top: 0, bottom: 16 };
 }
 
 // ── Sub-session nesting guides ────────────────────────────────────────────

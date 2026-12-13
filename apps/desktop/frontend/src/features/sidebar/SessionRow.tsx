@@ -152,6 +152,7 @@ export function SessionRow({
   folded = false,
   onToggleFold,
   projectLine,
+  trunkElbow = null,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
@@ -166,6 +167,8 @@ export function SessionRow({
   onToggleFold?: (sessionId: string) => void;
   /** Names the row's project in lists that span several. */
   projectLine?: ProjectLineInfo;
+  /** Elbow from the project or worktree spine. Root rows only. */
+  trunkElbow?: { left: number; width: number } | null;
 }) {
   const focused = useUI((s) => s.focusedSessionId === session.id);
   const isPreview = useUI((s) => s.previewSessionId === session.id);
@@ -419,7 +422,12 @@ export function SessionRow({
               )}
             />
           ) : null}
-          <SessionNestingGuides depth={depth} trail={trail} hasDisclosure={hasFold} />
+          <SessionNestingGuides
+            depth={depth}
+            trail={trail}
+            hasDisclosure={hasFold}
+            trunkElbow={trunkElbow}
+          />
           {hasFold ? (
             <SessionDisclosure
               depth={depth}
