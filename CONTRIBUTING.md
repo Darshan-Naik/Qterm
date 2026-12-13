@@ -18,8 +18,9 @@ apps/web/       # Marketing site (Next.js)
 ## Prerequisites
 
 - Node.js 20+
+- pnpm 10 (via Corepack: `corepack enable`)
 - Go 1.25+ (for the desktop app)
-- [Wails v2](https://wails.io) (`go install github.com/wailsapp/wails/v2/cmd/wails@latest`)
+- Wails v3 (`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`)
 - macOS on Apple Silicon for full desktop builds (Qterm targets Mac)
 
 ## Setup
@@ -27,27 +28,35 @@ apps/web/       # Marketing site (Next.js)
 From the repo root:
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### Desktop app
 
+From the repo root:
+
+```bash
+pnpm dev
+```
+
+That runs `WAILS_EXP_USE_WAKE=1 wails3 dev` in `apps/desktop` (Wake is required when `wails.yaml` is present). Equivalent:
+
 ```bash
 cd apps/desktop
-wails dev
+WAILS_EXP_USE_WAKE=1 wails3 dev
 ```
 
 Useful checks:
 
 ```bash
-npm run test:desktop   # frontend tests
-npm run test:go        # Go tests
+pnpm test:desktop   # frontend tests
+pnpm test:go        # Go tests
 ```
 
 ### Marketing site
 
 ```bash
-npm run dev:web
+pnpm dev:web
 ```
 
 ## Finding something to work on
@@ -72,7 +81,7 @@ Browse [open issues](https://github.com/Darshan-Naik/Qterm/issues). Bug reports 
 - Use a clear conventional title when practical, for example `feat(terminal): …`, `fix(notify): …`, `docs: …`. Release notes are generated from merged PR titles.
 - Describe what changed and why.
 - Include screenshots or a short recording for UI changes.
-- Run relevant tests before requesting review (`npm run test:desktop`, `npm run test:go`, or both).
+- Run relevant tests before requesting review (`pnpm test:desktop`, `pnpm test:go`, or both).
 - Do not bump `apps/desktop/wails.json` `productVersion` unless you intend to ship a release. Version bumps belong in their own commit: `chore: bump version to X.Y.Z`.
 
 ## What happens after you submit

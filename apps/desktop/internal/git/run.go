@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -13,7 +14,9 @@ const (
 	timeoutQuick   = 8 * time.Second
 	timeoutMutate  = 15 * time.Second
 	timeoutNetwork = 60 * time.Second
-	lockRetries    = 6
+	// Commit and push run the repo's hooks (lint, tests), which can take minutes.
+	timeoutHooks = 10 * time.Minute
+	lockRetries  = 6
 )
 
 var (
@@ -34,22 +37,32 @@ func lockRepo(dir string) func() {
 }
 
 func run(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, false, args...)
+	return runLocked(dir, timeout, false, nil, args...)
+}
+
+func runWithEnv(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
+	return runLocked(dir, timeout, false, env, args...)
 }
 
 func runRead(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
-	return runLocked(dir, timeout, true, args...)
+	return runLocked(dir, timeout, true, nil, args...)
 }
 
-func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string) (stdout, stderr string, err error) {
-	unlock := lockRepo(dir)
-	defer unlock()
+// runLocked serialises mutating calls per repo. Reads skip the lock (they pass
+// --no-optional-locks), so status and diffs stay live during a slow push or
+// fetch. Every mutation retires in-flight status reads so the next refresh
+// sees its result.
+func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, args ...string) (stdout, stderr string, err error) {
 	gitArgs := args
 	if readOnly {
 		gitArgs = append([]string{"--no-optional-locks"}, args...)
+	} else {
+		unlock := lockRepo(dir)
+		defer unlock()
+		defer retireInflightReads()
 	}
 	for i := 0; i < lockRetries; i++ {
-		stdout, stderr, err = runOnce(dir, timeout, gitArgs...)
+		stdout, stderr, err = runOnce(dir, timeout, env, gitArgs...)
 		if err == nil || !isIndexLock(stderr) {
 			return stdout, stderr, err
 		}
@@ -58,10 +71,26 @@ func runLocked(dir string, timeout time.Duration, readOnly bool, args ...string)
 	return stdout, stderr, err
 }
 
-func runOnce(dir string, timeout time.Duration, args ...string) (stdout, stderr string, err error) {
+func runOnce(dir string, timeout time.Duration, env []string, args ...string) (stdout, stderr string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = dir
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	err = cmd.Run()
+	return out.String(), errb.String(), err
+}
+
+// runShell executes a full shell command string in dir (used for worktree scripts).
+func runShell(dir string, timeout time.Duration, command string) (stdout, stderr string, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "/bin/bash", "-lc", command)
 	cmd.Dir = dir
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out

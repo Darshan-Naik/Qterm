@@ -1,0 +1,89 @@
+package main
+
+import (
+	"qterm/internal/dictation"
+	"qterm/internal/sysperm"
+)
+
+func (a *App) startDictation() {
+	a.dictation = dictation.New()
+	a.dictation.SetOnEvent(func(ev dictation.Event) {
+		a.emit("dictation:event", ev)
+	})
+}
+
+func (a *App) stopDictation() {
+	if a.dictation != nil {
+		a.dictation.Stop()
+	}
+}
+
+func noteDictationGrants(st dictation.Status) {
+	if !st.Supported {
+		return
+	}
+	sysperm.NoteTCCGrant(sysperm.TCCMicrophone, st.Microphone == "granted")
+	sysperm.NoteTCCGrant(sysperm.TCCSpeechRecognition, st.Speech == "granted")
+}
+
+func resetDeniedDictationTCC(st dictation.Status) {
+	if !st.Supported {
+		return
+	}
+	if st.Speech == "denied" {
+		_ = sysperm.ResetTCC(sysperm.TCCSpeechRecognition)
+	}
+	if st.Microphone == "denied" {
+		_ = sysperm.ResetTCC(sysperm.TCCMicrophone)
+	}
+}
+
+// GetDictationStatus reports whether dictation can run and current grants.
+func (a *App) GetDictationStatus() dictation.Status {
+	if a.dictation == nil {
+		return dictation.Status{Available: false, Microphone: "not-asked", Speech: "not-asked"}
+	}
+	st := a.dictation.Status()
+	noteDictationGrants(st)
+	return st
+}
+
+// RequestDictationAccess prompts for microphone / speech recognition when unset.
+func (a *App) RequestDictationAccess() dictation.Status {
+	if a.dictation == nil {
+		a.startDictation()
+	}
+	resetDeniedDictationTCC(a.dictation.Status())
+	st := a.dictation.RequestAccess()
+	noteDictationGrants(st)
+	return st
+}
+
+// StartDictation begins listening; partial and final transcripts arrive as events.
+func (a *App) StartDictation() dictation.StartResult {
+	if a.dictation == nil {
+		a.startDictation()
+	}
+	resetDeniedDictationTCC(a.dictation.Status())
+	res := a.dictation.Start()
+	if res.Status != nil {
+		noteDictationGrants(*res.Status)
+	}
+	return res
+}
+
+// StopDictation ends listening; the finished transcript arrives as a final event.
+func (a *App) StopDictation() {
+	if a.dictation == nil {
+		return
+	}
+	a.dictation.StopListening()
+}
+
+// DictationAvailable reports whether a helper binary is present.
+func (a *App) DictationAvailable() bool {
+	if a.dictation == nil {
+		return false
+	}
+	return a.dictation.Available()
+}

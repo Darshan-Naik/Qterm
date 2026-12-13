@@ -22,9 +22,10 @@ export function ShortcutRow({
   label: string;
   description?: string;
 }) {
-  const keybindings = useUI((s) => s.keybindings);
-  const customized = isCustomized(id, keybindings);
-  const chords = effectiveChords(id, keybindings);
+  const customChords = useUI((s) => s.keybindings[id]);
+  const singleMap = customChords ? { [id]: customChords } : {};
+  const customized = isCustomized(id, singleMap);
+  const chords = effectiveChords(id, singleMap);
   const [recording, setRecording] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);

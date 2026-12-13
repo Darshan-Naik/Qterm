@@ -5,6 +5,8 @@ export type GitStatus = {
   dirty: boolean;
   ahead: number;
   behind: number;
+  /** git status failed; the repo is not simply clean. */
+  error?: string;
 };
 
 export type GitFile = {
@@ -12,6 +14,25 @@ export type GitFile = {
   code: string;
   staged: boolean;
   unstaged: boolean;
+  conflicted?: boolean;
+  /** Renames: the path the file moved from. */
+  oldPath?: string;
+};
+
+export type GitGraphRef = {
+  name: string;
+  kind: string;
+};
+
+export type GitGraphCommit = {
+  hash: string;
+  shortHash: string;
+  author: string;
+  email: string;
+  ts: number;
+  subject: string;
+  parents: string[];
+  refs: GitGraphRef[];
 };
 
 export type GitSnapshot = GitStatus & {
@@ -76,6 +97,7 @@ export function asStatus(raw: unknown): GitStatus | undefined {
     dirty: !!s.dirty,
     ahead: Number(s.ahead) || 0,
     behind: Number(s.behind) || 0,
+    error: s.error || undefined,
   };
 }
 
@@ -83,12 +105,25 @@ export function asSnapshot(raw: unknown): GitSnapshot | undefined {
   const st = asStatus(raw);
   if (!st) return undefined;
   const s = raw as Partial<GitSnapshot>;
+  const files = Array.isArray(s.files)
+    ? s.files.map((f) => {
+        const file = (f || {}) as Partial<GitFile>;
+        return {
+          path: file.path || "",
+          code: file.code || "",
+          staged: !!file.staged,
+          unstaged: !!file.unstaged,
+          conflicted: !!file.conflicted,
+          oldPath: file.oldPath || undefined,
+        };
+      })
+    : [];
   return {
     ...st,
     upstream: s.upstream || "",
     inProgress: s.inProgress || "",
     stashCount: Number(s.stashCount) || 0,
-    files: Array.isArray(s.files) ? s.files : [],
+    files,
   };
 }
 

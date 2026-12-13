@@ -1,4 +1,7 @@
-import { useUI } from "@/store/ui";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { RenameSession } from "../../../wailsjs/go/main/App";
+import { uiStore, useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
@@ -9,21 +12,109 @@ export function requestSessionRename(sessionId: string) {
   window.dispatchEvent(new CustomEvent(RENAME_SESSION_EVENT, { detail: sessionId }));
 }
 
-/** Display-only pane title. Rename is edited in the sidebar session list. */
-export function PaneTitle({ sessionId, active = false }: { sessionId: string; active?: boolean }) {
-  // Select sessions (not a prop-dependent slice). qortex-store-react caches by store
-  // state only — putting sessionId inside the selector leaves a stale title when the
-  // pane swaps sessions without a further store write (e.g. until you re-focus).
+export function PaneTitle({
+  sessionId,
+  active = false,
+  focused = false,
+  italic = false,
+  onPromotePreview,
+}: {
+  sessionId: string;
+  active?: boolean;
+  focused?: boolean;
+  italic?: boolean;
+  onPromotePreview?: () => void;
+}) {
+  // Select sessions (not a prop-dependent slice) because qortex-store-react caches by store ref.
   const sessions = useUI((s) => s.sessions);
-  const agent = useUI((s) => s.sessionAgents[sessionId] || "");
-  const name = sessions.find((x) => x.id === sessionId)?.name || "Terminal";
+  const sessionAgents = useUI((s) => s.sessionAgents);
+  const activeSession = sessions.find((x) => x.id === sessionId);
+  const agent = sessionAgents[sessionId] || activeSession?.adapterId || activeSession?.agentCli || "";
+  const name = activeSession?.name || "Session";
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const onRename = (e: Event) => {
+      const targetId = (e as CustomEvent<string>).detail;
+      if (targetId !== sessionId) return;
+      // Edit inline in the pane header when the left sidebar is hidden or in Zen mode.
+      const st = uiStore.get();
+      if (st.zenMode || !st.sidebarOpen) {
+        setDraft(st.sessions.find((x) => x.id === sessionId)?.name || "Session");
+        setEditing(true);
+      }
+    };
+    window.addEventListener(RENAME_SESSION_EVENT, onRename);
+    return () => window.removeEventListener(RENAME_SESSION_EVENT, onRename);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (!editing) return;
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+  }, [editing]);
+
+  const commit = async () => {
+    setEditing(false);
+    const next = draft.trim();
+    if (!next || next === name) return;
+    try {
+      await RenameSession(sessionId, next);
+      uiStore.set({
+        sessions: uiStore.get().sessions.map((s) => (s.id === sessionId ? { ...s, name: next } : s)),
+      });
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not rename session"));
+    }
+  };
+
+  if (editing) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center gap-2">
+        <AgentIcon agent={agent || undefined} className="size-3.5 shrink-0" />
+        <input
+          ref={inputRef}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => void commit()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void commit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              setEditing(false);
+            }
+          }}
+          className="h-5.5 w-32 min-w-0 flex-1 rounded border border-primary/50 bg-background px-1.5 text-xs text-foreground outline-none"
+          aria-label="Session name"
+        />
+      </div>
+    );
+  }
 
   return (
     <span
       className={cn(
-        "flex min-w-0 flex-1 items-center gap-1.5 px-1 py-0.5 text-left text-[12.5px] leading-5 text-foreground opacity-45 transition-opacity group-hover/chrome:opacity-100",
-        active && "opacity-100"
+        "flex min-w-0 flex-1 items-center gap-3 text-left text-xs leading-4",
+        !focused && !active && "text-inherit"
       )}
+      title={name}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        if (italic && onPromotePreview) {
+          onPromotePreview();
+          return;
+        }
+        setDraft(name);
+        setEditing(true);
+      }}
     >
       {agent ? (
         <WithTooltip label={agentLabel(agent)} side="bottom">
@@ -32,9 +123,11 @@ export function PaneTitle({ sessionId, active = false }: { sessionId: string; ac
           </span>
         </WithTooltip>
       ) : (
-        <AgentIcon className="size-3.5 shrink-0" />
+        <AgentIcon className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      <span className="min-w-0 truncate leading-5">{name}</span>
+      <span className={cn("min-w-0 flex-1 truncate", italic && "italic text-muted-foreground")}>
+        {name}
+      </span>
     </span>
   );
 }

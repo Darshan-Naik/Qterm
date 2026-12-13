@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderTree, MoreHorizontal, Pin, Trash2, X } from "lucide-react";
+import { FolderTree, MoreHorizontal, Pencil, Pin, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import {
@@ -215,6 +215,7 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
                   onCloseAutoFocus={onMenuCloseAutoFocus}
                 >
                   <DropdownMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
+                    <Pencil className="size-3.5 opacity-70" />
                     Rename…
                   </DropdownMenuItem>
                   {showWorktree && project ? (
@@ -232,7 +233,7 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
                   ) : null}
                   <DropdownMenuItem onClick={() => void toggleSessionPin(session.id)}>
                     <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-                    {pinned ? "Unpin terminal" : "Pin terminal"}
+                    {pinned ? "Unpin session" : "Pin session"}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -266,6 +267,7 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[16rem]" onCloseAutoFocus={onMenuCloseAutoFocus}>
         <ContextMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
+          <Pencil className="size-3.5 opacity-70" />
           Rename…
         </ContextMenuItem>
         {showWorktree && project ? (
@@ -282,18 +284,22 @@ export function OpenSessionTile({ session }: { session: SessionInfo }) {
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
-          {pinned ? "Unpin terminal" : "Pin terminal"}
+          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
+          {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.close.label}
           onClick={() => void closeSessionPanes(session.id)}
         >
+          <X className="size-3.5 opacity-70" />
           Close
         </ContextMenuItem>
         <ContextMenuItem
           shortcut={TerminalShortcuts.delete.label}
+          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
           onClick={() => requestDeleteSession(session.id)}
         >
+          <Trash2 className="size-3.5 opacity-70" />
           Delete
         </ContextMenuItem>
       </ContextMenuContent>

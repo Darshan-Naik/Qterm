@@ -15,6 +15,12 @@ type SessionInput = {
   pinned?: boolean;
   createdAt?: string;
   agentCli?: string;
+  kind?: string;
+  view?: string;
+  adapterId?: string;
+  parentSessionId?: string;
+  createdBy?: string;
+  botId?: string;
 };
 
 /** Map backend sessions (already start-time sorted). Fix shell OSC titles only. */
@@ -30,6 +36,7 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       if (name !== s.name) void SetSessionName(s.id, name);
     }
     usedNames.push(name);
+    const view = s.view === "chat" ? "chat" : "cli";
     return {
       id: s.id,
       name,
@@ -37,15 +44,25 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       cwd: s.cwd,
       pinned: s.pinned,
       createdAt: s.createdAt || prior?.createdAt,
+      kind: s.kind || prior?.kind,
+      view,
+      adapterId: s.adapterId || prior?.adapterId,
+      parentSessionId: s.parentSessionId || prior?.parentSessionId,
+      createdBy: s.createdBy || prior?.createdBy,
+      botId: s.botId || prior?.botId,
+      agentCli: s.agentCli || prior?.agentCli,
     };
   });
 }
 
 /** sessionId → agent CLI while that conversation is still live in the terminal. */
-export function agentsFromLiveSessions(live: Array<{ id?: string; agentCli?: string }>): Record<string, string> {
+export function agentsFromLiveSessions(
+  live: Array<{ id?: string; agentCli?: string; adapterId?: string }>
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const s of live) {
-    if (s.id && s.agentCli) out[s.id] = s.agentCli;
+    const agent = s.adapterId || s.agentCli;
+    if (s.id && agent) out[s.id] = agent;
   }
   return out;
 }

@@ -1,29 +1,138 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AboutDialog } from "@/features/about";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
-import { CommandPalette, QuickOpen, AgentSessions, SnippetPalette } from "@/features/palette";
+import { HandoffTray } from "@/features/handoff";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
+import { PromptHost } from "@/lib/prompt";
+import { useExtensionRuntime } from "@/features/extensions";
+import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
+import { useMotionSync } from "@/hooks/useMotionSync";
+import { MotionProvider } from "./MotionProvider";
+import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
+import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
 
-export function AppProviders({ children }: { children: ReactNode }) {
+// On-demand palettes and dialogs: skip mounting & bundling them into the critical startup path.
+const CommandPalette = lazy(() =>
+  import("@/features/palette/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const QuickOpen = lazy(() =>
+  import("@/features/palette/QuickOpen").then((m) => ({ default: m.QuickOpen })),
+);
+const ProjectPicker = lazy(() =>
+  import("@/features/palette/ProjectPicker").then((m) => ({ default: m.ProjectPicker })),
+);
+const AgentSessions = lazy(() =>
+  import("@/features/palette/AgentSessions").then((m) => ({ default: m.AgentSessions })),
+);
+const SnippetPalette = lazy(() =>
+  import("@/features/palette/SnippetPalette").then((m) => ({ default: m.SnippetPalette })),
+);
+const AboutDialog = lazy(() =>
+  import("@/features/about/AboutDialog").then((m) => ({ default: m.AboutDialog })),
+);
+
+function MountOnFirstOpen({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  useEffect(() => {
+    if (open) setMounted(true);
+  }, [open]);
+  return mounted ? <>{children}</> : null;
+}
+
+function LazyGlobalModals() {
+  const paletteOpen = useUI((s) => s.paletteOpen);
+  const quickOpen = useUI((s) => s.quickOpen);
+  const projectPickerOpen = useUI((s) => s.projectPickerOpen);
+  const agentSessionsOpen = useUI((s) => s.agentSessionsOpen);
+  const snippetsOpen = useUI((s) => s.snippetsOpen);
+  const aboutOpen = useUI((s) => s.aboutOpen);
+
   return (
-    <TooltipProvider delayDuration={500} skipDelayDuration={0}>
-      {children}
-      <CommandPalette />
-      <QuickOpen />
-      <AgentSessions />
-      <SnippetPalette />
-      <HookIntentListener />
-      <ConnectNudgeListener />
-      <AboutDialog />
-      <UpdateListener />
-      <UpdateDialog />
-      <ConfirmHost />
-      <ExclusiveMenuDismiss />
-      <ThemedToaster />
-    </TooltipProvider>
+    <Suspense fallback={null}>
+      <MountOnFirstOpen open={paletteOpen}>
+        <CommandPalette />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={quickOpen}>
+        <QuickOpen />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={projectPickerOpen}>
+        <ProjectPicker />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={agentSessionsOpen}>
+        <AgentSessions />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={snippetsOpen}>
+        <SnippetPalette />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={aboutOpen}>
+        <AboutDialog />
+      </MountOnFirstOpen>
+    </Suspense>
+  );
+}
+
+/** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
+export function BaseProviders({ children }: { children: ReactNode }) {
+  const theme = useUI((s) => s.theme);
+  useMotionSync();
+  useExtensionRuntime();
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    let alive = true;
+    void GetConfig()
+      .then((cfg) => {
+        if (!alive || !cfg) return;
+        const mode = (cfg as { theme?: string }).theme;
+        if (mode && isThemeMode(mode)) {
+          uiStore.set({ theme: mode });
+          applyTheme(mode);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <MotionProvider>
+      <TooltipProvider delayDuration={500} skipDelayDuration={0}>
+        {children}
+        <ConfirmHost />
+        <PromptHost />
+        <ExclusiveMenuDismiss />
+        <ThemedToaster />
+      </TooltipProvider>
+    </MotionProvider>
+  );
+}
+
+/** Full provider tree mounted only in the primary workspace window. */
+export function AppProviders({ children }: { children: ReactNode }) {
+  useMotionSync();
+  return (
+    <MotionProvider>
+      <TooltipProvider delayDuration={500} skipDelayDuration={0}>
+        {children}
+        <LazyGlobalModals />
+        <HandoffTray />
+        <HookIntentListener />
+        <ConnectNudgeListener />
+        <UpdateListener />
+        <UpdateDialog />
+        <ExtensionAskHost />
+        <ConfirmHost />
+        <PromptHost />
+        <ExclusiveMenuDismiss />
+        <ThemedToaster />
+      </TooltipProvider>
+    </MotionProvider>
   );
 }

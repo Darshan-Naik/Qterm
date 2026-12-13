@@ -5,7 +5,7 @@ import (
 	"unicode"
 )
 
-const invalidBranchMsg = "Invalid branch name. Use letters, numbers, - and / — no spaces."
+const invalidBranchMsg = "Invalid branch name. Use letters, numbers, - and /, no spaces."
 
 // NormalizeBranchName turns a typed name into a git-safe branch ref.
 // Spaces and other illegal characters become hyphens.

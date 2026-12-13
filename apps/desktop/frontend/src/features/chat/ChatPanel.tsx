@@ -1,0 +1,695 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+} from "react";
+import { Paperclip, Undo2 } from "lucide-react";
+import { toast } from "sonner";
+import {
+  ChatInterrupt,
+  ChatPermissionModes,
+  ChatRespondApproval,
+  ChatRespondForm,
+  ChatRespondPermission,
+  ChatRespondRecovery,
+  ChatRetry,
+  ChatRewindTo,
+  ChatRunShell,
+  ChatSetEffort,
+  ChatSetModel,
+  ChatSetPermissionMode,
+  ChatSideClose,
+  ChatSideInterrupt,
+  ChatSideRespondApproval,
+  ChatSideSend,
+  ChatUndoRewind,
+  SessionManager,
+  SetFocusedSession,
+} from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { BotJobsPanel } from "@/features/bots";
+import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
+import { ManagedBar } from "@/features/managed";
+import {
+  ExtensionChatTimeline,
+  ExtensionComposerActions,
+  useExtensionChatParts,
+} from "@/features/extensions";
+import { confirm } from "@/lib/confirm";
+import { projectAccent } from "@/lib/projectColors";
+import { isUnbound } from "@/lib/sessions";
+import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { forkSessionFrom } from "@/lib/sessionArchive";
+import { useBots } from "@/queries";
+import { uiStore, useUI } from "@/store/ui";
+import { ChatApprovalBanner } from "./ChatApprovalBanner";
+import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
+import { ChatPlanCard } from "./ChatPlanCard";
+import {
+  ChatProviderHandoffDialog,
+  type PendingProviderSwitch,
+} from "./ChatProviderHandoffDialog";
+import { ChatSidePanel } from "./ChatSidePanel";
+import { ChatTimeline } from "./ChatTimeline";
+import { useComposerActions } from "./composer/useComposerActions";
+import { findDockedPlan } from "./planSteps";
+import { useChatSession } from "./useChatSession";
+import type { ChatApprovalResponse, ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
+
+const FALLBACK_MODES: ChatModeOption[] = [
+  { id: "ask", label: "Ask first", hint: "Asks before editing files or running commands" },
+  {
+    id: "accept-edits",
+    label: "Auto-edit",
+    hint: "Edits files without asking; still asks before commands and background work",
+  },
+  {
+    id: "auto",
+    label: "Auto",
+    hint: "The agent's own safety check decides each action and asks only when unsure",
+  },
+  {
+    id: "full-access",
+    label: "Full access",
+    hint: "Never asks: edits, commands, and background work all run unprompted",
+  },
+  { id: "plan", label: "Plan only", hint: "Reads and plans; changes nothing" },
+];
+
+/** Sessions whose side chat drawer is currently open (survives tab switches until closed). */
+const openSideSessions = new Set<string>();
+
+export function ChatPanel({
+  sessionId,
+  paneId,
+}: {
+  sessionId: string;
+  paneId?: string;
+}) {
+  const {
+    state,
+    side,
+    commands,
+    approvals,
+    sideApprovals,
+    modelsSnap,
+    dismissApproval,
+    dismissSideApproval,
+    loaded,
+  } = useChatSession(sessionId);
+  const chatParts = useExtensionChatParts();
+  const sessionProjectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
+  const sessionAdapterId = useUI(
+    (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
+  );
+  const [manager, setManager] = useState<SessionManagerInfo | null>(null);
+  const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
+  const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
+  const [pendingSwitch, setPendingSwitch] = useState<PendingProviderSwitch | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const dragDepthRef = useRef(0);
+  const composerRef = useRef<ChatComposerHandle>(null);
+  const { data: botsData } = useBots();
+  const ownBot = useMemo(() => {
+    const list = Array.isArray(botsData)
+      ? (botsData as Array<{ id: string; name: string; sessionId?: string }>)
+      : [];
+    return list.find((b) => b.sessionId === sessionId) ?? null;
+  }, [botsData, sessionId]);
+
+  const canBranch = !!modelsSnap?.supportsFork;
+
+  const openSide = useCallback(() => {
+    openSideSessions.add(sessionId);
+    setSideOpen(true);
+  }, [sessionId]);
+
+  const closeSide = useCallback(() => {
+    openSideSessions.delete(sessionId);
+    setSideOpen(false);
+    void ChatSideClose(sessionId).catch(() => undefined);
+  }, [sessionId]);
+
+  // Reset per-session local UI state when switching sessions.
+  useEffect(() => {
+    let cancelled = false;
+    setManager(null);
+    setSideOpen(openSideSessions.has(sessionId));
+    setPendingSwitch(null);
+
+    const refreshManager = () => {
+      void SessionManager(sessionId)
+        .then((m) => {
+          if (cancelled) return;
+          setManager(m ? (m as SessionManagerInfo) : null);
+        })
+        .catch(() => {
+          if (!cancelled) setManager(null);
+        });
+    };
+    refreshManager();
+    // A job taken over, a member released or a team deleted changes who owns this session.
+    const offBots = EventsOn("bots:changed", refreshManager);
+    const offTeams = EventsOn("teams:changed", refreshManager);
+
+    return () => {
+      cancelled = true;
+      offBots?.();
+      offTeams?.();
+    };
+  }, [sessionId]);
+
+  // Reopen the drawer if a live side chat is already running for this session.
+  useEffect(() => {
+    if (side.items.length > 0 || side.working) {
+      openSideSessions.add(sessionId);
+      setSideOpen(true);
+    }
+  }, [sessionId, side.items.length, side.working]);
+
+  // Keyboard shortcut toggles the side chat drawer (closing discards it).
+  useEffect(() => {
+    const onToggle = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string }>).detail;
+      if (detail?.sessionId && detail.sessionId !== sessionId) return;
+      if (!canBranch) return;
+      if (openSideSessions.has(sessionId)) {
+        closeSide();
+      } else {
+        openSide();
+      }
+    };
+    window.addEventListener("qterm:toggle-side-chat", onToggle);
+    return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
+  }, [sessionId, canBranch, openSide, closeSide]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void ChatPermissionModes()
+      .then((modeList) => {
+        if (cancelled) return;
+        if (Array.isArray(modeList) && modeList.length) setModes(modeList as ChatModeOption[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const focusPane = useCallback(() => {
+    dismissSessionComplete(sessionId);
+    const st = uiStore.get();
+    const targetPane = paneId ?? st.focusedPaneId;
+    if (st.focusedSessionId === sessionId && st.focusedPaneId === targetPane) return;
+    uiStore.set({ focusedPaneId: targetPane, focusedSessionId: sessionId });
+    void SetFocusedSession(sessionId);
+  }, [paneId, sessionId]);
+
+  const readOnly = !!manager?.readOnly;
+  const locked = !!manager;
+  const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
+  const dockedPlanId = dockedPlan?.item.id ?? null;
+
+  const answerApproval = useCallback(
+    async (approvalId: string, resp: ChatApprovalResponse) => {
+      try {
+        await ChatRespondApproval(sessionId, approvalId, resp);
+      } catch (e) {
+        // Stale or failed: drop the card rather than leave a dead one up.
+        toast.error(String((e as { message?: string })?.message || e || "Could not answer"));
+      }
+      dismissApproval(approvalId);
+    },
+    [sessionId, dismissApproval]
+  );
+
+  const composerActions = useComposerActions(sessionId);
+
+  const answerSideApproval = useCallback(
+    async (approvalId: string, resp: ChatApprovalResponse) => {
+      try {
+        await ChatSideRespondApproval(sessionId, approvalId, resp);
+      } catch (e) {
+        toast.error(String((e as { message?: string })?.message || e || "Could not answer"));
+      }
+      dismissSideApproval(approvalId);
+    },
+    [sessionId, dismissSideApproval]
+  );
+
+  const approvalBanners = approvals.map((approval) => (
+    <ChatApprovalBanner
+      key={approval.id}
+      approval={approval}
+      sessionId={sessionId}
+      disabled={readOnly}
+      onRespond={(resp) => answerApproval(approval.id, resp)}
+    />
+  ));
+
+  const handlePermission = useCallback(
+    (itemId: string, approved: boolean) => {
+      void ChatRespondPermission(sessionId, itemId, approved).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Failed to respond"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleRecovery = useCallback(
+    (itemId: string, action: string) => {
+      void ChatRespondRecovery(sessionId, itemId, action).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Recovery action failed"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleForm = useCallback(
+    (itemId: string, approved: boolean) => {
+      void ChatRespondForm(sessionId, itemId, approved).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Failed to respond"))
+      );
+    },
+    [sessionId]
+  );
+
+  const handleRetry = useCallback(() => {
+    void ChatRetry(sessionId).catch((e) =>
+      toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
+    );
+  }, [sessionId]);
+
+  const handleRunShell = useCallback(
+    (command: string) =>
+      ChatRunShell(sessionId, command).catch((e) => {
+        toast.error(String((e as { message?: string })?.message || e || "Could not run command"));
+      }),
+    [sessionId]
+  );
+
+  // ── Rewind, fork and side chat ──────────────────────────────────────────
+
+  const handleRewind = useCallback(
+    async (item: ChatItem) => {
+      const confirmed = await confirm({
+        title: "Rewind to this message?",
+        description:
+          "The conversation goes back to just before this message, and everything after it is removed. The message is put back in the box to edit and send again. Until you send, the rewind can be undone.",
+        confirmLabel: "Rewind",
+        destructive: true,
+      });
+      if (!confirmed) return;
+      try {
+        const result = await ChatRewindTo(sessionId, item.id);
+        if (result?.text) {
+          composerRef.current?.setText(result.text);
+          composerRef.current?.focus();
+        }
+        toast.success("Conversation rewound");
+      } catch (e) {
+        toast.error(
+          String((e as { message?: string })?.message || e || "Couldn’t rewind the conversation")
+        );
+      }
+    },
+    [sessionId]
+  );
+
+  const handleUndoRewind = useCallback(async () => {
+    try {
+      await ChatUndoRewind(sessionId);
+      toast.success("Rewind undone");
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Couldn’t undo the rewind"));
+    }
+  }, [sessionId]);
+
+  const handleFork = useCallback(
+    (item: ChatItem) => {
+      void forkSessionFrom(sessionId, item.id);
+    },
+    [sessionId]
+  );
+
+  const handleAskSide = useCallback(
+    (question: string) => {
+      openSide();
+      const text = question.trim();
+      if (!text) return;
+      void ChatSideSend(sessionId, text).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Couldn’t ask the side question"))
+      );
+    },
+    [sessionId, openSide]
+  );
+
+  const handleToggleSide = useCallback(() => {
+    if (sideOpen) closeSide();
+    else openSide();
+  }, [sideOpen, closeSide, openSide]);
+
+  const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
+  const availableModels = modelsSnap?.models || [];
+  const availableProviders = modelsSnap?.providers || [];
+  const userHistory = useMemo(
+    () =>
+      state.items
+        .filter((it) => it.kind === "user" && it.text?.trim())
+        .map((it) => it.text!.trim()),
+    [state.items]
+  );
+
+  const hasConversation = useMemo(
+    () => state.items.some((it) => it.kind === "user" || it.kind === "assistant"),
+    [state.items]
+  );
+
+  const handleRequestSwitchProvider = useCallback(
+    (adapterId: string, modelId: string) => {
+      if (!hasConversation) {
+        void composerActions.switchAgent(adapterId, modelId).catch(() => undefined);
+        return;
+      }
+      const targetProvider = availableProviders.find((p) => p.adapterId === adapterId);
+      const targetModel = targetProvider?.models?.find((m) => m.id === modelId);
+      setPendingSwitch({
+        fromAdapterId: activeAdapterId,
+        toAdapterId: adapterId,
+        toProviderName: targetProvider?.name || adapterId,
+        modelId,
+        modelLabel: targetModel?.label || modelId,
+      });
+    },
+    [hasConversation, composerActions, availableProviders, activeAdapterId]
+  );
+
+  const composerBlock = (
+    <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
+      {dockedPlan ? (
+        <ChatPlanCard
+          key={dockedPlan.item.id}
+          item={dockedPlan.item}
+          steps={dockedPlan.steps}
+          docked
+          className="mb-2"
+        />
+      ) : null}
+      {approvalBanners}
+      {state.canUndoRewind && !locked ? (
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
+          <span>Conversation rewound.</span>
+          <button
+            type="button"
+            onClick={() => void handleUndoRewind()}
+            disabled={state.working || approvals.length > 0}
+            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-foreground transition-colors hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent"
+          >
+            <Undo2 className="size-3.5" />
+            Undo rewind
+          </button>
+        </div>
+      ) : null}
+      <ChatComposer
+        composerRef={composerRef}
+        sessionKey={sessionId}
+        projectId={sessionProjectId}
+        adapterId={activeAdapterId}
+        disabled={readOnly}
+        modeLocked={locked}
+        working={state.working}
+        waiting={approvals.length > 0}
+        queued={state.queued || []}
+        attachments
+        glow
+        toolbarActions={
+          !readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null
+        }
+        canRetry={state.canRetry}
+        suggestion={state.suggestion}
+        activity={state.activity}
+        commands={commands}
+        userHistory={userHistory}
+        permissionMode={state.permissionMode}
+        model={state.model || modelsSnap?.currentModel}
+        effort={state.effort || modelsSnap?.currentEffort}
+        modes={modes}
+        models={availableModels}
+        providers={availableProviders}
+        contextUsed={state.contextUsed}
+        contextMax={state.contextMax}
+        sideOpen={sideOpen && canBranch}
+        onPermissionMode={(mode) => {
+          void ChatSetPermissionMode(sessionId, mode).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not change mode"))
+          );
+        }}
+        onModel={(model) => {
+          void ChatSetModel(sessionId, model).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not change model"))
+          );
+        }}
+        onEffort={(effort) => {
+          void ChatSetEffort(sessionId, effort).catch((e) =>
+            toast.error(
+              String((e as { message?: string })?.message || e || "Could not change reasoning effort")
+            )
+          );
+        }}
+        hasConversation={hasConversation}
+        onSwitchProvider={handleRequestSwitchProvider}
+        onToggleSide={canBranch ? handleToggleSide : undefined}
+        onSideChat={canBranch ? handleAskSide : undefined}
+        onSend={composerActions.send}
+        onSendQueuedNow={composerActions.sendQueuedNow}
+        onRemoveQueued={composerActions.removeQueued}
+        onTakeQueued={composerActions.takeQueued}
+        onRetract={composerActions.retract}
+        onInterrupt={() => {
+          void ChatInterrupt(sessionId).catch((e) =>
+            toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
+          );
+        }}
+        onRetry={handleRetry}
+      />
+    </div>
+  );
+
+  const orbColor = useUI((s) => {
+    const sess = s.sessions.find((x) => x.id === sessionId);
+    if (!sess || isUnbound(sess.projectId)) return undefined;
+    const proj = s.projects.find((p) => p.id === sess.projectId);
+    return proj?.color ? projectAccent(proj.color) : undefined;
+  });
+
+  const isAttachableDrag = useCallback((e: DragEvent<HTMLElement>): boolean => {
+    if (readOnly) return false;
+    const types = e.dataTransfer?.types;
+    if (!types) return false;
+    return (
+      types.includes(TREE_MOVE_MIME) ||
+      types.includes("Files") ||
+      types.includes("text/uri-list")
+    );
+  }, [readOnly]);
+
+  const handleDragEnter = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (!isAttachableDrag(e)) return;
+      e.preventDefault();
+      dragDepthRef.current += 1;
+      setDragActive(true);
+    },
+    [isAttachableDrag]
+  );
+
+  const handleDragOver = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (!isAttachableDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      if (!dragActive) setDragActive(true);
+    },
+    [isAttachableDrag, dragActive]
+  );
+
+  const handleDragLeave = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      if (dragDepthRef.current <= 0) return;
+      e.preventDefault();
+      dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+      if (dragDepthRef.current === 0) setDragActive(false);
+    },
+    []
+  );
+
+  const handleDrop = useCallback(
+    (e: DragEvent<HTMLElement>) => {
+      dragDepthRef.current = 0;
+      setDragActive(false);
+      if (readOnly) return;
+
+      const treeMove = readTreeMove(e);
+      if (treeMove) {
+        e.preventDefault();
+        e.stopPropagation();
+        const sourceProject = uiStore.get().projects.find((p) => p.id === treeMove.projectId);
+        const absPath =
+          sourceProject?.path && !treeMove.path.startsWith("/")
+            ? `${sourceProject.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`
+            : treeMove.path;
+        composerRef.current?.attachPaths([absPath]);
+        composerRef.current?.focus();
+        return;
+      }
+
+      const files = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+      if (files.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        composerRef.current?.dropFiles(files);
+        composerRef.current?.focus();
+        return;
+      }
+
+      const uriList = e.dataTransfer?.getData("text/uri-list") || "";
+      const plain = e.dataTransfer?.getData("text/plain") || "";
+      const rawLines = (uriList || plain)
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith("#"));
+      const extractedPaths = rawLines
+        .map((line) => {
+          if (/^file:\/\//i.test(line)) {
+            try {
+              return decodeURIComponent(line.replace(/^file:\/\//i, ""));
+            } catch {
+              return line.replace(/^file:\/\//i, "");
+            }
+          }
+          if (line.startsWith("/") || line.startsWith("./") || line.startsWith("../")) return line;
+          return null;
+        })
+        .filter((p): p is string => !!p);
+      if (extractedPaths.length > 0) {
+        e.preventDefault();
+        e.stopPropagation();
+        composerRef.current?.attachPaths(extractedPaths);
+        composerRef.current?.focus();
+      }
+    },
+    [readOnly]
+  );
+
+  return (
+    <div
+      className="flex h-full min-h-0 w-full bg-panel"
+      style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
+      onMouseDown={focusPane}
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {dragActive ? (
+          <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-primary/60 bg-background/85 backdrop-blur-xs">
+            <div className="flex items-center gap-2 rounded-full border border-border/70 bg-popover px-4 py-2 text-[13px] font-medium text-foreground shadow-md">
+              <Paperclip className="size-4 text-primary" />
+              <span>Drop to attach</span>
+            </div>
+          </div>
+        ) : null}
+
+        {ownBot ? <BotJobsPanel botId={ownBot.id} botName={ownBot.name} /> : null}
+        {chatParts.timeline ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+            <ExtensionChatTimeline
+              extensionId={chatParts.timeline.extensionId}
+              entry={chatParts.timeline.entry}
+              title={chatParts.timeline.title}
+            />
+          </div>
+        ) : (
+          <ChatTimeline
+            sessionId={sessionId}
+            paneId={paneId}
+            state={state}
+            loaded={loaded}
+            readOnly={readOnly}
+            adapterId={activeAdapterId}
+            models={availableModels}
+            hiddenItemId={dockedPlanId}
+            messageActions={chatParts.messageActions}
+            extensionBlocks={chatParts.blocks}
+            onPermission={handlePermission}
+            onRecovery={handleRecovery}
+            onForm={handleForm}
+            onRunShell={handleRunShell}
+            onSendReply={readOnly ? undefined : (text) => composerActions.send(text, [])}
+            onRewind={canBranch && !locked ? handleRewind : undefined}
+            onFork={canBranch ? handleFork : undefined}
+          />
+        )}
+
+        {locked && readOnly ? (
+          <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
+            {dockedPlan ? (
+              <ChatPlanCard
+                key={dockedPlan.item.id}
+                item={dockedPlan.item}
+                steps={dockedPlan.steps}
+                docked
+              />
+            ) : null}
+            {approvalBanners}
+            <ManagedBar manager={manager!} sessionId={sessionId} />
+          </div>
+        ) : locked && !readOnly ? (
+          <div className="space-y-2">
+            <div className="mx-auto w-full max-w-5xl px-6">
+              <ManagedBar
+                manager={manager!}
+                sessionId={sessionId}
+                note="You can still message or stop it."
+              />
+            </div>
+            {composerBlock}
+          </div>
+        ) : (
+          composerBlock
+        )}
+      </div>
+
+      <ChatSidePanel
+        open={sideOpen && canBranch}
+        sessionId={sessionId}
+        state={side}
+        approvals={sideApprovals}
+        readOnly={readOnly}
+        onClose={closeSide}
+        onSend={(text) => ChatSideSend(sessionId, text)}
+        onInterrupt={() => {
+          void ChatSideInterrupt(sessionId).catch(() => undefined);
+        }}
+        onRespondApproval={answerSideApproval}
+      />
+
+      <ChatProviderHandoffDialog
+        sessionId={sessionId}
+        target={pendingSwitch}
+        onCancel={() => setPendingSwitch(null)}
+        onConfirm={async (brief) => {
+          if (!pendingSwitch) return;
+          const next = pendingSwitch;
+          await composerActions.switchAgent(next.toAdapterId, next.modelId, brief);
+          setPendingSwitch(null);
+        }}
+      />
+    </div>
+  );
+}

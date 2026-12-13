@@ -7,6 +7,10 @@ export type Snippet = {
   keyword?: string;
   chord?: KeyChord;
   send?: boolean;
+  /** Only offered in this project (and typed there); unset means everywhere. */
+  projectId?: string;
+  /** Runs in a new terminal instead of being typed into the focused one. */
+  newTerminal?: boolean;
 };
 
 export const MAX_SNIPPETS = 100;

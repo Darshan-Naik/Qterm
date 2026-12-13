@@ -5,7 +5,7 @@ import { SectionHeading } from "./SectionHeading";
 export function FaqSection({
   items,
   kicker = "FAQ",
-  title = "Agent terminal, answered",
+  title = "Agent harness, answered",
   body,
 }: {
   items: readonly FaqItemData[];

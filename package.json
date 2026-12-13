@@ -2,21 +2,25 @@
   "name": "qterm",
   "private": true,
   "license": "MIT",
-  "workspaces": [
-    "apps/desktop/frontend",
-    "apps/web"
-  ],
+  "packageManager": "pnpm@10.33.4",
   "scripts": {
-    "dev:web": "npm run dev -w @qterm/web",
-    "build:web": "npm run build -w @qterm/web",
-    "start:web": "npm run start -w @qterm/web",
-    "dev:desktop": "npm run dev -w @qterm/desktop",
-    "build:desktop": "npm run build -w @qterm/desktop",
-    "test:desktop": "npm run test -w @qterm/desktop",
+    "dev": "cd apps/desktop && WAILS_EXP_USE_WAKE=1 wails3 dev",
+    "dev:web": "pnpm --filter @qterm/web dev",
+    "build:web": "pnpm --filter @qterm/web build",
+    "start:web": "pnpm --filter @qterm/web start",
+    "dev:desktop": "pnpm --filter @qterm/desktop dev",
+    "build:desktop": "pnpm --filter @qterm/desktop build",
+    "test:desktop": "pnpm --filter @qterm/desktop test",
     "test:go": "cd apps/desktop && go test ./...",
     "test:contributors": "node --test .github/scripts/contributors/recognition.test.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }
+

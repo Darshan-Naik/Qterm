@@ -10,7 +10,7 @@ import { SITE } from "@/lib/site";
 
 const title = "Contributors";
 const description =
-  "Qterm is built by people who care about making the terminal better. Every contribution matters: code, documentation, testing, ideas, feedback, and more.";
+  "Qterm is built by people who care about a faster agent workspace. Every contribution matters: code, documentation, testing, ideas, feedback, and more.";
 const path = "/contributors";
 const crumbs = [
   { href: "/", label: "Qterm" },

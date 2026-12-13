@@ -21,6 +21,11 @@ type Snippet struct {
 	Keyword string    `json:"keyword,omitempty"`
 	Chord   *KeyChord `json:"chord,omitempty"`
 	Send    bool      `json:"send,omitempty"`
+	// ProjectID scopes the snippet to one project; empty means everywhere.
+	ProjectID string `json:"projectId,omitempty"`
+	// NewTerminal runs the snippet in a new terminal instead of typing it
+	// into the focused one.
+	NewTerminal bool `json:"newTerminal,omitempty"`
 }
 
 // SanitizeSnippets keeps a bounded, de-duplicated list safe to persist.
@@ -48,6 +53,7 @@ func SanitizeSnippets(in []Snippet) []Snippet {
 		if s.Name == "" {
 			s.Name = "Untitled snippet"
 		}
+		s.ProjectID = strings.TrimSpace(s.ProjectID)
 		s.Keyword = sanitizeKeyword(s.Keyword)
 		if s.Keyword != "" {
 			key := strings.ToLower(s.Keyword)

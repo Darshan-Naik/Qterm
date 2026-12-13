@@ -1,70 +1,231 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { FolderTree, MoreHorizontal, Pin, Trash2, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+  Archive,
+  ArrowUpRight,
+  CalendarClock,
+  Copy,
+  GitFork,
+  Link2,
+  Lock,
+  MessageSquare,
+  PanelLeftClose,
+  Pencil,
+  Pin,
+  SquareTerminal,
+  Trash2,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { WithTooltip } from "@/components/ui/tooltip";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { collectSessionIds, uiStore, useUI, type SessionInfo } from "@/store/ui";
-import { RenameSession } from "../../../wailsjs/go/main/App";
+import { RenameSession, SessionManager } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
-import { focusSession } from "@/lib/sessions";
-import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
+import { formatTime } from "@/lib/formatTime";
+import { projectAccent } from "@/lib/projectColors";
+import { focusSession, promotePreviewSession } from "@/lib/sessions";
+import { closeSessionPanes, requestDeleteSelectedSessions, requestDeleteSession } from "@/lib/panes";
+import {
+  archiveSelectedSessions,
+  archiveSession,
+  forkSession,
+} from "@/lib/sessionArchive";
+import { HandoffContextSubmenu } from "@/features/handoff";
+import { switchSessionView } from "@/features/panes/switchSessionView";
+import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
-import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
-import { useGitStatus } from "@/queries";
+import { undockSession } from "@/features/panels";
+import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
+import { formatNextRun, formatRunTimestamp, scheduleLabel } from "@/features/automations/format";
+import type { Automation } from "@/features/automations/types";
+import { useTeamsData } from "@/features/teams";
+import { useAutomations, useBots, useGitStatus } from "@/queries";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
-import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
-import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
+import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { AgentMark } from "./AgentMark";
+import { SessionDisclosure } from "./SessionDisclosure";
+import { SessionNestingGuides } from "./SessionNestingGuides";
+import { INDENT_PX } from "./treeGeometry";
 import { SessionFlowTitle } from "./SessionFlowTitle";
+import { useSidebarNow } from "./SidebarFilter";
+import { useSessionLock } from "./SessionLocks";
+import { SessionPullRequestMark } from "./SessionPullRequestMark";
+import { isLiveAgentStatus } from "./AgentStatusOrb";
+import {
+  formatAge,
+  sessionRowTitle,
+  sessionStatusDetail,
+  statusOfAnim,
+  statusTextClass,
+} from "./sidebarStatus";
+
+function copySessionId(id: string) {
+  void navigator.clipboard?.writeText(id).then(
+    () => toast.message("Session ID copied"),
+    () => toast.error("Could not copy session ID")
+  );
+}
+
+function copySessionLink(id: string) {
+  const link = `qterm://session/${id}`;
+  void navigator.clipboard?.writeText(link).then(
+    () => toast.message("Session link copied", { description: link }),
+    () => toast.error("Could not copy session link")
+  );
+}
+
+type ManagedOwner = {
+  kind: string;
+  ownerName: string;
+  ownerSessionId?: string;
+  color?: string;
+};
+
+type BotMetaLite = { id: string; name: string; color?: string; sessionId?: string };
+
+function NextRunTail({
+  nextRunAt,
+  now,
+  title,
+  hidden,
+}: {
+  nextRunAt: number;
+  now: number;
+  title: string;
+  hidden?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        "flex min-w-5 shrink-0 items-center gap-1 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/60 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+        hidden && "opacity-0"
+      )}
+      title={title}
+    >
+      <CalendarClock className="size-3 shrink-0" aria-hidden />
+      {formatNextRun(nextRunAt, now)}
+    </span>
+  );
+}
 
 export function SessionRow({
   session,
   openInPane: openInPaneProp,
+  depth = 0,
+  trail = [],
+  foldable = 0,
+  folded = false,
+  onToggleFold,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
   openInPane?: boolean;
+  /** Nesting level for sub-sessions under a parent in the project rail. */
+  depth?: number;
+  /** Per level on the path to this row: true where that level has a later sibling. */
+  trail?: readonly boolean[];
+  /** Number of sub-sessions; non-zero rows get a fold triangle. */
+  foldable?: number;
+  folded?: boolean;
+  onToggleFold?: (sessionId: string) => void;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const splitTree = useUI((s) => s.splitTree);
+  const previewSessionId = useUI((s) => s.previewSessionId);
+  const isPreview = previewSessionId === session.id;
+  const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
+  const openInTree = useUI((s) =>
+    openInPaneProp != null ? openInPaneProp : collectSessionIds(s.splitTree).includes(session.id)
+  );
   const projects = useUI((s) => s.projects);
   const anim = useUI((s) => s.paneAnimations[session.id] || "none");
-  const agent = useUI((s) => s.sessionAgents[session.id] || "");
+  const agent = useUI(
+    (s) => s.sessionAgents[session.id] || session.adapterId || session.agentCli || ""
+  );
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
+  const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
+  const selectedCount = useUI((s) => s.selectedSessionIds.length);
+  const lock = useSessionLock(session.id);
+  const { data: botsData } = useBots();
+  const { data: automationsData } = useAutomations();
+  const { teams } = useTeamsData();
+  const [backendManager, setBackendManager] = useState<ManagedOwner | null | undefined>(undefined);
+
+  const automation = useMemo<Automation | null>(() => {
+    const list = (automationsData as Automation[] | undefined) || [];
+    const bound = list.filter((a) => a.sessionId === session.id);
+    return bound.find((a) => a.enabled) ?? bound[0] ?? null;
+  }, [automationsData, session.id]);
+
+  const inferredManager = useMemo<ManagedOwner | null>(() => {
+    const bots = (botsData as BotMetaLite[] | undefined) || [];
+    if (lock) {
+      const bot = bots.find((b) => b.name === lock.owner);
+      return {
+        kind: "bot",
+        ownerName: lock.owner,
+        ownerSessionId: bot?.sessionId && bot.sessionId !== session.id ? bot.sessionId : undefined,
+        color: lock.color ?? bot?.color,
+      };
+    }
+    for (const team of teams) {
+      if (team.leadSessionId === session.id) {
+        return { kind: "team", ownerName: team.title || "Team" };
+      }
+      if (team.members?.some((m) => m.sessionId === session.id)) {
+        return {
+          kind: "team",
+          ownerName: team.title || "Team",
+          ownerSessionId:
+            team.leadSessionId && team.leadSessionId !== session.id
+              ? team.leadSessionId
+              : undefined,
+        };
+      }
+    }
+    if (session.botId) {
+      const bot = bots.find((b) => b.id === session.botId);
+      if (bot) {
+        return {
+          kind: "bot",
+          ownerName: bot.name,
+          ownerSessionId: bot.sessionId && bot.sessionId !== session.id ? bot.sessionId : undefined,
+          color: bot.color,
+        };
+      }
+      return { kind: "bot", ownerName: "Bot" };
+    }
+    if (session.createdBy === "bot" || session.createdBy === "team") {
+      return {
+        kind: session.createdBy,
+        ownerName: session.createdBy === "bot" ? "Bot" : "Team",
+      };
+    }
+    return null;
+  }, [lock, botsData, teams, session.id, session.botId, session.createdBy]);
+
+  const managed = backendManager !== undefined ? backendManager : inferredManager;
   const focused = focusedSessionId === session.id;
   const pinned = !!session.pinned;
   const project = projects.find((p) => p.id === session.projectId);
   const showWorktree = !!project && isSessionWorktree(session.cwd, project.path);
   const { data: gitData } = useGitStatus(showWorktree ? session.cwd : "");
   const git = gitData as { isRepo?: boolean; dirty?: boolean; branch?: string } | undefined;
-
-  const openInPane = useMemo(() => {
-    if (openInPaneProp != null) return openInPaneProp;
-    return collectSessionIds(splitTree).includes(session.id);
-  }, [openInPaneProp, session.id, splitTree]);
+  const openInPane = openInPaneProp ?? openInTree;
+  const accent = project ? projectAccent(project.color) : undefined;
 
   const canDrag = !openInPane;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.name);
   const [dragging, setDragging] = useState(false);
-  const [menuOpen, setMenuOpen] = useExclusiveMenu(`session:${session.id}`);
-  const gitOpen = useUI((s) => s.gitPanel?.paneId === `session:${session.id}`);
-  const rowActive = menuOpen || gitOpen;
-  const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
+  const rowActive = useUI((s) => s.gitPanel?.paneId === `session:${session.id}`);
   const draggedRef = useRef(false);
   const pendingRename = useRef(false);
 
@@ -75,12 +236,13 @@ export function SessionRow({
   useEffect(() => {
     const onRename = (e: Event) => {
       if ((e as CustomEvent<string>).detail !== session.id) return;
+      if (managed) return;
       setDraft(session.name);
       setEditing(true);
     };
     window.addEventListener(RENAME_SESSION_EVENT, onRename);
     return () => window.removeEventListener(RENAME_SESSION_EVENT, onRename);
-  }, [session.id, session.name]);
+  }, [session.id, session.name, managed]);
 
   /** Mark rename; actual edit mode starts in onCloseAutoFocus so autoFocus wins. */
   const queueRename = () => {
@@ -98,11 +260,6 @@ export function SessionRow({
     e.preventDefault();
   };
 
-  const onSessionMenuOpenChange = (next: boolean) => {
-    setMenuOpen(next);
-    if (!next) suppressTipAfterMenuClose();
-  };
-
   const commit = async () => {
     const next = draft.trim();
     setEditing(false);
@@ -116,7 +273,16 @@ export function SessionRow({
     });
   };
 
-  const needsInput = anim === "action_required";
+  const nested = depth > 0;
+  const hasFold = foldable > 0 && !!onToggleFold;
+  const sidebarNow = useSidebarNow();
+  const live = isLiveAgentStatus(anim);
+  const detail = sessionStatusDetail(anim, notice);
+  const lastActive = activityAt || (session.createdAt ? Date.parse(session.createdAt) : 0);
+  const age = formatAge(lastActive, sidebarNow);
+  const isChat = session.view === "chat";
+  // Bulk actions show when this row is part of a multi-selection.
+  const bulkCount = selected ? selectedCount : 0;
 
   const onDragStart = (e: DragEvent) => {
     if (editing || !canDrag) {
@@ -143,22 +309,55 @@ export function SessionRow({
   return (
     <ContextMenu
       onOpenChange={(open) => {
-        if (open) dismissExclusiveMenus();
+        if (!open) return;
+        dismissExclusiveMenus();
+        void SessionManager(session.id)
+          .then((mgr) => {
+            if (!mgr) {
+              setBackendManager(null);
+              return;
+            }
+            setBackendManager({
+              kind: mgr.kind,
+              ownerName: mgr.ownerName || (mgr.kind === "bot" ? "Bot" : "Team"),
+              ownerSessionId:
+                mgr.ownerSessionId && mgr.ownerSessionId !== session.id
+                  ? mgr.ownerSessionId
+                  : undefined,
+              color: inferredManager?.color,
+            });
+          })
+          .catch(() => {
+            // Keep inferred manager on error.
+          });
       }}
     >
       <ContextMenuTrigger asChild>
         <div
           className={cn(
-            "group relative flex w-full items-center rounded-lg pr-1 text-[13px] leading-snug text-muted-foreground hover:bg-sidebar-accent/35 hover:text-sidebar-foreground",
-            openInPane &&
-              !focused &&
-              "bg-sidebar-accent/80 text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary/55",
-            focused &&
-              "bg-sidebar-accent font-medium text-sidebar-foreground before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-full before:bg-primary",
-            rowActive && !focused && "bg-sidebar-accent/35 text-sidebar-foreground",
-            dragging && "opacity-50"
+            "group/row group relative flex min-h-8 w-full min-w-0 items-center rounded-md text-xs leading-tight text-muted-foreground transition-colors hover:text-foreground",
+            openInPane && !focused && "text-foreground/85 hover:text-foreground",
+            focused && "bg-primary/10 font-medium text-foreground",
+            selected && !focused && "bg-primary/20 text-foreground",
+            rowActive && !focused && "text-foreground",
+            // What the agent needs from the user is said in the text colour.
+            statusTextClass(statusOfAnim(anim)),
+            dragging && "opacity-50",
+            "sidebar-row-in"
           )}
+          style={depth > 0 ? { paddingLeft: depth * INDENT_PX } : undefined}
+          data-session-row={session.id}
+          data-foldable={hasFold ? "" : undefined}
         >
+          <SessionNestingGuides depth={depth} trail={trail} hasDisclosure={hasFold} />
+          {hasFold ? (
+            <SessionDisclosure
+              depth={depth}
+              expanded={!folded}
+              count={foldable}
+              onToggle={() => onToggleFold?.(session.id)}
+            />
+          ) : null}
           <div
             role="button"
             tabIndex={0}
@@ -166,164 +365,153 @@ export function SessionRow({
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             className={cn(
-              "flex min-w-0 flex-1 items-start gap-2.5 px-2.5 py-1.5 text-left",
-              !showWorktree && "group-hover:pr-8",
-              !showWorktree && rowActive && "pr-8",
+              "flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left",
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
-            onClick={() => {
-              if (!editing && !draggedRef.current) void focusSession(session.id);
+            onClick={(e) => {
+              if (editing || draggedRef.current) return;
+              if (e.metaKey || e.ctrlKey) {
+                selectSession(session.id, { additive: true });
+                return;
+              }
+              if (e.shiftKey) {
+                selectSession(session.id, {
+                  rangeTo: getSelectionAnchor() || focusedSessionId || session.id,
+                });
+                return;
+              }
+              selectSession(session.id);
+              setSelectionAnchor(session.id);
+              void focusSession(session.id, { mode: "preview" });
+            }}
+            onDoubleClick={(e) => {
+              if (editing || draggedRef.current) return;
+              if (isPreview) {
+                e.preventDefault();
+                e.stopPropagation();
+                promotePreviewSession(session.id);
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                if (!editing && !draggedRef.current) void focusSession(session.id);
+                if (!editing && !draggedRef.current) {
+                  selectSession(session.id);
+                  void focusSession(session.id);
+                }
               }
             }}
           >
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-              <AgentMark agent={agent} state={anim} side="right" />
+            <span
+              className={cn(
+                "flex shrink-0 items-center justify-center transition-opacity",
+                nested ? "size-3" : "size-3.5",
+                hasFold && "group-hover/row:opacity-0"
+              )}
+            >
+              <AgentMark
+                agent={agent}
+                state={anim}
+                side="right"
+                iconClassName={nested ? "size-3" : "size-3.5"}
+                orbSize={nested ? 16 : 20}
+                orbColor={accent}
+                label={detail || undefined}
+              />
             </span>
-            <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-              <span className="flex h-5 min-w-0 items-center gap-1.5">
-                {pinned ? (
-                  <Pin className="size-3 shrink-0 fill-current opacity-60" aria-hidden />
-                ) : null}
-                {editing ? (
-                  <input
-                    autoFocus
-                    value={draft}
-                    onFocus={(e) => e.currentTarget.select()}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => setDraft(e.target.value)}
-                    onBlur={() => void commit()}
-                    onKeyDown={(e) => {
-                      e.stopPropagation();
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void commit();
-                      }
-                      if (e.key === "Escape") {
-                        e.preventDefault();
-                        setDraft(session.name);
-                        setEditing(false);
-                      }
-                    }}
-                    className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-[13px] leading-5 text-sidebar-foreground outline-none"
-                  />
-                ) : (
-                  <SessionFlowTitle
-                    name={session.name}
-                    onDoubleClick={(e) => {
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              {pinned ? (
+                <Pin className="size-3 shrink-0 rotate-45 text-primary/70" aria-label="Pinned" />
+              ) : null}
+              {editing ? (
+                <input
+                  autoFocus
+                  value={draft}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={() => void commit()}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") {
                       e.preventDefault();
-                      e.stopPropagation();
+                      void commit();
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
                       setDraft(session.name);
-                      setEditing(true);
-                    }}
-                  />
-                )}
-                {git?.dirty ? <GitDirtyDot /> : null}
-              </span>
-              {needsInput && notice ? (
-                <span className="truncate pl-0 text-[11px] font-normal leading-tight text-amber-600/90 dark:text-amber-400/80">
-                  {notice}
+                      setEditing(false);
+                    }
+                  }}
+                  className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-[13px] leading-5 text-sidebar-foreground outline-none"
+                />
+              ) : (
+                <SessionFlowTitle
+                  name={session.name}
+                  className={cn(nested && "text-[11.5px]", isPreview && "italic")}
+                  title={sessionRowTitle(session.name, detail)}
+                  onDoubleClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (isPreview) {
+                      promotePreviewSession(session.id);
+                      return;
+                    }
+                    if (managed) return;
+                    setDraft(session.name);
+                    setEditing(true);
+                  }}
+                />
+              )}
+              {managed ? (
+                <Lock
+                  className="size-3 shrink-0 text-muted-foreground/70"
+                  style={managed.color ? { color: managed.color } : undefined}
+                  aria-label={`Managed by ${managed.ownerName}`}
+                >
+                  <title>{`Managed by ${managed.ownerName}`}</title>
+                </Lock>
+              ) : null}
+              <SessionPullRequestMark session={session} />
+              {/* The orb already says the session is live, so its time would only repeat it. */}
+              {automation?.enabled && !live && !editing ? (
+                <NextRunTail
+                  nextRunAt={automation.nextRunAt}
+                  now={sidebarNow}
+                  hidden={rowActive}
+                  title={`${automation.name} · ${scheduleLabel(automation.schedule)} · next ${formatRunTimestamp(automation.nextRunAt, sidebarNow)}`}
+                />
+              ) : age && !live && !editing ? (
+                <span
+                  className={cn(
+                    "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                    rowActive && "opacity-0"
+                  )}
+                  title={`Last active ${formatTime(lastActive, sidebarNow)}`}
+                >
+                  {age}
                 </span>
               ) : null}
             </span>
           </div>
 
-          {showWorktree ? (
-            <WithTooltip label="Worktree">
+          {managed ? null : (
+            <WithTooltip label="Archive">
               <button
                 type="button"
-                className={cn(
-                  "mr-1 flex size-7 shrink-0 items-center justify-center text-muted-foreground group-hover:pointer-events-none group-hover:opacity-0",
-                  rowActive && "pointer-events-none opacity-0"
-                )}
+                tabIndex={-1}
+                onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (!project) return;
-                  void openGitToolkitAt(
-                    { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
-                    session.id
-                  );
+                  void archiveSession(session.id);
                 }}
-                aria-label="Worktree"
+                aria-label="Archive session"
+                className="pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100"
               >
-                <FolderTree className="size-3.5 opacity-70" />
+                <Archive className="size-3" />
               </button>
             </WithTooltip>
-          ) : null}
-
-          <div
-            className={cn(
-              "absolute right-1 top-1/2 z-10 flex -translate-y-1/2 items-center rounded-md bg-sidebar opacity-0 group-hover:bg-sidebar-accent/35 group-hover:opacity-100",
-              rowActive && "bg-sidebar-accent/35 opacity-100",
-              focused && "bg-sidebar-accent",
-              openInPane && !focused && "bg-sidebar-accent/80"
-            )}
-          >
-            <DropdownMenu modal={false} open={menuOpen} onOpenChange={onSessionMenuOpenChange}>
-              <WithTooltip label="Session menu" disabled={menuOpen || suppressTip}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className={cn("size-7 shrink-0", menuOpen && "bg-accent text-foreground")}
-                    onClick={(e) => e.stopPropagation()}
-                    {...tipTriggerProps}
-                  >
-                    <MoreHorizontal className="size-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-              </WithTooltip>
-              <DropdownMenuContent
-                side="bottom"
-                align="start"
-                collisionPadding={8}
-                className="min-w-[16rem]"
-                onCloseAutoFocus={onMenuCloseAutoFocus}
-              >
-                <DropdownMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
-                  Rename…
-                </DropdownMenuItem>
-                {showWorktree && project ? (
-                  <DropdownMenuItem
-                    shortcut={ProjectShortcuts.gitToolkit.label}
-                    onClick={() =>
-                      void openGitToolkitAt(
-                        { projectId: project.id, paneId: `session:${session.id}`, view: "main" },
-                        session.id
-                      )
-                    }
-                    >
-                    <GitMenuLabel branch={git?.branch} />
-                  </DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onClick={() => void toggleSessionPin(session.id)}>
-                  <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-                  {pinned ? "Unpin terminal" : "Pin terminal"}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  shortcut={TerminalShortcuts.close.label}
-                  onClick={() => void closeSessionPanes(session.id)}
-                >
-                  <X className="size-3.5 opacity-70" />
-                  Close
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  shortcut={TerminalShortcuts.delete.label}
-                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-                  onClick={() => requestDeleteSession(session.id)}
-                >
-                  <Trash2 className="size-3.5 opacity-70" />
-                  Delete
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          )}
           {showWorktree && project ? (
             <GitToolkitPopover
               projectId={project.id}
@@ -336,9 +524,12 @@ export function SessionRow({
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className="min-w-[16rem]" onCloseAutoFocus={onMenuCloseAutoFocus}>
-        <ContextMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
-          Rename…
-        </ContextMenuItem>
+        {!managed ? (
+          <ContextMenuItem shortcut={TerminalShortcuts.rename.label} onSelect={queueRename}>
+            <Pencil className="size-3.5 opacity-70" />
+            Rename…
+          </ContextMenuItem>
+        ) : null}
         {showWorktree && project ? (
           <ContextMenuItem
             shortcut={ProjectShortcuts.gitToolkit.label}
@@ -353,20 +544,116 @@ export function SessionRow({
           </ContextMenuItem>
         ) : null}
         <ContextMenuItem onClick={() => void toggleSessionPin(session.id)}>
-          {pinned ? "Unpin terminal" : "Pin terminal"}
+          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
+          {pinned ? "Unpin session" : "Pin session"}
         </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.close.label}
-          onClick={() => void closeSessionPanes(session.id)}
-        >
-          Close
+        <ContextMenuItem onClick={() => void undockSession(session.id)}>
+          <PanelLeftClose className="size-3.5 opacity-70" />
+          Open in window
         </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.delete.label}
-          onClick={() => requestDeleteSession(session.id)}
-        >
-          Delete
+        {!managed && (session.kind === "agent" || session.adapterId || session.agentCli) ? (
+          <>
+            <ContextMenuItem onClick={() => void forkSession(session.id)}>
+              <GitFork className="size-3.5 opacity-70" />
+              Fork session
+            </ContextMenuItem>
+            <HandoffContextSubmenu sourceId={session.id} />
+            <ContextMenuItem
+              onClick={() => {
+                window.dispatchEvent(
+                  new CustomEvent("qterm:schedule-session", {
+                    detail: {
+                      sessionId: session.id,
+                      projectId: session.projectId,
+                      automationId: automation?.id,
+                    },
+                  })
+                );
+              }}
+            >
+              <CalendarClock className="size-3.5 opacity-70" />
+              {automation ? "Edit schedule…" : "Schedule this session…"}
+            </ContextMenuItem>
+            <ContextMenuItem
+              onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}
+            >
+              {isChat ? (
+                <SquareTerminal className="size-3.5 opacity-70" />
+              ) : (
+                <MessageSquare className="size-3.5 opacity-70" />
+              )}
+              {isChat ? "Open as CLI" : "Open as chat"}
+            </ContextMenuItem>
+          </>
+        ) : null}
+        <ContextMenuItem onClick={() => copySessionLink(session.id)}>
+          <Link2 className="size-3.5 opacity-70" />
+          Copy link
         </ContextMenuItem>
+        <ContextMenuItem onClick={() => copySessionId(session.id)}>
+          <Copy className="size-3.5 opacity-70" />
+          Copy session ID
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        {managed ? (
+          <>
+            <ContextMenuItem disabled>
+              <Lock className="size-3.5 opacity-70" />
+              Managed by {managed.ownerName}
+            </ContextMenuItem>
+            {managed.ownerSessionId && managed.ownerSessionId !== session.id ? (
+              <ContextMenuItem onClick={() => void focusSession(managed.ownerSessionId!)}>
+                <ArrowUpRight className="size-3.5 opacity-70" />
+                Open {managed.ownerName}
+              </ContextMenuItem>
+            ) : null}
+            <ContextMenuItem
+              shortcut={TerminalShortcuts.close.label}
+              onClick={() => void closeSessionPanes(session.id)}
+            >
+              <X className="size-3.5 opacity-70" />
+              Close
+            </ContextMenuItem>
+          </>
+        ) : (
+          <>
+            <ContextMenuItem
+              shortcut={TerminalShortcuts.close.label}
+              onClick={() => void closeSessionPanes(session.id)}
+            >
+              <X className="size-3.5 opacity-70" />
+              Close
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => void archiveSession(session.id)}>
+              <Archive className="size-3.5 opacity-70" />
+              Remove from sidebar
+            </ContextMenuItem>
+            <ContextMenuItem
+              shortcut={TerminalShortcuts.delete.label}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+              onClick={() => requestDeleteSession(session.id)}
+            >
+              <Trash2 className="size-3.5 opacity-70" />
+              Delete permanently
+            </ContextMenuItem>
+            {bulkCount > 1 ? (
+              <>
+                <ContextMenuSeparator />
+                <ContextMenuItem onClick={() => void archiveSelectedSessions()}>
+                  <Archive className="size-3.5 opacity-70" />
+                  Remove {bulkCount} from sidebar
+                </ContextMenuItem>
+                <ContextMenuItem
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  onClick={() => void requestDeleteSelectedSessions()}
+                >
+                  <Trash2 className="size-3.5 opacity-70" />
+                  Delete {bulkCount} permanently
+                </ContextMenuItem>
+              </>
+            ) : null}
+          </>
+        )}
       </ContextMenuContent>
     </ContextMenu>
   );

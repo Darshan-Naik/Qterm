@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LEGACY_AGENT_SLUGS } from "./lib/agent-pages";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -6,6 +7,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/ai-terminal", destination: "/agent-terminal", permanent: true },
       { source: "/agentic-terminal", destination: "/agent-terminal", permanent: true },
+      ...LEGACY_AGENT_SLUGS.map((slug) => ({
+        source: `/agents/${slug}`,
+        destination: "/agent-terminal",
+        permanent: true,
+      })),
     ];
   },
 };

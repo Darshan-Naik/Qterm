@@ -10,7 +10,10 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/filecache"
 )
+
+var codexRolloutCache = filecache.New[rolloutMeta](4000)
 
 type sessionAgg struct {
 	title   string
@@ -151,6 +154,15 @@ type rolloutMeta struct {
 }
 
 func scanRollout(path string) rolloutMeta {
+	if cached, _, ok := codexRolloutCache.Get(path, func() (rolloutMeta, bool) {
+		return scanRolloutUncached(path), true
+	}); ok {
+		return cached
+	}
+	return scanRolloutUncached(path)
+}
+
+func scanRolloutUncached(path string) rolloutMeta {
 	f, err := os.Open(path)
 	if err != nil {
 		return rolloutMeta{}

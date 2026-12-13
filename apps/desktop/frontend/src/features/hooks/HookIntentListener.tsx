@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { uiStore, useUI, type AnimateState, type HookIntent } from "@/store/ui";
 import { dismissSessionComplete, dismissSessionFeedback, nextAnimateState } from "@/lib/sessionAnim";
+import { loadSessionActivity, withSessionActivity } from "@/lib/sessionActivity";
 import { ResolveHookIntent } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
@@ -34,7 +35,7 @@ export function HookIntentListener() {
       }
     };
 
-    uiStore.set({ paneAnimations: {} });
+    uiStore.set({ paneAnimations: {}, sessionActivityAt: loadSessionActivity() });
 
     const onWindowBlur = () => {
       const id = uiStore.get().focusedSessionId;
@@ -80,7 +81,7 @@ export function HookIntentListener() {
         const next = nextAnimateState(current, state, focused);
         if (!next) return;
         const map = { ...uiStore.get().paneAnimations, [sessionId]: next };
-        uiStore.set({ paneAnimations: map });
+        uiStore.set({ paneAnimations: map, sessionActivityAt: withSessionActivity(sessionId) });
         const text = String(intent.payload?.text || "").trim();
         if (next === "action_required" && text) {
           void import("@/lib/jumpUnread").then((m) => m.setSessionNotice(sessionId, text));

@@ -1,0 +1,233 @@
+export type ChatPlanStep = {
+  id: string;
+  content: string;
+  status?: string;
+};
+
+export type ChatRecoveryAction = {
+  id: string;
+  label: string;
+};
+
+export type ChatFormField = {
+  id: string;
+  label: string;
+  value?: string;
+  options?: string[];
+  required?: boolean;
+};
+
+export type ChatCommand = {
+  name: string;
+  description?: string;
+  argumentHint?: string;
+};
+
+export type ChatQuestionOption = {
+  label: string;
+  description?: string;
+};
+
+export type ChatQuestion = {
+  question: string;
+  header?: string;
+  options: ChatQuestionOption[];
+  multiSelect?: boolean;
+};
+
+export type ChatApprovalPlan = {
+  text: string;
+  filePath?: string;
+};
+
+export type ChatApprovalForm = {
+  fields: ChatFormField[];
+  url?: string;
+};
+
+export type ChatApproval = {
+  id: string;
+  toolName?: string;
+  title?: string;
+  reason?: string;
+  input?: unknown;
+  canAlwaysAllow?: boolean;
+  readOnly?: boolean;
+  questions?: ChatQuestion[];
+  plan?: ChatApprovalPlan;
+  form?: ChatApprovalForm;
+};
+
+/** The user's answer to an approval; mirrors chat.ApprovalResponse in Go. */
+export type ChatApprovalResponse = {
+  decision: "allow" | "allow-always" | "deny" | "submit" | "answer";
+  answers?: Record<string, string>;
+  values?: Record<string, unknown>;
+  plan?: string;
+  message?: string;
+};
+
+/** One way out of a failure, offered as a button under it. */
+export type ChatFix = {
+  kind: "sign-in" | "reconnect" | "authenticate" | "logs" | "run" | "open" | "retry" | string;
+  server?: string;
+  label?: string;
+  command?: string;
+  url?: string;
+};
+
+export type ChatBackgroundTask = {
+  id: string;
+  kind: string;
+  description: string;
+  agentType?: string;
+};
+
+export type ChatQueuedMessage = {
+  id: string;
+  text: string;
+  imageCount?: number;
+};
+
+export type ChatItem = {
+  kind:
+    | "user"
+    | "assistant"
+    | "thinking"
+    | "tool"
+    | "task"
+    | "report"
+    | "plan"
+    | "permission"
+    | "notice"
+    | "error"
+    | "shell"
+    | "mermaid"
+    | "recovery"
+    | "form"
+    | "nextstep";
+  id: string;
+  text?: string;
+  name?: string;
+  summary?: string;
+  status?: string;
+  result?: string;
+  language?: string;
+  code?: string;
+  imageCount?: number;
+  durationMs?: number;
+  steps?: ChatPlanStep[];
+  actions?: ChatRecoveryAction[];
+  fields?: ChatFormField[];
+  streaming?: boolean;
+  answers?: Record<string, string>;
+  /** Tool calls: the raw input and, for edits, a unified diff. */
+  input?: unknown;
+  diff?: string;
+  /** The sub-agent a tool call ran under (or, on the delegating call, started). */
+  agentId?: string;
+  /** Notices: "info" | "warning" | "error". */
+  tone?: string;
+  fixes?: ChatFix[];
+  /** Task items: a background task that ended. */
+  taskId?: string;
+  taskKind?: string;
+  /** User items: the agent's own message id, for rewind and fork. */
+  uuid?: string;
+};
+
+export type ChatState = {
+  sessionId: string;
+  items: ChatItem[];
+  working: boolean;
+  permissionMode?: string;
+  model?: string;
+  effort?: string;
+  suggestion?: string;
+  error?: string;
+  canRetry?: boolean;
+  activity?: string;
+  contextUsed?: number;
+  contextMax?: number;
+  nextStep?: string;
+  /** Pending approvals live in the snapshot so a remounted panel shows them. */
+  approvals?: ChatApproval[];
+  backgroundTasks?: ChatBackgroundTask[];
+  queued?: ChatQueuedMessage[];
+  canUndoRewind?: boolean;
+};
+
+export type ChatEvent = {
+  type:
+    | "state"
+    | "item"
+    | "working"
+    | "error"
+    | "cleared"
+    | "side-state"
+    | "side-item"
+    | "side-working"
+    | "side-error"
+    | "side-cleared";
+  sessionId: string;
+  state?: ChatState;
+  item?: ChatItem;
+  working?: boolean;
+  error?: string;
+};
+
+export type SessionManagerInfo = {
+  kind: "bot" | "team";
+  ownerSessionId?: string;
+  ownerName: string;
+  readOnly: boolean;
+};
+
+export type ChatModeOption = {
+  id: string;
+  label: string;
+  hint?: string;
+};
+
+export type ChatModelOption = {
+  id: string;
+  label: string;
+  description?: string;
+  efforts?: string[];
+};
+
+export type ChatProviderModels = {
+  adapterId: string;
+  name: string;
+  installed: boolean;
+  available: boolean;
+  supportsChat: boolean;
+  supportsFork?: boolean;
+  models: ChatModelOption[];
+};
+
+export type ChatModelsSnap = {
+  sessionId: string;
+  adapterId: string;
+  currentModel?: string;
+  currentEffort?: string;
+  supportsFork?: boolean;
+  models: ChatModelOption[];
+  providers: ChatProviderModels[];
+};
+
+/** What is taking up the conversation's space, largest part first. */
+export type ChatContextBreakdown = {
+  used: number;
+  max: number;
+  model?: string;
+  rows: { label: string; tokens: number; kind: "used" | "reserved" | "free" | "deferred" | string }[];
+  /** What the bigger parts are made of, item by item. Absent when the agent doesn't say. */
+  details?: { label: string; items: { name: string; tokens: number }[] | null }[] | null;
+};
+
+/** An attachment as it goes to the agent: an image, or a PDF. */
+export type ChatImage = { mediaType: string; data: string };
+
+/** A user message handed back to the composer (edited from the queue, or taken back). */
+export type ChatTakenMessage = { text: string; images: ChatImage[] | null };

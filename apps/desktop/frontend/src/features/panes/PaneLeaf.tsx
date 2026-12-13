@@ -1,33 +1,55 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { motion, useAnimate } from "motion/react";
+import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
+  dropEdgeFromPoint,
   dropSessionOnPane,
   getActiveSessionDragId,
   isSessionDrag,
   markSessionDropHandled,
   readDraggedSessionId,
-  splitEdgeFromPoint,
   subscribeSessionDrag,
   trackSessionDragPoint,
   type DropEdge,
 } from "@/lib/sessionDrag";
 import { TerminalView } from "@/features/terminal";
+import { ChatPanel } from "@/features/chat";
+import { useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
 
 export function PaneLeaf({
   paneId,
   sessionId,
-  showSidebarToggle,
-  trafficInset,
+  tabs,
+  undocked = false,
 }: {
   paneId: string;
   sessionId: string;
-  showSidebarToggle: boolean;
-  trafficInset: boolean;
+  tabs?: string[];
+  undocked?: boolean;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState<Exclude<DropEdge, "center"> | null>(null);
+  const [bodyScope, animateBody] = useAnimate<HTMLDivElement>();
+  const prevKeyRef = useRef<string | null>(null);
+  const [edge, setEdge] = useState<DropEdge | null>(null);
   const [dragArmed, setDragArmed] = useState(false);
+  const sessions = useUI((s) => s.sessions);
+  const chatView = sessions.find((x) => x.id === sessionId)?.view === "chat";
+
+  // Subtle fade-lift on tab or view switch without unmounting warm terminals.
+  useEffect(() => {
+    const key = `${sessionId}:${chatView ? "chat" : "cli"}`;
+    const prev = prevKeyRef.current;
+    prevKeyRef.current = key;
+    if (!prev || prev === key || !bodyScope.current) return;
+    if (document.documentElement.dataset.motion === "off") return;
+    animateBody(
+      bodyScope.current,
+      { opacity: [0.35, 1], y: [4, 0] },
+      { duration: 0.17, ease: MOTION_EASE }
+    );
+  }, [sessionId, chatView, animateBody, bodyScope]);
 
   const clear = useCallback(() => setEdge(null), []);
 
@@ -42,24 +64,26 @@ export function PaneLeaf({
   );
 
   const onDragOver = (e: DragEvent) => {
+    if (undocked) return;
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
     trackSessionDragPoint(e.clientX, e.clientY);
     const el = rootRef.current;
     if (!el) return;
-    setEdge(splitEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY));
+    setEdge(dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY));
   };
 
   const onDrop = (e: DragEvent) => {
+    if (undocked) return;
     if (!isSessionDrag(e) && !getActiveSessionDragId()) return;
     e.preventDefault();
     e.stopPropagation();
     const id = readDraggedSessionId(e);
     const el = rootRef.current;
     const nextEdge = el
-      ? splitEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY)
-      : edge || "right";
+      ? dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY)
+      : edge || "center";
     clear();
     if (!id) return;
     markSessionDropHandled();
@@ -76,16 +100,17 @@ export function PaneLeaf({
       onDragOverCapture={onDragOver}
       onDropCapture={onDrop}
     >
-      <PaneChrome
-        paneId={paneId}
-        sessionId={sessionId}
-        showSidebarToggle={showSidebarToggle}
-        trafficInset={trafficInset}
-      />
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <TerminalView sessionId={sessionId} paneId={paneId} />
+      {!undocked ? (
+        <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
+      ) : null}
+      <div ref={bodyScope} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+        {chatView ? (
+          <ChatPanel sessionId={sessionId} paneId={paneId} />
+        ) : (
+          <TerminalView sessionId={sessionId} paneId={paneId} />
+        )}
         {edge ? <DropIndicator edge={edge} /> : null}
-        {dragArmed ? (
+        {dragArmed && !undocked ? (
           <div
             data-session-drag-overlay=""
             className="absolute inset-0 z-30"
@@ -102,12 +127,17 @@ export function PaneLeaf({
   );
 }
 
-function DropIndicator({ edge }: { edge: Exclude<DropEdge, "center"> }) {
+function DropIndicator({ edge }: { edge: DropEdge }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
-      <div
+      <motion.div
+        layout
+        initial={{ opacity: 0, scale: 0.98 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ ...MOTION_SPRING_PILL, opacity: { duration: 0.12 } }}
         className={cn(
-          "absolute bg-primary/25 ring-1 ring-inset ring-primary/50 transition-[inset]",
+          "absolute bg-primary/25 ring-1 ring-inset ring-primary/50",
+          edge === "center" && "inset-1 rounded-md",
           edge === "left" && "inset-y-1 left-1 w-1/2 rounded-md",
           edge === "right" && "inset-y-1 right-1 w-1/2 rounded-md",
           edge === "top" && "inset-x-1 top-1 h-1/2 rounded-md",

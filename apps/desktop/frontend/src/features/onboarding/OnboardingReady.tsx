@@ -3,7 +3,7 @@ import { SettingCard } from "@/features/settings/ui/SettingCard";
 
 const TIPS = [
   { keys: shortcutLabel("mod", "K"), label: "Command palette" },
-  { keys: shortcutLabel("mod", "T"), label: "New terminal" },
+  { keys: shortcutLabel("mod", "T"), label: "New session" },
   { keys: shortcutLabel("mod", ","), label: "Settings" },
 ] as const;
 
@@ -12,7 +12,7 @@ export function OnboardingReady() {
     <div className="w-full">
       <h1 className="text-[22px] font-semibold tracking-tight">Ready to go</h1>
       <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-        Open a terminal or add a project from the start screen. Connect more agents anytime in
+        Start a session or add a project from the start screen. Connect more agents anytime in
         Settings.
       </p>
       <div className="mt-6">

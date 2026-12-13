@@ -171,6 +171,40 @@ body {
 .feature-card:nth-child(4) {
   animation-delay: 0.26s;
 }
+.feature-card:nth-child(5) {
+  animation-delay: 0.33s;
+}
+.feature-card:nth-child(6) {
+  animation-delay: 0.4s;
+}
+
+@keyframes mock-spark-dash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+.mock-spark-edge {
+  animation: mock-spark-dash 1.8s linear infinite;
+}
+
+@keyframes mock-spark-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.mock-spark-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mock-spark-pulse 1.8s ease-in-out infinite;
+}
 
 @keyframes feature-rise {
   from {
@@ -265,7 +299,9 @@ body {
   .feature-palette,
   .dialog-overlay,
   .dialog-panel,
-  .guide-click {
+  .guide-click,
+  .mock-spark-edge,
+  .mock-spark-dot {
     animation: none;
   }
   .mock-line,

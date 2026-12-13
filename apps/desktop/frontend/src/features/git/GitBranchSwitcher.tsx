@@ -1,13 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
-import { Check, ChevronLeft, Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, Cloud, Loader2, Plus, Trash2 } from "lucide-react";
+import { WithTooltip } from "@/components/ui/tooltip";
+import { MatchText } from "@/components/ui/match-text";
 import { confirm } from "@/lib/confirm";
+import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { normalizeBranchName, sanitizeBranchInput, validBranchName } from "./branchName";
-import type { GitBranch } from "./types";
+
+const ITEM_CLASS =
+  "group/branch relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] aria-selected:bg-accent";
+const HEADING_CLASS =
+  "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted-foreground";
 
 export function GitBranchSwitcher({
-  branches,
+  local,
+  remote,
   current,
   dirty,
   busy,
@@ -15,11 +23,14 @@ export function GitBranchSwitcher({
   error,
   onBack,
   onCheckout,
+  onCheckoutRemote,
   onCreate,
   onDelete,
   onClearError,
 }: {
-  branches: GitBranch[];
+  local: string[];
+  /** Remote branches like origin/feature. */
+  remote: string[];
   current: string;
   dirty: boolean;
   busy: string | null;
@@ -27,6 +38,7 @@ export function GitBranchSwitcher({
   error?: string;
   onBack: () => void;
   onCheckout: (name: string) => void;
+  onCheckoutRemote: (name: string) => void;
   onCreate: (name: string) => void;
   onDelete: (name: string) => void;
   onClearError?: () => void;
@@ -37,25 +49,39 @@ export function GitBranchSwitcher({
   const candidate = normalizeBranchName(query);
   const valid = validBranchName(candidate);
   const exact = useMemo(
-    () => branches.some((b) => b.name === query || b.name === candidate),
-    [branches, query, candidate]
+    () => local.some((b) => b === query || b === candidate),
+    [local, query, candidate]
   );
+  // A remote branch that already has a local one is reached through it.
+  const remoteOnly = useMemo(() => {
+    const have = new Set(local);
+    return remote.filter((r) => !have.has(r.slice(r.indexOf("/") + 1)));
+  }, [local, remote]);
+
+  const localHits = useMemo(() => fuzzySearch(query, local, { keys: TEXT_KEYS }), [query, local]);
+  const remoteHits = useMemo(() => fuzzySearch(query, remoteOnly, { keys: TEXT_KEYS }), [query, remoteOnly]);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
+  const confirmSwitch = async () => {
+    if (!dirty) return true;
+    return confirm({
+      title: "Switch branch?",
+      description: "Uncommitted changes come along when git allows it.",
+      confirmLabel: "Switch",
+    });
+  };
+
   const switchTo = async (name: string) => {
-    if (name === current) return;
-    if (dirty) {
-      const ok = await confirm({
-        title: "Switch branch?",
-        description: "Uncommitted changes may be overwritten.",
-        confirmLabel: "Switch",
-      });
-      if (!ok) return;
-    }
-    onCheckout(name);
+    if (name === current || !!busy) return;
+    if (await confirmSwitch()) onCheckout(name);
+  };
+
+  const switchToRemote = async (name: string) => {
+    if (busy) return;
+    if (await confirmSwitch()) onCheckoutRemote(name);
   };
 
   const create = async () => {
@@ -83,18 +109,21 @@ export function GitBranchSwitcher({
   };
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-[18rem] flex-col">
+    <div className="flex h-full min-h-0 flex-1 flex-col bg-sidebar">
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
-        <button
-          type="button"
-          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onBack}
-        >
-          <ChevronLeft className="size-3.5" />
-        </button>
+        <WithTooltip label="Back (Esc)">
+          <button
+            type="button"
+            aria-label="Back"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={onBack}
+          >
+            <ChevronLeft className="size-3.5" />
+          </button>
+        </WithTooltip>
         <span className="text-[13px] font-medium">Switch branch</span>
       </div>
-      <Command className="flex min-h-0 flex-1 flex-col" shouldFilter>
+      <Command className="flex min-h-0 flex-1 flex-col" shouldFilter={false} loop>
         <Command.Input
           ref={inputRef}
           value={q}
@@ -102,7 +131,7 @@ export function GitBranchSwitcher({
             setQ(sanitizeBranchInput(next));
             onClearError?.();
           }}
-          placeholder="Find or create…"
+          placeholder="Find or create a branch"
           className="h-9 w-full shrink-0 border-b border-border/70 bg-transparent px-3 text-[13px] outline-none placeholder:text-muted-foreground"
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -118,10 +147,10 @@ export function GitBranchSwitcher({
         <Command.List className="min-h-0 flex-1 overflow-auto p-1.5">
           <Command.Empty className="px-2 py-6 text-center text-[12px] text-muted-foreground">
             {loading
-              ? "Loading branches…"
+              ? "Loading…"
               : query && !valid
-                ? "Invalid branch name."
-                : "No matching branches."}
+                ? "Invalid branch name"
+                : "No matching branches"}
           </Command.Empty>
           {query && !exact && valid ? (
             <Command.Item
@@ -139,55 +168,84 @@ export function GitBranchSwitcher({
           ) : null}
           {query && !exact && !valid ? (
             <p className="px-2 py-1.5 text-[12px] text-muted-foreground">
-              Invalid name — use letters, numbers, - and /
+              Invalid name: use letters, numbers, - and /
             </p>
           ) : null}
-          {branches.map((b) => {
-            const deleting = busy === `delete:${b.name}`;
-            return (
-              <Command.Item
-                key={b.name}
-                value={b.name}
-                onSelect={() => void switchTo(b.name)}
-                className={cn(
-                  "group/branch relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px] aria-selected:bg-accent",
-                  b.current && "text-foreground"
-                )}
-              >
-                <span className="flex size-3.5 shrink-0 items-center justify-center">
-                  {busy === `checkout:${b.name}` || deleting ? (
-                    <Loader2 className="size-3 animate-spin opacity-70" />
-                  ) : b.current ? (
-                    <Check className="size-3.5 opacity-80" />
-                  ) : null}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{b.name}</span>
-                {!b.current ? (
-                  <button
-                    type="button"
-                    title="Delete branch"
-                    disabled={!!busy}
-                    className={cn(
-                      "absolute right-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/branch:opacity-100",
-                      "disabled:opacity-0"
-                    )}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                    }}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      void remove(b.name);
-                    }}
+          {localHits.length > 0 ? (
+            <Command.Group heading="Local" className={HEADING_CLASS}>
+              {localHits.map(({ item: name, indexes }) => {
+                const isCurrent = name === current;
+                const deleting = busy === `delete:${name}`;
+                return (
+                  <Command.Item
+                    key={name}
+                    value={name}
+                    onSelect={() => void switchTo(name)}
+                    className={ITEM_CLASS}
                   >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                ) : null}
-              </Command.Item>
-            );
-          })}
+                    <span className="flex size-3.5 shrink-0 items-center justify-center">
+                      {busy === `checkout:${name}` || deleting ? (
+                        <Loader2 className="size-3 animate-spin opacity-70" />
+                      ) : isCurrent ? (
+                        <Check className="size-3.5 opacity-80" />
+                      ) : null}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">
+                      <MatchText text={name} indexes={indexes[0]} />
+                    </span>
+                    {!isCurrent ? (
+                      <WithTooltip label="Delete branch">
+                        <button
+                          type="button"
+                          aria-label={`Delete ${name}`}
+                          disabled={!!busy}
+                          className={cn(
+                            "absolute right-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
+                            "opacity-0 hover:bg-accent hover:text-destructive group-hover/branch:opacity-100 group-aria-selected/branch:opacity-100",
+                            "disabled:opacity-0"
+                          )}
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void remove(name);
+                          }}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </WithTooltip>
+                    ) : null}
+                  </Command.Item>
+                );
+              })}
+            </Command.Group>
+          ) : null}
+          {remoteHits.length > 0 ? (
+            <Command.Group heading="Remote" className={HEADING_CLASS}>
+              {remoteHits.map(({ item: name, indexes }) => (
+                <Command.Item
+                  key={`remote:${name}`}
+                  value={`remote ${name}`}
+                  onSelect={() => void switchToRemote(name)}
+                  className={ITEM_CLASS}
+                >
+                  <span className="flex size-3.5 shrink-0 items-center justify-center">
+                    {busy === `checkout:${name}` ? (
+                      <Loader2 className="size-3 animate-spin opacity-70" />
+                    ) : (
+                      <Cloud className="size-3 opacity-50" />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-muted-foreground group-aria-selected/branch:text-foreground">
+                    <MatchText text={name} indexes={indexes[0]} />
+                  </span>
+                </Command.Item>
+              ))}
+            </Command.Group>
+          ) : null}
         </Command.List>
       </Command>
     </div>

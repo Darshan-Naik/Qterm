@@ -1,384 +1,138 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Command } from "cmdk";
-import {
-  uiStore,
-  useUI,
-  applyTheme,
-  leaf,
-  splitPane,
-  listLeaves,
-  persistUIPrefs,
-  openSettings,
-} from "@/store/ui";
-import { createTerminal, createDefaultTerminal, currentScope, DEFAULT_SCOPE } from "@/lib/sessions";
-import { randomTerminalName } from "@/lib/terminalNames";
-import { closePane, requestDeleteSession } from "@/lib/panes";
-import { GitWorktreePicker, openGitToolkit, runScopedGit } from "@/features/git";
-import { asStatus } from "@/features/git/types";
+import { Search } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Kbd } from "@/components/ui/kbd";
+import { GitWorktreePicker } from "@/features/git";
+import { errorMessage } from "@/lib/errorMessage";
+import { fuzzyRank } from "@/lib/fuzzy";
+import { uiStore, useUI } from "@/store/ui";
 import {
-  CopyLastCommandOutput,
-  CreateSession,
-  GetGitStatus,
-  SaveLayout,
-  SaveTheme,
-} from "../../../wailsjs/go/main/App";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { runManualUpdateCheck } from "@/features/updates";
-import { insertSnippet } from "@/lib/snippets";
+  COMMAND_KEYS,
+  type PaletteCommand,
+  type WorktreePickTarget,
+} from "./paletteTypes";
+import { usePaletteCommands } from "./usePaletteCommands";
 
-export function CommandPalette() {
-  const open = useUI((s) => s.paletteOpen);
-  const snippets = useUI((s) => s.snippets);
+export type { PaletteCommand } from "./paletteTypes";
+
+function CommandPaletteDialog({
+  onPickWorktree,
+}: {
+  onPickWorktree: (target: WorktreePickTarget) => void;
+}) {
   const [q, setQ] = useState("");
-  const [worktreePick, setWorktreePick] = useState<{
-    id: string;
-    path: string;
-  } | null>(null);
+  const commands = usePaletteCommands(onPickWorktree);
 
-  useEffect(() => {
-    if (!open) setQ("");
-  }, [open]);
+  const visible = useMemo(() => commands.filter((c) => c.available !== false), [commands]);
 
-  const actions = useMemo(
-    () => [
-      {
-        id: "quick-open",
-        label: "Quick open terminals",
-        run: async () => {
-          uiStore.set({ quickOpen: true, paletteOpen: false, agentSessionsOpen: false, snippetsOpen: false });
-        },
-      },
-      {
-        id: "agent-sessions",
-        label: "Resume agent session",
-        run: async () => {
-          uiStore.set({ agentSessionsOpen: true, paletteOpen: false, quickOpen: false, snippetsOpen: false });
-        },
-      },
-      {
-        id: "jump-unread",
-        label: "Jump to unread agent",
-        run: async () => {
-          const { jumpToUnread } = await import("@/lib/jumpUnread");
-          if (!jumpToUnread()) toast.message("No unread agent terminals");
-        },
-      },
-      {
-        id: "insert-snippet",
-        label: "Insert snippet",
-        run: async () => {
-          uiStore.set({ snippetsOpen: true, paletteOpen: false, quickOpen: false, agentSessionsOpen: false });
-        },
-      },
-      {
-        id: "settings-snippets",
-        label: "Settings: Snippets",
-        run: async () => openSettings("snippets"),
-      },
-      {
-        id: "git-open",
-        label: "Git: Open toolkit",
-        run: async () => {
-          await openGitToolkit();
-        },
-      },
-      {
-        id: "git-switch",
-        label: "Git: Switch branch",
-        run: async () => {
-          await openGitToolkit("branches");
-        },
-      },
-      {
-        id: "git-fetch",
-        label: "Git: Fetch",
-        run: async () => {
-          await runScopedGit("fetch");
-        },
-      },
-      {
-        id: "git-pull",
-        label: "Git: Pull",
-        run: async () => {
-          await runScopedGit("pull");
-        },
-      },
-      {
-        id: "git-push",
-        label: "Git: Push",
-        run: async () => {
-          await runScopedGit("push");
-        },
-      },
-      {
-        id: "git-stash",
-        label: "Git: Stash",
-        run: async () => {
-          await runScopedGit("stash");
-        },
-      },
-      {
-        id: "git-stash-pop",
-        label: "Git: Pop stash",
-        run: async () => {
-          await runScopedGit("stash-pop");
-        },
-      },
-      {
-        id: "git-stashes",
-        label: "Git: Stashes",
-        run: async () => {
-          await openGitToolkit("stashes");
-        },
-      },
-      {
-        id: "git-worktrees",
-        label: "Git: Worktrees",
-        run: async () => {
-          await openGitToolkit("worktrees");
-        },
-      },
-      {
-        id: "git-commit",
-        label: "Git: Commit",
-        run: async () => {
-          await openGitToolkit();
-        },
-      },
-      {
-        id: "new-term",
-        label: "New terminal",
-        run: async () => {
-          await createDefaultTerminal();
-        },
-      },
-      {
-        id: "new-term-scope",
-        label: "New terminal in current project",
-        run: async () => {
-          const scope = currentScope();
-          if (scope === DEFAULT_SCOPE) await createDefaultTerminal();
-          else await createTerminal(scope);
-        },
-      },
-      {
-        id: "new-worktree-term",
-        label: "New worktree terminal",
-        run: async () => {
-          const scope = currentScope();
-          const project = uiStore.get().projects.find((p) => p.id === scope);
-          if (!project) {
-            toast.error("Open a project first");
-            return;
-          }
-          const st = asStatus(await GetGitStatus(project.path));
-          if (!st?.isRepo) {
-            toast.error("Not a git repository");
-            return;
-          }
-          setWorktreePick({ id: project.id, path: project.path });
-        },
-      },
-      {
-        id: "split-right",
-        label: "Split right",
-        run: async () => splitCurrent("horizontal"),
-      },
-      {
-        id: "split-down",
-        label: "Split down",
-        run: async () => splitCurrent("vertical"),
-      },
-      {
-        id: "copy-last-output",
-        label: "Copy last command output",
-        run: async () => {
-          const id = uiStore.get().focusedSessionId;
-          if (!id) {
-            toast.error("No focused terminal");
-            return;
-          }
-          try {
-            await CopyLastCommandOutput(id);
-            toast.message("Copied last command output");
-          } catch (e) {
-            toast.error(String((e as { message?: string })?.message || e || "No command output yet"));
-          }
-        },
-      },
-      {
-        id: "prev-command",
-        label: "Previous command",
-        run: async () => {
-          const id = uiStore.get().focusedSessionId;
-          if (id) {
-            const { jumpSessionCommand } = await import("@/features/terminal/sessionTerminals");
-            jumpSessionCommand(id, -1);
-          }
-        },
-      },
-      {
-        id: "next-command",
-        label: "Next command",
-        run: async () => {
-          const id = uiStore.get().focusedSessionId;
-          if (id) {
-            const { jumpSessionCommand } = await import("@/features/terminal/sessionTerminals");
-            jumpSessionCommand(id, 1);
-          }
-        },
-      },
-      {
-        id: "next-terminal",
-        label: "Next terminal",
-        run: async () => {
-          const { cycleTerminal } = await import("@/app/splitActions");
-          await cycleTerminal(1);
-        },
-      },
-      {
-        id: "prev-terminal",
-        label: "Previous terminal",
-        run: async () => {
-          const { cycleTerminal } = await import("@/app/splitActions");
-          await cycleTerminal(-1);
-        },
-      },
-      {
-        id: "toggle-sidebar",
-        label: "Toggle sidebar",
-        run: async () => {
-          uiStore.set({ sidebarOpen: !uiStore.get().sidebarOpen });
-          await persistUIPrefs();
-        },
-      },
-      {
-        id: "settings",
-        label: "Settings",
-        run: async () => openSettings("appearance"),
-      },
-      {
-        id: "check-updates",
-        label: "Check for Updates",
-        run: async () => {
-          await runManualUpdateCheck();
-        },
-      },
-      {
-        id: "settings-updates",
-        label: "Settings: Updates",
-        run: async () => openSettings("updates"),
-      },
-      {
-        id: "reload-window",
-        label: "Reload Window",
-        run: async () => {
-          const { WindowReloadApp } = await import("../../../wailsjs/runtime/runtime");
-          WindowReloadApp();
-        },
-      },
-      {
-        id: "theme-dark",
-        label: "Theme: Dark",
-        run: async () => {
-          uiStore.set({ theme: "dark" });
-          applyTheme("dark");
-          await SaveTheme("dark");
-        },
-      },
-      {
-        id: "theme-modern-dark",
-        label: "Theme: Modern Dark",
-        run: async () => {
-          uiStore.set({ theme: "modern-dark" });
-          applyTheme("modern-dark");
-          await SaveTheme("modern-dark");
-        },
-      },
-      {
-        id: "theme-light",
-        label: "Theme: Light",
-        run: async () => {
-          uiStore.set({ theme: "light" });
-          applyTheme("light");
-          await SaveTheme("light");
-        },
-      },
-      {
-        id: "theme-system",
-        label: "Theme: System",
-        run: async () => {
-          uiStore.set({ theme: "system" });
-          applyTheme("system");
-          await SaveTheme("system");
-        },
-      },
-      {
-        id: "close-pane",
-        label: "Close focused pane",
-        run: async () => {
-          const { focusedPaneId, splitTree } = uiStore.get();
-          if (!focusedPaneId || !splitTree) return;
-          await closePane(focusedPaneId);
-        },
-      },
-      {
-        id: "delete-session",
-        label: "Delete focused terminal",
-        run: async () => {
-          const { focusedSessionId } = uiStore.get();
-          if (!focusedSessionId) return;
-          await requestDeleteSession(focusedSessionId);
-        },
-      },
-      ...snippets.map((snippet) => ({
-        id: `snippet-${snippet.id}`,
-        label: snippet.keyword ? `Snippet: ${snippet.name} (${snippet.keyword})` : `Snippet: ${snippet.name}`,
-        run: async () => {
-          await insertSnippet(snippet);
-        },
-      })),
-    ],
-    [snippets]
-  );
+  const filtered = useMemo(() => {
+    const query = q.trim();
+    if (!query) {
+      return [...visible].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+    }
+    return fuzzyRank(query, visible, { keys: COMMAND_KEYS });
+  }, [visible, q]);
+
+  const runCommand = (cmd: PaletteCommand) => {
+    uiStore.set({ paletteOpen: false });
+    queueMicrotask(() => {
+      void Promise.resolve(cmd.run()).catch((err) => {
+        toast.error(errorMessage(err, "Command failed"));
+      });
+    });
+  };
 
   return (
-    <>
-      <Dialog open={open} onOpenChange={(v) => uiStore.set({ paletteOpen: v, quickOpen: v ? false : uiStore.get().quickOpen })}>
-        <DialogContent
-          position="top"
-          showClose={false}
-          className="flex max-w-2xl flex-col overflow-hidden rounded-lg p-0 shadow-xl"
-          aria-describedby={undefined}
+    <Dialog
+      open
+      onOpenChange={(v) =>
+        uiStore.set({
+          paletteOpen: v,
+          ...(v ? { quickOpen: false, projectPickerOpen: false } : {}),
+        })
+      }
+    >
+      <DialogContent
+        position="top"
+        size="lg"
+        showClose={false}
+        className="flex flex-col overflow-hidden rounded-lg p-0 shadow-xl"
+        aria-describedby={undefined}
+      >
+        <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <Command
+          className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
+          label="Command palette"
+          shouldFilter={false}
         >
-          <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Command palette">
+          <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
             <Command.Input
               value={q}
               onValueChange={setQ}
-              placeholder="Type a command…"
-              className="h-11 w-full shrink-0 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
+              placeholder="Type a command — settings, theme, new session, extensions…"
+              className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
-            <div className="mx-3 h-px shrink-0 bg-secondary" />
-            <Command.List className="min-h-0 flex-1 overflow-auto p-2">
-              <Command.Empty className="px-2 py-4 text-[13px] text-muted-foreground">No results.</Command.Empty>
-              {actions.map((a) => (
-                <Command.Item
-                  key={a.id}
-                  value={a.label}
-                  onSelect={() => {
-                    uiStore.set({ paletteOpen: false });
-                    void a.run();
-                  }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] aria-selected:bg-accent"
-                >
-                  {a.label}
-                </Command.Item>
-              ))}
-            </Command.List>
-          </Command>
-        </DialogContent>
-      </Dialog>
+            <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">
+              {filtered.length}
+            </span>
+          </div>
+          <div className="mx-3 h-px shrink-0 bg-secondary" />
+          <Command.List className="min-h-0 max-h-[50vh] flex-1 overflow-auto p-1.5">
+            {filtered.length === 0 ? (
+              <div className="px-3 py-6 text-center text-[13px] text-muted-foreground">
+                No matching commands
+              </div>
+            ) : (
+              filtered.map((cmd) => {
+                const Icon = cmd.icon;
+                return (
+                  <Command.Item
+                    key={cmd.id}
+                    value={cmd.id}
+                    onSelect={() => runCommand(cmd)}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] text-foreground/90 aria-selected:bg-accent aria-selected:text-accent-foreground"
+                  >
+                    <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate tracking-tight">{cmd.label}</span>
+                    {cmd.detail ? (
+                      <span className="max-w-[160px] shrink-0 truncate text-[11px] text-muted-foreground">
+                        {cmd.detail}
+                      </span>
+                    ) : null}
+                    <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground/60">
+                      {cmd.group}
+                    </span>
+                    {cmd.hotkey ? (
+                      <Kbd className="h-4 shrink-0 px-1 text-[9px]">{cmd.hotkey}</Kbd>
+                    ) : null}
+                  </Command.Item>
+                );
+              })
+            )}
+          </Command.List>
+        </Command>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Global command palette shell. Keeps zero active subscriptions to workspace
+ * slices while closed, mounting the command builder only when opened.
+ */
+export function CommandPalette() {
+  const open = useUI((s) => s.paletteOpen);
+  const [worktreePick, setWorktreePick] = useState<WorktreePickTarget | null>(null);
+  const handlePickWorktree = useCallback((target: WorktreePickTarget) => {
+    setWorktreePick(target);
+  }, []);
+
+  return (
+    <>
+      {open ? <CommandPaletteDialog onPickWorktree={handlePickWorktree} /> : null}
       {worktreePick ? (
         <GitWorktreePicker
           open
@@ -391,28 +145,4 @@ export function CommandPalette() {
       ) : null}
     </>
   );
-}
-
-async function splitCurrent(direction: "horizontal" | "vertical") {
-  const state = uiStore.get();
-  const paneId = state.focusedPaneId || listLeaves(state.splitTree)[0]?.id;
-  const scope = currentScope();
-  if (!paneId) {
-    await createDefaultTerminal();
-    return;
-  }
-  const projectId = scope === DEFAULT_SCOPE ? "" : scope;
-  const name = randomTerminalName(state.sessions.map((s) => s.name));
-  const sess = await CreateSession(projectId, name, "");
-  const tree = state.splitTree || leaf(sess.id);
-  const next = state.splitTree ? splitPane(tree, paneId, direction, sess.id) : leaf(sess.id);
-  uiStore.set({
-    sessions: [
-      ...state.sessions,
-      { id: sess.id, name: sess.name, projectId: sess.projectId || "", cwd: sess.cwd },
-    ],
-    splitTree: next,
-    focusedSessionId: sess.id,
-  });
-  await SaveLayout(scope, next as any);
 }

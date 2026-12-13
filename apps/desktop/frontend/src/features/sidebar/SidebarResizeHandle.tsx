@@ -20,7 +20,8 @@ export function SidebarResizeHandle({ disabled = false }: { disabled?: boolean }
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     e.preventDefault();
-    pending.current = clampSidebarWidth(e.clientX);
+    const zoom = (uiStore.get().uiZoom || 100) / 100;
+    pending.current = clampSidebarWidth(Math.round(e.clientX / zoom));
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;
@@ -47,7 +48,7 @@ export function SidebarResizeHandle({ disabled = false }: { disabled?: boolean }
         aria-orientation="vertical"
         aria-label="Resize sidebar"
         className={cn(
-          "group relative z-20 w-1 shrink-0 touch-none self-stretch bg-transparent titlebar-no-drag",
+          "group absolute inset-y-0 right-0 z-20 w-1.5 touch-none bg-transparent titlebar-no-drag",
           disabled
             ? "pointer-events-none cursor-default"
             : "cursor-col-resize hover:bg-foreground/10 active:bg-foreground/15"

@@ -1,0 +1,319 @@
+package main
+
+import (
+	"encoding/base64"
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+	"time"
+
+	"qterm/internal/agentcli"
+	"qterm/internal/config"
+	"qterm/internal/project"
+	ptymgr "qterm/internal/pty"
+)
+
+// ListAgentSessions returns on-disk agent history (no plugin/PATH required).
+// Matches title first, then prompt/body text.
+func (a *App) ListAgentSessions(query, cliID string) []agentcli.AgentSession {
+	return agentcli.ListSessions(a.store.DataDir(), agentcli.SessionQuery{
+		Query: query,
+		CLI:   cliID,
+		Limit: 80,
+	})
+}
+
+// ResumeAgentSession asks the CLI adapter for the resume command, opens a
+// terminal, and types the command to continue the session.
+// projectID selects the Qterm project scope; empty means home/unbound (cwd still used).
+// If this agent session is already bound to a live terminal, that terminal is returned
+// instead of opening a duplicate.
+func (a *App) ResumeAgentSession(cli, sessionID, projectID string) (SessionDTO, error) {
+	if cli == "" || sessionID == "" {
+		return SessionDTO{}, fmt.Errorf("missing agent session")
+	}
+
+	if qid := a.lookupAgentBind(sessionID); qid != "" {
+		if s, ok := a.pty.Get(qid); ok {
+			return SessionDTO{
+				ID: s.ID, Name: s.Name, ProjectID: s.ProjectID, Cwd: s.Cwd, Pinned: s.Pinned,
+			}, nil
+		}
+		a.clearAgentBind(sessionID)
+	}
+
+	spec, err := agentcli.Resume(cli, sessionID)
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	if strings.TrimSpace(spec.Command) == "" {
+		return SessionDTO{}, fmt.Errorf("adapter returned empty resume command")
+	}
+
+	if projectID != "" {
+		if _, ok := a.projects.Get(projectID); !ok {
+			projectID = ""
+		}
+	}
+
+	name := strings.TrimSpace(spec.Title)
+	if name == "" {
+		if p, ok := agentcli.Find(cli); ok {
+			name = p.Name()
+		} else {
+			name = cli
+		}
+	}
+	if len(name) > 48 {
+		name = name[:45] + "…"
+	}
+
+	cwd := strings.TrimSpace(spec.Cwd)
+	dto, err := a.CreateSession(projectID, name, cwd)
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	a.bindAgentSession(sessionID, dto.ID)
+	a.persistSessionAgent(dto.ID, cli, sessionID)
+	a.writeResumeCommand(dto.ID, cli, sessionID)
+
+	return dto, nil
+}
+
+func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
+	if qtermID == "" || cli == "" || sessionID == "" {
+		return
+	}
+	spec, err := agentcli.Resume(cli, sessionID)
+	if err != nil || strings.TrimSpace(spec.Command) == "" {
+		return
+	}
+	cmd := spec.Command
+	if !strings.HasSuffix(cmd, "\n") {
+		cmd += "\n"
+	}
+	go func(id, payload string) {
+		time.Sleep(350 * time.Millisecond)
+		// The app typing it, not the user: managed sessions resume too.
+		_ = a.WriteSessionInternal(id, payload)
+	}(qtermID, cmd)
+}
+
+// ActiveAgentBinds returns live agent conversation id → Qterm terminal id.
+func (a *App) ActiveAgentBinds() map[string]string {
+	a.agentMu.Lock()
+	snap := make(map[string]string, len(a.agentBind))
+	for k, v := range a.agentBind {
+		if k != "" && v != "" {
+			snap[k] = v
+		}
+	}
+	a.agentMu.Unlock()
+
+	out := make(map[string]string, len(snap))
+	for k, v := range snap {
+		if _, ok := a.pty.Get(v); ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+type SessionDTO struct {
+	ID              string    `json:"id"`
+	Name            string    `json:"name"`
+	ProjectID       string    `json:"projectId"`
+	Cwd             string    `json:"cwd"`
+	Pinned          bool      `json:"pinned"`
+	CreatedAt       time.Time `json:"createdAt"`
+	AgentCLI        string    `json:"agentCli,omitempty"`
+	Kind            string    `json:"kind,omitempty"`
+	View            string    `json:"view,omitempty"`
+	AdapterID       string    `json:"adapterId,omitempty"`
+	ParentSessionID string    `json:"parentSessionId,omitempty"`
+	CreatedBy       string    `json:"createdBy,omitempty"`
+	BotID           string    `json:"botId,omitempty"`
+	Archived        bool      `json:"archived,omitempty"`
+	ArchivedAt      time.Time `json:"archivedAt,omitempty"`
+}
+
+func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
+	dto := SessionDTO{
+		ID: s.ID, Name: s.Name, ProjectID: s.ProjectID, Cwd: s.Cwd, Pinned: s.Pinned, CreatedAt: s.CreatedAt,
+		AgentCLI: a.sessionAgentCLI(s.ID),
+	}
+	if meta, ok := a.sessionMeta(s.ID); ok {
+		dto.Kind = meta.Kind
+		dto.View = meta.View
+		dto.AdapterID = meta.AdapterID
+		dto.ParentSessionID = meta.ParentSessionID
+		dto.CreatedBy = meta.CreatedBy
+		dto.BotID = meta.BotID
+		dto.Archived = meta.Archived
+		dto.ArchivedAt = meta.ArchivedAt
+		if dto.AgentCLI == "" {
+			dto.AgentCLI = meta.AgentCLI
+		}
+		if dto.AdapterID == "" {
+			dto.AdapterID = meta.AdapterID
+			if dto.AdapterID == "" {
+				dto.AdapterID = meta.AgentCLI
+			}
+		}
+	}
+	return dto
+}
+
+func (a *App) ListSessions() []SessionDTO {
+	if a.pty == nil {
+		return []SessionDTO{}
+	}
+	live := a.pty.List()
+	out := make([]SessionDTO, 0, len(live))
+	for _, s := range live {
+		out = append(out, a.sessionDTO(s))
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].CreatedAt.Before(out[j].CreatedAt)
+	})
+	return out
+}
+
+func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
+	return a.createShellSession(projectID, name, cwd, "", true)
+}
+
+// CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
+// isolated from project sidebar sessions.
+func (a *App) CreatePanelTerminal(projectID, name, cwd string) (SessionDTO, error) {
+	return a.createShellSession(projectID, name, cwd, "terminal-panel", false)
+}
+
+func (a *App) createShellSession(projectID, name, cwd, createdBy string, nudge bool) (SessionDTO, error) {
+	if cwd == "" && projectID != "" && projectID != project.HomeID {
+		if p, ok := a.projects.Get(projectID); ok {
+			cwd = p.Path
+		}
+	}
+	sess, err := a.pty.Create(ptymgr.CreateOpts{
+		Name: name, ProjectID: projectID, Cwd: cwd,
+	})
+	if err != nil {
+		return SessionDTO{}, err
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		meta := config.SessionMeta{
+			ID:        sess.ID,
+			Name:      sess.Name,
+			ProjectID: sess.ProjectID,
+			Cwd:       sess.Cwd,
+			Pinned:    sess.Pinned,
+			CreatedAt: sess.CreatedAt,
+			CreatedBy: createdBy,
+		}
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == sess.ID {
+				cfg.Sessions[i] = meta
+				return
+			}
+		}
+		cfg.Sessions = append(cfg.Sessions, meta)
+	})
+	dto := a.sessionDTO(sess)
+	if createdBy != "" && dto.CreatedBy == "" {
+		dto.CreatedBy = createdBy
+	}
+	a.emit("sessions:changed")
+	if nudge {
+		// New terminal → queue 10s / 20s / 50s connect-nudge checks.
+		a.enqueueConnectNudgeChecks(sess.ID)
+	}
+	return dto, nil
+}
+
+func (a *App) WriteSession(id, data string) error {
+	if err := a.guardUserInput(id); err != nil {
+		return err
+	}
+	return a.pty.Write(id, []byte(data))
+}
+
+func (a *App) WriteSessionBytes(id string, b64 string) error {
+	if err := a.guardUserInput(id); err != nil {
+		return err
+	}
+	raw, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil {
+		return err
+	}
+	return a.pty.Write(id, raw)
+}
+
+func (a *App) ResizeSession(id string, cols, rows int) error {
+	return a.pty.Resize(id, uint16(cols), uint16(rows))
+}
+
+func (a *App) KillSession(id string) error {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return err
+	}
+	return a.killSessionUnchecked(id)
+}
+
+func (a *App) killSessionUnchecked(id string) error {
+	// Persist removal before kill so onPtyExit doesn't race incorrectly.
+	a.removeSessionMeta(id)
+	a.stopSession(id)
+	if a.app != nil {
+		a.emit("sessions:changed")
+	}
+	return nil
+}
+
+// SetFocusedSession records which terminal the UI is focused on.
+func (a *App) SetFocusedSession(id string) {
+	a.focusedSessionID = id
+	if id != "" && a.appIsFront() {
+		a.clearSessionNotifications(id)
+	}
+	a.refreshBadge()
+}
+
+// AckSessionAttention clears needs-input waiting state after the user answers
+// in that pane (keeps dock badge + q-term jump-unread in sync with the UI).
+func (a *App) AckSessionAttention(id string) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return
+	}
+	a.markWaiting(id, false)
+	a.clearAttentionText(id)
+	a.clearSessionNotifications(id)
+}
+
+func (a *App) PromoteSession(id, projectID string) error {
+	if err := a.guardUserLifecycle(id); err != nil {
+		return err
+	}
+	sess, ok := a.pty.Get(id)
+	if !ok {
+		return os.ErrNotExist
+	}
+	sess.ProjectID = projectID
+	if projectID != project.HomeID {
+		if p, ok := a.projects.Get(projectID); ok {
+			sess.Cwd = p.Path
+		}
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == id {
+				cfg.Sessions[i].ProjectID = projectID
+				cfg.Sessions[i].Cwd = sess.Cwd
+			}
+		}
+	})
+	a.emit("sessions:changed")
+	return nil
+}

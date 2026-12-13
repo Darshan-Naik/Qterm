@@ -1,7 +1,27 @@
-import { focusSession } from "@/lib/sessions";
+import { Call } from "@wailsio/runtime";
+import { triggerAppFind } from "@/lib/findController";
+import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
+import { refreshExtensions } from "@/features/extensions";
+import { refreshArchivedSessions } from "@/lib/sessionArchive";
+import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
-import { applyTheme, openAbout, openSettings, splitPane, uiStore, isThemeMode, findLeafBySession, listLeaves, leaf } from "@/store/ui";
-import { ListSessions, SaveLayout } from "../../wailsjs/go/main/App";
+import {
+  adjustUiZoom,
+  applyTheme,
+  openAbout,
+  openSettings,
+  setUiZoom,
+  splitPane,
+  toggleZenMode,
+  UI_ZOOM_DEFAULT,
+  uiStore,
+  isThemeMode,
+  findLeafBySession,
+  listLeaves,
+  leaf,
+} from "@/store/ui";
+import { ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -12,7 +32,21 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
+  const offFocusScope = uiStore.subscribe((s, prev) => {
+    if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
+    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+    if (!session || isPanelTerminal(session) || session.botId) return;
+    const nextScope = scopeKey(session.projectId);
+    if (s.activeScope === nextScope) return;
+    uiStore.set({
+      activeScope: nextScope,
+      ...panelUpdatesForScope(s, nextScope),
+    });
+    void SaveActiveScope(nextScope);
+  });
+
   const offs: Off[] = [
+    offFocusScope,
     on("session:renamed", (payload?: { id?: string; name?: string }) => {
       const id = payload?.id;
       const name = String(payload?.name || "").trim();
@@ -29,7 +63,8 @@ export function subscribeAppEvents(): () => void {
       const alive = new Set(live.map((s) => s.id));
       const agents = agentsFromLiveSessions(raw);
       for (const [id, v] of Object.entries(uiStore.get().sessionAgents)) {
-        if (alive.has(id)) agents[id] = v;
+        // Keep hook-detected CLI only when backend session metadata doesn't already name one.
+        if (alive.has(id) && !agents[id]) agents[id] = v;
       }
       const anims = Object.fromEntries(
         Object.entries(uiStore.get().paneAnimations).filter(([id]) => alive.has(id)),
@@ -49,6 +84,30 @@ export function subscribeAppEvents(): () => void {
       });
     }),
 
+    on("sessions:archived-changed", () => {
+      void refreshArchivedSessions();
+    }),
+
+    on("deeplink:session", (payload?: { sessionId?: string }) => {
+      const id = String(payload?.sessionId || "").trim();
+      if (!id) return;
+      void focusSession(id);
+    }),
+
+    on("deeplink:project", (payload?: { projectId?: string }) => {
+      const id = String(payload?.projectId || "").trim();
+      if (!id) return;
+      void import("@/lib/sessions").then(({ setActiveScope }) => setActiveScope(id));
+    }),
+
+    on("panel:closed", (payload?: { kind?: string }) => {
+      const kind = String(payload?.kind || "");
+      if (!kind) return;
+      const next = { ...uiStore.get().undockedPanels };
+      delete next[kind];
+      uiStore.set({ undockedPanels: next });
+    }),
+
     on("session:notice", (payload?: { sessionId?: string; text?: string }) => {
       const id = payload?.sessionId;
       if (!id) return;
@@ -58,14 +117,31 @@ export function subscribeAppEvents(): () => void {
     on("app:open-settings", (page?: string) => {
       const p =
         page === "terminal" ||
+        page === "browser" ||
         page === "agent" ||
         page === "appearance" ||
         page === "shortcuts" ||
         page === "snippets" ||
+        page === "extensions" ||
+        page === "memory" ||
+        page === "teams" ||
+        page === "instructions" ||
+        page === "permissions" ||
+        page === "account" ||
         page === "updates"
           ? page
           : "appearance";
       openSettings(p);
+    }),
+
+    on("browser:open-panel", (payload?: { projectId?: string; tabId?: string }) => {
+      const projectId = String(payload?.projectId || "").trim();
+      if (!projectId) return;
+      void import("@/features/browser").then(({ openBrowserPanel }) => openBrowserPanel(projectId));
+    }),
+
+    on("appext:changed", () => {
+      void refreshExtensions();
     }),
 
     on("app:open-about", () => {
@@ -73,8 +149,7 @@ export function subscribeAppEvents(): () => void {
     }),
 
     on("app:open-inspector", () => {
-      const invoke = (window as unknown as { WailsInvoke?: (msg: string) => void }).WailsInvoke;
-      invoke?.("wails:openInspector");
+      void Call.ByName("main.App.ToggleDevTools").catch(() => {});
     }),
 
     on("app:theme", (theme?: string) => {
@@ -86,6 +161,64 @@ export function subscribeAppEvents(): () => void {
 
     on("app:focus-session", (sessionId?: string) => {
       if (sessionId) void focusSession(sessionId);
+    }),
+
+    on("app:toggle-zen", () => {
+      toggleZenMode();
+    }),
+
+    on("app:zoom", (direction?: string) => {
+      if (direction === "in") void adjustUiZoom(1);
+      else if (direction === "out") void adjustUiZoom(-1);
+      else if (direction === "reset") void setUiZoom(UI_ZOOM_DEFAULT);
+    }),
+
+    on("app:find", (target?: string) => {
+      if (target && target !== "main") return;
+      if (isKeybindingCapturing()) return;
+      triggerAppFind();
+    }),
+
+    on("app:open-usage", () => {
+      uiStore.set({ usageModalOpen: true });
+    }),
+
+    on("app:menu-command", (command?: string) => {
+      switch (command) {
+        case "command-palette":
+          uiStore.set({
+            paletteOpen: true,
+            quickOpen: false,
+            agentSessionsOpen: false,
+            snippetsOpen: false,
+            terminalFindOpen: false,
+          });
+          break;
+        case "add-project":
+          void import("@/lib/menuActions").then((m) => m.addProjectFolder());
+          break;
+        case "session-history":
+          uiStore.set({
+            agentSessionsOpen: true,
+            paletteOpen: false,
+            quickOpen: false,
+            snippetsOpen: false,
+            terminalFindOpen: false,
+          });
+          break;
+        case "new-automation":
+          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewAutomation(""));
+          break;
+        case "new-bot":
+          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewBot());
+          break;
+        default:
+          break;
+      }
+    }),
+
+    on("app:jump-unread", () => {
+      void import("@/lib/jumpUnread").then((m) => m.jumpToUnread());
     }),
 
     on("app:split-session", (payload?: {

@@ -1,26 +1,31 @@
 import { toast } from "sonner";
 import {
   DEFAULT_SCOPE,
-  createTerminal,
-  createDefaultTerminal,
-  currentScope,
-  isUnbound,
+  createAgentChat,
+  createDefaultAgentChat,
   setActiveScope,
 } from "@/lib/sessions";
+import { selectActiveProjectId } from "@/lib/activeProject";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
-import { findLeafBySession, listLeaves, removePane, uiStore } from "@/store/ui";
-import { OpenInFinder, OpenInIDE, RemoveProject, RenameProject, SaveLayout } from "../../wailsjs/go/main/App";
+import { listLeaves, removeSessionFromTree, uiStore } from "@/store/ui";
+import {
+  AddProject,
+  OpenInFinder,
+  PickFolder,
+  RemoveProject,
+  RenameProject,
+  SaveLayout,
+} from "../../wailsjs/go/main/App";
 
 function focusedSessionId() {
   return uiStore.get().focusedSessionId;
 }
 
 function activeProject() {
-  const scope = currentScope();
-  if (scope === DEFAULT_SCOPE || isUnbound(scope)) return null;
-  return uiStore.get().projects.find((p) => p.id === scope) || null;
+  const id = selectActiveProjectId(uiStore.get());
+  return id ? uiStore.get().projects.find((p) => p.id === id) || null : null;
 }
 
 /** Terminal — rename focused (pane title / sidebar row). */
@@ -47,11 +52,11 @@ export async function deleteFocusedTerminal() {
   await requestDeleteSession(id);
 }
 
-/** Project — new terminal in the active project (or home). */
-export async function newTerminalInActiveProject() {
+/** Project — agent chat in the active project (or home). Primary New action. */
+export async function newSessionInActiveProject() {
   const project = activeProject();
-  if (project) await createTerminal(project.id);
-  else await createDefaultTerminal();
+  if (project) await createAgentChat(project.id);
+  else await createDefaultAgentChat();
 }
 
 /** Project — rename active project. */
@@ -74,31 +79,6 @@ export async function revealActiveProject() {
   await OpenInFinder(project.path);
 }
 
-/** Open a folder in the IDE from Settings → Default IDE. */
-export async function openPathInIDE(path: string) {
-  if (!path) {
-    toast.message("Nothing to open");
-    return;
-  }
-  try {
-    await OpenInIDE(path);
-  } catch (e) {
-    toast.error(String((e as { message?: string })?.message || e || "Couldn't open in IDE"));
-  }
-}
-
-/** Open the focused terminal folder, or the active project. */
-export async function openActiveInIDE() {
-  const state = uiStore.get();
-  const session = state.sessions.find((s) => s.id === state.focusedSessionId);
-  const path = session?.cwd || activeProject()?.path || "";
-  if (!path) {
-    toast.message("Nothing to open");
-    return;
-  }
-  await openPathInIDE(path);
-}
-
 /** Project — remove active project from sidebar. */
 export async function removeActiveProject() {
   const project = activeProject();
@@ -107,6 +87,20 @@ export async function removeActiveProject() {
     return;
   }
   await removeProjectById(project.id);
+}
+
+/** Project — pick a folder and add it to the sidebar. */
+export async function addProjectFolder() {
+  try {
+    const path = await PickFolder();
+    if (!path) return;
+    const p = await AddProject(path, "");
+    uiStore.set({
+      projects: [...uiStore.get().projects, p],
+    });
+  } catch (e) {
+    toast.error(String((e as { message?: string })?.message || e || "Could not add project"));
+  }
 }
 
 /** Project — rename by id (menu on a specific row). */
@@ -129,7 +123,7 @@ export async function removeProjectById(id: string) {
     title: "Remove project?",
     description:
       sessionCount > 0
-        ? `Remove “${name}” from the sidebar? Its ${sessionCount} terminal${sessionCount === 1 ? "" : "s"} will also be removed. The folder on disk is kept.`
+        ? `Remove “${name}” from the sidebar? Its ${sessionCount} session${sessionCount === 1 ? "" : "s"} will also be removed. The folder on disk is kept.`
         : `Remove “${name}” from the sidebar? The folder on disk is kept.`,
     confirmLabel: "Remove",
     destructive: true,
@@ -142,11 +136,8 @@ export async function removeProjectById(id: string) {
   let tree = nextState.splitTree;
   if (tree && removedIds.size) {
     for (const sid of removedIds) {
-      const pane = findLeafBySession(tree, sid);
-      if (pane) {
-        tree = removePane(tree, pane.id);
-        if (!tree) break;
-      }
+      tree = removeSessionFromTree(tree, sid);
+      if (!tree) break;
     }
   }
   const leaves = listLeaves(tree);

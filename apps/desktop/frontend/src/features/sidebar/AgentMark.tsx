@@ -9,21 +9,28 @@ export function AgentMark({
   state,
   iconClassName,
   side = "right",
+  orbSize,
+  orbColor,
+  label,
 }: {
   agent?: string;
   state: AnimateState;
   iconClassName?: string;
   side?: "right" | "bottom" | "top";
+  orbSize?: number;
+  orbColor?: string;
+  /** Tooltip while live; defaults to the agent's name. */
+  label?: string;
 }) {
   const live = isLiveAgentStatus(state);
   const mark = live ? (
-    <AgentStatusOrb state={state} />
+    <AgentStatusOrb state={state} size={orbSize} color={orbColor} />
   ) : (
     <AgentIcon agent={agent} className={iconClassName} />
   );
-  if (!agent) return mark;
+  if (!agent && !(live && label)) return mark;
   return (
-    <WithTooltip label={agentLabel(agent)} side={side}>
+    <WithTooltip label={live && label ? label : agentLabel(agent || "")} side={side}>
       <span className="inline-flex">{mark}</span>
     </WithTooltip>
   );

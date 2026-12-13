@@ -1,24 +1,18 @@
-import { OpenInFinder, OpenInIDE } from "../../../wailsjs/go/main/App";
-import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
+import { openWebLink } from "@/features/browser/openLink";
+import { activateFileLink } from "./fileLinkProvider";
 import { resolveTerminalLink } from "./terminalLink";
 
-/** OSC 8 + regex web-link handler. Wails webviews ignore window.open. */
+/**
+ * OSC 8 + regex web-link handler. Wails webviews ignore window.open. A file
+ * link opens in the app's viewer; Cmd-click opens it in the default editor.
+ */
 export function openTerminalLink(event: MouseEvent, uri: string): void {
   event.preventDefault();
   const link = resolveTerminalLink(uri);
   if (!link) return;
   if (link.kind === "file") {
-    void openFileInEditor(link.path);
+    activateFileLink(event, link.path);
     return;
   }
-  BrowserOpenURL(link.href);
-}
-
-/** Prefer Settings → Default IDE; fall back to the OS default app for that file. */
-async function openFileInEditor(path: string): Promise<void> {
-  try {
-    await OpenInIDE(path);
-  } catch {
-    await OpenInFinder(path);
-  }
+  openWebLink(link.href, event);
 }

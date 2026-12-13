@@ -8,9 +8,11 @@ export async function toggleSessionPin(sessionId: string) {
   const pinned = !session.pinned;
   const ok = await SetSessionPinned(sessionId, pinned);
   if (!ok) return;
+  const cur = uiStore.get();
   uiStore.set({
     sessions: sortSessionsByStart(
-      uiStore.get().sessions.map((s) => (s.id === sessionId ? { ...s, pinned } : s)),
+      cur.sessions.map((s) => (s.id === sessionId ? { ...s, pinned } : s)),
     ),
+    ...(pinned && cur.previewSessionId === sessionId ? { previewSessionId: null } : {}),
   });
 }

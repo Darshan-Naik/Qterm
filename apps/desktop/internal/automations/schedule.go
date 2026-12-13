@@ -1,0 +1,172 @@
+package automations
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// NextRunAfter returns the first run time after `from` for a schedule.
+func NextRunAfter(schedule Schedule, from time.Time) (time.Time, error) {
+	switch schedule.Kind {
+	case "interval":
+		mins := schedule.EveryMinutes
+		if mins < MinIntervalMinutes {
+			return time.Time{}, fmt.Errorf("An interval has to be at least %d minute.", MinIntervalMinutes)
+		}
+		if mins > MaxIntervalMinutes {
+			return time.Time{}, fmt.Errorf("An interval cannot exceed one year.")
+		}
+		return from.Add(time.Duration(mins) * time.Minute), nil
+	case "cron":
+		return nextCron(schedule.Expr, from)
+	default:
+		return time.Time{}, fmt.Errorf("Unknown schedule kind %q.", schedule.Kind)
+	}
+}
+
+// PreviewSchedule checks a schedule and returns the next run.
+func PreviewSchedule(schedule Schedule) SchedulePreview {
+	next, err := NextRunAfter(schedule, time.Now())
+	if err != nil {
+		return SchedulePreview{OK: false, Error: err.Error()}
+	}
+	return SchedulePreview{OK: true, NextRunAt: next.UnixMilli()}
+}
+
+// nextCron supports five-field cron (minute hour dom month dow) in local time.
+// Fields support: number, *, */step, ranges (a-b), stepped ranges (a-b/step),
+// lists (1,2,3), and day-of-week 7 as Sunday. When both dom and dow are
+// restricted (neither is *), matching either satisfies standard cron semantics.
+func nextCron(expr string, from time.Time) (time.Time, error) {
+	fields := strings.Fields(strings.TrimSpace(expr))
+	if len(fields) != 5 {
+		return time.Time{}, fmt.Errorf("A cron schedule needs five fields: minute, hour, day of month, month, day of week.")
+	}
+	minuteF, _, err := parseField(fields[0], 0, 59, false)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("Bad minute in cron: %w", err)
+	}
+	hourF, _, err := parseField(fields[1], 0, 23, false)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("Bad hour in cron: %w", err)
+	}
+	domF, domWild, err := parseField(fields[2], 1, 31, false)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("Bad day of month in cron: %w", err)
+	}
+	monthF, _, err := parseField(fields[3], 1, 12, false)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("Bad month in cron: %w", err)
+	}
+	dowF, dowWild, err := parseField(fields[4], 0, 6, true)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("Bad day of week in cron: %w", err)
+	}
+
+	loc := from.Location()
+	t := time.Date(from.Year(), from.Month(), from.Day(), from.Hour(), from.Minute(), 0, 0, loc).Add(time.Minute)
+	// Search up to 4 years so leap-year schedules (Feb 29) resolve cleanly.
+	limit := from.AddDate(4, 0, 1)
+
+	for !t.After(limit) {
+		if !monthF[int(t.Month())] {
+			t = time.Date(t.Year(), t.Month()+1, 1, 0, 0, 0, 0, loc)
+			continue
+		}
+		domMatch := domF[t.Day()]
+		dowMatch := dowF[int(t.Weekday())]
+		dayOK := domMatch && dowMatch
+		if !domWild && !dowWild {
+			dayOK = domMatch || dowMatch
+		}
+		if !dayOK {
+			t = time.Date(t.Year(), t.Month(), t.Day()+1, 0, 0, 0, 0, loc)
+			continue
+		}
+		if !hourF[t.Hour()] {
+			t = time.Date(t.Year(), t.Month(), t.Day(), t.Hour()+1, 0, 0, 0, loc)
+			continue
+		}
+		if !minuteF[t.Minute()] {
+			t = t.Add(time.Minute)
+			continue
+		}
+		return t, nil
+	}
+	return time.Time{}, fmt.Errorf("%q never comes around.", expr)
+}
+
+func parseField(field string, min, max int, allowSevenAsZero bool) (map[int]bool, bool, error) {
+	field = strings.TrimSpace(field)
+	if field == "" {
+		return nil, false, fmt.Errorf("empty field")
+	}
+	wildcard := field == "*"
+	out := map[int]bool{}
+	rawMax := max
+	if allowSevenAsZero {
+		rawMax = 7
+	}
+	addVal := func(v int) {
+		if allowSevenAsZero && v == 7 {
+			v = 0
+		}
+		out[v] = true
+	}
+
+	for _, part := range strings.Split(field, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			return nil, false, fmt.Errorf("empty list entry in %q", field)
+		}
+		step := 1
+		base := part
+		if strings.Contains(part, "/") {
+			halves := strings.Split(part, "/")
+			if len(halves) != 2 {
+				return nil, false, fmt.Errorf("bad step %q", part)
+			}
+			s, err := strconv.Atoi(halves[1])
+			if err != nil || s <= 0 {
+				return nil, false, fmt.Errorf("bad step %q", part)
+			}
+			step = s
+			base = halves[0]
+		}
+		if base == "*" {
+			for i := min; i <= max; i += step {
+				addVal(i)
+			}
+			continue
+		}
+		if strings.Contains(base, "-") {
+			ends := strings.Split(base, "-")
+			if len(ends) != 2 {
+				return nil, false, fmt.Errorf("bad range %q", part)
+			}
+			a, err1 := strconv.Atoi(ends[0])
+			b, err2 := strconv.Atoi(ends[1])
+			if err1 != nil || err2 != nil || a < min || b > rawMax || a > b {
+				return nil, false, fmt.Errorf("bad range %q", part)
+			}
+			for i := a; i <= b; i += step {
+				addVal(i)
+			}
+			continue
+		}
+		if strings.Contains(part, "/") {
+			return nil, false, fmt.Errorf("bad step %q", part)
+		}
+		n, err := strconv.Atoi(base)
+		if err != nil || n < min || n > rawMax {
+			return nil, false, fmt.Errorf("bad value %q", part)
+		}
+		addVal(n)
+	}
+	if len(out) == 0 {
+		return nil, false, fmt.Errorf("empty field")
+	}
+	return out, wildcard, nil
+}

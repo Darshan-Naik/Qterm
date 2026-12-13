@@ -1,12 +1,63 @@
-import { useEffect, useRef } from "react";
-import { ResizeSession, SetFocusedSession } from "../../../wailsjs/go/main/App";
-import { uiStore, useUI } from "@/store/ui";
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import {
+  ArrowDown,
+  ClipboardCopy,
+  ClipboardPaste,
+  Columns2,
+  ExternalLink,
+  Link2,
+  RotateCw,
+  Rows2,
+  Search,
+  TextSelect,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  ResizeSession,
+  SessionManager,
+  SetFocusedSession,
+  WriteSession,
+} from "../../../wailsjs/go/main/App";
+import { splitFocused } from "@/app/splitActions";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
+import { ManagedBar } from "@/features/managed";
+import type { SessionManagerInfo } from "@/features/chat/types";
+import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
+import { triggerAppFind } from "@/lib/findController";
+import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { isSessionDrag } from "@/lib/sessionDrag";
+import { shortcutLabelFor } from "@/lib/shortcuts";
+import { isTerminalDrawerPaneId } from "@/lib/terminalDrawerState";
+import { splitDrawerTerminal } from "@/lib/terminalPanel";
+import { cn } from "@/lib/utils";
+import { uiStore, useUI } from "@/store/ui";
+import { openTerminalLink } from "./openTerminalLink";
 import {
   attachTerminal,
+  clearTerminalBuffer,
+  copyTerminalSelection,
   detachTerminal,
   focusTerminal,
+  getHoveredTerminalLink,
+  hasTerminalSelection,
+  isTerminalExited,
+  isTerminalScrolledUp,
+  onTerminalExitState,
+  onTerminalScrolledUp,
   refreshAllTerminalThemes,
+  restartTerminal,
+  scrollTerminalToBottom,
+  selectAllTerminal,
+  updateTerminalFontSize,
 } from "./sessionTerminals";
 import { TerminalFindBar } from "./TerminalFindBar";
 
@@ -19,18 +70,66 @@ import { TerminalFindBar } from "./TerminalFindBar";
 const scaledFontSize = (fontSize: number, uiZoom: number) =>
   Math.round(fontSize * (uiZoom / 100) * 10) / 10;
 
+/** POSIX single-quote shell escape when a path contains spaces or shell metacharacters. */
+function shellQuotePath(value: string): string {
+  return /^[A-Za-z0-9_\-./@:+,=~]+$/.test(value)
+    ? value
+    : `'${value.replace(/'/g, "'\\''")}'`;
+}
+
 export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const theme = useUI((s) => s.theme);
   const fontSize = useUI((s) => s.fontSize);
   const uiZoom = useUI((s) => s.uiZoom);
+  const keybindings = useUI((s) => s.keybindings);
   const termFontSize = scaledFontSize(fontSize, uiZoom);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
+  const [manager, setManager] = useState<SessionManagerInfo | null>(null);
+  const [hasSelection, setHasSelection] = useState(false);
+  const [hoveredLink, setHoveredLink] = useState<string | null>(null);
+  const [exited, setExited] = useState(() => isTerminalExited(sessionId));
+  const [restarting, setRestarting] = useState(false);
+  const [scrolledUp, setScrolledUp] = useState(() => isTerminalScrolledUp(sessionId));
+  const mountedThemeRef = useRef(theme);
+  const mountedFontRef = useRef(termFontSize);
+  const isDrawer = isTerminalDrawerPaneId(paneId);
+
+  useEffect(() => {
+    setExited(isTerminalExited(sessionId));
+    setRestarting(false);
+    setScrolledUp(isTerminalScrolledUp(sessionId));
+    const offExit = onTerminalExitState(sessionId, (nextExited) => {
+      setExited(nextExited);
+      if (!nextExited) setRestarting(false);
+    });
+    const offScroll = onTerminalScrolledUp(sessionId, setScrolledUp);
+    return () => {
+      offExit();
+      offScroll();
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setManager(null);
+    void SessionManager(sessionId)
+      .then((m) => {
+        if (!cancelled) setManager(m ? (m as SessionManagerInfo) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setManager(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    mountedFontRef.current = termFontSize;
     const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
 
     let resizeTimer = 0;
@@ -53,37 +152,297 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   }, [sessionId]);
 
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
+    if (mountedThemeRef.current === theme) return;
+    mountedThemeRef.current = theme;
     // Wait a frame so .dark class / CSS vars have applied.
-    requestAnimationFrame(() => {
+    const raf = requestAnimationFrame(() => {
       refreshAllTerminalThemes();
-      const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
-      entry.term.options.fontSize = termFontSize;
-      entry.fit.fit();
     });
-  }, [theme, termFontSize, sessionId]);
+    return () => cancelAnimationFrame(raf);
+  }, [theme]);
+
+  useEffect(() => {
+    if (mountedFontRef.current === termFontSize) return;
+    mountedFontRef.current = termFontSize;
+    const raf = requestAnimationFrame(() => {
+      updateTerminalFontSize(sessionId, termFontSize);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [termFontSize, sessionId]);
 
   useEffect(() => {
     if (focusedPaneId === paneId && !findOpen) focusTerminal(sessionId);
   }, [focusedPaneId, paneId, sessionId, findOpen]);
 
+  const ensureFocus = () => {
+    const cur = uiStore.get();
+    if (cur.focusedPaneId !== paneId || cur.focusedSessionId !== sessionId) {
+      uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
+      void SetFocusedSession(sessionId);
+    }
+    dismissSessionComplete(sessionId);
+  };
+
+  const handlePaste = async () => {
+    if (manager?.readOnly) return;
+    try {
+      const text = await navigator.clipboard?.readText();
+      if (text) {
+        await WriteSession(sessionId, text);
+      }
+      focusTerminal(sessionId);
+    } catch {
+      toast.error("Could not read clipboard");
+    }
+  };
+
+  const handleFind = () => {
+    ensureFocus();
+    triggerAppFind({ dedupMs: 0 });
+  };
+
+  const handleRestart = async () => {
+    if (manager?.readOnly || restarting) return;
+    setRestarting(true);
+    try {
+      await restartTerminal(sessionId);
+    } catch (e) {
+      toast.error(String((e as { message?: string })?.message || e || "Could not restart terminal"));
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (isSessionDrag(e) || manager?.readOnly) return;
+    const types = e.dataTransfer?.types;
+    if (!types?.includes(TREE_MOVE_MIME) && !types?.includes("text/plain")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    if (isSessionDrag(e) || manager?.readOnly) return;
+    const treeMove = readTreeMove(e);
+    if (treeMove) {
+      e.preventDefault();
+      e.stopPropagation();
+      const project = uiStore.get().projects.find((p) => p.id === treeMove.projectId);
+      const absPath =
+        treeMove.path.startsWith("/") || !project?.path
+          ? treeMove.path
+          : `${project.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`;
+      ensureFocus();
+      focusTerminal(sessionId);
+      void WriteSession(sessionId, `${shellQuotePath(absPath)} `);
+      return;
+    }
+
+    const plain = e.dataTransfer?.getData("text/plain")?.trim();
+    if (!plain || plain.startsWith("qterm-session:")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ensureFocus();
+    focusTerminal(sessionId);
+    if (plain.startsWith("file://")) {
+      let decoded = plain.replace(/^file:\/\//, "");
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {
+        // keep raw path if malformed escape
+      }
+      void WriteSession(sessionId, `${shellQuotePath(decoded)} `);
+      return;
+    }
+    const payload = plain.includes("\n") ? plain : `${shellQuotePath(plain)} `;
+    void WriteSession(sessionId, payload);
+  };
+
   return (
     <div
       data-session-id={sessionId}
-      className="relative h-full w-full min-h-0 min-w-0 overflow-hidden bg-background pb-2.5 pl-2.5 pr-1 pt-0"
-      onMouseDown={() => {
-        uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-        void SetFocusedSession(sessionId);
-        dismissSessionComplete(sessionId);
-      }}
+      className="relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden bg-panel"
+      onMouseDown={ensureFocus}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
     >
-      {findOpen ? <TerminalFindBar sessionId={sessionId} /> : null}
-      <div
-        ref={hostRef}
-        className="absolute bottom-2.5 left-2.5 right-1 top-0 bg-background"
-        style={{ zoom: 100 / uiZoom }}
-      />
+      <ContextMenu
+        onOpenChange={(open) => {
+          if (open) {
+            dismissExclusiveMenus();
+            setHasSelection(hasTerminalSelection(sessionId));
+            setHoveredLink(getHoveredTerminalLink(sessionId));
+          }
+        }}
+      >
+        <ContextMenuTrigger asChild>
+          <div className="relative min-h-0 flex-1 overflow-hidden pb-2.5 pl-2.5 pr-1 pt-0">
+            {findOpen ? <TerminalFindBar sessionId={sessionId} /> : null}
+            <div
+              ref={hostRef}
+              className="absolute bottom-2.5 left-2.5 right-1 top-0 bg-panel"
+              style={{ zoom: 100 / uiZoom }}
+            />
+            {scrolledUp ? (
+              <button
+                type="button"
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={() => scrollTerminalToBottom(sessionId)}
+                className={cn(
+                  "absolute right-3 z-20 inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-popover/95 px-2.5 py-1 text-[11px] font-medium text-foreground shadow-md backdrop-blur transition-colors hover:bg-accent",
+                  exited ? "bottom-12" : "bottom-3"
+                )}
+              >
+                <ArrowDown className="size-3" />
+                Scroll to bottom
+              </button>
+            ) : null}
+            {exited ? (
+              <div
+                role="status"
+                onMouseDown={(e) => e.stopPropagation()}
+                className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-md border border-border bg-popover/95 px-3 py-1.5 text-xs text-muted-foreground shadow-md backdrop-blur"
+              >
+                <span>Process exited</span>
+                {!manager?.readOnly ? (
+                  <button
+                    type="button"
+                    disabled={restarting}
+                    onClick={() => void handleRestart()}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
+                  >
+                    <RotateCw className={cn("size-3", restarting && "animate-spin")} />
+                    Restart
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent
+          className="min-w-[12rem]"
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            if (!uiStore.get().terminalFindOpen) focusTerminal(sessionId);
+          }}
+        >
+          {hoveredLink ? (
+            <>
+              <ContextMenuItem
+                onSelect={() => openTerminalLink(new MouseEvent("click"), hoveredLink)}
+              >
+                <ExternalLink className="size-3.5 opacity-70" />
+                Open link
+              </ContextMenuItem>
+              <ContextMenuItem
+                onSelect={() => {
+                  void navigator.clipboard?.writeText(hoveredLink).then(
+                    () => toast.message("Link copied"),
+                    () => toast.error("Could not copy link"),
+                  );
+                }}
+              >
+                <Link2 className="size-3.5 opacity-70" />
+                Copy link
+              </ContextMenuItem>
+              <ContextMenuSeparator />
+            </>
+          ) : null}
+          <ContextMenuItem
+            shortcut="⌘C"
+            disabled={!hasSelection}
+            onSelect={() => {
+              copyTerminalSelection(sessionId);
+            }}
+          >
+            <ClipboardCopy className="size-3.5 opacity-70" />
+            Copy
+          </ContextMenuItem>
+          <ContextMenuItem
+            shortcut="⌘V"
+            disabled={Boolean(manager?.readOnly)}
+            onSelect={() => void handlePaste()}
+          >
+            <ClipboardPaste className="size-3.5 opacity-70" />
+            Paste
+          </ContextMenuItem>
+          <ContextMenuItem
+            shortcut="⌘A"
+            onSelect={() => {
+              selectAllTerminal(sessionId);
+            }}
+          >
+            <TextSelect className="size-3.5 opacity-70" />
+            Select All
+          </ContextMenuItem>
+          <ContextMenuItem
+            shortcut={shortcutLabelFor("findInTerminal", keybindings)}
+            onSelect={handleFind}
+          >
+            <Search className="size-3.5 opacity-70" />
+            Find
+          </ContextMenuItem>
+          <ContextMenuItem
+            shortcut="⌘K"
+            onSelect={() => {
+              clearTerminalBuffer(sessionId);
+            }}
+          >
+            <Trash2 className="size-3.5 opacity-70" />
+            Clear
+          </ContextMenuItem>
+          <ContextMenuItem
+            disabled={Boolean(manager?.readOnly) || restarting}
+            onSelect={() => {
+              void handleRestart();
+            }}
+          >
+            <RotateCw className="size-3.5 opacity-70" />
+            Restart terminal
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            shortcut={isDrawer ? undefined : TerminalShortcuts.splitRight.label}
+            onSelect={() => {
+              ensureFocus();
+              if (isDrawer) {
+                void splitDrawerTerminal().catch((e) =>
+                  toast.error(
+                    String((e as { message?: string })?.message || e || "Could not split terminal")
+                  )
+                );
+              } else {
+                void splitFocused("horizontal");
+              }
+            }}
+          >
+            <Columns2 className="size-3.5 opacity-70" />
+            Split Right
+          </ContextMenuItem>
+          {!isDrawer ? (
+            <ContextMenuItem
+              shortcut={TerminalShortcuts.splitDown.label}
+              onSelect={() => {
+                ensureFocus();
+                void splitFocused("vertical");
+              }}
+            >
+              <Rows2 className="size-3.5 opacity-70" />
+              Split Down
+            </ContextMenuItem>
+          ) : null}
+        </ContextMenuContent>
+      </ContextMenu>
+      {manager ? (
+        <div className="shrink-0 px-2.5 pb-2.5">
+          <ManagedBar
+            manager={manager}
+            sessionId={sessionId}
+            note={manager.readOnly ? undefined : "Type only if the agent is waiting on a prompt."}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

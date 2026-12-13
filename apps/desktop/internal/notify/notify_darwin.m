@@ -21,6 +21,36 @@ static int qtermBadgeCount = 0;
 // dispatch_sync: a notification click can already be on main inside cgo,
 // and a bounced goroutine that syncs back deadlocks and looks like a crash.
 static int qtermAppActive = 1;
+// wails3 `dev` launches the bare binary under .wails/dev/... rather than
+// Contents/MacOS inside qterm.app. On modern macOS that makes
+// UNUserNotificationCenter abort (bundleProxyForCurrentProcess is nil).
+static BOOL qtermUNAvailable = NO;
+
+// True when NSBundle looks like a real .app (Info.plist + identifier).
+static BOOL qtermLooksLikeAppBundle(void) {
+	NSBundle *b = [NSBundle mainBundle];
+	if (b == nil) {
+		return NO;
+	}
+	NSString *path = b.bundlePath;
+	if (path.length == 0 || ![path.pathExtension isEqualToString:@"app"]) {
+		return NO;
+	}
+	return b.bundleIdentifier.length > 0;
+}
+
+static UNUserNotificationCenter *qtermNotificationCenter(void) {
+	if (!qtermUNAvailable) {
+		return nil;
+	}
+	@try {
+		return [UNUserNotificationCenter currentNotificationCenter];
+	} @catch (NSException *ex) {
+		(void)ex;
+		qtermUNAvailable = NO;
+		return nil;
+	}
+}
 
 @implementation QtermNotifyDelegate
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
@@ -65,7 +95,10 @@ static void qtermApplyDockBadge(int count) {
 		tile.badgeLabel = [NSString stringWithFormat:@"%d", count];
 	}
 	[tile display];
-	UNUserNotificationCenter *c = [UNUserNotificationCenter currentNotificationCenter];
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return;
+	}
 	if (@available(macOS 13.3, *)) {
 		[c setBadgeCount:(NSInteger)(count > 0 ? count : 0) withCompletionHandler:nil];
 	}
@@ -74,17 +107,20 @@ static void qtermApplyDockBadge(int count) {
 void QtermNotifyInit(void) {
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
+		qtermUNAvailable = qtermLooksLikeAppBundle();
 		qtermNotifyDelegate = [QtermNotifyDelegate new];
-		UNUserNotificationCenter *c = [UNUserNotificationCenter currentNotificationCenter];
-		c.delegate = qtermNotifyDelegate;
-		UNNotificationAction *open = [UNNotificationAction actionWithIdentifier:@"qterm.open"
-		                                                                 title:@"Open"
-		                                                               options:UNNotificationActionOptionForeground];
-		UNNotificationCategory *cat = [UNNotificationCategory categoryWithIdentifier:QtermNotifyCategory
-		                                                                     actions:@[ open ]
-		                                                           intentIdentifiers:@[]
-		                                                                     options:UNNotificationCategoryOptionNone];
-		[c setNotificationCategories:[NSSet setWithObject:cat]];
+		UNUserNotificationCenter *c = qtermNotificationCenter();
+		if (c != nil) {
+			c.delegate = qtermNotifyDelegate;
+			UNNotificationAction *open = [UNNotificationAction actionWithIdentifier:@"qterm.open"
+			                                                                 title:@"Open"
+			                                                               options:UNNotificationActionOptionForeground];
+			UNNotificationCategory *cat = [UNNotificationCategory categoryWithIdentifier:QtermNotifyCategory
+			                                                                     actions:@[ open ]
+			                                                           intentIdentifiers:@[]
+			                                                                     options:UNNotificationCategoryOptionNone];
+			[c setNotificationCategories:[NSSet setWithObject:cat]];
+		}
 		NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
 		qtermAppActive = [NSApp isActive] ? 1 : 0;
 		qtermBecameActiveObs = [nc addObserverForName:NSApplicationDidBecomeActiveNotification
@@ -108,7 +144,10 @@ void QtermNotifyInit(void) {
 
 void QtermNotifyRequestAuth(void) {
 	QtermNotifyInit();
-	UNUserNotificationCenter *c = [UNUserNotificationCenter currentNotificationCenter];
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return;
+	}
 	[c requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge)
 	                completionHandler:^(BOOL granted, NSError *error) {
 		(void)granted;
@@ -131,6 +170,10 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 	if (ident == NULL || title == NULL) {
 		return;
 	}
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return;
+	}
 	NSString *nid = [NSString stringWithUTF8String:ident];
 	UNMutableNotificationContent *content = [UNMutableNotificationContent new];
 	content.title = [NSString stringWithUTF8String:title];
@@ -149,12 +192,29 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 		content.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;
 	}
 	UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:nid content:content trigger:nil];
-	[[UNUserNotificationCenter currentNotificationCenter] addNotificationRequest:req withCompletionHandler:^(NSError *error) {
+	[c addNotificationRequest:req withCompletionHandler:^(NSError *error) {
 		(void)error;
 		dispatch_async(dispatch_get_main_queue(), ^{
 			qtermApplyDockBadge(qtermBadgeCount);
 		});
 	}];
+}
+
+void QtermNotifyRemove(const char *ident) {
+	if (ident == NULL || ident[0] == 0) {
+		return;
+	}
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return;
+	}
+	NSString *nid = [NSString stringWithUTF8String:ident];
+	if (nid.length == 0) {
+		return;
+	}
+	NSArray<NSString *> *ids = @[ nid ];
+	[c removePendingNotificationRequestsWithIdentifiers:ids];
+	[c removeDeliveredNotificationsWithIdentifiers:ids];
 }
 
 int QtermAppIsActive(void) {
@@ -164,11 +224,5 @@ int QtermAppIsActive(void) {
 void QtermBringToFront(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		[NSApp activateIgnoringOtherApps:YES];
-		for (NSWindow *w in [NSApp windows]) {
-			if (w.isMiniaturized) {
-				[w deminiaturize:nil];
-			}
-			[w makeKeyAndOrderFront:nil];
-		}
 	});
 }

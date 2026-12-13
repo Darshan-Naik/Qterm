@@ -1,181 +1,219 @@
-import { Columns2, Rows2, X, Trash2, Pencil, Pin, ClipboardCopy, PanelLeft } from "lucide-react";
-import { toast } from "sonner";
-import { listLeaves, persistUIPrefs, uiStore, useUI } from "@/store/ui";
-import { isUnbound } from "@/lib/sessions";
-import { handleTitlebarDoubleClick } from "@/lib/window";
-import { Button } from "@/components/ui/button";
+import { useState, type DragEvent } from "react";
+import { motion } from "motion/react";
+import { Pin, X } from "lucide-react";
+import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { WithTooltip } from "@/components/ui/tooltip";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { useExclusiveMenu, dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
-import { GitChip, isSessionWorktree } from "@/features/git";
-import { closePane, requestDeleteSession } from "@/lib/panes";
-import { toggleSessionPin } from "@/lib/sessionPin";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import { splitFocused } from "@/app/splitActions";
+import { MOTION_SPRING_PILL } from "@/lib/motion";
+import { closeTab } from "@/lib/panes";
+import { projectAccent } from "@/lib/projectColors";
+import {
+  SESSION_DRAG_MIME,
+  beginSessionDrag,
+  finishSessionDragFromPoint,
+} from "@/lib/sessionDrag";
+import { toggleSessionPin } from "@/lib/sessionPin";
+import { currentScope, isUnbound, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
-import { PaneMenu } from "./PaneMenu";
-import { PaneOpenInIde } from "./PaneOpenInIde";
-import { PaneTitle, requestSessionRename } from "./PaneTitle";
+import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
+import { FileTabsStrip } from "@/features/files/FileTabsStrip";
+import { PaneContextMenu } from "./PaneContextMenu";
+import { PaneTitle } from "./PaneTitle";
+
+export { switchSessionView } from "./switchSessionView";
 
 export function PaneChrome({
   paneId,
   sessionId,
-  showSidebarToggle = false,
-  trafficInset = false,
+  tabs,
 }: {
   paneId: string;
   sessionId: string;
-  showSidebarToggle?: boolean;
-  trafficInset?: boolean;
+  tabs: string[];
 }) {
-  const [menuOpen, setMenuOpen] = useExclusiveMenu(`pane:${paneId}`);
+  const [openMenuTabId, setOpenMenuTabId] = useState<string | null>(null);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
+  const previewSessionId = useUI((s) => s.previewSessionId);
   const splitTree = useUI((s) => s.splitTree);
-  const session = sessions.find((x) => x.id === sessionId);
-  const project =
-    session && !isUnbound(session.projectId)
-      ? projects.find((p) => p.id === session.projectId)
-      : undefined;
+  const split = splitTree?.type === "split";
   const focused = focusedPaneId === paneId;
-  const split = listLeaves(splitTree).length > 1;
-  const worktree = !!project && !!session && isSessionWorktree(session.cwd, project.path);
-  const actionsAlways = !split || focused;
-  const gitAlways = actionsAlways || worktree;
-  const idePath = session?.cwd || project?.path || "";
-  const pinned = !!session?.pinned;
+  const paneActive = focused || !split;
+  const showFileTabs =
+    paneActive || (!focusedPaneId && findFirstLeaf(splitTree)?.id === paneId);
 
-  const renameInSidebar = () => {
-    if (!uiStore.get().sidebarOpen) {
-      uiStore.set({ sidebarOpen: true });
-      void persistUIPrefs();
+  const selectTab = (tabId: string, promoteIfPreview: boolean) => {
+    const cur = uiStore.get();
+    let nextTree = cur.splitTree;
+    if (nextTree && tabId !== sessionId) {
+      nextTree = activateTabInPane(nextTree, paneId, tabId);
     }
-    window.setTimeout(() => requestSessionRename(sessionId), 60);
+    const nextPreview =
+      promoteIfPreview && cur.previewSessionId === tabId ? null : cur.previewSessionId;
+    uiStore.set({
+      splitTree: nextTree,
+      previewSessionId: nextPreview,
+      focusedPaneId: paneId,
+      focusedSessionId: tabId,
+    });
+    void SetFocusedSession(tabId);
+    if (nextTree && nextTree !== cur.splitTree) {
+      void SaveLayout(currentScope(), nextTree as any);
+    }
   };
 
+  const focusThisPane = () => {
+    const cur = uiStore.get();
+    if (cur.focusedPaneId !== paneId || cur.focusedSessionId !== sessionId) {
+      uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
+      void SetFocusedSession(sessionId);
+    }
+  };
+
+  const onTabDragStart = (tabId: string) => (e: DragEvent) => {
+    e.dataTransfer.setData(SESSION_DRAG_MIME, tabId);
+    e.dataTransfer.setData("text/plain", `qterm-session:${tabId}`);
+    e.dataTransfer.effectAllowed = "move";
+    beginSessionDrag(tabId);
+  };
+
+  const rawTabs = tabs.length > 0 ? tabs : [sessionId];
+  const pinnedIds = new Set(sessions.filter((s) => s.pinned).map((s) => s.id));
+  const orderedTabs = [
+    ...rawTabs.filter((id) => pinnedIds.has(id)),
+    ...rawTabs.filter((id) => !pinnedIds.has(id)),
+  ];
+
   return (
-    <ContextMenu
-      onOpenChange={(open) => {
-        if (open) dismissExclusiveMenus();
+    <div
+      className="relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)] titlebar-no-drag"
+      onMouseDown={(e) => {
+        if ((e.target as HTMLElement).closest("[data-pane-tab],[data-file-tab]")) return;
+        focusThisPane();
       }}
     >
-      <ContextMenuTrigger asChild>
-        <div
-          className="group/chrome flex h-[var(--titlebar-height)] shrink-0 select-none items-center gap-1.5 pr-3 titlebar-drag"
-          style={{ paddingLeft: trafficInset ? "var(--traffic-inset)" : "10px" }}
-          onDoubleClick={handleTitlebarDoubleClick}
-        >
-          {showSidebarToggle && (
-            <WithTooltip label="Show sidebar">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="size-6 shrink-0 text-muted-foreground titlebar-no-drag"
-                onClick={() => {
-                  uiStore.set({ sidebarOpen: true });
-                  void persistUIPrefs();
+      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+        {orderedTabs.map((tabId, index) => {
+          const isActiveTab = tabId === sessionId;
+          const isPreview = previewSessionId === tabId;
+          const menuOpen = openMenuTabId === tabId;
+          const tabSession = sessions.find((x) => x.id === tabId);
+          const tabProject =
+            tabSession && !isUnbound(tabSession.projectId)
+              ? projects.find((p) => p.id === tabSession.projectId)
+              : undefined;
+          const accentColor = tabProject?.color ? projectAccent(tabProject.color) : null;
+
+          const inactiveTopAccent = accentColor
+            ? `color-mix(in oklab, ${accentColor} 20%, transparent)`
+            : "transparent";
+          const activeTopAccent = accentColor
+            ? paneActive
+              ? accentColor
+              : `color-mix(in oklab, ${accentColor} 45%, transparent)`
+            : split && focused
+              ? "var(--primary)"
+              : "transparent";
+
+          return (
+            <PaneContextMenu
+              key={tabId}
+              paneId={paneId}
+              sessionId={tabId}
+              tabIndex={index}
+              tabCount={orderedTabs.length}
+              onOpenChange={(open) => setOpenMenuTabId(open ? tabId : null)}
+            >
+              <div
+                data-pane-tab={tabId}
+                draggable
+                onDragStart={onTabDragStart(tabId)}
+                onDragEnd={() => finishSessionDragFromPoint(tabId)}
+                className={cn(
+                  "group/tab relative flex h-full min-w-0 max-w-[216px] shrink-0 cursor-pointer items-center gap-3 overflow-hidden px-3.5 text-xs tracking-[-0.005em] shadow-[inset_-1px_0_0_var(--border)] transition-[background-color,color,opacity] duration-150 ease-out [font-feature-settings:'tnum','cv11']",
+                  index > 0 &&
+                    "-ml-px before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-px before:bg-border",
+                  isActiveTab
+                    ? paneActive || menuOpen
+                      ? "bg-panel text-foreground"
+                      : "bg-panel text-foreground/75 hover:text-foreground"
+                    : "bg-transparent text-muted-foreground opacity-[0.62] hover:bg-accent/35 hover:text-foreground hover:opacity-95"
+                )}
+                onMouseDown={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    void closeTab(paneId, tabId);
+                    return;
+                  }
+                  if (e.button === 0 && !(e.target as HTMLElement).closest("button")) {
+                    // Clicking a tab in the strip activates it and promotes it out of preview.
+                    selectTab(tabId, true);
+                  }
                 }}
               >
-                <PanelLeft className="size-3.5" />
-              </Button>
-            </WithTooltip>
-          )}
+                {isActiveTab ? (
+                  <motion.span
+                    layoutId={`pane-tab-accent-${paneId}`}
+                    aria-hidden
+                    transition={MOTION_SPRING_PILL}
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px]"
+                    style={{ backgroundColor: activeTopAccent }}
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2px] transition-colors duration-150"
+                    style={{ backgroundColor: inactiveTopAccent }}
+                  />
+                )}
+                <PaneTitle
+                  key={tabId}
+                  sessionId={tabId}
+                  active={menuOpen}
+                  focused={isActiveTab && paneActive}
+                  italic={isPreview}
+                  onPromotePreview={() => promotePreviewSession(tabId)}
+                />
 
-          <PaneTitle key={sessionId} sessionId={sessionId} active={menuOpen} />
-          {project ? (
-            <GitChip
-              projectId={project.id}
-              path={session?.cwd || project.path}
-              projectName={project.name}
-              paneId={paneId}
-              variant="pane"
-              always={gitAlways}
-              worktree={worktree}
-            />
-          ) : null}
-          <PaneOpenInIde path={idePath} always={actionsAlways} />
-          <PaneMenu
-            paneId={paneId}
-            sessionId={sessionId}
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            always={actionsAlways}
-          />
-        </div>
-      </ContextMenuTrigger>
-      <ContextMenuContent
-        className="min-w-[13rem]"
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.rename.label}
-          onClick={renameInSidebar}
-        >
-          <Pencil className="size-3.5 opacity-70" />
-          Rename…
-        </ContextMenuItem>
-        <ContextMenuItem onClick={() => void toggleSessionPin(sessionId)}>
-          <Pin className={cn("size-3.5 opacity-70", pinned && "fill-current")} />
-          {pinned ? "Unpin terminal" : "Pin terminal"}
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.copyLastOutput.label}
-          onClick={() => {
-            void CopyLastCommandOutput(sessionId).then(
-              () => toast.message("Copied last command output"),
-              (e) => toast.error(String((e as { message?: string })?.message || e || "No command output yet")),
-            );
-          }}
-        >
-          <ClipboardCopy className="size-3.5 opacity-70" />
-          Copy last output
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitRight.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("horizontal");
-          }}
-        >
-          <Columns2 className="size-3.5 opacity-70" />
-          Split right
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.splitDown.label}
-          onClick={() => {
-            uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
-            void splitFocused("vertical");
-          }}
-        >
-          <Rows2 className="size-3.5 opacity-70" />
-          Split down
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.close.label}
-          onClick={() => void closePane(paneId)}
-        >
-          <X className="size-3.5 opacity-70" />
-          Close
-        </ContextMenuItem>
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.delete.label}
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-          onClick={() => requestDeleteSession(sessionId)}
-        >
-          <Trash2 className="size-3.5 opacity-70" />
-          Delete
-        </ContextMenuItem>
-      </ContextMenuContent>
-    </ContextMenu>
+                {tabSession?.pinned ? (
+                  <WithTooltip label="Unpin tab" side="bottom">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void toggleSessionPin(tabId);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      aria-label="Unpin tab"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Pin className="size-3" />
+                    </button>
+                  </WithTooltip>
+                ) : (
+                  <WithTooltip label="Close tab" shortcut={TerminalShortcuts.close.label} side="bottom">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void closeTab(paneId, tabId);
+                      }}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      aria-label="Close tab"
+                      className="shrink-0 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </WithTooltip>
+                )}
+              </div>
+            </PaneContextMenu>
+          );
+        })}
+        {showFileTabs ? <FileTabsStrip hasPrecedingTabs={orderedTabs.length > 0} /> : null}
+      </div>
+    </div>
   );
 }

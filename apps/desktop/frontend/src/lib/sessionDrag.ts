@@ -2,8 +2,10 @@ import { scopeKey } from "@/lib/sessions";
 import {
   findLeafBySession,
   leaf,
+  leafTabs,
   listLeaves,
-  removePane,
+  openTabInPane,
+  removeSessionFromTree,
   splitPane,
   uiStore,
   type SplitNode,
@@ -71,7 +73,7 @@ export function finishSessionDragFromPoint(sessionId: string) {
 
   if (pane?.dataset?.paneId) {
     const rect = pane.getBoundingClientRect();
-    const edge = splitEdgeFromPoint(rect, x, y);
+    const edge = dropEdgeFromPoint(rect, x, y);
     dropHandled = true;
     void dropSessionOnPane(sessionId, pane.dataset.paneId, edge);
   } else if (empty) {
@@ -179,19 +181,21 @@ export async function dropSessionOnOpenWorkspace(sessionId: string) {
 }
 
 /**
- * Drop a sidebar terminal onto a pane → always split into the current layout
- * (sessions from any project can share one window).
+ * Drop a session onto a pane:
+ * - center: opens/moves it as a permanent tab in that pane
+ * - edge (left/right/top/bottom): splits it into a new adjacent pane
  */
 export async function dropSessionOnPane(
   sessionId: string,
   targetPaneId: string,
-  edge: Exclude<DropEdge, "center">
+  edge: DropEdge
 ) {
   const state = uiStore.get();
   const session = state.sessions.find((s) => s.id === sessionId);
   if (!session) return;
 
   const layoutScope = state.activeScope || scopeKey(session.projectId);
+  const nextPreview = state.previewSessionId === sessionId ? null : state.previewSessionId;
 
   let tree = state.splitTree;
   if (!tree) {
@@ -202,33 +206,51 @@ export async function dropSessionOnPane(
   const target = listLeaves(tree).find((l) => l.id === targetPaneId);
   if (!target) return;
 
-  if (target.sessionId === sessionId && listLeaves(tree).length === 1) {
-    uiStore.set({ focusedPaneId: targetPaneId, focusedSessionId: sessionId });
+  if (edge === "center") {
+    const existingLeaf = findLeafBySession(tree, sessionId);
+    if (existingLeaf && existingLeaf.id !== targetPaneId) {
+      const stripped = removeSessionFromTree(tree, sessionId);
+      if (stripped) tree = stripped;
+    }
+    const liveTarget = listLeaves(tree).find((l) => l.id === targetPaneId) ?? listLeaves(tree)[0];
+    if (!liveTarget) {
+      await dropSessionOnOpenWorkspace(sessionId);
+      return;
+    }
+    tree = openTabInPane(tree, liveTarget.id, sessionId);
+    uiStore.set({
+      splitTree: tree,
+      previewSessionId: nextPreview,
+      focusedPaneId: liveTarget.id,
+      focusedSessionId: sessionId,
+    });
+    void SetFocusedSession(sessionId);
+    await persist(layoutScope, tree);
+    return;
+  }
+
+  if (leafTabs(target).length === 1 && target.sessionId === sessionId && listLeaves(tree).length === 1) {
+    uiStore.set({
+      previewSessionId: nextPreview,
+      focusedPaneId: targetPaneId,
+      focusedSessionId: sessionId,
+    });
     void SetFocusedSession(sessionId);
     return;
   }
 
-  for (const l of listLeaves(tree)) {
-    if (l.sessionId === sessionId && l.id !== targetPaneId) {
-      const next = removePane(tree, l.id);
-      if (!next) {
-        await dropSessionOnOpenWorkspace(sessionId);
-        return;
-      }
-      tree = next;
+  const prevLeaf = findLeafBySession(tree, sessionId);
+  if (prevLeaf) {
+    const stripped = removeSessionFromTree(tree, sessionId);
+    if (!stripped) {
+      await dropSessionOnOpenWorkspace(sessionId);
+      return;
     }
+    tree = stripped;
   }
 
   if (!listLeaves(tree).some((l) => l.id === targetPaneId)) {
     await dropSessionOnOpenWorkspace(sessionId);
-    return;
-  }
-
-  const targetAfter = listLeaves(tree).find((l) => l.id === targetPaneId);
-  if (targetAfter?.sessionId === sessionId) {
-    uiStore.set({ focusedPaneId: targetPaneId, focusedSessionId: sessionId });
-    void SetFocusedSession(sessionId);
-    await persist(layoutScope, tree);
     return;
   }
 
@@ -239,6 +261,7 @@ export async function dropSessionOnPane(
 
   uiStore.set({
     splitTree: tree,
+    previewSessionId: nextPreview,
     focusedPaneId: shown?.id ?? targetPaneId,
     focusedSessionId: sessionId,
   });

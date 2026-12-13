@@ -2,8 +2,13 @@ import {
   ChevronRight,
   Folder,
   FolderGit2,
+  FolderMinus,
+  FolderOpen,
+  GitBranch,
   MoreHorizontal,
+  Pencil,
   Plus,
+  Terminal,
   Trash2,
   X,
 } from "lucide-react";
@@ -30,9 +35,9 @@ import { OpenInFinder } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { GitDirtyDot, GitMenuLabel, GitToolkitPopover, GitWorktreePicker, openGitToolkitAt } from "@/features/git";
-import { createTerminal, setActiveScope } from "@/lib/sessions";
+import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { closeProjectPanes, requestDeleteProjectSessions } from "@/lib/panes";
-import { removeProjectById, renameProjectById, openPathInIDE } from "@/lib/menuActions";
+import { removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus, useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
@@ -139,7 +144,7 @@ export function OpenProjectSection({
                   rowActive && "bg-accent/40 opacity-100"
                 )}
               >
-                <WithTooltip label={`New terminal (${ProjectShortcuts.newTerminal.label})`}>
+                <WithTooltip label={`New session (${ProjectShortcuts.newTerminal.label})`}>
                   <Button
                     type="button"
                     size="icon"
@@ -147,7 +152,7 @@ export function OpenProjectSection({
                     className="size-7"
                     onClick={(e) => {
                       e.stopPropagation();
-                      void createTerminal(id);
+                      void createAgentChat(id);
                     }}
                   >
                     <Plus className="size-3.5" />
@@ -171,8 +176,13 @@ export function OpenProjectSection({
                   <DropdownMenuContent side="bottom" align="start" collisionPadding={8} className="min-w-[18rem]">
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.newTerminal.label}
-                      onClick={() => void createTerminal(id)}
+                      onClick={() => void createAgentChat(id)}
                     >
+                      <Plus className="size-3.5 opacity-70" />
+                      New session
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => void createTerminal(id)}>
+                      <Terminal className="size-3.5 opacity-70" />
                       New terminal
                     </DropdownMenuItem>
                     {git?.isRepo ? (
@@ -190,26 +200,23 @@ export function OpenProjectSection({
                     ) : null}
                     {git?.isRepo ? (
                       <DropdownMenuItem onClick={() => setWorktreeOpen(true)}>
-                        New worktree terminal
+                        <GitBranch className="size-3.5 opacity-70" />
+                        New worktree session
                       </DropdownMenuItem>
                     ) : null}
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.rename.label}
                       onClick={() => void renameProjectById(id, name)}
                     >
+                      <Pencil className="size-3.5 opacity-70" />
                       Rename
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       shortcut={ProjectShortcuts.reveal.label}
                       onClick={() => void OpenInFinder(path)}
                     >
-                      Reveal in Finder
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      shortcut={ProjectShortcuts.openInIDE.label}
-                      onClick={() => void openPathInIDE(path)}
-                    >
-                      Open in IDE
+                      <FolderOpen className="size-3.5 opacity-70" />
+                      Reveal folder
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
@@ -233,6 +240,7 @@ export function OpenProjectSection({
                       className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                       onClick={() => void removeProjectById(id)}
                     >
+                      <FolderMinus className="size-3.5 opacity-70" />
                       Remove
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -252,8 +260,13 @@ export function OpenProjectSection({
           <ContextMenuContent className="min-w-[18rem]">
             <ContextMenuItem
               shortcut={ProjectShortcuts.newTerminal.label}
-              onClick={() => void createTerminal(id)}
+              onClick={() => void createAgentChat(id)}
             >
+              <Plus className="size-3.5 opacity-70" />
+              New session
+            </ContextMenuItem>
+            <ContextMenuItem onClick={() => void createTerminal(id)}>
+              <Terminal className="size-3.5 opacity-70" />
               New terminal
             </ContextMenuItem>
             {git?.isRepo ? (
@@ -271,45 +284,47 @@ export function OpenProjectSection({
             ) : null}
             {git?.isRepo ? (
               <ContextMenuItem onClick={() => setWorktreeOpen(true)}>
-                New worktree terminal
+                <GitBranch className="size-3.5 opacity-70" />
+                New worktree session
               </ContextMenuItem>
             ) : null}
             <ContextMenuItem
               shortcut={ProjectShortcuts.rename.label}
               onClick={() => void renameProjectById(id, name)}
             >
+              <Pencil className="size-3.5 opacity-70" />
               Rename
             </ContextMenuItem>
             <ContextMenuItem
               shortcut={ProjectShortcuts.reveal.label}
               onClick={() => void OpenInFinder(path)}
             >
-              Reveal in Finder
-            </ContextMenuItem>
-            <ContextMenuItem
-              shortcut={ProjectShortcuts.openInIDE.label}
-              onClick={() => void openPathInIDE(path)}
-            >
-              Open in IDE
+              <FolderOpen className="size-3.5 opacity-70" />
+              Reveal folder
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
               disabled={layoutOpenCount === 0}
               onClick={() => void closeProjectPanes(id)}
             >
+              <X className="size-3.5 opacity-70" />
               Close all
             </ContextMenuItem>
             <ContextMenuItem
               disabled={sessions.length === 0}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void requestDeleteProjectSessions(id)}
             >
+              <Trash2 className="size-3.5 opacity-70" />
               Delete all
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
               shortcut={ProjectShortcuts.remove.label}
+              className="text-destructive focus:bg-destructive/10 focus:text-destructive"
               onClick={() => void removeProjectById(id)}
             >
+              <FolderMinus className="size-3.5 opacity-70" />
               Remove project
             </ContextMenuItem>
           </ContextMenuContent>
@@ -326,11 +341,11 @@ export function OpenProjectSection({
       {!collapsed && sessions.length === 0 ? (
         <button
           type="button"
-          onClick={() => void createTerminal(id)}
+          onClick={() => void createAgentChat(id)}
           className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border/50 text-[12px] text-muted-foreground transition-colors hover:border-border hover:bg-accent/40 hover:text-foreground"
         >
           <Plus className="size-3.5" />
-          New terminal
+          New session
         </button>
       ) : null}
       {(!collapsed ? sessions.length > 0 : extraSessions.length > 0) ? (

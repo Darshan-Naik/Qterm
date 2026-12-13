@@ -242,3 +242,53 @@ func TestBareRenamePicksUpTranscriptCustomTitle(t *testing.T) {
 		t.Fatalf("got %q", got.Name)
 	}
 }
+
+func TestChatPromptAndAgentTitleFlow(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	store, err := config.NewStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &App{
+		store: store,
+		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
+	}
+	sess, err := a.pty.Create(ptymgr.CreateOpts{ID: "c1", Name: "claude 1", Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = a.pty.Kill(sess.ID) }()
+	_ = store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: sess.ID, Name: sess.Name, Cwd: sess.Cwd, AgentCLI: "claude", View: "chat"}}
+	})
+
+	// Slash command leaves the default name intact so the next real prompt names it.
+	if a.applyChatPromptTitle(sess.ID, "/help") {
+		t.Fatal("slash command should not rename")
+	}
+	// Single-word prompt names a default-named session immediately.
+	if !a.applyChatPromptTitle(sess.ID, "hey") {
+		t.Fatal("expected single-word chat prompt to rename default session")
+	}
+	if got, _ := a.pty.Get(sess.ID); got.Name != "hey" {
+		t.Fatalf("got %q, want hey", got.Name)
+	}
+	// Subsequent prompts don't keep overwriting once it's no longer a default name.
+	if a.applyChatPromptTitle(sess.ID, "another prompt here") {
+		t.Fatal("second prompt should not overwrite non-default name")
+	}
+	// An agent-generated title replaces the prompt-derived title.
+	if !a.applyChatAgentTitle(sess.ID, "Fix sidebar archive icon") {
+		t.Fatal("expected agent title to replace prompt title")
+	}
+	if got, _ := a.pty.Get(sess.ID); got.Name != "Fix sidebar archive icon" {
+		t.Fatalf("got %q", got.Name)
+	}
+	// Once user renames manually, agent titles stop overwriting.
+	if !a.RenameSession(sess.ID, "Custom name") {
+		t.Fatal("user rename failed")
+	}
+	if a.applyChatAgentTitle(sess.ID, "New agent title") {
+		t.Fatal("agent title should respect user rename lock")
+	}
+}

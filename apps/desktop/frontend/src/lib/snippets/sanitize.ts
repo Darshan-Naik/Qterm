@@ -1,5 +1,5 @@
 import type { KeyChord } from "@/lib/shortcuts/types";
-import { MAX_SNIPPET_BODY, MAX_SNIPPET_KEYWORD, MAX_SNIPPET_NAME, MAX_SNIPPETS, type Snippet } from "./types";
+import { MAX_SNIPPET_BODY, MAX_SNIPPET_KEYWORD, MAX_SNIPPET_NAME, MAX_SNIPPETS, type Snippet } from "./types.ts";
 
 function clamp(s: string, max: number): string {
   if (s.length <= max) return s;
@@ -77,6 +77,9 @@ export function sanitizeSnippets(raw: unknown): Snippet[] {
       send: rec.send === true,
     };
     if (keyword) snippet.keyword = keyword;
+    const projectId = typeof rec.projectId === "string" ? rec.projectId.trim() : "";
+    if (projectId) snippet.projectId = projectId;
+    if (rec.newTerminal === true) snippet.newTerminal = true;
     if (chord) snippet.chord = chord;
     out.push(snippet);
     if (out.length >= MAX_SNIPPETS) break;

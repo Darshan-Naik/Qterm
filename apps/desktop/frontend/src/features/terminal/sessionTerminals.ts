@@ -12,12 +12,17 @@ import { Terminal, type ILinkHandler, type IMarker, type ITheme } from "@xterm/x
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { Call } from "@wailsio/runtime";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
-import { keywordExpandPayload } from "@/lib/snippets";
-import { uiStore } from "@/store/ui";
+import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
+import { isDarkTheme, uiStore } from "@/store/ui";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
+import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
+
+const textEncoder = new TextEncoder();
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 function b64encode(u8: Uint8Array) {
   const CHUNK = 0x8000;
@@ -43,7 +48,7 @@ function cssColor(name: string, fallback: string) {
 /** Terminal theme pulled from app CSS tokens so the pane blends with the chrome. */
 export function terminalThemeFromCss(): ITheme {
   const fg = cssColor("--muted-foreground", "#a1a1a1");
-  const bg = cssColor("--background", "#252525");
+  const bg = cssColor("--panel", cssColor("--background", "#252525"));
   return {
     background: bg,
     foreground: cssColor("--foreground", "#fafafa"),
@@ -94,13 +99,15 @@ function tryExpandSnippetKeyword(term: Terminal, sessionId: string): boolean {
   if (line == null) return false;
   const sessions = uiStore.get().sessions;
   let cwd: string | undefined;
+  let projectId: string | undefined;
   for (let i = 0; i < sessions.length; i++) {
     if (sessions[i].id === sessionId) {
       cwd = sessions[i].cwd;
+      projectId = sessions[i].projectId;
       break;
     }
   }
-  const payload = keywordExpandPayload(line, snippets, cwd);
+  const payload = keywordExpandPayload(line, snippetsFor(snippets, projectId), cwd);
   if (!payload) return false;
   void WriteSession(sessionId, payload);
   return true;
@@ -113,21 +120,20 @@ type Entry = {
   fit: FitAddon;
   search: SearchAddon;
   links: WebLinksAddon;
+  fileLinks: { dispose: () => void };
   appliedSeq: number;
   seeding: boolean;
+  exited: boolean;
+  scrolledUp: boolean;
+  hoveredLink: string | null;
   pending: Pending[];
   dataDisposable: { dispose: () => void };
   binaryDisposable: { dispose: () => void };
   osc133: { dispose: () => void };
+  scrollDisposables: Array<{ dispose: () => void }>;
   commandMarks: IMarker[];
   commandMarkIdx: number;
-};
-
-const OSC8_LINK_HANDLER: ILinkHandler = {
-  activate(event, text) {
-    openTerminalLink(event, text);
-  },
-  allowNonHttpProtocols: true,
+  fitRaf: number;
 };
 
 /**
@@ -144,7 +150,7 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
   entry.dataDisposable = entry.term.onData((data) => {
     // During seed, don't forward anything to PTY
     if (entry.seeding) return;
-    const bytes = new TextEncoder().encode(data);
+    const bytes = textEncoder.encode(data);
     void WriteSessionBytes(sessionId, b64encode(bytes));
   });
 
@@ -165,7 +171,32 @@ function ensurePtyWriters(entry: Entry, sessionId: string) {
 }
 
 const entries = new Map<string, Entry>();
+type FindResultCb = (ev: { resultIndex: number; resultCount: number }) => void;
+const pendingFindListeners = new Map<string, Set<FindResultCb>>();
+const exitListeners = new Map<string, Set<(exited: boolean) => void>>();
+const scrollUpListeners = new Map<string, Set<(scrolledUp: boolean) => void>>();
 let listening = false;
+
+function notifyExitState(sessionId: string, exited: boolean) {
+  const set = exitListeners.get(sessionId);
+  if (!set) return;
+  for (const cb of set) cb(exited);
+}
+
+function computeScrolledUp(term: Terminal): boolean {
+  const buf = term.buffer.active;
+  if (buf !== term.buffer.normal) return false;
+  return buf.viewportY < buf.baseY;
+}
+
+function syncScrolledUp(sessionId: string, entry: Entry) {
+  const next = computeScrolledUp(entry.term);
+  if (next === entry.scrolledUp) return;
+  entry.scrolledUp = next;
+  const set = scrollUpListeners.get(sessionId);
+  if (!set) return;
+  for (const cb of set) cb(next);
+}
 
 const MAX_MARKS = 80;
 
@@ -188,7 +219,7 @@ function installOsc133(entry: Entry) {
   });
 }
 
-const FIND_DECORATIONS: NonNullable<ISearchOptions["decorations"]> = {
+const FIND_DECORATIONS_DARK: NonNullable<ISearchOptions["decorations"]> = {
   matchBackground: "#5c4b1f",
   matchBorder: "#b58900",
   matchOverviewRuler: "#b58900",
@@ -196,6 +227,19 @@ const FIND_DECORATIONS: NonNullable<ISearchOptions["decorations"]> = {
   activeMatchBorder: "#ff6b2d",
   activeMatchColorOverviewRuler: "#cb4b16",
 };
+
+const FIND_DECORATIONS_LIGHT: NonNullable<ISearchOptions["decorations"]> = {
+  matchBackground: "#fde68a",
+  matchBorder: "#d97706",
+  matchOverviewRuler: "#d97706",
+  activeMatchBackground: "#fb923c",
+  activeMatchBorder: "#ea580c",
+  activeMatchColorOverviewRuler: "#ea580c",
+};
+
+function findDecorations(): NonNullable<ISearchOptions["decorations"]> {
+  return isDarkTheme(uiStore.get().theme) ? FIND_DECORATIONS_DARK : FIND_DECORATIONS_LIGHT;
+}
 
 /**
  * Write PTY data to terminal.
@@ -215,6 +259,10 @@ function ensureListeners() {
   (EventsOn as any)("pty:data", (payload: { sessionId: string; data: string; seq?: number }) => {
     const entry = entries.get(payload.sessionId);
     if (!entry) return;
+    if (entry.exited) {
+      entry.exited = false;
+      notifyExitState(payload.sessionId, false);
+    }
     const seq = Number(payload.seq || 0);
     if (entry.seeding) {
       entry.pending.push({ data: payload.data, seq });
@@ -223,14 +271,45 @@ function ensureListeners() {
     applyChunk(entry, payload.data, seq);
   });
   (EventsOn as any)("pty:exit", (payload: { sessionId: string }) => {
-    disposeSession(payload.sessionId);
+    const entry = entries.get(payload.sessionId);
+    if (!entry || entry.exited) return;
+    entry.exited = true;
+    entry.term.write("\r\n\x1b[2m[process exited]\x1b[0m\r\n");
+    notifyExitState(payload.sessionId, true);
   });
+}
+
+/** Where a session's relative paths are resolved: its folder, else its project's. */
+function sessionCwd(sessionId: string): string {
+  const { sessions, projects } = uiStore.get();
+  const session = sessions.find((s) => s.id === sessionId);
+  if (!session) return "";
+  return session.cwd || projects.find((p) => p.id === session.projectId)?.path || "";
 }
 
 export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number }): Entry {
   ensureListeners();
   let entry = entries.get(sessionId);
   if (entry) return entry;
+
+  let hoveredLink: string | null = null;
+  const setHoveredLink = (uri: string | null) => {
+    hoveredLink = uri;
+    const cur = entries.get(sessionId);
+    if (cur) cur.hoveredLink = uri;
+  };
+  const linkHandler: ILinkHandler = {
+    activate(event, text) {
+      openTerminalLink(event, text);
+    },
+    hover(_event, text) {
+      setHoveredLink(text);
+    },
+    leave() {
+      setHoveredLink(null);
+    },
+    allowNonHttpProtocols: true,
+  };
 
   const term = new Terminal({
     cursorBlink: true,
@@ -241,8 +320,9 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     theme: terminalThemeFromCss(),
     allowProposedApi: true,
     scrollback: 5000,
+    macOptionIsMeta: true,
     // OSC 8 hyperlinks (Claude/file URLs). window.open is a no-op in Wails.
-    linkHandler: OSC8_LINK_HANDLER,
+    linkHandler,
     // Drives custom scrollbar width (defaults to 14px — looks bulky).
     overviewRuler: { width: 4 },
   });
@@ -250,12 +330,43 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   term.loadAddon(fit);
   const search = new SearchAddon();
   term.loadAddon(search);
-  const links = new WebLinksAddon(openTerminalLink);
+  const links = new WebLinksAddon(openTerminalLink, {
+    hover(_event, uri) {
+      setHoveredLink(uri);
+    },
+    leave() {
+      setHoveredLink(null);
+    },
+  });
   term.loadAddon(links);
-  // Let app chords (⌘K, ⌘P, …) skip xterm so the capture-phase window
-  // handler can open palettes instead of feeding the PTY.
+  // Paths in output open in the viewer. Resolved on hover, not per chunk.
+  const fileLinks = registerFileLinks(term, () => sessionCwd(sessionId));
+  // Handle native terminal chords (⌘C copy selection, ⌘A select all, ⌘K clear)
+  // and let app chords (⌘P, …) skip xterm so the window handler can run.
   term.attachCustomKeyEventHandler((ev) => {
     if (ev.type !== "keydown") return true;
+    const key = ev.key.toLowerCase();
+    const copyCombo = IS_MAC
+      ? ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey
+      : ev.ctrlKey && ev.shiftKey && !ev.metaKey && !ev.altKey;
+    if (copyCombo && key === "c" && term.hasSelection()) {
+      const text = term.getSelection();
+      if (text) void navigator.clipboard?.writeText(text);
+      term.clearSelection();
+      ev.preventDefault();
+      return false;
+    }
+    if (IS_MAC && ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey && key === "a") {
+      term.selectAll();
+      ev.preventDefault();
+      return false;
+    }
+    if (ev.metaKey && !ev.ctrlKey && !ev.altKey && !ev.shiftKey && key === "k") {
+      term.clear();
+      ev.preventDefault();
+      ev.stopPropagation();
+      return false;
+    }
     if (isAppShortcut(ev)) return false;
     if (ev.key === "Enter" && !ev.metaKey && !ev.ctrlKey && !ev.altKey && tryExpandSnippetKeyword(term, sessionId)) {
       return false;
@@ -269,18 +380,38 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     fit,
     search,
     links,
+    fileLinks,
     appliedSeq: 0,
     seeding: true,
+    exited: false,
+    scrolledUp: false,
+    hoveredLink,
     pending: [],
     dataDisposable: noop,
     binaryDisposable: noop,
     osc133: noop,
+    scrollDisposables: [],
     commandMarks: [],
     commandMarkIdx: -1,
+    fitRaf: 0,
   };
+  const onScrollChange = () => syncScrolledUp(sessionId, entry!);
+  entry.scrollDisposables = [
+    term.onScroll(onScrollChange),
+    term.onWriteParsed(onScrollChange),
+    term.onLineFeed(onScrollChange),
+    term.buffer.onBufferChange(onScrollChange),
+  ];
   ensurePtyWriters(entry, sessionId);
   installOsc133(entry);
   entries.set(sessionId, entry);
+  const queued = pendingFindListeners.get(sessionId);
+  if (queued) {
+    for (const cb of queued) {
+      entry.search.onDidChangeResults(cb);
+    }
+    pendingFindListeners.delete(sessionId);
+  }
 
   // Restore scrollback asynchronously
   // Following VS Code/Hyper: simple write without state manipulation
@@ -306,6 +437,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
         for (const p of pending) applyChunk(cur, p.data, p.seq);
         // Scroll to bottom so user sees the prompt
         cur.term.scrollToBottom();
+        syncScrolledUp(sessionId, cur);
       };
 
       if (snap?.data) {
@@ -326,6 +458,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
       cur.pending = [];
       for (const p of pending) applyChunk(cur, p.data, p.seq);
       cur.term.scrollToBottom();
+      syncScrolledUp(sessionId, cur);
     }
   })();
 
@@ -365,17 +498,35 @@ export function attachTerminal(sessionId: string, host: HTMLElement, opts: { fon
   term.options.overviewRuler = { width: 4 };
 
   // Fit to container size after layout settles
-  requestAnimationFrame(() => {
+  if (entry.fitRaf) cancelAnimationFrame(entry.fitRaf);
+  entry.fitRaf = requestAnimationFrame(() => {
+    entry.fitRaf = 0;
+    if (!term.element || term.element.parentElement !== host) return;
     fit.fit();
+    syncScrolledUp(sessionId, entry);
     void ResizeSession(sessionId, term.cols, term.rows);
   });
 
   return entry;
 }
 
+export function updateTerminalFontSize(sessionId: string, fontSize: number) {
+  const entry = entries.get(sessionId);
+  if (!entry) return;
+  if (entry.term.options.fontSize === fontSize) return;
+  entry.term.options.fontSize = fontSize;
+  entry.fit.fit();
+  void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+}
+
 export function detachTerminal(sessionId: string, host: HTMLElement) {
   const entry = entries.get(sessionId);
-  if (!entry?.term.element) return;
+  if (!entry) return;
+  if (entry.fitRaf) {
+    cancelAnimationFrame(entry.fitRaf);
+    entry.fitRaf = 0;
+  }
+  if (!entry.term.element) return;
   if (entry.term.element.parentElement === host) {
     host.removeChild(entry.term.element);
   }
@@ -384,17 +535,143 @@ export function detachTerminal(sessionId: string, host: HTMLElement) {
 export function disposeSession(sessionId: string) {
   const entry = entries.get(sessionId);
   if (!entry) return;
+  if (entry.fitRaf) {
+    cancelAnimationFrame(entry.fitRaf);
+    entry.fitRaf = 0;
+  }
+  pendingFindListeners.delete(sessionId);
+  exitListeners.delete(sessionId);
+  scrollUpListeners.delete(sessionId);
+  for (const d of entry.scrollDisposables) d.dispose();
+  entry.scrollDisposables = [];
   entry.dataDisposable.dispose();
   entry.binaryDisposable.dispose();
   entry.osc133.dispose();
   entry.search.dispose();
   entry.links.dispose();
+  entry.fileLinks.dispose();
   entry.term.dispose();
   entries.delete(sessionId);
 }
 
 export function focusTerminal(sessionId: string) {
   entries.get(sessionId)?.term.focus();
+}
+
+export function clearTerminalBuffer(sessionId: string) {
+  entries.get(sessionId)?.term.clear();
+}
+
+export function hasTerminalSelection(sessionId: string): boolean {
+  return entries.get(sessionId)?.term.hasSelection() ?? false;
+}
+
+export function copyTerminalSelection(sessionId: string): boolean {
+  const entry = entries.get(sessionId);
+  if (!entry || !entry.term.hasSelection()) return false;
+  const text = entry.term.getSelection();
+  if (!text) return false;
+  void navigator.clipboard?.writeText(text);
+  entry.term.clearSelection();
+  return true;
+}
+
+export function selectAllTerminal(sessionId: string) {
+  entries.get(sessionId)?.term.selectAll();
+}
+
+export function getHoveredTerminalLink(sessionId: string): string | null {
+  return entries.get(sessionId)?.hoveredLink ?? null;
+}
+
+export function isTerminalExited(sessionId: string): boolean {
+  return entries.get(sessionId)?.exited ?? false;
+}
+
+export function onTerminalExitState(
+  sessionId: string,
+  cb: (exited: boolean) => void
+): () => void {
+  let set = exitListeners.get(sessionId);
+  if (!set) {
+    set = new Set();
+    exitListeners.set(sessionId, set);
+  }
+  set.add(cb);
+  return () => {
+    const current = exitListeners.get(sessionId);
+    current?.delete(cb);
+    if (current && current.size === 0) exitListeners.delete(sessionId);
+  };
+}
+
+export function isTerminalScrolledUp(sessionId: string): boolean {
+  const entry = entries.get(sessionId);
+  if (!entry) return false;
+  return computeScrolledUp(entry.term);
+}
+
+export function onTerminalScrolledUp(
+  sessionId: string,
+  cb: (scrolledUp: boolean) => void
+): () => void {
+  let set = scrollUpListeners.get(sessionId);
+  if (!set) {
+    set = new Set();
+    scrollUpListeners.set(sessionId, set);
+  }
+  set.add(cb);
+  return () => {
+    const current = scrollUpListeners.get(sessionId);
+    current?.delete(cb);
+    if (current && current.size === 0) scrollUpListeners.delete(sessionId);
+  };
+}
+
+export function scrollTerminalToBottom(sessionId: string) {
+  const entry = entries.get(sessionId);
+  if (!entry) return;
+  entry.term.scrollToBottom();
+  syncScrolledUp(sessionId, entry);
+  entry.term.focus();
+}
+
+/** Respawn the underlying PTY for a session and re-sync dimensions and focus. */
+export async function restartTerminal(sessionId: string): Promise<void> {
+  const entry = entries.get(sessionId);
+  const wasExited = entry?.exited ?? false;
+  if (entry) {
+    entry.term.write("\r\n\x1b[2m[restarting…]\x1b[0m\r\n");
+    entry.exited = false;
+    entry.appliedSeq = 0;
+    notifyExitState(sessionId, false);
+  }
+  try {
+    await Call.ByName("main.App.RestartSession", sessionId);
+  } catch (err) {
+    const cur = entries.get(sessionId);
+    if (cur && wasExited) {
+      cur.exited = true;
+      notifyExitState(sessionId, true);
+    }
+    throw err;
+  }
+  const cur = entries.get(sessionId);
+  if (!cur) return;
+  ensurePtyWriters(cur, sessionId);
+  if (cur.term.element?.parentElement) {
+    try {
+      cur.fit.fit();
+    } catch {
+      /* ignore fit errors while detached */
+    }
+  }
+  if (cur.term.cols > 0 && cur.term.rows > 0) {
+    void ResizeSession(sessionId, cur.term.cols, cur.term.rows);
+  }
+  cur.term.scrollToBottom();
+  syncScrolledUp(sessionId, cur);
+  cur.term.focus();
 }
 
 export function refreshAllTerminalThemes() {
@@ -420,7 +697,7 @@ export function findInSession(
   const opts: ISearchOptions = {
     caseSensitive: false,
     incremental,
-    decorations: FIND_DECORATIONS,
+    decorations: findDecorations(),
   };
   return direction === "next" ? entry.search.findNext(term, opts) : entry.search.findPrevious(term, opts);
 }
@@ -450,7 +727,19 @@ export function onSessionFindResults(
   cb: (ev: { resultIndex: number; resultCount: number }) => void
 ): (() => void) | undefined {
   const entry = entries.get(sessionId);
-  if (!entry) return undefined;
-  const sub = entry.search.onDidChangeResults(cb);
-  return () => sub.dispose();
+  if (entry) {
+    const sub = entry.search.onDidChangeResults(cb);
+    return () => sub.dispose();
+  }
+  let set = pendingFindListeners.get(sessionId);
+  if (!set) {
+    set = new Set();
+    pendingFindListeners.set(sessionId, set);
+  }
+  set.add(cb);
+  return () => {
+    const current = pendingFindListeners.get(sessionId);
+    current?.delete(cb);
+    if (current && current.size === 0) pendingFindListeners.delete(sessionId);
+  };
 }

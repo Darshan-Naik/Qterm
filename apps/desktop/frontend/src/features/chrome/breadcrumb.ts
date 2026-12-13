@@ -1,0 +1,55 @@
+export type CrumbSegment = {
+  kind: "group" | "project" | "worktree" | "session";
+  label: string;
+};
+
+export type ContextCrumbInput = {
+  session?: { name?: string; cwd?: string } | null;
+  project?: { name?: string; path?: string } | null;
+  /** The project's sidebar group, when it has one. */
+  group?: { name?: string } | null;
+};
+
+function clean(value: string | undefined): string {
+  return (value || "").trim();
+}
+
+function normalizePath(path: string): string {
+  return path.replace(/\/+$/, "");
+}
+
+/** Folder name when the session directory is not the project checkout. */
+export function worktreeCrumbLabel(cwd: string | undefined, projectPath: string | undefined): string | null {
+  const dir = normalizePath(clean(cwd));
+  const root = normalizePath(clean(projectPath));
+  if (!dir || !root || dir === root) return null;
+  const slash = dir.lastIndexOf("/");
+  const name = (slash >= 0 ? dir.slice(slash + 1) : dir).trim();
+  return name || null;
+}
+
+/**
+ * Active location: the project's group, project, worktree when the session
+ * lives outside the checkout, then session. Empty labels are omitted. No
+ * product name.
+ */
+export function contextBreadcrumb(input: ContextCrumbInput): CrumbSegment[] {
+  const segments: CrumbSegment[] = [];
+  const groupName = input.project ? clean(input.group?.name) : "";
+  if (groupName) segments.push({ kind: "group", label: groupName });
+  const projectName = clean(input.project?.name);
+  if (projectName) segments.push({ kind: "project", label: projectName });
+
+  if (input.session && input.project) {
+    const worktree = worktreeCrumbLabel(input.session.cwd, input.project.path);
+    if (worktree) segments.push({ kind: "worktree", label: worktree });
+  }
+
+  const sessionName = clean(input.session?.name);
+  if (sessionName) segments.push({ kind: "session", label: sessionName });
+  return segments;
+}
+
+export function formatContextBreadcrumb(segments: CrumbSegment[]): string {
+  return segments.map((segment) => segment.label).join(" / ");
+}

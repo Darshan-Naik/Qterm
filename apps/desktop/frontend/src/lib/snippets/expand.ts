@@ -19,6 +19,8 @@ type SnippetFields = {
   body: string;
   keyword?: string;
   send?: boolean;
+  projectId?: string;
+  newTerminal?: boolean;
   chord?: { key: string; metaOrCtrl?: boolean; ctrlOnly?: boolean; alt?: boolean; shift?: boolean };
 };
 
@@ -29,6 +31,8 @@ export function snippetsEqual(a: SnippetFields, b: SnippetFields): boolean {
     a.body === b.body &&
     (a.keyword || "") === (b.keyword || "") &&
     (a.send === true) === (b.send === true) &&
+    (a.projectId || "") === (b.projectId || "") &&
+    (a.newTerminal === true) === (b.newTerminal === true) &&
     chordKey(a.chord) === chordKey(b.chord)
   );
 }

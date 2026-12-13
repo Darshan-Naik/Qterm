@@ -1,9 +1,8 @@
-import { AGENTS } from "@/lib/site";
 import { MockTerminalGlyph } from "./MockTerminalGlyph";
 
+/** Generic session glyph for hero mocks. No third-party product marks. */
 export function MockAgentIcon({ agent, size = 16 }: { agent?: string; size?: number }) {
-  const src = AGENTS.find((item) => item.id === agent)?.src;
-  if (!src) {
+  if (!agent || agent === "shell") {
     return (
       <span className="inline-flex">
         <MockTerminalGlyph size={size} />
@@ -12,13 +11,12 @@ export function MockAgentIcon({ agent, size = 16 }: { agent?: string; size?: num
   }
 
   return (
-    <img
-      src={src}
-      alt=""
-      width={size}
-      height={size}
-      className="shrink-0 rounded-[3px] object-contain"
+    <span
+      className="inline-flex items-center justify-center rounded-[3px] border border-white/12 bg-white/6 text-[9px] font-medium text-foreground/70"
       style={{ width: size, height: size }}
-    />
+      aria-hidden="true"
+    >
+      A
+    </span>
   );
 }

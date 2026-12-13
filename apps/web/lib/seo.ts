@@ -60,10 +60,11 @@ export function softwareApplicationLd(): JsonLd {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     name: SITE.name,
-    alternateName: ["Qterm Agent Terminal", "Qterm Agentic Terminal"],
+    softwareVersion: "2.0.0",
+    alternateName: ["Qterm 2.0", "Qterm Agent Harness", "Qterm Native AI Workspace"],
     applicationCategory: "DeveloperApplication",
-    applicationSubCategory: "Terminal emulator",
-    operatingSystem: "macOS",
+    applicationSubCategory: "AI Coding Agent Workspace",
+    operatingSystem: "macOS 12+",
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
     description: SITE.seoDescription,
     url: absUrl("/"),
@@ -71,16 +72,16 @@ export function softwareApplicationLd(): JsonLd {
     softwareRequirements: "macOS on Apple Silicon",
     author: { "@type": "Person", name: SITE.author, url: SITE.website },
     featureList: [
-      "Agent terminal for Mac",
-      "Claude Code",
-      "Codex CLI",
-      "Gemini CLI",
-      "Grok Build",
-      "Cursor Agent",
-      "Antigravity",
-      "Projects",
-      "Split panes",
-      "Fast and light window",
+      "Native Go and Wails v3 Mac app without Electron bloat",
+      "Multi-agent support for Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok",
+      "Chat and live terminal dual-mode with mid-conversation agent switching",
+      "Live Team Mission Control canvas with message sparks and drag-to-relay",
+      "Standing desktop bots, scheduled automations, and floating overlays",
+      "Shiki syntax-highlighted code editor with right-click git blame and file history",
+      "Inline line-anchored diff review notes and GitHub Pull Request workflows",
+      "Built-in developer browser with visual annotations, Network, and Console panels",
+      "Native FSEvents file indexing, Quick Open, voice dictation, MCP servers, and extensions",
+      "Multiple undocked native macOS windows",
     ],
   };
 }
@@ -142,14 +143,4 @@ export function articleLd({
   };
 }
 
-export const SITEMAP_PATHS = [
-  "/",
-  "/contributors",
-  "/agent-terminal",
-  "/agents/claude-code",
-  "/agents/codex",
-  "/agents/gemini-cli",
-  "/agents/grok-build",
-  "/agents/cursor-agent",
-  "/agents/antigravity",
-] as const;
+export const SITEMAP_PATHS = ["/", "/contributors", "/agent-terminal"] as const;

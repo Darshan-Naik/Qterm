@@ -1,12 +1,32 @@
-import type { SplitLeaf, SplitNode } from "./types";
+import type { SplitLeaf, SplitNode } from "./types.ts";
 
-export function leaf(sessionId: string): SplitNode {
-  return { type: "leaf", id: crypto.randomUUID(), sessionId };
+/** Ordered unique tab list for a leaf, always containing its active sessionId. */
+export function leafTabs(node: SplitLeaf): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  if (Array.isArray(node.tabs)) {
+    for (const id of node.tabs) {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        out.push(id);
+      }
+    }
+  }
+  if (node.sessionId && !seen.has(node.sessionId)) {
+    out.push(node.sessionId);
+  }
+  return out;
+}
+
+export function leaf(sessionId: string, tabs?: string[]): SplitLeaf {
+  const base: SplitLeaf = { type: "leaf", id: crypto.randomUUID(), sessionId, tabs };
+  const normalized = leafTabs(base);
+  return { ...base, tabs: normalized };
 }
 
 export function collectSessionIds(node: SplitNode | null): string[] {
   if (!node) return [];
-  if (node.type === "leaf") return [node.sessionId];
+  if (node.type === "leaf") return leafTabs(node);
   return [...collectSessionIds(node.children[0]), ...collectSessionIds(node.children[1])];
 }
 
@@ -18,23 +38,233 @@ export function findFirstLeaf(node: SplitNode | null): SplitNode | null {
 
 export function findLeafBySession(node: SplitNode | null, sessionId: string): SplitLeaf | null {
   if (!node) return null;
-  if (node.type === "leaf") return node.sessionId === sessionId ? node : null;
+  if (node.type === "leaf") return leafTabs(node).includes(sessionId) ? node : null;
   return (
     findLeafBySession(node.children[0], sessionId) || findLeafBySession(node.children[1], sessionId)
   );
 }
 
-export function replaceLeafSession(node: SplitNode, paneId: string, sessionId: string): SplitNode {
+/**
+ * Activate `sessionId` inside `paneId`. If it is already in that pane's tabs,
+ * just switch to it; otherwise append it as a new tab.
+ */
+export function activateTabInPane(node: SplitNode, paneId: string, sessionId: string): SplitNode {
   if (node.type === "leaf") {
-    return node.id === paneId ? { ...node, sessionId } : node;
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    const nextTabs = tabs.includes(sessionId) ? tabs : [...tabs, sessionId];
+    return { ...node, sessionId, tabs: nextTabs };
   }
   return {
     ...node,
     children: [
-      replaceLeafSession(node.children[0], paneId, sessionId),
-      replaceLeafSession(node.children[1], paneId, sessionId),
+      activateTabInPane(node.children[0], paneId, sessionId),
+      activateTabInPane(node.children[1], paneId, sessionId),
     ],
   };
+}
+
+/**
+ * Open `sessionId` as a tab in `paneId`. When `replaceSessionId` is provided
+ * and present in `paneId` (the preview tab slot), replace it in place;
+ * otherwise append `sessionId` as a new tab without disturbing existing tabs.
+ */
+export function openTabInPane(
+  node: SplitNode,
+  paneId: string,
+  sessionId: string,
+  replaceSessionId?: string | null
+): SplitNode {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    if (tabs.includes(sessionId)) {
+      return { ...node, sessionId, tabs };
+    }
+    if (replaceSessionId && replaceSessionId !== sessionId) {
+      const idx = tabs.indexOf(replaceSessionId);
+      if (idx >= 0) {
+        const nextTabs = tabs.slice();
+        nextTabs[idx] = sessionId;
+        return { ...node, sessionId, tabs: nextTabs };
+      }
+    }
+    return { ...node, sessionId, tabs: [...tabs, sessionId] };
+  }
+  return {
+    ...node,
+    children: [
+      openTabInPane(node.children[0], paneId, sessionId, replaceSessionId),
+      openTabInPane(node.children[1], paneId, sessionId, replaceSessionId),
+    ],
+  };
+}
+
+/** Replace the active tab of a pane in place (legacy single-tab helper). */
+export function replaceLeafSession(node: SplitNode, paneId: string, sessionId: string): SplitNode {
+  return openTabInPane(node, paneId, sessionId, undefined);
+}
+
+/** Remove one tab from `paneId`; collapses the pane only if it had no other tabs. */
+export function removeTabFromPane(
+  node: SplitNode,
+  paneId: string,
+  sessionId: string
+): SplitNode | null {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    const idx = tabs.indexOf(sessionId);
+    if (idx < 0) return node;
+    const nextTabs = tabs.filter((id) => id !== sessionId);
+    if (nextTabs.length === 0) return null;
+    const nextActive =
+      node.sessionId === sessionId
+        ? nextTabs[Math.min(idx, nextTabs.length - 1)]
+        : node.sessionId;
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  const left = removeTabFromPane(node.children[0], paneId, sessionId);
+  const right = removeTabFromPane(node.children[1], paneId, sessionId);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
+}
+
+/** Remove `sessionId` from whichever pane holds it; collapses empty leaves. */
+export function removeSessionFromTree(node: SplitNode, sessionId: string): SplitNode | null {
+  if (node.type === "leaf") {
+    const tabs = leafTabs(node);
+    const idx = tabs.indexOf(sessionId);
+    if (idx < 0) return node;
+    const nextTabs = tabs.filter((id) => id !== sessionId);
+    if (nextTabs.length === 0) return null;
+    const nextActive =
+      node.sessionId === sessionId
+        ? nextTabs[Math.min(idx, nextTabs.length - 1)]
+        : node.sessionId;
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  const left = removeSessionFromTree(node.children[0], sessionId);
+  const right = removeSessionFromTree(node.children[1], sessionId);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
+}
+
+/** Close every unpinned tab in `paneId` except `keepSessionId`. */
+export function removeOtherTabsInPane(
+  node: SplitNode,
+  paneId: string,
+  keepSessionId: string,
+  pinnedIds?: ReadonlySet<string>
+): SplitNode {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    const nextTabs = tabs.filter((id) => id === keepSessionId || pinnedIds?.has(id));
+    if (nextTabs.length === 0) return node;
+    const nextActive = nextTabs.includes(keepSessionId) ? keepSessionId : nextTabs[0];
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  return {
+    ...node,
+    children: [
+      removeOtherTabsInPane(node.children[0], paneId, keepSessionId, pinnedIds),
+      removeOtherTabsInPane(node.children[1], paneId, keepSessionId, pinnedIds),
+    ],
+  };
+}
+
+/** Close unpinned tabs strictly to the right of `sessionId` in visual (pinned-first) order. */
+export function removeTabsToRightInPane(
+  node: SplitNode,
+  paneId: string,
+  sessionId: string,
+  pinnedIds?: ReadonlySet<string>
+): SplitNode {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    const visual = pinnedIds
+      ? [...tabs.filter((id) => pinnedIds.has(id)), ...tabs.filter((id) => !pinnedIds.has(id))]
+      : tabs;
+    const visualIdx = visual.indexOf(sessionId);
+    if (visualIdx < 0) return node;
+    const toRemove = new Set(
+      visual.slice(visualIdx + 1).filter((id) => !pinnedIds?.has(id))
+    );
+    const nextTabs = tabs.filter((id) => !toRemove.has(id));
+    const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : sessionId;
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  return {
+    ...node,
+    children: [
+      removeTabsToRightInPane(node.children[0], paneId, sessionId, pinnedIds),
+      removeTabsToRightInPane(node.children[1], paneId, sessionId, pinnedIds),
+    ],
+  };
+}
+
+/** Close every unpinned tab in `paneId`; collapses the pane if none remain. */
+export function removeUnpinnedTabsInPane(
+  node: SplitNode,
+  paneId: string,
+  pinnedIds?: ReadonlySet<string>
+): SplitNode | null {
+  if (node.type === "leaf") {
+    if (node.id !== paneId) return node;
+    const tabs = leafTabs(node);
+    const nextTabs = pinnedIds ? tabs.filter((id) => pinnedIds.has(id)) : [];
+    if (nextTabs.length === 0) return null;
+    const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : nextTabs[0];
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  const left = removeUnpinnedTabsInPane(node.children[0], paneId, pinnedIds);
+  const right = removeUnpinnedTabsInPane(node.children[1], paneId, pinnedIds);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
+}
+
+/** Close every unpinned tab across the entire split tree; collapses empty panes. */
+export function removeAllUnpinnedTabsInTree(
+  node: SplitNode,
+  pinnedIds?: ReadonlySet<string>
+): SplitNode | null {
+  if (node.type === "leaf") {
+    const tabs = leafTabs(node);
+    const nextTabs = pinnedIds ? tabs.filter((id) => pinnedIds.has(id)) : [];
+    if (nextTabs.length === 0) return null;
+    const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : nextTabs[0];
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  const left = removeAllUnpinnedTabsInTree(node.children[0], pinnedIds);
+  const right = removeAllUnpinnedTabsInTree(node.children[1], pinnedIds);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
+}
+
+/** Strip vanished sessions from a persisted layout while keeping surviving tabs and splits. */
+export function pruneLayoutSessions(
+  node: SplitNode | null,
+  validIds: ReadonlySet<string>
+): SplitNode | null {
+  if (!node || !node.type) return null;
+  if (node.type === "leaf") {
+    const nextTabs = leafTabs(node).filter((id) => validIds.has(id));
+    if (nextTabs.length === 0) return null;
+    const nextActive = nextTabs.includes(node.sessionId) ? node.sessionId : nextTabs[0];
+    return { ...node, sessionId: nextActive, tabs: nextTabs };
+  }
+  if (!Array.isArray(node.children) || node.children.length < 2) return null;
+  const left = pruneLayoutSessions(node.children[0], validIds);
+  const right = pruneLayoutSessions(node.children[1], validIds);
+  if (!left) return right;
+  if (!right) return left;
+  return { ...node, children: [left, right] };
 }
 
 export function splitPane(

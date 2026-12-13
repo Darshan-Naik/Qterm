@@ -1,7 +1,8 @@
 import { Hero } from "@/components/Hero";
+import { PerformanceStrip } from "@/components/PerformanceStrip";
 import { FeatureGrid } from "@/components/FeatureGrid";
 import { QuietList } from "@/components/QuietList";
-import { AgentSection } from "@/components/AgentSection";
+import { WorkspaceSection } from "@/components/WorkspaceSection";
 import { ContributorGlanceSection } from "@/components/ContributorGlanceSection";
 import { FaqSection } from "@/components/FaqSection";
 import { DownloadSection } from "@/components/DownloadSection";
@@ -15,14 +16,15 @@ export default async function HomePage() {
       <JsonLd data={faqPageLd(HOME_FAQ)} />
       <main>
         <Hero />
+        <PerformanceStrip />
         <FeatureGrid />
         <QuietList />
-        <AgentSection />
+        <WorkspaceSection />
         <ContributorGlanceSection />
         <FaqSection
           items={HOME_FAQ}
-          title="Agent terminal, answered"
-          body="Short answers on what an agent terminal is, and how Qterm runs Claude Code, Codex, Gemini CLI, and Grok Build on Mac."
+          title="Questions, answered"
+          body="Clear answers on Qterm 2.0, supported coding agents, native Go performance, teams, and code review on Mac."
         />
         <DownloadSection />
       </main>

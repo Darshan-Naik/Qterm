@@ -14,13 +14,17 @@ type Status struct {
 	Dirty  bool   `json:"dirty"`
 	Ahead  int    `json:"ahead"`
 	Behind int    `json:"behind"`
+	// Error is set when git status failed, so a broken repo doesn't look clean.
+	Error string `json:"error,omitempty"`
 }
 
 type File struct {
-	Path     string `json:"path"`
-	Code     string `json:"code"`
-	Staged   bool   `json:"staged"`
-	Unstaged bool   `json:"unstaged"`
+	Path       string `json:"path"`
+	Code       string `json:"code"`
+	Staged     bool   `json:"staged"`
+	Unstaged   bool   `json:"unstaged"`
+	Conflicted bool   `json:"conflicted,omitempty"`
+	OldPath    string `json:"oldPath,omitempty"` // renames: where the file came from
 }
 
 type Snapshot struct {
@@ -50,29 +54,8 @@ type Result struct {
 	Cmd    string `json:"cmd"`
 }
 
-func Probe(path string) Status {
-	st, _, _ := inspect(path)
-	return st
-}
-
-func LoadSnapshot(path string) Snapshot {
-	st, br, files := inspect(path)
-	if files == nil {
-		files = []File{}
-	}
-	snap := Snapshot{
-		Status:     st,
-		Upstream:   br.Upstream,
-		InProgress: "",
-		Files:      files,
-	}
-	if st.IsRepo {
-		snap.InProgress = inProgress(st.Path)
-		stashes := ListStashes(st.Path)
-		snap.StashCount = len(stashes)
-	}
-	return snap
-}
+// Probe and LoadSnapshot live in coalesce.go so overlapping UI polls share
+// one in-flight git status per path.
 
 func ListStashes(path string) []StashEntry {
 	root, err := findRoot(path)
@@ -87,6 +70,45 @@ func ListStashes(path string) []StashEntry {
 }
 
 func ListBranches(path string) []Branch {
+	return listRefBranches(path, "refs/heads")
+}
+
+type BranchSet struct {
+	Local   []string `json:"local"`
+	Remote  []string `json:"remote"`
+	Current string   `json:"current"`
+}
+
+func ListBranchSet(path string) BranchSet {
+	local := ListBranches(path)
+	remote := listRefBranches(path, "refs/remotes")
+	set := BranchSet{
+		Local:  make([]string, 0, len(local)),
+		Remote: make([]string, 0, len(remote)),
+	}
+	for _, b := range local {
+		set.Local = append(set.Local, b.Name)
+		if b.Current {
+			set.Current = b.Name
+		}
+	}
+	for _, b := range remote {
+		// Skip remote HEAD pointers like origin/HEAD.
+		if strings.HasSuffix(b.Name, "/HEAD") {
+			continue
+		}
+		set.Remote = append(set.Remote, b.Name)
+	}
+	if set.Current == "" {
+		st := Probe(path)
+		if st.IsRepo && st.Branch != "" && st.Branch != "HEAD" {
+			set.Current = st.Branch
+		}
+	}
+	return set
+}
+
+func listRefBranches(path, pattern string) []Branch {
 	root, err := findRoot(path)
 	if err != nil || root == "" {
 		return []Branch{}
@@ -94,7 +116,7 @@ func ListBranches(path string) []Branch {
 	out, _, err := runRead(root, timeoutQuick, "for-each-ref",
 		"--sort=-committerdate",
 		"--format=%(refname:short)%00%(HEAD)%00%(committerdate:unix)",
-		"refs/heads")
+		pattern)
 	if err != nil {
 		return []Branch{}
 	}
@@ -129,8 +151,13 @@ func inspect(path string) (Status, branchInfo, []File) {
 	st.IsRepo = true
 	st.Path = root
 
-	out, _, err := runRead(root, timeoutQuick, "status", "--porcelain", "-b")
+	// -uall lists files inside new folders, so each can be diffed and staged.
+	out, errb, err := runRead(root, timeoutQuick, "status", "--porcelain", "-b", "-uall")
 	if err != nil {
+		st.Error = strings.TrimSpace(errb)
+		if st.Error == "" {
+			st.Error = err.Error()
+		}
 		return st, branchInfo{}, nil
 	}
 	br, files := parseStatus(out)
@@ -174,8 +201,14 @@ func inProgress(root string) string {
 		return "rebase"
 	case exists(filepath.Join(dir, "CHERRY_PICK_HEAD")):
 		return "cherry-pick"
+	case exists(filepath.Join(dir, "REVERT_HEAD")):
+		return "revert"
 	}
 	return ""
+}
+
+func detectInProgress(root string) string {
+	return inProgress(root)
 }
 
 func gitDir(root string) string {

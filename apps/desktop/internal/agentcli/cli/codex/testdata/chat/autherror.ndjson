@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"th-1","turn":{"id":"turn-5","items":[],"status":"inProgress"}}}
+{"jsonrpc":"2.0","method":"error","params":{"threadId":"th-1","turnId":"turn-5","willRetry":true,"error":{"message":"stream disconnected, retrying","codexErrorInfo":{"responseStreamDisconnected":{"httpStatusCode":null}},"additionalDetails":null}}}
+{"jsonrpc":"2.0","method":"error","params":{"threadId":"th-1","turnId":"turn-5","willRetry":false,"error":{"message":"Your access token could not be refreshed. Please log out and sign in again.","codexErrorInfo":"unauthorized","additionalDetails":null}}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"th-1","turn":{"id":"turn-5","items":[],"status":"failed","error":{"message":"Your access token could not be refreshed. Please log out and sign in again.","codexErrorInfo":"unauthorized","additionalDetails":null}}}}

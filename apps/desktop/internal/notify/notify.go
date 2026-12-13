@@ -15,6 +15,7 @@ type ActivateHandler func(sessionID string)
 type Poster interface {
 	RequestAuth()
 	Post(n Note)
+	Remove(ids ...string)
 	SetBadge(count int)
 	SetOnActivate(h ActivateHandler)
 	SetOnActiveChange(h func())

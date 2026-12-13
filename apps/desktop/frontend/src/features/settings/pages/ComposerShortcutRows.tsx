@@ -1,0 +1,39 @@
+import type { KeyChord } from "@/lib/shortcuts";
+import { ShortcutKeys } from "../ui/ShortcutKeys";
+
+type ComposerShortcut = { label: string; description?: string; chords: KeyChord[] };
+
+/** Keys the chat box handles itself. Not rebindable, listed so they can be found. */
+const COMPOSER_SHORTCUTS: ComposerShortcut[] = [
+  { label: "Send", description: "Queued while the agent works", chords: [{ key: "Enter" }] },
+  { label: "New line", chords: [{ key: "Enter", shift: true }] },
+  { label: "Send the oldest queued message now", description: "With the box empty", chords: [{ key: "Enter" }] },
+  {
+    label: "Stop the agent",
+    description: "Brings back the last message if it wasn't used yet",
+    chords: [{ key: "Escape" }],
+  },
+  { label: "Close the / or @ menu", description: "Keeps what you typed", chords: [{ key: "Escape" }] },
+  { label: "Use the suggestion", description: "With the box empty", chords: [{ key: "Tab" }] },
+  { label: "Earlier messages", chords: [{ key: "ArrowUp" }, { key: "ArrowDown" }] },
+];
+
+export function ComposerShortcutRows() {
+  return (
+    <>
+      {COMPOSER_SHORTCUTS.map((s) => (
+        <div key={s.label} className="flex items-center gap-3 px-4 py-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium leading-snug">{s.label}</div>
+            {s.description ? (
+              <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{s.description}</div>
+            ) : null}
+          </div>
+          <span className="shrink-0 px-1.5">
+            <ShortcutKeys chords={s.chords} />
+          </span>
+        </div>
+      ))}
+    </>
+  );
+}

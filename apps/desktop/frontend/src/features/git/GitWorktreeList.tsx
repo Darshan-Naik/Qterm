@@ -1,5 +1,6 @@
-import { ChevronLeft, FolderTree, Loader2, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderTree, Loader2, Plus, Trash2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
+import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
 
@@ -8,6 +9,7 @@ export function GitWorktreeList({
   busy,
   error,
   onBack,
+  onCreate,
   onRemove,
   onPrune,
 }: {
@@ -15,6 +17,7 @@ export function GitWorktreeList({
   busy: string | null;
   error?: string;
   onBack: () => void;
+  onCreate?: () => void;
   onRemove: (path: string) => void;
   onPrune: () => void;
 }) {
@@ -31,16 +34,38 @@ export function GitWorktreeList({
   };
 
   return (
-    <div className="flex max-h-[min(70vh,34rem)] min-h-[12rem] flex-col">
+    <div
+      className="flex h-full min-h-0 flex-1 flex-col bg-sidebar"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onBack();
+        }
+      }}
+    >
       <div className="flex items-center gap-1 border-b border-border/70 px-1.5 py-1.5">
-        <button
-          type="button"
-          className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-          onClick={onBack}
-        >
-          <ChevronLeft className="size-3.5" />
-        </button>
+        <WithTooltip label="Back (Esc)">
+          <button
+            type="button"
+            aria-label="Back"
+            className="flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+            onClick={onBack}
+          >
+            <ChevronLeft className="size-3.5" />
+          </button>
+        </WithTooltip>
         <span className="min-w-0 flex-1 text-[13px] font-medium">Worktrees</span>
+        {onCreate ? (
+          <button
+            type="button"
+            disabled={!!busy}
+            className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+            onClick={onCreate}
+          >
+            <Plus className="size-3" />
+            New
+          </button>
+        ) : null}
         <button
           type="button"
           disabled={!!busy}
@@ -73,19 +98,21 @@ export function GitWorktreeList({
                 {spinning ? (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
                 ) : (
-                  <button
-                    type="button"
-                    disabled={!!busy}
-                    title="Remove"
-                    className={cn(
-                      "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                      "opacity-0 hover:bg-accent hover:text-destructive group-hover/wt:opacity-100",
-                      "disabled:opacity-0"
-                    )}
-                    onClick={() => void remove(w)}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
+                  <WithTooltip label="Remove worktree">
+                    <button
+                      type="button"
+                      disabled={!!busy}
+                      aria-label="Remove worktree"
+                      className={cn(
+                        "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
+                        "opacity-0 hover:bg-accent hover:text-destructive group-hover/wt:opacity-100 group-focus-within/wt:opacity-100",
+                        "disabled:opacity-0"
+                      )}
+                      onClick={() => void remove(w)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </WithTooltip>
                 )}
               </div>
             );

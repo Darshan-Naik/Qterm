@@ -8,21 +8,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { uiStore, useUI } from "@/store/ui";
-import { ListUpdateRisk, StartAppUpdateDownload } from "../../../wailsjs/go/main/App";
+import { StartAppUpdateDownload } from "../../../wailsjs/go/main/App";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import {
   applyReadyAppUpdate,
   closeUpdateDialog,
+  loadUpdateRiskWarning,
   remindLaterAppUpdate,
   subscribeUpdateDialog,
 } from "./checkAppUpdate";
 import {
   closeUpdateLabel,
-  countAgentTasks,
   downloadPercent,
   remindLaterLabel,
   updateDialogCopy,
-  updateInstallWarning,
 } from "./updateInstallWarning";
 
 export function UpdateDialog() {
@@ -46,28 +45,9 @@ export function UpdateDialog() {
       return;
     }
     let cancelled = false;
-    void (async () => {
-      let busy: { name: string; commands: string[] }[] = [];
-      try {
-        const risk = await ListUpdateRisk();
-        if (Array.isArray(risk?.busy)) {
-          busy = risk.busy.map((row) => ({
-            name: String(row?.name || "Terminal"),
-            commands: Array.isArray(row?.commands) ? row.commands.map(String) : [],
-          }));
-        }
-      } catch {
-        // Agent-hook activity still covers in-progress work.
-      }
-      if (cancelled) return;
-      setWarning(
-        updateInstallWarning({
-          sessionCount: 0,
-          busy,
-          agentTasks: countAgentTasks(uiStore.get().paneAnimations),
-        }),
-      );
-    })();
+    void loadUpdateRiskWarning().then((next) => {
+      if (!cancelled) setWarning(next);
+    });
     const status = uiStore.get().appUpdate;
     if (status?.available && status.state !== "ready") {
       void StartAppUpdateDownload();

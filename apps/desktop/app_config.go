@@ -1,0 +1,164 @@
+package main
+
+import (
+	"encoding/base64"
+	"strings"
+
+	"qterm/internal/config"
+)
+
+func (a *App) GetConfig() config.AppConfig {
+	if a.store == nil {
+		return config.DefaultConfig()
+	}
+	return a.store.Get()
+}
+
+func (a *App) SaveTheme(theme string) error {
+	var err error
+	if a.store != nil {
+		err = a.store.Update(func(cfg *config.AppConfig) {
+			cfg.Theme = theme
+		})
+	}
+	if err == nil {
+		a.syncMenuTheme(theme)
+	}
+	return err
+}
+
+func (a *App) CompleteSetup() error {
+	if a.store == nil {
+		return nil
+	}
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.SetupComplete = true
+	})
+}
+
+func (a *App) SaveShell(shell string) error {
+	a.pty.SetShell(shell)
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Shell = shell
+	})
+}
+
+func (a *App) SaveFontSize(size int) error {
+	if size < config.MinFontSize {
+		size = config.MinFontSize
+	}
+	if size > config.MaxFontSize {
+		size = config.MaxFontSize
+	}
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.FontSize = size
+	})
+}
+
+func (a *App) SaveDefaultIDE(name string) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.DefaultIDE = strings.TrimSpace(name)
+	})
+}
+
+func (a *App) SaveKeybindings(bindings config.KeybindingOverrides) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		if len(bindings) == 0 {
+			cfg.Keybindings = nil
+			return
+		}
+		cfg.Keybindings = bindings
+	})
+}
+
+func (a *App) SaveSnippets(snippets []config.Snippet) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Snippets = config.SanitizeSnippets(snippets)
+	})
+}
+
+func (a *App) SaveLayout(key string, layout config.SplitNode) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		if cfg.Layouts == nil {
+			cfg.Layouts = config.LayoutStore{}
+		}
+		if layout.Type == "" {
+			delete(cfg.Layouts, key)
+			return
+		}
+		cfg.Layouts[key] = layout
+	})
+}
+
+func (a *App) GetLayout(key string) config.SplitNode {
+	if a.store == nil {
+		return config.SplitNode{}
+	}
+	layouts := a.store.Get().Layouts
+	if layouts == nil {
+		return config.SplitNode{}
+	}
+	return layouts[key]
+}
+
+func (a *App) SaveActiveScope(scope string) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.ActiveScope = scope
+	})
+}
+
+func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
+	return a.store.Update(func(cfg *config.AppConfig) {
+		open := prefs.SidebarOpen
+		cfg.SidebarOpen = &open
+		cfg.SidebarWidth = config.ClampSidebarWidth(prefs.SidebarWidth)
+		cfg.UiZoom = config.ClampUiZoom(prefs.UiZoom)
+		cfg.ZenMode = prefs.ZenMode
+		if prefs.CollapsedProjects == nil {
+			cfg.CollapsedProjects = map[string]bool{}
+		} else {
+			cfg.CollapsedProjects = prefs.CollapsedProjects
+		}
+		if prefs.SidebarFooter == nil {
+			cfg.SidebarFooter = []string{}
+		} else {
+			cfg.SidebarFooter = prefs.SidebarFooter
+		}
+	})
+}
+
+// GetScrollback returns base64 terminal output history and a sequence number
+// so the UI can ignore duplicate live events already covered by the snapshot.
+func (a *App) GetScrollback(sessionID string) map[string]any {
+	if a.scrollback == nil {
+		return map[string]any{"data": "", "seq": 0}
+	}
+	data, seq := a.scrollback.Snapshot(sessionID)
+	if len(data) == 0 {
+		return map[string]any{"data": "", "seq": seq}
+	}
+	return map[string]any{
+		"data": base64.StdEncoding.EncodeToString(data),
+		"seq":  seq,
+	}
+}
+
+// SearchScrollback finds sessions whose output/prompt text contains query.
+// Returns [{sessionId, snippet}, …] for the quick-open palette.
+func (a *App) SearchScrollback(query string, sessionIDs []string) []map[string]any {
+	if a.scrollback == nil {
+		return nil
+	}
+	hits := a.scrollback.Search(query, sessionIDs)
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, len(hits))
+	for i, h := range hits {
+		out[i] = map[string]any{
+			"sessionId": h.SessionID,
+			"snippet":   h.Snippet,
+		}
+	}
+	return out
+}

@@ -75,3 +75,32 @@ describe("snippetCardPreview", () => {
     assert.equal(snippetCardPreview({ name: "Status", body: "git status\ngit diff" }), "git status git diff");
   });
 });
+
+import { snippetApplies, snippetsFor } from "./scope.ts";
+import { sanitizeSnippets } from "./sanitize.ts";
+
+describe("snippet scope", () => {
+  const global = { id: "g", projectId: undefined };
+  const mine = { id: "m", projectId: "p1" };
+  const theirs = { id: "t", projectId: "p2" };
+
+  it("puts the project's own first and hides other projects'", () => {
+    assert.deepEqual(snippetsFor([global, mine, theirs], "p1").map((s) => s.id), ["m", "g"]);
+    assert.deepEqual(snippetsFor([global, mine, theirs], null).map((s) => s.id), ["g"]);
+  });
+
+  it("knows where a snippet applies", () => {
+    assert.ok(snippetApplies(global, "p9"));
+    assert.ok(snippetApplies(mine, "p1"));
+    assert.ok(!snippetApplies(mine, "p2"));
+  });
+
+  it("keeps scope and new terminal through sanitizing", () => {
+    const [s] = sanitizeSnippets([{ id: "1", name: "Dev", body: "pnpm dev", projectId: " p1 ", newTerminal: true }]);
+    assert.equal(s.projectId, "p1");
+    assert.equal(s.newTerminal, true);
+    const [plain] = sanitizeSnippets([{ id: "2", name: "Ls", body: "ls", newTerminal: "yes" }]);
+    assert.equal(plain.projectId, undefined);
+    assert.equal(plain.newTerminal, undefined);
+  });
+});

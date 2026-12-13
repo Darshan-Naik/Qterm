@@ -1,0 +1,10 @@
+{"timestamp":"2026-08-14T05:54:16.189Z","type":"session_meta","payload":{"session_id":"019ffed5-1e05-70f3-9c61-59ce1d77ffb2","id":"019ffed5-1e05-70f3-9c61-59ce1d77ffb2","cwd":"/tmp/p"}}
+{"timestamp":"2026-08-14T05:54:16.190Z","type":"event_msg","payload":{"type":"task_started","turn_id":"t1"}}
+{"timestamp":"2026-08-14T05:54:26.086Z","type":"event_msg","payload":{"type":"user_message","message":"change a.txt","images":[],"local_images":[]}}
+{"timestamp":"2026-08-14T05:54:29.347Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"Reasoning","id":"rs_1","summary_text":["Reading a.txt."],"raw_content":[]}}}
+{"timestamp":"2026-08-14T05:54:30.271Z","type":"event_msg","payload":{"type":"agent_message","message":"Changing it now.","phase":"commentary"}}
+{"timestamp":"2026-08-14T05:54:32.662Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-1","command":["/bin/zsh","-lc","cat a.txt"],"cwd":"file:///tmp/p","status":"completed","aggregated_output":"a\n","exit_code":0}}}
+{"timestamp":"2026-08-14T05:54:33.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"FileChange","id":"exec-2","changes":{"/tmp/p/a.txt":{"type":"update","unified_diff":"@@ -1 +1 @@\n-a\n+b\n","move_path":null}}}}}
+{"timestamp":"2026-08-14T05:54:33.100Z","type":"event_msg","payload":{"type":"patch_apply_end","call_id":"call_2","success":true,"changes":{"/tmp/p/a.txt":{"type":"update","unified_diff":"@@ -1 +1 @@\n-a\n+b\n","move_path":null}},"status":"completed"}}
+{"timestamp":"2026-08-14T05:54:34.000Z","type":"event_msg","payload":{"type":"agent_message","message":"Done.","phase":"final"}}
+{"timestamp":"2026-08-14T05:54:35.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}

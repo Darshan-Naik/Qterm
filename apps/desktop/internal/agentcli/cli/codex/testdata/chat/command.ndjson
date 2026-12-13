@@ -1,0 +1,7 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"th-1","turn":{"id":"turn-2","items":[],"status":"inProgress"}}}
+{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"th-1","turnId":"turn-2","item":{"type":"commandExecution","id":"cmd-1","command":"ls -la","cwd":"/tmp/p","processId":null,"source":"agent","status":"inProgress","commandActions":[],"aggregatedOutput":null,"exitCode":null,"durationMs":null}}}
+{"jsonrpc":"2.0","id":7,"method":"item/commandExecution/requestApproval","params":{"threadId":"th-1","turnId":"turn-2","itemId":"cmd-1","startedAtMs":1,"reason":"needs to list files","command":"ls -la","cwd":"/tmp/p"}}
+{"jsonrpc":"2.0","method":"item/commandExecution/outputDelta","params":{"threadId":"th-1","turnId":"turn-2","itemId":"cmd-1","delta":"total 0\n"}}
+{"jsonrpc":"2.0","method":"item/commandExecution/outputDelta","params":{"threadId":"th-1","turnId":"turn-2","itemId":"cmd-1","delta":"a.txt\n"}}
+{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"th-1","turnId":"turn-2","item":{"type":"commandExecution","id":"cmd-1","command":"ls -la","cwd":"/tmp/p","processId":null,"source":"agent","status":"completed","commandActions":[],"aggregatedOutput":"total 0\na.txt\n","exitCode":0,"durationMs":12}}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"th-1","turn":{"id":"turn-2","items":[],"status":"completed","error":null}}}

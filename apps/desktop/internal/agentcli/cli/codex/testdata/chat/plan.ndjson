@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"th-1","turn":{"id":"turn-4","items":[],"status":"inProgress"}}}
+{"jsonrpc":"2.0","method":"turn/plan/updated","params":{"threadId":"th-1","turnId":"turn-4","explanation":"Small fix","plan":[{"step":"Read the code","status":"completed"},{"step":"Fix the bug","status":"inProgress"},{"step":"Run tests","status":"pending"}]}}
+{"jsonrpc":"2.0","method":"turn/plan/updated","params":{"threadId":"th-1","turnId":"turn-4","explanation":null,"plan":[{"step":"Read the code","status":"completed"},{"step":"Fix the bug","status":"completed"},{"step":"Run tests","status":"completed"}]}}
+{"jsonrpc":"2.0","method":"turn/completed","params":{"threadId":"th-1","turn":{"id":"turn-4","items":[],"status":"completed","error":null}}}

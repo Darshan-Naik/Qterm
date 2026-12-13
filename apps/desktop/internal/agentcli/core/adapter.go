@@ -37,14 +37,15 @@ type InstallResult struct {
 
 // CLIInfo describes one agent CLI for the settings / connect UI.
 type CLIInfo struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Available       bool   `json:"available"`
-	Path            string `json:"path"`
-	Installed       bool   `json:"installed"`
-	Version         string `json:"version,omitempty"`         // version recorded when last connected/updated
-	ExpectedVersion string `json:"expectedVersion,omitempty"` // app's current qterm plugin version
-	Outdated        bool   `json:"outdated,omitempty"`        // installed but version != expected
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Available       bool     `json:"available"`
+	Path            string   `json:"path"`
+	Installed       bool     `json:"installed"`
+	Version         string   `json:"version,omitempty"`         // version recorded when last connected/updated
+	ExpectedVersion string   `json:"expectedVersion,omitempty"` // app's current qterm plugin version
+	Outdated        bool     `json:"outdated,omitempty"`        // installed but version != expected
+	Features        Features `json:"features,omitempty"`
 }
 
 // Session is one resumable conversation from an agent CLI's on-disk history.

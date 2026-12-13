@@ -68,7 +68,7 @@ export function ConfirmHost() {
             <DialogDescription>{state.description}</DialogDescription>
           ) : null}
         </DialogHeader>
-        <div className="flex justify-end gap-2">
+        <div className="mt-5 flex justify-end gap-2.5">
           <Button variant="ghost" onClick={() => settle(false)}>
             {state.cancelLabel ?? "Cancel"}
           </Button>

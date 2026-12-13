@@ -1,29 +1,77 @@
 import { toast } from "sonner";
-import { createDefaultTerminal } from "@/lib/sessions";
+import {
+  createDefaultAgentChat,
+  createDefaultTerminal,
+  createTerminal,
+  currentScope,
+  DEFAULT_SCOPE,
+  focusSession,
+  isUnbound,
+  promotePreviewSession,
+  setActiveScope,
+} from "@/lib/sessions";
+import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
   deleteFocusedTerminal,
-  newTerminalInActiveProject,
+  newSessionInActiveProject,
   removeActiveProject,
   renameActiveProject,
   renameFocusedTerminal,
-  openActiveInIDE,
   revealActiveProject,
 } from "@/lib/menuActions";
+import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
+import { triggerAppFind } from "@/lib/findController";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import {
   adjustUiZoom,
   closeSettings,
+  openProjectPicker,
   openSettings,
   persistUIPrefs,
   setThemeMode,
   setUiZoom,
+  toggleZenMode,
   UI_ZOOM_DEFAULT,
   uiStore,
 } from "@/store/ui";
 import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/splitActions";
+import { fileTabId, promoteFileTab } from "@/features/files/open";
+import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
+
+async function cycleProject(dir: number) {
+  const state = uiStore.get();
+  if (state.projects.length === 0) return;
+  const curIdx = state.projects.findIndex((p) => p.id === state.activeScope);
+  const nextIdx =
+    curIdx < 0
+      ? dir > 0
+        ? 0
+        : state.projects.length - 1
+      : (curIdx + dir + state.projects.length) % state.projects.length;
+  const project = state.projects[nextIdx];
+  if (!project) return;
+  await setActiveScope(project.id);
+  const projSessions = state.sessions.filter(
+    (s) => !isPanelTerminal(s) && s.projectId === project.id,
+  );
+  const latest = projSessions[projSessions.length - 1];
+  if (latest) await focusSession(latest.id);
+}
+
+function isTerminalClearCmdK(e: KeyboardEvent, id: ShortcutId): boolean {
+  return (
+    id === "commandPalette" &&
+    e.metaKey &&
+    !e.ctrlKey &&
+    !e.shiftKey &&
+    !e.altKey &&
+    e.key.toLowerCase() === "k" &&
+    Boolean((e.target as HTMLElement | null)?.closest(".xterm"))
+  );
+}
 
 const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   commandPalette: () => {
@@ -39,10 +87,26 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     uiStore.set({
       quickOpen: true,
       paletteOpen: false,
+      projectPickerOpen: false,
       agentSessionsOpen: false,
       snippetsOpen: false,
       terminalFindOpen: false,
     });
+  },
+  projectPicker: () => openProjectPicker(""),
+  sessionPicker: () => openProjectPicker("#"),
+  openShortcuts: () => {
+    const st = uiStore.get();
+    if (st.appMode === "settings" && st.settingsPage === "shortcuts") {
+      closeSettings();
+    } else {
+      openSettings("shortcuts");
+    }
+  },
+  toggleTerminal: () => {
+    void toggleProjectTerminal().catch((e) =>
+      toast.error(String((e as { message?: string })?.message || e || "Could not toggle terminal panel"))
+    );
   },
   agentSessions: () => {
     uiStore.set({
@@ -54,15 +118,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   findInTerminal: () => {
-    const { focusedSessionId, appMode } = uiStore.get();
-    if (appMode !== "workspace" || !focusedSessionId) return;
-    uiStore.set({
-      terminalFindOpen: true,
-      paletteOpen: false,
-      quickOpen: false,
-      agentSessionsOpen: false,
-      snippetsOpen: false,
-    });
+    triggerAppFind();
   },
   openSettings: () => openSettings(),
   toggleTheme: () => {
@@ -77,7 +133,10 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     uiStore.set({ sidebarOpen: !uiStore.get().sidebarOpen });
     void persistUIPrefs();
   },
-  newTerminal: () => void createDefaultTerminal(),
+  toggleToolsSidebar: () => {
+    void import("@/features/sidebar/toolsToggle").then((m) => m.toggleToolsSidebar());
+  },
+  newTerminal: () => void createDefaultAgentChat(),
   cyclePaneNext: () => cycleFocus(1),
   cyclePanePrev: () => cycleFocus(-1),
   cycleTerminalNext: () => void cycleTerminal(1),
@@ -85,12 +144,26 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   splitRight: () => void splitFocused("horizontal"),
   splitDown: () => void splitFocused("vertical"),
   closePane: () => void closeFocused(),
+  keepTabOpen: () => {
+    const { editorOverlay, focusedSessionId } = uiStore.get();
+    if (editorOverlay?.kind === "file") {
+      promoteFileTab(fileTabId(editorOverlay));
+      return;
+    }
+    if (focusedSessionId) promotePreviewSession(focusedSessionId);
+  },
+  newPlainTerminal: () => {
+    const scope = currentScope();
+    if (scope === DEFAULT_SCOPE) void createDefaultTerminal();
+    else void createTerminal(scope);
+  },
+  nextProject: () => void cycleProject(1),
+  prevProject: () => void cycleProject(-1),
   renameTerminal: () => renameFocusedTerminal(),
   deleteTerminal: () => void deleteFocusedTerminal(),
-  newTerminalInProject: () => void newTerminalInActiveProject(),
+  newTerminalInProject: () => void newSessionInActiveProject(),
   renameProject: () => void renameActiveProject(),
   revealProject: () => void revealActiveProject(),
-  openInIDE: () => void openActiveInIDE(),
   removeProject: () => void removeActiveProject(),
   gitToolkit: () => toggleGitToolkit(),
   snippetPalette: () => {
@@ -125,7 +198,180 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       if (!m.jumpToUnread()) toast.message("No unread agent terminals");
     });
   },
+  filesPanel: () => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
+      const { openFilesPanel } = await import("@/features/files");
+      const target = resolveGitTarget();
+      if (!target?.projectId) {
+        toast.message("Select a project first");
+        return;
+      }
+      openFilesPanel(target.projectId);
+    });
+  },
+  sessionInspector: () => {
+    if (!uiStore.get().focusedSessionId) {
+      toast.message("Focus a session first");
+      return;
+    }
+    void import("@/features/session-inspector").then(({ openSessionInspector }) => openSessionInspector());
+  },
+  changesReview: () => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
+      const { openChangesReview } = await import("@/features/files");
+      const target = resolveGitTarget();
+      if (!target?.projectId) {
+        toast.message("Select a project first");
+        return;
+      }
+      openChangesReview(target.projectId);
+    });
+  },
+  pullRequests: () => {
+    void import("@/features/git").then(async ({ openGitToolkitAt, resolveGitTarget }) => {
+      const target = resolveGitTarget("main");
+      if (!target) {
+        toast.message("Add or select a project first");
+        return;
+      }
+      await openGitToolkitAt({ ...target, openPullRequests: true }, uiStore.get().focusedSessionId);
+    });
+  },
+  toggleChat: () => {
+    const id = uiStore.get().focusedSessionId;
+    if (!id) {
+      toast.message("Focus a session first");
+      return;
+    }
+    const session = uiStore.get().sessions.find((s) => s.id === id);
+    const next = session?.view === "chat" ? "cli" : "chat";
+    void import("@/features/panes/switchSessionView").then(({ switchSessionView }) =>
+      switchSessionView(id, next),
+    );
+  },
+  keepAwake: () => {
+    void import("../../wailsjs/go/main/App").then(async ({ KeepAwakeActive, SetKeepAwake }) => {
+      try {
+        const on = !(await KeepAwakeActive());
+        await SetKeepAwake(on);
+        toast.message(on ? "Keeping this machine awake" : "Sleep allowed again");
+      } catch (e) {
+        toast.error(String((e as { message?: string })?.message || e || "Keep awake failed"));
+      }
+    });
+  },
+  scriptRunner: () => {
+    // The top bar's Run script menu listens for this.
+    window.dispatchEvent(new CustomEvent("qterm:open-run-script"));
+  },
+  browserPanel: () => {
+    void import("@/features/browser").then(({ browserProjectOf, openBrowserPanel }) => {
+      openBrowserPanel(browserProjectOf(uiStore.get()));
+    });
+  },
+  newAutomation: () => {
+    window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+  },
+  toggleZenMode: () => {
+    toggleZenMode();
+  },
+  openUsage: () => {
+    uiStore.set({ usageModalOpen: true });
+  },
+  toggleBotBubbles: () => {
+    void import("@/features/bot-overlay").then(({ ToggleBotBubbles }) =>
+      ToggleBotBubbles().then(
+        () => undefined,
+        (e) => toast.error(String((e as { message?: string })?.message || e || "Could not toggle bot bubbles")),
+      ),
+    );
+  },
+  toggleDictation: () => {
+    void import("@/features/dictation").then((m) => m.toggleDictation());
+  },
+  toggleSideChat: () => {
+    const id = uiStore.get().focusedSessionId;
+    window.dispatchEvent(
+      new CustomEvent("qterm:toggle-side-chat", { detail: id ? { sessionId: id } : {} }),
+    );
+  },
+  undockPanel: () => {
+    void import("@/features/panels").then(
+      async ({ undockBrowserPanel, undockEditorOverlay, undockSession }) => {
+        const overlay = uiStore.get().editorOverlay;
+        if (overlay?.kind === "review" || overlay?.kind === "diff") {
+          await undockEditorOverlay();
+          return;
+        }
+        if (uiStore.get().browserPanel) {
+          await undockBrowserPanel();
+          return;
+        }
+        const id = uiStore.get().focusedSessionId;
+        if (id) {
+          await undockSession(id);
+          return;
+        }
+        toast.message("Open a review, diff, browser, or session first");
+      },
+    );
+  },
+  navigateBack: () => {
+    goNavBack();
+  },
+  navigateForward: () => {
+    goNavForward();
+  },
 };
+
+function indexDigit(e: KeyboardEvent): number | null {
+  const m = /^Digit([1-9])$/.exec(e.code);
+  if (m) return Number(m[1]) - 1;
+  if (/^[1-9]$/.test(e.key)) return Number(e.key) - 1;
+  return null;
+}
+
+function handleIndexShortcut(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
+  const idx = indexDigit(e);
+  if (idx === null) return false;
+  const state = uiStore.get();
+  if (e.altKey) {
+    // ⌘⌥1–9: focus session by index within the active project (or home scope).
+    const focused = state.sessions.find((s) => s.id === state.focusedSessionId);
+    const scope = focused
+      ? !isUnbound(focused.projectId)
+        ? focused.projectId
+        : ""
+      : !isUnbound(state.activeScope)
+        ? state.activeScope
+        : "";
+    const list = state.sessions.filter(
+      (s) => !isPanelTerminal(s) && (scope ? s.projectId === scope : isUnbound(s.projectId))
+    );
+    const target = list[idx];
+    if (!target) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    void focusSession(target.id);
+    return true;
+  }
+  // ⌘1–9: switch to project by index.
+  const project = state.projects[idx];
+  if (!project) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  void setActiveScope(project.id);
+  const projSessions = state.sessions.filter((s) => !isPanelTerminal(s) && s.projectId === project.id);
+  const latest = projSessions[projSessions.length - 1];
+  if (latest) void focusSession(latest.id);
+  return true;
+}
+
+function isIndexShortcutEvent(e: KeyboardEvent): boolean {
+  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
+  return indexDigit(e) !== null;
+}
 
 /**
  * Handle an app shortcut. Returns true if the event was consumed.
@@ -154,16 +400,40 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       }
       return true;
     }
-    if (!settings) return false;
-    e.preventDefault();
-    e.stopPropagation();
-    closeSettings();
-    return true;
+    if (settings) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeSettings();
+      return true;
+    }
+    if (uiStore.get().editorOverlay) {
+      // Let open Radix dialogs/popovers or Monaco's find/suggest widgets handle Escape first.
+      const target = e.target as HTMLElement | null;
+      if (
+        document.querySelector('[role="dialog"][data-state="open"]') ||
+        target?.closest(".find-widget, .suggest-widget, .monaco-inputbox, [role='menu']")
+      ) {
+        return false;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      void closeEditorOverlayGuarded();
+      return true;
+    }
+    return false;
   }
 
   const id = matchShortcut(e, uiStore.get().keybindings);
   if (id) {
     if (settings && metaFor(id).whenSettings === "block") return false;
+    // Let Monaco handle ⌘/ (toggle line comment) while the code editor is focused.
+    if (id === "openShortcuts" && (e.target as HTMLElement | null)?.closest(".monaco-editor")) {
+      return false;
+    }
+    // Let ⌘K clear the terminal when xterm has focus; ⌘⇧P still opens Command Palette everywhere.
+    if (isTerminalClearCmdK(e, id)) {
+      return false;
+    }
 
     e.preventDefault();
     e.stopPropagation();
@@ -172,6 +442,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
   }
 
   if (settings) return false;
+  if (handleIndexShortcut(e)) return true;
   const snippet = matchSnippetChord(e, uiStore.get().snippets);
   if (!snippet) return false;
   e.preventDefault();
@@ -185,11 +456,19 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   if (e.isComposing) return false;
   if (isKeybindingCapturing()) return true;
   if (uiStore.get().appMode === "setup") return false;
-  if (e.key === "Escape" && (uiStore.get().appMode === "settings" || uiStore.get().terminalFindOpen)) {
+  if (
+    e.key === "Escape" &&
+    (uiStore.get().appMode === "settings" ||
+      uiStore.get().terminalFindOpen ||
+      !!uiStore.get().editorOverlay)
+  ) {
     return true;
   }
+  const matched = matchShortcut(e, uiStore.get().keybindings);
+  if (matched && isTerminalClearCmdK(e, matched)) return false;
   return (
-    matchShortcut(e, uiStore.get().keybindings) !== null ||
+    matched !== null ||
+    isIndexShortcutEvent(e) ||
     matchSnippetChord(e, uiStore.get().snippets) !== null
   );
 }

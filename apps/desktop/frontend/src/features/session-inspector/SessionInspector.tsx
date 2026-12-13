@@ -1,0 +1,252 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { uiStore, useUI } from "@/store/ui";
+import { useGitStatus } from "@/queries";
+import { openChangesReview } from "@/features/files";
+import { openGitToolkitAt, projectById } from "@/features/git";
+import { isUnbound } from "@/lib/sessions";
+import { InspectorSection } from "./InspectorSection";
+import { EnvironmentSection } from "./EnvironmentSection";
+import { ContextSection } from "./ContextSection";
+import { UsageSection } from "./UsageSection";
+import { ChangesSection } from "./ChangesSection";
+import { ConnectorsSection } from "./ConnectorsSection";
+import { ChatContext, ChatMcpServers, McpStatus, type ChatContextSnap } from "./api";
+import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types";
+
+const COLLAPSE_KEY = "qterm.sessionInspector.collapsed";
+
+function loadCollapsed(): Record<string, boolean> {
+  try {
+    const raw = localStorage.getItem(COLLAPSE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, boolean>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Focused-session details: env, context, usage, changes, connectors. */
+export function SessionInspector() {
+  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const sessions = useUI((s) => s.sessions);
+  const projects = useUI((s) => s.projects);
+
+  const session = useMemo(
+    () => sessions.find((s) => s.id === focusedSessionId) ?? null,
+    [sessions, focusedSessionId]
+  );
+  const project = useMemo(() => {
+    if (!session || isUnbound(session.projectId)) return null;
+    return projects.find((p) => p.id === session.projectId) ?? projectById(session.projectId) ?? null;
+  }, [session, projects]);
+
+  const gitPath = session?.cwd || project?.path || "";
+  const { data: gitData } = useGitStatus(gitPath || undefined);
+  const git = gitData as
+    | { isRepo?: boolean; branch?: string; dirty?: boolean; ahead?: number; behind?: number }
+    | undefined;
+
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsed);
+  const [projectStatus, setProjectStatus] = useState<McpStatusResult | null>(null);
+  const [sessionServers, setSessionServers] = useState<ChatMcpServer[] | null>(null);
+  const [mcpLoading, setMcpLoading] = useState(false);
+  const [context, setContext] = useState<ChatContextSnap | null>(null);
+
+  const projectMcpSeq = useRef(0);
+  const sessionMcpSeq = useRef(0);
+  const contextSeq = useRef(0);
+
+  const toggle = (id: InspectorSectionId) => {
+    setCollapsed((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try {
+        localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  const refreshProjectMcp = useCallback(() => {
+    const seq = ++projectMcpSeq.current;
+    if (!project?.id) {
+      setProjectStatus(null);
+      setMcpLoading(false);
+      return;
+    }
+    const adapter = session?.adapterId || session?.agentCli || "";
+    setMcpLoading(true);
+    void McpStatus(project.id, adapter, true)
+      .then((res) => {
+        if (projectMcpSeq.current === seq) setProjectStatus(res);
+      })
+      .catch(() => {
+        if (projectMcpSeq.current === seq) {
+          setProjectStatus({ supported: false, servers: [], checkedAt: null, error: "Could not check connectors." });
+        }
+      })
+      .finally(() => {
+        if (projectMcpSeq.current === seq) setMcpLoading(false);
+      });
+  }, [project?.id, session?.adapterId, session?.agentCli]);
+
+  const refreshSessionMcp = useCallback(() => {
+    const seq = ++sessionMcpSeq.current;
+    if (!session?.id || session.view !== "chat") {
+      setSessionServers(null);
+      return;
+    }
+    void ChatMcpServers(session.id)
+      .then((rows) => {
+        if (sessionMcpSeq.current === seq) setSessionServers(Array.isArray(rows) ? rows : null);
+      })
+      .catch(() => {
+        if (sessionMcpSeq.current === seq) setSessionServers(null);
+      });
+  }, [session?.id, session?.view]);
+
+  const refreshContext = useCallback(() => {
+    const seq = ++contextSeq.current;
+    if (!session?.id || session.view !== "chat") {
+      setContext(null);
+      return;
+    }
+    void ChatContext(session.id)
+      .then((snap) => {
+        if (contextSeq.current === seq) setContext(snap && typeof snap === "object" ? snap : null);
+      })
+      .catch(() => {
+        if (contextSeq.current === seq) setContext(null);
+      });
+  }, [session?.id, session?.view]);
+
+  useEffect(() => {
+    refreshProjectMcp();
+  }, [refreshProjectMcp]);
+
+  useEffect(() => {
+    refreshSessionMcp();
+  }, [refreshSessionMcp]);
+
+  useEffect(() => {
+    refreshContext();
+    if (!session?.id || session.view !== "chat") return;
+    // The event payload is flat: { sessionId, used, max, model }.
+    const off = EventsOn(
+      "chat:context",
+      (ev: { sessionId?: string; used?: number; max?: number; model?: string }) => {
+        if (ev?.sessionId !== session.id || typeof ev.max !== "number" || ev.max <= 0) return;
+        setContext({ used: ev.used ?? 0, max: ev.max, model: ev.model || undefined });
+      }
+    );
+    return () => {
+      off?.();
+    };
+  }, [session?.id, session?.view, refreshContext]);
+
+  if (!session) {
+    return (
+      <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
+        Focus a session to inspect environment, changes, and connectors.
+      </div>
+    );
+  }
+
+  const open = (id: InspectorSectionId) => !collapsed[id];
+  const repoPath = session.cwd && project?.path && session.cwd !== project.path ? session.cwd : undefined;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
+      <div className="border-b border-sidebar-border/60 px-3 py-2.5">
+        <div className="truncate text-[13px] font-medium text-sidebar-foreground">{session.name || "Session"}</div>
+        <div className="truncate text-[11px] text-muted-foreground">
+          {project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
+        </div>
+      </div>
+
+      <InspectorSection
+        id="environment"
+        title="Environment"
+        open={open("environment")}
+        onToggle={() => toggle("environment")}
+        summary={session.adapterId || session.agentCli || undefined}
+      >
+        <EnvironmentSection
+          session={session}
+          projectName={project?.name}
+          branch={git?.isRepo ? git.branch : undefined}
+        />
+      </InspectorSection>
+
+      <InspectorSection
+        id="context"
+        title="Context"
+        open={open("context")}
+        onToggle={() => toggle("context")}
+      >
+        <ContextSection
+          model={context?.model}
+          used={context && context.max > 0 ? context.used : null}
+          max={context && context.max > 0 ? context.max : null}
+        />
+      </InspectorSection>
+
+      <InspectorSection id="usage" title="Usage" open={open("usage")} onToggle={() => toggle("usage")}>
+        <UsageSection onOpenUsage={() => uiStore.set({ usageModalOpen: true })} />
+      </InspectorSection>
+
+      <InspectorSection
+        id="changes"
+        title="Changes"
+        open={open("changes")}
+        onToggle={() => toggle("changes")}
+        summary={git?.dirty ? "dirty" : git?.isRepo ? "clean" : undefined}
+      >
+        <ChangesSection
+          isRepo={!!git?.isRepo}
+          canOpenGit={!!project?.id}
+          dirty={!!git?.dirty}
+          branch={git?.branch}
+          ahead={git?.ahead}
+          behind={git?.behind}
+          onOpenReview={() => {
+            if (project?.id) openChangesReview(project.id, repoPath);
+          }}
+          onOpenGit={() => {
+            if (!project?.id) return;
+            void openGitToolkitAt(
+              { projectId: project.id, paneId: `project:${project.id}`, view: "main" },
+              session.id
+            );
+          }}
+        />
+      </InspectorSection>
+
+      <InspectorSection
+        id="connectors"
+        title="Connectors"
+        open={open("connectors")}
+        onToggle={() => toggle("connectors")}
+        summary={
+          projectStatus?.supported
+            ? `${projectStatus.servers.length} listed`
+            : sessionServers?.length
+              ? `${sessionServers.length} live`
+              : undefined
+        }
+      >
+        <ConnectorsSection
+          sessionId={session.view === "chat" ? session.id : null}
+          projectStatus={projectStatus}
+          sessionServers={sessionServers}
+          loading={mcpLoading}
+          onRefresh={refreshProjectMcp}
+          onSessionRefresh={refreshSessionMcp}
+        />
+      </InspectorSection>
+    </div>
+  );
+}

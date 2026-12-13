@@ -6,3 +6,5 @@ export { snippetCardPreview, snippetCardTitle } from "./display";
 export { matchSnippetChord } from "./match";
 export { describeChordConflict } from "./conflicts";
 export { insertSnippet } from "./insert";
+export { snippetApplies, snippetsFor } from "./scope";
+export { focusedProjectId } from "./focus";

@@ -2,7 +2,20 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./app/App";
 import { disableNativeContextMenu } from "./lib/disableNativeContextMenu";
+import { initQueryPersister } from "./queries/persister";
 import "./styles/globals.css";
+
+initQueryPersister();
+
+const overlayWin = new URLSearchParams(window.location.search).get("window");
+if (
+  overlayWin === "bot-bubble" ||
+  overlayWin === "bot-note" ||
+  overlayWin === "bot-chat" ||
+  overlayWin === "bot-menu"
+) {
+  document.documentElement.dataset.transparent = "";
+}
 
 disableNativeContextMenu();
 

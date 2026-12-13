@@ -1,17 +1,30 @@
-import { CreateSession, GetLayout, SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import {
+  CreateAgentSession,
+  CreateAgentSessionInDir,
+  CreateSession,
+  DefaultAdapterID,
+  GetLayout,
+  SaveActiveScope,
+  SaveLayout,
+  SetFocusedSession,
+} from "../../wailsjs/go/main/App";
 import {
   DEFAULT_SCOPE,
+  activateTabInPane,
   findFirstLeaf,
   findLeafBySession,
   leaf,
   listLeaves,
-  replaceLeafSession,
+  openTabInPane,
+  pruneLayoutSessions,
+  removeSessionFromTree,
   uiStore,
   type SessionInfo,
   type SplitNode,
 } from "@/store/ui";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 
 export { DEFAULT_SCOPE };
 
@@ -23,21 +36,43 @@ export function scopeKey(projectId: string) {
   return isUnbound(projectId) ? DEFAULT_SCOPE : projectId;
 }
 
+/** Synchronize open right/browser panels whenever the active project scope changes. */
+export function panelUpdatesForScope(
+  state: Pick<ReturnType<typeof uiStore.get>, "filesPanel" | "gitPanel" | "browserPanel">,
+  nextScope: string
+) {
+  const home = isUnbound(nextScope);
+  return {
+    filesPanel: home ? null : state.filesPanel ? { projectId: nextScope } : null,
+    gitPanel: home ? null : state.gitPanel ? { ...state.gitPanel, projectId: nextScope } : null,
+    browserPanel: state.browserPanel ? { projectId: home ? DEFAULT_SCOPE : nextScope } : null,
+  };
+}
+
 /** Active project/scope, always resolved (never empty). */
 export function currentScope() {
   return uiStore.get().activeScope || DEFAULT_SCOPE;
 }
 
-function layoutHasSessions(node: SplitNode, sessionIds: Set<string>): boolean {
-  if (node.type === "leaf") return sessionIds.has(node.sessionId);
-  return layoutHasSessions(node.children[0], sessionIds) && layoutHasSessions(node.children[1], sessionIds);
+/** Promote a preview tab to a permanent tab (e.g. on typing or clicking its tab). */
+export function promotePreviewSession(sessionId?: string) {
+  const cur = uiStore.get().previewSessionId;
+  if (!cur) return;
+  if (!sessionId || cur === sessionId) {
+    uiStore.set({ previewSessionId: null });
+  }
 }
 
-/** Mark which project “new terminal” / cwd context uses — does not touch the split tree. */
+/** Mark which project “new session” / cwd context uses — does not touch the split tree. */
 export async function setActiveScope(scope: string) {
-  if (uiStore.get().activeScope === scope) return;
-  uiStore.set({ activeScope: scope });
-  void SaveActiveScope(scope);
+  const next = scopeKey(scope);
+  const state = uiStore.get();
+  if (state.activeScope === next) return;
+  uiStore.set({
+    activeScope: next,
+    ...panelUpdatesForScope(state, next),
+  });
+  void SaveActiveScope(next);
 }
 
 /**
@@ -49,11 +84,13 @@ export async function loadScopeLayout(scope: string) {
   void SaveActiveScope(scope);
   const layout = (await GetLayout(scope)) as SplitNode | null;
   const sessionIds = new Set(uiStore.get().sessions.map((s) => s.id));
-  if (layout && layout.type && layoutHasSessions(layout, sessionIds)) {
-    const first = findFirstLeaf(layout);
+  const pruned = pruneLayoutSessions(layout, sessionIds);
+  if (pruned) {
+    const first = findFirstLeaf(pruned);
     const focused = first && first.type === "leaf" ? first.sessionId : null;
     uiStore.set({
-      splitTree: layout,
+      splitTree: pruned,
+      previewSessionId: null,
       focusedPaneId: first?.id ?? null,
       focusedSessionId: focused,
     });
@@ -62,7 +99,7 @@ export async function loadScopeLayout(scope: string) {
   }
 
   // No saved panes — keep the empty workspace. Do not auto-open a session.
-  uiStore.set({ splitTree: null, focusedPaneId: null, focusedSessionId: null });
+  uiStore.set({ splitTree: null, previewSessionId: null, focusedPaneId: null, focusedSessionId: null });
 }
 
 /** @deprecated Use setActiveScope (no layout swap) or loadScopeLayout (hydrate). */
@@ -70,9 +107,46 @@ export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
+/** Open a just-created session as a new permanent tab in the focused pane (or a new leaf). */
+async function showCreatedSession(info: SessionInfo) {
+  // Backend sorts by start time; append until sessions:changed refreshes.
+  const state = uiStore.get();
+  const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
+  const layoutScope = currentScope();
+
+  let tree = state.splitTree;
+  const leaves = listLeaves(tree);
+  const paneId =
+    state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
+      ? state.focusedPaneId
+      : leaves[0]?.id;
+  if (tree && paneId) {
+    tree = openTabInPane(tree, paneId, info.id);
+  } else {
+    tree = leaf(info.id);
+  }
+  const shown = findLeafBySession(tree, info.id);
+  const nextScope = scopeKey(info.projectId);
+  const scopeChanged = state.activeScope !== nextScope;
+
+  uiStore.set({
+    sessions,
+    activeScope: nextScope,
+    ...(scopeChanged ? panelUpdatesForScope(state, nextScope) : {}),
+    splitTree: tree,
+    focusedPaneId: shown?.id ?? paneId ?? null,
+    focusedSessionId: info.id,
+    editorOverlay: null,
+  });
+  if (scopeChanged) void SaveActiveScope(nextScope);
+  void SetFocusedSession(info.id);
+  await SaveLayout(layoutScope, tree as any);
+  return info;
+}
+
 /**
- * Create a terminal in a project (or home). Replaces the focused pane’s
- * session (sidebar “New” / project +). Use split actions or drag to split.
+ * Plain terminal in a project (or home). Explicit secondary choice.
+ * Replaces the focused pane’s session. Use split actions or drag to split.
  */
 export async function createTerminal(projectId: string, name?: string, cwd?: string) {
   const unbound = isUnbound(projectId);
@@ -81,78 +155,151 @@ export async function createTerminal(projectId: string, name?: string, cwd?: str
   const pid = unbound ? "" : projectId;
   const label = name || randomTerminalName(uiStore.get().sessions.map((s) => s.name));
   const sess = await CreateSession(pid, label, dir);
-  const info: SessionInfo = {
+  return showCreatedSession({
     id: sess.id,
     name: sess.name,
     projectId: sess.projectId || "",
     cwd: sess.cwd,
     pinned: sess.pinned,
     createdAt: sess.createdAt,
-  };
-  // Backend sorts by start time; append until sessions:changed refreshes.
-  const state = uiStore.get();
-  const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
-  const layoutScope = currentScope();
-
-  let tree = state.splitTree;
-  const paneId = state.focusedPaneId || listLeaves(tree)[0]?.id;
-  if (tree && paneId) {
-    tree = replaceLeafSession(tree, paneId, info.id);
-  } else {
-    tree = leaf(info.id);
-  }
-  const shown = findLeafBySession(tree, info.id);
-
-  uiStore.set({
-    sessions,
-    splitTree: tree,
-    focusedPaneId: shown?.id ?? paneId ?? null,
-    focusedSessionId: info.id,
+    kind: sess.kind || "terminal",
+    view: "cli",
   });
-  void SetFocusedSession(info.id);
-  await SaveLayout(layoutScope, tree as any);
-  return info;
 }
 
-/** New terminal on the default (user home) path. */
+/** Plain terminal on the default (user home) path. */
 export async function createDefaultTerminal() {
   return createTerminal("");
 }
 
 /**
- * Focus an existing session in the current window layout.
- * Cross-project sessions share one split tree — do not load another scope layout.
+ * Agent session in a project (or home). Default for primary New actions.
+ * Replaces the focused pane's session.
  */
-export async function focusSession(sessionId: string) {
+export async function createAgentChat(
+  projectId: string,
+  opts?: { adapterId?: string; view?: "chat" | "cli"; cwd?: string }
+) {
+  const pid = isUnbound(projectId) ? "" : projectId;
+  let adapterID = opts?.adapterId?.trim() || "";
+  if (!adapterID) {
+    try {
+      adapterID = (await DefaultAdapterID()) || "";
+    } catch {
+      adapterID = "";
+    }
+  }
+  const view = opts?.view || "chat";
+  const dir = opts?.cwd?.trim() || "";
+  const sess = dir
+    ? await CreateAgentSessionInDir(pid, "", adapterID, view, dir)
+    : await CreateAgentSession(pid, "", adapterID, view);
+  return showCreatedSession({
+    id: sess.id,
+    name: sess.name,
+    projectId: sess.projectId || "",
+    cwd: sess.cwd,
+    pinned: sess.pinned,
+    createdAt: sess.createdAt,
+    kind: "agent",
+    view: sess.view === "cli" || sess.view === "chat" ? sess.view : view,
+    adapterId: sess.adapterId || adapterID || undefined,
+    agentCli: sess.agentCli,
+  });
+}
+
+/** Agent chat on the default (user home) path. */
+export async function createDefaultAgentChat() {
+  return createAgentChat("");
+}
+
+/**
+ * Focus an existing session in the current window layout.
+ * - Already open in any pane: switches to its tab and focuses that pane.
+ * - Not open + mode="preview" (default for single-click): opens in the focused
+ *   pane replacing only the current preview tab (if any), keeping permanent tabs.
+ * - Not open + mode="pinned": appends as a new permanent tab in the focused pane.
+ */
+export async function focusSession(
+  sessionId: string,
+  opts?: { mode?: "preview" | "pinned" }
+) {
+  const mode = opts?.mode ?? "pinned";
   const state = uiStore.get();
   const session = state.sessions.find((s) => s.id === sessionId);
   if (!session) return;
-  // Always ack the green "done" highlight — even when this session is already focused
-  // (sidebar click / already-open pane does not change focusedSessionId).
-  // Needs-input stays until the user actually types in that terminal.
   dismissSessionComplete(sessionId);
 
   const layoutScope = currentScope();
+  const nextAppMode = state.appMode === "settings" ? "workspace" : state.appMode;
+  const shouldSyncScope = !isPanelTerminal(session) && !session.botId;
+  const nextScope = shouldSyncScope ? scopeKey(session.projectId) : state.activeScope;
+  const scopeChanged = shouldSyncScope && nextScope !== state.activeScope;
+  const scopePatch = scopeChanged
+    ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) }
+    : {};
 
   if (state.splitTree) {
     const existing = findLeafBySession(state.splitTree, sessionId);
     if (existing) {
-      uiStore.set({ focusedPaneId: existing.id, focusedSessionId: sessionId });
+      const nextTree =
+        existing.sessionId === sessionId
+          ? state.splitTree
+          : activateTabInPane(state.splitTree, existing.id, sessionId);
+      const nextPreview =
+        mode === "pinned" && state.previewSessionId === sessionId
+          ? null
+          : state.previewSessionId;
+      uiStore.set({
+        ...scopePatch,
+        appMode: nextAppMode,
+        splitTree: nextTree,
+        previewSessionId: nextPreview,
+        focusedPaneId: existing.id,
+        focusedSessionId: sessionId,
+        editorOverlay: null,
+      });
+      if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
+      if (nextTree !== state.splitTree) {
+        void SaveLayout(layoutScope, nextTree as any);
+      }
       return;
     }
 
+    const leaves = listLeaves(state.splitTree);
     const targetId =
-      state.focusedPaneId && listLeaves(state.splitTree).some((l) => l.id === state.focusedPaneId)
+      state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
         ? state.focusedPaneId
         : findFirstLeaf(state.splitTree)?.id;
     if (targetId) {
-      const next = replaceLeafSession(state.splitTree, targetId, sessionId);
+      let base: SplitNode | null = state.splitTree;
+      let replaceId: string | null = null;
+      if (mode === "preview" && state.previewSessionId && state.previewSessionId !== sessionId) {
+        const previewLeaf = findLeafBySession(base, state.previewSessionId);
+        if (previewLeaf?.id === targetId) {
+          replaceId = state.previewSessionId;
+        } else if (previewLeaf) {
+          base = removeSessionFromTree(base, state.previewSessionId);
+        }
+      }
+      const next =
+        base && listLeaves(base).some((l) => l.id === targetId)
+          ? openTabInPane(base, targetId, sessionId, replaceId)
+          : base
+            ? openTabInPane(base, findFirstLeaf(base)!.id, sessionId)
+            : leaf(sessionId);
+      const shown = findLeafBySession(next, sessionId);
       uiStore.set({
+        ...scopePatch,
+        appMode: nextAppMode,
         splitTree: next,
-        focusedPaneId: targetId,
+        previewSessionId: mode === "preview" ? sessionId : state.previewSessionId,
+        focusedPaneId: shown?.id ?? targetId,
         focusedSessionId: sessionId,
+        editorOverlay: null,
       });
+      if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
       void SaveLayout(layoutScope, next as any);
       return;
@@ -161,10 +308,15 @@ export async function focusSession(sessionId: string) {
 
   const n = leaf(sessionId);
   uiStore.set({
+    ...scopePatch,
+    appMode: nextAppMode,
     splitTree: n,
+    previewSessionId: mode === "preview" ? sessionId : null,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
+    editorOverlay: null,
   });
+  if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(sessionId);
   void SaveLayout(layoutScope, n as any);
 }

@@ -4,15 +4,18 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import type { KeyChord } from "@/lib/shortcuts";
 import { canSaveSnippet, type Snippet } from "@/lib/snippets";
-import { cn } from "@/lib/utils";
 import { saveSnippet, uiStore } from "@/store/ui";
 import { SnippetShortcutButton } from "./SnippetShortcutButton";
+import { SnippetProjectPicker } from "./SnippetProjectPicker";
 
 export function SnippetEditorDialog({
   open,
@@ -63,13 +66,15 @@ export function SnippetEditorDialog({
       <DialogContent showClose>
         <DialogHeader>
           <DialogTitle>{isNew ? "New snippet" : "Edit snippet"}</DialogTitle>
-          <DialogDescription>Typed into the focused terminal.</DialogDescription>
+          <DialogDescription>
+            {draft?.newTerminal ? "Runs in a new terminal." : "Typed into the focused terminal."}
+          </DialogDescription>
         </DialogHeader>
 
         {draft ? (
-          <>
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-[12px] font-medium">Name</span>
+          <div className="mt-5 space-y-4">
+            <label className="block space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted-foreground">Name</span>
               <Input
                 aria-label="Snippet name"
                 value={draft.name}
@@ -80,18 +85,15 @@ export function SnippetEditorDialog({
               />
             </label>
 
-            <label className="mt-3 block">
-              <span className="mb-1.5 block text-[12px] font-medium">Text</span>
-              <textarea
+            <label className="block space-y-1.5">
+              <span className="block text-[12px] font-medium text-muted-foreground">Text</span>
+              <Textarea
                 aria-label="Snippet text"
                 value={draft.body}
                 placeholder="git status"
                 spellCheck={false}
                 rows={4}
-                className={cn(
-                  "w-full resize-y rounded-md bg-secondary/60 px-3 py-2 font-mono text-[12.5px] leading-relaxed",
-                  "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
-                )}
+                className="font-mono text-[12.5px]"
                 onChange={(e) => patch({ body: e.target.value })}
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.nativeEvent.isComposing) return;
@@ -101,9 +103,9 @@ export function SnippetEditorDialog({
               />
             </label>
 
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <label className="min-w-0">
-                <span className="mb-1.5 block text-[12px] font-medium">Keyword</span>
+            <div className="grid grid-cols-2 gap-3.5">
+              <label className="min-w-0 space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Keyword</span>
                 <Input
                   aria-label="Snippet keyword"
                   value={draft.keyword ?? ""}
@@ -112,8 +114,8 @@ export function SnippetEditorDialog({
                   onKeyDown={onFieldKeyDown}
                 />
               </label>
-              <div className="min-w-0">
-                <span className="mb-1.5 block text-[12px] font-medium">Shortcut</span>
+              <div className="min-w-0 space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Shortcut</span>
                 <SnippetShortcutButton
                   snippetId={draft.id}
                   chord={draft.chord}
@@ -122,15 +124,30 @@ export function SnippetEditorDialog({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2">
+            <div className="grid grid-cols-2 items-end gap-3.5">
+              <div className="min-w-0 space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Project</span>
+                <SnippetProjectPicker value={draft.projectId} onChange={(projectId) => patch({ projectId })} />
+              </div>
+              <label className="flex h-9 min-w-0 cursor-pointer items-center justify-between gap-3">
+                <span className="text-[12.5px] font-medium text-muted-foreground">Run in a new terminal</span>
+                <Switch
+                  aria-label="Run in a new terminal"
+                  checked={draft.newTerminal === true}
+                  onCheckedChange={(on) => patch({ newTerminal: on || undefined })}
+                />
+              </label>
+            </div>
+
+            <DialogFooter className="pt-2">
               <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancel
               </Button>
               <Button type="button" disabled={!canSave || saving} onClick={() => void save()}>
                 {saving ? "Saving…" : isNew ? "Add" : "Save"}
               </Button>
-            </div>
-          </>
+            </DialogFooter>
+          </div>
         ) : null}
       </DialogContent>
     </Dialog>

@@ -28,8 +28,8 @@ export function OnboardingAgentRow({
         <div className="flex min-w-0 items-center gap-2">
           <div className="truncate text-[13px] font-medium">{cli.name}</div>
           {connected ? (
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-400">
-              <span className="size-1.5 rounded-full bg-emerald-400" />
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10.5px] font-medium text-emerald-600 dark:text-emerald-400">
+              <span className="size-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
               Connected
             </span>
           ) : missing ? (
