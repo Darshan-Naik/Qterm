@@ -1,15 +1,26 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  CHILDREN_INDENT_PX,
   GAP_PX,
   INDENT_PX,
+  PROJECT_COLOR_TICK_PX,
+  PROJECT_ICON_PX,
+  PROJECT_ROW_PAD_PX,
+  PROJECT_ROW_RAIL_LEFT,
+  SESSION_ICON_LEFT_PX,
   TREE_ELBOW_TOP,
+  TREE_ELBOW_WIDTH,
+  TREE_LINE_CLASS,
   TREE_SPINE_LEFT,
+  WORKTREE_GROUP_PAD_PX,
+  WORKTREE_SESSION_RAIL_LEFT,
+  WORKTREE_SESSIONS_PAD_PX,
   disclosureLeft,
   guideLeft,
   iconCentre,
   nestingGuides,
-  treeLineColor,
+  railElbowWidth,
   worktreeSpine,
 } from "./treeGeometry.ts";
 
@@ -24,8 +35,28 @@ describe("worktree connectors", () => {
     assert.deepEqual(worktreeSpine(0, 1), { left: TREE_SPINE_LEFT, top: 0, height: TREE_ELBOW_TOP });
   });
 
-  it("mixes the project colour at 55%", () => {
-    assert.equal(treeLineColor("#60a5fa"), "color-mix(in oklab, #60a5fa 55%, transparent)");
+  it("keeps going through the last worktree when its sessions are open", () => {
+    assert.deepEqual(worktreeSpine(0, 1, true), { left: TREE_SPINE_LEFT, top: 0, bottom: 16 });
+    assert.deepEqual(worktreeSpine(0, 2, true), { left: TREE_SPINE_LEFT, top: 0, bottom: 0 });
+  });
+
+  it("keeps the connector light and centers it on the project tick", () => {
+    assert.equal(TREE_LINE_CLASS.includes("#"), false);
+    assert.match(TREE_LINE_CLASS, /^bg-foreground\//);
+    const tickCenter = PROJECT_ROW_PAD_PX + PROJECT_ICON_PX / 2;
+    assert.equal(PROJECT_ROW_RAIL_LEFT + 0.5, tickCenter);
+    assert.equal(CHILDREN_INDENT_PX + TREE_SPINE_LEFT, PROJECT_ROW_RAIL_LEFT);
+    assert.equal(PROJECT_COLOR_TICK_PX, 2);
+    assert.ok(TREE_SPINE_LEFT + TREE_ELBOW_WIDTH < WORKTREE_GROUP_PAD_PX + PROJECT_ROW_PAD_PX);
+  });
+
+  it("aims a session elbow at the icon from the spine", () => {
+    assert.equal(railElbowWidth(TREE_SPINE_LEFT), SESSION_ICON_LEFT_PX - TREE_SPINE_LEFT - 1);
+    assert.equal(
+      WORKTREE_GROUP_PAD_PX + WORKTREE_SESSIONS_PAD_PX + WORKTREE_SESSION_RAIL_LEFT,
+      TREE_SPINE_LEFT
+    );
+    assert.ok(railElbowWidth(WORKTREE_SESSION_RAIL_LEFT) > 0);
   });
 });
 

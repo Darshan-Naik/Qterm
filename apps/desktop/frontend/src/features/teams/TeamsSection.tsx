@@ -403,69 +403,54 @@ export function TeamsSection() {
           )
       )
     : teams;
-  useReportSidebarHit("teams", !query || visibleTeams.length > 0);
-  const hideList = !!query && visibleTeams.length === 0;
+  useReportSidebarHit("teams", teams.length > 0 && (!query || visibleTeams.length > 0));
+  if (teams.length === 0 || (query && visibleTeams.length === 0)) return null;
 
   return (
-    <div className={hideList ? undefined : "mt-1"}>
-      {hideList ? null : (
-        <>
-          <div
-            className={cn(
-              "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
-              SIDEBAR_PROJECTS_STICKY_H,
-              SIDEBAR_STICKY_SEAL
-            )}
-          >
-            <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
-              <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase tracking-[0.07em] text-muted-foreground/75">
-                Teams
-              </div>
-              <WithTooltip label="New team">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="New team"
-                  className="size-6 shrink-0 text-muted-foreground/80 hover:text-foreground"
-                  onClick={() => setEditorOpen(true)}
-                >
-                  <Plus className="size-3.5" />
-                </Button>
-              </WithTooltip>
-            </div>
+    <div className="mt-1">
+      <div
+        className={cn(
+          "sticky top-0 z-20 -mx-3 flex items-center bg-sidebar px-3",
+          SIDEBAR_PROJECTS_STICKY_H,
+          SIDEBAR_STICKY_SEAL
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
+          <div className="min-w-0 flex-1 px-1.5 text-[10px] font-medium uppercase tracking-[0.07em] text-muted-foreground/75">
+            Teams
           </div>
-
-          {teams.length === 0 ? (
-            <button
-              type="button"
-              className="mt-0.5 flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] leading-snug text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+          <WithTooltip label="New team">
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label="New team"
+              className="size-6 shrink-0 text-muted-foreground/80 hover:text-foreground"
               onClick={() => setEditorOpen(true)}
             >
-              <Plus className="size-3.5 shrink-0 opacity-60" />
-              <span>New team</span>
-            </button>
-          ) : (
-            <div className="mt-0.5 space-y-1">
-              {visibleTeams.map((team) => (
-                <TeamRowItem
-                  key={team.id}
-                  team={team}
-                  expanded={openId === team.id}
-                  roles={roles}
-                  clis={clis}
-                  onToggle={() => setOpenId(openId === team.id ? null : team.id)}
-                  onOpenCanvas={() => setCanvasTeamId(team.id)}
-                  onRemove={() => void removeTeam(team)}
-                  onHoldGate={(askerSessionId) =>
-                    setGateTarget({ teamId: team.id, teamTitle: team.title, askerSessionId })
-                  }
-                  onChanged={refresh}
-                />
-              ))}
-            </div>
-          )}
-        </>
-      )}
+              <Plus className="size-3.5" />
+            </Button>
+          </WithTooltip>
+        </div>
+      </div>
+
+      <div className="mt-0.5 space-y-1">
+        {visibleTeams.map((team) => (
+          <TeamRowItem
+            key={team.id}
+            team={team}
+            expanded={openId === team.id}
+            roles={roles}
+            clis={clis}
+            onToggle={() => setOpenId(openId === team.id ? null : team.id)}
+            onOpenCanvas={() => setCanvasTeamId(team.id)}
+            onRemove={() => void removeTeam(team)}
+            onHoldGate={(askerSessionId) =>
+              setGateTarget({ teamId: team.id, teamTitle: team.title, askerSessionId })
+            }
+            onChanged={refresh}
+          />
+        ))}
+      </div>
 
       <TeamEditorDialog
         open={editorOpen}
