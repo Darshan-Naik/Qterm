@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { transitionIn, useViewTransitionScope, vtKey } from "@/lib/viewTransition";
 import { buildFileTree, compactTree, flattenTree } from "./fileTree";
 import { GitFileGroupHeader, type GitHeaderAction } from "./GitFileGroupHeader";
 import { GitFileRow } from "./GitFileRow";
 import { GitFolderRow } from "./GitFolderRow";
 import type { GitFile } from "./types";
-import type { GitFilesViewMode } from "./viewMode";
+import { loadGitSectionFolded, saveGitSectionFolded, type GitFilesViewMode } from "./viewMode";
 
 /** One section of the changes list (Changes or Staged), flat or as a tree. */
 export function GitFileGroup({
@@ -30,21 +31,42 @@ export function GitFileGroup({
   onOpenFile: (file: GitFile) => void;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
+  const [folded, setFolded] = useState(() => loadGitSectionFolded(label));
+  // The first section is "Staged" when nothing is unstaged: its fold follows the label.
+  const [foldedFor, setFoldedFor] = useState(label);
+  if (foldedFor !== label) {
+    setFoldedFor(label);
+    setFolded(loadGitSectionFolded(label));
+  }
+  const scope = useViewTransitionScope();
+  // Folding glides: the rows go and the section below slides up.
+  const toggleFolded = () => {
+    const next = !folded;
+    saveGitSectionFolded(label, next);
+    void transitionIn(scope(), () => setFolded(next));
+  };
   const rows = useMemo(
     () => (mode === "tree" ? flattenTree(compactTree(buildFileTree(files)), collapsed) : null),
     [mode, files, collapsed]
   );
 
   const toggleOpen = (path: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    void transitionIn(scope(), () =>
+      setCollapsed((current) => {
+        const next = new Set(current);
+        if (next.has(path)) next.delete(path);
+        else next.add(path);
+        return next;
+      })
+    );
 
   const fileRow = (file: GitFile, depth: number) => (
-    <div key={`${label}:${file.path}`} className="[contain-intrinsic-size:auto_24px] [content-visibility:auto]">
+    <div
+      key={`${label}:${file.path}`}
+      className="[contain-intrinsic-size:auto_24px] [content-visibility:auto]"
+      // Keyed by path alone, so a file staged or unstaged glides between sections.
+      {...vtKey(`git:${file.path}`)}
+    >
       <GitFileRow
         file={file}
         depth={depth}
@@ -60,8 +82,18 @@ export function GitFileGroup({
 
   return (
     <div>
-      <GitFileGroupHeader label={label} count={files.length} busy={busy} actions={actions} />
-      {rows
+      <GitFileGroupHeader
+        label={label}
+        count={files.length}
+        busy={busy}
+        actions={actions}
+        folded={folded}
+        onToggleFold={toggleFolded}
+        vtProps={vtKey(`gitsection:${label}`)}
+      />
+      {folded
+        ? null
+        : rows
         ? rows.map(({ node, depth }) =>
             node.kind === "file" ? (
               fileRow(node.file, depth)
@@ -69,6 +101,7 @@ export function GitFileGroup({
               <div
                 key={`${label}:dir:${node.path}`}
                 className="[contain-intrinsic-size:auto_24px] [content-visibility:auto]"
+                {...vtKey(`gitdir:${label}:${node.path}`)}
               >
                 <GitFolderRow
                   name={node.name}

@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -79,6 +80,35 @@ func (a *App) runsUnattended(sessionID string) bool {
 	return ok
 }
 
+// teamHarness lists the skills and docs the lead's agent can hand out.
+func (a *App) teamHarness(meta config.SessionMeta) string {
+	var skills teams.HarnessSkills
+	skills.Project = teams.ListProjectSkills(meta.Cwd)
+	if items, err := agentcli.ListTools(sessionAdapterID(meta.AdapterID, meta.AgentCLI)); err == nil {
+		for _, it := range items {
+			if !it.Enabled || it.Available {
+				continue
+			}
+			switch it.Kind {
+			case core.ToolKindSkill:
+				skills.Global = append(skills.Global, it.Name)
+			case core.ToolKindPlugin:
+				for _, sk := range it.Skills {
+					skills.Plugins = append(skills.Plugins, it.Name+":"+sk.Name)
+				}
+			}
+		}
+	}
+	return teams.Harness(skills, teams.ListDocs(meta.Cwd))
+}
+
+// seatReadOnly reports whether a session is a team seat whose role doesn't
+// write. Bots and their workers keep their edit tools.
+func (a *App) seatReadOnly(sessionID string) bool {
+	_, seat, ok := a.teamSeat(sessionID)
+	return ok && !a.seatWrites(seat)
+}
+
 // chatCwd is where the session's agent runs. A bot runs in its own folder so
 // it can read its memory file.
 func (a *App) chatCwd(meta config.SessionMeta) string {
@@ -117,12 +147,21 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 		if !found {
 			role = teams.RoleSpec{Name: seat.Role, Label: seat.Role}
 		}
-		isLead := seat.Role == managed.LeadRoleName
-		var roster []teams.RoleSpec
-		if isLead {
-			roster = a.teamAllowedRoles(team)
+		// The obligations a seat was hired under don't move under it.
+		if len(seat.SkillsRequired) > 0 {
+			role.RequiredSkills = seat.SkillsRequired
 		}
-		parts = append(parts, teams.MemberInstructionsDetailed(role, team.Title, team.Brief, seat.Charter, isLead, roster))
+		isLead := seat.Role == managed.LeadRoleName
+		in := teams.PromptInput{
+			Role: role, TeamTitle: team.Title, Brief: team.Brief, Charter: seat.Charter,
+			Lead: isLead, ApprovalMode: team.ApprovalMode, Roster: a.teamAllowedRoles(team),
+		}
+		if isLead {
+			in.Harness = a.teamHarness(meta)
+		} else if boss, ok := seatBySession(a.teamSeats(team.ID), seat.ReportsTo); ok {
+			in.ReportsTo = memberLabel(boss)
+		}
+		parts = append(parts, teams.Instructions(in))
 	}
 	if s := strings.TrimSpace(a.ResolveAgentInstructions(sessionAdapterID(meta.AdapterID, meta.AgentCLI))); s != "" {
 		parts = append(parts, s)
@@ -225,9 +264,16 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 		ID: "approval-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
 		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "action_required", "text": text},
 	})
-	a.notifyKind(notify.KindNeedsInput, sessionID, "needs input", "The agent needs your approval.")
-	a.wakeBotBubbleForSession(sessionID)
+	a.noteBotApproval(sessionID, req.Title)
 	detail := strings.TrimSpace(req.Title)
+	// A plain permission can be answered on the banner; a plan, a question
+	// or a form needs the app.
+	answerable := ""
+	if req.Plan == nil && req.Form == nil && len(req.Questions) == 0 {
+		answerable = req.ID
+	}
+	a.notifyNote(notify.KindNeedsInput, sessionID, "needs your approval", titleOr(detail, "The agent needs your approval."), answerable)
+	a.wakeBotBubbleForSession(sessionID)
 	if detail == "" {
 		detail = "Waiting for approval."
 	}
@@ -245,6 +291,8 @@ func (a *App) approvalSettled(sessionID, approvalID string, answered bool) {
 	}
 	a.markWaiting(sessionID, false)
 	a.clearAttentionText(sessionID)
+	a.clearApprovalBanner(sessionID)
+	a.clearBotChatNote(sessionID, "needs-you")
 	state := "idle"
 	if answered {
 		state = "thinking"

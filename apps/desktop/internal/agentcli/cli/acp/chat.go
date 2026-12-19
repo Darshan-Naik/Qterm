@@ -553,6 +553,10 @@ func (c *connection) applyEffort(effort string) error {
 
 func (c *connection) autoDecision(raw jsonValue) string {
 	kind := asString(raw["kind"])
+	// A read-only chat refuses every change to files, whatever its mode.
+	if c.opts.ReadOnly && (kind == "edit" || kind == "delete" || kind == "move") {
+		return "deny"
+	}
 	switch c.permissionMode {
 	case chat.ModeFullAccess:
 		return "allow"
@@ -1020,6 +1024,9 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 		c.runTurn(prompt)
 	}()
 }
+
+// CanSteer: whether a message sent mid-turn joins the turn under way.
+func (c *connection) CanSteer() bool { return c.agent.Steers }
 
 func (c *connection) Interrupt() error {
 	if c.turnsOpen > 0 || c.awake {

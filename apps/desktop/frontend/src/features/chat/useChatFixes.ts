@@ -8,6 +8,7 @@ import { useUI } from "@/store/ui";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { ChatRetry } from "../../../wailsjs/go/main/App";
 import { runInTerminal } from "./runInTerminal";
+import { runAgentInstaller } from "@/features/agent-installs";
 import type { ChatFix } from "./types";
 
 function safeUrl(raw?: string): string | null {
@@ -64,6 +65,8 @@ export function useChatFixes(sessionId: string, paneId?: string) {
         }
         case "run":
           return fix.command ? inTerminal(fix.label || "Fix", fix.command) : false;
+        case "install":
+          return adapterId ? runAgentInstaller(adapterId, paneId) : false;
         case "reconnect":
           return reconnect(fix.server);
         case "authenticate": {

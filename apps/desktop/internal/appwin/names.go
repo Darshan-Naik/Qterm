@@ -20,6 +20,8 @@ const (
 	BotNotePrefix = "bot-note:"
 	// BotMenu is the shared floating right-click menu for bot faces.
 	BotMenu = "bot-menu"
+	// BotPicker is the keyboard-driven list of bots the bots shortcut opens.
+	BotPicker = "bot-picker"
 
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"

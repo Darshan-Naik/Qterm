@@ -46,6 +46,7 @@ import { setCommitDraft } from "./commitDraft";
 import { ConflictsSection } from "./ConflictsSection";
 import { CreateWorktreeDialog } from "./CreateWorktreeDialog";
 import { GitEmptyState } from "./GitEmptyState";
+import { DevToolProblems } from "@/features/dev-tools";
 import { GitFileList } from "./GitFileList";
 import { GitGraphView } from "./GitGraphView";
 import { GitOverflowMenu } from "./GitOverflowMenu";
@@ -445,6 +446,13 @@ export function GitPanel({
         }
         onContinue={() => void run("continue", () => GitContinueOperation(path))}
         onAbort={() => void run("abort", () => GitAbortOperation(path))}
+      />
+
+      <DevToolProblems
+        path={path}
+        projectId={resolvedProjectId}
+        enabled={open}
+        className="mx-3 mb-2 rounded-md bg-muted/40 px-2.5 py-2"
       />
 
       {error && !error.ok ? (

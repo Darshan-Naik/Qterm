@@ -19,6 +19,7 @@ import { useUI } from "@/store/ui";
 import { AnnotationComposer } from "./AnnotationComposer";
 import { AnnotationTray } from "./AnnotationTray";
 import { BrowserFindBar } from "./BrowserFindBar";
+import { PasswordOfferBar } from "@/features/browser-passwords";
 import { BrowserInspectorContext, type BrowserInspectorTab } from "./BrowserMenu";
 import { BrowserPageHost } from "./BrowserPageHost";
 import { BrowserProgressBar } from "./BrowserProgressBar";
@@ -411,6 +412,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
           {active.error}
         </div>
       ) : null}
+      {active ? <PasswordOfferBar tabId={active.id} /> : null}
       {findOpen && active ? (
         <BrowserFindBar
           tabId={active.id}

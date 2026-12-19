@@ -72,7 +72,9 @@ func TestInstructionsWithNotes(t *testing.T) {
 	out := InstructionsWithNotes("Reviewer", "Reviews diffs", "Be thorough.", "/tmp/MEMORY.md", "- 2026-01-01: Use pnpm", []NoteSummary{
 		{Name: "style", Path: "/tmp/notes/style.md", FirstLine: "Style rules"},
 	})
-	for _, want := range []string{"bot_dispatch", "bot_jobs", "bot_message_job", "bot_save_note", "style — Style rules", "Use pnpm"} {
+	for _, want := range []string{"bot_dispatch", "bot_jobs", "bot_message_job", "bot_save_note", "style: Style rules", "Use pnpm",
+		"## Fixed rules", "## What you can use", "spawn_session", "bot_follow_session", "create_worktree", "automations_create", "automations_list",
+		"## Your face", "one small edit to a file", "change across several files yourself: that is a job"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in instructions", want)
 		}

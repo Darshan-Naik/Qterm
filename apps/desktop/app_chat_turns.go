@@ -29,6 +29,8 @@ type turnEnd struct {
 }
 
 func (a *App) onChatTurn(ev chat.TurnEvent) {
+	a.noteAgentActivity(ev.SessionID)
+	a.syncKeepAwake()
 	if ev.Working {
 		if a.status != nil {
 			a.status.Observe(ev.SessionID, "start", "thinking")
@@ -43,6 +45,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 			})
 		}
 		a.refreshTrayMenu()
+		a.clearBotChatNote(ev.SessionID, "")
 		go a.reviveJob(ev.SessionID)
 		return
 	}
@@ -66,6 +69,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 			a.notifyKind(notify.KindTaskComplete, ev.SessionID, "finished", body)
 			if strings.TrimSpace(ev.Reply) != "" {
 				a.wakeBotBubbleForSession(ev.SessionID)
+				a.noteBotTurnEnd(ev.SessionID, ev.Reply)
 			}
 		}
 	}
@@ -228,6 +232,7 @@ func (a *App) endJob(sessionID, status, report string) {
 	}
 	msg := bots.FormatJobMessage(kind, job.Title, a.projectName(job.ProjectID), job.ID, report)
 	_ = a.submitPrompt(bot.SessionID, msg)
+	go a.pruneBotJobs(job.BotID)
 }
 
 // reviveJob puts a finished job back to running when its bot sends the

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { groupProjectSessions } from "./groupProjectSessions.ts";
+import { compareSessions, groupProjectSessions, moveSessionId } from "./groupProjectSessions.ts";
 import type { SessionInfo } from "../../store/types.ts";
 
 function s(partial: Partial<SessionInfo> & Pick<SessionInfo, "id" | "name" | "cwd">): SessionInfo {
@@ -72,5 +72,28 @@ describe("groupProjectSessions", () => {
     assert.equal(tree.worktrees[0].cwd, "/repo/.worktree/wt-5");
     assert.equal(tree.worktrees[0].label, "wt-5");
     assert.equal(tree.worktrees[0].roots.length, 0);
+  });
+});
+
+describe("session order", () => {
+  it("lists pinned first, then the user's order, then oldest first", () => {
+    const list = [
+      { id: "old", createdAt: "2026-01-01" },
+      { id: "new", createdAt: "2026-03-01" },
+      { id: "placed2", createdAt: "2026-02-01", sortOrder: 2 },
+      { id: "placed1", createdAt: "2026-04-01", sortOrder: 1 },
+      { id: "pin", createdAt: "2026-05-01", pinned: true },
+    ];
+    assert.deepEqual(
+      [...list].sort(compareSessions).map((s) => s.id),
+      ["pin", "placed1", "placed2", "old", "new"]
+    );
+  });
+
+  it("moves a dragged id before or after the target", () => {
+    assert.deepEqual(moveSessionId(["a", "b", "c"], "c", "a", "before"), ["c", "a", "b"]);
+    assert.deepEqual(moveSessionId(["a", "b", "c"], "a", "b", "after"), ["b", "a", "c"]);
+    assert.deepEqual(moveSessionId(["a", "b"], "a", "a", "after"), ["a", "b"]);
+    assert.deepEqual(moveSessionId(["a", "b"], "z", "a", "after"), ["a", "b"]);
   });
 });

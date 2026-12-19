@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"qterm/internal/agentcli/cli/grok"
 	"qterm/internal/agentcli/cli/plain"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/fsx"
 )
 
 // Re-export core types used by the app / Wails bindings.
@@ -31,6 +33,7 @@ type (
 	ToolKind      = core.ToolKind
 	ToolItem      = core.ToolItem
 	ToolsCaps     = core.ToolsCaps
+	PluginUpdate  = core.PluginUpdate
 	Features      = core.Features
 	ChatProvider         = core.ChatProvider
 	ChatForker           = core.ChatForker
@@ -135,6 +138,9 @@ func ListCLIs(dataDir string) []core.CLIInfo {
 			info.Path = path
 		}
 		info.Installed = a.Installed()
+		if _, ok := core.AsHistoryDeleter(a); ok {
+			info.Features.History = true
+		}
 		out = append(out, info)
 	}
 	return out
@@ -155,11 +161,44 @@ func LaunchCommand(id string, opts core.LaunchOptions) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("unknown agent CLI %q", id)
 	}
-	l, ok := core.AsLauncher(a)
-	if !ok {
+	if l, ok := core.AsLauncher(a); ok {
+		return l.LaunchCommand(opts)
+	}
+	return defaultLaunchCommand(a, opts)
+}
+
+// defaultLaunchCommand starts (or resumes) an agent whose adapter has no
+// launch command of its own: its CLI binary, plus any extra arguments.
+func defaultLaunchCommand(a core.Adapter, opts core.LaunchOptions) (string, error) {
+	if opts.ResumeID != "" {
+		spec, err := a.Resume(opts.ResumeID)
+		if err != nil {
+			return "", err
+		}
+		return spec.Command, nil
+	}
+	bins := a.Binaries()
+	if len(bins) == 0 {
 		return "", fmt.Errorf("%s has no terminal launch command", a.Name())
 	}
-	return l.LaunchCommand(opts)
+	cmd := core.ShellQuote(bins[0])
+	if path, ok := a.Available(); ok {
+		cmd = core.ShellQuote(path)
+	}
+	if extra := strings.TrimSpace(opts.ExtraArgs); extra != "" {
+		cmd += " " + extra
+	}
+	return cmd, nil
+}
+
+// GuardMissingCLI wraps a typed launch command so a missing agent CLI offers
+// to install itself in the terminal instead of failing.
+func GuardMissingCLI(dataDir, id, command string) string {
+	a, ok := Find(id)
+	if !ok || !isAgentAdapter(a) {
+		return command
+	}
+	return core.GuardMissingCLI(dataDir, a, command)
 }
 
 // Install connects a CLI plugin.
@@ -239,6 +278,9 @@ func RefreshInstalledRelays(dataDir string) {
 		if p := a.RelayPath(); p != "" {
 			_ = core.WritePluginRelay(p, dataDir, token, a.ID())
 		}
+		if r, ok := a.(core.HookRegistrar); ok {
+			_ = r.EnsureHooks()
+		}
 	}
 }
 
@@ -270,6 +312,73 @@ func ListSessions(dataDir string, q core.SessionQuery) []core.Session {
 		out = out[:limit]
 	}
 	return out
+}
+
+// DeleteHistory erases one conversation from the agent's own records.
+// Adapters that keep none (or can't delete it) report false with no error.
+func DeleteHistory(cliID, sessionID string) (bool, error) {
+	a, ok := Find(cliID)
+	if !ok || strings.TrimSpace(sessionID) == "" {
+		return false, nil
+	}
+	d, ok := core.AsHistoryDeleter(a)
+	if !ok {
+		return false, nil
+	}
+	return d.DeleteSession(sessionID)
+}
+
+// SearchConversations finds past sessions whose whole conversation mentions
+// query, across every connected agent that lists its transcripts. Newest
+// first; stops early when ctx is cancelled.
+func SearchConversations(ctx context.Context, query, cliID string, limit int) []core.Session {
+	query = strings.TrimSpace(query)
+	out := []core.Session{}
+	if query == "" {
+		return out
+	}
+	for _, a := range All() {
+		if (cliID != "" && a.ID() != cliID) || !a.Installed() {
+			continue
+		}
+		l, ok := core.AsTranscriptLister(a)
+		if !ok {
+			continue
+		}
+		files := l.TranscriptFiles()
+		hits := fsx.FilesContaining(ctx, files, query)
+		if ctx.Err() != nil {
+			return []core.Session{}
+		}
+		for _, path := range files {
+			if !hits[path] {
+				continue
+			}
+			if s, ok := l.TranscriptSession(path); ok {
+				s.Match = "conversation"
+				out = append(out, s)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
+	if limit = core.NormalizeLimit(limit); len(out) > limit {
+		out = out[:limit]
+	}
+	return out
+}
+
+// TranscriptPath is the file holding a conversation, or "" when the adapter
+// has none to read.
+func TranscriptPath(cliID, cwd, sessionID string) string {
+	a, ok := Find(cliID)
+	if !ok || strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
+	l, ok := core.AsTranscriptLocator(a)
+	if !ok {
+		return ""
+	}
+	return l.TranscriptPath(cwd, sessionID)
 }
 
 // Resume asks the CLI adapter for the shell command to continue a session.
@@ -321,6 +430,21 @@ func ListTools(id string) ([]core.ToolItem, error) {
 		return nil, fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
 	}
 	return t.ListTools()
+}
+
+// ListToolsIn lists a CLI's tools plus those the given project keeps itself.
+func ListToolsIn(id, projectPath string) ([]core.ToolItem, error) {
+	items, err := ListTools(id)
+	if err != nil || strings.TrimSpace(projectPath) == "" {
+		return items, err
+	}
+	a, _ := Find(id)
+	if pt, ok := a.(core.ProjectTooling); ok {
+		if more, perr := pt.ListProjectTools(projectPath); perr == nil {
+			items = append(items, more...)
+		}
+	}
+	return items, nil
 }
 
 // InstallTool installs a plugin/skill/marketplace from a source string.

@@ -22,6 +22,9 @@ const BotOverlayChat = lazy(() =>
 const BotOverlayMenu = lazy(() =>
   import("@/features/bot-overlay/BotOverlayMenu").then((m) => ({ default: m.BotOverlayMenu })),
 );
+const BotPicker = lazy(() =>
+  import("@/features/bot-overlay/BotPicker").then((m) => ({ default: m.BotPicker })),
+);
 const DictationPill = lazy(() => import("@/features/dictation").then((m) => ({ default: m.DictationPill })));
 const ExtensionWindowPage = lazy(() =>
   import("@/features/extensions/ExtensionWindowPage").then((m) => ({ default: m.ExtensionWindowPage })),
@@ -80,6 +83,16 @@ export default function App() {
       <BaseProviders>
         <Suspense fallback={null}>
           <BotOverlayMenu />
+        </Suspense>
+      </BaseProviders>
+    );
+  }
+  if (rawWindowKind === "bot-picker") {
+    return (
+      <BaseProviders>
+        <ExtensionStyles scope="overlay" />
+        <Suspense fallback={null}>
+          <BotPicker />
         </Suspense>
       </BaseProviders>
     );

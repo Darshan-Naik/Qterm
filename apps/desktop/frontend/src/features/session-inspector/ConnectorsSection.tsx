@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import type { ChatMcpServer, McpServerStatus, McpStatusResult } from "./types";
-import { ChatMcpReconnect } from "./api";
+import { ChatMcpReconnect, ChatMcpToggle } from "./api";
+import { ConnectorTools } from "./ConnectorTools";
 
 type Props = {
   sessionId: string | null;
@@ -35,6 +38,7 @@ export function ConnectorsSection({
 }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
 
   const byName = new Map<string, ChatMcpServer>();
   for (const s of sessionServers || []) byName.set(s.name, s);
@@ -69,6 +73,22 @@ export function ConnectorsSection({
       onRefresh();
     } catch (e) {
       setError(String((e as { message?: string })?.message || e || "Could not reconnect."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggle = async (name: string, enabled: boolean) => {
+    if (!sessionId) return;
+    setBusy(name);
+    setError("");
+    try {
+      const res = await ChatMcpToggle(sessionId, name, enabled);
+      if (!res.ok) setError(res.error || "Couldn't change that.");
+      if (!enabled && open === name) setOpen(null);
+      onSessionRefresh();
+    } catch (e) {
+      setError(String((e as { message?: string })?.message || e || "Couldn't change that."));
     } finally {
       setBusy(null);
     }
@@ -128,6 +148,10 @@ export function ConnectorsSection({
           const status = s.live?.status || s.status;
           const label = s.live?.label || s.name;
           const reconnectKey = s.agentName || s.name;
+          // Only a server the running session reports can be switched or opened.
+          const live = sessionId && s.live ? s.live : null;
+          const liveName = live?.name || reconnectKey;
+          const showTools = Boolean(live?.hasTools && status === "connected" && !live.disabled);
           return (
             <li
               key={`${s.kind}:${reconnectKey}`}
@@ -135,24 +159,55 @@ export function ConnectorsSection({
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-[12px] text-sidebar-foreground">{label}</div>
+                  <button
+                    type="button"
+                    disabled={!showTools}
+                    aria-expanded={open === liveName}
+                    className="flex max-w-full items-center gap-0.5 text-left disabled:cursor-default"
+                    onClick={() => setOpen((cur) => (cur === liveName ? null : liveName))}
+                  >
+                    {showTools ? (
+                      <ChevronRight
+                        className={cn("size-3 shrink-0 text-muted-foreground transition-transform", open === liveName && "rotate-90")}
+                      />
+                    ) : null}
+                    <span className="truncate text-[12px] text-sidebar-foreground">{label}</span>
+                  </button>
                   <div className="truncate text-[10.5px] text-muted-foreground">
                     {s.kind}
                     {s.target ? ` · ${s.target}` : ""}
                   </div>
-                  <div className="text-[10.5px] text-muted-foreground">{statusLabel(status)}</div>
+                  <div className="text-[10.5px] text-muted-foreground">
+                    {live?.disabled ? "Off for this session" : statusLabel(status)}
+                  </div>
                 </div>
-                {sessionId && (status === "failed" || status === "needs-auth" || status === "unknown") ? (
-                  <button
-                    type="button"
-                    disabled={busy === reconnectKey}
-                    className="shrink-0 text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50"
-                    onClick={() => void reconnect(reconnectKey)}
-                  >
-                    {busy === reconnectKey ? "…" : "Reconnect"}
-                  </button>
-                ) : null}
+                <div className="flex shrink-0 items-center gap-2">
+                  {sessionId && !live?.disabled && (status === "failed" || status === "needs-auth" || status === "unknown") ? (
+                    <button
+                      type="button"
+                      disabled={busy === reconnectKey}
+                      className="text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                      onClick={() => void reconnect(reconnectKey)}
+                    >
+                      {busy === reconnectKey ? "…" : "Reconnect"}
+                    </button>
+                  ) : null}
+                  {live?.canToggle ? (
+                    <Switch
+                      checked={!live.disabled}
+                      disabled={busy === liveName}
+                      aria-label={live.disabled ? `Turn ${label} on for this session` : `Turn ${label} off for this session`}
+                      className="h-4 w-7 [&>span]:size-3 [&>span]:data-[state=checked]:translate-x-3"
+                      onCheckedChange={(on) => void toggle(liveName, on)}
+                    />
+                  ) : null}
+                </div>
               </div>
+              {sessionId && showTools && open === liveName ? (
+                <div className="mt-1.5 border-t border-border/40 pt-1.5">
+                  <ConnectorTools sessionId={sessionId} server={liveName} />
+                </div>
+              ) : null}
             </li>
           );
         })}

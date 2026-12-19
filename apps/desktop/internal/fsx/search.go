@@ -53,7 +53,8 @@ type rgMatch struct {
 // "foo(" must find foo calls). Output is streamed and the process stopped at
 // the result cap, so a broad query in a big repo returns at once.
 func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch {
-	if _, err := exec.LookPath("rg"); err != nil {
+	rg := ripgrepPath(projectPath)
+	if rg == "" {
 		return nil
 	}
 	args := []string{
@@ -85,7 +86,7 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 	args = append(args, "--", query, ".")
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "rg", args...)
+	cmd := exec.CommandContext(ctx, rg, args...)
 	cmd.Dir = projectPath
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

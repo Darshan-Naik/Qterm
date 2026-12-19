@@ -24,6 +24,7 @@ func (s *stubAutoHost) Interrupt(string) error                                  
 func (s *stubAutoHost) Notify(automations.Automation, string, string)             {}
 func (s *stubAutoHost) Persist([]automations.Automation)                          {}
 func (s *stubAutoHost) EmitChanged()                                              {}
+func (s *stubAutoHost) ApplyChoices(string, automations.ChatChoices)              {}
 func (s *stubAutoHost) WaitTurn(ctx context.Context, _ string, _ time.Time, _ time.Duration) (string, error) {
 	if s.block != nil {
 		select {

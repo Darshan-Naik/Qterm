@@ -27,6 +27,8 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { HandoffContextSubmenu } from "@/features/handoff";
+import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { undockSession } from "@/features/panels";
 import { restartTerminal } from "@/features/terminal/sessionTerminals";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
@@ -72,6 +74,9 @@ export function PaneContextMenu({
   const startRename = () => {
     window.setTimeout(() => requestSessionRename(sessionId), 30);
   };
+
+  // The New tab and team or automation tabs aren't sessions: nothing here applies to them.
+  if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) return <>{children}</>;
 
   return (
     <ContextMenu

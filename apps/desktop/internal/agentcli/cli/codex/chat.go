@@ -189,9 +189,20 @@ func mcpConfig(servers []map[string]any) map[string]any {
 	return out
 }
 
+// policyForOpts is policyFor, held to a read-only sandbox when the chat
+// started read-only (whatever mode it runs in, it may not write).
+func policyForOpts(mode string, readOnly bool) policy {
+	p := policyFor(mode)
+	if readOnly {
+		p.sandbox = "read-only"
+		p.sandboxPolicy = readOnlyPolicy()
+	}
+	return p
+}
+
 // threadParams are the settings a thread opens (or reopens) with.
 func threadParams(opts core.ChatStartOptions) map[string]any {
-	p := policyFor(opts.PermissionMode)
+	p := policyForOpts(opts.PermissionMode, opts.ReadOnly)
 	params := map[string]any{
 		"cwd":            opts.Cwd,
 		"approvalPolicy": p.approval,

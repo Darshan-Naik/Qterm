@@ -19,18 +19,56 @@ type Loaded struct {
 
 // Registry holds the in-memory loaded map, grants helpers, and logs.
 type Registry struct {
-	mu     sync.RWMutex
-	loaded map[string]*Loaded
+	mu      sync.RWMutex
+	loaded  map[string]*Loaded
 	persist Persistence
 }
 
-// NewRegistry creates an empty registry backed by persist.
+// NewRegistry creates an empty registry backed by persist. Records are read
+// on every host call and event, so they are kept in memory and re-read only
+// after a write through the registry's own persistence.
 func NewRegistry(persist Persistence) *Registry {
+	if persist != nil {
+		persist = &cachedPersist{inner: persist}
+	}
 	return &Registry{
 		loaded:  map[string]*Loaded{},
 		persist: persist,
 	}
 }
+
+// cachedPersist keeps the last ListRecords until the next write.
+type cachedPersist struct {
+	inner   Persistence
+	mu      sync.Mutex
+	records []Record
+	valid   bool
+}
+
+func (c *cachedPersist) ListRecords() []Record {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.valid {
+		c.records = c.inner.ListRecords()
+		c.valid = true
+	}
+	out := make([]Record, len(c.records))
+	copy(out, c.records)
+	return out
+}
+
+func (c *cachedPersist) drop() {
+	c.mu.Lock()
+	c.valid = false
+	c.mu.Unlock()
+}
+
+func (c *cachedPersist) PutRecord(r Record) { c.inner.PutRecord(r); c.drop() }
+func (c *cachedPersist) UpdateRecord(id string, mutate func(*Record)) {
+	c.inner.UpdateRecord(id, mutate)
+	c.drop()
+}
+func (c *cachedPersist) RemoveRecord(id string) { c.inner.RemoveRecord(id); c.drop() }
 
 func (r *Registry) recordOf(id string) *Record {
 	if r.persist == nil {
@@ -39,6 +77,7 @@ func (r *Registry) recordOf(id string) *Record {
 	for _, rec := range r.persist.ListRecords() {
 		if rec.ID == id {
 			cp := rec
+			cp.Granted = append([]string(nil), rec.Granted...)
 			return &cp
 		}
 	}
@@ -167,17 +206,24 @@ func (r *Registry) infoOf(rec Record) Info {
 		Background: "none",
 		Logs:       nil,
 	}
+	info.AutoUpdate = rec.AutoUpdate == nil || *rec.AutoUpdate
+	info.Pending = []string{}
 	if ext != nil {
 		info.Error = ext.Error
 		info.Background = ext.Background
+		info.Rev = ext.Rev
 		info.Logs = append([]LogLine(nil), ext.Logs...)
 		if ext.Manifest != nil {
 			info.Name = ext.Manifest.Name
 			info.Version = ext.Manifest.Version
 			info.Description = ext.Manifest.Description
 			info.Author = ext.Manifest.Author
+			info.Homepage = ext.Manifest.Homepage
+			info.Screenshots = append([]string(nil), ext.Manifest.Screenshots...)
 			info.Capabilities = append([]string(nil), ext.Manifest.Capabilities...)
 			info.Contributes = ext.Manifest.Contributes
+			info.HasMain = ext.Manifest.Main != ""
+			info.Pending = PendingGrants(ext.Manifest.Capabilities, rec.Granted)
 		}
 	}
 	if info.Name == "" {
@@ -193,4 +239,19 @@ func (r *Registry) SetBackground(id, status string) {
 	if ext := r.loaded[id]; ext != nil {
 		ext.Background = status
 	}
+}
+
+// PendingGrants is what caps asks for that granted doesn't hold.
+func PendingGrants(caps, granted []string) []string {
+	held := map[string]struct{}{}
+	for _, g := range granted {
+		held[g] = struct{}{}
+	}
+	out := []string{}
+	for _, c := range caps {
+		if _, ok := held[c]; !ok {
+			out = append(out, c)
+		}
+	}
+	return out
 }

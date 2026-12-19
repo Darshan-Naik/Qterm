@@ -71,6 +71,20 @@ export interface SearchOptions {
     "exclude": string[] | null;
 }
 
+/**
+ * VersionedFiles carries a monotonically increasing version per project.
+ * When the caller's known version still matches, Files is nil (unchanged) so
+ * nothing is re-serialized or re-indexed downstream.
+ */
+export interface VersionedFiles {
+    "version": number;
+
+    /**
+     * nil means unchanged
+     */
+    "files": string[] | null;
+}
+
 export interface WriteResult {
     "ok": boolean;
     "size"?: number;

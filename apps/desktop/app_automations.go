@@ -67,6 +67,10 @@ func (h *automationHost) Interrupt(sessionID string) error {
 	return h.app.interruptAgent(sessionID)
 }
 
+func (h *automationHost) ApplyChoices(sessionID string, c automations.ChatChoices) {
+	h.app.applyChatChoices(sessionID, c.Model, c.Effort, c.PermissionMode)
+}
+
 func (h *automationHost) Notify(a automations.Automation, title, body string) {
 	if h.app.poster != nil {
 		h.app.poster.Post(notify.Note{
@@ -128,7 +132,22 @@ func metaToAutomation(m config.AutomationMeta) automations.Automation {
 		AdapterID: m.AdapterID, SessionMode: m.SessionMode, SessionID: m.SessionID, Notify: m.Notify,
 		Enabled: m.Enabled, NextRunAt: m.NextRunAt, LastRunAt: m.LastRunAt, ExpiresAt: m.ExpiresAt,
 		CreatedAt: m.CreatedAt, CreatedBy: m.CreatedBy, Runs: runs, RunCount: m.RunCount,
+		Chat: metaToChoices(m.Chat), ArchivedAt: m.ArchivedAt,
 	}
+}
+
+func metaToChoices(c *config.AutomationChat) *automations.ChatChoices {
+	if c == nil {
+		return nil
+	}
+	return &automations.ChatChoices{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
+}
+
+func choicesToMeta(c *automations.ChatChoices) *config.AutomationChat {
+	if c == nil {
+		return nil
+	}
+	return &config.AutomationChat{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
 }
 
 func automationToMeta(a automations.Automation) config.AutomationMeta {
@@ -145,6 +164,7 @@ func automationToMeta(a automations.Automation) config.AutomationMeta {
 		AdapterID: a.AdapterID, SessionMode: a.SessionMode, SessionID: a.SessionID, Notify: a.Notify,
 		Enabled: a.Enabled, NextRunAt: a.NextRunAt, LastRunAt: a.LastRunAt, ExpiresAt: a.ExpiresAt,
 		CreatedAt: a.CreatedAt, CreatedBy: a.CreatedBy, Runs: runs, RunCount: a.RunCount,
+		Chat: choicesToMeta(a.Chat), ArchivedAt: a.ArchivedAt,
 	}
 }
 
@@ -199,6 +219,11 @@ func (a *App) CancelAutomationRun(id string) error {
 // PreviewAutomationSchedule returns the next run time for a schedule draft.
 func (a *App) PreviewAutomationSchedule(schedule automations.Schedule) automations.SchedulePreview {
 	return automations.PreviewSchedule(schedule)
+}
+
+// SetAutomationArchived archives an automation (pausing it) or restores it.
+func (a *App) SetAutomationArchived(id string, archived bool) (automations.Automation, error) {
+	return a.UpdateAutomation(id, automations.Patch{Archived: &archived})
 }
 
 // SetAutomationEnabled pauses or resumes an automation.

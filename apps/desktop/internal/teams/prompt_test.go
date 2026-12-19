@@ -18,21 +18,35 @@ func TestFormatTeamMessage(t *testing.T) {
 	}
 }
 
-func TestMemberInstructionsDetailed(t *testing.T) {
+func TestInstructions(t *testing.T) {
 	leadSpec, _ := FindRole(BuiltInRoles(), LeadRoleName)
-	out := MemberInstructionsDetailed(leadSpec, "Ship v2", "Launch payments", "", true, BuiltInRoles())
-	for _, want := range []string{"team_hire", "team_dismiss", "team_update_plan", "builder (Builder)"} {
+	out := Instructions(PromptInput{
+		Role: leadSpec, TeamTitle: "Ship v2", Brief: "Launch payments", Lead: true,
+		ApprovalMode: ApprovalGated, Roster: BuiltInRoles(), Harness: "## What this repository gives you\n\n- Docs: README.md",
+	})
+	for _, want := range []string{"team_hire", "team_dismiss", "`builder` (edits files)", "`reviewer` (read-only)", "Launch payments", "at least 2 roles", "8 members", "The user outranks the team", "GATED", "Name a hire for the WORK", "README.md"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("lead instructions missing %q", want)
 		}
 	}
+	if strings.Contains(out, "`lead`") {
+		t.Error("lead is not hireable")
+	}
 
 	builderSpec, _ := FindRole(BuiltInRoles(), "builder")
-	mem := MemberInstructionsDetailed(builderSpec, "Ship v2", "Launch payments", "Implement webhook handler", false, nil)
-	for _, want := range []string{"Implement webhook handler", "team_report", "message any teammate directly", "A message with no team frame is from the user"} {
+	builderSpec.RequiredSkills = []string{"web:typescript"}
+	builderSpec.Resources = []string{"docs/"}
+	mem := Instructions(PromptInput{
+		Role: builderSpec, TeamTitle: "Ship v2", Brief: "Launch payments", Charter: "Implement webhook handler",
+		ReportsTo: "schema (architect)", Roster: BuiltInRoles(), ApprovalMode: ApprovalAutonomous,
+	})
+	for _, want := range []string{"Implement webhook handler", "team_report", "schema (architect)", "You share this checkout", "AUTONOMOUSLY", "`web:typescript`", "- docs/", "Who you may hire", "with no such frame was typed to you directly by the user"} {
 		if !strings.Contains(mem, want) {
 			t.Errorf("member instructions missing %q", want)
 		}
+	}
+	if strings.Contains(mem, "—") {
+		t.Error("no em dashes")
 	}
 }
 

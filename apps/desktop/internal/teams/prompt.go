@@ -1,56 +1,172 @@
 package teams
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 const teamMessageClosing = "(From a teammate, not the user.)"
 
-// MemberInstructions is the standing brief for a seat on a team: its role's
-// prompt plus what team it is on and what the team is for.
-func MemberInstructions(role RoleSpec, teamTitle, brief string, lead bool) string {
-	return MemberInstructionsDetailed(role, teamTitle, brief, "", lead, nil)
+// Team limits. Constants, not settings: they are safety rails.
+const (
+	// MaxMembers caps a team's live seats, the lead included.
+	MaxMembers = 8
+	// MinRoles is how many distinct roles must take part, the lead included,
+	// before a team may finish: a lead may not quietly do it all alone.
+	MinRoles = 2
+)
+
+// PromptInput is everything a seat's standing brief is built from.
+type PromptInput struct {
+	Role         RoleSpec
+	TeamTitle    string
+	Brief        string
+	Charter      string
+	Lead         bool
+	ApprovalMode string
+	// ReportsTo names who a member reports to ("" = the lead).
+	ReportsTo string
+	// Roster is every role anyone on the team may hire.
+	Roster []RoleSpec
+	// Harness is the lead's inventory of skills and docs (see Harness).
+	Harness string
 }
 
-// MemberInstructionsDetailed builds the standing brief with optional member
-// charter and (for leads) the available role roster.
-func MemberInstructionsDetailed(role RoleSpec, teamTitle, brief, charter string, lead bool, roster []RoleSpec) string {
-	var b strings.Builder
-	label := strings.TrimSpace(role.Label)
+// Instructions is a seat's standing brief: its role, how the team works, who
+// it may hire, its task, and what its role obliges it to do.
+func Instructions(in PromptInput) string {
+	label := strings.TrimSpace(in.Role.Label)
 	if label == "" {
-		label = strings.TrimSpace(role.Name)
+		label = strings.TrimSpace(in.Role.Name)
 	}
 	if label == "" {
 		label = "member"
 	}
-	b.WriteString("# " + label + " on the team \"" + strings.TrimSpace(teamTitle) + "\"\n\n")
-	if p := strings.TrimSpace(role.SystemPrompt); p != "" {
-		b.WriteString(p + "\n\n")
-	}
-	if br := strings.TrimSpace(brief); br != "" {
-		b.WriteString("## The team's brief\n" + br + "\n\n")
-	}
-	if ch := strings.TrimSpace(charter); ch != "" && !lead {
-		b.WriteString("## Your charter\n" + ch + "\n\n")
-	}
-	if lead {
-		if len(roster) > 0 {
-			b.WriteString("## Roles you may hire\n")
-			for _, r := range roster {
-				if r.Name == LeadRoleName {
-					continue
-				}
-				b.WriteString("- " + r.Name + " (" + r.Label + ")")
-				if strings.TrimSpace(r.Description) != "" {
-					b.WriteString(": " + strings.TrimSpace(r.Description))
-				}
-				b.WriteString("\n")
-			}
-			b.WriteString("\n")
-		}
-		b.WriteString("The user works through you. Use team_roster, team_hire, team_dismiss, team_interrupt, team_message, team_update_plan, team_request_gate and team_finish to run the team.")
+	parts := []string{"# " + label + " on the team \"" + strings.TrimSpace(in.TeamTitle) + "\""}
+	parts = append(parts, strings.TrimSpace(in.Role.SystemPrompt))
+	parts = append(parts, sharedProtocol(in.ApprovalMode))
+	parts = append(parts, rosterSection(in.Roster, in.Role.ID))
+	task := "## This task\n\n" + orNone(in.Brief)
+	if in.Lead {
+		parts = append(parts, task, leadSection())
+		parts = append(parts, strings.TrimSpace(in.Harness))
 	} else {
-		b.WriteString("You report to the team's lead. Use team_roster, team_message, team_report (progress / result / blocked) and team_request_gate to coordinate. Use team_message to message any teammate directly — go straight to whoever has the answer or needs the handoff instead of routing through the lead. A message with no team frame is from the user: pass it on to the lead when it matters to the team.")
+		reports := strings.TrimSpace(in.ReportsTo)
+		if reports == "" {
+			reports = "the lead"
+		}
+		parts = append(parts, task+"\n\n## Your charter\n\n"+orNone(in.Charter)+"\n\nYou report to **"+reports+"**.")
+		parts = append(parts, sharedCheckout)
 	}
-	return b.String()
+	parts = append(parts, skillObligation(in.Role.RequiredSkills), resourceObligation(in.Role.Resources))
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if strings.TrimSpace(p) != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, "\n\n")
+}
+
+func orNone(s string) string {
+	if s = strings.TrimSpace(s); s != "" {
+		return s
+	}
+	return "(none given)"
+}
+
+func sharedProtocol(approvalMode string) string {
+	gate := `This team runs AUTONOMOUSLY. ` + "`team_request_gate`" + ` returns an approval at once, so you may still call it at a genuine decision point, but nothing blocks waiting for a human.`
+	if approvalMode == ApprovalGated {
+		gate = `This team is GATED. Before anything irreversible (committing, pushing, deleting) call ` + "`team_request_gate`" + ` with an honest summary and wait. The call returns the human's decision. Respect a rejection: do what the note says instead of retrying the same thing.`
+	}
+	return `## You are on a team
+
+This session is one member of a team working on a single task. You are not alone in this repository, and teammates cannot see your conversation. Coordinate ONLY through the team tools; anything you do not send is something nobody knows.
+
+- ` + "`team_message`" + `: send any member a question, an answer, or a handoff. Go straight to whoever has the answer or needs the work instead of relaying through your lead.
+- ` + "`team_report`" + `: tell whoever you report to how it is going. Kind 'progress' as you go, 'result' when your charter is done, 'blocked' when you genuinely cannot continue.
+- ` + "`team_roster`" + `: who else is on the team and what state they are in.
+- ` + "`team_interrupt`" + `: stop a teammate mid-turn when they are heading somewhere you know is wrong, or working on something that just became irrelevant. Say why; that reason is all they are told. It is not for hurrying someone along.
+- ` + "`team_hire`" + `: bring someone on yourself. If you need a builder to act on what you found, hire one. They report to you, and you release them with ` + "`team_dismiss`" + ` when they are done.
+
+If a teammate asks you something, answer it. They are blocked on you until you do.
+
+## Who is speaking to you
+
+A message that starts with a "[Team <kind> · <who>]" line came from a teammate, and that line says which one. A message with no such frame was typed to you directly by the user, who can speak to any member and can stop any member mid-turn.
+
+The user outranks the team: do what they ask, even where it differs from what a teammate told you. But nobody else saw it. If what the user said changes your work, its scope or its outcome, tell whoever you report to with ` + "`team_report`" + `: say what the user asked and what you did about it, so the rest of the team is not planning against instructions that no longer hold.
+
+` + gate
+}
+
+func rosterSection(roster []RoleSpec, exclude string) string {
+	var lines []string
+	for _, r := range roster {
+		if r.ID == exclude || r.Name == LeadRoleName {
+			continue
+		}
+		access := " (read-only)"
+		if r.Writes {
+			access = " (edits files)"
+		}
+		line := "- `" + r.Name + "`" + access
+		if d := strings.TrimSpace(r.Description); d != "" {
+			line += ": " + d
+		}
+		lines = append(lines, line)
+	}
+	if len(lines) == 0 {
+		return "## Who you may hire\n\nNobody: this team has no other roles available."
+	}
+	return "## Who you may hire\n\nThese are the ONLY roles anyone on this team may hire. `team_hire` rejects anything else: you cannot invent a role, or change a role's prompt, permissions or obligations.\n\n" + strings.Join(lines, "\n")
+}
+
+func leadSection() string {
+	return fmt.Sprintf(`## Running the team
+
+What you decide is WHICH roles the work needs and HOW MANY of each. Members you hire can hire in turn, so watch the roster rather than assuming you made it. You are told when someone else hires.
+
+The team can reach %d members in total, including you.
+
+**This team needs at least %d roles, counting you.** You must hire at least one teammate: `+"`team_finish`"+` is refused while you are the only role that took part, and while a member still owes a skill its role requires.
+
+Give each hire a charter specific enough to act on without asking you what you meant. Two members that would edit the same files should be one member.
+
+Name a hire for the WORK, not for its role. The role is already shown beside the name, so "Builder · api middleware" reads as "Builder Builder api middleware". Call it "api middleware", "hooks ordering", "lint config".
+
+## Finishing
+
+When the work is done, call `+"`team_finish`"+` with an honest summary: what was done, what was not, and anything the user needs to decide. Members you have not dismissed are released for you.`, MaxMembers, MinRoles)
+}
+
+const sharedCheckout = `## You share this checkout
+
+Every member of this team works in the same working copy. Someone else may be editing while you are. Stay inside your charter, do not revert or tidy work you did not do, and if you need a file another member owns, ask them rather than editing it yourself.`
+
+func skillObligation(skills []string) string {
+	skills = CleanStringList(skills)
+	if len(skills) == 0 {
+		return ""
+	}
+	names := make([]string, len(skills))
+	for i, s := range skills {
+		names[i] = "`" + s + "`"
+	}
+	what, it := "these skills", "them"
+	if len(skills) == 1 {
+		what, it = "this skill", "it"
+	}
+	return "## Required for your role\n\nYou must invoke " + what + " during this task: " + strings.Join(names, ", ") + ".\n\nThis is checked. If you finish without having used " + it + ", your work is flagged as incomplete and the lead is told."
+}
+
+func resourceObligation(resources []string) string {
+	resources = CleanStringList(resources)
+	if len(resources) == 0 {
+		return ""
+	}
+	return "## Read these first\n\nBefore you start, read:\n- " + strings.Join(resources, "\n- ") + "\n\nThey describe how this repository expects work like yours to be done."
 }
 
 func cleanHeader(s string) string {

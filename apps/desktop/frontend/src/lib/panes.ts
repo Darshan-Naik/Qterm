@@ -181,6 +181,28 @@ export async function deleteSession(sessionId: string) {
   await persistLayout(currentScope(), next);
 }
 
+/** Forget sessions the backend already removed: rows, panes and terminals. */
+export async function forgetRemovedSessions(ids: readonly string[]) {
+  if (!ids.length) return;
+  const gone = new Set(ids);
+  const { splitTree, sessions, archivedSessions, selectedSessionIds, handoffSourceId } = uiStore.get();
+  let next = splitTree;
+  for (const id of ids) {
+    if (next && collectSessionIds(next).includes(id)) next = removeSessionFromTree(next, id);
+  }
+  uiStore.set({
+    sessions: sessions.filter((s) => !gone.has(s.id)),
+    archivedSessions: archivedSessions.filter((s) => !gone.has(s.id)),
+    selectedSessionIds: selectedSessionIds.filter((id) => !gone.has(id)),
+    handoffSourceId: handoffSourceId && gone.has(handoffSourceId) ? null : handoffSourceId,
+  });
+  if (next !== splitTree) {
+    applyTreeUpdate(next);
+    await persistLayout(currentScope(), next);
+  }
+  for (const id of ids) disposeSession(id);
+}
+
 async function persistLayout(scope: string, next: SplitNode | null) {
   await SaveLayout(scope, (next || { type: "" }) as any);
 }

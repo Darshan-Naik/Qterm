@@ -6,10 +6,15 @@ type Note struct {
 	Title     string
 	Body      string
 	SessionID string
+	// An approval the banner can answer with Allow and Deny.
+	ApprovalID string
 }
 
 // ActivateHandler is called when the user clicks a notification.
 type ActivateHandler func(sessionID string)
+
+// AnswerHandler is called when the user answers an approval from its banner.
+type AnswerHandler func(sessionID, approvalID string, allow bool)
 
 // Poster delivers notifications and dock badge updates.
 type Poster interface {
@@ -18,6 +23,7 @@ type Poster interface {
 	Remove(ids ...string)
 	SetBadge(count int)
 	SetOnActivate(h ActivateHandler)
+	SetOnAnswer(h AnswerHandler)
 	SetOnActiveChange(h func())
 	AppActive() bool
 	BringToFront()

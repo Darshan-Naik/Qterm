@@ -28,6 +28,7 @@ type Snapshot = {
   screenRecording: PermState;
   microphone: PermState;
   camera: PermState;
+  notifications?: PermState;
   computerUseAvailable: boolean;
   keepAwakeLidClosed: PermState;
 };
@@ -238,6 +239,19 @@ export function PermissionsPage() {
           />
         </SettingCard>
       </div>
+
+      {perms.notifications && perms.notifications !== "unsupported" ? (
+        <div className="mt-6">
+          <SectionLabel>Notifications</SectionLabel>
+          <SettingCard>
+            <SettingRow
+              title="Notifications"
+              description="Alerts when an agent finishes or needs you."
+              control={control(perms.notifications, () => request("notifications"))}
+            />
+          </SettingCard>
+        </div>
+      ) : null}
 
       <div className="mt-6">
         <SectionLabel>Dictation &amp; Speech Recognition</SectionLabel>

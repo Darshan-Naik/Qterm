@@ -2,9 +2,11 @@ import * as App from "../../../wailsjs/go/main/App";
 import type {
   AssetBase,
   CallAppExtensionResult,
+  CatalogList,
   ExtensionInfo,
   ExtensionLogLine,
   InstallAppExtensionResult,
+  LineNote,
 } from "./types";
 
 export async function ListAppExtensions(): Promise<ExtensionInfo[]> {
@@ -76,4 +78,51 @@ export async function CallAppExtension(
 
 export async function AppExtensionsAssetBase(): Promise<AssetBase> {
   return (await App.AppExtensionsAssetBase()) as unknown as AssetBase;
+}
+
+export function EmitAppExtensionEvent(name: string, payloadJSON: string): Promise<void> {
+  return App.EmitAppExtensionEvent(name, payloadJSON);
+}
+
+export async function InstallAppExtensionFromFolder(
+  folder: string,
+  link: boolean,
+): Promise<InstallAppExtensionResult> {
+  return (await App.InstallAppExtensionFromFolder(folder, link)) as unknown as InstallAppExtensionResult;
+}
+
+export async function InstallAppExtensionFromCatalog(
+  folder: string,
+): Promise<InstallAppExtensionResult> {
+  return (await App.InstallAppExtensionFromCatalog(folder)) as unknown as InstallAppExtensionResult;
+}
+
+export async function UpdateAppExtension(id: string): Promise<InstallAppExtensionResult> {
+  return (await App.UpdateAppExtension(id)) as unknown as InstallAppExtensionResult;
+}
+
+export async function ListAppExtensionCatalog(fresh: boolean): Promise<CatalogList> {
+  const list = (await App.ListAppExtensionCatalog(fresh)) as unknown as CatalogList | null;
+  return { entries: list?.entries ?? [], error: list?.error || undefined };
+}
+
+export function AppExtensionReadme(kind: "installed" | "catalog", key: string): Promise<string> {
+  return App.AppExtensionReadme(kind, key);
+}
+
+export function SetAppExtensionAutoUpdate(id: string, on: boolean): Promise<void> {
+  return App.SetAppExtensionAutoUpdate(id, on);
+}
+
+export function RevealAppExtension(id: string): Promise<void> {
+  return App.RevealAppExtension(id);
+}
+
+export async function AppExtensionLineNote(
+  projectId: string,
+  path: string,
+  line: number,
+  version: number
+): Promise<LineNote | null> {
+  return ((await App.AppExtensionLineNote(projectId, path, line, version)) as LineNote | null) ?? null;
 }

@@ -1,6 +1,7 @@
 import { memo, useState } from "react";
 import {
   Check,
+  Download,
   ExternalLink,
   FileText,
   Loader2,
@@ -26,6 +27,8 @@ function fixLook(fix: ChatFix): { label: string; Icon: LucideIcon } {
       return { label: "Show logs", Icon: FileText };
     case "run":
       return { label: fix.label || "Run", Icon: SquareTerminal };
+    case "install":
+      return { label: fix.label || "Install", Icon: Download };
     case "open":
       return { label: fix.label || "Open", Icon: ExternalLink };
     case "retry":

@@ -42,7 +42,7 @@ type Doc = {
 const docs = new Map<string, Doc>();
 
 // Monaco language ids served by a language server here.
-const MONACO_LANGUAGES = ["typescript", "javascript", "go"];
+const MONACO_LANGUAGES = ["typescript", "javascript", "go", "java"];
 const SYNC_DEBOUNCE_MS = 300;
 
 /** Servers are per family: a .tsx and a .js file share one TypeScript server. */
@@ -100,6 +100,23 @@ async function toMonacoLocations(result: unknown): Promise<monaco.languages.Loca
 let installed = false;
 let builtinTsOff = false;
 
+// Models the TypeScript server has reported on. Monaco's own worker checks
+// syntax only and stays the fallback when no server runs; once the server
+// reports it covers syntax too, so the worker's markers (owned by the
+// language id) would double every syntax error.
+const serverDiagnosed = new WeakSet<monaco.editor.ITextModel>();
+
+const isTsJs = (model: monaco.editor.ITextModel) => {
+  const lang = model.getLanguageId();
+  return lang === "typescript" || lang === "javascript";
+};
+
+function dropWorkerMarkers(model: monaco.editor.ITextModel) {
+  const owner = model.getLanguageId();
+  if (monaco.editor.getModelMarkers({ resource: model.uri, owner }).length === 0) return;
+  monaco.editor.setModelMarkers(model, owner, []);
+}
+
 function installProviders() {
   if (installed) return;
   installed = true;
@@ -141,6 +158,14 @@ function installProviders() {
       },
     });
   }
+  // The worker re-marks a model after every edit; keep it off the ones the
+  // server already reports on.
+  monaco.editor.onDidChangeMarkers((uris) => {
+    for (const uri of uris) {
+      const model = monaco.editor.getModel(uri);
+      if (model && serverDiagnosed.has(model)) dropWorkerMarkers(model);
+    }
+  });
   // A definition in another file opens it in the viewer, at the line.
   monaco.editor.registerEditorOpener({
     openCodeEditor(source, resource, selectionOrPosition) {
@@ -212,6 +237,10 @@ export function attachLsp(opts: {
       const ev = payloadOf<{ projectId?: string; uri?: string; diagnostics?: LspDiagnostic[] }>(raw);
       if (disposed || ev?.projectId !== projectId || !ev.uri || fileUriToPath(ev.uri) !== model.uri.path) return;
       if (model.isDisposed()) return;
+      if (isTsJs(model)) {
+        serverDiagnosed.add(model);
+        dropWorkerMarkers(model);
+      }
       const markers = (ev.diagnostics || []).map(toMonacoMarker).filter((m): m is monaco.editor.IMarkerData => !!m);
       monaco.editor.setModelMarkers(model, "lsp", markers);
       opts.onDiagnostics(markers.length);

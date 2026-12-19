@@ -121,6 +121,14 @@ type App struct {
 	accounts            *account.Store
 	teamMessagesMu      sync.Mutex
 	teamMessages        *teams.MessageStore
+	// worktreeMadeAt is when a bot made each worktree (path -> time.Time).
+	worktreeMadeAt sync.Map
+	// botSweeping marks bots whose worktrees are being swept.
+	botSweeping sync.Map
+	// gateWaiters are team_request_gate calls held open for the user.
+	gateWaiters teamGateWaiters
+	// gateTimeout overrides teamGateTimeout (tests).
+	gateTimeout time.Duration
 	computer            *computeruse.Service
 	dictation           *dictation.Service
 	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
@@ -135,6 +143,7 @@ type App struct {
 	menuSetup           bool
 	botDragMu           sync.Mutex
 	botDrag             *botBubbleDrag
+	botResize           *botChatResize
 	botChatDismissMu    sync.Mutex
 	botChatDismissed    map[string]time.Time
 	botChatAnchors      map[string]BotOverlayChatAnchor
@@ -142,6 +151,12 @@ type App struct {
 	botPutAway          map[string]bool
 	botMenuMu           sync.Mutex
 	botMenuBotID        string
+	botLiveNoteMu       sync.Mutex
+	botLiveNotes        map[string]BotOverlayNote
+	botFrontMu          sync.Mutex
+	botFrontWant        bool
+	botFrontTimer       *time.Timer
+	appInFront          bool
 	themeMenuMu         sync.Mutex
 	themeMenuItems      map[string]*application.MenuItem
 }
@@ -189,6 +204,7 @@ func (a *App) startup() {
 	a.startHarness()
 	a.startBrowser()
 	a.startAutomations()
+	a.startBotPruning()
 	a.startComputerUse()
 	a.startDictation()
 	sysperm.ConfigureTCC(store.DataDir(), appmode.AppVersion)
@@ -215,10 +231,13 @@ func (a *App) startup() {
 	})
 	a.ready = true
 	a.noteLaunchVersion()
+	a.startProviderUpdates()
+	a.startPluginUpkeep()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
 	a.emit("app:ready")
 	go a.notifyAppUpdate()
 	go a.prewarmWorkspace()
+	go a.runIdleSweep()
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,
@@ -280,6 +299,8 @@ func (a *App) shutdown() {
 			a.ptyOut.FlushAll()
 		}
 		a.stopAutomations()
+		a.stopProviderUpdates()
+		a.stopPluginUpkeep()
 		a.stopComputerUse()
 		a.stopDictation()
 		a.stopHarness()
@@ -414,6 +435,7 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 
 func (a *App) onPtyExit(sessionID string, code int) {
 	a.cancelConnectNudgeChecks(sessionID)
+	a.installerFinished(sessionID)
 	a.markWaiting(sessionID, false)
 	a.clearAttentionText(sessionID)
 	a.clearSessionNotifications(sessionID)

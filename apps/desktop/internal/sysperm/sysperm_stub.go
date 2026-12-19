@@ -9,6 +9,7 @@ func Get() Snapshot {
 		ScreenRecording:      Unsupported,
 		Microphone:           Unsupported,
 		Camera:               Unsupported,
+		Notifications:        Unsupported,
 		ComputerUseAvailable: false,
 		KeepAwakeLidClosed:   Unsupported,
 	}

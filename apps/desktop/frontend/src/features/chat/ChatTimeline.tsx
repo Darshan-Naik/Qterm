@@ -5,6 +5,7 @@ import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { openAbsoluteFile } from "@/features/files/open";
 import { ChatOrb } from "@/features/orb";
 import { openReview } from "@/features/review/openReview";
+import { formatElapsed } from "@/lib/formatTime";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
@@ -12,6 +13,8 @@ import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
 import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
 import { ChatStepGroup } from "./ChatStepGroup";
+import { ChatWorkingLine } from "./ChatWorkingLine";
+import { hideQuietBotTurns } from "./botMessages";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
 import { noticeTone } from "./chatItemTone";
 import {
@@ -28,41 +31,14 @@ import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
-import type { ChatItem, ChatModelOption, ChatState } from "./types";
+import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
+import type { ChatBackgroundTask, ChatItem, ChatModelOption, ChatState } from "./types";
 
 /** Keep the live tail mounted; grow upward on demand for long chats. */
 const CHAT_MOUNT_TAIL = 80;
-// How close to the bottom counts as following along.
-const FOLLOW_THRESHOLD_PX = 56;
 // Rows this close to the end are always laid out; older ones skip layout and
 // paint while off screen.
 const ALWAYS_LAID_OUT = 6;
-
-function formatElapsed(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return rem ? `${m}m ${rem}s` : `${m}m`;
-}
-
-function formatActivity(activity?: string): string {
-  if (!activity) return "Working…";
-  switch (activity) {
-    case "thinking":
-      return "Thinking…";
-    case "editing":
-      return "Editing files…";
-    case "tool_use":
-      return "Running a tool…";
-    case "running":
-      return "Running a command…";
-    default: {
-      const cleaned = activity.replaceAll("_", " ").trim();
-      return cleaned ? `${cleaned.charAt(0).toUpperCase() + cleaned.slice(1)}…` : "Working…";
-    }
-  }
-}
 
 /** The conversation above the composer: grouped steps, cards, find, minimap and jump to latest. */
 export function ChatTimeline({
@@ -74,6 +50,7 @@ export function ChatTimeline({
   adapterId,
   models,
   hiddenItemId,
+  botChat,
   messageActions,
   extensionBlocks,
   onPermission,
@@ -83,6 +60,7 @@ export function ChatTimeline({
   onSendReply,
   onRewind,
   onFork,
+  onOpenTask,
 }: {
   sessionId: string;
   paneId?: string;
@@ -93,6 +71,8 @@ export function ChatTimeline({
   models?: ChatModelOption[];
   /** An item shown elsewhere (the plan docked above the composer). */
   hiddenItemId?: string | null;
+  /** The bot's own conversation: quiet turns are hidden. */
+  botChat?: boolean;
   messageActions: Array<ExtensionMessageAction & { extensionId: string }>;
   extensionBlocks: ChatExtensionBlock[];
   onPermission: (itemId: string, approved: boolean) => void;
@@ -102,6 +82,7 @@ export function ChatTimeline({
   onSendReply?: (text: string) => void;
   onRewind?: (item: ChatItem) => void;
   onFork?: (item: ChatItem) => void;
+  onOpenTask?: (task: ChatBackgroundTask) => void;
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
@@ -109,17 +90,13 @@ export function ChatTimeline({
   const findFocusToken = useUI((s) => s.terminalFindFocusToken);
   const onFix = useChatFixes(sessionId, paneId);
   const [mountTail, setMountTail] = useState(CHAT_MOUNT_TAIL);
-  const [pinnedToBottom, setPinnedToBottom] = useState(true);
-  const [workingSince, setWorkingSince] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [pendingJump, setPendingJump] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<Timeline | null>(null);
 
   useEffect(() => {
-    setMountTail(CHAT_MOUNT_TAIL);
-    setPinnedToBottom(true);
     timelineRef.current = null;
   }, [sessionId]);
 
@@ -129,49 +106,18 @@ export function ChatTimeline({
   }, [findOpen]);
   const find = useChatFind(scrollRef, findOpen);
 
-  // Elapsed working time (1s tick only while working).
-  useEffect(() => {
-    if (!state.working) {
-      setWorkingSince(null);
-      return;
-    }
-    const started = Date.now();
-    setWorkingSince(started);
-    setNow(started);
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [state.working, sessionId]);
-
-  // A message just sent is followed to the bottom.
   const lastItem = state.items[state.items.length - 1];
-  const lastUserId = lastItem?.kind === "user" ? lastItem.id : null;
-  useEffect(() => {
-    if (lastUserId) setPinnedToBottom(true);
-  }, [lastUserId]);
 
-  // Streaming tail length, so the pinned view follows tokens.
-  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
-  useEffect(() => {
-    if (!pinnedToBottom || findOpen) return;
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [tailSig, pinnedToBottom, findOpen]);
-
-  const handleScroll = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    setPinnedToBottom(el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX);
-  }, []);
-
-  const jumpToBottom = useCallback(() => {
-    setPinnedToBottom(true);
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, []);
-
-  const hiddenCount = Math.max(0, state.items.length - mountTail);
+  // A bot's own chat leaves out the turns that came to nothing for the user.
+  const items = useMemo(
+    () => (botChat ? hideQuietBotTurns(state.items) : state.items),
+    [botChat, state.items]
+  );
+  const hiddenCount = Math.max(0, items.length - mountTail);
   const visibleItems = useMemo(() => {
-    const sliced = hiddenCount > 0 ? state.items.slice(hiddenCount) : state.items;
+    const sliced = hiddenCount > 0 ? items.slice(hiddenCount) : items;
     return hiddenItemId ? sliced.filter((i) => i.id !== hiddenItemId) : sliced;
-  }, [state.items, hiddenCount, hiddenItemId]);
+  }, [items, hiddenCount, hiddenItemId]);
 
   // Rebuilt per update, reusing every entry that didn't change, so memoised
   // rows above a streaming reply skip rendering.
@@ -182,9 +128,52 @@ export function ChatTimeline({
   }, [visibleItems, state.working]);
   const entries = timeline.entries;
 
+  const listShown = state.items.length > 0 || (loaded && !!state.error);
+  // For one render after a switch the state is still the last session's.
+  const ready = loaded && state.sessionId === sessionId;
+  const { pinnedToBottom, setFollow, handleScroll } = useReaderScroll({
+    sessionId,
+    scrollRef,
+    contentRef: listRef,
+    items,
+    loaded: ready,
+    mountTail,
+    setMountTail,
+    defaultMountTail: CHAT_MOUNT_TAIL,
+    entriesVersion: entries,
+    listShown,
+  });
+
+  // A message just sent is followed to the bottom; one that was already there
+  // (history loading, a session shown again) leaves the reader's place alone.
+  const lastUserId = lastItem?.kind === "user" ? lastItem.id : null;
+  const sentRef = useRef({ sessionId, lastUserId, ready });
+  useEffect(() => {
+    const prev = sentRef.current;
+    sentRef.current = { sessionId, lastUserId, ready };
+    if (lastUserId && prev.ready && prev.sessionId === sessionId && prev.lastUserId !== lastUserId) {
+      setFollow(true);
+    }
+  }, [sessionId, lastUserId, ready, setFollow]);
+
+  // Streaming tail length, so the pinned view follows tokens.
+  const tailSig = `${state.items.length}:${lastItem?.id || ""}:${lastItem?.text?.length || 0}:${lastItem?.result?.length || 0}:${state.working ? 1 : 0}:${state.backgroundTasks?.length || 0}`;
+  useEffect(() => {
+    if (!pinnedToBottom || findOpen) return;
+    bottomRef.current?.scrollIntoView({ block: "end" });
+  }, [tailSig, pinnedToBottom, findOpen]);
+
+  const jumpToBottom = useCallback(() => {
+    setFollow(true);
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [setFollow]);
+
   // A failed turn already shows as a card; the banner is for errors nothing else shows.
   const tailError = useMemo(() => {
     const tail = state.items.slice(-3);
+    // A usage limit is what the turn is waiting on, whatever else it said.
+    const limit = tail.findLast((it) => it.kind === "notice" && !!it.limit);
+    if (limit) return limit.id;
     for (let i = tail.length - 1; i >= 0; i--) {
       const it = tail[i];
       if (it.kind === "error" || (it.kind === "notice" && noticeTone(it) === "error")) return it.id;
@@ -198,12 +187,12 @@ export function ChatTimeline({
   const minimapRef = useRef<ChatMinimapEntry[]>([]);
   const minimapEntries = useMemo(() => {
     const next: ChatMinimapEntry[] = [];
-    for (let i = 0; i < state.items.length; i++) {
-      const it = state.items[i];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
       if (it.kind !== "user" || !it.text?.trim()) continue;
       let closing = "";
-      for (let j = i + 1; j < state.items.length; j++) {
-        const after = state.items[j];
+      for (let j = i + 1; j < items.length; j++) {
+        const after = items[j];
         if (after.kind === "user") break;
         if (after.kind === "assistant" && after.text?.trim()) {
           closing = after.text;
@@ -221,12 +210,12 @@ export function ChatTimeline({
     }
     minimapRef.current = next;
     return next;
-  }, [state.items]);
+  }, [items]);
 
   // Per-turn edited files & duration summary, keyed by the last item id of each completed turn.
   const turnSummaries = useMemo(
-    () => computeTurnSummaries(state.items, state.working, cwd),
-    [state.items, state.working, cwd]
+    () => computeTurnSummaries(items, state.working, cwd),
+    [items, state.working, cwd]
   );
 
   const jumpToMessage = useCallback(
@@ -234,17 +223,17 @@ export function ChatTimeline({
       const scroller = scrollRef.current;
       const el = scroller ? userMessageElement(scroller, id) : null;
       if (el) {
-        setPinnedToBottom(false);
+        setFollow(false);
         el.scrollIntoView({ block: "start", behavior: "smooth" });
         return;
       }
       // Out of the mounted tail: mount from it, then jump once it's laid out.
-      const at = state.items.findIndex((i) => i.id === id);
+      const at = items.findIndex((i) => i.id === id);
       if (at < 0) return;
-      setMountTail(Math.max(mountTail, state.items.length - at + CHAT_MOUNT_TAIL / 2));
+      setMountTail(Math.max(mountTail, items.length - at + CHAT_MOUNT_TAIL / 2));
       setPendingJump(id);
     },
-    [state.items, mountTail]
+    [items, mountTail, setFollow]
   );
 
   useEffect(() => {
@@ -253,10 +242,10 @@ export function ChatTimeline({
     const el = scroller ? userMessageElement(scroller, pendingJump) : null;
     setPendingJump(null);
     if (el) {
-      setPinnedToBottom(false);
+      setFollow(false);
       el.scrollIntoView({ block: "start" });
     }
-  }, [pendingJump, entries]);
+  }, [pendingJump, entries, setFollow]);
 
   const blocksKey = JSON.stringify(extensionBlocks);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -308,6 +297,7 @@ export function ChatTimeline({
       onRewind: readOnly ? undefined : onRewind,
       onFork,
       branchBlocked,
+      onOpenTask,
       extensionBlocks: stableBlocks,
     }),
     [
@@ -326,6 +316,7 @@ export function ChatTimeline({
       onRewind,
       onFork,
       branchBlocked,
+      onOpenTask,
       stableBlocks,
     ]
   );
@@ -350,7 +341,10 @@ export function ChatTimeline({
               models={models}
             />
           ) : (
-            <div className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 py-6">
+            <div
+              ref={listRef}
+              className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 py-6"
+            >
               {hiddenCount > 0 ? (
                 <button
                   type="button"
@@ -373,7 +367,7 @@ export function ChatTimeline({
                   const lastStepId = entry.items[entry.items.length - 1]?.id;
                   const summary = lastStepId ? turnSummaries.get(lastStepId) : undefined;
                   return (
-                    <div key={entry.key} className={lazy}>
+                    <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
                       <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
                       {summary ? (
                         <div className="mt-1 flex items-center">
@@ -403,7 +397,7 @@ export function ChatTimeline({
                 const item = entry.item;
                 const summary = turnSummaries.get(item.id);
                 return (
-                  <div key={entry.key} className={lazy}>
+                  <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
                     <ChatItemView
                       item={item}
                       onPermission={onPermission}
@@ -442,21 +436,14 @@ export function ChatTimeline({
                 );
               })}
 
-              <ChatBackgroundTasks tasks={backgroundTasks} />
+              <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} />
 
               {state.working ? (
-                <div className="mt-1 flex items-center gap-2 text-[13px] text-muted-foreground">
-                  <ChatOrb
-                    size={18}
-                    kind={state.activity === "compacting" ? "compacting" : "working"}
-                  />
-                  <span className="min-w-0 truncate">{formatActivity(state.activity)}</span>
-                  {workingSince && now - workingSince >= 1000 ? (
-                    <span className="shrink-0 tabular-nums text-muted-foreground/70">
-                      {formatElapsed(now - workingSince)}
-                    </span>
-                  ) : null}
-                </div>
+                <ChatWorkingLine
+                  sessionId={sessionId}
+                  activity={state.activity}
+                  liveItem={lastItem && lastItem.kind !== "user" ? lastItem : undefined}
+                />
               ) : null}
 
               {showStateError ? (

@@ -69,18 +69,33 @@ export type ChatApprovalResponse = {
 
 /** One way out of a failure, offered as a button under it. */
 export type ChatFix = {
-  kind: "sign-in" | "reconnect" | "authenticate" | "logs" | "run" | "open" | "retry" | string;
+  kind: "sign-in" | "reconnect" | "authenticate" | "logs" | "run" | "install" | "open" | "retry" | string;
   server?: string;
   label?: string;
   command?: string;
   url?: string;
 };
 
+/** What a background task has spent so far. */
+export type ChatTaskUsage = { tokens: number; toolUses: number; durationMs: number };
+
 export type ChatBackgroundTask = {
   id: string;
   kind: string;
   description: string;
   agentType?: string;
+  usage?: ChatTaskUsage;
+};
+
+/** What a background task has done so far: a sub-agent's own timeline, or a command's output. */
+export type ChatTaskLog = {
+  kind: "agent" | "command" | "unavailable" | string;
+  items?: ChatItem[] | null;
+  model?: string;
+  agentType?: string;
+  usage?: ChatTaskUsage | null;
+  output?: string;
+  truncated?: boolean;
 };
 
 export type ChatQueuedMessage = {
@@ -115,6 +130,9 @@ export type ChatItem = {
   language?: string;
   code?: string;
   imageCount?: number;
+  /** User items: a thumbnail per attached image that has one, and the path of each one's full-size copy. */
+  thumbnails?: string[];
+  images?: string[];
   durationMs?: number;
   steps?: ChatPlanStep[];
   actions?: ChatRecoveryAction[];
@@ -129,11 +147,19 @@ export type ChatItem = {
   /** Notices: "info" | "warning" | "error". */
   tone?: string;
   fixes?: ChatFix[];
-  /** Task items: a background task that ended. */
+  /** Task items: a background task that ended, and what it spent. */
   taskId?: string;
   taskKind?: string;
+  usage?: ChatTaskUsage | null;
+  /** Calls that delegate to a sub-agent: its own status lines, newest last. */
+  progress?: string[] | null;
   /** User items: the agent's own message id, for rewind and fork. */
   uuid?: string;
+  /** User items sent into a running turn; pending until the agent's next step takes them in. */
+  steered?: boolean;
+  pending?: boolean;
+  /** Notices: the usage limit that stopped the turn (resetsAt in epoch ms). */
+  limit?: { resetsAt: number; autoContinue: boolean };
 };
 
 export type ChatState = {
@@ -155,6 +181,8 @@ export type ChatState = {
   backgroundTasks?: ChatBackgroundTask[];
   queued?: ChatQueuedMessage[];
   canUndoRewind?: boolean;
+  /** A message sent mid-turn joins that turn rather than waiting for it to end. */
+  steers?: boolean;
 };
 
 export type ChatEvent = {

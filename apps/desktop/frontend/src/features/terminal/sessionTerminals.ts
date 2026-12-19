@@ -18,6 +18,15 @@ import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from ".
 import { isAppShortcut } from "@/app/appShortcuts";
 import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
 import { isDarkTheme, uiStore } from "@/store/ui";
+import { TERMINAL_FONT_FAMILY_DEFAULT } from "@/store/defaults";
+import {
+  getActiveExtensionTheme,
+  getContributedFonts,
+  subscribeExtensionFonts,
+  subscribeExtensionTheme,
+  whenExtensionThemeStyled,
+} from "@/features/extensions/themes";
+import { terminalFontFor } from "@/features/extensions/themeTokens";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
 import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
 
@@ -45,8 +54,25 @@ function cssColor(name: string, fallback: string) {
   return v || fallback;
 }
 
+// xterm colours an extension theme's `terminal` map may set, as --terminal-<key>.
+const TERMINAL_THEME_KEYS = [
+  "background", "foreground", "cursor", "cursorAccent", "selectionBackground", "selectionForeground",
+  "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white",
+  "brightBlack", "brightRed", "brightGreen", "brightYellow", "brightBlue", "brightMagenta", "brightCyan", "brightWhite",
+] as const;
+
 /** Terminal theme pulled from app CSS tokens so the pane blends with the chrome. */
 export function terminalThemeFromCss(): ITheme {
+  const theme = baseTerminalTheme();
+  const style = getComputedStyle(document.documentElement);
+  for (const key of TERMINAL_THEME_KEYS) {
+    const v = style.getPropertyValue(`--terminal-${key}`).trim();
+    if (v) theme[key] = v;
+  }
+  return theme;
+}
+
+function baseTerminalTheme(): ITheme {
   const fg = cssColor("--muted-foreground", "#a1a1a1");
   const bg = cssColor("--panel", cssColor("--background", "#252525"));
   return {
@@ -313,7 +339,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
 
   const term = new Terminal({
     cursorBlink: true,
-    fontFamily: '"JetBrains Mono", Menlo, monospace',
+    fontFamily: terminalFont,
     fontSize: opts.fontSize,
     fontWeight: "400",
     lineHeight: 1.35,
@@ -681,6 +707,50 @@ export function refreshAllTerminalThemes() {
     entry.term.options.overviewRuler = { width: 4 };
   }
 }
+
+// ── Terminal font ───────────────────────────────────────────────────────────
+// An extension theme's terminal font, else one an extension sets on its own,
+// else ours. xterm measures its cells once per font, so a font a theme's
+// stylesheet or font files bring is loaded before it is put on; until then
+// the terminals keep the one they have.
+
+function wantedTerminalFont(): string {
+  return terminalFontFor(getActiveExtensionTheme()?.fonts, getContributedFonts().fonts, TERMINAL_FONT_FAMILY_DEFAULT);
+}
+
+let terminalFont = TERMINAL_FONT_FAMILY_DEFAULT;
+
+function putTerminalFont(font: string) {
+  if (font === terminalFont || wantedTerminalFont() !== font) return;
+  terminalFont = font;
+  for (const [sessionId, entry] of entries) {
+    entry.term.options.fontFamily = font;
+    // Parked terminals are fitted when they are attached again.
+    if (!entry.term.element?.isConnected) continue;
+    try {
+      entry.fit.fit();
+      void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
+    } catch {
+      // detached mid-change: the next attach fits it
+    }
+  }
+}
+
+function syncTerminalFont() {
+  const font = wantedTerminalFont();
+  if (font === TERMINAL_FONT_FAMILY_DEFAULT) return putTerminalFont(font);
+  void whenExtensionThemeStyled()
+    .then(() => document.fonts.load(`13px ${font}`))
+    .catch(() => undefined)
+    .then(() => putTerminalFont(font));
+}
+
+// A theme's colours change the chrome the terminal blends into, too.
+subscribeExtensionTheme(() => {
+  requestAnimationFrame(() => refreshAllTerminalThemes());
+  syncTerminalFont();
+});
+subscribeExtensionFonts(syncTerminalFont);
 
 /** Find next/previous match in a session's live xterm buffer. */
 export function findInSession(

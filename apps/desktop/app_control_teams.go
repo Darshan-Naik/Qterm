@@ -3,12 +3,10 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/managed"
-	"qterm/internal/sessionlaunch"
 	"qterm/internal/teams"
 )
 
@@ -39,6 +37,15 @@ func argStrings(args map[string]any, key string) []string {
 	default:
 		return nil
 	}
+}
+
+// teamToolErr passes a team refusal through as written: it is meant for the
+// agent reading it.
+func teamToolErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	return control.Fail(err.Error())
 }
 
 func (h *controlHost) callerTeamAndSeat(caller, requestedTeamID string) (TeamDTO, config.TeamMemberMeta, error) {
@@ -95,6 +102,9 @@ func (h *controlHost) TeamRoster(caller string, args map[string]any) (any, error
 			"isYou":     m.SessionID == me.SessionID,
 			"status":    h.SessionStatus(m.SessionID),
 		}
+		if missing := teams.MissingSkills(m.SkillsRequired, m.SkillsSeen); len(missing) > 0 {
+			entry["skillsStillRequired"] = missing
+		}
 		members = append(members, entry)
 	}
 	return map[string]any{
@@ -107,6 +117,7 @@ func (h *controlHost) TeamRoster(caller string, args map[string]any) (any, error
 		"leadSessionId": t.LeadSessionID,
 		"status":        t.Status,
 		"approvalMode":  t.ApprovalMode,
+		"maxMembers":    teams.MaxMembers,
 		"members":       members,
 	}, nil
 }
@@ -144,15 +155,7 @@ func (h *controlHost) TeamMessage(caller string, args map[string]any) (any, erro
 	if err := h.app.submitPrompt(target.SessionID, framed); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	h.app.recordTeamMessage(teams.MessageRecord{
-		TeamID:        t.ID,
-		FromSessionID: me.SessionID,
-		ToSessionID:   target.SessionID,
-		FromName:      me.Name,
-		ToName:        target.Name,
-		Kind:          teams.MessageKindMessage,
-		Body:          body,
-	})
+	h.app.logTeam(t.ID, kind, &me, &target, body, argStrings(args, "artifacts"))
 	return map[string]any{"ok": true, "teamId": t.ID, "to": target.SessionID, "deliveredTo": target.Name, "kind": kind}, nil
 }
 
@@ -197,21 +200,22 @@ func (h *controlHost) TeamReport(caller string, args map[string]any) (any, error
 			reportedToID = target.SessionID
 		}
 	}
-	h.app.recordTeamMessage(teams.MessageRecord{
-		TeamID:        t.ID,
-		FromSessionID: me.SessionID,
-		ToSessionID:   reportedToID,
-		FromName:      me.Name,
-		ToName:        reportedTo,
-		Kind:          teams.MessageKindReport,
-		Body:          body,
-	})
-	return map[string]any{
+	var to *config.TeamMemberMeta
+	if target, ok := findTeamMember(t, reportedToID); ok {
+		to = &target
+	}
+	h.app.logTeam(t.ID, kind, &me, to, body, argStrings(args, "artifacts"))
+	out := map[string]any{
 		"ok":         true,
 		"teamId":     t.ID,
 		"kind":       kind,
 		"reportedTo": reportedTo,
-	}, nil
+	}
+	// Told on every report, so a member learns of the gap while it can act.
+	if owed := teams.MissingSkills(me.SkillsRequired, me.SkillsSeen); len(owed) > 0 {
+		out["skillsStillRequired"] = owed
+	}
+	return out, nil
 }
 
 func (h *controlHost) TeamInterrupt(caller string, args map[string]any) (any, error) {
@@ -219,42 +223,30 @@ func (h *controlHost) TeamInterrupt(caller string, args map[string]any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	if t.LeadSessionID != caller {
-		return nil, control.Fail("Only the team lead can interrupt a teammate.")
+	if me.State == "dismissed" {
+		return nil, control.Fail("You have been released from this team.")
 	}
 	memberID := argString(args, "memberId")
 	if memberID == "" {
 		memberID = argString(args, "sessionId")
 	}
-	reason := argString(args, "reason")
-	if memberID == "" || reason == "" {
+	if memberID == "" {
 		return nil, control.Fail("Need memberId and reason.")
 	}
-	if memberID == caller {
-		return nil, control.Fail("You cannot interrupt yourself.")
-	}
-	target, ok := findTeamMember(t, memberID)
-	if !ok {
-		return nil, control.Fail("No such member on this team. Use team_roster to see who is.")
-	}
-	if target.State == "dismissed" {
-		return nil, control.Fail(fmt.Sprintf("%s has already been released.", target.Name))
-	}
-	_ = h.app.interruptAgent(target.SessionID)
-	framed := teams.FormatTeamMessage("interrupt", me.Role, me.Name, reason, nil)
-	if err := h.app.submitPrompt(target.SessionID, framed); err != nil {
-		return nil, control.Fail(err.Error())
+	target, err := h.app.interruptTeamMember(t.ID, memberID, me.SessionID, argString(args, "reason"))
+	if err != nil {
+		return nil, teamToolErr(err)
 	}
 	return map[string]any{"ok": true, "teamId": t.ID, "interrupted": target.Name, "memberId": target.SessionID}, nil
 }
 
 func (h *controlHost) TeamDismiss(caller string, args map[string]any) (any, error) {
-	t, _, err := h.callerTeamAndSeat(caller, argString(args, "teamId"))
+	t, me, err := h.callerTeamAndSeat(caller, argString(args, "teamId"))
 	if err != nil {
 		return nil, err
 	}
-	if t.LeadSessionID != caller {
-		return nil, control.Fail("Only the team lead can dismiss a teammate.")
+	if me.State == "dismissed" {
+		return nil, control.Fail("You have been released from this team.")
 	}
 	memberID := argString(args, "memberId")
 	if memberID == "" {
@@ -273,8 +265,12 @@ func (h *controlHost) TeamDismiss(caller string, args map[string]any) (any, erro
 	if target.Role == managed.LeadRoleName {
 		return nil, control.Fail("The team lead cannot be dismissed.")
 	}
-	if err := h.app.SetTeamMemberState(t.ID, target.SessionID, "dismissed"); err != nil {
-		return nil, control.Fail(err.Error())
+	// You release the people you hired; the lead releases anyone.
+	if t.LeadSessionID != caller && target.ReportsTo != caller {
+		return nil, control.Fail(fmt.Sprintf("%s does not report to you. Ask the lead to release them.", memberLabel(target)))
+	}
+	if err := h.app.releaseTeamMember(t.ID, target.SessionID, caller, argString(args, "reason")); err != nil {
+		return nil, teamToolErr(err)
 	}
 	return map[string]any{
 		"ok":        true,
@@ -351,15 +347,20 @@ func (h *controlHost) TeamRequestGate(caller string, args map[string]any) (any, 
 	if summary == "" {
 		return nil, control.Fail("Need a summary.")
 	}
-	checkpoint := argString(args, "checkpoint")
-	gate, err := h.app.RequestTeamGate(t.ID, caller, checkpoint, summary)
+	// Held open until the user decides (or the gate times out, or the team
+	// is paused, cancelled or finished out from under it).
+	gate, ans, err := h.app.awaitTeamGate(t.ID, caller, argString(args, "checkpoint"), summary)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{
+	out := map[string]any{
 		"ok": true, "gateId": gate.ID, "teamId": gate.TeamID,
-		"checkpoint": gate.Checkpoint, "decision": gate.Decision,
-	}, nil
+		"checkpoint": gate.Checkpoint, "decision": ans.Decision,
+	}
+	if ans.Note != "" {
+		out["note"] = ans.Note
+	}
+	return out, nil
 }
 
 func (h *controlHost) TeamFinish(caller string, args map[string]any) (any, error) {
@@ -371,52 +372,16 @@ func (h *controlHost) TeamFinish(caller string, args map[string]any) (any, error
 		return nil, control.Fail("Only the lead can finish a team.")
 	}
 	summary := argString(args, "summary")
-	if summary == "" {
-		return nil, control.Fail("Need a summary.")
-	}
-	var toDismiss []string
-	ok := false
-	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Teams {
-			if cfg.Teams[i].ID != t.ID {
-				continue
-			}
-			cfg.Teams[i].Status = teams.StatusDone
-			cfg.Teams[i].Summary = summary
-			cfg.Teams[i].EndedAt = time.Now().UnixMilli()
-			ok = true
-			break
-		}
-		if !ok {
-			return
-		}
-		for i := range cfg.TeamMembers {
-			m := &cfg.TeamMembers[i]
-			if m.TeamID == t.ID && m.Role != managed.LeadRoleName && m.State != "dismissed" {
-				m.State = "dismissed"
-				if m.SessionID != "" {
-					toDismiss = append(toDismiss, m.SessionID)
-				}
-			}
-		}
-		h.app.rejectOpenGatesLocked(cfg, t.ID, "The team finished.")
-	})
-	if !ok {
-		return nil, control.Fail("Team not found.")
-	}
-	for _, sid := range toDismiss {
-		h.app.dismissMemberSession(sid)
-	}
-	if h.app.app != nil {
-		h.app.emit("teams:changed")
-		h.app.emit("sessions:changed")
+	released, err := h.app.finishTeam(t.ID, caller, summary)
+	if err != nil {
+		return nil, teamToolErr(err)
 	}
 	return map[string]any{
 		"ok":        true,
 		"teamId":    t.ID,
 		"status":    teams.StatusDone,
 		"summary":   summary,
-		"dismissed": len(toDismiss),
+		"dismissed": released,
 	}, nil
 }
 
@@ -425,85 +390,31 @@ func (h *controlHost) TeamHire(caller string, args map[string]any) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	if t.LeadSessionID != caller {
-		return nil, control.Fail("Only the lead can hire members.")
+	if me.State == "dismissed" {
+		return nil, control.Fail("You have been released from this team.")
 	}
-	if t.Status == teams.StatusDone || t.Status == teams.StatusCancelled || t.Status == teams.StatusArchived {
-		return nil, control.Fail("This team is already closed.")
-	}
-	roleKey := argString(args, "role")
+	role := argString(args, "role")
 	title := argString(args, "title")
 	charter := argString(args, "charter")
-	if roleKey == "" || title == "" || charter == "" {
+	if role == "" || title == "" || charter == "" {
 		return nil, control.Fail("Need role, title, and charter.")
 	}
-	var teamMeta config.TeamMeta
-	for _, tm := range h.app.store.Get().Teams {
-		if tm.ID == t.ID {
-			teamMeta = tm
-			break
-		}
-	}
-	allowed := h.app.teamAllowedRoles(teamMeta)
-	var matched *teams.RoleSpec
-	wanted := strings.ToLower(roleKey)
-	for i := range allowed {
-		r := &allowed[i]
-		if r.ID == roleKey || strings.EqualFold(r.Name, wanted) || strings.EqualFold(r.Label, wanted) {
-			matched = r
-			break
-		}
-	}
-	if matched == nil {
-		names := make([]string, 0, len(allowed))
-		for _, r := range allowed {
-			names = append(names, r.Name)
-		}
-		return nil, control.Fail(fmt.Sprintf("Role %q is not available on this team. Available roles: %s.", roleKey, strings.Join(names, ", ")))
-	}
-	adapterID := argString(args, "adapterId")
-	if adapterID == "" {
-		adapterID = h.app.defaultAdapterID()
-	}
-	sess, err := h.app.createAgentSession(sessionlaunch.Spec{
-		ProjectID: t.ProjectID,
-		Name:      title,
-		AdapterID: adapterID,
-		View:      sessionlaunch.ViewChat,
-		ParentID:  t.LeadSessionID,
-		CreatedBy: "team",
+	member, err := h.app.hireTeamMember(teamHireInput{
+		TeamID: t.ID, BySession: caller, Role: role, Title: title, Charter: charter,
+		ReportsTo: argString(args, "reportsTo"), AdapterID: argString(args, "adapterId"),
 	})
 	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	member := config.TeamMemberMeta{
-		TeamID:    t.ID,
-		SessionID: sess.ID,
-		Role:      matched.Name,
-		RoleID:    matched.ID,
-		Name:      title,
-		Charter:   charter,
-		ReportsTo: caller,
-		Writes:    matched.Writes,
-		AdapterID: adapterID,
-		State:     "active",
-	}
-	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		cfg.TeamMembers = append(cfg.TeamMembers, member)
-	})
-	_ = h.app.submitPrompt(sess.ID, teams.FormatTeamCharter(title, charter, me.Name))
-	if h.app.app != nil {
-		h.app.emit("teams:changed")
-		h.app.emit("sessions:changed")
+		return nil, teamToolErr(err)
 	}
 	return map[string]any{
 		"ok":        true,
-		"memberId":  sess.ID,
-		"sessionId": sess.ID,
-		"role":      matched.Name,
-		"roleId":    matched.ID,
-		"writes":    matched.Writes,
-		"title":     title,
+		"memberId":  member.SessionID,
+		"sessionId": member.SessionID,
+		"role":      member.Role,
+		"roleId":    member.RoleID,
+		"writes":    member.Writes,
+		"title":     member.Name,
+		"reportsTo": member.ReportsTo,
 		"teamId":    t.ID,
 	}, nil
 }

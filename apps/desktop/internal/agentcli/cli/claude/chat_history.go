@@ -11,6 +11,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 // Reading a conversation back from the agent's own transcript, so a resumed
@@ -227,9 +228,17 @@ func transcriptItems(entries []transcriptEntry) []chat.Item {
 // the user attached ride on its first text, or stand alone when it had none.
 func userItems(uuid string, blocks []jsonObj, structured any, tools *toolTracker, emit func(chat.Item)) {
 	attached := 0
+	var thumbs, fulls []string
 	for _, b := range blocks {
 		if t := str(b["type"]); t == "image" || t == "document" {
 			attached++
+			src := rec(b["source"])
+			if t == "image" && str(src["type"]) == "base64" {
+				if p, ok := chatimage.Of(str(src["media_type"]), str(src["data"])); ok {
+					thumbs = append(thumbs, p.Thumb)
+					fulls = append(fulls, p.Full)
+				}
+			}
 		}
 	}
 	shown := attached == 0
@@ -260,6 +269,7 @@ func userItems(uuid string, blocks []jsonObj, structured any, tools *toolTracker
 			if !shown {
 				shown = true
 				it.ImageCount = attached
+				it.Thumbnails, it.Images = thumbs, fulls
 			}
 			emit(it)
 		default:
@@ -267,6 +277,9 @@ func userItems(uuid string, blocks []jsonObj, structured any, tools *toolTracker
 		}
 	}
 	if !shown {
-		emit(chat.Item{Kind: "user", ID: uuid + ":attachments", UUID: uuid, ImageCount: attached})
+		emit(chat.Item{
+			Kind: "user", ID: uuid + ":attachments", UUID: uuid, ImageCount: attached,
+			Thumbnails: thumbs, Images: fulls,
+		})
 	}
 }

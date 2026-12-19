@@ -43,6 +43,11 @@ export function useSessionLock(sessionId: string): SessionLock | undefined {
   return useContext(LocksCtx).get(sessionId);
 }
 
+/** Every bot-run session, for filtering a whole list at once. */
+export function useSessionLocks(): ReadonlyMap<string, SessionLock> {
+  return useContext(LocksCtx);
+}
+
 /** Session ids that are a bot's own conversation (shown in BotsSection, not under Home). */
 export function useBotOwnSessionIds(): ReadonlySet<string> {
   return useContext(BotOwnSessionsCtx);

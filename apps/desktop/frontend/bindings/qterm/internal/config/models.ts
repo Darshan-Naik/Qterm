@@ -9,6 +9,37 @@ export interface AgentInstructions {
     "byAgent"?: { [_ in string]?: string } | null;
 }
 
+/**
+ * AgentUpdates are the user's choices for updating agent CLIs.
+ */
+export interface AgentUpdates {
+    /**
+     * CheckProviders: nil means DefaultCheckProviderUpdates.
+     */
+    "checkProviders"?: boolean | null;
+
+    /**
+     * AutoUpdateProviders updates agent CLIs in the background.
+     */
+    "autoUpdateProviders"?: boolean;
+
+    /**
+     * RefreshMarketplaces refreshes agent plugin marketplaces in the background.
+     */
+    "refreshMarketplaces"?: boolean;
+
+    /**
+     * UpdatePlugins installs newer agent plugin versions in the background.
+     */
+    "updatePlugins"?: boolean;
+
+    /**
+     * ProvidersOnLaunch runs pending agent CLI updates on the next launch,
+     * set when the app restarts into an update.
+     */
+    "providersOnLaunch"?: boolean;
+}
+
 export interface AppConfig {
     "projects": ProjectMeta[] | null;
     "groups"?: ProjectGroup[] | null;
@@ -47,10 +78,30 @@ export interface AppConfig {
     "sidebarFooter": string[] | null;
 
     /**
+     * SidebarGroupBy is project | status | recent. Empty = project.
+     */
+    "sidebarGroupBy"?: string;
+
+    /**
+     * SidebarLayout is grouped | project. Empty = grouped.
+     */
+    "sidebarLayout"?: string;
+
+    /**
+     * ProjectRailWidth is the one-project layout's switcher width in px. 0 = default.
+     */
+    "projectRailWidth"?: number;
+
+    /**
      * AgentCLIs maps connected CLI plugin id → qterm plugin version at connect/update time.
      * Compared to the app's current plugin version to detect stale installs.
      */
     "agentCLIs"?: { [_ in string]?: string } | null;
+
+    /**
+     * DisabledProviders maps provider id → true when the user switched it off in Settings.
+     */
+    "disabledProviders"?: { [_ in string]?: boolean } | null;
 
     /**
      * Keybindings stores only user overrides of keyboard shortcuts.
@@ -135,6 +186,13 @@ export interface AppConfig {
     "botJobs"?: BotJobMeta[] | null;
 
     /**
+     * BotChatWidth / BotChatHeight are the size the user dragged the bot
+     * chat popover to. Zero means the default.
+     */
+    "botChatWidth"?: number;
+    "botChatHeight"?: number;
+
+    /**
      * Teams / TeamMembers are multi-agent orchestration groups.
      */
     "teams"?: TeamMeta[] | null;
@@ -197,6 +255,11 @@ export interface AppConfig {
     "releaseChannel"?: string;
 
     /**
+     * AgentUpdates are the choices for keeping agent CLIs current.
+     */
+    "agentUpdates"?: AgentUpdates | null;
+
+    /**
      * MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
      */
     "motionLevel"?: string;
@@ -232,6 +295,7 @@ export interface AppExtensionRecord {
     "installedAt": number;
     "granted": string[] | null;
     "backgroundGranted": boolean;
+    "autoUpdate"?: boolean | null;
 }
 
 /**
@@ -239,10 +303,24 @@ export interface AppExtensionRecord {
  */
 export interface AppExtensionSource {
     /**
-     * builtin | user | link | zip | folder
+     * builtin | catalog | user | link | zip | folder | url
      */
     "kind": string;
     "location": string;
+
+    /**
+     * catalog: the folder's tree sha
+     */
+    "sha"?: string;
+}
+
+/**
+ * AutomationChat is the model, effort and mode a run's chat uses.
+ */
+export interface AutomationChat {
+    "model"?: string;
+    "effort"?: string;
+    "permissionMode"?: string;
 }
 
 /**
@@ -266,6 +344,8 @@ export interface AutomationMeta {
     "createdBy"?: string;
     "runs": AutomationRunMeta[] | null;
     "runCount"?: number;
+    "chat"?: AutomationChat | null;
+    "archivedAt"?: number;
 }
 
 /**
@@ -406,6 +486,12 @@ export interface ProjectMeta {
      * from the main checkout into each new worktree (e.g. node_modules).
      */
     "worktreeShared"?: string;
+
+    /**
+     * PackageManager overrides the one the project's lock files imply for
+     * its scripts. Empty uses the detected one.
+     */
+    "packageManager"?: string;
 }
 
 export interface SessionMeta {
@@ -491,6 +577,29 @@ export interface SessionMeta {
      * ArchivedAt is when the session was archived (zero if live).
      */
     "archivedAt"?: string;
+
+    /**
+     * LastActiveAt is when the agent last did something in it (unix ms).
+     * Opening or resuming a session doesn't move it.
+     */
+    "lastActiveAt"?: number;
+
+    /**
+     * SortOrder is the user's place for it among its project's sessions
+     * (1 first). Zero: not placed yet, so it follows the placed ones.
+     */
+    "sortOrder"?: number;
+
+    /**
+     * ExtensionID is the app extension that started the session, if one did.
+     */
+    "extensionId"?: string;
+
+    /**
+     * Background runs sit under their extension, not with the user's
+     * sessions, and are archived once their turn is done.
+     */
+    "background"?: boolean;
 }
 
 /**
@@ -576,6 +685,14 @@ export interface TeamMemberMeta {
     "state"?: string;
 
     /**
+     * Skills the member's role required at hire, and those it was seen using.
+     */
+    "skillsRequired"?: string[] | null;
+    "skillsSeen"?: string[] | null;
+    "hiredAt"?: number;
+    "dismissedAt"?: number;
+
+    /**
      * LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
      */
     "taskId"?: string;
@@ -605,6 +722,23 @@ export interface TeamMeta {
     "createdAt"?: string;
     "endedAt"?: number;
     "summary"?: string;
+
+    /**
+     * EndedReason says why a cancelled team stopped.
+     */
+    "endedReason"?: string;
+
+    /**
+     * ArchivedAt moves the team off the live list (0 = not archived).
+     */
+    "archivedAt"?: number;
+
+    /**
+     * The agent, model and effort the team's sessions start on.
+     */
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
 }
 
 /**
@@ -631,4 +765,7 @@ export interface UIPrefs {
     "collapsedProjects": { [_ in string]?: boolean } | null;
     "sidebarFooter": string[] | null;
     "zenMode": boolean;
+    "sidebarGroupBy": string;
+    "sidebarLayout": string;
+    "projectRailWidth": number;
 }

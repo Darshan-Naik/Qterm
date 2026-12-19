@@ -66,6 +66,7 @@ func (m *Manager) ResetTimeline(sessionID string, items []Item, canUndoRewind bo
 	c.turnStart = time.Time{}
 	c.bgTasks = nil
 	c.approvals = nil
+	c.steering = nil
 	c.canUndoRewind = canUndoRewind
 	delete(m.dirty, sessionID)
 	st := c.snapshot()

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { uiStore, useUI } from "@/store/ui";
-import { useGitStatus } from "@/queries";
+import { useBots, useGitStatus } from "@/queries";
 import { openChangesReview } from "@/features/files";
 import { openGitToolkitAt, projectById } from "@/features/git";
 import { isUnbound } from "@/lib/sessions";
@@ -11,6 +11,11 @@ import { ContextSection } from "./ContextSection";
 import { UsageSection } from "./UsageSection";
 import { ChangesSection } from "./ChangesSection";
 import { ConnectorsSection } from "./ConnectorsSection";
+import { useSessionChanges } from "./useSessionChanges";
+import { openPullRequest } from "@/features/pull-request";
+import { BotJobsSection } from "./BotJobsSection";
+import { BotMemorySection } from "./BotMemorySection";
+import { BotSchedulesSection } from "./BotSchedulesSection";
 import { ChatContext, ChatMcpServers, McpStatus, type ChatContextSnap } from "./api";
 import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types";
 
@@ -41,6 +46,13 @@ export function SessionInspector() {
     if (!session || isUnbound(session.projectId)) return null;
     return projects.find((p) => p.id === session.projectId) ?? projectById(session.projectId) ?? null;
   }, [session, projects]);
+
+  const { data: botsData } = useBots();
+  const bot = useMemo(() => {
+    if (!session) return null;
+    const list = Array.isArray(botsData) ? (botsData as Array<{ id: string; sessionId?: string }>) : [];
+    return list.find((b) => b.sessionId === session.id) ?? null;
+  }, [botsData, session]);
 
   const gitPath = session?.cwd || project?.path || "";
   const { data: gitData } = useGitStatus(gitPath || undefined);
@@ -147,6 +159,15 @@ export function SessionInspector() {
     };
   }, [session?.id, session?.view, refreshContext]);
 
+  const changes = useSessionChanges({
+    sessionId: session?.id ?? "",
+    path: gitPath,
+    enabled: !!session && !!project?.id && !!gitPath,
+    open: !collapsed.changes,
+    isRepo: !!git?.isRepo,
+    dirty: !!git?.dirty,
+  });
+
   if (!session) {
     return (
       <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
@@ -166,6 +187,30 @@ export function SessionInspector() {
           {project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
         </div>
       </div>
+
+      {bot ? (
+        <>
+          <InspectorSection id="bot-jobs" title="Jobs" open={open("bot-jobs")} onToggle={() => toggle("bot-jobs")}>
+            <BotJobsSection botId={bot.id} botSessionId={session.id} />
+          </InspectorSection>
+          <InspectorSection
+            id="bot-schedules"
+            title="Schedules"
+            open={open("bot-schedules")}
+            onToggle={() => toggle("bot-schedules")}
+          >
+            <BotSchedulesSection sessionId={session.id} projectId={session.projectId} />
+          </InspectorSection>
+          <InspectorSection
+            id="bot-memory"
+            title="Memory"
+            open={open("bot-memory")}
+            onToggle={() => toggle("bot-memory")}
+          >
+            <BotMemorySection botId={bot.id} botSessionId={session.id} />
+          </InspectorSection>
+        </>
+      ) : null}
 
       <InspectorSection
         id="environment"
@@ -203,7 +248,7 @@ export function SessionInspector() {
         title="Changes"
         open={open("changes")}
         onToggle={() => toggle("changes")}
-        summary={git?.dirty ? "dirty" : git?.isRepo ? "clean" : undefined}
+        summary={changes.summary}
       >
         <ChangesSection
           isRepo={!!git?.isRepo}
@@ -212,6 +257,14 @@ export function SessionInspector() {
           branch={git?.branch}
           ahead={git?.ahead}
           behind={git?.behind}
+          branchPR={changes.branch}
+          branchRaised={changes.branchRaised}
+          otherPRs={changes.others}
+          stats={changes.stats}
+          uncommitted={changes.uncommitted}
+          onOpenPR={(number) => {
+            if (project?.id) void openPullRequest(project.id, number, session.id);
+          }}
           onOpenReview={() => {
             if (project?.id) openChangesReview(project.id, repoPath);
           }}

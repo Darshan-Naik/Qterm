@@ -15,7 +15,8 @@ const LINE_MARKER: Record<DiffLine["kind"], string> = {
   hunk: " ",
 };
 
-export function DiffRow({ line }: { line: DiffLine }) {
+/** One diff row; `html` is its syntax-coloured text when ready (see useDiffHighlight). */
+export function DiffRow({ line, html }: { line: DiffLine; html?: string }) {
   return (
     <div className={cn("flex font-mono text-[11.5px] leading-[1.55]", LINE_TONE[line.kind])}>
       <span className="w-10 shrink-0 select-none pr-2 text-right tabular-nums text-muted-foreground/60">
@@ -33,7 +34,14 @@ export function DiffRow({ line }: { line: DiffLine }) {
       >
         {LINE_MARKER[line.kind]}
       </span>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-3">{line.text}</span>
+      {html !== undefined ? (
+        <span
+          className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-3"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      ) : (
+        <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-3">{line.text}</span>
+      )}
     </div>
   );
 }

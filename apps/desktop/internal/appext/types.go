@@ -5,6 +5,7 @@ package appext
 var Capabilities = []string{
 	"workspace:read",
 	"sessions:control",
+	"connectors:read",
 	"chat:read",
 	"bots:read",
 	"bots:control",
@@ -28,6 +29,7 @@ var Capabilities = []string{
 var CapabilityLabels = map[string]string{
 	"workspace:read":    "See your projects and sessions",
 	"sessions:control":  "Start sessions, send prompts and interrupt agents",
+	"connectors:read":   "See which MCP servers and connectors are connected",
 	"chat:read":         "Read conversations",
 	"bots:read":         "See your bots and their jobs",
 	"bots:control":      "Change a bot's mood",
@@ -48,31 +50,38 @@ var CapabilityLabels = map[string]string{
 }
 
 const (
-	ManifestFileName    = "qterm-extension.json"
-	ManifestVersion     = 1
-	SDKPath             = "/__sdk.js"
-	MessageMarker       = "__qterm"
-	MaxLogLines         = 200
-	MaxContributeItems  = 64
-	MaxStorageBytes     = 5 * 1024 * 1024
-	SettingsStorageKey  = "__settings"
+	ManifestFileName   = "qterm-extension.json"
+	ManifestVersion    = 1
+	SDKPath            = "/__sdk.js"
+	MessageMarker      = "__qterm"
+	MaxLogLines        = 200
+	MaxContributeItems = 64
+	MaxStorageBytes    = 5 * 1024 * 1024
+	SettingsStorageKey = "__settings"
 )
 
-// Source is where an installed extension lives.
-// Kind is builtin, user, or link.
+// Source is where an installed extension lives. Kind is one of:
+// zip (unpacked from an archive), folder (copied), link (runs from where it
+// is), url (downloaded), catalog (apps/extensions on GitHub at tree Sha),
+// builtin (the copy that shipped with the app), user (older zip/folder installs).
 type Source struct {
 	Kind     string `json:"kind"`
 	Location string `json:"location"`
+	Sha      string `json:"sha,omitempty"`
 }
 
 // Record is what Persistence keeps for an installed extension.
 type Record struct {
-	ID                string   `json:"id"`
-	Enabled           bool     `json:"enabled"`
-	Source            Source   `json:"source"`
-	InstalledAt       int64    `json:"installedAt"`
+	ID          string `json:"id"`
+	Enabled     bool   `json:"enabled"`
+	Source      Source `json:"source"`
+	InstalledAt int64  `json:"installedAt"`
+	// Granted is what the user agreed to. A manifest that later asks for
+	// more gets only these until they approve again.
 	Granted           []string `json:"granted"`
 	BackgroundGranted bool     `json:"backgroundGranted"`
+	// AutoUpdate off = a catalog install waits for the user. nil = on.
+	AutoUpdate *bool `json:"autoUpdate,omitempty"`
 }
 
 // LogLine is one line of an extension's background log.
@@ -84,33 +93,46 @@ type LogLine struct {
 
 // Info is an extension as the list UI sees it.
 type Info struct {
-	ID           string      `json:"id"`
-	Name         string      `json:"name"`
-	Version      string      `json:"version"`
-	Description  string      `json:"description"`
-	Author       string      `json:"author"`
-	Error        string      `json:"error,omitempty"`
-	Enabled      bool        `json:"enabled"`
-	Source       Source      `json:"source"`
-	Capabilities []string    `json:"capabilities"`
-	Granted      []string    `json:"granted"`
-	Background   string      `json:"background"` // none|running|stopped|needs-approval|failed
-	Contributes  Contributes `json:"contributes"`
-	Logs         []LogLine   `json:"logs"`
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Version      string   `json:"version"`
+	Description  string   `json:"description"`
+	Author       string   `json:"author"`
+	Error        string   `json:"error,omitempty"`
+	Enabled      bool     `json:"enabled"`
+	Source       Source   `json:"source"`
+	Homepage     string   `json:"homepage,omitempty"`
+	Screenshots  []string `json:"screenshots,omitempty"`
+	Capabilities []string `json:"capabilities"`
+	Granted      []string `json:"granted"`
+	// Pending is asked for in the manifest but not granted.
+	Pending     []string    `json:"pending"`
+	Background  string      `json:"background"` // none|running|stopped|needs-approval|failed
+	Contributes Contributes `json:"contributes"`
+	Logs        []LogLine   `json:"logs"`
+	AutoUpdate  bool        `json:"autoUpdate"`
+	HasMain     bool        `json:"hasMain"`
+	// Rev goes up on every reload, so pages re-read their files.
+	Rev int `json:"rev"`
 }
 
 // Manifest describes one extension folder.
 type Manifest struct {
-	ManifestVersion int         `json:"manifestVersion"`
-	ID              string      `json:"id"`
-	Name            string      `json:"name"`
-	Version         string      `json:"version"`
-	Description     string      `json:"description,omitempty"`
-	Author          string      `json:"author,omitempty"`
-	Homepage        string      `json:"homepage,omitempty"`
-	Main            string      `json:"main,omitempty"`
-	Capabilities    []string    `json:"capabilities"`
-	Contributes     Contributes `json:"contributes"`
+	ManifestVersion int    `json:"manifestVersion"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Version         string `json:"version"`
+	Description     string `json:"description,omitempty"`
+	Author          string `json:"author,omitempty"`
+	Homepage        string `json:"homepage,omitempty"`
+	// Screenshots are images of it in use; the first is its cover.
+	Screenshots  []string    `json:"screenshots,omitempty"`
+	Main         string      `json:"main,omitempty"`
+	Capabilities []string    `json:"capabilities"`
+	Contributes  Contributes `json:"contributes"`
+	// Warnings are parts of the manifest that were left out (an unknown
+	// capability from a newer app). Logged on load, never granted.
+	Warnings []string `json:"-"`
 }
 
 // BaseThemes an extension theme may build on (Qterm appearance modes).
@@ -121,29 +143,103 @@ var StyleScopes = []string{"app", "panel", "overlay", "quick-entry"}
 
 // Contributes lists UI and tools the extension adds.
 type Contributes struct {
-	Themes    []Theme         `json:"themes,omitempty"`
-	Styles    []Style         `json:"styles,omitempty"`
-	TitleBar  []BarItem       `json:"titleBar,omitempty"`
-	BottomBar []BottomBarItem `json:"bottomBar,omitempty"`
-	Sidebar   []SidebarView   `json:"sidebar,omitempty"`
-	Commands  []Command       `json:"commands,omitempty"`
-	Settings  []Setting       `json:"settings,omitempty"`
-	Panels    []Panel         `json:"panels,omitempty"`
-	Windows   []Window        `json:"windows,omitempty"`
-	Dialogs   []Dialog        `json:"dialogs,omitempty"`
-	Chat      *ChatContribute `json:"chat,omitempty"`
-	Bots      *BotsContribute `json:"bots,omitempty"`
-	Orbs      *OrbsContribute `json:"orbs,omitempty"`
-	Tools     []Tool          `json:"tools,omitempty"`
+	Themes []Theme `json:"themes,omitempty"`
+	Styles []Style `json:"styles,omitempty"`
+	// Fonts are on while the extension is, under any theme; a theme's own win.
+	Fonts     *Fonts            `json:"fonts,omitempty"`
+	TitleBar  []BarItem         `json:"titleBar,omitempty"`
+	BottomBar []BottomBarItem   `json:"bottomBar,omitempty"`
+	Sidebar   []SidebarView     `json:"sidebar,omitempty"`
+	Commands  []Command         `json:"commands,omitempty"`
+	Settings  []Setting         `json:"settings,omitempty"`
+	Panels    []Panel           `json:"panels,omitempty"`
+	Windows   []Window          `json:"windows,omitempty"`
+	Dialogs   []Dialog          `json:"dialogs,omitempty"`
+	Chat      *ChatContribute   `json:"chat,omitempty"`
+	Bots      *BotsContribute   `json:"bots,omitempty"`
+	Orbs      *OrbsContribute   `json:"orbs,omitempty"`
+	Tools     []Tool            `json:"tools,omitempty"`
+	Editor    *EditorContribute `json:"editor,omitempty"`
 }
 
-// Theme is an appearance palette the extension adds.
+// EditorContribute extends the file viewer. LineNotes: the background
+// script writes a note after the cursor's line (provideLineNote).
+type EditorContribute struct {
+	LineNotes bool `json:"lineNotes,omitempty"`
+}
+
+// LineNoteRequest is what the file viewer asks: the cursor's line (from 1)
+// in a project file. Version changes whenever the file on disk does.
+type LineNoteRequest struct {
+	ProjectID string `json:"projectId"`
+	Path      string `json:"path"`
+	Line      int    `json:"line"`
+	Version   int64  `json:"version"`
+}
+
+// LineNote is one extension's answer: a short line and markdown for hover.
+type LineNote struct {
+	ExtensionID string `json:"extensionId"`
+	Text        string `json:"text"`
+	Hover       string `json:"hover,omitempty"`
+}
+
+// Theme is an appearance palette the extension adds. Every field but ID and
+// Label is optional: a theme can change two colours, or only the fonts.
 type Theme struct {
 	ID       string            `json:"id"`
 	Label    string            `json:"label"`
 	Base     string            `json:"base"` // one of BaseThemes
 	Colors   map[string]string `json:"colors"`
 	Terminal map[string]string `json:"terminal,omitempty"`
+	Fonts    *Fonts            `json:"fonts,omitempty"`
+	// Radius is the base corner radius, a length like "0.5rem" or "6px".
+	Radius string `json:"radius,omitempty"`
+	// Style is a stylesheet on only while the theme is.
+	Style string `json:"style,omitempty"`
+	// Editor is a VS Code colour theme file for the code editor and code
+	// shown in chat and diffs.
+	Editor string `json:"editor,omitempty"`
+	// EditorTheme is Editor's contents, read when the extension loads.
+	EditorTheme *EditorTheme `json:"editorTheme,omitempty"`
+}
+
+// ThemeFontKeys are the fonts a theme or contributes.fonts may set.
+var ThemeFontKeys = []string{"sans", "mono", "terminal"}
+
+// Fonts are CSS font stacks by what they set, plus font files to load.
+type Fonts struct {
+	Sans     string     `json:"sans,omitempty"`
+	Mono     string     `json:"mono,omitempty"`
+	Terminal string     `json:"terminal,omitempty"`
+	Faces    []FontFace `json:"faces,omitempty"`
+}
+
+// FontFace is a font file in the extension, loaded under Family.
+type FontFace struct {
+	Family string `json:"family"`
+	File   string `json:"file"`
+	Weight string `json:"weight,omitempty"` // "400", "100 900", "bold"
+	Style  string `json:"style,omitempty"`  // normal | italic | oblique
+}
+
+// EditorTheme is what the editor reads of a VS Code colour theme: its
+// editor colours and its TextMate token rules.
+type EditorTheme struct {
+	Colors      map[string]string `json:"colors"`
+	TokenColors []TokenColor      `json:"tokenColors"`
+}
+
+// TokenColor is one TextMate rule. No Scope = the default text colour.
+type TokenColor struct {
+	Scope    []string      `json:"scope,omitempty"`
+	Settings TokenSettings `json:"settings"`
+}
+
+// TokenSettings is how a rule draws its tokens.
+type TokenSettings struct {
+	Foreground string `json:"foreground,omitempty"`
+	FontStyle  string `json:"fontStyle,omitempty"`
 }
 
 // Style is a CSS file injected into named scopes.
@@ -198,9 +294,9 @@ type ChatTimeline struct {
 
 // BotsContribute supplies faces, poses, and moods for bots.
 type BotsContribute struct {
-	Faces []BotFace                   `json:"faces,omitempty"`
-	Poses map[string]map[string]any   `json:"poses,omitempty"`
-	Moods map[string]map[string]any   `json:"moods,omitempty"`
+	Faces []BotFace                 `json:"faces,omitempty"`
+	Poses map[string]map[string]any `json:"poses,omitempty"`
+	Moods map[string]map[string]any `json:"moods,omitempty"`
 }
 
 // BotFace is an avatar image (with optional pose/mood variants).
@@ -331,34 +427,83 @@ type SessionInfo struct {
 	State     string `json:"state,omitempty"`
 	IsBot     bool   `json:"isBot"`
 	CreatedAt int64  `json:"createdAt"`
+	// ExtensionID is the extension that started it, if one did.
+	ExtensionID string `json:"extensionId,omitempty"`
+	// Background runs are listed under their extension and archived once
+	// their turn is done.
+	Background bool `json:"background,omitempty"`
+	Archived   bool `json:"archived,omitempty"`
+	// ReadOnly sessions (a bot's worker, a released team member) are only
+	// to be read, by the user and extensions alike.
+	ReadOnly bool `json:"readOnly,omitempty"`
 }
+
+// CreateSessionRequest is sessions.create as the app receives it.
+type CreateSessionRequest struct {
+	ExtensionID    string
+	ProjectID      string
+	Name           string
+	Cwd            string
+	Agent          string // "" = the default agent
+	View           string // "" | cli | chat
+	Model          string
+	Effort         string
+	PermissionMode string
+	Prompt         string
+	Reveal         bool
+	Background     bool
+}
+
+// AgentInfo is one agent a session can be started under (agents.list).
+type AgentInfo struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	IsDefault   bool   `json:"isDefault"`
+	Chat        bool   `json:"chat"`
+	DefaultView string `json:"defaultView"`
+	// Models are what the app knows of; empty until the agent has run once.
+	Models          []AgentModel `json:"models"`
+	PermissionModes []string     `json:"permissionModes"`
+}
+
+// AgentModel is one model of an agent, with its effort levels.
+type AgentModel struct {
+	ID          string   `json:"id"`
+	Label       string   `json:"label"`
+	Description string   `json:"description,omitempty"`
+	Efforts     []string `json:"efforts"`
+}
+
+// PermissionModes are the modes sessions.create takes, in the order shown.
+var PermissionModes = []string{"ask", "accept-edits", "plan", "auto", "full-access"}
 
 // ProjectInfo is a project summary for host API callers.
 type ProjectInfo struct {
-	ID             string `json:"id"`
-	Name           string `json:"name"`
-	Path           string `json:"path"`
-	Color          string `json:"color,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Path            string `json:"path"`
+	Color           string `json:"color,omitempty"`
 	ParentProjectID string `json:"parentProjectId,omitempty"`
 }
 
 // SystemUsage is CPU and memory for system.usage.
 type SystemUsage struct {
-	CPUPercent        float64            `json:"cpuPercent"`
-	MemoryUsedBytes   uint64             `json:"memoryUsedBytes"`
-	MemoryTotalBytes  uint64             `json:"memoryTotalBytes"`
-	MemoryPressure    *string            `json:"memoryPressure"` // normal|warning|critical or null
-	Groups            []SystemUsageGroup `json:"groups"`
+	CPUPercent       float64            `json:"cpuPercent"`
+	MemoryUsedBytes  uint64             `json:"memoryUsedBytes"`
+	MemoryTotalBytes uint64             `json:"memoryTotalBytes"`
+	MemoryPressure   *string            `json:"memoryPressure"` // normal|warning|critical or null
+	Groups           []SystemUsageGroup `json:"groups"`
 }
 
 // SystemUsageGroup is one session/terminal/app/other slice of usage.
 type SystemUsageGroup struct {
-	Kind      string  `json:"kind"` // session | terminal | app | other
-	ID        string  `json:"id"`
-	Name      *string `json:"name"`
-	ProjectID *string `json:"projectId"`
-	CPUPercent float64 `json:"cpuPercent"`
-	MemoryBytes uint64 `json:"memoryBytes"`
+	Kind        string  `json:"kind"` // session | terminal | app | other
+	ID          string  `json:"id"`
+	Name        *string `json:"name"`
+	ProjectID   *string `json:"projectId"`
+	CPUPercent  float64 `json:"cpuPercent"`
+	MemoryBytes uint64  `json:"memoryBytes"`
+	Processes   int     `json:"processes"`
 }
 
 // PullRequest is a PR summary from gh.
@@ -409,7 +554,16 @@ type HostCallbacks interface {
 	ListProjects() []ProjectInfo
 	ListSessions(projectID string) []SessionInfo
 	GetSession(sessionID string) (SessionInfo, bool)
-	CreateSession(projectID, name, cwd, adapterID, view, prompt string) (SessionInfo, error)
+	CreateSession(req CreateSessionRequest) (SessionInfo, error)
+	ArchiveSession(sessionID string) error
+	RemoveSession(sessionID string) error
+	ResetSession(sessionID string) error
+	ListAgents() []AgentInfo
+	ConnectorsStatus(projectID, agent string, refresh bool) (any, error)
+	GitBlame(projectID, path string) (any, error)
+	GitCommit(projectID, hash string) (any, error)
+	PullRequestForCommit(projectID, hash string) (any, error)
+	RefreshEditor()
 	PromptSession(sessionID, prompt string) error
 	InterruptSession(sessionID string) error
 	GetActivity() Activity

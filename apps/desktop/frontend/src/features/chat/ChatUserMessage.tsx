@@ -1,51 +1,21 @@
 import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { ChatMessageAction } from "./ChatMessageAction";
+import { ChatSentImage } from "./ChatSentImage";
 import { useChatTimeline } from "./chatTimelineContext";
 import { tokenizeUserMessage } from "./markdownHelpers";
 import type { ChatItem } from "./types";
-
-type UserAttachmentImage = {
-  dataUrl?: string;
-  data?: string;
-  mediaType?: string;
-  name?: string;
-};
-
-type UserChatItem = ChatItem & {
-  images?: UserAttachmentImage[];
-};
-
-function resolveImageSrc(img: UserAttachmentImage): string | null {
-  if (img.dataUrl && /^data:image\//i.test(img.dataUrl)) return img.dataUrl;
-  if (img.data && img.mediaType && /^image\//i.test(img.mediaType)) {
-    return `data:${img.mediaType};base64,${img.data}`;
-  }
-  return null;
-}
 
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
 export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: ChatItem }) {
   const { onRewind, onFork, onOpenFile, branchBlocked, disabled } = useChatTimeline();
   const [copied, setCopied] = useState(false);
-  const [zoomedImage, setZoomedImage] = useState<{ src: string; name: string } | null>(null);
   const text = item.text || "";
   const branchable = !disabled && !!text.trim();
 
   const tokens = useMemo(() => tokenizeUserMessage(text), [text]);
-  const thumbnails = useMemo(() => {
-    const raw = (item as UserChatItem).images;
-    if (!Array.isArray(raw) || raw.length === 0) return [];
-    return raw
-      .map((img, i) => {
-        const src = resolveImageSrc(img);
-        if (!src) return null;
-        return { src, name: img.name || `Attachment ${i + 1}` };
-      })
-      .filter((x): x is { src: string; name: string } => x !== null);
-  }, [item]);
-
+  const thumbnails = item.thumbnails ?? [];
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
   return (
@@ -80,24 +50,18 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           />
         ) : null}
       </div>
-      <div className="max-w-[85%] rounded-2xl rounded-br-none border border-border/60 bg-muted/50 px-4 py-2.5 text-[13.5px] leading-relaxed text-foreground">
+      {/* Steered into a running turn and not yet read: dashed, like a
+          queued message, until the agent's next step takes it in. */}
+      <div
+        className={cn(
+          "max-w-[85%] rounded-2xl rounded-br-none border border-border/60 bg-chat-user px-4 py-2.5 text-[13.5px] leading-relaxed text-chat-user-foreground",
+          item.pending && "border-dashed"
+        )}
+      >
         {thumbnails.length > 0 ? (
           <div className="mb-2 flex flex-wrap gap-1.5">
-            {thumbnails.map((img, i) => (
-              <button
-                key={`${img.name}-${i}`}
-                type="button"
-                title={`View ${img.name}`}
-                onClick={() => setZoomedImage(img)}
-                className="group/thumb relative overflow-hidden rounded-md border border-border/60 bg-background/40 transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <img
-                  src={img.src}
-                  alt={img.name}
-                  className="size-16 object-cover"
-                  draggable={false}
-                />
-              </button>
+            {thumbnails.map((src, i) => (
+              <ChatSentImage key={i} src={src} full={item.images?.[i] || undefined} n={i + 1} />
             ))}
           </div>
         ) : null}
@@ -152,25 +116,11 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
             );
           })}
         </p>
+        {item.pending ? (
+          <p className="pt-1 text-[11.5px] text-muted-foreground">Goes in after the current step</p>
+        ) : null}
       </div>
 
-      <Dialog open={!!zoomedImage} onOpenChange={(open) => !open && setZoomedImage(null)}>
-        <DialogContent className="max-w-4xl border-border/70 bg-background/95 p-3">
-          <DialogTitle className="truncate pr-8 text-[13px] font-medium">
-            {zoomedImage?.name || "Attachment"}
-          </DialogTitle>
-          <DialogDescription className="sr-only">Full-size attachment preview</DialogDescription>
-          {zoomedImage ? (
-            <div className="mt-1 flex max-h-[80vh] items-center justify-center overflow-auto">
-              <img
-                src={zoomedImage.src}
-                alt={zoomedImage.name}
-                className="max-h-[76vh] max-w-full rounded-md object-contain"
-              />
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
     </div>
   );
 });

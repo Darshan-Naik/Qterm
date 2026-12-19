@@ -18,11 +18,18 @@ import {
   type McpServerDraft,
 } from "@/features/mcp";
 import { ChatMcpReconnect, ChatMcpServers, McpStatus } from "@/features/mcp/api";
+import {
+  PluginUpdateStatus,
+  latestFor,
+  recheckPluginUpdates,
+  updatablePlugins,
+  usePluginUpdates,
+} from "@/features/plugin-updates";
 import type { ChatMcpServer, McpServerStatus, McpStatusResult } from "@/features/mcp/types";
 import {
   GetAgentToolsCaps,
   InstallAgentTool,
-  ListAgentTools,
+  ListAgentToolsIn,
   SetAgentToolEnabled,
   UninstallAgentTool,
   UpdateAgentTool,
@@ -65,6 +72,9 @@ export function AgentToolsPanel({
   const [sessionMcpServers, setSessionMcpServers] = useState<ChatMcpServer[] | null>(null);
   const [liveLoading, setLiveLoading] = useState(false);
   const [reconnecting, setReconnecting] = useState<string | null>(null);
+  const pluginUpdates = usePluginUpdates(cliID, open);
+  const [recheckingPlugins, setRecheckingPlugins] = useState(false);
+  const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false);
   const projects = useUI((s) => s.projects);
   const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
@@ -115,7 +125,7 @@ export function AgentToolsPanel({
     try {
       const [nextCaps, nextTools] = await Promise.all([
         GetAgentToolsCaps(cliID) as Promise<ToolsCaps>,
-        ListAgentTools(cliID) as Promise<AgentToolItem[]>,
+        ListAgentToolsIn(cliID, projectPath) as Promise<AgentToolItem[]>,
       ]);
       setCaps(nextCaps || null);
       setTools(Array.isArray(nextTools) ? nextTools : []);
@@ -124,7 +134,7 @@ export function AgentToolsPanel({
     } finally {
       setLoading(false);
     }
-  }, [cliID]);
+  }, [cliID, projectPath]);
 
   useEffect(() => {
     if (!open) return;
@@ -289,13 +299,48 @@ export function AgentToolsPanel({
     });
   };
 
+  const recheckPlugins = async () => {
+    setRecheckingPlugins(true);
+    try {
+      await recheckPluginUpdates(cliID);
+    } catch {
+      // The status line shows the last answer; a failed recheck changes nothing.
+    } finally {
+      setRecheckingPlugins(false);
+    }
+  };
+
   const update = (tool: AgentToolItem) => {
     if (tool.managedBy) return Promise.resolve();
     return runBusy("Update failed", async () => {
       await UpdateAgentTool(cliID, tool.kind, tool.id);
       toast.success("Updated");
       await refresh();
+      if (tool.kind === "plugin") void recheckPlugins();
     });
+  };
+
+  // One at a time: the CLI's install record isn't safe to change in parallel.
+  const updateAllPlugins = async () => {
+    setUpdatingAllPlugins(true);
+    let updated = 0;
+    const failed: string[] = [];
+    try {
+      for (const info of updatablePlugins(pluginUpdates.data)) {
+        try {
+          await UpdateAgentTool(cliID, "plugin", info.ref);
+          updated++;
+        } catch {
+          failed.push(info.ref);
+        }
+      }
+    } finally {
+      setUpdatingAllPlugins(false);
+    }
+    if (updated > 0) toast.success(`Updated ${updated} ${updated === 1 ? "plugin" : "plugins"}`);
+    if (failed.length > 0) toast.error(`Couldn't update ${failed.join(", ")}`);
+    await refresh();
+    void recheckPlugins();
   };
 
   const toggle = async (tool: AgentToolItem, enabled: boolean) => {
@@ -410,9 +455,18 @@ export function AgentToolsPanel({
                     )
                   ) : (
                     <div className="divide-y divide-border/40">
+                      <PluginUpdateStatus
+                        infos={pluginUpdates.data}
+                        checking={recheckingPlugins || pluginUpdates.isFetching}
+                        failed={pluginUpdates.isError}
+                        updatingAll={updatingAllPlugins}
+                        onRecheck={() => void recheckPlugins()}
+                        onUpdateAll={caps.update ? () => void updateAllPlugins() : undefined}
+                      />
                       {view.plugins.map((tool) => (
                         <AgentToolRow
                           key={`${tool.kind}:${tool.id}`}
+                          latestVersion={latestFor(pluginUpdates.data, tool.id)}
                           tool={tool}
                           canEnable={!!caps.enable}
                           canUninstall={!!caps.uninstall}

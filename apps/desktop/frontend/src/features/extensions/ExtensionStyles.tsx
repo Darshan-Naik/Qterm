@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useAppExtensions, useAssetBase } from "./store";
+import { extensionAssetUrl } from "./themeTokens";
 
 const STYLE_ATTR = "data-qterm-ext-style";
 
@@ -17,10 +18,7 @@ export function ExtensionStyles({ scope = "app" }: { scope?: string }) {
       for (const style of ext.contributes?.styles || []) {
         const windows = style.windows || [];
         if (windows.length && !windows.includes(scope)) continue;
-        const hrefBase = `${url}/ext/${encodeURIComponent(ext.id)}/${style.file.replace(/^\//, "")}`;
-        const href = token
-          ? `${hrefBase}${hrefBase.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}`
-          : hrefBase;
+        const href = extensionAssetUrl(url, token, ext.id, style.file);
         const key = `${ext.id}:${style.file}:${scope}`;
         keep.add(key);
         let link: HTMLLinkElement | null = null;

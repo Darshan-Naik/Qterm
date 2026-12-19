@@ -26,6 +26,15 @@ export type PullRequestLookup = {
   reason?: string;
 };
 
+/** A session's Changes section: the branch's PR and the others it opened. */
+export type SessionPullRequests = {
+  available: boolean;
+  branch: PullRequestSummary | null;
+  branchRaised: boolean;
+  others: PullRequestSummary[] | null;
+  reason?: string;
+};
+
 export type PullRequestList = {
   available: boolean;
   prs: PullRequestListItem[];

@@ -376,6 +376,10 @@ func samePath(a, b string) bool {
 	return os.SameFile(ia, ib)
 }
 
+// IsDirtyWorktreeError reports whether a failed remove was refused because
+// the worktree has uncommitted work.
+func IsDirtyWorktreeError(stderr string) bool { return isDirtyWorktree(stderr) }
+
 func isDirtyWorktree(stderr string) bool {
 	s := strings.ToLower(stderr)
 	return strings.Contains(s, "contains modified") ||

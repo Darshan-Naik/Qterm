@@ -32,12 +32,15 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "read_problems",
-			Description: "Read known language-server diagnostics for a project (cached publishDiagnostics).",
+			Description: "Read what the app's language servers say is wrong with code: errors and warnings with their file, line and message. Pass paths to have specific files checked as they are on disk; use this after editing to confirm a file is clean without a full build (up to 10 files; the first check of a language can take a while as its server starts). With no paths, returns the problems already known, which covers files open in the editor. Languages without a server are reported as not checked.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
-					"paths":     map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+					"projectId": map[string]any{"type": "string", "description": "The project or worktree the files are in. Omit for your own."},
+					"paths": map[string]any{
+						"type": "array", "items": map[string]any{"type": "string"},
+						"description": "Files to check, relative to the project (or absolute, inside it).",
+					},
 				},
 			},
 		},
@@ -313,7 +316,7 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_interrupt",
-			Description: "Lead-only: stop an active teammate mid-turn and redirect them with a reason.",
+			Description: "Stop a teammate mid-turn when they are heading somewhere you know is wrong, or working on something that just became irrelevant. Not for hurrying someone along. They are told your reason at once, so say what to do instead.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"memberId", "reason"},
@@ -326,7 +329,7 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_dismiss",
-			Description: "Lead-only: release a teammate whose work is done. Their live session stops and becomes read-only while staying readable in the team panel.",
+			Description: "Release a teammate whose work is done. You can release anyone who reports to you; the lead can release anyone. Their session closes; their reports stay on the record.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"memberId"},
@@ -352,20 +355,20 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_request_gate",
-			Description: "Request a human approval gate for the caller's team.",
+			Description: "Ask the user to approve going ahead, and WAIT for their answer. Use it before anything irreversible: committing, pushing, deleting. On an autonomous team this returns an approval at once. Respect a rejection: do what the note says instead of retrying.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"summary"},
 				"properties": map[string]any{
 					"teamId":     map[string]any{"type": "string"},
-					"checkpoint": map[string]any{"type": "string"},
-					"summary":    map[string]any{"type": "string"},
+					"checkpoint": map[string]any{"type": "string", "description": "Short label for what you are about to do, e.g. pre-commit."},
+					"summary":    map[string]any{"type": "string", "description": "What you are about to do and anything the user should know first."},
 				},
 			},
 		},
 		{
 			Name:        "team_finish",
-			Description: "Lead-only: mark the team finished with a short summary.",
+			Description: "Lead-only: close the team. Remaining members are released for you. Refused while you are the only role that took part, or while a member still owes a skill its role requires.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"summary"},
@@ -377,32 +380,33 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_hire",
-			Description: "Lead-only: hire a new team member seat (spawns a session).",
+			Description: "Hire a teammate. Any member can. The new member reports to you (or reportsTo) and starts at once. Only roles from this team's roster; the role decides its prompt, permissions and obligations, you decide its charter.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"role", "title", "charter"},
 				"properties": map[string]any{
 					"teamId":    map[string]any{"type": "string"},
-					"role":      map[string]any{"type": "string"},
-					"title":     map[string]any{"type": "string"},
-					"charter":   map[string]any{"type": "string"},
+					"role":      map[string]any{"type": "string", "description": "Role to hire, by name (e.g. builder). One of the roles in your instructions."},
+					"title":     map[string]any{"type": "string", "description": "Short name for the WORK, not the role (shown beside it already). Good: api middleware."},
+					"charter":   map[string]any{"type": "string", "description": "What they are hired to do, specific enough to start without asking you."},
+					"reportsTo": map[string]any{"type": "string", "description": "Member id it reports to. Defaults to you."},
 					"adapterId": map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
 			Name:        "app_extension_guide",
-			Description: "Short guide for packaging a Qterm app extension.",
+			Description: "How to build a Qterm app extension: manifest, capabilities, contributions, pages, background script, host API, events and a starter. Read it before writing one.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "app_extension_list",
-			Description: "List installed app extensions.",
+			Description: "List installed app extensions and the catalog's others (available; install one with {catalog}).",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "app_extension_validate",
-			Description: "Validate an extension folder (reads qterm-extension.json without installing).",
+			Description: "Validate an extension folder: reads qterm-extension.json without installing and checks every file it names is there.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"path"},
@@ -413,13 +417,15 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "app_extension_install",
-			Description: "Install an extension from a local folder, zip path, or https URL. Asks the user; agents never force install.",
+			Description: "Install an extension from a local folder, zip path, https URL or the catalog. The user is asked first and may decline (installed: false).",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"path": map[string]any{"type": "string"},
-					"url":  map[string]any{"type": "string", "description": "https URL of a zip archive"},
-					"kind": map[string]any{"type": "string", "description": "folder, zip, or url"},
+					"path":    map[string]any{"type": "string", "description": "Extension folder or zip"},
+					"url":     map[string]any{"type": "string", "description": "https zip, or a GitHub repository or branch page"},
+					"catalog": map[string]any{"type": "string", "description": "Catalog folder (from app_extension_list available)"},
+					"link":    map[string]any{"type": "boolean", "description": "Run a folder from where it is instead of copying it, for an extension being written"},
+					"kind":    map[string]any{"type": "string", "description": "folder, zip, or url"},
 				},
 			},
 		},

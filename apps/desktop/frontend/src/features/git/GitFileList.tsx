@@ -1,12 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { FileDiff, List, ListTree, Search, X } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { fuzzyFilter } from "@/lib/fuzzy";
+import { useTransitionedList, ViewTransitionScope } from "@/lib/viewTransition";
 import { GitFileGroup } from "./GitFileGroup";
 import type { GitHeaderAction } from "./GitFileGroupHeader";
 import { GitIconButton } from "./GitIconButton";
 import type { GitFile } from "./types";
-import { loadGitFilesViewMode, saveGitFilesViewMode, type GitFilesViewMode } from "./viewMode";
+import {
+  gitFilesSignature,
+  loadGitFilesViewMode,
+  saveGitFilesViewMode,
+  type GitFilesViewMode,
+} from "./viewMode";
 
 export function GitFileList({
   files,
@@ -36,7 +42,12 @@ export function GitFileList({
   const [filter, setFilter] = useState("");
   const [filtering, setFiltering] = useState(false);
 
-  const shown = useMemo(() => fuzzyFilter(filter, files, (f) => f.path), [filter, files]);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Staging, unstaging, files arriving or going: the rows glide to their new
+  // section. Not while filtering, where every keystroke reshuffles.
+  const signature = useMemo(() => gitFilesSignature(files), [files]);
+  const listed = useTransitionedList(files, signature, !filter.trim(), scrollRef);
+  const shown = useMemo(() => fuzzyFilter(filter, listed, (f) => f.path), [filter, listed]);
   const staged = useMemo(() => shown.filter((f) => f.staged), [shown]);
   const unstaged = useMemo(() => shown.filter((f) => f.unstaged), [shown]);
 
@@ -140,46 +151,48 @@ export function GitFileList({
           <FileDiff className="size-3.5" />
         </GitIconButton>
       </div>
-      <div className="min-h-0 min-w-0 flex-auto overflow-y-auto">
-        {shown.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">No matching changes</p>
-        ) : (
-          <>
-            <GitFileGroup
-              label={changeLabel}
-              files={changeFiles}
-              mode={mode}
-              action={changeAction}
-              busy={busy}
-              actions={changeActions}
-              onToggle={(list, busyId) =>
-                changeAction === "stage" ? onStage(list, busyId) : onUnstage(list, busyId)
-              }
-              onDiscard={(list, what, busyId) => void discard(list, changeAction === "unstage", what, busyId)}
-              onOpenFile={(file) => onOpenFile(file, changeAction === "unstage")}
-            />
-            {split ? (
+      <ViewTransitionScope.Provider value={scrollRef}>
+        <div ref={scrollRef} className="min-h-0 min-w-0 flex-auto overflow-y-auto">
+          {shown.length === 0 ? (
+            <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">No matching changes</p>
+          ) : (
+            <>
               <GitFileGroup
-                label="Staged"
-                files={staged}
+                label={changeLabel}
+                files={changeFiles}
                 mode={mode}
-                action="unstage"
+                action={changeAction}
                 busy={busy}
-                actions={[
-                  {
-                    id: filtered ? "unstage-paths" : "unstage-all",
-                    label: "Unstage all",
-                    onClick: () => unstageShown(staged),
-                  },
-                ]}
-                onToggle={(list, busyId) => onUnstage(list, busyId)}
-                onDiscard={(list, what, busyId) => void discard(list, true, what, busyId)}
-                onOpenFile={(file) => onOpenFile(file, true)}
+                actions={changeActions}
+                onToggle={(list, busyId) =>
+                  changeAction === "stage" ? onStage(list, busyId) : onUnstage(list, busyId)
+                }
+                onDiscard={(list, what, busyId) => void discard(list, changeAction === "unstage", what, busyId)}
+                onOpenFile={(file) => onOpenFile(file, changeAction === "unstage")}
               />
-            ) : null}
-          </>
-        )}
-      </div>
+              {split ? (
+                <GitFileGroup
+                  label="Staged"
+                  files={staged}
+                  mode={mode}
+                  action="unstage"
+                  busy={busy}
+                  actions={[
+                    {
+                      id: filtered ? "unstage-paths" : "unstage-all",
+                      label: "Unstage all",
+                      onClick: () => unstageShown(staged),
+                    },
+                  ]}
+                  onToggle={(list, busyId) => onUnstage(list, busyId)}
+                  onDiscard={(list, what, busyId) => void discard(list, true, what, busyId)}
+                  onOpenFile={(file) => onOpenFile(file, true)}
+                />
+              ) : null}
+            </>
+          )}
+        </div>
+      </ViewTransitionScope.Provider>
     </div>
   );
 }

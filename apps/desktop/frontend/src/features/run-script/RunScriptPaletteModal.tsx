@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "qortex-query-react";
-import { Pin, PinOff, Play, Search, Square, SquareTerminal } from "lucide-react";
+import { Download, Eraser, Pin, PinOff, Play, Search, Square, SquareTerminal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppExtensions } from "@/features/extensions";
 import { selectActiveProjectId } from "@/lib/activeProject";
@@ -16,7 +16,8 @@ import {
   stopScript,
 } from "./runScript";
 import { toggleScriptPin, usePinnedScripts, useScriptTerminals } from "./scriptPrefs";
-import { groupScripts, scriptCommand } from "./scripts";
+import { RuntimeLabel } from "./RuntimeLabel";
+import { CLEAN_KEY, INSTALL_KEY, groupScripts } from "./scripts";
 import { useBusyTerminals, useProjectScripts } from "./useProjectScripts";
 
 const EMPTY_IDS: string[] = [];
@@ -27,7 +28,7 @@ type PaletteScriptItem = {
   name: string;
   label: string;
   detail?: string;
-  source: "project" | "taskfile" | "saved";
+  source: "project" | "taskfile" | "saved" | "install" | "clean";
   badge?: string;
   running: boolean;
   pinned: boolean;
@@ -117,7 +118,7 @@ export function RunScriptPaletteModal({
   const listRef = useRef<HTMLDivElement>(null);
 
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
-  const { data, isLoading } = useProjectScripts(dir, open);
+  const { data, isLoading } = useProjectScripts(projectId ?? "", dir, open);
   const busy = useBusyTerminals(open).data ?? EMPTY_IDS;
 
   const taskfileQuery = useQuery(["taskfile-scripts", dir], {
@@ -161,7 +162,8 @@ export function RunScriptPaletteModal({
     const list: PaletteScriptItem[] = [];
     const seenProjectNames = new Set<string>();
 
-    const projectScripts = data?.scripts ?? [];
+    const commandOf = new Map((data?.scripts ?? []).map((s) => [s.name, s.command]));
+    const projectScripts = [...commandOf.keys()];
     const taskTargets = (taskfileQuery.data ?? []).filter((t) => !projectScripts.includes(t));
     const combinedNames = [...projectScripts, ...taskTargets];
     const taskSet = new Set(taskTargets);
@@ -171,9 +173,7 @@ export function RunScriptPaletteModal({
       for (const name of group.names) {
         seenProjectNames.add(name);
         const isTaskfile = taskSet.has(name);
-        const explicitCommand = isTaskfile ? `task ${name}` : data?.commands?.[name];
-        const detail =
-          explicitCommand ?? (data?.packageManager ? scriptCommand(data.packageManager, name) : undefined);
+        const command = isTaskfile ? `task ${name}` : (commandOf.get(name) ?? "");
         const running = runningNames.has(name);
         const isPinned = pinned.includes(name);
         const terminalId = terminals?.[name];
@@ -182,7 +182,7 @@ export function RunScriptPaletteModal({
           key: `${isTaskfile ? "task" : "proj"}:${name}`,
           name,
           label: name,
-          detail,
+          detail: command,
           source: isTaskfile ? "taskfile" : "project",
           badge:
             group.id === "running"
@@ -196,16 +196,8 @@ export function RunScriptPaletteModal({
           pinned: isPinned,
           terminalId,
           run: () => {
-            if (!projectId) return;
-            if (!explicitCommand && !data?.packageManager) return;
-            void runProjectScript({
-              projectId,
-              dir,
-              name,
-              pm: isTaskfile ? null : (data?.packageManager ?? null),
-              command: explicitCommand,
-              running,
-            });
+            if (!projectId || !command) return;
+            void runProjectScript({ projectId, dir, name, command, running });
             close();
           },
           stop:
@@ -217,6 +209,32 @@ export function RunScriptPaletteModal({
           togglePin: dir ? () => toggleScriptPin(dir, name) : undefined,
         });
       }
+    }
+
+    for (const [source, key, action] of [
+      ["install", INSTALL_KEY, data?.install],
+      ["clean", CLEAN_KEY, data?.clean],
+    ] as const) {
+      if (!action) continue;
+      const running = runningNames.has(key);
+      const terminalId = terminals?.[key];
+      list.push({
+        key: `action:${source}`,
+        name: action.label,
+        label: action.label,
+        detail: action.command,
+        source,
+        badge: running ? "Running" : undefined,
+        running,
+        pinned: false,
+        terminalId,
+        run: () => {
+          if (!projectId) return;
+          void runProjectScript({ projectId, dir, name: action.label, command: action.command, running, key });
+          close();
+        },
+        stop: running && terminalId ? () => void stopScript(terminalId) : undefined,
+      });
     }
 
     if (userScriptsOn) {
@@ -275,10 +293,7 @@ export function RunScriptPaletteModal({
     }
   }, [activeIndex, open]);
 
-  const badge =
-    data?.badge ??
-    data?.packageManager ??
-    ((taskfileQuery.data?.length ?? 0) > 0 ? "task" : null);
+  const badge = data?.badge || ((taskfileQuery.data?.length ?? 0) > 0 ? "task" : null);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -331,6 +346,7 @@ export function RunScriptPaletteModal({
             className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             autoFocus
           />
+          {data?.runtime ? <RuntimeLabel runtime={data.runtime} /> : null}
           {badge ? (
             <span className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               {badge}
@@ -389,6 +405,10 @@ export function RunScriptPaletteModal({
                         />
                       ) : item.source === "saved" ? (
                         <SquareTerminal className="size-3.5 text-muted-foreground" />
+                      ) : item.source === "install" ? (
+                        <Download className="size-3 text-muted-foreground" />
+                      ) : item.source === "clean" ? (
+                        <Eraser className="size-3 text-muted-foreground" />
                       ) : (
                         <Play className="size-3 text-muted-foreground" />
                       )}

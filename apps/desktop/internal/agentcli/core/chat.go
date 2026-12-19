@@ -15,6 +15,8 @@ type Features struct {
 	Chat   bool `json:"chat,omitempty"`
 	Resume bool `json:"resume,omitempty"`
 	Fork   bool `json:"fork,omitempty"`
+	// History: the app can delete the agent's own record of a session.
+	History bool `json:"history,omitempty"`
 }
 
 // Featured is implemented by adapters that advertise capability flags.
@@ -48,7 +50,15 @@ type ChatStartOptions struct {
 	AskWhenBlocked bool
 	// MCPServers are ACP mcpServers entries (name/command/args/env).
 	MCPServers []map[string]any
+	// ReadOnly starts the agent unable to change files (a team role that
+	// doesn't write). Each agent enforces it its own way: Claude goes
+	// without EditTools, Codex runs in a read-only sandbox, an ACP agent has
+	// every edit it asks to make refused. Shell commands still run.
+	ReadOnly bool
 }
+
+// EditTools are the file-editing tools a read-only Claude chat starts without.
+var EditTools = []string{"Edit", "Write", "NotebookEdit"}
 
 // ChatHost is the app-facing surface a chat connection talks to.
 type ChatHost interface {
@@ -164,6 +174,46 @@ func AsChatMCP(c ChatConnection) (ChatMCP, bool) {
 	return m, ok && m != nil
 }
 
+// ChatMCPToggler is an optional ChatConnection surface that turns one MCP
+// server off, or back on, for this session alone.
+type ChatMCPToggler interface {
+	ToggleMCP(name string, enabled bool) error
+}
+
+// ChatMCPTool is one tool a connected MCP server offers, named bare.
+type ChatMCPTool struct {
+	Name        string
+	Description string
+}
+
+// ChatMCPTools is an optional ChatConnection surface listing the tools one
+// connected MCP server offers the session.
+type ChatMCPTools interface {
+	MCPTools(name string) ([]ChatMCPTool, error)
+}
+
+// MCP tool permissions, as the agent's settings have them.
+const (
+	MCPToolAllow   = "allow"
+	MCPToolAsk     = "ask"
+	MCPToolBlocked = "blocked"
+)
+
+// MCPToolPermissions is an optional ChatProvider surface reading and setting
+// what the agent may do with each of a server's tools in a project, without
+// asking or at all. Read keys by bare tool name; "*" is a rule for the whole
+// server. Set with permission "" clears the tool's own rule.
+type MCPToolPermissions interface {
+	ReadMCPToolPermissions(cwd, server string) (map[string]string, error)
+	SetMCPToolPermission(cwd, server, tool, permission string) error
+}
+
+// AsMCPToolPermissions returns the tool-permission surface when the provider has one.
+func AsMCPToolPermissions(p ChatProvider) (MCPToolPermissions, bool) {
+	t, ok := p.(MCPToolPermissions)
+	return t, ok && t != nil
+}
+
 // ChatImage is an inline attachment for a prompt: an image, or a PDF.
 type ChatImage = chat.Image
 
@@ -239,4 +289,55 @@ func AdapterFeatures(a Adapter) Features {
 // (plain shell, etc.). They stay "connected" without outdated prompts.
 func SkipPluginVersion(a Adapter) bool {
 	return a.RelayPath() == ""
+}
+
+// ChatSteerer is an optional ChatConnection surface saying whether Send with
+// interruptCurrent folds the message into the turn in progress. Where it
+// can't, that stops the turn instead, so a message is only steered in where
+// this holds.
+type ChatSteerer interface {
+	CanSteer() bool
+}
+
+// CanSteer reports whether the connection takes messages mid-turn.
+func CanSteer(c ChatConnection) bool {
+	s, ok := c.(ChatSteerer)
+	return ok && s != nil && s.CanSteer()
+}
+
+// ChatRecordedSender is an optional ChatConnection surface that sends a
+// message under the id the agent should record it by, so it can be rewound
+// to or forked from later without reloading the conversation.
+type ChatRecordedSender interface {
+	SendRecorded(text string, images []ChatImage, interruptCurrent bool, uuid string)
+}
+
+// ChatQueueCanceler is an optional ChatConnection surface that stops the
+// turn and drops messages steered into it the agent hasn't read yet,
+// returning their ids so the app can hand them back.
+type ChatQueueCanceler interface {
+	InterruptCancelQueued() ([]string, error)
+}
+
+// ChatFileRewind is what putting files back to an earlier message did, or
+// would do on a dry run.
+type ChatFileRewind struct {
+	OK           bool   `json:"ok"`
+	FilesChanged int    `json:"filesChanged,omitempty"`
+	Error        string `json:"error,omitempty"`
+}
+
+// ChatFileRewinder is an optional ChatConnection surface for agents that
+// snapshot files before editing them: it puts the files the agent changed
+// back to how they were when the user message uuid was sent. dryRun only
+// counts what would change.
+type ChatFileRewinder interface {
+	RewindFiles(uuid string, dryRun bool) (ChatFileRewind, error)
+}
+
+// ChatTasks is an optional ChatConnection surface for the work an agent
+// runs in the background: what a task has done so far, and stopping it.
+type ChatTasks interface {
+	ReadTask(taskID, kind string) (chat.TaskLog, error)
+	StopTask(taskID string) error
 }

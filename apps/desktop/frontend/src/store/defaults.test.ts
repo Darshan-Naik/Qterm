@@ -9,6 +9,8 @@ import {
   SIDEBAR_DEFAULT,
   SIDEBAR_MIN,
   SIDEBAR_MAX,
+  SIDEBAR_GROUP_BY_DEFAULT,
+  sanitizeSidebarGroupBy,
 } from "./defaults.ts";
 
 describe("clampNotifyCommandMinSec", () => {
@@ -30,5 +32,15 @@ describe("clampSidebarWidth", () => {
     assert.equal(clampSidebarWidth(10), SIDEBAR_MIN);
     assert.equal(clampSidebarWidth(900), SIDEBAR_MAX);
     assert.equal(clampSidebarWidth(240), 240);
+  });
+});
+
+describe("sanitizeSidebarGroupBy", () => {
+  it("keeps known groupings and defaults the rest", () => {
+    assert.equal(sanitizeSidebarGroupBy("status"), "status");
+    assert.equal(sanitizeSidebarGroupBy("recent"), "recent");
+    assert.equal(sanitizeSidebarGroupBy(""), SIDEBAR_GROUP_BY_DEFAULT);
+    assert.equal(sanitizeSidebarGroupBy(undefined), SIDEBAR_GROUP_BY_DEFAULT);
+    assert.equal(sanitizeSidebarGroupBy("bogus"), SIDEBAR_GROUP_BY_DEFAULT);
   });
 });

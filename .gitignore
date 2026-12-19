@@ -5,6 +5,8 @@ node_modules
 # Desktop (Wails)
 apps/desktop/.wails/
 apps/desktop/build/bin
+apps/desktop/build/native/rg
+apps/desktop/build/native/rg.version
 apps/desktop/frontend/dist/**
 !apps/desktop/frontend/dist/.gitkeep
 apps/desktop/frontend/node_modules

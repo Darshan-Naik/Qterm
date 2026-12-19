@@ -116,6 +116,18 @@ type ChatServer struct {
 	Detail   string     `json:"detail,omitempty"`
 	Pending  bool       `json:"pending,omitempty"`
 	Disabled bool       `json:"disabled,omitempty"`
+	// The session's agent can turn it off for the session, and list its tools.
+	CanToggle bool `json:"canToggle,omitempty"`
+	HasTools  bool `json:"hasTools,omitempty"`
+}
+
+// ChatTool is one tool a live chat session's MCP server offers, and what
+// the agent may do with it in the project: allow (no asking), ask, blocked,
+// or "" when no rule names it.
+type ChatTool struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Permission  string `json:"permission,omitempty"`
 }
 
 // ReconnectResult is returned after reconnecting one chat MCP server.

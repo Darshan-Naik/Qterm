@@ -122,3 +122,6 @@ func extensionInstalled() bool {
 	_, err := os.Stat(filepath.Join(extensionRoot(), "gemini-extension.json"))
 	return err == nil
 }
+
+// CLIInstallCommand installs the Gemini CLI from npm.
+func (adapter) CLIInstallCommand() string { return "npm install -g @google/gemini-cli" }

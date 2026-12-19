@@ -39,65 +39,85 @@ const MaxRunWait = 6 * time.Hour
 
 // Run is one past execution.
 type Run struct {
-	ID          string `json:"id"`
-	ScheduledFor int64 `json:"scheduledFor"`
-	StartedAt   int64  `json:"startedAt"`
-	EndedAt     int64  `json:"endedAt,omitempty"`
-	Status      string `json:"status"`
-	Trigger     string `json:"trigger"`
-	SessionID   string `json:"sessionId,omitempty"`
-	Summary     string `json:"summary,omitempty"`
-	Error       string `json:"error,omitempty"`
+	ID           string `json:"id"`
+	ScheduledFor int64  `json:"scheduledFor"`
+	StartedAt    int64  `json:"startedAt"`
+	EndedAt      int64  `json:"endedAt,omitempty"`
+	Status       string `json:"status"`
+	Trigger      string `json:"trigger"`
+	SessionID    string `json:"sessionId,omitempty"`
+	Summary      string `json:"summary,omitempty"`
+	Error        string `json:"error,omitempty"`
+}
+
+// ChatChoices are the model, effort and mode a run's chat uses, for that run
+// only. Empty fields leave the session's own.
+type ChatChoices struct {
+	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
+	PermissionMode string `json:"permissionMode,omitempty"`
+}
+
+// IsZero reports whether nothing is chosen.
+func (c *ChatChoices) IsZero() bool {
+	return c == nil || (c.Model == "" && c.Effort == "" && c.PermissionMode == "")
 }
 
 // Automation is a prompt the app sends on a schedule.
 type Automation struct {
-	ID          string   `json:"id"`
-	ProjectID   string   `json:"projectId"`
-	Name        string   `json:"name"`
-	Prompt      string   `json:"prompt"`
-	Schedule    Schedule `json:"schedule"`
-	AdapterID   string   `json:"adapterId,omitempty"`
-	SessionMode string   `json:"sessionMode"`
-	SessionID   string   `json:"sessionId,omitempty"`
-	Notify      string   `json:"notify"`
-	Enabled     bool     `json:"enabled"`
-	NextRunAt   int64    `json:"nextRunAt"`
-	LastRunAt   int64    `json:"lastRunAt,omitempty"`
-	ExpiresAt   *int64   `json:"expiresAt"`
-	CreatedAt   int64    `json:"createdAt"`
-	CreatedBy   string   `json:"createdBy,omitempty"`
-	Runs        []Run    `json:"runs"`
-	RunCount    int      `json:"runCount,omitempty"`
+	ID          string       `json:"id"`
+	ProjectID   string       `json:"projectId"`
+	Name        string       `json:"name"`
+	Prompt      string       `json:"prompt"`
+	Schedule    Schedule     `json:"schedule"`
+	AdapterID   string       `json:"adapterId,omitempty"`
+	SessionMode string       `json:"sessionMode"`
+	SessionID   string       `json:"sessionId,omitempty"`
+	Notify      string       `json:"notify"`
+	Enabled     bool         `json:"enabled"`
+	NextRunAt   int64        `json:"nextRunAt"`
+	LastRunAt   int64        `json:"lastRunAt,omitempty"`
+	ExpiresAt   *int64       `json:"expiresAt"`
+	CreatedAt   int64        `json:"createdAt"`
+	CreatedBy   string       `json:"createdBy,omitempty"`
+	Runs        []Run        `json:"runs"`
+	RunCount    int          `json:"runCount,omitempty"`
+	Chat        *ChatChoices `json:"chat,omitempty"`
+	// ArchivedAt keeps it off the live list, paused (0 = not archived).
+	ArchivedAt int64 `json:"archivedAt,omitempty"`
 }
 
 // Input is create payload from UI or control tools.
 type Input struct {
-	ProjectID   string   `json:"projectId"`
-	Name        string   `json:"name"`
-	Prompt      string   `json:"prompt"`
-	Schedule    Schedule `json:"schedule"`
-	AdapterID   string   `json:"adapterId,omitempty"`
-	SessionMode string   `json:"sessionMode"`
-	SessionID   string   `json:"sessionId,omitempty"`
-	Notify      string   `json:"notify"`
-	ExpiresAt   *int64   `json:"expiresAt"`
-	Enabled     *bool    `json:"enabled,omitempty"`
+	ProjectID   string       `json:"projectId"`
+	Name        string       `json:"name"`
+	Prompt      string       `json:"prompt"`
+	Schedule    Schedule     `json:"schedule"`
+	AdapterID   string       `json:"adapterId,omitempty"`
+	SessionMode string       `json:"sessionMode"`
+	SessionID   string       `json:"sessionId,omitempty"`
+	Notify      string       `json:"notify"`
+	ExpiresAt   *int64       `json:"expiresAt"`
+	Enabled     *bool        `json:"enabled,omitempty"`
+	Chat        *ChatChoices `json:"chat,omitempty"`
 }
 
 // Patch is a partial update.
 type Patch struct {
-	Name        *string   `json:"name,omitempty"`
-	Prompt      *string   `json:"prompt,omitempty"`
-	Schedule    *Schedule `json:"schedule,omitempty"`
-	AdapterID   *string   `json:"adapterId,omitempty"`
-	SessionMode *string   `json:"sessionMode,omitempty"`
-	SessionID   *string   `json:"sessionId,omitempty"`
-	Notify      *string   `json:"notify,omitempty"`
-	ExpiresAt   **int64   `json:"-"` // unused; use ExpiresAtSet
-	ExpiresAtVal *int64   `json:"expiresAt"`
-	ExpiresAtSet bool     `json:"expiresAtSet,omitempty"`
-	Enabled     *bool     `json:"enabled,omitempty"`
+	Name         *string      `json:"name,omitempty"`
+	Prompt       *string      `json:"prompt,omitempty"`
+	Schedule     *Schedule    `json:"schedule,omitempty"`
+	AdapterID    *string      `json:"adapterId,omitempty"`
+	SessionMode  *string      `json:"sessionMode,omitempty"`
+	SessionID    *string      `json:"sessionId,omitempty"`
+	Notify       *string      `json:"notify,omitempty"`
+	ExpiresAt    **int64      `json:"-"` // unused; use ExpiresAtSet
+	ExpiresAtVal *int64       `json:"expiresAt"`
+	ExpiresAtSet bool         `json:"expiresAtSet,omitempty"`
+	Enabled      *bool        `json:"enabled,omitempty"`
+	Chat         *ChatChoices `json:"chat,omitempty"`
+	// Archived archives (true, which also pauses it) or restores (false).
+	Archived *bool `json:"archived,omitempty"`
 }
 
 // SchedulePreview is next-run arithmetic from the scheduler.

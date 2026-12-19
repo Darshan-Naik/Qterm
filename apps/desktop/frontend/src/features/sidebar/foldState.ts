@@ -61,3 +61,9 @@ export function worktreeFoldKey(cwd: string): string {
 export function useIsFolded(key: string): boolean {
   return useSyncExternalStore(subscribe, () => folded.has(key));
 }
+
+/** Opens a folded key; a no-op when it is open already. */
+export function unfold(key: string) {
+  if (!folded.has(key)) return;
+  toggleFolded(key);
+}

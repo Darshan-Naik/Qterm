@@ -42,6 +42,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  SquarePen,
   SquareStack,
   Terminal,
   Trash2,
@@ -88,6 +89,7 @@ import {
 } from "@/lib/workspaceEvents";
 import { closeFocused, cycleTerminal, splitFocused } from "@/app/splitActions";
 import { switchSessionView } from "@/features/panes/PaneChrome";
+import { openNewChat } from "@/features/new-chat/newChatTab";
 import { openToolsSidebar, toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { requestDeleteSession } from "@/lib/panes";
 import {
@@ -107,7 +109,9 @@ import {
   useActiveExtensionThemeKey,
   useAppExtensions,
 } from "@/features/extensions";
+import { openTeamView } from "@/features/teams/openTeamView";
 import { useTeamsData } from "@/features/teams/useTeams";
+import { teamHasTab } from "@/lib/workspaceTabs";
 import { useBots } from "@/queries";
 import {
   CopyLastCommandOutput,
@@ -221,6 +225,16 @@ export function usePaletteCommands(
         available: sessions.length > 0,
         pinned: true,
         run: () => openProjectPicker("#"),
+      },
+      {
+        id: "new-chat",
+        label: "New",
+        group: "Session",
+        icon: SquarePen,
+        hotkey: key("newChat"),
+        keywords: ["session", "team", "automation", "bot", "prompt", "start"],
+        pinned: true,
+        run: () => openNewChat(),
       },
       {
         id: "new-session",
@@ -914,10 +928,8 @@ export function usePaletteCommands(
         icon: Users,
         detail: team.status,
         keywords: ["team", "task", "lead", team.title],
-        available: Boolean(team.leadSessionId),
-        run: async () => {
-          if (team.leadSessionId) await focusSession(team.leadSessionId);
-        },
+        available: teamHasTab(team),
+        run: () => openTeamView(team.id, team.projectId || ""),
       })),
       {
         id: "new-bot",

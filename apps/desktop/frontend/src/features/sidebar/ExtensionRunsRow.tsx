@@ -1,0 +1,51 @@
+import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { SessionInfo } from "@/store/ui";
+import { ExtensionIcon, useAppExtensions } from "@/features/extensions";
+import { SessionTree } from "./SessionTree";
+import type { SessionNode } from "./groupProjectSessions";
+
+/**
+ * One extension's background runs in a project, folded under one row so
+ * they never crowd the user's own sessions. They archive themselves once
+ * their turn is done.
+ */
+export function ExtensionRunsRow({
+  extensionId,
+  sessions,
+  openIds,
+}: {
+  extensionId: string;
+  sessions: SessionInfo[];
+  openIds: Set<string>;
+}) {
+  const extensions = useAppExtensions();
+  const ext = extensions.find((e) => e.id === extensionId);
+  const [open, setOpen] = useState(false);
+  const roots = useMemo<SessionNode[]>(
+    () => sessions.map((session) => ({ session, children: [] })),
+    [sessions]
+  );
+  const name = ext?.name || extensionId;
+  return (
+    <div className="mt-0.5 min-w-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        className="group/ext flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <ChevronRight className={cn("size-3 shrink-0 transition-transform", open && "rotate-90")} />
+        <ExtensionIcon extensionId={extensionId} className="size-3.5" />
+        <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+        <span className="shrink-0 text-[10.5px] tabular-nums opacity-65">{sessions.length}</span>
+      </button>
+      {open ? (
+        <div className="pl-3">
+          <SessionTree roots={roots} openIds={openIds} />
+        </div>
+      ) : null}
+    </div>
+  );
+}

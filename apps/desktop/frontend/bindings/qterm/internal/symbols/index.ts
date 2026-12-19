@@ -6,5 +6,6 @@ export {
 } from "./models.js";
 
 export type {
-    Symbol
+    Symbol,
+    VersionedSymbols
 } from "./models.js";

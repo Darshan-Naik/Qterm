@@ -11,6 +11,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/sessionlaunch"
+	"qterm/internal/teams"
 )
 
 type acpSession struct {
@@ -46,6 +47,8 @@ type chatContextSnap struct {
 	Used  int    `json:"used"`
 	Max   int    `json:"max"`
 	Model string `json:"model,omitempty"`
+	// Bumped on each update, so a slow read can't overwrite a newer one.
+	version int64
 }
 
 type chatHostBridge struct {
@@ -108,6 +111,11 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	st.conn, st.err = conn, err
 	close(st.done)
 	if err == nil {
+		if a.chat != nil {
+			a.chat.SetSteers(sessionID, core.CanSteer(conn))
+		}
+		a.watchServers(sessionID, conn)
+		a.chatCLIStarted(sessionID)
 		go a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
 	}
 	return conn, err
@@ -123,6 +131,9 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 	provider, ok := a.chatProvider(adapterID)
 	if !ok {
 		return nil, nil, fmt.Errorf("This agent has no chat mode.")
+	}
+	if err := a.checkChatCLI(sessionID, adapterID); err != nil {
+		return nil, nil, err
 	}
 	cwd := a.chatCwd(meta)
 	host := &chatHostBridge{app: a, sessionID: sessionID}
@@ -153,6 +164,9 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
 		}
 	}
+	// A team role that doesn't write starts read-only, every time its agent
+	// (re)starts.
+	opts.ReadOnly = a.seatReadOnly(sessionID)
 	// A bot's own chat is where the user is, so a safety-check block becomes
 	// a question there rather than a dead end.
 	if _, isBot := a.botForOwnSession(sessionID); isBot {
@@ -449,6 +463,9 @@ func (a *App) closeACP(sessionID string) {
 	if s != nil && s.conn != nil {
 		s.conn.Close()
 	}
+	if a.chat != nil {
+		a.chat.SetSteers(sessionID, false)
+	}
 	a.approvalMu.Lock()
 	for id, ch := range a.approvals {
 		if strings.HasPrefix(id, sessionID+"\x00") {
@@ -504,6 +521,10 @@ func (a *App) deliverViaACP(sessionID, prompt string, d chat.Delivery) error {
 	if err != nil {
 		return err
 	}
+	if r, ok := conn.(core.ChatRecordedSender); ok && d.UUID != "" {
+		r.SendRecorded(prompt, d.Images, d.Now, d.UUID)
+		return nil
+	}
 	conn.Send(prompt, d.Images, d.Now)
 	return nil
 }
@@ -552,6 +573,9 @@ func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.Approv
 func (h *chatHostBridge) UpsertItem(item chat.Item) {
 	if h.app.chat != nil {
 		h.app.chat.UpsertItem(h.sessionID, item)
+	}
+	if item.Kind == "tool" && item.Name == "Skill" {
+		h.app.noteSkillUse(h.sessionID, teams.SkillFromToolInput(item.Input, item.Summary))
 	}
 }
 
@@ -604,19 +628,36 @@ func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
 }
 
 func (h *chatHostBridge) SetContext(used, max int) {
+	h.app.setChatContext(h.sessionID, used, max, -1)
+}
+
+// setChatContext records and pushes how full a conversation is. With
+// ifVersion >= 0 it applies only when nothing newer landed since that
+// version was read (a breakdown that took a while to count).
+func (a *App) setChatContext(sessionID string, used, max int, ifVersion int64) {
+	if max <= 0 {
+		return
+	}
 	model := ""
-	if h.app.chat != nil {
-		h.app.chat.SetContext(h.sessionID, used, max)
-		model = h.app.chat.Snapshot(h.sessionID).Model
+	if a.chat != nil {
+		model = a.chat.Snapshot(sessionID).Model
 	}
-	h.app.chatCtxMu.Lock()
-	if h.app.chatContext == nil {
-		h.app.chatContext = map[string]chatContextSnap{}
+	a.chatCtxMu.Lock()
+	if a.chatContext == nil {
+		a.chatContext = map[string]chatContextSnap{}
 	}
-	h.app.chatContext[h.sessionID] = chatContextSnap{Used: used, Max: max, Model: model}
-	h.app.chatCtxMu.Unlock()
-	h.app.emit("chat:context", map[string]any{
-		"sessionId": h.sessionID,
+	prev := a.chatContext[sessionID]
+	if ifVersion >= 0 && (prev.version != ifVersion || (prev.Used == used && prev.Max == max)) {
+		a.chatCtxMu.Unlock()
+		return
+	}
+	a.chatContext[sessionID] = chatContextSnap{Used: used, Max: max, Model: model, version: prev.version + 1}
+	a.chatCtxMu.Unlock()
+	if a.chat != nil {
+		a.chat.SetContext(sessionID, used, max)
+	}
+	a.emit("chat:context", map[string]any{
+		"sessionId": sessionID,
 		"used":      used,
 		"max":       max,
 		"model":     model,

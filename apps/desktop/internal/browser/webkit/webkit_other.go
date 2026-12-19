@@ -29,6 +29,12 @@ func PopOut(string, string)                   {}
 func Dock(string)                             {}
 func Find(string, string, bool) (bool, error) { return false, errUnsupported }
 
+// PasswordHandler receives the password script's messages.
+type PasswordHandler func(tabID, origin, raw string)
+
+func SetPasswordScript(string, PasswordHandler) {}
+func PasswordEval(string, string)               {}
+
 func Eval(string, string, bool, time.Duration) (json.RawMessage, error) {
 	return nil, errUnsupported
 }

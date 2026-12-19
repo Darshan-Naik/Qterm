@@ -37,6 +37,7 @@ func (a *App) startBrowser() {
 	a.browserExt = browser.NewExtensionManager(a.store.DataDir())
 	if webkit.Supported() {
 		webkit.SetHandler(browserEvents{app: a})
+		a.startBrowserPasswords()
 		a.browser.SetSurface(&nativeSurface{app: a})
 		go a.browserExt.Init()
 	}
@@ -120,6 +121,7 @@ func (a *App) BrowserClose(tabID string) error {
 	if err := m.Close(tabID); err != nil {
 		return err
 	}
+	a.browserTabGone(tabID)
 	a.emit("browser:changed", nil)
 	return nil
 }

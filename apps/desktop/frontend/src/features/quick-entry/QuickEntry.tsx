@@ -1,17 +1,43 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { hasChatChoices, type ChatChoices } from "@/features/chat/chatChoices";
+import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
+import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
+import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
+import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
+import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
 import {
+  DefaultAdapterID,
+  GetConfig,
   HideQuickEntry,
+  ListAgentCLIs,
   ListProjects,
   ResizeQuickEntry,
-  SubmitQuickEntry,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { QuickEntryOptions } from "./QuickEntryOptions";
+import {
+  modelEffortOptions,
+  pickModelEffort,
+  resolveQuickEntryAgent,
+  sanitizeQuickEntryMemory,
+  type QuickEntryMemory,
+  type QuickEntryOption,
+} from "./quickEntryChoices";
 
 type Project = { id: string; name: string; path: string };
+type Agent = { id: string; name: string; chat: boolean; installed: boolean };
+type CLIEntry = {
+  id: string;
+  name: string;
+  available?: boolean;
+  installed?: boolean;
+  features?: { chat?: boolean };
+};
+type Picker = "project" | "agent" | "model" | "mode";
 type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
 
 function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; error?: string } {
@@ -43,6 +69,7 @@ function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; erro
 }
 
 const LAST_PROJECT_KEY = "qterm.quickEntryProject";
+const MEMORY_KEY = "qterm.quickEntry";
 
 function readLastProject(): string | null {
   try {
@@ -64,20 +91,34 @@ function writeLastProject(projectId: string) {
 export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [models, setModels] = useState<AgentModels>({});
+  const [chatView, setChatView] = useState(true);
+  const [memory, setMemory] = useState<QuickEntryMemory>(() =>
+    sanitizeQuickEntryMemory(readDeviceJSON(MEMORY_KEY, null))
+  );
   const [text, setText] = useState("");
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [picker, setPicker] = useState<Picker | null>(null);
   const [pickerIdx, setPickerIdx] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const list = (await ListProjects()) as Project[];
-      const next = Array.isArray(list) ? list : [];
+      const [list, clis, cfg, installs, known, fallback] = await Promise.all([
+        ListProjects(),
+        ListAgentCLIs(),
+        GetConfig(),
+        fetchAgentInstalls(),
+        fetchAgentModels().catch(() => ({}) as AgentModels),
+        DefaultAdapterID().catch(() => ""),
+      ]);
+      const next = Array.isArray(list) ? (list as Project[]) : [];
       setProjects(next);
       setProjectId((current) => {
         const known = (id: string | null) => Boolean(id && next.some((p) => p.id === id));
@@ -86,6 +127,32 @@ export function QuickEntry() {
         if (known(last)) return last;
         return next[0]?.id ?? null;
       });
+      // Agents only: the plain terminal is a shell, not one to send a prompt to.
+      const disabled =
+        ((cfg as { disabledProviders?: Record<string, boolean | undefined> | null } | null)
+          ?.disabledProviders ?? {}) as Record<string, boolean | undefined>;
+      const offered: Agent[] = ((clis as CLIEntry[] | null) ?? [])
+        .filter((c) => c.id && c.id !== "plain" && !disabled[c.id])
+        .map((c) => ({
+          id: c.id,
+          name: c.name || c.id,
+          chat: Boolean(c.features?.chat),
+          installed: isAgentInstalled(installs, c),
+        }));
+      setAgents(offered);
+      setModels(known);
+      setChatView(String(cfg?.defaultSessionView ?? "").toLowerCase() !== "cli");
+      const remembered = sanitizeQuickEntryMemory(readDeviceJSON(MEMORY_KEY, null));
+      setMemory(remembered);
+      setAgentId((current) =>
+        current && offered.some((a) => a.id === current)
+          ? current
+          : resolveQuickEntryAgent(
+              offered.map((a) => a.id),
+              remembered.agent,
+              fallback || undefined
+            )
+      );
     } catch (e) {
       setError(String((e as { message?: string })?.message || e || "Could not load projects."));
     }
@@ -95,7 +162,7 @@ export function QuickEntry() {
     void refresh();
     const off = EventsOn("quick-entry:shown", () => {
       setError(null);
-      setPickerOpen(false);
+      setPicker(null);
       void refresh();
       requestAnimationFrame(() => inputRef.current?.focus());
     });
@@ -133,21 +200,91 @@ export function QuickEntry() {
   }, []);
 
   const project = projects.find((p) => p.id === projectId);
+  const agent = agents.find((a) => a.id === agentId);
+  const notInstalled = agent ? !agent.installed : false;
+  // Mode, model and effort only mean something for a session that opens as a chat.
+  const inChat = Boolean(agent?.chat && chatView);
+  const picked: ChatChoices = (agentId && memory.choices[agentId]) || {};
+  const agentModels = useMemo(() => (agentId && models[agentId]) || [], [agentId, models]);
+  const model = picked.model ? agentModels.find((m) => m.id === picked.model) : agentModels[0];
+  const mode = (MODE_ORDER as readonly string[]).includes(picked.permissionMode ?? "")
+    ? (picked.permissionMode as ModeId)
+    : "ask";
+  const modeLook = MODE_LOOKS[mode];
 
-  const openPicker = () => {
-    setPickerOpen((v) => {
-      const next = !v;
-      if (next) {
-        const idx = projects.findIndex((p) => p.id === projectId);
-        setPickerIdx(idx >= 0 ? idx : 0);
-      }
-      return next;
+  const choose = (next: ChatChoices) => {
+    if (!agentId) return;
+    setMemory((current) => {
+      const updated = { ...current, choices: { ...current.choices, [agentId]: next } };
+      writeDeviceJSON(MEMORY_KEY, updated);
+      return updated;
     });
   };
 
-  const selectProject = (id: string) => {
-    setProjectId(id);
-    setPickerOpen(false);
+  const options: QuickEntryOption[] = useMemo(() => {
+    switch (picker) {
+      case "project":
+        return projects.map((p) => ({ id: p.id, label: p.name, checked: p.id === projectId }));
+      case "agent":
+        return agents.map((a) => ({
+          id: a.id,
+          label: a.name,
+          hint: a.installed ? undefined : "Not installed",
+          checked: a.id === agentId,
+        }));
+      case "mode":
+        return MODE_ORDER.map((id) => ({
+          id,
+          label: MODE_LOOKS[id].label,
+          hint: MODE_LOOKS[id].hint,
+          checked: id === mode,
+        }));
+      case "model":
+        return modelEffortOptions(agentModels, picked, effortLabel);
+      default:
+        return [];
+    }
+  }, [picker, projects, projectId, agents, agentId, mode, agentModels, picked]);
+
+  const openPicker = (next: Picker) => {
+    if (picker === next) {
+      setPicker(null);
+      return;
+    }
+    setPicker(next);
+    // Starts on the current pick; the list is rebuilt for the new picker on render.
+    setPickerIdx(-1);
+  };
+
+  useEffect(() => {
+    if (!picker || pickerIdx >= 0) return;
+    const idx = options.findIndex((o) => o.checked);
+    setPickerIdx(idx >= 0 ? idx : 0);
+  }, [picker, pickerIdx, options]);
+
+  const pick = (id: string) => {
+    switch (picker) {
+      case "project":
+        setProjectId(id);
+        break;
+      case "agent":
+        setAgentId(id);
+        break;
+      case "mode":
+        choose({ ...picked, permissionMode: id });
+        break;
+      case "model": {
+        choose(pickModelEffort(agentModels, picked, id));
+        // A model with effort levels keeps the list open to pick one.
+        const next = agentModels.find((m) => `model:${m.id}` === id);
+        if (next?.efforts?.length) {
+          inputRef.current?.focus();
+          return;
+        }
+        break;
+      }
+    }
+    setPicker(null);
     inputRef.current?.focus();
   };
 
@@ -171,24 +308,30 @@ export function QuickEntry() {
     }
   };
 
+  const canSend = Boolean(projectId) && !notInstalled && (text.trim().length > 0 || screenshot !== null) && !busy;
+
   const submit = async () => {
-    if (busy || !projectId || (!text.trim() && !screenshot)) return;
+    if (!canSend || !projectId) return;
     setBusy(true);
     setError(null);
     try {
-      const result = screenshot
-        ? ((await Call.ByName(
-            "main.App.SubmitQuickEntryWithImage",
-            projectId,
-            text,
-            screenshot
-          )) as SubmitResult | null)
-        : await SubmitQuickEntry(projectId, text);
+      const result = (await Call.ByName("main.App.SubmitQuickEntryWith", {
+        projectId,
+        text,
+        imageDataUrl: screenshot ?? "",
+        adapterId: agentId ?? "",
+        chat: inChat && hasChatChoices(picked) ? picked : null,
+      })) as SubmitResult | null;
       if (!result?.ok) {
         setError(result?.error || "Could not start session");
         return;
       }
       writeLastProject(projectId);
+      if (agentId) {
+        const updated = { ...memory, agent: agentId };
+        setMemory(updated);
+        writeDeviceJSON(MEMORY_KEY, updated);
+      }
       setText("");
       setScreenshot(null);
     } catch (e) {
@@ -198,32 +341,38 @@ export function QuickEntry() {
     }
   };
 
+  const chip =
+    "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-[12.5px] hover:bg-secondary/60";
+  const modelLabel = model
+    ? `${model.label}${picked.effort ? ` · ${effortLabel(picked.effort)}` : ""}`
+    : "Default model";
+
   return (
     <div
       className="flex min-h-full items-start justify-center bg-transparent p-0 text-foreground"
       onKeyDown={(e) => {
-        if (pickerOpen && projects.length > 0) {
+        if (picker && options.length > 0) {
           if (e.key === "ArrowDown") {
             e.preventDefault();
-            setPickerIdx((i) => (i + 1) % projects.length);
+            setPickerIdx((i) => (i + 1) % options.length);
             return;
           }
           if (e.key === "ArrowUp") {
             e.preventDefault();
-            setPickerIdx((i) => (i - 1 + projects.length) % projects.length);
+            setPickerIdx((i) => (i - 1 + options.length) % options.length);
             return;
           }
           if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            const chosen = projects[pickerIdx];
-            if (chosen) selectProject(chosen.id);
+            const chosen = options[pickerIdx];
+            if (chosen) pick(chosen.id);
             return;
           }
         }
         if (e.key === "Escape") {
           e.preventDefault();
-          if (pickerOpen) {
-            setPickerOpen(false);
+          if (picker) {
+            setPicker(null);
             inputRef.current?.focus();
           } else {
             void HideQuickEntry();
@@ -235,16 +384,28 @@ export function QuickEntry() {
         ref={rootRef}
         className="w-[640px] overflow-hidden rounded-xl border border-border/60 bg-background/95 shadow-lg backdrop-blur-md"
       >
-        <div className="flex items-center gap-2 border-b border-border/40 px-3 py-2">
+        <div className="flex items-center gap-1 border-b border-border/40 px-3 py-2">
           <button
             type="button"
-            className="inline-flex max-w-[70%] items-center gap-1 truncate rounded-md px-2 py-1 text-[12.5px] font-medium text-foreground/90 hover:bg-secondary/60"
-            onClick={openPicker}
-            aria-expanded={pickerOpen}
+            className={cn(chip, "max-w-[45%] font-medium text-foreground/90")}
+            onClick={() => openPicker("project")}
+            aria-expanded={picker === "project"}
           >
             <span className="truncate">{project?.name || "Pick a project"}</span>
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
+          {agents.length ? (
+            <button
+              type="button"
+              className={cn(chip, "max-w-[35%] text-muted-foreground hover:text-foreground")}
+              onClick={() => openPicker("agent")}
+              aria-expanded={picker === "agent"}
+              aria-label="Agent"
+            >
+              <span className="truncate">{agent?.name || "Pick an agent"}</span>
+              <ChevronDown className="size-3.5 shrink-0" />
+            </button>
+          ) : null}
           <button
             type="button"
             className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -255,29 +416,15 @@ export function QuickEntry() {
           </button>
         </div>
 
-        {pickerOpen ? (
-          <div role="listbox" className="max-h-40 overflow-y-auto border-b border-border/40 py-1">
-            {projects.map((p, idx) => (
-              <button
-                key={p.id}
-                type="button"
-                role="option"
-                aria-selected={p.id === projectId}
-                className={cn(
-                  "flex w-full items-center px-3 py-1.5 text-left text-[12.5px] hover:bg-secondary/50",
-                  idx === pickerIdx && "bg-secondary/60",
-                  p.id === projectId ? "font-medium text-foreground" : "text-muted-foreground",
-                )}
-                onMouseEnter={() => setPickerIdx(idx)}
-                onClick={() => selectProject(p.id)}
-              >
-                {p.name}
-              </button>
-            ))}
-            {!projects.length ? (
-              <p className="px-3 py-2 text-[12px] text-muted-foreground">Add a project in Qterm first.</p>
-            ) : null}
-          </div>
+        {picker ? (
+          <QuickEntryOptions
+            label={picker}
+            options={options}
+            activeIdx={pickerIdx}
+            empty={picker === "project" ? "Add a project in Qterm first." : undefined}
+            onHover={setPickerIdx}
+            onPick={pick}
+          />
         ) : null}
 
         <div className="px-3 py-2">
@@ -290,7 +437,7 @@ export function QuickEntry() {
             className="w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
-              if (pickerOpen) return;
+              if (picker) return;
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void submit();
@@ -318,8 +465,13 @@ export function QuickEntry() {
               </button>
             </div>
           ) : null}
+          {notInstalled && agent ? (
+            <p className="mt-1 text-[12px] text-muted-foreground">
+              {agent.name} isn't installed. Install it from Settings.
+            </p>
+          ) : null}
           {error ? <p className="mt-1 text-[12px] text-destructive">{error}</p> : null}
-          <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="mt-2 flex items-center gap-1">
             <Button
               type="button"
               size="sm"
@@ -339,16 +491,43 @@ export function QuickEntry() {
               )}
               Screenshot
             </Button>
-            <Button
-              type="button"
-              size="icon"
-              className="size-8 rounded-full"
-              disabled={busy || !projectId || (!text.trim() && !screenshot)}
-              onClick={() => void submit()}
-              aria-label="Send"
-            >
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
-            </Button>
+            {inChat && agentModels.length ? (
+              <button
+                type="button"
+                className={cn(chip, "h-7 max-w-[40%] text-[12px] text-muted-foreground hover:text-foreground")}
+                onClick={() => openPicker("model")}
+                aria-expanded={picker === "model"}
+                aria-label="Model and effort"
+              >
+                <span className="truncate">{modelLabel}</span>
+                <ChevronDown className="size-3 shrink-0" />
+              </button>
+            ) : null}
+            <div className="ml-auto flex items-center gap-1">
+              {inChat ? (
+                <button
+                  type="button"
+                  className={cn(chip, "h-7 text-[12px] font-medium", modeLook.tone)}
+                  onClick={() => openPicker("mode")}
+                  aria-expanded={picker === "mode"}
+                  title={modeLook.hint}
+                >
+                  <modeLook.Icon className="size-3.5 shrink-0" />
+                  <span className="truncate">{modeLook.label}</span>
+                  <ChevronDown className="size-3 shrink-0" />
+                </button>
+              ) : null}
+              <Button
+                type="button"
+                size="icon"
+                className="size-8 rounded-full"
+                disabled={!canSend}
+                onClick={() => void submit()}
+                aria-label="Send"
+              >
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+              </Button>
+            </div>
           </div>
         </div>
       </div>

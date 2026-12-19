@@ -40,11 +40,13 @@ func (a *App) ReportAgentActivity(input, done, running []string) {
 	act := &a.agentActivity
 	act.mu.Lock()
 	changed := !sameIDSet(act.input, in) || !sameIDSet(act.done, dn) || !sameIDSet(act.running, run)
+	before := [3]map[string]struct{}{act.input, act.done, act.running}
 	act.input, act.done, act.running = in, dn, run
 	act.mu.Unlock()
 	a.setAgentsWorking(len(run) > 0)
 	if changed {
 		a.emitActivityChanged()
+		a.emitAppextSessionStatus(before, [3]map[string]struct{}{in, dn, run})
 	}
 }
 

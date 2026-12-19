@@ -8,3 +8,15 @@ export type {
   ChatModelOption,
   SessionManagerInfo,
 } from "./types";
+export { ChatModeChoice } from "./ChatModeChoice";
+export { ChatModelChoice } from "./ChatModelChoice";
+export { applyChatChoices } from "./applyChatChoices";
+export { fetchAgentModels, useAgentModels, type AgentModels } from "./useAgentModels";
+export {
+  chooseField,
+  chooseModel,
+  hasChatChoices,
+  resolveChoiceModel,
+  sanitizeChatChoices,
+  type ChatChoices,
+} from "./chatChoices";

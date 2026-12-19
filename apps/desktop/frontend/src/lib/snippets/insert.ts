@@ -1,7 +1,7 @@
 import { toast } from "sonner";
-import { WriteSession } from "../../../wailsjs/go/main/App";
+import { SendPromptToSession, WriteSession } from "../../../wailsjs/go/main/App";
 import { uiStore } from "@/store/store";
-import { expandSnippetBody, snippetWriteText } from "./expand";
+import { agentInsertText, expandSnippetBody, snippetTarget, snippetWriteText } from "./expand";
 import { focusedProjectId } from "./focus";
 import type { Snippet } from "./types";
 
@@ -36,19 +36,31 @@ export async function insertSnippet(snippet: Snippet): Promise<boolean> {
   if (snippet.newTerminal) return runInNewTerminal(snippet);
   const { focusedSessionId, sessions } = uiStore.get();
   if (!focusedSessionId) {
-    toast.error("Focus a terminal first");
+    toast.error("Focus a session first");
     return false;
   }
   const session = sessions.find((s) => s.id === focusedSessionId);
   const body = expandSnippetBody(snippet.body, { cwd: session?.cwd });
-  const text = snippetWriteText(body, snippet.send === true);
+  const target = snippetTarget(session);
+  const id = focusedSessionId;
   try {
-    await WriteSession(focusedSessionId, text);
+    if (target === "chat") {
+      // A chat has no terminal to type into: sent, or left in its composer.
+      if (snippet.send) await SendPromptToSession(id, body);
+      else window.dispatchEvent(new CustomEvent("qterm:chat-insert", { detail: { sessionId: id, text: body } }));
+      return true;
+    }
+    if (target === "agent-terminal" && snippet.send) {
+      // Sent around whatever is half-typed there, Enter as its own write.
+      await SendPromptToSession(id, body);
+    } else {
+      const text = target === "agent-terminal" ? agentInsertText(body) : snippetWriteText(body, snippet.send === true);
+      await WriteSession(id, text);
+    }
   } catch {
     toast.error("Could not insert snippet");
     return false;
   }
-  const id = focusedSessionId;
   void import("@/features/terminal/sessionTerminals").then((m) => {
     m.focusTerminal(id);
   });

@@ -1,6 +1,8 @@
 import { SetFocusedSession } from "../../wailsjs/go/main/App";
 import { focusSession, setActiveScope } from "@/lib/sessions";
+import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import {
+  activateTabInPane,
   findLeafBySession,
   uiStore,
   type UIState,
@@ -89,8 +91,19 @@ async function applySnapshot(snap: NavSnapshot) {
 
     const sessionStillLive =
       !!snap.focusedSessionId && state.sessions.some((x) => x.id === snap.focusedSessionId);
+    // A team or automation tab is only reachable while it is still open.
+    const openTab =
+      !sessionStillLive && isWorkspaceTab(snap.focusedSessionId) && snap.focusedSessionId
+        ? findLeafBySession(state.splitTree, snap.focusedSessionId)
+        : null;
 
-    if (sessionStillLive && snap.focusedSessionId) {
+    if (openTab && state.splitTree && snap.focusedSessionId) {
+      uiStore.set({
+        splitTree: activateTabInPane(state.splitTree, openTab.id, snap.focusedSessionId),
+        focusedPaneId: openTab.id,
+        focusedSessionId: snap.focusedSessionId,
+      });
+    } else if (sessionStillLive && snap.focusedSessionId) {
       const inTree =
         state.splitTree && findLeafBySession(state.splitTree, snap.focusedSessionId);
       if (!inTree || state.focusedSessionId !== snap.focusedSessionId) {

@@ -1,5 +1,8 @@
 import type { Snippet } from "@/lib/snippets";
 import type { KeybindingOverrides, KeyChord } from "@/lib/shortcuts/types";
+import type { SidebarGroupBy, SidebarLayout } from "./defaults";
+
+export type { SidebarGroupBy, SidebarLayout } from "./defaults";
 
 export type ThemeMode = "system" | "dark" | "modern-dark" | "light";
 
@@ -36,6 +39,7 @@ export type SettingsPage =
   | "updates";
 export type AppMode = "workspace" | "settings" | "setup";
 export type SidebarFooterId = "palette" | "agent" | "theme" | "settings";
+
 
 /**
  * Active right tool panel. `"sessions"` means the right panel is closed;
@@ -91,6 +95,12 @@ export type SessionInfo = {
   createdBy?: string;
   botId?: string;
   agentCli?: string;
+  /** The user's place for it in its project (1 first); unset follows the placed ones. */
+  sortOrder?: number;
+  /** The app extension that started it, if one did. */
+  extensionId?: string;
+  /** An extension's background run: listed under the extension, not with the user's sessions. */
+  background?: boolean;
 };
 
 export type ProjectInfo = {
@@ -214,6 +224,12 @@ export type UIState = {
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */
   sidebarFooter: SidebarFooterId[];
+  /** How the sidebar lists sessions: under projects, by status, or by recency. */
+  sidebarGroupBy: SidebarGroupBy;
+  /** Every project in one tree, or a project rail beside one project's sessions. */
+  sidebarLayout: SidebarLayout;
+  /** Project rail width in px (one-project layout). */
+  projectRailWidth: number;
   /** Active right tool panel (session, files, git, extension key) or `"sessions"` when closed. */
   sidebarView: SidebarView;
   /** Which git project fills the right git panel. */

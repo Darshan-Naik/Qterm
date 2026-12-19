@@ -18,9 +18,24 @@ export type AgentSession = core$0.Session;
 export type CLIInfo = core$0.CLIInfo;
 
 /**
+ * CLIInstall says whether one agent's own CLI is on this machine and how to
+ * install it when it isn't.
+ */
+export interface CLIInstall {
+    "adapterId": string;
+    "installed": boolean;
+    "command": string;
+}
+
+/**
  * Re-export core types used by the app / Wails bindings.
  */
 export type InstallResult = core$0.InstallResult;
+
+/**
+ * Re-export core types used by the app / Wails bindings.
+ */
+export type PluginUpdate = core$0.PluginUpdate;
 
 /**
  * Re-export core types used by the app / Wails bindings.

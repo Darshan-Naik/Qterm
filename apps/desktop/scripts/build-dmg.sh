@@ -67,6 +67,9 @@ PY
 echo "==> Native helpers (computer use + dictation)"
 node build/build-native-helpers.cjs || true
 
+echo "==> ripgrep"
+node build/fetch-ripgrep.cjs || true
+
 echo "==> Frontend"
 (cd frontend && pnpm run build)
 
@@ -97,7 +100,7 @@ fi
 if [[ -f build/darwin/Assets.car ]]; then
   cp build/darwin/Assets.car "$APP_BUNDLE/Contents/Resources/Assets.car"
 fi
-for helper in qterm-computer-use qterm-dictation; do
+for helper in qterm-computer-use qterm-dictation rg; do
   if [[ -f "build/native/$helper" ]]; then
     cp "build/native/$helper" "$APP_BUNDLE/Contents/MacOS/helpers/$helper"
     chmod +x "$APP_BUNDLE/Contents/MacOS/helpers/$helper"

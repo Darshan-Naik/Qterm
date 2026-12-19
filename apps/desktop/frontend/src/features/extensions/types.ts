@@ -1,6 +1,9 @@
 export type ExtensionSource = {
-  kind: string; // builtin | user | link | url
+  /** zip | folder | link | url | catalog | builtin | user (older installs) */
+  kind: string;
   location: string;
+  /** catalog: the folder's tree sha when installed */
+  sha?: string;
 };
 
 export type ExtensionLogLine = {
@@ -84,12 +87,44 @@ export type ExtensionDialog = {
   height?: number;
 };
 
+/** A font file in the extension, loaded under `family`. */
+export type ExtensionFontFace = {
+  family: string;
+  file: string;
+  weight?: string;
+  style?: string;
+};
+
+/** CSS font stacks by what they set, plus font files to load. */
+export type ExtensionFonts = {
+  sans?: string;
+  mono?: string;
+  terminal?: string;
+  faces?: ExtensionFontFace[];
+};
+
+/** What the editor reads of a VS Code colour theme (matches Go appext.EditorTheme). */
+export type ExtensionEditorTheme = {
+  colors: Record<string, string>;
+  tokenColors: Array<{
+    scope?: string[];
+    settings: { foreground?: string; fontStyle?: string };
+  }>;
+};
+
 export type ExtensionTheme = {
   id: string;
   label: string;
   base: string;
   colors: Record<string, string>;
   terminal?: Record<string, string>;
+  fonts?: ExtensionFonts;
+  radius?: string;
+  /** A stylesheet on only while the theme is. */
+  style?: string;
+  /** The VS Code colour theme file `editorTheme` was read from. */
+  editor?: string;
+  editorTheme?: ExtensionEditorTheme;
 };
 
 export type ExtensionStyle = {
@@ -153,6 +188,8 @@ export type ExtensionTool = {
 export type ExtensionContributes = {
   themes?: ExtensionTheme[];
   styles?: ExtensionStyle[];
+  /** On under any theme; a theme's own win. */
+  fonts?: ExtensionFonts;
   titleBar?: ExtensionBarItem[];
   bottomBar?: ExtensionBottomBarItem[];
   sidebar?: ExtensionSidebarView[];
@@ -165,6 +202,7 @@ export type ExtensionContributes = {
   bots?: ExtensionBots;
   orbs?: ExtensionOrbs;
   tools?: ExtensionTool[];
+  editor?: { lineNotes?: boolean };
 };
 
 /** Extension as the list UI sees it (matches Go appext.Info). */
@@ -177,12 +215,51 @@ export type ExtensionInfo = {
   error?: string;
   enabled: boolean;
   source: ExtensionSource;
+  homepage?: string;
+  screenshots?: string[];
   capabilities: string[];
   granted: string[];
+  /** Asked for in the manifest, not granted. */
+  pending: string[];
   /** none | running | stopped | needs-approval | failed */
   background: string;
   contributes: ExtensionContributes;
   logs: ExtensionLogLine[];
+  autoUpdate: boolean;
+  hasMain: boolean;
+  /** Goes up on every reload. */
+  rev: number;
+};
+
+/** The parts of a manifest the catalog lists. */
+export type ExtensionManifest = {
+  id: string;
+  name: string;
+  version: string;
+  description?: string;
+  author?: string;
+  homepage?: string;
+  screenshots?: string[];
+  main?: string;
+  capabilities: string[];
+  contributes: ExtensionContributes;
+};
+
+/** One extension in the catalog (apps/extensions on GitHub). */
+export type CatalogEntry = {
+  folder: string;
+  /** The folder's tree: changes whenever anything in it does. */
+  sha: string;
+  manifest: ExtensionManifest;
+  /** Asset-server paths, in the manifest's order. */
+  screenshots: string[];
+  hasReadme: boolean;
+};
+
+export type CatalogList = {
+  entries: CatalogEntry[];
+  /** Why it couldn't be read just now; entries are then the last good ones. */
+  error?: string;
 };
 
 export type AssetBase = {
@@ -198,7 +275,10 @@ export type CallAppExtensionResult = {
 
 export type InstallAppExtensionResult = {
   ok: boolean;
+  /** False when the user declined. */
+  installed?: boolean;
   error?: string;
+  extension?: ExtensionInfo;
 };
 
 /** Runtime UI updates from Go (`appext:ui`). */
@@ -247,3 +327,11 @@ export type OpenDialogState = {
 } | null;
 
 export const MESSAGE_MARKER = "__qterm";
+
+/** An extension's note after the line the cursor is on in the file viewer. */
+export type LineNote = {
+  extensionId: string;
+  text: string;
+  /** Markdown shown on hover. */
+  hover?: string;
+};

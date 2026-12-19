@@ -4,6 +4,7 @@ import { Loader2, MessageSquarePlus } from "lucide-react";
 import { useQuery } from "qortex-query-react";
 import { Button } from "@/components/ui/button";
 import { parseDiff, type DiffLine } from "@/features/diff/parseDiff";
+import { useDiffHighlight } from "@/features/diff/useDiffHighlight";
 import { cn } from "@/lib/utils";
 import { CommentPullRequestLine, GetPullRequestDiff } from "../../../wailsjs/go/main/App";
 import { anchorOf, placeThreads } from "./diffThreads";
@@ -105,6 +106,7 @@ export function PRFileDiff({
   const file = useMemo(() => (diff.trim() ? parseDiff(diff)[0] : undefined), [diff]);
   const lines = useMemo(() => file?.lines ?? [], [file]);
   const binary = !!file?.binary;
+  const highlight = useDiffHighlight(filePath, lines, { enabled: true, binary });
   const threads = useMemo(() => pr.threads.filter((t) => t.path === filePath), [pr.threads, filePath]);
   const { after, unplaced } = useMemo(() => placeThreads(lines, threads), [lines, threads]);
   const canComment = pr.state === "open" || pr.state === "draft";
@@ -185,7 +187,14 @@ export function PRFileDiff({
                     >
                       {MARK[line.kind]}
                     </span>
-                    <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1">{line.text || " "}</span>
+                    {highlight?.has(i) ? (
+                      <span
+                        className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1"
+                        dangerouslySetInnerHTML={{ __html: highlight.get(i) || " " }}
+                      />
+                    ) : (
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-1">{line.text || " "}</span>
+                    )}
                     {anchor ? (
                       <button
                         type="button"

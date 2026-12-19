@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/config"
 	"qterm/internal/pullrequest"
 	"qterm/internal/sessionhandoff"
 )
@@ -16,6 +17,16 @@ func prs() *pullrequest.Service { return pullrequest.Default() }
 
 func (a *App) LookupPullRequest(path string, force bool) pullrequest.Lookup {
 	return prs().LookupBranch(path, force)
+}
+
+// pullRequestForCommitIn is the PR a commit in a project came in with, in
+// any state (extensions' pullRequests.forCommit).
+func (a *App) pullRequestForCommitIn(projectID, sha string) pullrequest.Lookup {
+	p, ok := a.projects.Get(strings.TrimSpace(projectID))
+	if !ok {
+		return pullrequest.Lookup{Reason: "No such project."}
+	}
+	return prs().ForCommit(p.Path, sha)
 }
 
 func (a *App) ListPullRequests(path, query, state string, force bool) pullrequest.List {
@@ -104,6 +115,12 @@ func (a *App) CreatePullRequest(path string, opts pullrequest.CreateOptions) pul
 	return prs().Create(path, opts)
 }
 
+// PullRequestForCommit is the pull request a commit came in with; PR is nil
+// when there is none.
+func (a *App) PullRequestForCommit(path, sha string) pullrequest.Lookup {
+	return prs().ForCommit(path, sha)
+}
+
 // PullRequestBrief builds the hand-off text for the agent: kind "checks"
 // (failing checks and their log tails) or "review" (unresolved threads).
 func (a *App) PullRequestBrief(path string, number int, kind string) pullrequest.BriefResult {
@@ -118,19 +135,10 @@ func (a *App) PullRequestBrief(path string, number int, kind string) pullrequest
 // alone would mark unrelated sessions.
 func (a *App) SessionPullRequest(sessionID string) pullrequest.Lookup {
 	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.Archived || strings.TrimSpace(meta.Cwd) == "" || strings.TrimSpace(meta.AgentSessionID) == "" {
+	if !ok || meta.Archived || strings.TrimSpace(meta.Cwd) == "" {
 		return pullrequest.Lookup{}
 	}
-	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
-	provider, ok := a.chatProvider(adapterID)
-	if !ok {
-		return pullrequest.Lookup{}
-	}
-	linker, ok := core.AsPullRequestLinker(provider)
-	if !ok {
-		return pullrequest.Lookup{}
-	}
-	raised := linker.PullRequestURLs(a.chatCwd(meta), meta.AgentSessionID)
+	raised := a.sessionRaisedPRs(meta)
 	if len(raised) == 0 {
 		return pullrequest.Lookup{}
 	}
@@ -139,6 +147,33 @@ func (a *App) SessionPullRequest(sessionID string) pullrequest.Lookup {
 		return pullrequest.Lookup{}
 	}
 	return lookup
+}
+
+// SessionPullRequests is the session inspector's view: the checked-out
+// branch's PR, whoever opened it, plus the other PRs the session opened.
+func (a *App) SessionPullRequests(sessionID string) pullrequest.SessionPRs {
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok || meta.Archived || strings.TrimSpace(meta.Cwd) == "" {
+		return pullrequest.SessionPRs{Others: []pullrequest.Summary{}}
+	}
+	return prs().SessionPRs(meta.Cwd, a.sessionRaisedPRs(meta))
+}
+
+// sessionRaisedPRs is the PR links the session's agent opened, read from its
+// transcript when the agent's provider can tell.
+func (a *App) sessionRaisedPRs(meta config.SessionMeta) []string {
+	if strings.TrimSpace(meta.AgentSessionID) == "" {
+		return nil
+	}
+	provider, ok := a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
+	if !ok {
+		return nil
+	}
+	linker, ok := core.AsPullRequestLinker(provider)
+	if !ok {
+		return nil
+	}
+	return linker.PullRequestURLs(a.chatCwd(meta), meta.AgentSessionID)
 }
 
 func samePullRequestURL(a, b string) bool {

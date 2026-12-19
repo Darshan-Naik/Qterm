@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/appmode"
 	"qterm/internal/helperproc"
 )
 
@@ -125,7 +126,7 @@ func (s *Service) helperPathLocked() string {
 		}
 		s.helper = ""
 	}
-	s.helper = findHelper()
+	s.helper = runnableHelper(findHelper(), s.dataDir, appmode.AppVersion)
 	return s.helper
 }
 

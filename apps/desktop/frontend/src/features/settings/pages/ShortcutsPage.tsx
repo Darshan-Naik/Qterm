@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useAppExtensions } from "@/features/extensions";
+import { extensionShortcutBound } from "@/features/extensions/extensionShortcuts";
 import { fuzzyMatches } from "@/lib/fuzzy";
 import {
   effectiveChords,
@@ -154,6 +155,7 @@ export function ShortcutsPage() {
             id: `ext:${ext.id}:${cmd.id}`,
             label: cmd.title,
             keys: parseKeybindingDisplay(cmd.keybinding!),
+            description: extensionShortcutBound(ext.id, cmd.id) ? undefined : "Off: the app already uses this",
             searchExtra: `${cmd.keybinding} ${ext.name} extension`,
           }))
           .filter((row) => {
@@ -164,7 +166,8 @@ export function ShortcutsPage() {
         return { id: ext.id, title: ext.name, rows };
       })
       .filter((g) => g.rows.length > 0);
-  }, [extensions, q]);
+    // keybindings: an app rebind can free or take an extension's key.
+  }, [extensions, keybindings, q]);
 
   const anyVisible =
     showSystem ||

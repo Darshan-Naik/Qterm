@@ -7,8 +7,10 @@ export {
 
 export type {
     CLIInfo,
+    ChatFileRewind,
     Features,
     InstallResult,
+    PluginUpdate,
     Session,
     ToolItem,
     ToolPart,

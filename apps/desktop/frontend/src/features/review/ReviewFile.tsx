@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronRight, CircleCheck, FileDiff, Plus, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { DiffRow, type DiffFile, type DiffLine } from "@/features/diff";
+import { DiffRow, useDiffHighlight, type DiffFile, type DiffLine } from "@/features/diff";
 import { cn } from "@/lib/utils";
 import { foldRows } from "./foldRows";
 import { ReviewFoldBar } from "./ReviewFoldBar";
@@ -58,6 +58,7 @@ export const ReviewFile = memo(function ReviewFile({
     () => (expanded ? foldRows(file.lines, unfolded) : []),
     [expanded, file.lines, unfolded],
   );
+  const highlight = useDiffHighlight(file.path, file.lines, { enabled: expanded, binary: file.binary });
   const slash = file.path.lastIndexOf("/");
   const name = slash >= 0 ? file.path.slice(slash + 1) : file.path;
   const dir = slash >= 0 ? file.path.slice(0, slash) : "";
@@ -222,7 +223,7 @@ export const ReviewFile = memo(function ReviewFile({
                           <Plus className="size-3" />
                         </button>
                       ) : null}
-                      <DiffRow line={line} />
+                      <DiffRow line={line} html={highlight?.get(i)} />
                       {hasNote ? (
                         <div className="mx-3 my-1 space-y-1">
                           {lineNotes!.map((note) => (

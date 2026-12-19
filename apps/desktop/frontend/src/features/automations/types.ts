@@ -14,6 +14,9 @@ export type AutomationRun = {
   error?: string;
 };
 
+/** Model, effort and mode a run's chat uses, for that run only. */
+export type AutomationChat = { model?: string; effort?: string; permissionMode?: string };
+
 export type Automation = {
   id: string;
   projectId: string;
@@ -32,6 +35,8 @@ export type Automation = {
   createdBy?: string;
   runs: AutomationRun[];
   runCount?: number;
+  chat?: AutomationChat | null;
+  archivedAt?: number;
 };
 
 export type AutomationInput = {
@@ -45,4 +50,5 @@ export type AutomationInput = {
   notify: string;
   expiresAt: number | null;
   enabled?: boolean;
+  chat?: AutomationChat;
 };

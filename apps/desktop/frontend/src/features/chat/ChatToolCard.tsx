@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
@@ -121,10 +122,17 @@ export const ChatToolCard = memo(function ChatToolCard({
 
       {subSteps?.length ? <ChatSubAgentSteps steps={subSteps} running={running} /> : null}
 
-      {open && hasDetails ? (
+      {/* A sub-agent's own status line while it works, when its steps aren't streamed here. */}
+      {running && !subSteps?.length && item.progress?.length ? (
+        <p className="ml-5 truncate py-0.5 text-[11.5px] text-muted-foreground">
+          {item.progress[item.progress.length - 1]}
+        </p>
+      ) : null}
+
+      <Reveal open={open && hasDetails} className="ml-5 pb-1.5 pt-1">
         <div
           className={cn(
-            "mb-1.5 ml-5 mt-1 divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-[12px]",
+            "divide-y divide-border/50 overflow-hidden rounded-md border bg-card/70 text-[12px]",
             isError ? "border-status-error/40" : "border-border/60"
           )}
         >
@@ -164,7 +172,7 @@ export const ChatToolCard = memo(function ChatToolCard({
             </div>
           ) : null}
         </div>
-      ) : null}
+      </Reveal>
     </div>
   );
 });

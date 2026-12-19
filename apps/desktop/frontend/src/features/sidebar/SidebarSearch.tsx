@@ -1,8 +1,15 @@
+import type { RefObject } from "react";
 import { Search, X } from "lucide-react";
 import { useSetSidebarQuery, useSidebarQueryRaw } from "./SidebarFilter";
 
+type SidebarSearchProps = {
+  inputRef: RefObject<HTMLInputElement | null>;
+  /** Folds the field back to its icon. */
+  onFold: () => void;
+};
+
 /** Quiet borderless filter for the projects and sessions column. */
-export function SidebarSearch() {
+export function SidebarSearch({ inputRef, onFold }: SidebarSearchProps) {
   const raw = useSidebarQueryRaw();
   const setRaw = useSetSidebarQuery();
 
@@ -10,13 +17,18 @@ export function SidebarSearch() {
     <div className="group/search relative">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/45 transition-colors group-focus-within/search:text-muted-foreground" />
       <input
+        ref={inputRef}
         value={raw}
+        autoFocus
         onChange={(event) => setRaw(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             setRaw("");
-            event.currentTarget.blur();
+            onFold();
           }
+        }}
+        onBlur={(event) => {
+          if (!event.currentTarget.value.trim()) onFold();
         }}
         placeholder="Search sessions"
         aria-label="Search sessions and projects"
@@ -26,7 +38,11 @@ export function SidebarSearch() {
         <button
           type="button"
           aria-label="Clear search"
-          onClick={() => setRaw("")}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            setRaw("");
+            onFold();
+          }}
           className="absolute right-2 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground hover:text-foreground"
         >
           <X className="size-3.5" />

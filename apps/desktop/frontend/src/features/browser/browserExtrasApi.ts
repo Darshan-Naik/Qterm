@@ -11,6 +11,7 @@ export type ExternalBrowserProfile = {
   email?: string;
   hasCookies: boolean;
   hasHistory: boolean;
+  hasPasswords?: boolean;
   extensionCount: number;
 };
 

@@ -152,6 +152,9 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	if resume {
 		args = append(args, "--resume="+opts.ResumeID)
 	}
+	if opts.ReadOnly {
+		args = append(args, "--disallowedTools="+strings.Join(core.EditTools, ","))
+	}
 	// MCP servers go in the handshake rather than on the command line, where
 	// their env (tokens) would be readable by other processes.
 	if withMCP {
@@ -395,12 +398,15 @@ type connection struct {
 	failureShown  bool
 	taskInfo      map[string]chat.BackgroundTask
 	agentTypes    map[string]string
+	usageByTask   map[string]*chat.TaskUsage
+	taskByTool    map[string]string
 	running       []chat.BackgroundTask
 	models        []jsonObj
 	modelByActual map[string]string
 	commands      []core.ChatCommand
 	model         string
 	stall         *time.Ticker
+	gauge         contextGauge
 }
 
 type streamBlock struct {
@@ -423,6 +429,8 @@ func newConnection(opts core.ChatStartOptions, host core.ChatHost) *connection {
 		blocks:        map[string]*streamBlock{},
 		taskInfo:      map[string]chat.BackgroundTask{},
 		agentTypes:    map[string]string{},
+		usageByTask:   map[string]*chat.TaskUsage{},
+		taskByTool:    map[string]string{},
 		modelByActual: map[string]string{},
 		lastLine:      time.Now(),
 	}
@@ -614,15 +622,17 @@ func toCommands(v any) []core.ChatCommand {
 	return out
 }
 
-// refreshContext asks how full the conversation is. Asked once the agent is
-// up and after each turn, since that is when it changes.
+// refreshContext asks how full the conversation is: once the agent is up,
+// at each turn's start and end, on going idle, after a summary and when the
+// model changes. Never on the reader goroutine.
 func (c *connection) refreshContext() {
+	seq := c.gauge.next()
 	usage, err := c.request("get_context_usage", map[string]any{"detail": "summary"}, controlTimeout)
 	if err != nil {
 		return
 	}
 	if max := intOf(usage["maxTokens"]); max > 0 {
-		c.host.SetContext(intOf(usage["totalTokens"]), max)
+		c.applyContext(intOf(usage["totalTokens"]), max, seq)
 	}
 	// The model it runs, known before the first turn: with none chosen that
 	// is the settings' model, which the picker can't guess.
@@ -792,6 +802,15 @@ func (c *connection) kill() {
 // ── ChatConnection ──────────────────────────────────────────────────────────
 
 func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent bool) {
+	c.SendRecorded(text, images, interruptCurrent, "")
+}
+
+// CanSteer: a message sent mid-turn joins the turn under way.
+func (c *connection) CanSteer() bool { return true }
+
+// SendRecorded sends a message the agent records under uuid (when given),
+// which is what a later rewind or fork finds it by.
+func (c *connection) SendRecorded(text string, images []core.ChatImage, interruptCurrent bool, uuid string) {
 	c.mu.Lock()
 	c.working = true
 	c.lastLine = time.Now()
@@ -807,6 +826,9 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 	// to get to the message, which reads as it stopping.
 	if interruptCurrent {
 		msg["priority"] = "next"
+	}
+	if uuid != "" {
+		msg["uuid"] = uuid
 	}
 	if err := c.send(msg); err != nil && !c.exited.Load() {
 		c.host.UpsertItem(chat.Item{
@@ -836,12 +858,26 @@ func userContent(text string, images []core.ChatImage) any {
 }
 
 func (c *connection) Interrupt() error {
+	_, err := c.InterruptCancelQueued()
+	return err
+}
+
+// InterruptCancelQueued stops the turn. A message steered into it the agent
+// hasn't read yet would otherwise survive the stop and run straight after
+// it; stop means "wait for me", so it is dropped and its id handed back.
+func (c *connection) InterruptCancelQueued() ([]string, error) {
 	c.abortApprovals(true)
-	_, err := c.request("interrupt", nil, controlTimeout)
+	resp, err := c.request("interrupt", map[string]any{"cancel_queued": true}, controlTimeout)
 	c.mu.Lock()
 	c.endStreams()
 	c.mu.Unlock()
-	return err
+	var dropped []string
+	for _, v := range arr(resp["cancelled"]) {
+		if id := str(v); id != "" {
+			dropped = append(dropped, id)
+		}
+	}
+	return dropped, err
 }
 
 func (c *connection) SetPermissionMode(mode string) error {
@@ -920,6 +956,9 @@ func (c *connection) SetModel(model string) error {
 	if model != "" {
 		c.host.SetMeta(core.ChatMeta{Model: model})
 	}
+	// A different model can have a different window (200k against 1M, say).
+	c.gauge.forget("")
+	go c.refreshContext()
 	return nil
 }
 
@@ -1002,6 +1041,23 @@ func (c *connection) ReconnectMCP(name string) error {
 	}
 	_, err := c.request("mcp_reconnect", map[string]any{"serverName": name}, 2*controlTimeout)
 	return err
+}
+
+// RewindFiles puts the files the agent changed back to how they were when
+// the user message uuid was sent, from the snapshots it keeps.
+func (c *connection) RewindFiles(uuid string, dryRun bool) (core.ChatFileRewind, error) {
+	resp, err := c.request("rewind_files", map[string]any{"user_message_id": uuid, "dry_run": dryRun}, 2*controlTimeout)
+	if err != nil {
+		return core.ChatFileRewind{}, err
+	}
+	if resp["canRewind"] == false {
+		msg := str(resp["error"])
+		if msg == "" {
+			msg = "There is no snapshot of the files from then."
+		}
+		return core.ChatFileRewind{OK: false, Error: msg}, nil
+	}
+	return core.ChatFileRewind{OK: true, FilesChanged: len(arr(resp["filesChanged"]))}, nil
 }
 
 func (c *connection) Close() {

@@ -83,6 +83,7 @@ export function AgentToolRow({
   onUninstall,
   onInstall,
   installed,
+  latestVersion,
 }: {
   tool: AgentToolItem;
   canEnable?: boolean;
@@ -97,6 +98,8 @@ export function AgentToolRow({
   onUninstall?: () => void;
   onInstall?: () => void;
   installed?: boolean;
+  /** A newer version the marketplace offers. */
+  latestVersion?: string;
 }) {
   const managed = !!tool.managedBy;
   const nestedCount =
@@ -142,6 +145,11 @@ export function AgentToolRow({
                 v{tool.version.replace(/^v/i, "")}
               </span>
             ) : null}
+            {latestVersion ? (
+              <span className="rounded-md bg-primary/12 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                v{latestVersion.replace(/^v/i, "")} available
+              </span>
+            ) : null}
             {installed ? (
               <span className="rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                 Installed
@@ -173,6 +181,18 @@ export function AgentToolRow({
               onCheckedChange={(v) => onToggle(!!v)}
               aria-label={`Enable ${tool.name}`}
             />
+          ) : null}
+
+          {latestVersion && canUpdate && onUpdate && !tool.system && !managed ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="h-7 rounded-md px-2.5 text-[11.5px]"
+              disabled={busy}
+              onClick={onUpdate}
+            >
+              Update
+            </Button>
           ) : null}
 
           {canInstall && tool.available && !installed && onInstall ? (

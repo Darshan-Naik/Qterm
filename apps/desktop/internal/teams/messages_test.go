@@ -1,27 +1,24 @@
 package teams
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-func TestMessageStoreRingBufferAndPersistence(t *testing.T) {
+func TestMessageStoreKeepsFullLogOnDisk(t *testing.T) {
 	dir := t.TempDir()
 	store := NewMessageStore(dir)
 
-	// Append more than MaxMessagesPerTeam to verify bounded ring buffer.
-	total := MaxMessagesPerTeam + 25
+	total := 250
 	for i := 0; i < total; i++ {
 		rec, err := store.Append(MessageRecord{
-			TeamID:        "team-1",
-			FromSessionID: "s-from",
-			ToSessionID:   "s-to",
-			FromName:      "Builder",
-			ToName:        "Tester",
-			Kind:          MessageKindMessage,
-			Body:          fmt.Sprintf("msg-%d", i),
+			TeamID: "team-1", FromSessionID: "s-from", ToSessionID: "s-to",
+			Kind: MessageKindHandoff, Body: fmt.Sprintf("msg-%d", i),
+			Artifacts: []string{"a.go"},
 		})
 		if err != nil {
 			t.Fatalf("Append %d: %v", i, err)
@@ -30,36 +27,44 @@ func TestMessageStoreRingBufferAndPersistence(t *testing.T) {
 			t.Fatalf("expected generated ID and TS, got %+v", rec)
 		}
 	}
-
 	got := store.List("team-1")
-	if len(got) != MaxMessagesPerTeam {
-		t.Fatalf("len = %d, want %d", len(got), MaxMessagesPerTeam)
+	if len(got) != total || got[0].Body != "msg-0" || got[total-1].Artifacts[0] != "a.go" {
+		t.Fatalf("len=%d first=%q", len(got), got[0].Body)
 	}
-	if got[0].Body != "msg-25" || got[len(got)-1].Body != fmt.Sprintf("msg-%d", total-1) {
-		t.Fatalf("unexpected ring bounds: first=%q last=%q", got[0].Body, got[len(got)-1].Body)
+	file := filepath.Join(dir, "team-messages", "team-1.jsonl")
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("expected log file: %v", err)
 	}
-
-	// Verify persisted file path and reload from a fresh store instance.
-	expectedFile := filepath.Join(dir, "team-messages", "team-1.json")
-	if _, err := os.Stat(expectedFile); err != nil {
-		t.Fatalf("expected persisted file %s: %v", expectedFile, err)
+	if reloaded := NewMessageStore(dir).List("team-1"); len(reloaded) != total {
+		t.Fatalf("reloaded len=%d", len(reloaded))
 	}
-	reloaded := NewMessageStore(dir).List("team-1")
-	if len(reloaded) != MaxMessagesPerTeam || reloaded[0].Body != "msg-25" {
-		t.Fatalf("reloaded mismatch: len=%d first=%+v", len(reloaded), reloaded[0])
-	}
-
-	// Reject path traversal ids.
 	if _, err := store.Append(MessageRecord{TeamID: "../evil", Kind: MessageKindUser, Body: "x"}); err == nil {
 		t.Fatal("expected error for invalid team id")
 	}
-
-	// DeleteTeam removes disk file and cache.
-	store.DeleteTeam("team-1")
-	if len(store.List("team-1")) != 0 {
-		t.Fatal("expected empty list after DeleteTeam")
+	// Forgetting a team keeps its log.
+	store.Forget("team-1")
+	if len(store.List("team-1")) != total {
+		t.Fatal("log should survive Forget")
 	}
-	if _, err := os.Stat(expectedFile); !os.IsNotExist(err) {
-		t.Fatalf("expected file deleted, stat err=%v", err)
+}
+
+func TestMessageStoreReadsLegacyArrayAndSkipsBadLines(t *testing.T) {
+	dir := t.TempDir()
+	msgDir := filepath.Join(dir, "team-messages")
+	_ = os.MkdirAll(msgDir, 0o755)
+	legacy, _ := json.Marshal([]MessageRecord{{ID: "old", TeamID: "t", Kind: MessageKindMessage, Body: "hi", TS: 1}})
+	_ = os.WriteFile(filepath.Join(msgDir, "t.json"), legacy, 0o644)
+	_ = os.WriteFile(filepath.Join(msgDir, "t.jsonl"), []byte(`{"id":"n1","teamId":"t","kind":"note","body":"a","ts":2}`+"\n{broken\n"), 0o644)
+	got := NewMessageStore(dir).List("t")
+	if len(got) != 2 || got[0].ID != "old" || got[1].ID != "n1" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestMessageStoreClampsBody(t *testing.T) {
+	store := NewMessageStore(t.TempDir())
+	rec, _ := store.Append(MessageRecord{TeamID: "t", Body: strings.Repeat("x", maxBody+10)})
+	if !strings.HasSuffix(rec.Body, "[truncated]") || rec.Kind != MessageKindNote {
+		t.Fatalf("not clamped: kind=%q len=%d", rec.Kind, len(rec.Body))
 	}
 }

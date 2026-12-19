@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { importExternalPasswords, importSummary } from "@/features/browser-passwords";
 import { errorText } from "./address";
 import {
   importExternalCookies,
@@ -106,6 +107,26 @@ export function ImportBrowserDialog({
     }
   };
 
+  const handleImportPasswords = async (profile: ExternalBrowserProfile) => {
+    setBusyKey(`${profile.browserId}:${profile.dir}:passwords`);
+    const pending = toast.loading(`Importing passwords from ${profile.browserName} (${profile.name})…`);
+    try {
+      const res = await importExternalPasswords(profile.browserId, profile.dir);
+      toast.dismiss(pending);
+      if (!res.ok) {
+        toast.error(res.error || "Couldn't import passwords");
+        return;
+      }
+      toast.success(importSummary(res, profile.browserName));
+      onOpenChange(false);
+    } catch (e) {
+      toast.dismiss(pending);
+      toast.error(errorText(e, "Couldn't import passwords"));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
   const profiles = data?.profiles ?? [];
 
   return (
@@ -115,8 +136,8 @@ export function ImportBrowserDialog({
           <DialogHeader>
             <DialogTitle>Import from browser</DialogTitle>
             <DialogDescription>
-              Copy sign-in cookies or recent history from Chrome, Arc, Brave, or Edge into the
-              built-in browser. Your external browser isn’t modified.
+              Copy sign-ins, passwords or history from Chrome, Arc, Brave, or Edge. Your external
+              browser isn’t modified.
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -132,6 +153,7 @@ export function ImportBrowserDialog({
               {profiles.map((profile) => {
                 const cookieKey = `${profile.browserId}:${profile.dir}:cookies`;
                 const historyKey = `${profile.browserId}:${profile.dir}:history`;
+                const passwordsKey = `${profile.browserId}:${profile.dir}:passwords`;
                 const anyBusy = busyKey !== null;
                 return (
                   <li
@@ -181,11 +203,26 @@ export function ImportBrowserDialog({
                         History
                       </Button>
                     ) : null}
+
+                    {profile.hasPasswords ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2.5 text-[11.5px]"
+                        disabled={anyBusy}
+                        onClick={() => void handleImportPasswords(profile)}
+                      >
+                        {busyKey === passwordsKey ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : null}
+                        Passwords
+                      </Button>
+                    ) : null}
                   </li>
                 );
               })}
               <li className="pt-1 text-[11.5px] text-muted-foreground">
-                macOS may ask to read your browser’s Keychain key for sign-ins. Choose Allow.
+                macOS may ask to read your browser’s Keychain key for sign-ins and passwords. Choose Allow.
                 Google logins aren’t carried over — sign in to Google directly here.
               </li>
             </ul>

@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"qterm/internal/projectscripts"
 )
 
 const (
@@ -69,12 +71,29 @@ func (e *fileCacheEntry) stopTimersLocked() {
 	}
 }
 
-func hasSkippedSegment(relPath string) bool {
+// skipDirsFor is the shared skip list plus the build-output folders of the
+// project's own kind (Go's bin, Gradle's .gradle).
+func skipDirsFor(projectPath string) map[string]struct{} {
+	extra := projectscripts.SkipDirs(projectPath)
+	if len(extra) == 0 {
+		return indexSkipDirs
+	}
+	out := make(map[string]struct{}, len(indexSkipDirs)+len(extra))
+	for k := range indexSkipDirs {
+		out[k] = struct{}{}
+	}
+	for _, k := range extra {
+		out[k] = struct{}{}
+	}
+	return out
+}
+
+func hasSkippedSegment(skip map[string]struct{}, relPath string) bool {
 	if relPath == "" {
 		return false
 	}
 	for _, seg := range strings.Split(relPath, "/") {
-		if _, skip := indexSkipDirs[seg]; skip {
+		if _, ok := skip[seg]; ok {
 			return true
 		}
 	}
@@ -250,8 +269,9 @@ func getOrCreateEntry(projectPath string) *fileCacheEntry {
 
 	entry.mu.Lock()
 	if entry.watcher == nil && !entry.closed {
+		skip := skipDirsFor(projectPath)
 		entry.watcher = startProjectWatcher(projectPath, func(relPath string) {
-			if hasSkippedSegment(relPath) {
+			if hasSkippedSegment(skip, relPath) {
 				return
 			}
 			onProjectFSEvent(projectPath, entry)
@@ -352,7 +372,7 @@ func refreshFileList(projectPath string, entry *fileCacheEntry) ([]string, uint6
 		entry.pending = wait
 		entry.mu.Unlock()
 
-		files := walkProjectFiles(projectPath, defaultMaxFiles)
+		files := listProjectFiles(projectPath, defaultMaxFiles)
 
 		entry.mu.Lock()
 		entry.pending = nil
@@ -392,9 +412,10 @@ func equalStringSlices(a, b []string) bool {
 }
 
 // walkProjectFiles walks the project tree concurrently while respecting both
-// indexSkipDirs and the project's .gitignore / .git/info/exclude chain.
+// skipDirsFor and the project's .gitignore / .git/info/exclude chain.
 func walkProjectFiles(projectPath string, maxFiles int) []string {
 	seedFrames := loadIgnoreChain(projectPath, "")
+	skip := skipDirsFor(projectPath)
 	sem := make(chan struct{}, walkConcurrency)
 	var found atomic.Int64
 
@@ -435,7 +456,7 @@ func walkProjectFiles(projectPath string, maxFiles int) []string {
 				childRel = relDir + "/" + name
 			}
 			if e.IsDir() {
-				if _, skip := indexSkipDirs[name]; skip {
+				if _, ok := skip[name]; ok {
 					continue
 				}
 				if isIgnored(frames, childRel, true) {

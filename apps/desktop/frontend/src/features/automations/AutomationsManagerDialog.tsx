@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
   ArrowUpRight,
   CalendarClock,
-  ChevronRight,
-  History,
   Pause,
   Play,
   Plus,
@@ -16,6 +15,7 @@ import {
   CancelAutomationRun,
   DeleteAutomation,
   RunAutomationNow,
+  SetAutomationArchived,
   SetAutomationEnabled,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
@@ -33,15 +33,13 @@ import { cn } from "@/lib/utils";
 import { invalidateAutomations, useAutomations } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
+import { openAutomationDetail } from "./openAutomationDetail";
 import {
   formatNextRun,
-  formatRunDuration,
-  formatRunTimestamp,
   isAutomationRunning,
-  runStatusLabel,
   scheduleLabel,
 } from "./format";
-import type { Automation, AutomationRun } from "./types";
+import type { Automation } from "./types";
 
 type Props = {
   open: boolean;
@@ -51,23 +49,6 @@ type Props = {
   createOnOpen?: boolean;
 };
 
-function runStatusTone(status: string): string {
-  switch (status) {
-    case "running":
-      return "bg-sky-500/15 text-sky-500";
-    case "completed":
-      return "bg-emerald-500/15 text-emerald-500";
-    case "failed":
-      return "bg-destructive/15 text-destructive";
-    case "cancelled":
-    case "skipped-busy":
-    case "missed":
-      return "bg-amber-500/15 text-amber-500";
-    default:
-      return "bg-muted text-muted-foreground";
-  }
-}
-
 /** Project/palette surface for scheduled prompts, live status, and run history. */
 export function AutomationsManagerDialog({
   open,
@@ -76,10 +57,9 @@ export function AutomationsManagerDialog({
   createOnOpen = false,
 }: Props) {
   const { data } = useAutomations();
-  const items = useMemo(() => ((data as Automation[]) || []).slice(), [data]);
+  const items = useMemo(() => ((data as Automation[]) || []).filter((a) => !a.archivedAt), [data]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
-  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const createOnceRef = useRef(false);
   const projects = useUI((s) => s.projects);
@@ -116,7 +96,6 @@ export function AutomationsManagerDialog({
       createOnceRef.current = false;
       setEditorOpen(false);
       setEditing(null);
-      setExpandedHistoryId(null);
       return;
     }
     const off = EventsOn("automations:changed", () => refresh());
@@ -143,7 +122,6 @@ export function AutomationsManagerDialog({
     if (!ok) return;
     try {
       await DeleteAutomation(item.id);
-      if (expandedHistoryId === item.id) setExpandedHistoryId(null);
       refresh();
     } catch (e) {
       toast.error(String((e as { message?: string })?.message || e || "Could not delete automation"));
@@ -201,7 +179,6 @@ export function AutomationsManagerDialog({
                   const lastRun = runs[0];
                   const running = isAutomationRunning(item);
                   const targetSessionId = item.sessionId || lastRun?.sessionId;
-                  const historyOpen = expandedHistoryId === item.id;
                   return (
                     <li key={item.id} className="rounded-lg">
                       <div
@@ -214,8 +191,8 @@ export function AutomationsManagerDialog({
                           type="button"
                           className="min-w-0 flex-1 text-left"
                           onClick={() => {
-                            setEditing(item);
-                            setEditorOpen(true);
+                            openAutomationDetail(item.id, item.projectId);
+                            onClose();
                           }}
                         >
                           <div className="flex items-center gap-2">
@@ -256,25 +233,6 @@ export function AutomationsManagerDialog({
                           ) : null}
                         </button>
                         <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-                          {runs.length > 0 ? (
-                            <WithTooltip label={historyOpen ? "Hide history" : "Run history"}>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label="Toggle run history"
-                                aria-expanded={historyOpen}
-                                className={cn(
-                                  "size-6 text-muted-foreground",
-                                  historyOpen && "bg-accent text-foreground"
-                                )}
-                                onClick={() =>
-                                  setExpandedHistoryId(historyOpen ? null : item.id)
-                                }
-                              >
-                                <History className="size-3.5" />
-                              </Button>
-                            </WithTooltip>
-                          ) : null}
                           {targetSessionId ? (
                             <WithTooltip label="Open session">
                               <Button
@@ -365,6 +323,25 @@ export function AutomationsManagerDialog({
                               </Button>
                             </WithTooltip>
                           )}
+                          <WithTooltip label="Archive">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label="Archive automation"
+                              className="size-6 text-muted-foreground"
+                              onClick={() =>
+                                void SetAutomationArchived(item.id, true)
+                                  .then(() => refresh())
+                                  .catch((e) =>
+                                    toast.error(
+                                      String((e as { message?: string })?.message || e || "Failed")
+                                    )
+                                  )
+                              }
+                            >
+                              <Archive className="size-3" />
+                            </Button>
+                          </WithTooltip>
                           <WithTooltip label="Delete">
                             <Button
                               size="icon"
@@ -379,65 +356,6 @@ export function AutomationsManagerDialog({
                         </div>
                       </div>
 
-                      {historyOpen && runs.length > 0 ? (
-                        <div className="mx-2.5 mb-2 rounded-md border border-border/50 bg-muted/25 px-2.5 py-2">
-                          <div className="mb-1.5 flex items-center gap-1 text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                            <ChevronRight className="size-3 rotate-90 opacity-70" />
-                            Recent runs ({runs.length})
-                          </div>
-                          <ul className="space-y-1.5">
-                            {runs.slice(0, 8).map((run: AutomationRun) => {
-                              const dur = formatRunDuration(run.startedAt, run.endedAt);
-                              return (
-                                <li
-                                  key={run.id}
-                                  className="flex items-start gap-2 text-[11.5px] leading-snug"
-                                >
-                                  <span
-                                    className={cn(
-                                      "mt-0.5 shrink-0 rounded px-1.5 py-px text-[10px] font-medium",
-                                      runStatusTone(run.status)
-                                    )}
-                                  >
-                                    {runStatusLabel(run.status)}
-                                  </span>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                                      <span>{formatRunTimestamp(run.startedAt, now)}</span>
-                                      {dur ? <span className="tabular-nums">· {dur}</span> : null}
-                                      <span className="opacity-75">· {run.trigger}</span>
-                                    </div>
-                                    {run.error ? (
-                                      <p className="mt-0.5 break-words text-[11px] text-destructive">
-                                        {run.error}
-                                      </p>
-                                    ) : run.summary ? (
-                                      <p className="mt-0.5 truncate text-[11px] text-foreground/80">
-                                        {run.summary}
-                                      </p>
-                                    ) : null}
-                                  </div>
-                                  {run.sessionId ? (
-                                    <Button
-                                      type="button"
-                                      size="icon"
-                                      variant="ghost"
-                                      aria-label="Open run session"
-                                      className="size-5 shrink-0 text-muted-foreground"
-                                      onClick={() => {
-                                        focusSession(run.sessionId!);
-                                        onClose();
-                                      }}
-                                    >
-                                      <ArrowUpRight className="size-3" />
-                                    </Button>
-                                  ) : null}
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      ) : null}
                     </li>
                   );
                 })}

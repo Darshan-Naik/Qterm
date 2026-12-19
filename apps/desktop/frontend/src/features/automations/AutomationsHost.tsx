@@ -13,6 +13,8 @@ export type ScheduleSessionDetail = {
   sessionId: string;
   projectId?: string;
   automationId?: string;
+  /** Always start a new schedule, even if the session already has one. */
+  fresh?: boolean;
 };
 
 type SessionEditorState = {
@@ -33,7 +35,7 @@ export function AutomationsHost() {
   const activeScope = useUI((s) => s.activeScope);
   const { data: automationsData } = useAutomations();
   const automations = useMemo(
-    () => ((automationsData as Automation[] | undefined) || []).slice(),
+    () => ((automationsData as Automation[] | undefined) || []).filter((a) => !a.archivedAt),
     [automationsData]
   );
 
@@ -68,8 +70,9 @@ export function AutomationsHost() {
     const onScheduleSession = (e: Event) => {
       const detail = (e as CustomEvent<ScheduleSessionDetail>).detail;
       if (!detail?.sessionId) return;
-      const existing =
-        (detail.automationId
+      const existing = detail.fresh
+        ? null
+        : (detail.automationId
           ? automations.find((a) => a.id === detail.automationId)
           : undefined) ??
         automations.find((a) => a.sessionId === detail.sessionId) ??

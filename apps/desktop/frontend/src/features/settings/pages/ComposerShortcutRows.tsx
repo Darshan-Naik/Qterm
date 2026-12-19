@@ -5,7 +5,8 @@ type ComposerShortcut = { label: string; description?: string; chords: KeyChord[
 
 /** Keys the chat box handles itself. Not rebindable, listed so they can be found. */
 const COMPOSER_SHORTCUTS: ComposerShortcut[] = [
-  { label: "Send", description: "Queued while the agent works", chords: [{ key: "Enter" }] },
+  { label: "Send", description: "Mid-turn, the agent takes it after its current step", chords: [{ key: "Enter" }] },
+  { label: "Queue for after the turn", description: "While the agent works", chords: [{ key: "Tab" }] },
   { label: "New line", chords: [{ key: "Enter", shift: true }] },
   { label: "Send the oldest queued message now", description: "With the box empty", chords: [{ key: "Enter" }] },
   {

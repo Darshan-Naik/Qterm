@@ -3,6 +3,15 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as agentcli$0 from "./internal/agentcli/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as core$0 from "./internal/agentcli/core/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as agentupdate$0 from "./internal/agentupdate/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,6 +34,44 @@ export interface AgentActivityRow {
     "name": string;
     "project"?: string;
     "color"?: string;
+}
+
+/**
+ * AgentCLIInstall is one agent's own CLI: whether it is on this machine and
+ * the command that installs it.
+ */
+export type AgentCLIInstall = agentcli$0.CLIInstall;
+
+/**
+ * AgentPlanEntry describes one on-disk agent plan markdown file for Quick Open.
+ */
+export interface AgentPlanEntry {
+    "name": string;
+    "path": string;
+    "modTimeMs": number;
+}
+
+/**
+ * BotOverlayChatAnchor places the chat popover's pointer arrow aimed at the bot bubble.
+ */
+export interface BotOverlayChatAnchor {
+    /**
+     * Side is the card edge facing the bot: "left" or "right".
+     */
+    "side": string;
+
+    /**
+     * ArrowY is the vertical center of the arrow in chat window CSS px.
+     */
+    "arrowY": number;
+}
+
+/**
+ * BotOverlayMenuState describes the bot whose floating right-click menu is open.
+ */
+export interface BotOverlayMenuState {
+    "botId": string;
+    "botName": string;
 }
 
 /**
@@ -85,6 +132,11 @@ export interface BotOverlaySnapshot {
      * Note is what the bot wants to say beside its face, if anything.
      */
     "note"?: BotOverlayNote | null;
+
+    /**
+     * ChatAnchor tells the chat popover which edge faces the bot and where its arrow sits.
+     */
+    "chatAnchor"?: BotOverlayChatAnchor | null;
 }
 
 /**
@@ -130,6 +182,11 @@ export interface ChatRewindResult {
      * Text of the rewound message so the UI can put it back in the composer.
      */
     "text": string;
+
+    /**
+     * What restoring the files did, when that was asked for.
+     */
+    "files"?: core$0.ChatFileRewind | null;
 }
 
 /**
@@ -150,6 +207,9 @@ export interface ChatSendResult {
 
 /**
  * CreateTeamInput creates a lead + optional members, each on a chosen agent.
+ * The lead starts on the brief and hires from the roster (roleIds; empty =
+ * every enabled role). Model and effort apply to the team's sessions on its
+ * agent (adapterId, else the lead's).
  */
 export interface CreateTeamInput {
     "title": string;
@@ -157,6 +217,9 @@ export interface CreateTeamInput {
     "projectId": string;
     "approvalMode"?: string;
     "roleIds"?: string[] | null;
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
     "lead": TeamMemberInput;
     "members": TeamMemberInput[] | null;
 }
@@ -200,6 +263,56 @@ export interface KeepAwakeStatus {
 }
 
 /**
+ * PluginAutoUpdateSettings are the background switches for agent plugins.
+ */
+export interface PluginAutoUpdateSettings {
+    "refreshMarketplaces": boolean;
+    "updatePlugins": boolean;
+}
+
+/**
+ * ProviderUpdate is one agent CLI's version and update state.
+ */
+export type ProviderUpdate = agentupdate$0.Snapshot;
+
+/**
+ * ProviderUpdateSettings are the user's choices for agent CLI updates.
+ */
+export interface ProviderUpdateSettings {
+    "checkProviders": boolean;
+    "autoUpdateProviders": boolean;
+}
+
+/**
+ * ProviderUpdateState is everything Settings › Updates shows for providers.
+ */
+export interface ProviderUpdateState {
+    "settings": ProviderUpdateSettings;
+    "providers": ProviderUpdate[] | null;
+}
+
+/**
+ * QuickEntryChat is the mode, model and effort picked in the box for one
+ * session. Empty fields keep the agent's defaults.
+ */
+export interface QuickEntryChat {
+    "permissionMode"?: string;
+    "model"?: string;
+    "effort"?: string;
+}
+
+/**
+ * QuickEntryInput is a Quick Entry submission with the box's choices.
+ */
+export interface QuickEntryInput {
+    "projectId": string;
+    "text": string;
+    "imageDataUrl"?: string;
+    "adapterId"?: string;
+    "chat"?: QuickEntryChat | null;
+}
+
+/**
  * QuickEntrySubmitResult is the outcome of submitting a floating prompt.
  */
 export interface QuickEntrySubmitResult {
@@ -233,6 +346,9 @@ export interface SessionDTO {
     "botId"?: string;
     "archived"?: boolean;
     "archivedAt"?: string;
+    "sortOrder"?: number;
+    "extensionId"?: string;
+    "background"?: boolean;
 }
 
 /**
@@ -249,8 +365,20 @@ export interface TeamDTO {
     "status": string;
     "approvalMode"?: string;
     "roleIds"?: string[] | null;
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
+    "createdAt"?: number;
+    "endedAt"?: number;
+    "endedReason"?: string;
+    "archivedAt"?: number;
     "members": config$0.TeamMemberMeta[] | null;
     "openGate"?: config$0.TeamGateMeta | null;
+
+    /**
+     * MissingSkills lists members still owing a skill their role requires.
+     */
+    "missingSkills"?: TeamMissingSkills[] | null;
 }
 
 /**
@@ -261,6 +389,15 @@ export interface TeamMemberInput {
     "roleId"?: string;
     "name": string;
     "adapterId": string;
+}
+
+/**
+ * TeamMissingSkills is one member's outstanding required skills.
+ */
+export interface TeamMissingSkills {
+    "sessionId": string;
+    "name": string;
+    "skills": string[] | null;
 }
 
 /**

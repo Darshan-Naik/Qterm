@@ -16,6 +16,30 @@ const (
 	urlInstallTimeout  = 60 * time.Second
 )
 
+// InstallURLFor takes a GitHub repository page as its default branch's
+// archive and a branch page as that branch's; anything else must be the
+// archive itself.
+func InstallURLFor(raw string) string {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || !strings.EqualFold(u.Host, "github.com") {
+		return raw
+	}
+	var parts []string
+	for _, p := range strings.Split(u.Path, "/") {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	if len(parts) == 2 {
+		return fmt.Sprintf("https://codeload.github.com/%s/%s/zip/HEAD", parts[0], strings.TrimSuffix(parts[1], ".git"))
+	}
+	if len(parts) > 3 && parts[2] == "tree" {
+		return fmt.Sprintf("https://codeload.github.com/%s/%s/zip/refs/heads/%s", parts[0], parts[1], strings.Join(parts[3:], "/"))
+	}
+	return raw
+}
+
 // StageURL downloads a zip (or folder archive) from https and stages it.
 func StageURL(dataDir, rawURL string) (*Staged, error) {
 	rawURL = strings.TrimSpace(rawURL)
@@ -79,6 +103,11 @@ func StageURL(dataDir, rawURL string) (*Staged, error) {
 	if n > maxURLInstallBytes {
 		_ = staged.Discard()
 		return nil, fmt.Errorf("That extension is larger than %d MB.", maxURLInstallBytes/(1024*1024))
+	}
+	// Zip archives open with "PK"; anything else is a web page or an error.
+	if head, err := os.ReadFile(archive); err != nil || len(head) < 2 || head[0] != 'P' || head[1] != 'K' {
+		_ = staged.Discard()
+		return nil, fmt.Errorf("That link is not a zip archive.")
 	}
 
 	// Unzip into a nested extract folder so ManifestRoot can find the package.

@@ -23,3 +23,11 @@ export interface Symbol {
     "line": number;
     "col": number;
 }
+
+/**
+ * VersionedSymbols omits Symbols (nil) when the caller's known version matches.
+ */
+export interface VersionedSymbols {
+    "version": number;
+    "symbols": Symbol[] | null;
+}

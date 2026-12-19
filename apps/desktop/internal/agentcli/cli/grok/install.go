@@ -200,3 +200,8 @@ func pluginInstalled() bool {
 	}
 	return strings.Contains(string(b), core.HookMarker)
 }
+
+// CLIInstallCommand installs Grok Build with its own installer.
+func (adapter) CLIInstallCommand() string {
+	return "sh -c 'curl -fsSL https://x.ai/cli/install.sh | bash'"
+}

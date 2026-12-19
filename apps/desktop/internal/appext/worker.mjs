@@ -25,6 +25,7 @@ const listeners = new Map();
 const pending = new Map();
 let nextCall = 1;
 let deactivate = null;
+let lineNotes = null;
 
 const call = (method, params) =>
   new Promise((resolve, reject) => {
@@ -70,6 +71,15 @@ const buildApi = (init) => {
         requests.set(name, handler);
       },
       post: (name, payload) => send({ type: 'post', name, payload }),
+    },
+    editor: {
+      // Answers the file viewer: the note for the line the cursor is on
+      // (contributes.editor.lineNotes). Return { text, hover? } or null.
+      provideLineNote: (handler) => {
+        lineNotes = handler;
+      },
+      // Has the file viewer ask again, for a note that has changed since.
+      refresh: () => call('editor.refresh'),
     },
   };
   return new Proxy(own, {
@@ -131,6 +141,9 @@ const handle = (data) => {
       return;
     case 'request':
       void reply(data.reqId, () => need(requests, data.name, 'request handler')(data.payload));
+      return;
+    case 'lineNote':
+      void reply(data.reqId, () => (lineNotes ? lineNotes(data.payload) : null));
       return;
     case 'event':
       for (const handler of listeners.get(data.name) ?? []) {

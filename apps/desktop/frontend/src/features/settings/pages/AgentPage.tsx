@@ -25,6 +25,8 @@ import { providerDescription } from "@/lib/providers";
 import { invalidateAgentCLIs } from "@/queries";
 import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
 import { AgentToolsPanel } from "../ui/AgentToolsPanel";
+import { MissingProviderRow } from "../ui/MissingProviderRow";
+import { ProviderChannelPicker } from "@/features/provider-updates";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
@@ -438,6 +440,7 @@ export function AgentPage() {
                           Opens in Terminal — chat view is unavailable for this provider.
                         </span>
                       )}
+                      <ProviderChannelPicker adapterId={cli.id} />
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -558,23 +561,7 @@ export function AgentPage() {
           <SectionLabel>Not installed</SectionLabel>
           <SettingCard>
             {missing.map((cli) => (
-              <div
-                key={cli.id}
-                className="flex items-center gap-3 border-b border-border/40 px-4 py-2.5 opacity-65 last:border-b-0"
-              >
-                <div className="flex size-5 shrink-0 items-center justify-center">
-                  <AgentIcon agent={cli.id} className="size-3.5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-[12.5px] font-medium">{cli.name}</span>
-                    <code className="rounded bg-muted/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                      {cli.id}
-                    </code>
-                  </div>
-                </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">Not on PATH</span>
-              </div>
+              <MissingProviderRow key={cli.id} id={cli.id} name={cli.name} />
             ))}
           </SettingCard>
         </div>

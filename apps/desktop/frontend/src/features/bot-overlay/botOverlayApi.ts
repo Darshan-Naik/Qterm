@@ -112,3 +112,23 @@ export function ShowBotBubbleNow(botID: string): Promise<void> {
 export function ListPutAwayBots(): Promise<string[]> {
   return $Call.ByName(app("ListPutAwayBots"));
 }
+
+export function StartBotChatResize(botID: string, corner: "left" | "right"): Promise<boolean> {
+  return $Call.ByName(app("StartBotChatResize"), botID, corner);
+}
+
+export function EndBotChatResize(): Promise<void> {
+  return $Call.ByName(app("EndBotChatResize"));
+}
+
+export function ListBotPicker(): Promise<BotOverlaySnapshot[]> {
+  return $Call.ByName(app("ListBotPicker"));
+}
+
+export function HideBotPicker(): Promise<void> {
+  return $Call.ByName(app("HideBotPicker"));
+}
+
+export function PickBot(botID: string): Promise<void> {
+  return $Call.ByName(app("PickBot"), botID);
+}

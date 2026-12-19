@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { ExtensionChatBlock } from "@/features/extensions";
 import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
@@ -47,11 +48,11 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
           )}
           <span>{streaming ? "Thinking…" : "Thought"}</span>
         </button>
-        {show && item.text ? (
-          <p className="mt-1 whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-[12.5px] italic leading-relaxed text-muted-foreground/85">
+        <Reveal open={show && !!item.text} className="pt-1">
+          <p className="whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-[12.5px] italic leading-relaxed text-muted-foreground/85">
             {item.text}
           </p>
-        ) : null}
+        </Reveal>
       </div>
     );
   }
@@ -65,7 +66,10 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
   };
 
   return (
-    <div className="group/reply relative max-w-full space-y-2 text-[13.5px] leading-relaxed text-foreground">
+    <div
+      className="group/reply relative max-w-full space-y-2 bg-chat-assistant text-[13.5px] leading-relaxed text-foreground"
+      data-chat-reply=""
+    >
       {!streaming && item.text ? (
         <button
           type="button"

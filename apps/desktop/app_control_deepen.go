@@ -1,8 +1,11 @@
 package main
 
 import (
+	"net/url"
 	"os"
+	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -198,13 +201,20 @@ func (h *controlHost) ReopenSession(caller string, args map[string]any) (any, er
 }
 
 func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, error) {
-	_ = caller
 	projectID := h.resolveProjectID(caller, argString(args, "projectId"))
 	if projectID == "" || projectID == project.HomeID {
-		return nil, control.Fail("Pick a project (not Home) for problems.")
+		return nil, control.Fail("Open a project first; Home has no language servers.")
 	}
-	if h.app.lsp == nil {
-		return map[string]any{"files": []any{}}, nil
+	root, ok := h.app.projectPath(projectID)
+	if !ok {
+		return nil, control.Fail("Project not found.")
+	}
+	root = filepath.Clean(root)
+	relative := func(abs string) string {
+		if rel, err := filepath.Rel(root, abs); err == nil && !strings.HasPrefix(rel, "..") {
+			return rel
+		}
+		return abs
 	}
 	var paths []string
 	if raw, ok := args["paths"].([]any); ok {
@@ -214,53 +224,132 @@ func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, err
 			}
 		}
 	}
-	events := h.app.lsp.KnownProblems(projectID, paths)
-	files := make([]map[string]any, 0, len(events))
-	for _, ev := range events {
-		if len(files) >= maxProblemFiles {
-			break
+	if len(paths) == 0 {
+		if h.app.lsp == nil {
+			return map[string]any{"files": []any{}}, nil
 		}
-		problems := make([]map[string]any, 0)
-		errorsN, warningsN := 0, 0
-		for _, d := range ev.Diagnostics {
-			if len(problems) >= maxProblemsPerFile {
-				break
-			}
-			m, _ := d.(map[string]any)
-			if m == nil {
+		events := h.app.lsp.KnownProblems(projectID, nil)
+		files := make([]map[string]any, 0, len(events))
+		for _, ev := range events {
+			view := problemsView(ev.Diagnostics)
+			if view["problems"] == nil {
 				continue
 			}
-			sev := severityRank(m["severity"])
-			msg, _ := m["message"].(string)
-			if strings.TrimSpace(msg) == "" {
-				continue
-			}
-			entry := map[string]any{
-				"severity": severityLabel(sev),
-				"message":  msg,
-			}
-			if rng, ok := m["range"].(map[string]any); ok {
-				if start, ok := rng["start"].(map[string]any); ok {
-					entry["line"] = start["line"]
-					entry["character"] = start["character"]
-				}
-			}
-			problems = append(problems, entry)
-			if sev <= 1 {
-				errorsN++
-			} else if sev == 2 {
-				warningsN++
-			}
+			view["path"] = relative(filepath.Clean(lspURIPath(ev.URI)))
+			files = append(files, view)
 		}
-		sort.SliceStable(problems, func(i, j int) bool {
-			return severityRank(problems[i]["severity"]) < severityRank(problems[j]["severity"])
-		})
-		path := strings.TrimPrefix(ev.URI, "file://")
-		files = append(files, map[string]any{
-			"path": path, "errors": errorsN, "warnings": warningsN, "problems": problems,
-		})
+		return map[string]any{"files": files}, nil
+	}
+	if len(paths) > maxProblemFiles {
+		return nil, control.Fail("At most " + strconv.Itoa(maxProblemFiles) + " files at a time.")
+	}
+	m := h.app.ensureLSP()
+	files := make([]map[string]any, 0, len(paths))
+	// One at a time: a server asked about many files at once answers slowly
+	// for all of them.
+	for _, p := range paths {
+		abs := p
+		if !filepath.IsAbs(abs) {
+			abs = filepath.Join(root, abs)
+		}
+		abs = filepath.Clean(abs)
+		if abs != root && !strings.HasPrefix(abs, root+string(os.PathSeparator)) {
+			return nil, control.Fail(`"` + p + `" is outside the project.`)
+		}
+		res := m.CheckFile(projectID, root, abs)
+		if !res.Checked {
+			files = append(files, map[string]any{"path": relative(abs), "checked": false, "reason": res.Reason})
+			continue
+		}
+		view := problemsView(res.Diagnostics)
+		if view["problems"] == nil {
+			view["problems"] = []map[string]any{}
+		}
+		view["path"] = relative(abs)
+		view["checked"] = true
+		files = append(files, view)
 	}
 	return map[string]any{"files": files}, nil
+}
+
+// lspURIPath is a file URI's decoded path.
+func lspURIPath(uri string) string {
+	if u, err := url.Parse(uri); err == nil && u.Scheme == "file" {
+		return u.Path
+	}
+	return strings.TrimPrefix(uri, "file://")
+}
+
+// problemsView counts and lists a file's diagnostics, errors first and the
+// list capped (so errors are what's kept). "problems" is nil when empty.
+func problemsView(diags []interface{}) map[string]any {
+	var problems []map[string]any
+	errorsN, warningsN := 0, 0
+	for _, d := range diags {
+		m, _ := d.(map[string]any)
+		if m == nil {
+			continue
+		}
+		msg, _ := m["message"].(string)
+		if mm, ok := m["message"].(map[string]any); ok {
+			msg, _ = mm["value"].(string)
+		}
+		if strings.TrimSpace(msg) == "" {
+			continue
+		}
+		sev := severityRank(m["severity"])
+		if _, ok := m["severity"]; !ok {
+			sev = 1
+		}
+		entry := map[string]any{"severity": severityLabel(sev), "message": msg}
+		if rng, ok := m["range"].(map[string]any); ok {
+			if start, ok := rng["start"].(map[string]any); ok {
+				// 1-based, as editors show them.
+				entry["line"] = intOf(start["line"]) + 1
+				entry["column"] = intOf(start["character"]) + 1
+			}
+		}
+		if src, ok := m["source"].(string); ok && src != "" {
+			entry["source"] = src
+		}
+		switch c := m["code"].(type) {
+		case string:
+			entry["code"] = c
+		case float64:
+			entry["code"] = strconv.Itoa(int(c))
+		}
+		problems = append(problems, entry)
+		if sev <= 1 {
+			errorsN++
+		} else if sev == 2 {
+			warningsN++
+		}
+	}
+	sort.SliceStable(problems, func(i, j int) bool {
+		a, b := severityRank(problems[i]["severity"]), severityRank(problems[j]["severity"])
+		if a != b {
+			return a < b
+		}
+		return intOf(problems[i]["line"]) < intOf(problems[j]["line"])
+	})
+	if len(problems) > maxProblemsPerFile {
+		problems = problems[:maxProblemsPerFile]
+	}
+	out := map[string]any{"errors": errorsN, "warnings": warningsN}
+	if len(problems) > 0 {
+		out["problems"] = problems
+	}
+	return out
+}
+
+func intOf(v any) int {
+	switch t := v.(type) {
+	case float64:
+		return int(t)
+	case int:
+		return t
+	}
+	return 0
 }
 
 func severityRank(v any) int {
@@ -300,15 +389,7 @@ func severityLabel(sev int) string {
 func (h *controlHost) AppExtensionGuide(caller string, args map[string]any) (any, error) {
 	_ = caller
 	_ = args
-	return map[string]any{
-		"guide": strings.TrimSpace(`
-Qterm app extensions are folders with qterm-extension.json (manifestVersion 1).
-Declare id, name, version, optional main (background), capabilities, and contributes
-(sidebar, titleBar, bottomBar, settings, commands, agentTools).
-Validate with app_extension_validate, install from a local folder or zip with
-app_extension_install (the user must approve), then reload or read logs as needed.
-`),
-	}, nil
+	return map[string]any{"guide": appext.Guide}, nil
 }
 
 func appextSummary(info appext.Info) map[string]any {
@@ -316,7 +397,7 @@ func appextSummary(info appext.Info) map[string]any {
 		"id": info.ID, "name": info.Name, "version": info.Version,
 		"enabled": info.Enabled, "source": info.Source.Kind,
 		"background": info.Background, "granted": info.Granted,
-		"error": info.Error,
+		"pending": info.Pending, "error": info.Error,
 	}
 }
 
@@ -324,9 +405,28 @@ func (h *controlHost) AppExtensionList(caller string, args map[string]any) (any,
 	_ = caller
 	_ = args
 	list := h.app.ListAppExtensions()
-	out := make([]map[string]any, 0, len(list))
+	installed := make([]map[string]any, 0, len(list))
+	have := map[string]bool{}
 	for _, info := range list {
-		out = append(out, appextSummary(info))
+		installed = append(installed, appextSummary(info))
+		have[info.ID] = true
+	}
+	// What the catalog has that isn't installed: install with {catalog: folder}.
+	available := []map[string]any{}
+	catalog := h.app.ListAppExtensionCatalog(false)
+	for _, e := range catalog.Entries {
+		if have[e.Manifest.ID] {
+			continue
+		}
+		available = append(available, map[string]any{
+			"catalog": e.Folder, "id": e.Manifest.ID, "name": e.Manifest.Name,
+			"version": e.Manifest.Version, "description": e.Manifest.Description,
+			"capabilities": e.Manifest.Capabilities,
+		})
+	}
+	out := map[string]any{"installed": installed, "available": available}
+	if catalog.Error != "" {
+		out["catalogError"] = catalog.Error
 	}
 	return out, nil
 }
@@ -344,18 +444,22 @@ func (h *controlHost) AppExtensionValidate(caller string, args map[string]any) (
 	if !st.IsDir() {
 		return nil, control.Fail("Validate expects an extension folder.")
 	}
-	mf, err := appext.ReadManifest(path)
+	mf, err := appext.Validate(path)
 	if err != nil {
 		return map[string]any{"ok": false, "error": err.Error()}, nil
 	}
-	return map[string]any{
+	out := map[string]any{
 		"ok": true,
 		"manifest": map[string]any{
 			"id": mf.ID, "name": mf.Name, "version": mf.Version,
 			"description": mf.Description, "main": mf.Main,
-			"capabilities": mf.Capabilities,
+			"capabilities": mf.Capabilities, "contributes": mf.Contributes.WithoutEditorThemes(),
 		},
-	}, nil
+	}
+	if len(mf.Warnings) > 0 {
+		out["warnings"] = mf.Warnings
+	}
+	return out, nil
 }
 
 func (h *controlHost) AppExtensionInstall(caller string, args map[string]any) (any, error) {
@@ -365,34 +469,39 @@ func (h *controlHost) AppExtensionInstall(caller string, args map[string]any) (a
 	}
 	url := argString(args, "url")
 	path := argString(args, "path")
-	if url == "" && path == "" {
-		// Fall back to the interactive picker (user chooses the file).
-		res := h.app.InstallAppExtension()
-		return res, nil
-	}
-	if url != "" && path != "" {
-		return nil, control.Fail("Pass a path or a url, not both.")
-	}
-	var res appext.InstallResult
-	if url != "" {
-		res = h.app.appext.Install(appext.InstallURL, url)
-	} else {
-		kind := appext.InstallFolder
-		kindArg := argString(args, "kind")
-		if strings.EqualFold(kindArg, "url") {
-			res = h.app.appext.Install(appext.InstallURL, path)
-		} else {
-			if strings.EqualFold(kindArg, "zip") || strings.HasSuffix(strings.ToLower(path), ".zip") {
-				kind = appext.InstallZip
-			}
-			res = h.app.appext.Install(kind, path)
+	catalog := argString(args, "catalog")
+	given := 0
+	for _, v := range []string{url, path, catalog} {
+		if v != "" {
+			given++
 		}
 	}
+	if given == 0 {
+		return nil, control.Fail("Pass a path, a url, or a catalog folder.")
+	}
+	if given > 1 {
+		return nil, control.Fail("Pass only one of path, url or catalog.")
+	}
+	req := appext.InstallRequest{Origin: appext.OriginAgent}
+	switch {
+	case catalog != "":
+		req.Kind, req.Location = appext.InstallCatalog, catalog
+	case url != "" || strings.EqualFold(argString(args, "kind"), "url"):
+		req.Kind, req.Location = appext.InstallURL, url+path
+	case strings.EqualFold(argString(args, "kind"), "zip") || strings.HasSuffix(strings.ToLower(path), ".zip"):
+		req.Kind, req.Location = appext.InstallZip, path
+	default:
+		req.Kind, req.Location, req.Link = appext.InstallFolder, path, argBool(args, "link", false)
+	}
+	res := h.app.appext.Install(req)
 	if !res.OK {
-		return map[string]any{"ok": false, "error": res.Error}, nil
+		return map[string]any{"ok": false, "installed": false, "error": res.Error}, nil
+	}
+	if !res.Installed {
+		return map[string]any{"ok": true, "installed": false, "message": "The user declined the install."}, nil
 	}
 	time.Sleep(800 * time.Millisecond)
-	summary := map[string]any{"ok": true}
+	summary := map[string]any{"ok": true, "installed": true}
 	if res.Extension != nil {
 		summary["extension"] = appextSummary(*res.Extension)
 		logs := h.app.AppExtensionLogs(res.Extension.ID)

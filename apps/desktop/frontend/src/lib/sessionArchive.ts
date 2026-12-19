@@ -145,6 +145,41 @@ export async function emptyArchivedSessions() {
   }
 }
 
+/**
+ * Archive every listed session in a project at once. The caller leaves out
+ * what isn't the user's to archive (pinned, a team's, a bot's); the backend
+ * refuses a managed session anyway, and that one is skipped.
+ */
+export async function requestArchiveSessions(sessions: readonly SessionInfo[], scope: string) {
+  if (!sessions.length) return;
+  const count = `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`;
+  const ok = await confirm({
+    title: `Archive ${count} in ${scope}?`,
+    description: "Pinned, team and bot sessions stay.",
+    confirmLabel: "Archive all",
+  });
+  if (!ok) return;
+  const done = new Set<string>();
+  for (const session of sessions) {
+    try {
+      await closeSessionPanes(session.id);
+      await ArchiveSession(session.id);
+      done.add(session.id);
+    } catch {
+      // Managed meanwhile: it stays.
+    }
+  }
+  if (!done.size) return;
+  const st = uiStore.get();
+  uiStore.set({
+    sessions: st.sessions.filter((s) => !done.has(s.id)),
+    selectedSessionIds: st.selectedSessionIds.filter((id) => !done.has(id)),
+    handoffSourceId: done.has(st.handoffSourceId || "") ? null : st.handoffSourceId,
+  });
+  await refreshArchivedSessions();
+  toast.message(`${done.size} ${done.size === 1 ? "session" : "sessions"} archived`);
+}
+
 export async function archiveSelectedSessions() {
   const ids = uiStore.get().selectedSessionIds.slice();
   if (ids.length === 0) return;

@@ -785,7 +785,7 @@ func (c *connection) toInput(text string, images []core.ChatImage) []any {
 func (c *connection) startTurn(input []any) {
 	c.host.SetWorking(true)
 	c.mu.Lock()
-	p := policyFor(c.permissionMode)
+	p := policyForOpts(c.permissionMode, c.opts.ReadOnly)
 	params := map[string]any{
 		"threadId":       c.threadID,
 		"input":          input,
@@ -852,6 +852,9 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 	c.mu.Unlock()
 	c.startTurn(input)
 }
+
+// CanSteer: a message sent mid-turn joins the turn under way.
+func (c *connection) CanSteer() bool { return true }
 
 // steer adds to the running turn; a turn that can't take it (a review, a
 // compaction) is stopped and the message goes next.

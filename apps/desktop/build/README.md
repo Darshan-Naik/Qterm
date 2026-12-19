@@ -16,6 +16,10 @@ into the app bundle at `Contents/MacOS/helpers/`. Off macOS the script exits cle
 app then reports those features unavailable. Linux CI can exercise the JSON-line protocol
 with `go build -o build/native/qterm-helper-stub ./cmd/qterm-helper-stub`.
 
+`fetch-ripgrep.cjs` downloads a pinned ripgrep release (SHA-256 checked) to
+`build/native/rg`, packaged beside the helpers. Search and the quick-open file list use
+it, else the user's `rg`, else a Go scan. Run it once to use it in development too.
+
 ## Mac
 
 The `darwin` directory holds files specific to Mac builds.

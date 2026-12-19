@@ -20,10 +20,12 @@ const extTokenCookieName = "qterm_ext_token"
 // Server serves extension assets and the view SDK over localhost.
 type Server struct {
 	registry *Registry
-	baseURL  string
-	token    string
-	ln       net.Listener
-	mu       sync.Mutex
+	// catalogImage serves catalog screenshots under CatalogImagePrefix.
+	catalogImage func(name string) ([]byte, string, bool)
+	baseURL      string
+	token        string
+	ln           net.Listener
+	mu           sync.Mutex
 }
 
 // AssetInfo is what the UI needs to load extension frames.
@@ -58,6 +60,7 @@ func (s *Server) Start() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(SDKPath, s.handleSDK)
 	mux.HandleFunc("/ext/", s.handleExt)
+	mux.HandleFunc(CatalogImagePrefix, s.handleCatalogImage)
 	go http.Serve(ln, mux) //nolint:errcheck
 	return nil
 }
@@ -201,6 +204,27 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, abs)
+}
+
+func (s *Server) handleCatalogImage(w http.ResponseWriter, r *http.Request) {
+	s.cors(w)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if !s.authorized(r) || s.catalogImage == nil {
+		http.NotFound(w, r)
+		return
+	}
+	data, ctype, ok := s.catalogImage(strings.TrimPrefix(r.URL.Path, CatalogImagePrefix))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", ctype)
+	// Named by content sha, so it never changes.
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	_, _ = w.Write(data)
 }
 
 func injectHTMLBootStyle(html []byte, scheme string) []byte {

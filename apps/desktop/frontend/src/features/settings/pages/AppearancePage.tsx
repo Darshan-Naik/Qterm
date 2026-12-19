@@ -16,6 +16,7 @@ import {
   listExtensionThemes,
   useAppExtensions,
 } from "@/features/extensions";
+import { useActiveExtensionThemeKey } from "@/features/extensions/themes";
 import {
   BotBubbleVisible,
   GetOpenAtLogin,
@@ -31,11 +32,11 @@ import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
+import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
 import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
 import { Switch } from "@/components/ui/switch";
 
-const EXT_THEME_KEY = "qterm.extThemeId";
 const EDITOR_AUTO_SAVE_KEY = "qterm.editorAutoSave";
 export const EDITOR_AUTO_SAVE_EVENT = "qterm:editor-autosave-changed";
 
@@ -72,23 +73,6 @@ async function queryBotBubblesVisible(): Promise<{ visible: boolean; optedInCoun
   return { visible: states.some(Boolean), optedInCount: optedIn.length };
 }
 
-function readExtThemeId(): string {
-  try {
-    return localStorage.getItem(EXT_THEME_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-function writeExtThemeId(id: string) {
-  try {
-    if (id) localStorage.setItem(EXT_THEME_KEY, id);
-    else localStorage.removeItem(EXT_THEME_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
 export function AppearancePage() {
   const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
@@ -98,7 +82,7 @@ export function AppearancePage() {
   const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
-  const [extThemeId, setExtThemeId] = useState(readExtThemeId);
+  const extThemeKey = useActiveExtensionThemeKey() || "";
   const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
   const [botBubbles, setBotBubbles] = useState(false);
@@ -188,8 +172,6 @@ export function AppearancePage() {
                 uiStore.set({ theme: t });
                 applyTheme(t);
                 applyExtensionTheme(null);
-                setExtThemeId("");
-                writeExtThemeId("");
                 await SaveTheme(t);
               }}
             />
@@ -198,18 +180,16 @@ export function AppearancePage() {
         {extThemes.length ? (
           <SettingRow
             title="Extension theme"
-            description="Optional palette contributed by an installed extension."
+            description="Colors, fonts and code colors from an installed extension."
             control={
               <PillSelect
-                value={extThemes.some((t) => t.id === extThemeId) ? extThemeId : ""}
+                value={extThemes.some((t) => t.key === extThemeKey) ? extThemeKey : ""}
                 options={[
                   { value: "", label: "None" },
-                  ...extThemes.map((t) => ({ value: t.id, label: t.label })),
+                  ...extThemes.map((t) => ({ value: t.key, label: t.label })),
                 ]}
                 onChange={(v) => {
-                  setExtThemeId(v);
-                  writeExtThemeId(v);
-                  const next = extThemes.find((t) => t.id === v) || null;
+                  const next = extThemes.find((t) => t.key === v) || null;
                   applyExtensionTheme(next);
                 }}
               />
@@ -336,6 +316,8 @@ export function AppearancePage() {
           />
         </SettingCard>
       </div>
+
+      <SidebarListSettings />
 
       {login?.supported ? (
         <div className="mt-6">

@@ -9,18 +9,31 @@ import (
 	"time"
 )
 
-// InstallKind is zip, folder, or url.
+// InstallKind is zip, folder, url, or catalog.
 type InstallKind string
 
 const (
-	InstallZip    InstallKind = "zip"
-	InstallFolder InstallKind = "folder"
-	InstallURL    InstallKind = "url"
+	InstallZip     InstallKind = "zip"
+	InstallFolder  InstallKind = "folder"
+	InstallURL     InstallKind = "url"
+	InstallCatalog InstallKind = "catalog"
 )
 
-// InstallResult is the outcome of Install.
+// InstallRequest names what to install and who asked.
+type InstallRequest struct {
+	Kind InstallKind `json:"kind"`
+	// Location is a path, an https URL, or a catalog folder name.
+	Location string `json:"location"`
+	// Link runs a folder from where it is instead of copying it.
+	Link   bool          `json:"link,omitempty"`
+	Origin InstallOrigin `json:"origin,omitempty"`
+}
+
+// InstallResult is the outcome of Install. Installed is false when the user
+// declined (or nothing was picked).
 type InstallResult struct {
 	OK        bool   `json:"ok"`
+	Installed bool   `json:"installed"`
 	Error     string `json:"error,omitempty"`
 	Extension *Info  `json:"extension"`
 }
@@ -34,11 +47,19 @@ type Manager struct {
 	workers   *Workers
 	server    *Server
 	cb        HostCallbacks
+	catalog   *Catalog
 	OnChanged func([]Info)
+	// Confirm asks the user before every install that isn't an auto-update.
+	// nil declines everything.
+	Confirm func(ConsentRequest) bool
+	// OnPageEvent hears news for extensions' pages. extensionIDs are the
+	// ones allowed to hear it; the UI posts it to their frames.
+	OnPageEvent func(extensionIDs []string, name string, payload any)
 
 	mu         sync.Mutex
 	installing sync.Mutex
 	started    bool
+	stopAuto   chan struct{}
 }
 
 // NewManager builds a manager. Call Start before use.
@@ -49,11 +70,13 @@ func NewManager(dataDir string, persist Persistence, cb HostCallbacks) (*Manager
 	reg := NewRegistry(persist)
 	m := &Manager{
 		dataDir:  dataDir,
-		persist:  persist,
+		persist:  reg.persist,
 		registry: reg,
 		cb:       cb,
 		server:   NewServer(reg),
+		catalog:  NewCatalog(),
 	}
+	m.server.catalogImage = m.catalog.Image
 	host := NewHost(reg, dataDir, cb, nil)
 	workers, err := NewWorkers(reg, DataDir(dataDir), host.CallHost)
 	if err != nil {
@@ -62,7 +85,17 @@ func NewManager(dataDir string, persist Persistence, cb HostCallbacks) (*Manager
 	host.workers = workers
 	m.host = host
 	m.workers = workers
+	// A script's views.post and a settings change are news for that
+	// extension's own pages alone.
+	host.SetPostHandler(m.postToPages)
+	workers.onPost = m.postToPages
 	return m, nil
+}
+
+func (m *Manager) postToPages(extensionID, name string, payload any) {
+	if m.OnPageEvent != nil && m.registry.Active(extensionID) != nil {
+		m.OnPageEvent([]string{extensionID}, name, payload)
+	}
 }
 
 func (m *Manager) notifyChanged() {
@@ -91,6 +124,7 @@ func (m *Manager) Start() error {
 	}
 	m.started = true
 	m.notifyChanged()
+	m.startAutoUpdates()
 	return nil
 }
 
@@ -105,6 +139,10 @@ func (m *Manager) Stop() {
 		m.host.FlushStorage()
 	}
 	m.server.Stop()
+	if m.stopAuto != nil {
+		close(m.stopAuto)
+		m.stopAuto = nil
+	}
 	m.started = false
 }
 
@@ -126,47 +164,36 @@ func (m *Manager) dirOf(id string, source Source) string {
 	}
 }
 
+// syncBuiltinsLocked keeps installs from the bundled copy running from it,
+// so a new version of the app moves them along (or drops one it no longer
+// ships). Nothing is installed here: the catalog is opt-in. Grants don't
+// move: one that now asks for more waits in pending for approval.
 func (m *Manager) syncBuiltinsLocked() {
 	root := BuiltinDir(m.dataDir, "")
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return
-	}
-	shipped := map[string]struct{}{}
+	entries, _ := os.ReadDir(root)
+	shipped := map[string]string{}
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
 		}
-		folder := e.Name()
-		manifest, err := ReadManifest(filepath.Join(root, folder))
+		manifest, err := ReadManifest(filepath.Join(root, e.Name()))
 		if err != nil {
 			continue
 		}
-		shipped[manifest.ID] = struct{}{}
-		rec := m.registry.recordOf(manifest.ID)
-		if rec == nil {
-			m.persist.PutRecord(Record{
-				ID:                manifest.ID,
-				Enabled:           true,
-				Source:            Source{Kind: "builtin", Location: folder},
-				InstalledAt:       time.Now().UnixMilli(),
-				Granted:           append([]string(nil), manifest.Capabilities...),
-				BackgroundGranted: true,
-			})
-		} else if rec.Source.Kind == "builtin" {
-			m.persist.UpdateRecord(manifest.ID, func(r *Record) {
-				r.Source = Source{Kind: "builtin", Location: folder}
-				r.Granted = append([]string(nil), manifest.Capabilities...)
-				r.BackgroundGranted = true
-			})
-		}
+		shipped[manifest.ID] = e.Name()
 	}
 	for _, rec := range m.persist.ListRecords() {
-		if rec.Source.Kind == "builtin" {
-			if _, ok := shipped[rec.ID]; !ok {
-				m.persist.RemoveRecord(rec.ID)
-				m.registry.Delete(rec.ID)
-			}
+		if rec.Source.Kind != "builtin" {
+			continue
+		}
+		folder, ok := shipped[rec.ID]
+		if !ok {
+			m.persist.RemoveRecord(rec.ID)
+			m.registry.Delete(rec.ID)
+		} else if folder != rec.Source.Location {
+			m.persist.UpdateRecord(rec.ID, func(r *Record) {
+				r.Source = Source{Kind: "builtin", Location: folder}
+			})
 		}
 	}
 }
@@ -217,6 +244,11 @@ func (m *Manager) loadLocked(id string) {
 	m.registry.Set(ext)
 	if errText != "" {
 		m.registry.AppendLog(id, "error", errText)
+	}
+	if manifest != nil {
+		for _, w := range manifest.Warnings {
+			m.registry.AppendLog(id, "error", w)
+		}
 	}
 	if rec.Enabled && manifest != nil && m.workers != nil {
 		m.workers.Start(id)
@@ -286,47 +318,85 @@ func (m *Manager) Approve(id string) {
 	m.notifyChanged()
 }
 
-// Install stages a zip or folder path (already chosen by the UI) and commits it.
-func (m *Manager) Install(kind InstallKind, path string) InstallResult {
+// Install stages what the request names, asks the user (unless it is an
+// auto-update of a catalog install), and commits it. One at a time: two
+// installs of the same extension must not race for its folder.
+func (m *Manager) Install(req InstallRequest) InstallResult {
 	m.installing.Lock()
 	defer m.installing.Unlock()
 
-	path = strings.TrimSpace(path)
-	if path == "" {
+	loc := strings.TrimSpace(req.Location)
+	if loc == "" {
 		return InstallResult{OK: true}
+	}
+	origin := req.Origin
+	if origin == "" {
+		origin = OriginUser
 	}
 
 	var staged *Staged
+	var source Source
+	var root string
 	var err error
-	sourceLoc := path
-	switch kind {
+	switch req.Kind {
 	case InstallZip:
-		staged, err = StageZip(m.dataDir, path)
+		staged, err = StageZip(m.dataDir, loc)
+		source = Source{Kind: "zip", Location: loc}
 	case InstallFolder:
-		staged, err = StageFolder(m.dataDir, path)
+		if req.Link {
+			abs, absErr := filepath.Abs(loc)
+			if absErr != nil {
+				return InstallResult{Error: absErr.Error()}
+			}
+			root, err = ManifestRoot(abs)
+			source = Source{Kind: "link", Location: root}
+		} else {
+			staged, err = StageFolder(m.dataDir, loc)
+			source = Source{Kind: "folder", Location: loc}
+		}
 	case InstallURL:
-		staged, err = StageURL(m.dataDir, path)
-		sourceLoc = path
+		loc = InstallURLFor(loc)
+		staged, err = StageURL(m.dataDir, loc)
+		source = Source{Kind: "url", Location: loc}
+	case InstallCatalog:
+		if m.catalog == nil {
+			return InstallResult{Error: "The catalog isn't available."}
+		}
+		var sha string
+		staged, sha, err = m.catalog.Stage(m.dataDir, loc)
+		source = Source{Kind: "catalog", Location: loc, Sha: sha}
 	default:
-		return InstallResult{OK: false, Error: "Unknown install kind."}
+		return InstallResult{Error: "Unknown install kind."}
 	}
 	if err != nil {
-		return InstallResult{OK: false, Error: err.Error()}
+		return InstallResult{Error: err.Error()}
 	}
-	defer staged.Discard()
+	if staged != nil {
+		defer staged.Discard()
+		root = staged.Root
+	}
 
-	manifest, err := ReadManifest(staged.Root)
+	manifest, err := ReadManifest(root)
 	if err != nil {
-		return InstallResult{OK: false, Error: err.Error()}
+		return InstallResult{Error: err.Error()}
 	}
 	if manifest.Main != "" {
-		if _, err := os.Stat(filepath.Join(staged.Root, manifest.Main)); err != nil {
-			return InstallResult{OK: false, Error: fmt.Sprintf("\"main\" points at %s, which isn't in the extension.", manifest.Main)}
+		if _, err := os.Stat(filepath.Join(root, manifest.Main)); err != nil {
+			return InstallResult{Error: fmt.Sprintf("\"main\" points at %s, which isn't in the extension.", manifest.Main)}
 		}
 	}
 	existing := m.registry.recordOf(manifest.ID)
-	if existing != nil && existing.Source.Kind == "builtin" {
-		return InstallResult{OK: false, Error: fmt.Sprintf("%q is the id of an extension that comes with the app. Give yours another.", manifest.ID)}
+	auto := origin == OriginAuto
+	if auto {
+		// Only ever an update to something the user installed from the catalog.
+		if existing == nil || !AutoUpdates(*existing) {
+			return InstallResult{OK: true}
+		}
+	} else {
+		ask := ConsentRequest{Manifest: manifest, Source: source, Origin: origin, Replacing: existing != nil}
+		if m.Confirm == nil || !m.Confirm(ask) {
+			return InstallResult{OK: true}
+		}
 	}
 
 	m.mu.Lock()
@@ -334,36 +404,59 @@ func (m *Manager) Install(kind InstallKind, path string) InstallResult {
 	if m.workers != nil {
 		m.workers.Stop(manifest.ID)
 	}
-	if _, err := CommitStaged(m.dataDir, staged, manifest.ID); err != nil {
-		return InstallResult{OK: false, Error: err.Error()}
+	if m.cb != nil {
+		m.cb.CloseExtensionWindows(manifest.ID)
 	}
-	sourceKind := "user"
-	if kind == InstallURL {
-		sourceKind = "url"
+	if staged != nil {
+		if _, err := CommitStaged(m.dataDir, staged, manifest.ID); err != nil {
+			return InstallResult{Error: err.Error()}
+		}
+	} else if existing != nil && ownsCopy(existing.Source) {
+		// Was a copy, now linked: the copy is no longer what runs.
+		_ = UninstallDir(m.dataDir, manifest.ID)
 	}
-	m.persist.PutRecord(Record{
+	// The dialog listed everything in the manifest, so that is what was
+	// agreed. An update nobody was asked about keeps what was agreed
+	// before: anything new waits in pending for Approve.
+	rec := Record{
 		ID:                manifest.ID,
 		Enabled:           true,
-		Source:            Source{Kind: sourceKind, Location: sourceLoc},
+		Source:            source,
 		InstalledAt:       time.Now().UnixMilli(),
 		Granted:           append([]string(nil), manifest.Capabilities...),
 		BackgroundGranted: manifest.Main != "",
-	})
+	}
+	if existing != nil {
+		rec.AutoUpdate = existing.AutoUpdate
+		if auto {
+			rec.Enabled = existing.Enabled
+			rec.Granted = append([]string(nil), existing.Granted...)
+			rec.BackgroundGranted = existing.BackgroundGranted
+		}
+	}
+	m.persist.PutRecord(rec)
 	m.loadLocked(manifest.ID)
+	if auto {
+		m.registry.AppendLog(manifest.ID, "info", fmt.Sprintf("Updated to %s.", manifest.Version))
+	}
 	m.notifyChanged()
-	return InstallResult{OK: true, Extension: m.registry.InfoOf(manifest.ID)}
+	return InstallResult{OK: true, Installed: true, Extension: m.registry.InfoOf(manifest.ID)}
 }
 
-// Uninstall removes a user-installed extension.
+// ownsCopy reports whether the install's folder is the app's own copy
+// (under extensions/<id>), so removing the install removes it.
+func ownsCopy(s Source) bool {
+	return s.Kind != "link" && s.Kind != "builtin"
+}
+
+// Uninstall removes an installed extension. A linked one's folder is its
+// author's and a builtin's is the app's: neither is deleted.
 func (m *Manager) Uninstall(id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec := m.registry.recordOf(id)
 	if rec == nil {
 		return nil
-	}
-	if rec.Source.Kind == "builtin" {
-		return fmt.Errorf("This extension comes with the app. It can be switched off, not removed.")
 	}
 	if m.workers != nil {
 		m.workers.Stop(id)
@@ -373,7 +466,7 @@ func (m *Manager) Uninstall(id string) error {
 	}
 	m.registry.Delete(id)
 	m.persist.RemoveRecord(id)
-	if rec.Source.Kind != "link" {
+	if ownsCopy(rec.Source) {
 		_ = UninstallDir(m.dataDir, id)
 	}
 	if m.host != nil {
@@ -466,8 +559,34 @@ func (m *Manager) Call(extensionID, method string, params any) (any, error) {
 	return m.host.CallHost(extensionID, method, params)
 }
 
-// EmitEvent fans an event to workers that hold the required grant (empty = all active).
+// EmitEvent sends news to every active extension that holds needs (empty =
+// all): its script directly, its pages by way of OnPageEvent.
 func (m *Manager) EmitEvent(name string, payload any, needs string) {
+	ids := m.listeners(needs)
+	if len(ids) == 0 {
+		return
+	}
+	if m.workers != nil {
+		for _, id := range ids {
+			m.workers.Emit(id, name, payload)
+		}
+	}
+	if m.OnPageEvent != nil {
+		m.OnPageEvent(ids, name, payload)
+	}
+}
+
+// HasListeners reports whether any active extension holds needs, so callers
+// can skip building a payload nobody hears.
+func (m *Manager) HasListeners(needs string) bool {
+	return len(m.listeners(needs)) > 0
+}
+
+func (m *Manager) listeners(needs string) []string {
+	if m == nil {
+		return nil
+	}
+	var ids []string
 	for _, ext := range m.registry.All() {
 		if m.registry.Active(ext.ID) == nil {
 			continue
@@ -475,9 +594,22 @@ func (m *Manager) EmitEvent(name string, payload any, needs string) {
 		if needs != "" && !m.registry.HasGrant(ext.ID, needs) {
 			continue
 		}
-		if m.workers != nil {
-			m.workers.Emit(ext.ID, name, payload)
-		}
+		ids = append(ids, ext.ID)
+	}
+	return ids
+}
+
+// WindowEvents are what only the app's window knows; it reports them for
+// background scripts.
+var WindowEvents = map[string]bool{"theme.changed": true, "window.visibility": true}
+
+// EmitFromWindow passes a window-only event on to every running script.
+func (m *Manager) EmitFromWindow(name string, payload any) {
+	if !WindowEvents[name] || m.workers == nil {
+		return
+	}
+	for _, id := range m.listeners("") {
+		m.workers.Emit(id, name, payload)
 	}
 }
 

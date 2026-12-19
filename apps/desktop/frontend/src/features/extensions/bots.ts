@@ -1,5 +1,6 @@
 import type { ExtensionBotFace, ExtensionInfo } from "./types";
 import { getAssetBase } from "./store";
+import { extensionAssetUrl } from "./themeTokens";
 
 export function listExtensionBotFaces(extensions: ExtensionInfo[]): Array<ExtensionBotFace & { extensionId: string }> {
   const out: Array<ExtensionBotFace & { extensionId: string }> = [];
@@ -14,9 +15,8 @@ export function listExtensionBotFaces(extensions: ExtensionInfo[]): Array<Extens
 
 export function extensionAssetURL(extensionId: string, file: string): string {
   const { url, token } = getAssetBase();
-  if (!url || !file) return "";
-  const path = `${url}/ext/${encodeURIComponent(extensionId)}/${file.replace(/^\//, "")}`;
-  return token ? `${path}${path.includes("?") ? "&" : "?"}token=${encodeURIComponent(token)}` : path;
+  if (!file) return "";
+  return extensionAssetUrl(url, token, extensionId, file);
 }
 
 export function resolveBotFaceImage(

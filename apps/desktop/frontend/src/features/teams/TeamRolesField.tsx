@@ -1,0 +1,50 @@
+import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { TeamRoleOpt } from "./TeamEditorDialog";
+
+type TeamRolesFieldProps = {
+  roles: TeamRoleOpt[];
+  /** Picked role ids; empty means all of them. */
+  value: string[];
+  onChange: (ids: string[]) => void;
+};
+
+/** The roles a team's lead may hire, as toggles. None picked means any. */
+export function TeamRolesField({ roles, value, onChange }: TeamRolesFieldProps) {
+  const all = value.length === 0;
+  const toggle = (id: string) => {
+    const current = all ? roles.map((r) => r.id) : value;
+    const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
+    // An empty list already means any role, so the last one stays on.
+    if (next.length === 0) return;
+    // Every role picked reads the same as none: the lead may hire any.
+    onChange(next.length === roles.length ? [] : next);
+  };
+  if (roles.length === 0) {
+    return <span className="text-[12.5px] text-muted-foreground">No roles enabled</span>;
+  }
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Roles the lead may hire">
+      {roles.map((role) => {
+        const on = all || value.includes(role.id);
+        return (
+          <button
+            key={role.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => toggle(role.id)}
+            className={cn(
+              "inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors",
+              on
+                ? "border-foreground/25 bg-accent text-foreground"
+                : "border-input/80 text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+            )}
+          >
+            {on ? <Check className="size-3" /> : null}
+            {role.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

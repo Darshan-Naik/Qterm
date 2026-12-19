@@ -25,10 +25,13 @@ func (a *App) ChatContextBreakdown(sessionID string) chat.ContextBreakdown {
 	if !ok {
 		return out
 	}
+	version := last.version
 	parts, err := reader.ReadContext()
 	if err != nil || parts == nil {
 		return out
 	}
+	// The ring follows the breakdown when nothing fresher landed meanwhile.
+	a.setChatContext(sessionID, parts.Used, parts.Max, version)
 	if parts.Rows == nil {
 		parts.Rows = []chat.ContextRow{}
 	}

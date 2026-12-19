@@ -383,6 +383,34 @@ func qbwOnMessage(tabID *C.char, trusted C.int, body *C.char) {
 	})
 }
 
+// PasswordHandler receives the password script's messages with the site of
+// the page that sent them, as WebKit reports it.
+type PasswordHandler func(tabID, origin, raw string)
+
+var passwordHandler atomic.Pointer[PasswordHandler]
+
+// SetPasswordScript sets the script new tabs run for saved passwords, and
+// who hears from it. Call before the first tab is made.
+func SetPasswordScript(js string, h PasswordHandler) {
+	passwordHandler.Store(&h)
+	withCStrings(func(c []*C.char) { C.QBWSetPasswordScript(c[0]) }, js)
+}
+
+// PasswordEval runs js in the password script's world of a tab's page.
+func PasswordEval(tabID, js string) {
+	withCStrings(func(c []*C.char) { C.QBWPasswordEval(c[0], c[1]) }, tabID, js)
+}
+
+//export qbwOnPasswordMessage
+func qbwOnPasswordMessage(tabID, origin, body *C.char) {
+	id, o, raw := C.GoString(tabID), C.GoString(origin), C.GoString(body)
+	post(func() {
+		if h := passwordHandler.Load(); h != nil && *h != nil {
+			(*h)(id, o, raw)
+		}
+	})
+}
+
 //export qbwOnOpenWindow
 func qbwOnOpenWindow(tabID, url *C.char) {
 	id, u := C.GoString(tabID), C.GoString(url)

@@ -72,6 +72,63 @@ func NormalizeKeepAwakeMode(mode string) string {
 	}
 }
 
+// Sidebar grouping: sessions under their projects, or one list by status or by recency.
+const (
+	SidebarGroupByProject = "project"
+	SidebarGroupByStatus  = "status"
+	SidebarGroupByRecent  = "recent"
+	DefaultSidebarGroupBy = SidebarGroupByProject
+)
+
+// Sidebar layout: every project in one tree, or a project switcher rail beside
+// the sessions of one project.
+const (
+	SidebarLayoutGrouped = "grouped"
+	SidebarLayoutProject = "project"
+	DefaultSidebarLayout = SidebarLayoutGrouped
+)
+
+// Project switcher rail width (one-project layout).
+const (
+	MinProjectRailWidth     = 56
+	MaxProjectRailWidth     = 320
+	DefaultProjectRailWidth = 56
+)
+
+// NormalizeSidebarGroupBy maps unknown or empty values to the default.
+func NormalizeSidebarGroupBy(v string) string {
+	switch v {
+	case SidebarGroupByProject, SidebarGroupByStatus, SidebarGroupByRecent:
+		return v
+	default:
+		return DefaultSidebarGroupBy
+	}
+}
+
+// NormalizeSidebarLayout maps unknown or empty values to the default.
+func NormalizeSidebarLayout(v string) string {
+	switch v {
+	case SidebarLayoutGrouped, SidebarLayoutProject:
+		return v
+	default:
+		return DefaultSidebarLayout
+	}
+}
+
+// ClampProjectRailWidth keeps the rail between its bounds; zero means default.
+func ClampProjectRailWidth(width int) int {
+	if width <= 0 {
+		return DefaultProjectRailWidth
+	}
+	if width < MinProjectRailWidth {
+		return MinProjectRailWidth
+	}
+	if width > MaxProjectRailWidth {
+		return MaxProjectRailWidth
+	}
+	return width
+}
+
 // DefaultSidebarFooter is agent + settings. Nil in config means this default; empty hides the footer.
 var DefaultSidebarFooter = []string{"agent", "settings"}
 
@@ -182,6 +239,17 @@ type SessionMeta struct {
 	Archived bool `json:"archived,omitempty"`
 	// ArchivedAt is when the session was archived (zero if live).
 	ArchivedAt time.Time `json:"archivedAt,omitempty"`
+	// LastActiveAt is when the agent last did something in it (unix ms).
+	// Opening or resuming a session doesn't move it.
+	LastActiveAt int64 `json:"lastActiveAt,omitempty"`
+	// SortOrder is the user's place for it among its project's sessions
+	// (1 first). Zero: not placed yet, so it follows the placed ones.
+	SortOrder int `json:"sortOrder,omitempty"`
+	// ExtensionID is the app extension that started the session, if one did.
+	ExtensionID string `json:"extensionId,omitempty"`
+	// Background runs sit under their extension, not with the user's
+	// sessions, and are archived once their turn is done.
+	Background bool `json:"background,omitempty"`
 }
 
 // BotMeta is a standing agent with a role (see internal/bots).
@@ -234,12 +302,20 @@ type TeamMeta struct {
 	Plan          string    `json:"plan,omitempty"`
 	ProjectID     string    `json:"projectId,omitempty"`
 	LeadSessionID string    `json:"leadSessionId,omitempty"`
-	Status        string    `json:"status,omitempty"` // active | paused | awaiting-approval | done | archived | cancelled
+	Status        string    `json:"status,omitempty"`       // active | paused | awaiting-approval | done | archived | cancelled
 	ApprovalMode  string    `json:"approvalMode,omitempty"` // autonomous | gated
 	RoleIDs       []string  `json:"roleIds,omitempty"`
 	CreatedAt     time.Time `json:"createdAt,omitempty"`
 	EndedAt       int64     `json:"endedAt,omitempty"`
 	Summary       string    `json:"summary,omitempty"`
+	// EndedReason says why a cancelled team stopped.
+	EndedReason string `json:"endedReason,omitempty"`
+	// ArchivedAt moves the team off the live list (0 = not archived).
+	ArchivedAt int64 `json:"archivedAt,omitempty"`
+	// The agent, model and effort the team's sessions start on.
+	AdapterID string `json:"adapterId,omitempty"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
 }
 
 // TeamMemberMeta links a session to a team with a role and live state.
@@ -254,6 +330,11 @@ type TeamMemberMeta struct {
 	Writes    bool   `json:"writes,omitempty"`
 	AdapterID string `json:"adapterId,omitempty"`
 	State     string `json:"state,omitempty"` // active | waiting | done | dismissed | blocked
+	// Skills the member's role required at hire, and those it was seen using.
+	SkillsRequired []string `json:"skillsRequired,omitempty"`
+	SkillsSeen     []string `json:"skillsSeen,omitempty"`
+	HiredAt        int64    `json:"hiredAt,omitempty"`
+	DismissedAt    int64    `json:"dismissedAt,omitempty"`
 	// LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
 	LegacyTaskID string `json:"taskId,omitempty"`
 }
@@ -299,6 +380,9 @@ type ProjectMeta struct {
 	// WorktreeShared is a newline-separated list of ignored paths to symlink
 	// from the main checkout into each new worktree (e.g. node_modules).
 	WorktreeShared string `json:"worktreeShared,omitempty"`
+	// PackageManager overrides the one the project's lock files imply for
+	// its scripts. Empty uses the detected one.
+	PackageManager string `json:"packageManager,omitempty"`
 }
 
 // ProjectGroup is a calm sidebar bucket for related projects.
@@ -324,8 +408,8 @@ type KeyChord struct {
 type KeybindingOverrides map[string][]KeyChord
 
 type AppConfig struct {
-	Projects    []ProjectMeta  `json:"projects"`
-	Groups      []ProjectGroup `json:"groups,omitempty"`
+	Projects []ProjectMeta  `json:"projects"`
+	Groups   []ProjectGroup `json:"groups,omitempty"`
 	// ActiveGroupID is the last focused project group (optional).
 	ActiveGroupID string        `json:"activeGroupId,omitempty"`
 	Sessions      []SessionMeta `json:"sessions"`
@@ -343,6 +427,12 @@ type AppConfig struct {
 	CollapsedProjects map[string]bool `json:"collapsedProjects,omitempty"`
 	// SidebarFooter is enabled footer icon ids. nil = defaults; empty = hide footer.
 	SidebarFooter []string `json:"sidebarFooter"`
+	// SidebarGroupBy is project | status | recent. Empty = project.
+	SidebarGroupBy string `json:"sidebarGroupBy,omitempty"`
+	// SidebarLayout is grouped | project. Empty = grouped.
+	SidebarLayout string `json:"sidebarLayout,omitempty"`
+	// ProjectRailWidth is the one-project layout's switcher width in px. 0 = default.
+	ProjectRailWidth int `json:"projectRailWidth,omitempty"`
 	// AgentCLIs maps connected CLI plugin id → qterm plugin version at connect/update time.
 	// Compared to the app's current plugin version to detect stale installs.
 	AgentCLIs map[string]string `json:"agentCLIs,omitempty"`
@@ -382,6 +472,10 @@ type AppConfig struct {
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
+	// BotChatWidth / BotChatHeight are the size the user dragged the bot
+	// chat popover to. Zero means the default.
+	BotChatWidth  int `json:"botChatWidth,omitempty"`
+	BotChatHeight int `json:"botChatHeight,omitempty"`
 	// Teams / TeamMembers are multi-agent orchestration groups.
 	Teams       []TeamMeta       `json:"teams,omitempty"`
 	TeamMembers []TeamMemberMeta `json:"teamMembers,omitempty"`
@@ -408,6 +502,8 @@ type AppConfig struct {
 	MenuBarIcon *bool `json:"menuBarIcon,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
+	// AgentUpdates are the choices for keeping agent CLIs current.
+	AgentUpdates *AgentUpdates `json:"agentUpdates,omitempty"`
 	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
 	MotionLevel string `json:"motionLevel,omitempty"`
 	// KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
@@ -446,6 +542,15 @@ type AutomationMeta struct {
 	CreatedBy   string              `json:"createdBy,omitempty"`
 	Runs        []AutomationRunMeta `json:"runs"`
 	RunCount    int                 `json:"runCount,omitempty"`
+	Chat        *AutomationChat     `json:"chat,omitempty"`
+	ArchivedAt  int64               `json:"archivedAt,omitempty"`
+}
+
+// AutomationChat is the model, effort and mode a run's chat uses.
+type AutomationChat struct {
+	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
+	PermissionMode string `json:"permissionMode,omitempty"`
 }
 
 // AutomationSchedule is interval or five-field cron.
@@ -470,8 +575,9 @@ type AutomationRunMeta struct {
 
 // AppExtensionSource is where an installed extension lives.
 type AppExtensionSource struct {
-	Kind     string `json:"kind"` // builtin | user | link | zip | folder
+	Kind     string `json:"kind"` // builtin | catalog | user | link | zip | folder | url
 	Location string `json:"location"`
+	Sha      string `json:"sha,omitempty"` // catalog: the folder's tree sha
 }
 
 // AppExtensionRecord is persisted enable/grant state for one extension.
@@ -482,6 +588,7 @@ type AppExtensionRecord struct {
 	InstalledAt       int64              `json:"installedAt"`
 	Granted           []string           `json:"granted"`
 	BackgroundGranted bool               `json:"backgroundGranted"`
+	AutoUpdate        *bool              `json:"autoUpdate,omitempty"`
 }
 
 // UIPrefs is the subset of config written by the frontend chrome (sidebar/zoom/collapse).
@@ -492,6 +599,9 @@ type UIPrefs struct {
 	CollapsedProjects map[string]bool `json:"collapsedProjects"`
 	SidebarFooter     []string        `json:"sidebarFooter"`
 	ZenMode           bool            `json:"zenMode"`
+	SidebarGroupBy    string          `json:"sidebarGroupBy"`
+	SidebarLayout     string          `json:"sidebarLayout"`
+	ProjectRailWidth  int             `json:"projectRailWidth"`
 }
 
 type Store struct {
@@ -500,6 +610,8 @@ type Store struct {
 	cfg     AppConfig
 	saveCh  chan struct{}
 	stopped bool
+	// onUpdate runs after every Update, outside the lock.
+	onUpdate func()
 }
 
 func DefaultConfig() AppConfig {
@@ -755,9 +867,21 @@ func (s *Store) Get() AppConfig {
 func (s *Store) Update(fn func(cfg *AppConfig)) error {
 	s.mu.Lock()
 	fn(&s.cfg)
+	hook := s.onUpdate
 	s.mu.Unlock()
 	s.scheduleSave()
+	if hook != nil {
+		hook()
+	}
 	return nil
+}
+
+// SetOnUpdate registers fn to run after every Update. It must not block:
+// Update is on hot paths.
+func (s *Store) SetOnUpdate(fn func()) {
+	s.mu.Lock()
+	s.onUpdate = fn
+	s.mu.Unlock()
 }
 
 // Close flushes pending writes. Call on app shutdown.

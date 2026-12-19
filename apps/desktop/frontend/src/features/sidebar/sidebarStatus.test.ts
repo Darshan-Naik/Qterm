@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   animForStatus,
   formatAge,
+  isAgentActivity,
   latestActivity,
   rollupStatus,
   sessionRowTitle,
@@ -72,5 +73,19 @@ describe("formatAge", () => {
     assert.equal(formatAge(now - 3 * 3_600_000, now), "3h");
     assert.equal(formatAge(now - 2 * 86_400_000, now), "2d");
     assert.equal(formatAge(0, now), "");
+  });
+});
+
+describe("isAgentActivity", () => {
+  it("counts work, questions and finished turns", () => {
+    assert.equal(isAgentActivity("thinking"), true);
+    assert.equal(isAgentActivity("action_required"), true);
+    assert.equal(isAgentActivity("task_complete"), true);
+  });
+
+  it("ignores launch and exit", () => {
+    assert.equal(isAgentActivity("idle"), false);
+    assert.equal(isAgentActivity("none"), false);
+    assert.equal(isAgentActivity(undefined), false);
   });
 });

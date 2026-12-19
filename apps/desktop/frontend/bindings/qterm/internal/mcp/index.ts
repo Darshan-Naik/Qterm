@@ -8,6 +8,7 @@ export {
 
 export type {
     ChatServer,
+    ChatTool,
     DirectoryEntry,
     DirectorySearchResult,
     ExtensionDraft,

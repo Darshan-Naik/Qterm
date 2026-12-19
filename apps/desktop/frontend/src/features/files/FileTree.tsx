@@ -20,6 +20,7 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { cn } from "@/lib/utils";
+import { transitionIn, vtKey } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
 import { toggleLineBlame } from "./fileBlamePref";
 import { FileHistoryDialog } from "./FileHistoryButton";
@@ -181,6 +182,22 @@ export function FileTree({
   clipboardRef.current = clipboard;
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
+  const childrenRef = useRef(children);
+  childrenRef.current = children;
+
+  // A folder opened or shut by click unfolds: the rows below glide rather
+  // than jump. One never listed holds its old picture until its listing is in.
+  const foldDir = useCallback(
+    (path: string, open: boolean) => {
+      const waiting = open && childrenRef.current[path] === undefined;
+      void transitionIn(
+        containerRef.current,
+        () => setExpanded(path, open),
+        waiting ? { ready: () => childrenRef.current[path] !== undefined } : undefined
+      );
+    },
+    [setExpanded],
+  );
 
   const onAction = useCallback(
     (action: TreeAction, entry: DirEntry) => {
@@ -196,7 +213,7 @@ export function FileTree({
           return;
         case "toggle":
           setActivePath(entry.path);
-          setExpanded(entry.path, !expandedRef.current.has(entry.path));
+          foldDir(entry.path, !expandedRef.current.has(entry.path));
           return;
         case "rename":
           setCreating(null);
@@ -249,7 +266,7 @@ export function FileTree({
           return;
       }
     },
-    [projectId, repoPath, setExpanded, onOpenFile, settle, setClipboard, startCreate, focusTree],
+    [projectId, repoPath, setExpanded, foldDir, onOpenFile, settle, setClipboard, startCreate, focusTree],
   );
 
   const onOpenPinned = useCallback(
@@ -446,6 +463,7 @@ export function FileTree({
               key={item.kind === "input" ? `create:${item.parent}:${item.entryKind}` : item.entry.path}
               className="absolute left-0 top-0 w-full"
               style={{ transform: `translateY(${vItem.start}px)`, height: TREE_ROW_HEIGHT }}
+              {...(item.kind === "node" ? vtKey(`file:${item.entry.path}`) : null)}
             >
               {item.kind === "input" ? (
                 inputRow(item.depth)

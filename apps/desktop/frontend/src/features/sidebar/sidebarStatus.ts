@@ -22,6 +22,15 @@ export function statusOfAnim(state: AnimateState | undefined): RollupStatus | nu
 }
 
 /**
+ * Whether a hook state is the agent actually doing something. Launch
+ * (`idle`) and exit (`none`) aren't, so opening or resuming a session leaves
+ * its last-active time alone.
+ */
+export function isAgentActivity(state: AnimateState | undefined): boolean {
+  return statusOfAnim(state) !== null;
+}
+
+/**
  * Loudest status across a set of sessions: waiting beats working beats done.
  * Loops instead of mapping so store selectors stay allocation-free.
  */

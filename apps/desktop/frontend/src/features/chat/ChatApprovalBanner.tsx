@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { ChatMcpFormCard } from "./ChatMcpFormCard";
 import { ChatPlanApprovalCard } from "./ChatPlanApprovalCard";
@@ -110,11 +111,11 @@ export function ChatApprovalBanner({
                 <ChevronRight className={cn("size-3 transition-transform", expanded && "rotate-90")} />
                 Details
               </button>
-              {expanded ? (
-                <div className="mt-1 max-h-72 overflow-auto rounded-md border border-border/60 bg-panel py-1">
+              <Reveal open={expanded} className="pt-1">
+                <div className="max-h-72 overflow-auto rounded-md border border-border/60 bg-panel py-1">
                   <ChatToolInput input={approval.input} />
                 </div>
-              ) : null}
+              </Reveal>
             </div>
           ) : null}
 

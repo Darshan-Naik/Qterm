@@ -28,6 +28,8 @@ type Spec struct {
 	BotID        string
 	ExtraArgs    string
 	ResumeID     string
+	ExtensionID  string // the app extension that started it
+	Background   bool   // an extension's background run
 }
 
 // NormalizeView returns cli or chat.

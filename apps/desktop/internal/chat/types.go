@@ -39,6 +39,10 @@ type Item struct {
 	Language   string            `json:"language,omitempty"` // shell | mermaid | …
 	Code       string            `json:"code,omitempty"`
 	ImageCount int               `json:"imageCount,omitempty"`
+	// User items: a small data URL per attached image that has one, and
+	// the path of each one's full-size copy ("" where none was kept).
+	Thumbnails []string `json:"thumbnails,omitempty"`
+	Images     []string `json:"images,omitempty"`
 	Answers    map[string]string `json:"answers,omitempty"`
 	DurationMs int64             `json:"durationMs,omitempty"`
 	Steps      []PlanStep        `json:"steps,omitempty"`
@@ -52,11 +56,21 @@ type Item struct {
 	// Notices: info | error, and the actions that fix the problem.
 	Tone  string `json:"tone,omitempty"`
 	Fixes []Fix  `json:"fixes,omitempty"`
-	// Task items (Kind "task"): a background task that ended.
-	TaskID   string `json:"taskId,omitempty"`
-	TaskKind string `json:"taskKind,omitempty"` // agent | command | other
+	// Task items (Kind "task"): a background task that ended, and what it spent.
+	TaskID   string     `json:"taskId,omitempty"`
+	TaskKind string     `json:"taskKind,omitempty"` // agent | command | other
+	Usage    *TaskUsage `json:"usage,omitempty"`
+	// Tool calls that delegate to a sub-agent: its own one-line status
+	// reports, newest last.
+	Progress []string `json:"progress,omitempty"`
 	// User items: the agent's own message id, for rewind and fork.
 	UUID string `json:"uuid,omitempty"`
+	// User items sent into a turn already running rather than starting one.
+	// Pending until the agent has had a chance to read it (its next step).
+	Steered bool `json:"steered,omitempty"`
+	Pending bool `json:"pending,omitempty"`
+	// Notices: the usage limit that stopped the turn, and when it resets.
+	Limit *UsageLimit `json:"limit,omitempty"`
 }
 
 // Fix is one action offered on a notice or failed tool call.
@@ -70,10 +84,32 @@ type Fix struct {
 
 // BackgroundTask is work the agent left running between turns.
 type BackgroundTask struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"` // agent | command | other
-	Description string `json:"description"`
-	AgentType   string `json:"agentType,omitempty"`
+	ID          string     `json:"id"`
+	Kind        string     `json:"kind"` // agent | command | other
+	Description string     `json:"description"`
+	AgentType   string     `json:"agentType,omitempty"`
+	Usage       *TaskUsage `json:"usage,omitempty"`
+}
+
+// TaskUsage is what a background task has spent so far.
+type TaskUsage struct {
+	Tokens     int   `json:"tokens"`
+	ToolUses   int   `json:"toolUses"`
+	DurationMs int64 `json:"durationMs"`
+}
+
+// TaskLog is what a background task has done so far, for the pane that
+// opens when one is clicked: a sub-agent's own timeline (Kind "agent"), the
+// tail of a command's output ("command"), or nothing readable yet
+// ("unavailable").
+type TaskLog struct {
+	Kind      string     `json:"kind"`
+	Items     []Item     `json:"items,omitempty"`
+	Model     string     `json:"model,omitempty"`
+	AgentType string     `json:"agentType,omitempty"`
+	Usage     *TaskUsage `json:"usage,omitempty"`
+	Output    string     `json:"output,omitempty"`
+	Truncated bool       `json:"truncated,omitempty"`
 }
 
 // QueuedMessage is a prompt waiting for the current turn to end.
@@ -109,6 +145,9 @@ type Delivery struct {
 	// Now hands it to the agent within the turn it is on (steer) instead of
 	// after it.
 	Now bool
+	// UUID is the id the agent records the message under, so it can be
+	// rewound to (files included) or forked from later.
+	UUID string
 }
 
 // ContextRow is one part of the conversation's space.
@@ -209,6 +248,9 @@ type State struct {
 	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
 	Queued          []QueuedMessage  `json:"queued,omitempty"`
 	CanUndoRewind   bool             `json:"canUndoRewind,omitempty"`
+	// Steers: a message sent mid-turn joins that turn rather than waiting
+	// for it to end. False until the agent is running.
+	Steers bool `json:"steers,omitempty"`
 }
 
 // Event is a coalesced push to the UI.

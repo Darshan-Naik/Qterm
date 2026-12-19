@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { invalidateBots, useBotJobs } from "@/queries";
 import { useUI } from "@/store/ui";
 
-type BotJobData = {
+export type BotJobData = {
   id: string;
   botId: string;
   projectId?: string;
@@ -24,9 +24,9 @@ type BotJobData = {
   endedAt?: number;
 };
 
-const LIVE_STATUSES = new Set(["queued", "running", "needs-you"]);
+export const LIVE_STATUSES = new Set(["queued", "running", "needs-you"]);
 
-const STATUS_LOOK: Record<string, { label: string; color?: string; order: number }> = {
+export const STATUS_LOOK: Record<string, { label: string; color?: string; order: number }> = {
   "needs-you": { label: "Needs you", color: "var(--color-status-waiting)", order: 0 },
   running: { label: "Running", color: "var(--color-status-running)", order: 1 },
   queued: { label: "Queued", order: 2 },
@@ -50,11 +50,19 @@ function jobTimeMs(job: BotJobData): number {
 }
 
 /**
- * Collapsible job strip shown above a bot's own chat timeline when the bot
- * has active or recent jobs: running/needs-you counts, Stop all, and per-job
- * Open / Cancel / Clear controls.
+ * Collapsible job strip docked above a bot's composer when the bot has active
+ * or recent jobs: running/needs-you counts, Stop all, and per-job Open /
+ * Cancel / Clear. Open shows the worker beside the chat when the host can.
  */
-export function BotJobsPanel({ botId, botName }: { botId: string; botName: string }) {
+export function BotJobsPanel({
+  botId,
+  botName,
+  onOpenWorker,
+}: {
+  botId: string;
+  botName: string;
+  onOpenWorker?: (sessionId: string) => void;
+}) {
   const { data: jobsData } = useBotJobs();
   const projects = useUI((s) => s.projects);
 
@@ -141,8 +149,9 @@ export function BotJobsPanel({ botId, botName }: { botId: string; botName: strin
   };
 
   return (
-    <div className="shrink-0 border-b border-border/60 bg-muted/20">
-      <div className="mx-auto flex w-full max-w-5xl items-center gap-2 px-6 py-1.5">
+    <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-1">
+      <div className="rounded-lg border border-border/60 bg-muted/20">
+      <div className="flex w-full items-center gap-2 px-3 py-1.5">
         <button
           type="button"
           aria-expanded={open}
@@ -192,7 +201,7 @@ export function BotJobsPanel({ botId, botName }: { botId: string; botName: strin
       </div>
 
       {open ? (
-        <div className="mx-auto max-h-44 w-full max-w-5xl overflow-y-auto px-6 pb-2">
+        <div className="max-h-44 w-full overflow-y-auto px-2 pb-2">
           <div className="divide-y divide-border/40 overflow-hidden rounded-md border border-border/50 bg-background/70">
             {jobs.map((job) => {
               const live = LIVE_STATUSES.has(job.status);
@@ -254,7 +263,11 @@ export function BotJobsPanel({ botId, botName }: { botId: string; botName: strin
                         size="sm"
                         variant="ghost"
                         className="h-6 gap-1 px-2 text-[11px]"
-                        onClick={() => void focusSession(job.sessionId!, { mode: "preview" })}
+                        onClick={() =>
+                          onOpenWorker
+                            ? onOpenWorker(job.sessionId!)
+                            : void focusSession(job.sessionId!, { mode: "preview" })
+                        }
                       >
                         <ExternalLink className="size-3" />
                         Open
@@ -289,6 +302,7 @@ export function BotJobsPanel({ botId, botName }: { botId: string; botName: strin
           </div>
         </div>
       ) : null}
+      </div>
     </div>
   );
 }

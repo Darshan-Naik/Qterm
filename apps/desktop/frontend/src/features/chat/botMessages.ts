@@ -1,3 +1,5 @@
+import type { ChatItem } from "./types.ts";
+
 export type BotJobMessageKind =
   | "done"
   | "failed"
@@ -155,4 +157,43 @@ export function isBotInternalMessage(text: string): boolean {
     parseBotSessionMessage(text) !== null ||
     parseBotFollowMessage(text) !== null
   );
+}
+
+/** A bot's reply that is treated as silence: an update that needed nothing from the user. */
+export function isBotSilentReply(text: string | null | undefined): boolean {
+  return ["", "\u2014", "\u2013", "-", "."].includes((text ?? "").trim());
+}
+
+/**
+ * A bot's conversation without the turns that came to nothing. A turn the
+ * user started always shows; one started by a worker's report, another bot or
+ * a followed session only once the bot said something about it. Steps
+ * (tools, thoughts) and silent replies don't count. Returns `items` itself
+ * when nothing is hidden.
+ */
+export function hideQuietBotTurns(items: ChatItem[]): ChatItem[] {
+  let out: ChatItem[] | null = null;
+  let start = 0;
+  const flush = (end: number) => {
+    const head = items[start];
+    let quiet = head?.kind === "user" && isBotInternalMessage(head.text || "");
+    for (let i = start + 1; quiet && i < end; i++) {
+      const it = items[i];
+      if (it.kind === "tool" || it.kind === "thinking") continue;
+      if (it.kind === "assistant" && isBotSilentReply(it.text)) continue;
+      quiet = false;
+    }
+    if (quiet) {
+      out ??= items.slice(0, start);
+    } else if (out) {
+      for (let i = start; i < end; i++) out.push(items[i]);
+    }
+  };
+  for (let i = 1; i <= items.length; i++) {
+    if (i === items.length || items[i].kind === "user") {
+      flush(i);
+      start = i;
+    }
+  }
+  return out ?? items;
 }

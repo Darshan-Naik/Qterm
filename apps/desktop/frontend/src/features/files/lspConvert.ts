@@ -132,6 +132,7 @@ export type LspDiagnostic = {
   source?: string;
   code?: string | number;
   range?: LspRange;
+  tags?: number[];
 };
 
 export function toMonacoMarker(d: LspDiagnostic): monaco.editor.IMarkerData | null {
@@ -141,6 +142,8 @@ export function toMonacoMarker(d: LspDiagnostic): monaco.editor.IMarkerData | nu
     message: typeof d.message === "string" ? d.message : (d.message?.value ?? ""),
     source: d.source,
     code: d.code != null ? String(d.code) : undefined,
+    // Unused code (1) fades and deprecated code (2) is struck through.
+    tags: d.tags?.map((tag) => (tag === 1 ? monaco.MarkerTag.Unnecessary : monaco.MarkerTag.Deprecated)),
     ...toMonacoRange(d.range),
   };
 }

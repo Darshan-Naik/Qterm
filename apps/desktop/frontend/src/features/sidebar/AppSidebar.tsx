@@ -1,17 +1,21 @@
 import { SidebarUpdateOverlay } from "@/features/updates";
 import { useUI } from "@/store/ui";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
+import { ProjectRail } from "./ProjectRail";
 import { SidebarFilterProvider } from "./SidebarFilter";
 import { SidebarResizeHandle } from "./SidebarResizeHandle";
-import { SidebarSearch } from "./SidebarSearch";
+import { SidebarHeader } from "./SidebarHeader";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
 import { sidebarShellWidth } from "./sidebarLayout";
 
-/** Left sidebar: quiet search + bots/projects/sessions/worktrees/teams hierarchy + docked archive. */
+/** Left sidebar: New / search / menu header + bots/projects/sessions/worktrees/teams hierarchy + docked archive. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);
-  const shellWidth = sidebarShellWidth(width);
+  const layout = useUI((s) => s.sidebarLayout);
+  const railWidth = useUI((s) => s.projectRailWidth);
+  const rail = layout === "project" ? railWidth : 0;
+  const shellWidth = sidebarShellWidth(width) + rail;
 
   return (
     <div
@@ -22,13 +26,15 @@ export function AppSidebar() {
     >
       <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>
+          {rail ? <ProjectRail /> : null}
           <aside
             style={{ width }}
             className="flex h-full min-w-0 flex-col select-none bg-sidebar text-sidebar-foreground titlebar-no-drag"
             aria-label="Projects and sessions"
+            data-sidebar-root=""
           >
             <div className="relative z-30 shrink-0 bg-sidebar px-2 pb-1.5 pt-2">
-              <SidebarSearch />
+              <SidebarHeader />
             </div>
 
             <div className="relative min-h-0 flex-1">
@@ -39,7 +45,7 @@ export function AppSidebar() {
             <ArchivedSessionsSection />
           </aside>
         </SidebarFilterProvider>
-        <SidebarResizeHandle disabled={!open} />
+        <SidebarResizeHandle disabled={!open} offset={rail} />
       </div>
     </div>
   );

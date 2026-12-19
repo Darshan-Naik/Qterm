@@ -12,8 +12,8 @@ export type EnterAction = "pick" | "send" | "send-queued" | "none";
 
 /**
  * Enter picks the highlighted menu row; with nothing typed it hands the
- * agent the oldest queued message mid-turn; otherwise it sends (queued
- * behind the turn while the agent works).
+ * agent the oldest queued message mid-turn; otherwise it sends (into the
+ * running turn where the agent can take it, else queued behind it).
  */
 export function enterAction(s: ComposerKeyState): EnterAction {
   if (s.menuOpen) return "pick";
@@ -32,4 +32,19 @@ export function escapeAction(s: ComposerKeyState): EscapeAction {
   if (s.menuOpen) return "dismiss-menu";
   if (!s.busy) return "none";
   return s.canSend ? "interrupt" : "retract";
+}
+
+export type TabAction = "pick" | "suggest" | "queue" | "none";
+
+/**
+ * Tab picks the highlighted menu row; in an empty box it takes the agent's
+ * suggestion; while the agent works it queues what is typed for after the
+ * turn instead of steering it in.
+ */
+export function tabAction(s: ComposerKeyState & { suggestion: boolean; shift: boolean }): TabAction {
+  if (s.menuOpen) return "pick";
+  if (s.shift) return "none";
+  if (s.busy && s.canSend) return "queue";
+  if (!s.busy && !s.canSend && s.suggestion) return "suggest";
+  return "none";
 }

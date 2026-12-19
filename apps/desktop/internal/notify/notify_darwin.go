@@ -10,7 +10,8 @@ package notify
 
 void QtermNotifyInit(void);
 void QtermNotifyRequestAuth(void);
-void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId);
+int QtermNotifyAuthStatus(void);
+void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId);
 void QtermNotifyRemove(const char *ident);
 void QtermSetDockBadge(int count);
 int QtermAppIsActive(void);
@@ -26,6 +27,7 @@ var (
 	activateMu     sync.Mutex
 	onActivate     ActivateHandler
 	onActiveChange func()
+	onAnswer       AnswerHandler
 )
 
 //export qtermNotifyActivated
@@ -41,6 +43,21 @@ func qtermNotifyActivated(sessionID *C.char) {
 		return
 	}
 	bounce(func() { h(sid) })
+}
+
+//export qtermNotifyAnswered
+func qtermNotifyAnswered(sessionID, approvalID *C.char, allow C.int) {
+	if sessionID == nil || approvalID == nil {
+		return
+	}
+	sid, aid := C.GoString(sessionID), C.GoString(approvalID)
+	activateMu.Lock()
+	h := onAnswer
+	activateMu.Unlock()
+	if h == nil {
+		return
+	}
+	bounce(func() { h(sid, aid, allow != 0) })
 }
 
 //export qtermAppActiveChanged
@@ -77,11 +94,13 @@ func (darwinPoster) Post(n Note) {
 	cTitle := C.CString(n.Title)
 	cBody := C.CString(n.Body)
 	cSID := C.CString(n.SessionID)
+	cAID := C.CString(n.ApprovalID)
+	defer C.free(unsafe.Pointer(cAID))
 	defer C.free(unsafe.Pointer(cIdent))
 	defer C.free(unsafe.Pointer(cTitle))
 	defer C.free(unsafe.Pointer(cBody))
 	defer C.free(unsafe.Pointer(cSID))
-	C.QtermNotifyPost(cIdent, cTitle, cBody, cSID)
+	C.QtermNotifyPost(cIdent, cTitle, cBody, cSID, cAID)
 }
 
 func (darwinPoster) Remove(ids ...string) {
@@ -105,6 +124,12 @@ func (darwinPoster) SetOnActivate(h ActivateHandler) {
 	activateMu.Unlock()
 }
 
+func (darwinPoster) SetOnAnswer(h AnswerHandler) {
+	activateMu.Lock()
+	onAnswer = h
+	activateMu.Unlock()
+}
+
 func (darwinPoster) SetOnActiveChange(h func()) {
 	activateMu.Lock()
 	onActiveChange = h
@@ -117,4 +142,19 @@ func (darwinPoster) AppActive() bool {
 
 func (darwinPoster) BringToFront() {
 	C.QtermBringToFront()
+}
+
+// AuthStatus reports whether macOS lets the app post notifications:
+// "granted", "denied", "unset" (never asked) or "unknown".
+func AuthStatus() string {
+	switch int(C.QtermNotifyAuthStatus()) {
+	case 0:
+		return "granted"
+	case 1:
+		return "unset"
+	case 2:
+		return "denied"
+	default:
+		return "unknown"
+	}
 }

@@ -9,6 +9,10 @@ export {
 export type {
     AgentActivity,
     AgentActivityRow,
+    AgentCLIInstall,
+    AgentPlanEntry,
+    BotOverlayChatAnchor,
+    BotOverlayMenuState,
     BotOverlayNote,
     BotOverlaySnapshot,
     BusyTerminal,
@@ -19,10 +23,17 @@ export type {
     CreateTeamInput,
     IDEInfo,
     KeepAwakeStatus,
+    PluginAutoUpdateSettings,
+    ProviderUpdate,
+    ProviderUpdateSettings,
+    ProviderUpdateState,
+    QuickEntryChat,
+    QuickEntryInput,
     QuickEntrySubmitResult,
     ResolveTeamGateDecision,
     SessionDTO,
     TeamDTO,
     TeamMemberInput,
+    TeamMissingSkills,
     UpdateRisk
 } from "./models.js";

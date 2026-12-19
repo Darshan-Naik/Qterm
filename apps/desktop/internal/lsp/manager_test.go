@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ func TestMain(m *testing.M) {
 		runFakeServer()
 		return
 	}
+	spawnEnv = func(string) []string { return os.Environ() }
 	os.Exit(m.Run())
 }
 
@@ -51,36 +53,86 @@ func runFakeServer() {
 		var msg struct {
 			ID     *int64 `json:"id"`
 			Method string `json:"method"`
+			Params struct {
+				TextDocument struct {
+					URI string `json:"uri"`
+				} `json:"textDocument"`
+			} `json:"params"`
 		}
 		_ = json.Unmarshal(body, &msg)
 		if msg.Method == "exit" {
 			return
 		}
+		mode := os.Getenv(fakeModeEnv)
+		diag := map[string]interface{}{
+			"severity": 1, "message": "boom",
+			"range": map[string]interface{}{
+				"start": map[string]int{"line": 2, "character": 4},
+				"end":   map[string]int{"line": 2, "character": 8},
+			},
+		}
 		if msg.ID == nil {
+			if msg.Method == "textDocument/didOpen" {
+				uri := msg.Params.TextDocument.URI
+				switch mode {
+				case "push":
+					// Syntax first, then the full report a moment later.
+					writeFake(map[string]interface{}{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics",
+						"params": map[string]interface{}{"uri": uri, "diagnostics": []interface{}{}}})
+					time.Sleep(100 * time.Millisecond)
+					writeFake(map[string]interface{}{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics",
+						"params": map[string]interface{}{"uri": uri, "diagnostics": []interface{}{diag}}})
+				}
+			}
 			continue
 		}
-		out, _ := json.Marshal(map[string]interface{}{"jsonrpc": "2.0", "id": *msg.ID, "result": map[string]interface{}{}})
-		fmt.Fprintf(os.Stdout, "Content-Length: %d\r\n\r\n%s", len(out), out)
+		var result interface{} = map[string]interface{}{}
+		switch {
+		case msg.Method == "initialize" && mode == "pull":
+			result = map[string]interface{}{"capabilities": map[string]interface{}{"diagnosticProvider": map[string]interface{}{}}}
+		case msg.Method == "textDocument/diagnostic":
+			result = map[string]interface{}{"kind": "full", "resultId": "r1", "items": []interface{}{diag}}
+		}
+		writeFake(map[string]interface{}{"jsonrpc": "2.0", "id": *msg.ID, "result": result})
+		if msg.Method == "textDocument/diagnostic" {
+			// A pulled-from server's push after the pull must be ignored.
+			writeFake(map[string]interface{}{"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics",
+				"params": map[string]interface{}{"uri": msg.Params.TextDocument.URI, "diagnostics": []interface{}{}}})
+		}
 	}
+}
+
+const fakeModeEnv = "QTERM_LSP_FAKE_MODE"
+
+func writeFake(v interface{}) {
+	out, _ := json.Marshal(v)
+	fmt.Fprintf(os.Stdout, "Content-Length: %d\r\n\r\n%s", len(out), out)
 }
 
 type fakeAdapter struct {
 	resolves *atomic.Int32
 	delay    time.Duration
+	mode     string
+	langs    []string
 }
 
-func (fakeAdapter) id() string             { return "fake" }
-func (fakeAdapter) languages() []string    { return []string{"fake"} }
-func (fakeAdapter) detect() (bool, string) { return true, "" }
-func (f fakeAdapter) resolve(_, _ string, onProgress func(string)) (LaunchSpec, error) {
+func (fakeAdapter) id() string { return "fake" }
+func (f fakeAdapter) languages() []string {
+	if f.langs != nil {
+		return f.langs
+	}
+	return []string{"fake"}
+}
+func (fakeAdapter) detect(string) (bool, string) { return true, "" }
+func (f fakeAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
 	f.resolves.Add(1)
-	onProgress("Installing fake…")
+	ctx.onProgress("Installing fake…")
 	time.Sleep(f.delay)
 	exe, err := os.Executable()
 	if err != nil {
 		return LaunchSpec{}, err
 	}
-	return LaunchSpec{Command: exe, Env: []string{fakeServerEnv + "=1"}}, nil
+	return LaunchSpec{Command: exe, Env: []string{fakeServerEnv + "=1", fakeModeEnv + "=" + f.mode}}, nil
 }
 
 func withFakeRegistry(t *testing.T, ad adapter) {
@@ -175,5 +227,81 @@ func TestUnknownLanguageUnavailable(t *testing.T) {
 	m := NewManager(t.TempDir())
 	if st := m.Ensure("p1", t.TempDir(), "cobol"); st.State != StateUnavailable {
 		t.Fatalf("got %+v", st)
+	}
+}
+
+func checkFixture(t *testing.T, mode string) (*Manager, string, string) {
+	t.Helper()
+	var resolves atomic.Int32
+	withFakeRegistry(t, fakeAdapter{resolves: &resolves, mode: mode, langs: []string{"go"}})
+	prevFirst, prevSettle := firstReportWait, settleWait
+	firstReportWait, settleWait = 3*time.Second, 300*time.Millisecond
+	t.Cleanup(func() { firstReportWait, settleWait = prevFirst, prevSettle })
+	m := NewManager(t.TempDir())
+	t.Cleanup(m.ShutdownAll)
+	root := t.TempDir()
+	file := filepath.Join(root, "main file.go")
+	if err := os.WriteFile(file, []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return m, root, file
+}
+
+func TestCheckFileWaitsForSettledPushReport(t *testing.T) {
+	m, root, file := checkFixture(t, "push")
+	res := m.CheckFile("p1", root, file)
+	if !res.Checked {
+		t.Fatalf("not checked: %s", res.Reason)
+	}
+	if len(res.Diagnostics) != 1 {
+		t.Fatalf("got %d diagnostics, want the settled report's 1", len(res.Diagnostics))
+	}
+	// The check closes the file again, so nothing is left cached.
+	if got := m.KnownProblems("p1", nil); len(got) != 0 {
+		t.Fatalf("problems kept after check: %+v", got)
+	}
+}
+
+func TestCheckFilePullsWhenServerAdvertisesIt(t *testing.T) {
+	m, root, file := checkFixture(t, "pull")
+	res := m.CheckFile("p1", root, file)
+	if !res.Checked || len(res.Diagnostics) != 1 {
+		t.Fatalf("got %+v", res)
+	}
+}
+
+func TestCheckFileWithoutServer(t *testing.T) {
+	m, root, _ := checkFixture(t, "push")
+	res := m.CheckFile("p1", root, filepath.Join(root, "notes.txt"))
+	if res.Checked || !strings.Contains(res.Reason, "txt") {
+		t.Fatalf("got %+v", res)
+	}
+}
+
+func TestPullDiagnosticsIgnorePushForOpenFiles(t *testing.T) {
+	var resolves atomic.Int32
+	withFakeRegistry(t, fakeAdapter{resolves: &resolves, mode: "pull"})
+	m := NewManager(t.TempDir())
+	defer m.ShutdownAll()
+	var mu sync.Mutex
+	var reports []int
+	m.SetEmit(func(name string, data ...interface{}) {
+		if name != "lsp:diagnostics" {
+			return
+		}
+		mu.Lock()
+		reports = append(reports, len(data[0].(DiagnosticsEvent).Diagnostics))
+		mu.Unlock()
+	})
+	root := t.TempDir()
+	m.Notify("p1", root, "fake", "textDocument/didOpen", map[string]interface{}{
+		"textDocument": map[string]interface{}{"uri": "file:///x.fake", "languageId": "fake", "version": 1, "text": ""},
+	})
+	time.Sleep(400 * time.Millisecond)
+	mu.Lock()
+	defer mu.Unlock()
+	// The pull's one problem, and not the empty push that followed it.
+	if len(reports) != 1 || reports[0] != 1 {
+		t.Fatalf("reports = %v", reports)
 	}
 }

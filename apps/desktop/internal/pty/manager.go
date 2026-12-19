@@ -27,6 +27,8 @@ type Session struct {
 	ptmx   *os.File
 	mu     sync.Mutex
 	closed bool
+	// gate tracks the user's unsent input and lines up prompts around it.
+	gate inputGate
 }
 
 type DataHandler func(sessionID string, data []byte)
@@ -190,6 +192,7 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		CreatedAt: created,
 		cmd:       cmd,
 		ptmx:      ptmx,
+		gate:      newInputGate(),
 	}
 
 	m.mu.Lock()

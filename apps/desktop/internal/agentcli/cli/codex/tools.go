@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"qterm/internal/agentcli/core"
 )
@@ -96,7 +97,14 @@ func (adapter) UpdateTool(kind core.ToolKind, id string) error {
 		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "marketplace", "upgrade", id)
 		return err
 	case core.ToolKindPlugin:
-		// Official surface has no plugin-update; re-add from marketplace id.
+		// There's no plugin update: a plugin is added from its marketplace's
+		// snapshot, which stays pinned until refreshed, so re-adding alone
+		// installs the same version. Refresh the marketplace, then re-add.
+		if at := strings.LastIndex(id, "@"); at > 0 {
+			if _, err := core.RunCLI(5*time.Minute, bin, "plugin", "marketplace", "upgrade", id[at+1:]); err != nil {
+				return err
+			}
+		}
 		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "add", id)
 		return err
 	default:

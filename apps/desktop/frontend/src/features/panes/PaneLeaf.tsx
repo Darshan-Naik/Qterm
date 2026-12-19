@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { motion, useAnimate } from "motion/react";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import {
+  canMergeSessions,
   dropEdgeFromPoint,
   dropSessionOnPane,
   getActiveSessionDragId,
@@ -15,8 +16,20 @@ import {
 } from "@/lib/sessionDrag";
 import { TerminalView } from "@/features/terminal";
 import { ChatPanel } from "@/features/chat";
+import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
+
+// The New tab's box loads the first time it is opened.
+const NewChatPanel = lazy(() =>
+  import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel }))
+);
+// Team and automation tabs load the first time one is shown.
+const TeamTab = lazy(() => import("@/features/teams/TeamTab").then((m) => ({ default: m.TeamTab })));
+const AutomationTab = lazy(() =>
+  import("@/features/automations/AutomationTab").then((m) => ({ default: m.AutomationTab }))
+);
 
 export function PaneLeaf({
   paneId,
@@ -36,6 +49,7 @@ export function PaneLeaf({
   const [dragArmed, setDragArmed] = useState(false);
   const sessions = useUI((s) => s.sessions);
   const chatView = sessions.find((x) => x.id === sessionId)?.view === "chat";
+  const workspaceTab = parseWorkspaceTab(sessionId);
 
   // Subtle fade-lift on tab or view switch without unmounting warm terminals.
   useEffect(() => {
@@ -104,12 +118,29 @@ export function PaneLeaf({
         <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
       ) : null}
       <div ref={bodyScope} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        {chatView ? (
+        {isNewChatTab(sessionId) ? (
+          <Suspense fallback={<div className="size-full bg-panel" />}>
+            <NewChatPanel paneId={paneId} />
+          </Suspense>
+        ) : workspaceTab ? (
+          <Suspense fallback={<div className="size-full bg-panel" />}>
+            {workspaceTab.kind === "team" ? (
+              <TeamTab key={workspaceTab.id} teamId={workspaceTab.id} />
+            ) : (
+              <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} />
+            )}
+          </Suspense>
+        ) : chatView ? (
           <ChatPanel sessionId={sessionId} paneId={paneId} />
         ) : (
           <TerminalView sessionId={sessionId} paneId={paneId} />
         )}
-        {edge ? <DropIndicator edge={edge} /> : null}
+        {edge ? (
+          <DropIndicator
+            edge={edge}
+            merge={edge === "center" && canMergeSessions(getActiveSessionDragId() || "", sessionId)}
+          />
+        ) : null}
         {dragArmed && !undocked ? (
           <div
             data-session-drag-overlay=""
@@ -127,9 +158,16 @@ export function PaneLeaf({
   );
 }
 
-function DropIndicator({ edge }: { edge: DropEdge }) {
+function DropIndicator({ edge, merge }: { edge: DropEdge; merge: boolean }) {
   return (
     <div className="pointer-events-none absolute inset-0 z-20">
+      {merge ? (
+        <div className="absolute inset-0 z-10 flex items-center justify-center">
+          <span className="rounded-md bg-background/85 px-2 py-1 text-[11px] text-foreground shadow-sm">
+            Merge context
+          </span>
+        </div>
+      ) : null}
       <motion.div
         layout
         initial={{ opacity: 0, scale: 0.98 }}

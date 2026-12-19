@@ -15,8 +15,8 @@ function botIdFromQuery(): string {
 }
 
 /**
- * A line from a bot beside its face, in a window of its own: a job is
- * waiting on the user. Click to open the bot's chat; the cross dismisses it
+ * A line from a bot beside its face, in a window of its own: a job or an
+ * approval waiting on the user, or the opening of a reply it just gave. Click to open the bot's chat; the cross dismisses it
  * until the question changes. Hovering pauses auto-dismiss so notes never
  * disappear while being read.
  */
@@ -79,7 +79,12 @@ export function BotOverlayNote() {
 
   if (!note) return <div className="size-full bg-transparent" />;
 
-  const tone = note.kind === "needs-you" ? "var(--color-status-waiting)" : "var(--color-status-running)";
+  const tone =
+    note.kind === "needs-you"
+      ? "var(--color-status-waiting)"
+      : note.kind === "done"
+        ? "var(--color-status-success)"
+        : "var(--color-status-running)";
   const right = note.side === "left";
 
   return (

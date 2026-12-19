@@ -13,7 +13,6 @@ import (
 	"qterm/internal/fsx"
 	"qterm/internal/git"
 	"qterm/internal/notify"
-	"qterm/internal/sessionlaunch"
 )
 
 var appextAskSeq atomic.Int64
@@ -38,45 +37,6 @@ func (c *appextCallbacks) GetSession(sessionID string) (appext.SessionInfo, bool
 		}
 	}
 	return appext.SessionInfo{}, false
-}
-
-func (c *appextCallbacks) CreateSession(projectID, name, cwd, adapterID, view, prompt string) (appext.SessionInfo, error) {
-	if c.app == nil {
-		return appext.SessionInfo{}, fmt.Errorf("The app is not ready.")
-	}
-	adapterID = strings.TrimSpace(adapterID)
-	view = sessionlaunch.NormalizeView(view)
-	var dto SessionDTO
-	var err error
-	if adapterID != "" || view == sessionlaunch.ViewChat {
-		dto, err = c.app.createAgentSession(sessionlaunch.Spec{
-			ProjectID: projectID,
-			Name:      name,
-			Cwd:       cwd,
-			AdapterID: adapterID,
-			View:      view,
-			CreatedBy: "extension",
-		})
-	} else {
-		dto, err = c.app.CreateSession(projectID, name, cwd)
-	}
-	if err != nil {
-		return appext.SessionInfo{}, err
-	}
-	if strings.TrimSpace(prompt) != "" {
-		go func(sid, p string) {
-			time.Sleep(150 * time.Millisecond)
-			_ = c.app.submitPrompt(sid, p)
-		}(dto.ID, prompt)
-	}
-	info, ok := c.GetSession(dto.ID)
-	if !ok {
-		info = appext.SessionInfo{
-			ID: dto.ID, Name: dto.Name, ProjectID: dto.ProjectID, Cwd: dto.Cwd,
-			Agent: adapterID, View: view, CreatedAt: dto.CreatedAt.UnixMilli(),
-		}
-	}
-	return info, nil
 }
 
 func (c *appextCallbacks) PromptSession(sessionID, prompt string) error {

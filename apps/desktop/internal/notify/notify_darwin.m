@@ -7,12 +7,17 @@
 #include <string.h>
 
 extern void qtermNotifyActivated(char *sessionID);
+extern void qtermNotifyAnswered(char *sessionID, char *approvalID, int allow);
 extern void qtermAppActiveChanged(void);
 
 @interface QtermNotifyDelegate : NSObject <UNUserNotificationCenterDelegate>
 @end
 
 static NSString *const QtermNotifyCategory = @"qterm.session";
+// An approval's banner: Allow and Deny answer it without opening the app.
+static NSString *const QtermApprovalCategory = @"qterm.approval";
+static NSString *const QtermActionAllow = @"qterm.allow";
+static NSString *const QtermActionDeny = @"qterm.deny";
 static QtermNotifyDelegate *qtermNotifyDelegate = nil;
 static id qtermBecameActiveObs = nil;
 static id qtermResignActiveObs = nil;
@@ -70,6 +75,20 @@ static UNUserNotificationCenter *qtermNotificationCenter(void) {
 didReceiveNotificationResponse:(UNNotificationResponse *)response
          withCompletionHandler:(void (^)(void))completionHandler {
 	NSString *sid = response.notification.request.content.userInfo[@"sessionId"];
+	NSString *aid = response.notification.request.content.userInfo[@"approvalId"];
+	NSString *action = response.actionIdentifier;
+	BOOL allow = [action isEqualToString:QtermActionAllow];
+	if ((allow || [action isEqualToString:QtermActionDeny]) && sid.length > 0 && aid.length > 0) {
+		char *sidCopy = strdup(sid.UTF8String);
+		char *aidCopy = strdup(aid.UTF8String);
+		dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+			qtermNotifyAnswered(sidCopy, aidCopy, allow ? 1 : 0);
+			free(sidCopy);
+			free(aidCopy);
+		});
+		completionHandler();
+		return;
+	}
 	char *copy = NULL;
 	if (sid.length > 0) {
 		const char *utf8 = sid.UTF8String;
@@ -119,7 +138,17 @@ void QtermNotifyInit(void) {
 			                                                                     actions:@[ open ]
 			                                                           intentIdentifiers:@[]
 			                                                                     options:UNNotificationCategoryOptionNone];
-			[c setNotificationCategories:[NSSet setWithObject:cat]];
+			UNNotificationAction *allow = [UNNotificationAction actionWithIdentifier:QtermActionAllow
+			                                                                  title:@"Allow"
+			                                                                options:UNNotificationActionOptionNone];
+			UNNotificationAction *deny = [UNNotificationAction actionWithIdentifier:QtermActionDeny
+			                                                                 title:@"Deny"
+			                                                               options:UNNotificationActionOptionDestructive];
+			UNNotificationCategory *approval = [UNNotificationCategory categoryWithIdentifier:QtermApprovalCategory
+			                                                                          actions:@[ allow, deny, open ]
+			                                                                intentIdentifiers:@[]
+			                                                                          options:UNNotificationCategoryOptionNone];
+			[c setNotificationCategories:[NSSet setWithObjects:cat, approval, nil]];
 		}
 		NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
 		qtermAppActive = [NSApp isActive] ? 1 : 0;
@@ -155,6 +184,38 @@ void QtermNotifyRequestAuth(void) {
 	}];
 }
 
+// QtermNotifyAuthStatus: 0 granted, 1 not asked, 2 denied, 3 unknown (no
+// notification center, e.g. a dev build outside an .app bundle).
+int QtermNotifyAuthStatus(void) {
+	QtermNotifyInit();
+	UNUserNotificationCenter *c = qtermNotificationCenter();
+	if (c == nil) {
+		return 3;
+	}
+	__block int status = 3;
+	dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+	[c getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
+		switch (settings.authorizationStatus) {
+		case UNAuthorizationStatusAuthorized:
+		case UNAuthorizationStatusProvisional:
+			status = 0;
+			break;
+		case UNAuthorizationStatusNotDetermined:
+			status = 1;
+			break;
+		case UNAuthorizationStatusDenied:
+			status = 2;
+			break;
+		default:
+			status = 3;
+			break;
+		}
+		dispatch_semaphore_signal(sem);
+	}];
+	dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
+	return status;
+}
+
 void QtermSetDockBadge(int count) {
 	if (count < 0) {
 		count = 0;
@@ -165,7 +226,7 @@ void QtermSetDockBadge(int count) {
 	});
 }
 
-void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId) {
+void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId) {
 	QtermNotifyInit();
 	if (ident == NULL || title == NULL) {
 		return;
@@ -187,6 +248,10 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 		NSString *sid = [NSString stringWithUTF8String:sessionId];
 		content.userInfo = @{@"sessionId": sid};
 		content.threadIdentifier = sid;
+		if (approvalId != NULL && approvalId[0] != 0) {
+			content.userInfo = @{@"sessionId": sid, @"approvalId": [NSString stringWithUTF8String:approvalId]};
+			content.categoryIdentifier = QtermApprovalCategory;
+		}
 	}
 	if (@available(macOS 12.0, *)) {
 		content.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;

@@ -448,6 +448,7 @@ func taskItemFromNotification(text, id string) (chat.Item, bool) {
 		return chat.Item{}, false
 	}
 	summary := field(text, "summary")
+	rememberOutputFile(taskID, field(text, "output-file"))
 	kind := "other"
 	if agentSummaryRE.MatchString(summary) {
 		kind = "agent"

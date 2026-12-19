@@ -9,12 +9,18 @@ import (
 
 	"qterm/internal/bots"
 	"qterm/internal/config"
-	"qterm/internal/keepawake"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 const maxTrayRows = 8
+
+// trayKeepAwakeModes is the menu's Keep Awake choice, in order.
+var trayKeepAwakeModes = []struct{ mode, label string }{
+	{config.KeepAwakeOff, "Off"},
+	{config.KeepAwakeAgents, "While agents work"},
+	{config.KeepAwakeAlways, "Always"},
+}
 
 // AgentActivityRow is one session entry shown in the menu-bar icon.
 type AgentActivityRow struct {
@@ -128,6 +134,15 @@ func (a *App) trayRowForSession(sessionID, fallbackName, fallbackProject, fallba
 	}
 	if name == "" {
 		name = strings.TrimSpace(a.sessionDisplayName(sessionID))
+	}
+	// A bot's own conversation wears the bot's colour.
+	if meta, ok := a.sessionMeta(sessionID); ok && meta.BotID != "" {
+		for _, b := range a.store.Get().Bots {
+			if b.ID == meta.BotID && strings.TrimSpace(b.Color) != "" {
+				color = b.Color
+				break
+			}
+		}
 	}
 	if name == "" {
 		name = "Session"
@@ -314,9 +329,12 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 		}
 		for _, row := range shown {
 			sid := row.SessionID
-			menu.Add(formatTrayRowLabel(row)).OnClick(func(_ *application.Context) {
+			item := menu.Add(formatTrayRowLabel(row)).OnClick(func(_ *application.Context) {
 				a.focusSessionInApp(sid)
 			})
+			if dot := trayDot(row.Color); dot != nil {
+				item.SetBitmap(dot)
+			}
 		}
 		if rem := len(rows) - len(shown); rem > 0 {
 			menu.Add(fmt.Sprintf("%d more in Qterm", rem)).OnClick(func(_ *application.Context) {
@@ -360,13 +378,16 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 					label = fmt.Sprintf("%s · %s", b.Name, strings.TrimSpace(b.Purpose))
 				}
 				sid := b.SessionID
-				menu.Add(label).OnClick(func(_ *application.Context) {
+				item := menu.Add(label).OnClick(func(_ *application.Context) {
 					if sid != "" {
 						a.focusSessionInApp(sid)
 					} else {
 						a.revealWindow()
 					}
 				})
+				if dot := trayDot(b.Color); dot != nil {
+					item.SetBitmap(dot)
+				}
 			}
 		}
 	}
@@ -382,10 +403,14 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 		a.revealWindow()
 	})
 
-	awake := keepawake.Active()
-	menu.AddCheckbox("Keep Awake", awake).OnClick(func(_ *application.Context) {
-		_ = a.SetKeepAwake(!awake)
-	})
+	awake := menu.AddSubmenu("Keep Awake")
+	current := a.keepAwakeMode()
+	for _, opt := range trayKeepAwakeModes {
+		mode := opt.mode
+		awake.AddRadio(opt.label, current == mode).OnClick(func(_ *application.Context) {
+			_, _ = a.SetKeepAwakeMode(mode)
+		})
+	}
 	menu.AddSeparator()
 	menu.Add("Quit Qterm").OnClick(func(_ *application.Context) {
 		a.app.Quit()

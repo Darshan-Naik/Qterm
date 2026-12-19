@@ -25,6 +25,7 @@ func (p *badgePoster) Remove(ids ...string)                 { p.removed = append
 func (p *badgePoster) SetBadge(n int)                       { p.badge = n }
 func (p *badgePoster) SetOnActivate(notify.ActivateHandler) {}
 func (p *badgePoster) SetOnActiveChange(func())             {}
+func (p *badgePoster) SetOnAnswer(notify.AnswerHandler)     {}
 func (p *badgePoster) AppActive() bool                      { return p.active }
 func (p *badgePoster) BringToFront()                        {}
 
@@ -215,5 +216,31 @@ func TestOnChatTurnNotifiesOnFinishInBackground(t *testing.T) {
 	a.onChatTurn(chat.TurnEvent{SessionID: "w1", Working: false, Reply: "Done."})
 	if len(p.posted) != 1 {
 		t.Fatalf("bot worker should not post banner, posted = %d", len(p.posted))
+	}
+}
+
+func TestApprovalBannerAnswersPlainPermissionsOnly(t *testing.T) {
+	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
+	defer store.Close()
+	_ = store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s1", Name: "Builder"}}
+	})
+	p := &badgePoster{active: false}
+	a := &App{
+		store:         store,
+		poster:        p,
+		waiting:       map[string]struct{}{},
+		waitingAt:     map[string]time.Time{},
+		attentionText: map[string]string{},
+		lastNeeds:     map[string]time.Time{},
+	}
+	a.approvalAdded("s1", chat.Approval{ID: "a1", ToolName: "Bash", Title: "Run npm test"})
+	if len(p.posted) != 1 || p.posted[0].Title != "Builder needs your approval" || p.posted[0].Body != "Run npm test" || p.posted[0].ApprovalID != "a1" {
+		t.Fatalf("permission banner: %+v", p.posted)
+	}
+	a.approvalSettled("s1", "a1", true)
+	a.approvalAdded("s1", chat.Approval{ID: "a2", Title: "Plan", Plan: &chat.Plan{Text: "x"}})
+	if len(p.posted) != 2 || p.posted[1].ApprovalID != "" {
+		t.Fatalf("a plan banner only opens the app: %+v", p.posted)
 	}
 }

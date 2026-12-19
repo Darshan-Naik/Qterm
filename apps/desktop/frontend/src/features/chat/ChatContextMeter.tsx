@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { ChatOrb } from "@/features/orb";
@@ -23,17 +23,33 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
   const [open, setOpen] = useState(false);
   // undefined while it is being read; null when the agent couldn't say.
   const [breakdown, setBreakdown] = useState<ChatContextBreakdown | null | undefined>(undefined);
+  // Only the latest read lands: a slow one for another session or an
+  // earlier open is dropped.
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    requestRef.current += 1;
+    setOpen(false);
+    setBreakdown(undefined);
+  }, [sessionId]);
+
   if (!max || max <= 0 || used == null || used < 0) return null;
-  const pct = Math.min(100, Math.round((used / max) * 100));
+  const pct = Math.min(100, Math.max(0, Math.round((used / max) * 100)));
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;
-    // Read afresh on each open: it changes every turn.
+    // Read afresh on each open: it changes every turn. Reading it also
+    // brings the ring up to date.
     setBreakdown(undefined);
+    const id = ++requestRef.current;
     void ReadContextBreakdown(sessionId)
-      .then((b) => setBreakdown(b as ChatContextBreakdown))
-      .catch(() => setBreakdown(null));
+      .then((b) => {
+        if (requestRef.current === id) setBreakdown(b as ChatContextBreakdown);
+      })
+      .catch(() => {
+        if (requestRef.current === id) setBreakdown(null);
+      });
   };
 
   const shownUsed = breakdown?.used || used;
@@ -64,18 +80,21 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
           {/* Fills clockwise from the top. */}
           <svg viewBox="0 0 16 16" className="size-4 -rotate-90" aria-hidden>
             <circle cx="8" cy="8" r={RING_RADIUS} fill="none" stroke="currentColor" strokeWidth="2" className="opacity-25" />
-            <circle
-              cx="8"
-              cy="8"
-              r={RING_RADIUS}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeDasharray={RING_LENGTH}
-              strokeDashoffset={RING_LENGTH * (1 - pct / 100)}
-              className="transition-[stroke-dashoffset] duration-300"
-            />
+            {/* A round cap draws a dot even at 0%, so the arc goes until there is some. */}
+            {pct > 0 ? (
+              <circle
+                cx="8"
+                cy="8"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeDasharray={RING_LENGTH}
+                strokeDashoffset={RING_LENGTH * (1 - pct / 100)}
+                className="transition-[stroke-dashoffset] duration-300"
+              />
+            ) : null}
           </svg>
         </DropdownMenuTrigger>
       </WithTooltip>

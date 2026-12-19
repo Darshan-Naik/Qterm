@@ -336,3 +336,8 @@ func ensureQtermPermissions() error {
 	root["permissions"] = perms
 	return core.WriteConfigJSON(path, root)
 }
+
+// CLIInstallCommand installs Claude Code with its native installer.
+func (adapter) CLIInstallCommand() string {
+	return "sh -c 'curl -fsSL https://claude.ai/install.sh | bash'"
+}

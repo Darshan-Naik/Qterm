@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ChatFix, ChatItem } from "./types";
+import type { ChatBackgroundTask, ChatFix, ChatItem } from "./types";
 
 /** An extension's renderer for fenced blocks of one language. */
 export type ChatExtensionBlock = {
@@ -33,6 +33,8 @@ export type ChatTimelineActions = {
   onFork?: (item: ChatItem) => void;
   /** Why rewind and fork can't be used right now; they stay visible and say so. */
   branchBlocked?: string;
+  /** Open what a background task has done, in a pane beside the chat. */
+  onOpenTask?: (task: ChatBackgroundTask) => void;
   extensionBlocks: ChatExtensionBlock[];
 };
 

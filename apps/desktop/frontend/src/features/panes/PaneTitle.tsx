@@ -5,6 +5,11 @@ import { uiStore, useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
+import { NewChatTabTitle } from "@/features/new-chat/NewChatTabTitle";
+import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { AutomationTabTitle } from "@/features/automations/AutomationTabTitle";
+import { TeamTabTitle } from "@/features/teams/TeamTabTitle";
+import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 
 export const RENAME_SESSION_EVENT = "qterm:rename-session";
 
@@ -71,6 +76,11 @@ export function PaneTitle({
       toast.error(String((e as { message?: string })?.message || e || "Could not rename session"));
     }
   };
+
+  if (isNewChatTab(sessionId)) return <NewChatTabTitle />;
+  const workspaceTab = parseWorkspaceTab(sessionId);
+  if (workspaceTab?.kind === "team") return <TeamTabTitle teamId={workspaceTab.id} />;
+  if (workspaceTab?.kind === "automation") return <AutomationTabTitle automationId={workspaceTab.id} />;
 
   if (editing) {
     return (

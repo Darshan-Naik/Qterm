@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { ChatOrb } from "@/features/orb";
+import { taskStats } from "./taskStats";
 import type { ChatBackgroundTask } from "./types";
 
 function formatElapsed(ms: number): string {
@@ -15,8 +16,11 @@ function formatElapsed(ms: number): string {
  */
 export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
   tasks,
+  onOpen,
 }: {
   tasks: ChatBackgroundTask[];
+  /** Opens what a task has done so far, beside the chat. */
+  onOpen?: (task: ChatBackgroundTask) => void;
 }) {
   const starts = useRef(new Map<string, number>());
   const [now, setNow] = useState(() => Date.now());
@@ -37,15 +41,27 @@ export const ChatBackgroundTasks = memo(function ChatBackgroundTasks({
       {tasks.map((task) => {
         if (!starts.current.has(task.id)) starts.current.set(task.id, now);
         const orbKind = task.kind === "agent" ? "agent" : task.kind === "command" ? "command" : "working";
+        const stats = taskStats({ agentType: task.agentType, usage: task.usage });
         return (
-          <div key={task.id} className="flex min-w-0 items-center gap-2 text-[12.5px] text-muted-foreground">
+          <button
+            key={task.id}
+            type="button"
+            disabled={!onOpen}
+            onClick={() => onOpen?.(task)}
+            title={onOpen ? "Show what it has done" : undefined}
+            className="flex min-w-0 items-center gap-2 rounded-md text-left text-[12.5px] text-muted-foreground transition-colors enabled:hover:text-foreground disabled:cursor-default"
+          >
             <ChatOrb kind={orbKind} size={16} className="shrink-0" />
             <span className="min-w-0 truncate text-foreground/85">{task.description || "Background task"}</span>
-            {task.agentType ? <span className="shrink-0">· {task.agentType}</span> : null}
+            {stats.map((part) => (
+              <span key={part} className="shrink-0 tabular-nums">
+                · {part}
+              </span>
+            ))}
             <span className="shrink-0 tabular-nums">
               · {formatElapsed(now - (starts.current.get(task.id) ?? now))}
             </span>
-          </div>
+          </button>
         );
       })}
     </div>

@@ -3,6 +3,7 @@
 
 export type {
     Automation,
+    ChatChoices,
     Input,
     Patch,
     Run,

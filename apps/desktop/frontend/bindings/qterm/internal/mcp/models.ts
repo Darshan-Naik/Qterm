@@ -11,6 +11,23 @@ export interface ChatServer {
     "detail"?: string;
     "pending"?: boolean;
     "disabled"?: boolean;
+
+    /**
+     * The session's agent can turn it off for the session, and list its tools.
+     */
+    "canToggle"?: boolean;
+    "hasTools"?: boolean;
+}
+
+/**
+ * ChatTool is one tool a live chat session's MCP server offers, and what
+ * the agent may do with it in the project: allow (no asking), ask, blocked,
+ * or "" when no rule names it.
+ */
+export interface ChatTool {
+    "name": string;
+    "description"?: string;
+    "permission"?: string;
 }
 
 /**

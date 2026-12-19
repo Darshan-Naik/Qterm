@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fixesIn, summarizeSteps } from "./stepSummary.ts";
+import { fixesIn, liveActivity, summarizeSteps } from "./stepSummary.ts";
 import type { ChatItem } from "./types.ts";
 
 test("summarizeSteps reads as what was done", () => {
@@ -22,4 +22,28 @@ test("fixesIn lists each failed step's fixes once", () => {
     { kind: "tool", id: "3", status: "done", fixes: [{ kind: "retry" }] },
   ];
   assert.deepEqual(fixesIn(items).map((f) => f.kind), ["reconnect", "logs"]);
+});
+
+test("liveActivity names the step in progress", () => {
+  const running = (name: string, input?: unknown): ChatItem => ({
+    kind: "tool",
+    id: name,
+    name,
+    status: "running",
+    input,
+  });
+  assert.equal(liveActivity(running("Read", { file_path: "/a/b/app.ts" })), "Reading app.ts");
+  assert.equal(liveActivity(running("Edit", {})), "Editing a file");
+  assert.equal(liveActivity(running("Bash", { command: "ls" })), "Running a command");
+  assert.equal(liveActivity(running("Skill", { skill: "lint" })), "Running skill /lint");
+  assert.equal(liveActivity(running("mcp__github__create_issue")), "Using create issue");
+  assert.equal(liveActivity(running("TodoWrite", { todos: [{ content: "x", status: "pending" }] })), null);
+  assert.equal(liveActivity({ kind: "tool", id: "d", name: "Read", status: "done" }), null);
+  assert.equal(liveActivity({ kind: "thinking", id: "t" }), "Thinking");
+  assert.equal(
+    liveActivity({ kind: "notice", id: "compact:1", streaming: true }),
+    "Compacting context"
+  );
+  assert.equal(liveActivity({ kind: "notice", id: "compact:1" }), null);
+  assert.equal(liveActivity(undefined), null);
 });

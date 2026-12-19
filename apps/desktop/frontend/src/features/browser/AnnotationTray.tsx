@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { Check, ChevronDown, ChevronUp, Loader2, Plus, Send, X } from "lucide-react";
 import { toast } from "sonner";
-import { ChatSend, WriteSession } from "../../../wailsjs/go/main/App";
+import { ChatSend, SendPromptToSession } from "../../../wailsjs/go/main/App";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -166,7 +166,7 @@ export function AnnotationTray({
       }
 
       if (destination.view === "cli") {
-        await WriteSession(destination.id, `${brief}\r`);
+        await SendPromptToSession(destination.id, brief);
       } else {
         const res = await ChatSend(destination.id, brief, images);
         if (res?.droppedImages) {

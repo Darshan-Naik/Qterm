@@ -118,6 +118,13 @@ func (a *App) HandleDeepLink(raw string) bool {
 		a.emit("deeplink:project", map[string]any{"projectId": action.ProjectID})
 		_ = a.ShowNamedWindow(appwin.Main)
 		return true
+	case "team", "automation":
+		if action.Target == "" {
+			return false
+		}
+		a.emit("deeplink:"+action.Kind, map[string]any{"id": action.Target})
+		_ = a.ShowNamedWindow(appwin.Main)
+		return true
 	case "panel":
 		params := map[string]string{}
 		if action.ProjectID != "" {
@@ -128,6 +135,13 @@ func (a *App) HandleDeepLink(raw string) bool {
 		}
 		_ = a.OpenPanelWindow(action.Panel, params)
 		return true
+	case "extension", "extension-install":
+		return a.handleExtensionLink(action.Extension, action.URL)
+	case "open":
+		_, ok := a.openFolderAsProject(action.Path)
+		return ok
+	case "new":
+		return a.startSessionFromLink(action)
 	default:
 		return false
 	}

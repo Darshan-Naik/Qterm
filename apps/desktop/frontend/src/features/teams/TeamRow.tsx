@@ -1,11 +1,25 @@
 import { useState } from "react";
-import { ChevronRight, Hand, MessageSquare, Network, Pause, Play, ShieldCheck, Trash2, Workflow } from "lucide-react";
+import {
+  Archive,
+  ChevronRight,
+  CircleStop,
+  Hand,
+  MessageSquare,
+  Network,
+  Pause,
+  Play,
+  ShieldCheck,
+  Trash2,
+  Workflow,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
+  CancelTeam,
   DeleteTeam,
   PauseTeam,
   ResumeTeam,
   SetTeamApprovalMode,
+  SetTeamArchived,
   SetTeamMemberState,
 } from "../../../wailsjs/go/main/App";
 import {
@@ -19,13 +33,14 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { scopeOf, transitionIn } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
 import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
 import type { TeamRoleOpt } from "./TeamEditorDialog";
 import { TeamGateBar } from "./TeamGateBar";
-import { TeamCanvasModal } from "./TeamCanvasModal";
+import { openTeamView } from "./openTeamView";
 import { openHoldTeamGate } from "./TeamDialogs";
-import { refreshTeams, type TeamItem, type TeamMember } from "./useTeams";
+import { refreshTeams, teamEnded, type TeamItem, type TeamMember } from "./useTeams";
 
 type PaneAnim = Record<string, string | undefined>;
 
@@ -172,19 +187,46 @@ export function TeamRow({
   defaultExpanded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const [canvasOpen, setCanvasOpen] = useState(false);
   const pulseRaw = useUI((s) => teamPulseKey(team, s.paneAnimations));
   const leadFocused = useUI(
     (s) => Boolean(team.leadSessionId && s.focusedSessionId === team.leadSessionId)
   );
   const [pulseLabel, pulseTone] = pulseRaw.split("|");
 
+  // Released members keep their chat for the team view, not the sidebar.
   const lead = team.members.find((m) => m.role === "lead");
-  const others = team.members.filter((m) => m.role !== "lead");
+  const others = team.members.filter((m) => m.role !== "lead" && m.state !== "dismissed");
   const ordered = [lead, ...others].filter((m): m is TeamMember => Boolean(m));
   const gated = team.approvalMode === "gated";
   const paused = team.status === "paused";
-  const active = team.status !== "done" && team.status !== "archived" && team.status !== "cancelled";
+  const active = !teamEnded(team.status) && team.status !== "archived";
+
+  const onCancel = async () => {
+    const ok = await confirm({
+      title: `Cancel team "${team.title}"?`,
+      description: "Every member stops and is released.",
+      confirmLabel: "Cancel team",
+      destructive: true,
+    });
+    if (!ok) return;
+    void CancelTeam(team.id)
+      .then(() => refreshTeams())
+      .catch(reportErr("Could not cancel team"));
+  };
+
+  const onArchive = async () => {
+    if (active) {
+      const ok = await confirm({
+        title: `Archive team "${team.title}"?`,
+        description: "The team is still working. Archiving stops it.",
+        confirmLabel: "Archive",
+      });
+      if (!ok) return;
+    }
+    void SetTeamArchived(team.id, true)
+      .then(() => refreshTeams())
+      .catch(reportErr("Could not archive team"));
+  };
 
   const onRemove = async () => {
     const ok = await confirm({
@@ -221,7 +263,8 @@ export function TeamRow({
               className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-sidebar-foreground"
               onClick={(e) => {
                 e.stopPropagation();
-                setExpanded((v) => !v);
+                const scope = scopeOf(e.currentTarget);
+                void transitionIn(scope, () => setExpanded((v) => !v));
               }}
             >
               <ChevronRight
@@ -242,32 +285,45 @@ export function TeamRow({
               />
               <span className="min-w-0 flex-1 truncate font-medium">{team.title}</span>
               <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
-                {team.members.length}
+                {ordered.length}
               </span>
               <span
                 className={cn("size-1.5 shrink-0 rounded-full", pulseTone)}
                 title={pulseLabel}
               />
             </button>
-            <WithTooltip label="Open team canvas">
+            <WithTooltip label="Open team view">
               <button
                 type="button"
-                aria-label={`Open team canvas for ${team.title}`}
+                aria-label={`Open team view for ${team.title}`}
                 className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/team:opacity-100"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setCanvasOpen(true);
+                  openTeamView(team.id, team.projectId || "");
                 }}
               >
                 <Workflow className="size-3.5" />
               </button>
             </WithTooltip>
+            <WithTooltip label="Archive">
+              <button
+                type="button"
+                aria-label={`Archive ${team.title}`}
+                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/team:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onArchive();
+                }}
+              >
+                <Archive className="size-3" />
+              </button>
+            </WithTooltip>
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent className="min-w-[13rem]">
-          <ContextMenuItem onClick={() => setCanvasOpen(true)}>
+          <ContextMenuItem onClick={() => openTeamView(team.id, team.projectId || "")}>
             <Workflow className="size-3.5 opacity-75" />
-            Open team canvas
+            Open team view
           </ContextMenuItem>
           {team.leadSessionId ? (
             <ContextMenuItem onClick={() => void focusSession(team.leadSessionId!)}>
@@ -308,6 +364,16 @@ export function TeamRow({
             </ContextMenuItem>
           ) : null}
           <ContextMenuSeparator />
+          {active ? (
+            <ContextMenuItem onClick={() => void onCancel()}>
+              <CircleStop className="size-3.5 opacity-75" />
+              Cancel team
+            </ContextMenuItem>
+          ) : null}
+          <ContextMenuItem onClick={() => void onArchive()}>
+            <Archive className="size-3.5 opacity-75" />
+            Archive team
+          </ContextMenuItem>
           <ContextMenuItem
             className="text-destructive focus:bg-destructive/10 focus:text-destructive"
             onClick={() => void onRemove()}
@@ -344,14 +410,6 @@ export function TeamRow({
         </div>
       ) : null}
 
-      <TeamCanvasModal
-        open={canvasOpen}
-        team={team}
-        accent={accent}
-        roles={roles}
-        clis={clis}
-        onClose={() => setCanvasOpen(false)}
-      />
     </div>
   );
 }

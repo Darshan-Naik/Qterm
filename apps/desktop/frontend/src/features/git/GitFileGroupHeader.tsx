@@ -1,4 +1,4 @@
-import { Loader2 } from "lucide-react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type GitHeaderAction = {
@@ -13,18 +13,41 @@ export function GitFileGroupHeader({
   count,
   busy,
   actions = [],
+  folded,
+  onToggleFold,
+  vtProps,
 }: {
   label: string;
   count: number;
   busy: string | null;
   actions?: GitHeaderAction[];
+  /** With onToggleFold, the label folds the section. */
+  folded?: boolean;
+  onToggleFold?: () => void;
+  /** Lets the header take part in its list's glides. */
+  vtProps?: Record<string, string>;
 }) {
   return (
-    <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar px-3 py-2">
-      <span className="text-[11px] text-muted-foreground">
-        {label}
-        <span className="tabular-nums"> {count}</span>
-      </span>
+    <div {...vtProps} className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-sidebar px-3 py-2">
+      {onToggleFold ? (
+        <button
+          type="button"
+          onClick={onToggleFold}
+          aria-expanded={!folded}
+          className="-ml-1 flex min-w-0 cursor-pointer items-center gap-0.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ChevronRight className={cn("size-3 shrink-0 transition-transform", !folded && "rotate-90")} />
+          <span className="truncate">
+            {label}
+            <span className="tabular-nums"> {count}</span>
+          </span>
+        </button>
+      ) : (
+        <span className="text-[11px] text-muted-foreground">
+          {label}
+          <span className="tabular-nums"> {count}</span>
+        </span>
+      )}
       {actions.length > 0 ? (
         <div className="flex shrink-0 items-center gap-2.5">
           {actions.map((a) => (

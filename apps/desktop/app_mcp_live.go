@@ -53,6 +53,18 @@ func (a *App) ChatMcpServers(sessionID string) any {
 	if err != nil || rows == nil {
 		return chatServersFromConfig(a.acpMCPServers(sessionID))
 	}
+	out := liveChatServers(rows)
+	_, canToggle := conn.(core.ChatMCPToggler)
+	_, hasTools := conn.(core.ChatMCPTools)
+	for i := range out {
+		out[i].CanToggle, out[i].HasTools = canToggle, hasTools
+	}
+	a.settleServerNotices(sessionID, out)
+	return out
+}
+
+// liveChatServers reads the rows a chat connection reports for its servers.
+func liveChatServers(rows []map[string]any) []mcp.ChatServer {
 	out := make([]mcp.ChatServer, 0, len(rows))
 	for _, row := range rows {
 		name, _ := row["name"].(string)

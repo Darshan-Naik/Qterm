@@ -120,6 +120,9 @@ func (e browserEvents) State(tabID string, st webkit.State) {
 	if changed {
 		e.app.emit("browser:tab", tab)
 	}
+	if st.Finished {
+		e.app.browserPageSettled(tabID)
+	}
 }
 
 func (e browserEvents) Message(tabID string, trusted bool, raw string) {

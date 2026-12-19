@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { openWebLink } from "@/features/browser/openLink";
+import { useActiveEditorTheme } from "@/features/extensions/themes";
 import { isRootDark, subscribeRootAttrs } from "@/lib/rootAttrs";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -47,22 +48,23 @@ function useIsDark(): boolean {
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
   const dark = useIsDark();
+  const editor = useActiveEditorTheme();
   const [tokens, setTokens] = useState<HighlightLine[] | null>(() =>
-    getCachedHighlight(code, lang, dark)
+    getCachedHighlight(code, lang, dark, editor)
   );
 
   useEffect(() => {
-    const cached = getCachedHighlight(code, lang, dark);
+    const cached = getCachedHighlight(code, lang, dark, editor);
     setTokens(cached);
     if (cached || !lang) return;
     let cancelled = false;
-    void highlightCode(code, lang, dark).then((result) => {
+    void highlightCode(code, lang, dark, editor).then((result) => {
       if (!cancelled && result) setTokens(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [code, lang, dark]);
+  }, [code, lang, dark, editor]);
 
   const copy = () => {
     void navigator.clipboard?.writeText(code).then(() => {

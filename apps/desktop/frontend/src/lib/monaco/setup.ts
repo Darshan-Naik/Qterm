@@ -27,10 +27,12 @@ import type { ThemeMode } from "@/store/types";
 import { useUI } from "@/store/ui";
 import {
   installTextMateTokenizers,
+  registerTokenTheme,
   setTokenTheme,
   tokenRulesFor,
   type TokenThemeName,
 } from "./textmate";
+import { editorColors, monarchRules, toShikiTheme } from "./vscodeTheme";
 
 (self as unknown as { MonacoEnvironment: monaco.Environment }).MonacoEnvironment = {
   getWorker(_workerId: string, label: string) {
@@ -158,8 +160,14 @@ const GITHUB_DARK_MONARCH_RULES: monaco.editor.ITokenThemeRule[] = [
 ];
 
 function resolveTokenTheme(dark: boolean): TokenThemeName {
-  if (!dark) return "light-plus";
   const ext = getActiveExtensionTheme();
+  // An extension theme's own editor colours, registered on the way.
+  if (ext?.editorTheme) {
+    const theme = toShikiTheme(ext.editorTheme, dark);
+    registerTokenTheme(theme);
+    return theme.name;
+  }
+  if (!dark) return "light-plus";
   if (ext && /github/i.test(`${ext.id} ${ext.label}`)) {
     return "github-dark-default";
   }
@@ -225,13 +233,16 @@ export function syncMonacoTheme(force = false): string {
   const dark = isEffectiveDark(theme);
   const name = monacoThemeFor(theme, extKey);
   const tokenTheme = resolveTokenTheme(dark);
-  const colors = buildEditorColors(dark);
+  const editor = getActiveExtensionTheme()?.editorTheme ?? null;
+  // Whatever editor colour the theme leaves out comes from the app's tokens.
+  const colors = editor ? editorColors(buildEditorColors(dark), editor) : buildEditorColors(dark);
   const sig = `${name}|${dark ? "1" : "0"}|${tokenTheme}|${colors["editor.background"]}|${colors["editor.foreground"]}|${colors["editorCursor.foreground"]}`;
   if (!force && sig === lastAppliedSig) return name;
   lastAppliedSig = sig;
 
-  const rules =
-    tokenTheme === "github-dark-default"
+  const rules = editor
+    ? [...monarchRules(editor, colors["editor.foreground"]), ...tokenRulesFor(tokenTheme)]
+    : tokenTheme === "github-dark-default"
       ? [...GITHUB_DARK_MONARCH_RULES, ...tokenRulesFor(tokenTheme)]
       : tokenRulesFor(tokenTheme);
 

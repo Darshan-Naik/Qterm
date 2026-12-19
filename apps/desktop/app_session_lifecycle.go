@@ -29,6 +29,9 @@ func (a *App) metaDTO(meta config.SessionMeta) SessionDTO {
 		BotID:           meta.BotID,
 		Archived:        meta.Archived,
 		ArchivedAt:      meta.ArchivedAt,
+		SortOrder:       meta.SortOrder,
+		ExtensionID:     meta.ExtensionID,
+		Background:      meta.Background,
 	}
 }
 
@@ -108,6 +111,9 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 					if cfg.Sessions[i].ID == id {
 						cfg.Sessions[i].Archived = false
 						cfg.Sessions[i].ArchivedAt = time.Time{}
+						cfg.Sessions[i].LastActiveAt = time.Now().UnixMilli()
+						// Opened from the archive, a background run is the user's.
+						cfg.Sessions[i].Background = false
 						return
 					}
 				}
@@ -144,6 +150,9 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 			if cfg.Sessions[i].ID == id {
 				cfg.Sessions[i].Archived = false
 				cfg.Sessions[i].ArchivedAt = time.Time{}
+				// Restored is the user's say-so: the idle clock starts again.
+				cfg.Sessions[i].LastActiveAt = time.Now().UnixMilli()
+				cfg.Sessions[i].Background = false
 				cfg.Sessions[i].Cwd = cwd
 				return
 			}

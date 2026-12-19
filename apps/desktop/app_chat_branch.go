@@ -26,6 +26,8 @@ const sideExitWait = 5 * time.Second
 type ChatRewindResult struct {
 	// Text of the rewound message so the UI can put it back in the composer.
 	Text string `json:"text"`
+	// What restoring the files did, when that was asked for.
+	Files *core.ChatFileRewind `json:"files,omitempty"`
 }
 
 type sideChatSession struct {
@@ -89,6 +91,37 @@ func (a *App) chatForker(adapterID string) (core.ChatForker, bool) {
 // saving the previous conversation id so the rewind can be undone until the
 // user sends again.
 func (a *App) ChatRewindTo(sessionID, itemID string) (ChatRewindResult, error) {
+	return a.ChatRewindToWithFiles(sessionID, itemID, false)
+}
+
+// ChatRewindPreview counts the files rewinding to a message would put back;
+// 0 when none could be (nothing changed since, or no snapshot was kept).
+func (a *App) ChatRewindPreview(sessionID, itemID string) int {
+	if a.chat == nil {
+		return 0
+	}
+	msgUUID, _, ok := a.chat.UserMessage(strings.TrimSpace(sessionID), strings.TrimSpace(itemID))
+	if !ok || msgUUID == "" {
+		return 0
+	}
+	conn, ok := a.acpConn(strings.TrimSpace(sessionID))
+	if !ok {
+		return 0
+	}
+	rw, ok := conn.(core.ChatFileRewinder)
+	if !ok {
+		return 0
+	}
+	res, err := rw.RewindFiles(msgUUID, true)
+	if err != nil || !res.OK {
+		return 0
+	}
+	return res.FilesChanged
+}
+
+// ChatRewindToWithFiles is ChatRewindTo that can also put the files the
+// agent changed since the message back the way they were.
+func (a *App) ChatRewindToWithFiles(sessionID, itemID string, restoreFiles bool) (ChatRewindResult, error) {
 	sessionID = strings.TrimSpace(sessionID)
 	itemID = strings.TrimSpace(itemID)
 	if a.chat == nil || a.store == nil {
@@ -126,6 +159,14 @@ func (a *App) ChatRewindTo(sessionID, itemID string) (ChatRewindResult, error) {
 	if err != nil {
 		return ChatRewindResult{}, err
 	}
+	// The copy first: it touches nothing, so if it fails the files and the
+	// conversation are both as they were. Files are put back by the running
+	// agent, which holds their snapshots, before the session moves off the
+	// record they belong to.
+	var files *core.ChatFileRewind
+	if restoreFiles {
+		files = a.rewindFiles(sessionID, msgUUID)
+	}
 
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {
@@ -137,7 +178,20 @@ func (a *App) ChatRewindTo(sessionID, itemID string) (ChatRewindResult, error) {
 		}
 	})
 	a.reloadChatForSession(sessionID, adapterID, cwd, newResumeID, true)
-	return ChatRewindResult{Text: msgText}, nil
+	return ChatRewindResult{Text: msgText, Files: files}, nil
+}
+
+func (a *App) rewindFiles(sessionID, msgUUID string) *core.ChatFileRewind {
+	conn, ok := a.acpConn(sessionID)
+	rw, can := conn.(core.ChatFileRewinder)
+	if !ok || !can || msgUUID == "" {
+		return &core.ChatFileRewind{Error: "The agent isn’t running, so the files couldn’t be restored."}
+	}
+	res, err := rw.RewindFiles(msgUUID, false)
+	if err != nil {
+		return &core.ChatFileRewind{Error: err.Error()}
+	}
+	return &res
 }
 
 // ChatUndoRewind restores the conversation to where it stood before the last rewind.

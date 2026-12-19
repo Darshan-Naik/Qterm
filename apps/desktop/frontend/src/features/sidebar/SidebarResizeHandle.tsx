@@ -4,7 +4,8 @@ import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { clampSidebarWidth, persistUIPrefs, uiStore } from "@/store/ui";
 
-export function SidebarResizeHandle({ disabled = false }: { disabled?: boolean }) {
+/** `offset`: px left of the sessions column (the project rail), not part of its width. */
+export function SidebarResizeHandle({ disabled = false, offset = 0 }: { disabled?: boolean; offset?: number }) {
   const dragging = useRef(false);
   const pending = useRef(0);
   const raf = useRef(0);
@@ -21,7 +22,7 @@ export function SidebarResizeHandle({ disabled = false }: { disabled?: boolean }
     if (!dragging.current) return;
     e.preventDefault();
     const zoom = (uiStore.get().uiZoom || 100) / 100;
-    pending.current = clampSidebarWidth(Math.round(e.clientX / zoom));
+    pending.current = clampSidebarWidth(Math.round(e.clientX / zoom) - offset);
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;

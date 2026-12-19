@@ -5,8 +5,9 @@ import {
   ListPullRequests,
   LookupPullRequest,
   SessionPullRequest,
+  SessionPullRequests,
 } from "../../../wailsjs/go/main/App";
-import type { PullRequestDetail, PullRequestList, PullRequestLookup } from "./types";
+import type { PullRequestDetail, PullRequestList, PullRequestLookup, SessionPullRequests as TSessionPullRequests } from "./types";
 
 // Every PR read goes through here: a panel opens on its last answer and the
 // fresh one replaces it behind. Go caches per PR too, and drops that on writes.
@@ -62,6 +63,20 @@ export function useSessionPullRequest(sessionId: string, enabled: boolean) {
     enabled: enabled && !!sessionId,
     staleTime: 60_000,
     usePreviousDataOnError: true,
+  });
+}
+
+export const sessionPRsKey = (sessionId: string) => ["pr-session-all", sessionId] as const;
+
+/** The branch's PR and the session's other PRs, for the session inspector. */
+export function useSessionPullRequests(sessionId: string, enabled: boolean) {
+  return useQuery(sessionPRsKey(sessionId), {
+    fetcher: async () => (await SessionPullRequests(sessionId)) as unknown as TSessionPullRequests,
+    enabled: enabled && !!sessionId,
+    staleTime: 30_000,
+    refetchOnSubscribe: "always",
+    usePreviousDataOnError: true,
+    persist: true,
   });
 }
 

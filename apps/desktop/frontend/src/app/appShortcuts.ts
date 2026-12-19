@@ -13,6 +13,7 @@ import {
 import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
+  addProjectFolder,
   deleteFocusedTerminal,
   newSessionInActiveProject,
   removeActiveProject,
@@ -22,9 +23,10 @@ import {
 } from "@/lib/menuActions";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
-import { triggerAppFind } from "@/lib/findController";
+import { dispatchNewTeam } from "@/lib/workspaceEvents";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
+import { handleExtensionShortcut, isExtensionShortcut } from "@/features/extensions/extensionShortcuts";
 import {
   adjustUiZoom,
   closeSettings,
@@ -40,6 +42,10 @@ import {
 import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/splitActions";
 import { fileTabId, promoteFileTab } from "@/features/files/open";
 import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
+import { openNewChat } from "@/features/new-chat/newChatTab";
+import { isWorkspaceTab } from "@/lib/workspaceTabs";
+import { routeAppFind } from "@/features/sidebar/appFind";
+import { focusSidebarSearch } from "@/features/sidebar/sidebarSearchFocus";
 
 async function cycleProject(dir: number) {
   const state = uiStore.get();
@@ -117,9 +123,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       terminalFindOpen: false,
     });
   },
-  findInTerminal: () => {
-    triggerAppFind();
-  },
+  findInTerminal: () => routeAppFind(),
+  sidebarSearch: () => void focusSidebarSearch(),
   openSettings: () => openSettings(),
   toggleTheme: () => {
     const current = uiStore.get().theme;
@@ -137,6 +142,12 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/features/sidebar/toolsToggle").then((m) => m.toggleToolsSidebar());
   },
   newTerminal: () => void createDefaultAgentChat(),
+  newChat: () => openNewChat(),
+  newTeam: () => {
+    const scope = currentScope();
+    dispatchNewTeam(scope === DEFAULT_SCOPE ? "" : scope);
+  },
+  newProject: () => void addProjectFolder(),
   cyclePaneNext: () => cycleFocus(1),
   cyclePanePrev: () => cycleFocus(-1),
   cycleTerminalNext: () => void cycleTerminal(1),
@@ -308,7 +319,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
           return;
         }
         const id = uiStore.get().focusedSessionId;
-        if (id) {
+        // Team and automation tabs stay in the panes.
+        if (id && !isWorkspaceTab(id)) {
           await undockSession(id);
           return;
         }
@@ -411,7 +423,9 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       const target = e.target as HTMLElement | null;
       if (
         document.querySelector('[role="dialog"][data-state="open"]') ||
-        target?.closest(".find-widget, .suggest-widget, .monaco-inputbox, [role='menu']")
+        target?.closest(
+          ".find-widget, .suggest-widget, .monaco-inputbox, [role='menu'], [data-keep-escape]"
+        )
       ) {
         return false;
       }
@@ -443,6 +457,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
 
   if (settings) return false;
   if (handleIndexShortcut(e)) return true;
+  if (handleExtensionShortcut(e)) return true;
   const snippet = matchSnippetChord(e, uiStore.get().snippets);
   if (!snippet) return false;
   e.preventDefault();
@@ -469,6 +484,7 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   return (
     matched !== null ||
     isIndexShortcutEvent(e) ||
+    (uiStore.get().appMode !== "settings" && isExtensionShortcut(e)) ||
     matchSnippetChord(e, uiStore.get().snippets) !== null
   );
 }

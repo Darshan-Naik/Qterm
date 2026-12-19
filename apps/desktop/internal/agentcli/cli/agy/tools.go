@@ -25,8 +25,16 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 func (adapter) ListTools() ([]core.ToolItem, error) {
 	var out []core.ToolItem
 	out = append(out, listPlugins()...)
-	out = append(out, listStandaloneSkills()...)
+	out = append(out, listGlobalSkills()...)
+	out = append(out, listBuiltinSkills()...)
+	out = append(out, listGlobalMCP()...)
 	return out, nil
+}
+
+// ListProjectTools lists a project's own skills (.agents/skills and its
+// spelling variants).
+func (adapter) ListProjectTools(projectPath string) ([]core.ToolItem, error) {
+	return listProjectSkills(projectPath), nil
 }
 
 func (adapter) InstallTool(kind core.ToolKind, source string) error {
@@ -49,11 +57,24 @@ func (adapter) UninstallTool(kind core.ToolKind, id string) error {
 	if err != nil {
 		return err
 	}
-	if kind != core.ToolKindPlugin {
+	switch kind {
+	case core.ToolKindPlugin:
+		if flagLike(id) {
+			return fmt.Errorf("agy: missing plugin name")
+		}
+		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "uninstall", id)
+		return err
+	case core.ToolKindMCP:
+		if flagLike(id) {
+			return fmt.Errorf("agy: missing server name")
+		}
+		_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "mcp", "remove", id)
+		return err
+	case core.ToolKindSkill:
+		return deleteUserSkill(id)
+	default:
 		return fmt.Errorf("agy: uninstall kind %q not supported", kind)
 	}
-	_, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "uninstall", id)
-	return err
 }
 
 func (adapter) SetToolEnabled(kind core.ToolKind, id string, enabled bool) error {
@@ -90,7 +111,11 @@ func listPlugins() []core.ToolItem {
 
 	bin, err := core.FirstBinary("agy", "antigravity")
 	if err == nil {
-		if text, err := core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "list"); err == nil {
+		text, err := core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "list", "--json")
+		if err != nil {
+			text, err = core.RunCLI(core.DefaultToolsTimeout, bin, "plugin", "list")
+		}
+		if err == nil {
 			for _, item := range parsePluginList(text) {
 				cp := item
 				byID[strings.ToLower(cp.ID)] = &cp
@@ -130,6 +155,9 @@ func listPlugins() []core.ToolItem {
 
 	out := make([]core.ToolItem, 0, len(byID))
 	for _, item := range byID {
+		if filepath.IsAbs(item.Source) {
+			enrichPluginFromDisk(item, item.Source)
+		}
 		if item.Source != "" && !filepath.IsAbs(item.Source) {
 			// CLI source may be a label like "antigravity"; prefer install path when known.
 			disk := filepath.Join(pluginsRoot(), item.ID)
@@ -138,25 +166,6 @@ func listPlugins() []core.ToolItem {
 			}
 		}
 		out = append(out, *item)
-	}
-	return out
-}
-
-func listStandaloneSkills() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	root := filepath.Join(core.UserHomeDir(), ".agents", "skills")
-	entries, _ := os.ReadDir(root)
-	for _, e := range entries {
-		if !e.IsDir() || seen[e.Name()] {
-			continue
-		}
-		seen[e.Name()] = true
-		out = append(out, core.ToolItem{
-			ID: e.Name(), Name: e.Name(), Kind: core.ToolKindSkill,
-			Source: filepath.Join(root, e.Name()), Enabled: true,
-			System: core.IsQtermToolID(e.Name()),
-		})
 	}
 	return out
 }
@@ -172,6 +181,8 @@ type agyPluginImport struct {
 	Components []string `json:"components"`
 	Enabled    *bool    `json:"enabled"`
 	Disabled   *bool    `json:"disabled"`
+	Version    string   `json:"version"`
+	Path       string   `json:"path"`
 }
 
 func parsePluginList(text string) []core.ToolItem {
@@ -181,6 +192,11 @@ func parsePluginList(text string) []core.ToolItem {
 	}
 	if strings.HasPrefix(text, "{") || strings.HasPrefix(text, "[") {
 		return parsePluginJSON(text)
+	}
+	if js := core.ExtractJSON(text); js != text {
+		if items := parsePluginJSON(js); len(items) > 0 {
+			return items
+		}
 	}
 	return parsePluginLines(text)
 }
@@ -207,9 +223,13 @@ func parsePluginJSON(text string) []core.ToolItem {
 		} else if p.Disabled != nil {
 			enabled = !*p.Disabled
 		}
+		source := strings.TrimSpace(p.Path)
+		if source == "" {
+			source = strings.TrimSpace(p.Source)
+		}
 		out = append(out, core.ToolItem{
 			ID: name, Name: name, Kind: core.ToolKindPlugin,
-			Source: strings.TrimSpace(p.Source), Enabled: enabled,
+			Source: source, Version: strings.TrimSpace(p.Version), Enabled: enabled,
 			System: core.IsQtermToolID(name),
 		})
 	}
@@ -336,20 +356,8 @@ func skillFrontmatter(path, key string) string {
 	return skillFrontmatterFrom(string(b), key)
 }
 
+// skillFrontmatterFrom reads one frontmatter key, joining folded (>-) and
+// multi-line values into one line.
 func skillFrontmatterFrom(md, key string) string {
-	if !strings.HasPrefix(md, "---") {
-		return ""
-	}
-	rest := strings.TrimPrefix(md, "---")
-	end := strings.Index(rest, "\n---")
-	if end < 0 {
-		return ""
-	}
-	for _, line := range strings.Split(rest[:end], "\n") {
-		line = strings.TrimSpace(line)
-		if before, after, ok := strings.Cut(line, ":"); ok && strings.TrimSpace(before) == key {
-			return strings.Trim(strings.TrimSpace(after), `"'`)
-		}
-	}
-	return ""
+	return core.ParseFrontmatter(md)[key]
 }

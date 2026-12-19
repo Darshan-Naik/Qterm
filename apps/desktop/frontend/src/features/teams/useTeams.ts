@@ -10,9 +10,18 @@ export type TeamMember = {
   role: string;
   roleId?: string;
   name?: string;
+  charter?: string;
+  reportsTo?: string;
+  writes?: boolean;
   adapterId?: string;
   state?: string;
+  skillsRequired?: string[];
+  skillsSeen?: string[];
+  hiredAt?: number;
+  dismissedAt?: number;
 };
+
+export type TeamMissingSkills = { sessionId: string; name: string; skills: string[] };
 
 export type OpenGate = {
   id: string;
@@ -24,22 +33,46 @@ export type OpenGate = {
 export type TeamItem = {
   id: string;
   title: string;
+  brief?: string;
+  plan?: string;
+  summary?: string;
   projectId?: string;
   leadSessionId?: string;
   status: string;
   approvalMode?: string;
+  roleIds?: string[];
+  adapterId?: string;
+  model?: string;
+  effort?: string;
+  createdAt?: number;
+  endedAt?: number;
+  endedReason?: string;
+  archivedAt?: number;
   members: TeamMember[];
   openGate?: OpenGate | null;
+  missingSkills?: TeamMissingSkills[] | null;
 };
+
+/** Done or cancelled: the team's work has stopped. */
+export function teamEnded(status: string): boolean {
+  return status === "done" || status === "cancelled";
+}
 
 type Snapshot = {
   teams: TeamItem[];
   roles: TeamRoleOpt[];
   clis: AgentCLIOption[];
+  /** False until the first list arrives: an empty list before then says nothing. */
+  loaded: boolean;
 };
 
-let snap: Snapshot = { teams: [], roles: [], clis: [] };
+let snap: Snapshot = { teams: [], roles: [], clis: [], loaded: false };
 let loaded = false;
+
+/** The latest teams list, for callers outside React. */
+export function teamsSnapshot(): Snapshot {
+  return snap;
+}
 let inflight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 let eventSubCount = 0;
@@ -61,6 +94,7 @@ export async function refreshTeams(): Promise<void> {
         teams: (teams as TeamItem[]) || [],
         roles: (roles as TeamRoleOpt[]) || [],
         clis: (clis as AgentCLIOption[]) || [],
+        loaded: true,
       };
       loaded = true;
       notify();

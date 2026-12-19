@@ -1,5 +1,6 @@
 import { memo, useMemo, useState, type ReactNode } from "react";
 import { CalendarClock, ChevronRight, MessagesSquare, Network, Wrench } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import type { ChatItem } from "./types";
 import {
@@ -263,7 +264,7 @@ function FramedNotice({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-1.5 pt-1">
+    <div className="flex flex-col pt-1">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -278,11 +279,12 @@ function FramedNotice({
           <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
         </span>
       </button>
-      {open ? (
+      {/* The gap above sits inside the fold, so it goes with it. */}
+      <Reveal open={open} className="pt-1.5">
         <div className="whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85">
           {body}
         </div>
-      ) : null}
+      </Reveal>
     </div>
   );
 }

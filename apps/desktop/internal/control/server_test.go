@@ -114,7 +114,7 @@ func TestServer_ListAllowedAndConcurrentCalls(t *testing.T) {
 		t.Fatalf("unknown caller got tools: %+v", got)
 	}
 
-	send(Request{ID: "refused", Tool: "team_hire", CallerSessionID: "member"})
+	send(Request{ID: "refused", Tool: "team_finish", CallerSessionID: "member"})
 	got = next()
 	if got.ID != "refused" || got.OK || got.Error == "" {
 		t.Fatalf("refusal %+v", got)

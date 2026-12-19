@@ -21,6 +21,9 @@ type SessionInput = {
   parentSessionId?: string;
   createdBy?: string;
   botId?: string;
+  sortOrder?: number;
+  extensionId?: string;
+  background?: boolean;
 };
 
 /** Map backend sessions (already start-time sorted). Fix shell OSC titles only. */
@@ -51,6 +54,9 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       createdBy: s.createdBy || prior?.createdBy,
       botId: s.botId || prior?.botId,
       agentCli: s.agentCli || prior?.agentCli,
+      sortOrder: s.sortOrder || undefined,
+      extensionId: s.extensionId || undefined,
+      background: s.background || undefined,
     };
   });
 }

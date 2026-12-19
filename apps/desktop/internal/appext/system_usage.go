@@ -221,16 +221,19 @@ func memoryPressure() *string {
 	return &s
 }
 
-// GetSystemUsage returns best-effort CPU and memory. Groups are empty without
-// a process breakdown (PTY ownership lives in the app).
+// GetSystemUsage returns best-effort CPU and memory, and with breakdown how
+// much of it belongs to each session, terminal and the app itself.
 func GetSystemUsage(breakdown bool) SystemUsage {
-	_ = breakdown
+	groups := []SystemUsageGroup{}
+	if breakdown {
+		groups = usageBreakdown()
+	}
 	used, total := systemMemory()
 	return SystemUsage{
 		CPUPercent:       systemCPUPercent(),
 		MemoryUsedBytes:  used,
 		MemoryTotalBytes: total,
 		MemoryPressure:   memoryPressure(),
-		Groups:           []SystemUsageGroup{},
+		Groups:           groups,
 	}
 }

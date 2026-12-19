@@ -1,10 +1,11 @@
 import { Call } from "@wailsio/runtime";
-import { triggerAppFind } from "@/lib/findController";
+import { routeAppFind } from "@/features/sidebar/appFind";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { automationHasTab, teamHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -21,7 +22,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
-import { ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { ListAutomations, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -91,7 +92,58 @@ export function subscribeAppEvents(): () => void {
     on("deeplink:session", (payload?: { sessionId?: string }) => {
       const id = String(payload?.sessionId || "").trim();
       if (!id) return;
-      void focusSession(id);
+      if (uiStore.get().sessions.some((s) => s.id === id)) {
+        void focusSession(id);
+        return;
+      }
+      // A session a link just started lands with the next sessions refresh.
+      const stop = uiStore.subscribe((s) => {
+        if (!s.sessions.some((x) => x.id === id)) return;
+        stop();
+        window.clearTimeout(timer);
+        void focusSession(id);
+      });
+      const timer = window.setTimeout(stop, 5_000);
+    }),
+
+    on("deeplink:project-opened", (project?: { id?: string; name?: string; path?: string }) => {
+      const id = String(project?.id || "").trim();
+      if (!id) return;
+      const state = uiStore.get();
+      if (!state.projects.some((p) => p.id === id)) {
+        uiStore.set({ projects: [...state.projects, project as (typeof state.projects)[number]] });
+      }
+      void import("@/lib/sessions").then(({ setActiveScope }) => setActiveScope(id));
+    }),
+
+    on("deeplink:extension", (payload?: { id?: string }) => {
+      const id = String(payload?.id || "").trim();
+      if (!id) return;
+      void import("@/features/extensions").then(({ setLinkedExtension }) => setLinkedExtension(id));
+      openSettings("extensions");
+    }),
+
+    on("deeplink:team", (payload?: { id?: string }) => {
+      const id = String(payload?.id || "").trim();
+      if (!id) return;
+      void Promise.all([import("@/features/teams/useTeams"), import("@/features/teams/openTeamView")]).then(
+        async ([{ refreshTeams, teamsSnapshot }, { openTeamView }]) => {
+          await refreshTeams();
+          const team = teamsSnapshot().teams.find((t) => t.id === id);
+          if (team && teamHasTab(team)) openTeamView(team.id, team.projectId || "");
+        }
+      );
+    }),
+
+    on("deeplink:automation", (payload?: { id?: string }) => {
+      const id = String(payload?.id || "").trim();
+      if (!id) return;
+      void Promise.all([ListAutomations(), import("@/features/automations/openAutomationDetail")]).then(
+        ([list, { openAutomationDetail }]) => {
+          const automation = (list || []).find((a) => a.id === id);
+          if (automation && automationHasTab(automation)) openAutomationDetail(automation.id, automation.projectId || "");
+        }
+      );
     }),
 
     on("deeplink:project", (payload?: { projectId?: string }) => {
@@ -176,7 +228,7 @@ export function subscribeAppEvents(): () => void {
     on("app:find", (target?: string) => {
       if (target && target !== "main") return;
       if (isKeybindingCapturing()) return;
-      triggerAppFind();
+      routeAppFind();
     }),
 
     on("app:open-usage", () => {

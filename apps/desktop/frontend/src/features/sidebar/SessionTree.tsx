@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
+import { scopeOf, transitionIn } from "@/lib/viewTransition";
 import type { SessionInfo } from "@/store/ui";
 import type { SessionNode } from "./groupProjectSessions";
 import { flattenSessionTree } from "./flattenSessionTree";
@@ -18,9 +19,15 @@ export function SessionTree({
 }) {
   const folded = useFoldedSet();
   const rows = useMemo(() => flattenSessionTree(roots, folded), [roots, folded]);
+  const ref = useRef<HTMLDivElement>(null);
+  // Sub-sessions fold in a glide: the rows below move rather than jump.
+  const onToggleFold = useCallback(
+    (id: string) => void transitionIn(scopeOf(ref.current), () => toggleFolded(id)),
+    []
+  );
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 py-0.5">
+    <div ref={ref} className="flex flex-col gap-1 py-0.5">
       {rows.map((row) => (
         <SessionRow
           key={row.session.id}
@@ -30,7 +37,7 @@ export function SessionTree({
           trail={row.trail}
           foldable={row.childCount}
           folded={row.folded}
-          onToggleFold={toggleFolded}
+          onToggleFold={onToggleFold}
         />
       ))}
     </div>

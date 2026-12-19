@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isDarkTheme, useUI, type ThemeMode } from "@/store/ui";
 import { CallAppExtension } from "./api";
+import { addFrame } from "./frames";
 import { useAssetBase, useExtensionsReady } from "./store";
 import { MESSAGE_MARKER } from "./types";
 
@@ -39,6 +40,11 @@ const THEME_TOKENS = [
   "sidebar-accent",
   "panel",
   "rail",
+  "chat",
+  "chat-user",
+  "chat-user-foreground",
+  "chat-assistant",
+  "composer",
   "font-sans",
   "font-mono",
   "radius",
@@ -115,6 +121,17 @@ export function ExtensionFrame({
     if (!win) return;
     win.postMessage({ [MESSAGE_MARKER]: true, ...data }, "*");
   };
+
+  // Events from the app and the extension's own script (views.post).
+  useEffect(
+    () =>
+      addFrame({
+        extensionId,
+        post: (data) =>
+          iframeRef.current?.contentWindow?.postMessage({ [MESSAGE_MARKER]: true, ...data }, "*"),
+      }),
+    [extensionId],
+  );
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {

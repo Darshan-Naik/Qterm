@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useBrowserExtensions } from "@/features/browser/browserExtrasApi";
 import { ExtensionsDialog } from "@/features/browser/ExtensionsDialog";
 import { ImportBrowserDialog } from "@/features/browser/ImportBrowserDialog";
+import { BrowserPasswordsSection } from "@/features/browser-passwords";
 import { OpenLinksRow } from "./OpenLinksRow";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -29,7 +30,7 @@ export function BrowserPage() {
       <SettingCard>
         <SettingRow
           title="Import from external browser"
-          description="Copy sign-in cookies and recent history from Chrome, Arc, Brave, or Edge."
+          description="Copy sign-ins, passwords and history from Chrome, Arc, Brave, or Edge."
           control={
             <Button
               size="sm"
@@ -43,6 +44,8 @@ export function BrowserPage() {
           }
         />
       </SettingCard>
+
+      <BrowserPasswordsSection />
 
       <SectionLabel>Extensions</SectionLabel>
       <SettingCard>

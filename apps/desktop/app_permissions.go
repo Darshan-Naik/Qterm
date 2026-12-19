@@ -9,12 +9,20 @@ import (
 func (a *App) GetSystemPermissions() sysperm.Snapshot {
 	snap := sysperm.Get()
 	snap.ComputerUseAvailable = a.computerUseAvailable()
+	snap.Notifications = notificationsPermission()
 	return snap
 }
 
 // RequestSystemPermission prompts or opens System Settings for one grant.
 func (a *App) RequestSystemPermission(id string) sysperm.Snapshot {
-	return sysperm.Request(sysperm.ID(id))
+	if sysperm.ID(id) == sysperm.Notifications {
+		a.requestNotifications()
+		return a.GetSystemPermissions()
+	}
+	snap := sysperm.Request(sysperm.ID(id))
+	snap.ComputerUseAvailable = a.computerUseAvailable()
+	snap.Notifications = notificationsPermission()
+	return snap
 }
 
 // AuthorizeKeepAwakeLid installs the one-time admin rule for lid-closed keep-awake.

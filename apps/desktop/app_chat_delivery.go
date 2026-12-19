@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/managed"
 	"qterm/internal/procs"
+	"qterm/internal/pty"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -64,7 +66,9 @@ func (a *App) submitPrompt(sessionID, prompt string) error {
 	return a.typePrompt(sessionID, prompt)
 }
 
-// typePrompt types a prompt into the session's PTY and presses Enter.
+// typePrompt types a prompt into the session's PTY and sends it, around
+// whatever the user has half-typed there (see pty.SubmitPrompt). Returns
+// once the prompt is queued.
 func (a *App) typePrompt(sessionID, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if sessionID == "" || prompt == "" {
@@ -76,11 +80,17 @@ func (a *App) typePrompt(sessionID, prompt string) error {
 	if _, ok := a.pty.Get(sessionID); !ok {
 		return fmt.Errorf("session not found")
 	}
-	data := prompt
-	if !strings.HasSuffix(data, "\r") && !strings.HasSuffix(data, "\n") {
-		data += "\r"
+	return a.pty.SubmitPrompt(sessionID, pty.PromptText(prompt))
+}
+
+// SendPromptToSession is the user sending a prompt (a saved snippet, an
+// annotation brief) to an agent session: into its chat in the chat view,
+// typed into its terminal otherwise.
+func (a *App) SendPromptToSession(sessionID, prompt string) error {
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
 	}
-	return a.WriteSessionInternal(sessionID, data)
+	return a.submitPrompt(sessionID, prompt)
 }
 
 // deliverChatPrompt is the chat timeline's delivery: the chat connection when
@@ -102,9 +112,30 @@ func (a *App) deliverChatPrompt(sessionID, prompt string, d chat.Delivery) error
 
 // interruptAgent stops the agent's current turn.
 func (a *App) interruptAgent(sessionID string) error {
+	_, err := a.haltAgent(sessionID)
+	return err
+}
+
+// haltAgent stops the agent's current turn. Messages steered into it that
+// the agent never read go back to the front of the queue; it returns their
+// queue ids by the timeline item each was.
+func (a *App) haltAgent(sessionID string) (map[string]string, error) {
 	if conn, ok := a.acpConn(sessionID); ok {
-		return conn.Interrupt()
+		if cq, ok := conn.(core.ChatQueueCanceler); ok {
+			dropped, err := cq.InterruptCancelQueued()
+			var back map[string]string
+			if a.chat != nil {
+				back = a.chat.RequeueUnread(sessionID, dropped)
+			}
+			return back, err
+		}
+		return nil, conn.Interrupt()
 	}
+	return nil, a.interruptUnconnected(sessionID)
+}
+
+// interruptUnconnected stops a session with no live chat connection.
+func (a *App) interruptUnconnected(sessionID string) error {
 	if a.chatRouted(sessionID) {
 		// No live connection: nothing is running.
 		if a.chat != nil {
@@ -236,5 +267,6 @@ func (a *App) launchCLIInPTY(sessionID string) {
 	if meta.AgentSessionID != "" {
 		a.bindAgentSession(meta.AgentSessionID, sessionID)
 	}
+	cmd = a.guardMissingCLI(adapterID, cmd)
 	_ = a.WriteSessionInternal(sessionID, cmd+"\r")
 }

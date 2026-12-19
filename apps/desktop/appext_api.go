@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
+	"qterm/internal/appwin"
 	"qterm/internal/config"
+	"qterm/internal/managed"
 	"qterm/internal/mcp"
 	"qterm/internal/pullrequest"
 )
@@ -17,32 +20,42 @@ type appextPersist struct {
 	app *App
 }
 
+func appextRecordFrom(r config.AppExtensionRecord) appext.Record {
+	return appext.Record{
+		ID:                r.ID,
+		Enabled:           r.Enabled,
+		Source:            appext.Source{Kind: r.Source.Kind, Location: r.Source.Location, Sha: r.Source.Sha},
+		InstalledAt:       r.InstalledAt,
+		Granted:           append([]string(nil), r.Granted...),
+		BackgroundGranted: r.BackgroundGranted,
+		AutoUpdate:        r.AutoUpdate,
+	}
+}
+
+func appextRecordTo(r appext.Record) config.AppExtensionRecord {
+	return config.AppExtensionRecord{
+		ID:                r.ID,
+		Enabled:           r.Enabled,
+		Source:            config.AppExtensionSource{Kind: r.Source.Kind, Location: r.Source.Location, Sha: r.Source.Sha},
+		InstalledAt:       r.InstalledAt,
+		Granted:           append([]string(nil), r.Granted...),
+		BackgroundGranted: r.BackgroundGranted,
+		AutoUpdate:        r.AutoUpdate,
+	}
+}
+
 func (p *appextPersist) ListRecords() []appext.Record {
 	cfg := p.app.store.Get()
 	out := make([]appext.Record, 0, len(cfg.AppExtensions))
 	for _, r := range cfg.AppExtensions {
-		out = append(out, appext.Record{
-			ID:                r.ID,
-			Enabled:           r.Enabled,
-			Source:            appext.Source{Kind: r.Source.Kind, Location: r.Source.Location},
-			InstalledAt:       r.InstalledAt,
-			Granted:           append([]string(nil), r.Granted...),
-			BackgroundGranted: r.BackgroundGranted,
-		})
+		out = append(out, appextRecordFrom(r))
 	}
 	return out
 }
 
 func (p *appextPersist) PutRecord(r appext.Record) {
 	_ = p.app.store.Update(func(cfg *config.AppConfig) {
-		rec := config.AppExtensionRecord{
-			ID:                r.ID,
-			Enabled:           r.Enabled,
-			Source:            config.AppExtensionSource{Kind: r.Source.Kind, Location: r.Source.Location},
-			InstalledAt:       r.InstalledAt,
-			Granted:           append([]string(nil), r.Granted...),
-			BackgroundGranted: r.BackgroundGranted,
-		}
+		rec := appextRecordTo(r)
 		for i := range cfg.AppExtensions {
 			if cfg.AppExtensions[i].ID == r.ID {
 				cfg.AppExtensions[i] = rec
@@ -59,23 +72,9 @@ func (p *appextPersist) UpdateRecord(id string, mutate func(*appext.Record)) {
 			if cfg.AppExtensions[i].ID != id {
 				continue
 			}
-			cur := appext.Record{
-				ID:                cfg.AppExtensions[i].ID,
-				Enabled:           cfg.AppExtensions[i].Enabled,
-				Source:            appext.Source{Kind: cfg.AppExtensions[i].Source.Kind, Location: cfg.AppExtensions[i].Source.Location},
-				InstalledAt:       cfg.AppExtensions[i].InstalledAt,
-				Granted:           append([]string(nil), cfg.AppExtensions[i].Granted...),
-				BackgroundGranted: cfg.AppExtensions[i].BackgroundGranted,
-			}
+			cur := appextRecordFrom(cfg.AppExtensions[i])
 			mutate(&cur)
-			cfg.AppExtensions[i] = config.AppExtensionRecord{
-				ID:                cur.ID,
-				Enabled:           cur.Enabled,
-				Source:            config.AppExtensionSource{Kind: cur.Source.Kind, Location: cur.Source.Location},
-				InstalledAt:       cur.InstalledAt,
-				Granted:           append([]string(nil), cur.Granted...),
-				BackgroundGranted: cur.BackgroundGranted,
-			}
+			cfg.AppExtensions[i] = appextRecordTo(cur)
 			return
 		}
 	})
@@ -117,23 +116,45 @@ func (c *appextCallbacks) ListSessions(projectID string) []appext.SessionInfo {
 		if projectID != "" && s.ProjectID != projectID {
 			continue
 		}
-		state := "idle"
-		c.app.waitingMu.Lock()
-		if _, ok := c.app.waiting[s.ID]; ok {
-			state = "waiting"
-		}
-		c.app.waitingMu.Unlock()
-		out = append(out, appext.SessionInfo{
-			ID:        s.ID,
-			Name:      s.Name,
-			ProjectID: s.ProjectID,
-			Cwd:       s.Cwd,
-			Agent:     s.AgentCLI,
-			State:     state,
-			CreatedAt: s.CreatedAt.UnixMilli(),
-		})
+		out = append(out, c.describeSession(s))
 	}
 	return out
+}
+
+// describeSession is a session as extensions see it.
+func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionInfo {
+	state := "idle"
+	c.app.waitingMu.Lock()
+	if _, ok := c.app.waiting[s.ID]; ok {
+		state = "waiting"
+	}
+	c.app.waitingMu.Unlock()
+	agent := s.AdapterID
+	if agent == "" {
+		agent = s.AgentCLI
+	}
+	view := ""
+	if isAgentSessionMeta(s) {
+		view = s.View
+		if view == "" {
+			view = "cli"
+		}
+	}
+	return appext.SessionInfo{
+		ID:          s.ID,
+		Name:        s.Name,
+		ProjectID:   s.ProjectID,
+		Cwd:         s.Cwd,
+		Agent:       agent,
+		View:        view,
+		State:       state,
+		IsBot:       s.BotID != "",
+		CreatedAt:   s.CreatedAt.UnixMilli(),
+		ExtensionID: s.ExtensionID,
+		Background:  s.Background,
+		Archived:    s.Archived,
+		ReadOnly:    managed.IsReadOnly(c.app.harnessState(), s.ID),
+	}
 }
 
 func (c *appextCallbacks) GetActivity() appext.Activity {
@@ -292,17 +313,27 @@ func (a *App) startAppExtensions() {
 		println("app extensions:", err.Error())
 		return
 	}
+	mgr.Confirm = a.confirmAppExtensionInstall
 	mgr.OnChanged = func(list []appext.Info) {
 		if a.app == nil || a.shuttingDown {
 			return
 		}
 		a.emit("appext:changed", list)
 	}
+	mgr.OnPageEvent = func(ids []string, name string, payload any) {
+		if a.app == nil || a.shuttingDown {
+			return
+		}
+		a.emit("appext:event", map[string]any{"extensionIds": ids, "name": name, "payload": payload})
+	}
 	if err := mgr.Start(); err != nil {
 		println("app extensions:", err.Error())
 		return
 	}
+	appext.SetUsageOwners(a.usageOwners)
 	a.appext = mgr
+	a.watchAppextState()
+	a.watchBackgroundSessions()
 }
 
 // ── MCP directory / mcpb / save ─────────────────────────────────────────────
@@ -407,6 +438,48 @@ func (a *App) UninstallAppExtension(id string) error {
 	return a.appext.Uninstall(id)
 }
 
+// appextInstallResult is what the UI and agent tools get back.
+func appextInstallResult(res appext.InstallResult) map[string]any {
+	if !res.OK {
+		return map[string]any{"ok": false, "installed": false, "error": res.Error}
+	}
+	out := map[string]any{"ok": true, "installed": res.Installed}
+	if res.Extension != nil {
+		out["extension"] = res.Extension
+	}
+	return out
+}
+
+func (a *App) installAppExtension(req appext.InstallRequest) map[string]any {
+	if a.appext == nil {
+		return map[string]any{"ok": false, "installed": false, "error": "Extensions are not ready."}
+	}
+	return appextInstallResult(a.appext.Install(req))
+}
+
+// confirmAppExtensionInstall asks before an install, in a native dialog
+// naming the source and everything the extension will be able to do.
+func (a *App) confirmAppExtensionInstall(req appext.ConsentRequest) bool {
+	if a.app == nil {
+		return false
+	}
+	if a.poster != nil {
+		a.poster.BringToFront()
+	}
+	c := appext.ConsentText(req)
+	answer := make(chan bool, 1)
+	dlg := a.app.Dialog.Question().SetTitle(c.Title).SetMessage(c.Message)
+	dlg.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() { answer <- false })
+	dlg.AddButton(c.Accept).OnClick(func() { answer <- true })
+	dlg.Show()
+	select {
+	case ok := <-answer:
+		return ok
+	case <-time.After(10 * time.Minute):
+		return false
+	}
+}
+
 func (a *App) InstallAppExtension() map[string]any {
 	if a.appext == nil || a.app == nil {
 		return map[string]any{"ok": false, "error": "Extensions are not ready."}
@@ -417,46 +490,69 @@ func (a *App) InstallAppExtension() map[string]any {
 	if err != nil {
 		return map[string]any{"ok": false, "error": err.Error()}
 	}
-	if strings.TrimSpace(path) == "" {
-		return map[string]any{"ok": true}
-	}
-	res := a.appext.Install(appext.InstallZip, path)
-	if !res.OK {
-		return map[string]any{"ok": false, "error": res.Error}
-	}
-	return map[string]any{"ok": true, "extension": res.Extension}
+	return a.installAppExtension(appext.InstallRequest{Kind: appext.InstallZip, Location: path})
 }
 
-// InstallAppExtensionFromURL downloads and installs an extension zip over https.
+// InstallAppExtensionFromURL downloads and installs an extension zip over
+// https (a GitHub repository or branch page is taken as its archive).
 func (a *App) InstallAppExtensionFromURL(rawURL string) map[string]any {
-	if a.appext == nil {
-		return map[string]any{"ok": false, "error": "Extensions are not ready."}
-	}
 	rawURL = strings.TrimSpace(rawURL)
 	if rawURL == "" {
 		return map[string]any{"ok": false, "error": "Need an https URL."}
 	}
-	res := a.appext.Install(appext.InstallURL, rawURL)
-	if !res.OK {
-		return map[string]any{"ok": false, "error": res.Error}
-	}
-	return map[string]any{"ok": true, "extension": res.Extension}
+	return a.installAppExtension(appext.InstallRequest{Kind: appext.InstallURL, Location: rawURL})
 }
 
 // InstallAppExtensionFromFolder installs an unpacked extension directory.
-func (a *App) InstallAppExtensionFromFolder(folder string) map[string]any {
-	if a.appext == nil {
-		return map[string]any{"ok": false, "error": "Extensions are not ready."}
-	}
+// link runs it from where it is instead of copying it.
+func (a *App) InstallAppExtensionFromFolder(folder string, link bool) map[string]any {
 	folder = strings.TrimSpace(folder)
 	if folder == "" {
 		return map[string]any{"ok": false, "error": "Choose an extension folder."}
 	}
-	res := a.appext.Install(appext.InstallFolder, folder)
-	if !res.OK {
-		return map[string]any{"ok": false, "error": res.Error}
+	return a.installAppExtension(appext.InstallRequest{Kind: appext.InstallFolder, Location: folder, Link: link})
+}
+
+// InstallAppExtensionFromCatalog installs a catalog extension by folder.
+func (a *App) InstallAppExtensionFromCatalog(folder string) map[string]any {
+	return a.installAppExtension(appext.InstallRequest{Kind: appext.InstallCatalog, Location: strings.TrimSpace(folder)})
+}
+
+// UpdateAppExtension moves a catalog install to the catalog's copy now.
+func (a *App) UpdateAppExtension(id string) map[string]any {
+	if a.appext == nil {
+		return map[string]any{"ok": false, "error": "Extensions are not ready."}
 	}
-	return map[string]any{"ok": true, "extension": res.Extension}
+	return appextInstallResult(a.appext.Update(id))
+}
+
+// ListAppExtensionCatalog is the extension catalog on GitHub.
+func (a *App) ListAppExtensionCatalog(fresh bool) appext.CatalogList {
+	if a.appext == nil {
+		return appext.CatalogList{Entries: []appext.CatalogEntry{}, Error: "Extensions are not ready."}
+	}
+	list := a.appext.Catalog(fresh)
+	if list.Entries == nil {
+		list.Entries = []appext.CatalogEntry{}
+	}
+	return list
+}
+
+// AppExtensionReadme is an installed extension's README (kind "installed",
+// key = id) or a catalog one's (kind "catalog", key = folder); "" if none.
+func (a *App) AppExtensionReadme(kind, key string) string {
+	if a.appext == nil {
+		return ""
+	}
+	text, _ := a.appext.Readme(kind, key)
+	return text
+}
+
+// SetAppExtensionAutoUpdate turns catalog updates on or off for one install.
+func (a *App) SetAppExtensionAutoUpdate(id string, on bool) {
+	if a.appext != nil {
+		a.appext.SetAutoUpdate(id, on)
+	}
 }
 
 // RevealAppExtension reveals an installed extension's directory in Finder.
@@ -535,4 +631,42 @@ func (a *App) emitActivityChanged() {
 	}
 	cb := &appextCallbacks{app: a}
 	a.appext.EmitEvent("activity.changed", cb.GetActivity(), "workspace:read")
+}
+
+// handleExtensionLink opens an extension on the Extensions page, or installs
+// one a link names (the dialog says a link is asking) and then opens it.
+func (a *App) handleExtensionLink(id, installURL string) bool {
+	if installURL == "" {
+		if id == "" {
+			return false
+		}
+		a.emit("deeplink:extension", map[string]any{"id": id})
+		_ = a.ShowNamedWindow(appwin.Main)
+		return true
+	}
+	// Off the caller's thread: the install waits on a native dialog.
+	go func() {
+		res := a.installAppExtension(appext.InstallRequest{
+			Kind: appext.InstallURL, Location: installURL, Origin: appext.OriginLink,
+		})
+		if ok, _ := res["ok"].(bool); !ok {
+			msg, _ := res["error"].(string)
+			a.emit("appext:toast", map[string]any{"message": "Couldn't install the extension", "description": msg, "tone": "error"})
+			return
+		}
+		if ext, ok := res["extension"].(*appext.Info); ok && ext != nil {
+			a.emit("deeplink:extension", map[string]any{"id": ext.ID})
+			_ = a.ShowNamedWindow(appwin.Main)
+		}
+	}()
+	return true
+}
+
+// AppExtensionLineNote is an extension's note for the line the cursor is on
+// in the file viewer (contributes.editor.lineNotes); nil when none writes one.
+func (a *App) AppExtensionLineNote(projectID, path string, line int, version int64) *appext.LineNote {
+	if a.appext == nil {
+		return nil
+	}
+	return a.appext.LineNote(appext.LineNoteRequest{ProjectID: projectID, Path: path, Line: line, Version: version})
 }

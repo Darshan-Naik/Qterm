@@ -10,7 +10,7 @@ export interface DayStat {
 }
 
 /**
- * Limits is a set of live rate-limit windows.
+ * Limits is a set of live or recent rate-limit windows.
  */
 export interface Limits {
     "windows": Window[] | null;
@@ -46,7 +46,7 @@ export interface Report {
 }
 
 /**
- * Totals aggregates tokens across sessions.
+ * Totals aggregates tokens and estimated cost across sessions.
  */
 export interface Totals {
     "inputTokens": number;
@@ -59,7 +59,7 @@ export interface Totals {
 }
 
 /**
- * Window is one live rate-limit gauge from a CLI usage command.
+ * Window is one live rate-limit gauge from a CLI usage command or session log.
  */
 export interface Window {
     "label": string;

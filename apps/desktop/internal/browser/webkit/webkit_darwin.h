@@ -16,6 +16,8 @@ void QBWLoad(const char *tabID, const char *url);
 void QBWCommand(const char *tabID, int cmd);
 void QBWDestroy(const char *tabID);
 void QBWEval(const char *tabID, const char *js, bool pageWorld, long long callID);
+void QBWSetPasswordScript(const char *js);
+void QBWPasswordEval(const char *tabID, const char *js);
 void QBWSnapshot(const char *tabID, const char *path, double x, double y, double w, double h, long long callID);
 void QBWFind(const char *tabID, const char *text, bool backwards, long long callID);
 void QBWSetZoom(const char *tabID, double zoom);

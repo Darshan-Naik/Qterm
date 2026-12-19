@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  contentMatchesFor,
   formatSessionAge,
+  matchedOnlyInConversation,
   normalizeSidebarQuery,
   projectMatchesSidebarQuery,
   sessionMatchesQuery,
@@ -57,5 +59,28 @@ describe("formatSessionAge", () => {
     assert.equal(formatSessionAge(new Date(NOW - 3 * 3_600_000).toISOString(), NOW), "3h");
     assert.equal(formatSessionAge(new Date(NOW - 2 * 86_400_000).toISOString(), NOW), "2d");
     assert.equal(formatSessionAge(new Date(NOW - 21 * 86_400_000).toISOString(), NOW), "3w");
+  });
+});
+
+describe("conversation matches", () => {
+  const ids = new Set(["s1"]);
+
+  it("waits for the current query's results", () => {
+    assert.deepEqual(contentMatchesFor("lo", { query: "", ids }), { ids: new Set(), pending: false });
+    assert.equal(contentMatchesFor("login", { query: "logi", ids }).pending, true);
+    assert.equal(contentMatchesFor("login", { query: "logi", ids }).ids.size, 0);
+    assert.equal(contentMatchesFor("login", { query: "login", ids }).ids, ids);
+  });
+
+  it("folds conversation-only hits in", () => {
+    const s = { id: "s1", name: "Refactor", cwd: "/w" };
+    assert.equal(sessionMatchesQuery(s, "flaky"), false);
+    assert.equal(sessionMatchesQuery(s, "flaky", ids), true);
+    assert.equal(matchedOnlyInConversation(s, "flaky", ids), true);
+    assert.equal(matchedOnlyInConversation(s, "refactor", ids), false);
+    assert.equal(
+      projectMatchesSidebarQuery({ id: "p", name: "api" }, [{ ...s, projectId: "p" }], "flaky", ids),
+      true
+    );
   });
 });

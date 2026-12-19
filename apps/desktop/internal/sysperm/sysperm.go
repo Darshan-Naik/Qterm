@@ -19,6 +19,7 @@ const (
 	ScreenRecording ID = "screenRecording"
 	Microphone      ID = "microphone"
 	Camera          ID = "camera"
+	Notifications   ID = "notifications"
 )
 
 // TCCService names a macOS TCC privacy service understood by tccutil.
@@ -54,6 +55,7 @@ type Snapshot struct {
 	ScreenRecording      State `json:"screenRecording"`
 	Microphone           State `json:"microphone"`
 	Camera               State `json:"camera"`
+	Notifications        State `json:"notifications"`
 	ComputerUseAvailable bool  `json:"computerUseAvailable"`
 	KeepAwakeLidClosed   State `json:"keepAwakeLidClosed"`
 }
@@ -62,4 +64,28 @@ type Snapshot struct {
 type AuthResult struct {
 	OK      bool   `json:"ok"`
 	Message string `json:"message,omitempty"`
+}
+
+// NotificationState maps the notification center's answer onto a State.
+// Unknown (no notification center, as in a dev build) is Unsupported.
+func NotificationState(status string) State {
+	switch status {
+	case "granted":
+		return Granted
+	case "denied":
+		return Denied
+	case "unset":
+		return Unset
+	default:
+		return Unsupported
+	}
+}
+
+// NotificationsPane is the System Settings pane for one app's notifications.
+func NotificationsPane(bundleID string) string {
+	url := "x-apple.systempreferences:com.apple.Notifications-Settings.extension"
+	if bundleID != "" {
+		url += "?id=" + bundleID
+	}
+	return url
 }

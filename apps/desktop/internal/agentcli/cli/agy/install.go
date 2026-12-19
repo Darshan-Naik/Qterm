@@ -1,7 +1,6 @@
 package agy
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -131,7 +130,9 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	}); err != nil {
 		return core.InstallResult{CLI: "agy"}, err
 	}
-	if err := core.WriteConfigJSON(filepath.Join(root, "hooks.json"), hooksConfig(relay)); err != nil {
+	// agy ignores a plugin's hooks.json; the hooks live in its config file.
+	_ = os.Remove(filepath.Join(root, "hooks.json"))
+	if err := registerHooks(); err != nil {
 		return core.InstallResult{CLI: "agy"}, err
 	}
 	if err := core.WriteConfigJSON(filepath.Join(root, "mcp_config.json"), map[string]any{
@@ -157,40 +158,11 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	}, nil
 }
 
-// hooksConfig builds Antigravity's named-hook schema.
-// Skip PreToolUse so we never risk blocking tool permission decisions.
-func hooksConfig(relayPath string) map[string]any {
-	cmd := func(event string) string {
-		return fmt.Sprintf(`/bin/bash %q agy %s`, relayPath, event)
-	}
-	handler := func(event string, timeoutSec int) map[string]any {
-		return map[string]any{
-			"type":    "command",
-			"command": cmd(event),
-			"timeout": timeoutSec,
-		}
-	}
-	return map[string]any{
-		"qterm-bridge": map[string]any{
-			// Flat events (list of handlers).
-			"PreInvocation":  []any{handler("PreInvocation", 5)},
-			"PostInvocation": []any{handler("PostInvocation", 5)},
-			"Stop":           []any{handler("Stop", 5)},
-			// Grouped tool events need matcher + hooks wrapper.
-			"PostToolUse": []any{
-				map[string]any{
-					"matcher": "*",
-					"hooks":   []any{handler("PostToolUse", 5)},
-				},
-			},
-		},
-	}
-}
-
 func uninstall() error {
 	_ = exec.Command("agy", "plugin", "uninstall", core.PluginName).Run()
 	_ = exec.Command("agy", "plugin", "disable", core.PluginName).Run()
 	_ = core.RemoveQtermHooks(legacyHooksJSON())
+	_ = unregisterHooks()
 	_ = os.RemoveAll(pluginRoot())
 	return nil
 }
@@ -198,4 +170,9 @@ func uninstall() error {
 func pluginInstalled() bool {
 	_, err := os.Stat(filepath.Join(pluginRoot(), "plugin.json"))
 	return err == nil
+}
+
+// CLIInstallCommand installs the Antigravity CLI with its own installer.
+func (adapter) CLIInstallCommand() string {
+	return "sh -c 'curl -fsSL https://antigravity.google/cli/install.sh | bash'"
 }

@@ -8,6 +8,7 @@ export type {
     BranchSet,
     CommitDetail,
     CommitFile,
+    CommitInfo,
     CommitMessageSuggestion,
     File,
     FileHistoryEntry,

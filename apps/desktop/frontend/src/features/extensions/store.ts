@@ -4,7 +4,13 @@ import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { openSettings, uiStore } from "@/store/ui";
 import { ListAppExtensions } from "./api";
 import { handleExtensionAsk, setOpenExtensionDialog, setOpenExtensionPanel } from "./runtimeStore";
-import { applyExtensionTheme, findExtensionTheme } from "./themes";
+import {
+  applyExtensionTheme,
+  findExtensionTheme,
+  resyncActiveExtensionTheme,
+  setThemeAssetBase,
+  syncContributedFonts,
+} from "./themes";
 import type { AppExtUiEvent, BarItemRuntime, BarLabelSegment, ExtensionInfo, ExtensionTone } from "./types";
 
 type Off = (() => void) | undefined;
@@ -278,6 +284,8 @@ export async function refreshExtensions(): Promise<void> {
       const list = await ListAppExtensions();
       extensions = Array.isArray(list) ? list : [];
       ready = true;
+      syncContributedFonts(extensions);
+      resyncActiveExtensionTheme(extensions);
       emit();
     } catch {
       extensions = [];
@@ -293,6 +301,7 @@ export async function refreshExtensions(): Promise<void> {
 export function setAssetBase(url: string, token: string) {
   assetUrl = String(url || "").replace(/\/$/, "");
   assetToken = String(token || "");
+  setThemeAssetBase(assetUrl, assetToken);
   emit();
 }
 

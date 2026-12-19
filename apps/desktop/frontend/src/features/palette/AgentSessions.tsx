@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
+import { Copy, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { uiStore, useUI, leaf, listLeaves, findLeafBySession, openTabInPane, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { uiStore, useUI, leaf, listLeaves, findLeafBySession, openTabInPane, type SessionInfo } from "@/store/ui";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import {
   ActiveAgentBinds,
   AddProject,
+  DeleteAgentHistory,
   ListAgentCLIs,
   ListAgentSessions,
   ResumeAgentSession,
@@ -16,6 +18,16 @@ import {
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { currentScope, focusSession } from "@/lib/sessions";
+import { confirm } from "@/lib/confirm";
+import { errorMessage } from "@/lib/errorMessage";
+import { findProjectForCwd, historyProjectLabel } from "./historyLabel";
+import { HistoryHitAction } from "./HistoryHitAction";
+
+/** How often the list is re-read while the palette is open. */
+const HISTORY_REFRESH_MS = 15_000;
+
+/** The last unfiltered list, so the palette opens on it rather than empty. */
+let lastHits: AgentHit[] = [];
 
 type AgentHit = {
   id: string;
@@ -39,7 +51,9 @@ export function AgentSessions() {
   const projects = useUI((s) => s.projects);
   const [q, setQ] = useState("");
   const [cliFilter, setCliFilter] = useState("");
-  const [hits, setHits] = useState<AgentHit[]>([]);
+  const [hits, setHits] = useState<AgentHit[]>(() => lastHits);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const [installedCLIs, setInstalledCLIs] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [pending, setPending] = useState<AgentHit | null>(null);
@@ -60,7 +74,7 @@ export function AgentSessions() {
     if (!open) {
       setQ("");
       setCliFilter("");
-      setHits([]);
+      setHits(lastHits);
       setPending(null);
       setResuming(false);
       setActiveBinds({});
@@ -82,26 +96,71 @@ export function AgentSessions() {
     if (!open || pending) return;
     let cancelled = false;
     setLoading(true);
+    const query = q.trim();
+    // Longer queries also read whole conversations, so they wait a little more.
+    const delay = !query ? 0 : query.length >= 3 ? 250 : 120;
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
           const [list] = await Promise.all([
-            ListAgentSessions(q.trim(), cliFilter) as Promise<AgentHit[]>,
+            ListAgentSessions(query, cliFilter) as Promise<AgentHit[]>,
             refreshBinds(),
           ]);
-          if (!cancelled) setHits(list || []);
+          if (cancelled) return;
+          setHits(list || []);
+          if (!query && !cliFilter) lastHits = list || [];
         } catch {
           if (!cancelled) setHits([]);
         } finally {
-          if (!cancelled) setLoading(false);
+          if (!cancelled) {
+            setLoading(false);
+            setRefreshing(false);
+          }
         }
       })();
-    }, q.trim() ? 120 : 0);
+    }, delay);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [open, q, cliFilter, pending]);
+  }, [open, q, cliFilter, pending, refreshTick]);
+
+  // Kept current while open: a session started meanwhile shows up.
+  useEffect(() => {
+    if (!open || pending) return;
+    const id = window.setInterval(() => setRefreshTick((n) => n + 1), HISTORY_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [open, pending]);
+
+  const refreshNow = () => {
+    setRefreshing(true);
+    setRefreshTick((n) => n + 1);
+  };
+
+  const deleteHistory = async (hit: AgentHit) => {
+    const ok = await confirm({
+      title: "Delete this session's history?",
+      description: hit.title,
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await DeleteAgentHistory(hit.cli, hit.id);
+      setHits((prev) => prev.filter((h) => !(h.cli === hit.cli && h.id === hit.id)));
+      lastHits = lastHits.filter((h) => !(h.cli === hit.cli && h.id === hit.id));
+      toast.message("Session history deleted");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not delete the session history"));
+    }
+  };
+
+  const copyId = (hit: AgentHit) => {
+    void navigator.clipboard?.writeText(hit.id).then(
+      () => toast.message("Session ID copied"),
+      () => toast.error("Could not copy session ID")
+    );
+  };
 
   const groups = useMemo(() => {
     const byCLI = new Map<string, CLIGroup>();
@@ -211,18 +270,18 @@ export function AgentSessions() {
     }
   };
 
-  const projectName = (cwd?: string) => {
-    if (!cwd) return "";
-    const p = findProjectForCwd(cwd, projects);
-    if (p) return p.name;
+  /** A folder outside every project, by its last two parts. */
+  const looseFolder = (cwd?: string) => {
+    if (!cwd || findProjectForCwd(cwd, projects)) return "";
     return cwd.split("/").filter(Boolean).slice(-2).join("/") || cwd;
   };
 
   const subtitleLeft = (item: AgentHit) => {
     const bits: string[] = [];
     if (item.match === "body") bits.push("in prompts");
-    const project = projectName(item.cwd) || item.cwd;
-    if (project) bits.push(project);
+    if (item.match === "conversation") bits.push("in conversation");
+    const folder = looseFolder(item.cwd);
+    if (folder) bits.push(folder);
     const preview = distinctPreview(item.title, item.preview);
     if (preview) bits.push(preview);
     return bits.join(" · ");
@@ -294,12 +353,24 @@ export function AgentSessions() {
             label="Agent sessions"
             shouldFilter={false}
           >
-            <Command.Input
-              value={q}
-              onValueChange={setQ}
-              placeholder="Search agent sessions…"
-              className="h-11 w-full shrink-0 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
-            />
+            <div className="flex shrink-0 items-center gap-1 pr-2">
+              <Command.Input
+                value={q}
+                onValueChange={setQ}
+                placeholder="Search conversations, e.g. a PR link, error message, or filename"
+                className="h-11 min-w-0 flex-1 bg-transparent px-4 text-[13px] outline-none placeholder:text-muted-foreground"
+              />
+              <button
+                type="button"
+                aria-label="Refresh history"
+                title="Refresh"
+                disabled={refreshing}
+                onClick={refreshNow}
+                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-60"
+              >
+                <RefreshCw className={cn("size-3.5", refreshing && "animate-spin")} />
+              </button>
+            </div>
             {installedCLIs.length > 0 ? (
               <div className="mx-3 flex shrink-0 flex-wrap gap-1 pb-2">
                 <FilterChip active={!cliFilter} label="All" onClick={() => setCliFilter("")} />
@@ -317,7 +388,9 @@ export function AgentSessions() {
             <Command.List className="min-h-0 flex-1 overflow-auto p-2">
               <Command.Empty className="px-2 py-6 text-center text-[13px] text-muted-foreground">
                 {loading
-                  ? "Searching…"
+                  ? q.trim().length >= 3
+                    ? "Searching conversations…"
+                    : "Searching…"
                   : "No connected agent sessions. Connect a CLI in Settings → Agent, or run one in a project after connecting."}
               </Command.Empty>
 
@@ -342,13 +415,14 @@ export function AgentSessions() {
                     const left = subtitleLeft(item);
                     const age = formatSessionAge(item.updatedAt);
                     const openId = openTerminalId(item);
+                    const project = historyProjectLabel(item.cwd, projects);
                     return (
                       <Command.Item
                         key={`${item.cli}:${item.id}`}
                         value={`${item.title} ${item.cwd} ${item.preview} ${item.id}`}
                         onSelect={() => selectHit(item)}
                         className={cn(
-                          "my-0.5 flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2.5 text-[13px] text-foreground aria-selected:bg-accent",
+                          "group/hist my-0.5 flex cursor-pointer items-start gap-2.5 rounded-md px-2.5 py-2.5 text-[13px] text-foreground aria-selected:bg-accent",
                           openId && "bg-primary/10 aria-selected:bg-primary/15"
                         )}
                       >
@@ -362,12 +436,39 @@ export function AgentSessions() {
                               </span>
                             ) : null}
                           </span>
-                          {left || age ? (
+                          {project || left || age ? (
                             <span className="mt-0.5 flex items-baseline gap-3 text-[11px] text-muted-foreground">
-                              <span className="min-w-0 flex-1 truncate">{left}</span>
-                              {age ? <span className="shrink-0 tabular-nums">{age}</span> : null}
+                              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                                {project ? (
+                                  <span className="flex max-w-[45%] shrink-0 items-center gap-1" title={project.name}>
+                                    <span
+                                      aria-hidden
+                                      className="size-1.5 shrink-0 self-center rounded-full"
+                                      style={{ backgroundColor: project.color }}
+                                    />
+                                    <span className="truncate text-foreground/75">{project.name}</span>
+                                  </span>
+                                ) : null}
+                                {project && left ? <span className="shrink-0">·</span> : null}
+                                <span className="min-w-0 truncate">{left}</span>
+                              </span>
+                              {age ? <span className="shrink-0 tabular-nums group-hover/hist:hidden">{age}</span> : null}
                             </span>
                           ) : null}
+                        </span>
+                        <span className="invisible flex shrink-0 items-center gap-0.5 self-center group-hover/hist:visible group-aria-selected/hist:visible">
+                          <HistoryHitAction label="Copy session ID" onClick={() => copyId(item)}>
+                            <Copy className="size-3.5" />
+                          </HistoryHitAction>
+                          {openId ? null : (
+                            <HistoryHitAction
+                              label="Delete history"
+                              destructive
+                              onClick={() => void deleteHistory(item)}
+                            >
+                              <Trash2 className="size-3.5" />
+                            </HistoryHitAction>
+                          )}
                         </span>
                       </Command.Item>
                     );
@@ -408,20 +509,6 @@ function FilterChip({
   );
 }
 
-/** Exact path or longest project prefix that contains cwd. */
-function findProjectForCwd(cwd: string | undefined, projects: ProjectInfo[]): ProjectInfo | null {
-  if (!cwd?.trim()) return null;
-  const norm = cwd.replace(/\/+$/, "");
-  let best: ProjectInfo | null = null;
-  for (const p of projects) {
-    const base = (p.path || "").replace(/\/+$/, "");
-    if (!base) continue;
-    if (norm === base || norm.startsWith(base + "/")) {
-      if (!best || base.length > best.path.replace(/\/+$/, "").length) best = p;
-    }
-  }
-  return best;
-}
 
 /** Relative age from unix ms — keeps “how old” without stuffing dates into titles. */
 function formatSessionAge(ms?: number): string {

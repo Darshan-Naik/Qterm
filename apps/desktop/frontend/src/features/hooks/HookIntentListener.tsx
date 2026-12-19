@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { uiStore, useUI, type AnimateState, type HookIntent } from "@/store/ui";
 import { dismissSessionComplete, dismissSessionFeedback, nextAnimateState } from "@/lib/sessionAnim";
 import { loadSessionActivity, withSessionActivity } from "@/lib/sessionActivity";
+import { isAgentActivity } from "@/features/sidebar/sidebarStatus";
 import { ResolveHookIntent } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
@@ -81,7 +82,12 @@ export function HookIntentListener() {
         const next = nextAnimateState(current, state, focused);
         if (!next) return;
         const map = { ...uiStore.get().paneAnimations, [sessionId]: next };
-        uiStore.set({ paneAnimations: map, sessionActivityAt: withSessionActivity(sessionId) });
+        // Only real agent work moves last-active; a launch or resume doesn't.
+        uiStore.set(
+          isAgentActivity(state)
+            ? { paneAnimations: map, sessionActivityAt: withSessionActivity(sessionId) }
+            : { paneAnimations: map }
+        );
         const text = String(intent.payload?.text || "").trim();
         if (next === "action_required" && text) {
           void import("@/lib/jumpUnread").then((m) => m.setSessionNotice(sessionId, text));

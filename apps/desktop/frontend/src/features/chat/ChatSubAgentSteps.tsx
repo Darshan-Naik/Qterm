@@ -1,5 +1,6 @@
 import { memo, useState } from "react";
 import { Bot, ChevronRight } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatToolCard } from "./ChatToolCard";
@@ -45,7 +46,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
           <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground/80">· {latest}</span>
         ) : null}
       </button>
-      {open ? (
+      <Reveal open={open}>
         <div className="ml-1.5 space-y-0.5 border-l border-border/60 pl-3">
           {steps.map((step) =>
             step.kind === "thinking" ? (
@@ -55,7 +56,7 @@ export const ChatSubAgentSteps = memo(function ChatSubAgentSteps({
             )
           )}
         </div>
-      ) : null}
+      </Reveal>
     </div>
   );
 });

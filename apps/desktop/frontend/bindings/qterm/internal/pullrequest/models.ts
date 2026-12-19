@@ -242,6 +242,26 @@ export interface ReviewThread {
     "comments": Comment[] | null;
 }
 
+/**
+ * SessionPRs is what a session's Changes section shows: the checked-out
+ * branch's PR (unless closed) and the other PRs the session opened.
+ */
+export interface SessionPRs {
+    "available": boolean;
+    "branch": Summary | null;
+
+    /**
+     * BranchRaised is set when the session opened the branch's PR itself.
+     */
+    "branchRaised": boolean;
+
+    /**
+     * Others are the session's other PRs in the same repository, newest first.
+     */
+    "others": Summary[] | null;
+    "reason"?: string;
+}
+
 export interface Summary {
     "number": number;
     "title": string;

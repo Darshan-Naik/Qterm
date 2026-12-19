@@ -13,6 +13,23 @@ export function snippetWriteText(body: string, send: boolean): string {
   return `${body}\n`;
 }
 
+/** Where a snippet goes in the session in front. */
+export type SnippetTarget = "chat" | "agent-terminal" | "terminal";
+
+export function snippetTarget(session: { kind?: string; view?: string } | undefined): SnippetTarget {
+  if (session?.kind !== "agent") return "terminal";
+  return session.view === "chat" ? "chat" : "agent-terminal";
+}
+
+/**
+ * Text inserted (not sent) into an agent's terminal: a line break would send
+ * it early, so a multi-line snippet goes in as one bracketed paste.
+ */
+export function agentInsertText(body: string): string {
+  const text = body.replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  return text.includes("\n") ? `\x1b[200~${text}\x1b[201~` : text;
+}
+
 type SnippetFields = {
   id: string;
   name: string;

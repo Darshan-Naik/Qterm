@@ -4,7 +4,9 @@
 export type {
     AgentSession,
     CLIInfo,
+    CLIInstall,
     InstallResult,
+    PluginUpdate,
     ToolItem,
     ToolsCaps
 } from "./models.js";

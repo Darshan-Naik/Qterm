@@ -1,7 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import type { ChatItem } from "./types.ts";
 import {
+  hideQuietBotTurns,
   isBotInternalMessage,
+  isBotSilentReply,
   parseBotFollowMessage,
   parseBotJobMessage,
   parseBotPeerMessage,
@@ -92,5 +95,33 @@ describe("botMessages parsers", () => {
     assert.equal(parseScheduledPrompt("Run tests"), null);
     assert.equal(parseTeamMessage("Ship it"), null);
     assert.equal(isBotInternalMessage("Hello"), false);
+  });
+});
+
+describe("hideQuietBotTurns", () => {
+  const report = "[Job done · Fix · Core · id j1]\nok\n\n(From your worker, not the user.)";
+  it("drops internal turns where the bot said nothing", () => {
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: "hi" },
+      { kind: "assistant", id: "a1", text: "hello" },
+      { kind: "user", id: "u2", text: report },
+      { kind: "tool", id: "t1", name: "Read" },
+      { kind: "assistant", id: "a2", text: "\u2014" },
+      { kind: "user", id: "u3", text: report },
+      { kind: "assistant", id: "a3", text: "The fix landed." },
+    ];
+    assert.deepEqual(
+      hideQuietBotTurns(items).map((i) => i.id),
+      ["u1", "a1", "u3", "a3"]
+    );
+  });
+  it("keeps the same array when nothing is hidden", () => {
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: "hi" },
+      { kind: "assistant", id: "a1", text: "\u2014" },
+    ];
+    assert.equal(hideQuietBotTurns(items), items);
+    assert.equal(isBotSilentReply(" . "), true);
+    assert.equal(isBotSilentReply("ok"), false);
   });
 });

@@ -17,7 +17,7 @@ import { useTeamsData } from "@/features/teams";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { ProjectRow } from "./ProjectRow";
 import { useBotOwnSessionIds } from "./SessionLocks";
-import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
+import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { projectMatchesSidebarQuery, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import {
   SIDEBAR_PROJECTS_STICKY_H,
@@ -41,6 +41,7 @@ export function ProjectsSection() {
   );
   const { teams } = useTeamsData();
   const query = useSidebarQuery();
+  const contentIds = useSidebarContentMatches().ids;
   const [groupDialog, setGroupDialog] = useState<
     | { mode: "create" }
     | { mode: "rename"; group: ProjectGroupInfo }
@@ -53,7 +54,10 @@ export function ProjectsSection() {
     if (textMatchesQuery("Home", query)) return true;
     if (
       sidebarSessions.some(
-        (s) => isUnbound(s.projectId) && !botOwnSessionIds.has(s.id) && sessionMatchesQuery(s, query)
+        (s) =>
+          isUnbound(s.projectId) &&
+          !botOwnSessionIds.has(s.id) &&
+          sessionMatchesQuery(s, query, contentIds)
       )
     ) {
       return true;
@@ -64,7 +68,7 @@ export function ProjectsSection() {
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, teams, botOwnSessionIds]);
+  }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds]);
 
   const buckets = useMemo(() => {
     const byGroup = new Map<string, ProjectInfo[]>();
@@ -107,7 +111,7 @@ export function ProjectsSection() {
           ? bucket.projects
           : bucket.projects.filter(
               (project) =>
-                projectMatchesSidebarQuery(project, sidebarSessions, query) ||
+                projectMatchesSidebarQuery(project, sidebarSessions, query, contentIds) ||
                 teams.some(
                   (t) =>
                     t.projectId === project.id &&
@@ -118,7 +122,7 @@ export function ProjectsSection() {
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sidebarSessions, teams]);
+  }, [buckets, query, sidebarSessions, teams, contentIds]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 

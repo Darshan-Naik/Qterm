@@ -256,3 +256,8 @@ func ensureQtermPermissions() error {
 	}
 	return core.WriteConfigJSON(path, root)
 }
+
+// CLIInstallCommand installs Cursor Agent with its own installer.
+func (adapter) CLIInstallCommand() string {
+	return "sh -c 'curl -fsS https://cursor.com/install | bash'"
+}

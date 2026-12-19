@@ -29,12 +29,27 @@ export interface CLIInfo {
 }
 
 /**
+ * ChatFileRewind is what putting files back to an earlier message did, or
+ * would do on a dry run.
+ */
+export interface ChatFileRewind {
+    "ok": boolean;
+    "filesChanged"?: number;
+    "error"?: string;
+}
+
+/**
  * Features describes optional adapter capabilities for settings / session UI.
  */
 export interface Features {
     "chat"?: boolean;
     "resume"?: boolean;
     "fork"?: boolean;
+
+    /**
+     * History: the app can delete the agent's own record of a session.
+     */
+    "history"?: boolean;
 }
 
 /**
@@ -44,6 +59,18 @@ export interface InstallResult {
     "cli": string;
     "installed": boolean;
     "message": string;
+}
+
+/**
+ * PluginUpdate is what a marketplace now offers for one installed plugin.
+ */
+export interface PluginUpdate {
+    /**
+     * plugin id as the tools list shows it (name@marketplace)
+     */
+    "ref": string;
+    "latestVersion": string;
+    "updateAvailable": boolean;
 }
 
 /**

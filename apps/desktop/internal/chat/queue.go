@@ -32,6 +32,12 @@ func (c *chat) busyLocked() bool {
 // is free, and waits in the queue while it is busy. Reports whether it was
 // queued.
 func (m *Manager) SubmitUser(sessionID, prompt string, images []Image) (bool, error) {
+	return m.SubmitUserSteer(sessionID, prompt, images, false)
+}
+
+// SubmitUserSteer is SubmitUser where steer has a message sent while the
+// agent works join the turn under way, when the agent can take it that way.
+func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, steer bool) (bool, error) {
 	prompt = strings.TrimSpace(prompt)
 	if sessionID == "" || prompt == "" {
 		return false, errf("Need a session and a prompt.")
@@ -40,6 +46,11 @@ func (m *Manager) SubmitUser(sessionID, prompt string, images []Image) (bool, er
 	c := m.get(sessionID)
 	// Sending is the user taking the conversation up again.
 	c.queueHeld = false
+	m.cancelAutoContinueLocked(c)
+	if steer && c.canSteerLocked() {
+		m.mu.Unlock()
+		return false, m.SendWith(sessionID, prompt, Delivery{Images: images, Now: true})
+	}
 	if !c.busyLocked() {
 		m.mu.Unlock()
 		return false, m.SendWith(sessionID, prompt, Delivery{Images: images})

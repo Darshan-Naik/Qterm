@@ -2,11 +2,13 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/git"
 )
 
 // UpdateBot patches a bot's standing fields (name, purpose, soul, agent).
@@ -72,7 +74,9 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 	if input.ShowBubble != nil {
 		a.setBotPutAway(botID, false)
 		if *input.ShowBubble {
-			_ = a.ShowBotBubble(botID)
+			if !a.mainInFront() {
+				_ = a.ShowBotBubble(botID)
+			}
 		} else {
 			a.hideOverlaysForBot(botID)
 		}
@@ -274,11 +278,26 @@ func (a *App) sweepBotWorktrees(botID string) {
 	if len(ids) == 0 {
 		return
 	}
+	if _, busy := a.botSweeping.LoadOrStore(botID, true); busy {
+		return
+	}
+	defer a.botSweeping.Delete(botID)
 	kept := a.sweepWorktreePaths(ids)
+	swept := map[string]bool{}
+	for _, id := range ids {
+		swept[id] = true
+	}
 	_ = a.store.Update(func(c *config.AppConfig) {
 		for i := range c.Bots {
 			if c.Bots[i].ID == botID {
-				c.Bots[i].WorktreeIDs = kept
+				// Ones noted while the sweep ran stay too.
+				next := append([]string(nil), kept...)
+				for _, id := range c.Bots[i].WorktreeIDs {
+					if !swept[id] {
+						next = append(next, id)
+					}
+				}
+				c.Bots[i].WorktreeIDs = next
 				return
 			}
 		}
@@ -291,18 +310,35 @@ func (a *App) sweepWorktreePaths(paths []string) []string {
 	}
 	cfg := a.store.Get()
 	projects := a.ListProjects()
+	projectPath := map[string]string{}
+	for _, p := range projects {
+		projectPath[p.ID] = p.Path
+	}
+	sessionCwd := map[string]string{}
+	for _, s := range cfg.Sessions {
+		sessionCwd[s.ID] = s.Cwd
+	}
 	kept := make([]string, 0, len(paths))
 	for _, wtPath := range paths {
 		wtPath = strings.TrimSpace(wtPath)
 		if wtPath == "" {
 			continue
 		}
-		inUse := false
+		// A bot makes a worktree, then dispatches into it, as two steps: a
+		// sweep landing between them must not take it away.
+		inUse := a.worktreeFresh(wtPath)
 		for _, s := range cfg.Sessions {
-			if s.Cwd == wtPath {
-				inUse = true
+			if inUse {
 				break
 			}
+			inUse = s.Cwd == wtPath
+		}
+		// Any bot's job there, live or kept for reading back.
+		for _, j := range cfg.BotJobs {
+			if inUse {
+				break
+			}
+			inUse = projectPath[j.ProjectID] == wtPath || (j.SessionID != "" && sessionCwd[j.SessionID] == wtPath)
 		}
 		if inUse {
 			kept = append(kept, wtPath)
@@ -327,13 +363,109 @@ func (a *App) sweepWorktreePaths(paths []string) []string {
 			// Worktree already removed manually.
 			continue
 		}
-		// Never forced: dirty worktrees stay intact for the user.
+		// Never forced: git's refusal on uncommitted work is the safeguard.
+		// Such a worktree is the user's from here on, so it leaves the bot's
+		// list rather than being retried.
 		res := a.GitRemoveWorktree(rootPath, wtPath, false)
-		if !res.OK {
+		if !res.OK && !git.IsDirtyWorktreeError(res.Stderr) {
 			kept = append(kept, wtPath)
 		}
 	}
 	return kept
+}
+
+// botWorktreeGrace is how long a worktree a bot just made is left alone.
+const botWorktreeGrace = 10 * time.Minute
+
+func (a *App) noteWorktreeMade(path string) {
+	a.worktreeMadeAt.Store(path, time.Now())
+}
+
+func (a *App) worktreeFresh(path string) bool {
+	v, ok := a.worktreeMadeAt.Load(path)
+	return ok && time.Since(v.(time.Time)) < botWorktreeGrace
+}
+
+// Ended jobs kept per bot, and for how long, for the user to read back.
+const (
+	botEndedJobsKept   = 20
+	botEndedJobMaxAge  = 3 * 24 * time.Hour
+	botPruneSweepEvery = time.Hour
+)
+
+// pruneBotJobs clears a bot's old ended jobs, closing their sessions: any
+// past the number kept, newest first, and any that ended too long ago.
+func (a *App) pruneBotJobs(botID string) {
+	if a.store == nil || botID == "" {
+		return
+	}
+	ended := []config.BotJobMeta{}
+	for _, j := range a.store.Get().BotJobs {
+		if j.BotID == botID && !bots.LiveJob(j.Status) {
+			ended = append(ended, j)
+		}
+	}
+	endedAt := func(j config.BotJobMeta) int64 {
+		if j.EndedAt > 0 {
+			return j.EndedAt
+		}
+		return j.CreatedAt.UnixMilli()
+	}
+	sort.SliceStable(ended, func(i, k int) bool { return endedAt(ended[i]) > endedAt(ended[k]) })
+	staleBefore := time.Now().Add(-botEndedJobMaxAge).UnixMilli()
+	gone := map[string]string{}
+	for i, j := range ended {
+		if i >= botEndedJobsKept || endedAt(j) < staleBefore {
+			gone[j.ID] = j.SessionID
+		}
+	}
+	if len(gone) == 0 {
+		return
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		kept := cfg.BotJobs[:0]
+		for _, j := range cfg.BotJobs {
+			if _, drop := gone[j.ID]; !drop {
+				kept = append(kept, j)
+			}
+		}
+		cfg.BotJobs = kept
+	})
+	for _, sid := range gone {
+		if sid != "" {
+			a.removeSessionMeta(sid)
+			a.stopSession(sid)
+		}
+	}
+	go a.sweepBotWorktrees(botID)
+	if a.app != nil {
+		a.emit("bots:changed")
+		a.emit("sessions:changed")
+	}
+}
+
+// startBotPruning clears stale ended jobs now and hourly, so a bot kept for
+// good doesn't pile up finished work.
+func (a *App) startBotPruning() {
+	prune := func() {
+		if a.store == nil || a.shuttingDown {
+			return
+		}
+		for _, b := range a.store.Get().Bots {
+			a.pruneBotJobs(b.ID)
+		}
+	}
+	go func() {
+		prune()
+		t := time.NewTicker(botPruneSweepEvery)
+		defer t.Stop()
+		for range t.C {
+			if a.shuttingDown {
+				return
+			}
+			prune()
+		}
+	}()
 }
 
 // BotJobForSession returns the job locking a session, if any.

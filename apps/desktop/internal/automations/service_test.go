@@ -22,6 +22,13 @@ type fakeAutoHost struct {
 	notified     []string
 	persisted    []Automation
 	changedCount int
+	choices      []ChatChoices
+}
+
+func (f *fakeAutoHost) ApplyChoices(_ string, c ChatChoices) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.choices = append(f.choices, c)
 }
 
 func (f *fakeAutoHost) IsBusy(string) bool  { f.mu.Lock(); defer f.mu.Unlock(); return f.busy }
@@ -237,5 +244,57 @@ func TestServiceTickMissedBusyExpiryAndErrors(t *testing.T) {
 	cur, _ := errSvc.Get(a.ID)
 	if cur.Runs[0].Error != "agent offline" {
 		t.Fatalf("expected clean error message, got %+v", cur.Runs[0])
+	}
+}
+
+func TestServiceAppliesChatChoicesPerRun(t *testing.T) {
+	host := &fakeAutoHost{waitReply: "ok"}
+	svc := NewService(nil, host)
+	a, err := svc.Create(Input{
+		ProjectID: "p1", Name: "Review", Prompt: "Review PRs",
+		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+		Chat:     &ChatChoices{Model: " opus ", Effort: "high", PermissionMode: "plan"},
+	}, "user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Chat == nil || a.Chat.Model != "opus" {
+		t.Fatalf("chat not stored: %+v", a.Chat)
+	}
+	if err := svc.RunNow(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, func() bool {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		return len(host.choices) == 1
+	})
+	host.mu.Lock()
+	got := host.choices[0]
+	host.mu.Unlock()
+	if got.Model != "opus" || got.Effort != "high" || got.PermissionMode != "plan" {
+		t.Fatalf("choices %+v", got)
+	}
+	cleared, _ := svc.Update(a.ID, Patch{Chat: &ChatChoices{}})
+	if cleared.Chat != nil {
+		t.Fatal("empty choices clear")
+	}
+}
+
+func TestServiceArchivePauses(t *testing.T) {
+	svc := NewService(nil, &fakeAutoHost{})
+	a, _ := svc.Create(Input{
+		ProjectID: "p1", Name: "x", Prompt: "y", Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+	}, "user")
+	yes, no := true, false
+	got, _ := svc.Update(a.ID, Patch{Archived: &yes})
+	if got.ArchivedAt == 0 || got.Enabled {
+		t.Fatalf("archive should pause: %+v", got)
+	}
+	if got, _ = svc.Update(a.ID, Patch{Enabled: &yes}); got.Enabled {
+		t.Fatal("can't run from the archive")
+	}
+	if got, _ = svc.Update(a.ID, Patch{Archived: &no}); got.ArchivedAt != 0 || got.Enabled {
+		t.Fatalf("restore keeps it paused: %+v", got)
 	}
 }

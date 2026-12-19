@@ -22,3 +22,6 @@ func ResetTCC(service TCCService) error {
 func ClearStaleTCC(speechGranted func() bool) {
 	_ = speechGranted
 }
+
+// AppBundleID is empty off macOS.
+func AppBundleID() string { return "" }

@@ -1,9 +1,8 @@
 import { toast } from "sonner";
 import { createPanelTerminalSession, showSessionBelow } from "@/lib/terminalPanel";
 import { uiStore, type SessionInfo } from "@/store/ui";
-import { CallAppExtension, WriteSession } from "../../../wailsjs/go/main/App";
+import { CallAppExtension, SetProjectPackageManager, WriteSession } from "../../../wailsjs/go/main/App";
 import { rememberScriptTerminal, scriptTerminal } from "./scriptPrefs";
-import { scriptCommand, type PackageManager } from "./scripts";
 
 /** The extension whose settings hold the user's own scripts. */
 export const USER_SCRIPTS_EXTENSION = "script-runner";
@@ -15,22 +14,23 @@ function fail(e: unknown, fallback: string) {
 }
 
 /**
- * Run a package.json script in its own terminal under the work in front.
- * A script that is still running is shown, not started twice.
+ * Run a project script in its own terminal under the work in front. A
+ * script that is still running is shown, not started twice. `key` names the
+ * terminal it reuses when that isn't the script's name (install, clean).
  */
 export async function runProjectScript(opts: {
   projectId: string;
   dir: string;
   name: string;
-  pm: PackageManager | null;
-  command?: string;
+  command: string;
   running: boolean;
+  key?: string;
 }) {
-  const { projectId, dir, name, pm, command, running } = opts;
-  const cmd = command || (pm ? scriptCommand(pm, name) : "");
+  const { projectId, dir, name, command: cmd, running } = opts;
+  const key = opts.key ?? name;
   if (!cmd) return;
   try {
-    const prior = scriptTerminal(dir, name);
+    const prior = scriptTerminal(dir, key);
     let session: SessionInfo | undefined = prior
       ? uiStore.get().sessions.find((s) => s.id === prior)
       : undefined;
@@ -40,12 +40,21 @@ export async function runProjectScript(opts: {
     }
     if (!session) {
       session = await createPanelTerminalSession(projectId, name, dir);
-      rememberScriptTerminal(dir, name, session.id);
+      rememberScriptTerminal(dir, key, session.id);
     }
     await showSessionBelow(session);
     await WriteSession(session.id, `${cmd}\n`);
   } catch (e) {
     fail(e, `Could not run ${name}`);
+  }
+}
+
+/** Store the project's package manager for its scripts ("" goes back to the detected one). */
+export async function setPackageManager(projectId: string, pm: string) {
+  try {
+    await SetProjectPackageManager(projectId, pm);
+  } catch (e) {
+    fail(e, "Could not switch the package manager");
   }
 }
 

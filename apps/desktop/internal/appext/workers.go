@@ -57,6 +57,7 @@ type Workers struct {
 	callHost hostCaller
 	nodeBin  string
 	script   string // path to extracted worker.mjs
+	onPost   func(extensionID, name string, payload any)
 	mu       sync.Mutex
 }
 
@@ -87,7 +88,6 @@ func (w *Workers) rejectAll(worker *Worker, reason string) {
 	worker.mu.Lock()
 	defer worker.mu.Unlock()
 	for id, p := range worker.pending {
-		p.cancel()
 		select {
 		case p.ch <- replyResult{ok: false, err: reason}:
 		default:
@@ -259,9 +259,11 @@ func (w *Workers) handleMessage(id string, worker *Worker, msg map[string]any, r
 		}
 		w.registry.AppendLog(id, level, text)
 	case "post":
-		// Pages hear these via the manager's event bridge; stored as a log for now.
+		// views.post: news for this extension's own pages.
 		name, _ := msg["name"].(string)
-		w.registry.AppendLog(id, "info", "post:"+name)
+		if name != "" && w.onPost != nil {
+			w.onPost(id, name, msg["payload"])
+		}
 	case "call":
 		callID, _ := asInt(msg["callId"])
 		method, _ := msg["method"].(string)
@@ -287,7 +289,8 @@ func (w *Workers) handleMessage(id string, worker *Worker, msg map[string]any, r
 		if pending == nil {
 			return
 		}
-		pending.cancel()
+		// The reply channel holds one; cancelling here would race the
+		// caller's select into a false timeout.
 		ok, _ := msg["ok"].(bool)
 		errText, _ := msg["error"].(string)
 		pending.ch <- replyResult{ok: ok, result: msg["result"], err: errText}
@@ -337,6 +340,7 @@ func (w *Workers) Request(id string, msg map[string]any, timeout time.Duration) 
 	reqID := worker.nextReq
 	worker.nextReq++
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 	pending := &PendingReply{ch: make(chan replyResult, 1), cancel: cancel}
 	worker.pending[reqID] = pending
 	worker.mu.Unlock()

@@ -30,12 +30,14 @@ export {
   setAssetBase,
 } from "./store";
 export {
-  useOpenExtensionPanel,
+  useExtensionPanelTabs,
   useOpenExtensionDialog,
   setOpenExtensionPanel,
   setOpenExtensionDialog,
+  setLinkedExtension,
 } from "./runtimeStore";
 export { useExtensionRuntime } from "./useExtensionRuntime";
+export { useExtensionWindowEvents } from "./useExtensionWindowEvents";
 export { ExtensionFrame } from "./ExtensionFrame";
 export { ExtensionBarItems } from "./ExtensionBarItems";
 export { ExtensionIcon } from "./ExtensionIcon";
@@ -51,6 +53,7 @@ export { ExtensionSidebar, ExtensionSidebarBlocks } from "./ExtensionSidebar";
 export { ExtensionsPage } from "./ExtensionsPage";
 export { ExtensionSettings } from "./ExtensionSettings";
 export { ExtensionPanelHost } from "./ExtensionPanelHost";
+export { ExtensionPanelTabs } from "./ExtensionPanelTabs";
 export { ExtensionDialogHost } from "./ExtensionDialogHost";
 export { ExtensionWindowPage } from "./ExtensionWindowPage";
 export { ExtensionStyles } from "./ExtensionStyles";

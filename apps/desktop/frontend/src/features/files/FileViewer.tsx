@@ -30,9 +30,11 @@ import { useChatFind } from "@/features/chat/useChatFind";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
+import { useLineNotes } from "./useLineNotes";
 import { browserProjectOf, openBrowserPanel } from "@/features/browser";
 import { openInBrowserTab } from "@/features/browser/actions";
 import { cn } from "@/lib/utils";
+import { formatTime } from "@/lib/formatTime";
 import { uiStore, useUI } from "@/store/ui";
 import {
   FsMtimeAbsolute,
@@ -53,6 +55,8 @@ import { SvgPreview } from "./SvgPreview";
 import { MediaViewer } from "./viewers/MediaViewer";
 import { TablePreview } from "./viewers/TablePreview";
 import { toggleLineBlame, useLineBlameEnabled } from "./fileBlamePref";
+import { blameHoverMarkdown } from "./blameHover";
+import { cachedCommitInfo, cachedCommitPR, ensureWebLinkOpener, loadBlameHover } from "./blameHoverCache";
 import { FileHistoryDialog } from "./FileHistoryButton";
 import { resolveFileGitTarget } from "./open";
 
@@ -92,6 +96,8 @@ function formatAgo(ts: number): string {
   }
   return "just now";
 }
+
+const BLAME_HOVER_REST_MS = 600;
 
 type GitBlameData = {
   lines: string[];
@@ -385,11 +391,15 @@ export function FileViewer({
     };
   }, [blameOn, gitTarget?.repoPath, gitTarget?.relPath, blameRefresh, result?.kind, result?.mtimeMs]);
 
-  // Inline end-of-line blame note on the cursor's current line.
+  // Inline end-of-line blame note on the cursor's current line. Its hover
+  // shows the whole commit and its pull request, read once the cursor rests.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !blameOn || !blameData || dirty || !editorShown) return;
+    ensureWebLinkOpener();
     const decorations = editor.createDecorationsCollection();
+    let alive = true;
+    let rest: ReturnType<typeof setTimeout> | undefined;
     const show = () => {
       const model = editor.getModel();
       const line = editor.getPosition()?.lineNumber;
@@ -406,6 +416,33 @@ export function FileViewer({
       const note = commit
         ? `${commit.author}, ${formatAgo(commit.ts)} · ${commit.summary}`
         : "Not committed yet";
+      const repo = gitTargetRef.current?.repoPath;
+      let hoverMessage: { value: string } | undefined;
+      if (commit && hash && repo) {
+        const info = cachedCommitInfo(repo, hash);
+        hoverMessage = {
+          value: blameHoverMarkdown(
+            {
+              hash,
+              author: info?.author || commit.author,
+              email: info?.email,
+              when: formatTime(info?.ts || commit.ts),
+              subject: info?.subject || commit.summary,
+              body: info?.body,
+              url: info?.url,
+            },
+            cachedCommitPR(repo, hash),
+          ),
+        };
+        clearTimeout(rest);
+        if (info === undefined || cachedCommitPR(repo, hash) === undefined) {
+          rest = setTimeout(() => {
+            void loadBlameHover(repo, hash).then(() => {
+              if (alive && blameData.lines[(editor.getPosition()?.lineNumber ?? 0) - 1] === hash) show();
+            });
+          }, BLAME_HOVER_REST_MS);
+        }
+      }
       const column = model.getLineMaxColumn(line);
       decorations.set([
         {
@@ -417,6 +454,7 @@ export function FileViewer({
           },
           options: {
             after: { content: `    ${note}`, inlineClassName: "line-blame-note" },
+            hoverMessage,
             showIfCollapsed: true,
           },
         },
@@ -425,6 +463,8 @@ export function FileViewer({
     show();
     const sub = editor.onDidChangeCursorPosition(show);
     return () => {
+      alive = false;
+      clearTimeout(rest);
       sub.dispose();
       try {
         decorations.clear();
@@ -433,6 +473,15 @@ export function FileViewer({
       }
     };
   }, [editorGen, blameOn, blameData, dirty, editorShown]);
+
+  useLineNotes({
+    editor: editorShown ? editorRef.current : null,
+    editorGen,
+    projectId: useAbs ? null : projectId,
+    path,
+    version: result?.mtimeMs ?? 0,
+    dirty,
+  });
 
   const revert = () => {
     if (result?.kind !== "text") return;

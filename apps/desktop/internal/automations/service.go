@@ -21,6 +21,8 @@ type Host interface {
 	WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error)
 	// Interrupt stops an in-flight turn on sessionID when a run is cancelled.
 	Interrupt(sessionID string) error
+	// ApplyChoices puts a run's model, effort and mode on its session's chat.
+	ApplyChoices(sessionID string, choices ChatChoices)
 	Notify(a Automation, title, body string)
 	Persist(list []Automation)
 	EmitChanged()
@@ -250,6 +252,9 @@ func (s *Service) execute(ctx context.Context, ar *activeRun, id string, schedul
 		return
 	}
 
+	if s.host != nil && !a.Chat.IsZero() {
+		s.host.ApplyChoices(sessionID, *a.Chat)
+	}
 	prompt := FormatScheduledPrompt(a.Name, a.Prompt, a.Notify)
 	since := time.Now()
 	if s.host != nil {
@@ -506,7 +511,7 @@ func (s *Service) Create(in Input, createdBy string) (Automation, error) {
 		Schedule: in.Schedule, AdapterID: in.AdapterID, SessionMode: mode,
 		SessionID: in.SessionID, Notify: notify, Enabled: enabled,
 		NextRunAt: next.UnixMilli(), ExpiresAt: in.ExpiresAt, CreatedAt: now,
-		CreatedBy: createdBy, Runs: []Run{},
+		CreatedBy: createdBy, Runs: []Run{}, Chat: cleanChoices(in.Chat),
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -570,7 +575,19 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 		if patch.ExpiresAtSet {
 			a.ExpiresAt = patch.ExpiresAtVal
 		}
-		if patch.Enabled != nil {
+		if patch.Chat != nil {
+			a.Chat = cleanChoices(patch.Chat)
+		}
+		if patch.Archived != nil {
+			if *patch.Archived {
+				// Archived means paused: it can't run from the archive.
+				a.ArchivedAt = time.Now().UnixMilli()
+				a.Enabled = false
+			} else {
+				a.ArchivedAt = 0
+			}
+		}
+		if patch.Enabled != nil && !(*patch.Enabled && a.ArchivedAt > 0) {
 			a.Enabled = *patch.Enabled
 			if a.Enabled {
 				next, err := NextRunAfter(a.Schedule, time.Now())
@@ -641,6 +658,21 @@ func (s *Service) RunNow(id string) error {
 	s.mu.Unlock()
 	go s.execute(ctx, ar, id, time.Now().UnixMilli(), TriggerManual)
 	return nil
+}
+
+func cleanChoices(c *ChatChoices) *ChatChoices {
+	if c == nil {
+		return nil
+	}
+	out := ChatChoices{
+		Model:          strings.TrimSpace(c.Model),
+		Effort:         strings.TrimSpace(c.Effort),
+		PermissionMode: strings.TrimSpace(c.PermissionMode),
+	}
+	if out.IsZero() {
+		return nil
+	}
+	return &out
 }
 
 // GetUnlocked is for callers that already hold s.mu.

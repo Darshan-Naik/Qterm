@@ -10,6 +10,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/instructions"
@@ -105,11 +106,15 @@ func (a *App) startHarness() {
 				return
 			}
 			a.emit("chat:event", ev)
+			a.forwardChatEventToAppext(ev)
 		},
 		a.deliverChatPrompt,
 	)
 	a.chat.SetProviderCheck(a.chatRouted)
 	a.chat.SetTurnObserver(a.onChatTurn)
+	a.chat.SetServerCallObserver(a.diagnoseServerCall)
+	// Full-size copies of images sent in chats, for opening them larger.
+	chatimage.Init(a.store.DataDir())
 	a.control = control.NewServer(a.store.DataDir(), &controlHost{app: a})
 	if err := a.control.Start(); err != nil {
 		println("control server:", err.Error())
@@ -252,6 +257,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			ParentSessionID: spec.ParentID, CreatedBy: spec.CreatedBy,
 			BotID: spec.BotID, ExtraArgs: spec.ExtraArgs,
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
+			ExtensionID: spec.ExtensionID, Background: spec.Background,
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
@@ -267,6 +273,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		if cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
 			SessionID: sess.ID, Cwd: cwd, ResumeID: spec.ResumeID, ExtraArgs: spec.ExtraArgs,
 		}); err == nil && strings.TrimSpace(cmd) != "" {
+			cmd = a.guardMissingCLI(adapterID, cmd)
 			go func(id, command string) {
 				time.Sleep(120 * time.Millisecond)
 				_ = a.WriteSessionInternal(id, command+"\r")
@@ -368,6 +375,17 @@ func (a *App) GetChatState(sessionID string) chat.State {
 // is busy it waits in the queue. A send that fails is shown on the timeline
 // as one recovery card, so it is not returned as an error too.
 func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendResult, error) {
+	return a.chatSendUser(sessionID, prompt, images, false)
+}
+
+// ChatSteer is ChatSend from the chat box: while the agent works the message
+// joins the turn under way (it reads it after its current step) when the
+// agent can take it that way, and otherwise waits in the queue.
+func (a *App) ChatSteer(sessionID, prompt string, images []chat.Image) (ChatSendResult, error) {
+	return a.chatSendUser(sessionID, prompt, images, true)
+}
+
+func (a *App) chatSendUser(sessionID, prompt string, images []chat.Image, steer bool) (ChatSendResult, error) {
 	if a.chat == nil {
 		return ChatSendResult{}, fmt.Errorf("chat is not ready")
 	}
@@ -381,7 +399,7 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 		}
 	}
 	kept, res := a.acceptedAttachments(sessionID, images)
-	queued, err := a.chat.SubmitUser(sessionID, prompt, kept)
+	queued, err := a.chat.SubmitUserSteer(sessionID, prompt, kept, steer)
 	res.Queued = queued
 	if err == nil {
 		// Sending from where a rewind left off makes that rewind final.
@@ -390,6 +408,7 @@ func (a *App) ChatSend(sessionID, prompt string, images []chat.Image) (ChatSendR
 			go a.applyChatPromptTitle(sessionID, prompt)
 		}
 		a.noteBotPrompt(sessionID)
+		a.noteTeamUserMessage(sessionID, prompt)
 	}
 	var shown *chat.DeliveryError
 	if errors.As(err, &shown) {
@@ -424,6 +443,18 @@ func (a *App) ChatRetry(sessionID string) error {
 		return nil
 	}
 	return err
+}
+
+// ChatSetAutoContinue has a turn the usage limit stopped carry on by itself
+// once the limit resets, or not after all.
+func (a *App) ChatSetAutoContinue(sessionID, itemID string, on bool) error {
+	if a.chat == nil {
+		return fmt.Errorf("chat is not ready")
+	}
+	if err := a.guardChatUser(sessionID); err != nil {
+		return err
+	}
+	return a.chat.SetAutoContinue(sessionID, itemID, on)
 }
 
 // ChatSetPermissionMode updates chat permission mode and nudges the agent CLI or ACP connection.
@@ -473,6 +504,31 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		_ = a.deliverChatControl(sessionID, "/model "+model)
 	}
 	return st, nil
+}
+
+// applyChatChoices puts a model, effort and mode on a chat-view session for
+// what comes next: on its live connection when there is one, else on the
+// state its connection starts from. Empty values leave the session's own.
+func (a *App) applyChatChoices(sessionID, model, effort, mode string) {
+	if a.chat == nil || !a.isChatView(sessionID) {
+		return
+	}
+	model, effort, mode = strings.TrimSpace(model), strings.TrimSpace(effort), strings.TrimSpace(mode)
+	if model == "" && effort == "" && mode == "" {
+		return
+	}
+	a.chat.SyncMeta(sessionID, mode, model, effort)
+	if conn, ok := a.acpConn(sessionID); ok {
+		if model != "" {
+			_ = conn.SetModel(model)
+		}
+		if effort != "" {
+			_ = conn.SetEffort(effort)
+		}
+		if mode != "" {
+			_ = conn.SetPermissionMode(chat.NormalizePermissionMode(mode))
+		}
+	}
 }
 
 // ChatRespondPermission answers a pending permission card in chat.
@@ -767,7 +823,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	a.warmChat(sess.ID)
 	if a.app != nil {
 		a.emit("bots:changed")
-		if showBubble {
+		if showBubble && !a.mainInFront() {
 			_ = a.ShowBotBubble(bot.ID)
 		}
 	}

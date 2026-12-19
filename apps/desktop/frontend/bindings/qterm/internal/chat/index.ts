@@ -24,5 +24,8 @@ export type {
     QueuedMessage,
     RecoveryAction,
     State,
-    TakenMessage
+    TakenMessage,
+    TaskLog,
+    TaskUsage,
+    UsageLimit
 } from "./models.js";

@@ -107,9 +107,18 @@ func (a *App) ChatRetract(sessionID string) (*chat.TakenMessage, error) {
 		return nil, err
 	}
 	last := a.chat.UnansweredUserID(sessionID)
+	lastItem := a.chat.LastItemID(sessionID)
 	a.chat.HoldQueue(sessionID)
-	if err := a.interruptAgent(sessionID); err != nil {
+	back, err := a.haltAgent(sessionID)
+	if err != nil {
 		return nil, err
+	}
+	// The last message was steered in and the agent never read it: the stop
+	// queued it, but it was sent too soon, so it comes back to the box.
+	if queueID, ok := back[lastItem]; ok {
+		if taken, ok := a.chat.TakeQueued(sessionID, queueID); ok {
+			return &taken, nil
+		}
 	}
 	if last == "" {
 		return nil, nil

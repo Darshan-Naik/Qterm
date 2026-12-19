@@ -47,12 +47,40 @@ html.drag-resize .motion-sidebar {
   --color-status-waiting: var(--status-waiting);
   --color-status-error: var(--status-error);
   --color-status-success: var(--status-success);
+  --color-chat: var(--chat);
+  --color-chat-user: var(--chat-user);
+  --color-chat-user-foreground: var(--chat-user-foreground);
+  --color-chat-assistant: var(--chat-assistant);
+  --color-composer: var(--composer);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Not `inline`, so `font-sans` / `font-mono` read the token and an extension
+   theme's fonts reach them. */
+@theme {
   --font-sans: "Inter", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", Menlo, monospace;
+}
+
+/* The chat's own surfaces. Built-in themes draw them from the shared ladder;
+   they are tokens of their own so an extension theme can set them apart. */
+:root {
+  --chat: var(--panel);
+  --chat-user: color-mix(in oklab, var(--muted) 50%, transparent);
+  --chat-user-foreground: var(--foreground);
+  --chat-assistant: transparent;
+  --composer: var(--rail);
+}
+
+/* Replies are flat; a theme that colours them gets them as cards. */
+html[data-chat-replies="card"] [data-chat-reply] {
+  padding: 0.625rem 1rem;
+  border: 1px solid color-mix(in oklab, var(--border) 60%, transparent);
+  border-radius: 1rem;
+  border-bottom-left-radius: 0;
 }
 
 :root {
@@ -373,6 +401,49 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 .sidebar-row-in {
   animation: sidebar-row-in 160ms var(--motion-ease-out);
+}
+/* A row made elsewhere (the New tab) flashes once so the eye can find it. */
+@keyframes row-arrive {
+  0% {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.row-arrive {
+  animation: row-arrive 1.1s var(--motion-ease-out);
+}
+
+/* List view transitions (lib/viewTransition): rows glide to their new place
+   on the app's curve. The overlay never takes the pointer, so a click
+   mid-glide lands where things are going, not where they were. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: var(--motion-duration-normal);
+  animation-timing-function: var(--motion-ease-out);
+}
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-duration-fast);
+  animation-timing-function: var(--motion-ease-out);
+  /* A row that changes height between states keeps its top edge still
+     rather than stretching. */
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+}
+/* A document-level list transition: the page itself holds still and stays
+   live under the gliding rows. */
+html.vt-list::view-transition-group(root),
+html.vt-list::view-transition-new(root) {
+  animation: none;
+}
+html.vt-list::view-transition-old(root) {
+  animation: none;
+  opacity: 0;
 }
 
 /* --- First-run welcome --- */
@@ -803,6 +874,12 @@ html[data-transparent] #root {
   font-style: italic;
   font-size: 12px;
   pointer-events: none;
+}
+
+/* An extension's line note: like blame, but hoverable for its details. */
+.line-ext-note {
+  color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
+  font-size: 12px;
 }
 
 /* --- Live team canvas sparks, ripples, and link flow --- */

@@ -4,6 +4,7 @@ import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { getProvider } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { ChatFixes } from "./ChatFixes";
+import { ChatLimitSwitch } from "./ChatLimitSwitch";
 import { noticeTone } from "./chatItemTone";
 import type { ChatFix, ChatItem } from "./types";
 
@@ -37,8 +38,11 @@ export const ChatNotice = memo(function ChatNotice({
   onFix?: (fix: ChatFix) => Promise<boolean>;
 }) {
   const tone = noticeTone(item);
+  // A limit that hasn't reset yet can be waited out by the app; one that has
+  // is just tried again.
+  const waitOut = !!item.limit && !!canRetry && item.limit.resetsAt > Date.now();
   // An error with no fixes of its own can still be retried while it's the latest failure.
-  const fixes = item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
+  const fixes = waitOut ? [] : item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
 
   if (tone === "info" && item.id.startsWith("switch-")) {
     const targetAgent = resolveSwitchAgent(item);
@@ -93,6 +97,7 @@ export const ChatNotice = memo(function ChatNotice({
         {onFix && fixes.length ? (
           <ChatFixes fixes={fixes} onFix={onFix} canRetry={canRetry} disabled={disabled} className="pt-2" />
         ) : null}
+        {waitOut ? <ChatLimitSwitch item={item} /> : null}
       </div>
     </div>
   );

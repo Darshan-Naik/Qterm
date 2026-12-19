@@ -11,14 +11,14 @@ import (
 func TestTeamCoordinationMessagesAndRelay(t *testing.T) {
 	a, h, delivered := newTestTeamHarness(t)
 
-	// 1. team_message records a "message" entry.
+	// 1. team_message records its kind.
 	if _, err := control.RunTool(h, "team_message", "builder-s", map[string]any{
 		"to": "tester-s", "kind": "handoff", "body": "Ready to test /v2/health.",
 	}); err != nil {
 		t.Fatalf("team_message: %v", err)
 	}
 
-	// 2. team_report records a "report" entry.
+	// 2. team_report records its kind.
 	if _, err := control.RunTool(h, "team_report", "builder-s", map[string]any{
 		"kind": "progress", "body": "50% complete.",
 	}); err != nil {
@@ -51,10 +51,10 @@ func TestTeamCoordinationMessagesAndRelay(t *testing.T) {
 	if len(records) != 4 {
 		t.Fatalf("expected 4 recorded team messages, got %d: %+v", len(records), records)
 	}
-	if records[0].Kind != teams.MessageKindMessage || records[0].FromSessionID != "builder-s" || records[0].ToSessionID != "tester-s" {
+	if records[0].Kind != teams.MessageKindHandoff || records[0].FromSessionID != "builder-s" || records[0].ToSessionID != "tester-s" {
 		t.Fatalf("record 0 mismatch: %+v", records[0])
 	}
-	if records[1].Kind != teams.MessageKindReport || records[1].FromSessionID != "builder-s" || records[1].ToSessionID != "lead-s" {
+	if records[1].Kind != teams.MessageKindProgress || records[1].FromSessionID != "builder-s" || records[1].ToSessionID != "lead-s" {
 		t.Fatalf("record 1 mismatch: %+v", records[1])
 	}
 	if records[2].Kind != teams.MessageKindUser || records[2].ToSessionID != "builder-s" || records[2].RelayToSessionID != "" {
@@ -64,11 +64,12 @@ func TestTeamCoordinationMessagesAndRelay(t *testing.T) {
 		t.Fatalf("record 3 mismatch: %+v", records[3])
 	}
 
-	// 6. DeleteTeam cleans up recorded messages.
+	// 6. The log outlives the team, with the cancel on record.
 	if err := a.DeleteTeam("t1"); err != nil {
 		t.Fatalf("DeleteTeam: %v", err)
 	}
-	if got := a.ListTeamMessages("t1"); len(got) != 0 {
-		t.Fatalf("expected empty team messages after DeleteTeam, got %+v", got)
+	got := a.ListTeamMessages("t1")
+	if len(got) < 5 || got[len(got)-1].Kind != teams.MessageKindNote {
+		t.Fatalf("expected the log kept after DeleteTeam, got %+v", got)
 	}
 }

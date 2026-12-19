@@ -14,5 +14,9 @@ func (s *stubPoster) Remove(...string)                {}
 func (s *stubPoster) SetBadge(int)                    {}
 func (s *stubPoster) SetOnActivate(h ActivateHandler) { s.onActivate = h }
 func (s *stubPoster) SetOnActiveChange(func())        {}
+func (s *stubPoster) SetOnAnswer(AnswerHandler)       {}
 func (s *stubPoster) AppActive() bool                 { return true }
 func (s *stubPoster) BringToFront()                   {}
+
+// AuthStatus is unknown off macOS.
+func AuthStatus() string { return "unknown" }

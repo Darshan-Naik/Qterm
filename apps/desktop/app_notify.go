@@ -2,14 +2,15 @@ package main
 
 import (
 	"fmt"
-	"sort"
-	"strings"
-	"time"
 	"qterm/internal/agentcli"
+	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notify"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
+	"sort"
+	"strings"
+	"time"
 )
 
 func (a *App) initNotify() {
@@ -21,6 +22,13 @@ func (a *App) initNotify() {
 	a.poster.SetOnActivate(func(sessionID string) {
 		a.focusSessionInApp(sessionID)
 	})
+	a.poster.SetOnAnswer(func(sessionID, approvalID string, allow bool) {
+		decision := "deny"
+		if allow {
+			decision = "allow"
+		}
+		_ = a.ChatRespondApproval(sessionID, approvalID, chat.ApprovalResponse{Decision: decision})
+	})
 	a.poster.SetOnActiveChange(func() {
 		a.refreshBadge()
 	})
@@ -29,6 +37,7 @@ func (a *App) initNotify() {
 
 func (a *App) initShellTracker() {
 	a.shells = osc133.NewTracker(func(sessionID string, res osc133.Result) {
+		a.installerFinished(sessionID)
 		a.maybeNotifyCommand(sessionID, res)
 	})
 	a.oscNotes = oscnotify.NewTracker(func(sessionID string, ev oscnotify.Event) {
@@ -57,6 +66,8 @@ func (a *App) emitHookIntent(intent agentcli.Intent) {
 	if a.app != nil {
 		a.emit("hook:intent", intent)
 	}
+	a.noteIntentActivity(intent)
+	a.forwardAgentEventToAppext(intent)
 	a.maybeNotifyAgent(intent)
 }
 
@@ -105,6 +116,11 @@ func (a *App) maybeNotifyCommand(sessionID string, res osc133.Result) {
 }
 
 func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) {
+	a.notifyNote(kind, sessionID, titleSuffix, body, "")
+}
+
+// notifyNote is notifyKind for a banner that can answer approvalID itself.
+func (a *App) notifyNote(kind notify.Kind, sessionID, titleSuffix, body, approvalID string) {
 	if a.poster == nil || a.store == nil {
 		return
 	}
@@ -132,10 +148,11 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 	}
 	name := a.sessionNotifyName(sessionID)
 	a.poster.Post(notify.Note{
-		ID:        notificationTag(kind, sessionID),
-		Title:     name + " " + titleSuffix,
-		Body:      body,
-		SessionID: sessionID,
+		ID:         notificationTag(kind, sessionID),
+		Title:      name + " " + titleSuffix,
+		Body:       body,
+		SessionID:  sessionID,
+		ApprovalID: approvalID,
 	})
 	if kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
@@ -146,6 +163,18 @@ func (a *App) notifyKind(kind notify.Kind, sessionID, titleSuffix, body string) 
 
 func notificationTag(kind notify.Kind, sessionID string) string {
 	return fmt.Sprintf("%s-%s", kind, sessionID)
+}
+
+// clearApprovalBanner takes down an answered approval's banner, and lets
+// the next approval banner straight away rather than after the repeat gap.
+func (a *App) clearApprovalBanner(sessionID string) {
+	if a == nil || a.poster == nil || sessionID == "" {
+		return
+	}
+	a.poster.Remove(notificationTag(notify.KindNeedsInput, sessionID))
+	a.waitingMu.Lock()
+	delete(a.lastNeeds, sessionID)
+	a.waitingMu.Unlock()
 }
 
 func (a *App) clearSessionNotifications(sessionID string) {

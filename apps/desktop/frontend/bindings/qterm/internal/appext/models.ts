@@ -65,6 +65,35 @@ export interface BottomBarItem {
 }
 
 /**
+ * CatalogEntry is one extension in the catalog.
+ */
+export interface CatalogEntry {
+    "folder": string;
+
+    /**
+     * Sha is the folder's tree: it changes whenever anything in it does.
+     */
+    "sha": string;
+    "manifest": Manifest;
+
+    /**
+     * Screenshots are served by the asset server under CatalogImagePrefix,
+     * in the manifest's order.
+     */
+    "screenshots": string[] | null;
+    "hasReadme": boolean;
+}
+
+/**
+ * CatalogList is the catalog as last read. Error says why it couldn't be
+ * read just now; Entries are then the last good ones.
+ */
+export interface CatalogList {
+    "entries": CatalogEntry[] | null;
+    "error"?: string;
+}
+
+/**
  * ChatAction is a composer or message toolbar action.
  */
 export interface ChatAction {
@@ -118,6 +147,11 @@ export interface Command {
 export interface Contributes {
     "themes"?: Theme[] | null;
     "styles"?: Style[] | null;
+
+    /**
+     * Fonts are on while the extension is, under any theme; a theme's own win.
+     */
+    "fonts"?: Fonts | null;
     "titleBar"?: BarItem[] | null;
     "bottomBar"?: BottomBarItem[] | null;
     "sidebar"?: SidebarView[] | null;
@@ -130,6 +164,7 @@ export interface Contributes {
     "bots"?: BotsContribute | null;
     "orbs"?: OrbsContribute | null;
     "tools"?: Tool[] | null;
+    "editor"?: EditorContribute | null;
 }
 
 /**
@@ -144,6 +179,51 @@ export interface Dialog {
 }
 
 /**
+ * EditorContribute extends the file viewer. LineNotes: the background
+ * script writes a note after the cursor's line (provideLineNote).
+ */
+export interface EditorContribute {
+    "lineNotes"?: boolean;
+}
+
+/**
+ * EditorTheme is what the editor reads of a VS Code colour theme: its
+ * editor colours and its TextMate token rules.
+ */
+export interface EditorTheme {
+    "colors": { [_ in string]?: string } | null;
+    "tokenColors": TokenColor[] | null;
+}
+
+/**
+ * FontFace is a font file in the extension, loaded under Family.
+ */
+export interface FontFace {
+    "family": string;
+    "file": string;
+
+    /**
+     * "400", "100 900", "bold"
+     */
+    "weight"?: string;
+
+    /**
+     * normal | italic | oblique
+     */
+    "style"?: string;
+}
+
+/**
+ * Fonts are CSS font stacks by what they set, plus font files to load.
+ */
+export interface Fonts {
+    "sans"?: string;
+    "mono"?: string;
+    "terminal"?: string;
+    "faces"?: FontFace[] | null;
+}
+
+/**
  * Info is an extension as the list UI sees it.
  */
 export interface Info {
@@ -155,8 +235,15 @@ export interface Info {
     "error"?: string;
     "enabled": boolean;
     "source": Source;
+    "homepage"?: string;
+    "screenshots"?: string[] | null;
     "capabilities": string[] | null;
     "granted": string[] | null;
+
+    /**
+     * Pending is asked for in the manifest but not granted.
+     */
+    "pending": string[] | null;
 
     /**
      * none|running|stopped|needs-approval|failed
@@ -164,6 +251,22 @@ export interface Info {
     "background": string;
     "contributes": Contributes;
     "logs": LogLine[] | null;
+    "autoUpdate": boolean;
+    "hasMain": boolean;
+
+    /**
+     * Rev goes up on every reload, so pages re-read their files.
+     */
+    "rev": number;
+}
+
+/**
+ * LineNote is one extension's answer: a short line and markdown for hover.
+ */
+export interface LineNote {
+    "extensionId": string;
+    "text": string;
+    "hover"?: string;
 }
 
 /**
@@ -177,6 +280,27 @@ export interface LogLine {
      */
     "level": string;
     "text": string;
+}
+
+/**
+ * Manifest describes one extension folder.
+ */
+export interface Manifest {
+    "manifestVersion": number;
+    "id": string;
+    "name": string;
+    "version": string;
+    "description"?: string;
+    "author"?: string;
+    "homepage"?: string;
+
+    /**
+     * Screenshots are images of it in use; the first is its cover.
+     */
+    "screenshots"?: string[] | null;
+    "main"?: string;
+    "capabilities": string[] | null;
+    "contributes": Contributes;
 }
 
 /**
@@ -256,12 +380,15 @@ export interface SidebarView {
 }
 
 /**
- * Source is where an installed extension lives.
- * Kind is builtin, user, or link.
+ * Source is where an installed extension lives. Kind is one of:
+ * zip (unpacked from an archive), folder (copied), link (runs from where it
+ * is), url (downloaded), catalog (apps/extensions on GitHub at tree Sha),
+ * builtin (the copy that shipped with the app), user (older zip/folder installs).
  */
 export interface Source {
     "kind": string;
     "location": string;
+    "sha"?: string;
 }
 
 /**
@@ -277,7 +404,8 @@ export interface Style {
 }
 
 /**
- * Theme is an appearance palette the extension adds.
+ * Theme is an appearance palette the extension adds. Every field but ID and
+ * Label is optional: a theme can change two colours, or only the fonts.
  */
 export interface Theme {
     "id": string;
@@ -289,6 +417,44 @@ export interface Theme {
     "base": string;
     "colors": { [_ in string]?: string } | null;
     "terminal"?: { [_ in string]?: string } | null;
+    "fonts"?: Fonts | null;
+
+    /**
+     * Radius is the base corner radius, a length like "0.5rem" or "6px".
+     */
+    "radius"?: string;
+
+    /**
+     * Style is a stylesheet on only while the theme is.
+     */
+    "style"?: string;
+
+    /**
+     * Editor is a VS Code colour theme file for the code editor and code
+     * shown in chat and diffs.
+     */
+    "editor"?: string;
+
+    /**
+     * EditorTheme is Editor's contents, read when the extension loads.
+     */
+    "editorTheme"?: EditorTheme | null;
+}
+
+/**
+ * TokenColor is one TextMate rule. No Scope = the default text colour.
+ */
+export interface TokenColor {
+    "scope"?: string[] | null;
+    "settings": TokenSettings;
+}
+
+/**
+ * TokenSettings is how a rule draws its tokens.
+ */
+export interface TokenSettings {
+    "foreground"?: string;
+    "fontStyle"?: string;
 }
 
 /**

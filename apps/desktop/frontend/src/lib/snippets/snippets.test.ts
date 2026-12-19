@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { expandSnippetBody, snippetWriteText, keywordExpandPayload, canSaveSnippet, snippetsEqual } from "./expand.ts";
+import {
+  agentInsertText,
+  expandSnippetBody,
+  snippetTarget,
+  snippetWriteText,
+  keywordExpandPayload,
+  canSaveSnippet,
+  snippetsEqual,
+} from "./expand.ts";
 import { snippetCardPreview, snippetCardTitle } from "./display.ts";
 
 describe("expandSnippetBody", () => {
@@ -102,5 +110,23 @@ describe("snippet scope", () => {
     const [plain] = sanitizeSnippets([{ id: "2", name: "Ls", body: "ls", newTerminal: "yes" }]);
     assert.equal(plain.projectId, undefined);
     assert.equal(plain.newTerminal, undefined);
+  });
+});
+
+describe("snippetTarget", () => {
+  it("routes by session kind and view", () => {
+    assert.equal(snippetTarget(undefined), "terminal");
+    assert.equal(snippetTarget({ kind: "terminal" }), "terminal");
+    assert.equal(snippetTarget({ kind: "agent", view: "chat" }), "chat");
+    assert.equal(snippetTarget({ kind: "agent", view: "cli" }), "agent-terminal");
+    assert.equal(snippetTarget({ kind: "agent" }), "agent-terminal");
+  });
+});
+
+describe("agentInsertText", () => {
+  it("bracket-pastes multi-line text so it is not sent early", () => {
+    assert.equal(agentInsertText("one line"), "one line");
+    assert.equal(agentInsertText("a\r\nb\n"), "\x1b[200~a\nb\x1b[201~");
+    assert.equal(agentInsertText("trailing\n"), "trailing");
   });
 });

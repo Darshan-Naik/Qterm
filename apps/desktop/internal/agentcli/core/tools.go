@@ -70,6 +70,12 @@ type Tooling interface {
 	UpdateTool(kind ToolKind, id string) error
 }
 
+// ProjectTooling is an optional Tooling extra: tools a project keeps in its
+// own files (project skills), listed alongside the global ones.
+type ProjectTooling interface {
+	ListProjectTools(projectPath string) ([]ToolItem, error)
+}
+
 // DefaultToolsTimeout is the max wait for CLI plugin/skill subprocesses.
 const DefaultToolsTimeout = 30 * time.Second
 

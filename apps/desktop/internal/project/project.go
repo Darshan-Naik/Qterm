@@ -96,6 +96,19 @@ func (s *Service) UpdateWorktreePrefs(id string, prefs WorktreePrefs) error {
 	})
 }
 
+// SetPackageManager stores the project's package-manager override; empty
+// clears it.
+func (s *Service) SetPackageManager(id, pm string) error {
+	return s.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Projects {
+			if cfg.Projects[i].ID == id {
+				cfg.Projects[i].PackageManager = pm
+				break
+			}
+		}
+	})
+}
+
 func (s *Service) Get(id string) (config.ProjectMeta, bool) {
 	for _, p := range s.store.Get().Projects {
 		if p.ID == id {

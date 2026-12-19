@@ -43,6 +43,12 @@ func (a *App) GetGitCommitDetail(path, hash string) git.CommitDetail {
 	return git.GetCommitDetail(path, hash)
 }
 
+// GetGitCommitInfo is one commit's author, time and whole message, for the
+// blame hover.
+func (a *App) GetGitCommitInfo(path, hash string) git.CommitInfo {
+	return git.GetCommitInfo(path, hash)
+}
+
 func (a *App) GitCheckoutCommit(path, hash string) git.Result {
 	return git.CheckoutCommit(path, hash)
 }

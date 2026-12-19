@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
-import { SplitGrid } from "@/features/panes";
+import { SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
 import { AutomationsHost } from "@/features/automations";
 import {
@@ -11,10 +11,9 @@ import {
   ExtensionPanelHost,
   ExtensionSidebar,
   ExtensionStyles,
-  useOpenExtensionPanel,
 } from "@/features/extensions";
 import { MOTION_EASE } from "@/lib/motion";
-import { useUI } from "@/store/ui";
+import { useUI, type EditorOverlayState } from "@/store/ui";
 
 // Heavy editor/diff/review/usage overlays load on demand so initial workspace paint stays fast.
 const FileViewerOverlay = lazy(() =>
@@ -30,12 +29,16 @@ const UsageModal = lazy(() =>
   import("@/features/usage/UsageModal").then((m) => ({ default: m.UsageModal })),
 );
 
+function overlayKey(overlay: EditorOverlayState): string {
+  if ("path" in overlay) return overlay.path;
+  return overlay.projectId;
+}
+
 export function WorkspaceLayout() {
   const overlay = useUI((s) => s.editorOverlay);
   const usageModalOpen = useUI((s) => s.usageModalOpen);
   // Primitive selector: zen must not subscribe the whole chrome tree to unrelated store churn.
   const zenMode = useUI((s) => s.zenMode);
-  const extPanel = useOpenExtensionPanel();
 
   return (
     <div
@@ -56,7 +59,7 @@ export function WorkspaceLayout() {
             <AnimatePresence>
               {overlay ? (
                 <motion.div
-                  key={`${overlay.kind}:${"path" in overlay ? overlay.path : overlay.projectId}`}
+                  key={`${overlay.kind}:${overlayKey(overlay)}`}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
@@ -91,28 +94,13 @@ export function WorkspaceLayout() {
                 </motion.div>
               ) : null}
             </AnimatePresence>
+            <ExtensionPanelHost />
           </div>
           {zenMode ? null : <TerminalDrawer />}
         </div>
         <div className={zenMode ? "hidden" : "contents"}>
           <BrowserSurface />
         </div>
-        <AnimatePresence initial={false}>
-          {extPanel && !zenMode ? (
-            <motion.div
-              key="ext-panel"
-              initial={{ width: 0, opacity: 0 }}
-              animate={{ width: "auto", opacity: 1 }}
-              exit={{ width: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: MOTION_EASE }}
-              className="flex h-full shrink-0 overflow-hidden"
-            >
-              <div className="flex h-full w-[min(420px,40vw)] shrink-0 flex-col overflow-hidden">
-                <ExtensionPanelHost />
-              </div>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
         <div className={zenMode ? "hidden" : "contents"}>
           <ToolSidebar />
         </div>
@@ -124,6 +112,7 @@ export function WorkspaceLayout() {
         </Suspense>
       ) : null}
       <AutomationsHost />
+      <WorkspaceTabSync />
       <ExtensionDialogHost />
     </div>
   );

@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateDialog, UpdateListener } from "@/features/updates";
 import { HandoffTray } from "@/features/handoff";
+import { MissingAgentPrompt } from "@/features/agent-installs";
+import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
@@ -126,6 +128,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <HookIntentListener />
         <ConnectNudgeListener />
         <UpdateListener />
+        <MissingAgentPrompt />
+        <PluginAutoUpdateListener />
         <UpdateDialog />
         <ExtensionAskHost />
         <ConfirmHost />

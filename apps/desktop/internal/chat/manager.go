@@ -31,6 +31,8 @@ type Manager struct {
 	// (thinking, tools), so the manager adds no synthetic cards for them.
 	providerBacked func(sessionID string) bool
 	onTurn         func(TurnEvent)
+	// Told once about each tool server call that failed on a main timeline.
+	onServerCallFailed func(sessionID string, item Item)
 }
 
 // TurnEvent is a main-timeline turn starting or ending.
@@ -136,6 +138,15 @@ type chat struct {
 	// A queued prompt is on its way out; later sends wait behind it.
 	draining      bool
 	canUndoRewind bool
+	// The running agent takes messages into the turn under way.
+	steers bool
+	// Messages steered into the turn under way, oldest first, until it ends.
+	steering []steeredPrompt
+	// A turn to carry on when a usage limit resets.
+	autoContinue *autoContinue
+	// Fixes found for failed tool server calls, by item id. A nil entry is
+	// a call already being looked at.
+	toolFixes map[string][]Fix
 }
 
 // NewManager builds a chat manager.
@@ -207,6 +218,7 @@ func (c *chat) snapshot() State {
 		Approvals:       append([]Approval(nil), c.approvals...),
 		Queued:          c.queuedView(),
 		CanUndoRewind:   c.canUndoRewind,
+		Steers:          c.steers,
 	}
 }
 
@@ -232,11 +244,20 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	if sessionID == "" || prompt == "" {
 		return errf("Need a session and a prompt.")
 	}
+	if d.UUID == "" {
+		d.UUID = newUUID()
+	}
+	// Made before taking the lock: decoding an image takes a moment.
+	item := withPreviews(Item{Kind: "user", Text: prompt, ImageCount: len(d.Images), UUID: d.UUID}, d.Images)
 	m.mu.Lock()
 	c := m.get(sessionID)
+	if d.Now && c.canSteerLocked() {
+		m.mu.Unlock()
+		return m.steer(sessionID, item, d)
+	}
 	was := c.working
 	id := shortID()
-	item := Item{Kind: "user", ID: id, Text: prompt, ImageCount: len(d.Images)}
+	item.ID = id
 	c.index[id] = len(c.items)
 	c.items = append(c.items, item)
 	c.working = true
@@ -272,13 +293,41 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	return nil
 }
 
-// Retry resends the last user prompt after a stop or error.
+// steer puts a message into the turn under way: shown pending until the
+// agent's next step takes it in.
+func (m *Manager) steer(sessionID string, item Item, d Delivery) error {
+	prompt := item.Text
+	m.mu.Lock()
+	c := m.get(sessionID)
+	id := shortID()
+	item.ID = id
+	item.Steered = true
+	item.Pending = true
+	c.index[id] = len(c.items)
+	c.items = append(c.items, item)
+	c.steering = append(c.steering, steeredPrompt{uuid: d.UUID, itemID: id, text: prompt, images: d.Images})
+	c.lastPrompt = prompt
+	c.lastImages = d.Images
+	m.markDirty(sessionID, item)
+	m.mu.Unlock()
+	m.scheduleFlush()
+	if m.deliver == nil {
+		return errf("Chat delivery is not configured.")
+	}
+	if err := m.deliver(sessionID, prompt, d); err != nil {
+		m.failTurn(sessionID, id, err.Error())
+		return &DeliveryError{Err: err}
+	}
+	return nil
+}
+
+// Retry has the agent try again after a stop or error: the last message
+// once more when nothing came of it, otherwise a nudge to carry on.
 func (m *Manager) Retry(sessionID string) error {
 	m.mu.Lock()
 	c := m.get(sessionID)
-	prompt := strings.TrimSpace(c.lastPrompt)
-	images := c.lastImages
-	if prompt == "" {
+	prompt, images, ok := retryPromptLocked(c)
+	if !ok {
 		m.mu.Unlock()
 		return errf("Nothing to retry.")
 	}
@@ -453,16 +502,7 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 		c.working = false
 		c.canRetry = c.lastPrompt != ""
 		c.activity = ""
-		if !c.turnStart.IsZero() {
-			for i := len(c.items) - 1; i >= 0; i-- {
-				if c.items[i].Kind == "user" {
-					c.items[i].DurationMs = time.Since(c.turnStart).Milliseconds()
-					m.markDirty(sessionID, c.items[i])
-					break
-				}
-			}
-			c.turnStart = time.Time{}
-		}
+		m.endTurnLocked(c)
 		m.finishThinkingLocked(c)
 		c.thinkID = "" // end of turn: next prompt gets a fresh thinking card
 		m.finishRunningToolsLocked(c)
@@ -496,6 +536,7 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	} else {
 		c = m.get(sessionID)
 	}
+	item, look := m.serverCallFixesLocked(c, item)
 	if i, ok := c.index[item.ID]; ok {
 		c.items[i] = item
 	} else {
@@ -503,7 +544,11 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 		c.items = append(c.items, item)
 	}
 	m.markDirty(c.sessionID, item)
+	m.stepEndedLocked(c, item)
 	m.scheduleFlush()
+	if look && m.onServerCallFailed != nil {
+		go m.onServerCallFailed(sessionID, item)
+	}
 }
 
 // SetWorking updates the turn flag.
@@ -526,16 +571,7 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 	if !working {
 		c.canRetry = c.lastPrompt != ""
 		c.activity = ""
-		if !c.turnStart.IsZero() {
-			for i := len(c.items) - 1; i >= 0; i-- {
-				if c.items[i].Kind == "user" {
-					c.items[i].DurationMs = time.Since(c.turnStart).Milliseconds()
-					m.markDirty(c.sessionID, c.items[i])
-					break
-				}
-			}
-			c.turnStart = time.Time{}
-		}
+		m.endTurnLocked(c)
 		m.finishThinkingLocked(c)
 		c.thinkID = ""
 		m.finishRunningToolsLocked(c)
@@ -555,6 +591,21 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 	if !working && !side {
 		m.drainQueue(sessionID)
 	}
+}
+
+// endTurnLocked settles what the turn that just ended leaves behind: its
+// steered messages, and how long it took on the message that started it
+// (steered ones joined the turn; they didn't start it).
+func (m *Manager) endTurnLocked(c *chat) {
+	m.settleSteeredLocked(c, true)
+	if c.turnStart.IsZero() {
+		return
+	}
+	if i := lastStarterLocked(c); i >= 0 {
+		c.items[i].DurationMs = time.Since(c.turnStart).Milliseconds()
+		m.markDirty(c.sessionID, c.items[i])
+	}
+	c.turnStart = time.Time{}
 }
 
 // AppendAssistant grows or starts an assistant message (streamed text).
@@ -611,6 +662,9 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 // Clear removes a session's chat state.
 func (m *Manager) Clear(sessionID string) {
 	m.mu.Lock()
+	if c, ok := m.chats[sessionID]; ok {
+		m.cancelAutoContinueLocked(c)
+	}
 	delete(m.chats, sessionID)
 	delete(m.dirty, sessionID)
 	m.mu.Unlock()
@@ -631,6 +685,18 @@ func (m *Manager) IsBusy(sessionID string) bool {
 	defer m.mu.Unlock()
 	c, ok := m.chats[sessionID]
 	return ok && !c.side && (c.working || len(c.approvals) > 0)
+}
+
+// AnyWorking reports whether any main timeline is mid-turn.
+func (m *Manager) AnyWorking() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, c := range m.chats {
+		if c != nil && !c.side && c.working {
+			return true
+		}
+	}
+	return false
 }
 
 // BusySessionIDs returns all main-timeline session IDs currently working or awaiting approval.
@@ -777,6 +843,8 @@ func (m *Manager) emitState(sessionID string, st State) {
 	cp := st
 	m.emitEvent(Event{Type: "state", SessionID: sessionID, State: &cp})
 }
+
+func newUUID() string { return uuid.NewString() }
 
 func shortID() string {
 	id := uuid.NewString()

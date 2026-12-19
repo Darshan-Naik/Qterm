@@ -2,6 +2,7 @@ export { BotBubble } from "./BotBubble";
 export { BotOverlayChat } from "./BotOverlayChat";
 export { BotOverlayMenu } from "./BotOverlayMenu";
 export { BotOverlayNote } from "./BotOverlayNote";
+export { BotPicker } from "./BotPicker";
 export {
   SetBotShowBubble,
   SyncBotOverlays,

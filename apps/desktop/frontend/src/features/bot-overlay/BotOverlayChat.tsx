@@ -26,6 +26,7 @@ import { snapshotFaceBot } from "./snapshotFaceBot";
 import { useTransparentWindow } from "./useTransparentWindow";
 import type { BotOverlayChatAnchor, BotOverlaySnapshot } from "./types";
 import { useBotSessionAnim } from "./useBotSessionAnim";
+import { BotChatResizeGrip } from "./BotChatResizeGrip";
 
 function botIdFromQuery(): string {
   if (typeof window === "undefined") return "";
@@ -321,6 +322,8 @@ export function BotOverlayChat() {
         </div>
       </div>
       </div>
+      {/* Resized from the bottom corner away from the face. */}
+      <BotChatResizeGrip botID={botID} corner={anchor.side === "left" ? "right" : "left"} />
       {/* Anchor arrow pointing toward the floating bot face. */}
       <span
         aria-hidden

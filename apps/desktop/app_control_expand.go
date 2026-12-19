@@ -290,6 +290,7 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 		go runWorktreeSetup(res.Path, res.Setup)
 	}
 	if botID := h.botIDForCaller(caller); botID != "" && res.Path != "" {
+		h.app.noteWorktreeMade(res.Path)
 		_ = h.app.AddBotWorktree(botID, res.Path)
 	}
 	return map[string]any{

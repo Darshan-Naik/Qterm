@@ -39,7 +39,43 @@ export type CubicCurve = {
   d: string;
 };
 
-export type TeamMessageKind = "message" | "report" | "user" | "relay";
+export type TeamMessageKind =
+  | "brief"
+  | "hire"
+  | "dismiss"
+  | "handoff"
+  | "question"
+  | "answer"
+  | "progress"
+  | "result"
+  | "blocked"
+  | "gate-request"
+  | "gate-decision"
+  | "user"
+  | "relay"
+  | "note"
+  // Older logs.
+  | "message"
+  | "report";
+
+export const TEAM_MESSAGE_KINDS: readonly TeamMessageKind[] = [
+  "brief",
+  "hire",
+  "dismiss",
+  "handoff",
+  "question",
+  "answer",
+  "progress",
+  "result",
+  "blocked",
+  "gate-request",
+  "gate-decision",
+  "user",
+  "relay",
+  "note",
+  "message",
+  "report",
+];
 
 export type TeamMessageRecord = {
   id: string;
@@ -50,6 +86,7 @@ export type TeamMessageRecord = {
   toName?: string;
   kind: TeamMessageKind;
   body: string;
+  artifacts?: string[];
   relayToSessionId?: string;
   ts: number;
 };
@@ -509,17 +546,41 @@ export function screenToCanvas(
 }
 
 const KIND_COLORS: Record<TeamMessageKind, string> = {
-  message: "var(--color-status-running)",
-  report: "var(--color-status-success)",
+  brief: "var(--color-primary)",
+  hire: "var(--color-status-success)",
+  dismiss: "var(--color-status-idle)",
+  handoff: "var(--color-status-running)",
+  question: "var(--color-status-waiting)",
+  answer: "var(--color-status-running)",
+  progress: "var(--color-status-running)",
+  result: "var(--color-status-success)",
+  blocked: "var(--color-status-error)",
+  "gate-request": "var(--color-status-waiting)",
+  "gate-decision": "var(--color-status-waiting)",
   user: "var(--color-primary)",
   relay: "var(--color-status-waiting)",
+  note: "var(--color-status-idle)",
+  message: "var(--color-status-running)",
+  report: "var(--color-status-success)",
 };
 
 const KIND_LABELS: Record<TeamMessageKind, string> = {
-  message: "Message",
-  report: "Report",
+  brief: "Brief",
+  hire: "Hired",
+  dismiss: "Released",
+  handoff: "Handoff",
+  question: "Question",
+  answer: "Answer",
+  progress: "Progress",
+  result: "Result",
+  blocked: "Blocked",
+  "gate-request": "Approval asked",
+  "gate-decision": "Approval",
   user: "Direct",
   relay: "Relay",
+  note: "Note",
+  message: "Message",
+  report: "Report",
 };
 
 export function messageKindColor(kind: TeamMessageKind): string {

@@ -204,6 +204,7 @@ func (a *App) ApplyAppUpdateAndRestart() error {
 	if !ok {
 		return fmt.Errorf("The update is still downloading")
 	}
+	a.beforeAppUpdateRestart()
 	if err := update.ApplyAndRelaunch(path); err != nil {
 		return err
 	}

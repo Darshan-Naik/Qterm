@@ -1,52 +1,73 @@
 import { useMemo, useState } from "react";
-import { Archive, ChevronRight, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Archive, ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { emptyArchivedSessions } from "@/lib/sessionArchive";
 import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
+import { ArchivedAutomationRow, type Automation } from "@/features/automations";
+import { ArchivedTeamRow, useTeamsData, type TeamItem } from "@/features/teams";
+import { useAutomations } from "@/queries";
+import { ArchiveDeleteAllMenu } from "./ArchiveDeleteAllMenu";
 import { ArchivedSessionRow } from "./ArchivedSessionRow";
-import { useReportSidebarHit, useSidebarQuery } from "./SidebarFilter";
+import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
 import { textMatchesQuery } from "./sidebarQuery";
 
-type ArchiveGroup = { key: string; name: string; color?: string; sessions: SessionInfo[] };
+type ArchiveGroup = {
+  key: string;
+  name: string;
+  color?: string;
+  sessions: SessionInfo[];
+  teams: TeamItem[];
+  automations: Automation[];
+};
 
-/** Archived sessions docked under the tree, grouped by project in sidebar order. */
+/** Archived sessions, teams and automations docked under the tree, grouped by project in sidebar order. */
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
+  const { teams } = useTeamsData();
+  const { data: automationsData } = useAutomations();
   const query = useSidebarQuery();
+  const contentIds = useSidebarContentMatches().ids;
   const [open, setOpen] = useState(false);
 
   const groups = useMemo(() => {
-    const byProject = new Map<string, SessionInfo[]>();
-    for (const s of archived) {
-      const project = projects.find((p) => p.id === s.projectId);
+    const byProject = new Map<string, ArchiveGroup>();
+    const slot = (projectId: string, name: string, id?: string): ArchiveGroup | null => {
+      const project = projects.find((p) => p.id === projectId);
       if (
         query &&
-        !textMatchesQuery(s.name, query) &&
-        !textMatchesQuery(project?.name || (s.projectId ? "Project" : "Home"), query)
+        !textMatchesQuery(name, query) &&
+        !(id && contentIds.has(id)) &&
+        !textMatchesQuery(project?.name || (projectId ? "Project" : "Home"), query)
       ) {
-        continue;
+        return null;
       }
       const key = project ? project.id : "";
-      const list = byProject.get(key) || [];
-      list.push(s);
-      byProject.set(key, list);
+      let g = byProject.get(key);
+      if (!g) {
+        g = { key, name: "", sessions: [], teams: [], automations: [] };
+        byProject.set(key, g);
+      }
+      return g;
+    };
+    for (const s of archived) slot(s.projectId, s.name, s.id)?.sessions.push(s);
+    for (const t of teams) if (t.archivedAt) slot(t.projectId || "", t.title)?.teams.push(t);
+    for (const a of (automationsData as Automation[] | undefined) || []) {
+      if (a.archivedAt) slot(a.projectId, a.name)?.automations.push(a);
     }
     const out: ArchiveGroup[] = [];
     for (const p of projects) {
-      const list = byProject.get(p.id);
-      if (list) out.push({ key: p.id, name: p.name, color: projectAccent(p.color), sessions: list });
+      const g = byProject.get(p.id);
+      if (g) out.push({ ...g, name: p.name, color: projectAccent(p.color) });
     }
     const loose = byProject.get("");
-    if (loose) out.push({ key: "", name: "Home", sessions: loose });
+    if (loose) out.push({ ...loose, name: "Home" });
     return out;
-  }, [archived, projects, query]);
+  }, [archived, teams, automationsData, projects, query, contentIds]);
 
-  const total = groups.reduce((sum, g) => sum + g.sessions.length, 0);
+  const size = (g: ArchiveGroup) => g.sessions.length + g.teams.length + g.automations.length;
+  const total = groups.reduce((sum, g) => sum + size(g), 0);
   useReportSidebarHit("archive", !query || total > 0);
 
   if (total === 0) return null;
@@ -68,39 +89,48 @@ export function ArchivedSessionsSection() {
             <span className="tabular-nums text-muted-foreground/70">{total}</span>
           </button>
           {/* Only with the list open, so what it empties is in view. */}
-          {shown && !query ? (
-            <WithTooltip label="Empty archive">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                aria-label="Empty archive"
-                className="size-6 shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive focus-visible:opacity-100 group-hover/archive:opacity-100"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void emptyArchivedSessions();
-                }}
-              >
-                <Trash2 className="size-3" />
-              </Button>
-            </WithTooltip>
+          {shown && !query && archived.length > 0 ? (
+            <ArchiveDeleteAllMenu
+              sessions={archived}
+              className="mr-0.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100"
+            />
           ) : null}
         </div>
         <CollapsibleContent>
           <div className="max-h-[38vh] overflow-y-auto pb-1">
             {groups.map((group) => (
               <div key={group.key || "home"} className="pt-1">
-                <div className="flex h-6 items-center gap-1.5 px-2 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                <div className="group/archgrp flex h-6 items-center gap-1.5 px-2 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80">
                   <span
                     aria-hidden
                     className="size-2 shrink-0 rounded-[3px]"
                     style={{ backgroundColor: group.color || "var(--muted-foreground)", opacity: group.color ? 1 : 0.4 }}
                   />
                   <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  <span className="tabular-nums text-muted-foreground/60">{group.sessions.length}</span>
+                  <span
+                    className={cn(
+                      "tabular-nums text-muted-foreground/60",
+                      group.sessions.length > 0 && "group-hover/archgrp:hidden"
+                    )}
+                  >
+                    {size(group)}
+                  </span>
+                  {group.sessions.length > 0 ? (
+                    <ArchiveDeleteAllMenu
+                      sessions={group.sessions}
+                      scope={group.name}
+                      className="hidden group-hover/archgrp:flex data-[state=open]:flex"
+                    />
+                  ) : null}
                 </div>
                 {group.sessions.map((session) => (
                   <ArchivedSessionRow key={session.id} session={session} />
+                ))}
+                {group.teams.map((team) => (
+                  <ArchivedTeamRow key={team.id} team={team} />
+                ))}
+                {group.automations.map((automation) => (
+                  <ArchivedAutomationRow key={automation.id} automation={automation} />
                 ))}
               </div>
             ))}

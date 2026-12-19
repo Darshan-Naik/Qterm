@@ -31,6 +31,32 @@
             <string>Qterm uses the microphone for dictation and for pages you allow in the browser.</string>
         <key>NSSpeechRecognitionUsageDescription</key>
             <string>Qterm turns speech into text for dictation. Recognition stays on this Mac when the language allows it.</string>
+        <key>CFBundleURLTypes</key>
+            <array>
+                <dict>
+                    <key>CFBundleURLName</key>
+                    <string>com.darshannaik.qterm</string>
+                    <key>CFBundleURLSchemes</key>
+                    <array>
+                        <string>qterm</string>
+                    </array>
+                </dict>
+            </array>
+        <key>CFBundleDocumentTypes</key>
+            <array>
+                <dict>
+                    <key>CFBundleTypeName</key>
+                    <string>Folder</string>
+                    <key>CFBundleTypeRole</key>
+                    <string>Viewer</string>
+                    <key>LSHandlerRank</key>
+                    <string>Alternate</string>
+                    <key>LSItemContentTypes</key>
+                    <array>
+                        <string>public.folder</string>
+                    </array>
+                </dict>
+            </array>
         <key>NSCameraUsageDescription</key>
             <string>Qterm uses the camera only for pages you allow in the browser.</string>
     </dict>

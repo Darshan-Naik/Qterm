@@ -19,6 +19,32 @@ export const MOTION_SPRING_PILL = {
 export const MOTION_DURATION_FAST = 0.14;
 export const MOTION_DURATION_NORMAL = 0.2;
 
+/**
+ * Content folding open and shut in place: height and opacity, so what is
+ * below moves with it. Put on a wrapper that clips while it moves (see Reveal).
+ */
+export const MOTION_FOLD = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: "auto", opacity: 1 },
+  exit: { height: 0, opacity: 0 },
+} as const;
+
+/** Something arriving or leaving where it can't be clipped. */
+export const MOTION_FADE = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+} as const;
+
+/**
+ * A transition on the app's curve that follows the Motion setting: full
+ * moves for `seconds`, reduced and off land at once. Read when the change
+ * starts, so callers needn't subscribe to the setting.
+ */
+export function motionTransition(seconds: number = MOTION_DURATION_NORMAL, level: MotionLevel = readMotionLevel()) {
+  return level === "full" && seconds > 0 ? { duration: seconds, ease: MOTION_EASE } : { duration: 0 };
+}
+
 export function normalizeMotionLevel(value: unknown): MotionLevel {
   return MOTION_LEVELS.includes(value as MotionLevel) ? (value as MotionLevel) : DEFAULT_MOTION_LEVEL;
 }

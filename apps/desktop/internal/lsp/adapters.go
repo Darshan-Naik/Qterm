@@ -6,17 +6,31 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"qterm/internal/shellenv"
 )
 
 type adapter interface {
 	id() string
 	languages() []string
-	detect() (ok bool, detail string)
-	resolve(projectPath, dataDir string, onProgress func(string)) (LaunchSpec, error)
+	// detect answers "can this run here at all?"; false is the unavailable
+	// state, distinct from an install or launch failure.
+	detect(projectPath string) (ok bool, detail string)
+	// resolve installs the server when needed and returns how to launch it.
+	resolve(ctx resolveContext) (LaunchSpec, error)
+}
+
+type resolveContext struct {
+	projectPath string
+	// dataDir is per project, for servers that keep workspace state (jdtls).
+	dataDir string
+	// sharedDir holds installs every project shares.
+	sharedDir  string
+	onProgress func(string)
 }
 
 // registry is the set of servers the manager can start; tests swap it.
-var registry = []adapter{goplsAdapter{}, typescriptAdapter{}}
+var registry = []adapter{goplsAdapter{}, typescriptAdapter{}, jdtlsAdapter{}}
 
 func adapters() []adapter {
 	return registry
@@ -39,28 +53,27 @@ func (goplsAdapter) id() string { return "gopls" }
 func (goplsAdapter) languages() []string {
 	return []string{"go"}
 }
-func (goplsAdapter) detect() (bool, string) {
-	if which("gopls") != "" || which("go") != "" {
+func (goplsAdapter) detect(projectPath string) (bool, string) {
+	if whichIn("gopls", projectPath) != "" || whichIn("go", projectPath) != "" {
 		return true, ""
 	}
 	return false, "Go toolchain not found on PATH"
 }
-func (goplsAdapter) resolve(projectPath, dataDir string, onProgress func(string)) (LaunchSpec, error) {
-	_ = projectPath
-	_ = dataDir
-	bin := which("gopls")
+func (goplsAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
+	bin := whichIn("gopls", ctx.projectPath)
 	if bin == "" {
-		goBin := which("go")
+		goBin := whichIn("go", ctx.projectPath)
 		if goBin == "" {
 			return LaunchSpec{}, fmt.Errorf("Go toolchain not found on PATH")
 		}
-		onProgress("Installing gopls…")
+		ctx.onProgress("Installing gopls…")
 		cmd := exec.Command(goBin, "install", "golang.org/x/tools/gopls@latest")
+		cmd.Env = shellenv.Env(ctx.projectPath)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			return LaunchSpec{}, fmt.Errorf("go install gopls failed: %s", trimErr(out))
 		}
-		bin = which("gopls")
+		bin = whichIn("gopls", ctx.projectPath)
 		if bin == "" {
 			if gobin := goEnv(goBin, "GOBIN"); gobin != "" {
 				candidate := filepath.Join(gobin, "gopls")
@@ -84,59 +97,9 @@ func (goplsAdapter) resolve(projectPath, dataDir string, onProgress func(string)
 	return LaunchSpec{Command: bin}, nil
 }
 
-type typescriptAdapter struct{}
-
-func (typescriptAdapter) id() string { return "typescript" }
-func (typescriptAdapter) languages() []string {
-	return []string{"typescript", "typescriptreact", "javascript", "javascriptreact"}
-}
-func (typescriptAdapter) detect() (bool, string) {
-	if which("typescript-language-server") != "" || which("npm") != "" {
-		return true, ""
-	}
-	return false, "npm not found on PATH"
-}
-func (typescriptAdapter) resolve(projectPath, dataDir string, onProgress func(string)) (LaunchSpec, error) {
-	_ = projectPath
-	bin := which("typescript-language-server")
-	if bin == "" {
-		npm := which("npm")
-		if npm == "" {
-			return LaunchSpec{}, fmt.Errorf("npm not found on PATH")
-		}
-		dir := filepath.Join(dataDir, "typescript")
-		bin = filepath.Join(dir, "node_modules", ".bin", "typescript-language-server")
-		if !fileExists(bin) {
-			onProgress("Installing typescript-language-server…")
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				return LaunchSpec{}, err
-			}
-			pkg := `{"name":"qterm-lsp-ts","private":true}`
-			if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pkg), 0o644); err != nil {
-				return LaunchSpec{}, err
-			}
-			cmd := exec.Command(npm, "install", "--prefix", dir, "typescript-language-server", "typescript")
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				return LaunchSpec{}, fmt.Errorf("npm install failed: %s", trimErr(out))
-			}
-		}
-		if !fileExists(bin) {
-			return LaunchSpec{}, fmt.Errorf("typescript-language-server install failed")
-		}
-	}
-	return LaunchSpec{
-		Command: bin,
-		Args:    []string{"--stdio"},
-	}, nil
-}
-
-func which(bin string) string {
-	p, err := exec.LookPath(bin)
-	if err != nil {
-		return ""
-	}
-	return p
+// whichIn finds bin on the folder's login-shell PATH, then the app's.
+func whichIn(bin, dir string) string {
+	return shellenv.LookPath(bin, dir)
 }
 
 func goEnv(goBin, key string) string {
@@ -173,6 +136,8 @@ func LanguageIDForPath(path string) string {
 		return "javascriptreact"
 	case ".go":
 		return "go"
+	case ".java":
+		return "java"
 	default:
 		return ""
 	}

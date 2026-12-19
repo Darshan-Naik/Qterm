@@ -25,7 +25,7 @@ import type { Automation } from "./types";
 
 export function AutomationsSection() {
   const { data } = useAutomations();
-  const items = useMemo(() => ((data as Automation[]) || []).slice(), [data]);
+  const items = useMemo(() => ((data as Automation[]) || []).filter((a) => !a.archivedAt), [data]);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Automation | null>(null);
   const [now, setNow] = useState(Date.now());

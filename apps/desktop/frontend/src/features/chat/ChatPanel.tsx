@@ -17,7 +17,8 @@ import {
   ChatRespondPermission,
   ChatRespondRecovery,
   ChatRetry,
-  ChatRewindTo,
+  ChatRewindPreview,
+  ChatRewindToWithFiles,
   ChatRunShell,
   ChatSetEffort,
   ChatSetModel,
@@ -31,7 +32,7 @@ import {
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { BotJobsPanel } from "@/features/bots";
+import { BotJobsPanel, BotWorkerPane, useBotWorkerPane } from "@/features/bots";
 import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import {
@@ -54,11 +55,18 @@ import {
   type PendingProviderSwitch,
 } from "./ChatProviderHandoffDialog";
 import { ChatSidePanel } from "./ChatSidePanel";
+import { ChatTaskPane } from "./ChatTaskPane";
 import { ChatTimeline } from "./ChatTimeline";
 import { useComposerActions } from "./composer/useComposerActions";
 import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
-import type { ChatApprovalResponse, ChatItem, ChatModeOption, SessionManagerInfo } from "./types";
+import type {
+  ChatApprovalResponse,
+  ChatBackgroundTask,
+  ChatItem,
+  ChatModeOption,
+  SessionManagerInfo,
+} from "./types";
 
 const FALLBACK_MODES: ChatModeOption[] = [
   { id: "ask", label: "Ask first", hint: "Asks before editing files or running commands" },
@@ -110,6 +118,8 @@ export function ChatPanel({
   const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
   const [pendingSwitch, setPendingSwitch] = useState<PendingProviderSwitch | null>(null);
+  // The background task whose work is open beside the chat.
+  const [openTask, setOpenTask] = useState<ChatBackgroundTask | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const dragDepthRef = useRef(0);
   const composerRef = useRef<ChatComposerHandle>(null);
@@ -121,6 +131,7 @@ export function ChatPanel({
     return list.find((b) => b.sessionId === sessionId) ?? null;
   }, [botsData, sessionId]);
 
+  const [workerId, setWorkerId] = useBotWorkerPane(sessionId);
   const canBranch = !!modelsSnap?.supportsFork;
 
   const openSide = useCallback(() => {
@@ -140,6 +151,7 @@ export function ChatPanel({
     setManager(null);
     setSideOpen(openSideSessions.has(sessionId));
     setPendingSwitch(null);
+    setOpenTask(null);
 
     const refreshManager = () => {
       void SessionManager(sessionId)
@@ -187,6 +199,18 @@ export function ChatPanel({
     return () => window.removeEventListener("qterm:toggle-side-chat", onToggle);
   }, [sessionId, canBranch, openSide, closeSide]);
 
+  // A snippet inserted (not sent) while this chat is in front.
+  useEffect(() => {
+    const onInsert = (e: Event) => {
+      const detail = (e as CustomEvent<{ sessionId?: string; text?: string }>).detail;
+      if (detail?.sessionId !== sessionId || !detail.text) return;
+      composerRef.current?.insertText(detail.text);
+      composerRef.current?.focus();
+    };
+    window.addEventListener("qterm:chat-insert", onInsert);
+    return () => window.removeEventListener("qterm:chat-insert", onInsert);
+  }, [sessionId]);
+
   useEffect(() => {
     let cancelled = false;
     void ChatPermissionModes()
@@ -210,6 +234,11 @@ export function ChatPanel({
   }, [paneId, sessionId]);
 
   const readOnly = !!manager?.readOnly;
+  // The open task as it runs now (live usage), until it leaves the list.
+  const liveTask = useMemo(
+    () => (openTask ? (state.backgroundTasks || []).find((t) => t.id === openTask.id) ?? null : null),
+    [openTask, state.backgroundTasks]
+  );
   const locked = !!manager;
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const dockedPlanId = dockedPlan?.item.id ?? null;
@@ -304,13 +333,34 @@ export function ChatPanel({
         destructive: true,
       });
       if (!confirmed) return;
+      // Files are a separate question, asked only when the agent could put some back.
+      const files = await ChatRewindPreview(sessionId, item.id).catch(() => 0);
+      const restoreFiles =
+        files > 0 &&
+        (await confirm({
+          title: "Also restore files?",
+          description: `The agent changed ${files === 1 ? "1 file" : `${files} files`} after this message. Undoing the rewind won't change them again.`,
+          confirmLabel: "Restore files",
+          cancelLabel: "Keep files",
+        }));
       try {
-        const result = await ChatRewindTo(sessionId, item.id);
+        const result = await ChatRewindToWithFiles(sessionId, item.id, restoreFiles);
         if (result?.text) {
           composerRef.current?.setText(result.text);
           composerRef.current?.focus();
         }
-        toast.success("Conversation rewound");
+        if (result?.files && !result.files.ok) {
+          toast.warning("Conversation rewound, files not restored", {
+            description: result.files.error || undefined,
+          });
+        } else if (result?.files?.ok) {
+          const n = result.files.filesChanged || 0;
+          toast.success("Conversation and files rewound", {
+            description: `${n === 1 ? "1 file" : `${n} files`} put back.`,
+          });
+        } else {
+          toast.success("Conversation rewound");
+        }
       } catch (e) {
         toast.error(
           String((e as { message?: string })?.message || e || "Couldn’t rewind the conversation")
@@ -424,6 +474,7 @@ export function ChatPanel({
         working={state.working}
         waiting={approvals.length > 0}
         queued={state.queued || []}
+        steers={state.steers}
         attachments
         glow
         toolbarActions={
@@ -587,7 +638,7 @@ export function ChatPanel({
 
   return (
     <div
-      className="flex h-full min-h-0 w-full bg-panel"
+      className="flex h-full min-h-0 w-full bg-chat"
       style={orbColor ? ({ "--chat-orb-color": orbColor } as CSSProperties) : undefined}
       onMouseDown={focusPane}
       onDragEnter={handleDragEnter}
@@ -605,7 +656,6 @@ export function ChatPanel({
           </div>
         ) : null}
 
-        {ownBot ? <BotJobsPanel botId={ownBot.id} botName={ownBot.name} /> : null}
         {chatParts.timeline ? (
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
             <ExtensionChatTimeline
@@ -624,6 +674,7 @@ export function ChatPanel({
             adapterId={activeAdapterId}
             models={availableModels}
             hiddenItemId={dockedPlanId}
+            botChat={!!ownBot}
             messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}
             onPermission={handlePermission}
@@ -633,9 +684,13 @@ export function ChatPanel({
             onSendReply={readOnly ? undefined : (text) => composerActions.send(text, [])}
             onRewind={canBranch && !locked ? handleRewind : undefined}
             onFork={canBranch ? handleFork : undefined}
+            onOpenTask={setOpenTask}
           />
         )}
 
+        {ownBot ? (
+          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} onOpenWorker={setWorkerId} />
+        ) : null}
         {locked && readOnly ? (
           <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
             {dockedPlan ? (
@@ -664,6 +719,18 @@ export function ChatPanel({
           composerBlock
         )}
       </div>
+
+      {openTask ? (
+        <ChatTaskPane
+          sessionId={sessionId}
+          task={liveTask ?? openTask}
+          running={!!liveTask}
+          readOnly={readOnly}
+          onClose={() => setOpenTask(null)}
+        />
+      ) : ownBot && workerId ? (
+        <BotWorkerPane sessionId={workerId} onClose={() => setWorkerId(null)} />
+      ) : null}
 
       <ChatSidePanel
         open={sideOpen && canBranch}

@@ -135,7 +135,9 @@ func (a *App) wakeBotBubble(botID string) {
 		return
 	}
 	if a.windows != nil && a.app != nil {
-		_ = a.ShowBotBubble(botID)
+		if !a.mainInFront() {
+			_ = a.ShowBotBubble(botID)
+		}
 		a.emit("bots:changed")
 		a.emit("bot-overlay:changed", botID)
 	}

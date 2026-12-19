@@ -28,9 +28,9 @@ function compactName(name?: string): string {
   return (name || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
-function isLegacyPlanTool(item: ChatItem): boolean {
-  if (item.kind !== "tool") return false;
-  const n = compactName(item.name);
+/** Whether a tool call is the agent updating its checklist. */
+export function isPlanToolName(name?: string): boolean {
+  const n = compactName(name);
   return (
     n === "todowrite" ||
     n === "updatetodos" ||
@@ -38,6 +38,10 @@ function isLegacyPlanTool(item: ChatItem): boolean {
     n === "updatesteps" ||
     n === "updateplan"
   );
+}
+
+function isLegacyPlanTool(item: ChatItem): boolean {
+  return item.kind === "tool" && isPlanToolName(item.name);
 }
 
 /** Extract normalized checklist steps from a plan item or legacy TodoWrite tool item. */

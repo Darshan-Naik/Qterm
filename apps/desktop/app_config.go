@@ -114,6 +114,11 @@ func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
 		cfg.SidebarWidth = config.ClampSidebarWidth(prefs.SidebarWidth)
 		cfg.UiZoom = config.ClampUiZoom(prefs.UiZoom)
 		cfg.ZenMode = prefs.ZenMode
+		if g := config.NormalizeSidebarGroupBy(prefs.SidebarGroupBy); g == config.DefaultSidebarGroupBy {
+			cfg.SidebarGroupBy = ""
+		} else {
+			cfg.SidebarGroupBy = g
+		}
 		if prefs.CollapsedProjects == nil {
 			cfg.CollapsedProjects = map[string]bool{}
 		} else {
@@ -124,6 +129,9 @@ func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
 		} else {
 			cfg.SidebarFooter = prefs.SidebarFooter
 		}
+		cfg.SidebarGroupBy = config.NormalizeSidebarGroupBy(prefs.SidebarGroupBy)
+		cfg.SidebarLayout = config.NormalizeSidebarLayout(prefs.SidebarLayout)
+		cfg.ProjectRailWidth = config.ClampProjectRailWidth(prefs.ProjectRailWidth)
 	})
 }
 

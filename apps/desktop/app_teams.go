@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/managed"
 	"qterm/internal/project"
@@ -23,12 +24,18 @@ type TeamMemberInput struct {
 }
 
 // CreateTeamInput creates a lead + optional members, each on a chosen agent.
+// The lead starts on the brief and hires from the roster (roleIds; empty =
+// every enabled role). Model and effort apply to the team's sessions on its
+// agent (adapterId, else the lead's).
 type CreateTeamInput struct {
 	Title        string            `json:"title"`
 	Brief        string            `json:"brief,omitempty"`
 	ProjectID    string            `json:"projectId"`
 	ApprovalMode string            `json:"approvalMode,omitempty"`
 	RoleIDs      []string          `json:"roleIds,omitempty"`
+	AdapterID    string            `json:"adapterId,omitempty"`
+	Model        string            `json:"model,omitempty"`
+	Effort       string            `json:"effort,omitempty"`
 	Lead         TeamMemberInput   `json:"lead"`
 	Members      []TeamMemberInput `json:"members"`
 }
@@ -45,8 +52,24 @@ type TeamDTO struct {
 	Status        string                  `json:"status"`
 	ApprovalMode  string                  `json:"approvalMode,omitempty"`
 	RoleIDs       []string                `json:"roleIds,omitempty"`
+	AdapterID     string                  `json:"adapterId,omitempty"`
+	Model         string                  `json:"model,omitempty"`
+	Effort        string                  `json:"effort,omitempty"`
+	CreatedAt     int64                   `json:"createdAt,omitempty"`
+	EndedAt       int64                   `json:"endedAt,omitempty"`
+	EndedReason   string                  `json:"endedReason,omitempty"`
+	ArchivedAt    int64                   `json:"archivedAt,omitempty"`
 	Members       []config.TeamMemberMeta `json:"members"`
 	OpenGate      *config.TeamGateMeta    `json:"openGate,omitempty"`
+	// MissingSkills lists members still owing a skill their role requires.
+	MissingSkills []TeamMissingSkills `json:"missingSkills,omitempty"`
+}
+
+// TeamMissingSkills is one member's outstanding required skills.
+type TeamMissingSkills struct {
+	SessionID string   `json:"sessionId"`
+	Name      string   `json:"name"`
+	Skills    []string `json:"skills"`
 }
 
 func (a *App) teamDTO(t config.TeamMeta, cfg config.AppConfig) TeamDTO {
@@ -54,7 +77,12 @@ func (a *App) teamDTO(t config.TeamMeta, cfg config.AppConfig) TeamDTO {
 		ID: t.ID, Title: t.Title, Brief: t.Brief, Plan: t.Plan, Summary: t.Summary,
 		ProjectID: t.ProjectID, LeadSessionID: t.LeadSessionID, Status: t.Status,
 		ApprovalMode: t.ApprovalMode, RoleIDs: append([]string(nil), t.RoleIDs...),
+		AdapterID: t.AdapterID, Model: t.Model, Effort: t.Effort,
+		EndedAt: t.EndedAt, EndedReason: t.EndedReason, ArchivedAt: t.ArchivedAt,
 		Members: []config.TeamMemberMeta{},
+	}
+	if !t.CreatedAt.IsZero() {
+		dto.CreatedAt = t.CreatedAt.UnixMilli()
 	}
 	if dto.ApprovalMode == "" {
 		dto.ApprovalMode = teams.ApprovalAutonomous
@@ -62,6 +90,9 @@ func (a *App) teamDTO(t config.TeamMeta, cfg config.AppConfig) TeamDTO {
 	for _, m := range cfg.TeamMembers {
 		if m.TeamID == t.ID {
 			dto.Members = append(dto.Members, m)
+			if missing := teams.MissingSkills(m.SkillsRequired, m.SkillsSeen); len(missing) > 0 {
+				dto.MissingSkills = append(dto.MissingSkills, TeamMissingSkills{SessionID: m.SessionID, Name: memberLabel(m), Skills: missing})
+			}
 		}
 	}
 	for i := range cfg.TeamGates {
@@ -88,11 +119,17 @@ func (a *App) ListTeams() []TeamDTO {
 	return out
 }
 
-// CreateTeam opens a lead session and optional member sessions under one team.
+// CreateTeam starts a team: a lead on the brief, free to hire from the
+// roster. The lead's first turn says the work out loud, so it starts working
+// rather than waiting at a prompt.
 func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
+	brief := strings.TrimSpace(input.Brief)
 	title := strings.TrimSpace(input.Title)
 	if title == "" {
-		return TeamDTO{}, fmt.Errorf("a team needs a name")
+		title = teamTitleFromBrief(brief)
+	}
+	if title == "" {
+		return TeamDTO{}, fmt.Errorf("a team needs a brief")
 	}
 	projectID := strings.TrimSpace(input.ProjectID)
 	if projectID == "" || projectID == project.HomeID {
@@ -103,14 +140,36 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 		approval = teams.ApprovalAutonomous
 	}
 	library := a.teamRoleLibrary()
-	roleIDs := append([]string(nil), input.RoleIDs...)
-	if len(roleIDs) == 0 {
-		for _, r := range teams.EnabledRoles(library) {
-			roleIDs = append(roleIDs, r.ID)
+	enabled := teams.EnabledRoles(library)
+	wanted := map[string]bool{}
+	for _, id := range input.RoleIDs {
+		if id = strings.TrimSpace(id); id != "" {
+			wanted[id] = true
 		}
+	}
+	roleIDs := []string{}
+	hireable := 0
+	for _, r := range enabled {
+		if r.Name != teams.LeadRoleName && len(wanted) > 0 && !wanted[r.ID] && !wanted[r.Name] {
+			continue
+		}
+		roleIDs = append(roleIDs, r.ID)
+		if r.Name != teams.LeadRoleName {
+			hireable++
+		}
+	}
+	if hireable == 0 && len(input.Members) == 0 {
+		return TeamDTO{}, fmt.Errorf("a team needs at least one role besides the lead")
+	}
+	leadSpec, ok := teams.FindRole(library, teams.LeadRoleID)
+	if !ok {
+		leadSpec = teams.RoleSpec{ID: teams.LeadRoleID, Name: teams.LeadRoleName, Label: "Lead"}
 	}
 
 	leadAdapter := strings.TrimSpace(input.Lead.AdapterID)
+	if leadAdapter == "" {
+		leadAdapter = strings.TrimSpace(input.AdapterID)
+	}
 	if leadAdapter == "" {
 		leadAdapter = a.defaultAdapterID()
 	}
@@ -131,68 +190,43 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	if err != nil {
 		return TeamDTO{}, err
 	}
-	members := []config.TeamMemberMeta{{
+	now := time.Now().UnixMilli()
+	leadSeat := config.TeamMemberMeta{
 		TeamID: teamID, SessionID: lead.ID, Role: managed.LeadRoleName,
-		RoleID: teams.LeadRoleID, Name: leadName, AdapterID: leadAdapter, State: "active",
-	}}
-	for _, seat := range input.Members {
-		adapter := strings.TrimSpace(seat.AdapterID)
-		if adapter == "" {
-			adapter = a.defaultAdapterID()
-		}
-		roleKey := strings.TrimSpace(seat.RoleID)
-		if roleKey == "" {
-			roleKey = strings.TrimSpace(seat.Role)
-		}
-		roleName := "member"
-		roleID := ""
-		label := ""
-		if spec, ok := teams.FindRole(library, roleKey); ok && spec.Name != teams.LeadRoleName {
-			roleName = spec.Name
-			roleID = spec.ID
-			label = spec.Label
-		} else if roleKey != "" && roleKey != "worker" && roleKey != managed.LeadRoleName {
-			roleName = roleKey
-		}
-		name := strings.TrimSpace(seat.Name)
-		if name == "" {
-			if label != "" {
-				name = title + " · " + strings.ToLower(label)
-			} else {
-				name = title + " · " + roleName
-			}
-		}
-		if roleName == managed.LeadRoleName {
-			continue
-		}
-		sess, err := a.createAgentSession(sessionlaunch.Spec{
-			ProjectID: projectID,
-			Name:      name,
-			AdapterID: adapter,
-			View:      sessionlaunch.ViewChat,
-			ParentID:  lead.ID,
-			CreatedBy: "team",
-		})
-		if err != nil {
-			continue
-		}
-		members = append(members, config.TeamMemberMeta{
-			TeamID: teamID, SessionID: sess.ID, Role: roleName, RoleID: roleID,
-			Name: name, AdapterID: adapter, State: "active",
-		})
+		RoleID: teams.LeadRoleID, Name: leadName, Charter: brief, AdapterID: leadAdapter, State: "active",
+		Writes: leadSpec.Writes, SkillsRequired: teams.CleanStringList(leadSpec.RequiredSkills), HiredAt: now,
 	}
 	team := config.TeamMeta{
-		ID: teamID, Title: title, Brief: strings.TrimSpace(input.Brief),
+		ID: teamID, Title: title, Brief: brief,
 		ProjectID: projectID, LeadSessionID: lead.ID,
 		Status: teams.StatusActive, ApprovalMode: approval,
 		RoleIDs: roleIDs, CreatedAt: time.Now(),
+		AdapterID: leadAdapter, Model: strings.TrimSpace(input.Model), Effort: strings.TrimSpace(input.Effort),
 	}
+	// The team and the lead's seat are on record before its chat starts: the
+	// chat reads its role, prompt and read-only flag from them.
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Teams = append(cfg.Teams, team)
-		cfg.TeamMembers = append(cfg.TeamMembers, members...)
+		cfg.TeamMembers = append(cfg.TeamMembers, leadSeat)
 	})
-	// Warm the lead now that its role is on record.
-	a.warmChat(lead.ID)
+	a.applyTeamChoices(team, lead.ID, leadAdapter)
+	if brief != "" {
+		a.logTeam(teamID, teams.MessageKindBrief, nil, &leadSeat, brief, nil)
+	}
+
+	// Seats picked up front start idle, waiting on the lead.
+	for _, seat := range input.Members {
+		a.addTeamSeat(team, lead.ID, leadSeat, seat)
+	}
+
+	if brief != "" {
+		// Said out loud even though the brief is in the standing prompt: a
+		// first turn that only says "start" sends the lead looking for a
+		// spec it won't find.
+		_ = a.submitPrompt(lead.ID, "Start the work.\n\n"+brief+"\n\nRead enough of the repo to size the work, then hire the team you need.")
+	} else {
+		a.warmChat(lead.ID)
+	}
 	if a.app != nil {
 		a.emit("teams:changed")
 		a.emit("sessions:changed")
@@ -200,10 +234,61 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	return a.teamDTO(team, a.store.Get()), nil
 }
 
-// SetTeamMemberState updates a member's orchestration state.
-// Transitioning a member to "dismissed" stops its live agent turn and closes
-// its active chat connection while keeping its session and history readable
-// (and read-only) until the team is deleted.
+// teamTitleFromBrief names a team after the first line of its brief.
+func teamTitleFromBrief(brief string) string {
+	line := strings.TrimSpace(strings.SplitN(brief, "\n", 2)[0])
+	const max = 48
+	if r := []rune(line); len(r) > max {
+		line = strings.TrimSpace(string(r[:max-1])) + "…"
+	}
+	return line
+}
+
+// addTeamSeat creates a member picked when the team was made.
+func (a *App) addTeamSeat(team config.TeamMeta, leadID string, lead config.TeamMemberMeta, seat TeamMemberInput) {
+	library := a.teamRoleLibrary()
+	adapter := strings.TrimSpace(seat.AdapterID)
+	if adapter == "" {
+		adapter = team.AdapterID
+	}
+	roleKey := strings.TrimSpace(seat.RoleID)
+	if roleKey == "" {
+		roleKey = strings.TrimSpace(seat.Role)
+	}
+	spec, ok := teams.FindRole(library, roleKey)
+	if !ok || spec.Name == teams.LeadRoleName {
+		if roleKey == "" || roleKey == managed.LeadRoleName {
+			return
+		}
+		spec = teams.RoleSpec{Name: roleKey, Label: roleKey}
+	}
+	name := strings.TrimSpace(seat.Name)
+	if name == "" {
+		name = team.Title + " · " + strings.ToLower(spec.Label)
+	}
+	sess, err := a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: team.ProjectID, Name: name, AdapterID: adapter,
+		View: sessionlaunch.ViewChat, ParentID: leadID, CreatedBy: "team",
+	})
+	if err != nil {
+		return
+	}
+	member := config.TeamMemberMeta{
+		TeamID: team.ID, SessionID: sess.ID, Role: spec.Name, RoleID: spec.ID,
+		Name: name, ReportsTo: leadID, Writes: spec.Writes, AdapterID: adapter, State: "active",
+		SkillsRequired: teams.CleanStringList(spec.RequiredSkills), HiredAt: time.Now().UnixMilli(),
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.TeamMembers = append(cfg.TeamMembers, member)
+	})
+	a.applyTeamChoices(team, sess.ID, adapter)
+	a.logTeam(team.ID, teams.MessageKindHire, &lead, &member, "Hired as "+spec.Label+".", nil)
+	a.warmChat(sess.ID)
+}
+
+// SetTeamMemberState updates a member's orchestration state. Releasing a
+// member ("dismissed") ends its agent for good while its session and history
+// stay readable (read-only) until the team is deleted.
 func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 	teamID = strings.TrimSpace(teamID)
 	sessionID = strings.TrimSpace(sessionID)
@@ -211,41 +296,26 @@ func (a *App) SetTeamMemberState(teamID, sessionID, state string) error {
 	if teamID == "" || sessionID == "" || state == "" {
 		return fmt.Errorf("team, session, and state required")
 	}
-	found := false
-	isLead := false
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.TeamMembers {
-			if cfg.TeamMembers[i].TeamID == teamID && cfg.TeamMembers[i].SessionID == sessionID {
-				found = true
-				if cfg.TeamMembers[i].Role == managed.LeadRoleName && state == "dismissed" {
-					isLead = true
-					return
-				}
-				cfg.TeamMembers[i].State = state
-				return
-			}
-		}
-	})
-	if !found {
+	seat, ok := seatBySession(a.teamSeats(teamID), sessionID)
+	if !ok {
 		return fmt.Errorf("member not found")
 	}
-	if isLead {
-		return fmt.Errorf("the team lead cannot be dismissed")
-	}
 	if state == "dismissed" {
-		a.dismissMemberSession(sessionID)
+		if isLeadSeat(seat) {
+			return fmt.Errorf("the team lead cannot be dismissed")
+		}
+		return a.releaseTeamMember(teamID, sessionID, "", "")
 	}
+	a.updateSeat(teamID, sessionID, func(m *config.TeamMemberMeta) { m.State = state })
 	if a.app != nil {
 		a.emit("teams:changed")
-		if state == "dismissed" {
-			a.emit("sessions:changed")
-		}
 	}
 	return nil
 }
 
-// dismissMemberSession halts a released member's live agent while preserving
-// its session metadata and chat timeline so the conversation stays readable.
+// dismissMemberSession ends a released member's agent and everything still
+// live in its chat (approvals, queued messages, background tasks), keeping
+// the session and its timeline readable.
 func (a *App) dismissMemberSession(sessionID string) {
 	if sessionID == "" {
 		return
@@ -253,8 +323,19 @@ func (a *App) dismissMemberSession(sessionID string) {
 	_ = a.interruptAgent(sessionID)
 	a.closeACP(sessionID)
 	if a.chat != nil {
+		a.chat.ReleaseLive(sessionID)
 		a.chat.SetWorking(sessionID, false)
 	}
+	if a.status != nil {
+		a.status.Clear(sessionID)
+	}
+	a.markWaiting(sessionID, false)
+	a.clearAttentionText(sessionID)
+	// Its face goes still: a released member is never shown working.
+	a.emit("hook:intent", agentcli.Intent{
+		ID: "released-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
+		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "idle"},
+	})
 }
 
 // teamAllowedRoles returns the hireable roles permitted on team t.
@@ -291,7 +372,7 @@ func (a *App) PauseTeam(teamID string) error {
 	if teamID == "" {
 		return fmt.Errorf("team not found")
 	}
-	var sessionIDs []string
+	var sessionIDs, gateIDs []string
 	ok := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Teams {
@@ -313,14 +394,16 @@ func (a *App) PauseTeam(teamID string) error {
 				sessionIDs = append(sessionIDs, m.SessionID)
 			}
 		}
-		a.rejectOpenGatesLocked(cfg, teamID, "The team was paused.")
+		gateIDs = a.rejectOpenGatesLocked(cfg, teamID, "The team was paused.")
 	})
 	if !ok {
 		return fmt.Errorf("team is not running")
 	}
+	a.releaseGateWaiters(gateIDs, teams.GateRejected, "The team was paused.")
 	for _, sid := range sessionIDs {
 		_ = a.interruptAgent(sid)
 	}
+	a.logTeam(teamID, teams.MessageKindNote, nil, nil, "Paused by the user.", nil)
 	if a.app != nil {
 		a.emit("teams:changed")
 	}
@@ -352,6 +435,7 @@ func (a *App) ResumeTeam(teamID string) error {
 	if !ok {
 		return fmt.Errorf("team is not paused")
 	}
+	a.logTeam(teamID, teams.MessageKindNote, nil, nil, "Resumed by the user.", nil)
 	if leadSession != "" {
 		_ = a.submitPrompt(leadSession, "The team was resumed. Pick up where you left off.")
 	}
@@ -434,6 +518,12 @@ func (a *App) RequestTeamGate(teamID, sessionID, checkpoint, summary string) (co
 	if errMsg != "" {
 		return config.TeamGateMeta{}, fmt.Errorf("%s", errMsg)
 	}
+	asker, _ := seatBySession(a.teamSeats(teamID), sessionID)
+	if gate.Decision != "" {
+		a.logTeam(teamID, teams.MessageKindGateDecision, &asker, nil, checkpoint+": approved automatically (autonomous team).", nil)
+	} else {
+		a.logTeam(teamID, teams.MessageKindGateRequest, &asker, nil, checkpoint+": "+summary, nil)
+	}
 	if a.app != nil {
 		a.emit("teams:changed")
 	}
@@ -449,17 +539,21 @@ type ResolveTeamGateDecision struct {
 
 // ResolveTeamGate answers an open approval gate.
 func (a *App) ResolveTeamGate(input ResolveTeamGateDecision) error {
-	gateID := strings.TrimSpace(input.GateID)
 	decision := strings.TrimSpace(input.Decision)
-	note := strings.TrimSpace(input.Note)
-	if gateID == "" {
-		return fmt.Errorf("gate required")
-	}
 	if decision != teams.GateApproved && decision != teams.GateRejected {
 		return fmt.Errorf("decision must be approved or rejected")
 	}
-	var sessionID string
-	var checkpoint string
+	return a.decideTeamGate(strings.TrimSpace(input.GateID), decision, strings.TrimSpace(input.Note))
+}
+
+// decideTeamGate records a gate's decision and hands it to the tool call
+// waiting on it. A gate nobody is waiting on (asked before a restart) gets
+// the decision as a message instead.
+func (a *App) decideTeamGate(gateID, decision, note string) error {
+	if gateID == "" {
+		return fmt.Errorf("gate required")
+	}
+	var gate config.TeamGateMeta
 	ok := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.TeamGates {
@@ -470,19 +564,20 @@ func (a *App) ResolveTeamGate(input ResolveTeamGateDecision) error {
 			g.Decision = decision
 			g.Note = note
 			g.DecidedAt = time.Now().UnixMilli()
-			sessionID = g.SessionID
-			checkpoint = g.Checkpoint
-			teamID := g.TeamID
+			gate = *g
+			// Back to running only from awaiting-approval: a gate answered
+			// after the team was paused or cancelled must not revive it.
 			for j := range cfg.Teams {
-				if cfg.Teams[j].ID == teamID && cfg.Teams[j].Status == teams.StatusAwaitingApproval {
+				if cfg.Teams[j].ID == g.TeamID && cfg.Teams[j].Status == teams.StatusAwaitingApproval {
 					cfg.Teams[j].Status = teams.StatusActive
 					break
 				}
 			}
-			if sessionID != "" {
+			if g.SessionID != "" {
 				for j := range cfg.TeamMembers {
-					if cfg.TeamMembers[j].TeamID == teamID && cfg.TeamMembers[j].SessionID == sessionID && cfg.TeamMembers[j].State == "blocked" {
-						cfg.TeamMembers[j].State = "active"
+					m := &cfg.TeamMembers[j]
+					if m.TeamID == g.TeamID && m.SessionID == g.SessionID && m.State == "blocked" {
+						m.State = "active"
 						break
 					}
 				}
@@ -494,12 +589,16 @@ func (a *App) ResolveTeamGate(input ResolveTeamGateDecision) error {
 	if !ok {
 		return fmt.Errorf("that approval has already been answered")
 	}
-	if sessionID != "" {
-		msg := checkpoint + ": " + decision + "."
-		if note != "" {
-			msg += " " + note
-		}
-		_ = a.submitPrompt(sessionID, msg)
+	msg := gate.Checkpoint + ": " + decision + "."
+	if note != "" {
+		msg += " " + note
+	}
+	asker, _ := seatBySession(a.teamSeats(gate.TeamID), gate.SessionID)
+	a.logTeam(gate.TeamID, teams.MessageKindGateDecision, nil, &asker, msg, nil)
+	if ch, waiting := a.gateWaiters.take(gateID); waiting {
+		ch <- teamGateAnswer{Decision: decision, Note: note}
+	} else if gate.SessionID != "" {
+		a.tellMember(gate.TeamID, gate.SessionID, msg)
 	}
 	if a.app != nil {
 		a.emit("teams:changed")
@@ -540,6 +639,7 @@ func (a *App) DeleteTeam(teamID string) error {
 	if teamID == "" {
 		return fmt.Errorf("team not found")
 	}
+	_ = a.cancelTeam(teamID, "Deleted by the user.")
 	var sessionIDs []string
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		keptTeams := cfg.Teams[:0]
@@ -574,8 +674,9 @@ func (a *App) DeleteTeam(teamID string) error {
 		a.removeSessionMeta(sid)
 		a.stopSession(sid)
 	}
+	// The log stays on disk: it is the only durable account of the team.
 	if ms := a.teamMessageStore(); ms != nil {
-		ms.DeleteTeam(teamID)
+		ms.Forget(teamID)
 	}
 	if a.app != nil {
 		a.emit("teams:changed")
@@ -898,7 +999,10 @@ func roleSpecsToMeta(specs []teams.RoleSpec) []config.TeamRoleMeta {
 	return out
 }
 
-func (a *App) rejectOpenGatesLocked(cfg *config.AppConfig, teamID, note string) {
+// rejectOpenGatesLocked rejects a team's open gates and returns their ids so
+// the caller can release the tool calls waiting on them.
+func (a *App) rejectOpenGatesLocked(cfg *config.AppConfig, teamID, note string) []string {
+	var ids []string
 	now := time.Now().UnixMilli()
 	for i := range cfg.TeamGates {
 		g := &cfg.TeamGates[i]
@@ -908,6 +1012,7 @@ func (a *App) rejectOpenGatesLocked(cfg *config.AppConfig, teamID, note string) 
 		g.Decision = teams.GateRejected
 		g.Note = note
 		g.DecidedAt = now
+		ids = append(ids, g.ID)
 		if g.SessionID != "" {
 			for j := range cfg.TeamMembers {
 				if cfg.TeamMembers[j].TeamID == teamID && cfg.TeamMembers[j].SessionID == g.SessionID && cfg.TeamMembers[j].State == "blocked" {
@@ -916,4 +1021,5 @@ func (a *App) rejectOpenGatesLocked(cfg *config.AppConfig, teamID, note string) 
 			}
 		}
 	}
+	return ids
 }

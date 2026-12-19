@@ -149,11 +149,18 @@ func (a *App) ListAgentTools(cliID string) ([]agentcli.ToolItem, error) {
 	return agentcli.ListTools(cliID)
 }
 
+// ListAgentToolsIn lists a CLI's tools plus the project's own (project skills).
+func (a *App) ListAgentToolsIn(cliID, projectPath string) ([]agentcli.ToolItem, error) {
+	return agentcli.ListToolsIn(cliID, projectPath)
+}
+
 func (a *App) InstallAgentTool(cliID, kind, source string) error {
+	defer a.agentPlugins().Bust(cliID)
 	return agentcli.InstallTool(cliID, agentcli.ToolKind(kind), source)
 }
 
 func (a *App) UninstallAgentTool(cliID, kind, toolID string) error {
+	defer a.agentPlugins().Bust(cliID)
 	return agentcli.UninstallTool(cliID, agentcli.ToolKind(kind), toolID)
 }
 
@@ -162,6 +169,7 @@ func (a *App) SetAgentToolEnabled(cliID, kind, toolID string, enabled bool) erro
 }
 
 func (a *App) UpdateAgentTool(cliID, kind, toolID string) error {
+	defer a.agentPlugins().Bust(cliID)
 	return agentcli.UpdateTool(cliID, agentcli.ToolKind(kind), toolID)
 }
 
@@ -225,6 +233,7 @@ func (a *App) SetProviderEnabled(id string, enabled bool) (map[string]bool, erro
 	}
 	if a.app != nil && !a.shuttingDown {
 		a.emit("providers:changed", nil)
+		a.providerUpdates().Kick()
 	}
 	return a.DisabledProviders(), nil
 }

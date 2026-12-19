@@ -1,8 +1,10 @@
-import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+import { createHighlighterCore, type HighlighterCore, type ThemeRegistration } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { bundledLanguages } from "shiki/langs";
 import darkPlus from "shiki/themes/dark-plus.mjs";
 import lightPlus from "shiki/themes/light-plus.mjs";
+import type { ExtensionEditorTheme } from "@/features/extensions/types";
+import { editorThemeName, toShikiTheme } from "@/lib/monaco/vscodeTheme";
 
 export type HighlightToken = {
   content: string;
@@ -76,8 +78,15 @@ function resolveLang(raw: string): BundledLangKey | null {
   return mapped in bundledLanguages ? (mapped as BundledLangKey) : null;
 }
 
-function cacheKey(lang: string, dark: boolean, code: string): string {
-  return `${dark ? "d" : "l"}:${lang}:${code}`;
+// An extension theme's editor colours, when one is on; else the built-in
+// theme for light or dark.
+function themeName(dark: boolean, editor?: ExtensionEditorTheme | null): string {
+  if (editor) return editorThemeName(editor);
+  return dark ? "dark-plus" : "light-plus";
+}
+
+function cacheKey(lang: string, theme: string, code: string): string {
+  return `${theme}:${lang}:${code}`;
 }
 
 function putCache(key: string, value: HighlightLine[]) {
@@ -120,21 +129,28 @@ async function ensureLang(hl: HighlighterCore, lang: BundledLangKey): Promise<bo
 }
 
 /** Synchronous cache lookup so previously highlighted blocks render without flicker. */
-export function getCachedHighlight(code: string, lang: string, dark: boolean): HighlightLine[] | null {
+export function getCachedHighlight(
+  code: string,
+  lang: string,
+  dark: boolean,
+  editor?: ExtensionEditorTheme | null
+): HighlightLine[] | null {
   const resolved = resolveLang(lang);
   if (!resolved || !code || code.length > MAX_CODE_CHARS) return null;
-  return tokenCache.get(cacheKey(resolved, dark, code)) ?? null;
+  return tokenCache.get(cacheKey(resolved, themeName(dark, editor), code)) ?? null;
 }
 
 /** Asynchronously highlights code with Shiki; returns null on unsupported languages or failure. */
 export async function highlightCode(
   code: string,
   lang: string,
-  dark: boolean
+  dark: boolean,
+  editor?: ExtensionEditorTheme | null
 ): Promise<HighlightLine[] | null> {
   const resolved = resolveLang(lang);
   if (!resolved || !code || code.length > MAX_CODE_CHARS) return null;
-  const key = cacheKey(resolved, dark, code);
+  const theme = themeName(dark, editor);
+  const key = cacheKey(resolved, theme, code);
   const hit = tokenCache.get(key);
   if (hit) return hit;
 
@@ -142,7 +158,9 @@ export async function highlightCode(
     const hl = await getHighlighter();
     const ok = await ensureLang(hl, resolved);
     if (!ok) return null;
-    const theme = dark ? "dark-plus" : "light-plus";
+    if (editor && !hl.getLoadedThemes().includes(theme)) {
+      hl.loadThemeSync(toShikiTheme(editor, dark) as unknown as ThemeRegistration);
+    }
     const lines = hl.codeToTokensBase(code, { lang: resolved, theme });
     const mapped: HighlightLine[] = lines.map((line) =>
       line.map((t) => ({

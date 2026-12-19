@@ -64,8 +64,8 @@ type Host struct {
 	workers  *Workers
 	onPost   func(extensionID, name string, payload any)
 
-	storesMu sync.Mutex
-	stores   map[string]map[string]any
+	storesMu    sync.Mutex
+	stores      map[string]map[string]any
 	writeTimers map[string]*time.Timer
 }
 
@@ -240,8 +240,12 @@ func (h *Host) setSetting(id, key string, value any) error {
 	next[key] = value
 	data[SettingsStorageKey] = next
 	h.scheduleWrite(id)
+	values := h.extensionSettings(id)
 	if h.workers != nil {
-		h.workers.Emit(id, "settings.changed", h.extensionSettings(id))
+		h.workers.Emit(id, "settings.changed", values)
+	}
+	if h.onPost != nil {
+		h.onPost(id, "settings.changed", values)
 	}
 	return nil
 }
@@ -638,72 +642,118 @@ func (h *Host) methods() map[string]hostMethod {
 		"activity.get": {needs: "workspace:read", run: func(_ string, _ hostParams) (any, error) {
 			return ActivityFromCallbacks(h.cb), nil
 		}},
+		// archived: true lists the archived ones instead.
 		"sessions.list": {needs: "workspace:read", run: func(_ string, params hostParams) (any, error) {
+			out := []SessionInfo{}
 			if h.cb == nil {
-				return []SessionInfo{}, nil
+				return out, nil
 			}
-			return h.cb.ListSessions(params.optStr("projectId", 64)), nil
+			archived := params["archived"] == true
+			for _, s := range h.cb.ListSessions(params.optStr("projectId", 64)) {
+				if s.Archived == archived {
+					out = append(out, s)
+				}
+			}
+			return out, nil
 		}},
 		"sessions.get": {needs: "workspace:read", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
-			if err != nil {
-				return nil, err
-			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			info, ok := h.cb.GetSession(sessionID)
-			if !ok {
-				return nil, hostFail("No session %q.", sessionID)
-			}
-			return info, nil
+			return h.sessionOrFail(params)
 		}},
-		"sessions.create": {needs: "sessions:control", run: func(_ string, params hostParams) (any, error) {
+		// background: true lists it under the extension, not with the user's
+		// sessions, and archives it once its turn is done.
+		"sessions.create": {needs: "sessions:control", run: func(id string, params hostParams) (any, error) {
 			if h.cb == nil {
 				return nil, hostFail("The app is not ready.")
 			}
-			info, err := h.cb.CreateSession(
-				params.optStr("projectId", 64),
-				params.optStr("name", 80),
-				params.optStr("cwd", 1000),
-				params.optStr("adapterId", 64),
-				params.optStr("view", 20),
-				params.optStr("prompt", 20_000),
-			)
+			req, err := createRequestOf(id, params)
 			if err != nil {
 				return nil, err
 			}
-			return info, nil
+			return h.cb.CreateSession(req)
+		}},
+		// The agents a session can be started under, with each one's models,
+		// effort levels and modes for sessions.create.
+		"agents.list": {needs: "workspace:read", run: func(_ string, _ hostParams) (any, error) {
+			if h.cb == nil {
+				return []AgentInfo{}, nil
+			}
+			return h.cb.ListAgents(), nil
 		}},
 		"sessions.prompt": {needs: "sessions:control", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
+			s, err := h.sessionOrFail(params)
 			if err != nil {
+				return nil, err
+			}
+			if err := refuseReadOnly(s, "send a prompt to"); err != nil {
 				return nil, err
 			}
 			prompt, err := params.str("prompt", 100_000)
 			if err != nil {
 				return nil, err
 			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
-			}
-			if err := h.cb.PromptSession(sessionID, prompt); err != nil {
+			if err := h.cb.PromptSession(s.ID, prompt); err != nil {
 				return nil, err
 			}
 			return map[string]any{"ok": true}, nil
 		}},
 		"sessions.interrupt": {needs: "sessions:control", run: func(_ string, params hostParams) (any, error) {
-			sessionID, err := params.str("sessionId", 64)
+			s, err := h.sessionOrFail(params)
 			if err != nil {
 				return nil, err
 			}
-			if h.cb == nil {
-				return nil, hostFail("The app is not ready.")
+			if err := refuseReadOnly(s, "interrupt"); err != nil {
+				return nil, err
 			}
-			if err := h.cb.InterruptSession(sessionID); err != nil {
+			if err := h.cb.InterruptSession(s.ID); err != nil {
 				return nil, err
 			}
 			return map[string]any{"ok": true}, nil
+		}},
+		"sessions.archive": {needs: "sessions:control", run: func(id string, params hostParams) (any, error) {
+			s, err := h.ownSessionOrFail(id, params, "archive")
+			if err != nil {
+				return nil, err
+			}
+			if !s.Archived {
+				if err := h.cb.ArchiveSession(s.ID); err != nil {
+					return nil, err
+				}
+			}
+			return map[string]any{"ok": true}, nil
+		}},
+		// Gone from the app, archived or not. The agent's own record of the
+		// conversation stays on disk.
+		"sessions.remove": {needs: "sessions:control", run: func(id string, params hostParams) (any, error) {
+			s, err := h.ownSessionOrFail(id, params, "remove")
+			if err != nil {
+				return nil, err
+			}
+			if err := h.cb.RemoveSession(s.ID); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true}, nil
+		}},
+		// A fresh conversation in the same session; the next prompt starts it.
+		"sessions.reset": {needs: "sessions:control", run: func(id string, params hostParams) (any, error) {
+			s, err := h.ownSessionOrFail(id, params, "start over")
+			if err != nil {
+				return nil, err
+			}
+			if s.Archived {
+				return nil, hostFail("%q is archived.", s.Name)
+			}
+			if err := h.cb.ResetSession(s.ID); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true}, nil
+		}},
+		// The MCP servers and connectors an agent loads in a project, and
+		// whether each is reachable. The app's last check unless refresh.
+		"connectors.status": {needs: "connectors:read", run: func(_ string, params hostParams) (any, error) {
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			return h.cb.ConnectorsStatus(params.optStr("projectId", 64), params.optStr("agent", 40), params["refresh"] == true)
 		}},
 		"workspace.projects": {needs: "workspace:read", run: func(_ string, _ hostParams) (any, error) {
 			if h.cb == nil {
@@ -776,6 +826,44 @@ func (h *Host) methods() map[string]hostMethod {
 				return nil, hostFail("The app is not ready.")
 			}
 			return h.cb.GitBranches(projectID)
+		}},
+		// Who last changed each line of a file, as it is on disk. Null when
+		// git has nothing on it.
+		"git.blame": {needs: "git:read", run: func(_ string, params hostParams) (any, error) {
+			projectID, err := params.str("projectId", 64)
+			if err != nil {
+				return nil, err
+			}
+			path, err := params.str("path", 1000)
+			if err != nil {
+				return nil, err
+			}
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			return h.cb.GitBlame(projectID, path)
+		}},
+		// One commit in full: message, author, time and changed files.
+		"git.commit": {needs: "git:read", run: func(_ string, params hostParams) (any, error) {
+			projectID, err := params.str("projectId", 64)
+			if err != nil {
+				return nil, err
+			}
+			hash, err := params.str("hash", 64)
+			if err != nil {
+				return nil, err
+			}
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			return h.cb.GitCommit(projectID, hash)
+		}},
+		// Has every file viewer ask again for line notes.
+		"editor.refresh": {run: func(_ string, _ hostParams) (any, error) {
+			if h.cb != nil {
+				h.cb.RefreshEditor()
+			}
+			return map[string]any{"ok": true}, nil
 		}},
 		"files.list": {needs: "files:read", run: func(_ string, params hostParams) (any, error) {
 			projectID, err := params.str("projectId", 64)
@@ -859,6 +947,21 @@ func (h *Host) methods() map[string]hostMethod {
 			}
 			available, pr := PullRequestForBranch(path)
 			return map[string]any{"available": available, "pr": pr}, nil
+		}},
+		// The one a commit came in with, in whatever state. Null when none.
+		"pullRequests.forCommit": {needs: "pullRequests:read", run: func(_ string, params hostParams) (any, error) {
+			projectID, err := params.str("projectId", 64)
+			if err != nil {
+				return nil, err
+			}
+			hash, err := params.str("hash", 64)
+			if err != nil {
+				return nil, err
+			}
+			if h.cb == nil {
+				return nil, hostFail("The app is not ready.")
+			}
+			return h.cb.PullRequestForCommit(projectID, hash)
 		}},
 		"pullRequests.linked": {needs: "pullRequests:read", run: func(_ string, params hostParams) (any, error) {
 			projectID, err := params.str("projectId", 64)
@@ -1033,6 +1136,95 @@ func (h *Host) methods() map[string]hostMethod {
 			return map[string]any{"ok": true, "sessionId": sessionID}, nil
 		}},
 	}
+}
+
+func (h *Host) sessionOrFail(params hostParams) (SessionInfo, error) {
+	sessionID, err := params.str("sessionId", 64)
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	if h.cb == nil {
+		return SessionInfo{}, hostFail("The app is not ready.")
+	}
+	s, ok := h.cb.GetSession(sessionID)
+	if !ok {
+		return SessionInfo{}, hostFail("No session %q.", sessionID)
+	}
+	return s, nil
+}
+
+// ownSessionOrFail: archiving, removing and starting over are for sessions
+// the extension started itself; the user's own are theirs.
+func (h *Host) ownSessionOrFail(extensionID string, params hostParams, verb string) (SessionInfo, error) {
+	s, err := h.sessionOrFail(params)
+	if err != nil {
+		return s, err
+	}
+	if s.ExtensionID != extensionID {
+		return s, hostFail("%q wasn't started by this extension, so it can't %s it.", s.Name, verb)
+	}
+	return s, nil
+}
+
+// refuseReadOnly: an extension stands where the user does, so sessions only
+// to be read are closed to it too.
+func refuseReadOnly(s SessionInfo, verb string) error {
+	if s.ReadOnly {
+		return hostFail("%q is run by its lead or bot, so an extension can't %s it.", s.Name, verb)
+	}
+	return nil
+}
+
+// createRequestOf reads sessions.create's params. Model, effort and mode are
+// a chat's, so asking for one asks for the chat view.
+func createRequestOf(extensionID string, params hostParams) (CreateSessionRequest, error) {
+	req := CreateSessionRequest{
+		ExtensionID:    extensionID,
+		ProjectID:      params.optStr("projectId", 64),
+		Name:           params.optStr("name", 80),
+		Cwd:            params.optStr("cwd", 1000),
+		Agent:          params.optStr("agent", 40),
+		View:           params.optStr("view", 20),
+		Model:          params.optStr("model", 120),
+		Effort:         params.optStr("effort", 40),
+		PermissionMode: params.optStr("permissionMode", 40),
+		Prompt:         params.optStr("prompt", 100_000),
+		Reveal:         params["reveal"] != false,
+		Background:     params["background"] == true,
+	}
+	if req.Agent == "" {
+		// Older extensions name it adapterId.
+		req.Agent = params.optStr("adapterId", 40)
+	}
+	if req.Agent == "plain" {
+		return req, hostFail("%q is a shell, not an agent. terminals.create opens one.", "plain")
+	}
+	if req.View != "" && req.View != "chat" && req.View != "cli" {
+		return req, hostFail("%q is %q or %q.", "view", "chat", "cli")
+	}
+	if req.PermissionMode != "" && !hasString(PermissionModes, req.PermissionMode) {
+		return req, hostFail("%q is one of %s.", "permissionMode", strings.Join(PermissionModes, ", "))
+	}
+	choices := req.Model != "" || req.Effort != "" || req.PermissionMode != ""
+	if choices {
+		if req.View == "cli" {
+			return req, hostFail("%q, %q and %q need view %q.", "model", "effort", "permissionMode", "chat")
+		}
+		req.View = "chat"
+	}
+	if req.Background {
+		req.Reveal = false
+	}
+	return req, nil
+}
+
+func hasString(list []string, v string) bool {
+	for _, s := range list {
+		if s == v {
+			return true
+		}
+	}
+	return false
 }
 
 // CallHost runs a host method for an enabled extension.

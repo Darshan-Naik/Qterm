@@ -8,6 +8,7 @@ import {
   ChatRetract,
   ChatSend,
   ChatSendQueuedNow,
+  ChatSteer,
   ChatSwitchAdapter,
   ChatTakeQueued,
 } from "../../../../wailsjs/go/main/App";
@@ -28,10 +29,14 @@ export function useComposerActions(sessionId: string, onSent?: () => void) {
     () => ({
       // A send the agent couldn't take shows as a recovery card; only a
       // refused send (a managed session) rejects here.
-      send: async (text: string, images: ChatImage[]) => {
+      // Mid-turn it steers the running turn unless `queue` holds it for after.
+      send: async (text: string, images: ChatImage[], opts?: { queue?: boolean }) => {
         promotePreviewSession(sessionId);
         onSent?.();
-        reportDropped(await ChatSend(sessionId, text, images));
+        const res = opts?.queue
+          ? await ChatSend(sessionId, text, images)
+          : await ChatSteer(sessionId, text, images);
+        reportDropped(res);
       },
       sendQueuedNow: (id: string) => {
         onSent?.();

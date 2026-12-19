@@ -7,7 +7,17 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { normalizeSidebarQuery } from "./sidebarQuery";
+import { SearchSessionConversations } from "../../../wailsjs/go/main/App";
+import {
+  CONTENT_SEARCH_MIN,
+  NO_CONTENT_MATCHES,
+  contentMatchesFor,
+  normalizeSidebarQuery,
+  type ContentMatches,
+  type ContentSearchResult,
+} from "./sidebarQuery";
+
+const CONTENT_SEARCH_DEBOUNCE_MS = 300;
 
 const RawCtx = createContext("");
 const SetRawCtx = createContext<(value: string) => void>(() => {});
@@ -15,6 +25,7 @@ const QueryCtx = createContext("");
 const NowCtx = createContext(0);
 const ReportCtx = createContext<(key: string, hit: boolean) => void>(() => {});
 const MatchCtx = createContext<boolean | null>(null);
+const ContentCtx = createContext<ContentMatches>({ ids: NO_CONTENT_MATCHES, pending: false });
 
 const MATCH_KEYS = ["unbound", "projects", "teams", "bots", "archive"] as const;
 
@@ -24,6 +35,29 @@ export function SidebarFilterProvider({ children }: { children: ReactNode }) {
   const [now, setNow] = useState(() => Date.now());
   const [hits, setHits] = useState<Record<string, boolean>>({});
   const query = normalizeSidebarQuery(raw);
+  const [contentResult, setContentResult] = useState<ContentSearchResult>({
+    query: "",
+    ids: NO_CONTENT_MATCHES,
+  });
+
+  // Inside conversations too: title hits are instant, these land a moment
+  // later and fold in underneath.
+  useEffect(() => {
+    if (query.length < CONTENT_SEARCH_MIN) return;
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void SearchSessionConversations(query)
+        .catch(() => [] as string[])
+        .then((ids) => {
+          if (!cancelled) setContentResult({ query, ids: new Set(ids || []) });
+        });
+    }, CONTENT_SEARCH_DEBOUNCE_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [query]);
+  const content = useMemo(() => contentMatchesFor(query, contentResult), [query, contentResult]);
 
   const setRaw = useCallback((value: string) => {
     setRawState(value);
@@ -50,7 +84,9 @@ export function SidebarFilterProvider({ children }: { children: ReactNode }) {
         <QueryCtx.Provider value={query}>
           <NowCtx.Provider value={now}>
             <ReportCtx.Provider value={report}>
-              <MatchCtx.Provider value={anyHit}>{children}</MatchCtx.Provider>
+              <MatchCtx.Provider value={anyHit}>
+                <ContentCtx.Provider value={content}>{children}</ContentCtx.Provider>
+              </MatchCtx.Provider>
             </ReportCtx.Provider>
           </NowCtx.Provider>
         </QueryCtx.Provider>
@@ -79,6 +115,11 @@ export function useSidebarNow(): number {
 /** True when every section has reported and at least one row matches. Null until then. */
 export function useSidebarAnyHit(): boolean | null {
   return useContext(MatchCtx);
+}
+
+/** Sessions whose conversation mentions the query, and whether that search is still running. */
+export function useSidebarContentMatches(): ContentMatches {
+  return useContext(ContentCtx);
 }
 
 export function useReportSidebarHit(key: string, hit: boolean) {

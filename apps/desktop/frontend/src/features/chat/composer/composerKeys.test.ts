@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { enterAction, escapeAction } from "./composerKeys.ts";
+import { enterAction, escapeAction, tabAction } from "./composerKeys.ts";
 
 const base = { menuOpen: false, busy: false, canSend: false, queuedCount: 0 };
 
@@ -20,5 +20,14 @@ describe("composer keys", () => {
     assert.equal(enterAction({ ...base, canSend: true, busy: true }), "send");
     assert.equal(enterAction({ ...base, busy: true, queuedCount: 2 }), "send-queued");
     assert.equal(enterAction(base), "none");
+  });
+
+  it("Tab queues for after the turn while busy, else takes the suggestion", () => {
+    const tab = { ...base, suggestion: true, shift: false };
+    assert.equal(tabAction({ ...tab, menuOpen: true }), "pick");
+    assert.equal(tabAction({ ...tab, busy: true, canSend: true }), "queue");
+    assert.equal(tabAction({ ...tab, busy: true, canSend: true, shift: true }), "none");
+    assert.equal(tabAction(tab), "suggest");
+    assert.equal(tabAction({ ...tab, canSend: true }), "none");
   });
 });

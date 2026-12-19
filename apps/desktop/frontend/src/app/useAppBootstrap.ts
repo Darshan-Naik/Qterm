@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useExtensionRuntime } from "@/features/extensions";
+import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extensions";
 import { startAgentActivityReport } from "@/lib/agentActivityReport";
 import { useAgentActivity } from "@/hooks/useAgentActivity";
 import { startNavHistory } from "@/lib/navHistory";
@@ -13,6 +13,7 @@ import { subscribeFileDrop } from "./subscribeFileDrop";
 export function useAppBootstrap() {
   const theme = useUI((s) => s.theme);
   useExtensionRuntime();
+  useExtensionWindowEvents();
   useAgentActivity();
 
   useEffect(() => {

@@ -3,9 +3,11 @@
 
 export type {
     AgentInstructions,
+    AgentUpdates,
     AppConfig,
     AppExtensionRecord,
     AppExtensionSource,
+    AutomationChat,
     AutomationMeta,
     AutomationRunMeta,
     AutomationSchedule,

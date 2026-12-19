@@ -60,7 +60,11 @@ func (a *App) KeepAwakeStatus() KeepAwakeStatus {
 }
 
 func (a *App) emitKeepAwake() {
-	a.emit("keepawake:changed", a.KeepAwakeStatus())
+	status := a.KeepAwakeStatus()
+	a.emit("keepawake:changed", status)
+	if a.appext != nil {
+		a.appext.EmitEvent("keepAwake.changed", status, "system:read")
+	}
 	a.refreshTrayMenu()
 }
 
@@ -126,8 +130,12 @@ func (a *App) syncKeepAwake() {
 // agents mode a release waits keepAwakeRelease unless immediate is set.
 func (a *App) syncKeepAwakeNow(immediate bool) error {
 	mode := a.keepAwakeMode()
+	// A chat-view turn counts even when the window hasn't reported it (a
+	// background or hidden session), so ask the chat manager directly.
+	chatWorking := a.chat != nil && a.chat.AnyWorking()
 	a.keepAwake.mu.Lock()
-	wanted := mode == config.KeepAwakeAlways || (mode == config.KeepAwakeAgents && a.keepAwake.agentsWorking)
+	working := a.keepAwake.agentsWorking || chatWorking
+	wanted := mode == config.KeepAwakeAlways || (mode == config.KeepAwakeAgents && working)
 	if wanted || immediate || mode != config.KeepAwakeAgents {
 		if a.keepAwake.release != nil {
 			a.keepAwake.release.Stop()

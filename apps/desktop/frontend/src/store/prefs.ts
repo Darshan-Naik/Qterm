@@ -14,13 +14,16 @@ import {
   clampUiZoom,
   clampNotifyCommandMinSec,
   sanitizeSidebarFooter,
+  clampProjectRailWidth,
+  sanitizeSidebarGroupBy,
+  sanitizeSidebarLayout,
   SIDEBAR_DEFAULT,
   SIDEBAR_FOOTER_IDS,
   UI_ZOOM_DEFAULT,
   UI_ZOOM_STEP,
   uiStore,
 } from "./store";
-import type { SidebarFooterId } from "./types";
+import type { SidebarFooterId, SidebarGroupBy, SidebarLayout } from "./types";
 
 /** Validate + drop unknown ids / default-equal overrides (for config.json). */
 export function sanitizeKeybindings(raw: unknown): KeybindingOverrides {
@@ -78,6 +81,9 @@ export async function persistUIPrefs() {
     collapsedProjects: s.collapsedProjects,
     sidebarFooter: s.sidebarFooter,
     zenMode: s.zenMode,
+    sidebarGroupBy: s.sidebarGroupBy,
+    sidebarLayout: s.sidebarLayout,
+    projectRailWidth: clampProjectRailWidth(s.projectRailWidth),
   });
 }
 
@@ -104,6 +110,9 @@ export function applyConfigChrome(cfg: {
   collapsedProjects?: Record<string, boolean | undefined> | null;
   sidebarFooter?: string[] | null;
   zenMode?: boolean;
+  sidebarGroupBy?: string;
+  sidebarLayout?: string;
+  projectRailWidth?: number;
 }) {
   const zoom = clampUiZoom(typeof cfg.uiZoom === "number" ? cfg.uiZoom : UI_ZOOM_DEFAULT);
   applyUiZoom(zoom);
@@ -120,7 +129,29 @@ export function applyConfigChrome(cfg: {
     collapsedProjects: collapsed,
     sidebarFooter: sanitizeSidebarFooter(cfg.sidebarFooter),
     zenMode: !!cfg.zenMode,
+    sidebarGroupBy: sanitizeSidebarGroupBy(cfg.sidebarGroupBy),
+    sidebarLayout: sanitizeSidebarLayout(cfg.sidebarLayout),
+    projectRailWidth: clampProjectRailWidth(cfg.projectRailWidth ?? 0),
   });
+}
+
+export function setSidebarGroupBy(groupBy: SidebarGroupBy) {
+  if (uiStore.get().sidebarGroupBy === groupBy) return;
+  uiStore.set({ sidebarGroupBy: groupBy });
+  void persistUIPrefs();
+}
+
+export function setSidebarLayout(layout: SidebarLayout) {
+  if (uiStore.get().sidebarLayout === layout) return;
+  uiStore.set({ sidebarLayout: layout });
+  void persistUIPrefs();
+}
+
+/** Live resize updates the store only; `persist` writes it once the drag ends. */
+export function setProjectRailWidth(width: number, persist = false) {
+  const next = clampProjectRailWidth(width);
+  if (uiStore.get().projectRailWidth !== next) uiStore.set({ projectRailWidth: next });
+  if (persist) void persistUIPrefs();
 }
 
 export function setZenMode(zen: boolean) {

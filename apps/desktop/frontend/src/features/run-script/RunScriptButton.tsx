@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useQuery } from "qortex-query-react";
-import { Play, Search, Settings2, SquareTerminal } from "lucide-react";
+import { Download, Eraser, Play, Search, Settings2, SquareTerminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,17 +18,20 @@ import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { cn } from "@/lib/utils";
 import { openSettings, useUI } from "@/store/ui";
+import { PackageManagerBadge } from "./PackageManagerBadge";
 import { RunScriptPaletteModal } from "./RunScriptPaletteModal";
+import { RuntimeLabel } from "./RuntimeLabel";
 import { ScriptRow } from "./ScriptRow";
 import {
   USER_SCRIPTS_EXTENSION,
   listUserScripts,
   runProjectScript,
   runUserScript,
+  setPackageManager,
   stopScript,
 } from "./runScript";
 import { toggleScriptPin, usePinnedScripts, useScriptTerminals } from "./scriptPrefs";
-import { groupScripts, matchesFilter } from "./scripts";
+import { CLEAN_KEY, INSTALL_KEY, groupScripts, matchesFilter, nextPackageManager, type Action } from "./scripts";
 import { useBusyTerminals, useProjectScripts } from "./useProjectScripts";
 
 const SEARCH_THRESHOLD = 5;
@@ -38,7 +41,7 @@ const EMPTY_IDS: string[] = [];
 export const OPEN_RUN_SCRIPT_EVENT = "qterm:open-run-script";
 const LEGACY_CHIP_KEY = `${USER_SCRIPTS_EXTENSION}:scripts`;
 
-/** package.json scripts for the active project, plus the user's own scripts. */
+/** The active project's scripts, plus the user's own scripts. */
 export function RunScriptButton() {
   const projectId = useUI(selectActiveProjectId);
   const dir = useUI((s) => {
@@ -53,7 +56,8 @@ export function RunScriptButton() {
   const [filter, setFilter] = useState("");
 
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
-  const { data, isLoading } = useProjectScripts(dir, open);
+  const scriptsQuery = useProjectScripts(projectId ?? "", dir, open);
+  const { data, isLoading } = scriptsQuery;
   const busy = useBusyTerminals(open).data ?? EMPTY_IDS;
   const userScriptsQuery = useQuery(["user-scripts"], {
     fetcher: listUserScripts,
@@ -86,7 +90,7 @@ export function RunScriptButton() {
     };
   }, [setOpen]);
 
-  const scripts = data?.scripts ?? [];
+  const scripts = useMemo(() => (data?.scripts ?? []).map((s) => s.name), [data]);
   const runningNames = useMemo(() => {
     const out = new Set<string>();
     const ids = new Set(busy);
@@ -101,20 +105,29 @@ export function RunScriptButton() {
   const disabled = !projectId;
 
   const run = (name: string) => {
-    if (!projectId) return;
-    const command = data?.commands?.[name];
-    if (!command && !data?.packageManager) return;
-    void runProjectScript({
-      projectId,
-      dir,
-      name,
-      pm: data?.packageManager ?? null,
-      command,
-      running: runningNames.has(name),
-    });
+    const command = data?.scripts?.find((s) => s.name === name)?.command;
+    if (!projectId || !command) return;
+    void runProjectScript({ projectId, dir, name, command, running: runningNames.has(name) });
   };
 
-  const badge = data?.badge ?? data?.packageManager ?? null;
+  const runAction = (key: string, action: Action) => {
+    if (!projectId) return;
+    void runProjectScript({ projectId, dir, name: action.label, command: action.command, running: runningNames.has(key), key });
+  };
+
+  const cyclePackageManager = async () => {
+    if (!projectId || !data?.packageManager) return;
+    await setPackageManager(projectId, nextPackageManager(data.packageManager, data.detectedPackageManager));
+    void scriptsQuery.refetch();
+  };
+
+  const maintenance: [string, Action | undefined, React.ReactNode][] = [
+    [INSTALL_KEY, data?.install ?? undefined, <Download className="size-3 text-muted-foreground" />],
+    [CLEAN_KEY, data?.clean ?? undefined, <Eraser className="size-3 text-muted-foreground" />],
+  ];
+  const actionRows = filter
+    ? []
+    : maintenance.filter((m): m is [string, Action, React.ReactNode] => !!m[1]);
 
   let body: React.ReactNode;
   if (isLoading && !data) {
@@ -189,11 +202,20 @@ export function RunScriptButton() {
       >
         <DropdownMenuLabel className="flex items-center justify-between text-[12px] font-medium text-foreground">
           <span>Run script</span>
-          {badge ? (
-            <span className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {badge}
-            </span>
-          ) : null}
+          <span className="flex min-w-0 items-center gap-1.5">
+            {data?.runtime ? <RuntimeLabel runtime={data.runtime} /> : null}
+            {data?.packageManager ? (
+              <PackageManagerBadge
+                effective={data.packageManager}
+                detected={data.detectedPackageManager}
+                onCycle={() => void cyclePackageManager()}
+              />
+            ) : data?.badge ? (
+              <span className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                {data.badge}
+              </span>
+            ) : null}
+          </span>
         </DropdownMenuLabel>
         {scripts.length + (userScripts?.length ?? 0) > SEARCH_THRESHOLD ? (
           <div className="px-1 pb-1">
@@ -215,6 +237,24 @@ export function RunScriptButton() {
           <>
             <DropdownMenuSeparator />
             {body}
+          </>
+        ) : null}
+        {actionRows.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {actionRows.map(([key, action, icon]) => (
+              <ScriptRow
+                key={key}
+                label={action.label}
+                icon={icon}
+                running={runningNames.has(key)}
+                onRun={() => runAction(key, action)}
+                onStop={() => {
+                  const id = terminals?.[key];
+                  if (id) void stopScript(id);
+                }}
+              />
+            ))}
           </>
         ) : null}
         {userScriptsOn && shownUserScripts.length > 0 ? (

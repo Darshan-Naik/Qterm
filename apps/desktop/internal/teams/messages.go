@@ -1,6 +1,8 @@
 package teams
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -12,32 +14,52 @@ import (
 	"time"
 )
 
-// Message kinds recorded in the team coordination log.
+// Kinds recorded in the team coordination log. Every event on a team lands
+// here: what members said to each other, what the user said to them, who was
+// hired and released, gates, and the app's own notes.
 const (
+	MessageKindBrief        = "brief"
+	MessageKindHire         = "hire"
+	MessageKindDismiss      = "dismiss"
+	MessageKindHandoff      = "handoff"
+	MessageKindQuestion     = "question"
+	MessageKindAnswer       = "answer"
+	MessageKindProgress     = "progress"
+	MessageKindResult       = "result"
+	MessageKindBlocked      = "blocked"
+	MessageKindGateRequest  = "gate-request"
+	MessageKindGateDecision = "gate-decision"
+	MessageKindUser         = "user"
+	MessageKindRelay        = "relay"
+	MessageKindNote         = "note"
+
+	// Older logs used these two for every member message and report.
 	MessageKindMessage = "message"
 	MessageKindReport  = "report"
-	MessageKindUser    = "user"
-	MessageKindRelay   = "relay"
 
-	// MaxMessagesPerTeam bounds the per-team ring buffer on disk and in memory.
-	MaxMessagesPerTeam = 200
+	// maxBody keeps one pasted file from making the log unreadable.
+	maxBody      = 8000
+	maxArtifacts = 40
 )
 
-// MessageRecord is one coordination message delivered within a team.
+// MessageRecord is one entry in a team's coordination log.
 type MessageRecord struct {
-	ID               string `json:"id"`
-	TeamID           string `json:"teamId"`
-	FromSessionID    string `json:"fromSessionId,omitempty"`
-	ToSessionID      string `json:"toSessionId,omitempty"`
-	FromName         string `json:"fromName,omitempty"`
-	ToName           string `json:"toName,omitempty"`
-	Kind             string `json:"kind"`
-	Body             string `json:"body"`
-	RelayToSessionID string `json:"relayToSessionId,omitempty"`
-	TS               int64  `json:"ts"`
+	ID               string   `json:"id"`
+	TeamID           string   `json:"teamId"`
+	FromSessionID    string   `json:"fromSessionId,omitempty"`
+	ToSessionID      string   `json:"toSessionId,omitempty"`
+	FromName         string   `json:"fromName,omitempty"`
+	ToName           string   `json:"toName,omitempty"`
+	Kind             string   `json:"kind"`
+	Body             string   `json:"body"`
+	Artifacts        []string `json:"artifacts,omitempty"`
+	RelayToSessionID string   `json:"relayToSessionId,omitempty"`
+	TS               int64    `json:"ts"`
 }
 
-// MessageStore persists a bounded per-team ring buffer under <dataDir>/team-messages/<teamId>.json.
+// MessageStore keeps each team's log as append-only JSONL under
+// <dataDir>/team-messages/<teamId>.jsonl. The log outlives the team: it is
+// the only durable account of what the team did.
 type MessageStore struct {
 	mu     sync.Mutex
 	dir    string
@@ -52,12 +74,12 @@ func NewMessageStore(dataDir string) *MessageStore {
 	}
 }
 
-func safeTeamFilename(teamID string) (string, error) {
+func safeTeamID(teamID string) (string, error) {
 	id := strings.TrimSpace(teamID)
 	if id == "" || strings.ContainsAny(id, `/\`) || strings.Contains(id, "..") {
 		return "", fmt.Errorf("invalid team id")
 	}
-	return id + ".json", nil
+	return id, nil
 }
 
 func newMessageID() string {
@@ -66,93 +88,106 @@ func newMessageID() string {
 	return "tm-" + hex.EncodeToString(b[:])
 }
 
+func (s *MessageStore) logPath(id string) string    { return filepath.Join(s.dir, id+".jsonl") }
+func (s *MessageStore) legacyPath(id string) string { return filepath.Join(s.dir, id+".json") }
+
+// loadLocked reads the JSONL log, after any entries from the older single
+// JSON array file. A malformed line (a hard kill mid-write) is skipped rather
+// than costing the whole history.
 func (s *MessageStore) loadLocked(teamID string) ([]MessageRecord, error) {
 	if cached, ok := s.byTeam[teamID]; ok {
 		return cached, nil
 	}
-	name, err := safeTeamFilename(teamID)
+	id, err := safeTeamID(teamID)
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(filepath.Join(s.dir, name))
-	if err != nil {
-		if os.IsNotExist(err) {
-			s.byTeam[teamID] = []MessageRecord{}
-			return s.byTeam[teamID], nil
+	list := []MessageRecord{}
+	if data, err := os.ReadFile(s.legacyPath(id)); err == nil {
+		var legacy []MessageRecord
+		if json.Unmarshal(data, &legacy) == nil {
+			list = append(list, legacy...)
 		}
-		return nil, err
 	}
-	var list []MessageRecord
-	if err := json.Unmarshal(data, &list); err != nil {
-		list = []MessageRecord{}
-	}
-	if len(list) > MaxMessagesPerTeam {
-		list = list[len(list)-MaxMessagesPerTeam:]
+	if data, err := os.ReadFile(s.logPath(id)); err == nil {
+		sc := bufio.NewScanner(bytes.NewReader(data))
+		sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		for sc.Scan() {
+			line := bytes.TrimSpace(sc.Bytes())
+			if len(line) == 0 {
+				continue
+			}
+			var rec MessageRecord
+			if json.Unmarshal(line, &rec) == nil && rec.ID != "" {
+				list = append(list, rec)
+			}
+		}
 	}
 	s.byTeam[teamID] = list
 	return list, nil
 }
 
-func (s *MessageStore) saveLocked(teamID string, list []MessageRecord) error {
-	name, err := safeTeamFilename(teamID)
-	if err != nil {
-		return err
+func clampBody(body string) string {
+	body = strings.TrimSpace(body)
+	if len(body) > maxBody {
+		return body[:maxBody] + "\n… [truncated]"
 	}
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(list, "", "  ")
-	if err != nil {
-		return err
-	}
-	target := filepath.Join(s.dir, name)
-	tmp := target + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, target)
+	return body
 }
 
-// Append adds rec to its team's ring buffer, capping at MaxMessagesPerTeam, and persists it.
+// Append adds rec to its team's log and writes it to disk.
 func (s *MessageStore) Append(rec MessageRecord) (MessageRecord, error) {
-	rec.TeamID = strings.TrimSpace(rec.TeamID)
-	if _, err := safeTeamFilename(rec.TeamID); err != nil {
+	id, err := safeTeamID(rec.TeamID)
+	if err != nil {
 		return MessageRecord{}, err
 	}
+	rec.TeamID = id
 	if rec.ID == "" {
 		rec.ID = newMessageID()
 	}
 	if rec.TS == 0 {
 		rec.TS = time.Now().UnixMilli()
 	}
-	rec.Body = strings.TrimSpace(rec.Body)
+	if strings.TrimSpace(rec.Kind) == "" {
+		rec.Kind = MessageKindNote
+	}
+	rec.Body = clampBody(rec.Body)
+	if len(rec.Artifacts) > maxArtifacts {
+		rec.Artifacts = rec.Artifacts[:maxArtifacts]
+	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list, err := s.loadLocked(rec.TeamID)
+	list, err := s.loadLocked(id)
 	if err != nil {
 		return MessageRecord{}, err
 	}
-	list = append(list, rec)
-	if len(list) > MaxMessagesPerTeam {
-		list = append([]MessageRecord(nil), list[len(list)-MaxMessagesPerTeam:]...)
+	s.byTeam[id] = append(list, rec)
+	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+		return rec, err
 	}
-	s.byTeam[rec.TeamID] = list
-	if err := s.saveLocked(rec.TeamID, list); err != nil {
-		return MessageRecord{}, err
+	line, err := json.Marshal(rec)
+	if err != nil {
+		return rec, err
 	}
-	return rec, nil
+	f, err := os.OpenFile(s.logPath(id), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return rec, err
+	}
+	defer f.Close()
+	_, err = f.Write(append(line, '\n'))
+	return rec, err
 }
 
 // List returns the recorded messages for teamID in chronological order.
 func (s *MessageStore) List(teamID string) []MessageRecord {
-	teamID = strings.TrimSpace(teamID)
-	if _, err := safeTeamFilename(teamID); err != nil {
+	id, err := safeTeamID(teamID)
+	if err != nil {
 		return []MessageRecord{}
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	list, err := s.loadLocked(teamID)
+	list, err := s.loadLocked(id)
 	if err != nil || len(list) == 0 {
 		return []MessageRecord{}
 	}
@@ -161,15 +196,9 @@ func (s *MessageStore) List(teamID string) []MessageRecord {
 	return out
 }
 
-// DeleteTeam removes cached and persisted messages for teamID.
-func (s *MessageStore) DeleteTeam(teamID string) {
-	teamID = strings.TrimSpace(teamID)
-	name, err := safeTeamFilename(teamID)
-	if err != nil {
-		return
-	}
+// Forget drops a team's cached log from memory. The file on disk stays.
+func (s *MessageStore) Forget(teamID string) {
 	s.mu.Lock()
-	delete(s.byTeam, teamID)
+	delete(s.byTeam, strings.TrimSpace(teamID))
 	s.mu.Unlock()
-	_ = os.Remove(filepath.Join(s.dir, name))
 }

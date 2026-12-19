@@ -40,6 +40,9 @@ import * as commitmsg$0 from "./internal/commitmsg/models.js";
 import * as config$0 from "./internal/config/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as devtools$0 from "./internal/devtools/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as dictation$0 from "./internal/dictation/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -64,6 +67,9 @@ import * as mcp$0 from "./internal/mcp/models.js";
 import * as memory$0 from "./internal/memory/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as projectscripts$0 from "./internal/projectscripts/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as pullrequest$0 from "./internal/pullrequest/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -71,6 +77,9 @@ import * as symbols$0 from "./internal/symbols/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as sysperm$0 from "./internal/sysperm/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as teams$0 from "./internal/teams/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as update$0 from "./internal/update/models.js";
@@ -114,8 +123,31 @@ export function AddProject(path: string, name: string): $CancellablePromise<conf
     return $Call.ByID(1121292353, path, name);
 }
 
+/**
+ * AgentCLIInstalls lists every agent's CLI install state (never the plain shell).
+ */
+export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.AgentCLIInstall[] | null> {
+    return $Call.ByID(3755477736, fresh);
+}
+
+/**
+ * AppExtensionLineNote is an extension's note for the line the cursor is on
+ * in the file viewer (contributes.editor.lineNotes); nil when none writes one.
+ */
+export function AppExtensionLineNote(projectID: string, path: string, line: number, version: number): $CancellablePromise<appext$0.LineNote | null> {
+    return $Call.ByID(2514592467, projectID, path, line, version);
+}
+
 export function AppExtensionLogs(id: string): $CancellablePromise<appext$0.LogLine[] | null> {
     return $Call.ByID(3114408594, id);
+}
+
+/**
+ * AppExtensionReadme is an installed extension's README (kind "installed",
+ * key = id) or a catalog one's (kind "catalog", key = folder); "" if none.
+ */
+export function AppExtensionReadme(kind: string, key: string): $CancellablePromise<string> {
+    return $Call.ByID(475241035, kind, key);
 }
 
 export function AppExtensionsAssetBase(): $CancellablePromise<appext$0.AssetInfo> {
@@ -190,6 +222,34 @@ export function BrowserAddNote(tabID: string, comment: string, element: browser$
 }
 
 /**
+ * BrowserAddSketchNote saves a marked-up PNG screenshot as an annotation on a tab.
+ */
+export function BrowserAddSketchNote(tabID: string, comment: string, imageBase64: string): $CancellablePromise<browser$0.Note> {
+    return $Call.ByID(3993257742, tabID, comment, imageBase64);
+}
+
+/**
+ * BrowserAddUnpackedExtension registers an unpacked extension folder on disk.
+ */
+export function BrowserAddUnpackedExtension(dir: string): $CancellablePromise<browser$0.ExtensionInstallResult> {
+    return $Call.ByID(2343002850, dir);
+}
+
+/**
+ * BrowserClearLogs empties the captured console and network buffers for a tab.
+ */
+export function BrowserClearLogs(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(4103935339, tabID);
+}
+
+/**
+ * BrowserClearSiteData clears cookies, storage, and caches for origin (or host).
+ */
+export function BrowserClearSiteData(origin: string): $CancellablePromise<void> {
+    return $Call.ByID(2713530587, origin);
+}
+
+/**
  * BrowserClose closes a tab and its page.
  */
 export function BrowserClose(tabID: string): $CancellablePromise<void> {
@@ -201,6 +261,13 @@ export function BrowserClose(tabID: string): $CancellablePromise<void> {
  */
 export function BrowserCommand(tabID: string, command: string): $CancellablePromise<void> {
     return $Call.ByID(2058292932, tabID, command);
+}
+
+/**
+ * BrowserDeleteHistory removes entries matching rawURL from persistent history.
+ */
+export function BrowserDeleteHistory(rawURL: string): $CancellablePromise<void> {
+    return $Call.ByID(1887380324, rawURL);
 }
 
 /**
@@ -218,6 +285,20 @@ export function BrowserDock(tabID: string): $CancellablePromise<void> {
 }
 
 /**
+ * BrowserExtensionsSupported reports whether native WebKit extensions are available.
+ */
+export function BrowserExtensionsSupported(): $CancellablePromise<boolean> {
+    return $Call.ByID(362114445);
+}
+
+/**
+ * BrowserExternalProfiles returns importable profiles found in installed desktop browsers.
+ */
+export function BrowserExternalProfiles(): $CancellablePromise<browser$0.ExternalBrowserProfiles> {
+    return $Call.ByID(1406158718);
+}
+
+/**
  * BrowserFind highlights the next (or previous) match in a tab's page.
  */
 export function BrowserFind(tabID: string, text: string, backwards: boolean): $CancellablePromise<boolean> {
@@ -229,6 +310,20 @@ export function BrowserFind(tabID: string, text: string, backwards: boolean): $C
  */
 export function BrowserFocus(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(3419110937, tabID);
+}
+
+/**
+ * BrowserGetConsoleLog returns the captured console entries for a tab.
+ */
+export function BrowserGetConsoleLog(tabID: string): $CancellablePromise<browser$0.ConsoleEntry[] | null> {
+    return $Call.ByID(2538462028, tabID);
+}
+
+/**
+ * BrowserGetNetworkLog returns the captured fetch/XHR entries for a tab.
+ */
+export function BrowserGetNetworkLog(tabID: string): $CancellablePromise<browser$0.NetworkEntry[] | null> {
+    return $Call.ByID(105325597, tabID);
 }
 
 /**
@@ -251,6 +346,57 @@ export function BrowserHideView(tabID: string): $CancellablePromise<void> {
  */
 export function BrowserHistory(limit: number): $CancellablePromise<browser$0.HistoryEntry[] | null> {
     return $Call.ByID(4249911209, limit);
+}
+
+/**
+ * BrowserImportCookies copies and decrypts cookies from an external browser profile
+ * into the built-in browser's cookie store.
+ */
+export function BrowserImportCookies(browserID: string, profileDir: string): $CancellablePromise<browser$0.CookieImportResult> {
+    return $Call.ByID(1496937245, browserID, profileDir);
+}
+
+/**
+ * BrowserImportExternalExtension copies an extension from an external browser profile.
+ */
+export function BrowserImportExternalExtension(browserID: string, profileDir: string, extID: string): $CancellablePromise<browser$0.ExtensionInstallResult> {
+    return $Call.ByID(916469898, browserID, profileDir, extID);
+}
+
+/**
+ * BrowserImportHistory imports recent visits from an external browser profile for
+ * address-bar suggestions.
+ */
+export function BrowserImportHistory(browserID: string, profileDir: string): $CancellablePromise<browser$0.HistoryImportResult> {
+    return $Call.ByID(3455899198, browserID, profileDir);
+}
+
+/**
+ * BrowserImportPasswords imports saved passwords from an external browser profile.
+ */
+export function BrowserImportPasswords(browserID: string, profileDir: string): $CancellablePromise<browser$0.PasswordImportResult> {
+    return $Call.ByID(611667784, browserID, profileDir);
+}
+
+/**
+ * BrowserInstallExtensionFromStore downloads and installs an extension from the Chrome Web Store.
+ */
+export function BrowserInstallExtensionFromStore(input: string): $CancellablePromise<browser$0.ExtensionInstallResult> {
+    return $Call.ByID(849638372, input);
+}
+
+/**
+ * BrowserListExtensions lists installed browser extensions.
+ */
+export function BrowserListExtensions(): $CancellablePromise<browser$0.BrowserExtension[] | null> {
+    return $Call.ByID(1234617569);
+}
+
+/**
+ * BrowserListExternalExtensions lists installable extensions inside an external browser profile.
+ */
+export function BrowserListExternalExtensions(browserID: string, profileDir: string): $CancellablePromise<browser$0.ExternalExtension[] | null> {
+    return $Call.ByID(3709419694, browserID, profileDir);
 }
 
 /**
@@ -282,10 +428,81 @@ export function BrowserOpen(projectID: string, input: string, focus: boolean): $
 }
 
 /**
+ * BrowserOpenDevTools toggles Web Inspector for a built-in browser tab.
+ */
+export function BrowserOpenDevTools(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(613535573, tabID);
+}
+
+/**
+ * BrowserOpenExtensionPage opens a running extension's popup or options page in a window.
+ */
+export function BrowserOpenExtensionPage(key: string, kind: string): $CancellablePromise<void> {
+    return $Call.ByID(2504826263, key, kind);
+}
+
+/**
  * BrowserOpenExternal opens a URL in the system browser.
  */
 export function BrowserOpenExternal(url: string): $CancellablePromise<void> {
     return $Call.ByID(2689844904, url);
+}
+
+/**
+ * BrowserOpenFullDiskAccessSettings opens macOS Privacy & Security -> Full Disk Access.
+ */
+export function BrowserOpenFullDiskAccessSettings(): $CancellablePromise<void> {
+    return $Call.ByID(2226193268);
+}
+
+/**
+ * BrowserPasswordAllowSite offers to save sign-ins again on a site set to never.
+ */
+export function BrowserPasswordAllowSite(origin: string): $CancellablePromise<void> {
+    return $Call.ByID(2360481768, origin);
+}
+
+/**
+ * BrowserPasswordAnswer replies to an offer to save a sign-in: save, never or dismiss.
+ */
+export function BrowserPasswordAnswer(offerID: string, answer: string): $CancellablePromise<void> {
+    return $Call.ByID(1312863624, offerID, answer);
+}
+
+/**
+ * BrowserPasswordCopy puts a saved password on the clipboard once the Mac's
+ * owner confirms, and takes it off again after a minute if it's still there.
+ */
+export function BrowserPasswordCopy(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3094128147, id);
+}
+
+/**
+ * BrowserPasswordRemove deletes a saved sign-in.
+ */
+export function BrowserPasswordRemove(id: string): $CancellablePromise<void> {
+    return $Call.ByID(683607066, id);
+}
+
+/**
+ * BrowserPasswords lists saved sign-ins (without passwords) and the settings.
+ */
+export function BrowserPasswords(): $CancellablePromise<browser$0.PasswordList> {
+    return $Call.ByID(2146226519);
+}
+
+/**
+ * BrowserPasswordsOfferToSave turns the offer to save sign-ins on or off.
+ */
+export function BrowserPasswordsOfferToSave(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2606980219, on);
+}
+
+/**
+ * BrowserPickUnpackedExtensionFolder opens a native folder picker for loading an unpacked extension.
+ */
+export function BrowserPickUnpackedExtensionFolder(): $CancellablePromise<string> {
+    return $Call.ByID(77496818);
 }
 
 /**
@@ -296,10 +513,32 @@ export function BrowserPopOut(tabID: string): $CancellablePromise<void> {
 }
 
 /**
+ * BrowserReadNoteImages returns base64-encoded PNG data for notes on tabID that
+ * have a saved screenshot inside the browser screenshot directory.
+ */
+export function BrowserReadNoteImages(tabID: string, noteIDs: string[] | null): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(1874529065, tabID, noteIDs);
+}
+
+/**
  * BrowserReload reloads a tab.
  */
 export function BrowserReload(tabID: string): $CancellablePromise<void> {
     return $Call.ByID(959390894, tabID);
+}
+
+/**
+ * BrowserReloadExtension reloads an installed browser extension.
+ */
+export function BrowserReloadExtension(key: string): $CancellablePromise<browser$0.BrowserExtension | null> {
+    return $Call.ByID(1992280311, key);
+}
+
+/**
+ * BrowserRemoveExtension removes an installed browser extension.
+ */
+export function BrowserRemoveExtension(key: string): $CancellablePromise<void> {
+    return $Call.ByID(618260572, key);
 }
 
 /**
@@ -310,10 +549,24 @@ export function BrowserRemoveNote(tabID: string, noteID: string): $CancellablePr
 }
 
 /**
+ * BrowserResetPermissions clears any stored site permissions for origin.
+ */
+export function BrowserResetPermissions(origin: string): $CancellablePromise<void> {
+    return $Call.ByID(1937381758, origin);
+}
+
+/**
  * BrowserSetDevice sizes a tab as a device id, "WIDTHxHEIGHT", or "desktop".
  */
 export function BrowserSetDevice(tabID: string, device: string): $CancellablePromise<browser$0.Device | null> {
     return $Call.ByID(159003275, tabID, device);
+}
+
+/**
+ * BrowserSetExtensionEnabled enables or disables an installed browser extension.
+ */
+export function BrowserSetExtensionEnabled(key: string, enabled: boolean): $CancellablePromise<browser$0.BrowserExtension | null> {
+    return $Call.ByID(3689764911, key, enabled);
 }
 
 /**
@@ -330,6 +583,15 @@ export function BrowserSetZoom(tabID: string, zoom: number): $CancellablePromise
  */
 export function BrowserShowView(tabID: string, x: number, y: number, w: number, h: number, vw: number, vh: number): $CancellablePromise<void> {
     return $Call.ByID(1386518403, tabID, x, y, w, h, vw, vh);
+}
+
+/**
+ * BrowserSnapshotDataURL captures the current visible viewport of a tab as a
+ * PNG data URL so menus, dialogs, and drawing overlays never reveal a blank
+ * surface when the native view steps aside.
+ */
+export function BrowserSnapshotDataURL(tabID: string): $CancellablePromise<string> {
+    return $Call.ByID(606717040, tabID);
 }
 
 /**
@@ -372,6 +634,23 @@ export function CancelBotJob(jobID: string): $CancellablePromise<void> {
 }
 
 /**
+ * CancelTeam stops a team's work. Members are released; the lead is kept,
+ * interrupted rather than closed, since it is the one session the user can
+ * pick the team back up with.
+ */
+export function CancelTeam(teamID: string): $CancellablePromise<void> {
+    return $Call.ByID(1533753546, teamID);
+}
+
+/**
+ * CaptureQuickEntryScreenshot captures the screen on macOS (hiding the floating
+ * Quick Entry window briefly if open) and returns a PNG data URL.
+ */
+export function CaptureQuickEntryScreenshot(): $CancellablePromise<string> {
+    return $Call.ByID(929763696);
+}
+
+/**
  * ChatAnswerApproval answers a pending agent permission or question.
  */
 export function ChatAnswerApproval(sessionID: string, approvalID: string, decision: string, answers: { [_ in string]?: string } | null): $CancellablePromise<void> {
@@ -402,6 +681,14 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
 }
 
 /**
+ * ChatImage reads the full-size copy of an image sent in a chat, for opening
+ * its thumbnail larger. Only the app's own kept copies are served.
+ */
+export function ChatImage(path: string): $CancellablePromise<fsx$0.MediaRead> {
+    return $Call.ByID(1051545304, path);
+}
+
+/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */
@@ -421,6 +708,29 @@ export function ChatMcpReconnect(sessionID: string, name: string): $CancellableP
  */
 export function ChatMcpServers(sessionID: string): $CancellablePromise<any> {
     return $Call.ByID(1156000559, sessionID);
+}
+
+/**
+ * ChatMcpSetToolPermission sets what the agent may do with one tool of a
+ * server in the session's project ("" clears the tool's own rule).
+ */
+export function ChatMcpSetToolPermission(sessionID: string, name: string, tool: string, permission: string): $CancellablePromise<void> {
+    return $Call.ByID(3024427134, sessionID, name, tool, permission);
+}
+
+/**
+ * ChatMcpToggle turns one MCP server off, or back on, for this session alone.
+ */
+export function ChatMcpToggle(sessionID: string, name: string, enabled: boolean): $CancellablePromise<mcp$0.ReconnectResult> {
+    return $Call.ByID(3391331905, sessionID, name, enabled);
+}
+
+/**
+ * ChatMcpTools lists the tools one connected server offers the session,
+ * with what the agent may do with each. Nil when the agent can't say.
+ */
+export function ChatMcpTools(sessionID: string, name: string): $CancellablePromise<mcp$0.ChatTool[] | null> {
+    return $Call.ByID(676765264, sessionID, name);
 }
 
 /**
@@ -458,6 +768,15 @@ export function ChatProposeSideChange(sessionID: string, summary: string, prompt
  */
 export function ChatReadAttachment(path: string): $CancellablePromise<chat$0.Image> {
     return $Call.ByID(3909557090, path);
+}
+
+/**
+ * ChatReadTask is what a background task has done so far: a sub-agent's own
+ * timeline or the tail of a command's output. Kind "unavailable" when the
+ * session's agent can't say (yet).
+ */
+export function ChatReadTask(sessionID: string, taskID: string, kind: string): $CancellablePromise<chat$0.TaskLog> {
+    return $Call.ByID(738871294, sessionID, taskID, kind);
 }
 
 /**
@@ -520,12 +839,28 @@ export function ChatRewind(sessionID: string): $CancellablePromise<void> {
 }
 
 /**
+ * ChatRewindPreview counts the files rewinding to a message would put back;
+ * 0 when none could be (nothing changed since, or no snapshot was kept).
+ */
+export function ChatRewindPreview(sessionID: string, itemID: string): $CancellablePromise<number> {
+    return $Call.ByID(1526962276, sessionID, itemID);
+}
+
+/**
  * ChatRewindTo moves a chat session back to just before the given user message,
  * saving the previous conversation id so the rewind can be undone until the
  * user sends again.
  */
 export function ChatRewindTo(sessionID: string, itemID: string): $CancellablePromise<$models.ChatRewindResult> {
     return $Call.ByID(4126594985, sessionID, itemID);
+}
+
+/**
+ * ChatRewindToWithFiles is ChatRewindTo that can also put the files the
+ * agent changed since the message back the way they were.
+ */
+export function ChatRewindToWithFiles(sessionID: string, itemID: string, restoreFiles: boolean): $CancellablePromise<$models.ChatRewindResult> {
+    return $Call.ByID(1129154520, sessionID, itemID, restoreFiles);
 }
 
 /**
@@ -558,6 +893,14 @@ export function ChatSendQueuedNow(sessionID: string, id: string): $CancellablePr
  */
 export function ChatSessionModels(sessionID: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(3228257507, sessionID);
+}
+
+/**
+ * ChatSetAutoContinue has a turn the usage limit stopped carry on by itself
+ * once the limit resets, or not after all.
+ */
+export function ChatSetAutoContinue(sessionID: string, itemID: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2636419315, sessionID, itemID, on);
 }
 
 /**
@@ -611,6 +954,22 @@ export function ChatSideSend(sessionID: string, prompt: string): $CancellablePro
 }
 
 /**
+ * ChatSteer is ChatSend from the chat box: while the agent works the message
+ * joins the turn under way (it reads it after its current step) when the
+ * agent can take it that way, and otherwise waits in the queue.
+ */
+export function ChatSteer(sessionID: string, prompt: string, images: chat$0.Image[] | null): $CancellablePromise<$models.ChatSendResult> {
+    return $Call.ByID(3443627336, sessionID, prompt, images);
+}
+
+/**
+ * ChatStopTask stops one background task.
+ */
+export function ChatStopTask(sessionID: string, taskID: string): $CancellablePromise<void> {
+    return $Call.ByID(3024369562, sessionID, taskID);
+}
+
+/**
  * ChatSwitchAdapter moves a chat session to another agent in place: same
  * session, same tab, the earlier timeline kept above. The old agent's chat
  * is closed and the new one starts with a short hand-off of the
@@ -618,6 +977,14 @@ export function ChatSideSend(sessionID: string, prompt: string): $CancellablePro
  */
 export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(974412010, sessionID, adapterID, model);
+}
+
+/**
+ * ChatSwitchAdapterWithBrief moves a chat session to another agent using an
+ * explicit context hand-off brief reviewed or edited by the user.
+ */
+export function ChatSwitchAdapterWithBrief(sessionID: string, adapterID: string, model: string, customBrief: string): $CancellablePromise<$models.ChatModelsSnap> {
+    return $Call.ByID(3932531414, sessionID, adapterID, model, customBrief);
 }
 
 /**
@@ -636,10 +1003,35 @@ export function ChatUndoRewind(sessionID: string): $CancellablePromise<void> {
 }
 
 /**
+ * CheckAgentPluginUpdates lists newer versions of a provider's installed
+ * plugins (nil when it can't tell). fresh skips the answer from the last
+ * few minutes.
+ */
+export function CheckAgentPluginUpdates(cliID: string, fresh: boolean): $CancellablePromise<agentcli$0.PluginUpdate[] | null> {
+    return $Call.ByID(3192647551, cliID, fresh);
+}
+
+/**
+ * CheckDevTools lists what the project at path is missing for git and pull
+ * requests (git, Git LFS, the GitHub CLI and its sign-in), each with its fix.
+ */
+export function CheckDevTools(path: string, fresh: boolean): $CancellablePromise<devtools$0.Problem[] | null> {
+    return $Call.ByID(1356201761, path, fresh);
+}
+
+/**
  * CheckForAppUpdate compares this build to the latest GitHub Release.
  */
 export function CheckForAppUpdate(): $CancellablePromise<update$0.Status> {
     return $Call.ByID(1238314424);
+}
+
+/**
+ * CheckProviderUpdates checks one provider (adapterID) or all (""). fresh
+ * skips cached answers, for an explicit click.
+ */
+export function CheckProviderUpdates(adapterID: string, fresh: boolean): $CancellablePromise<$models.ProviderUpdate[] | null> {
+    return $Call.ByID(987486764, adapterID, fresh);
 }
 
 /**
@@ -733,6 +1125,14 @@ export function CreateBot(input: bots$0.Input): $CancellablePromise<config$0.Bot
     return $Call.ByID(2970610526, input);
 }
 
+/**
+ * CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
+ * isolated from project sidebar sessions.
+ */
+export function CreatePanelTerminal(projectID: string, name: string, cwd: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(2772702961, projectID, name, cwd);
+}
+
 export function CreateProjectGroup(name: string): $CancellablePromise<config$0.ProjectGroup> {
     return $Call.ByID(1142203505, name);
 }
@@ -746,17 +1146,28 @@ export function CreateSession(projectID: string, name: string, cwd: string): $Ca
 }
 
 /**
- * CreateTeam opens a lead session and optional member sessions under one team.
+ * CreateTeam starts a team: a lead on the brief, free to hire from the
+ * roster. The lead's first turn says the work out loud, so it starts working
+ * rather than waiting at a prompt.
  */
 export function CreateTeam(input: $models.CreateTeamInput): $CancellablePromise<$models.TeamDTO> {
     return $Call.ByID(2861225068, input);
 }
 
 /**
- * DefaultAdapterID returns the preferred agent id for new bots and teams.
+ * DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.
  */
 export function DefaultAdapterID(): $CancellablePromise<string> {
     return $Call.ByID(3134395968);
+}
+
+/**
+ * DeleteAgentHistory erases one past conversation from the agent's own
+ * records. A conversation one of the app's sessions holds is deleted from
+ * that session instead.
+ */
+export function DeleteAgentHistory(cliID: string, sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(3008449257, cliID, sessionID);
 }
 
 /**
@@ -785,10 +1196,35 @@ export function DeletePullRequestComment(path: string, $number: number, commentI
 }
 
 /**
+ * DeleteSessionWithHistory is DeleteSessionsWithHistory for one session.
+ */
+export function DeleteSessionWithHistory(id: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2089317058, id);
+}
+
+/**
+ * DeleteSessionsWithHistory deletes sessions from the app and then the
+ * agent's own record of each, so they can't be found or resumed from the
+ * agent's side either. A live session takes its sub-sessions with it.
+ * Refuses a session a team or bot still runs. Returns the ids removed.
+ */
+export function DeleteSessionsWithHistory(ids: string[] | null): $CancellablePromise<string[] | null> {
+    return $Call.ByID(283459049, ids);
+}
+
+/**
  * DeleteTeam removes a team and closes its sessions.
  */
 export function DeleteTeam(teamID: string): $CancellablePromise<void> {
     return $Call.ByID(329728179, teamID);
+}
+
+/**
+ * DeleteTeamRole removes a custom role from the library. Built-in roles cannot
+ * be deleted.
+ */
+export function DeleteTeamRole(id: string): $CancellablePromise<void> {
+    return $Call.ByID(4251728823, id);
 }
 
 /**
@@ -818,8 +1254,23 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
     return $Call.ByID(636091022, path, $number);
 }
 
+/**
+ * DisabledProviders returns the map of provider ids disabled by the user.
+ */
+export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
+    return $Call.ByID(751959541);
+}
+
 export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3694318128, path, $number, commentID, kind, body);
+}
+
+/**
+ * EmitAppExtensionEvent takes news only the window knows (theme.changed,
+ * window.visibility) for extensions' background scripts.
+ */
+export function EmitAppExtensionEvent(name: string, payloadJSON: string): $CancellablePromise<void> {
+    return $Call.ByID(3241246058, name, payloadJSON);
 }
 
 /**
@@ -828,6 +1279,21 @@ export function EditPullRequestComment(path: string, $number: number, commentID:
  */
 export function EmptyArchivedSessions(): $CancellablePromise<number> {
     return $Call.ByID(4217051133);
+}
+
+/**
+ * EndBotBubbleDrag finishes an active cursor drag, clamps the bubble inside its
+ * display work area, persists the new position, and reports whether it moved.
+ */
+export function EndBotBubbleDrag(): $CancellablePromise<boolean> {
+    return $Call.ByID(1405360215);
+}
+
+/**
+ * EndBotChatResize stops following the cursor and keeps the size for next time.
+ */
+export function EndBotChatResize(): $CancellablePromise<void> {
+    return $Call.ByID(701943809);
 }
 
 /**
@@ -875,6 +1341,10 @@ export function FsImportExternal(projectID: string, parentPath: string, external
 
 export function FsListFiles(projectID: string): $CancellablePromise<string[] | null> {
     return $Call.ByID(3561846565, projectID);
+}
+
+export function FsListFilesVersioned(projectID: string, knownVersion: number): $CancellablePromise<fsx$0.VersionedFiles> {
+    return $Call.ByID(2313323286, projectID, knownVersion);
 }
 
 /**
@@ -959,6 +1429,13 @@ export function GetAgentToolsCaps(cliID: string): $CancellablePromise<agentcli$0
 }
 
 /**
+ * GetBotBubbleMenu returns the bot currently targeted by the floating menu, if any.
+ */
+export function GetBotBubbleMenu(): $CancellablePromise<$models.BotOverlayMenuState | null> {
+    return $Call.ByID(2891136285);
+}
+
+/**
  * GetBotOverlay returns face/chat state for one bot.
  */
 export function GetBotOverlay(botID: string): $CancellablePromise<$models.BotOverlaySnapshot> {
@@ -1004,6 +1481,14 @@ export function GetGitBlame(path: string, file: string): $CancellablePromise<git
 
 export function GetGitCommitDetail(path: string, hash: string): $CancellablePromise<git$0.CommitDetail> {
     return $Call.ByID(1860976253, path, hash);
+}
+
+/**
+ * GetGitCommitInfo is one commit's author, time and whole message, for the
+ * blame hover.
+ */
+export function GetGitCommitInfo(path: string, hash: string): $CancellablePromise<git$0.CommitInfo> {
+    return $Call.ByID(2672789968, path, hash);
 }
 
 export function GetGitFileHistory(path: string, file: string, limit: number): $CancellablePromise<git$0.FileHistoryEntry[] | null> {
@@ -1258,6 +1743,13 @@ export function HandoffToNewSessionWithAdapter(sourceID: string, targetAdapterID
 }
 
 /**
+ * HasMacAccountPhoto reports whether the macOS user account has a readable login photo.
+ */
+export function HasMacAccountPhoto(): $CancellablePromise<boolean> {
+    return $Call.ByID(803949183);
+}
+
+/**
  * HasNamedWindow reports whether a named window is currently registered.
  */
 export function HasNamedWindow(name: string): $CancellablePromise<boolean> {
@@ -1279,6 +1771,13 @@ export function HideBotBubble(botID: string): $CancellablePromise<void> {
 }
 
 /**
+ * HideBotBubbleMenu hides the floating bot right-click menu.
+ */
+export function HideBotBubbleMenu(): $CancellablePromise<void> {
+    return $Call.ByID(799598319);
+}
+
+/**
  * HideBotNote hides a bot's speech note when present.
  */
 export function HideBotNote(botID: string): $CancellablePromise<void> {
@@ -1290,6 +1789,13 @@ export function HideBotNote(botID: string): $CancellablePromise<void> {
  */
 export function HideBotOverlayChat(botID: string): $CancellablePromise<void> {
     return $Call.ByID(2914570376, botID);
+}
+
+/**
+ * HideBotPicker closes the bot list.
+ */
+export function HideBotPicker(): $CancellablePromise<void> {
+    return $Call.ByID(3047116004);
 }
 
 /**
@@ -1319,7 +1825,23 @@ export function InstallAppExtension(): $CancellablePromise<{ [_ in string]?: any
 }
 
 /**
- * InstallAppExtensionFromURL downloads and installs an extension zip over https.
+ * InstallAppExtensionFromCatalog installs a catalog extension by folder.
+ */
+export function InstallAppExtensionFromCatalog(folder: string): $CancellablePromise<{ [_ in string]?: any } | null> {
+    return $Call.ByID(2331430499, folder);
+}
+
+/**
+ * InstallAppExtensionFromFolder installs an unpacked extension directory.
+ * link runs it from where it is instead of copying it.
+ */
+export function InstallAppExtensionFromFolder(folder: string, link: boolean): $CancellablePromise<{ [_ in string]?: any } | null> {
+    return $Call.ByID(2356974920, folder, link);
+}
+
+/**
+ * InstallAppExtensionFromURL downloads and installs an extension zip over
+ * https (a GitHub repository or branch page is taken as its archive).
  */
 export function InstallAppExtensionFromURL(rawURL: string): $CancellablePromise<{ [_ in string]?: any } | null> {
     return $Call.ByID(191299253, rawURL);
@@ -1359,8 +1881,17 @@ export function ListAgentCLIs(): $CancellablePromise<agentcli$0.CLIInfo[] | null
 }
 
 /**
+ * ListAgentPlans scans known agent plan directories and returns up to 50 of the
+ * most recently modified markdown plan files.
+ */
+export function ListAgentPlans(): $CancellablePromise<$models.AgentPlanEntry[] | null> {
+    return $Call.ByID(3756333486);
+}
+
+/**
  * ListAgentSessions returns on-disk agent history (no plugin/PATH required).
- * Matches title first, then prompt/body text.
+ * Matches title first, then prompt text, then anything said in the whole
+ * conversation (from three characters).
  */
 export function ListAgentSessions(query: string, cliID: string): $CancellablePromise<agentcli$0.AgentSession[] | null> {
     return $Call.ByID(4152340815, query, cliID);
@@ -1371,10 +1902,25 @@ export function ListAgentTools(cliID: string): $CancellablePromise<agentcli$0.To
 }
 
 /**
- * ListAgentUsage returns token usage and live limits per connected agent CLI.
+ * ListAgentToolsIn lists a CLI's tools plus the project's own (project skills).
+ */
+export function ListAgentToolsIn(cliID: string, projectPath: string): $CancellablePromise<agentcli$0.ToolItem[] | null> {
+    return $Call.ByID(1486869446, cliID, projectPath);
+}
+
+/**
+ * ListAgentUsage returns token usage and live limits per connected agent CLI,
+ * using cached transcript scans and fresh live-limit snapshots.
  */
 export function ListAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
     return $Call.ByID(1821595325);
+}
+
+/**
+ * ListAppExtensionCatalog is the extension catalog on GitHub.
+ */
+export function ListAppExtensionCatalog(fresh: boolean): $CancellablePromise<appext$0.CatalogList> {
+    return $Call.ByID(475863320, fresh);
 }
 
 export function ListAppExtensions(): $CancellablePromise<appext$0.Info[] | null> {
@@ -1397,6 +1943,13 @@ export function ListAutomations(): $CancellablePromise<automations$0.Automation[
 
 export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[] | null> {
     return $Call.ByID(3555635834);
+}
+
+/**
+ * ListBotPicker returns every bot's face and status for the picker.
+ */
+export function ListBotPicker(): $CancellablePromise<$models.BotOverlaySnapshot[] | null> {
+    return $Call.ByID(770431352);
 }
 
 export function ListBots(): $CancellablePromise<config$0.BotMeta[] | null> {
@@ -1435,6 +1988,10 @@ export function ListProjectSymbols(projectID: string): $CancellablePromise<symbo
     return $Call.ByID(2420817683, projectID);
 }
 
+export function ListProjectSymbolsVersioned(projectID: string, knownVersion: number): $CancellablePromise<symbols$0.VersionedSymbols> {
+    return $Call.ByID(1495876436, projectID, knownVersion);
+}
+
 export function ListProjects(): $CancellablePromise<config$0.ProjectMeta[] | null> {
     return $Call.ByID(2721360259);
 }
@@ -1447,14 +2004,28 @@ export function ListPullRequests(path: string, query: string, state: string, for
     return $Call.ByID(1549951948, path, query, state, force);
 }
 
+/**
+ * ListPutAwayBots returns bot IDs currently hidden until they need the user.
+ */
+export function ListPutAwayBots(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3676929050);
+}
+
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
     return $Call.ByID(827108744);
 }
 
 /**
- * ListTeamRoles returns the seeded roles library.
+ * ListTeamMessages returns the coordination message log for a team.
  */
-export function ListTeamRoles(): $CancellablePromise<config$0.TeamRoleMeta[] | null> {
+export function ListTeamMessages(teamID: string): $CancellablePromise<teams$0.MessageRecord[] | null> {
+    return $Call.ByID(3937740884, teamID);
+}
+
+/**
+ * ListTeamRoles returns the seeded roles library including extended metadata.
+ */
+export function ListTeamRoles(): $CancellablePromise<teams$0.Role[] | null> {
     return $Call.ByID(2893273153);
 }
 
@@ -1551,6 +2122,14 @@ export function OpenAppExtensionPanel(extensionID: string, panelID: string): $Ca
 }
 
 /**
+ * OpenBotBubbleMenu opens the floating right-click menu next to the cursor
+ * (above fullscreen spaces too, where a native NSMenu cannot attach to a panel).
+ */
+export function OpenBotBubbleMenu(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(2095123899, botID);
+}
+
+/**
  * OpenBotOverlayChat opens the floating chat popover for a bot.
  */
 export function OpenBotOverlayChat(botID: string): $CancellablePromise<void> {
@@ -1567,7 +2146,8 @@ export function OpenInIDE(path: string): $CancellablePromise<void> {
 
 /**
  * OpenPanelWindow creates (if needed) and focuses an undocked panel window.
- * kind is review | diff | browser | session. params become URL query keys.
+ * kind is review | diff | browser | session | session:<sessionID>.
+ * params become URL query keys.
  */
 export function OpenPanelWindow(kind: string, params: { [_ in string]?: string } | null): $CancellablePromise<void> {
     return $Call.ByID(3614562593, kind, params);
@@ -1580,15 +2160,36 @@ export function PauseTeam(teamID: string): $CancellablePromise<void> {
     return $Call.ByID(2216158284, teamID);
 }
 
+/**
+ * PickBot opens a bot's chat from the list.
+ */
+export function PickBot(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(2322276845, botID);
+}
+
+/**
+ * PickBotBubbleMenu runs an action chosen from the floating bot right-click menu.
+ */
+export function PickBotBubbleMenu(botID: string, choice: string): $CancellablePromise<void> {
+    return $Call.ByID(1752451960, botID, choice);
+}
+
 export function PickFolder(): $CancellablePromise<string> {
     return $Call.ByID(1618095492);
 }
 
 /**
- * PlaceBotOverlayChat anchors the chat popover near a screen point (usually the bubble).
+ * PlaceBotOverlayChat anchors the chat popover beside the bot's face, clamped to its screen.
  */
 export function PlaceBotOverlayChat(botID: string, anchorX: number, anchorY: number): $CancellablePromise<void> {
     return $Call.ByID(530275457, botID, anchorX, anchorY);
+}
+
+/**
+ * PluginAutoUpdate returns the background switches for agent plugins.
+ */
+export function PluginAutoUpdate(): $CancellablePromise<$models.PluginAutoUpdateSettings> {
+    return $Call.ByID(3524276172);
 }
 
 /**
@@ -1598,8 +2199,24 @@ export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $Ca
     return $Call.ByID(2002295093, schedule);
 }
 
+/**
+ * ProjectScripts returns what the project can run, read from dir (a
+ * worktree or subfolder the user is working in) or the project's own folder
+ * when dir is empty. Nil when there is nothing the runner knows.
+ */
+export function ProjectScripts(projectID: string, dir: string): $CancellablePromise<projectscripts$0.Scripts | null> {
+    return $Call.ByID(2128543250, projectID, dir);
+}
+
 export function PromoteSession(id: string, projectID: string): $CancellablePromise<void> {
     return $Call.ByID(945429837, id, projectID);
+}
+
+/**
+ * ProviderUpdates returns the settings and every provider's last known state.
+ */
+export function ProviderUpdates(): $CancellablePromise<$models.ProviderUpdateState> {
+    return $Call.ByID(1230350722);
 }
 
 /**
@@ -1614,6 +2231,22 @@ export function PullRequestCreateDefaults(path: string): $CancellablePromise<pul
     return $Call.ByID(3376454829, path);
 }
 
+/**
+ * PullRequestForCommit is the pull request a commit came in with; PR is nil
+ * when there is none.
+ */
+export function PullRequestForCommit(path: string, sha: string): $CancellablePromise<pullrequest$0.Lookup> {
+    return $Call.ByID(2809119451, path, sha);
+}
+
+/**
+ * PutAwayBotBubble hides a bot's floating face until it needs the user again.
+ * This state is in-memory only, so a fresh launch brings faces back.
+ */
+export function PutAwayBotBubble(botID: string, putAway: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1928313307, botID, putAway);
+}
+
 export function ReactPullRequestComment(path: string, $number: number, commentID: string, content: string, on: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1220175761, path, $number, commentID, content, on);
 }
@@ -1623,6 +2256,14 @@ export function ReactPullRequestComment(path: string, $number: number, commentID
  */
 export function Ready(): $CancellablePromise<boolean> {
     return $Call.ByID(3534976060);
+}
+
+/**
+ * RefreshAgentUsage forces fresh live-limit probes while reusing unchanged
+ * transcript file-cache entries.
+ */
+export function RefreshAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
+    return $Call.ByID(2910294776);
 }
 
 /**
@@ -1687,6 +2328,15 @@ export function ReorderProjectGroups(orderedIDs: string[] | null): $CancellableP
  */
 export function ReorderProjects(orderedIDs: string[] | null): $CancellablePromise<void> {
     return $Call.ByID(740296242, orderedIDs);
+}
+
+/**
+ * ReorderSessions saves the user's order for a project's sessions: ids in
+ * the order the sidebar should list them. Sessions of other projects in the
+ * list are ignored; ones left out keep their place after these.
+ */
+export function ReorderSessions(projectID: string, ids: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(3638044125, projectID, ids);
 }
 
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -1774,6 +2424,15 @@ export function ResolveTeamGate(input: $models.ResolveTeamGateDecision): $Cancel
 }
 
 /**
+ * RestartSession closes any dead or existing PTY for sessionID and spawns a
+ * fresh shell PTY under the same sessionID and working directory while keeping
+ * session metadata and scrollback intact.
+ */
+export function RestartSession(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(765004544, sessionID);
+}
+
+/**
  * ResumeAgentSession asks the CLI adapter for the resume command, opens a
  * terminal, and types the command to continue the session.
  * projectID selects the Qterm project scope; empty means home/unbound (cwd still used).
@@ -1791,8 +2450,31 @@ export function ResumeTeam(teamID: string): $CancellablePromise<void> {
     return $Call.ByID(3447912211, teamID);
 }
 
+/**
+ * RevealAppExtension reveals an installed extension's directory in Finder.
+ */
+export function RevealAppExtension(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1702985412, id);
+}
+
 export function ReviewPullRequest(path: string, $number: number, verdict: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(527447719, path, $number, verdict, body);
+}
+
+/**
+ * RunAgentCLIInstaller runs an agent's install command in a new visible
+ * terminal and returns its session id. Install state is checked again when
+ * the command finishes.
+ */
+export function RunAgentCLIInstaller(adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(2654944541, adapterID);
+}
+
+/**
+ * RunAllProviderUpdates updates every enabled provider that is behind.
+ */
+export function RunAllProviderUpdates(): $CancellablePromise<$models.ProviderUpdate[] | null> {
+    return $Call.ByID(1705789734);
 }
 
 /**
@@ -1807,6 +2489,13 @@ export function RunAppExtensionCommand(extensionID: string, commandID: string, a
  */
 export function RunAutomationNow(id: string): $CancellablePromise<void> {
     return $Call.ByID(2456826495, id);
+}
+
+/**
+ * RunProviderUpdate updates one provider's CLI and returns its state after.
+ */
+export function RunProviderUpdate(adapterID: string): $CancellablePromise<$models.ProviderUpdate> {
+    return $Call.ByID(4161672510, adapterID);
 }
 
 export function SaveActiveScope(scope: string): $CancellablePromise<void> {
@@ -1846,6 +2535,14 @@ export function SaveComputerUse(on: boolean): $CancellablePromise<void> {
  */
 export function SaveConfirmQuitWhileWorking(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(3111532739, enabled);
+}
+
+/**
+ * SaveCustomTeamRole updates or inserts a full teams.Role including icon,
+ * required skills, and resource references.
+ */
+export function SaveCustomTeamRole(role: teams$0.Role): $CancellablePromise<teams$0.Role> {
+    return $Call.ByID(1184842914, role);
 }
 
 /**
@@ -1905,6 +2602,20 @@ export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number
 }
 
 /**
+ * SavePluginAutoUpdate stores the switches and runs a pass soon when one is on.
+ */
+export function SavePluginAutoUpdate(settings: $models.PluginAutoUpdateSettings): $CancellablePromise<$models.PluginAutoUpdateSettings> {
+    return $Call.ByID(197958041, settings);
+}
+
+/**
+ * SaveProviderUpdateSettings stores the provider update switches.
+ */
+export function SaveProviderUpdateSettings(settings: $models.ProviderUpdateSettings): $CancellablePromise<$models.ProviderUpdateSettings> {
+    return $Call.ByID(3226299745, settings);
+}
+
+/**
  * SaveQuickEntryHotkey registers the system-wide Quick Entry chord.
  * Empty key disables the global shortcut.
  */
@@ -1955,6 +2666,32 @@ export function SearchScrollback(query: string, sessionIDs: string[] | null): $C
 }
 
 /**
+ * SearchSessionConversations returns the ids of the app's sessions (live
+ * and archived) whose conversation mentions query. Conversations the app
+ * holds no session for are the history palette's to find.
+ */
+export function SearchSessionConversations(query: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3857634653, query);
+}
+
+/**
+ * SendPromptToSession is the user sending a prompt (a saved snippet, an
+ * annotation brief) to an agent session: into its chat in the chat view,
+ * typed into its terminal otherwise.
+ */
+export function SendPromptToSession(sessionID: string, prompt: string): $CancellablePromise<void> {
+    return $Call.ByID(4236450088, sessionID, prompt);
+}
+
+/**
+ * SendTeamMessage delivers a direct unframed user message to a team member, or
+ * a relay instruction asking that member to pass the message to relayToSessionID.
+ */
+export function SendTeamMessage(teamID: string, toSessionID: string, body: string, relayToSessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2697323733, teamID, toSessionID, body, relayToSessionID);
+}
+
+/**
  * SessionManager returns who manages a session, or nil.
  */
 export function SessionManager(sessionID: string): $CancellablePromise<managed$0.Manager | null> {
@@ -1968,6 +2705,14 @@ export function SessionManager(sessionID: string): $CancellablePromise<managed$0
  */
 export function SessionPullRequest(sessionID: string): $CancellablePromise<pullrequest$0.Lookup> {
     return $Call.ByID(1121359537, sessionID);
+}
+
+/**
+ * SessionPullRequests is the session inspector's view: the checked-out
+ * branch's PR, whoever opened it, plus the other PRs the session opened.
+ */
+export function SessionPullRequests(sessionID: string): $CancellablePromise<pullrequest$0.SessionPRs> {
+    return $Call.ByID(4191114086, sessionID);
 }
 
 /**
@@ -2000,8 +2745,22 @@ export function SetAgentToolEnabled(cliID: string, kind: string, toolID: string,
     return $Call.ByID(2870860959, cliID, kind, toolID, enabled);
 }
 
+/**
+ * SetAppExtensionAutoUpdate turns catalog updates on or off for one install.
+ */
+export function SetAppExtensionAutoUpdate(id: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2095718373, id, on);
+}
+
 export function SetAppExtensionEnabled(id: string, enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(2406743036, id, enabled);
+}
+
+/**
+ * SetAutomationArchived archives an automation (pausing it) or restores it.
+ */
+export function SetAutomationArchived(id: string, archived: boolean): $CancellablePromise<automations$0.Automation> {
+    return $Call.ByID(1269163698, id, archived);
 }
 
 /**
@@ -2080,6 +2839,31 @@ export function SetProjectColor(id: string, color: string): $CancellablePromise<
 }
 
 /**
+ * SetProjectPackageManager stores which package manager runs the project's
+ * scripts. Empty goes back to the one its lock files imply.
+ */
+export function SetProjectPackageManager(projectID: string, pm: string): $CancellablePromise<void> {
+    return $Call.ByID(1006747687, projectID, pm);
+}
+
+/**
+ * SetProviderEnabled switches a provider on or off. Enabling an available CLI
+ * auto-connects its hooks/MCP integration silently; disabling the current default
+ * promotes another enabled provider automatically.
+ */
+export function SetProviderEnabled(id: string, enabled: boolean): $CancellablePromise<{ [_ in string]?: boolean } | null> {
+    return $Call.ByID(1800236775, id, enabled);
+}
+
+/**
+ * SetProviderReleaseChannel picks the release channel a provider's own
+ * updater follows (Claude Code: stable or latest).
+ */
+export function SetProviderReleaseChannel(adapterID: string, channel: string): $CancellablePromise<$models.ProviderUpdate> {
+    return $Call.ByID(2217027298, adapterID, channel);
+}
+
+/**
  * SetSessionName updates a terminal name without locking (bootstrap / system fixes).
  */
 export function SetSessionName(id: string, name: string): $CancellablePromise<boolean> {
@@ -2108,10 +2892,17 @@ export function SetTeamApprovalMode(teamID: string, mode: string): $CancellableP
 }
 
 /**
- * SetTeamMemberState updates a member's orchestration state.
- * Transitioning a member to "dismissed" stops its live agent turn and closes
- * its active chat connection while keeping its session and history readable
- * (and read-only) until the team is deleted.
+ * SetTeamArchived moves a team off the live list into Archived, or back. A
+ * team still at work is cancelled first: an archived team is a record.
+ */
+export function SetTeamArchived(teamID: string, archived: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2465728612, teamID, archived);
+}
+
+/**
+ * SetTeamMemberState updates a member's orchestration state. Releasing a
+ * member ("dismissed") ends its agent for good while its session and history
+ * stay readable (read-only) until the team is deleted.
  */
 export function SetTeamMemberState(teamID: string, sessionID: string, state: string): $CancellablePromise<void> {
     return $Call.ByID(179647441, teamID, sessionID, state);
@@ -2125,10 +2916,24 @@ export function ShowBotBubble(botID: string): $CancellablePromise<void> {
 }
 
 /**
+ * ShowBotBubbleNow brings a put-away (or hidden) bot bubble back onto the desktop.
+ */
+export function ShowBotBubbleNow(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(2825021749, botID);
+}
+
+/**
  * ShowBotNote shows the speech note beside a bot's face.
  */
 export function ShowBotNote(botID: string): $CancellablePromise<void> {
     return $Call.ByID(1170965729, botID);
+}
+
+/**
+ * ShowBotPicker opens the bot list near the top of the screen under the cursor.
+ */
+export function ShowBotPicker(): $CancellablePromise<void> {
+    return $Call.ByID(190872859);
 }
 
 /**
@@ -2161,6 +2966,31 @@ export function StartAppUpdateDownload(): $CancellablePromise<void> {
 }
 
 /**
+ * StartBotBubbleDrag tracks the OS cursor so dragging a small floating face
+ * works reliably across screens and never loses pointer capture.
+ */
+export function StartBotBubbleDrag(botID: string): $CancellablePromise<boolean> {
+    return $Call.ByID(3955595020, botID);
+}
+
+/**
+ * StartBotChatResize follows the cursor from a bottom corner ("left" or
+ * "right") of a bot's chat popover until EndBotChatResize.
+ */
+export function StartBotChatResize(botID: string, corner: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1436490862, botID, corner);
+}
+
+/**
+ * StartChatShellRun executes a shell command for an inline chat shell card and
+ * streams merged stdout/stderr chunks via "chat:shell-output" followed by a
+ * terminal "chat:shell-exit" event.
+ */
+export function StartChatShellRun(sessionID: string, cwd: string, command: string): $CancellablePromise<string> {
+    return $Call.ByID(2250134234, sessionID, cwd, command);
+}
+
+/**
  * StartDictation begins listening; partial and final transcripts arrive as events.
  */
 export function StartDictation(): $CancellablePromise<dictation$0.StartResult> {
@@ -2175,6 +3005,14 @@ export function StopAllBotJobs(botID: string): $CancellablePromise<void> {
 }
 
 /**
+ * StopChatShellRun cancels an active inline chat shell run and terminates its
+ * process group.
+ */
+export function StopChatShellRun(runID: string): $CancellablePromise<void> {
+    return $Call.ByID(3063022080, runID);
+}
+
+/**
  * StopDictation ends listening; the finished transcript arrives as a final event.
  */
 export function StopDictation(): $CancellablePromise<void> {
@@ -2186,6 +3024,22 @@ export function StopDictation(): $CancellablePromise<void> {
  */
 export function SubmitQuickEntry(projectID: string, text: string): $CancellablePromise<$models.QuickEntrySubmitResult> {
     return $Call.ByID(1489340216, projectID, text);
+}
+
+/**
+ * SubmitQuickEntryWith starts a session with the agent, mode, model and
+ * effort picked in the box. An empty agent means the default one.
+ */
+export function SubmitQuickEntryWith($in: $models.QuickEntryInput): $CancellablePromise<$models.QuickEntrySubmitResult> {
+    return $Call.ByID(3210602768, $in);
+}
+
+/**
+ * SubmitQuickEntryWithImage decodes an optional image data URL and submits it
+ * alongside the Quick Entry prompt.
+ */
+export function SubmitQuickEntryWithImage(projectID: string, text: string, imageDataURL: string): $CancellablePromise<void> {
+    return $Call.ByID(622085037, projectID, text, imageDataURL);
 }
 
 export function SuggestGitCommitMessage(path: string): $CancellablePromise<git$0.CommitMessageSuggestion> {
@@ -2218,6 +3072,21 @@ export function ToggleBotBubbles(): $CancellablePromise<void> {
 }
 
 /**
+ * ToggleBotOverlayChat opens or closes the floating chat popover for a bot,
+ * guarding against immediately reopening right after focus-loss dismissed it.
+ */
+export function ToggleBotOverlayChat(botID: string): $CancellablePromise<void> {
+    return $Call.ByID(2135278256, botID);
+}
+
+/**
+ * ToggleDevTools toggles Web Inspector for the main app window.
+ */
+export function ToggleDevTools(): $CancellablePromise<void> {
+    return $Call.ByID(1373318759);
+}
+
+/**
  * UnarchiveSession restores an archived session as a live PTY.
  */
 export function UnarchiveSession(id: string): $CancellablePromise<$models.SessionDTO> {
@@ -2238,6 +3107,13 @@ export function UninstallAppExtension(id: string): $CancellablePromise<void> {
 
 export function UpdateAgentTool(cliID: string, kind: string, toolID: string): $CancellablePromise<void> {
     return $Call.ByID(131768695, cliID, kind, toolID);
+}
+
+/**
+ * UpdateAppExtension moves a catalog install to the catalog's copy now.
+ */
+export function UpdateAppExtension(id: string): $CancellablePromise<{ [_ in string]?: any } | null> {
+    return $Call.ByID(671360168, id);
 }
 
 /**
@@ -2264,6 +3140,13 @@ export function UpdateProjectWorktreePrefs(id: string, setup: string, cleanup: s
 
 export function UpdatePullRequestBranch(path: string, $number: number, headOid: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1514880804, path, $number, headOid);
+}
+
+/**
+ * UseMacAccountPhoto imports the macOS login user's JPEGPhoto into the local account profile.
+ */
+export function UseMacAccountPhoto(): $CancellablePromise<account$0.Profile> {
+    return $Call.ByID(3579190466);
 }
 
 export function WriteSession(id: string, data: string): $CancellablePromise<void> {

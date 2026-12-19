@@ -12,5 +12,6 @@ export type {
     MutateResult,
     SearchMatch,
     SearchOptions,
+    VersionedFiles,
     WriteResult
 } from "./models.js";

@@ -409,3 +409,6 @@ func stripQtermFromUserHooksJSON(path string) error {
 	}
 	return core.WriteConfigJSON(path, root)
 }
+
+// CLIInstallCommand installs the Codex CLI from npm.
+func (adapter) CLIInstallCommand() string { return "npm install -g @openai/codex" }

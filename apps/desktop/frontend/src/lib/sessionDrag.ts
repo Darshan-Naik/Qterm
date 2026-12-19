@@ -10,7 +10,17 @@ import {
   uiStore,
   type SplitNode,
 } from "@/store/ui";
-import { SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import { toast } from "sonner";
+import {
+  DeliverHandoff,
+  ReorderSessions,
+  SaveActiveScope,
+  SaveLayout,
+  SetFocusedSession,
+} from "../../wailsjs/go/main/App";
+import { errorMessage } from "@/lib/errorMessage";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { compareSessions, moveSessionId } from "@/features/sidebar/groupProjectSessions";
 
 export const SESSION_DRAG_MIME = "application/x-qterm-session";
 
@@ -70,8 +80,13 @@ export function finishSessionDragFromPoint(sessionId: string) {
 
   const pane = el?.closest?.("[data-pane-id]") as HTMLElement | null;
   const empty = el?.closest?.("[data-drop-open-workspace]") as HTMLElement | null;
+  const row = el?.closest?.("[data-session-row]") as HTMLElement | null;
 
-  if (pane?.dataset?.paneId) {
+  const targetRow = row?.dataset?.sessionRow || "";
+  if (row && targetRow && canReorderOnto(sessionId, targetRow)) {
+    dropHandled = true;
+    void reorderSessionDrop(sessionId, targetRow, rowDropPlace(row.getBoundingClientRect(), y));
+  } else if (pane?.dataset?.paneId) {
     const rect = pane.getBoundingClientRect();
     const edge = dropEdgeFromPoint(rect, x, y);
     dropHandled = true;
@@ -133,7 +148,9 @@ export function readDraggedSessionId(e: { dataTransfer: DataTransfer | null }): 
 export function dropEdgeFromPoint(rect: DOMRect, clientX: number, clientY: number): DropEdge {
   const x = (clientX - rect.left) / Math.max(1, rect.width);
   const y = (clientY - rect.top) / Math.max(1, rect.height);
-  const m = 0.35;
+  // The middle 40% (each axis) is the center; the rest splits toward the
+  // nearest edge, the common gesture.
+  const m = 0.3;
   const distLeft = x;
   const distRight = 1 - x;
   const distTop = y;
@@ -151,6 +168,74 @@ export function splitEdgeFromPoint(rect: DOMRect, clientX: number, clientY: numb
   if (edge !== "center") return edge;
   const x = (clientX - rect.left) / Math.max(1, rect.width);
   return x < 0.5 ? "left" : "right";
+}
+
+/** Above or below a sidebar row's middle. */
+export function rowDropPlace(rect: DOMRect, clientY: number): "before" | "after" {
+  return clientY < rect.top + rect.height / 2 ? "before" : "after";
+}
+
+function isAgentSession(s: { kind?: string; adapterId?: string; agentCli?: string }): boolean {
+  return s.kind === "agent" || !!s.adapterId || !!s.agentCli;
+}
+
+/** A sidebar row takes a dragged session when both are the same project's. */
+export function canReorderOnto(draggedId: string, targetId: string): boolean {
+  if (!draggedId || draggedId === targetId) return false;
+  const { sessions } = uiStore.get();
+  const dragged = sessions.find((s) => s.id === draggedId);
+  const target = sessions.find((s) => s.id === targetId);
+  return !!dragged && !!target && dragged.projectId === target.projectId;
+}
+
+/** Dropping one session on another's pane hands its conversation over. */
+export function canMergeSessions(draggedId: string, targetId: string): boolean {
+  if (!draggedId || !targetId || draggedId === targetId) return false;
+  const { sessions } = uiStore.get();
+  const dragged = sessions.find((s) => s.id === draggedId);
+  const target = sessions.find((s) => s.id === targetId);
+  return !!dragged && !!target && isAgentSession(dragged) && isAgentSession(target);
+}
+
+/** Save a dragged row's new place among its project's sessions. */
+export async function reorderSessionDrop(
+  draggedId: string,
+  targetId: string,
+  place: "before" | "after"
+) {
+  const { sessions } = uiStore.get();
+  const dragged = sessions.find((s) => s.id === draggedId);
+  if (!dragged) return;
+  const projectId = dragged.projectId;
+  const ordered = sessions
+    .filter((s) => s.projectId === projectId && !isPanelTerminal(s))
+    .sort(compareSessions)
+    .map((s) => s.id);
+  const next = moveSessionId(ordered, draggedId, targetId, place);
+  const rank = new Map(next.map((id, i) => [id, i + 1]));
+  // Shown at once; the backend's reply confirms it.
+  uiStore.set({
+    sessions: uiStore.get().sessions.map((s) =>
+      rank.has(s.id) ? { ...s, sortOrder: rank.get(s.id) } : s
+    ),
+  });
+  try {
+    await ReorderSessions(projectId, next);
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not save the order"));
+  }
+}
+
+/** Hand the dragged session's conversation to the target's agent. */
+export async function mergeSessionInto(sourceId: string, targetId: string) {
+  const { sessions } = uiStore.get();
+  const target = sessions.find((s) => s.id === targetId);
+  try {
+    await DeliverHandoff(sourceId, targetId);
+    toast.message(`Context merged into ${target?.name || "the session"}`);
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not merge the sessions"));
+  }
 }
 
 async function persist(scope: string, tree: SplitNode | null) {
@@ -182,7 +267,9 @@ export async function dropSessionOnOpenWorkspace(sessionId: string) {
 
 /**
  * Drop a session onto a pane:
- * - center: opens/moves it as a permanent tab in that pane
+ * - center, both agent sessions: merges the dragged conversation into the
+ *   pane's session (a hand-off the target agent reads)
+ * - center otherwise: opens/moves it as a permanent tab in that pane
  * - edge (left/right/top/bottom): splits it into a new adjacent pane
  */
 export async function dropSessionOnPane(
@@ -205,6 +292,11 @@ export async function dropSessionOnPane(
 
   const target = listLeaves(tree).find((l) => l.id === targetPaneId);
   if (!target) return;
+
+  if (edge === "center" && canMergeSessions(sessionId, target.sessionId)) {
+    await mergeSessionInto(sessionId, target.sessionId);
+    return;
+  }
 
   if (edge === "center") {
     const existingLeaf = findLeafBySession(tree, sessionId);

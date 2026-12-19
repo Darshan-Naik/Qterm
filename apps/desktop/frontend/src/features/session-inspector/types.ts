@@ -3,7 +3,10 @@ export type InspectorSectionId =
   | "context"
   | "usage"
   | "changes"
-  | "connectors";
+  | "connectors"
+  | "bot-jobs"
+  | "bot-schedules"
+  | "bot-memory";
 
 export const DEFAULT_INSPECTOR_SECTIONS: InspectorSectionId[] = [
   "environment",
@@ -43,10 +46,21 @@ export type ChatMcpServer = {
   detail?: string;
   pending?: boolean;
   disabled?: boolean;
+  canToggle?: boolean;
+  hasTools?: boolean;
 };
 
 export type ChatMcpReconnectResult = {
   ok: boolean;
   error?: string;
   servers: ChatMcpServer[] | null;
+};
+
+/** What the agent may do with a server's tool in the project; "" when no rule names it. */
+export type McpToolPermission = "allow" | "ask" | "blocked" | "";
+
+export type ChatMcpTool = {
+  name: string;
+  description?: string;
+  permission?: McpToolPermission;
 };

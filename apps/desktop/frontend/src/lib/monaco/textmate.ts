@@ -5,21 +5,24 @@
 // resolve scope stacks per theme; each token is named after its resolved hex
 // colour (`tm.<hex>.<style>`) so switching themes re-tokenizes open models.
 import * as monaco from "monaco-editor";
-import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+import { createHighlighterCore, type HighlighterCore, type ThemeRegistration } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import { bundledLanguages } from "shiki/langs";
 import { EncodedTokenMetadata, INITIAL, type StateStack } from "shiki/textmate";
 import darkPlus from "shiki/themes/dark-plus.mjs";
 import lightPlus from "shiki/themes/light-plus.mjs";
 import githubDarkDefault from "shiki/themes/github-dark-default.mjs";
+import { normalizeColor, type ShikiThemeInput } from "./vscodeTheme";
 
-const tokenThemes = {
-  "dark-plus": darkPlus,
-  "light-plus": lightPlus,
-  "github-dark-default": githubDarkDefault,
-};
+// The built-ins plus any an extension theme brought (registerTokenTheme).
+const tokenThemes = new Map<string, ThemeRegistration>([
+  ["dark-plus", darkPlus],
+  ["light-plus", lightPlus],
+  ["github-dark-default", githubDarkDefault],
+]);
 
-export type TokenThemeName = keyof typeof tokenThemes;
+/** A built-in token theme, or the name of one an extension theme registered. */
+export type TokenThemeName = string;
 
 // Monaco language id -> Shiki grammar. Monaco shares one id for .ts/.tsx and
 // .js/.jsx, so those map to the JSX-aware grammars.
@@ -101,18 +104,6 @@ function styleString(bits: number): string {
     .join(" ");
 }
 
-function normalizeColor(color: string | undefined): string | null {
-  if (!color) return null;
-  let hex = (color.startsWith("#") ? color.slice(1) : color).toLowerCase();
-  if (hex.length === 3 || hex.length === 4) {
-    hex = hex
-      .split("")
-      .map((c) => c + c)
-      .join("");
-  }
-  return /^[0-9a-f]{6}([0-9a-f]{2})?$/.test(hex) ? hex : null;
-}
-
 function styleRules(token: string, foreground?: string): monaco.editor.ITokenThemeRule[] {
   const rules: monaco.editor.ITokenThemeRule[] = [];
   for (let bits = 1; bits < 16; bits += 1) {
@@ -123,7 +114,8 @@ function styleRules(token: string, foreground?: string): monaco.editor.ITokenThe
 
 /** Monaco rules that colour a token theme's `tm.*` tokens. */
 export function tokenRulesFor(name: TokenThemeName): monaco.editor.ITokenThemeRule[] {
-  const theme = tokenThemes[name];
+  const theme = tokenThemes.get(name);
+  if (!theme) return styleRules("tm.fg");
   const colors = new Set<string>();
   const entries =
     (theme as { tokenColors?: Array<{ settings?: { foreground?: string | string[] } }>; settings?: Array<{ settings?: { foreground?: string | string[] } }> }).tokenColors ??
@@ -184,11 +176,14 @@ let installed = false;
 
 function start(): Promise<HighlighterCore> {
   starting ??= createHighlighterCore({
-    themes: Object.values(tokenThemes),
+    themes: [...tokenThemes.values()],
     langs: [],
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   }).then((core) => {
     highlighter = core;
+    // Any registered while it was starting.
+    const loaded = new Set(core.getLoadedThemes());
+    for (const [name, theme] of tokenThemes) if (!loaded.has(name)) core.loadThemeSync(theme);
     applyTheme();
     return core;
   });
@@ -225,8 +220,16 @@ export function installTextMateTokenizers(): void {
   }
 }
 
+/** An extension theme's token colours, under the name its Monaco theme uses. */
+export function registerTokenTheme(theme: ShikiThemeInput): void {
+  if (tokenThemes.has(theme.name)) return;
+  const registration = theme as unknown as ThemeRegistration;
+  tokenThemes.set(theme.name, registration);
+  highlighter?.loadThemeSync(registration);
+}
+
 export function setTokenTheme(name: TokenThemeName): void {
-  if (name === activeTheme) return;
+  if (name === activeTheme || !tokenThemes.has(name)) return;
   activeTheme = name;
   applyTheme();
   for (const [languageId, provider] of activeProviders) {

@@ -35,7 +35,7 @@ import { ComposerModePicker } from "./composer/ComposerModePicker";
 import { ComposerQueue } from "./composer/ComposerQueue";
 import { appendText, type ComposerAttachment } from "./composer/attachments";
 import { readDraft, writeDraft } from "./composer/composerDrafts";
-import { enterAction, escapeAction } from "./composer/composerKeys";
+import { enterAction, escapeAction, tabAction } from "./composer/composerKeys";
 import {
   baseName,
   mentionToken,
@@ -119,6 +119,8 @@ type ChatComposerProps = {
   contextMax?: number;
   /** Messages waiting for the turn to end. Given: sending while busy queues. */
   queued?: ChatQueuedMessage[];
+  /** A message sent mid-turn joins that turn; Tab queues it instead. */
+  steers?: boolean;
   /** Images and PDFs can go with a message. */
   attachments?: boolean;
   /** Glow while the agent works and while dictating. */
@@ -139,7 +141,8 @@ type ChatComposerProps = {
   onToggleSide?: () => void;
   /** Ask a side question (/btw) — works even while the main agent is busy. */
   onSideChat?: (question: string) => void;
-  onSend: (text: string, images: ChatImage[]) => unknown;
+  /** queue: hold it for after the turn rather than steering it in. */
+  onSend: (text: string, images: ChatImage[], opts?: { queue?: boolean }) => unknown;
   onInterrupt?: () => void;
   onRetry?: () => void;
   onSendQueuedNow?: (id: string) => void;
@@ -170,6 +173,7 @@ export function ChatComposer({
   contextUsed,
   contextMax,
   queued,
+  steers = false,
   attachments: canAttach = false,
   glow = false,
   sideOpen,
@@ -386,7 +390,9 @@ export function ChatComposer({
   const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
 
-  const send = () => {
+  // While the agent works, a message joins its turn where it can take it
+  // (it reads it after the step it is on); `queue` holds it for after.
+  const send = ({ queue = false }: { queue?: boolean } = {}) => {
     if (!canSend) return;
     if (!compact && CHROME_COMMAND.test(trimmedText)) {
       setText("");
@@ -423,7 +429,7 @@ export function ChatComposer({
     setRecallIdx(-1);
     savedDraftRef.current = "";
     areaRef.current?.focus();
-    Promise.resolve(onSend(body, images)).catch((err) => {
+    Promise.resolve(onSend(body, images, { queue })).catch((err) => {
       if (!areaRef.current?.value) {
         setText(keptText);
         setAttachments(keptAttachments);
@@ -534,12 +540,21 @@ export function ChatComposer({
       }
     }
 
-    // Tab in an empty box takes the agent's suggestion for what to say next.
-    if (e.key === "Tab" && suggestion && !text && !busy) {
-      e.preventDefault();
-      setText(suggestion);
-      setCaret(suggestion.length);
-      return;
+    if (e.key === "Tab") {
+      const action = tabAction({ ...keyState, suggestion: !!suggestion && !text, shift: e.shiftKey });
+      // Tab in an empty box takes the agent's suggestion for what to say next.
+      if (action === "suggest" && suggestion) {
+        e.preventDefault();
+        setText(suggestion);
+        setCaret(suggestion.length);
+        return;
+      }
+      // Tab while the agent works: after its turn, not into it.
+      if (action === "queue" && canQueue) {
+        e.preventDefault();
+        send({ queue: true });
+        return;
+      }
     }
 
     if (e.key === "Enter" && !e.shiftKey) {
@@ -568,7 +583,9 @@ export function ChatComposer({
       ? "This session is managed"
       : waiting
         ? "Answer the request above, or send a message"
-        : suggestion && !busy
+        : busy && steers && canQueue
+          ? "Steer the agent: Tab to queue"
+          : suggestion && !busy
           ? `Tab to use: ${suggestion}`
           : projectId
             ? "Ask anything: / for commands, @ for files"
@@ -579,7 +596,7 @@ export function ChatComposer({
   const box = (
     <div
       className={cn(
-        "relative flex cursor-text flex-col border border-border/70 bg-rail transition-colors focus-within:border-border",
+        "relative flex cursor-text flex-col border border-border/70 bg-composer transition-colors focus-within:border-border",
         compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",
         dictating && !glow && "border-[color:var(--color-status-waiting)]"
       )}
@@ -718,7 +735,7 @@ export function ChatComposer({
         </WithTooltip>
 
         {/* Mid-turn with nothing typed, the button stops the agent; once
-            there is something to send it sends (queued behind the turn). */}
+            there is something to send it sends (into the turn, or queued). */}
         {showStop ? (
           <WithTooltip label="Stop (Esc)" side="top">
             <button
@@ -731,7 +748,10 @@ export function ChatComposer({
             </button>
           </WithTooltip>
         ) : (
-          <WithTooltip label={busy && canQueue ? "Queue (Enter)" : "Send (Enter)"} side="top">
+          <WithTooltip
+            label={busy && canQueue ? (steers ? "Steer (Enter) · Queue (Tab)" : "Queue (Enter)") : "Send (Enter)"}
+            side="top"
+          >
             <button
               type="submit"
               aria-label="Send message"

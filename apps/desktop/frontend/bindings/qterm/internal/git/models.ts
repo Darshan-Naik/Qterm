@@ -57,6 +57,28 @@ export interface CommitFile {
 }
 
 /**
+ * CommitInfo is one commit in full, for a blame hover.
+ */
+export interface CommitInfo {
+    "ok": boolean;
+    "hash": string;
+    "author": string;
+    "email": string;
+
+    /**
+     * unix ms
+     */
+    "ts": number;
+    "subject": string;
+    "body": string;
+
+    /**
+     * URL is the commit's web page when origin is a known web host.
+     */
+    "url"?: string;
+}
+
+/**
  * CommitMessageSuggestion is a locally derived commit message from staged changes.
  */
 export interface CommitMessageSuggestion {

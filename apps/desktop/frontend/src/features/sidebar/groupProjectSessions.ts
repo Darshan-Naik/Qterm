@@ -36,11 +36,47 @@ function basename(path: string): string {
   return i >= 0 ? n.slice(i + 1) : n || "worktree";
 }
 
-function sortSessions(a: SessionInfo, b: SessionInfo): number {
+/**
+ * Sidebar order within a project: pinned first, then where the user dragged
+ * them, then oldest first. Sessions never placed follow the placed ones.
+ */
+export function compareSessions(
+  a: Pick<SessionInfo, "id" | "createdAt" | "pinned" | "sortOrder">,
+  b: Pick<SessionInfo, "id" | "createdAt" | "pinned" | "sortOrder">
+): number {
+  const pa = a.pinned ? 0 : 1;
+  const pb = b.pinned ? 0 : 1;
+  if (pa !== pb) return pa - pb;
+  const oa = a.sortOrder || Number.POSITIVE_INFINITY;
+  const ob = b.sortOrder || Number.POSITIVE_INFINITY;
+  if (oa !== ob) return oa < ob ? -1 : 1;
   const ac = a.createdAt || "";
   const bc = b.createdAt || "";
   if (ac !== bc) return ac < bc ? -1 : 1;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * A project's session ids in their new order after `draggedId` is dropped
+ * before or after `targetId`. `ordered` is the project's sessions as listed.
+ */
+export function moveSessionId(
+  ordered: readonly string[],
+  draggedId: string,
+  targetId: string,
+  place: "before" | "after"
+): string[] {
+  if (draggedId === targetId || !ordered.includes(draggedId) || !ordered.includes(targetId)) {
+    return [...ordered];
+  }
+  const rest = ordered.filter((id) => id !== draggedId);
+  const at = rest.indexOf(targetId) + (place === "after" ? 1 : 0);
+  rest.splice(at, 0, draggedId);
+  return rest;
+}
+
+function sortSessions(a: SessionInfo, b: SessionInfo): number {
+  return compareSessions(a, b);
 }
 
 function sortNodes(nodes: SessionNode[]): void {

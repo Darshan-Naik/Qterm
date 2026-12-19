@@ -109,6 +109,9 @@ func (c *connection) handleSystem(msg jsonObj) {
 			meta.EffortInUse = effort
 		}
 		c.host.SetMeta(meta)
+		// A start (or /clear) may be on another model, or an empty
+		// conversation: read the ring afresh.
+		c.modelStarted(str(msg["model"]))
 	case "status":
 		// The agent can change its own mode (leaving plan mode, say).
 		if mode := str(msg["permissionMode"]); mode != "" {
@@ -144,6 +147,8 @@ func (c *connection) handleSystem(msg jsonObj) {
 		}
 		// Replaces the "summarising…" line this compaction started with.
 		c.host.UpsertItem(chat.Item{Kind: "notice", ID: "compact:" + itoa64(int64(n)), Tone: "info", Text: text})
+		after, ok := num(meta["post_tokens"])
+		c.compacted(int(after), ok)
 	case "api_retry":
 		// One line per turn, updated in place: without it a request being
 		// retried just looks like a long silence.
@@ -209,16 +214,37 @@ func (c *connection) handleSystem(msg jsonObj) {
 		if str(msg["state"]) == "idle" {
 			c.endStreams()
 			c.setWorkingLocked(false)
+			go c.refreshContext()
 		}
 	case "task_started":
-		if tool := str(msg["tool_use_id"]); tool != "" && taskKind(str(msg["task_type"])) == "agent" {
-			// A sub-agent's task id is the id its conversation is filed under.
-			c.tools.agent(tool, str(msg["task_id"]))
+		if tool := str(msg["tool_use_id"]); tool != "" {
+			c.taskByTool[tool] = str(msg["task_id"])
+			if taskKind(str(msg["task_type"])) == "agent" {
+				// A sub-agent's task id is the id its conversation is filed under.
+				c.tools.agent(tool, str(msg["task_id"]))
+			}
 		}
 	case "task_progress":
+		taskID := str(msg["task_id"])
+		// A sub-agent's own one-line status, when it gives one.
+		line := str(msg["summary"])
+		if line == "" {
+			line = str(msg["last_tool_name"])
+		}
+		if tool := str(msg["tool_use_id"]); tool != "" && line != "" {
+			c.tools.step(tool, line)
+		}
 		if t := str(msg["subagent_type"]); t != "" {
-			c.agentTypes[str(msg["task_id"])] = t
-			c.sendTasks()
+			c.agentTypes[taskID] = t
+		}
+		if u := toUsage(msg["usage"]); u != nil {
+			c.usageByTask[taskID] = u
+		}
+		for _, t := range c.running {
+			if t.ID == taskID {
+				c.sendTasks()
+				break
+			}
 		}
 	case "background_tasks_changed":
 		running := []chat.BackgroundTask{}
@@ -242,13 +268,19 @@ func (c *connection) handleSystem(msg jsonObj) {
 	case "task_notification":
 		// Only tasks shown as running get an "ended" line: a foreground
 		// sub-agent already has its tool call in the timeline.
-		info, ok := c.taskInfo[str(msg["task_id"])]
+		taskID := str(msg["task_id"])
+		rememberOutputFile(taskID, str(msg["output_file"]))
+		// The final tally, kept for the task's pane after it has ended.
+		if u := toUsage(msg["usage"]); u != nil {
+			c.usageByTask[taskID] = u
+		}
+		info, ok := c.taskInfo[taskID]
 		if !ok || isTrue(msg["ambient"]) || isTrue(msg["skip_transcript"]) {
 			return
 		}
 		c.host.UpsertItem(chat.Item{
 			Kind: "task", ID: "task:" + info.ID + ":" + uuid, TaskID: info.ID, TaskKind: info.Kind,
-			Text: info.Description, Status: str(msg["status"]),
+			Text: info.Description, Status: str(msg["status"]), Usage: c.usageByTask[taskID],
 		})
 	case "commands_changed":
 		c.commands = toCommands(msg["commands"])
@@ -262,6 +294,7 @@ func (c *connection) sendTasks() {
 		if at, ok := c.agentTypes[t.ID]; ok {
 			t.AgentType = at
 		}
+		t.Usage = c.usageByTask[t.ID]
 		out[i] = t
 	}
 	c.host.SetBackgroundTasks(out)
@@ -281,11 +314,14 @@ func (c *connection) handleRateLimit(info jsonObj) {
 	c.limitNotice = int64(resets)
 	text := "Usage limit reached."
 	id := "limit:" + itoa64(int64(c.turn))
+	var limit *chat.UsageLimit
 	if resets > 0 {
 		text += " It resets at " + time.Unix(int64(resets), 0).Local().Format("3:04 PM") + "."
 		id = "limit:" + itoa64(int64(resets))
+		// The app can carry the turn on by itself once it resets.
+		limit = &chat.UsageLimit{ResetsAt: int64(resets) * 1000}
 	}
-	c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: "error", Text: text})
+	c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: "error", Text: text, Limit: limit})
 }
 
 // ── Streaming text ──────────────────────────────────────────────────────────
@@ -413,6 +449,8 @@ func (c *connection) handleAssistant(msg jsonObj) {
 			text = "The agent’s request failed (" + code + ")."
 		}
 		c.host.UpsertItem(errorNotice("error:"+uuid, text, retryableErrors[code]))
+	} else {
+		c.noteUsage(str(message["id"]), str(message["model"]), rec(message["usage"]))
 	}
 	// Text that streamed is already on screen; this is the fallback for a
 	// message that arrived whole.
@@ -459,6 +497,13 @@ func (c *connection) handleUser(msg jsonObj) {
 			}
 		case "tool_result":
 			c.tools.finished(b, structured)
+			// The result of a call that put a command in the background
+			// names the file its output goes to.
+			if taskID := c.taskByTool[str(b["tool_use_id"])]; taskID != "" {
+				if m := outputFileRE.FindStringSubmatch(resultText(b["content"])); m != nil {
+					rememberOutputFile(taskID, m[1])
+				}
+			}
 		}
 	}
 }

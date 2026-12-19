@@ -6,9 +6,12 @@ import {
   DEFAULT_IDE,
   SIDEBAR_DEFAULT,
   SIDEBAR_FOOTER_DEFAULT,
+  SIDEBAR_GROUP_BY_DEFAULT,
   UI_ZOOM_DEFAULT,
   NOTIFY_COMMAND_MIN_DEFAULT,
   COMPOSER_GLOW_DEFAULT,
+  PROJECT_RAIL_DEFAULT,
+  SIDEBAR_LAYOUT_DEFAULT,
 } from "./defaults";
 
 export {
@@ -20,6 +23,8 @@ export {
   SIDEBAR_DEFAULT,
   SIDEBAR_FOOTER_DEFAULT,
   SIDEBAR_FOOTER_IDS,
+  SIDEBAR_GROUP_BY_DEFAULT,
+  SIDEBAR_GROUP_BY_OPTIONS,
   SIDEBAR_MAX,
   SIDEBAR_MIN,
   UI_ZOOM_DEFAULT,
@@ -35,6 +40,16 @@ export {
   clampUiZoom,
   clampNotifyCommandMinSec,
   sanitizeSidebarFooter,
+  PROJECT_RAIL_DEFAULT,
+  PROJECT_RAIL_EXPAND_AT,
+  PROJECT_RAIL_MAX,
+  PROJECT_RAIL_MIN,
+  SIDEBAR_GROUP_BY,
+  SIDEBAR_LAYOUTS,
+  SIDEBAR_LAYOUT_DEFAULT,
+  clampProjectRailWidth,
+  sanitizeSidebarGroupBy,
+  sanitizeSidebarLayout,
 } from "./defaults";
 
 const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
@@ -108,6 +123,9 @@ export const uiStore = createStore<UIState>({
   composerGlow: COMPOSER_GLOW_DEFAULT,
   usageModalOpen: false,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
+  sidebarGroupBy: SIDEBAR_GROUP_BY_DEFAULT,
+  sidebarLayout: SIDEBAR_LAYOUT_DEFAULT,
+  projectRailWidth: PROJECT_RAIL_DEFAULT,
   sidebarView: "sessions",
   gitPanel: null,
   filesPanel: null,

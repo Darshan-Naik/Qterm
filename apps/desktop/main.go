@@ -10,6 +10,7 @@ import (
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
 	"qterm/internal/qtcli"
+	"qterm/internal/shellenv"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -23,6 +24,7 @@ var appIcon []byte
 
 func main() {
 	var pendingDeepLink string
+	pendingFolder := folderArg(os.Args)
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "mcp":
@@ -65,6 +67,16 @@ func main() {
 
 	app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(host.revealWindow)
+	})
+	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
+		if e != nil {
+			host.onOpenedWithURL(e.Context().URL())
+		}
+	})
+	app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) {
+		if e != nil {
+			host.onOpenedWithFile(e.Context().Filename())
+		}
 	})
 	app.Event.OnApplicationEvent(events.Mac.ApplicationWillTerminate, func(_ *application.ApplicationEvent) {
 		host.shuttingDown = true
@@ -117,9 +129,13 @@ func main() {
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowFocus, func(_ *application.WindowEvent) {
 		host.markMainVisible()
+		// rc files may have been edited elsewhere; folder environments catch up.
+		shellenv.RefreshOnFocus()
+		host.onMainFocusChange(true)
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
 		host.refreshBadge()
+		host.onMainFocusChange(false)
 	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
@@ -129,6 +145,12 @@ func main() {
 			pendingDeepLink = ""
 			go func() { _ = host.HandleDeepLink(link) }()
 		}
+		if pendingFolder != "" {
+			folder := pendingFolder
+			pendingFolder = ""
+			go func() { _, _ = host.openFolderAsProject(folder) }()
+		}
+		host.flushPendingOpens()
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		if e == nil {

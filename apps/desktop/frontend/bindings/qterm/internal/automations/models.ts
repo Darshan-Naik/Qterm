@@ -22,6 +22,22 @@ export interface Automation {
     "createdBy"?: string;
     "runs": Run[] | null;
     "runCount"?: number;
+    "chat"?: ChatChoices | null;
+
+    /**
+     * ArchivedAt keeps it off the live list, paused (0 = not archived).
+     */
+    "archivedAt"?: number;
+}
+
+/**
+ * ChatChoices are the model, effort and mode a run's chat uses, for that run
+ * only. Empty fields leave the session's own.
+ */
+export interface ChatChoices {
+    "model"?: string;
+    "effort"?: string;
+    "permissionMode"?: string;
 }
 
 /**
@@ -38,6 +54,7 @@ export interface Input {
     "notify": string;
     "expiresAt": number | null;
     "enabled"?: boolean | null;
+    "chat"?: ChatChoices | null;
 }
 
 /**
@@ -54,6 +71,12 @@ export interface Patch {
     "expiresAt": number | null;
     "expiresAtSet"?: boolean;
     "enabled"?: boolean | null;
+    "chat"?: ChatChoices | null;
+
+    /**
+     * Archived archives (true, which also pauses it) or restores (false).
+     */
+    "archived"?: boolean | null;
 }
 
 /**

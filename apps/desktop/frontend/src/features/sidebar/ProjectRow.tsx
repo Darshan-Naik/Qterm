@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  Archive,
   Check,
   ChevronRight,
   Clock,
@@ -9,6 +10,7 @@ import {
   GitBranch,
   Home,
   Layers,
+  MessageSquareText,
   Network,
   Palette,
   Pencil,
@@ -50,13 +52,16 @@ import {
 } from "@/features/teams";
 import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { ExtensionRunsRow } from "./ExtensionRunsRow";
+import { groupExtensionRuns } from "./extensionRuns";
 import { requestDeleteProjectSessions } from "@/lib/panes";
+import { requestArchiveSessions } from "@/lib/sessionArchive";
 import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/menuActions";
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
 import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions";
-import { useSidebarNow, useSidebarQuery } from "./SidebarFilter";
+import { useSidebarContentMatches, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
 import { useSlidingHighlight } from "./useSlidingHighlight";
@@ -66,11 +71,12 @@ import {
   useProjectDragging,
   useProjectDropMark,
 } from "./projectDrag";
-import { sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
+import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
+import { SessionRow } from "./SessionRow";
 import { ProjectChildren } from "./ProjectChildren";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
-import { useBotOwnSessionIds } from "./SessionLocks";
+import { useBotOwnSessionIds, useSessionLocks } from "./SessionLocks";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
 
 export function ProjectRow({
@@ -81,6 +87,7 @@ export function ProjectRow({
   groupId,
   isHome = false,
   revealAll = false,
+  mode = "tree",
 }: {
   id: string;
   name: string;
@@ -91,11 +98,18 @@ export function ProjectRow({
   isHome?: boolean;
   /** Group label matched the search, so every session in the project stays listed. */
   revealAll?: boolean;
+  /**
+   * tree: a foldable row in the projects list. open: the one-project column's
+   * heading with its sessions always shown. header: the heading alone, when
+   * another view lists the sessions.
+   */
+  mode?: "tree" | "open" | "header";
 }) {
   const allSessions = useUI((s) => s.sessions);
   const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
   const { teams, roles, clis: teamClis } = useTeamsData();
   const botOwnSessionIds = useBotOwnSessionIds();
+  const sessionLocks = useSessionLocks();
 
   const projectTeams = useMemo(
     () => teams.filter((t) => (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
@@ -104,7 +118,7 @@ export function ProjectRow({
   const teamSessionIds = useMemo(() => collectTeamSessionIds(projectTeams), [projectTeams]);
 
   // Sidebar sessions exclude team sessions, bottom-panel terminals, and bot own chats.
-  const sessions = useMemo(
+  const projectSessions = useMemo(
     () =>
       allSessions.filter((s) => {
         if (teamSessionIds.has(s.id) || isPanelTerminal(s)) return false;
@@ -113,6 +127,9 @@ export function ProjectRow({
       }),
     [allSessions, id, isHome, teamSessionIds, botOwnSessionIds]
   );
+  // Extensions' background runs sit under one row per extension.
+  const sessions = useMemo(() => projectSessions.filter((s) => !s.background), [projectSessions]);
+  const extensionRuns = useMemo(() => groupExtensionRuns(projectSessions), [projectSessions]);
 
   const collapsed = useUI((s) => !!s.collapsedProjects[id]);
   const layoutIds = useMemo(() => new Set(layoutKey ? layoutKey.split("\0") : []), [layoutKey]);
@@ -135,13 +152,26 @@ export function ProjectRow({
   const filtering = query.length > 0;
   const projectHit =
     revealAll || !filtering || textMatchesQuery(name, query) || textMatchesQuery(path, query);
+  const contentIds = useSidebarContentMatches().ids;
   const shownSessions = useMemo(() => {
     if (!filtering || projectHit) return sessions;
-    return sessions.filter((session) => sessionMatchesQuery(session, query));
-  }, [filtering, projectHit, sessions, query]);
+    return sessions.filter((session) => sessionMatchesQuery(session, query, contentIds));
+  }, [filtering, projectHit, sessions, query, contentIds]);
+  // Hits only in what was said fold under their own heading, after the tree.
+  const conversationOnly = useMemo(() => {
+    if (!filtering || projectHit) return [];
+    return shownSessions.filter((s) => matchedOnlyInConversation(s, query, contentIds));
+  }, [filtering, projectHit, shownSessions, query, contentIds]);
+  const titledSessions = useMemo(() => {
+    if (!conversationOnly.length) return shownSessions;
+    const only = new Set(conversationOnly.map((s) => s.id));
+    return shownSessions.filter((s) => !only.has(s.id));
+  }, [shownSessions, conversationOnly]);
   const shownTeams = useMemo(() => {
-    if (!filtering || projectHit) return projectTeams;
-    return projectTeams.filter(
+    // Archived teams live in the sidebar's archive, not the project.
+    const live = projectTeams.filter((t) => !t.archivedAt);
+    if (!filtering || projectHit) return live;
+    return live.filter(
       (t) =>
         textMatchesQuery(t.title, query) ||
         t.members.some((m) => textMatchesQuery(m.name || m.role, query))
@@ -152,7 +182,8 @@ export function ProjectRow({
   const git = isHome
     ? undefined
     : (gitData as { isRepo?: boolean; branch?: string; dirty?: boolean } | undefined);
-  const expanded = filtering || !collapsed;
+  const pinnedOpen = mode !== "tree";
+  const expanded = filtering || pinnedOpen || !collapsed;
   const { data: worktreesData } = useGitWorktrees(path, !isHome && !!git?.isRepo && expanded);
   const linkedWorktrees = useMemo(() => {
     if (isHome || (filtering && !projectHit)) return [];
@@ -162,8 +193,8 @@ export function ProjectRow({
   }, [isHome, filtering, projectHit, worktreesData]);
 
   const tree = useMemo(
-    () => groupProjectSessions(filtering ? shownSessions : sessions, path, linkedWorktrees),
-    [filtering, shownSessions, sessions, path, linkedWorktrees]
+    () => groupProjectSessions(filtering ? titledSessions : sessions, path, linkedWorktrees),
+    [filtering, titledSessions, sessions, path, linkedWorktrees]
   );
   const peekTree = useMemo(() => groupProjectSessions(peekSessions, path), [peekSessions, path]);
   const extraTree = useMemo(
@@ -194,7 +225,7 @@ export function ProjectRow({
   // headers); folded, it rolls them all up.
   const ownIds = useMemo(() => collectNodeIds(groupProjectSessions(sessions, path).roots), [sessions, path]);
   const allIds = useMemo(() => sessions.map((s) => s.id), [sessions]);
-  const statusIds = expanded ? ownIds : allIds;
+  const statusIds = expanded && mode !== "header" ? ownIds : allIds;
   const status = useUI((s) => rollupStatus(s.paneAnimations, statusIds));
   const lastActive = useUI((s) => latestActivity(sessions, s.sessionActivityAt));
   const sidebarNow = useSidebarNow();
@@ -203,7 +234,16 @@ export function ProjectRow({
   const dropMark = isHome ? null : rawDropMark;
   const dragging = isHome ? false : rawDragging;
 
-  if (filtering && !projectHit && shownSessions.length === 0 && shownTeams.length === 0) return null;
+  if (
+    mode === "tree" &&
+    filtering &&
+    !projectHit &&
+    shownSessions.length === 0 &&
+    shownTeams.length === 0
+  ) {
+    return null;
+  }
+  const showChildren = mode !== "header";
 
   const setColor = async (next: string) => {
     await SetProjectColor(id, next);
@@ -221,7 +261,11 @@ export function ProjectRow({
     });
   };
 
-  const totalPlainOrTeam = shownSessions.length + shownTeams.length + tree.worktrees.length;
+  // What "Archive all" takes: the user's own sessions, not pinned ones.
+  const archivable = sessions.filter((s) => !s.pinned && !s.botId && !s.background && !sessionLocks.has(s.id));
+
+  const totalPlainOrTeam =
+    shownSessions.length + shownTeams.length + tree.worktrees.length + extensionRuns.length;
   const hasAnySessions = sessions.length > 0;
 
   const colorSwatches = (
@@ -252,7 +296,7 @@ export function ProjectRow({
       <div
         className={cn(
           "sticky z-10 -mx-2 bg-sidebar px-2",
-          SIDEBAR_PROJECT_STICKY_TOP,
+          pinnedOpen ? "top-0" : SIDEBAR_PROJECT_STICKY_TOP,
           SIDEBAR_STICKY_SEAL
         )}
       >
@@ -271,7 +315,7 @@ export function ProjectRow({
               )}
               data-project-row={isHome ? undefined : id}
               onPointerDown={(e) => {
-                if (!filtering && !isHome) startProjectDrag(e, id);
+                if (!filtering && !isHome && !pinnedOpen) startProjectDrag(e, id);
               }}
             >
               {dropMark ? (
@@ -292,7 +336,17 @@ export function ProjectRow({
                 )}
               />
               <WithTooltip
-                label={status ? `${ROLLUP_LABEL[status]} · ${expanded ? "Collapse" : "Expand"}` : expanded ? "Collapse" : "Expand"}
+                label={
+                  pinnedOpen
+                    ? status
+                      ? ROLLUP_LABEL[status]
+                      : name
+                    : status
+                      ? `${ROLLUP_LABEL[status]} · ${expanded ? "Collapse" : "Expand"}`
+                      : expanded
+                        ? "Collapse"
+                        : "Expand"
+                }
                 side="right"
               >
                 <button
@@ -301,13 +355,18 @@ export function ProjectRow({
                   className="relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (filtering || isProjectDragClick()) return;
+                    if (filtering || pinnedOpen || isProjectDragClick()) return;
                     toggleProjectCollapsed(id);
                   }}
                 >
                   {/* At rest the colour swatch; while any session is live, one orb
                       for the loudest state, in the project colour. */}
-                  <span className="flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0">
+                  <span
+                    className={cn(
+                      "flex items-center justify-center transition-opacity duration-200",
+                      !pinnedOpen && "group-hover:opacity-0"
+                    )}
+                  >
                     {status ? (
                       <AgentStatusOrb
                         state={animForStatus(status)}
@@ -323,7 +382,8 @@ export function ProjectRow({
                   <ChevronRight
                     className={cn(
                       "absolute size-3.5 opacity-0 transition-[transform,opacity] duration-200 group-hover:opacity-100",
-                      expanded && "rotate-90"
+                      expanded && "rotate-90",
+                      pinnedOpen && "hidden"
                     )}
                   />
                 </button>
@@ -338,7 +398,7 @@ export function ProjectRow({
                 )}
                 onClick={() => {
                   if (isProjectDragClick()) return;
-                  if (!filtering) toggleProjectCollapsed(id);
+                  if (!filtering && !pinnedOpen) toggleProjectCollapsed(id);
                   void setActiveScope(id);
                 }}
               >
@@ -482,6 +542,14 @@ export function ProjectRow({
             {hasAnySessions ? (
               <>
                 <ContextMenuSeparator />
+                {archivable.length > 0 ? (
+                  <ContextMenuItem
+                    onClick={() => void requestArchiveSessions(archivable, isHome ? "Home" : name)}
+                  >
+                    <Archive className="size-3.5 opacity-70" />
+                    Archive all sessions…
+                  </ContextMenuItem>
+                ) : null}
                 <ContextMenuItem
                   className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                   onClick={() =>
@@ -511,7 +579,7 @@ export function ProjectRow({
       </div>
 
       {/* Peek only when collapsed — when expanded keep worktree + sub-session shape. */}
-      {!expanded && peekSessions.length > 0 && (
+      {showChildren && !expanded && peekSessions.length > 0 && (
         <ProjectChildren
           projectId={id}
           projectPath={path}
@@ -521,13 +589,13 @@ export function ProjectRow({
         />
       )}
 
-      {expanded && !isHome && totalPlainOrTeam === 0 ? (
+      {showChildren && expanded && !isHome && totalPlainOrTeam === 0 ? (
         <div className="pl-4">
           <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
         </div>
       ) : null}
 
-      {(expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
+      {showChildren && (expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
         <Collapsible open={expanded}>
           <CollapsibleContent>
             <ProjectChildren
@@ -537,7 +605,7 @@ export function ProjectRow({
               openIds={openSessionIds}
               color={accent}
               teams={
-                expanded && shownTeams.length > 0 ? (
+                expanded && (shownTeams.length > 0 || extensionRuns.length > 0) ? (
                   <div className="mt-0.5 min-w-0 space-y-0.5">
                     {shownTeams.map((team) => (
                       <TeamRow
@@ -548,6 +616,14 @@ export function ProjectRow({
                         clis={teamClis}
                       />
                     ))}
+                    {extensionRuns.map(([extensionId, runs]) => (
+                      <ExtensionRunsRow
+                        key={extensionId}
+                        extensionId={extensionId}
+                        sessions={runs}
+                        openIds={openSessionIds}
+                      />
+                    ))}
                   </div>
                 ) : null
               }
@@ -555,6 +631,20 @@ export function ProjectRow({
           </CollapsibleContent>
         </Collapsible>
       )}
+
+      {showChildren && conversationOnly.length > 0 ? (
+        <div className="pl-4">
+          <div className="flex items-center gap-1.5 px-3 pb-0.5 pt-1.5 text-[10px] uppercase tracking-wider text-muted-foreground/60">
+            <MessageSquareText className="size-3" aria-hidden />
+            In conversation
+          </div>
+          <div className="flex flex-col gap-1 py-0.5">
+            {conversationOnly.map((s) => (
+              <SessionRow key={s.id} session={s} openInPane={openSessionIds.has(s.id)} />
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {!isHome && git?.isRepo ? (
         <GitWorktreePicker

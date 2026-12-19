@@ -63,12 +63,10 @@ var teamTools = map[string]bool{
 	"send_team_prompt":      true,
 }
 
-// leadOnlyTools steer the whole team; members don't see them.
+// leadOnlyTools steer the whole team; members don't see them. Any member
+// may hire, interrupt and release its own hires.
 var leadOnlyTools = map[string]bool{
 	"team_finish":           true,
-	"team_hire":             true,
-	"team_dismiss":          true,
-	"team_interrupt":        true,
 	"team_update_plan":      true,
 	"set_team_member_state": true,
 	"send_team_prompt":      true,

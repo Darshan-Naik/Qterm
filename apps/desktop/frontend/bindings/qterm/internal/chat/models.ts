@@ -55,6 +55,7 @@ export interface BackgroundTask {
     "kind": string;
     "description": string;
     "agentType"?: string;
+    "usage"?: TaskUsage | null;
 }
 
 /**
@@ -169,6 +170,13 @@ export interface Item {
     "language"?: string;
     "code"?: string;
     "imageCount"?: number;
+
+    /**
+     * User items: a small data URL per attached image that has one, and
+     * the path of each one's full-size copy ("" where none was kept).
+     */
+    "thumbnails"?: string[] | null;
+    "images"?: string[] | null;
     "answers"?: { [_ in string]?: string } | null;
     "durationMs"?: number;
     "steps"?: PlanStep[] | null;
@@ -194,7 +202,7 @@ export interface Item {
     "fixes"?: Fix[] | null;
 
     /**
-     * Task items (Kind "task"): a background task that ended.
+     * Task items (Kind "task"): a background task that ended, and what it spent.
      */
     "taskId"?: string;
 
@@ -202,11 +210,30 @@ export interface Item {
      * agent | command | other
      */
     "taskKind"?: string;
+    "usage"?: TaskUsage | null;
+
+    /**
+     * Tool calls that delegate to a sub-agent: its own one-line status
+     * reports, newest last.
+     */
+    "progress"?: string[] | null;
 
     /**
      * User items: the agent's own message id, for rewind and fork.
      */
     "uuid"?: string;
+
+    /**
+     * User items sent into a turn already running rather than starting one.
+     * Pending until the agent has had a chance to read it (its next step).
+     */
+    "steered"?: boolean;
+    "pending"?: boolean;
+
+    /**
+     * Notices: the usage limit that stopped the turn, and when it resets.
+     */
+    "limit"?: UsageLimit | null;
 }
 
 /**
@@ -324,6 +351,12 @@ export interface State {
     "backgroundTasks"?: BackgroundTask[] | null;
     "queued"?: QueuedMessage[] | null;
     "canUndoRewind"?: boolean;
+
+    /**
+     * Steers: a message sent mid-turn joins that turn rather than waiting
+     * for it to end. False until the agent is running.
+     */
+    "steers"?: boolean;
 }
 
 /**
@@ -333,4 +366,44 @@ export interface State {
 export interface TakenMessage {
     "text": string;
     "images": Image[] | null;
+}
+
+/**
+ * TaskLog is what a background task has done so far, for the pane that
+ * opens when one is clicked: a sub-agent's own timeline (Kind "agent"), the
+ * tail of a command's output ("command"), or nothing readable yet
+ * ("unavailable").
+ */
+export interface TaskLog {
+    "kind": string;
+    "items"?: Item[] | null;
+    "model"?: string;
+    "agentType"?: string;
+    "usage"?: TaskUsage | null;
+    "output"?: string;
+    "truncated"?: boolean;
+}
+
+/**
+ * TaskUsage is what a background task has spent so far.
+ */
+export interface TaskUsage {
+    "tokens": number;
+    "toolUses": number;
+    "durationMs": number;
+}
+
+/**
+ * UsageLimit is set on the notice that a usage limit was hit.
+ */
+export interface UsageLimit {
+    /**
+     * When it resets, epoch milliseconds.
+     */
+    "resetsAt": number;
+
+    /**
+     * The turn carries on by itself when it resets (while the app is open).
+     */
+    "autoContinue": boolean;
 }

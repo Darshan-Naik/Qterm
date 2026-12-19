@@ -15,13 +15,15 @@ import (
 )
 
 // ListAgentSessions returns on-disk agent history (no plugin/PATH required).
-// Matches title first, then prompt/body text.
+// Matches title first, then prompt text, then anything said in the whole
+// conversation (from three characters).
 func (a *App) ListAgentSessions(query, cliID string) []agentcli.AgentSession {
-	return agentcli.ListSessions(a.store.DataDir(), agentcli.SessionQuery{
+	list := agentcli.ListSessions(a.store.DataDir(), agentcli.SessionQuery{
 		Query: query,
 		CLI:   cliID,
 		Limit: 80,
 	})
+	return append(list, a.searchHistoryConversations(query, cliID, list)...)
 }
 
 // ResumeAgentSession asks the CLI adapter for the resume command, opens a
@@ -89,7 +91,7 @@ func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
 	if err != nil || strings.TrimSpace(spec.Command) == "" {
 		return
 	}
-	cmd := spec.Command
+	cmd := a.guardMissingCLI(cli, strings.TrimSpace(spec.Command))
 	if !strings.HasSuffix(cmd, "\n") {
 		cmd += "\n"
 	}
@@ -136,6 +138,9 @@ type SessionDTO struct {
 	BotID           string    `json:"botId,omitempty"`
 	Archived        bool      `json:"archived,omitempty"`
 	ArchivedAt      time.Time `json:"archivedAt,omitempty"`
+	SortOrder       int       `json:"sortOrder,omitempty"`
+	ExtensionID     string    `json:"extensionId,omitempty"`
+	Background      bool      `json:"background,omitempty"`
 }
 
 func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
@@ -152,6 +157,9 @@ func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 		dto.BotID = meta.BotID
 		dto.Archived = meta.Archived
 		dto.ArchivedAt = meta.ArchivedAt
+		dto.SortOrder = meta.SortOrder
+		dto.ExtensionID = meta.ExtensionID
+		dto.Background = meta.Background
 		if dto.AgentCLI == "" {
 			dto.AgentCLI = meta.AgentCLI
 		}
@@ -236,7 +244,7 @@ func (a *App) WriteSession(id, data string) error {
 	if err := a.guardUserInput(id); err != nil {
 		return err
 	}
-	return a.pty.Write(id, []byte(data))
+	return a.pty.WriteInput(id, []byte(data))
 }
 
 func (a *App) WriteSessionBytes(id string, b64 string) error {
@@ -247,7 +255,7 @@ func (a *App) WriteSessionBytes(id string, b64 string) error {
 	if err != nil {
 		return err
 	}
-	return a.pty.Write(id, raw)
+	return a.pty.WriteInput(id, raw)
 }
 
 func (a *App) ResizeSession(id string, cols, rows int) error {

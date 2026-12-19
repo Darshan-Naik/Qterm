@@ -21,6 +21,7 @@ export type {
     Reaction,
     Review,
     ReviewThread,
+    SessionPRs,
     Summary,
     ThreadsResult
 } from "./models.js";

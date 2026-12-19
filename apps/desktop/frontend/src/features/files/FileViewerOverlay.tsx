@@ -17,6 +17,7 @@ import {
   useUI,
 } from "@/store/ui";
 import { FileTabsStrip } from "./FileTabsStrip";
+import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
 import { fileTabId, setFileTabDirty } from "./open";
 
 // Monaco is heavy; it loads the first time a file is opened.
@@ -161,6 +162,7 @@ export function FileViewerOverlay({
             );
           })}
           <FileTabsStrip hasPrecedingTabs={sessionTabs.length > 0} />
+          <ExtensionPanelTabs hasPrecedingTabs />
         </div>
       </div>
       <div className="min-h-0 flex-1 bg-panel">

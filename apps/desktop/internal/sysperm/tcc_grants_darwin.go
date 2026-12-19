@@ -263,3 +263,6 @@ func (s *tccStore) clearStale(isGranted func(TCCService) bool) {
 		_ = s.reset(svc)
 	}
 }
+
+// AppBundleID is the running app's bundle identifier.
+func AppBundleID() string { return readBundleID() }

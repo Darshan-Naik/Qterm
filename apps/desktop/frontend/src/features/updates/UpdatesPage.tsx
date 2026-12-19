@@ -6,6 +6,8 @@ import { SectionLabel } from "@/features/settings/ui/SectionLabel";
 import { SettingCard } from "@/features/settings/ui/SettingCard";
 import { SettingRow } from "@/features/settings/ui/SettingRow";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
+import { PluginAutoUpdateRows } from "@/features/plugin-updates";
+import { ProviderUpdatesSection } from "@/features/provider-updates";
 import { useUI } from "@/store/ui";
 import {
   fetchAppUpdate,
@@ -157,6 +159,9 @@ export function UpdatesPage() {
           </Button>
         ) : null}
       </div>
+
+      <ProviderUpdatesSection />
+      <PluginAutoUpdateRows />
     </div>
   );
 }

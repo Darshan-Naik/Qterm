@@ -119,6 +119,7 @@ func (m *Manager) ReplaceItems(sessionID string, items []Item) State {
 	c := m.get(sessionID)
 	c.items = nil
 	c.index = make(map[string]int, len(items))
+	c.steering = nil
 	c.thinkID, c.toolID, c.permID, c.planID = "", "", "", ""
 	delete(m.dirty, sessionID)
 	m.mu.Unlock()

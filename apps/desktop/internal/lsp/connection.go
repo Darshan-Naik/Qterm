@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"qterm/internal/shellenv"
 )
 
 type LaunchSpec struct {
@@ -37,7 +40,25 @@ type Connection struct {
 
 	onDiagnostics func(uri string, diags []interface{})
 	onExit        func()
+
+	// Pull diagnostics, for a server that advertises diagnosticProvider
+	// (TypeScript 7's reports only when asked): documents open with it, each
+	// one's last resultId, and a generation per document so a reply that a
+	// newer pull or a close has overtaken is dropped.
+	pulls      atomic.Bool
+	pullMu     sync.Mutex
+	open       map[string]bool
+	resultIDs  map[string]string
+	generation map[string]int
+	pullTimer  *time.Timer
 }
+
+// After a change, other open files can gain or lose errors too (a renamed
+// export), so every open file is asked again once edits pause.
+const pullDelay = 150 * time.Millisecond
+
+// spawnEnv is the environment a server runs with; tests swap it.
+var spawnEnv = shellenv.Env
 
 type rpcResult struct {
 	result json.RawMessage
@@ -98,8 +119,7 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, launch.Command, launch.Args...)
 	cmd.Dir = projectPath
-	env := os.Environ()
-	env = append(env, launch.Env...)
+	env := append(spawnEnv(projectPath), launch.Env...)
 	cmd.Env = env
 
 	stdin, err := cmd.StdinPipe()
@@ -127,6 +147,9 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 		pending:       map[int64]chan rpcResult{},
 		onDiagnostics: onDiag,
 		onExit:        onExit,
+		open:          map[string]bool{},
+		resultIDs:     map[string]string{},
+		generation:    map[string]int{},
 	}
 	go c.readLoop()
 	go func() {
@@ -138,7 +161,7 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 	}()
 
 	rootURI := pathToURI(projectPath)
-	_, err = c.Request("initialize", map[string]interface{}{
+	initRaw, err := c.Request("initialize", map[string]interface{}{
 		"processId": os.Getpid(),
 		"rootUri":   rootURI,
 		"rootPath":  projectPath,
@@ -150,13 +173,21 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 				"references":      map[string]interface{}{},
 				"documentSymbol":  map[string]interface{}{"hierarchicalDocumentSymbolSupport": true},
 				"completion":      map[string]interface{}{},
+				// Servers tag unused (1) / deprecated (2) code only for
+				// clients that declare it; the editor fades / strikes it.
 				"publishDiagnostics": map[string]interface{}{
 					"relatedInformation": true,
+					"tagSupport":         map[string]interface{}{"valueSet": []int{1, 2}},
+				},
+				"diagnostic": map[string]interface{}{
+					"dynamicRegistration":    false,
+					"relatedDocumentSupport": false,
 				},
 			},
 			"workspace": map[string]interface{}{
 				"workspaceFolders": true,
 				"configuration":    true,
+				"diagnostics":      map[string]interface{}{"refreshSupport": true},
 			},
 		},
 		"initializationOptions": launch.Init,
@@ -167,6 +198,15 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 	if err != nil {
 		_ = c.Dispose()
 		return nil, err
+	}
+	var init struct {
+		Capabilities struct {
+			DiagnosticProvider json.RawMessage `json:"diagnosticProvider"`
+		} `json:"capabilities"`
+	}
+	if json.Unmarshal(initRaw, &init) == nil {
+		dp := bytes.TrimSpace(init.Capabilities.DiagnosticProvider)
+		c.pulls.Store(len(dp) > 0 && string(dp) != "null" && string(dp) != "false")
 	}
 	_ = c.Notify("initialized", map[string]interface{}{})
 	c.ready.Store(true)
@@ -207,15 +247,126 @@ func (c *Connection) Request(method string, params interface{}) (json.RawMessage
 }
 
 func (c *Connection) Notify(method string, params interface{}) error {
-	return c.write(map[string]interface{}{
+	err := c.write(map[string]interface{}{
 		"jsonrpc": "2.0",
 		"method":  method,
 		"params":  params,
 	})
+	if c.pulls.Load() {
+		c.trackForPull(method, documentURI(params))
+	}
+	return err
+}
+
+// documentURI reads params.textDocument.uri from a notification's params.
+func documentURI(params interface{}) string {
+	m, ok := params.(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	td, ok := m["textDocument"].(map[string]interface{})
+	if !ok {
+		return ""
+	}
+	uri, _ := td["uri"].(string)
+	return uri
+}
+
+func (c *Connection) trackForPull(method, uri string) {
+	if uri == "" {
+		return
+	}
+	switch method {
+	case "textDocument/didClose":
+		c.pullMu.Lock()
+		delete(c.open, uri)
+		delete(c.resultIDs, uri)
+		delete(c.generation, uri)
+		c.pullMu.Unlock()
+	case "textDocument/didOpen":
+		c.pullMu.Lock()
+		c.open[uri] = true
+		c.pullMu.Unlock()
+		// Asked at once: a file just opened has no errors shown yet, and a
+		// problems check may be waiting on this report.
+		go c.pull(uri)
+	case "textDocument/didChange", "textDocument/didSave":
+		c.schedulePulls()
+	}
+}
+
+func (c *Connection) schedulePulls() {
+	c.pullMu.Lock()
+	defer c.pullMu.Unlock()
+	if c.pullTimer != nil {
+		return
+	}
+	c.pullTimer = time.AfterFunc(pullDelay, func() {
+		c.pullMu.Lock()
+		c.pullTimer = nil
+		uris := make([]string, 0, len(c.open))
+		for uri := range c.open {
+			uris = append(uris, uri)
+		}
+		c.pullMu.Unlock()
+		for _, uri := range uris {
+			go c.pull(uri)
+		}
+	})
+}
+
+func (c *Connection) pull(uri string) {
+	c.pullMu.Lock()
+	gen := c.generation[uri] + 1
+	c.generation[uri] = gen
+	params := map[string]interface{}{"textDocument": map[string]string{"uri": uri}}
+	if id := c.resultIDs[uri]; id != "" {
+		params["previousResultId"] = id
+	}
+	c.pullMu.Unlock()
+	raw, err := c.Request("textDocument/diagnostic", params)
+	if err != nil {
+		// The document changed again or the server is going away: the next
+		// pull or the restart covers it.
+		return
+	}
+	var report struct {
+		Kind     string        `json:"kind"`
+		ResultID string        `json:"resultId"`
+		Items    []interface{} `json:"items"`
+	}
+	if json.Unmarshal(raw, &report) != nil {
+		return
+	}
+	c.pullMu.Lock()
+	current := c.generation[uri] == gen && c.open[uri]
+	if current && report.ResultID != "" {
+		c.resultIDs[uri] = report.ResultID
+	}
+	c.pullMu.Unlock()
+	if !current || report.Kind != "full" || c.onDiagnostics == nil {
+		return
+	}
+	c.onDiagnostics(uri, report.Items)
+}
+
+func (c *Connection) pullingFor(uri string) bool {
+	if !c.pulls.Load() {
+		return false
+	}
+	c.pullMu.Lock()
+	defer c.pullMu.Unlock()
+	return c.open[uri]
 }
 
 func (c *Connection) Dispose() error {
 	c.ready.Store(false)
+	c.pullMu.Lock()
+	if c.pullTimer != nil {
+		c.pullTimer.Stop()
+		c.pullTimer = nil
+	}
+	c.pullMu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	done := make(chan struct{})
@@ -288,9 +439,15 @@ func (c *Connection) handleNotification(msg rpcMessage) {
 			URI         string        `json:"uri"`
 			Diagnostics []interface{} `json:"diagnostics"`
 		}
-		if json.Unmarshal(msg.Params, &p) == nil && c.onDiagnostics != nil {
-			c.onDiagnostics(p.URI, p.Diagnostics)
+		if json.Unmarshal(msg.Params, &p) != nil || c.onDiagnostics == nil {
+			return
 		}
+		// A server pulled from reports through the pull; a push alongside it
+		// (an empty one, say) would wipe what the pull found.
+		if c.pullingFor(p.URI) {
+			return
+		}
+		c.onDiagnostics(p.URI, p.Diagnostics)
 	}
 }
 
@@ -308,6 +465,9 @@ func (c *Connection) handleServerRequest(msg rpcMessage) {
 		result = nil
 	case "workspace/applyEdit":
 		result = map[string]bool{"applied": false}
+	case "workspace/diagnostic/refresh":
+		c.schedulePulls()
+		result = nil
 	default:
 		result = nil
 	}
@@ -360,5 +520,14 @@ func pathToURI(path string) string {
 	if !strings.HasPrefix(abs, "/") {
 		abs = "/" + abs
 	}
-	return "file://" + abs
+	return (&url.URL{Scheme: "file", Path: abs}).String()
+}
+
+// uriToPath is a file URI's path, percent-decoded, so URIs encoded by
+// different clients compare equal.
+func uriToPath(uri string) string {
+	if u, err := url.Parse(uri); err == nil && u.Scheme == "file" {
+		return u.Path
+	}
+	return strings.TrimPrefix(uri, "file://")
 }

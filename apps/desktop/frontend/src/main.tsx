@@ -12,7 +12,8 @@ if (
   overlayWin === "bot-bubble" ||
   overlayWin === "bot-note" ||
   overlayWin === "bot-chat" ||
-  overlayWin === "bot-menu"
+  overlayWin === "bot-menu" ||
+  overlayWin === "bot-picker"
 ) {
   document.documentElement.dataset.transparent = "";
 }

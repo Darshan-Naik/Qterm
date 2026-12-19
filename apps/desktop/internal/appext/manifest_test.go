@@ -57,3 +57,20 @@ func TestParseManifestRejectsBadIdMessage(t *testing.T) {
 		t.Fatalf("error should mention id: %v", err)
 	}
 }
+
+// The guide's starter must stay a manifest this app accepts.
+func TestGuideStarterParses(t *testing.T) {
+	start := strings.Index(Guide, "`qterm-extension.json`:\n\n```json\n")
+	if start < 0 {
+		t.Fatal("guide has no starter manifest")
+	}
+	body := Guide[start+len("`qterm-extension.json`:\n\n```json\n"):]
+	body = body[:strings.Index(body, "```")]
+	var raw any
+	if err := json.Unmarshal([]byte(body), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseManifest(raw); err != nil {
+		t.Fatal(err)
+	}
+}

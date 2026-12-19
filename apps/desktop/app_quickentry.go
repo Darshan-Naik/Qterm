@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/appwin"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -213,9 +215,40 @@ func (a *App) CaptureQuickEntryScreenshot() (string, error) {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data), nil
 }
 
+// QuickEntryChat is the mode, model and effort picked in the box for one
+// session. Empty fields keep the agent's defaults.
+type QuickEntryChat struct {
+	PermissionMode string `json:"permissionMode,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
+}
+
+// QuickEntryInput is a Quick Entry submission with the box's choices.
+type QuickEntryInput struct {
+	ProjectID    string          `json:"projectId"`
+	Text         string          `json:"text"`
+	ImageDataURL string          `json:"imageDataUrl,omitempty"`
+	AdapterID    string          `json:"adapterId,omitempty"`
+	Chat         *QuickEntryChat `json:"chat,omitempty"`
+}
+
 // SubmitQuickEntry creates an agent session in the project and delivers the prompt.
 func (a *App) SubmitQuickEntry(projectID, text string) QuickEntrySubmitResult {
-	return a.submitQuickEntry(projectID, text, nil)
+	return a.submitQuickEntry(quickEntryRequest{projectID: projectID, text: text})
+}
+
+// SubmitQuickEntryWith starts a session with the agent, mode, model and
+// effort picked in the box. An empty agent means the default one.
+func (a *App) SubmitQuickEntryWith(in QuickEntryInput) QuickEntrySubmitResult {
+	req := quickEntryRequest{projectID: in.ProjectID, text: in.Text, adapterID: in.AdapterID, chat: in.Chat}
+	if strings.TrimSpace(in.ImageDataURL) != "" {
+		img, err := decodeQuickEntryImage(in.ImageDataURL)
+		if err != nil {
+			return QuickEntrySubmitResult{OK: false, Error: err.Error()}
+		}
+		req.images = []chat.Image{img}
+	}
+	return a.submitQuickEntry(req)
 }
 
 // SubmitQuickEntryWithImage decodes an optional image data URL and submits it
@@ -229,16 +262,47 @@ func (a *App) SubmitQuickEntryWithImage(projectID, text, imageDataURL string) er
 		}
 		images = []chat.Image{img}
 	}
-	res := a.submitQuickEntry(projectID, text, images)
+	res := a.submitQuickEntry(quickEntryRequest{projectID: projectID, text: text, images: images})
 	if !res.OK {
 		return fmt.Errorf("%s", res.Error)
 	}
 	return nil
 }
 
-func (a *App) submitQuickEntry(projectID, text string, images []chat.Image) QuickEntrySubmitResult {
-	projectID = strings.TrimSpace(projectID)
-	text = strings.TrimSpace(text)
+type quickEntryRequest struct {
+	projectID string
+	text      string
+	images    []chat.Image
+	adapterID string
+	chat      *QuickEntryChat
+}
+
+// quickEntryAdapter checks a picked agent: empty means the default; the
+// plain terminal, a switched-off or unknown agent is refused.
+func (a *App) quickEntryAdapter(id string) (string, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return a.defaultAdapterID(), nil
+	}
+	if id == "plain" || a.isProviderDisabled(id) {
+		return "", fmt.Errorf("That agent is turned off.")
+	}
+	dataDir := ""
+	if a.store != nil {
+		dataDir = a.store.DataDir()
+	}
+	for _, cli := range agentcli.ListCLIs(dataDir) {
+		if cli.ID == id {
+			return id, nil
+		}
+	}
+	return "", fmt.Errorf("That agent is no longer in the app.")
+}
+
+func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
+	projectID := strings.TrimSpace(req.projectID)
+	text := strings.TrimSpace(req.text)
+	images := req.images
 	if projectID == "" {
 		return QuickEntrySubmitResult{OK: false, Error: "Pick a project first."}
 	}
@@ -251,10 +315,25 @@ func (a *App) submitQuickEntry(projectID, text string, images []chat.Image) Quic
 	if _, ok := a.projects.Get(projectID); !ok {
 		return QuickEntrySubmitResult{OK: false, Error: "That project is no longer in the app."}
 	}
-	adapter := a.defaultAdapterID()
+	adapter, err := a.quickEntryAdapter(req.adapterID)
+	if err != nil {
+		return QuickEntrySubmitResult{OK: false, Error: err.Error()}
+	}
+	_, hasChat := a.chatProvider(adapter)
 	view := a.defaultSessionView()
-	if len(images) > 0 {
+	if len(images) > 0 && hasChat {
 		view = sessionlaunch.ViewChat
+	}
+	if view == sessionlaunch.ViewChat && !hasChat {
+		view = sessionlaunch.ViewCLI
+	}
+	// A terminal agent can't take an image over the pty, but it reads one
+	// from a path named in the prompt.
+	if len(images) > 0 && view != sessionlaunch.ViewChat {
+		if path, err := writeQuickEntryImage(images[0]); err == nil {
+			text += "\n\nScreenshot: " + path
+		}
+		images = nil
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: projectID,
@@ -264,6 +343,11 @@ func (a *App) submitQuickEntry(projectID, text string, images []chat.Image) Quic
 	})
 	if err != nil {
 		return QuickEntrySubmitResult{OK: false, Error: err.Error()}
+	}
+	// The box's choices are for this session only; the agent's defaults
+	// for new chats stay as they are.
+	if view == sessionlaunch.ViewChat && req.chat != nil {
+		a.applyQuickEntryChat(sess.ID, *req.chat)
 	}
 	a.HideQuickEntry()
 	a.revealWindow()
@@ -278,6 +362,43 @@ func (a *App) submitQuickEntry(projectID, text string, images []chat.Image) Quic
 		_ = a.submitPrompt(id, prompt)
 	}(sess.ID, text, images)
 	return QuickEntrySubmitResult{OK: true, SessionID: sess.ID}
+}
+
+// applyQuickEntryChat sets model, then effort (the model decides which
+// levels exist), then mode. Each is best effort: the session still starts.
+func (a *App) applyQuickEntryChat(sessionID string, c QuickEntryChat) {
+	if a.chat == nil {
+		return
+	}
+	if m := strings.TrimSpace(c.Model); m != "" {
+		_, _ = a.ChatSetModel(sessionID, m)
+	}
+	if e := strings.TrimSpace(c.Effort); e != "" {
+		_, _ = a.ChatSetEffort(sessionID, e)
+	}
+	if p := strings.TrimSpace(c.PermissionMode); p != "" {
+		_, _ = a.ChatSetPermissionMode(sessionID, p)
+	}
+}
+
+func writeQuickEntryImage(img chat.Image) (string, error) {
+	data, err := base64.StdEncoding.DecodeString(img.Data)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Join(os.TempDir(), "qterm-quick-entry")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	f, err := os.CreateTemp(dir, "screenshot-*.png")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if _, err := f.Write(data); err != nil {
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 func decodeQuickEntryImage(dataURL string) (chat.Image, error) {

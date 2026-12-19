@@ -22,7 +22,7 @@ import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
 import { BOT_TEMPLATES } from "./botTemplates";
-import { parseExtensionFaceIcon } from "./botFaceIcon";
+import { resolveBotFace } from "./resolveBotFace";
 
 // Loads with the face renderer, when the dialog first opens.
 const BotFacePicker = lazy(() => import("./BotFacePicker"));
@@ -129,20 +129,12 @@ export function BotEditorDialog({
     setIcon(t.icon ?? null);
   };
 
-  // A bot wears its character's colour; an extension face its own, if it has one.
-  const resolveFace = async (): Promise<{ icon: string; color?: string }> => {
-    if (icon && parseExtensionFaceIcon(icon)) return { icon, color: faceColor };
-    const { mascotFor, mascotColor } = await import("./mascots");
-    const type = mascotFor({ icon, name: name.trim() });
-    return { icon: type, color: mascotColor(type) };
-  };
-
   const submit = async () => {
     if (!name.trim() || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const face = await resolveFace();
+      const face = await resolveBotFace(icon, name, faceColor);
       const input = {
         icon: face.icon,
         color: face.color,

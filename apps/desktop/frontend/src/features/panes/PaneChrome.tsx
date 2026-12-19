@@ -1,4 +1,5 @@
 import { useState, type DragEvent } from "react";
+import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
 import { motion } from "motion/react";
 import { Pin, X } from "lucide-react";
 import { SaveLayout, SetFocusedSession } from "../../../wailsjs/go/main/App";
@@ -17,6 +18,8 @@ import { currentScope, isUnbound, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { FileTabsStrip } from "@/features/files/FileTabsStrip";
+import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 
@@ -127,7 +130,7 @@ export function PaneChrome({
             >
               <div
                 data-pane-tab={tabId}
-                draggable
+                draggable={!isNewChatTab(tabId) && !isWorkspaceTab(tabId)}
                 onDragStart={onTabDragStart(tabId)}
                 onDragEnd={() => finishSessionDragFromPoint(tabId)}
                 className={cn(
@@ -213,6 +216,7 @@ export function PaneChrome({
           );
         })}
         {showFileTabs ? <FileTabsStrip hasPrecedingTabs={orderedTabs.length > 0} /> : null}
+        {showFileTabs ? <ExtensionPanelTabs hasPrecedingTabs /> : null}
       </div>
     </div>
   );

@@ -77,9 +77,9 @@ func TestVisible_ByRole(t *testing.T) {
 		{"member", "team_roster", true},
 		{"member", "team_message", true},
 		{"member", "team_report", true},
-		{"member", "team_hire", false},
-		{"member", "team_dismiss", false},
-		{"member", "team_interrupt", false},
+		{"member", "team_hire", true},
+		{"member", "team_dismiss", true},
+		{"member", "team_interrupt", true},
 		{"member", "team_update_plan", false},
 		{"member", "send_team_prompt", false},
 		{"lead", "team_hire", true},
@@ -173,7 +173,7 @@ func TestRunTool_RefusesHiddenTools(t *testing.T) {
 		!strings.Contains(err.Error(), "not available") {
 		t.Fatalf("user ran a bot tool: %v", err)
 	}
-	if _, err := RunTool(h, "team_hire", "member", nil); err == nil {
+	if _, err := RunTool(h, "team_finish", "member", nil); err == nil {
 		t.Fatal("member ran a lead-only tool")
 	}
 	if _, err := RunTool(h, "close_session", "bot", map[string]any{"sessionId": "s"}); err == nil {

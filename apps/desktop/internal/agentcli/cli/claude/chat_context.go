@@ -12,11 +12,17 @@ import (
 // part. Counting takes the agent a moment, so it is asked for only when the
 // breakdown is opened.
 func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
+	seq := c.gauge.next()
 	usage, err := c.request("get_context_usage", map[string]any{"detail": "full"}, controlTimeout)
 	if err != nil {
 		return nil, err
 	}
-	return contextBreakdown(usage), nil
+	out := contextBreakdown(usage)
+	// Opening the breakdown also brings the ring up to date.
+	if out != nil {
+		c.applyContext(out.Used, out.Max, seq)
+	}
+	return out, nil
 }
 
 // contextBreakdown reads the agent's context usage report. Nil when it gave

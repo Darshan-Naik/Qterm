@@ -22,7 +22,9 @@ export function ProjectAutomations({ projectId }: { projectId: string }) {
   }, []);
 
   const items = useMemo(() => {
-    const list = ((data as Automation[]) || []).filter((a) => a.projectId === projectId);
+    const list = ((data as Automation[]) || []).filter(
+      (a) => a.projectId === projectId && !a.archivedAt
+    );
     return list;
   }, [data, projectId]);
 

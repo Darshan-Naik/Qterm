@@ -16,9 +16,46 @@ export const SIDEBAR_FOOTER_IDS: SidebarFooterId[] = ["palette", "agent", "theme
 /** Current footer: agent (if a CLI is connected) + settings. */
 export const SIDEBAR_FOOTER_DEFAULT: SidebarFooterId[] = ["agent", "settings"];
 
+/** How the sidebar lists sessions. Matches config.DefaultSidebarGroupBy. */
+export type SidebarGroupBy = "project" | "status" | "recent";
+export const SIDEBAR_GROUP_BY: SidebarGroupBy[] = ["project", "status", "recent"];
+/** Menu order for the Group by choices. */
+export const SIDEBAR_GROUP_BY_OPTIONS = SIDEBAR_GROUP_BY;
+export const SIDEBAR_GROUP_BY_DEFAULT: SidebarGroupBy = "project";
+
+/** Every project in one tree, or a project rail beside one project's sessions. */
+export type SidebarLayout = "grouped" | "project";
+export const SIDEBAR_LAYOUTS: SidebarLayout[] = ["grouped", "project"];
+export const SIDEBAR_LAYOUT_DEFAULT: SidebarLayout = "grouped";
+
+/** Project switcher rail (one-project layout). Matches config.*ProjectRailWidth. */
+export const PROJECT_RAIL_MIN = 56;
+export const PROJECT_RAIL_MAX = 320;
+export const PROJECT_RAIL_DEFAULT = 56;
+/** Past this width the rail's tiles show project names. */
+export const PROJECT_RAIL_EXPAND_AT = 132;
+
+export function sanitizeSidebarGroupBy(raw: unknown): SidebarGroupBy {
+  return SIDEBAR_GROUP_BY.includes(raw as SidebarGroupBy)
+    ? (raw as SidebarGroupBy)
+    : SIDEBAR_GROUP_BY_DEFAULT;
+}
+
+export function sanitizeSidebarLayout(raw: unknown): SidebarLayout {
+  return SIDEBAR_LAYOUTS.includes(raw as SidebarLayout) ? (raw as SidebarLayout) : SIDEBAR_LAYOUT_DEFAULT;
+}
+
+export function clampProjectRailWidth(width: number) {
+  const n = Math.round(Number(width) || PROJECT_RAIL_DEFAULT);
+  return Math.min(PROJECT_RAIL_MAX, Math.max(PROJECT_RAIL_MIN, n));
+}
+
 export const FONT_SIZE_MIN = 10;
 export const FONT_SIZE_MAX = 24;
 export const FONT_SIZE_DEFAULT = 12;
+
+/** The terminal's font when no extension theme or font contribution sets one. */
+export const TERMINAL_FONT_FAMILY_DEFAULT = '"JetBrains Mono", Menlo, monospace';
 
 /** Empty = first installed external editor from the catalog. */
 export const DEFAULT_IDE = "";

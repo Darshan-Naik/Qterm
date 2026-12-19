@@ -40,7 +40,25 @@ import { HandoffContextSubmenu } from "@/features/handoff";
 import { switchSessionView } from "@/features/panes/switchSessionView";
 import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
-import { SESSION_DRAG_MIME, beginSessionDrag, finishSessionDragFromPoint } from "@/lib/sessionDrag";
+import {
+  refreshHistoryAgents,
+  requestBulkDelete,
+  requestDeleteWithHistory,
+  useHasAgentHistory,
+} from "@/lib/sessionHistoryDelete";
+import {
+  SESSION_DRAG_MIME,
+  beginSessionDrag,
+  canReorderOnto,
+  finishSessionDragFromPoint,
+  getActiveSessionDragId,
+  isSessionDragActive,
+  markSessionDropHandled,
+  reorderSessionDrop,
+  rowDropPlace,
+  subscribeSessionDrag,
+  trackSessionDragPoint,
+} from "@/lib/sessionDrag";
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
 import { undockSession } from "@/features/panels";
 import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
@@ -58,6 +76,7 @@ import { SessionFlowTitle } from "./SessionFlowTitle";
 import { useSidebarNow } from "./SidebarFilter";
 import { useSessionLock } from "./SessionLocks";
 import { SessionPullRequestMark } from "./SessionPullRequestMark";
+import { SessionProjectLine, type ProjectLineInfo } from "./SessionProjectLine";
 import { isLiveAgentStatus } from "./AgentStatusOrb";
 import {
   formatAge,
@@ -124,6 +143,7 @@ export function SessionRow({
   foldable = 0,
   folded = false,
   onToggleFold,
+  projectLine,
 }: {
   session: SessionInfo;
   /** When set by parent (project row). Unbound rows compute this themselves. */
@@ -136,6 +156,8 @@ export function SessionRow({
   foldable?: number;
   folded?: boolean;
   onToggleFold?: (sessionId: string) => void;
+  /** Names the row's project in lists that span several. */
+  projectLine?: ProjectLineInfo;
 }) {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const previewSessionId = useUI((s) => s.previewSessionId);
@@ -153,6 +175,7 @@ export function SessionRow({
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
   const selectedCount = useUI((s) => s.selectedSessionIds.length);
   const lock = useSessionLock(session.id);
+  const hasHistory = useHasAgentHistory(session);
   const { data: botsData } = useBots();
   const { data: automationsData } = useAutomations();
   const { teams } = useTeamsData();
@@ -160,7 +183,7 @@ export function SessionRow({
 
   const automation = useMemo<Automation | null>(() => {
     const list = (automationsData as Automation[] | undefined) || [];
-    const bound = list.filter((a) => a.sessionId === session.id);
+    const bound = list.filter((a) => a.sessionId === session.id && !a.archivedAt);
     return bound.find((a) => a.enabled) ?? bound[0] ?? null;
   }, [automationsData, session.id]);
 
@@ -221,7 +244,9 @@ export function SessionRow({
   const openInPane = openInPaneProp ?? openInTree;
   const accent = project ? projectAccent(project.color) : undefined;
 
-  const canDrag = !openInPane;
+  // Open rows drag too: a pane drop moves them, a row drop reorders.
+  const canDrag = true;
+  const [dropMark, setDropMark] = useState<"before" | "after" | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(session.name);
   const [dragging, setDragging] = useState(false);
@@ -232,6 +257,14 @@ export function SessionRow({
   useEffect(() => {
     if (!editing) setDraft(session.name);
   }, [session.name, editing]);
+
+  // A drag can end without a leave on this row; the mark goes with it.
+  useEffect(() => {
+    if (!dropMark) return;
+    return subscribeSessionDrag(() => {
+      if (!isSessionDragActive()) setDropMark(null);
+    });
+  }, [dropMark]);
 
   useEffect(() => {
     const onRename = (e: Event) => {
@@ -301,6 +334,7 @@ export function SessionRow({
     if (!canDrag) return;
     finishSessionDragFromPoint(session.id);
     setDragging(false);
+    setDropMark(null);
     window.setTimeout(() => {
       draggedRef.current = false;
     }, 0);
@@ -311,6 +345,7 @@ export function SessionRow({
       onOpenChange={(open) => {
         if (!open) return;
         dismissExclusiveMenus();
+        void refreshHistoryAgents();
         void SessionManager(session.id)
           .then((mgr) => {
             if (!mgr) {
@@ -348,7 +383,41 @@ export function SessionRow({
           style={depth > 0 ? { paddingLeft: depth * INDENT_PX } : undefined}
           data-session-row={session.id}
           data-foldable={hasFold ? "" : undefined}
+          onDragOver={(e) => {
+            const dragged = getActiveSessionDragId();
+            if (!dragged || !canReorderOnto(dragged, session.id)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            trackSessionDragPoint(e.clientX, e.clientY);
+            const place = rowDropPlace(e.currentTarget.getBoundingClientRect(), e.clientY);
+            if (place !== dropMark) setDropMark(place);
+          }}
+          onDragLeave={(e) => {
+            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+            setDropMark(null);
+          }}
+          onDrop={(e) => {
+            const dragged = getActiveSessionDragId();
+            setDropMark(null);
+            if (!dragged || !canReorderOnto(dragged, session.id)) return;
+            e.preventDefault();
+            markSessionDropHandled();
+            void reorderSessionDrop(
+              dragged,
+              session.id,
+              rowDropPlace(e.currentTarget.getBoundingClientRect(), e.clientY)
+            );
+          }}
         >
+          {dropMark ? (
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none absolute inset-x-1 z-20 h-0.5 rounded-full bg-primary",
+                dropMark === "before" ? "-top-px" : "-bottom-px"
+              )}
+            />
+          ) : null}
           <SessionNestingGuides depth={depth} trail={trail} hasDisclosure={hasFold} />
           {hasFold ? (
             <SessionDisclosure
@@ -419,79 +488,82 @@ export function SessionRow({
                 label={detail || undefined}
               />
             </span>
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
-              {pinned ? (
-                <Pin className="size-3 shrink-0 rotate-45 text-primary/70" aria-label="Pinned" />
-              ) : null}
-              {editing ? (
-                <input
-                  autoFocus
-                  value={draft}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onBlur={() => void commit()}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") {
+            <span className={cn("flex min-w-0 flex-1", projectLine ? "flex-col" : "items-center")}>
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                {pinned ? (
+                  <Pin className="size-3 shrink-0 rotate-45 text-primary/70" aria-label="Pinned" />
+                ) : null}
+                {editing ? (
+                  <input
+                    autoFocus
+                    value={draft}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => void commit()}
+                    onKeyDown={(e) => {
+                      e.stopPropagation();
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void commit();
+                      }
+                      if (e.key === "Escape") {
+                        e.preventDefault();
+                        setDraft(session.name);
+                        setEditing(false);
+                      }
+                    }}
+                    className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-[13px] leading-5 text-sidebar-foreground outline-none"
+                  />
+                ) : (
+                  <SessionFlowTitle
+                    name={session.name}
+                    className={cn(nested && "text-[11.5px]", isPreview && "italic")}
+                    title={sessionRowTitle(session.name, detail)}
+                    onDoubleClick={(e) => {
                       e.preventDefault();
-                      void commit();
-                    }
-                    if (e.key === "Escape") {
-                      e.preventDefault();
+                      e.stopPropagation();
+                      if (isPreview) {
+                        promotePreviewSession(session.id);
+                        return;
+                      }
+                      if (managed) return;
                       setDraft(session.name);
-                      setEditing(false);
-                    }
-                  }}
-                  className="box-border h-5 min-w-0 flex-1 bg-transparent px-0 text-[13px] leading-5 text-sidebar-foreground outline-none"
-                />
-              ) : (
-                <SessionFlowTitle
-                  name={session.name}
-                  className={cn(nested && "text-[11.5px]", isPreview && "italic")}
-                  title={sessionRowTitle(session.name, detail)}
-                  onDoubleClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    if (isPreview) {
-                      promotePreviewSession(session.id);
-                      return;
-                    }
-                    if (managed) return;
-                    setDraft(session.name);
-                    setEditing(true);
-                  }}
-                />
-              )}
-              {managed ? (
-                <Lock
-                  className="size-3 shrink-0 text-muted-foreground/70"
-                  style={managed.color ? { color: managed.color } : undefined}
-                  aria-label={`Managed by ${managed.ownerName}`}
-                >
-                  <title>{`Managed by ${managed.ownerName}`}</title>
-                </Lock>
-              ) : null}
-              <SessionPullRequestMark session={session} />
-              {/* The orb already says the session is live, so its time would only repeat it. */}
-              {automation?.enabled && !live && !editing ? (
-                <NextRunTail
-                  nextRunAt={automation.nextRunAt}
-                  now={sidebarNow}
-                  hidden={rowActive}
-                  title={`${automation.name} · ${scheduleLabel(automation.schedule)} · next ${formatRunTimestamp(automation.nextRunAt, sidebarNow)}`}
-                />
-              ) : age && !live && !editing ? (
-                <span
-                  className={cn(
-                    "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
-                    rowActive && "opacity-0"
-                  )}
-                  title={`Last active ${formatTime(lastActive, sidebarNow)}`}
-                >
-                  {age}
-                </span>
-              ) : null}
+                      setEditing(true);
+                    }}
+                  />
+                )}
+                {managed ? (
+                  <Lock
+                    className="size-3 shrink-0 text-muted-foreground/70"
+                    style={managed.color ? { color: managed.color } : undefined}
+                    aria-label={`Managed by ${managed.ownerName}`}
+                  >
+                    <title>{`Managed by ${managed.ownerName}`}</title>
+                  </Lock>
+                ) : null}
+                <SessionPullRequestMark session={session} />
+                {/* The orb already says the session is live, so its time would only repeat it. */}
+                {automation?.enabled && !live && !editing ? (
+                  <NextRunTail
+                    nextRunAt={automation.nextRunAt}
+                    now={sidebarNow}
+                    hidden={rowActive}
+                    title={`${automation.name} · ${scheduleLabel(automation.schedule)} · next ${formatRunTimestamp(automation.nextRunAt, sidebarNow)}`}
+                  />
+                ) : age && !live && !editing ? (
+                  <span
+                    className={cn(
+                      "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                      rowActive && "opacity-0"
+                    )}
+                    title={`Last active ${formatTime(lastActive, sidebarNow)}`}
+                  >
+                    {age}
+                  </span>
+                ) : null}
+              </span>
+              {projectLine ? <SessionProjectLine line={projectLine} /> : null}
             </span>
           </div>
 
@@ -636,6 +708,15 @@ export function SessionRow({
               <Trash2 className="size-3.5 opacity-70" />
               Delete permanently
             </ContextMenuItem>
+            {hasHistory ? (
+              <ContextMenuItem
+                className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                onClick={() => void requestDeleteWithHistory(session)}
+              >
+                <Trash2 className="size-3.5 opacity-70" />
+                Delete session & history
+              </ContextMenuItem>
+            ) : null}
             {bulkCount > 1 ? (
               <>
                 <ContextMenuSeparator />
@@ -649,6 +730,19 @@ export function SessionRow({
                 >
                   <Trash2 className="size-3.5 opacity-70" />
                   Delete {bulkCount} permanently
+                </ContextMenuItem>
+                <ContextMenuItem
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+                  onClick={() => {
+                    const ids = new Set(uiStore.get().selectedSessionIds);
+                    void requestBulkDelete(
+                      uiStore.get().sessions.filter((s) => ids.has(s.id)),
+                      { archived: false, withHistory: true }
+                    );
+                  }}
+                >
+                  <Trash2 className="size-3.5 opacity-70" />
+                  Delete {bulkCount} & history
                 </ContextMenuItem>
               </>
             ) : null}

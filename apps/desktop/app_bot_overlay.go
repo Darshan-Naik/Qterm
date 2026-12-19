@@ -240,6 +240,9 @@ func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 			Text:  text,
 			Side:  a.botNoteSide(x, y),
 		}
+	} else if n := a.botChatNote(b.ID); n != nil {
+		n.Side = a.botNoteSide(x, y)
+		snap.Note = n
 	}
 	a.botChatDismissMu.Lock()
 	if anchor, ok := a.botChatAnchors[b.ID]; ok {
@@ -289,7 +292,9 @@ func (a *App) SetBotShowBubble(botID string, show bool) error {
 	}
 	a.setBotPutAway(botID, false)
 	if show {
-		_ = a.ShowBotBubble(botID)
+		if !a.mainInFront() {
+			_ = a.ShowBotBubble(botID)
+		}
 	} else {
 		a.HideBotBubble(botID)
 		a.HideBotOverlayChat(botID)
@@ -495,24 +500,26 @@ func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	if bw, ok := a.windows.Get(appwin.BotBubble(botID)); ok && bw != nil && bw.IsVisible() {
 		anchorX, anchorY = bw.Position()
 	}
+	chatW, chatH := a.botChatSize()
+	w.SetSize(chatW, chatH)
 	area := a.workAreaForPoint(anchorX+botBubbleSize/2, anchorY+botBubbleSize/2)
 	onRightHalf := anchorX+botBubbleSize/2 > area.X+area.Width/2
 	x := anchorX + botBubbleSize - botChatBubbleOverlap
 	side := "left"
 	if onRightHalf {
-		x = anchorX - botChatWidth + botChatBubbleOverlap
+		x = anchorX - chatW + botChatBubbleOverlap
 		side = "right"
 	}
 	// Align the bot's center roughly with the popover header row (arrowY ≈ 40px).
 	y := anchorY - 4
-	x, y = clampToRect(area, botChatWidth, botChatHeight, x, y)
+	x, y = clampToRect(area, chatW, chatH, x, y)
 	w.SetPosition(x, y)
 
 	arrowY := (anchorY + botBubbleSize/2) - y
 	if arrowY < 36 {
 		arrowY = 36
-	} else if arrowY > botChatHeight-36 {
-		arrowY = botChatHeight - 36
+	} else if arrowY > chatH-36 {
+		arrowY = chatH - 36
 	}
 	anchor := BotOverlayChatAnchor{Side: side, ArrowY: arrowY}
 	a.botChatDismissMu.Lock()
@@ -635,6 +642,10 @@ func (a *App) OpenBotOverlayChat(botID string) error {
 		return err
 	}
 	a.PlaceBotOverlayChat(botID, snap.BubbleX, snap.BubbleY)
+	// Opening the chat reads what the note had to say.
+	a.botLiveNoteMu.Lock()
+	delete(a.botLiveNotes, botID)
+	a.botLiveNoteMu.Unlock()
 	w.Show()
 	makeOverlayWindowTransparent(w.NativeWindow())
 	w.Focus()
@@ -644,6 +655,8 @@ func (a *App) OpenBotOverlayChat(botID string) error {
 
 // HideBotOverlayChat hides a bot's floating chat popover.
 func (a *App) HideBotOverlayChat(botID string) {
+	// Closed mid-pull: keep the size it had got to.
+	a.EndBotChatResize()
 	a.HideNamedWindow(appwin.BotChat(botID))
 	if a != nil && a.app != nil {
 		a.emit("bot-overlay:chat-hidden", strings.TrimSpace(botID))
@@ -690,8 +703,13 @@ func (a *App) SyncBotOverlays() error {
 	if a == nil || a.windows == nil || a.app == nil {
 		return nil
 	}
+	front := a.mainInFront()
 	for _, b := range a.ListBots() {
 		if botWantsBubble(b) && !a.isBotPutAway(b.ID) {
+			if front {
+				a.HideBotBubble(b.ID)
+				continue
+			}
 			if err := a.ShowBotBubble(b.ID); err != nil {
 				return err
 			}
@@ -773,11 +791,12 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 	if title == "" {
 		title = "Bot chat"
 	}
+	chatW, chatH := a.botChatSize()
 	w, err := a.windows.Ensure(application.WebviewWindowOptions{
 		Name:             name,
 		Title:            title,
-		Width:            botChatWidth,
-		Height:           botChatHeight,
+		Width:            chatW,
+		Height:           chatH,
 		MinWidth:         botChatMinWidth,
 		MinHeight:        botChatMinH,
 		Frameless:        true,

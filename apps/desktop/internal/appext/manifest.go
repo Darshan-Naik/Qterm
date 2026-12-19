@@ -319,7 +319,11 @@ func parseThemes(value any) ([]Theme, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Theme{ID: id, Label: label, Base: base, Colors: colors, Terminal: term})
+		theme := Theme{ID: id, Label: label, Base: base, Colors: colors, Terminal: term}
+		if err := parseThemeExtras(item, where, &theme); err != nil {
+			return nil, err
+		}
+		out = append(out, theme)
 	}
 	if err := uniqueIDs(out, func(t Theme) string { return t.ID }, "contributes.themes"); err != nil {
 		return nil, err
@@ -648,6 +652,12 @@ func parseContributes(value any) (Contributes, error) {
 	}
 	out.Styles = styles
 
+	fonts, err := parseFonts(raw["fonts"], "contributes.fonts")
+	if err != nil {
+		return out, err
+	}
+	out.Fonts = fonts
+
 	titleBar, err := parseBarItems(raw["titleBar"], "contributes.titleBar")
 	if err != nil {
 		return out, err
@@ -962,6 +972,20 @@ func parseContributes(value any) (Contributes, error) {
 	}
 	out.Orbs = orbs
 
+	if ed := raw["editor"]; ed != nil {
+		obj, ok := ed.(map[string]any)
+		if !ok {
+			return out, fail("contributes.editor must be an object.")
+		}
+		b, err := optBoolField(obj, "lineNotes", "contributes.editor")
+		if err != nil {
+			return out, err
+		}
+		if b != nil && *b {
+			out.Editor = &EditorContribute{LineNotes: true}
+		}
+	}
+
 	toolList, err := objectList(raw["tools"], "contributes.tools")
 	if err != nil {
 		return out, err
@@ -1046,10 +1070,17 @@ func ParseManifest(value any) (Manifest, error) {
 	}
 	seen := map[string]struct{}{}
 	caps := make([]string, 0, len(rawCaps))
+	var warnings []string
 	for _, c := range rawCaps {
 		s, ok := c.(string)
-		if !ok || !knownCapability(s) {
-			return Manifest{}, fail("Unknown capability %q. Known: %s.", c, strings.Join(Capabilities, ", "))
+		if !ok {
+			return Manifest{}, fail("capabilities must be a list of strings.")
+		}
+		// One this app doesn't know (from a newer one) is left out, not
+		// granted, rather than failing the whole extension.
+		if !knownCapability(s) {
+			warnings = append(warnings, fmt.Sprintf("Unknown capability %q left out. Known: %s.", s, strings.Join(Capabilities, ", ")))
+			continue
 		}
 		if _, dup := seen[s]; dup {
 			continue
@@ -1076,8 +1107,22 @@ func ParseManifest(value any) (Manifest, error) {
 			return Manifest{}, fail("contributes.tools needs a \"main\" script to answer them.")
 		}
 	}
+	if contributes.Editor != nil && contributes.Editor.LineNotes {
+		if !hasCap(caps, "files:read") {
+			return Manifest{}, fail("contributes.editor.lineNotes needs the \"files:read\" capability.")
+		}
+		if main == "" {
+			return Manifest{}, fail("contributes.editor.lineNotes needs a \"main\" script to answer them.")
+		}
+	}
+	screenshots, err := parseScreenshots(raw["screenshots"])
+	if err != nil {
+		return Manifest{}, err
+	}
 	return Manifest{
 		ManifestVersion: ManifestVersion,
+		Screenshots:     screenshots,
+		Warnings:        warnings,
 		ID:              id,
 		Name:            name,
 		Version:         ver,
@@ -1101,5 +1146,55 @@ func ReadManifest(dir string) (Manifest, error) {
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return Manifest{}, fail("%s is not valid JSON: %v", ManifestFileName, err)
 	}
-	return ParseManifest(parsed)
+	m, err := ParseManifest(parsed)
+	if err != nil {
+		return Manifest{}, err
+	}
+	if err := loadThemeAssets(dir, &m); err != nil {
+		return Manifest{}, err
+	}
+	return m, nil
+}
+
+func hasCap(caps []string, want string) bool {
+	for _, c := range caps {
+		if c == want {
+			return true
+		}
+	}
+	return false
+}
+
+// MaxScreenshots caps manifest.screenshots.
+const MaxScreenshots = 8
+
+var imageFile = regexp.MustCompile(`(?i)\.(png|jpe?g|gif|webp|avif)$`)
+
+func parseScreenshots(value any) ([]string, error) {
+	if value == nil {
+		return nil, nil
+	}
+	arr, ok := value.([]any)
+	if !ok {
+		return nil, fail("screenshots must be a list of image files.")
+	}
+	if len(arr) > MaxScreenshots {
+		return nil, fail("screenshots can list at most %d images.", MaxScreenshots)
+	}
+	out := make([]string, 0, len(arr))
+	for i, v := range arr {
+		s, ok := v.(string)
+		if !ok {
+			return nil, fail("screenshots[%d] must be a file path.", i)
+		}
+		path, err := CleanFile(s, fmt.Sprintf("screenshots[%d]", i))
+		if err != nil {
+			return nil, err
+		}
+		if !imageFile.MatchString(path) {
+			return nil, fail("screenshots[%d] %q must be a .png, .jpg, .gif, .webp or .avif.", i, path)
+		}
+		out = append(out, path)
+	}
+	return out, nil
 }

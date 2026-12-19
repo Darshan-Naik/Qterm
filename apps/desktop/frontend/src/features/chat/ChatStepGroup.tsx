@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
+import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFixes } from "./ChatFixes";
@@ -7,6 +8,8 @@ import { ChatToolCard } from "./ChatToolCard";
 import { useChatTimeline } from "./chatTimelineContext";
 import { fixesIn, summarizeSteps } from "./stepSummary";
 import type { ChatItem } from "./types";
+
+const REVEAL_MAX_STEPS = 40;
 
 /** Groups consecutive tool + thinking items behind a clean collapsible disclosure. */
 export const ChatStepGroup = memo(function ChatStepGroup({
@@ -54,8 +57,9 @@ export const ChatStepGroup = memo(function ChatStepGroup({
         <ChatFixes fixes={hiddenFixes} onFix={onFix} disabled={disabled} className="pb-1 pl-5" />
       ) : null}
 
-      {expanded ? (
-        <div className="ml-1.5 mt-0.5 space-y-0.5 border-l border-border/60 pl-3">
+      {/* A long run opens at once: moving that much every frame would stutter. */}
+      <Reveal open={expanded} animate={items.length <= REVEAL_MAX_STEPS} className="pt-0.5">
+        <div className="ml-1.5 space-y-0.5 border-l border-border/60 pl-3">
           {hiddenCount > 0 ? (
             <button
               type="button"
@@ -73,7 +77,7 @@ export const ChatStepGroup = memo(function ChatStepGroup({
             )
           )}
         </div>
-      ) : null}
+      </Reveal>
     </div>
   );
 });

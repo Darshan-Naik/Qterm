@@ -86,6 +86,7 @@ type ExternalProfile struct {
 	Email          string `json:"email,omitempty"`
 	HasCookies     bool   `json:"hasCookies"`
 	HasHistory     bool   `json:"hasHistory"`
+	HasPasswords   bool   `json:"hasPasswords"`
 	ExtensionCount int    `json:"extensionCount"`
 }
 
@@ -229,8 +230,9 @@ func ListExternalBrowserProfiles() ExternalBrowserProfiles {
 			}
 			hasCookies := cookieFileIn(pdir) != ""
 			hasHistory := historyFileIn(pdir) != ""
+			hasPasswords := loginDataIn(pdir)
 			extCount := countExternalExtensionsIn(pdir)
-			if !hasCookies && !hasHistory && extCount == 0 {
+			if !hasCookies && !hasHistory && !hasPasswords && extCount == 0 {
 				continue
 			}
 			name := strings.TrimSpace(info.Name)
@@ -245,6 +247,7 @@ func ListExternalBrowserProfiles() ExternalBrowserProfiles {
 				Email:          strings.TrimSpace(info.UserName),
 				HasCookies:     hasCookies,
 				HasHistory:     hasHistory,
+				HasPasswords:   hasPasswords,
 				ExtensionCount: extCount,
 			})
 		}

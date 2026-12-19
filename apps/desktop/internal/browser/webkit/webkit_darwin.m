@@ -11,6 +11,26 @@
 // and then hop over with dispatch_async.
 
 static NSString *const kHandlerName = @"qtermBrowser";
+// Saved passwords run in a world of their own: the page shares its DOM but
+// can't post as it, so a message on this handler is the app's own script.
+static NSString *const kPasswordsHandler = @"qtermPasswords";
+static NSString *const kPasswordsWorld = @"qterm-passwords";
+static NSString *gPasswordScript;
+
+static WKContentWorld *passwordsWorld(void) {
+	return [WKContentWorld worldWithName:kPasswordsWorld];
+}
+
+// The site a frame belongs to, as WebKit knows it (never what the page says).
+static NSString *originOf(WKSecurityOrigin *o) {
+	NSString *proto = o.protocol.lowercaseString;
+	if (!o.host.length || !([proto isEqualToString:@"https"] || [proto isEqualToString:@"http"])) return @"";
+	NSString *host = o.host.lowercaseString;
+	if ([host containsString:@":"]) host = [NSString stringWithFormat:@"[%@]", host];
+	if (o.port == 0) return [NSString stringWithFormat:@"%@://%@", proto, host];
+	return [NSString stringWithFormat:@"%@://%@:%ld", proto, host, (long)o.port];
+}
+
 
 @class QBWEntry;
 
@@ -239,6 +259,14 @@ static void reportState(QBWEntry *e, int finished) {
 // the client world is trusted: the page can post to its own handler.
 - (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
 	if (![message.body isKindOfClass:[NSString class]]) return;
+	if ([message.name isEqualToString:kPasswordsHandler]) {
+		// Only the password script's own world, and only a tab's top-level page.
+		if (![message.world.name isEqualToString:kPasswordsWorld] || !message.frameInfo.isMainFrame) return;
+		NSString *origin = originOf(message.frameInfo.securityOrigin);
+		if (!origin.length) return;
+		qbwOnPasswordMessage(cstr(self.tabID), cstr(origin), cstr((NSString *)message.body));
+		return;
+	}
 	BOOL trusted = message.world != nil && message.world != [WKContentWorld pageWorld];
 	qbwOnMessage(cstr(self.tabID), trusted ? 1 : 0, cstr((NSString *)message.body));
 }
@@ -311,6 +339,14 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 		WKUserContentController *ucc = [WKUserContentController new];
 		[ucc addScriptMessageHandler:e contentWorld:[WKContentWorld pageWorld] name:kHandlerName];
 		[ucc addScriptMessageHandler:e contentWorld:[WKContentWorld defaultClientWorld] name:kHandlerName];
+		if (gPasswordScript.length) {
+			[ucc addScriptMessageHandler:e contentWorld:passwordsWorld() name:kPasswordsHandler];
+			WKUserScript *ps = [[WKUserScript alloc] initWithSource:gPasswordScript
+			                                          injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
+			                                       forMainFrameOnly:YES
+			                                         inContentWorld:passwordsWorld()];
+			[ucc addUserScript:ps];
+		}
 		if (script.length) {
 			WKUserScript *us = [[WKUserScript alloc] initWithSource:script
 			                                          injectionTime:WKUserScriptInjectionTimeAtDocumentStart
@@ -428,6 +464,22 @@ void QBWDestroy(const char *tabID) {
 		e.webView.UIDelegate = nil;
 		[e.webView removeFromSuperview];
 		e.webView = nil;
+	});
+}
+
+void QBWSetPasswordScript(const char *js) {
+	NSString *source = str(js);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		gPasswordScript = source;
+	});
+}
+
+void QBWPasswordEval(const char *tabID, const char *js) {
+	NSString *tid = str(tabID), *source = str(js);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) return;
+		[e.webView evaluateJavaScript:source inFrame:nil inContentWorld:passwordsWorld() completionHandler:nil];
 	});
 }
 

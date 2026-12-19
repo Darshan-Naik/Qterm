@@ -4,6 +4,8 @@ import {
   CreateSession,
   DefaultAdapterID,
   GetLayout,
+  ListAutomations,
+  ListTeams,
   SaveActiveScope,
   SaveLayout,
   SetFocusedSession,
@@ -11,6 +13,7 @@ import {
 import {
   DEFAULT_SCOPE,
   activateTabInPane,
+  collectSessionIds,
   findFirstLeaf,
   findLeafBySession,
   leaf,
@@ -25,6 +28,7 @@ import {
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { isWorkspaceTab, liveWorkspaceTabIds } from "@/lib/workspaceTabs";
 
 export { DEFAULT_SCOPE };
 
@@ -83,8 +87,9 @@ export async function loadScopeLayout(scope: string) {
   uiStore.set({ activeScope: scope });
   void SaveActiveScope(scope);
   const layout = (await GetLayout(scope)) as SplitNode | null;
-  const sessionIds = new Set(uiStore.get().sessions.map((s) => s.id));
-  const pruned = pruneLayoutSessions(layout, sessionIds);
+  const keep = new Set(uiStore.get().sessions.map((s) => s.id));
+  for (const id of await restorableWorkspaceTabs(layout)) keep.add(id);
+  const pruned = pruneLayoutSessions(layout, keep);
   if (pruned) {
     const first = findFirstLeaf(pruned);
     const focused = first && first.type === "leaf" ? first.sessionId : null;
@@ -102,13 +107,29 @@ export async function loadScopeLayout(scope: string) {
   uiStore.set({ splitTree: null, previewSessionId: null, focusedPaneId: null, focusedSessionId: null });
 }
 
+/** Team and automation tabs a restored layout keeps: those whose team or automation is still live. */
+async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
+  const open = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
+  if (!open.length) return [];
+  try {
+    const [teams, automations] = await Promise.all([ListTeams(), ListAutomations()]);
+    return liveWorkspaceTabIds(teams || [], automations || []);
+  } catch {
+    // Can't tell: keep them, and a gone one says so in its tab.
+    return open;
+  }
+}
+
 /** @deprecated Use setActiveScope (no layout swap) or loadScopeLayout (hydrate). */
 export async function focusScope(scope: string) {
   await loadScopeLayout(scope);
 }
 
-/** Open a just-created session as a new permanent tab in the focused pane (or a new leaf). */
-async function showCreatedSession(info: SessionInfo) {
+/**
+ * Open a just-created session as a new permanent tab in the focused pane (or a
+ * new leaf). With `replaceTabId`, it takes that tab's place instead.
+ */
+async function showCreatedSession(info: SessionInfo, replaceTabId?: string) {
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
   const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
@@ -116,12 +137,14 @@ async function showCreatedSession(info: SessionInfo) {
 
   let tree = state.splitTree;
   const leaves = listLeaves(tree);
+  const replacing = replaceTabId ? findLeafBySession(tree, replaceTabId) : null;
   const paneId =
-    state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
+    replacing?.id ??
+    (state.focusedPaneId && leaves.some((l) => l.id === state.focusedPaneId)
       ? state.focusedPaneId
-      : leaves[0]?.id;
+      : leaves[0]?.id);
   if (tree && paneId) {
-    tree = openTabInPane(tree, paneId, info.id);
+    tree = openTabInPane(tree, paneId, info.id, replacing ? replaceTabId : undefined);
   } else {
     tree = leaf(info.id);
   }
@@ -178,7 +201,7 @@ export async function createDefaultTerminal() {
  */
 export async function createAgentChat(
   projectId: string,
-  opts?: { adapterId?: string; view?: "chat" | "cli"; cwd?: string }
+  opts?: { adapterId?: string; view?: "chat" | "cli"; cwd?: string; replaceTabId?: string }
 ) {
   const pid = isUnbound(projectId) ? "" : projectId;
   let adapterID = opts?.adapterId?.trim() || "";
@@ -205,7 +228,7 @@ export async function createAgentChat(
     view: sess.view === "cli" || sess.view === "chat" ? sess.view : view,
     adapterId: sess.adapterId || adapterID || undefined,
     agentCli: sess.agentCli,
-  });
+  }, opts?.replaceTabId);
 }
 
 /** Agent chat on the default (user home) path. */

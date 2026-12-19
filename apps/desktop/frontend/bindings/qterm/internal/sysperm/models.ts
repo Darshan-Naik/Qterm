@@ -17,6 +17,7 @@ export interface Snapshot {
     "screenRecording": State;
     "microphone": State;
     "camera": State;
+    "notifications": State;
     "computerUseAvailable": boolean;
     "keepAwakeLidClosed": State;
 }

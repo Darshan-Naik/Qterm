@@ -120,7 +120,7 @@ export function CoordinationTimeline({
         <div className="flex flex-1 items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
           {filterSelected
             ? "No messages for this member yet."
-            : "No coordination messages yet. Send a message or drag a node handle to relay."}
+            : "Nothing on the log yet."}
         </div>
       ) : (
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5">
@@ -129,7 +129,7 @@ export function CoordinationTimeline({
               const fromLabel =
                 msg.fromName ||
                 (msg.fromSessionId ? memberNames.get(msg.fromSessionId) : undefined) ||
-                "You";
+                (msg.kind === "user" ? "You" : "Team");
               const toLabel =
                 msg.toName ||
                 (msg.toSessionId ? memberNames.get(msg.toSessionId) : undefined) ||
@@ -229,6 +229,19 @@ export function CoordinationTimeline({
                     <p className="mt-0.5 whitespace-pre-wrap break-words text-[12px] leading-snug text-foreground/90">
                       {msg.body}
                     </p>
+                    {msg.artifacts?.length ? (
+                      <ul className="mt-1 flex flex-wrap gap-1">
+                        {msg.artifacts.map((a) => (
+                          <li
+                            key={a}
+                            className="max-w-full truncate rounded bg-secondary/70 px-1.5 py-px font-mono text-[10px] text-muted-foreground"
+                            title={a}
+                          >
+                            {a}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </div>
                 </li>
               );
