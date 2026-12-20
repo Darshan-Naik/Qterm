@@ -399,6 +399,17 @@ func (b *bridgeAPI) RenameProject(id, name string) error {
 	return b.app.RenameProject(id, name)
 }
 
+func (b *bridgeAPI) DeleteProject(id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fmt.Errorf("project id is required")
+	}
+	if _, ok := b.app.projects.Get(id); !ok {
+		return fmt.Errorf("project %q not found", id)
+	}
+	return b.app.RemoveProject(id)
+}
+
 func (b *bridgeAPI) ListProjects() ([]map[string]any, error) {
 	list := b.app.ListProjects()
 	out := make([]map[string]any, 0, len(list))

@@ -362,6 +362,13 @@ func mcpTools() []map[string]any {
 				"name": map[string]any{"type": "string"},
 			},
 		}),
+		tool("delete_project", "Remove a project from Qterm and stop its sessions (keeps files on disk).", map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"id":        map[string]any{"type": "string", "description": "Project id from list_projects"},
+				"projectId": map[string]any{"type": "string", "description": "Alias for id"},
+			},
+		}),
 		tool("list_projects", "List Qterm projects", map[string]any{"type": "object", "properties": map[string]any{}}),
 		tool("set_theme", "Change Qterm theme (system|dark|light)", map[string]any{
 			"type":     "object",
@@ -444,6 +451,12 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 	case "rename_project":
 		id := argString(args, "id")
 		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/rename", map[string]any{"name": args["name"]}
+	case "delete_project":
+		id := argString(args, "id", "projectId")
+		if id == "" {
+			return "", fmt.Errorf("project id is required")
+		}
+		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/delete", map[string]any{}
 	case "get_theme":
 		method, path = http.MethodGet, "/v1/tools/theme"
 	case "set_theme":

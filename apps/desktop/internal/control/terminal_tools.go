@@ -34,7 +34,7 @@ func terminalTools() []Tool {
 		},
 		{
 			Name:        "close_terminal",
-			Description: "Close a terminal, killing whatever runs in it. Use it to clean up terminals you opened.",
+			Description: "Close any other terminal or session pane in Qterm, killing whatever runs in it.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"terminalId"},

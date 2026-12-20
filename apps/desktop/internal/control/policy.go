@@ -42,12 +42,10 @@ func (c Caller) OnOrchestrator() bool { return c.Role == RoleLead || c.Role == R
 // Tool name prefixes the policy keys on. A tool added later under one of these
 // prefixes picks up the right visibility without touching the policy.
 const (
-	botToolPrefix          = "bot_"
-	jobToolPrefix          = "job_"
-	teamToolPrefix         = "team_"
-	browserToolPrefix      = "browser_"
-	appExtensionToolPrefix = "app_extension_"
-	extensionToolPrefix    = "ext_"
+	botToolPrefix       = "bot_"
+	jobToolPrefix       = "job_"
+	teamToolPrefix      = "team_"
+	extensionToolPrefix = "ext_"
 )
 
 // botOnlyTools are bot tools without the bot_ prefix.
@@ -79,37 +77,6 @@ var chatOnlyTools = map[string]bool{
 	"wrap_up":     true,
 }
 
-// botOwnTools is what a bot may use besides its bot_ tools, the browser and the
-// computer: hand work out, watch it, and look around. It has no way to type
-// into a terminal or steer a session it doesn't follow.
-var botOwnTools = map[string]bool{
-	"get_terminal_id":     true,
-	"list_projects":       true,
-	"list_sessions":       true,
-	"get_session_status":  true,
-	"wait_session":        true,
-	"list_followed":       true,
-	"read_session_output": true,
-	"read_handoff":        true,
-	"list_worktrees":      true,
-	"suggest_worktree":    true,
-	"create_worktree":     true,
-	"remove_worktree":     true,
-	"find_past_sessions":  true,
-	"spawn_session":       true,
-	"send_prompt":         true,
-	"interrupt_session":   true,
-	"notify_user":         true,
-	"update_plan":         true,
-	"wrap_up":             true,
-	"automations_list":    true,
-	"automations_create":  true,
-	"automations_update":  true,
-	"automations_delete":  true,
-	"automations_run_now": true,
-	"automations_cancel":  true,
-}
-
 // Visible reports whether caller may see and run the tool called name. It
 // covers the app's own tools, the stdio bridge's tools, and extension tools
 // alike, so hidden and refused always agree.
@@ -120,14 +87,8 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	if chatOnlyTools[name] {
 		return c.InChat
 	}
-	if c.Role == RoleBot {
-		return strings.HasPrefix(name, botToolPrefix) ||
-			strings.HasPrefix(name, browserToolPrefix) ||
-			botOnlyTools[name] ||
-			botOwnTools[name]
-	}
 	if strings.HasPrefix(name, botToolPrefix) || botOnlyTools[name] {
-		return false
+		return c.Role == RoleBot
 	}
 	if strings.HasPrefix(name, jobToolPrefix) {
 		return c.Role == RoleWorker
@@ -137,11 +98,6 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 			return false
 		}
 		return c.Role == RoleLead || !leadOnlyTools[name]
-	}
-	// Building extensions, and an extension's own tools, are work for a session
-	// in a codebase, not for a team member mid-brief.
-	if strings.HasPrefix(name, appExtensionToolPrefix) || strings.HasPrefix(name, extensionToolPrefix) {
-		return !c.OnOrchestrator()
 	}
 	return true
 }

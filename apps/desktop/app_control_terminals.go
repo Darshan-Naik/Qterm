@@ -14,9 +14,9 @@ const (
 	ctrlC                 = "\x03"
 )
 
-// scopedTerminal resolves a terminal the caller named: a session running a
-// shell, not an agent, and not the caller's own (interrupting or closing that
-// would stop the caller itself).
+// scopedTerminal resolves a terminal or session the caller named (shell or
+// agent), rejecting only the caller's own pane so interrupting or closing it
+// does not stop the caller mid-turn.
 func (h *controlHost) scopedTerminal(caller string, args map[string]any) (config.SessionMeta, error) {
 	id := argString(args, "terminalId")
 	if id == "" {
@@ -28,9 +28,6 @@ func (h *controlHost) scopedTerminal(caller string, args map[string]any) (config
 	meta, ok := h.app.sessionMeta(id)
 	if !ok || meta.Archived {
 		return config.SessionMeta{}, control.Fail(fmt.Sprintf("No terminal %q. Use list_terminals to see what there is.", id))
-	}
-	if meta.Kind == sessionlaunch.KindAgent || meta.AgentCLI != "" {
-		return config.SessionMeta{}, control.Fail(fmt.Sprintf("%q runs an agent, not a shell. Use the session tools for it.", meta.Name))
 	}
 	if id == caller {
 		return config.SessionMeta{}, control.Fail("That is your own terminal.")
@@ -79,6 +76,12 @@ func (h *controlHost) InterruptTerminal(caller string, args map[string]any) (any
 	meta, err := h.scopedTerminal(caller, args)
 	if err != nil {
 		return nil, err
+	}
+	if meta.Kind == sessionlaunch.KindAgent || meta.AgentCLI != "" {
+		if err := h.app.interruptAgent(meta.ID); err != nil {
+			return nil, control.Fail(err.Error())
+		}
+		return map[string]any{"ok": true, "terminalId": meta.ID}, nil
 	}
 	if !h.terminalRunning(meta.ID) {
 		return nil, control.Fail(fmt.Sprintf("Terminal %q is not running.", meta.Name))

@@ -23,7 +23,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
-import { ListAutomations, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { ListAutomations, ListProjects, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -63,6 +63,11 @@ export function subscribeAppEvents(): () => void {
       uiStore.set({
         sessions: uiStore.get().sessions.map((s) => (s.id === id ? { ...s, name } : s)),
       });
+    }),
+
+    on("projects:changed", async () => {
+      const projects = await ListProjects();
+      uiStore.set({ projects: (projects || []).slice() });
     }),
 
     on("sessions:changed", async () => {

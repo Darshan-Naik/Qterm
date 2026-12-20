@@ -96,15 +96,15 @@ func TestServer_ListAllowedAndConcurrentCalls(t *testing.T) {
 		name, _ := m["name"].(string)
 		seen[name] = true
 	}
-	if !seen["bot_dispatch"] || seen["team_roster"] || seen["close_session"] {
+	if !seen["bot_dispatch"] || seen["team_roster"] || !seen["close_session"] {
 		t.Fatalf("bot list wrong: %v", seen)
 	}
 
 	send(Request{ID: "allowed", Tool: allowedRequest, CallerSessionID: "bot",
-		Args: map[string]any{"tools": []any{"write_terminal", "get_terminal_id"}}})
+		Args: map[string]any{"tools": []any{"write_terminal", "get_terminal_id", "team_roster"}}})
 	got = next()
 	allowed, _ := got.Result.([]any)
-	if got.ID != "allowed" || len(allowed) != 1 || allowed[0] != "get_terminal_id" {
+	if got.ID != "allowed" || len(allowed) != 2 || allowed[0] != "write_terminal" || allowed[1] != "get_terminal_id" {
 		t.Fatalf("allowed reply %+v", got)
 	}
 

@@ -68,7 +68,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "send_prompt",
-			Description: "Send a prompt to a session the caller owns or spawned.",
+			Description: "Send a prompt to any agent session.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId", "prompt"},
@@ -91,7 +91,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "close_session",
-			Description: "Close a session the caller spawned.",
+			Description: "Close any other session in Qterm.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},

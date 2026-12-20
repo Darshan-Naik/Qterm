@@ -8,7 +8,6 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/control"
-	"qterm/internal/managed"
 	"qterm/internal/notify"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
@@ -171,17 +170,8 @@ func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
-	// Following a session lets a bot steer it, not end it: only a session the
-	// caller started (or manages) may be closed.
 	if sessionID == callerSessionID {
 		return control.Fail("You cannot close yourself. Just finish your turn.")
-	}
-	meta, ok := h.app.sessionMeta(sessionID)
-	if ok && meta.ParentSessionID != callerSessionID {
-		mgr := managed.Of(h.app.harnessState(), sessionID)
-		if mgr == nil || mgr.OwnerSessionID != callerSessionID {
-			return control.Fail("You can only close sessions you started.")
-		}
 	}
 	return h.app.killSessionUnchecked(sessionID)
 }

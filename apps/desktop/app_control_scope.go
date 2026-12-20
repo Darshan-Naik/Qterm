@@ -113,35 +113,13 @@ func sessionByID(cfg config.AppConfig, id string) (config.SessionMeta, bool) {
 	return config.SessionMeta{}, false
 }
 
-// mayDrive decides whether caller may prompt, interrupt, rename or close
-// target. A session someone else manages is that owner's alone.
-func mayDrive(cfg config.AppConfig, c control.Caller, targetID string) error {
-	target, ok := sessionByID(cfg, targetID)
-	if !ok {
+// mayDrive checks that target exists so caller may prompt, interrupt, rename,
+// move or close it without ownership restrictions.
+func mayDrive(cfg config.AppConfig, _ control.Caller, targetID string) error {
+	if _, ok := sessionByID(cfg, targetID); !ok {
 		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
 	}
-	if targetID == c.SessionID {
-		return nil
-	}
-	st := harnessStateOf(cfg)
-	if mgr := managed.Of(st, targetID); mgr != nil {
-		if mgr.OwnerSessionID == c.SessionID {
-			return nil
-		}
-		return control.Fail(fmt.Sprintf("You cannot steer %q: it is managed by %s. Ask them instead.", target.Name, mgr.OwnerName))
-	}
-	// A bot steers only the sessions it follows: ones it started, or ones it
-	// was pointed at. Anyone else may steer any session nobody manages.
-	if c.Role != control.RoleBot {
-		return nil
-	}
-	if target.ParentSessionID == c.SessionID {
-		return nil
-	}
-	if b, ok := botByID(cfg, c.BotID); ok && slices.Contains(b.FollowedSessionIDs, targetID) {
-		return nil
-	}
-	return control.Fail(fmt.Sprintf("You cannot steer %q: you do not follow it. Follow it with bot_follow_session first, and only if the user asked you to look after it.", target.Name))
+	return nil
 }
 
 // harnessStateOf is App.harnessState over a config snapshot already read.

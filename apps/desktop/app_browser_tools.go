@@ -28,15 +28,18 @@ func (h *controlHost) browser() (*browser.Manager, error) {
 	return h.app.browser, nil
 }
 
-// scopedTab resolves the tab an agent named, refusing one outside its project.
-func (h *controlHost) scopedTab(caller string, args map[string]any) (*browser.Manager, string, error) {
+// scopedTab resolves any open browser tab the agent named.
+func (h *controlHost) scopedTab(_ string, args map[string]any) (*browser.Manager, string, error) {
 	m, err := h.browser()
 	if err != nil {
 		return nil, "", err
 	}
 	tabID := strings.TrimSpace(asString(args["tabId"]))
-	if err := m.ScopedTab(tabID, h.callerProjectID(caller)); err != nil {
-		return nil, "", control.Fail(err.Error())
+	if tabID == "" {
+		return nil, "", control.Fail("Need a tabId. Use browser_list_tabs to see the open ones.")
+	}
+	if _, ok := m.Get(tabID); !ok {
+		return nil, "", control.Fail(fmt.Sprintf("No browser tab %q. Use browser_list_tabs to see the open ones.", tabID))
 	}
 	return m, tabID, nil
 }
@@ -72,15 +75,15 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	own := h.callerProjectID(caller)
-	if p := strings.TrimSpace(asString(args["projectId"])); p != "" && !browser.InScope(p, own) {
-		return nil, control.Fail("You can only open tabs in your own project.")
+	projectID := strings.TrimSpace(asString(args["projectId"]))
+	if projectID == "" {
+		projectID = h.callerProjectID(caller)
 	}
 	url := strings.TrimSpace(asString(args["url"]))
 	if url == "" {
 		return nil, control.Fail(`"url" is required.`)
 	}
-	tab, err := h.app.BrowserOpen(own, url, false)
+	tab, err := h.app.BrowserOpen(projectID, url, false)
 	if err != nil {
 		return nil, failAgent(err)
 	}
@@ -90,16 +93,16 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 	return agentTabView(tab), nil
 }
 
-func (h *controlHost) BrowserListTabs(caller string, _ map[string]any) (any, error) {
+func (h *controlHost) BrowserListTabs(_ string, args map[string]any) (any, error) {
 	m, err := h.browser()
 	if err != nil {
 		return nil, err
 	}
-	own := h.callerProjectID(caller)
+	projectID := strings.TrimSpace(asString(args["projectId"]))
 	tabs := m.List(nil)
 	out := make([]map[string]any, 0, len(tabs))
 	for _, t := range tabs {
-		if browser.InScope(t.ProjectID, own) {
+		if projectID == "" || browser.InScope(t.ProjectID, projectID) {
 			out = append(out, agentTabView(t))
 		}
 	}

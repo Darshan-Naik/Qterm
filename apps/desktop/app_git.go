@@ -28,7 +28,11 @@ func (a *App) ListProjects() []config.ProjectMeta {
 }
 
 func (a *App) AddProject(path, name string) (config.ProjectMeta, error) {
-	return a.projects.Add(path, name)
+	p, err := a.projects.Add(path, name)
+	if err == nil && a.app != nil {
+		a.emit("projects:changed")
+	}
+	return p, err
 }
 
 func (a *App) RemoveProject(id string) error {
@@ -36,19 +40,38 @@ func (a *App) RemoveProject(id string) error {
 	if p, ok := a.projects.Get(id); ok {
 		oldPath = p.Path
 	}
+	var sessionIDs []string
+	if a.store != nil {
+		for _, s := range a.store.Get().Sessions {
+			if s.ProjectID == id {
+				sessionIDs = append(sessionIDs, s.ID)
+			}
+		}
+	}
 	if err := a.projects.Remove(id); err != nil {
 		return err
+	}
+	for _, sid := range sessionIDs {
+		a.stopSession(sid)
 	}
 	if oldPath != "" {
 		fsx.InvalidateFileCache(oldPath)
 		symbols.Invalidate(oldPath)
 	}
 	a.LspShutdown(id)
+	if a.app != nil {
+		a.emit("projects:changed")
+		a.emit("sessions:changed")
+	}
 	return nil
 }
 
 func (a *App) RenameProject(id, name string) error {
-	return a.projects.Rename(id, name)
+	err := a.projects.Rename(id, name)
+	if err == nil && a.app != nil {
+		a.emit("projects:changed")
+	}
+	return err
 }
 
 func (a *App) PickFolder() (string, error) {
