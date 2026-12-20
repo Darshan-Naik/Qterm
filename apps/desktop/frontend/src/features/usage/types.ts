@@ -1,8 +1,15 @@
+/** What a window measures: a plan window by its length, or spend beyond the plan. */
+export type UsageWindowKind = "session" | "daily" | "weekly" | "monthly" | "extra";
+
 export type UsageWindow = {
   label: string;
   usedPercent: number;
   resetsAt?: string;
   detail?: string;
+  /** Absent when the provider doesn't say (per-model pools, balances). */
+  kind?: UsageWindowKind;
+  /** Limits one model or feature only. */
+  scoped?: boolean;
 };
 
 export type UsageLimits = {

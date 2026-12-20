@@ -11,8 +11,8 @@ import { saveShowLiveUsage, uiStore, useUI } from "@/store/ui";
 import { ProviderUsageCard } from "./ProviderUsageCard";
 import {
   hasLimits,
-  peakWindow,
   refreshLiveUsage,
+  reportHeadline,
   usageBarTone,
   usageTextTone,
   useLiveUsage,
@@ -27,8 +27,8 @@ function hideFromTitleBar() {
 }
 
 /**
- * Title-bar live usage: how close the focused (or fullest) agent is to its
- * limit at a glance; on click, every active agent's limits with a refresh
+ * Title-bar live usage: the focused (or fullest) agent's current limit
+ * window at a glance, or its extra usage once the plan is spent; on click, every active agent's limits with a refresh
  * each and a way into the full Usage window.
  */
 export function LiveUsageButton() {
@@ -47,7 +47,7 @@ export function LiveUsageButton() {
       const aHas = hasLimits(a);
       const bHas = hasLimits(b);
       if (aHas !== bHas) return aHas ? -1 : 1;
-      if (aHas) return (peakWindow(b)?.usedPercent ?? 0) - (peakWindow(a)?.usedPercent ?? 0);
+      if (aHas) return (reportHeadline(b)?.usedPercent ?? 0) - (reportHeadline(a)?.usedPercent ?? 0);
       return (b.totals?.totalTokens || 0) - (a.totals?.totalTokens || 0);
     });
   }, [reports, focusedAdapter]);
@@ -58,23 +58,25 @@ export function LiveUsageButton() {
     withLimits.find((r) => r.adapterId === focusedAdapter) ??
     withLimits.reduce<(typeof withLimits)[number] | null>(
       (best, r) =>
-        !best || (peakWindow(r)?.usedPercent ?? 0) > (peakWindow(best)?.usedPercent ?? 0) ? r : best,
+        !best || (reportHeadline(r)?.usedPercent ?? 0) > (reportHeadline(best)?.usedPercent ?? 0)
+          ? r
+          : best,
       null
     );
 
   if (!show) return null;
 
-  const peak = primary ? peakWindow(primary) : null;
-  const pct = peak ? Math.round(peak.usedPercent) : 0;
+  const headline = primary ? reportHeadline(primary) : null;
+  const pct = headline ? Math.round(headline.usedPercent) : 0;
   const extra = Math.max(0, withLimits.length - 1);
   const primaryName = primary ? primary.name || primary.adapterId : "";
-  const tip = primary && peak ? `${primaryName}: ${peak.label}, ${pct}% used` : "Live usage";
+  const tip = primary && headline ? `${primaryName}: ${headline.label}, ${pct}% used` : "Live usage";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <WithTooltip label={tip} disabled={open}>
         <PopoverTrigger asChild>
-          {primary && peak ? (
+          {primary && headline ? (
             <button
               type="button"
               aria-label={`${primaryName} usage, ${pct}%`}

@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { saveShowLiveUsage, uiStore, useUI } from "@/store/ui";
 import { SyncAgentUsage, DefaultAdapterID } from "../../../wailsjs/go/main/App";
 import { AgentUsageCard } from "./AgentUsageCard";
-import { peakWindow, refreshLiveUsage, usageTextTone, useLiveUsage } from "./liveUsageStore";
+import { refreshLiveUsage, reportHeadline, usageTextTone, useLiveUsage } from "./liveUsageStore";
 
 /** Older than this when the window opens, limits are read again behind it. */
 const STALE_MS = 2 * 60_000;
@@ -70,11 +70,11 @@ export function UsageModal() {
     () => shown.map((r) => ({ id: r.adapterId, name: r.name || r.adapterId })),
     [shown],
   );
-  const peakPercent = useMemo(() => {
+  const headlinePercent = useMemo(() => {
     const out = new Map<string, number>();
     for (const r of shown) {
-      const peak = peakWindow(r);
-      if (peak) out.set(r.adapterId, Math.round(peak.usedPercent));
+      const headline = reportHeadline(r);
+      if (headline) out.set(r.adapterId, Math.round(headline.usedPercent));
     }
     return out;
   }, [shown]);
@@ -161,7 +161,7 @@ export function UsageModal() {
                 showManageLink={false}
                 size="sm"
                 renderExtra={(p) => {
-                  const pct = peakPercent.get(p.id);
+                  const pct = headlinePercent.get(p.id);
                   return pct === undefined ? null : (
                     <span className={cn("text-[11px] tabular-nums", usageTextTone(pct))}>{pct}%</span>
                   );

@@ -106,4 +106,33 @@ export interface Window {
     "usedPercent": number;
     "resetsAt"?: string;
     "detail"?: string;
+
+    /**
+     * Kind is empty when the provider doesn't say (per-model pools, balances).
+     */
+    "kind"?: WindowKind;
+
+    /**
+     * Scoped limits one model or feature only (Claude's per-model weeks), so
+     * it never speaks for the whole plan while an account-wide window exists.
+     */
+    "scoped"?: boolean;
 }
+
+/**
+ * WindowKind is what a limit window measures: a plan window by its length,
+ * or spend beyond the plan (extra), which only matters once the plan's own
+ * windows are spent.
+ */
+export enum WindowKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    WindowKindSession = "session",
+    WindowKindDaily = "daily",
+    WindowKindWeekly = "weekly",
+    WindowKindMonthly = "monthly",
+    WindowKindExtra = "extra",
+};

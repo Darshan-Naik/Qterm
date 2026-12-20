@@ -189,7 +189,29 @@ var (
 	windowRE = regexp.MustCompile(`(?i)^(.+?):\s*(\d+)%\s*used(?:\s*[·•]\s*resets\s*(.+?))?\s*$`)
 	tzRE     = regexp.MustCompile(`\s*\([^)]*\)\s*$`)
 	noteRE   = regexp.MustCompile(`(?i)subscription|api|credit|plan`)
+
+	extraRE     = regexp.MustCompile(`(?i)extra`)
+	sessionRE   = regexp.MustCompile(`(?i)session`)
+	weekRE      = regexp.MustCompile(`(?i)week`)
+	scopeRE     = regexp.MustCompile(`\(([^)]+)\)`)
+	allModelsRE = regexp.MustCompile(`(?i)all models`)
 )
+
+// claudeTextWindowKind reads a window's kind off its name in the text report:
+// "Current session", "Current week (all models)", "Current week (Opus)",
+// "Extra usage".
+func claudeTextWindowKind(label string) (WindowKind, bool) {
+	switch {
+	case extraRE.MatchString(label):
+		return WindowKindExtra, false
+	case sessionRE.MatchString(label):
+		return WindowKindSession, false
+	case weekRE.MatchString(label):
+		m := scopeRE.FindStringSubmatch(label)
+		return WindowKindWeekly, m != nil && !allModelsRE.MatchString(m[1])
+	}
+	return "", false
+}
 
 func fetchClaudeUsageLimits(bin string) *Limits {
 	out, ok := runCommandWithTimeout(bin, []string{"-p", "/usage", "--output-format", "text"}, 25*time.Second)
@@ -208,10 +230,14 @@ func fetchClaudeUsageLimits(bin string) *Limits {
 		if m != nil {
 			pct, _ := strconv.ParseFloat(m[2], 64)
 			resets := strings.TrimSpace(tzRE.ReplaceAllString(strings.TrimSpace(m[3]), ""))
+			label := strings.TrimSpace(m[1])
+			kind, scoped := claudeTextWindowKind(label)
 			windows = append(windows, Window{
-				Label:       strings.TrimSpace(m[1]),
+				Label:       label,
 				UsedPercent: clampPct(pct),
 				ResetsAt:    resets,
+				Kind:        kind,
+				Scoped:      scoped,
 			})
 			continue
 		}

@@ -69,13 +69,13 @@ func fetchCursorLimits() *Limits {
 		}
 	}
 	if has {
-		windows = append(windows, pctWindow("Overall", overall, data.BillingCycleEnd))
+		windows = append(windows, pctWindow("Overall", overall, data.BillingCycleEnd).tagged(WindowKindMonthly, false))
 	}
 	if v, ok := num(plan.AutoPercentUsed); ok {
-		windows = append(windows, pctWindow("Auto / Cursor", v, data.BillingCycleEnd))
+		windows = append(windows, pctWindow("Auto / Cursor", v, data.BillingCycleEnd).tagged(WindowKindMonthly, true))
 	}
 	if v, ok := num(plan.APIPercentUsed); ok {
-		windows = append(windows, pctWindow("API models", v, data.BillingCycleEnd))
+		windows = append(windows, pctWindow("API models", v, data.BillingCycleEnd).tagged(WindowKindMonthly, true))
 	}
 	return liveLimitsOf(windows, "")
 }

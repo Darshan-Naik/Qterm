@@ -90,10 +90,10 @@ func fetchMiniMaxLimits() *Limits {
 	}
 	var windows []Window
 	if pct, ok := miniMaxUsedPercent(sel.IntervalRemaining, sel.IntervalUsed, sel.IntervalTotal); ok {
-		windows = append(windows, Window{Label: "5h limit", UsedPercent: clampPct(pct), ResetsAt: miniMaxReset(sel.EndTime, sel.RemainsTime)})
+		windows = append(windows, Window{Label: "5h limit", UsedPercent: clampPct(pct), ResetsAt: miniMaxReset(sel.EndTime, sel.RemainsTime), Kind: WindowKindSession})
 	}
 	if pct, ok := miniMaxUsedPercent(sel.WeeklyRemaining, sel.WeeklyUsed, sel.WeeklyTotal); ok {
-		windows = append(windows, Window{Label: "Weekly limit", UsedPercent: clampPct(pct), ResetsAt: miniMaxReset(sel.WeeklyEndTime, sel.WeeklyRemainsTime)})
+		windows = append(windows, Window{Label: "Weekly limit", UsedPercent: clampPct(pct), ResetsAt: miniMaxReset(sel.WeeklyEndTime, sel.WeeklyRemainsTime), Kind: WindowKindWeekly})
 	}
 	return liveLimitsOf(windows, "")
 }

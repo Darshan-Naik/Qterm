@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { AgentUsageSnapshot, SyncAgentUsage } from "../../../wailsjs/go/main/App";
+import { headlineWindow, USAGE_WARN_PERCENT } from "./headlineWindow";
 import type { AgentUsageReport, UsageRefreshOptions, UsageSnapshot, UsageWindow } from "./types";
 
 // One shared mirror of the live usage snapshot. The title bar pill and the
@@ -59,15 +60,9 @@ export async function refreshLiveUsage(opts: UsageRefreshOptions = {}): Promise<
   return state;
 }
 
-/** Highest-used limit window on a report, or null when it has none. */
-export function peakWindow(report: AgentUsageReport): UsageWindow | null {
-  const windows = report.limits?.windows;
-  if (!windows || windows.length === 0) return null;
-  let peak = windows[0];
-  for (let i = 1; i < windows.length; i += 1) {
-    if (windows[i].usedPercent > peak.usedPercent) peak = windows[i];
-  }
-  return peak;
+/** The window that sums up a report's limits (see headlineWindow), or null when it has none. */
+export function reportHeadline(report: AgentUsageReport): UsageWindow | null {
+  return headlineWindow(report.limits?.windows);
 }
 
 export function hasLimits(report: AgentUsageReport): boolean {
@@ -77,13 +72,13 @@ export function hasLimits(report: AgentUsageReport): boolean {
 /** Bar fill by how close a window is to its cap. */
 export function usageBarTone(percent: number): string {
   if (percent >= 90) return "bg-destructive";
-  if (percent >= 80) return "bg-status-waiting";
+  if (percent >= USAGE_WARN_PERCENT) return "bg-status-waiting";
   return "bg-status-running";
 }
 
 /** Text tone for a percentage, muted below the warning line. */
 export function usageTextTone(percent: number, calm = "text-muted-foreground"): string {
   if (percent >= 90) return "text-destructive";
-  if (percent >= 80) return "text-status-waiting";
+  if (percent >= USAGE_WARN_PERCENT) return "text-status-waiting";
   return calm;
 }

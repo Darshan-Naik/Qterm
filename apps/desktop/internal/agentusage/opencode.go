@@ -130,13 +130,13 @@ func fetchOpenCodeLimits() *Limits {
 	}
 	var windows []Window
 	if w := openCodeWindow("5h limit", pick("rolling5h", "fiveHour", "five_hour", "session")); w != nil {
-		windows = append(windows, *w)
+		windows = append(windows, w.tagged(WindowKindSession, false))
 	}
 	if w := openCodeWindow("Weekly limit", pick("weekly", "sevenDay", "seven_day")); w != nil {
-		windows = append(windows, *w)
+		windows = append(windows, w.tagged(WindowKindWeekly, false))
 	}
 	if w := openCodeWindow("Monthly limit", pick("monthly", "thirtyDay", "thirty_day")); w != nil {
-		windows = append(windows, *w)
+		windows = append(windows, w.tagged(WindowKindMonthly, false))
 	}
 	if len(windows) == 0 {
 		list, _ := data["windows"].([]any)

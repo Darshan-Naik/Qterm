@@ -138,13 +138,14 @@ func mapCopilotLimits(u copilotUser, source string) *Limits {
 	reset := firstPresent(u.QuotaResetUTC, u.QuotaResetDate)
 	var windows []Window
 	if v, ok := copilotUsedPercent(s.Premium, true); ok {
-		windows = append(windows, pctWindow("Premium requests", v, reset))
+		windows = append(windows, pctWindow("Premium requests", v, reset).tagged(WindowKindMonthly, false))
 	}
 	if v, ok := copilotUsedPercent(s.Chat, false); ok {
-		windows = append(windows, pctWindow("Chat", v, reset))
+		// Chat and completions are editor quotas; the agent spends premium requests.
+		windows = append(windows, pctWindow("Chat", v, reset).tagged(WindowKindMonthly, true))
 	}
 	if v, ok := copilotUsedPercent(s.Completions, false); ok {
-		windows = append(windows, pctWindow("Completions", v, reset))
+		windows = append(windows, pctWindow("Completions", v, reset).tagged(WindowKindMonthly, true))
 	}
 	if len(windows) == 0 {
 		return nil

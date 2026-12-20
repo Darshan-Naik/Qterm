@@ -156,7 +156,7 @@ func claudeResetLabel(iso string) string {
 	return time.UnixMilli(ms).Local().Format("Jan 2, 3:04 PM")
 }
 
-func claudeWindow(label string, w *claudeRateWindow) *Window {
+func claudeWindow(label string, w *claudeRateWindow, kind WindowKind, scoped bool) *Window {
 	if w == nil || w.Utilization == nil {
 		return nil
 	}
@@ -164,6 +164,8 @@ func claudeWindow(label string, w *claudeRateWindow) *Window {
 		Label:       label,
 		UsedPercent: clampPct(math.Round(*w.Utilization)),
 		ResetsAt:    claudeResetLabel(w.ResetsAt),
+		Kind:        kind,
+		Scoped:      scoped,
 	}
 }
 
@@ -183,21 +185,21 @@ func (u claudeOAuthUsage) windows() []Window {
 			out = append(out, *w)
 		}
 	}
-	add(claudeWindow("Current session", u.FiveHour))
-	add(claudeWindow("Current week (all models)", u.SevenDay))
+	add(claudeWindow("Current session", u.FiveHour, WindowKindSession, false))
+	add(claudeWindow("Current week (all models)", u.SevenDay, WindowKindWeekly, false))
 	// The server's own per-model rows when it sends them; the two fixed ones
 	// are what older answers carry instead.
 	if len(u.ModelScoped) > 0 {
 		for i := range u.ModelScoped {
 			row := u.ModelScoped[i]
-			add(claudeWindow("Current week ("+row.DisplayName+")", &row))
+			add(claudeWindow("Current week ("+row.DisplayName+")", &row, WindowKindWeekly, true))
 		}
 	} else {
-		add(claudeWindow("Current week (Opus)", u.SevenDayOpus))
-		add(claudeWindow("Current week (Sonnet)", u.SevenDaySonnet))
+		add(claudeWindow("Current week (Opus)", u.SevenDayOpus, WindowKindWeekly, true))
+		add(claudeWindow("Current week (Sonnet)", u.SevenDaySonnet, WindowKindWeekly, true))
 	}
 	if x := u.ExtraUsage; x != nil && x.IsEnabled && x.Utilization != nil {
-		w := Window{Label: "Extra usage", UsedPercent: clampPct(math.Round(*x.Utilization))}
+		w := Window{Label: "Extra usage", UsedPercent: clampPct(math.Round(*x.Utilization)), Kind: WindowKindExtra}
 		if x.UsedCredits != nil && x.MonthlyLimit != nil {
 			w.Detail = formatMoney(*x.UsedCredits, x.Currency) + " of " + formatMoney(*x.MonthlyLimit, x.Currency) + " this month"
 		}

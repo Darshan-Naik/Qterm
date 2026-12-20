@@ -136,6 +136,8 @@ func fetchCodexWhamLimits() *Limits {
 				Label:       "Monthly credit limit",
 				UsedPercent: clampPct(math.Round(100 - remaining)),
 				ResetsAt:    formatResetAny(sc.IndividualLimit.ResetAt, 0),
+				// Credits are spent once the plan's windows run out.
+				Kind: WindowKindExtra,
 			})
 		}
 	}

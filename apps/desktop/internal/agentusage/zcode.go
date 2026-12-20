@@ -48,6 +48,24 @@ func zcodeLabel(row zcodeRow) string {
 	return strings.ToLower(strings.ReplaceAll(typ, "_", " "))
 }
 
+// zcodeKind: token limits come sized in hours (unit 3) or weeks (unit 6); the
+// time limit is the monthly MCP allowance, which only bounds tool calls.
+func zcodeKind(row zcodeRow) (WindowKind, bool) {
+	unit, _ := num(row.Unit)
+	switch strings.ToUpper(strings.TrimSpace(str(row.Type))) {
+	case "TOKENS_LIMIT":
+		switch unit {
+		case 3:
+			return WindowKindSession, false
+		case 6:
+			return WindowKindWeekly, false
+		}
+	case "TIME_LIMIT":
+		return WindowKindMonthly, true
+	}
+	return "", false
+}
+
 func fetchZCodeLimits() *Limits {
 	key := userEnv("ZAI_API_KEY")
 	if key == "" {
@@ -83,7 +101,8 @@ func fetchZCodeLimits() *Limits {
 		if !ok {
 			continue
 		}
-		windows = append(windows, pctWindow(zcodeLabel(row), pct, firstPresent(row.NextResetTime, row.ResetTime, row.ResetsAt)))
+		kind, scoped := zcodeKind(row)
+		windows = append(windows, pctWindow(zcodeLabel(row), pct, firstPresent(row.NextResetTime, row.ResetTime, row.ResetsAt)).tagged(kind, scoped))
 	}
 	return liveLimitsOf(windows, "")
 }

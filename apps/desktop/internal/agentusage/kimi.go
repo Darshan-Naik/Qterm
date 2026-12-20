@@ -101,7 +101,24 @@ func kimiWindowLabel(duration float64, hasDuration bool, unit string) string {
 	return "Session limit"
 }
 
-func kimiDetailWindow(label string, d *kimiDetail) *Window {
+// kimiWindowMinutes is the window's length in minutes, for its kind.
+func kimiWindowMinutes(duration float64, hasDuration bool, unit string) float64 {
+	if !hasDuration || duration <= 0 {
+		return 0
+	}
+	unit = strings.ToUpper(unit)
+	switch {
+	case strings.Contains(unit, "HOUR"):
+		return duration * 60
+	case strings.Contains(unit, "DAY"):
+		return duration * dayMinutes
+	case strings.Contains(unit, "MINUTE"):
+		return duration
+	}
+	return 0
+}
+
+func kimiDetailWindow(label string, d *kimiDetail, kind WindowKind) *Window {
 	if d == nil {
 		return nil
 	}
@@ -115,7 +132,7 @@ func kimiDetailWindow(label string, d *kimiDetail) *Window {
 	if !okL || limit <= 0 || !okU {
 		return nil
 	}
-	w := pctWindow(label, used/limit*100, firstPresent(d.ResetTime, d.ResetAt))
+	w := pctWindow(label, used/limit*100, firstPresent(d.ResetTime, d.ResetAt)).tagged(kind, false)
 	return &w
 }
 
@@ -155,16 +172,21 @@ func fetchKimiLimits() *Limits {
 			dur, hasDur = num(entry.Window.Duration)
 			unit = str(entry.Window.TimeUnit)
 		}
-		if w := kimiDetailWindow(kimiWindowLabel(dur, hasDur, unit), entry.Detail); w != nil {
+		// An unsized window is the rolling session one (see kimiWindowLabel).
+		kind := windowKindForMinutes(kimiWindowMinutes(dur, hasDur, unit))
+		if kind == "" {
+			kind = WindowKindSession
+		}
+		if w := kimiDetailWindow(kimiWindowLabel(dur, hasDur, unit), entry.Detail, kind); w != nil {
 			windows = append(windows, *w)
 		}
 	}
-	if w := kimiDetailWindow("Weekly limit", data.Usage); w != nil {
+	if w := kimiDetailWindow("Weekly limit", data.Usage, WindowKindWeekly); w != nil {
 		windows = append(windows, *w)
 	}
 	if data.Usages != nil && data.Usages.MonthTotal != nil {
 		if ratio, ok := num(data.Usages.MonthTotal.UsedRatio); ok {
-			windows = append(windows, pctWindow("Monthly limit", ratio*100, data.Usages.MonthTotal.ResetTime))
+			windows = append(windows, pctWindow("Monthly limit", ratio*100, data.Usages.MonthTotal.ResetTime).tagged(WindowKindMonthly, false))
 		}
 	}
 	return liveLimitsOf(windows, "")

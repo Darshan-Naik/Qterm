@@ -20,6 +20,11 @@ type Window struct {
 	UsedPercent float64 `json:"usedPercent"`
 	ResetsAt    string  `json:"resetsAt,omitempty"`
 	Detail      string  `json:"detail,omitempty"`
+	// Kind is empty when the provider doesn't say (per-model pools, balances).
+	Kind WindowKind `json:"kind,omitempty"`
+	// Scoped limits one model or feature only (Claude's per-model weeks), so
+	// it never speaks for the whole plan while an account-wide window exists.
+	Scoped bool `json:"scoped,omitempty"`
 }
 
 // Limits is a set of live or recent rate-limit windows.

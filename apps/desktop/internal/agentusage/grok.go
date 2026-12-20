@@ -73,13 +73,13 @@ func fetchGrokLimits() *Limits {
 	}
 	var windows []Window
 	if pct, ok := num(cfg.CreditUsagePercent); ok {
-		windows = append(windows, pctWindow("Credit usage", pct, end))
+		windows = append(windows, pctWindow("Credit usage", pct, end).tagged(WindowKindMonthly, false))
 	}
 	if cfg.MonthlyLimit != nil && cfg.Used != nil {
 		limit, okL := num(cfg.MonthlyLimit.Val)
 		used, okU := num(cfg.Used.Val)
 		if okL && okU && limit > 0 {
-			windows = append(windows, pctWindow("Monthly budget", used/limit*100, end))
+			windows = append(windows, pctWindow("Monthly budget", used/limit*100, end).tagged(WindowKindMonthly, false))
 		}
 	}
 	return liveLimitsOf(windows, "")

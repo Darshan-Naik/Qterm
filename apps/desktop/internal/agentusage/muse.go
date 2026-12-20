@@ -97,9 +97,16 @@ func fetchMuseLimits(bin string) *Limits {
 		}
 	}
 	if len(windows) == 0 {
-		for _, pair := range [][2]string{{"session", "Session limit"}, {"weekly", "Weekly limit"}, {"monthly", "Monthly limit"}} {
-			if w := museWindow(pair[1], asMap(parsed[pair[0]])); w != nil {
-				windows = append(windows, *w)
+		for _, f := range []struct {
+			key, label string
+			kind       WindowKind
+		}{
+			{"session", "Session limit", WindowKindSession},
+			{"weekly", "Weekly limit", WindowKindWeekly},
+			{"monthly", "Monthly limit", WindowKindMonthly},
+		} {
+			if w := museWindow(f.label, asMap(parsed[f.key])); w != nil {
+				windows = append(windows, w.tagged(f.kind, false))
 			}
 		}
 	}

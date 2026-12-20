@@ -255,6 +255,7 @@ func toCodexWindow(w *codexRateWindow, eventTsMs int64) *Window {
 		Label:       codexWindowLabel(mins),
 		UsedPercent: clampPct(math.Round(used)),
 		ResetsAt:    formatResetAny(resetsRaw, eventTsMs),
+		Kind:        windowKindForMinutes(mins),
 	}
 }
 
