@@ -68,6 +68,16 @@ export function ArchivedSessionsSection() {
 
   const size = (g: ArchiveGroup) => g.sessions.length + g.teams.length + g.automations.length;
   const total = groups.reduce((sum, g) => sum + size(g), 0);
+  // The whole archive, for the heading's bin (shown only unfiltered, so the
+  // groups hold all of it).
+  const everything = useMemo(
+    () => ({
+      sessions: groups.flatMap((g) => g.sessions),
+      teams: groups.flatMap((g) => g.teams),
+      automations: groups.flatMap((g) => g.automations),
+    }),
+    [groups]
+  );
   useReportSidebarHit("archive", !query || total > 0);
 
   if (total === 0) return null;
@@ -89,9 +99,9 @@ export function ArchivedSessionsSection() {
             <span className="tabular-nums text-muted-foreground/70">{total}</span>
           </button>
           {/* Only with the list open, so what it empties is in view. */}
-          {shown && !query && archived.length > 0 ? (
+          {shown && !query ? (
             <ArchiveDeleteAllMenu
-              sessions={archived}
+              items={everything}
               className="mr-0.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/archive:opacity-100 data-[state=open]:opacity-100"
             />
           ) : null}
@@ -107,21 +117,14 @@ export function ArchivedSessionsSection() {
                     style={{ backgroundColor: group.color || "var(--muted-foreground)", opacity: group.color ? 1 : 0.4 }}
                   />
                   <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  <span
-                    className={cn(
-                      "tabular-nums text-muted-foreground/60",
-                      group.sessions.length > 0 && "group-hover/archgrp:hidden"
-                    )}
-                  >
+                  <span className="tabular-nums text-muted-foreground/60 group-hover/archgrp:hidden">
                     {size(group)}
                   </span>
-                  {group.sessions.length > 0 ? (
-                    <ArchiveDeleteAllMenu
-                      sessions={group.sessions}
-                      scope={group.name}
-                      className="hidden group-hover/archgrp:flex data-[state=open]:flex"
-                    />
-                  ) : null}
+                  <ArchiveDeleteAllMenu
+                    items={group}
+                    scope={group.name}
+                    className="hidden group-hover/archgrp:flex data-[state=open]:flex"
+                  />
                 </div>
                 {group.sessions.map((session) => (
                   <ArchivedSessionRow key={session.id} session={session} />

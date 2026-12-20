@@ -6,27 +6,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { requestBulkDelete } from "@/lib/sessionHistoryDelete";
 import { cn } from "@/lib/utils";
-import type { SessionInfo } from "@/store/ui";
+import { requestEmptyArchive, type ArchiveContents } from "./requestEmptyArchive";
 
 const DESTRUCTIVE = "text-destructive focus:bg-destructive/10 focus:text-destructive";
 
 /**
  * The bin on an archive heading: empties that archive (one project's, or the
- * whole of it), with or without the agents' own records. Both ask first.
+ * whole of it): its sessions, teams and automations, with or without the
+ * agents' own records of the sessions. Both ask first.
  */
 export function ArchiveDeleteAllMenu({
-  sessions,
+  items,
   scope,
   className,
 }: {
-  sessions: readonly SessionInfo[];
+  items: ArchiveContents;
   /** The project these are all from; left out for the whole archive. */
   scope?: string;
   className?: string;
 }) {
-  if (sessions.length === 0) return null;
+  if (items.sessions.length + items.teams.length + items.automations.length === 0) return null;
   const label = scope ? `Delete all archived in ${scope}` : "Delete all archived";
   return (
     <DropdownMenu>
@@ -46,18 +46,21 @@ export function ArchiveDeleteAllMenu({
       <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuItem
           className={DESTRUCTIVE}
-          onClick={() => void requestBulkDelete(sessions, { archived: true, withHistory: false, scope })}
+          onClick={() => void requestEmptyArchive(items, { withHistory: false, scope })}
         >
           <Trash2 className="size-3.5 opacity-70" />
           Delete all…
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className={DESTRUCTIVE}
-          onClick={() => void requestBulkDelete(sessions, { archived: true, withHistory: true, scope })}
-        >
-          <Trash2 className="size-3.5 opacity-70" />
-          Delete all & history…
-        </DropdownMenuItem>
+        {/* History is the sessions' own: nothing to clear without them. */}
+        {items.sessions.length > 0 ? (
+          <DropdownMenuItem
+            className={DESTRUCTIVE}
+            onClick={() => void requestEmptyArchive(items, { withHistory: true, scope })}
+          >
+            <Trash2 className="size-3.5 opacity-70" />
+            Delete all & history…
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -97,12 +97,24 @@ export async function requestBulkDelete(
     destructive: true,
   });
   if (!ok) return;
-  const ids = sessions.map((s) => s.id);
-  if (opts.withHistory) {
-    const n = await runDelete(ids);
-    if (n) toast.message(`Deleted ${n} ${n === 1 ? "session" : "sessions"} and history`);
-    return;
+  const n = await deleteSessions(sessions, opts);
+  if (n) {
+    const unit = n === 1 ? "session" : "sessions";
+    toast.message(opts.withHistory ? `Deleted ${n} ${unit} and history` : `Deleted ${n} ${unit}`);
   }
+}
+
+/**
+ * Deletes sessions without asking, stopping at the first failure (it's
+ * toasted). Returns how many went.
+ */
+export async function deleteSessions(
+  sessions: readonly SessionInfo[],
+  opts: { archived: boolean; withHistory: boolean }
+): Promise<number> {
+  const ids = sessions.map((s) => s.id);
+  if (!ids.length) return 0;
+  if (opts.withHistory) return runDelete(ids);
   // Without history: the existing per-session deletes.
   let n = 0;
   for (const id of ids) {
@@ -119,5 +131,5 @@ export async function requestBulkDelete(
       break;
     }
   }
-  if (n) toast.message(`Deleted ${n} ${n === 1 ? "session" : "sessions"}`);
+  return n;
 }
