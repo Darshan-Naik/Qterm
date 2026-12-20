@@ -94,7 +94,7 @@ func main() {
 		EnableFileDrop:   true,
 		KeyBindings:      host.mainWindowKeyBindings(),
 		Mac: application.MacWindow{
-			TitleBar:   application.MacTitleBarHidden,
+			TitleBar:   macChromeTitleBar,
 			Appearance: application.NSAppearanceNameDarkAqua,
 			CollectionBehavior: application.MacWindowCollectionBehaviorManaged |
 				application.MacWindowCollectionBehaviorParticipatesInCycle |
@@ -118,6 +118,7 @@ func main() {
 		}
 		host.hideMainWindow()
 	})
+	host.bindWindowFullscreenEvents(mainWindow)
 	mainWindow.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(_ *application.WindowEvent) {
 		host.onMainWindowExitedFullscreen()
 	})

@@ -16,7 +16,7 @@ export function ZenTitleBar() {
 
   return (
     <header
-      className="relative flex h-8 shrink-0 items-center border-b border-border/30 bg-background titlebar-drag"
+      className="relative flex h-[var(--titlebar-height)] shrink-0 items-center border-b border-border/30 bg-background transition-[padding] duration-200 ease-out titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >

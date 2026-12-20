@@ -126,17 +126,21 @@ html[data-chat-replies="card"] [data-chat-reply] {
   --sidebar-border: #e0e2e6;
   --sidebar-ring: oklch(0.55 0.18 250);
   /*
-   * TitleBarHidden traffic lights: center ~18px from top, cluster ends ~68px from left.
-   * Do not use env(titlebar-area-height) — WKWebView often reports a taller area and
-   * drops our chrome below the lights.
+   * Compact unified macOS titlebar: 40pt tall, traffic lights centered at y=20pt
+   * (top=13pt, height=14pt) and cluster ends at x=72pt.
+   * Do not use env(titlebar-area-height): WKWebView can report a mismatched area.
    */
   --titlebar-height: 40px;
   --traffic-inset: 80px;
-  /* Snappy macOS-like motion — transform/opacity/grid only on hot paths. */
+  /* Snappy macOS-like motion - transform/opacity/grid only on hot paths. */
   --motion-duration-fast: 140ms;
   --motion-duration-normal: 220ms;
   --motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+html[data-fullscreen] {
+  --traffic-inset: 8px;
 }
 
 .dark {

@@ -173,13 +173,14 @@ func (a *App) ensurePanelWindow(baseKind, windowKey string, params map[string]st
 			},
 		},
 		Mac: application.MacWindow{
-			TitleBar:   application.MacTitleBarHidden,
+			TitleBar:   macChromeTitleBar,
 			Appearance: application.NSAppearanceNameDarkAqua,
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
+	a.bindWindowFullscreenEvents(w)
 	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if e != nil {
 			e.Cancel()

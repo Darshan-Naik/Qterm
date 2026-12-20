@@ -17,7 +17,7 @@ function unwrap(handler) {
 }
 
 function currentWindow() {
-  return new WailsWindow();
+  return WailsWindow;
 }
 
 export function EventsOn(eventName, callback) {
@@ -64,6 +64,10 @@ export function WindowToggleMaximise() {
 
 export function WindowIsFullscreen() {
   return currentWindow().IsFullscreen();
+}
+
+export function WindowName() {
+  return currentWindow().Name();
 }
 
 /**

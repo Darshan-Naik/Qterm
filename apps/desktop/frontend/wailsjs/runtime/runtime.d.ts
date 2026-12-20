@@ -12,6 +12,7 @@ export function WindowReloadApp(): void;
 export function WindowReload(): void;
 export function WindowToggleMaximise(): void;
 export function WindowIsFullscreen(): Promise<boolean>;
+export function WindowName(): Promise<string>;
 export function OnFileDrop(
   callback: (x: number, y: number, paths: string[]) => void,
   useDropTarget?: boolean,
