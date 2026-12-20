@@ -11,8 +11,9 @@ import { ProviderUpdatesSection } from "@/features/provider-updates";
 import { useUI } from "@/store/ui";
 import {
   fetchAppUpdate,
-  openUpdateDialog,
+  restartToUpdate,
   skipAppUpdate,
+  startAppUpdateDownload,
   type AppUpdateStatus,
 } from "./checkAppUpdate";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
@@ -25,7 +26,7 @@ function statusHint(status: AppUpdateStatus | null, error: string | null): strin
     return `You skipped ${status.latestVersion}. Restart to update anytime, or turn reminders back on.`;
   }
   if (status.available && status.state === "ready") {
-    return `Qterm ${status.latestVersion} is ready. Open Update to restart.`;
+    return `Qterm ${status.latestVersion} is ready. Restart to install.`;
   }
   if (status.available) {
     return `Qterm ${status.latestVersion} is available.`;
@@ -141,7 +142,17 @@ export function UpdatesPage() {
           {busy ? "Checking…" : "Check now"}
         </Button>
         {shown?.available ? (
-          <Button onClick={() => openUpdateDialog()}>Update</Button>
+          <Button
+            onClick={() => {
+              if (shown.state === "ready") {
+                void restartToUpdate();
+                return;
+              }
+              void startAppUpdateDownload();
+            }}
+          >
+            {shown.state === "ready" ? "Restart to update" : "Update"}
+          </Button>
         ) : null}
         {shown?.releaseUrl ? (
           <Button variant="ghost" onClick={() => BrowserOpenURL(shown.releaseUrl)}>

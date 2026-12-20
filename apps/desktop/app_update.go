@@ -326,16 +326,24 @@ type BusyTerminal struct {
 	Commands []string `json:"commands"`
 }
 
-// UpdateRisk describes running terminal work that restarting to update would kill.
+// UpdateRisk describes running work that restarting to update would kill.
 type UpdateRisk struct {
-	SessionCount int            `json:"sessionCount"`
-	Busy         []BusyTerminal `json:"busy"`
+	SessionCount    int            `json:"sessionCount"`
+	Busy            []BusyTerminal `json:"busy"`
+	WorkingSessions []string       `json:"workingSessions,omitempty"`
 }
 
-// ListUpdateRisk reports live terminals and running child commands. Off the PTY path.
+// ListUpdateRisk reports live terminals, running child commands, and busy agent
+// sessions. Off the PTY path.
 func (a *App) ListUpdateRisk() UpdateRisk {
 	risk := UpdateRisk{Busy: []BusyTerminal{}}
-	if a == nil || a.pty == nil {
+	if a == nil {
+		return risk
+	}
+	if working := a.workingSessionNames(); len(working) > 0 {
+		risk.WorkingSessions = working
+	}
+	if a.pty == nil {
 		return risk
 	}
 	live := a.pty.List()

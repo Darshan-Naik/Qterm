@@ -4,13 +4,12 @@ import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import { applyReadyAppUpdate, loadUpdateRiskWarning, openUpdateDialog } from "./checkAppUpdate";
+import { restartToUpdate, showCurrentUpdateToast } from "./checkAppUpdate";
 import { downloadPercent } from "./updateInstallWarning";
 
 /**
  * Top-bar update button: download progress while a new version comes in,
- * then one click to restart into it. Running work sends the click to the
- * update dialog, which says what a restart would kill.
+ * then one click to restart into it. Running work asks for confirmation first.
  */
 export function UpdateButton() {
   const available = useUI((s) => s.appUpdate?.available ?? false);
@@ -26,22 +25,18 @@ export function UpdateButton() {
   if (!installing && (!available || skipped || !(ready || downloading))) return null;
 
   const restarting = installing && ready;
-  const label = restarting ? "Restarting…" : ready ? "Update" : `Downloading ${pct ?? 0}%`;
+  const label = restarting ? "Restarting..." : ready ? "Update" : `Downloading ${pct ?? 0}%`;
   const tooltip = ready
     ? `Qterm ${version} is ready. Restart to install.`
     : `Downloading Qterm ${version}`;
 
   const onClick = async () => {
     if (!ready) {
-      openUpdateDialog();
-      return;
-    }
-    if (await loadUpdateRiskWarning()) {
-      openUpdateDialog();
+      showCurrentUpdateToast();
       return;
     }
     setInstalling(true);
-    if (!(await applyReadyAppUpdate())) setInstalling(false);
+    if (!(await restartToUpdate())) setInstalling(false);
   };
 
   return (

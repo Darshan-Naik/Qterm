@@ -49,6 +49,19 @@ describe("updateInstallWarning", () => {
     assert.match(w?.description || "", /An agent is still working/);
     assert.match(w?.description || "", /terminate that work/);
   });
+
+  it("warns when chat or agent sessions are still working", () => {
+    const w = updateInstallWarning({
+      sessionCount: 1,
+      busy: [],
+      workingSessions: ["Build API", "Fix tests"],
+      agentTasks: 0,
+    });
+    assert.equal(w?.destructive, true);
+    assert.equal(w?.title, "Running work will be killed");
+    assert.match(w?.description || "", /Build API and Fix tests are still running/);
+    assert.match(w?.description || "", /terminate that work/);
+  });
 });
 
 describe("countAgentTasks", () => {

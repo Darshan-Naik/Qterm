@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { UpdateDialog, UpdateListener } from "@/features/updates";
+import { UpdateListener } from "@/features/updates";
 import { HandoffTray } from "@/features/handoff";
 import { MissingAgentPrompt } from "@/features/agent-installs";
 import { PluginAutoUpdateListener } from "@/features/plugin-updates";
@@ -132,7 +132,6 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <UpdateListener />
         <MissingAgentPrompt />
         <PluginAutoUpdateListener />
-        <UpdateDialog />
         <ExtensionAskHost />
         <ConfirmHost />
         <PromptHost />

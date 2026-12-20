@@ -132,33 +132,41 @@ export function countAgentTasks(anims: Record<string, string> | undefined): numb
   return n;
 }
 
-/** Copy for the restart confirm. Null when no running process would be killed. */
+/** Copy for the restart confirm. Null when no running process or session would be killed. */
 export function updateInstallWarning(opts: {
   sessionCount: number;
   busy: { name: string; commands: string[] }[];
   agentTasks: number;
+  workingSessions?: string[];
 }): { title: string; description: string; destructive: boolean } | null {
   const busy = Array.isArray(opts.busy) ? opts.busy : [];
+  const workingSessions = Array.isArray(opts.workingSessions)
+    ? [...new Set(opts.workingSessions.map((s) => s.trim()).filter(Boolean))]
+    : [];
   const agentTasks = Math.max(0, opts.agentTasks | 0);
   const cmds = [...new Set(busy.flatMap((b) => b.commands).filter(Boolean))].slice(0, 4);
-  if (cmds.length === 0 && agentTasks <= 0) return null;
+  if (cmds.length === 0 && workingSessions.length === 0 && agentTasks <= 0) return null;
 
   const cmdList = formatList(cmds);
+  const sessionList = formatList(workingSessions.slice(0, 4));
   const parts: string[] = [];
   if (cmdList) {
     parts.push(`${cmdList} ${cmds.length === 1 ? "is" : "are"} still running.`);
+  } else if (sessionList) {
+    parts.push(`${sessionList} ${workingSessions.length === 1 ? "is" : "are"} still running.`);
   } else if (agentTasks === 1) {
     parts.push("An agent is still working in a terminal.");
   } else if (agentTasks > 1) {
     parts.push(`Agents are still working in ${agentTasks} terminals.`);
   }
+  const single = cmds.length === 1 && workingSessions.length === 0 && agentTasks === 0;
   parts.push(
-    cmds.length === 1 && agentTasks === 0
+    single
       ? "Restarting Qterm to install this update will terminate it."
       : "Restarting Qterm to install this update will terminate that work.",
   );
   return {
-    title: cmds.length === 1 && agentTasks === 0 ? "A process is still running" : "Running work will be killed",
+    title: single ? "A process is still running" : "Running work will be killed",
     description: parts.join(" "),
     destructive: true,
   };
