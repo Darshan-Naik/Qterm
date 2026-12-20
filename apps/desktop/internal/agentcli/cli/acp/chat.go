@@ -639,6 +639,10 @@ func (c *connection) autoDecision(raw jsonValue) string {
 			} else if kind == "edit" || IsReadOnlyKind(kind) {
 				return "allow"
 			}
+			// No auto mode of its own here: the app reviews in its place.
+			if c.agent.AutoReview && autoReview(raw) {
+				return "allow"
+			}
 		}
 	case chat.ModePlan:
 		if _, ok := readOnlyKinds[kind]; !ok {

@@ -27,6 +27,10 @@ type Agent struct {
 	// AutoApprove decides in `auto` mode (when the agent has no native `auto`
 	// mode) whether a permission request can proceed without asking the user.
 	AutoApprove func(toolCall map[string]any) bool
+	// AutoReview has the app review what AutoApprove leaves, in place of the
+	// missing native `auto` mode: routine calls go ahead, only risky ones ask
+	// (see auto_review.go).
+	AutoReview bool
 	// Steers means a mid-turn prompt joins the turn in progress.
 	Steers bool
 	// HiddenCommands are slash commands not offered in the chat view.
