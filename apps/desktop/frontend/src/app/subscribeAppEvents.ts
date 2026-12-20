@@ -5,7 +5,7 @@ import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { automationHasTab, teamHasTab } from "@/lib/workspaceTabs";
+import { automationHasTab, tabProjectId, teamHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -33,17 +33,24 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
+  // Focusing a tab, however it happens (click, keys, back/forward, a close),
+  // moves the active scope to its project. Team and automation tabs too.
   const offFocusScope = uiStore.subscribe((s, prev) => {
     if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (!session || isPanelTerminal(session) || session.botId) return;
-    const nextScope = scopeKey(session.projectId);
+    if (session && (isPanelTerminal(session) || session.botId)) return;
+    const projectId = tabProjectId(s.focusedSessionId, s.sessions, s.workspaceTabProjects);
+    if (projectId === undefined) return;
+    const nextScope = scopeKey(projectId);
     if (s.activeScope === nextScope) return;
     uiStore.set({
       activeScope: nextScope,
       ...panelUpdatesForScope(s, nextScope),
     });
     void SaveActiveScope(nextScope);
+    // A restart loads the active scope's layout: keep it the tree on screen,
+    // or a tab focused without a layout change would be missing from it.
+    if (s.splitTree) void SaveLayout(nextScope, s.splitTree as never);
   });
 
   const offs: Off[] = [

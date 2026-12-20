@@ -6,10 +6,25 @@ import {
   automationHasTab,
   staleWorkspaceTabs,
   teamHasTab,
+  withTabProjects,
   type WorkspaceTabKind,
 } from "@/lib/workspaceTabs";
 import { useAutomations } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
+
+/** Keeps each tab's project (for its scope and colour) in step with its list. Null items: not loaded yet. */
+function useTabProjects<T extends { id: string; projectId?: string }>(
+  kind: WorkspaceTabKind,
+  items: readonly T[] | null,
+  hasTab: (item: T) => boolean
+) {
+  useEffect(() => {
+    if (!items) return;
+    const prev = uiStore.get().workspaceTabProjects;
+    const next = withTabProjects(prev, kind, items, hasTab);
+    if (next !== prev) uiStore.set({ workspaceTabProjects: next });
+  }, [kind, items, hasTab]);
+}
 
 /** Closes the open tabs of one kind whose team or automation went away. Null items: not loaded yet. */
 function useCloseStaleTabs<T extends { id: string }>(
@@ -31,7 +46,8 @@ function useCloseStaleTabs<T extends { id: string }>(
 
 /**
  * Deleting or archiving a team or automation, from anywhere (a row, its own
- * tab, an agent), closes its tab once the list says so.
+ * tab, an agent), closes its tab once the list says so. It also keeps which
+ * project each tab belongs to.
  */
 export function WorkspaceTabSync() {
   const { teams, loaded } = useTeamsData();
@@ -40,6 +56,8 @@ export function WorkspaceTabSync() {
     () => (data === undefined ? null : ((data as Automation[] | null) ?? [])),
     [data]
   );
+  useTabProjects("team", loaded ? teams : null, teamHasTab);
+  useTabProjects("automation", automations, automationHasTab);
   useCloseStaleTabs("team", loaded ? teams : null, teamHasTab);
   useCloseStaleTabs("automation", automations, automationHasTab);
   return null;

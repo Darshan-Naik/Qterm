@@ -188,6 +188,8 @@ export type UIState = {
   paneAnimations: Record<string, AnimateState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */
   sessionAgents: Record<string, string>;
+  /** Team or automation tab id → its project id ("" for Home), from the live lists. */
+  workspaceTabProjects: Record<string, string>;
   /** sessionId → latest attention notice (notify / needs-input) */
   sessionNotices: Record<string, string>;
   /** sessionId → ms timestamp when notice was last set (for jump-unread order) */

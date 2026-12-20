@@ -45,8 +45,11 @@ export function openWorkspaceTab(tabId: string, projectId: string, opts?: { repl
     next = created;
     paneId = created.id;
   }
+  // Known before the list has it, so a just-made team's tab already follows its project.
+  const tabProjects = state.workspaceTabProjects;
   uiStore.set({
     ...(scopeChanged ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) } : {}),
+    ...(tabId in tabProjects ? {} : { workspaceTabProjects: { ...tabProjects, [tabId]: projectId } }),
     appMode: state.appMode === "settings" ? "workspace" : state.appMode,
     splitTree: next,
     focusedPaneId: paneId,

@@ -1,12 +1,16 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  automationHasTab,
   automationTabId,
   isWorkspaceTab,
   liveWorkspaceTabIds,
   parseWorkspaceTab,
   staleWorkspaceTabs,
+  tabProjectId,
+  teamHasTab,
   teamTabId,
+  withTabProjects,
 } from "./workspaceTabs.ts";
 
 describe("workspace tab ids", () => {
@@ -72,5 +76,53 @@ describe("staleWorkspaceTabs", () => {
     assert.deepEqual(staleWorkspaceTabs(open, "automation", empty, empty, new Set(["t1"])), [
       automationTabId("t1"),
     ]);
+  });
+});
+
+describe("tab projects", () => {
+  it("records each live item's project and leaves prev alone", () => {
+    const prev = {};
+    const next = withTabProjects(prev, "team", [{ id: "t1", projectId: "p1" }, { id: "t2" }], teamHasTab);
+    assert.deepEqual(next, { [teamTabId("t1")]: "p1", [teamTabId("t2")]: "" });
+    assert.deepEqual(prev, {});
+  });
+
+  it("returns prev itself when nothing changed", () => {
+    const prev = { [automationTabId("a1")]: "p1" };
+    assert.equal(withTabProjects(prev, "automation", [{ id: "a1", projectId: "p1" }], automationHasTab), prev);
+  });
+
+  it("follows a move, drops an archived item and keeps unlisted ones", () => {
+    const prev = {
+      [teamTabId("moved")]: "p1",
+      [teamTabId("archived")]: "p1",
+      [teamTabId("new")]: "p2",
+      [automationTabId("moved")]: "p1",
+    };
+    const next = withTabProjects(
+      prev,
+      "team",
+      [
+        { id: "moved", projectId: "p3" },
+        { id: "archived", projectId: "p1", archivedAt: 1 },
+      ],
+      teamHasTab
+    );
+    assert.deepEqual(next, {
+      [teamTabId("moved")]: "p3",
+      [teamTabId("new")]: "p2",
+      [automationTabId("moved")]: "p1",
+    });
+  });
+
+  it("resolves sessions, team and automation tabs, and unknown ids", () => {
+    const sessions = [{ id: "s1", projectId: "p1" }, { id: "s2", projectId: "" }];
+    const tabs = { [teamTabId("t1")]: "p2", [automationTabId("a1")]: "" };
+    assert.equal(tabProjectId("s1", sessions, tabs), "p1");
+    assert.equal(tabProjectId("s2", sessions, tabs), "");
+    assert.equal(tabProjectId(teamTabId("t1"), sessions, tabs), "p2");
+    assert.equal(tabProjectId(automationTabId("a1"), sessions, tabs), "");
+    assert.equal(tabProjectId(teamTabId("unknown"), sessions, tabs), undefined);
+    assert.equal(tabProjectId("qterm-new-chat", sessions, tabs), undefined);
   });
 });

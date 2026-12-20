@@ -77,3 +77,45 @@ export function staleWorkspaceTabs(
   }
   return out;
 }
+
+type ProjectOwned = { id: string; projectId?: string };
+
+/**
+ * `prev` (tab id → project id) with one kind's entries brought up to date from
+ * its list: a live item sets its tab's project, an archived one drops it. An
+ * id not listed keeps its entry: a just-opened team can show before the list
+ * has it. Returns `prev` itself when nothing changed.
+ */
+export function withTabProjects<T extends ProjectOwned>(
+  prev: Readonly<Record<string, string>>,
+  kind: WorkspaceTabKind,
+  items: readonly T[],
+  hasTab: (item: T) => boolean
+): Record<string, string> {
+  let next: Record<string, string> | null = null;
+  for (const item of items) {
+    if (!item.id) continue;
+    const tabId = workspaceTabId(kind, item.id);
+    if (hasTab(item)) {
+      const projectId = item.projectId || "";
+      if (prev[tabId] === projectId) continue;
+      next ??= { ...prev };
+      next[tabId] = projectId;
+    } else if (tabId in prev) {
+      next ??= { ...prev };
+      delete next[tabId];
+    }
+  }
+  return next ?? (prev as Record<string, string>);
+}
+
+/** The project a tab belongs to: a session's, or a team or automation tab's. Undefined: not known. */
+export function tabProjectId(
+  tabId: string,
+  sessions: readonly ProjectOwned[],
+  tabProjects: Readonly<Record<string, string>>
+): string | undefined {
+  if (isWorkspaceTab(tabId)) return tabProjects[tabId];
+  const session = sessions.find((s) => s.id === tabId);
+  return session ? session.projectId || "" : undefined;
+}

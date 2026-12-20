@@ -2,7 +2,7 @@ import { TeamView } from "./TeamView";
 import { useTeamsData } from "./useTeams";
 
 /** A team's tab body, resolved from the live team list. */
-export function TeamTab({ teamId }: { teamId: string }) {
+export function TeamTab({ teamId, paneId }: { teamId: string; paneId: string }) {
   const { teams, loaded } = useTeamsData();
   const team = teams.find((t) => t.id === teamId);
   if (!team) {
@@ -12,5 +12,5 @@ export function TeamTab({ teamId }: { teamId: string }) {
       </div>
     );
   }
-  return <TeamView team={team} />;
+  return <TeamView team={team} paneId={paneId} />;
 }

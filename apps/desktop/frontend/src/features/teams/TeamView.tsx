@@ -18,6 +18,7 @@ import { ChatPanel } from "@/features/chat";
 import { confirm } from "@/lib/confirm";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession } from "@/lib/sessions";
+import { teamTabId } from "@/lib/workspaceTabs";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { adapterLabel } from "./adapterLabels";
@@ -47,7 +48,7 @@ function teamStatusLabel(status: string, hasGate: boolean): { text: string; tone
 }
 
 /** Graph, coordination log and a member's live chat side by side, each pane hideable. */
-export function TeamView({ team }: { team: TeamItem }) {
+export function TeamView({ team, paneId }: { team: TeamItem; paneId: string }) {
   const { roles, clis } = useTeamsData();
   const paneAnimations = useUI((s) => s.paneAnimations);
   const accent = useUI((s) => {
@@ -121,7 +122,6 @@ export function TeamView({ team }: { team: TeamItem }) {
   const chatPane = layout.chat ? (
     <div
       key="chat"
-      data-keep-escape=""
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col border-border/70",
         layout.chatFirst ? "border-r" : layout.graph ? "border-l" : ""
@@ -148,7 +148,12 @@ export function TeamView({ team }: { team: TeamItem }) {
       ) : null}
       <div className="min-h-0 flex-1">
         {selected ? (
-          <ChatPanel key={selected.sessionId} sessionId={selected.sessionId} paneId={`team-view:${team.id}`} />
+          <ChatPanel
+            key={selected.sessionId}
+            sessionId={selected.sessionId}
+            paneId={paneId}
+            focusId={teamTabId(team.id)}
+          />
         ) : (
           <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
             Pick a member.
@@ -262,7 +267,7 @@ export function TeamView({ team }: { team: TeamItem }) {
       <div className="flex min-h-0 flex-1">
         {layout.chatFirst ? [chatPane, graphPane] : [graphPane, chatPane]}
         {layout.log ? (
-          <aside className="flex w-[22rem] shrink-0 flex-col border-l border-border/70" data-keep-escape="">
+          <aside className="flex w-[22rem] shrink-0 flex-col border-l border-border/70">
             <CoordinationTimeline
               messages={messages}
               members={members}

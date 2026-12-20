@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { FileTabsStrip } from "@/features/files/FileTabsStrip";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
-import { isWorkspaceTab } from "@/lib/workspaceTabs";
+import { isWorkspaceTab, tabProjectId } from "@/lib/workspaceTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 
@@ -37,6 +37,7 @@ export function PaneChrome({
   const [openMenuTabId, setOpenMenuTabId] = useState<string | null>(null);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
+  const tabProjects = useUI((s) => s.workspaceTabProjects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const previewSessionId = useUI((s) => s.previewSessionId);
   const splitTree = useUI((s) => s.splitTree);
@@ -102,9 +103,11 @@ export function PaneChrome({
           const isPreview = previewSessionId === tabId;
           const menuOpen = openMenuTabId === tabId;
           const tabSession = sessions.find((x) => x.id === tabId);
+          // Sessions, teams and automations all carry their project's colour on the top edge.
+          const ownerProjectId = tabProjectId(tabId, sessions, tabProjects);
           const tabProject =
-            tabSession && !isUnbound(tabSession.projectId)
-              ? projects.find((p) => p.id === tabSession.projectId)
+            ownerProjectId && !isUnbound(ownerProjectId)
+              ? projects.find((p) => p.id === ownerProjectId)
               : undefined;
           const accentColor = tabProject?.color ? projectAccent(tabProject.color) : null;
 
