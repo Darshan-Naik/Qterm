@@ -168,7 +168,12 @@ func getExt(t *testing.T, srv *Server, path string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	req.Host = "127.0.0.1:4321"
 	rec := httptest.NewRecorder()
-	srv.handleExt(rec, req)
+	switch {
+	case strings.HasPrefix(path, tokenPathPrefix):
+		srv.handleTokenPath(rec, req)
+	default:
+		srv.handleExt(rec, req)
+	}
 	return rec
 }
 
@@ -229,5 +234,49 @@ func TestPagePolicyFallsBackToSelf(t *testing.T) {
 	req.Host = "evil\"; x"
 	if got := requestOrigin(req); got != "" {
 		t.Fatalf("requestOrigin(%q) = %q, want empty", req.Host, got)
+	}
+}
+
+func TestServerTokenPathServesStylesheetAssets(t *testing.T) {
+	srv := newTestServer(t, "dusk", map[string]string{
+		"theme/dusk.css":  "@font-face{src:url(../fonts/a.woff2)}",
+		"fonts/a.woff2":   "font-bytes",
+		"theme/bg.png":    "png",
+		"../outside.woff": "secret",
+	})
+	base := tokenPathPrefix + srv.token + "/ext/dusk/"
+
+	for path, body := range map[string]string{
+		base + "theme/dusk.css": "@font-face{src:url(../fonts/a.woff2)}",
+		base + "fonts/a.woff2":  "font-bytes",
+		base + "theme/bg.png":   "png",
+	} {
+		rec := getExt(t, srv, path)
+		if rec.Code != http.StatusOK || rec.Body.String() != body {
+			t.Fatalf("GET %s: %d %q", path, rec.Code, rec.Body.String())
+		}
+		if rec.Header().Get("Access-Control-Allow-Origin") != "*" {
+			t.Fatalf("GET %s: missing CORS header", path)
+		}
+	}
+
+	for _, path := range []string{
+		tokenPathPrefix + "wrong/ext/dusk/fonts/a.woff2",
+		tokenPathPrefix + "/ext/dusk/fonts/a.woff2",
+		tokenPathPrefix + srv.token,
+	} {
+		if rec := getExt(t, srv, path); rec.Code != http.StatusUnauthorized && rec.Code != http.StatusNotFound {
+			t.Fatalf("GET %s: status %d, want refused", path, rec.Code)
+		}
+	}
+	for _, path := range []string{
+		base + "../outside.woff",
+		base + "%2e%2e/outside.woff",
+		tokenPathPrefix + srv.token + "/ext/other/fonts/a.woff2",
+		tokenPathPrefix + srv.token + "/catalog/a.png",
+	} {
+		if rec := getExt(t, srv, path); rec.Code == http.StatusOK {
+			t.Fatalf("GET %s: served %q, want refused", path, rec.Body.String())
+		}
 	}
 }

@@ -85,7 +85,7 @@ All lists hold at most 64 entries; every `id` is unique in its list.
     `"'Dusk Sans', system-ui, sans-serif"`. `faces: [{ family, file, weight?, style? }]`
     loads `.woff2`, `.woff`, `.ttf` or `.otf` files from the extension.
   - `radius`: the base corner radius, like `"0.4rem"` or `"6px"` (default `"0.6rem"`).
-  - `style`: a `.css` file on only while the theme is. Ship font files through `fonts.faces`.
+  - `style`: a `.css` file on only while the theme is; its relative `url()`s load from the folder.
   - `editor`: a VS Code colour theme `.json` (`colors` and `tokenColors`) for the code
     editor and code in chat and diffs. Only its editor colours are read; strict JSON, no comments.
   - Files stay inside the extension's folder.

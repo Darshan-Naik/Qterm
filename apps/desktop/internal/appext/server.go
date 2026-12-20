@@ -3,6 +3,7 @@ package appext
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -17,6 +18,12 @@ import (
 )
 
 const extTokenCookieName = "qterm_ext_token"
+
+// tokenPathPrefix serves /t/<token>/ext/{id}/...: the token rides in the
+// path, so a stylesheet's relative url()s carry it to the fonts and images
+// they name. The app's own origin is cross-site to this server, so the
+// cookie can't be counted on there.
+const tokenPathPrefix = "/t/"
 
 // Server serves extension assets and the view SDK over localhost.
 type Server struct {
@@ -61,6 +68,7 @@ func (s *Server) Start() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(SDKPath, s.handleSDK)
 	mux.HandleFunc("/ext/", s.handleExt)
+	mux.HandleFunc(tokenPathPrefix, s.handleTokenPath)
 	mux.HandleFunc(CatalogImagePrefix, s.handleCatalogImage)
 	go http.Serve(ln, mux) //nolint:errcheck
 	return nil
@@ -141,8 +149,33 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 			SameSite: http.SameSiteLaxMode,
 		})
 	}
-	// /ext/{id}/...
-	rest := strings.TrimPrefix(r.URL.Path, "/ext/")
+	s.serveExt(w, r, strings.TrimPrefix(r.URL.Path, "/ext/"))
+}
+
+// handleTokenPath serves /t/<token>/ext/{id}/... like /ext/{id}/... with the
+// token taken from the path.
+func (s *Server) handleTokenPath(w http.ResponseWriter, r *http.Request) {
+	s.cors(w)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	tok, tail, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, tokenPathPrefix), "/")
+	if subtle.ConstantTimeCompare([]byte(tok), []byte(s.token)) != 1 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	rest, ok := strings.CutPrefix(tail, "ext/")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	s.serveExt(w, r, rest)
+}
+
+// serveExt serves {id}/{file} from an active extension's folder; rest is the
+// path after /ext/, and the caller has checked the token.
+func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 	parts := strings.SplitN(rest, "/", 2)
 	if len(parts) == 0 || parts[0] == "" {
 		http.NotFound(w, r)
