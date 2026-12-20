@@ -158,6 +158,7 @@ type App struct {
 	botFrontWant     bool
 	botFrontTimer    *time.Timer
 	appInFront       bool
+	notch            notchState
 	themeMenuMu      sync.Mutex
 	themeMenuItems   map[string]*application.MenuItem
 	appMenu          *application.Menu
@@ -227,6 +228,7 @@ func (a *App) startup() {
 	a.startAppExtensions()
 	a.startKeepAwake()
 	a.startLiveUsage()
+	a.startNotch()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
@@ -281,6 +283,7 @@ func (a *App) onMainReady() {
 	if a.ready {
 		a.emit("app:ready")
 		_ = a.SyncBotOverlays()
+		a.syncNotch()
 	}
 }
 
@@ -296,6 +299,7 @@ func (a *App) shutdown() {
 		_ = keepawake.Set(false)
 		globhotkey.UnregisterAll()
 		a.destroyTray()
+		a.stopNotch()
 		a.closeSecondaryWindows()
 		a.closeAllSideChats()
 		a.closeAllACP()

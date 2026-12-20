@@ -1062,6 +1062,13 @@ export function ClosePanelWindow(kind: string): $CancellablePromise<boolean> {
     return $Call.ByID(610457355, kind);
 }
 
+/**
+ * CollapseNotch closes a display's hub.
+ */
+export function CollapseNotch(displayID: number): $CancellablePromise<void> {
+    return $Call.ByID(2191485752, displayID);
+}
+
 export function CommentPullRequest(path: string, $number: number, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3038011730, path, $number, body);
 }
@@ -1274,6 +1281,14 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
  */
 export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
     return $Call.ByID(751959541);
+}
+
+/**
+ * DismissNotchAlert hides an alert. An approval dismissed from its toast
+ * stays in the hub; dismissed from the hub, it goes.
+ */
+export function DismissNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(1723228019, alertID);
 }
 
 export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -1532,6 +1547,21 @@ export function GetGitStatus(path: string): $CancellablePromise<git$0.Status> {
 
 export function GetLayout(key: string): $CancellablePromise<config$0.SplitNode> {
     return $Call.ByID(3526113653, key);
+}
+
+/**
+ * GetNotchSettings reports whether this Mac has a notch and the chosen mode.
+ */
+export function GetNotchSettings(): $CancellablePromise<$models.NotchSettings> {
+    return $Call.ByID(1103275822);
+}
+
+/**
+ * GetNotchSnapshot returns what a display's notch window draws, or nil when
+ * that display has no notch window.
+ */
+export function GetNotchSnapshot(displayID: number): $CancellablePromise<$models.NotchSnapshot | null> {
+    return $Call.ByID(355365123, displayID);
 }
 
 /**
@@ -2130,6 +2160,13 @@ export function MoveProjectToGroup(projectID: string, groupID: string): $Cancell
 }
 
 /**
+ * NotchNewSession opens Quick Entry from the hub.
+ */
+export function NotchNewSession(): $CancellablePromise<void> {
+    return $Call.ByID(2524490783);
+}
+
+/**
  * OpenAppExtensionPanel asks the main window UI to host a panel tab.
  */
 export function OpenAppExtensionPanel(extensionID: string, panelID: string): $CancellablePromise<void> {
@@ -2157,6 +2194,20 @@ export function OpenInFinder(path: string): $CancellablePromise<void> {
 
 export function OpenInIDE(path: string): $CancellablePromise<void> {
     return $Call.ByID(3167701326, path);
+}
+
+/**
+ * OpenNotchAlert opens what an alert is about and takes it down.
+ */
+export function OpenNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(4108714073, alertID);
+}
+
+/**
+ * OpenNotchTarget opens a session from the notch, or the app with none.
+ */
+export function OpenNotchTarget(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(225706024, sessionID);
 }
 
 /**
@@ -2212,6 +2263,13 @@ export function PluginAutoUpdate(): $CancellablePromise<$models.PluginAutoUpdate
  */
 export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $CancellablePromise<automations$0.SchedulePreview> {
     return $Call.ByID(2002295093, schedule);
+}
+
+/**
+ * PreviewNotch shows a sample approval in the notch, from Settings.
+ */
+export function PreviewNotch(): $CancellablePromise<void> {
+    return $Call.ByID(739583251);
 }
 
 /**
@@ -2353,6 +2411,13 @@ export function ReorderSessions(projectID: string, ids: string[] | null): $Cance
     return $Call.ByID(3638044125, projectID, ids);
 }
 
+/**
+ * ReplyNotchAlert sends the user's reply to the alert's session.
+ */
+export function ReplyNotchAlert(alertID: string, text: string): $CancellablePromise<boolean> {
+    return $Call.ByID(842112823, alertID, text);
+}
+
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(2035078869, path, $number, threadID, body);
 }
@@ -2363,6 +2428,14 @@ export function ReplyPullRequestThread(path: string, $number: number, threadID: 
  */
 export function ReportAgentActivity(input: string[] | null, done: string[] | null, running: string[] | null): $CancellablePromise<void> {
     return $Call.ByID(1112925165, input, done, running);
+}
+
+/**
+ * ReportNotchBounds records the island's drawn size so clicks pass through
+ * everywhere else.
+ */
+export function ReportNotchBounds(displayID: number, width: number, height: number, topOffset: number): $CancellablePromise<void> {
+    return $Call.ByID(826876162, displayID, width, height, topOffset);
 }
 
 /**
@@ -2506,6 +2579,13 @@ export function RunAutomationNow(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RunNotchAlertAction presses one of an alert's buttons.
+ */
+export function RunNotchAlertAction(alertID: string, actionID: string): $CancellablePromise<void> {
+    return $Call.ByID(577658352, alertID, actionID);
+}
+
+/**
  * RunProviderUpdate updates one provider's CLI and returns its state after.
  */
 export function RunProviderUpdate(adapterID: string): $CancellablePromise<$models.ProviderUpdate> {
@@ -2614,6 +2694,14 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {
     return $Call.ByID(3723655616, level);
+}
+
+/**
+ * SaveNotchMode stores the notch mode (always, notifications or off) and
+ * opens or closes the notch windows to match.
+ */
+export function SaveNotchMode(mode: string): $CancellablePromise<void> {
+    return $Call.ByID(3922578993, mode);
 }
 
 /**
@@ -2847,6 +2935,13 @@ export function SetKeepAwakeLid(on: boolean): $CancellablePromise<$models.KeepAw
  */
 export function SetKeepAwakeMode(mode: string): $CancellablePromise<$models.KeepAwakeStatus> {
     return $Call.ByID(2668072470, mode);
+}
+
+/**
+ * SetNotchTyping holds the overlay open while the user types a reply.
+ */
+export function SetNotchTyping(displayID: number, typing: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2426839472, displayID, typing);
 }
 
 /**

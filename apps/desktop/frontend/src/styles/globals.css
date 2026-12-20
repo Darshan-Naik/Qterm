@@ -858,6 +858,20 @@ html[data-transparent] #root {
   background: transparent !important;
 }
 
+/* Notch overlay: activity bars, the waiting pulse and an alert's countdown. */
+@keyframes notch-bar {
+  0%, 100% { transform: scaleY(0.45); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes notch-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.86); }
+}
+@keyframes notch-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 /* Find in chat: every match, and the one being looked at. */
 ::highlight(chat-find) {
   background-color: color-mix(in oklab, var(--primary) 30%, transparent);

@@ -458,6 +458,7 @@ func (a *App) SetAgentActivity(activity AgentActivity) {
 	a.activity = cp
 	a.activityMu.Unlock()
 	a.refreshTrayMenu()
+	a.pushNotch()
 }
 
 // SaveMenuBarIcon persists whether the menu-bar icon is shown and syncs it immediately.

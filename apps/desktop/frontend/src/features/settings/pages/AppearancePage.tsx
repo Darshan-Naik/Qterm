@@ -25,6 +25,7 @@ import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
 import { ThemeSelect } from "../ui/ThemeSelect";
+import { NotchRow } from "./NotchRow";
 import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
 import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
@@ -257,6 +258,7 @@ export function AppearancePage() {
               />
             }
           />
+          <NotchRow />
           <SettingRow
             title="Confirm before quitting"
             description="Ask before quitting while an agent is working or waiting on you."

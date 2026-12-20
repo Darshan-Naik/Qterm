@@ -1,6 +1,9 @@
 package appwin
 
-import "strings"
+import (
+	"strconv"
+	"strings"
+)
 
 // Stable window names for the multi-window foundation.
 // Create windows lazily via Registry.Ensure; only Main is required at startup.
@@ -25,6 +28,9 @@ const (
 
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"
+
+	// NotchPrefix + display id → the overlay around that display's camera notch.
+	NotchPrefix = "notch:"
 
 	// ExtensionPrefix names undocked extension windows as extension:<extID>/<winID>.
 	ExtensionPrefix = "extension:"
@@ -80,6 +86,11 @@ func ParseBotChatID(name string) (string, bool) {
 		return "", false
 	}
 	return id, true
+}
+
+// Notch returns the named-window id for a display's notch overlay.
+func Notch(displayID uint32) string {
+	return NotchPrefix + strconv.FormatUint(uint64(displayID), 10)
 }
 
 // BrowserTab returns the named-window id for a browser tab.

@@ -272,6 +272,109 @@ export interface MenuThemeChoice {
 }
 
 /**
+ * NotchAlert is a notification shown in the notch.
+ */
+export interface NotchAlert {
+    "id": string;
+
+    /**
+     * Tag groups updates to one thing: a newer alert replaces an older one.
+     */
+    "tag"?: string;
+
+    /**
+     * Kind is approval, input, done, info or error.
+     */
+    "kind": string;
+    "title": string;
+    "body"?: string;
+    "project"?: string;
+    "color"?: string;
+    "sessionId"?: string;
+    "actions": NotchAlertAction[] | null;
+    "hasReply": boolean;
+    "replyPlaceholder"?: string;
+    "createdAt": number;
+
+    /**
+     * DurationMs is how long the alert stays; zero stays until answered.
+     */
+    "durationMs": number;
+}
+
+/**
+ * NotchAlertAction is one button on a notch alert.
+ */
+export interface NotchAlertAction {
+    "id": string;
+    "label": string;
+
+    /**
+     * Tone is primary, danger or neutral.
+     */
+    "tone": string;
+}
+
+/**
+ * NotchBot is one bot in the hub, with its live jobs.
+ */
+export interface NotchBot {
+    "id": string;
+    "sessionId": string;
+    "name": string;
+    "color"?: string;
+    "running": number;
+    "waiting": number;
+}
+
+/**
+ * NotchDisplay is the notch geometry the overlay lays out around.
+ */
+export interface NotchDisplay {
+    "displayId": number;
+    "hasNotch": boolean;
+    "notchWidth": number;
+    "notchHeight": number;
+    "menuBarHeight": number;
+}
+
+/**
+ * NotchSettings is the notch row in Settings.
+ */
+export interface NotchSettings {
+    /**
+     * Available is false on a Mac without a notched display.
+     */
+    "available": boolean;
+    "mode": string;
+}
+
+/**
+ * NotchSnapshot is everything one display's notch window draws.
+ */
+export interface NotchSnapshot {
+    "display": NotchDisplay;
+
+    /**
+     * Mode is always or notifications.
+     */
+    "mode": string;
+    "expanded": boolean;
+
+    /**
+     * Alert is the alert blooming out of the notch right now.
+     */
+    "alert": NotchAlert | null;
+
+    /**
+     * PendingAlerts are unanswered approvals, still reachable in the hub.
+     */
+    "pendingAlerts": NotchAlert[] | null;
+    "activity": AgentActivity;
+    "bots": NotchBot[] | null;
+}
+
+/**
  * OrchestratorDTO is an orchestrator plus its members and open gate for the rail.
  */
 export interface OrchestratorDTO {

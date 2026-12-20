@@ -25,6 +25,7 @@ const BotOverlayMenu = lazy(() =>
 const BotPicker = lazy(() =>
   import("@/features/bot-overlay/BotPicker").then((m) => ({ default: m.BotPicker })),
 );
+const NotchOverlay = lazy(() => import("@/features/notch").then((m) => ({ default: m.NotchOverlay })));
 const DictationPill = lazy(() => import("@/features/dictation").then((m) => ({ default: m.DictationPill })));
 const ExtensionWindowPage = lazy(() =>
   import("@/features/extensions/ExtensionWindowPage").then((m) => ({ default: m.ExtensionWindowPage })),
@@ -93,6 +94,15 @@ export default function App() {
         <ExtensionStyles scope="overlay" />
         <Suspense fallback={null}>
           <BotPicker />
+        </Suspense>
+      </BaseProviders>
+    );
+  }
+  if (rawWindowKind === "notch") {
+    return (
+      <BaseProviders>
+        <Suspense fallback={null}>
+          <NotchOverlay />
         </Suspense>
       </BaseProviders>
     );

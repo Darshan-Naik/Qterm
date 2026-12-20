@@ -53,6 +53,15 @@ const (
 
 	// DefaultShowLiveUsage: the title bar shows live provider limits.
 	DefaultShowLiveUsage = true
+
+	// Notch overlay modes on MacBooks with a camera notch. Always shows live
+	// agent status and opens on hover; notifications wakes only for alerts and
+	// sessions waiting on the user; off leaves alerts to macOS banners.
+	NotchAlways        = "always"
+	NotchNotifications = "notifications"
+	NotchOff           = "off"
+	// DefaultNotchMode applies when the config has none.
+	DefaultNotchMode = NotchAlways
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -62,6 +71,16 @@ func NormalizeMotionLevel(level string) string {
 		return level
 	default:
 		return DefaultMotionLevel
+	}
+}
+
+// NormalizeNotchMode maps unknown or empty values to the default.
+func NormalizeNotchMode(mode string) string {
+	switch mode {
+	case NotchAlways, NotchNotifications, NotchOff:
+		return mode
+	default:
+		return DefaultNotchMode
 	}
 }
 
@@ -512,6 +531,8 @@ type AppConfig struct {
 	AgentUpdates *AgentUpdates `json:"agentUpdates,omitempty"`
 	// MotionLevel is full | reduced | off. Empty = DefaultMotionLevel.
 	MotionLevel string `json:"motionLevel,omitempty"`
+	// NotchMode is always | notifications | off. Empty means DefaultNotchMode.
+	NotchMode string `json:"notchMode,omitempty"`
 	// KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
 	KeepAwakeMode string `json:"keepAwakeMode,omitempty"`
 	// KeepAwakeLid also blocks lid-closed sleep while keep awake holds.

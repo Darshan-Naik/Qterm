@@ -26,6 +26,7 @@ func (a *App) onMainFocusChange(focused bool) {
 		a.botFrontMu.Unlock()
 		if changed {
 			_ = a.SyncBotOverlays()
+			a.onNotchFrontChange(next)
 		}
 	})
 }

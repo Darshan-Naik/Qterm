@@ -72,11 +72,9 @@ func (h *automationHost) ApplyChoices(sessionID string, c automations.ChatChoice
 }
 
 func (h *automationHost) Notify(a automations.Automation, title, body string) {
-	if h.app.poster != nil {
-		h.app.poster.Post(notify.Note{
-			ID: "automation-" + a.ID, Title: title, Body: body, SessionID: a.SessionID,
-		})
-	}
+	h.app.postNote(notify.Note{
+		ID: "automation-" + a.ID, Title: title, Body: body, SessionID: a.SessionID,
+	}, "")
 	// Clicking the notification focuses the session; a run never steals focus.
 }
 

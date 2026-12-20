@@ -217,13 +217,11 @@ func (c *appextCallbacks) ShowNotification(title, body string) error {
 		title = "Extension"
 	}
 	c.app.noteAttention("", title, body)
-	if c.app.poster != nil {
-		c.app.poster.Post(notify.Note{
-			ID:    fmt.Sprintf("appext-%d", time.Now().UnixNano()),
-			Title: title,
-			Body:  body,
-		})
-	}
+	c.app.postNote(notify.Note{
+		ID:    fmt.Sprintf("appext-%d", time.Now().UnixNano()),
+		Title: title,
+		Body:  body,
+	}, "")
 	return nil
 }
 

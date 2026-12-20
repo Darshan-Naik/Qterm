@@ -148,13 +148,13 @@ func (a *App) notifyNote(kind notify.Kind, sessionID, titleSuffix, body, approva
 		return
 	}
 	name := a.sessionNotifyName(sessionID)
-	a.poster.Post(notify.Note{
+	a.postNote(notify.Note{
 		ID:         notificationTag(kind, sessionID),
 		Title:      name + " " + titleSuffix,
 		Body:       body,
 		SessionID:  sessionID,
 		ApprovalID: approvalID,
-	})
+	}, kind)
 	if kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
 		a.lastNeeds[sessionID] = time.Now()
@@ -173,6 +173,7 @@ func (a *App) clearApprovalBanner(sessionID string) {
 		return
 	}
 	a.poster.Remove(notificationTag(notify.KindNeedsInput, sessionID))
+	a.closeNotchNotes(notificationTag(notify.KindNeedsInput, sessionID))
 	a.waitingMu.Lock()
 	delete(a.lastNeeds, sessionID)
 	a.waitingMu.Unlock()
@@ -182,11 +183,13 @@ func (a *App) clearSessionNotifications(sessionID string) {
 	if a == nil || a.poster == nil || sessionID == "" {
 		return
 	}
-	a.poster.Remove(
+	tags := []string{
 		notificationTag(notify.KindNeedsInput, sessionID),
 		notificationTag(notify.KindTaskComplete, sessionID),
 		notificationTag(notify.KindCommandDone, sessionID),
-	)
+	}
+	a.poster.Remove(tags...)
+	a.closeNotchNotes(tags...)
 }
 
 func (a *App) sessionNotifyName(id string) string {
@@ -223,6 +226,7 @@ func (a *App) markWaiting(sessionID string, on bool) {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
 	}
 	a.refreshTrayMenu()
+	a.pushNotch()
 }
 
 // focusSessionInApp brings the main window forward and focuses the target session.
@@ -332,6 +336,7 @@ func (a *App) refreshBadge() {
 		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
 	}
 	a.refreshTrayMenu()
+	a.pushNotch()
 }
 
 func (a *App) waitingSnapshotLocked() (waiting int, focusedWaiting bool) {

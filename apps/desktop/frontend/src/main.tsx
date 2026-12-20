@@ -13,7 +13,8 @@ if (
   overlayWin === "bot-note" ||
   overlayWin === "bot-chat" ||
   overlayWin === "bot-menu" ||
-  overlayWin === "bot-picker"
+  overlayWin === "bot-picker" ||
+  overlayWin === "notch"
 ) {
   document.documentElement.dataset.transparent = "";
 }

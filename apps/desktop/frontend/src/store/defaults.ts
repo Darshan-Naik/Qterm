@@ -65,6 +65,15 @@ export const UI_ZOOM_MAX = 150;
 export const UI_ZOOM_DEFAULT = 100;
 export const UI_ZOOM_STEP = 10;
 
+/** Notch overlay on MacBooks with a camera notch. Matches config.DefaultNotchMode. */
+export type NotchMode = "always" | "notifications" | "off";
+export const NOTCH_MODES: NotchMode[] = ["always", "notifications", "off"];
+export const DEFAULT_NOTCH_MODE: NotchMode = "always";
+
+export function sanitizeNotchMode(raw: unknown): NotchMode {
+  return NOTCH_MODES.includes(raw as NotchMode) ? (raw as NotchMode) : DEFAULT_NOTCH_MODE;
+}
+
 /** Animation level, applied as `html[data-motion]`. Matches config.DefaultMotionLevel. */
 export type MotionLevel = "full" | "reduced" | "off";
 export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];

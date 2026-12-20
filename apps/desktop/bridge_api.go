@@ -507,14 +507,12 @@ func (b *bridgeAPI) NotifyUser(title, body, sessionID string, focus bool) error 
 		body = "An agent needs you in Qterm."
 	}
 	b.app.noteAttention(sessionID, title, body)
-	if b.app.poster != nil {
-		b.app.poster.Post(notify.Note{
-			ID:        "mcp-" + sessionID,
-			Title:     title,
-			Body:      body,
-			SessionID: sessionID,
-		})
-	}
+	b.app.postNote(notify.Note{
+		ID:        "mcp-" + sessionID,
+		Title:     title,
+		Body:      body,
+		SessionID: sessionID,
+	}, "")
 	if focus {
 		b.app.revealWindow()
 		if sessionID != "" && b.app.app != nil {

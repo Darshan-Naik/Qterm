@@ -271,6 +271,11 @@ export interface AppConfig {
     "motionLevel"?: string;
 
     /**
+     * NotchMode is always | notifications | off. Empty means DefaultNotchMode.
+     */
+    "notchMode"?: string;
+
+    /**
      * KeepAwakeMode is off | agents | always. Empty means DefaultKeepAwakeMode.
      */
     "keepAwakeMode"?: string;
