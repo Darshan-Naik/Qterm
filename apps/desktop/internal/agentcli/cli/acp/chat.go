@@ -219,6 +219,10 @@ type connection struct {
 	waiting         map[*abortGate]struct{}
 	chain           chan struct{}
 	chainOnce       sync.Once
+	// A model or effort picked mid-turn on an agent that can't take it
+	// then, held for when the turn ends.
+	heldModel  *string
+	heldEffort *string
 }
 
 type abortGate struct {
@@ -524,7 +528,23 @@ func (c *connection) applyMode(mode string) error {
 	return nil
 }
 
+// holdForNextTurn: a model or effort change can't reach the turn under way,
+// so it waits for that turn to end.
+func (c *connection) holdForNextTurn() bool {
+	return c.turnsOpen > 0 && !c.agent.Steers
+}
+
 func (c *connection) applyModel(model string) error {
+	if c.holdForNextTurn() {
+		c.mu.Lock()
+		c.heldModel = &model
+		c.mu.Unlock()
+		c.host.SetMeta(core.ChatMeta{Model: model})
+		return nil
+	}
+	c.mu.Lock()
+	c.heldModel = nil
+	c.mu.Unlock()
 	if opt := c.configOption("model"); opt != nil {
 		if err := c.setConfig(opt, model); err != nil {
 			return err
@@ -556,11 +576,42 @@ func (c *connection) applyEffort(effort string) error {
 	if value == "" {
 		return nil
 	}
+	if c.holdForNextTurn() {
+		c.mu.Lock()
+		c.heldEffort = &effort
+		c.mu.Unlock()
+		c.host.SetMeta(core.ChatMeta{EffortInUse: value})
+		return nil
+	}
+	c.mu.Lock()
+	c.heldEffort = nil
+	c.mu.Unlock()
 	if err := c.setConfig(opt, value); err != nil {
 		return err
 	}
 	c.host.SetMeta(core.ChatMeta{EffortInUse: value})
 	return nil
+}
+
+// applyHeld sends the model and effort picked during the turn that just
+// ended, before the next prompt runs.
+func (c *connection) applyHeld() {
+	c.mu.Lock()
+	model, effort := c.heldModel, c.heldEffort
+	c.heldModel, c.heldEffort = nil, nil
+	closing := c.closing || c.exited
+	c.mu.Unlock()
+	if closing {
+		return
+	}
+	if model != nil {
+		if err := c.applyModel(*model); err != nil {
+			c.notice("error", "Couldn’t switch models.\n"+err.Error())
+		}
+	}
+	if effort != nil {
+		_ = c.applyEffort(*effort)
+	}
 }
 
 func (c *connection) autoDecision(raw jsonValue) string {
@@ -1052,6 +1103,7 @@ func (c *connection) runTurn(prompt []any) {
 			if c.subagents != nil {
 				c.subagents.parentTurnEnded()
 			}
+			c.applyHeld()
 			c.host.SetWorking(false)
 			go c.refreshTitle()
 		}
@@ -1095,6 +1147,12 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 
 // CanSteer: whether a message sent mid-turn joins the turn under way.
 func (c *connection) CanSteer() bool { return c.agent.Steers }
+
+// MidTurnChanges: the mode applies live (the app decides each call by it);
+// model and effort only on an agent that takes messages mid-turn.
+func (c *connection) MidTurnChanges() core.ChatMidTurnChanges {
+	return core.ChatMidTurnChanges{PermissionMode: true, Model: c.agent.Steers, Effort: c.agent.Steers}
+}
 
 func (c *connection) Interrupt() error {
 	// Stopping the turn stops the sub-agents it started, too.

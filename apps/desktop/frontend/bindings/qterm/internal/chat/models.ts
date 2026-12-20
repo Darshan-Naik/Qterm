@@ -237,6 +237,17 @@ export interface Item {
 }
 
 /**
+ * MidTurnChanges says which composer settings a live agent applies to the
+ * turn under way. One it can't apply takes effect from the next turn.
+ * Moving the session to another agent is never allowed mid-turn.
+ */
+export interface MidTurnChanges {
+    "permissionMode": boolean;
+    "model": boolean;
+    "effort": boolean;
+}
+
+/**
  * ModelInfo describes one selectable model for an agent adapter.
  */
 export interface ModelInfo {
@@ -357,6 +368,12 @@ export interface State {
      * for it to end. False until the agent is running.
      */
     "steers"?: boolean;
+
+    /**
+     * MidTurnChanges: which settings the running agent applies to the turn
+     * under way. Absent until the agent is running.
+     */
+    "midTurnChanges"?: MidTurnChanges | null;
 }
 
 /**

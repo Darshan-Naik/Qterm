@@ -305,6 +305,28 @@ func CanSteer(c ChatConnection) bool {
 	return ok && s != nil && s.CanSteer()
 }
 
+// ChatMidTurnChanges says which settings a connection applies to the turn
+// under way.
+type ChatMidTurnChanges = chat.MidTurnChanges
+
+// ChatMidTurnChanger is an optional ChatConnection surface saying which of
+// mode, model and effort take effect mid-turn. One that can't is held for
+// the next turn.
+type ChatMidTurnChanger interface {
+	MidTurnChanges() ChatMidTurnChanges
+}
+
+// MidTurnChanges is what the connection applies mid-turn; nil when it
+// doesn't say.
+func MidTurnChanges(c ChatConnection) *ChatMidTurnChanges {
+	m, ok := c.(ChatMidTurnChanger)
+	if !ok || m == nil {
+		return nil
+	}
+	v := m.MidTurnChanges()
+	return &v
+}
+
 // ChatRecordedSender is an optional ChatConnection surface that sends a
 // message under the id the agent should record it by, so it can be rewound
 // to or forked from later without reloading the conversation.

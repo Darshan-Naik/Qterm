@@ -856,6 +856,12 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 // CanSteer: a message sent mid-turn joins the turn under way.
 func (c *connection) CanSteer() bool { return true }
 
+// MidTurnChanges: mode, model and effort go with turn/start, never with a
+// steer, so each takes effect from the next turn.
+func (c *connection) MidTurnChanges() core.ChatMidTurnChanges {
+	return core.ChatMidTurnChanges{}
+}
+
 // steer adds to the running turn; a turn that can't take it (a review, a
 // compaction) is stopped and the message goes next.
 func (c *connection) steer(threadID, turnID string, input []any) {

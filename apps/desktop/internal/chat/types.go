@@ -251,6 +251,9 @@ type State struct {
 	// Steers: a message sent mid-turn joins that turn rather than waiting
 	// for it to end. False until the agent is running.
 	Steers bool `json:"steers,omitempty"`
+	// MidTurnChanges: which settings the running agent applies to the turn
+	// under way. Absent until the agent is running.
+	MidTurnChanges *MidTurnChanges `json:"midTurnChanges,omitempty"`
 }
 
 // Event is a coalesced push to the UI.

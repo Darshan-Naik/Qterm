@@ -113,6 +113,7 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	if err == nil {
 		if a.chat != nil {
 			a.chat.SetSteers(sessionID, core.CanSteer(conn))
+			a.chat.SetMidTurnChanges(sessionID, core.MidTurnChanges(conn))
 		}
 		a.watchServers(sessionID, conn)
 		a.chatCLIStarted(sessionID)
@@ -469,6 +470,7 @@ func (a *App) closeACP(sessionID string) {
 	}
 	if a.chat != nil {
 		a.chat.SetSteers(sessionID, false)
+		a.chat.SetMidTurnChanges(sessionID, nil)
 	}
 	a.approvalMu.Lock()
 	for id, ch := range a.approvals {

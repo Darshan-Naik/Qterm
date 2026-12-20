@@ -140,6 +140,8 @@ type chat struct {
 	canUndoRewind bool
 	// The running agent takes messages into the turn under way.
 	steers bool
+	// What the running agent applies to the turn under way; nil until known.
+	midTurn *MidTurnChanges
 	// Messages steered into the turn under way, oldest first, until it ends.
 	steering []steeredPrompt
 	// A turn to carry on when a usage limit resets.
@@ -219,6 +221,7 @@ func (c *chat) snapshot() State {
 		Queued:          c.queuedView(),
 		CanUndoRewind:   c.canUndoRewind,
 		Steers:          c.steers,
+		MidTurnChanges:  c.midTurnView(),
 	}
 }
 

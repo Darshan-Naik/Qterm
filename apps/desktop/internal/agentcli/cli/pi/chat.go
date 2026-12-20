@@ -608,6 +608,11 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 // CanSteer: a message sent mid-turn joins the turn in progress.
 func (c *connection) CanSteer() bool { return true }
 
+// MidTurnChanges: mode, model and thinking level all apply mid-turn.
+func (c *connection) MidTurnChanges() core.ChatMidTurnChanges {
+	return core.ChatMidTurnChanges{PermissionMode: true, Model: true, Effort: true}
+}
+
 // AcceptsAttachment: images only.
 func (c *connection) AcceptsAttachment(mediaType string) bool {
 	return strings.HasPrefix(mediaType, "image/")

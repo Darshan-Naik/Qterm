@@ -53,6 +53,7 @@ import { useProjectFiles } from "./composer/useProjectFiles";
 import type {
   ChatCommand,
   ChatImage,
+  ChatMidTurnChanges,
   ChatModeOption,
   ChatModelOption,
   ChatProviderModels,
@@ -128,6 +129,8 @@ type ChatComposerProps = {
   queued?: ChatQueuedMessage[];
   /** A message sent mid-turn joins that turn; Tab queues it instead. */
   steers?: boolean;
+  /** Which settings the agent applies mid-turn; the rest apply next turn. */
+  midTurnChanges?: ChatMidTurnChanges;
   /** Images and PDFs can go with a message. */
   attachments?: boolean;
   /** Glow while the agent works and while dictating. */
@@ -181,6 +184,7 @@ export function ChatComposer({
   contextMax,
   queued,
   steers = false,
+  midTurnChanges,
   attachments: canAttach = false,
   glow = false,
   sideOpen,
@@ -217,6 +221,11 @@ export function ChatComposer({
   const dictation = useDictation();
   const busy = working || waiting;
   const canQueue = queued !== undefined;
+  // Mode, model and effort stay changeable mid-turn for the next prompt;
+  // where the agent can't apply one to the turn under way, its picker says so.
+  const modeNextTurn = busy && midTurnChanges?.permissionMode === false;
+  const modelNextTurn = busy && midTurnChanges?.model === false;
+  const effortNextTurn = busy && midTurnChanges?.effort === false;
 
   const projectRoot = useUI((s) => (projectId ? s.projects.find((p) => p.id === projectId)?.path || "" : ""));
 
@@ -716,7 +725,13 @@ export function ChatComposer({
         {toolbarActions}
 
         {!compact && !modeLocked && onPermissionMode ? (
-          <ComposerModePicker mode={permissionMode} modes={modes} disabled={disabled} onChange={onPermissionMode} />
+          <ComposerModePicker
+            mode={permissionMode}
+            modes={modes}
+            disabled={disabled}
+            nextTurnOnly={modeNextTurn}
+            onChange={onPermissionMode}
+          />
         ) : null}
 
         <div className="flex-1" />
@@ -734,6 +749,8 @@ export function ChatComposer({
             disabled={disabled}
             allowSwitchProvider={!modeLocked}
             hasConversation={hasConversation}
+            nextTurnOnly={modelNextTurn}
+            disableProviderSwitch={busy}
             triggerClassName={cn(PICKER_TRIGGER_CLASS, "text-foreground")}
             onSelectModel={onModel}
             onSwitchProvider={onSwitchProvider}
@@ -745,6 +762,7 @@ export function ChatComposer({
             effort={effort}
             efforts={efforts}
             disabled={disabled}
+            nextTurnOnly={effortNextTurn}
             triggerClassName={PICKER_TRIGGER_CLASS}
             onChange={onEffort}
           />

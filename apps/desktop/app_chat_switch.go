@@ -18,7 +18,8 @@ const switchBriefIntro = "You are continuing an in-progress coding session hande
 // ChatSwitchAdapter moves a chat session to another agent in place: same
 // session, same tab, the earlier timeline kept above. The old agent's chat
 // is closed and the new one starts with a short hand-off of the
-// conversation so far. The same agent just switches model.
+// conversation so far. The same agent just switches model. Another agent
+// waits until the turn under way is stopped or done.
 func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsSnap, error) {
 	return a.chatSwitchAdapter(sessionID, adapterID, model, "")
 }
@@ -50,6 +51,10 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	// A bot's or an orchestrator's session keeps the agent it was given.
 	if err := a.guardUserLifecycle(sessionID); err != nil {
 		return ChatModelsSnap{}, err
+	}
+	// Moving tears down the live connection, so never mid-turn.
+	if a.chat.IsBusy(sessionID) {
+		return ChatModelsSnap{}, fmt.Errorf("Stop the agent to switch agents.")
 	}
 	if _, ok := a.chatProvider(adapterID); !ok {
 		return ChatModelsSnap{}, fmt.Errorf("That agent has no chat mode.")

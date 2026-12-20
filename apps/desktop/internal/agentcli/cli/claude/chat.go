@@ -808,6 +808,11 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 // CanSteer: a message sent mid-turn joins the turn under way.
 func (c *connection) CanSteer() bool { return true }
 
+// MidTurnChanges: the control channel applies mode, model and effort live.
+func (c *connection) MidTurnChanges() core.ChatMidTurnChanges {
+	return core.ChatMidTurnChanges{PermissionMode: true, Model: true, Effort: true}
+}
+
 // SendRecorded sends a message the agent records under uuid (when given),
 // which is what a later rewind or fork finds it by.
 func (c *connection) SendRecorded(text string, images []core.ChatImage, interruptCurrent bool, uuid string) {

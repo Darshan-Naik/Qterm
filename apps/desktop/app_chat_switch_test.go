@@ -75,6 +75,47 @@ func TestChatSwitchAdapterContinuesInTheSameSession(t *testing.T) {
 	}
 }
 
+func TestChatSwitchAdapterRefusedMidTurn(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "fake":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+
+	if err := a.submitPrompt("c1", "Rename the config loader"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.chat.Snapshot("c1").Working {
+		t.Fatal("the turn is under way")
+	}
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", "big-model"); err == nil {
+		t.Fatal("another agent can't take the session mid-turn")
+	}
+	if meta, _ := a.sessionMeta("c1"); meta.AdapterID != "fake" {
+		t.Fatalf("still the same agent: %+v", meta)
+	}
+	if c := prov.conn("c1"); c == nil || c.closed {
+		t.Fatal("the running agent's chat stays open")
+	}
+	if other.conn("c1") != nil {
+		t.Fatal("the other agent never starts")
+	}
+
+	// The same agent still changes model mid-turn.
+	if _, err := a.ChatSwitchAdapter("c1", "fake", "small"); err != nil {
+		t.Fatal(err)
+	}
+	if a.chat.Snapshot("c1").Model != "small" {
+		t.Fatal("the model changed")
+	}
+}
+
 func TestChatSwitchAdapterSameAgentOnlyChangesModel(t *testing.T) {
 	a, prov := newChatTestApp(t, chatSession("c1"))
 	a.warmChat("c1")

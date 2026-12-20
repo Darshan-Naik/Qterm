@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { fuzzyMatches } from "@/lib/fuzzy";
+import { ComposerNextTurnLabel } from "./composer/ComposerNextTurnLabel";
 import type { ChatModelOption, ChatProviderModels } from "./types";
 
 const SECTION_LABEL =
@@ -19,12 +20,13 @@ const SECTION_LABEL =
 type ModelRowProps = {
   model: ChatModelOption;
   selected?: boolean;
+  disabled?: boolean;
   onPick: () => void;
 };
 
-function ModelRow({ model, selected, onPick }: ModelRowProps) {
+function ModelRow({ model, selected, disabled, onPick }: ModelRowProps) {
   return (
-    <DropdownMenuItem onSelect={onPick} className="items-start py-1.5">
+    <DropdownMenuItem disabled={disabled} onSelect={onPick} className="items-start py-1.5">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[12px] font-medium text-foreground">{model.label}</span>
         {model.description ? (
@@ -54,6 +56,10 @@ type ChatModelPickerProps = {
   allowSwitchProvider?: boolean;
   /** True once conversation turns exist (switching provider hands off context). */
   hasConversation?: boolean;
+  /** Mid-turn on an agent that only changes model from the next turn. */
+  nextTurnOnly?: boolean;
+  /** Mid-turn: another agent can't take over until the turn is stopped. */
+  disableProviderSwitch?: boolean;
   triggerClassName: string;
   /** A model of this agent: switches in place. */
   onSelectModel: (modelId: string) => void;
@@ -74,6 +80,8 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   disabled,
   allowSwitchProvider = true,
   hasConversation = false,
+  nextTurnOnly = false,
+  disableProviderSwitch = false,
   triggerClassName,
   onSelectModel,
   onSwitchProvider,
@@ -145,6 +153,14 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   const label = hasAgent ? current?.label || currentModelId || agentName : "Select agent";
 
   const totalModels = groups.reduce((sum, g) => sum + g.models.length, 0);
+  // With no agent of its own there's nothing to pick but another agent.
+  const triggerDisabled = disabled || (!hasAgent && disableProviderSwitch);
+  const triggerTitle =
+    !hasAgent && disableProviderSwitch
+      ? "Stop the agent to switch agents"
+      : nextTurnOnly
+        ? "Model (applies to next turn)"
+        : "Model";
   const showSearch = totalModels > 5 || groups.length > 1;
 
   if (groups.length === 0) {
@@ -159,9 +175,9 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        disabled={disabled}
+        disabled={triggerDisabled}
         aria-label="Model"
-        title="Model"
+        title={triggerTitle}
         className={triggerClassName}
       >
         {adapterId ? <AgentIcon agent={adapterId} className="size-3.5 shrink-0" /> : null}
@@ -194,6 +210,10 @@ export const ChatModelPicker = memo(function ChatModelPicker({
           </>
         ) : null}
 
+        {nextTurnOnly && hasAgent ? (
+          <ComposerNextTurnLabel className="shrink-0" />
+        ) : null}
+
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {filteredGroups.length === 0 ? (
             <div className="px-2 py-3 text-center text-[11.5px] text-muted-foreground">
@@ -206,9 +226,9 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                 <DropdownMenuLabel className={SECTION_LABEL}>
                   <AgentIcon agent={group.adapterId} className="size-3 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  {!group.isCurrent && hasConversation ? (
+                  {!group.isCurrent && (disableProviderSwitch || hasConversation) ? (
                     <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
-                      Handoff
+                      {disableProviderSwitch ? "Stop to switch" : "Handoff"}
                     </span>
                   ) : null}
                 </DropdownMenuLabel>
@@ -219,6 +239,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                       key={`${group.adapterId}:${m.id}`}
                       model={m}
                       selected={selected}
+                      disabled={!group.isCurrent && disableProviderSwitch}
                       onPick={() => {
                         setOpen(false);
                         if (group.isCurrent) {

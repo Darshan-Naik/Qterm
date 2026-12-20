@@ -479,6 +479,7 @@ export function ChatPanel({
         waiting={approvals.length > 0}
         queued={state.queued || []}
         steers={state.steers}
+        midTurnChanges={state.midTurnChanges}
         attachments
         glow
         toolbarActions={

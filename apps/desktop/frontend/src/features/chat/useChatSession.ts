@@ -37,6 +37,7 @@ function mapState(sessionId: string, raw: Partial<ChatState> | null | undefined)
     queued: Array.isArray(raw.queued) ? raw.queued : [],
     canUndoRewind: !!raw.canUndoRewind,
     steers: !!raw.steers,
+    midTurnChanges: raw.midTurnChanges ?? undefined,
   };
 }
 

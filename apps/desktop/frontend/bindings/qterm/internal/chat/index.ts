@@ -14,6 +14,7 @@ export type {
     FormField,
     Image,
     Item,
+    MidTurnChanges,
     ModelInfo,
     ModelOption,
     PermissionModeOption,

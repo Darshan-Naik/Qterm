@@ -162,6 +162,13 @@ export type ChatItem = {
   limit?: { resetsAt: number; autoContinue: boolean };
 };
 
+/** Settings a live agent can change while a turn runs; the rest apply next turn. */
+export type ChatMidTurnChanges = {
+  permissionMode: boolean;
+  model: boolean;
+  effort: boolean;
+};
+
 export type ChatState = {
   sessionId: string;
   items: ChatItem[];
@@ -183,6 +190,8 @@ export type ChatState = {
   canUndoRewind?: boolean;
   /** A message sent mid-turn joins that turn rather than waiting for it to end. */
   steers?: boolean;
+  /** Which settings the running agent applies mid-turn. Absent until it runs. */
+  midTurnChanges?: ChatMidTurnChanges;
 };
 
 export type ChatEvent = {
