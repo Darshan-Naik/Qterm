@@ -4,6 +4,8 @@ export { AutomationEditorDialog } from "./AutomationEditorDialog";
 export { AutomationsSection } from "./AutomationsSection";
 export { ProjectAutomations } from "./ProjectAutomations";
 export { ArchivedAutomationRow } from "./ArchivedAutomationRow";
+export { AutomationRow } from "./AutomationRow";
+export { sidebarAutomations } from "./sidebarAutomations";
 export { AutomationTab } from "./AutomationTab";
 export { AutomationTabTitle } from "./AutomationTabTitle";
 export { openAutomationDetail } from "./openAutomationDetail";

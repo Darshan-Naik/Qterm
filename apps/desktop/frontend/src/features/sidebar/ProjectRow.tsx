@@ -40,10 +40,15 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
-import { useGitStatus, useGitWorktrees } from "@/queries";
+import { useAutomations, useGitStatus, useGitWorktrees } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
 import { asWorktrees } from "@/features/git/types";
-import { openNewAutomation } from "@/features/automations";
+import {
+  AutomationRow,
+  openNewAutomation,
+  sidebarAutomations,
+  type Automation,
+} from "@/features/automations";
 import {
   TeamRow,
   collectTeamSessionIds,
@@ -108,6 +113,7 @@ export function ProjectRow({
   const allSessions = useUI((s) => s.sessions);
   const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
   const { teams, roles, clis: teamClis } = useTeamsData();
+  const { data: automationsData } = useAutomations();
   const botOwnSessionIds = useBotOwnSessionIds();
   const sessionLocks = useSessionLocks();
 
@@ -178,6 +184,17 @@ export function ProjectRow({
     );
   }, [filtering, projectHit, projectTeams, query]);
 
+  // Automations sit with the teams, matched by name like a team's title.
+  const shownAutomations = useMemo(
+    () =>
+      sidebarAutomations(
+        automationsData as Automation[] | undefined,
+        (pid) => (isHome ? isUnbound(pid) : pid === id),
+        filtering && !projectHit ? (n) => textMatchesQuery(n, query) : undefined
+      ),
+    [automationsData, isHome, id, filtering, projectHit, query]
+  );
+
   const { data: gitData } = useGitStatus(isHome ? undefined : path);
   const git = isHome
     ? undefined
@@ -239,7 +256,8 @@ export function ProjectRow({
     filtering &&
     !projectHit &&
     shownSessions.length === 0 &&
-    shownTeams.length === 0
+    shownTeams.length === 0 &&
+    shownAutomations.length === 0
   ) {
     return null;
   }
@@ -265,7 +283,11 @@ export function ProjectRow({
   const archivable = sessions.filter((s) => !s.pinned && !s.botId && !s.background && !sessionLocks.has(s.id));
 
   const totalPlainOrTeam =
-    shownSessions.length + shownTeams.length + tree.worktrees.length + extensionRuns.length;
+    shownSessions.length +
+    shownTeams.length +
+    shownAutomations.length +
+    tree.worktrees.length +
+    extensionRuns.length;
   const hasAnySessions = sessions.length > 0;
 
   const colorSwatches = (
@@ -605,7 +627,8 @@ export function ProjectRow({
               openIds={openSessionIds}
               color={accent}
               teams={
-                expanded && (shownTeams.length > 0 || extensionRuns.length > 0) ? (
+                expanded &&
+                (shownTeams.length > 0 || shownAutomations.length > 0 || extensionRuns.length > 0) ? (
                   <div className="mt-0.5 min-w-0 space-y-0.5">
                     {shownTeams.map((team) => (
                       <TeamRow
@@ -614,6 +637,14 @@ export function ProjectRow({
                         accent={accent}
                         roles={roles}
                         clis={teamClis}
+                      />
+                    ))}
+                    {shownAutomations.map((automation) => (
+                      <AutomationRow
+                        key={automation.id}
+                        automation={automation}
+                        accent={accent}
+                        now={sidebarNow}
                       />
                     ))}
                     {extensionRuns.map(([extensionId, runs]) => (

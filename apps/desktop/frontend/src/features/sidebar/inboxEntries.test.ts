@@ -7,6 +7,7 @@ import {
   entryBucket,
   entryHolds,
   nestSessions,
+  type InboxAutomationLike,
   type InboxTeamLike,
 } from "./inboxEntries.ts";
 
@@ -72,4 +73,28 @@ test("activity is the latest inside, falling back to start time", () => {
   assert.equal(entryActivity(entry, { b: 500 }, started), 500);
   assert.equal(entryHolds(entry, "b"), true);
   assert.equal(entryHolds(entry, null), false);
+});
+
+test("automations sit with teams; archived ones are left out", () => {
+  const live: InboxAutomationLike = {
+    id: "a1",
+    projectId: "p1",
+    createdAt: 10,
+    runs: [{ status: "running", startedAt: 200 }],
+  };
+  const waiting: InboxAutomationLike = { id: "a2", projectId: "p1", runs: [{ status: "waiting", startedAt: 5, endedAt: 9 }] };
+  const idle: InboxAutomationLike = { id: "a3", projectId: "p1", createdAt: 42 };
+  const archived: InboxAutomationLike = { id: "a4", projectId: "p1", archivedAt: 1 };
+  const entries = buildInboxEntries([s("x")], [], [live, waiting, idle, archived]);
+  assert.deepEqual(
+    entries.map((e) => e.key),
+    ["automation:a1", "automation:a2", "automation:a3", "x"]
+  );
+  const [running, w, i] = entries;
+  assert.equal(entryBucket(running, {}), "working");
+  assert.equal(entryBucket(w, {}), "needs-you");
+  assert.equal(entryBucket(i, {}), "idle");
+  assert.equal(entryActivity(running, {}, new Map()), 200);
+  assert.equal(entryActivity(w, {}, new Map()), 9);
+  assert.equal(entryActivity(i, {}, new Map()), 42);
 });

@@ -13,7 +13,9 @@ import { addProjectFolder } from "@/lib/menuActions";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { sidebarAutomations, type Automation } from "@/features/automations";
 import { useTeamsData } from "@/features/teams";
+import { useAutomations } from "@/queries";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { ProjectRow } from "./ProjectRow";
 import { useBotOwnSessionIds } from "./SessionLocks";
@@ -40,6 +42,7 @@ export function ProjectsSection() {
     [sessions]
   );
   const { teams } = useTeamsData();
+  const { data: automationsData } = useAutomations();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const [groupDialog, setGroupDialog] = useState<
@@ -49,6 +52,16 @@ export function ProjectsSection() {
   >(null);
 
   const botOwnSessionIds = useBotOwnSessionIds();
+  // Projects whose listed automations match by name, so they stay in a search.
+  const automationHitProjects = useMemo(() => {
+    if (!query) return new Set<string>();
+    const hits = sidebarAutomations(
+      automationsData as Automation[] | undefined,
+      () => true,
+      (name) => textMatchesQuery(name, query)
+    );
+    return new Set(hits.map((a) => a.projectId || ""));
+  }, [automationsData, query]);
   const homeMatchesQuery = useMemo(() => {
     if (!query) return true;
     if (textMatchesQuery("Home", query)) return true;
@@ -62,13 +75,14 @@ export function ProjectsSection() {
     ) {
       return true;
     }
+    if ([...automationHitProjects].some((pid) => isUnbound(pid))) return true;
     return teams.some(
       (t) =>
         isUnbound(t.projectId || "") &&
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds]);
+  }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds, automationHitProjects]);
 
   const buckets = useMemo(() => {
     const byGroup = new Map<string, ProjectInfo[]>();
@@ -112,6 +126,7 @@ export function ProjectsSection() {
           : bucket.projects.filter(
               (project) =>
                 projectMatchesSidebarQuery(project, sidebarSessions, query, contentIds) ||
+                automationHitProjects.has(project.id) ||
                 teams.some(
                   (t) =>
                     t.projectId === project.id &&
@@ -122,7 +137,7 @@ export function ProjectsSection() {
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sidebarSessions, teams, contentIds]);
+  }, [buckets, query, sidebarSessions, teams, contentIds, automationHitProjects]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 

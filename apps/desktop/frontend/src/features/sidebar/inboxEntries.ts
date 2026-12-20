@@ -4,7 +4,8 @@ import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.
 
 /**
  * What the status / recent lists show at their top level: a team (its lead
- * and members inside), or a session with its sub-sessions nested under it.
+ * and members inside), an automation, or a session with its sub-sessions
+ * nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
  */
@@ -18,9 +19,22 @@ export type InboxTeamLike = {
   openGate?: unknown;
 };
 
-export type InboxEntry<T extends InboxTeamLike = InboxTeamLike> =
+export type InboxAutomationLike = {
+  id: string;
+  projectId: string;
+  archivedAt?: number;
+  createdAt?: number;
+  lastRunAt?: number;
+  runs?: { status: string; startedAt: number; endedAt?: number }[];
+};
+
+export type InboxEntry<
+  T extends InboxTeamLike = InboxTeamLike,
+  A extends InboxAutomationLike = InboxAutomationLike,
+> =
   | { kind: "session"; key: string; node: SessionNode; ids: string[]; projectId: string; pinned: boolean }
-  | { kind: "team"; key: string; team: T; ids: string[]; projectId: string; pinned: false };
+  | { kind: "team"; key: string; team: T; ids: string[]; projectId: string; pinned: false }
+  | { kind: "automation"; key: string; automation: A; ids: string[]; projectId: string; pinned: false };
 
 /** Sub-sessions under the session that started them; an orphan stands on its own. */
 export function nestSessions(sessions: readonly SessionInfo[]): SessionNode[] {
@@ -51,11 +65,15 @@ export function isTeamEnded(team: InboxTeamLike): boolean {
   return team.status === "done" || team.status === "cancelled" || team.status === "archived";
 }
 
-export function buildInboxEntries<T extends InboxTeamLike>(
+export function buildInboxEntries<
+  T extends InboxTeamLike,
+  A extends InboxAutomationLike = InboxAutomationLike,
+>(
   sessions: readonly SessionInfo[],
-  teams: readonly T[]
-): InboxEntry<T>[] {
-  const out: InboxEntry<T>[] = [];
+  teams: readonly T[],
+  automations: readonly A[] = []
+): InboxEntry<T, A>[] {
+  const out: InboxEntry<T, A>[] = [];
   for (const team of teams) {
     if (team.status === "archived") continue;
     const ids = team.members.map((m) => m.sessionId);
@@ -66,6 +84,18 @@ export function buildInboxEntries<T extends InboxTeamLike>(
       team,
       ids,
       projectId: team.projectId || "",
+      pinned: false,
+    });
+  }
+  // Automations sit where teams do; the sessions they run in stay sessions.
+  for (const automation of automations) {
+    if (automation.archivedAt) continue;
+    out.push({
+      kind: "automation",
+      key: `automation:${automation.id}`,
+      automation,
+      ids: [],
+      projectId: automation.projectId || "",
       pinned: false,
     });
   }
@@ -91,6 +121,12 @@ export function entryBucket(
     if (isTeamEnded(entry.team)) return "idle";
     if (entry.team.openGate || entry.team.status === "awaiting-approval") return "needs-you";
   }
+  if (entry.kind === "automation") {
+    const latest = entry.automation.runs?.[0]?.status;
+    if (latest === "running") return "working";
+    if (latest === "waiting") return "needs-you";
+    return "idle";
+  }
   return loudestBucket(entry.ids.map((id) => bucketOfAnim(anims[id])));
 }
 
@@ -100,6 +136,12 @@ export function entryActivity(
   activityAt: Readonly<Record<string, number | undefined>>,
   startedAt: ReadonlyMap<string, number>
 ): number {
+  if (entry.kind === "automation") {
+    // Dated by its latest run, or when it was made.
+    const a = entry.automation;
+    const run = a.runs?.[0];
+    return (run && (run.endedAt || run.startedAt)) || a.lastRunAt || a.createdAt || 0;
+  }
   let at = 0;
   for (const id of entry.ids) {
     const t = activityAt[id] || startedAt.get(id) || 0;
