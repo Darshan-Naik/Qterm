@@ -13,7 +13,7 @@ const Refusal = "This session is managed by its lead or bot."
 
 // Manager describes who runs a session the user may only watch (or message).
 type Manager struct {
-	Kind           string `json:"kind"` // "bot" | "team"
+	Kind           string `json:"kind"` // "bot" | "orchestrator"
 	OwnerSessionID string `json:"ownerSessionId,omitempty"`
 	OwnerName      string `json:"ownerName"`
 	// ReadOnly: bot workers and dismissed team members. Live team members may
@@ -34,27 +34,27 @@ type BotJob struct {
 	SessionID string
 }
 
-// Team is the slice of team state managed needs.
-type Team struct {
+// Orchestrator is the slice of orchestrator state managed needs.
+type Orchestrator struct {
 	ID            string
 	Title         string
 	LeadSessionID string
 }
 
-// TeamMember links a session to a team.
-type TeamMember struct {
-	TeamID    string
-	SessionID string
-	Role      string
-	State     string // "active" | "waiting" | "done" | "dismissed" | …
+// OrchestratorMember links a session to an orchestrator.
+type OrchestratorMember struct {
+	OrchestratorID string
+	SessionID      string
+	Role           string
+	State          string // "active" | "waiting" | "done" | "dismissed" | …
 }
 
 // State is the snapshot managed resolution reads.
 type State struct {
-	Bots        []Bot
-	BotJobs     []BotJob
-	Teams       []Team
-	TeamMembers []TeamMember
+	Bots                []Bot
+	BotJobs             []BotJob
+	Orchestrators       []Orchestrator
+	OrchestratorMembers []OrchestratorMember
 }
 
 // Of returns who manages sessionID, or nil when the user owns it.
@@ -62,18 +62,18 @@ func Of(state State, sessionID string) *Manager {
 	if sessionID == "" {
 		return nil
 	}
-	for _, member := range state.TeamMembers {
+	for _, member := range state.OrchestratorMembers {
 		if member.SessionID != sessionID || member.Role == LeadRoleName {
 			continue
 		}
-		for _, team := range state.Teams {
-			if team.ID != member.TeamID {
+		for _, orchestrator := range state.Orchestrators {
+			if orchestrator.ID != member.OrchestratorID {
 				continue
 			}
 			return &Manager{
-				Kind:           "team",
-				OwnerSessionID: team.LeadSessionID,
-				OwnerName:      team.Title + " · lead",
+				Kind:           "orchestrator",
+				OwnerSessionID: orchestrator.LeadSessionID,
+				OwnerName:      orchestrator.Title + " · lead",
 				ReadOnly:       member.State == "dismissed",
 			}
 		}
@@ -130,7 +130,7 @@ func ViewLocked(state State, sessionID string) bool {
 			return true
 		}
 	}
-	for _, member := range state.TeamMembers {
+	for _, member := range state.OrchestratorMembers {
 		if member.SessionID == sessionID {
 			return true
 		}

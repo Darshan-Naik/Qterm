@@ -75,7 +75,7 @@ export function softwareApplicationLd(): JsonLd {
       "Native Go and Wails v3 Mac app without Electron bloat",
       "Multi-agent support for Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok",
       "Chat and live terminal dual-mode with mid-conversation agent switching",
-      "Live Team Mission Control canvas with message sparks and drag-to-relay",
+      "Live Orchestrator Mission Control canvas with message sparks and drag-to-relay",
       "Standing desktop bots, scheduled automations, and floating overlays",
       "Shiki syntax-highlighted code editor with right-click git blame and file history",
       "Inline line-anchored diff review notes and GitHub Pull Request workflows",

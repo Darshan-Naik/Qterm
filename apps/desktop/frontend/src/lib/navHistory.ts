@@ -91,7 +91,7 @@ async function applySnapshot(snap: NavSnapshot) {
 
     const sessionStillLive =
       !!snap.focusedSessionId && state.sessions.some((x) => x.id === snap.focusedSessionId);
-    // A team or automation tab is only reachable while it is still open.
+    // An orchestrator or automation tab is only reachable while it is still open.
     const openTab =
       !sessionStillLive && isWorkspaceTab(snap.focusedSessionId) && snap.focusedSessionId
         ? findLeafBySession(state.splitTree, snap.focusedSessionId)

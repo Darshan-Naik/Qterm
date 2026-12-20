@@ -42,7 +42,7 @@ export type ScheduledRunMessage = {
   prompt: string;
 };
 
-export type TeamFramedMessage = {
+export type OrchestratorFramedMessage = {
   kind: string;
   from: string;
   body: string;
@@ -69,8 +69,8 @@ const SCHEDULED_NOTES = [
   "(Nobody is watching this run and it must not notify the user. Keep the reply short.)",
 ];
 
-const TEAM_CLOSING = "(From a teammate, not the user.)";
-const TEAM_MARKER = /^\[Team ([a-z-]+) · (.+)\]\n/;
+const ORCHESTRATOR_CLOSING = "(From a teammate, not the user.)";
+const ORCHESTRATOR_MARKER = /^\[Team ([a-z-]+) · (.+)\]\n/;
 
 function stripSuffix(body: string, suffix: string): string {
   return body.endsWith(suffix) ? body.slice(0, -suffix.length).trim() : body;
@@ -139,10 +139,10 @@ export function parseScheduledPrompt(text: string): ScheduledRunMessage | null {
   };
 }
 
-export function parseTeamMessage(text: string): TeamFramedMessage | null {
-  const match = TEAM_MARKER.exec(text);
+export function parseOrchestratorMessage(text: string): OrchestratorFramedMessage | null {
+  const match = ORCHESTRATOR_MARKER.exec(text);
   if (!match) return null;
-  const body = stripSuffix(text.slice(match[0].length).trim(), TEAM_CLOSING);
+  const body = stripSuffix(text.slice(match[0].length).trim(), ORCHESTRATOR_CLOSING);
   return {
     kind: match[1].trim(),
     from: match[2].trim(),

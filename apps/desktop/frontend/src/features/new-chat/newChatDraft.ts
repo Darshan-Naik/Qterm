@@ -1,13 +1,13 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import { DEFAULT_AUTOMATION_SETUP, type AutomationSetupState } from "./AutomationSetup";
 import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
-import { DEFAULT_TEAM_SETUP, type TeamSetupState } from "./TeamSetup";
+import { DEFAULT_ORCHESTRATOR_SETUP, type OrchestratorSetupState } from "./OrchestratorSetup";
 
 /** What is typed in the New tab but not sent yet. */
 export type NewChatDraft = {
   text: string;
   attachments: ComposerAttachment[];
-  team: TeamSetupState;
+  orchestrator: OrchestratorSetupState;
   automation: AutomationSetupState;
   bot: BotSetupState;
 };
@@ -15,7 +15,7 @@ export type NewChatDraft = {
 export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
   text: "",
   attachments: [],
-  team: DEFAULT_TEAM_SETUP,
+  orchestrator: DEFAULT_ORCHESTRATOR_SETUP,
   automation: DEFAULT_AUTOMATION_SETUP,
   bot: DEFAULT_BOT_SETUP,
 };

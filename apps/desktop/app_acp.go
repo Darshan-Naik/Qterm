@@ -10,8 +10,8 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/orchestrators"
 	"qterm/internal/sessionlaunch"
-	"qterm/internal/teams"
 )
 
 type acpSession struct {
@@ -575,7 +575,7 @@ func (h *chatHostBridge) UpsertItem(item chat.Item) {
 		h.app.chat.UpsertItem(h.sessionID, item)
 	}
 	if item.Kind == "tool" && item.Name == "Skill" {
-		h.app.noteSkillUse(h.sessionID, teams.SkillFromToolInput(item.Input, item.Summary))
+		h.app.noteSkillUse(h.sessionID, orchestrators.SkillFromToolInput(item.Input, item.Summary))
 	}
 }
 

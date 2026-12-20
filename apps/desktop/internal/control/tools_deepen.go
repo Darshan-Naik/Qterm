@@ -1,7 +1,7 @@
 package control
 
 // deepenTools returns control tools added after the expand tip (past sessions,
-// diagnostics, richer bots/teams, app extensions, MCP live status).
+// diagnostics, richer bots/orchestrators, app extensions, MCP live status).
 func deepenTools() []Tool {
 	return []Tool{
 		{
@@ -277,11 +277,11 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "team_roster",
-			Description: "Roster for the caller's team (or teamId) with live member status.",
+			Description: "Roster for the caller's team (or orchestratorId) with live member status.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"teamId": map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -292,11 +292,11 @@ func deepenTools() []Tool {
 				"type":     "object",
 				"required": []any{"to", "body"},
 				"properties": map[string]any{
-					"teamId":    map[string]any{"type": "string"},
-					"to":        map[string]any{"type": "string", "description": "Member session id"},
-					"body":      map[string]any{"type": "string"},
-					"kind":      map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
-					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative file paths this message refers to."},
+					"orchestratorId": map[string]any{"type": "string"},
+					"to":             map[string]any{"type": "string", "description": "Member session id"},
+					"body":           map[string]any{"type": "string"},
+					"kind":           map[string]any{"type": "string", "description": "note, question, answer, or handoff"},
+					"artifacts":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative file paths this message refers to."},
 				},
 			},
 		},
@@ -307,10 +307,10 @@ func deepenTools() []Tool {
 				"type":     "object",
 				"required": []any{"kind", "body"},
 				"properties": map[string]any{
-					"teamId":    map[string]any{"type": "string"},
-					"kind":      map[string]any{"type": "string", "description": "progress, result, or blocked"},
-					"body":      map[string]any{"type": "string"},
-					"artifacts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative files changed or referenced."},
+					"orchestratorId": map[string]any{"type": "string"},
+					"kind":           map[string]any{"type": "string", "description": "progress, result, or blocked"},
+					"body":           map[string]any{"type": "string"},
+					"artifacts":      map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Repo-relative files changed or referenced."},
 				},
 			},
 		},
@@ -321,9 +321,9 @@ func deepenTools() []Tool {
 				"type":     "object",
 				"required": []any{"memberId", "reason"},
 				"properties": map[string]any{
-					"teamId":   map[string]any{"type": "string"},
-					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
-					"reason":   map[string]any{"type": "string", "description": "Why they were stopped and what to do instead."},
+					"orchestratorId": map[string]any{"type": "string"},
+					"memberId":       map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":         map[string]any{"type": "string", "description": "Why they were stopped and what to do instead."},
 				},
 			},
 		},
@@ -334,47 +334,47 @@ func deepenTools() []Tool {
 				"type":     "object",
 				"required": []any{"memberId"},
 				"properties": map[string]any{
-					"teamId":   map[string]any{"type": "string"},
-					"memberId": map[string]any{"type": "string", "description": "Member session id from team_roster."},
-					"reason":   map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
+					"memberId":       map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"reason":         map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
 			Name:        "team_update_plan",
-			Description: "Lead-only: update the team's standing plan, brief, or active/paused status.",
+			Description: "Lead-only: update the orchestrator's standing plan, brief, or active/paused status.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"teamId": map[string]any{"type": "string"},
-					"plan":   map[string]any{"type": "string", "description": "Updated plan text visible to the team."},
-					"brief":  map[string]any{"type": "string", "description": "Optional updated brief."},
-					"status": map[string]any{"type": "string", "description": "Optional status: active or paused."},
+					"orchestratorId": map[string]any{"type": "string"},
+					"plan":           map[string]any{"type": "string", "description": "Updated plan text visible to the team."},
+					"brief":          map[string]any{"type": "string", "description": "Optional updated brief."},
+					"status":         map[string]any{"type": "string", "description": "Optional status: active or paused."},
 				},
 			},
 		},
 		{
 			Name:        "team_request_gate",
-			Description: "Ask the user to approve going ahead, and WAIT for their answer. Use it before anything irreversible: committing, pushing, deleting. On an autonomous team this returns an approval at once. Respect a rejection: do what the note says instead of retrying.",
+			Description: "Ask the user to approve going ahead, and WAIT for their answer. Use it before anything irreversible: committing, pushing, deleting. On an autonomous orchestrator this returns an approval at once. Respect a rejection: do what the note says instead of retrying.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"summary"},
 				"properties": map[string]any{
-					"teamId":     map[string]any{"type": "string"},
-					"checkpoint": map[string]any{"type": "string", "description": "Short label for what you are about to do, e.g. pre-commit."},
-					"summary":    map[string]any{"type": "string", "description": "What you are about to do and anything the user should know first."},
+					"orchestratorId": map[string]any{"type": "string"},
+					"checkpoint":     map[string]any{"type": "string", "description": "Short label for what you are about to do, e.g. pre-commit."},
+					"summary":        map[string]any{"type": "string", "description": "What you are about to do and anything the user should know first."},
 				},
 			},
 		},
 		{
 			Name:        "team_finish",
-			Description: "Lead-only: close the team. Remaining members are released for you. Refused while you are the only role that took part, or while a member still owes a skill its role requires.",
+			Description: "Lead-only: close the orchestrator. Remaining members are released for you. Refused while you are the only role that took part, or while a member still owes a skill its role requires.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"summary"},
 				"properties": map[string]any{
-					"teamId":  map[string]any{"type": "string"},
-					"summary": map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
+					"summary":        map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -385,12 +385,12 @@ func deepenTools() []Tool {
 				"type":     "object",
 				"required": []any{"role", "title", "charter"},
 				"properties": map[string]any{
-					"teamId":    map[string]any{"type": "string"},
-					"role":      map[string]any{"type": "string", "description": "Role to hire, by name (e.g. builder). One of the roles in your instructions."},
-					"title":     map[string]any{"type": "string", "description": "Short name for the WORK, not the role (shown beside it already). Good: api middleware."},
-					"charter":   map[string]any{"type": "string", "description": "What they are hired to do, specific enough to start without asking you."},
-					"reportsTo": map[string]any{"type": "string", "description": "Member id it reports to. Defaults to you."},
-					"adapterId": map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
+					"role":           map[string]any{"type": "string", "description": "Role to hire, by name (e.g. builder). One of the roles in your instructions."},
+					"title":          map[string]any{"type": "string", "description": "Short name for the WORK, not the role (shown beside it already). Good: api middleware."},
+					"charter":        map[string]any{"type": "string", "description": "What they are hired to do, specific enough to start without asking you."},
+					"reportsTo":      map[string]any{"type": "string", "description": "Member id it reports to. Defaults to you."},
+					"adapterId":      map[string]any{"type": "string"},
 				},
 			},
 		},

@@ -47,7 +47,7 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 		}
 		return a.buildChatModelsSnap(sessionID, current, nil), nil
 	}
-	// A bot's or a team's session keeps the agent it was given.
+	// A bot's or an orchestrator's session keeps the agent it was given.
 	if err := a.guardUserLifecycle(sessionID); err != nil {
 		return ChatModelsSnap{}, err
 	}

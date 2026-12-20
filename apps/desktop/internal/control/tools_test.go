@@ -14,14 +14,18 @@ func (stubHost) Caller(id string) (Caller, bool) {
 	}
 	return Caller{SessionID: id, Role: RoleSession, InChat: true}, true
 }
-func (stubHost) MoveSession(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+func (stubHost) MoveSession(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) ReadTerminalOutput(string, map[string]any) (any, error) {
 	return map[string]any{"output": ""}, nil
 }
 func (stubHost) InterruptTerminal(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) CloseTerminal(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+func (stubHost) CloseTerminal(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 
 func (stubHost) ListProjects() []map[string]any                           { return nil }
 func (stubHost) ListSessions(string) []SessionView                        { return nil }
@@ -77,12 +81,12 @@ func (stubHost) UpdateBotJob(string, map[string]any) (any, error) { return map[s
 func (stubHost) BotFollowSession(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) ListTeams(string, map[string]any) (any, error) { return []any{}, nil }
-func (stubHost) GetTeam(string, map[string]any) (any, error)   { return map[string]any{}, nil }
-func (stubHost) SetTeamMemberState(string, map[string]any) (any, error) {
+func (stubHost) ListOrchestrators(string, map[string]any) (any, error) { return []any{}, nil }
+func (stubHost) GetOrchestrator(string, map[string]any) (any, error)   { return map[string]any{}, nil }
+func (stubHost) SetOrchestratorMemberState(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) SendTeamPrompt(string, map[string]any) (any, error) {
+func (stubHost) SendOrchestratorPrompt(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
 func (stubHost) FindPastSessions(string, map[string]any) (any, error) { return []any{}, nil }
@@ -240,7 +244,7 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 	tools := ToolsForCaller(Caller{SessionID: "x", Role: RoleSession}, ToolOpts{})
 	tools = append(tools, ToolsForCaller(Caller{SessionID: "b", Role: RoleBot}, ToolOpts{})...)
 	tools = append(tools, ToolsForCaller(Caller{SessionID: "w", Role: RoleWorker, BotID: "b", JobID: "j"}, ToolOpts{})...)
-	tools = append(tools, ToolsForCaller(Caller{SessionID: "l", Role: RoleLead, TeamID: "t"}, ToolOpts{})...)
+	tools = append(tools, ToolsForCaller(Caller{SessionID: "l", Role: RoleLead, OrchestratorID: "t"}, ToolOpts{})...)
 	need := []string{
 		"spawn_session",
 		"follow_session",
@@ -252,8 +256,8 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"ask_bot",
 		"attach_bot_job",
 		"bot_follow_session",
-		"list_teams",
-		"send_team_prompt",
+		"list_orchestrators",
+		"send_orchestrator_prompt",
 		"browser_snapshot",
 		"browser_act",
 		"browser_annotate",
@@ -316,7 +320,7 @@ func TestRunTool_FollowDispatch(t *testing.T) {
 	if _, err := RunTool(stubHost{}, "list_bots", "caller", nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RunTool(stubHost{}, "list_teams", "caller", nil); err != nil {
+	if _, err := RunTool(stubHost{}, "list_orchestrators", "caller", nil); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -14,7 +14,7 @@ describe("new chat memory", () => {
     const m = sanitizeNewChatMemory({
       kind: "rocket",
       projectId: 7,
-      agents: { session: "codex", nope: "x", team: "" },
+      agents: { session: "codex", nope: "x", orchestrator: "" },
       choices: { [choiceKey("session", "codex")]: { model: "m", effort: 2 }, bad: null },
     });
     assert.equal(m.kind, "session");

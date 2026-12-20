@@ -62,13 +62,13 @@ func (a *App) noteIntentActivity(intent agentcli.Intent) {
 // idleCandidate is what the sweep needs to know about one live session.
 type idleCandidate struct {
 	meta   config.SessionMeta
-	locked bool // a team's or a bot's
+	locked bool // an orchestrator's or a bot's
 	inUse  bool // open in a pane, or its agent mid-turn
 }
 
 // idleSessions picks the sessions quiet for longer than autoArchiveAfter.
 // Never: pinned ones (the user keeps them in view), the most recently active
-// one, a team's or bot's, one open in a pane or whose agent is working.
+// one, an orchestrator's or bot's, one open in a pane or whose agent is working.
 // A session with no stamp yet isn't judged; the sweep stamps it, so it gets
 // the full grace period from then.
 func idleSessions(list []idleCandidate, now time.Time) []string {

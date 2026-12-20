@@ -147,7 +147,7 @@ export async function emptyArchivedSessions() {
 
 /**
  * Archive every listed session in a project at once. The caller leaves out
- * what isn't the user's to archive (pinned, a team's, a bot's); the backend
+ * what isn't the user's to archive (pinned, an orchestrator's, a bot's); the backend
  * refuses a managed session anyway, and that one is skipped.
  */
 export async function requestArchiveSessions(sessions: readonly SessionInfo[], scope: string) {
@@ -155,7 +155,7 @@ export async function requestArchiveSessions(sessions: readonly SessionInfo[], s
   const count = `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`;
   const ok = await confirm({
     title: `Archive ${count} in ${scope}?`,
-    description: "Pinned, team and bot sessions stay.",
+    description: "Pinned, orchestrator and bot sessions stay.",
     confirmLabel: "Archive all",
   });
   if (!ok) return;

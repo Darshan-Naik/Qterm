@@ -9,8 +9,8 @@ export const NEW_CHAT_KIND_LOOKS: Record<
   { label: string; Icon: LucideIcon; blurb: string; placeholder: string }
 > = {
   session: { label: "Session", Icon: MessageSquare, blurb: "", placeholder: "Ask anything" },
-  team: {
-    label: "Team",
+  orchestrator: {
+    label: "Orchestrator",
     Icon: Network,
     blurb: "A lead agent reads the brief and hires the team it needs.",
     placeholder: "What needs doing? Describe the outcome, not the steps",
@@ -29,7 +29,7 @@ export const NEW_CHAT_KIND_LOOKS: Record<
   },
 };
 
-const ORDER: NewChatKind[] = ["session", "team", "automation", "bot"];
+const ORDER: NewChatKind[] = ["session", "orchestrator", "automation", "bot"];
 
 type NewChatKindTabsProps = {
   kind: NewChatKind;

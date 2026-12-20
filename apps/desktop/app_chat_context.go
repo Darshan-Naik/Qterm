@@ -12,7 +12,7 @@ import (
 	"qterm/internal/managed"
 	"qterm/internal/memory"
 	"qterm/internal/notify"
-	"qterm/internal/teams"
+	"qterm/internal/orchestrators"
 )
 
 // What a chat connection starts with: where it runs, its standing
@@ -49,23 +49,23 @@ func (a *App) jobForSession(sessionID string) (config.BotJobMeta, config.BotMeta
 	return config.BotJobMeta{}, config.BotMeta{}, false
 }
 
-// teamSeat returns the team a session sits on, and its seat.
-func (a *App) teamSeat(sessionID string) (config.TeamMeta, config.TeamMemberMeta, bool) {
+// orchestratorSeat returns the orchestrator a session sits on, and its seat.
+func (a *App) orchestratorSeat(sessionID string) (config.OrchestratorMeta, config.OrchestratorMemberMeta, bool) {
 	if a.store == nil || sessionID == "" {
-		return config.TeamMeta{}, config.TeamMemberMeta{}, false
+		return config.OrchestratorMeta{}, config.OrchestratorMemberMeta{}, false
 	}
 	cfg := a.store.Get()
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID != sessionID {
 			continue
 		}
-		for _, t := range cfg.Teams {
-			if t.ID == m.TeamID {
+		for _, t := range cfg.Orchestrators {
+			if t.ID == m.OrchestratorID {
 				return t, m, true
 			}
 		}
 	}
-	return config.TeamMeta{}, config.TeamMemberMeta{}, false
+	return config.OrchestratorMeta{}, config.OrchestratorMemberMeta{}, false
 }
 
 // runsUnattended: bots, their workers and team members act without asking.
@@ -76,14 +76,14 @@ func (a *App) runsUnattended(sessionID string) bool {
 	if _, _, ok := a.jobForSession(sessionID); ok {
 		return true
 	}
-	_, _, ok := a.teamSeat(sessionID)
+	_, _, ok := a.orchestratorSeat(sessionID)
 	return ok
 }
 
-// teamHarness lists the skills and docs the lead's agent can hand out.
-func (a *App) teamHarness(meta config.SessionMeta) string {
-	var skills teams.HarnessSkills
-	skills.Project = teams.ListProjectSkills(meta.Cwd)
+// orchestratorHarness lists the skills and docs the lead's agent can hand out.
+func (a *App) orchestratorHarness(meta config.SessionMeta) string {
+	var skills orchestrators.HarnessSkills
+	skills.Project = orchestrators.ListProjectSkills(meta.Cwd)
 	if items, err := agentcli.ListTools(sessionAdapterID(meta.AdapterID, meta.AgentCLI)); err == nil {
 		for _, it := range items {
 			if !it.Enabled || it.Available {
@@ -99,13 +99,13 @@ func (a *App) teamHarness(meta config.SessionMeta) string {
 			}
 		}
 	}
-	return teams.Harness(skills, teams.ListDocs(meta.Cwd))
+	return orchestrators.Harness(skills, orchestrators.ListDocs(meta.Cwd))
 }
 
 // seatReadOnly reports whether a session is a team seat whose role doesn't
 // write. Bots and their workers keep their edit tools.
 func (a *App) seatReadOnly(sessionID string) bool {
-	_, seat, ok := a.teamSeat(sessionID)
+	_, seat, ok := a.orchestratorSeat(sessionID)
 	return ok && !a.seatWrites(seat)
 }
 
@@ -138,30 +138,30 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 		parts = append(parts, bots.InstructionsWithNotes(bot.Name, bot.Purpose, bot.Soul, path, mem, notes))
 	} else if job, bot, ok := a.jobForSession(meta.ID); ok {
 		parts = append(parts, bots.WorkerInstructions(bot.Name, bot.Soul, job.Title))
-	} else if team, seat, ok := a.teamSeat(meta.ID); ok {
-		library := a.teamRoleLibrary()
-		role, found := teams.FindRole(library, seat.RoleID)
+	} else if orchestrator, seat, ok := a.orchestratorSeat(meta.ID); ok {
+		library := a.orchestratorRoleLibrary()
+		role, found := orchestrators.FindRole(library, seat.RoleID)
 		if !found {
-			role, found = teams.FindRole(library, seat.Role)
+			role, found = orchestrators.FindRole(library, seat.Role)
 		}
 		if !found {
-			role = teams.RoleSpec{Name: seat.Role, Label: seat.Role}
+			role = orchestrators.RoleSpec{Name: seat.Role, Label: seat.Role}
 		}
 		// The obligations a seat was hired under don't move under it.
 		if len(seat.SkillsRequired) > 0 {
 			role.RequiredSkills = seat.SkillsRequired
 		}
 		isLead := seat.Role == managed.LeadRoleName
-		in := teams.PromptInput{
-			Role: role, TeamTitle: team.Title, Brief: team.Brief, Charter: seat.Charter,
-			Lead: isLead, ApprovalMode: team.ApprovalMode, Roster: a.teamAllowedRoles(team),
+		in := orchestrators.PromptInput{
+			Role: role, OrchestratorTitle: orchestrator.Title, Brief: orchestrator.Brief, Charter: seat.Charter,
+			Lead: isLead, ApprovalMode: orchestrator.ApprovalMode, Roster: a.orchestratorAllowedRoles(orchestrator),
 		}
 		if isLead {
-			in.Harness = a.teamHarness(meta)
-		} else if boss, ok := seatBySession(a.teamSeats(team.ID), seat.ReportsTo); ok {
+			in.Harness = a.orchestratorHarness(meta)
+		} else if boss, ok := seatBySession(a.orchestratorSeats(orchestrator.ID), seat.ReportsTo); ok {
 			in.ReportsTo = memberLabel(boss)
 		}
-		parts = append(parts, teams.Instructions(in))
+		parts = append(parts, orchestrators.Instructions(in))
 	}
 	if s := strings.TrimSpace(a.ResolveAgentInstructions(sessionAdapterID(meta.AdapterID, meta.AgentCLI))); s != "" {
 		parts = append(parts, s)

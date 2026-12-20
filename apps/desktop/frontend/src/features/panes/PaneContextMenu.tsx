@@ -75,7 +75,7 @@ export function PaneContextMenu({
     window.setTimeout(() => requestSessionRename(sessionId), 30);
   };
 
-  // The New tab and team or automation tabs aren't sessions: nothing here applies to them.
+  // The New tab and orchestrator or automation tabs aren't sessions: nothing here applies to them.
   if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) return <>{children}</>;
 
   return (

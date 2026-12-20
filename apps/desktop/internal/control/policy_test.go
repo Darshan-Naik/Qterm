@@ -31,8 +31,8 @@ func newRoleHost() *roleHost {
 		"user-cli": {SessionID: "user-cli", ProjectID: "p1", Role: RoleSession, InChat: false},
 		"bot":      {SessionID: "bot", ProjectID: "home", Role: RoleBot, InChat: true, BotID: "b1"},
 		"worker":   {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, InChat: true, BotID: "b1", JobID: "j1"},
-		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, TeamID: "t1"},
-		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, TeamID: "t1"},
+		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, OrchestratorID: "t1"},
+		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, OrchestratorID: "t1"},
 	}}
 }
 
@@ -59,7 +59,7 @@ func TestVisible_ByRole(t *testing.T) {
 		{"worker", "bot_follow_session", false},
 		{"bot", "bot_follow_session", true},
 		{"bot", "attach_bot_job", true},
-		// A bot hands work out; it doesn't type into terminals or touch teams.
+		// A bot hands work out; it doesn't type into terminals or touch orchestrators.
 		{"bot", "write_terminal", false},
 		{"bot", "create_terminal", false},
 		{"bot", "close_session", false},
@@ -71,9 +71,9 @@ func TestVisible_ByRole(t *testing.T) {
 		{"bot", "send_prompt", true},
 		{"bot", "browser_open", true},
 		{"bot", "get_terminal_id", true},
-		// Team tools only on a team; lead-only ones only for the lead.
+		// Orchestrator tools only on a team; lead-only ones only for the lead.
 		{"user", "team_roster", false},
-		{"user", "send_team_prompt", false},
+		{"user", "send_orchestrator_prompt", false},
 		{"member", "team_roster", true},
 		{"member", "team_message", true},
 		{"member", "team_report", true},
@@ -81,13 +81,13 @@ func TestVisible_ByRole(t *testing.T) {
 		{"member", "team_dismiss", true},
 		{"member", "team_interrupt", true},
 		{"member", "team_update_plan", false},
-		{"member", "send_team_prompt", false},
+		{"member", "send_orchestrator_prompt", false},
 		{"lead", "team_hire", true},
 		{"lead", "team_dismiss", true},
 		{"lead", "team_interrupt", true},
 		{"lead", "team_update_plan", true},
 		{"lead", "team_report", true},
-		{"lead", "send_team_prompt", true},
+		{"lead", "send_orchestrator_prompt", true},
 		// Job tools only for workers.
 		{"user", "job_report", false},
 		{"lead", "job_ask", false},
@@ -134,7 +134,7 @@ func TestVisible_ByRole(t *testing.T) {
 
 func TestVisible_ComputerNeedsOptIn(t *testing.T) {
 	for _, role := range []Role{RoleSession, RoleBot, RoleWorker, RoleLead, RoleMember} {
-		c := Caller{SessionID: "x", Role: role, TeamID: "t"}
+		c := Caller{SessionID: "x", Role: role, OrchestratorID: "t"}
 		if Visible(c, "computer_click", ToolOpts{}) {
 			t.Fatalf("%s sees computer tools while off", role)
 		}

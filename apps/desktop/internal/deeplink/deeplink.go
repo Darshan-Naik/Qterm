@@ -62,7 +62,7 @@ func init() {
 	Register("session", idRoute("session", func(a *Action, id string) { a.SessionID = id }))
 	Register("project", idRoute("project", func(a *Action, id string) { a.ProjectID = id }))
 	Register("panel", parsePanel)
-	Register("team", idRoute("team", func(a *Action, id string) { a.Target = id }))
+	Register("orchestrator", idRoute("orchestrator", func(a *Action, id string) { a.Target = id }))
 	Register("automation", idRoute("automation", func(a *Action, id string) { a.Target = id }))
 	Register("extension", parseExtension)
 	Register("open", func(u *url.URL, _ []string) (Action, bool) {

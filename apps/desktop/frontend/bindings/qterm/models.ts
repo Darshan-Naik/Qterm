@@ -206,12 +206,12 @@ export interface ChatSendResult {
 }
 
 /**
- * CreateTeamInput creates a lead + optional members, each on a chosen agent.
+ * CreateOrchestratorInput creates a lead + optional members, each on a chosen agent.
  * The lead starts on the brief and hires from the roster (roleIds; empty =
- * every enabled role). Model and effort apply to the team's sessions on its
+ * every enabled role). Model and effort apply to the orchestrator's sessions on its
  * agent (adapterId, else the lead's).
  */
-export interface CreateTeamInput {
+export interface CreateOrchestratorInput {
     "title": string;
     "brief"?: string;
     "projectId": string;
@@ -220,8 +220,8 @@ export interface CreateTeamInput {
     "adapterId"?: string;
     "model"?: string;
     "effort"?: string;
-    "lead": TeamMemberInput;
-    "members": TeamMemberInput[] | null;
+    "lead": OrchestratorMemberInput;
+    "members": OrchestratorMemberInput[] | null;
 }
 
 /**
@@ -269,6 +269,55 @@ export interface KeepAwakeStatus {
 export interface MenuThemeChoice {
     "key": string;
     "label": string;
+}
+
+/**
+ * OrchestratorDTO is an orchestrator plus its members and open gate for the rail.
+ */
+export interface OrchestratorDTO {
+    "id": string;
+    "title": string;
+    "brief"?: string;
+    "plan"?: string;
+    "summary"?: string;
+    "projectId"?: string;
+    "leadSessionId"?: string;
+    "status": string;
+    "approvalMode"?: string;
+    "roleIds"?: string[] | null;
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
+    "createdAt"?: number;
+    "endedAt"?: number;
+    "endedReason"?: string;
+    "archivedAt"?: number;
+    "members": config$0.OrchestratorMemberMeta[] | null;
+    "openGate"?: config$0.OrchestratorGateMeta | null;
+
+    /**
+     * MissingSkills lists members still owing a skill their role requires.
+     */
+    "missingSkills"?: OrchestratorMissingSkills[] | null;
+}
+
+/**
+ * OrchestratorMemberInput is one seat when creating an orchestrator.
+ */
+export interface OrchestratorMemberInput {
+    "role": string;
+    "roleId"?: string;
+    "name": string;
+    "adapterId": string;
+}
+
+/**
+ * OrchestratorMissingSkills is one member's outstanding required skills.
+ */
+export interface OrchestratorMissingSkills {
+    "sessionId": string;
+    "name": string;
+    "skills": string[] | null;
 }
 
 /**
@@ -331,9 +380,9 @@ export interface QuickEntrySubmitResult {
 }
 
 /**
- * ResolveTeamGateDecision is the Wails payload for approving or rejecting a gate.
+ * ResolveOrchestratorGateDecision is the Wails payload for approving or rejecting a gate.
  */
-export interface ResolveTeamGateDecision {
+export interface ResolveOrchestratorGateDecision {
     "gateId": string;
     "decision": string;
     "note"?: string;
@@ -358,55 +407,6 @@ export interface SessionDTO {
     "sortOrder"?: number;
     "extensionId"?: string;
     "background"?: boolean;
-}
-
-/**
- * TeamDTO is a team plus its members and open gate for the rail.
- */
-export interface TeamDTO {
-    "id": string;
-    "title": string;
-    "brief"?: string;
-    "plan"?: string;
-    "summary"?: string;
-    "projectId"?: string;
-    "leadSessionId"?: string;
-    "status": string;
-    "approvalMode"?: string;
-    "roleIds"?: string[] | null;
-    "adapterId"?: string;
-    "model"?: string;
-    "effort"?: string;
-    "createdAt"?: number;
-    "endedAt"?: number;
-    "endedReason"?: string;
-    "archivedAt"?: number;
-    "members": config$0.TeamMemberMeta[] | null;
-    "openGate"?: config$0.TeamGateMeta | null;
-
-    /**
-     * MissingSkills lists members still owing a skill their role requires.
-     */
-    "missingSkills"?: TeamMissingSkills[] | null;
-}
-
-/**
- * TeamMemberInput is one seat when creating a team.
- */
-export interface TeamMemberInput {
-    "role": string;
-    "roleId"?: string;
-    "name": string;
-    "adapterId": string;
-}
-
-/**
- * TeamMissingSkills is one member's outstanding required skills.
- */
-export interface TeamMissingSkills {
-    "sessionId": string;
-    "name": string;
-    "skills": string[] | null;
 }
 
 /**

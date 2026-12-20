@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	handoffExt       = ".md"
-	keptPerSession   = 8
-	unreadKept       = 7 * 24 * time.Hour
+	handoffExt     = ".md"
+	keptPerSession = 8
+	unreadKept     = 7 * 24 * time.Hour
 )
 
 type handoff struct {

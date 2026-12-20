@@ -5,7 +5,7 @@ import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { ArchivedAutomationRow, type Automation } from "@/features/automations";
-import { ArchivedTeamRow, useTeamsData, type TeamItem } from "@/features/teams";
+import { ArchivedOrchestratorRow, useOrchestratorsData, type OrchestratorItem } from "@/features/orchestrators";
 import { useAutomations } from "@/queries";
 import { ArchiveDeleteAllMenu } from "./ArchiveDeleteAllMenu";
 import { ArchivedSessionRow } from "./ArchivedSessionRow";
@@ -17,15 +17,15 @@ type ArchiveGroup = {
   name: string;
   color?: string;
   sessions: SessionInfo[];
-  teams: TeamItem[];
+  orchestrators: OrchestratorItem[];
   automations: Automation[];
 };
 
-/** Archived sessions, teams and automations docked under the tree, grouped by project in sidebar order. */
+/** Archived sessions, orchestrators and automations docked under the tree, grouped by project in sidebar order. */
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
-  const { teams } = useTeamsData();
+  const { orchestrators } = useOrchestratorsData();
   const { data: automationsData } = useAutomations();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
@@ -46,13 +46,13 @@ export function ArchivedSessionsSection() {
       const key = project ? project.id : "";
       let g = byProject.get(key);
       if (!g) {
-        g = { key, name: "", sessions: [], teams: [], automations: [] };
+        g = { key, name: "", sessions: [], orchestrators: [], automations: [] };
         byProject.set(key, g);
       }
       return g;
     };
     for (const s of archived) slot(s.projectId, s.name, s.id)?.sessions.push(s);
-    for (const t of teams) if (t.archivedAt) slot(t.projectId || "", t.title)?.teams.push(t);
+    for (const t of orchestrators) if (t.archivedAt) slot(t.projectId || "", t.title)?.orchestrators.push(t);
     for (const a of (automationsData as Automation[] | undefined) || []) {
       if (a.archivedAt) slot(a.projectId, a.name)?.automations.push(a);
     }
@@ -64,16 +64,16 @@ export function ArchivedSessionsSection() {
     const loose = byProject.get("");
     if (loose) out.push({ ...loose, name: "Home" });
     return out;
-  }, [archived, teams, automationsData, projects, query, contentIds]);
+  }, [archived, orchestrators, automationsData, projects, query, contentIds]);
 
-  const size = (g: ArchiveGroup) => g.sessions.length + g.teams.length + g.automations.length;
+  const size = (g: ArchiveGroup) => g.sessions.length + g.orchestrators.length + g.automations.length;
   const total = groups.reduce((sum, g) => sum + size(g), 0);
   // The whole archive, for the heading's bin (shown only unfiltered, so the
   // groups hold all of it).
   const everything = useMemo(
     () => ({
       sessions: groups.flatMap((g) => g.sessions),
-      teams: groups.flatMap((g) => g.teams),
+      orchestrators: groups.flatMap((g) => g.orchestrators),
       automations: groups.flatMap((g) => g.automations),
     }),
     [groups]
@@ -129,8 +129,8 @@ export function ArchivedSessionsSection() {
                 {group.sessions.map((session) => (
                   <ArchivedSessionRow key={session.id} session={session} />
                 ))}
-                {group.teams.map((team) => (
-                  <ArchivedTeamRow key={team.id} team={team} />
+                {group.orchestrators.map((orchestrator) => (
+                  <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
                 ))}
                 {group.automations.map((automation) => (
                   <ArchivedAutomationRow key={automation.id} automation={automation} />

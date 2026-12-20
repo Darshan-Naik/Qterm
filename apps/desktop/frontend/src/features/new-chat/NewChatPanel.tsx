@@ -19,7 +19,7 @@ import { useComposerAttachments } from "@/features/chat/composer/useComposerAtta
 import { DictationView, toggleDictation, useDictation, useInlineDictation } from "@/features/dictation";
 import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
-import { hireableRoles, useTeamsData } from "@/features/teams";
+import { hireableRoles, useOrchestratorsData } from "@/features/orchestrators";
 import { useAgentAdapters, type AgentAdapter } from "@/hooks/useAgentAdapters";
 import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { errorMessage } from "@/lib/errorMessage";
@@ -37,8 +37,8 @@ import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { clearNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { choiceKey, sanitizeNewChatMemory, titleFromText, type NewChatKind, type NewChatMemory } from "./newChatMemory";
-import { createAutomation, createBot, startSession, startTeam } from "./sendNewChat";
-import { TeamSetup } from "./TeamSetup";
+import { createAutomation, createBot, startSession, startOrchestrator } from "./sendNewChat";
+import { OrchestratorSetup } from "./OrchestratorSetup";
 
 const MEMORY_KEY = "qterm.newChat";
 /** Stored when Home is picked, so it isn't read as "follow the sidebar". */
@@ -65,7 +65,7 @@ function resolveAgent(
 }
 
 /**
- * The New tab: a prompt box that starts a session, team, automation or bot
+ * The New tab: a prompt box that starts a session, orchestrator, automation or bot
  * in a picked project and agent. Nothing is made until it is sent; then what
  * it made takes this tab's place.
  */
@@ -131,11 +131,11 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   const choices: ChatChoices = memory.choices[key] ?? {};
   const setChoices = (next: ChatChoices) => remember({ choices: { ...memory.choices, [key]: next } });
   const showModel = Boolean(agent?.chat);
-  // A team's members and a bot each run their own mode.
+  // An orchestrator's members and a bot each run their own mode.
   const showMode = showModel && (kind === "session" || kind === "automation");
 
   // ── Each kind's settings ──────────────────────────────────────────────
-  const { roles } = useTeamsData();
+  const { roles } = useOrchestratorsData();
   const hireable = useMemo(() => hireableRoles(roles), [roles]);
   const schedule = useMemo(() => scheduleFromDraft(draft.automation.schedule), [draft.automation.schedule]);
   const preview = useSchedulePreview(schedule, kind === "automation");
@@ -178,7 +178,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   const ready =
     kind === "session"
       ? Boolean(agent) && (text.length > 0 || attachments.length > 0)
-      : kind === "team"
+      : kind === "orchestrator"
         ? Boolean(agent) && text.length > 0
         : kind === "automation"
           ? text.length > 0 && preview?.ok !== false
@@ -192,8 +192,8 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
       const adapterId = agent?.id ?? "";
       if (kind === "session") {
         await startSession({ projectId, adapterId, text, attachments, choices });
-      } else if (kind === "team") {
-        await startTeam({ projectId, adapterId, brief: text, setup: draft.team, choices });
+      } else if (kind === "orchestrator") {
+        await startOrchestrator({ projectId, adapterId, brief: text, setup: draft.orchestrator, choices });
       } else if (kind === "automation") {
         await createAutomation({ projectId, adapterId, prompt: text, setup: draft.automation, choices });
       } else {
@@ -262,11 +262,11 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
                 </h1>
                 <span className="truncate text-[12px] text-muted-foreground">{look.blurb}</span>
               </div>
-              {kind === "team" ? (
-                <TeamSetup
+              {kind === "orchestrator" ? (
+                <OrchestratorSetup
                   roles={hireable}
-                  value={draft.team}
-                  onChange={(patch) => setDraft({ team: { ...draft.team, ...patch } })}
+                  value={draft.orchestrator}
+                  onChange={(patch) => setDraft({ orchestrator: { ...draft.orchestrator, ...patch } })}
                 />
               ) : kind === "automation" ? (
                 <AutomationSetup

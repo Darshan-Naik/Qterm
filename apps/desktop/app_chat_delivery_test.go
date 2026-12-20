@@ -156,10 +156,10 @@ func TestInternalDeliveryBypassesUserGuard(t *testing.T) {
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = []config.BotMeta{{ID: "b1", Name: "Scout", SessionID: "bot"}}
 		cfg.BotJobs = []config.BotJobMeta{{ID: "j1", BotID: "b1", Title: "Lint", SessionID: "worker", Status: bots.JobRunning}}
-		cfg.Teams = []config.TeamMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead"}}
-		cfg.TeamMembers = []config.TeamMemberMeta{
-			{TeamID: "t1", SessionID: "lead", Role: managed.LeadRoleName, State: "active"},
-			{TeamID: "t1", SessionID: "member", Role: "builder", State: "active"},
+		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead"}}
+		cfg.OrchestratorMembers = []config.OrchestratorMemberMeta{
+			{OrchestratorID: "t1", SessionID: "lead", Role: managed.LeadRoleName, State: "active"},
+			{OrchestratorID: "t1", SessionID: "member", Role: "builder", State: "active"},
 		}
 	})
 

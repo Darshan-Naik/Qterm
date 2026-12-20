@@ -325,11 +325,11 @@ func coreTools() []Tool {
 				"type":     "object",
 				"required": []any{"automationId"},
 				"properties": map[string]any{
-					"automationId": map[string]any{"type": "string"},
-					"name":         map[string]any{"type": "string"},
-					"prompt":       map[string]any{"type": "string"},
-					"everyMinutes": map[string]any{"type": "number"},
-					"cron":         map[string]any{"type": "string"},
+					"automationId":  map[string]any{"type": "string"},
+					"name":          map[string]any{"type": "string"},
+					"prompt":        map[string]any{"type": "string"},
+					"everyMinutes":  map[string]any{"type": "number"},
+					"cron":          map[string]any{"type": "string"},
 					"enabled":       map[string]any{"type": "boolean"},
 					"notify":        map[string]any{"type": "string"},
 					"session":       map[string]any{"type": "string"},
@@ -536,8 +536,8 @@ func coreTools() []Tool {
 			},
 		},
 		{
-			Name:        "list_teams",
-			Description: "List teams with member seats and states.",
+			Name:        "list_orchestrators",
+			Description: "List orchestrators with member seats and states.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -546,39 +546,39 @@ func coreTools() []Tool {
 			},
 		},
 		{
-			Name:        "get_team",
-			Description: "One team with members and each member's live session status.",
+			Name:        "get_orchestrator",
+			Description: "One orchestrator with members and each member's live session status.",
 			InputSchema: map[string]any{
 				"type":     "object",
-				"required": []any{"teamId"},
+				"required": []any{"orchestratorId"},
 				"properties": map[string]any{
-					"teamId": map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
-			Name:        "set_team_member_state",
+			Name:        "set_orchestrator_member_state",
 			Description: "Set a team member state (active, waiting, done, dismissed).",
 			InputSchema: map[string]any{
 				"type":     "object",
-				"required": []any{"teamId", "sessionId", "state"},
+				"required": []any{"orchestratorId", "sessionId", "state"},
 				"properties": map[string]any{
-					"teamId":    map[string]any{"type": "string"},
-					"sessionId": map[string]any{"type": "string"},
-					"state":     map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
+					"sessionId":      map[string]any{"type": "string"},
+					"state":          map[string]any{"type": "string"},
 				},
 			},
 		},
 		{
-			Name:        "send_team_prompt",
+			Name:        "send_orchestrator_prompt",
 			Description: "Send a prompt to a team member session. Lead callers may address any active member.",
 			InputSchema: map[string]any{
 				"type":     "object",
-				"required": []any{"teamId", "sessionId", "prompt"},
+				"required": []any{"orchestratorId", "sessionId", "prompt"},
 				"properties": map[string]any{
-					"teamId":    map[string]any{"type": "string"},
-					"sessionId": map[string]any{"type": "string"},
-					"prompt":    map[string]any{"type": "string"},
+					"orchestratorId": map[string]any{"type": "string"},
+					"sessionId":      map[string]any{"type": "string"},
+					"prompt":         map[string]any{"type": "string"},
 				},
 			},
 		},
@@ -721,14 +721,14 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.UpdateBotJob(caller, args)
 	case "bot_follow_session":
 		return host.BotFollowSession(caller, args)
-	case "list_teams":
-		return host.ListTeams(caller, args)
-	case "get_team":
-		return host.GetTeam(caller, args)
-	case "set_team_member_state":
-		return host.SetTeamMemberState(caller, args)
-	case "send_team_prompt":
-		return host.SendTeamPrompt(caller, args)
+	case "list_orchestrators":
+		return host.ListOrchestrators(caller, args)
+	case "get_orchestrator":
+		return host.GetOrchestrator(caller, args)
+	case "set_orchestrator_member_state":
+		return host.SetOrchestratorMemberState(caller, args)
+	case "send_orchestrator_prompt":
+		return host.SendOrchestratorPrompt(caller, args)
 	default:
 		if out, err, ok := runDeepenTool(host, tool, caller, args); ok {
 			return out, err

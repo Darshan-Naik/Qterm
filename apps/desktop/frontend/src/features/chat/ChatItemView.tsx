@@ -9,7 +9,7 @@ import {
   parseBotPeerMessage,
   parseBotSessionMessage,
   parseScheduledPrompt,
-  parseTeamMessage,
+  parseOrchestratorMessage,
   type BotJobMessage,
 } from "./botMessages";
 import { ChatAnsweredQuestions } from "./ChatAnsweredQuestions";
@@ -137,19 +137,19 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
       />
     );
   }
-  const teamMsg = parseTeamMessage(raw);
-  if (teamMsg) {
+  const orchestratorMsg = parseOrchestratorMessage(raw);
+  if (orchestratorMsg) {
     return (
       <FramedNotice
         icon={<Network className="size-3.5 shrink-0" />}
         label={
           <>
-            Team {teamMsg.kind} ·{" "}
-            <span className="font-medium text-foreground/85">{teamMsg.from}</span>
+            Team {orchestratorMsg.kind} ·{" "}
+            <span className="font-medium text-foreground/85">{orchestratorMsg.from}</span>
           </>
         }
         toggleLabel="message"
-        body={teamMsg.body}
+        body={orchestratorMsg.body}
       />
     );
   }

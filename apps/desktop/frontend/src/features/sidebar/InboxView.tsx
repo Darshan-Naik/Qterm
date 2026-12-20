@@ -6,7 +6,7 @@ import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { projectAccent } from "@/lib/projectColors";
 import { isSessionWorktree } from "@/features/git";
 import { AutomationRow, sidebarAutomations, type Automation } from "@/features/automations";
-import { TeamRow, collectTeamSessionIds, useTeamsData, type TeamItem } from "@/features/teams";
+import { OrchestratorRow, collectOrchestratorSessionIds, useOrchestratorsData, type OrchestratorItem } from "@/features/orchestrators";
 import { useAutomations } from "@/queries";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
@@ -45,7 +45,7 @@ import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from
 /** While a menu holds the list, look again this often: closing one fires nothing we hear. */
 const MENU_RECHECK_MS = 300;
 
-type Entry = InboxEntry<TeamItem, Automation>;
+type Entry = InboxEntry<OrchestratorItem, Automation>;
 
 function basename(path: string): string {
   const n = (path || "").replace(/\/+$/, "");
@@ -71,7 +71,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   const anims = useUI((s) => s.paneAnimations);
   const activityAt = useUI((s) => s.sessionActivityAt);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const { teams, roles, clis } = useTeamsData();
+  const { orchestrators, roles, clis } = useOrchestratorsData();
   const { data: automationsData } = useAutomations();
   const botOwnSessionIds = useBotOwnSessionIds();
   const query = useSidebarQuery();
@@ -90,7 +90,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
 
   // The same sessions the project tree lists: no team members, panel
   // terminals or bots' own chats.
-  const scopedTeams = useMemo(() => teams.filter((t) => inScope(t.projectId || "")), [teams, inScope]);
+  const scopedOrchestrators = useMemo(() => orchestrators.filter((t) => inScope(t.projectId || "")), [orchestrators, inScope]);
   // Automations the project tree would list: in a known project (or Home), not archived.
   const scopedAutomations = useMemo(
     () =>
@@ -101,20 +101,20 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     [automationsData, inScope, projects]
   );
   const listed = useMemo(() => {
-    const teamIds = collectTeamSessionIds(teams);
+    const orchestratorIds = collectOrchestratorSessionIds(orchestrators);
     return sessions.filter(
       (s) =>
-        !isPanelTerminal(s) && !teamIds.has(s.id) && !botOwnSessionIds.has(s.id) && inScope(s.projectId)
+        !isPanelTerminal(s) && !orchestratorIds.has(s.id) && !botOwnSessionIds.has(s.id) && inScope(s.projectId)
     );
-  }, [sessions, teams, botOwnSessionIds, inScope]);
+  }, [sessions, orchestrators, botOwnSessionIds, inScope]);
   const startedAt = useMemo(
     () => new Map(listed.map((s) => [s.id, s.createdAt ? Date.parse(s.createdAt) || 0 : 0])),
     [listed]
   );
 
   const entries = useMemo(
-    () => buildInboxEntries(listed, scopedTeams, scopedAutomations),
-    [listed, scopedTeams, scopedAutomations]
+    () => buildInboxEntries(listed, scopedOrchestrators, scopedAutomations),
+    [listed, scopedOrchestrators, scopedAutomations]
   );
   const entryByKey = useMemo(() => new Map(entries.map((e) => [e.key, e] as const)), [entries]);
 
@@ -210,14 +210,14 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
 
   const renderEntry = useCallback(
     (entry: Entry): ReactNode[] => {
-      if (entry.kind === "team") {
+      if (entry.kind === "orchestrator") {
         const project = projectById.get(entry.projectId);
         const line = lineFor(entry.projectId);
         return [
           <div key={entry.key} className="min-w-0">
             {line ? <SessionProjectLine line={line} className="px-3 pt-0.5" /> : null}
-            <TeamRow
-              team={entry.team}
+            <OrchestratorRow
+              orchestrator={entry.orchestrator}
               accent={project ? projectAccent(project.color) : undefined}
               roles={roles}
               clis={clis}
@@ -297,7 +297,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   // ── Search: every match in one list, best first ─────────────────────────
   const searchHits = useMemo(() => {
     if (!query) return null;
-    const teamHits = scopedTeams.filter(
+    const orchestratorHits = scopedOrchestrators.filter(
       (t) =>
         t.status !== "archived" &&
         (textMatchesQuery(t.title, query) ||
@@ -312,12 +312,12 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     const byConversation = listed.filter(
       (s) => !titled.has(s.id) && matchedOnlyInConversation(s, query, contentIds)
     );
-    return { teamHits, automationHits, byTitle, byConversation };
+    return { orchestratorHits, automationHits, byTitle, byConversation };
     // activityAt is read for order only; a status flip shouldn't reshuffle results.
-  }, [query, scopedTeams, scopedAutomations, listed, contentIds, projectById, startedAt]);
+  }, [query, scopedOrchestrators, scopedAutomations, listed, contentIds, projectById, startedAt]);
 
   const hitCount = searchHits
-    ? searchHits.teamHits.length +
+    ? searchHits.orchestratorHits.length +
       searchHits.automationHits.length +
       searchHits.byTitle.length +
       searchHits.byConversation.length
@@ -328,13 +328,13 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     if (hitCount === 0) return null;
     return (
       <div ref={listRef} className="mt-1.5 flex min-w-0 flex-col gap-1">
-        {searchHits.teamHits.map((team) =>
+        {searchHits.orchestratorHits.map((orchestrator) =>
           renderEntry({
-            kind: "team",
-            key: `team:${team.id}`,
-            team,
+            kind: "orchestrator",
+            key: `orchestrator:${orchestrator.id}`,
+            orchestrator,
             ids: [],
-            projectId: team.projectId || "",
+            projectId: orchestrator.projectId || "",
             pinned: false,
           })
         )}

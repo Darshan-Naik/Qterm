@@ -1,8 +1,8 @@
 import { toast } from "sonner";
-import { DeleteTeam } from "../../../wailsjs/go/main/App";
+import { DeleteOrchestrator } from "../../../wailsjs/go/main/App";
 import { deleteAutomation } from "@/features/automations/automationActions";
 import type { Automation } from "@/features/automations/types";
-import { refreshTeams, type TeamItem } from "@/features/teams/useTeams";
+import { refreshOrchestrators, type OrchestratorItem } from "@/features/orchestrators/useOrchestrators";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { deleteSessions } from "@/lib/sessionHistoryDelete";
@@ -12,22 +12,22 @@ import { archiveCountLabel, archiveTotal, emptyArchiveTitle, type ArchiveCounts 
 
 export type ArchiveContents = {
   sessions: readonly SessionInfo[];
-  teams: readonly Pick<TeamItem, "id">[];
+  orchestrators: readonly Pick<OrchestratorItem, "id">[];
   automations: readonly Pick<Automation, "id">[];
 };
 
 export function archiveCounts(items: ArchiveContents): ArchiveCounts {
   return {
     sessions: items.sessions.length,
-    teams: items.teams.length,
+    orchestrators: items.orchestrators.length,
     automations: items.automations.length,
   };
 }
 
 /**
  * Empties an archive (one project's part, or all of it) behind one prompt:
- * its sessions, teams and automations, each through its own delete. A team
- * goes through DeleteTeam, which stops and releases its members first.
+ * its sessions, orchestrators and automations, each through its own delete. An orchestrator
+ * goes through DeleteOrchestrator, which stops and releases its members first.
  */
 export async function requestEmptyArchive(
   items: ArchiveContents,
@@ -46,19 +46,19 @@ export async function requestEmptyArchive(
   });
   if (!ok) return;
 
-  const done: ArchiveCounts = { sessions: 0, teams: 0, automations: 0 };
+  const done: ArchiveCounts = { sessions: 0, orchestrators: 0, automations: 0 };
   done.sessions = await deleteSessions(items.sessions, { archived: true, withHistory: opts.withHistory });
 
-  for (const team of items.teams) {
+  for (const orchestrator of items.orchestrators) {
     try {
-      await DeleteTeam(team.id);
-      done.teams++;
+      await DeleteOrchestrator(orchestrator.id);
+      done.orchestrators++;
     } catch (e) {
-      toast.error(errorMessage(e, "Could not delete team"));
+      toast.error(errorMessage(e, "Could not delete orchestrator"));
       break;
     }
   }
-  if (items.teams.length) void refreshTeams();
+  if (items.orchestrators.length) void refreshOrchestrators();
 
   for (const automation of items.automations) {
     try {

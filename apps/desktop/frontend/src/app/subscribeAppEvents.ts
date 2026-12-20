@@ -6,7 +6,7 @@ import { applyThemeChoice } from "@/features/extensions/themeChoices";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { automationHasTab, tabProjectId, teamHasTab } from "@/lib/workspaceTabs";
+import { automationHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -35,7 +35,7 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
   // Focusing a tab, however it happens (click, keys, back/forward, a close),
-  // moves the active scope to its project. Team and automation tabs too.
+  // moves the active scope to its project. Orchestrator and automation tabs too.
   const offFocusScope = uiStore.subscribe((s, prev) => {
     if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
@@ -131,14 +131,14 @@ export function subscribeAppEvents(): () => void {
       openSettings("extensions");
     }),
 
-    on("deeplink:team", (payload?: { id?: string }) => {
+    on("deeplink:orchestrator", (payload?: { id?: string }) => {
       const id = String(payload?.id || "").trim();
       if (!id) return;
-      void Promise.all([import("@/features/teams/useTeams"), import("@/features/teams/openTeamView")]).then(
-        async ([{ refreshTeams, teamsSnapshot }, { openTeamView }]) => {
-          await refreshTeams();
-          const team = teamsSnapshot().teams.find((t) => t.id === id);
-          if (team && teamHasTab(team)) openTeamView(team.id, team.projectId || "");
+      void Promise.all([import("@/features/orchestrators/useOrchestrators"), import("@/features/orchestrators/openOrchestratorView")]).then(
+        async ([{ refreshOrchestrators, orchestratorsSnapshot }, { openOrchestratorView }]) => {
+          await refreshOrchestrators();
+          const orchestrator = orchestratorsSnapshot().orchestrators.find((t) => t.id === id);
+          if (orchestrator && orchestratorHasTab(orchestrator)) openOrchestratorView(orchestrator.id, orchestrator.projectId || "");
         }
       );
     }),
@@ -184,7 +184,7 @@ export function subscribeAppEvents(): () => void {
         page === "snippets" ||
         page === "extensions" ||
         page === "memory" ||
-        page === "teams" ||
+        page === "orchestrators" ||
         page === "instructions" ||
         page === "permissions" ||
         page === "account" ||

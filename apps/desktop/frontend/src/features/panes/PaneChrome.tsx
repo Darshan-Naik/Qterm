@@ -103,7 +103,7 @@ export function PaneChrome({
           const isPreview = previewSessionId === tabId;
           const menuOpen = openMenuTabId === tabId;
           const tabSession = sessions.find((x) => x.id === tabId);
-          // Sessions, teams and automations all carry their project's colour on the top edge.
+          // Sessions, orchestrators and automations all carry their project's colour on the top edge.
           const ownerProjectId = tabProjectId(tabId, sessions, tabProjects);
           const tabProject =
             ownerProjectId && !isUnbound(ownerProjectId)

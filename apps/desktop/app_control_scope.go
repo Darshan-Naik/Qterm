@@ -50,17 +50,17 @@ func resolveCaller(cfg config.AppConfig, sessionID string) (control.Caller, bool
 			return c, true
 		}
 	}
-	for _, t := range cfg.Teams {
+	for _, t := range cfg.Orchestrators {
 		if t.LeadSessionID == sessionID {
-			c.Role, c.TeamID = control.RoleLead, t.ID
+			c.Role, c.OrchestratorID = control.RoleLead, t.ID
 			return c, true
 		}
 	}
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID != sessionID {
 			continue
 		}
-		c.TeamID = m.TeamID
+		c.OrchestratorID = m.OrchestratorID
 		c.Role = control.RoleMember
 		if m.Role == managed.LeadRoleName {
 			c.Role = control.RoleLead
@@ -147,10 +147,10 @@ func mayDrive(cfg config.AppConfig, c control.Caller, targetID string) error {
 // harnessStateOf is App.harnessState over a config snapshot already read.
 func harnessStateOf(cfg config.AppConfig) managed.State {
 	st := managed.State{
-		Bots:        make([]managed.Bot, 0, len(cfg.Bots)),
-		BotJobs:     make([]managed.BotJob, 0, len(cfg.BotJobs)),
-		Teams:       make([]managed.Team, 0, len(cfg.Teams)),
-		TeamMembers: make([]managed.TeamMember, 0, len(cfg.TeamMembers)),
+		Bots:                make([]managed.Bot, 0, len(cfg.Bots)),
+		BotJobs:             make([]managed.BotJob, 0, len(cfg.BotJobs)),
+		Orchestrators:       make([]managed.Orchestrator, 0, len(cfg.Orchestrators)),
+		OrchestratorMembers: make([]managed.OrchestratorMember, 0, len(cfg.OrchestratorMembers)),
 	}
 	for _, b := range cfg.Bots {
 		st.Bots = append(st.Bots, managed.Bot{ID: b.ID, Name: b.Name, SessionID: b.SessionID})
@@ -160,12 +160,12 @@ func harnessStateOf(cfg config.AppConfig) managed.State {
 			st.BotJobs = append(st.BotJobs, managed.BotJob{BotID: j.BotID, SessionID: j.SessionID})
 		}
 	}
-	for _, t := range cfg.Teams {
-		st.Teams = append(st.Teams, managed.Team{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
+	for _, t := range cfg.Orchestrators {
+		st.Orchestrators = append(st.Orchestrators, managed.Orchestrator{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
 	}
-	for _, m := range cfg.TeamMembers {
-		st.TeamMembers = append(st.TeamMembers, managed.TeamMember{
-			TeamID: m.TeamID, SessionID: m.SessionID, Role: m.Role, State: m.State,
+	for _, m := range cfg.OrchestratorMembers {
+		st.OrchestratorMembers = append(st.OrchestratorMembers, managed.OrchestratorMember{
+			OrchestratorID: m.OrchestratorID, SessionID: m.SessionID, Role: m.Role, State: m.State,
 		})
 	}
 	return st
@@ -228,7 +228,7 @@ func botMayAttach(cfg config.AppConfig, b config.BotMeta, targetID string) error
 	if managed.IsManaged(st, targetID) || managed.IsBotSession(st, targetID) {
 		return control.Fail(fmt.Sprintf("You cannot attach %q: it already has an owner.", target.Name))
 	}
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID == targetID {
 			return control.Fail(fmt.Sprintf("You cannot attach %q: it is on a team.", target.Name))
 		}

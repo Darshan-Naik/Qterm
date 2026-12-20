@@ -7,8 +7,8 @@ export function dispatchNewBot(): void {
   window.dispatchEvent(new CustomEvent("qterm:new-bot"));
 }
 
-export function dispatchNewTeam(projectId = ""): void {
-  window.dispatchEvent(new CustomEvent("qterm:new-team", { detail: { projectId } }));
+export function dispatchNewOrchestrator(projectId = ""): void {
+  window.dispatchEvent(new CustomEvent("qterm:new-orchestrator", { detail: { projectId } }));
 }
 
 export function dispatchNewAutomation(projectId?: string): void {

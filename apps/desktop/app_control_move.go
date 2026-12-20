@@ -95,9 +95,9 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 // movable refuses sessions whose place is fixed or whose conversation can't
 // be carried.
 func movable(cfg config.AppConfig, meta config.SessionMeta) error {
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID == meta.ID {
-			return control.Fail("That session is on a team, so where it works is fixed by its team.")
+			return control.Fail("That session is on a team, so where it works is fixed by its orchestrator.")
 		}
 	}
 	st := harnessStateOf(cfg)

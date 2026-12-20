@@ -15,7 +15,7 @@ import { AgentPage } from "./pages/AgentPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
 import { MemoryPage } from "./pages/MemoryPage";
-import { TeamsPage } from "./pages/TeamsPage";
+import { OrchestratorsPage } from "./pages/OrchestratorsPage";
 import { InstructionsPage } from "./pages/InstructionsPage";
 import { PermissionsPage } from "./pages/PermissionsPage";
 import { AccountPage } from "./pages/AccountPage";
@@ -110,7 +110,7 @@ export function SettingsMode() {
               {page === "shortcuts" && <ShortcutsPage />}
               {page === "snippets" && <SnippetsPage />}
               {page === "agent" && <AgentPage />}
-              {page === "teams" && <TeamsPage />}
+              {page === "orchestrators" && <OrchestratorsPage />}
               {page === "instructions" && <InstructionsPage />}
               {page === "memory" && <MemoryPage />}
               {page === "extensions" && <ExtensionsPage />}

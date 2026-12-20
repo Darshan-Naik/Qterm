@@ -1,6 +1,6 @@
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { BotsSection } from "@/features/bots";
-import { TeamDialogs } from "@/features/teams";
+import { OrchestratorDialogs } from "@/features/orchestrators";
 import { useUI } from "@/store/ui";
 import { AppMenuContextItems } from "./AppMenuContextItems";
 import { SessionLocksProvider } from "./SessionLocks";
@@ -51,7 +51,7 @@ export function SessionsSidebarBody() {
             <AppMenuContextItems />
           </ContextMenuContent>
         </ContextMenu>
-        <TeamDialogs />
+        <OrchestratorDialogs />
         <SidebarSessionNav />
       </div>
     </SessionLocksProvider>

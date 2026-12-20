@@ -29,10 +29,10 @@ func (a *App) harnessState() managed.State {
 	}
 	cfg := a.store.Get()
 	st := managed.State{
-		Bots:        make([]managed.Bot, 0, len(cfg.Bots)),
-		BotJobs:     make([]managed.BotJob, 0, len(cfg.BotJobs)),
-		Teams:       make([]managed.Team, 0, len(cfg.Teams)),
-		TeamMembers: make([]managed.TeamMember, 0, len(cfg.TeamMembers)),
+		Bots:                make([]managed.Bot, 0, len(cfg.Bots)),
+		BotJobs:             make([]managed.BotJob, 0, len(cfg.BotJobs)),
+		Orchestrators:       make([]managed.Orchestrator, 0, len(cfg.Orchestrators)),
+		OrchestratorMembers: make([]managed.OrchestratorMember, 0, len(cfg.OrchestratorMembers)),
 	}
 	for _, b := range cfg.Bots {
 		st.Bots = append(st.Bots, managed.Bot{ID: b.ID, Name: b.Name, SessionID: b.SessionID})
@@ -43,12 +43,12 @@ func (a *App) harnessState() managed.State {
 		}
 		st.BotJobs = append(st.BotJobs, managed.BotJob{BotID: j.BotID, SessionID: j.SessionID})
 	}
-	for _, t := range cfg.Teams {
-		st.Teams = append(st.Teams, managed.Team{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
+	for _, t := range cfg.Orchestrators {
+		st.Orchestrators = append(st.Orchestrators, managed.Orchestrator{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
 	}
-	for _, m := range cfg.TeamMembers {
-		st.TeamMembers = append(st.TeamMembers, managed.TeamMember{
-			TeamID: m.TeamID, SessionID: m.SessionID, Role: m.Role, State: m.State,
+	for _, m := range cfg.OrchestratorMembers {
+		st.OrchestratorMembers = append(st.OrchestratorMembers, managed.OrchestratorMember{
+			OrchestratorID: m.OrchestratorID, SessionID: m.SessionID, Role: m.Role, State: m.State,
 		})
 	}
 	return st
@@ -214,10 +214,10 @@ func (a *App) defaultSessionView() string {
 }
 
 // createAgentSession creates a session and, for an ordinary chat session,
-// warms its chat connection. Sessions a bot or team owns are warmed by the
+// warms its chat connection. Sessions a bot or orchestrator owns are warmed by the
 // caller once their records exist, so their standing instructions are known.
 func (a *App) createAgentSession(spec sessionlaunch.Spec) (SessionDTO, error) {
-	warm := spec.BotID == "" && spec.CreatedBy != "bot" && spec.CreatedBy != "team"
+	warm := spec.BotID == "" && spec.CreatedBy != "bot" && spec.CreatedBy != "orchestrator"
 	return a.createAgentSessionWarm(spec, warm)
 }
 
@@ -408,7 +408,7 @@ func (a *App) chatSendUser(sessionID, prompt string, images []chat.Image, steer 
 			go a.applyChatPromptTitle(sessionID, prompt)
 		}
 		a.noteBotPrompt(sessionID)
-		a.noteTeamUserMessage(sessionID, prompt)
+		a.noteOrchestratorUserMessage(sessionID, prompt)
 	}
 	var shown *chat.DeliveryError
 	if errors.As(err, &shown) {
@@ -946,7 +946,7 @@ func (a *App) defaultAdapterID() string {
 	return ""
 }
 
-// DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.
+// DefaultAdapterID returns the preferred agent id for new sessions, bots and orchestrators.
 func (a *App) DefaultAdapterID() string {
 	return a.defaultAdapterID()
 }
@@ -971,7 +971,7 @@ func (a *App) SaveDefaultAdapterID(id string) error {
 	return nil
 }
 
-// Team APIs live in app_teams.go.
+// Orchestrator APIs live in app_orchestrators.go.
 
 // observeHarnessIntent feeds hook intents into status + chat streaming cards.
 func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[string]any) {

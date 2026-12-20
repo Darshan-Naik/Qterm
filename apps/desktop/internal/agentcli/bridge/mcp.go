@@ -31,7 +31,7 @@ type MCPConfig struct {
 // RunMCP serves the stdio MCP server agents are given: qterm mcp.
 //
 // The terminal tools are answered over the Qterm bridge HTTP API; every other
-// tool (sessions, browser, computer use, extensions, bots, teams, …) is
+// tool (sessions, browser, computer use, extensions, bots, orchestrators, …) is
 // forwarded to the app's control socket, which owns their names, schemas and
 // rules. Both are offered as one tool list, filtered by what the calling
 // session may use.

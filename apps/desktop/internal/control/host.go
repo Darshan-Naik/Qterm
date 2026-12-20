@@ -59,11 +59,11 @@ type Host interface {
 	UpdateBotJob(callerSessionID string, args map[string]any) (any, error)
 	BotFollowSession(callerSessionID string, args map[string]any) (any, error)
 
-	// Team helpers
-	ListTeams(callerSessionID string, args map[string]any) (any, error)
-	GetTeam(callerSessionID string, args map[string]any) (any, error)
-	SetTeamMemberState(callerSessionID string, args map[string]any) (any, error)
-	SendTeamPrompt(callerSessionID string, args map[string]any) (any, error)
+	// Orchestrator helpers
+	ListOrchestrators(callerSessionID string, args map[string]any) (any, error)
+	GetOrchestrator(callerSessionID string, args map[string]any) (any, error)
+	SetOrchestratorMemberState(callerSessionID string, args map[string]any) (any, error)
+	SendOrchestratorPrompt(callerSessionID string, args map[string]any) (any, error)
 
 	// Past sessions / diagnostics
 	FindPastSessions(callerSessionID string, args map[string]any) (any, error)
@@ -98,7 +98,7 @@ type Host interface {
 	JobReport(callerSessionID string, args map[string]any) (any, error)
 	JobAsk(callerSessionID string, args map[string]any) (any, error)
 
-	// Team deepen
+	// Orchestrator deepen
 	TeamRoster(callerSessionID string, args map[string]any) (any, error)
 	TeamMessage(callerSessionID string, args map[string]any) (any, error)
 	TeamReport(callerSessionID string, args map[string]any) (any, error)

@@ -17,7 +17,7 @@ func TestIdleSessionsSkipsWhatTheUserKeeps(t *testing.T) {
 		{meta: config.SessionMeta{ID: "fresh", LastActiveAt: fresh}},
 		{meta: config.SessionMeta{ID: "pinned", LastActiveAt: old, Pinned: true}},
 		{meta: config.SessionMeta{ID: "bot", LastActiveAt: old, BotID: "b1"}},
-		{meta: config.SessionMeta{ID: "team", LastActiveAt: old}, locked: true},
+		{meta: config.SessionMeta{ID: "orchestrator", LastActiveAt: old}, locked: true},
 		{meta: config.SessionMeta{ID: "open", LastActiveAt: old}, inUse: true},
 		{meta: config.SessionMeta{ID: "unstamped"}},
 	}

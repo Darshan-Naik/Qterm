@@ -478,7 +478,7 @@ func (h *controlHost) BotFollowSession(caller string, args map[string]any) (any,
 	}, nil
 }
 
-func teamDTOView(t TeamDTO, statusOf func(string) control.SessionStatus) map[string]any {
+func orchestratorDTOView(t OrchestratorDTO, statusOf func(string) control.SessionStatus) map[string]any {
 	members := make([]map[string]any, 0, len(t.Members))
 	for _, m := range t.Members {
 		entry := map[string]any{
@@ -491,48 +491,48 @@ func teamDTOView(t TeamDTO, statusOf func(string) control.SessionStatus) map[str
 		members = append(members, entry)
 	}
 	return map[string]any{
-		"teamId": t.ID, "title": t.Title, "projectId": t.ProjectID,
+		"orchestratorId": t.ID, "title": t.Title, "projectId": t.ProjectID,
 		"leadSessionId": t.LeadSessionID, "status": t.Status, "members": members,
 	}
 }
 
-func (h *controlHost) ListTeams(caller string, args map[string]any) (any, error) {
+func (h *controlHost) ListOrchestrators(caller string, args map[string]any) (any, error) {
 	_ = caller
 	projectID := argString(args, "projectId")
-	list := h.app.ListTeams()
+	list := h.app.ListOrchestrators()
 	out := make([]map[string]any, 0, len(list))
 	for _, t := range list {
 		if projectID != "" && t.ProjectID != projectID {
 			continue
 		}
-		out = append(out, teamDTOView(t, nil))
+		out = append(out, orchestratorDTOView(t, nil))
 	}
 	return out, nil
 }
 
-func (h *controlHost) GetTeam(caller string, args map[string]any) (any, error) {
+func (h *controlHost) GetOrchestrator(caller string, args map[string]any) (any, error) {
 	_ = caller
-	teamID := argString(args, "teamId")
-	if teamID == "" {
-		return nil, control.Fail("Need a team id.")
+	orchestratorID := argString(args, "orchestratorId")
+	if orchestratorID == "" {
+		return nil, control.Fail("Need an orchestrator id.")
 	}
-	for _, t := range h.app.ListTeams() {
-		if t.ID != teamID {
+	for _, t := range h.app.ListOrchestrators() {
+		if t.ID != orchestratorID {
 			continue
 		}
-		return teamDTOView(t, h.SessionStatus), nil
+		return orchestratorDTOView(t, h.SessionStatus), nil
 	}
-	return nil, control.Fail("Team not found.")
+	return nil, control.Fail("Orchestrator not found.")
 }
 
-func (h *controlHost) SetTeamMemberState(caller string, args map[string]any) (any, error) {
-	teamID := argString(args, "teamId")
+func (h *controlHost) SetOrchestratorMemberState(caller string, args map[string]any) (any, error) {
+	orchestratorID := argString(args, "orchestratorId")
 	sessionID := argString(args, "sessionId")
 	state := argString(args, "state")
-	if teamID == "" || sessionID == "" || state == "" {
-		return nil, control.Fail("Need teamId, sessionId, and state.")
+	if orchestratorID == "" || sessionID == "" || state == "" {
+		return nil, control.Fail("Need orchestratorId, sessionId, and state.")
 	}
-	if err := h.ensureCallerMaySteerTeam(caller, teamID); err != nil {
+	if err := h.ensureCallerMaySteerOrchestrator(caller, orchestratorID); err != nil {
 		return nil, err
 	}
 	switch state {
@@ -540,28 +540,28 @@ func (h *controlHost) SetTeamMemberState(caller string, args map[string]any) (an
 	default:
 		return nil, control.Fail("State must be active, waiting, done, or dismissed.")
 	}
-	if err := h.app.SetTeamMemberState(teamID, sessionID, state); err != nil {
+	if err := h.app.SetOrchestratorMemberState(orchestratorID, sessionID, state); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true, "teamId": teamID, "sessionId": sessionID, "state": state}, nil
+	return map[string]any{"ok": true, "orchestratorId": orchestratorID, "sessionId": sessionID, "state": state}, nil
 }
 
-func (h *controlHost) SendTeamPrompt(caller string, args map[string]any) (any, error) {
-	teamID := argString(args, "teamId")
+func (h *controlHost) SendOrchestratorPrompt(caller string, args map[string]any) (any, error) {
+	orchestratorID := argString(args, "orchestratorId")
 	sessionID := argString(args, "sessionId")
 	prompt := args["prompt"]
 	promptStr, _ := prompt.(string)
 	promptStr = strings.TrimSpace(promptStr)
-	if teamID == "" || sessionID == "" || promptStr == "" {
-		return nil, control.Fail("Need teamId, sessionId, and prompt.")
+	if orchestratorID == "" || sessionID == "" || promptStr == "" {
+		return nil, control.Fail("Need orchestratorId, sessionId, and prompt.")
 	}
-	if err := h.ensureCallerMaySteerTeam(caller, teamID); err != nil {
+	if err := h.ensureCallerMaySteerOrchestrator(caller, orchestratorID); err != nil {
 		return nil, err
 	}
 	found := false
 	dismissed := false
-	for _, t := range h.app.ListTeams() {
-		if t.ID != teamID {
+	for _, t := range h.app.ListOrchestrators() {
+		if t.ID != orchestratorID {
 			continue
 		}
 		for _, m := range t.Members {
@@ -581,20 +581,20 @@ func (h *controlHost) SendTeamPrompt(caller string, args map[string]any) (any, e
 	if err := h.app.submitPrompt(sessionID, promptStr); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true, "teamId": teamID, "sessionId": sessionID}, nil
+	return map[string]any{"ok": true, "orchestratorId": orchestratorID, "sessionId": sessionID}, nil
 }
 
-func (h *controlHost) ensureCallerMaySteerTeam(caller, teamID string) error {
-	for _, t := range h.app.ListTeams() {
-		if t.ID != teamID {
+func (h *controlHost) ensureCallerMaySteerOrchestrator(caller, orchestratorID string) error {
+	for _, t := range h.app.ListOrchestrators() {
+		if t.ID != orchestratorID {
 			continue
 		}
 		if t.LeadSessionID == caller {
 			return nil
 		}
-		return control.Fail("Only the team lead can steer this team.")
+		return control.Fail("Only the lead can steer this orchestrator.")
 	}
-	return control.Fail("Team not found.")
+	return control.Fail("Orchestrator not found.")
 }
 
 // --- App helpers used by expanded control tools ---

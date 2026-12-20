@@ -144,7 +144,7 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 	}
 	sessionID := ""
 	if session == automations.SessionSame {
-		if h.caller(caller).OnTeam() {
+		if h.caller(caller).OnOrchestrator() {
 			return nil, control.Fail(`This session is on a team, so it cannot be scheduled. Use session "fresh".`)
 		}
 		sessionID = caller

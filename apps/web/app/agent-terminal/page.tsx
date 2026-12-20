@@ -9,7 +9,7 @@ import { articleLd, breadcrumbLd, faqPageLd, pageMeta } from "@/lib/seo";
 
 const title = "Native AI Agent Harness for Mac";
 const description =
-  "Qterm 2.0 is a fast native agent harness for Mac built on Go and Wails v3. Run Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok with chat, live terminals, teams, diff review, and a built-in browser.";
+  "Qterm 2.0 is a fast native agent harness for Mac built on Go and Wails v3. Run Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok with chat, live terminals, orchestrators, diff review, and a built-in browser.";
 const path = "/agent-terminal";
 const crumbs = [
   { href: "/", label: "Qterm" },
@@ -52,7 +52,7 @@ export default function AgentTerminalPage() {
           runtimes.
         </p>
         <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
-          Teams, bots, review, and browser in one flow
+          Orchestrators, bots, review, and browser in one flow
         </h2>
         <p>
           Orchestrate multi-agent teams on a live Mission Control canvas with message sparks and drag-to-relay.
@@ -69,7 +69,7 @@ export default function AgentTerminalPage() {
           {
             href: "/#features",
             label: "Features",
-            body: "Worktrees, chat handoff, live teams, review, browser, and extensions.",
+            body: "Worktrees, chat handoff, live orchestrators, review, browser, and extensions.",
           },
           {
             href: "/#workspace",

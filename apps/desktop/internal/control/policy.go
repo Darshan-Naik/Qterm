@@ -32,12 +32,12 @@ type Caller struct {
 	BotID string
 	// JobID is the worker's job (RoleWorker).
 	JobID string
-	// TeamID is the caller's team (RoleLead, RoleMember).
-	TeamID string
+	// OrchestratorID is the caller's orchestrator (RoleLead, RoleMember).
+	OrchestratorID string
 }
 
-// OnTeam reports whether the caller is the lead or a member of a team.
-func (c Caller) OnTeam() bool { return c.Role == RoleLead || c.Role == RoleMember }
+// OnOrchestrator reports whether the caller is the lead or a member of a team.
+func (c Caller) OnOrchestrator() bool { return c.Role == RoleLead || c.Role == RoleMember }
 
 // Tool name prefixes the policy keys on. A tool added later under one of these
 // prefixes picks up the right visibility without touching the policy.
@@ -59,17 +59,17 @@ var botOnlyTools = map[string]bool{
 
 // teamTools are team tools without the team_ prefix: only for a session on a team.
 var teamTools = map[string]bool{
-	"set_team_member_state": true,
-	"send_team_prompt":      true,
+	"set_orchestrator_member_state": true,
+	"send_orchestrator_prompt":      true,
 }
 
-// leadOnlyTools steer the whole team; members don't see them. Any member
+// leadOnlyTools steer the whole orchestrator; members don't see them. Any member
 // may hire, interrupt and release its own hires.
 var leadOnlyTools = map[string]bool{
-	"team_finish":           true,
-	"team_update_plan":      true,
-	"set_team_member_state": true,
-	"send_team_prompt":      true,
+	"team_finish":                   true,
+	"team_update_plan":              true,
+	"set_orchestrator_member_state": true,
+	"send_orchestrator_prompt":      true,
 }
 
 // chatOnlyTools draw structured cards in the chat view; terminal panes do not
@@ -133,7 +133,7 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 		return c.Role == RoleWorker
 	}
 	if strings.HasPrefix(name, teamToolPrefix) || teamTools[name] {
-		if !c.OnTeam() {
+		if !c.OnOrchestrator() {
 			return false
 		}
 		return c.Role == RoleLead || !leadOnlyTools[name]
@@ -141,7 +141,7 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	// Building extensions, and an extension's own tools, are work for a session
 	// in a codebase, not for a team member mid-brief.
 	if strings.HasPrefix(name, appExtensionToolPrefix) || strings.HasPrefix(name, extensionToolPrefix) {
-		return !c.OnTeam()
+		return !c.OnOrchestrator()
 	}
 	return true
 }

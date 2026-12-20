@@ -5,7 +5,7 @@ import {
   DefaultAdapterID,
   GetLayout,
   ListAutomations,
-  ListTeams,
+  ListOrchestrators,
   SaveActiveScope,
   SaveLayout,
   SetFocusedSession,
@@ -107,13 +107,13 @@ export async function loadScopeLayout(scope: string) {
   uiStore.set({ splitTree: null, previewSessionId: null, focusedPaneId: null, focusedSessionId: null });
 }
 
-/** Team and automation tabs a restored layout keeps: those whose team or automation is still live. */
+/** Orchestrator and automation tabs a restored layout keeps: those whose orchestrator or automation is still live. */
 async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
   const open = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
   if (!open.length) return [];
   try {
-    const [teams, automations] = await Promise.all([ListTeams(), ListAutomations()]);
-    return liveWorkspaceTabIds(teams || [], automations || []);
+    const [orchestrators, automations] = await Promise.all([ListOrchestrators(), ListAutomations()]);
+    return liveWorkspaceTabIds(orchestrators || [], automations || []);
   } catch {
     // Can't tell: keep them, and a gone one says so in its tab.
     return open;

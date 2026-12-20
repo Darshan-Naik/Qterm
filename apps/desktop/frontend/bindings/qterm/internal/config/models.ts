@@ -193,23 +193,23 @@ export interface AppConfig {
     "botChatHeight"?: number;
 
     /**
-     * Teams / TeamMembers are multi-agent orchestration groups.
+     * Orchestrators / OrchestratorMembers are multi-agent orchestration groups.
      */
-    "teams"?: TeamMeta[] | null;
-    "teamMembers"?: TeamMemberMeta[] | null;
+    "orchestrators"?: OrchestratorMeta[] | null;
+    "orchestratorMembers"?: OrchestratorMemberMeta[] | null;
 
     /**
-     * TeamGates are human approval checkpoints for gated teams.
+     * OrchestratorGates are human approval checkpoints for gated orchestrators.
      */
-    "teamGates"?: TeamGateMeta[] | null;
+    "orchestratorGates"?: OrchestratorGateMeta[] | null;
 
     /**
-     * TeamRoles is the global roles library (seeded with built-ins on load).
+     * OrchestratorRoles is the global roles library (seeded with built-ins on load).
      */
-    "teamRoles"?: TeamRoleMeta[] | null;
+    "orchestratorRoles"?: OrchestratorRoleMeta[] | null;
 
     /**
-     * DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
+     * DefaultAdapterID is the preferred agent CLI id for new bots/orchestrators when unset.
      */
     "defaultAdapterId"?: string;
 
@@ -277,12 +277,12 @@ export interface AppConfig {
     /**
      * LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
      */
-    "tasks"?: TeamMeta[] | null;
+    "tasks"?: OrchestratorMeta[] | null;
 
     /**
      * LegacyTaskMembers accepts pre-rename "taskMembers" on load; cleared before save.
      */
-    "taskMembers"?: TeamMemberMeta[] | null;
+    "taskMembers"?: OrchestratorMemberMeta[] | null;
 }
 
 /**
@@ -441,6 +441,119 @@ export type KeybindingOverrides = { [_ in string]?: KeyChord[] | null } | null;
  * keyed by project id or "home"
  */
 export type LayoutStore = { [_ in string]?: SplitNode } | null;
+
+/**
+ * OrchestratorGateMeta is a human checkpoint while a gated orchestrator is waiting.
+ */
+export interface OrchestratorGateMeta {
+    "id": string;
+    "orchestratorId": string;
+    "sessionId"?: string;
+    "checkpoint": string;
+    "summary": string;
+    "at": number;
+
+    /**
+     * approved | rejected
+     */
+    "decision"?: string;
+    "note"?: string;
+    "decidedAt"?: number;
+}
+
+/**
+ * OrchestratorMemberMeta links a session to an orchestrator with a role and live state.
+ */
+export interface OrchestratorMemberMeta {
+    "orchestratorId"?: string;
+    "sessionId": string;
+
+    /**
+     * lead | planner | builder | …
+     */
+    "role": string;
+    "roleId"?: string;
+    "name"?: string;
+    "charter"?: string;
+    "reportsTo"?: string;
+    "writes"?: boolean;
+    "adapterId"?: string;
+
+    /**
+     * active | waiting | done | dismissed | blocked
+     */
+    "state"?: string;
+
+    /**
+     * Skills the member's role required at hire, and those it was seen using.
+     */
+    "skillsRequired"?: string[] | null;
+    "skillsSeen"?: string[] | null;
+    "hiredAt"?: number;
+    "dismissedAt"?: number;
+
+    /**
+     * LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
+     */
+    "taskId"?: string;
+}
+
+/**
+ * OrchestratorMeta is one multi-agent orchestrator (lead + members).
+ */
+export interface OrchestratorMeta {
+    "id": string;
+    "title": string;
+    "brief"?: string;
+    "plan"?: string;
+    "projectId"?: string;
+    "leadSessionId"?: string;
+
+    /**
+     * active | paused | awaiting-approval | done | archived | cancelled
+     */
+    "status"?: string;
+
+    /**
+     * autonomous | gated
+     */
+    "approvalMode"?: string;
+    "roleIds"?: string[] | null;
+    "createdAt"?: string;
+    "endedAt"?: number;
+    "summary"?: string;
+
+    /**
+     * EndedReason says why a cancelled orchestrator stopped.
+     */
+    "endedReason"?: string;
+
+    /**
+     * ArchivedAt moves the orchestrator off the live list (0 = not archived).
+     */
+    "archivedAt"?: number;
+
+    /**
+     * The agent, model and effort the orchestrator's sessions start on.
+     */
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
+}
+
+/**
+ * OrchestratorRoleMeta is one entry in the global team roles library.
+ */
+export interface OrchestratorRoleMeta {
+    "id": string;
+    "name": string;
+    "label": string;
+    "description": string;
+    "systemPrompt": string;
+    "writes": boolean;
+    "builtIn"?: boolean;
+    "enabled": boolean;
+}
 
 /**
  * ProjectGroup is a calm sidebar bucket for related projects.
@@ -640,119 +753,6 @@ export interface SplitNode {
     "direction"?: string;
     "size"?: number;
     "children"?: SplitNode[] | null;
-}
-
-/**
- * TeamGateMeta is a human checkpoint while a gated team is waiting.
- */
-export interface TeamGateMeta {
-    "id": string;
-    "teamId": string;
-    "sessionId"?: string;
-    "checkpoint": string;
-    "summary": string;
-    "at": number;
-
-    /**
-     * approved | rejected
-     */
-    "decision"?: string;
-    "note"?: string;
-    "decidedAt"?: number;
-}
-
-/**
- * TeamMemberMeta links a session to a team with a role and live state.
- */
-export interface TeamMemberMeta {
-    "teamId"?: string;
-    "sessionId": string;
-
-    /**
-     * lead | planner | builder | …
-     */
-    "role": string;
-    "roleId"?: string;
-    "name"?: string;
-    "charter"?: string;
-    "reportsTo"?: string;
-    "writes"?: boolean;
-    "adapterId"?: string;
-
-    /**
-     * active | waiting | done | dismissed | blocked
-     */
-    "state"?: string;
-
-    /**
-     * Skills the member's role required at hire, and those it was seen using.
-     */
-    "skillsRequired"?: string[] | null;
-    "skillsSeen"?: string[] | null;
-    "hiredAt"?: number;
-    "dismissedAt"?: number;
-
-    /**
-     * LegacyTaskID accepts pre-rename taskMembers[].taskId on load only.
-     */
-    "taskId"?: string;
-}
-
-/**
- * TeamMeta is one multi-agent team (lead + members).
- */
-export interface TeamMeta {
-    "id": string;
-    "title": string;
-    "brief"?: string;
-    "plan"?: string;
-    "projectId"?: string;
-    "leadSessionId"?: string;
-
-    /**
-     * active | paused | awaiting-approval | done | archived | cancelled
-     */
-    "status"?: string;
-
-    /**
-     * autonomous | gated
-     */
-    "approvalMode"?: string;
-    "roleIds"?: string[] | null;
-    "createdAt"?: string;
-    "endedAt"?: number;
-    "summary"?: string;
-
-    /**
-     * EndedReason says why a cancelled team stopped.
-     */
-    "endedReason"?: string;
-
-    /**
-     * ArchivedAt moves the team off the live list (0 = not archived).
-     */
-    "archivedAt"?: number;
-
-    /**
-     * The agent, model and effort the team's sessions start on.
-     */
-    "adapterId"?: string;
-    "model"?: string;
-    "effort"?: string;
-}
-
-/**
- * TeamRoleMeta is one entry in the global team roles library.
- */
-export interface TeamRoleMeta {
-    "id": string;
-    "name": string;
-    "label": string;
-    "description": string;
-    "systemPrompt": string;
-    "writes": boolean;
-    "builtIn"?: boolean;
-    "enabled": boolean;
 }
 
 /**

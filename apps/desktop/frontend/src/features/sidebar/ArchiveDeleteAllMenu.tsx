@@ -13,7 +13,7 @@ const DESTRUCTIVE = "text-destructive focus:bg-destructive/10 focus:text-destruc
 
 /**
  * The bin on an archive heading: empties that archive (one project's, or the
- * whole of it): its sessions, teams and automations, with or without the
+ * whole of it): its sessions, orchestrators and automations, with or without the
  * agents' own records of the sessions. Both ask first.
  */
 export function ArchiveDeleteAllMenu({
@@ -26,7 +26,7 @@ export function ArchiveDeleteAllMenu({
   scope?: string;
   className?: string;
 }) {
-  if (items.sessions.length + items.teams.length + items.automations.length === 0) return null;
+  if (items.sessions.length + items.orchestrators.length + items.automations.length === 0) return null;
   const label = scope ? `Delete all archived in ${scope}` : "Delete all archived";
   return (
     <DropdownMenu>

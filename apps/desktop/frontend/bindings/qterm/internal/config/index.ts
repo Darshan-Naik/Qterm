@@ -17,14 +17,14 @@ export type {
     KeyChord,
     KeybindingOverrides,
     LayoutStore,
+    OrchestratorGateMeta,
+    OrchestratorMemberMeta,
+    OrchestratorMeta,
+    OrchestratorRoleMeta,
     ProjectGroup,
     ProjectMeta,
     SessionMeta,
     Snippet,
     SplitNode,
-    TeamGateMeta,
-    TeamMemberMeta,
-    TeamMeta,
-    TeamRoleMeta,
     UIPrefs
 } from "./models.js";

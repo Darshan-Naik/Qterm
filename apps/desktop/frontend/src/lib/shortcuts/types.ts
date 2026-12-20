@@ -11,7 +11,7 @@ export type ShortcutId =
   | "openSettings"
   | "newTerminal"
   | "newChat"
-  | "newTeam"
+  | "newOrchestrator"
   | "newProject"
   | "sidebarSearch"
   | "toggleSidebar"

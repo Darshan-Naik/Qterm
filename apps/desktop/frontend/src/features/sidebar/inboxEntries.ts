@@ -3,14 +3,14 @@ import { compareSessions, type SessionNode } from "./groupProjectSessions.ts";
 import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.ts";
 
 /**
- * What the status / recent lists show at their top level: a team (its lead
+ * What the status / recent lists show at their top level: an orchestrator (its lead
  * and members inside), an automation, or a session with its sub-sessions
  * nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
  */
 
-export type InboxTeamLike = {
+export type InboxOrchestratorLike = {
   id: string;
   projectId?: string;
   status: string;
@@ -29,11 +29,11 @@ export type InboxAutomationLike = {
 };
 
 export type InboxEntry<
-  T extends InboxTeamLike = InboxTeamLike,
+  T extends InboxOrchestratorLike = InboxOrchestratorLike,
   A extends InboxAutomationLike = InboxAutomationLike,
 > =
   | { kind: "session"; key: string; node: SessionNode; ids: string[]; projectId: string; pinned: boolean }
-  | { kind: "team"; key: string; team: T; ids: string[]; projectId: string; pinned: false }
+  | { kind: "orchestrator"; key: string; orchestrator: T; ids: string[]; projectId: string; pinned: false }
   | { kind: "automation"; key: string; automation: A; ids: string[]; projectId: string; pinned: false };
 
 /** Sub-sessions under the session that started them; an orphan stands on its own. */
@@ -61,33 +61,33 @@ function nodeIds(node: SessionNode, out: string[]): string[] {
   return out;
 }
 
-export function isTeamEnded(team: InboxTeamLike): boolean {
-  return team.status === "done" || team.status === "cancelled" || team.status === "archived";
+export function isOrchestratorEnded(orchestrator: InboxOrchestratorLike): boolean {
+  return orchestrator.status === "done" || orchestrator.status === "cancelled" || orchestrator.status === "archived";
 }
 
 export function buildInboxEntries<
-  T extends InboxTeamLike,
+  T extends InboxOrchestratorLike,
   A extends InboxAutomationLike = InboxAutomationLike,
 >(
   sessions: readonly SessionInfo[],
-  teams: readonly T[],
+  orchestrators: readonly T[],
   automations: readonly A[] = []
 ): InboxEntry<T, A>[] {
   const out: InboxEntry<T, A>[] = [];
-  for (const team of teams) {
-    if (team.status === "archived") continue;
-    const ids = team.members.map((m) => m.sessionId);
-    if (team.leadSessionId && !ids.includes(team.leadSessionId)) ids.unshift(team.leadSessionId);
+  for (const orchestrator of orchestrators) {
+    if (orchestrator.status === "archived") continue;
+    const ids = orchestrator.members.map((m) => m.sessionId);
+    if (orchestrator.leadSessionId && !ids.includes(orchestrator.leadSessionId)) ids.unshift(orchestrator.leadSessionId);
     out.push({
-      kind: "team",
-      key: `team:${team.id}`,
-      team,
+      kind: "orchestrator",
+      key: `orchestrator:${orchestrator.id}`,
+      orchestrator,
       ids,
-      projectId: team.projectId || "",
+      projectId: orchestrator.projectId || "",
       pinned: false,
     });
   }
-  // Automations sit where teams do; the sessions they run in stay sessions.
+  // Automations sit where orchestrators do; the sessions they run in stay sessions.
   for (const automation of automations) {
     if (automation.archivedAt) continue;
     out.push({
@@ -112,14 +112,14 @@ export function buildInboxEntries<
   return out;
 }
 
-/** The loudest state inside an entry. A finished team asks for nothing. */
+/** The loudest state inside an entry. A finished orchestrator asks for nothing. */
 export function entryBucket(
   entry: InboxEntry,
   anims: Readonly<Record<string, AnimateState | undefined>>
 ): InboxBucket {
-  if (entry.kind === "team") {
-    if (isTeamEnded(entry.team)) return "idle";
-    if (entry.team.openGate || entry.team.status === "awaiting-approval") return "needs-you";
+  if (entry.kind === "orchestrator") {
+    if (isOrchestratorEnded(entry.orchestrator)) return "idle";
+    if (entry.orchestrator.openGate || entry.orchestrator.status === "awaiting-approval") return "needs-you";
   }
   if (entry.kind === "automation") {
     const latest = entry.automation.runs?.[0]?.status;

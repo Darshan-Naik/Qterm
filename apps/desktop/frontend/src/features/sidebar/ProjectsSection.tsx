@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { sidebarAutomations, type Automation } from "@/features/automations";
-import { useTeamsData } from "@/features/teams";
+import { useOrchestratorsData } from "@/features/orchestrators";
 import { useAutomations } from "@/queries";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { ProjectRow } from "./ProjectRow";
@@ -41,7 +41,7 @@ export function ProjectsSection() {
     () => sessions.filter((s) => !isPanelTerminal(s)),
     [sessions]
   );
-  const { teams } = useTeamsData();
+  const { orchestrators } = useOrchestratorsData();
   const { data: automationsData } = useAutomations();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
@@ -76,13 +76,13 @@ export function ProjectsSection() {
       return true;
     }
     if ([...automationHitProjects].some((pid) => isUnbound(pid))) return true;
-    return teams.some(
+    return orchestrators.some(
       (t) =>
         isUnbound(t.projectId || "") &&
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds, automationHitProjects]);
+  }, [query, sidebarSessions, orchestrators, botOwnSessionIds, contentIds, automationHitProjects]);
 
   const buckets = useMemo(() => {
     const byGroup = new Map<string, ProjectInfo[]>();
@@ -127,7 +127,7 @@ export function ProjectsSection() {
               (project) =>
                 projectMatchesSidebarQuery(project, sidebarSessions, query, contentIds) ||
                 automationHitProjects.has(project.id) ||
-                teams.some(
+                orchestrators.some(
                   (t) =>
                     t.projectId === project.id &&
                     (textMatchesQuery(t.title, query) ||
@@ -137,7 +137,7 @@ export function ProjectsSection() {
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sidebarSessions, teams, contentIds, automationHitProjects]);
+  }, [buckets, query, sidebarSessions, orchestrators, contentIds, automationHitProjects]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 

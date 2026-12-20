@@ -883,18 +883,18 @@ html[data-transparent] #root {
 }
 
 /* --- Live team canvas sparks, ripples, and link flow --- */
-@keyframes team-node-enter {
+@keyframes orchestrator-node-enter {
   from {
     opacity: 0;
     transform: scale(0.92);
   }
 }
 
-.team-node-enter {
-  animation: team-node-enter 280ms var(--motion-ease-out) both;
+.orchestrator-node-enter {
+  animation: orchestrator-node-enter 280ms var(--motion-ease-out) both;
 }
 
-@keyframes team-node-breathe {
+@keyframes orchestrator-node-breathe {
   0%,
   100% {
     box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-status-waiting) 45%, transparent);
@@ -904,37 +904,37 @@ html[data-transparent] #root {
   }
 }
 
-.team-node-waiting {
-  animation: team-node-breathe 2.4s ease-in-out infinite;
+.orchestrator-node-waiting {
+  animation: orchestrator-node-breathe 2.4s ease-in-out infinite;
 }
 
-@keyframes team-edge-flow {
+@keyframes orchestrator-edge-flow {
   to {
     stroke-dashoffset: -24;
   }
 }
 
-.team-edge-flow {
-  animation: team-edge-flow 0.9s linear infinite;
+.orchestrator-edge-flow {
+  animation: orchestrator-edge-flow 0.9s linear infinite;
 }
 
-.team-edge-flow-rev {
-  animation: team-edge-flow 0.9s linear infinite reverse;
+.orchestrator-edge-flow-rev {
+  animation: orchestrator-edge-flow 0.9s linear infinite reverse;
 }
 
-@keyframes team-edge-pending-pulse {
+@keyframes orchestrator-edge-pending-pulse {
   50% {
     opacity: 0.35;
   }
 }
 
-.team-edge-pending {
+.orchestrator-edge-pending {
   animation:
-    team-edge-flow 1.6s linear infinite,
-    team-edge-pending-pulse 1.6s ease-in-out infinite;
+    orchestrator-edge-flow 1.6s linear infinite,
+    orchestrator-edge-pending-pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes team-node-ping {
+@keyframes orchestrator-node-ping {
   from {
     box-shadow: 0 0 0 0 color-mix(in oklab, var(--ping) 72%, transparent);
     opacity: 1;
@@ -945,50 +945,50 @@ html[data-transparent] #root {
   }
 }
 
-.team-node-ping {
+.orchestrator-node-ping {
   outline: 1.5px solid color-mix(in oklab, var(--ping) 82%, transparent);
-  animation: team-node-ping 900ms var(--motion-ease-out) both;
+  animation: orchestrator-node-ping 900ms var(--motion-ease-out) both;
 }
 
-@keyframes team-bubble-in {
+@keyframes orchestrator-bubble-in {
   from {
     opacity: 0;
     transform: translate(-50%, 4px) scale(0.96);
   }
 }
 
-@keyframes team-bubble-out {
+@keyframes orchestrator-bubble-out {
   to {
     opacity: 0;
   }
 }
 
-.team-node-bubble {
+.orchestrator-node-bubble {
   transform: translateX(-50%);
   animation:
-    team-bubble-in 220ms var(--motion-ease-out) both,
-    team-bubble-out 350ms ease-in 2.4s forwards;
+    orchestrator-bubble-in 220ms var(--motion-ease-out) both,
+    orchestrator-bubble-out 350ms ease-in 2.4s forwards;
 }
 
-@keyframes team-status-dot-live {
+@keyframes orchestrator-status-dot-live {
   50% {
     opacity: 0.35;
   }
 }
 
-.team-status-dot-live {
-  animation: team-status-dot-live 1.6s ease-in-out infinite;
+.orchestrator-status-dot-live {
+  animation: orchestrator-status-dot-live 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .team-node-enter,
-  .team-node-waiting,
-  .team-edge-flow,
-  .team-edge-flow-rev,
-  .team-edge-pending,
-  .team-node-ping,
-  .team-node-bubble,
-  .team-status-dot-live {
+  .orchestrator-node-enter,
+  .orchestrator-node-waiting,
+  .orchestrator-edge-flow,
+  .orchestrator-edge-flow-rev,
+  .orchestrator-edge-pending,
+  .orchestrator-node-ping,
+  .orchestrator-node-bubble,
+  .orchestrator-status-dot-live {
     animation: none !important;
   }
 }

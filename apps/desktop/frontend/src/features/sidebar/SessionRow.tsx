@@ -64,7 +64,7 @@ import { undockSession } from "@/features/panels";
 import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { formatNextRun, formatRunTimestamp, scheduleLabel } from "@/features/automations/format";
 import type { Automation } from "@/features/automations/types";
-import { useTeamsData } from "@/features/teams";
+import { useOrchestratorsData } from "@/features/orchestrators";
 import { useAutomations, useBots, useGitStatus } from "@/queries";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
@@ -178,7 +178,7 @@ export function SessionRow({
   const hasHistory = useHasAgentHistory(session);
   const { data: botsData } = useBots();
   const { data: automationsData } = useAutomations();
-  const { teams } = useTeamsData();
+  const { orchestrators } = useOrchestratorsData();
   const [backendManager, setBackendManager] = useState<ManagedOwner | null | undefined>(undefined);
 
   const automation = useMemo<Automation | null>(() => {
@@ -198,17 +198,17 @@ export function SessionRow({
         color: lock.color ?? bot?.color,
       };
     }
-    for (const team of teams) {
-      if (team.leadSessionId === session.id) {
-        return { kind: "team", ownerName: team.title || "Team" };
+    for (const orchestrator of orchestrators) {
+      if (orchestrator.leadSessionId === session.id) {
+        return { kind: "orchestrator", ownerName: orchestrator.title || "Orchestrator" };
       }
-      if (team.members?.some((m) => m.sessionId === session.id)) {
+      if (orchestrator.members?.some((m) => m.sessionId === session.id)) {
         return {
-          kind: "team",
-          ownerName: team.title || "Team",
+          kind: "orchestrator",
+          ownerName: orchestrator.title || "Orchestrator",
           ownerSessionId:
-            team.leadSessionId && team.leadSessionId !== session.id
-              ? team.leadSessionId
+            orchestrator.leadSessionId && orchestrator.leadSessionId !== session.id
+              ? orchestrator.leadSessionId
               : undefined,
         };
       }
@@ -225,14 +225,14 @@ export function SessionRow({
       }
       return { kind: "bot", ownerName: "Bot" };
     }
-    if (session.createdBy === "bot" || session.createdBy === "team") {
+    if (session.createdBy === "bot" || session.createdBy === "orchestrator") {
       return {
         kind: session.createdBy,
-        ownerName: session.createdBy === "bot" ? "Bot" : "Team",
+        ownerName: session.createdBy === "bot" ? "Bot" : "Orchestrator",
       };
     }
     return null;
-  }, [lock, botsData, teams, session.id, session.botId, session.createdBy]);
+  }, [lock, botsData, orchestrators, session.id, session.botId, session.createdBy]);
 
   const managed = backendManager !== undefined ? backendManager : inferredManager;
   const focused = focusedSessionId === session.id;
@@ -354,7 +354,7 @@ export function SessionRow({
             }
             setBackendManager({
               kind: mgr.kind,
-              ownerName: mgr.ownerName || (mgr.kind === "bot" ? "Bot" : "Team"),
+              ownerName: mgr.ownerName || (mgr.kind === "bot" ? "Bot" : "Orchestrator"),
               ownerSessionId:
                 mgr.ownerSessionId && mgr.ownerSessionId !== session.id
                   ? mgr.ownerSessionId

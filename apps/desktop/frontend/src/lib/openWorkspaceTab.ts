@@ -14,7 +14,7 @@ import {
 } from "@/store/ui";
 
 /**
- * Opens a team's or automation's tab in its project's workspace, or brings
+ * Opens an orchestrator's or automation's tab in its project's workspace, or brings
  * its tab to the front when one is already open anywhere in the panes. With
  * `replaceTabId` (the New tab), it takes that tab's place.
  */
@@ -45,7 +45,7 @@ export function openWorkspaceTab(tabId: string, projectId: string, opts?: { repl
     next = created;
     paneId = created.id;
   }
-  // Known before the list has it, so a just-made team's tab already follows its project.
+  // Known before the list has it, so a just-made orchestrator's tab already follows its project.
   const tabProjects = state.workspaceTabProjects;
   uiStore.set({
     ...(scopeChanged ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) } : {}),
@@ -62,7 +62,7 @@ export function openWorkspaceTab(tabId: string, projectId: string, opts?: { repl
   if (next !== tree || scopeChanged) void SaveLayout(nextScope, next as never);
 }
 
-/** Closes the view only: the team or automation itself stays. */
+/** Closes the view only: the orchestrator or automation itself stays. */
 export function closeWorkspaceTab(tabId: string) {
   return closeSessionPanes(tabId);
 }

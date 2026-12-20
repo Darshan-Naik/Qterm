@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Automation } from "@/features/automations/types";
-import { useTeamsData } from "@/features/teams/useTeams";
+import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
 import {
   automationHasTab,
   staleWorkspaceTabs,
-  teamHasTab,
+  orchestratorHasTab,
   withTabProjects,
   type WorkspaceTabKind,
 } from "@/lib/workspaceTabs";
@@ -26,7 +26,7 @@ function useTabProjects<T extends { id: string; projectId?: string }>(
   }, [kind, items, hasTab]);
 }
 
-/** Closes the open tabs of one kind whose team or automation went away. Null items: not loaded yet. */
+/** Closes the open tabs of one kind whose orchestrator or automation went away. Null items: not loaded yet. */
 function useCloseStaleTabs<T extends { id: string }>(
   kind: WorkspaceTabKind,
   items: readonly T[] | null,
@@ -45,20 +45,20 @@ function useCloseStaleTabs<T extends { id: string }>(
 }
 
 /**
- * Deleting or archiving a team or automation, from anywhere (a row, its own
+ * Deleting or archiving an orchestrator or automation, from anywhere (a row, its own
  * tab, an agent), closes its tab once the list says so. It also keeps which
  * project each tab belongs to.
  */
 export function WorkspaceTabSync() {
-  const { teams, loaded } = useTeamsData();
+  const { orchestrators, loaded } = useOrchestratorsData();
   const { data } = useAutomations();
   const automations = useMemo(
     () => (data === undefined ? null : ((data as Automation[] | null) ?? [])),
     [data]
   );
-  useTabProjects("team", loaded ? teams : null, teamHasTab);
+  useTabProjects("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
   useTabProjects("automation", automations, automationHasTab);
-  useCloseStaleTabs("team", loaded ? teams : null, teamHasTab);
+  useCloseStaleTabs("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
   useCloseStaleTabs("automation", automations, automationHasTab);
   return null;
 }

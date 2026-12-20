@@ -5,7 +5,7 @@ import { WorktreeGroup } from "./WorktreeGroup";
 import { TREE_SPINE_LEFT, treeLineColor } from "./treeGeometry";
 
 /**
- * A project's block under its row: its own teams and sessions, then each
+ * A project's block under its row: its own orchestrators and sessions, then each
  * worktree joined to the project by a spine in the project colour.
  */
 export function ProjectChildren({
@@ -14,14 +14,14 @@ export function ProjectChildren({
   tree,
   openIds,
   color,
-  teams,
+  orchestrators,
 }: {
   projectId?: string;
   projectPath?: string;
   tree: ProjectSessionTree;
   openIds: Set<string>;
   color: string;
-  teams?: ReactNode;
+  orchestrators?: ReactNode;
 }) {
   const worktrees = tree.worktrees;
   return (
@@ -36,7 +36,7 @@ export function ProjectChildren({
             style={{ left: TREE_SPINE_LEFT, borderColor: treeLineColor(color) }}
           />
         ) : null}
-        {teams}
+        {orchestrators}
         <SessionTree roots={tree.roots} openIds={openIds} />
       </div>
       {worktrees.map((wt, index) => (

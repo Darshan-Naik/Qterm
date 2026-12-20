@@ -1,0 +1,415 @@
+import { useState } from "react";
+import {
+  Archive,
+  ChevronRight,
+  CircleStop,
+  Hand,
+  MessageSquare,
+  Network,
+  Pause,
+  Play,
+  ShieldCheck,
+  Trash2,
+  Workflow,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  CancelOrchestrator,
+  DeleteOrchestrator,
+  PauseOrchestrator,
+  ResumeOrchestrator,
+  SetOrchestratorApprovalMode,
+  SetOrchestratorArchived,
+  SetOrchestratorMemberState,
+} from "../../../wailsjs/go/main/App";
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import { WithTooltip } from "@/components/ui/tooltip";
+import { confirm } from "@/lib/confirm";
+import { focusSession } from "@/lib/sessions";
+import { cn } from "@/lib/utils";
+import { scopeOf, transitionIn } from "@/lib/viewTransition";
+import { useUI } from "@/store/ui";
+import { adapterLabel, type AgentCLIOption } from "./adapterLabels";
+import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
+import { OrchestratorGateBar } from "./OrchestratorGateBar";
+import { openOrchestratorView } from "./openOrchestratorView";
+import { openHoldOrchestratorGate } from "./OrchestratorDialogs";
+import { refreshOrchestrators, orchestratorEnded, type OrchestratorItem, type OrchestratorMember } from "./useOrchestrators";
+
+type PaneAnim = Record<string, string | undefined>;
+
+const reportErr = (fallback: string) => (e: unknown) => {
+  toast.error(String((e as { message?: string })?.message || e || fallback));
+};
+
+function memberStatusTone(state: string | undefined, anim: string): string {
+  if (state === "dismissed") return "bg-muted-foreground/35";
+  if (state === "blocked") return "bg-amber-500/80";
+  if (state === "done" || anim === "task_complete") return "bg-emerald-500/80";
+  if (state === "waiting" || anim === "action_required") return "bg-amber-500/80";
+  if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
+    return "bg-sky-500/80";
+  }
+  return "bg-muted-foreground/45";
+}
+
+function memberStatusLabel(state: string | undefined, anim: string): string {
+  if (state === "dismissed") return "Dismissed";
+  if (state === "blocked") return "At gate";
+  if (state === "done" || anim === "task_complete") return "Done";
+  if (state === "waiting" || anim === "action_required") return "Needs you";
+  if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
+    return "Working";
+  }
+  return state === "active" ? "Ready" : state || "Ready";
+}
+
+function orchestratorPulseKey(orchestrator: OrchestratorItem, animations: PaneAnim): string {
+  if (orchestrator.status === "paused") return "Paused|bg-muted-foreground/50";
+  if (orchestrator.status === "awaiting-approval" || orchestrator.openGate) return "Gate|bg-amber-500/80";
+  if (orchestrator.status === "done" || orchestrator.status === "archived" || orchestrator.status === "cancelled") {
+    const label =
+      orchestrator.status === "archived" ? "Archived" : orchestrator.status === "cancelled" ? "Cancelled" : "Done";
+    return `${label}|bg-muted-foreground/40`;
+  }
+  let needs = false;
+  let working = false;
+  let done = 0;
+  let live = 0;
+  for (const m of orchestrator.members) {
+    if (m.state === "dismissed") continue;
+    live += 1;
+    const anim = animations[m.sessionId] || "none";
+    const label = memberStatusLabel(m.state, anim);
+    if (label === "Needs you" || label === "At gate") needs = true;
+    else if (label === "Working") working = true;
+    else if (label === "Done") done += 1;
+  }
+  if (needs) return "Needs you|bg-amber-500/80";
+  if (working) return "Working|bg-sky-500/80";
+  if (live > 0 && done === live) return "Done|bg-emerald-500/80";
+  return "Ready|bg-muted-foreground/45";
+}
+
+function roleDisplay(member: OrchestratorMember, roles: OrchestratorRoleOpt[]): string {
+  if (member.role === "lead") return "Lead";
+  const hit = roles.find((r) => r.id === member.roleId || r.name === member.role);
+  if (hit?.label) return hit.label;
+  if (member.role && member.role !== "member") {
+    return member.role.charAt(0).toUpperCase() + member.role.slice(1);
+  }
+  return "Member";
+}
+
+function OrchestratorMemberItem({
+  orchestratorId,
+  member,
+  roles,
+  clis,
+}: {
+  orchestratorId: string;
+  member: OrchestratorMember;
+  roles: OrchestratorRoleOpt[];
+  clis: AgentCLIOption[];
+}) {
+  const focused = useUI((s) => s.focusedSessionId === member.sessionId);
+  const anim = useUI((s) => s.paneAnimations[member.sessionId] || "none");
+  const isLead = member.role === "lead";
+  const seat = roleDisplay(member, roles);
+  const label = member.name || seat;
+  const status = memberStatusLabel(member.state, anim);
+
+  return (
+    <div
+      data-session-row={member.sessionId}
+      className={cn(
+        "group/member relative flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-[12.5px] transition-colors",
+        focused
+          ? "bg-sidebar-accent text-sidebar-foreground font-medium"
+          : "text-muted-foreground hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+      )}
+    >
+      <span
+        className={cn("size-1.5 shrink-0 rounded-full", memberStatusTone(member.state, anim))}
+        title={status}
+      />
+      <button
+        type="button"
+        role="button"
+        className="flex min-w-0 flex-1 items-baseline gap-1.5 truncate text-left"
+        onClick={() => void focusSession(member.sessionId)}
+      >
+        <span className="truncate">{label}</span>
+        <span className="shrink-0 text-[10.5px] font-normal opacity-65">
+          {seat}
+          {member.adapterId ? ` · ${adapterLabel(clis, member.adapterId)}` : ""}
+        </span>
+      </button>
+      {!isLead && member.state !== "dismissed" ? (
+        <button
+          type="button"
+          className="shrink-0 text-[10px] opacity-0 transition-opacity focus-visible:opacity-100 group-focus-within/member:opacity-100 group-hover/member:opacity-100 hover:text-foreground"
+          onClick={(e) => {
+            e.stopPropagation();
+            void SetOrchestratorMemberState(orchestratorId, member.sessionId, "dismissed")
+              .then(() => refreshOrchestrators())
+              .catch(reportErr("Could not dismiss member"));
+          }}
+        >
+          Dismiss
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Orchestrated orchestrator session rendered inside its project's session list.
+ * Groups the lead and specialist member sessions in one collapsible branch.
+ */
+export function OrchestratorRow({
+  orchestrator,
+  accent,
+  roles,
+  clis,
+  defaultExpanded = true,
+}: {
+  orchestrator: OrchestratorItem;
+  accent?: string;
+  roles: OrchestratorRoleOpt[];
+  clis: AgentCLIOption[];
+  defaultExpanded?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const pulseRaw = useUI((s) => orchestratorPulseKey(orchestrator, s.paneAnimations));
+  const leadFocused = useUI(
+    (s) => Boolean(orchestrator.leadSessionId && s.focusedSessionId === orchestrator.leadSessionId)
+  );
+  const [pulseLabel, pulseTone] = pulseRaw.split("|");
+
+  // Released members keep their chat for the orchestrator view, not the sidebar.
+  const lead = orchestrator.members.find((m) => m.role === "lead");
+  const others = orchestrator.members.filter((m) => m.role !== "lead" && m.state !== "dismissed");
+  const ordered = [lead, ...others].filter((m): m is OrchestratorMember => Boolean(m));
+  const gated = orchestrator.approvalMode === "gated";
+  const paused = orchestrator.status === "paused";
+  const active = !orchestratorEnded(orchestrator.status) && orchestrator.status !== "archived";
+
+  const onCancel = async () => {
+    const ok = await confirm({
+      title: `Cancel orchestrator "${orchestrator.title}"?`,
+      description: "Every member stops and is released.",
+      confirmLabel: "Cancel orchestrator",
+      destructive: true,
+    });
+    if (!ok) return;
+    void CancelOrchestrator(orchestrator.id)
+      .then(() => refreshOrchestrators())
+      .catch(reportErr("Could not cancel orchestrator"));
+  };
+
+  const onArchive = async () => {
+    if (active) {
+      const ok = await confirm({
+        title: `Archive orchestrator "${orchestrator.title}"?`,
+        description: "The orchestrator is still working. Archiving stops it.",
+        confirmLabel: "Archive",
+      });
+      if (!ok) return;
+    }
+    void SetOrchestratorArchived(orchestrator.id, true)
+      .then(() => refreshOrchestrators())
+      .catch(reportErr("Could not archive orchestrator"));
+  };
+
+  const onRemove = async () => {
+    const ok = await confirm({
+      title: `Delete orchestrator "${orchestrator.title}"?`,
+      description: "The orchestrator and its member sessions will be removed.",
+      confirmLabel: "Delete orchestrator",
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await DeleteOrchestrator(orchestrator.id);
+      await refreshOrchestrators();
+    } catch (e) {
+      reportErr("Could not delete orchestrator")(e);
+    }
+  };
+
+  return (
+    <div className="mt-0.5 min-w-0">
+      <ContextMenu>
+        <ContextMenuTrigger asChild>
+          <div
+            className={cn(
+              "group/orchestrator flex h-8 min-w-0 items-center gap-1 rounded-md px-1.5 transition-colors",
+              leadFocused
+                ? "bg-sidebar-accent text-sidebar-foreground"
+                : "text-sidebar-foreground hover:bg-sidebar-accent/45"
+            )}
+          >
+            <button
+              type="button"
+              aria-label={expanded ? `Collapse ${orchestrator.title}` : `Expand ${orchestrator.title}`}
+              aria-expanded={expanded}
+              className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-sidebar-foreground"
+              onClick={(e) => {
+                e.stopPropagation();
+                const scope = scopeOf(e.currentTarget);
+                void transitionIn(scope, () => setExpanded((v) => !v));
+              }}
+            >
+              <ChevronRight
+                className={cn("size-3.5 transition-transform duration-150", expanded && "rotate-90")}
+              />
+            </button>
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 items-center gap-2 text-left text-[13px]"
+              onClick={() => {
+                if (orchestrator.leadSessionId) void focusSession(orchestrator.leadSessionId);
+                else setExpanded((v) => !v);
+              }}
+            >
+              <Network
+                className="size-3.5 shrink-0"
+                style={accent ? { color: accent } : undefined}
+              />
+              <span className="min-w-0 flex-1 truncate font-medium">{orchestrator.title}</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                {ordered.length}
+              </span>
+              <span
+                className={cn("size-1.5 shrink-0 rounded-full", pulseTone)}
+                title={pulseLabel}
+              />
+            </button>
+            <WithTooltip label="Open orchestrator view">
+              <button
+                type="button"
+                aria-label={`Open orchestrator view for ${orchestrator.title}`}
+                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-65 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openOrchestratorView(orchestrator.id, orchestrator.projectId || "");
+                }}
+              >
+                <Workflow className="size-3.5" />
+              </button>
+            </WithTooltip>
+            <WithTooltip label="Archive">
+              <button
+                type="button"
+                aria-label={`Archive ${orchestrator.title}`}
+                className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-[opacity,color,background-color] hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:opacity-100 group-hover/orchestrator:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void onArchive();
+                }}
+              >
+                <Archive className="size-3" />
+              </button>
+            </WithTooltip>
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="min-w-[13rem]">
+          <ContextMenuItem onClick={() => openOrchestratorView(orchestrator.id, orchestrator.projectId || "")}>
+            <Workflow className="size-3.5 opacity-75" />
+            Open orchestrator view
+          </ContextMenuItem>
+          {orchestrator.leadSessionId ? (
+            <ContextMenuItem onClick={() => void focusSession(orchestrator.leadSessionId!)}>
+              <MessageSquare className="size-3.5 opacity-70" />
+              Open lead session
+            </ContextMenuItem>
+          ) : null}
+          {active ? (
+            <ContextMenuItem
+              onClick={() =>
+                void (paused ? ResumeOrchestrator(orchestrator.id) : PauseOrchestrator(orchestrator.id))
+                  .then(() => refreshOrchestrators())
+                  .catch(reportErr(paused ? "Could not resume orchestrator" : "Could not pause orchestrator"))
+              }
+            >
+              {paused ? <Play className="size-3.5 opacity-75" /> : <Pause className="size-3.5 opacity-75" />}
+              {paused ? "Resume orchestrator" : "Pause orchestrator"}
+            </ContextMenuItem>
+          ) : null}
+          {active ? (
+            <ContextMenuItem
+              onClick={() =>
+                void SetOrchestratorApprovalMode(orchestrator.id, gated ? "autonomous" : "gated")
+                  .then(() => refreshOrchestrators())
+                  .catch(reportErr("Could not change approval mode"))
+              }
+            >
+              <ShieldCheck className="size-3.5 opacity-75" />
+              {gated ? "Switch to autonomous" : "Switch to gated"}
+            </ContextMenuItem>
+          ) : null}
+          {active && !orchestrator.openGate && orchestrator.leadSessionId ? (
+            <ContextMenuItem
+              onClick={() => openHoldOrchestratorGate(orchestrator.id, orchestrator.title, orchestrator.leadSessionId!)}
+            >
+              <Hand className="size-3.5 opacity-70" />
+              Hold approval gate…
+            </ContextMenuItem>
+          ) : null}
+          <ContextMenuSeparator />
+          {active ? (
+            <ContextMenuItem onClick={() => void onCancel()}>
+              <CircleStop className="size-3.5 opacity-75" />
+              Cancel orchestrator
+            </ContextMenuItem>
+          ) : null}
+          <ContextMenuItem onClick={() => void onArchive()}>
+            <Archive className="size-3.5 opacity-75" />
+            Archive orchestrator
+          </ContextMenuItem>
+          <ContextMenuItem
+            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+            onClick={() => void onRemove()}
+          >
+            <Trash2 className="size-3.5 opacity-75" />
+            Delete orchestrator
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
+
+      {orchestrator.openGate ? (
+        <div className="ml-4 mt-1 min-w-0 pr-1">
+          <OrchestratorGateBar
+            gate={orchestrator.openGate}
+            memberLabel={
+              orchestrator.members.find((m) => m.sessionId === orchestrator.openGate?.sessionId)?.name || undefined
+            }
+            onResolved={() => void refreshOrchestrators()}
+          />
+        </div>
+      ) : null}
+
+      {expanded && ordered.length > 0 ? (
+        <div className="ml-3.5 mt-0.5 min-w-0 space-y-0.5 border-l border-sidebar-border/75 pl-2">
+          {ordered.map((member) => (
+            <OrchestratorMemberItem
+              key={member.sessionId}
+              orchestratorId={orchestrator.id}
+              member={member}
+              roles={roles}
+              clis={clis}
+            />
+          ))}
+        </div>
+      ) : null}
+
+    </div>
+  );
+}

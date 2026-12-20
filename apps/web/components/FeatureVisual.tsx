@@ -3,7 +3,7 @@ import { AgentStatusOrb } from "./AgentStatusOrb";
 export type FeatureVisualKind =
   | "projects"
   | "chat"
-  | "teams"
+  | "orchestrators"
   | "review"
   | "browser"
   | "windows";
@@ -58,7 +58,7 @@ export function FeatureVisual({ kind }: { kind: FeatureVisualKind }) {
     );
   }
 
-  if (kind === "teams") {
+  if (kind === "orchestrators") {
     return (
       <div className="relative flex h-[96px] items-center justify-center rounded-xl border border-white/8 bg-background/70 px-3">
         <svg viewBox="0 0 220 84" className="h-full w-full" fill="none" aria-hidden="true">

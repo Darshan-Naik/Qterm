@@ -1,13 +1,13 @@
-// A team's or an automation's view opens as a tab in the pane tree, beside
+// An orchestrator's or an automation's view opens as a tab in the pane tree, beside
 // session tabs, under an id no session can have. Pure helpers only, so the
 // tab ids and the restore rules can be tested without the store.
 
-export type WorkspaceTabKind = "team" | "automation";
+export type WorkspaceTabKind = "orchestrator" | "automation";
 
 export type WorkspaceTab = { kind: WorkspaceTabKind; id: string };
 
 const PREFIX: Record<WorkspaceTabKind, string> = {
-  team: "qterm-team:",
+  orchestrator: "qterm-orchestrator:",
   automation: "qterm-automation:",
 };
 
@@ -15,12 +15,12 @@ export function workspaceTabId(kind: WorkspaceTabKind, id: string): string {
   return `${PREFIX[kind]}${id.trim()}`;
 }
 
-export const teamTabId = (teamId: string): string => workspaceTabId("team", teamId);
+export const orchestratorTabId = (orchestratorId: string): string => workspaceTabId("orchestrator", orchestratorId);
 
 export const automationTabId = (automationId: string): string =>
   workspaceTabId("automation", automationId);
 
-/** The team or automation a tab id points at, or null for a session (or any other) tab. */
+/** The orchestrator or automation a tab id points at, or null for a session (or any other) tab. */
 export function parseWorkspaceTab(tabId: string | null | undefined): WorkspaceTab | null {
   if (!tabId) return null;
   for (const kind of Object.keys(PREFIX) as WorkspaceTabKind[]) {
@@ -35,22 +35,22 @@ export function isWorkspaceTab(tabId: string | null | undefined): boolean {
   return parseWorkspaceTab(tabId) !== null;
 }
 
-type TeamLike = { id: string; archivedAt?: number; status?: string };
+type OrchestratorLike = { id: string; archivedAt?: number; status?: string };
 type AutomationLike = { id: string; archivedAt?: number };
 
-/** A team that may hold a tab: still listed and not archived. */
-export const teamHasTab = (t: TeamLike): boolean => !t.archivedAt && t.status !== "archived";
+/** An orchestrator that may hold a tab: still listed and not archived. */
+export const orchestratorHasTab = (t: OrchestratorLike): boolean => !t.archivedAt && t.status !== "archived";
 
 /** An automation that may hold a tab: still listed and not archived. */
 export const automationHasTab = (a: AutomationLike): boolean => !a.archivedAt;
 
-/** Tab ids a restored layout may keep for these teams and automations. */
+/** Tab ids a restored layout may keep for these orchestrators and automations. */
 export function liveWorkspaceTabIds(
-  teams: readonly TeamLike[],
+  orchestrators: readonly OrchestratorLike[],
   automations: readonly AutomationLike[]
 ): Set<string> {
   const out = new Set<string>();
-  for (const t of teams) if (t.id && teamHasTab(t)) out.add(teamTabId(t.id));
+  for (const t of orchestrators) if (t.id && orchestratorHasTab(t)) out.add(orchestratorTabId(t.id));
   for (const a of automations) if (a.id && automationHasTab(a)) out.add(automationTabId(a.id));
   return out;
 }
@@ -58,7 +58,7 @@ export function liveWorkspaceTabIds(
 /**
  * Open tabs of one kind whose target went away: archived (still listed, no
  * longer live) or deleted (listed last time, gone now). An id never listed
- * yet is left alone: a just-created team can open before the list has it.
+ * yet is left alone: a just-created orchestrator can open before the list has it.
  */
 export function staleWorkspaceTabs(
   tabIds: readonly string[],
@@ -83,7 +83,7 @@ type ProjectOwned = { id: string; projectId?: string };
 /**
  * `prev` (tab id → project id) with one kind's entries brought up to date from
  * its list: a live item sets its tab's project, an archived one drops it. An
- * id not listed keeps its entry: a just-opened team can show before the list
+ * id not listed keeps its entry: a just-opened orchestrator can show before the list
  * has it. Returns `prev` itself when nothing changed.
  */
 export function withTabProjects<T extends ProjectOwned>(
@@ -109,7 +109,7 @@ export function withTabProjects<T extends ProjectOwned>(
   return next ?? (prev as Record<string, string>);
 }
 
-/** The project a tab belongs to: a session's, or a team or automation tab's. Undefined: not known. */
+/** The project a tab belongs to: a session's, or an orchestrator or automation tab's. Undefined: not known. */
 export function tabProjectId(
   tabId: string,
   sessions: readonly ProjectOwned[],

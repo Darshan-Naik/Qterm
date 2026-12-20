@@ -23,7 +23,7 @@ import { automationRowHint, automationRowState } from "./sidebarAutomations";
 import type { Automation } from "./types";
 
 /**
- * One automation in its project's sidebar block, beside the team rows. Opens
+ * One automation in its project's sidebar block, beside the orchestrator rows. Opens
  * the automation's tab; what can be done to it is on its right-click menu.
  */
 export function AutomationRow({

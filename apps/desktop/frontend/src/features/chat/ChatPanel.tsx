@@ -98,7 +98,7 @@ export function ChatPanel({
 }: {
   sessionId: string;
   paneId?: string;
-  /** The tab a click focuses, when this chat sits inside another tab (a team's, an automation's). */
+  /** The tab a click focuses, when this chat sits inside another tab (an orchestrator's, an automation's). */
   focusId?: string;
 }) {
   const {
@@ -167,14 +167,14 @@ export function ChatPanel({
         });
     };
     refreshManager();
-    // A job taken over, a member released or a team deleted changes who owns this session.
+    // A job taken over, a member released or an orchestrator deleted changes who owns this session.
     const offBots = EventsOn("bots:changed", refreshManager);
-    const offTeams = EventsOn("teams:changed", refreshManager);
+    const offOrchestrators = EventsOn("orchestrators:changed", refreshManager);
 
     return () => {
       cancelled = true;
       offBots?.();
-      offTeams?.();
+      offOrchestrators?.();
     };
   }, [sessionId]);
 

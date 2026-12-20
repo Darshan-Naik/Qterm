@@ -7,11 +7,11 @@ import (
 
 // blocking notifications mean the agent waits on a human.
 var blockingNotifications = map[string]struct{}{
-	"permission_prompt":         {},
-	"elicitation_dialog":        {},
-	"elicitation_url_dialog":    {},
-	"agent_needs_input":         {},
-	"quota_auto_resume_stale":   {},
+	"permission_prompt":          {},
+	"elicitation_dialog":         {},
+	"elicitation_url_dialog":     {},
+	"agent_needs_input":          {},
+	"quota_auto_resume_stale":    {},
 	"quota_auto_resume_disabled": {},
 }
 

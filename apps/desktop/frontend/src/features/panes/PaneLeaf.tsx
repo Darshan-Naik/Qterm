@@ -26,8 +26,8 @@ import { PaneChrome } from "./PaneChrome";
 const NewChatPanel = lazy(() =>
   import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel }))
 );
-// Team and automation tabs load the first time one is shown.
-const TeamTab = lazy(() => import("@/features/teams/TeamTab").then((m) => ({ default: m.TeamTab })));
+// Orchestrator and automation tabs load the first time one is shown.
+const OrchestratorTab = lazy(() => import("@/features/orchestrators/OrchestratorTab").then((m) => ({ default: m.OrchestratorTab })));
 const AutomationTab = lazy(() =>
   import("@/features/automations/AutomationTab").then((m) => ({ default: m.AutomationTab }))
 );
@@ -134,8 +134,8 @@ export function PaneLeaf({
           // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
           <div className="size-full" onMouseDown={focusThisTab}>
             <Suspense fallback={<div className="size-full bg-panel" />}>
-              {workspaceTab.kind === "team" ? (
-                <TeamTab key={workspaceTab.id} teamId={workspaceTab.id} paneId={paneId} />
+              {workspaceTab.kind === "orchestrator" ? (
+                <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
               ) : (
                 <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
               )}
