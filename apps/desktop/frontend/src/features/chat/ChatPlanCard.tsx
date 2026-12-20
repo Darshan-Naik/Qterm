@@ -18,7 +18,7 @@ export function ChatPlanCard({
 }) {
   const steps = explicitSteps ?? extractPlanSteps(item);
   const { done, total, activeStep, allDone } = summarizePlan(steps);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
 
   if (steps.length === 0) {
     if (docked) return null;

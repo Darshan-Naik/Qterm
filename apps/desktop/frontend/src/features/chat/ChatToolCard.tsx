@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFixes } from "./ChatFixes";
 import { ChatInvocationChip } from "./ChatInvocationChip";
-import { ChatStatusDot } from "./ChatStatusDot";
 import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
 import { ChatToolInput } from "./ChatToolInput";
 import { useChatTimeline } from "./chatTimelineContext";
@@ -29,8 +28,7 @@ export const ChatToolCard = memo(function ChatToolCard({
   const { cwd, disabled, onFix, onRunShell, onOpenFile, onOpenDiff } = useChatTimeline();
   const running = item.status === "running" || !!item.streaming;
   const isError = item.status === "error";
-  const [userToggled, setUserToggled] = useState(false);
-  const [open, setOpen] = useState(isError);
+  const [open, setOpen] = useState(false);
   const [rerunning, setRerunning] = useState(false);
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
@@ -48,13 +46,8 @@ export const ChatToolCard = memo(function ChatToolCard({
     return inputEditStats(item.input);
   }, [item.diff, item.input]);
 
-  useEffect(() => {
-    if (!userToggled && isError) setOpen(true);
-  }, [isError, userToggled]);
-
   const toggle = () => {
     if (!hasDetails) return;
-    setUserToggled(true);
     setOpen((v) => !v);
   };
 
@@ -65,8 +58,7 @@ export const ChatToolCard = memo(function ChatToolCard({
     <div className="text-[13px]">
       <div
         className={cn(
-          "group/step relative flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left transition-colors",
-          isError ? "text-status-error" : "text-muted-foreground",
+          "group/step relative flex w-full items-center gap-2 rounded-md py-1 text-left text-muted-foreground transition-colors",
           hasDetails && "hover:text-foreground"
         )}
       >
@@ -82,9 +74,21 @@ export const ChatToolCard = memo(function ChatToolCard({
         {running ? (
           <ChatOrb tool={item.name} size={16} className="pointer-events-none shrink-0" />
         ) : (
-          <look.Icon className="pointer-events-none size-3.5 shrink-0 opacity-75" />
+          <look.Icon
+            className={cn(
+              "pointer-events-none size-3.5 shrink-0",
+              isError && "text-status-error"
+            )}
+          />
         )}
-        <span className="pointer-events-none shrink-0 text-muted-foreground">{look.verb}</span>
+        <span
+          className={cn(
+            "pointer-events-none shrink-0",
+            isError && "text-status-error"
+          )}
+        >
+          {look.verb}
+        </span>
         {mcpServer ? (
           <ChatInvocationChip kind="mcp" label={mcpServer} inline className="pointer-events-none mx-0 shrink-0" />
         ) : skill ? (
@@ -115,12 +119,11 @@ export const ChatToolCard = memo(function ChatToolCard({
             ) : null}
           </span>
         ) : null}
-        <ChatStatusDot status={item.status} />
         {hasDetails ? (
           <ChevronRight
             className={cn(
-              "pointer-events-none size-3 shrink-0 text-muted-foreground/60 transition-[transform,opacity]",
-              open ? "rotate-90 opacity-100" : "opacity-0 group-hover/step:opacity-100"
+              "pointer-events-none size-3 shrink-0 opacity-0 transition-[transform,opacity] group-hover/step:opacity-100",
+              open && "rotate-90 opacity-100"
             )}
           />
         ) : null}
