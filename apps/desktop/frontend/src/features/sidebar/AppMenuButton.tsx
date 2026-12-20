@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Check, MoreVertical } from "lucide-react";
 import {
   DropdownMenu,
@@ -61,7 +62,10 @@ export function AppMenuButton() {
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="min-w-[10rem]">
                 {entry.items.map((item) => (
-                  <Leaf key={item.id} item={item} />
+                  <Fragment key={item.id}>
+                    {item.separatorBefore ? <DropdownMenuSeparator /> : null}
+                    <Leaf item={item} />
+                  </Fragment>
                 ))}
               </DropdownMenuSubContent>
             </DropdownMenuSub>

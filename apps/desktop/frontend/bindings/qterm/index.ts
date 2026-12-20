@@ -23,6 +23,7 @@ export type {
     CreateTeamInput,
     IDEInfo,
     KeepAwakeStatus,
+    MenuThemeChoice,
     PluginAutoUpdateSettings,
     ProviderUpdate,
     ProviderUpdateSettings,

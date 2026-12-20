@@ -2,6 +2,7 @@ package main
 
 import (
 	"runtime"
+	"slices"
 	"strings"
 
 	"qterm/internal/appmode"
@@ -40,16 +41,35 @@ func (a *App) sendZoomCommand(direction string) {
 	a.emit("app:zoom", direction)
 }
 
-func (a *App) syncMenuTheme(theme string) {
-	if a == nil {
-		return
+// MenuThemeChoice is an extension theme as View > Theme lists it. Its key is
+// "<extensionId>:<themeId>", so it never collides with a built-in theme.
+type MenuThemeChoice struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+}
+
+// menuThemeCurrentLocked is the entry View > Theme marks: the extension theme
+// in force, else the built-in one. Callers hold themeMenuMu.
+func (a *App) menuThemeCurrentLocked() string {
+	if a.menuExtTheme != "" {
+		for _, t := range a.menuExtThemes {
+			if t.Key == a.menuExtTheme {
+				return t.Key
+			}
+		}
 	}
-	theme = normalizeThemeID(theme)
+	return normalizeThemeID(a.menuThemeMode)
+}
+
+// markMenuTheme moves the radio mark to the current entry. Built-in and
+// extension themes sit in two radio groups, so every item is set explicitly.
+func (a *App) markMenuTheme() {
 	a.themeMenuMu.Lock()
 	if len(a.themeMenuItems) == 0 {
 		a.themeMenuMu.Unlock()
 		return
 	}
+	current := a.menuThemeCurrentLocked()
 	items := make(map[string]*application.MenuItem, len(a.themeMenuItems))
 	for id, item := range a.themeMenuItems {
 		items[id] = item
@@ -58,7 +78,7 @@ func (a *App) syncMenuTheme(theme string) {
 	apply := func() {
 		for id, item := range items {
 			if item != nil {
-				item.SetChecked(id == theme)
+				item.SetChecked(id == current)
 			}
 		}
 	}
@@ -67,6 +87,104 @@ func (a *App) syncMenuTheme(theme string) {
 		return
 	}
 	apply()
+}
+
+func (a *App) syncMenuTheme(theme string) {
+	if a == nil {
+		return
+	}
+	a.themeMenuMu.Lock()
+	a.menuThemeMode = normalizeThemeID(theme)
+	a.themeMenuMu.Unlock()
+	a.markMenuTheme()
+}
+
+// SyncMenuThemes is the frontend reporting which extension themes are on and
+// which theme is in force, so View > Theme lists and marks the same ones the
+// app does. current is a built-in theme id or an extension theme's key.
+func (a *App) SyncMenuThemes(current string, extensions []MenuThemeChoice) {
+	if a == nil {
+		return
+	}
+	list := make([]MenuThemeChoice, 0, len(extensions))
+	for _, t := range extensions {
+		key := strings.TrimSpace(t.Key)
+		label := strings.TrimSpace(t.Label)
+		if key == "" || label == "" {
+			continue
+		}
+		if len(label) > 80 {
+			label = label[:80]
+		}
+		list = append(list, MenuThemeChoice{Key: key, Label: label})
+		if len(list) == 50 {
+			break
+		}
+	}
+	current = strings.TrimSpace(current)
+
+	a.themeMenuMu.Lock()
+	changed := !slices.Equal(list, a.menuExtThemes)
+	a.menuExtThemes = list
+	a.menuExtTheme = ""
+	if normalizeThemeID(current) == current {
+		a.menuThemeMode = current
+	} else {
+		a.menuExtTheme = current
+	}
+	themeMenu, root := a.themeMenu, a.appMenu
+	a.themeMenuMu.Unlock()
+
+	if !changed || themeMenu == nil || root == nil || a.app == nil {
+		a.markMenuTheme()
+		return
+	}
+	application.InvokeAsync(func() {
+		themeMenu.Clear()
+		a.addThemeItems(themeMenu)
+		root.Update()
+	})
+}
+
+// addThemeItems fills View > Theme: the built-in themes, then those from
+// extensions that are on. The app applies a pick and reports back through
+// SaveTheme / SyncMenuThemes, which keeps the mark honest.
+func (a *App) addThemeItems(themeMenu *application.Menu) {
+	mode := normalizeThemeID(a.GetConfig().Theme)
+	a.themeMenuMu.Lock()
+	if a.menuThemeMode == "" {
+		a.menuThemeMode = mode
+	}
+	current := a.menuThemeCurrentLocked()
+	extensions := slices.Clone(a.menuExtThemes)
+	a.themeMenuMu.Unlock()
+
+	items := make(map[string]*application.MenuItem, len(appThemeChoices)+len(extensions))
+	for _, choice := range appThemeChoices {
+		id := choice.id
+		item := themeMenu.AddRadio(choice.label, id == current)
+		item.OnClick(func(_ *application.Context) {
+			_ = a.SaveTheme(id)
+			a.emit("app:theme", id)
+			a.emit("app:pick-theme", id)
+		})
+		items[id] = item
+	}
+	if len(extensions) > 0 {
+		themeMenu.AddSeparator()
+	}
+	for _, choice := range extensions {
+		key := choice.Key
+		item := themeMenu.AddRadio(choice.Label, key == current)
+		item.OnClick(func(_ *application.Context) {
+			a.emit("app:pick-theme", key)
+		})
+		items[key] = item
+	}
+	a.themeMenuMu.Lock()
+	a.themeMenu = themeMenu
+	a.themeMenuItems = items
+	a.themeMenuMu.Unlock()
 }
 
 // mainWindowKeyBindings registers alternate native accelerators that are handled
@@ -166,21 +284,7 @@ func (a *App) buildAppMenu() *application.Menu {
 		a.revealWindow()
 		a.emit("app:open-usage")
 	})
-	themeMenu := view.AddSubmenu("Theme")
-	activeTheme := normalizeThemeID(a.GetConfig().Theme)
-	themeItems := make(map[string]*application.MenuItem, len(appThemeChoices))
-	for _, choice := range appThemeChoices {
-		id := choice.id
-		item := themeMenu.AddRadio(choice.label, id == activeTheme)
-		item.OnClick(func(_ *application.Context) {
-			_ = a.SaveTheme(id)
-			a.emit("app:theme", id)
-		})
-		themeItems[id] = item
-	}
-	a.themeMenuMu.Lock()
-	a.themeMenuItems = themeItems
-	a.themeMenuMu.Unlock()
+	a.addThemeItems(view.AddSubmenu("Theme"))
 	view.AddSeparator()
 	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")
@@ -197,6 +301,10 @@ func (a *App) setupMenu() {
 		return
 	}
 	a.menuSetup = true
-	a.app.Menu.Set(a.buildAppMenu())
+	menu := a.buildAppMenu()
+	a.themeMenuMu.Lock()
+	a.appMenu = menu
+	a.themeMenuMu.Unlock()
+	a.app.Menu.Set(menu)
 	a.initTray()
 }

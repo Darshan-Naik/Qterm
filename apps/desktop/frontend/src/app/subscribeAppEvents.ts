@@ -2,6 +2,7 @@ import { Call } from "@wailsio/runtime";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { refreshExtensions } from "@/features/extensions";
+import { applyThemeChoice } from "@/features/extensions/themeChoices";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
@@ -216,6 +217,11 @@ export function subscribeAppEvents(): () => void {
         applyTheme(theme);
         uiStore.set({ theme });
       }
+    }),
+
+    // View > Theme: a built-in theme or an extension theme's key.
+    on("app:pick-theme", (key?: string) => {
+      if (key) applyThemeChoice(key);
     }),
 
     on("app:focus-session", (sessionId?: string) => {

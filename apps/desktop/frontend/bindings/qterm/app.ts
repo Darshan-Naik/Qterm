@@ -3058,6 +3058,15 @@ export function SyncBotOverlays(): $CancellablePromise<void> {
 }
 
 /**
+ * SyncMenuThemes is the frontend reporting which extension themes are on and
+ * which theme is in force, so View > Theme lists and marks the same ones the
+ * app does. current is a built-in theme id or an extension theme's key.
+ */
+export function SyncMenuThemes(current: string, extensions: $models.MenuThemeChoice[] | null): $CancellablePromise<void> {
+    return $Call.ByID(2297607443, current, extensions);
+}
+
+/**
  * TakeOverBotJob ends the job lock so the user owns the worker session.
  */
 export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {

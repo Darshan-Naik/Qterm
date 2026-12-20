@@ -54,7 +54,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  applyTheme,
   collectSessionIds,
   listLeaves,
   openProjectPicker,
@@ -63,7 +62,6 @@ import {
   toggleZenMode,
   uiStore,
   useUI,
-  type ThemeMode,
 } from "@/store/ui";
 import { removeAllUnpinnedTabsInTree } from "@/store/splits";
 import { fileTabId, promoteFileTab, toggleFileTabPin } from "@/features/files/open";
@@ -102,13 +100,13 @@ import { asStatus } from "@/features/git/types";
 import { runManualUpdateCheck } from "@/features/updates";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import {
-  applyExtensionTheme,
   executeExtensionCommand,
   listExtensionThemes,
   resolveExtensionIcon,
   useActiveExtensionThemeKey,
   useAppExtensions,
 } from "@/features/extensions";
+import { applyThemeChoice } from "@/features/extensions/themeChoices";
 import { openTeamView } from "@/features/teams/openTeamView";
 import { useTeamsData } from "@/features/teams/useTeams";
 import { teamHasTab } from "@/lib/workspaceTabs";
@@ -118,7 +116,6 @@ import {
   GetGitStatus,
   KeepAwakeActive,
   SaveLayout,
-  SaveTheme,
   SetFocusedSession,
   SetKeepAwake,
   ShowQuickEntry,
@@ -181,13 +178,6 @@ export function usePaletteCommands(
       const target = resolveGitTarget();
       const scope = currentScope();
       return target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "") || projects[0]?.id || "";
-    };
-
-    const setBuiltinTheme = async (mode: ThemeMode) => {
-      applyExtensionTheme(null);
-      uiStore.set({ theme: mode });
-      applyTheme(mode);
-      await SaveTheme(mode);
     };
 
     return [
@@ -1054,7 +1044,7 @@ export function usePaletteCommands(
         icon: Palette,
         detail: !activeExtThemeKey && theme === t.id ? "Current" : undefined,
         keywords: t.keywords,
-        run: () => setBuiltinTheme(t.id),
+        run: () => applyThemeChoice(t.id),
       })),
 
       // ── Extension Themes ──────────────────────────────────────────────────
@@ -1065,7 +1055,7 @@ export function usePaletteCommands(
         icon: Palette,
         detail: activeExtThemeKey === extTheme.key ? "Current" : extTheme.extensionName,
         keywords: ["theme", "extension", extTheme.extensionName],
-        run: () => applyExtensionTheme(extTheme),
+        run: () => applyThemeChoice(extTheme.key),
       })),
 
       // ── Extension Contributed Commands ────────────────────────────────────

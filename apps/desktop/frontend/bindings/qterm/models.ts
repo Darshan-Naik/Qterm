@@ -263,6 +263,15 @@ export interface KeepAwakeStatus {
 }
 
 /**
+ * MenuThemeChoice is an extension theme as View > Theme lists it. Its key is
+ * "<extensionId>:<themeId>", so it never collides with a built-in theme.
+ */
+export interface MenuThemeChoice {
+    "key": string;
+    "label": string;
+}
+
+/**
  * PluginAutoUpdateSettings are the background switches for agent plugins.
  */
 export interface PluginAutoUpdateSettings {

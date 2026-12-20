@@ -2,28 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
-  applyTheme,
   saveComposerGlow,
   setUiZoom,
   UI_ZOOM_MAX,
   UI_ZOOM_MIN,
   uiStore,
   useUI,
-  type ThemeMode,
 } from "@/store/ui";
-import {
-  applyExtensionTheme,
-  listExtensionThemes,
-  useAppExtensions,
-} from "@/features/extensions";
-import { useActiveExtensionThemeKey } from "@/features/extensions/themes";
 import {
   BotBubbleVisible,
   GetOpenAtLogin,
   ListBots,
   SaveConfirmQuitWhileWorking,
   SaveMenuBarIcon,
-  SaveTheme,
   SetOpenAtLogin,
   ToggleBotBubbles,
 } from "../../../../wailsjs/go/main/App";
@@ -32,6 +23,7 @@ import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
 import { PillSelect } from "../ui/PillSelect";
+import { ThemeSelect } from "../ui/ThemeSelect";
 import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
 import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
@@ -74,15 +66,11 @@ async function queryBotBubblesVisible(): Promise<{ visible: boolean; optedInCoun
 }
 
 export function AppearancePage() {
-  const theme = useUI((s) => s.theme);
   const uiZoom = useUI((s) => s.uiZoom);
   const motion = useMotionLevel();
   const composerGlow = useUI((s) => s.composerGlow);
   const menuBarIcon = useUI((s) => s.menuBarIcon);
   const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
-  const extensions = useAppExtensions();
-  const extThemes = listExtensionThemes(extensions);
-  const extThemeKey = useActiveExtensionThemeKey() || "";
   const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
   const [botBubbles, setBotBubbles] = useState(false);
@@ -155,47 +143,7 @@ export function AppearancePage() {
       <PageTitle>Appearance</PageTitle>
       <SectionLabel>Theme</SectionLabel>
       <SettingCard>
-        <SettingRow
-          title="Color theme"
-          description="Choose light, dark, Modern Dark, or follow the system appearance."
-          control={
-            <PillSelect
-              value={theme}
-              options={[
-                { value: "system", label: "System" },
-                { value: "dark", label: "Dark" },
-                { value: "modern-dark", label: "Modern Dark" },
-                { value: "light", label: "Light" },
-              ]}
-              onChange={async (v) => {
-                const t = v as ThemeMode;
-                uiStore.set({ theme: t });
-                applyTheme(t);
-                applyExtensionTheme(null);
-                await SaveTheme(t);
-              }}
-            />
-          }
-        />
-        {extThemes.length ? (
-          <SettingRow
-            title="Extension theme"
-            description="Colors, fonts and code colors from an installed extension."
-            control={
-              <PillSelect
-                value={extThemes.some((t) => t.key === extThemeKey) ? extThemeKey : ""}
-                options={[
-                  { value: "", label: "None" },
-                  ...extThemes.map((t) => ({ value: t.key, label: t.label })),
-                ]}
-                onChange={(v) => {
-                  const next = extThemes.find((t) => t.key === v) || null;
-                  applyExtensionTheme(next);
-                }}
-              />
-            }
-          />
-        ) : null}
+        <SettingRow title="Color theme" control={<ThemeSelect />} />
       </SettingCard>
 
       <div className="mt-6">

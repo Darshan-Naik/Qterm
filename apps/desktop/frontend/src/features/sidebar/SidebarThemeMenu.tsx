@@ -1,9 +1,10 @@
-import { Check, Monitor, Moon, MoonStar, Sun } from "lucide-react";
+import { Check, Monitor, Palette } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -11,23 +12,19 @@ import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
-import { setThemeMode, useUI, type ThemeMode } from "@/store/ui";
-
-export const THEMES: { id: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { id: "system", label: "System", icon: Monitor },
-  { id: "dark", label: "Dark", icon: Moon },
-  { id: "modern-dark", label: "Modern Dark", icon: MoonStar },
-  { id: "light", label: "Light", icon: Sun },
-];
+import { useUI } from "@/store/ui";
+import { applyThemeChoice, BUILTIN_THEMES, useThemeChoices } from "@/features/extensions/themeChoices";
 
 export function SidebarThemeMenu() {
-  const theme = useUI((s) => s.theme);
+  const { current: theme, extensions } = useThemeChoices();
   const keybindings = useUI((s) => s.keybindings);
   const [open, setOpen] = useExclusiveMenu("sidebar-theme");
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = shortcutLabelFor("toggleTheme", keybindings);
-  const current = THEMES.find((t) => t.id === theme)?.label ?? "System";
-  const CurrentIcon = THEMES.find((t) => t.id === theme)?.icon ?? Monitor;
+  const builtIn = BUILTIN_THEMES.find((t) => t.id === theme);
+  const fromExtension = extensions.find((t) => t.key === theme);
+  const current = builtIn?.label ?? fromExtension?.label ?? "System";
+  const CurrentIcon = builtIn?.icon ?? (fromExtension ? Palette : Monitor);
 
   return (
     <DropdownMenu
@@ -64,11 +61,19 @@ export function SidebarThemeMenu() {
         sideOffset={6}
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
-        {THEMES.map(({ id, label, icon: Icon }) => (
-          <DropdownMenuItem key={id} onClick={() => setThemeMode(id)}>
+        {BUILTIN_THEMES.map(({ id, label, icon: Icon }) => (
+          <DropdownMenuItem key={id} onClick={() => applyThemeChoice(id)}>
             <Icon className="size-3.5 opacity-70" />
             {label}
             {theme === id ? <Check className="ml-auto size-3.5 opacity-70" /> : null}
+          </DropdownMenuItem>
+        ))}
+        {extensions.length ? <DropdownMenuSeparator /> : null}
+        {extensions.map(({ key, label }) => (
+          <DropdownMenuItem key={key} onClick={() => applyThemeChoice(key)}>
+            <Palette className="size-3.5 opacity-70" />
+            {label}
+            {theme === key ? <Check className="ml-auto size-3.5 opacity-70" /> : null}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

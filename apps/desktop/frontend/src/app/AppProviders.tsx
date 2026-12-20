@@ -9,6 +9,7 @@ import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
 import { useExtensionRuntime } from "@/features/extensions";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
+import { useMenuThemeSync } from "@/features/extensions/themeChoices";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
 import { MotionProvider } from "./MotionProvider";
@@ -119,6 +120,7 @@ export function BaseProviders({ children }: { children: ReactNode }) {
 /** Full provider tree mounted only in the primary workspace window. */
 export function AppProviders({ children }: { children: ReactNode }) {
   useMotionSync();
+  useMenuThemeSync();
   return (
     <MotionProvider>
       <TooltipProvider delayDuration={500} skipDelayDuration={0}>

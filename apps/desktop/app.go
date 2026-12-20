@@ -159,6 +159,11 @@ type App struct {
 	appInFront          bool
 	themeMenuMu         sync.Mutex
 	themeMenuItems      map[string]*application.MenuItem
+	appMenu             *application.Menu
+	themeMenu           *application.Menu
+	menuThemeMode       string
+	menuExtThemes       []MenuThemeChoice
+	menuExtTheme        string
 }
 
 func NewApp() *App {

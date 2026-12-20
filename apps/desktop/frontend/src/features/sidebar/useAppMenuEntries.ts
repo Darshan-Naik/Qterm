@@ -18,13 +18,12 @@ import { openNewAutomation } from "@/features/automations";
 import {
   openSettings,
   setSidebarGroupBy,
-  setThemeMode,
   SIDEBAR_GROUP_BY_OPTIONS,
   uiStore,
   useUI,
   type SidebarGroupBy,
 } from "@/store/ui";
-import { THEMES } from "./SidebarThemeMenu";
+import { applyThemeChoice, BUILTIN_THEMES, useThemeChoices } from "@/features/extensions/themeChoices";
 
 export type AppMenuLeaf = {
   id: string;
@@ -33,6 +32,8 @@ export type AppMenuLeaf = {
   checked?: boolean;
   /** Checkable choices keep the menu open so the change can be seen. */
   keepOpen?: boolean;
+  /** Starts a new group within a submenu. */
+  separatorBefore?: boolean;
   onSelect: () => void;
 };
 
@@ -60,7 +61,7 @@ const CLOSED_OVERLAYS = {
  * behind its menu button, so the two can't drift apart.
  */
 export function useAppMenuEntries(): AppMenuEntry[] {
-  const theme = useUI((s) => s.theme);
+  const { current: theme, extensions: extensionThemes } = useThemeChoices();
   const groupBy = useUI((s) => s.sidebarGroupBy);
   const layout = useUI((s) => s.sidebarLayout);
   // Project groups only exist in the all-projects tree.
@@ -135,14 +136,25 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         id: "theme",
         label: "Theme",
         icon: Palette,
-        items: THEMES.map(({ id, label, icon }) => ({
-          id,
-          label,
-          icon,
-          checked: theme === id,
-          keepOpen: true,
-          onSelect: () => setThemeMode(id),
-        })),
+        items: [
+          ...BUILTIN_THEMES.map(({ id, label, icon }) => ({
+            id,
+            label,
+            icon,
+            checked: theme === id,
+            keepOpen: true,
+            onSelect: () => applyThemeChoice(id),
+          })),
+          ...extensionThemes.map(({ key, label }, i) => ({
+            id: key,
+            label,
+            icon: Palette,
+            checked: theme === key,
+            keepOpen: true,
+            separatorBefore: i === 0,
+            onSelect: () => applyThemeChoice(key),
+          })),
+        ],
       },
       { kind: "separator", id: "sep-settings" },
       {
@@ -153,6 +165,6 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         onSelect: () => openSettings(),
       },
     ],
-    [theme, groupBy, showsGroups]
+    [theme, extensionThemes, groupBy, showsGroups]
   );
 }

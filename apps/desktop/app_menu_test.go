@@ -63,3 +63,29 @@ func TestBuildAppMenuMatchesStructureAndThemeSync(t *testing.T) {
 		}
 	}
 }
+
+func TestThemeMenuListsAndMarksExtensionThemes(t *testing.T) {
+	a := &App{}
+	ext := []MenuThemeChoice{{Key: "pack:night", Label: "Night"}}
+	a.SyncMenuThemes("pack:night", ext)
+	menu := a.buildAppMenu()
+
+	night := menu.FindByLabel("Night")
+	if night == nil {
+		t.Fatal("expected the extension theme in View > Theme")
+	}
+	if !night.Checked() || a.themeMenuItems["system"].Checked() {
+		t.Fatal("expected the extension theme marked, not the built-in one")
+	}
+
+	// Saving the built-in mode under an extension theme keeps its mark.
+	a.syncMenuTheme("dark")
+	if !night.Checked() || a.themeMenuItems["dark"].Checked() {
+		t.Fatal("expected the extension theme to stay marked while it is on")
+	}
+
+	a.SyncMenuThemes("dark", ext)
+	if night.Checked() || !a.themeMenuItems["dark"].Checked() {
+		t.Fatal("expected Dark marked once the extension theme is off")
+	}
+}
