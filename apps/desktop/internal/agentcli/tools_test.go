@@ -21,6 +21,10 @@ func TestAllAdaptersImplementTooling(t *testing.T) {
 				t.Fatalf("%s does not implement core.Tooling", a.ID())
 			}
 			caps := tooling.ToolsCaps()
+			// Catalog CLIs that keep no skills or MCP config list nothing.
+			if core.IsOptIn(a) && len(caps.Kinds) == 0 {
+				return
+			}
 			if !caps.List {
 				t.Fatalf("%s ToolsCaps.List = false", a.ID())
 			}

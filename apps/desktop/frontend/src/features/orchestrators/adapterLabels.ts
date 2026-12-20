@@ -2,5 +2,6 @@
 export {
   adapterDisplayLabel as adapterLabel,
   filterInstalledAdapters as installedAdapters,
+  filterChatAdapters as chatAdapters,
   type AgentAdapterOption as AgentCLIOption,
 } from "@/lib/providers";

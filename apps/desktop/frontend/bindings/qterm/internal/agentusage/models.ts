@@ -32,6 +32,27 @@ export interface ModelStat {
 }
 
 /**
+ * RefreshOptions narrows a refresh.
+ */
+export interface RefreshOptions {
+    /**
+     * AdapterID refreshes one provider; empty means every active one.
+     */
+    "adapterId"?: string;
+
+    /**
+     * LimitsOnly reads live limits without rescanning transcripts. Unset lets
+     * the service decide from how recent the last full scan was.
+     */
+    "limitsOnly"?: boolean | null;
+
+    /**
+     * Fresh bypasses throttles and cached probes (a manual refresh).
+     */
+    "fresh"?: boolean;
+}
+
+/**
  * Report is one adapter's usage, tagged for the UI.
  */
 export interface Report {
@@ -43,6 +64,25 @@ export interface Report {
     "limits": Limits | null;
     "firstAt": number | null;
     "lastAt": number | null;
+
+    /**
+     * FetchedAt is when this report's limits or scan last succeeded (unix ms).
+     */
+    "fetchedAt"?: number;
+}
+
+/**
+ * Snapshot is the live usage state pushed to the UI.
+ */
+export interface Snapshot {
+    "reports": Report[] | null;
+
+    /**
+     * unix ms; 0 before the first reading
+     */
+    "updatedAt": number;
+    "syncing": boolean;
+    "syncingAdapterIds": string[] | null;
 }
 
 /**

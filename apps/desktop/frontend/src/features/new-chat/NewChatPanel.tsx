@@ -25,6 +25,7 @@ import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { errorMessage } from "@/lib/errorMessage";
 import { installAgentInTerminal } from "@/lib/installAgent";
 import { MOTION_EASE } from "@/lib/motion";
+import { filterActiveProviders } from "@/lib/providers";
 import { isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
@@ -121,8 +122,12 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
       cancelled = true;
     };
   }, []);
-  // A session opens as a chat, so only agents that have one.
-  const options = useMemo(() => (kind === "session" ? agents.filter((a) => a.chat) : agents), [agents, kind]);
+  // A session opens as a chat, so only agents that have one; of those, the
+  // installed ones (or the core agents to install, when none is).
+  const options = useMemo(
+    () => filterActiveProviders(kind === "session" ? agents.filter((a) => a.chat) : agents),
+    [agents, kind]
+  );
   const agent = resolveAgent(options, memory.agents[kind], defaultAdapterId);
   const missing = agent && !agent.installed ? agent : undefined;
 
@@ -311,6 +316,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
             className="ml-auto"
             agents={options}
             agent={agent}
+            defaultAdapterId={defaultAdapterId}
             onPick={(id) => remember({ agents: { ...memory.agents, [kind]: id } })}
           />
         </div>

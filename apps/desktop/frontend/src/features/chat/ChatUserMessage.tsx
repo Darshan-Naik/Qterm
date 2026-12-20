@@ -1,20 +1,37 @@
 import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ChatInvocationChip } from "./ChatInvocationChip";
 import { ChatMessageAction } from "./ChatMessageAction";
 import { ChatSentImage } from "./ChatSentImage";
 import { useChatTimeline } from "./chatTimelineContext";
-import { tokenizeUserMessage } from "./markdownHelpers";
-import type { ChatItem } from "./types";
+import { parseChatInvocations, type ChatInvocation } from "./invocations";
+import { tokenizeUserMessage, type UserToken } from "./markdownHelpers";
+import type { ChatCommand, ChatItem } from "./types";
+
+type MessagePiece = UserToken | { kind: "invocation"; inv: ChatInvocation };
+
+/** Skills and MCP servers as chips; between them, commands and files as before. */
+function messagePieces(text: string, commands: ChatCommand[] | undefined): MessagePiece[] {
+  const out: MessagePiece[] = [];
+  let at = 0;
+  for (const inv of parseChatInvocations(text, { commands })) {
+    if (inv.start > at) out.push(...tokenizeUserMessage(text.slice(at, inv.start)));
+    out.push({ kind: "invocation", inv });
+    at = inv.end;
+  }
+  if (at < text.length) out.push(...tokenizeUserMessage(text.slice(at)));
+  return out;
+}
 
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
 export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: ChatItem }) {
-  const { onRewind, onFork, onOpenFile, branchBlocked, disabled } = useChatTimeline();
+  const { onRewind, onFork, onOpenFile, branchBlocked, disabled, commands } = useChatTimeline();
   const [copied, setCopied] = useState(false);
   const text = item.text || "";
   const branchable = !disabled && !!text.trim();
 
-  const tokens = useMemo(() => tokenizeUserMessage(text), [text]);
+  const tokens = useMemo(() => messagePieces(text, commands), [text, commands]);
   const thumbnails = item.thumbnails ?? [];
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
@@ -73,6 +90,19 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
         <p className="whitespace-pre-wrap break-words">
           {tokens.map((tok, i) => {
             if (tok.kind === "text") return <span key={i}>{tok.value}</span>;
+            if (tok.kind === "invocation") {
+              const { inv } = tok;
+              return (
+                <ChatInvocationChip
+                  key={i}
+                  kind={inv.kind}
+                  label={inv.label}
+                  description={inv.description}
+                  meta={inv.raw !== inv.label ? inv.raw : undefined}
+                  inline
+                />
+              );
+            }
             if (tok.kind === "command") {
               return (
                 <span

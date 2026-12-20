@@ -50,6 +50,9 @@ const (
 
 	// DefaultComposerGlow: the chat box glows while the agent works.
 	DefaultComposerGlow = true
+
+	// DefaultShowLiveUsage: the title bar shows live provider limits.
+	DefaultShowLiveUsage = true
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -467,6 +470,9 @@ type AppConfig struct {
 	// ComposerGlow lights the chat box while the agent works. Nil means
 	// DefaultComposerGlow.
 	ComposerGlow *bool `json:"composerGlow,omitempty"`
+	// ShowLiveUsage shows live provider limits in the title bar. Nil means
+	// DefaultShowLiveUsage.
+	ShowLiveUsage *bool `json:"showLiveUsage,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.

@@ -53,6 +53,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		a.status.Observe(ev.SessionID, "stop", "task_complete")
 	}
 	a.recordTurnEnd(ev.SessionID, turnEnd{at: time.Now(), reply: ev.Reply})
+	a.usageTurnEnded(ev.SessionID)
 	if !a.shuttingDown {
 		if a.chatRouted(ev.SessionID) && a.app != nil {
 			a.emit("hook:intent", agentcli.Intent{

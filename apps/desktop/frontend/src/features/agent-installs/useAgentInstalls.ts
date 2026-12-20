@@ -3,7 +3,14 @@ import { setQueryData, useQuery } from "qortex-query-react";
 import { AgentCLIInstalls } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
-export type AgentInstall = { adapterId: string; installed: boolean; command: string };
+export type AgentInstall = {
+  adapterId: string;
+  installed: boolean;
+  command: string;
+  /** Whether an installed CLI is signed in. */
+  authStatus?: "connected" | "not-signed-in" | "unknown";
+  authDetail?: string;
+};
 
 const KEY = ["agent-installs"] as const;
 

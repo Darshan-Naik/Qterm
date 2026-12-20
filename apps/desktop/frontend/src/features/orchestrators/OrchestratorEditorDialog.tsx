@@ -14,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { ProviderPicker } from "@/features/provider-picker";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -49,6 +50,7 @@ export function OrchestratorEditorDialog({
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState(initialProjectId);
   const [adapterId, setAdapterId] = useState("");
+  const [defaultAdapterId, setDefaultAdapterId] = useState("");
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "" });
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
   const [roster, setRoster] = useState<Set<string>>(new Set());
@@ -68,6 +70,7 @@ export function OrchestratorEditorDialog({
     void DefaultAdapterID()
       .then((id) => {
         if (cancelled) return;
+        setDefaultAdapterId(id || "");
         setAdapterId(id && adapters.some((a) => a.id === id) ? id : adapters[0]?.id || "");
       })
       .catch(() => {
@@ -122,10 +125,7 @@ export function OrchestratorEditorDialog({
     }
   };
 
-  const adapterOptions =
-    adapters.length > 0
-      ? adapters.map((a) => ({ value: a.id, label: a.name || a.id }))
-      : [{ value: "", label: "Default" }];
+  const providerOptions = useMemo(() => adapters.map((a) => ({ id: a.id, name: a.name || a.id })), [adapters]);
 
   const projectOptions = [
     { value: "", label: "Home (unbound)" },
@@ -185,18 +185,22 @@ export function OrchestratorEditorDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
-              <span className={fieldLabel}>Agent</span>
-              <PillSelect
-                className="w-full"
+            <div className="space-y-1.5">
+              <span className={cn(fieldLabel, "block")}>Agent</span>
+              <ProviderPicker
+                providers={providerOptions}
                 value={adapterId}
-                options={adapterOptions}
                 onChange={(id) => {
                   setAdapterId(id);
                   setChoices({ model: "", effort: "" });
                 }}
+                defaultOption={adapters.length === 0 ? { label: "Default" } : undefined}
+                defaultProviderId={defaultAdapterId}
+                showManageLink={false}
+                size="field"
+                className="w-full"
               />
-            </label>
+            </div>
             <label className="block space-y-1.5">
               <span className={fieldLabel}>Approval</span>
               <PillSelect

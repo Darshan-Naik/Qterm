@@ -3,12 +3,16 @@ import { describe, it } from "node:test";
 import { errorMessage } from "./errorMessage.ts";
 import {
   adapterDisplayLabel,
+  filterActiveProviders,
   filterInstalledAdapters,
   getProvider,
   normalizeProviderId,
   providerDescription,
   providerLabel,
   providerSignInCommand,
+  filterChatAdapters,
+  providerStatus,
+  registerListedProviders,
   registerProvider,
 } from "./providers.ts";
 
@@ -51,6 +55,30 @@ describe("provider registry", () => {
     assert.equal(providerSignInCommand("acme"), "acme login");
   });
 
+  it("learns listed agents without overriding built-in descriptors", () => {
+    registerListedProviders([
+      { id: "kimi", name: "Kimi", description: "Kimi CLI", signInCommand: "kimi" },
+      { id: "claude", name: "Something else" },
+      { id: "plain", name: "Plain Terminal" },
+    ]);
+    assert.equal(providerLabel("kimi"), "Kimi");
+    assert.equal(providerSignInCommand("kimi"), "kimi");
+    assert.equal(providerLabel("claude"), "Claude Code");
+    assert.equal(getProvider("plain"), undefined);
+  });
+
+  it("keeps only chat-capable installed agents for chat work", () => {
+    const chat = filterChatAdapters([
+      { id: "claude", name: "Claude Code", installed: true, features: { chat: true } },
+      { id: "aider", name: "Aider", installed: true, features: {} },
+      { id: "pi", name: "Pi", installed: false, features: { chat: true } },
+    ]);
+    assert.deepEqual(
+      chat.map((a) => a.id),
+      ["claude"],
+    );
+  });
+
   it("filters installed adapters while excluding plain terminals", () => {
     const filtered = filterInstalledAdapters([
       { id: "plain", name: "Plain Terminal", installed: true },
@@ -74,5 +102,35 @@ describe("errorMessage", () => {
     assert.equal(errorMessage("plain text", "fallback"), "plain text");
     assert.equal(errorMessage(null, "fallback"), "fallback");
     assert.equal(errorMessage(new Error("   "), "fallback"), "fallback");
+  });
+});
+
+describe("active providers", () => {
+  it("offers installed agents and never the plain shell", () => {
+    const list = [
+      { id: "plain", installed: true },
+      { id: "claude", installed: false },
+      { id: "opencode", installed: true },
+    ];
+    assert.deepEqual(filterActiveProviders(list).map((a) => a.id), ["opencode"]);
+  });
+
+  it("falls back to the core agents when none is installed", () => {
+    const list = [
+      { id: "opencode", installed: false },
+      { id: "codex", installed: false },
+      { id: "claude", installed: false },
+    ];
+    assert.deepEqual(filterActiveProviders(list).map((a) => a.id), ["codex", "claude"]);
+  });
+
+  it("reads status from the install check", () => {
+    assert.equal(providerStatus(undefined).tone, "installed");
+    assert.equal(providerStatus({ installed: false }).label, "Not installed");
+    assert.equal(providerStatus({ installed: true, authStatus: "not-signed-in" }).tone, "unauthenticated");
+    assert.equal(
+      providerStatus({ installed: true, authStatus: "connected", authDetail: "Pro" }).label,
+      "Connected · Pro"
+    );
   });
 });

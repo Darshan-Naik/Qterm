@@ -8,6 +8,7 @@ import { BranchBadge } from "@/features/git";
 import { KeepAwakeButton } from "@/features/keep-awake";
 import { RunScriptButton } from "@/features/run-script";
 import { UpdateButton } from "@/features/updates";
+import { LiveUsageButton } from "@/features/usage";
 import { PaneContextMenu } from "@/features/panes";
 import { toggleToolsSidebar } from "@/features/sidebar/toolsToggle";
 import { isToolsSidebarOpen } from "@/features/sidebar/toolsViewMemory";
@@ -136,6 +137,8 @@ export function WorkspaceTopBar() {
         <ExtensionBarItems items={extensionItems} />
 
         <UpdateButton />
+
+        <LiveUsageButton />
 
         {crumbProject && gitPath ? (
           <BranchBadge

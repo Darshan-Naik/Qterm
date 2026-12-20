@@ -1,11 +1,10 @@
 import { useEffect } from "react";
 import { Call } from "@wailsio/runtime";
-import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
+import { invalidateQuery, useQuery } from "qortex-query-react";
 import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
-  ListAgentUsage,
   ListAutomations,
   ListBots,
   ListBotJobs,
@@ -18,6 +17,7 @@ import {
   ListIDEs,
 } from "../../wailsjs/go/main/App";
 
+import { registerListedProviders } from "@/lib/providers";
 import { invalidateGitViews } from "./git";
 import { useEnabledRefetch } from "./enabledRefetch";
 
@@ -136,32 +136,16 @@ export function useAppConfig() {
 
 export function useAgentCLIs(enabled = true) {
   return useQuery(["agent-clis"], {
-    fetcher: () => ListAgentCLIs(),
+    fetcher: async () => {
+      const list = await ListAgentCLIs();
+      registerListedProviders(list ?? []);
+      return list;
+    },
     enabled,
     staleTime: 10_000,
     persist: true,
     refetchOnSubscribe: "always",
   });
-}
-
-export function useAgentUsage(enabled = true) {
-  const res = useQuery(["agent-usage"], {
-    fetcher: () => ListAgentUsage(),
-    enabled,
-    staleTime: 30_000,
-    persist: true,
-    refetchOnSubscribe: "always",
-    usePreviousDataOnError: true,
-  });
-  useEnabledRefetch(enabled, res.refetch, "agent-usage");
-  return res;
-}
-
-export async function refreshAgentUsage() {
-  const raw = await Call.ByName("main.App.RefreshAgentUsage");
-  const list = Array.isArray(raw) ? raw : [];
-  setQueryData(["agent-usage"], list);
-  return list;
 }
 
 export function useDisabledProviders(enabled = true) {

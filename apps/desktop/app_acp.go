@@ -240,6 +240,10 @@ func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat
 		if !cli.Installed && !cli.Available && cli.ID != adapterID {
 			continue
 		}
+		// A chat can only move to an agent that has a chat view.
+		if !cli.Features.Chat && cli.ID != adapterID {
+			continue
+		}
 		var list []chat.ModelInfo
 		if cli.ID == adapterID && len(liveModels) > 0 {
 			list = liveModels

@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useActiveAgentAdapters } from "@/hooks/useActiveAgentAdapters";
 import { PageTitle } from "../ui/PageTitle";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
@@ -31,6 +32,7 @@ export function MemoryPage() {
   const [agents, setAgents] = useState<AgentMemory[]>([]);
   const [bots, setBots] = useState<BotRow[]>([]);
   const [clis, setClis] = useState<CLI[]>([]);
+  const active = useActiveAgentAdapters();
   const [editingAgent, setEditingAgent] = useState<AgentMemory | null>(null);
   const [editingBot, setEditingBot] = useState<BotRow | null>(null);
   const [text, setText] = useState<string | null>(null);
@@ -142,6 +144,9 @@ export function MemoryPage() {
       ? `Standing notes for ${editingBot.name}`
       : "";
 
+  // Only the agents a picker would offer: enabled and installed.
+  const shownAgents = agents.filter((m) => active.some((a) => a.id === m.adapterId));
+
   return (
     <div>
       <PageTitle>Memory</PageTitle>
@@ -152,10 +157,10 @@ export function MemoryPage() {
 
       <SectionLabel>Agent memory</SectionLabel>
       <SettingCard>
-        {agents.length === 0 ? (
+        {shownAgents.length === 0 ? (
           <div className="px-4 py-3.5 text-[13px] text-muted-foreground">No agent memory files yet.</div>
         ) : (
-          agents.map((memory) => (
+          shownAgents.map((memory) => (
             <SettingRow
               key={memory.adapterId}
               title={nameOf(memory.adapterId)}

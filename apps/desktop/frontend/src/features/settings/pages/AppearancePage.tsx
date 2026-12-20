@@ -3,6 +3,7 @@ import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
   saveComposerGlow,
+  saveShowLiveUsage,
   setUiZoom,
   UI_ZOOM_MAX,
   UI_ZOOM_MIN,
@@ -69,6 +70,7 @@ export function AppearancePage() {
   const uiZoom = useUI((s) => s.uiZoom);
   const motion = useMotionLevel();
   const composerGlow = useUI((s) => s.composerGlow);
+  const showLiveUsage = useUI((s) => s.showLiveUsage);
   const menuBarIcon = useUI((s) => s.menuBarIcon);
   const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
   const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
@@ -193,6 +195,17 @@ export function AppearancePage() {
                 checked={composerGlow}
                 onCheckedChange={(on) => void saveComposerGlow(on)}
                 aria-label="Chat box glow"
+              />
+            }
+          />
+          <SettingRow
+            title="Live usage in title bar"
+            description="Shows how close each agent is to its limits."
+            control={
+              <Switch
+                checked={showLiveUsage}
+                onCheckedChange={(on) => void saveShowLiveUsage(on)}
+                aria-label="Live usage in title bar"
               />
             }
           />

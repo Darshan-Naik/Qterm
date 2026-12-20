@@ -32,7 +32,7 @@ import { buildTimeline, type Timeline } from "./timeline";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
-import type { ChatBackgroundTask, ChatItem, ChatModelOption, ChatState } from "./types";
+import type { ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
 /** Keep the live tail mounted; grow upward on demand for long chats. */
 const CHAT_MOUNT_TAIL = 80;
@@ -53,6 +53,7 @@ export function ChatTimeline({
   botChat,
   messageActions,
   extensionBlocks,
+  commands,
   onPermission,
   onRecovery,
   onForm,
@@ -75,6 +76,7 @@ export function ChatTimeline({
   botChat?: boolean;
   messageActions: Array<ExtensionMessageAction & { extensionId: string }>;
   extensionBlocks: ChatExtensionBlock[];
+  commands?: ChatCommand[];
   onPermission: (itemId: string, approved: boolean) => void;
   onRecovery: (itemId: string, action: string) => void;
   onForm: (itemId: string, approved: boolean) => void;
@@ -299,6 +301,7 @@ export function ChatTimeline({
       branchBlocked,
       onOpenTask,
       extensionBlocks: stableBlocks,
+      commands,
     }),
     [
       sessionId,
@@ -318,6 +321,7 @@ export function ChatTimeline({
       branchBlocked,
       onOpenTask,
       stableBlocks,
+      commands,
     ]
   );
 

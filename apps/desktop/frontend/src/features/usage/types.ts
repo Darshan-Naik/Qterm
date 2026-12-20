@@ -45,4 +45,23 @@ export type AgentUsageReport = {
   limits: UsageLimits | null;
   firstAt: number | null;
   lastAt: number | null;
+  /** When this provider's limits or scan last succeeded (unix ms). */
+  fetchedAt?: number;
+};
+
+/** Live usage state pushed from Go as providers finish syncing. */
+export type UsageSnapshot = {
+  reports: AgentUsageReport[];
+  /** Unix ms of the last reading; 0 before the first. */
+  updatedAt: number;
+  syncing: boolean;
+  syncingAdapterIds: string[];
+};
+
+export type UsageRefreshOptions = {
+  adapterId?: string;
+  /** Read live limits without rescanning transcripts. */
+  limitsOnly?: boolean;
+  /** Skip throttles and cached probes (a manual refresh). */
+  fresh?: boolean;
 };

@@ -20,8 +20,22 @@ type codexProvider struct{}
 
 func (codexProvider) IDs() []string { return []string{"codex"} }
 
-func (codexProvider) Fill(r *Report, _ AdapterRef) {
-	fillCodex(r)
+func (codexProvider) Fill(r *Report, ref AdapterRef) {
+	fillCodex(r, ref.Fresh)
+}
+
+// Limits reads the live windows, falling back to the last session's.
+func (codexProvider) Limits(ref AdapterRef) *Limits {
+	if l := codexLiveLimits(ref.Fresh); l != nil {
+		return l
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	var r Report
+	scanCodexSessions(&r, filepath.Join(home, ".codex", "sessions"))
+	return r.Limits
 }
 
 type codexTotalTokenUsage struct {
@@ -70,12 +84,19 @@ type codexFileScan struct {
 
 var codexSessionCache = filecache.New[codexFileScan](10_000)
 
-func fillCodex(r *Report) {
+// fillCodex scans session logs while the live limits read runs alongside;
+// the latest session's recorded windows are the fallback.
+func fillCodex(r *Report, fresh bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return
 	}
+	live := make(chan *Limits, 1)
+	go func() { live <- codexLiveLimits(fresh) }()
 	scanCodexSessions(r, filepath.Join(home, ".codex", "sessions"))
+	if l := <-live; l != nil {
+		r.Limits = l
+	}
 }
 
 func parseCodexSessionFile(file string) (codexFileScan, bool) {

@@ -5,7 +5,9 @@ export type {
     DayStat,
     Limits,
     ModelStat,
+    RefreshOptions,
     Report,
+    Snapshot,
     Totals,
     Window
 } from "./models.js";

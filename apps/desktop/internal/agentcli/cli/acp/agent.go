@@ -31,6 +31,9 @@ type Agent struct {
 	Steers bool
 	// HiddenCommands are slash commands not offered in the chat view.
 	HiddenCommands []string
+	// Subagents finds and follows the sub-agents it runs as conversations of
+	// their own without saying so over the protocol (see subagents.go).
+	Subagents Subagents
 }
 
 const (

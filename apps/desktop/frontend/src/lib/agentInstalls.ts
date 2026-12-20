@@ -1,7 +1,14 @@
 import { Call } from "@wailsio/runtime";
 
 /** Whether an agent's own command-line tool is on this machine. */
-export type AgentInstall = { adapterId: string; installed: boolean; command?: string };
+export type AgentInstall = {
+  adapterId: string;
+  installed: boolean;
+  command?: string;
+  /** Whether its local sign-in was found, when the check can tell. */
+  authStatus?: "connected" | "not-signed-in" | "unknown";
+  authDetail?: string;
+};
 
 /** The bits of a listed agent CLI an install check falls back on. */
 export type AgentInstallFallback = { id: string; available?: boolean; installed?: boolean };

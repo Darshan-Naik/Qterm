@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/agentcli/cli/catalog"
 	"qterm/internal/agentcli/core"
 )
 
@@ -13,6 +14,10 @@ type CLIInstall struct {
 	AdapterID string `json:"adapterId"`
 	Installed bool   `json:"installed"`
 	Command   string `json:"command"`
+	// AuthStatus says whether an installed CLI is signed in (connected,
+	// not-signed-in, unknown); AuthDetail is who as, when known.
+	AuthStatus string `json:"authStatus,omitempty"`
+	AuthDetail string `json:"authDetail,omitempty"`
 }
 
 // installsCacheTTL keeps the PATH walk off every caller; an install made from
@@ -52,6 +57,9 @@ func CLIInstalls(fresh bool) []CLIInstall {
 	s.looking = look
 	s.mu.Unlock()
 
+	if fresh {
+		catalog.ForgetPresence()
+	}
 	look.list = lookInstalls()
 
 	s.mu.Lock()
@@ -75,16 +83,35 @@ func CLIInstalled(id string) bool {
 	return true
 }
 
+// lookInstalls checks every agent at once: PATH is walked in-process, and
+// a sign-in check only runs for a CLI that is there.
 func lookInstalls() []CLIInstall {
-	out := make([]CLIInstall, 0, 8)
+	var targets []core.Adapter
 	for _, a := range All() {
-		cmd := core.CLIInstallCommand(a)
-		if cmd == "" || !isAgentAdapter(a) {
-			continue
+		if isAgentAdapter(a) && core.CLIInstallCommand(a) != "" {
+			targets = append(targets, a)
 		}
-		out = append(out, CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: cmd})
 	}
+	out := make([]CLIInstall, len(targets))
+	var wg sync.WaitGroup
+	for i, a := range targets {
+		wg.Add(1)
+		go func(i int, a core.Adapter) {
+			defer wg.Done()
+			out[i] = installRow(a)
+		}(i, a)
+	}
+	wg.Wait()
 	return out
+}
+
+func installRow(a core.Adapter) CLIInstall {
+	row := CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: core.CLIInstallCommand(a)}
+	if row.Installed {
+		auth := CheckAuth(a.ID())
+		row.AuthStatus, row.AuthDetail = auth.Status, auth.Detail
+	}
+	return row
 }
 
 // isAgentAdapter is false for the plain shell, which is never an agent.
@@ -96,11 +123,11 @@ func CLIInstallFor(id string) (CLIInstall, bool) {
 	if !ok || !isAgentAdapter(a) {
 		return CLIInstall{}, false
 	}
-	cmd := core.CLIInstallCommand(a)
-	if cmd == "" {
+	if core.CLIInstallCommand(a) == "" {
 		return CLIInstall{}, false
 	}
-	return CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: cmd}, true
+	catalog.ForgetPresence()
+	return CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: core.CLIInstallCommand(a)}, true
 }
 
 // AgentAdapters lists every agent adapter, never the plain shell.
@@ -112,4 +139,14 @@ func AgentAdapters() []core.Adapter {
 		}
 	}
 	return out
+}
+
+// ForgetPresence makes the next look for an agent's CLI walk PATH again,
+// after an install or an explicit rescan.
+func ForgetPresence() { catalog.ForgetPresence() }
+
+// IsOptIn reports whether the agent is offered only once its CLI is installed.
+func IsOptIn(id string) bool {
+	a, ok := Find(id)
+	return ok && core.IsOptIn(a)
 }

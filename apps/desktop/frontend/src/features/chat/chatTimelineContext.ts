@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { ChatBackgroundTask, ChatFix, ChatItem } from "./types";
+import type { ChatBackgroundTask, ChatCommand, ChatFix, ChatItem } from "./types";
 
 /** An extension's renderer for fenced blocks of one language. */
 export type ChatExtensionBlock = {
@@ -36,6 +36,8 @@ export type ChatTimelineActions = {
   /** Open what a background task has done, in a pane beside the chat. */
   onOpenTask?: (task: ChatBackgroundTask) => void;
   extensionBlocks: ChatExtensionBlock[];
+  /** The agent's commands and skills, so a sent skill chip can say what it does. */
+  commands?: ChatCommand[];
 };
 
 const EMPTY: ChatTimelineActions = {

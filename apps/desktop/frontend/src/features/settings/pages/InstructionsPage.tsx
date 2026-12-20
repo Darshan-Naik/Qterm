@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  DefaultAdapterID,
   GetAgentInstructions,
-  ListAgentCLIs,
   SaveAgentInstructions,
 } from "../../../../wailsjs/go/main/App";
+import { ProviderPicker } from "@/features/provider-picker";
+import { useActiveAgentAdapters } from "@/hooks/useActiveAgentAdapters";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
-import { PillSelect } from "../ui/PillSelect";
 
 type Instructions = { shared?: string; byAgent?: Record<string, string> };
-type CLI = { id: string; name: string; installed?: boolean };
 
 const TEXTAREA =
   "block min-h-28 w-full resize-y border-0 bg-transparent px-4 py-3.5 text-[13px] leading-relaxed placeholder:text-muted-foreground/70 focus-visible:outline-none";
@@ -46,19 +46,16 @@ function InstructionBox({
 
 export function InstructionsPage() {
   const [spec, setSpec] = useState<Instructions>({});
-  const [clis, setClis] = useState<CLI[]>([]);
+  const clis = useActiveAgentAdapters();
   const [picked, setPicked] = useState<string>("");
+  const [defaultAdapterId, setDefaultAdapterId] = useState("");
 
   const refresh = useCallback(() => {
     void GetAgentInstructions()
       .then((next) => setSpec((next as Instructions) || {}))
       .catch(() => {});
-    void ListAgentCLIs()
-      .then((list) => {
-        const rows = ((list as CLI[]) || []).slice();
-        setClis(rows);
-        setPicked((prev) => (rows.some((c) => c.id === prev) ? prev : rows[0]?.id || ""));
-      })
+    void DefaultAdapterID()
+      .then((id) => setDefaultAdapterId(id || ""))
       .catch(() => {});
   }, []);
 
@@ -88,7 +85,9 @@ export function InstructionsPage() {
     }
   };
 
-  const agentId = picked;
+  const agentId = clis.some((c) => c.id === picked)
+    ? picked
+    : (clis.find((c) => c.id === defaultAdapterId) ?? clis[0])?.id || "";
   const activeCli = clis.find((c) => c.id === agentId);
 
   return (
@@ -112,17 +111,14 @@ export function InstructionsPage() {
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between gap-3">
             <SectionLabel>For one agent</SectionLabel>
-            {clis.length > 1 ? (
-              <PillSelect
-                value={agentId}
-                options={clis.map((c) => ({ value: c.id, label: c.name || c.id }))}
-                onChange={setPicked}
-              />
-            ) : (
-              <span className="rounded-md bg-secondary/70 px-2 py-0.5 text-[11.5px] font-medium text-foreground/85">
-                {activeCli?.name || agentId}
-              </span>
-            )}
+            <ProviderPicker
+              providers={clis}
+              value={agentId}
+              onChange={setPicked}
+              defaultProviderId={defaultAdapterId}
+              align="end"
+              size="sm"
+            />
           </div>
           <SettingCard>
             <InstructionBox

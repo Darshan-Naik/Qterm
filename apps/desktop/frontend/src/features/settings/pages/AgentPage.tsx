@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Call } from "@wailsio/runtime";
-import { Copy, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
+import { Copy, ExternalLink, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +13,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
+  AgentCLIInstalls,
   DefaultAdapterID,
   InstallAgentCLI,
   ListAgentCLIs,
@@ -25,55 +26,14 @@ import { providerDescription } from "@/lib/providers";
 import { invalidateAgentCLIs } from "@/queries";
 import { saveNotifyPrefs, uiStore, useUI } from "@/store/ui";
 import { AgentToolsPanel } from "../ui/AgentToolsPanel";
-import { MissingProviderRow } from "../ui/MissingProviderRow";
-import { ProviderChannelPicker } from "@/features/provider-updates";
+import { ProviderCatalogList } from "../ui/ProviderCatalogList";
+import { ProviderDefaultsCard } from "../ui/ProviderDefaultsCard";
+import { findInstall, useAgentInstalls } from "@/features/agent-installs";
+import { BrowserOpenURL } from "../../../../wailsjs/runtime/runtime";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
-
-export type ProviderSessionView = "chat" | "cli";
-
-const PROVIDER_DEFAULT_VIEW_KEY = "qterm.providerDefaultView";
-
-const VIEW_OPTIONS: ReadonlyArray<{ value: ProviderSessionView; label: string }> = [
-  { value: "chat", label: "Chat" },
-  { value: "cli", label: "Terminal" },
-];
-
-function readProviderDefaultViews(): Record<string, ProviderSessionView> {
-  try {
-    const raw = window.localStorage.getItem(PROVIDER_DEFAULT_VIEW_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== "object") return {};
-    const out: Record<string, ProviderSessionView> = {};
-    for (const [id, val] of Object.entries(parsed)) {
-      if (val === "chat" || val === "cli") out[id] = val;
-      else if (val === "terminal") out[id] = "cli";
-    }
-    return out;
-  } catch {
-    return {};
-  }
-}
-
-export function getProviderDefaultView(providerId: string): ProviderSessionView {
-  return readProviderDefaultViews()[providerId] ?? "chat";
-}
-
-function saveProviderDefaultView(
-  providerId: string,
-  view: ProviderSessionView
-): Record<string, ProviderSessionView> {
-  const next = { ...readProviderDefaultViews(), [providerId]: view };
-  try {
-    window.localStorage.setItem(PROVIDER_DEFAULT_VIEW_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore storage failures */
-  }
-  return next;
-}
 
 type CLIFeatures = {
   chat?: boolean;
@@ -91,6 +51,11 @@ type CLIInfo = {
   expectedVersion?: string;
   outdated?: boolean;
   features?: CLIFeatures;
+  description?: string;
+  homepage?: string;
+  featured?: boolean;
+  /** Offered once installed; nothing to connect. */
+  optIn?: boolean;
 };
 
 async function fetchDisabledProviders(): Promise<Record<string, boolean>> {
@@ -119,7 +84,8 @@ function capabilitiesFor(cli: CLIInfo): string[] {
   if (cli.features?.chat) out.push("Chat");
   if (cli.features?.resume) out.push("Resume");
   if (cli.features?.fork) out.push("Fork");
-  if (cli.installed) out.push("Tools");
+  if (cli.installed && !cli.optIn) out.push("Tools");
+  if (!cli.features?.chat) out.push("Terminal only");
   return out;
 }
 
@@ -134,7 +100,8 @@ function sameList(a: CLIInfo[], b: CLIInfo[]) {
         p.outdated === b[i].outdated &&
         p.version === b[i].version &&
         p.expectedVersion === b[i].expectedVersion &&
-        p.path === b[i].path
+        p.path === b[i].path &&
+        p.description === b[i].description
     )
   );
 }
@@ -143,9 +110,7 @@ export function AgentPage() {
   const notifyAgent = useUI((s) => s.notifyAgent);
   const [clis, setClis] = useState<CLIInfo[]>([]);
   const [disabledMap, setDisabledMap] = useState<Record<string, boolean>>({});
-  const [providerViews, setProviderViews] = useState<Record<string, ProviderSessionView>>(
-    readProviderDefaultViews
-  );
+  const installs = useAgentInstalls();
   const [defaultAdapter, setDefaultAdapter] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -155,6 +120,8 @@ export function AgentPage() {
   const refresh = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
     try {
+      // A rescan looks for every CLI again rather than trusting the cache.
+      if (manual) await AgentCLIInstalls(true).catch(() => null);
       const [rawList, disabled, def] = await Promise.all([
         ListAgentCLIs().then((l) => ((l as CLIInfo[]) || []).filter((c) => c.id !== "plain")),
         fetchDisabledProviders(),
@@ -193,7 +160,17 @@ export function AgentPage() {
     };
   }, [refresh]);
 
-  const detected = useMemo(() => clis.filter((c) => c.available || c.installed), [clis]);
+  const detected = useMemo(
+    () =>
+      clis
+        .filter((c) => c.available || c.installed)
+        .sort((a, b) => {
+          if (a.id === defaultAdapter) return -1;
+          if (b.id === defaultAdapter) return 1;
+          return Number(Boolean(a.optIn)) - Number(Boolean(b.optIn));
+        }),
+    [clis, defaultAdapter]
+  );
   const missing = useMemo(() => clis.filter((c) => !c.available && !c.installed), [clis]);
 
   const enabledDetectedCount = useMemo(
@@ -302,6 +279,11 @@ export function AgentPage() {
         model picker in any session.
       </p>
 
+      <SectionLabel>Defaults</SectionLabel>
+      <div className="mb-6">
+        <ProviderDefaultsCard />
+      </div>
+
       <SectionLabel>Detected</SectionLabel>
       <SettingCard>
         {loading && clis.length === 0 ? (
@@ -317,15 +299,18 @@ export function AgentPage() {
             const canDisable = enabledDetectedCount > 1;
             const working = busy === cli.id;
             const caps = capabilitiesFor(cli);
-            const blurb = providerDescription(cli.id);
+            const blurb = cli.description || providerDescription(cli.id);
+            const auth = findInstall(installs.data, cli.id);
 
             const status = !enabled
               ? { label: "Disabled", tone: "muted" as const }
-              : cli.installed && cli.outdated
+              : cli.installed && cli.outdated && !cli.optIn
                 ? { label: "Update available", tone: "warn" as const }
-                : cli.installed
-                  ? { label: "Ready", tone: "ok" as const }
-                  : { label: "Ready", tone: "ok" as const };
+                : auth?.authStatus === "not-signed-in"
+                  ? { label: "Not signed in", tone: "warn" as const }
+                  : auth?.authStatus === "connected"
+                    ? { label: auth.authDetail ? `Signed in · ${auth.authDetail}` : "Signed in", tone: "ok" as const }
+                    : { label: "Ready", tone: "ok" as const };
 
             return (
               <div
@@ -400,50 +385,6 @@ export function AgentPage() {
                 {enabled ? (
                   <div className="mt-3 space-y-2.5 pl-9">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      {cli.features?.chat !== false ? (
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-[11.5px] text-muted-foreground">
-                            Default session view
-                          </span>
-                          <div
-                            role="radiogroup"
-                            aria-label={`Default session view for ${cli.name}`}
-                            className="inline-flex items-center rounded-md border border-border/60 bg-secondary/40 p-0.5"
-                          >
-                            {VIEW_OPTIONS.map((opt) => {
-                              const currentView = providerViews[cli.id] ?? "chat";
-                              const active = currentView === opt.value;
-                              return (
-                                <button
-                                  key={opt.value}
-                                  type="button"
-                                  role="radio"
-                                  aria-checked={active}
-                                  onClick={() =>
-                                    setProviderViews(saveProviderDefaultView(cli.id, opt.value))
-                                  }
-                                  className={cn(
-                                    "cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors",
-                                    active
-                                      ? "bg-background text-foreground shadow-xs"
-                                      : "text-muted-foreground hover:text-foreground"
-                                  )}
-                                >
-                                  {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-[11.5px] text-muted-foreground">
-                          Opens in Terminal — chat view is unavailable for this provider.
-                        </span>
-                      )}
-                      <ProviderChannelPicker adapterId={cli.id} />
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {!isDefault ? (
                           <Button
@@ -457,7 +398,7 @@ export function AgentPage() {
                             Set as default
                           </Button>
                         ) : null}
-                        {cli.installed && cli.outdated ? (
+                        {cli.installed && cli.outdated && !cli.optIn ? (
                           <Button
                             type="button"
                             size="sm"
@@ -469,7 +410,7 @@ export function AgentPage() {
                             {working ? "Updating…" : "Update integration"}
                           </Button>
                         ) : null}
-                        {!cli.installed && cli.available ? (
+                        {!cli.installed && cli.available && !cli.optIn ? (
                           <Button
                             type="button"
                             size="sm"
@@ -511,13 +452,21 @@ export function AgentPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="min-w-[11rem]">
-                            <DropdownMenuItem
-                              disabled={working || !cli.available}
-                              onSelect={() => void reconnect(cli, "Reconnected")}
-                            >
-                              <RefreshCw className="size-3.5 opacity-70" />
-                              Reconnect hooks
-                            </DropdownMenuItem>
+                            {!cli.optIn ? (
+                              <DropdownMenuItem
+                                disabled={working || !cli.available}
+                                onSelect={() => void reconnect(cli, "Reconnected")}
+                              >
+                                <RefreshCw className="size-3.5 opacity-70" />
+                                Reconnect hooks
+                              </DropdownMenuItem>
+                            ) : null}
+                            {cli.homepage ? (
+                              <DropdownMenuItem onSelect={() => BrowserOpenURL(cli.homepage!)}>
+                                <ExternalLink className="size-3.5 opacity-70" />
+                                Open guide
+                              </DropdownMenuItem>
+                            ) : null}
                             {cli.path ? (
                               <DropdownMenuItem
                                 onSelect={() => {
@@ -531,7 +480,7 @@ export function AgentPage() {
                                 Copy CLI path
                               </DropdownMenuItem>
                             ) : null}
-                            {cli.installed ? (
+                            {cli.installed && !cli.optIn ? (
                               <>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem
@@ -558,12 +507,8 @@ export function AgentPage() {
 
       {missing.length > 0 ? (
         <div className="mt-6">
-          <SectionLabel>Not installed</SectionLabel>
-          <SettingCard>
-            {missing.map((cli) => (
-              <MissingProviderRow key={cli.id} id={cli.id} name={cli.name} />
-            ))}
-          </SettingCard>
+          <SectionLabel>More agents</SectionLabel>
+          <ProviderCatalogList providers={missing} />
         </div>
       ) : null}
 

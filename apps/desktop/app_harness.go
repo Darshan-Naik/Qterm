@@ -213,6 +213,27 @@ func (a *App) defaultSessionView() string {
 	return sessionlaunch.ViewChat
 }
 
+// DefaultSessionView is how new agent sessions open: "chat" or "cli".
+func (a *App) DefaultSessionView() string {
+	return a.defaultSessionView()
+}
+
+// SaveDefaultSessionView stores how new agent sessions open. Agents
+// without a chat view open in the terminal whatever this says.
+func (a *App) SaveDefaultSessionView(view string) error {
+	if a.store == nil {
+		return fmt.Errorf("not ready")
+	}
+	view = sessionlaunch.NormalizeView(view)
+	return a.store.Update(func(cfg *config.AppConfig) {
+		if view == sessionlaunch.ViewCLI {
+			cfg.DefaultSessionView = sessionlaunch.ViewCLI
+		} else {
+			cfg.DefaultSessionView = ""
+		}
+	})
+}
+
 // createAgentSession creates a session and, for an ordinary chat session,
 // warms its chat connection. Sessions a bot or orchestrator owns are warmed by the
 // caller once their records exist, so their standing instructions are known.
@@ -243,6 +264,12 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		name = sessionlaunch.DefaultName(adapterID, n)
 	}
 	view := sessionlaunch.NormalizeView(spec.View)
+	// An agent with no chat view always opens in its terminal.
+	if view == sessionlaunch.ViewChat && adapterID != "" && agentcli.IsOptIn(adapterID) {
+		if _, ok := agentcli.ChatFor(adapterID); !ok {
+			view = sessionlaunch.ViewCLI
+		}
+	}
 	sess, err := a.pty.Create(ptymgr.CreateOpts{
 		Name: name, ProjectID: projectID, Cwd: cwd,
 	})

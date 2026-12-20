@@ -26,6 +26,21 @@ export interface CLIInfo {
      */
     "outdated"?: boolean;
     "features"?: Features;
+
+    /**
+     * Description, homepage and the rest Settings › Providers shows.
+     */
+    "description"?: string;
+    "homepage"?: string;
+    "featured"?: boolean;
+    "icon"?: string;
+    "signInCommand"?: string;
+
+    /**
+     * OptIn providers are offered only once their CLI is installed, and have
+     * no hooks to connect.
+     */
+    "optIn"?: boolean;
 }
 
 /**

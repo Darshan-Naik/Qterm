@@ -67,6 +67,8 @@ type Report struct {
 	Limits    *Limits     `json:"limits"`
 	FirstAt   *int64      `json:"firstAt"`
 	LastAt    *int64      `json:"lastAt"`
+	// FetchedAt is when this report's limits or scan last succeeded (unix ms).
+	FetchedAt int64 `json:"fetchedAt,omitempty"`
 }
 
 // AdapterRef is the minimum identity needed to build a report.
@@ -74,6 +76,8 @@ type AdapterRef struct {
 	ID   string
 	Name string
 	Path string // binary path when Available
+	// Fresh skips throttles and cached live-limit probes (a manual refresh).
+	Fresh bool
 }
 
 // Provider fills token totals, model breakdowns, daily history, and optional
@@ -81,6 +85,12 @@ type AdapterRef struct {
 type Provider interface {
 	IDs() []string
 	Fill(r *Report, ref AdapterRef)
+}
+
+// LimitsReader is an optional Provider extension that reads only live
+// rate-limit windows, without rescanning transcripts on disk.
+type LimitsReader interface {
+	Limits(ref AdapterRef) *Limits
 }
 
 var (
@@ -129,38 +139,74 @@ func Collect(adapters []AdapterRef) []Report {
 		wg.Add(1)
 		go func(idx int, ref AdapterRef) {
 			defer wg.Done()
-			r := Report{
-				AdapterID: ref.ID,
-				Name:      ref.Name,
-				ByModel:   []ModelStat{},
-				Daily:     []DayStat{},
-			}
-			if provider, ok := Lookup(ref.ID); ok {
-				provider.Fill(&r, ref)
-			}
-			finalizeReport(&r)
-			out[idx] = r
+			out[idx] = BuildReport(ref)
 		}(i, a)
 	}
 	wg.Wait()
+	SortReports(out)
+	return out
+}
+
+// BuildReport runs one adapter's provider (transcript scan plus live limits).
+func BuildReport(ref AdapterRef) Report {
+	r := Report{
+		AdapterID: ref.ID,
+		Name:      ref.Name,
+		ByModel:   []ModelStat{},
+		Daily:     []DayStat{},
+	}
+	if provider, ok := Lookup(ref.ID); ok {
+		provider.Fill(&r, ref)
+	}
+	finalizeReport(&r)
+	return r
+}
+
+// ReadLimits reads only live limits for an adapter whose provider supports it.
+func ReadLimits(ref AdapterRef) (*Limits, bool) {
+	provider, ok := Lookup(ref.ID)
+	if !ok {
+		return nil, false
+	}
+	lr, ok := provider.(LimitsReader)
+	if !ok {
+		return nil, false
+	}
+	return lr.Limits(ref), true
+}
+
+// HasLimitsReader reports whether the adapter's provider can read limits alone.
+func HasLimitsReader(adapterID string) bool {
+	provider, ok := Lookup(adapterID)
+	if !ok {
+		return false
+	}
+	_, ok = provider.(LimitsReader)
+	return ok
+}
+
+// SortReports orders by total tokens, then reports with limits, then name.
+func SortReports(out []Report) {
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Totals.TotalTokens != out[j].Totals.TotalTokens {
 			return out[i].Totals.TotalTokens > out[j].Totals.TotalTokens
 		}
-		hasI := out[i].Limits != nil
-		hasJ := out[j].Limits != nil
+		hasI := out[i].Limits != nil && len(out[i].Limits.Windows) > 0
+		hasJ := out[j].Limits != nil && len(out[j].Limits.Windows) > 0
 		if hasI != hasJ {
 			return hasI
 		}
 		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 	})
-	return out
 }
 
 func finalizeReport(r *Report) {
 	for i := range r.ByModel {
 		m := &r.ByModel[i]
-		m.CostUSD = estimateCostUSD(m.Model, m.InputTokens, m.OutputTokens, m.CacheReadTokens, m.CacheCreationTokens)
+		if m.CostUSD == nil {
+			// A provider that reports its own spend keeps it.
+			m.CostUSD = estimateCostUSD(m.Model, m.InputTokens, m.OutputTokens, m.CacheReadTokens, m.CacheCreationTokens)
+		}
 	}
 	sort.SliceStable(r.ByModel, func(i, j int) bool {
 		if r.ByModel[i].TotalTokens != r.ByModel[j].TotalTokens {

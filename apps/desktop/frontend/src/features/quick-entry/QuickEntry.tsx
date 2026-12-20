@@ -7,6 +7,7 @@ import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
 import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
 import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
+import { filterActiveProviders } from "@/lib/providers";
 import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
 import {
@@ -29,12 +30,14 @@ import {
 } from "./quickEntryChoices";
 
 type Project = { id: string; name: string; path: string };
-type Agent = { id: string; name: string; chat: boolean; installed: boolean };
+type Agent = { id: string; name: string; chat: boolean; installed: boolean; signedOut: boolean };
 type CLIEntry = {
   id: string;
   name: string;
   available?: boolean;
   installed?: boolean;
+  /** Offered only once its CLI is installed. */
+  optIn?: boolean;
   features?: { chat?: boolean };
 };
 type Picker = "project" | "agent" | "model" | "mode";
@@ -127,18 +130,25 @@ export function QuickEntry() {
         if (known(last)) return last;
         return next[0]?.id ?? null;
       });
-      // Agents only: the plain terminal is a shell, not one to send a prompt to.
+      // Agents only (the plain terminal is a shell, not one to send a prompt
+      // to): enabled and installed, or the core agents when none is.
       const disabled =
         ((cfg as { disabledProviders?: Record<string, boolean | undefined> | null } | null)
           ?.disabledProviders ?? {}) as Record<string, boolean | undefined>;
-      const offered: Agent[] = ((clis as CLIEntry[] | null) ?? [])
-        .filter((c) => c.id && c.id !== "plain" && !disabled[c.id])
-        .map((c) => ({
-          id: c.id,
-          name: c.name || c.id,
-          chat: Boolean(c.features?.chat),
-          installed: isAgentInstalled(installs, c),
-        }));
+      const offered: Agent[] = filterActiveProviders(
+        ((clis as CLIEntry[] | null) ?? [])
+          .filter((c) => c.id && c.id !== "plain" && !disabled[c.id] && !(c.optIn && !c.installed))
+          .map((c) => {
+            const install = installs?.find((i) => i.adapterId === c.id);
+            return {
+              id: c.id,
+              name: c.name || c.id,
+              chat: Boolean(c.features?.chat),
+              installed: isAgentInstalled(installs, c),
+              signedOut: install?.authStatus === "not-signed-in",
+            };
+          })
+      );
       setAgents(offered);
       setModels(known);
       setChatView(String(cfg?.defaultSessionView ?? "").toLowerCase() !== "cli");
@@ -229,7 +239,7 @@ export function QuickEntry() {
         return agents.map((a) => ({
           id: a.id,
           label: a.name,
-          hint: a.installed ? undefined : "Not installed",
+          hint: !a.installed ? "Not installed" : a.signedOut ? "Not signed in" : undefined,
           checked: a.id === agentId,
         }));
       case "mode":

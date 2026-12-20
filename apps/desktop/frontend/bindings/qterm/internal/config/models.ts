@@ -175,6 +175,12 @@ export interface AppConfig {
     "composerGlow"?: boolean | null;
 
     /**
+     * ShowLiveUsage shows live provider limits in the title bar. Nil means
+     * DefaultShowLiveUsage.
+     */
+    "showLiveUsage"?: boolean | null;
+
+    /**
      * DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
      */
     "defaultSessionView"?: string;

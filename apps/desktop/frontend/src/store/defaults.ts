@@ -85,6 +85,9 @@ export const NOTIFY_COMMAND_MIN_DEFAULT = 8;
 
 /** The chat box glows while the agent works (`DefaultComposerGlow` in Go). */
 export const COMPOSER_GLOW_DEFAULT = true;
+
+/** The title bar shows live provider limits (`DefaultShowLiveUsage` in Go). */
+export const SHOW_LIVE_USAGE_DEFAULT = true;
 export const NOTIFY_COMMAND_MIN_MIN = 3;
 export const NOTIFY_COMMAND_MIN_MAX = 120;
 

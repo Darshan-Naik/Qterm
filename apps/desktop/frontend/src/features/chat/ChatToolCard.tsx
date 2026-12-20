@@ -6,6 +6,7 @@ import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFixes } from "./ChatFixes";
+import { ChatInvocationChip } from "./ChatInvocationChip";
 import { ChatStatusDot } from "./ChatStatusDot";
 import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
 import { ChatToolInput } from "./ChatToolInput";
@@ -13,6 +14,7 @@ import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
 import { filePathOf, inputEditStats, relativeTo } from "./toolInput";
 import { isShellTool, toolLook } from "./toolLook";
+import { parseMcpToolName, skillOfToolCall } from "./invocations";
 import type { ChatItem } from "./types";
 
 /** One tool call: a row that reads as what it did, opening onto its input, diff and result. */
@@ -33,6 +35,9 @@ export const ChatToolCard = memo(function ChatToolCard({
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
   const look = toolLook(item.name);
+  // The MCP server or skill a call went through, as a chip after the verb.
+  const mcpServer = parseMcpToolName(item.name || "")?.server;
+  const skill = skillOfToolCall(item.name, item.input);
   const filePath = filePathOf(item.input);
   const summary = relativeTo(cwd, item.summary || "");
   const hasInput = item.input !== undefined && item.input !== null;
@@ -80,6 +85,11 @@ export const ChatToolCard = memo(function ChatToolCard({
           <look.Icon className="pointer-events-none size-3.5 shrink-0 opacity-75" />
         )}
         <span className="pointer-events-none shrink-0 text-muted-foreground">{look.verb}</span>
+        {mcpServer ? (
+          <ChatInvocationChip kind="mcp" label={mcpServer} inline className="pointer-events-none mx-0 shrink-0" />
+        ) : skill ? (
+          <ChatInvocationChip kind="skill" label={skill} inline className="pointer-events-none mx-0 shrink-0" />
+        ) : null}
         {filePath && onOpenFile && summary ? (
           <>
             <button

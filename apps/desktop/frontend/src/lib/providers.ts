@@ -26,6 +26,15 @@ export type AgentAdapterOption = {
   name: string;
   installed?: boolean;
   available?: boolean;
+  features?: { chat?: boolean };
+};
+
+/** The parts of a listed agent CLI that describe it. */
+export type DescribedAdapter = {
+  id: string;
+  name: string;
+  description?: string;
+  signInCommand?: string;
 };
 
 const BUILTIN_PROVIDERS: readonly ProviderDescriptor[] = [
@@ -83,6 +92,23 @@ export function registerProvider(desc: ProviderDescriptor): void {
   providers.set(id, { ...desc, id });
 }
 
+/**
+ * Register providers the app learned from main (its catalog of agent CLIs).
+ * Built-in descriptors win: only ids not known yet are added.
+ */
+export function registerListedProviders(list: readonly DescribedAdapter[] | null | undefined): void {
+  for (const item of list ?? []) {
+    const id = normalizeKey(item.id);
+    if (!id || id === "plain" || providers.has(id)) continue;
+    providers.set(id, {
+      id,
+      label: item.name || item.id,
+      description: item.description ?? "",
+      signInCommand: item.signInCommand || undefined,
+    });
+  }
+}
+
 /** Return all registered provider descriptors in registration order. */
 export function listProviders(): ProviderDescriptor[] {
   return Array.from(providers.values());
@@ -135,10 +161,56 @@ export function filterInstalledAdapters<T extends AgentAdapterOption>(list: T[] 
   return (list || []).filter((item) => item.id !== "plain" && Boolean(item.installed));
 }
 
+/** Installed agent providers that have a chat view, for work that runs in one. */
+export function filterChatAdapters<T extends AgentAdapterOption>(list: T[] | null | undefined): T[] {
+  return filterInstalledAdapters(list).filter((item) => Boolean(item.features?.chat));
+}
+
 /** Resolve a display name from a live adapter list, falling back to the registry. */
 export function adapterDisplayLabel(list: AgentAdapterOption[], id: string): string {
   const hit = list.find((c) => c.id === id);
   if (hit?.name) return hit.name;
   if (!id || id === "agent") return "Default agent";
   return getProvider(id)?.label ?? id;
+}
+
+/** Offered on a fresh machine with no agent installed yet, so a picker still has something to install. */
+export const CORE_PROVIDER_IDS: ReadonlySet<string> = new Set(["claude", "codex", "agy"]);
+
+/**
+ * Agents a picker offers: the installed ones. With none installed, the core
+ * agents instead, so the user can pick one and install it from there.
+ */
+export function filterActiveProviders<T extends { id: string; installed: boolean }>(
+  list: readonly T[] | null | undefined
+): T[] {
+  const agents = (list || []).filter((item) => item.id !== "plain");
+  const installed = agents.filter((item) => item.installed);
+  if (installed.length > 0) return installed;
+  return agents.filter((item) => CORE_PROVIDER_IDS.has(item.id));
+}
+
+export type ProviderStatusTone = "connected" | "installed" | "unauthenticated" | "missing";
+
+export type ProviderStatus = { tone: ProviderStatusTone; label: string };
+
+/** The bits of an install check a provider's status reads. */
+export type ProviderStatusInput = {
+  installed: boolean;
+  authStatus?: "connected" | "not-signed-in" | "unknown";
+  authDetail?: string;
+};
+
+/** One-word status for a provider row. Unknown counts as installed. */
+export function providerStatus(install: ProviderStatusInput | undefined): ProviderStatus {
+  if (!install) return { tone: "installed", label: "Installed" };
+  if (!install.installed) return { tone: "missing", label: "Not installed" };
+  if (install.authStatus === "connected") {
+    return {
+      tone: "connected",
+      label: install.authDetail ? `Connected · ${install.authDetail}` : "Connected",
+    };
+  }
+  if (install.authStatus === "not-signed-in") return { tone: "unauthenticated", label: "Not signed in" };
+  return { tone: "installed", label: "Installed" };
 }

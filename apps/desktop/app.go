@@ -105,6 +105,7 @@ type App struct {
 	waitingAt              map[string]time.Time
 	keepAwake              keepAwakeState
 	agentActivity          reportedActivity
+	liveUsage              *agentusage.Live
 	attentionText          map[string]string
 	lastNeeds              map[string]time.Time
 	shells                 *osc133.Tracker
@@ -225,6 +226,7 @@ func (a *App) startup() {
 	})
 	a.startAppExtensions()
 	a.startKeepAwake()
+	a.startLiveUsage()
 
 	// Recreate terminals from last session
 	a.restoreSessions()
@@ -304,6 +306,7 @@ func (a *App) shutdown() {
 			a.ptyOut.FlushAll()
 		}
 		a.stopAutomations()
+		a.stopLiveUsage()
 		a.stopProviderUpdates()
 		a.stopPluginUpkeep()
 		a.stopComputerUse()

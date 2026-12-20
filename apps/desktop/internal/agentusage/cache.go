@@ -23,6 +23,12 @@ var liveLimits = &limitsCache{items: map[string]*limitsEntry{}}
 // get returns a cached live-limit snapshot when fresh, shares any in-flight
 // CLI probe across concurrent callers, and skips the TTL when force is true.
 func (c *limitsCache) get(key string, force bool, load func() *Limits) *Limits {
+	return c.getTTL(key, liveLimitsTTL, force, load)
+}
+
+// getTTL is get with a per-probe freshness window, for probes that spawn a
+// CLI and should run rarely on background ticks.
+func (c *limitsCache) getTTL(key string, ttl time.Duration, force bool, load func() *Limits) *Limits {
 	c.mu.Lock()
 	if e, ok := c.items[key]; ok {
 		if e.wait != nil {
@@ -31,7 +37,7 @@ func (c *limitsCache) get(key string, force bool, load func() *Limits) *Limits {
 			<-wait
 			return e.val
 		}
-		if !force && e.val != nil && time.Since(e.at) < liveLimitsTTL {
+		if !force && e.val != nil && time.Since(e.at) < ttl {
 			v := e.val
 			c.mu.Unlock()
 			return v

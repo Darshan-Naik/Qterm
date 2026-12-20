@@ -87,6 +87,7 @@ func (a *App) maybeNotifyAgent(intent agentcli.Intent) {
 		a.setAttentionText(sid, msg)
 		a.notifyKind(notify.KindNeedsInput, sid, "needs input", msg)
 	case "task_complete":
+		a.usageTurnEnded(sid)
 		a.markWaiting(sid, false)
 		a.clearAttentionText(sid)
 		a.notifyKind(notify.KindTaskComplete, sid, "finished", "The agent finished a turn.")

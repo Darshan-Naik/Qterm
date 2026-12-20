@@ -222,6 +222,8 @@ export type UIState = {
   zenMode: boolean;
   /** The chat box glows while the agent works. */
   composerGlow: boolean;
+  /** The title bar shows live provider limits. */
+  showLiveUsage: boolean;
   /** Usage modal open. */
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */

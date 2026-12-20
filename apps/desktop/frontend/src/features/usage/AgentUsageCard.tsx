@@ -1,4 +1,5 @@
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { formatTime } from "@/lib/formatTime";
 import { DailyChart } from "./DailyChart";
 import { LimitGauges } from "./LimitGauges";
 import { exactTokens, formatCompact, formatUsd, fullDate } from "./format";
@@ -22,6 +23,7 @@ export function AgentUsageCard({
   onRefresh,
 }: AgentUsageCardProps) {
   const { totals, byModel, daily, limits } = report;
+  const updated = report.fetchedAt || fetchedAt;
   const totalTokens = totals?.totalTokens || 0;
   const sessions = totals?.sessions || 0;
   const inputTokens = totals?.inputTokens || 0;
@@ -38,6 +40,7 @@ export function AgentUsageCard({
             <span className="truncate text-sm font-semibold">{report.name || report.adapterId}</span>
             <span className="truncate text-[11px] text-muted-foreground">
               {sessions} session{sessions === 1 ? "" : "s"} · last active {fullDate(report.lastAt)}
+              {updated ? ` · updated ${formatTime(updated)}` : ""}
             </span>
           </div>
         </div>
@@ -77,7 +80,7 @@ export function AgentUsageCard({
         {limits ? (
           <LimitGauges
             limits={limits}
-            fetchedAt={fetchedAt}
+            fetchedAt={updated || null}
             refreshing={refreshing}
             onRefresh={onRefresh}
           />

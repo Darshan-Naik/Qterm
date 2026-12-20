@@ -25,6 +25,13 @@ export interface CLIInstall {
     "adapterId": string;
     "installed": boolean;
     "command": string;
+
+    /**
+     * AuthStatus says whether an installed CLI is signed in (connected,
+     * not-signed-in, unknown); AuthDetail is who as, when known.
+     */
+    "authStatus"?: string;
+    "authDetail"?: string;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { TerminalSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { normalizeProviderId, providerLabel } from "@/lib/providers";
+import { agentMark } from "./agentMarks";
 import claudeIcon from "@/assets/agents/claude.png";
 import codexIcon from "@/assets/agents/codex.png";
 import geminiIcon from "@/assets/agents/gemini.png";
@@ -25,6 +26,14 @@ export function AgentIcon({ agent, className }: { agent?: string; className?: st
   const src = id ? PROVIDER_ICONS[id] : undefined;
 
   if (!src) {
+    const mark = id ? agentMark(id) : null;
+    if (mark) {
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden className={cn("size-4 shrink-0", className)}>
+          {mark}
+        </svg>
+      );
+    }
     return <TerminalSquare className={cn("size-4 opacity-50", className)} />;
   }
 

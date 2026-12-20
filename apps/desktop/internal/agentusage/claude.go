@@ -24,7 +24,11 @@ type claudeProvider struct{}
 func (claudeProvider) IDs() []string { return []string{"claude"} }
 
 func (claudeProvider) Fill(r *Report, ref AdapterRef) {
-	fillClaude(r, ref.Path)
+	fillClaude(r, ref.Path, ref.Fresh)
+}
+
+func (claudeProvider) Limits(ref AdapterRef) *Limits {
+	return claudeLiveLimits(resolveClaudeBin(ref.Path), ref.Fresh)
 }
 
 type claudeUsageRec struct {
@@ -40,28 +44,44 @@ type claudeUsageRec struct {
 
 var claudeTranscriptCache = filecache.New[[]claudeUsageRec](10_000)
 
-func fillClaude(r *Report, bin string) {
+func resolveClaudeBin(bin string) string {
+	if bin != "" {
+		return bin
+	}
+	if p, err := exec.LookPath("claude"); err == nil {
+		return p
+	}
+	return ""
+}
+
+// claudeLiveLimits tries the OAuth endpoint first and falls back to the
+// text the CLI's /usage command prints.
+func claudeLiveLimits(bin string, fresh bool) *Limits {
+	return liveLimits.get("claude:"+bin, fresh, func() *Limits {
+		if l := fetchClaudeOAuthLimits(); l != nil {
+			return l
+		}
+		if bin == "" {
+			return nil
+		}
+		return fetchClaudeUsageLimits(bin)
+	})
+}
+
+func fillClaude(r *Report, bin string, fresh bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return
 	}
 	root := filepath.Join(home, ".claude", "projects")
-	if bin == "" {
-		if p, err := exec.LookPath("claude"); err == nil {
-			bin = p
-		}
-	}
+	bin = resolveClaudeBin(bin)
 	var limits *Limits
 	var wg sync.WaitGroup
-	if bin != "" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			limits = liveLimits.get("claude:"+bin, false, func() *Limits {
-				return fetchClaudeUsageLimits(bin)
-			})
-		}()
-	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		limits = claudeLiveLimits(bin, fresh)
+	}()
 	scanTranscripts(r, root)
 	wg.Wait()
 	r.Limits = limits

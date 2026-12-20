@@ -16,6 +16,7 @@ import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { useUI } from "@/store/ui";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { ProviderPicker } from "@/features/provider-picker";
 import { AutomationScheduleFields } from "./AutomationScheduleFields";
 import {
   draftFromSchedule,
@@ -59,7 +60,8 @@ export function AutomationEditorDialog({
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
   const [adapterId, setAdapterId] = useState("");
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "", permissionMode: "" });
-  const { adapters, defaultAdapterId } = useInstalledAdapters(open);
+  const { chatAdapters: adapters, defaultAdapterId } = useInstalledAdapters(open);
+  const providerOptions = useMemo(() => adapters.map((a) => ({ id: a.id, name: a.name || a.id })), [adapters]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -226,23 +228,22 @@ export function AutomationEditorDialog({
             ) : null}
 
             {adapters.length > 0 ? (
-              <label className="block space-y-1.5">
-                <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
-                <NativeSelect
+              <div className="space-y-1.5">
+                <span className="block text-[12px] font-medium text-muted-foreground">Agent</span>
+                <ProviderPicker
+                  providers={providerOptions}
                   value={adapterId}
-                  onChange={(e) => {
-                    setAdapterId(e.target.value);
+                  onChange={(id) => {
+                    setAdapterId(id);
                     setChoices((c) => ({ ...c, model: "", effort: "" }));
                   }}
-                >
-                  <option value="">Preferred default</option>
-                  {adapters.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name || a.id}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+                  defaultOption={{ label: "Preferred default" }}
+                  defaultProviderId={defaultAdapterId}
+                  showManageLink={false}
+                  size="field"
+                  className="w-full"
+                />
+              </div>
             ) : null}
             <AgentChoiceFields
               adapterId={adapterId || boundSession?.adapterId || defaultAdapterId}

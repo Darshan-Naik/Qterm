@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   BotMemoryRead,
   BotMemoryWrite,
@@ -21,6 +21,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { focusSession } from "@/lib/sessions";
+import { ProviderPicker } from "@/features/provider-picker";
 import { BOT_TEMPLATES } from "./botTemplates";
 import { resolveBotFace } from "./resolveBotFace";
 
@@ -62,7 +63,8 @@ export function BotEditorDialog({
   const [purpose, setPurpose] = useState("");
   const [soul, setSoul] = useState("");
   const [adapterId, setAdapterId] = useState("");
-  const { adapters, defaultAdapterId, loaded: adaptersLoaded } = useInstalledAdapters(open);
+  const { chatAdapters: adapters, defaultAdapterId, loaded: adaptersLoaded } = useInstalledAdapters(open);
+  const providerOptions = useMemo(() => adapters.map((a) => ({ id: a.id, name: a.name || a.id })), [adapters]);
   const [memory, setMemory] = useState("");
   const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("blank");
@@ -261,21 +263,18 @@ export function BotEditorDialog({
                 No agent CLI installed yet. Install one in Settings to run this bot.
               </p>
             ) : adapters.length > 0 ? (
-              <label className="flex items-start gap-4">
+              <div className="flex items-start gap-4">
                 <span className={ROW_LABEL}>Agent</span>
-                <NativeSelect
-                  wrapperClassName="max-w-sm"
+                <ProviderPicker
+                  providers={providerOptions}
                   value={adapterId}
-                  onChange={(e) => setAdapterId(e.target.value)}
-                  aria-label="Agent"
-                >
-                  {adapters.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name || a.id}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+                  onChange={setAdapterId}
+                  defaultProviderId={defaultAdapterId}
+                  showManageLink={false}
+                  size="field"
+                  className="w-full max-w-sm"
+                />
+              </div>
             ) : null}
 
             {editing ? (

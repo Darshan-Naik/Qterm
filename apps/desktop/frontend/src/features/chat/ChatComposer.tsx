@@ -26,6 +26,8 @@ import {
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
+import { ChatInvocationChip } from "./ChatInvocationChip";
+import { parseChatInvocations, removeInvocationFromDraft } from "./invocations";
 import { ChatModelPicker } from "./ChatModelPicker";
 import { ComposerAttachments } from "./composer/ComposerAttachments";
 import { ComposerEffortPicker } from "./composer/ComposerEffortPicker";
@@ -46,6 +48,7 @@ import {
   wrapIndex,
 } from "./composer/menuMatch";
 import { useComposerAttachments } from "./composer/useComposerAttachments";
+import { useMcpServers } from "./composer/useMcpServers";
 import { useProjectFiles } from "./composer/useProjectFiles";
 import type {
   ChatCommand,
@@ -70,6 +73,10 @@ const ICON_BUTTON_CLASS =
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_HISTORY: string[] = [];
 const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
+/** Commands the app runs itself, not the agent's skills. */
+const APP_COMMANDS = new Set(["btw", "chrome"]);
+/** MCP servers offered after "/" or "@", at most. */
+const MAX_MCP_MATCHES = 12;
 const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
 export type ChatComposerHandle = {
@@ -333,35 +340,71 @@ export function ChatComposer({
   const files = useProjectFiles(projectId, typedFile !== undefined);
   const fileQuery = useDeferredValue(typedFile);
 
+  // The agent's MCP servers, read once the user reaches for one.
+  const deferredText = useDeferredValue(text);
+  const mcpServers = useMcpServers(
+    adapterId,
+    projectRoot,
+    !compact && (typedCommand !== undefined || typedFile !== undefined || deferredText.includes("@"))
+  );
+  const mcpServerNames = useMemo(() => new Set(mcpServers.map((s) => s.name)), [mcpServers]);
+  // Skills and MCP servers in the draft, shown as chips above it.
+  const draftInvocations = useMemo(
+    () => (compact ? [] : parseChatInvocations(deferredText, { commands: allCommands, mcpServers: mcpServerNames })),
+    [compact, deferredText, allCommands, mcpServerNames]
+  );
+
   const menu = useMemo((): { label: string; items: (ComposerMenuItem & { insert: string })[] } => {
+    // Servers matching what was typed after "/" or "@" (an "mcp:" prefix lists them all).
+    const mcpItems = (query: string, sigil: string, limit: number) => {
+      const q = query.toLowerCase();
+      const wantsMcp = q.startsWith("mcp");
+      const needle = q.startsWith("mcp:") ? q.slice(4) : q;
+      return mcpServers
+        .filter((s) => wantsMcp || s.name.toLowerCase().includes(needle))
+        .slice(0, wantsMcp ? MAX_MCP_MATCHES : limit)
+        .map((server) => ({
+          key: `${sigil}mcp:${server.name}`,
+          label: `${sigil}mcp:${server.name}`,
+          kind: "mcp" as const,
+          detail: server.description || "MCP server",
+          insert: `${sigil}mcp:${server.name} `,
+        }));
+    };
     if (typedCommand !== undefined) {
+      const commandItems = rankCommands(typedCommand, allCommands).map((cmd) => {
+        const name = cmd.name.replace(/^\//, "");
+        return {
+          key: name,
+          label: `/${name}`,
+          kind: APP_COMMANDS.has(name.toLowerCase()) ? undefined : ("skill" as const),
+          hint: cmd.argumentHint || undefined,
+          detail: cmd.description,
+          insert: `/${name} `,
+        };
+      });
+      const servers = typedCommand ? mcpItems(typedCommand, "/", MAX_MCP_MATCHES) : [];
       return {
         label: "Commands",
-        items: rankCommands(typedCommand, allCommands).map((cmd) => {
-          const name = cmd.name.replace(/^\//, "");
-          return {
-            key: name,
-            label: `/${name}`,
-            hint: cmd.argumentHint || undefined,
-            detail: cmd.description,
-            insert: `/${name} `,
-          };
-        }),
+        items: typedCommand.toLowerCase().startsWith("mcp")
+          ? [...servers, ...commandItems]
+          : [...commandItems, ...servers],
       };
     }
     if (fileQuery !== undefined && typedFile !== undefined) {
-      return {
-        label: "Files",
-        items: rankPaths(fileQuery, files).map((path) => ({
-          key: path,
-          label: baseName(path),
-          detail: path,
-          insert: `@${path} `,
-        })),
-      };
+      const servers = mcpItems(fileQuery, "@", 5);
+      const fileItems = fileQuery.toLowerCase().startsWith("mcp:")
+        ? []
+        : rankPaths(fileQuery, files).map((path) => ({
+            key: path,
+            label: baseName(path),
+            detail: path,
+            insert: `@${path} `,
+          }));
+      return { label: "Files", items: [...servers, ...fileItems] };
     }
     return { label: "", items: [] };
-  }, [typedCommand, typedFile, fileQuery, allCommands, files]);
+  }, [typedCommand, typedFile, fileQuery, allCommands, files, mcpServers]);
 
   const menuOpen = menu.items.length > 0 && dismissedFor !== text;
   const active = Math.min(highlight, Math.max(0, menu.items.length - 1));
@@ -602,6 +645,25 @@ export function ChatComposer({
       )}
       onClick={() => areaRef.current?.focus()}
     >
+      {draftInvocations.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+          {draftInvocations.map((inv) => (
+            <ChatInvocationChip
+              key={`${inv.kind}:${inv.start}:${inv.raw}`}
+              kind={inv.kind}
+              label={inv.label}
+              onRemove={() => {
+                // Chips are read from the deferred draft: only act on the text still there.
+                if (text.slice(inv.start, inv.end) !== inv.raw) return;
+                const next = removeInvocationFromDraft(text, inv);
+                setText(next);
+                setCaret(Math.min(inv.start, next.length));
+                areaRef.current?.focus();
+              }}
+            />
+          ))}
+        </div>
+      ) : null}
       <ComposerAttachments attachments={attachments} onRemove={remove} />
       {dictating && dictation.phase !== "idle" ? (
         <DictationView

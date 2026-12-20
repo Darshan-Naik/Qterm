@@ -681,6 +681,7 @@ export function ChatPanel({
             botChat={!!ownBot}
             messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}
+            commands={commands}
             onPermission={handlePermission}
             onRecovery={handleRecovery}
             onForm={handleForm}

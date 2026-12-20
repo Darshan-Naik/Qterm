@@ -46,6 +46,15 @@ type CLIInfo struct {
 	ExpectedVersion string   `json:"expectedVersion,omitempty"` // app's current qterm plugin version
 	Outdated        bool     `json:"outdated,omitempty"`        // installed but version != expected
 	Features        Features `json:"features,omitempty"`
+	// Description, homepage and the rest Settings › Providers shows.
+	Description   string `json:"description,omitempty"`
+	Homepage      string `json:"homepage,omitempty"`
+	Featured      bool   `json:"featured,omitempty"`
+	Icon          string `json:"icon,omitempty"`
+	SignInCommand string `json:"signInCommand,omitempty"`
+	// OptIn providers are offered only once their CLI is installed, and have
+	// no hooks to connect.
+	OptIn bool `json:"optIn,omitempty"`
 }
 
 // Session is one resumable conversation from an agent CLI's on-disk history.

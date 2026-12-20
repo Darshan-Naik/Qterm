@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/cli/agy"
+	"qterm/internal/agentcli/cli/catalog"
 	"qterm/internal/agentcli/cli/claude"
 	"qterm/internal/agentcli/cli/codex"
 	"qterm/internal/agentcli/cli/cursor"
@@ -69,17 +70,22 @@ func SkipPluginVersion(a core.Adapter) bool { return core.SkipPluginVersion(a) }
 // EnsureUserPath merges login-shell / Homebrew paths into PATH for GUI launches.
 func EnsureUserPath() { core.EnsureUserPath() }
 
-// All returns every registered CLI adapter.
+// All returns every registered CLI adapter: the built-in ones, then the
+// catalog of other agent CLIs, then the plain shell.
 func All() []core.Adapter {
-	return []core.Adapter{
+	builtins := []core.Adapter{
 		claude.New(),
 		codex.New(),
 		gemini.New(),
 		grok.New(),
 		agy.New(),
 		cursor.New(),
-		plain.New(),
 	}
+	extra := catalog.Adapters()
+	out := make([]core.Adapter, 0, len(builtins)+len(extra)+1)
+	out = append(out, builtins...)
+	out = append(out, extra...)
+	return append(out, plain.New())
 }
 
 // Find returns an adapter by id.
@@ -127,11 +133,14 @@ func IsAdapterLabel(label string) bool {
 
 // ListCLIs returns settings rows for every adapter.
 func ListCLIs(dataDir string) []core.CLIInfo {
-	out := make([]core.CLIInfo, 0, 8)
+	out := make([]core.CLIInfo, 0, 48)
 	for _, a := range All() {
+		desc := core.DescriptionOf(a)
 		info := core.CLIInfo{
 			ID: a.ID(), Name: a.Name(), ExpectedVersion: core.PluginVersion(),
-			Features: core.AdapterFeatures(a),
+			Features:    core.AdapterFeatures(a),
+			Description: desc.Text, Homepage: desc.Homepage, Featured: desc.Featured,
+			Icon: desc.Icon, SignInCommand: desc.SignInCommand, OptIn: core.IsOptIn(a),
 		}
 		if path, ok := a.Available(); ok {
 			info.Available = true

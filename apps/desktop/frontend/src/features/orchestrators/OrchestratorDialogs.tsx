@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { installedAdapters } from "./adapterLabels";
+import { useDisabledProviders } from "@/queries";
+import { chatAdapters } from "./adapterLabels";
 import { OrchestratorEditorDialog } from "./OrchestratorEditorDialog";
 import { OrchestratorGateRequestDialog } from "./OrchestratorGateRequestDialog";
 import { refreshOrchestrators, useOrchestratorsData } from "./useOrchestrators";
@@ -26,7 +27,12 @@ export function OrchestratorDialogs() {
     askerSessionId: string;
   } | null>(null);
 
-  const adapters = useMemo(() => installedAdapters(clis), [clis]);
+  const { data: disabled } = useDisabledProviders();
+  // Installed, with a chat view, and not switched off in Settings > Providers.
+  const adapters = useMemo(() => {
+    const off = (disabled as Record<string, boolean> | null | undefined) ?? {};
+    return chatAdapters(clis).filter((a) => !off[a.id]);
+  }, [clis, disabled]);
 
   useEffect(() => {
     const onNew = (ev: Event) => {

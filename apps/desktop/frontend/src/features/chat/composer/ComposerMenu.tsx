@@ -1,10 +1,14 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { INVOCATION_ICON, INVOCATION_LABEL } from "../ChatInvocationChip";
+import type { ChatInvocationKind } from "../invocations";
 
 /** One row of the menu above the box: a command to run or a file to mention. */
 export type ComposerMenuItem = {
   key: string;
   label: string;
+  /** A skill or MCP server: marked with its icon and a tag. */
+  kind?: ChatInvocationKind;
   /** Shown after the label in the same face (a command's arguments). */
   hint?: string;
   detail?: string;
@@ -48,10 +52,12 @@ export function ComposerMenu({ label, items, active, keyboardMove, onHover, onPi
             onMouseEnter={() => onHover(index)}
             onClick={() => onPick(index)}
             className={cn(
-              "flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]",
+              "flex w-full gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px]",
+              item.kind ? "items-center" : "items-baseline",
               index === active ? "bg-accent text-accent-foreground" : "text-foreground"
             )}
           >
+            {item.kind ? kindIcon(item.kind) : null}
             <span className="shrink-0 font-mono text-[12px]">{item.label}</span>
             {item.hint ? (
               <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{item.hint}</span>
@@ -59,9 +65,30 @@ export function ComposerMenu({ label, items, active, keyboardMove, onHover, onPi
             {item.detail ? (
               <span className="min-w-0 flex-1 truncate text-muted-foreground">{item.detail}</span>
             ) : null}
+            {item.kind ? (
+              <span
+                className={cn(
+                  "ml-auto shrink-0 rounded px-1.5 py-px text-[10px] font-medium",
+                  item.kind === "skill" ? "bg-primary/12 text-primary" : "bg-status-success/12 text-status-success"
+                )}
+              >
+                {INVOCATION_LABEL[item.kind]}
+              </span>
+            ) : null}
           </button>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The icon a skill or MCP row starts with. */
+function kindIcon(kind: ChatInvocationKind) {
+  const Icon = INVOCATION_ICON[kind];
+  return (
+    <Icon
+      className={cn("size-3.5 shrink-0", kind === "skill" ? "text-primary" : "text-status-success")}
+      aria-hidden
+    />
   );
 }

@@ -34,7 +34,7 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 	if c.permissionMode == "" {
 		c.permissionMode = chat.ModeAsk
 	}
-	c.timeline = newTimeline(func(item chat.Item) { host.UpsertItem(item) }, false, "acp-"+shortID(6))
+	c.timeline = newTimeline(c.show, false, "acp-"+shortID(6))
 
 	handlers := rpcHandlers{
 		onNotification: c.onNotification,
@@ -42,6 +42,10 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 		onExit:         c.onExit,
 	}
 	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, sessionEnv(p.agent.Env, opts.SessionID), handlers)
+	if p.agent.Subagents != nil {
+		c.subagents = newSubagentTracker(p.agent.Subagents, c.rpc, host, opts.Cwd,
+			func() string { return c.sessionID }, c.timeline.closeSegment)
+	}
 	c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
 
 	if err := c.openSession(); err != nil {
@@ -96,9 +100,15 @@ func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 	var rpc *jsonRPC
 	rpc = openJSONRPC(bin, p.agent.Args, cwd, p.agent.Env, rpcHandlers{
 		onNotification: func(method string, params jsonValue) {
-			if method == "session/update" {
-				tl.apply(asRecord(params["update"]))
+			if method != "session/update" {
+				return
 			}
+			update := asRecord(params["update"])
+			// A sub-agent's call relayed onto this conversation isn't its step.
+			if id := asString(update["toolCallId"]); p.agent.Subagents != nil && id != "" && IsRelayedCall(id, resumeID) {
+				return
+			}
+			tl.apply(update)
 		},
 		onRequest: func(id any, method string, _ jsonValue) {
 			rpc.reject(id, "Not supported here: "+method)
@@ -177,36 +187,38 @@ func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 }
 
 type connection struct {
-	agent          Agent
-	host           core.ChatHost
-	opts           core.ChatStartOptions
-	rpc            *jsonRPC
-	timeline       *timeline
-	stallTimer     *time.Timer
-	mu             sync.Mutex
-	closing        bool
-	exited         bool
-	sessionID      string
-	permissionMode string
-	promptCaps     jsonValue
-	modeIDs        []string
-	currentModeID  string
-	models         []core.ChatModel
-	configOptions  []jsonValue
-	commands       []core.ChatCommand
+	agent    Agent
+	host     core.ChatHost
+	opts     core.ChatStartOptions
+	rpc      *jsonRPC
+	timeline *timeline
+	// Its sub-agents, for an agent that runs them as conversations of their own.
+	subagents       *subagentTracker
+	stallTimer      *time.Timer
+	mu              sync.Mutex
+	closing         bool
+	exited          bool
+	sessionID       string
+	permissionMode  string
+	promptCaps      jsonValue
+	modeIDs         []string
+	currentModeID   string
+	models          []core.ChatModel
+	configOptions   []jsonValue
+	commands        []core.ChatCommand
 	contextUsed     int
 	contextMax      int
 	hasContext      bool
 	canListSessions bool
 	titledByAgent   bool
 	instrPending    bool
-	replaying      bool
-	turnsOpen      int
-	awake          bool
-	lastActivity   time.Time
-	waiting        map[*abortGate]struct{}
-	chain          chan struct{}
-	chainOnce      sync.Once
+	replaying       bool
+	turnsOpen       int
+	awake           bool
+	lastActivity    time.Time
+	waiting         map[*abortGate]struct{}
+	chain           chan struct{}
+	chainOnce       sync.Once
 }
 
 type abortGate struct {
@@ -626,6 +638,16 @@ func (c *connection) ask(id any, approval core.ChatApproval, answer func(core.Ch
 	}()
 }
 
+// show puts a parent timeline item on screen. A call that starts a sub-agent
+// is shown with what its child has done folded in, and again as it gets on.
+func (c *connection) show(item chat.Item) {
+	if c.subagents != nil && item.Kind == "tool" && item.Name == "Agent" {
+		c.host.UpsertItem(c.subagents.showLaunch(item))
+		return
+	}
+	c.host.UpsertItem(item)
+}
+
 func (c *connection) answerPermission(id any, params jsonValue) {
 	toolCall := asRecord(params["toolCall"])
 	toolCallID := asString(toolCall["toolCallId"])
@@ -633,7 +655,18 @@ func (c *connection) answerPermission(id any, params jsonValue) {
 		c.answerQuestion(id, params)
 		return
 	}
-	raw := c.timeline.mergeTool(toolCall)
+	// One of a sub-agent's calls goes in the child's own record, and the
+	// approval says whose it is.
+	var raw jsonValue
+	childLabel := ""
+	if from := asString(params["sessionId"]); c.subagents != nil && from != "" && from != c.sessionID {
+		if merged, label, ok := c.subagents.mergeChildTool(from, toolCall); ok {
+			raw, childLabel = merged, label
+		}
+	}
+	if raw == nil {
+		raw = c.timeline.mergeTool(toolCall)
+	}
 	options := mapRecords(asArray(params["options"]))
 	choose := func(kinds ...string) any {
 		for _, kind := range kinds {
@@ -660,7 +693,8 @@ func (c *connection) answerPermission(id any, params jsonValue) {
 		return
 	}
 	item := toToolItem(raw)
-	if item.ID != "" {
+	// A child's call relayed onto this conversation isn't this one's step.
+	if item.ID != "" && childLabel == "" && (c.subagents == nil || !c.subagents.isRelayed(item.ID)) {
 		c.host.UpsertItem(item)
 	}
 	title := asString(raw["title"])
@@ -671,6 +705,9 @@ func (c *connection) answerPermission(id any, params jsonValue) {
 		title = "Run: " + item.Summary
 	} else if (item.Name == "Edit" || item.Name == "Write") && item.Summary != "" {
 		title = "Edit: " + item.Summary
+	}
+	if childLabel != "" {
+		title = childLabel + ": " + title
 	}
 	canAlways := false
 	for _, opt := range options {
@@ -744,6 +781,9 @@ func (c *connection) setAwake(next bool) {
 	c.awake = next
 	if !next {
 		c.timeline.endTurn()
+		if c.subagents != nil {
+			c.subagents.parentTurnEnded()
+		}
 	}
 	c.host.SetWorking(next)
 }
@@ -764,6 +804,23 @@ func (c *connection) onNotification(method string, params jsonValue) {
 	}
 	c.lastActivity = time.Now()
 	update := asRecord(params["update"])
+	from := asString(params["sessionId"])
+	toolCallID := asString(update["toolCallId"])
+	if c.subagents != nil {
+		// A sub-agent's conversation, followed on this connection.
+		if from != "" && c.subagents.owns(from) {
+			c.subagents.apply(from, update)
+			return
+		}
+		// Any other conversation's news isn't this chat's.
+		if from != "" && c.sessionID != "" && from != c.sessionID {
+			return
+		}
+		// A sub-agent's call relayed here: its own conversation has it.
+		if toolCallID != "" && c.subagents.isRelayed(toolCallID) {
+			return
+		}
+	}
 	if c.replaying && isConversationUpdate(update) {
 		return
 	}
@@ -771,6 +828,11 @@ func (c *connection) onNotification(method string, params jsonValue) {
 		c.setAwake(true)
 	}
 	if !c.replaying && c.timeline.apply(update) {
+		if c.subagents != nil && toolCallID != "" {
+			if call := c.timeline.tools[toolCallID]; call != nil {
+				c.subagents.onParentTool(call)
+			}
+		}
 		return
 	}
 	switch asString(update["sessionUpdate"]) {
@@ -854,6 +916,9 @@ func (c *connection) onExit(stderr string) {
 	c.exited = true
 	if c.stallTimer != nil {
 		c.stallTimer.Stop()
+	}
+	if c.subagents != nil {
+		c.subagents.close()
 	}
 	c.abortWaiting()
 	c.host.SetWorking(false)
@@ -984,6 +1049,9 @@ func (c *connection) runTurn(prompt []any) {
 		if c.turnsOpen == 0 {
 			c.abortWaiting()
 			c.timeline.endTurn()
+			if c.subagents != nil {
+				c.subagents.parentTurnEnded()
+			}
 			c.host.SetWorking(false)
 			go c.refreshTitle()
 		}
@@ -1029,10 +1097,32 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 func (c *connection) CanSteer() bool { return c.agent.Steers }
 
 func (c *connection) Interrupt() error {
-	if c.turnsOpen > 0 || c.awake {
+	// Stopping the turn stops the sub-agents it started, too.
+	childrenRunning := c.subagents != nil && c.subagents.running()
+	if c.turnsOpen > 0 || c.awake || childrenRunning {
 		c.cancel()
+		if c.subagents != nil {
+			c.subagents.stopAll()
+		}
 	}
 	c.setAwake(false)
+	return nil
+}
+
+// ReadTask: its sub-agents are the only background work the app can see.
+func (c *connection) ReadTask(taskID, kind string) (chat.TaskLog, error) {
+	if kind != "agent" || c.subagents == nil {
+		return chat.TaskLog{Kind: "unavailable"}, nil
+	}
+	return c.subagents.read(taskID), nil
+}
+
+// StopTask stops one of its sub-agents.
+func (c *connection) StopTask(taskID string) error {
+	if c.subagents == nil {
+		return fmt.Errorf("This agent can’t stop its tasks.")
+	}
+	c.subagents.stopChild(taskID)
 	return nil
 }
 
@@ -1081,7 +1171,7 @@ func (c *connection) ListCommands() ([]core.ChatCommand, error) {
 	return append([]core.ChatCommand{}, c.commands...), nil
 }
 
-func (c *connection) SetModel(model string) error  { return c.applyModel(model) }
+func (c *connection) SetModel(model string) error   { return c.applyModel(model) }
 func (c *connection) SetEffort(effort string) error { return c.applyEffort(effort) }
 
 // MCPServers lists MCP servers configured for this chat connection.
@@ -1127,6 +1217,9 @@ func (c *connection) Close() {
 	c.closing = true
 	if c.stallTimer != nil {
 		c.stallTimer.Stop()
+	}
+	if c.subagents != nil {
+		c.subagents.close()
 	}
 	c.rpc.close()
 }

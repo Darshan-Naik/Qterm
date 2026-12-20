@@ -10,6 +10,8 @@ import { formatTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
+import { ProviderPicker } from "@/features/provider-picker";
 import {
   InstallMcpExtension,
   McpDirectoryDialog,
@@ -44,8 +46,8 @@ import {
 } from "./agentToolsModel";
 
 export function AgentToolsPanel({
-  cliID,
-  cliName,
+  cliID: openedCliID,
+  cliName: openedCliName,
   open,
   onOpenChange,
 }: {
@@ -54,6 +56,20 @@ export function AgentToolsPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // Opens on the agent whose Tools button was pressed; the header's picker
+  // moves between agents without closing the dialog.
+  const { adapters: toolAgents, defaultAdapterId } = useInstalledAdapters(open);
+  const [picked, setPicked] = useState<string | null>(null);
+  useEffect(() => {
+    if (open) setPicked(null);
+  }, [open, openedCliID]);
+  const cliID = picked ?? openedCliID;
+  const cliName =
+    toolAgents.find((a) => a.id === cliID)?.name || (cliID === openedCliID ? openedCliName : cliID);
+  const toolOptions = useMemo(
+    () => toolAgents.map((a) => ({ id: a.id, name: a.name || a.id })),
+    [toolAgents],
+  );
   const [caps, setCaps] = useState<ToolsCaps | null>(null);
   const [tools, setTools] = useState<AgentToolItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -380,7 +396,21 @@ export function AgentToolsPanel({
           <div className="flex max-h-[min(40rem,calc(100vh-3rem))] flex-col overflow-hidden">
             <div className="shrink-0 space-y-4 border-b border-border/50 px-5 pb-4 pt-5">
               <DialogHeader>
-                <DialogTitle>{cliName}</DialogTitle>
+                {toolOptions.length > 1 ? (
+                  <>
+                    <DialogTitle className="sr-only">{cliName}</DialogTitle>
+                    <ProviderPicker
+                      providers={toolOptions}
+                      value={cliID}
+                      onChange={setPicked}
+                      defaultProviderId={defaultAdapterId}
+                      showManageLink={false}
+                      className="self-start"
+                    />
+                  </>
+                ) : (
+                  <DialogTitle>{cliName}</DialogTitle>
+                )}
               </DialogHeader>
 
               {loading && !caps ? (

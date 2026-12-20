@@ -131,6 +131,13 @@ export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.Ag
 }
 
 /**
+ * AgentUsageSnapshot is the last live usage reading, without waiting.
+ */
+export function AgentUsageSnapshot(): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(1174687737);
+}
+
+/**
  * AppExtensionLineNote is an extension's note for the line the cursor is on
  * in the file viewer (contributes.editor.lineNotes); nil when none writes one.
  */
@@ -1162,6 +1169,13 @@ export function DefaultAdapterID(): $CancellablePromise<string> {
 }
 
 /**
+ * DefaultSessionView is how new agent sessions open: "chat" or "cli".
+ */
+export function DefaultSessionView(): $CancellablePromise<string> {
+    return $Call.ByID(2635593587);
+}
+
+/**
  * DeleteAgentHistory erases one past conversation from the agent's own
  * records. A conversation one of the app's sessions holds is deleted from
  * that session instead.
@@ -1255,7 +1269,8 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
 }
 
 /**
- * DisabledProviders returns the map of provider ids disabled by the user.
+ * DisabledProviders returns the providers that are off: switched off by the
+ * user, or opt-in providers not installed here.
  */
 export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
     return $Call.ByID(751959541);
@@ -1909,8 +1924,8 @@ export function ListAgentToolsIn(cliID: string, projectPath: string): $Cancellab
 }
 
 /**
- * ListAgentUsage returns token usage and live limits per connected agent CLI,
- * using cached transcript scans and fresh live-limit snapshots.
+ * ListAgentUsage returns token usage and live limits per connected agent,
+ * from the live snapshot (read first when there is none yet).
  */
 export function ListAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
     return $Call.ByID(1821595325);
@@ -2259,8 +2274,7 @@ export function Ready(): $CancellablePromise<boolean> {
 }
 
 /**
- * RefreshAgentUsage forces fresh live-limit probes while reusing unchanged
- * transcript file-cache entries.
+ * RefreshAgentUsage reads every provider again, skipping throttles.
  */
 export function RefreshAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
     return $Call.ByID(2910294776);
@@ -2556,6 +2570,14 @@ export function SaveDefaultIDE(name: string): $CancellablePromise<void> {
     return $Call.ByID(999690215, name);
 }
 
+/**
+ * SaveDefaultSessionView stores how new agent sessions open. Agents
+ * without a chat view open in the terminal whatever this says.
+ */
+export function SaveDefaultSessionView(view: string): $CancellablePromise<void> {
+    return $Call.ByID(2224140458, view);
+}
+
 export function SaveFontSize(size: number): $CancellablePromise<void> {
     return $Call.ByID(804883668, size);
 }
@@ -2639,6 +2661,13 @@ export function SaveReleaseChannel(channel: string): $CancellablePromise<void> {
 
 export function SaveShell(shell: string): $CancellablePromise<void> {
     return $Call.ByID(2920745218, shell);
+}
+
+/**
+ * SaveShowLiveUsage shows or hides the live usage pill in the title bar.
+ */
+export function SaveShowLiveUsage(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4138941930, on);
 }
 
 export function SaveSnippets(snippets: config$0.Snippet[] | null): $CancellablePromise<void> {
@@ -3048,6 +3077,14 @@ export function SuggestGitCommitMessage(path: string): $CancellablePromise<git$0
 
 export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.WorktreeSuggest> {
     return $Call.ByID(3795646882, path);
+}
+
+/**
+ * SyncAgentUsage refreshes live usage (one provider or all) and returns the
+ * snapshot after. Progress is also pushed as agent-usage:changed.
+ */
+export function SyncAgentUsage(opts: agentusage$0.RefreshOptions): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(350234678, opts);
 }
 
 /**

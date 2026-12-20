@@ -24,7 +24,33 @@ type antigravityProvider struct{}
 func (antigravityProvider) IDs() []string { return []string{"agy", "antigravity"} }
 
 func (antigravityProvider) Fill(r *Report, ref AdapterRef) {
-	fillAntigravity(r, ref.Path)
+	fillAntigravity(r, ref.Path, ref.Fresh)
+}
+
+func (antigravityProvider) Limits(ref AdapterRef) *Limits {
+	return agyLiveLimits(resolveAgyBin(ref.Path), ref.Fresh)
+}
+
+// agyLimitsThrottle keeps background ticks from spawning `agy usage` often.
+const agyLimitsThrottle = 5 * time.Minute
+
+func resolveAgyBin(bin string) string {
+	if bin != "" {
+		return bin
+	}
+	if p, err := exec.LookPath("agy"); err == nil {
+		return p
+	}
+	return ""
+}
+
+func agyLiveLimits(bin string, fresh bool) *Limits {
+	if bin == "" {
+		return nil
+	}
+	return liveLimits.getTTL("agy:"+bin, agyLimitsThrottle, fresh, func() *Limits {
+		return fetchAntigravityLimits(bin)
+	})
 }
 
 type agyTranscriptLine struct {
@@ -49,26 +75,20 @@ type agyUsageRec struct {
 
 var agyTranscriptCache = filecache.New[[]agyUsageRec](10_000)
 
-func fillAntigravity(r *Report, bin string) {
+func fillAntigravity(r *Report, bin string, fresh bool) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return
 	}
 	brainDir := filepath.Join(home, ".gemini", "antigravity-cli", "brain")
-	if bin == "" {
-		if p, err := exec.LookPath("agy"); err == nil {
-			bin = p
-		}
-	}
+	bin = resolveAgyBin(bin)
 	var limits *Limits
 	var wg sync.WaitGroup
 	if bin != "" {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			limits = liveLimits.get("agy:"+bin, false, func() *Limits {
-				return fetchAntigravityLimits(bin)
-			})
+			limits = agyLiveLimits(bin, fresh)
 		}()
 	}
 	scanAntigravityBrain(r, brainDir)

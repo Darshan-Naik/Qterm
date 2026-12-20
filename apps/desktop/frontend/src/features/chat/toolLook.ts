@@ -4,7 +4,9 @@ import {
   Globe,
   ListChecks,
   PencilLine,
+  Plug,
   Search,
+  Sparkles,
   SquareTerminal,
   Wrench,
   type LucideIcon,
@@ -26,6 +28,7 @@ const TOOL_LOOK: Record<string, { verb: string; Icon: LucideIcon }> = {
   Agent: { verb: "Delegated", Icon: Bot },
   Task: { verb: "Delegated", Icon: Bot },
   TodoWrite: { verb: "Updated tasks", Icon: ListChecks },
+  Skill: { verb: "Used skill", Icon: Sparkles },
 };
 
 /** "mcp__server__tool_name" reads as "tool name". */
@@ -37,6 +40,7 @@ export function connectedToolName(name: string): string {
 
 export function toolLook(name?: string): { verb: string; Icon: LucideIcon } {
   const n = name || "Tool";
+  if (n.startsWith("mcp__")) return { verb: connectedToolName(n), Icon: Plug };
   return TOOL_LOOK[n] ?? { verb: connectedToolName(n), Icon: Wrench };
 }
 

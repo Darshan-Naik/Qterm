@@ -10,6 +10,7 @@ import {
   UI_ZOOM_DEFAULT,
   NOTIFY_COMMAND_MIN_DEFAULT,
   COMPOSER_GLOW_DEFAULT,
+  SHOW_LIVE_USAGE_DEFAULT,
   PROJECT_RAIL_DEFAULT,
   SIDEBAR_LAYOUT_DEFAULT,
 } from "./defaults";
@@ -34,6 +35,7 @@ export {
   NOTIFY_COMMAND_MIN_DEFAULT,
   NOTIFY_COMMAND_MIN_MIN,
   COMPOSER_GLOW_DEFAULT,
+  SHOW_LIVE_USAGE_DEFAULT,
   NOTIFY_COMMAND_MIN_MAX,
   clampFontSize,
   clampSidebarWidth,
@@ -122,6 +124,7 @@ export const uiStore = createStore<UIState>({
   quickEntryHotkeyDisabled: false,
   zenMode: false,
   composerGlow: COMPOSER_GLOW_DEFAULT,
+  showLiveUsage: SHOW_LIVE_USAGE_DEFAULT,
   usageModalOpen: false,
   sidebarFooter: [...SIDEBAR_FOOTER_DEFAULT],
   sidebarGroupBy: SIDEBAR_GROUP_BY_DEFAULT,

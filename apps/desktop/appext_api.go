@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -393,11 +395,55 @@ func (a *App) SaveMcpServer(cliID, name, scope, configJSON, previousJSON, projec
 			}{Name: prev.Name, Scope: prev.Scope}
 		}
 	}
+	if store, ok := mcpFileStore(cliID); ok {
+		return saveMcpToFile(store, in)
+	}
 	return mcp.SaveServer(cliID, in)
 }
 
 func (a *App) RemoveMcpServer(cliID, name, scope, projectPath string) error {
+	if store, ok := mcpFileStore(cliID); ok {
+		path, shape, err := store.MCPFile(scope, projectPath)
+		if err != nil {
+			return err
+		}
+		return core.RemoveMCPServerFile(path, shape, name)
+	}
 	return mcp.RemoveServer(cliID, name, scope, projectPath)
+}
+
+// mcpFileStore is the adapter's MCP config file, for agents whose servers
+// the app edits in place.
+func mcpFileStore(cliID string) (core.MCPFileStore, bool) {
+	ad, ok := agentcli.Find(strings.TrimSpace(cliID))
+	if !ok {
+		return nil, false
+	}
+	return core.AsMCPFileStore(ad)
+}
+
+// saveMcpToFile writes the server to its scope's file; a move between
+// scopes writes the new entry before dropping the old one.
+func saveMcpToFile(store core.MCPFileStore, in mcp.SaveInput) error {
+	path, shape, err := store.MCPFile(in.Scope, in.ProjectPath)
+	if err != nil {
+		return err
+	}
+	spec := core.MCPServerSpec{
+		Type: in.Config.Type, Command: in.Config.Command, Args: in.Config.Args,
+		Env: in.Config.Env, URL: in.Config.URL, Headers: in.Config.Headers,
+	}
+	previous := ""
+	if in.Previous != nil {
+		if prevPath, _, perr := store.MCPFile(in.Previous.Scope, in.ProjectPath); perr == nil && prevPath != path {
+			if err := core.SaveMCPServerFile(path, shape, in.Name, "", spec); err != nil {
+				return err
+			}
+			return core.RemoveMCPServerFile(prevPath, shape, in.Previous.Name)
+		}
+		previous = in.Previous.Name
+	}
+	return core.SaveMCPServerFile(path, shape, in.Name, previous, spec)
 }
 
 // ── App extensions ──────────────────────────────────────────────────────────

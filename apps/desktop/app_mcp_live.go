@@ -21,7 +21,9 @@ func (a *App) McpStatus(projectID, adapterID string, force bool) mcp.StatusResul
 		}
 	}
 	bin := ""
-	if adapterID != "" {
+	// Opt-in agents list their servers from their config file; running an
+	// unknown CLI's "mcp list" could open its interactive UI instead.
+	if adapterID != "" && !agentcli.IsOptIn(adapterID) {
 		if ad, ok := agentcli.Find(adapterID); ok {
 			if path, avail := ad.Available(); avail {
 				bin = path

@@ -87,6 +87,8 @@ func (adapter) Chat() core.ChatProvider {
 		},
 		Steers:         true,
 		HiddenCommands: []string{"logout"},
+		// Its sub-agents run as conversations of their own (see subagents.go).
+		Subagents: agySubagents{brainDir: agyBrainDir},
 	})
 }
 
