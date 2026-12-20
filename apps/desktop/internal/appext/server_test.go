@@ -11,6 +11,14 @@ import (
 
 func newTestServer(t *testing.T, extID string, files map[string]string) *Server {
 	t.Helper()
+	srv, _ := newGrantedTestServer(t, extID, nil, files)
+	return srv
+}
+
+// newGrantedTestServer serves extID asking for and granted caps; grants change
+// between requests through the registry's persistence, as the app's do.
+func newGrantedTestServer(t *testing.T, extID string, caps []string, files map[string]string) (*Server, *Registry) {
+	t.Helper()
 	dir := t.TempDir()
 	for rel, content := range files {
 		dst := filepath.Join(dir, filepath.FromSlash(rel))
@@ -23,16 +31,16 @@ func newTestServer(t *testing.T, extID string, files map[string]string) *Server 
 	}
 	persist := &memPersist{
 		records: map[string]Record{
-			extID: {ID: extID, Enabled: true},
+			extID: {ID: extID, Enabled: true, Granted: caps},
 		},
 	}
 	reg := NewRegistry(persist)
 	reg.Set(&Loaded{
 		ID:       extID,
 		Dir:      dir,
-		Manifest: &Manifest{ID: extID, Name: "Test", Version: "1.0.0"},
+		Manifest: &Manifest{ID: extID, Name: "Test", Version: "1.0.0", Capabilities: caps},
 	})
-	return NewServer(reg)
+	return NewServer(reg), reg
 }
 
 func TestServerSDKServedWithoutToken(t *testing.T) {
@@ -152,5 +160,74 @@ func TestServerHTMLBootStyleScheme(t *testing.T) {
 	srv.handleExt(recInvalid, httptest.NewRequest(http.MethodGet, "/ext/demo/full.html?token="+srv.token+"&scheme=evil;background:red", nil))
 	if !strings.Contains(recInvalid.Body.String(), "color-scheme:dark") {
 		t.Fatalf("expected invalid scheme to fall back to dark, got %q", recInvalid.Body.String())
+	}
+}
+
+func getExt(t *testing.T, srv *Server, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Host = "127.0.0.1:4321"
+	rec := httptest.NewRecorder()
+	srv.handleExt(rec, req)
+	return rec
+}
+
+func TestServerPagePolicyFollowsNetworkGrant(t *testing.T) {
+	srv, reg := newGrantedTestServer(t, "demo", []string{"network"}, map[string]string{
+		"index.html": "<!doctype html><script src=\"/__sdk.js\"></script>",
+		"worker.js":  "self.onmessage = () => {};",
+	})
+	own := "http://127.0.0.1:4321/ext/demo/ http://127.0.0.1:4321/__sdk.js"
+
+	rec := getExt(t, srv, "/ext/demo/index.html?token="+srv.token)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, want 200", rec.Code)
+	}
+	csp := rec.Header().Get("Content-Security-Policy")
+	for _, want := range []string{
+		"default-src " + own + " data: blob:",
+		"script-src " + own + " 'unsafe-inline' 'unsafe-eval' blob: https:",
+		"connect-src " + own + " data: blob: https: wss:",
+		"img-src " + own + " data: blob: https: wss:",
+		"font-src " + own + " data: https:",
+		"frame-src 'none'",
+		"form-action 'none'",
+		"base-uri 'none'",
+	} {
+		if !strings.Contains(csp, want) {
+			t.Fatalf("granted CSP lacks %q:\n%s", want, csp)
+		}
+	}
+
+	// Revoked: the next load gets no remote sources at all.
+	reg.persist.UpdateRecord("demo", func(r *Record) { r.Granted = nil })
+	rec = getExt(t, srv, "/ext/demo/index.html?token="+srv.token)
+	csp = rec.Header().Get("Content-Security-Policy")
+	if csp == "" {
+		t.Fatal("HTML response has no CSP")
+	}
+	if strings.Contains(csp, "https:") || strings.Contains(csp, "wss:") {
+		t.Fatalf("CSP without the grant allows the network:\n%s", csp)
+	}
+	if !strings.Contains(csp, "connect-src "+own+" data: blob:;") {
+		t.Fatalf("CSP without the grant lacks the extension's own sources:\n%s", csp)
+	}
+
+	// Scripts carry it too: a worker takes its policy from its script.
+	js := getExt(t, srv, "/ext/demo/worker.js?token="+srv.token)
+	if got := js.Header().Get("Content-Security-Policy"); got != csp {
+		t.Fatalf("worker script CSP = %q, want %q", got, csp)
+	}
+}
+
+func TestPagePolicyFallsBackToSelf(t *testing.T) {
+	csp := pagePolicy("", "demo", false)
+	if !strings.HasPrefix(csp, "default-src 'self' data: blob:;") {
+		t.Fatalf("unexpected CSP without an origin: %s", csp)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/ext/demo/a.html", nil)
+	req.Host = "evil\"; x"
+	if got := requestOrigin(req); got != "" {
+		t.Fatalf("requestOrigin(%q) = %q, want empty", req.Host, got)
 	}
 }

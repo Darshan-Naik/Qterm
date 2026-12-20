@@ -63,7 +63,7 @@ A capability this app doesn't know is left out with a warning.
 | `usage:read` | the agents' plan usage |
 | `system:read` / `system:control` | CPU and memory / keep the Mac awake |
 | `notifications`, `clipboard`, `shell:open` | system notifications, clipboard, open links |
-| `network` | tells the user its pages or script reach the internet |
+| `network` | its pages load `https:` and `wss:`; without it they reach only their own files |
 | `agent:tools` | add tools agents can call |
 
 ## Contributions
