@@ -143,6 +143,13 @@ export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.Ag
 }
 
 /**
+ * AgentUsage is the last reading of every agent in use.
+ */
+export function AgentUsage(): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(1881089289);
+}
+
+/**
  * AppExtensionLineNote is an extension's note for the line the cursor is on
  * in the file viewer (contributes.editor.lineNotes); nil when none writes one.
  */
@@ -1968,14 +1975,6 @@ export function ListAgentToolsIn(cliID: string, projectPath: string): $Cancellab
 }
 
 /**
- * ListAgentUsage returns token usage and live limits per connected agent CLI,
- * using cached transcript scans and fresh live-limit snapshots.
- */
-export function ListAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
-    return $Call.ByID(1821595325);
-}
-
-/**
  * ListAppExtensionCatalog is the extension catalog on GitHub.
  */
 export function ListAppExtensionCatalog(fresh: boolean): $CancellablePromise<appext$0.CatalogList> {
@@ -2141,7 +2140,8 @@ export function McpStatus(projectID: string, adapterID: string, force: boolean):
 }
 
 /**
- * MemoryOverview lists standing agent memory files.
+ * MemoryOverview lists the standing memory files of the agents in use, and
+ * any other agent's that has been written.
  */
 export function MemoryOverview(): $CancellablePromise<memory$0.AgentFile[] | null> {
     return $Call.ByID(3611680661);
@@ -2380,11 +2380,11 @@ export function Ready(): $CancellablePromise<boolean> {
 }
 
 /**
- * RefreshAgentUsage forces fresh live-limit probes while reusing unchanged
- * transcript file-cache entries.
+ * RefreshAgentUsage asks one agent's provider now, or everyone's for "", and
+ * returns the new reading.
  */
-export function RefreshAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
-    return $Call.ByID(2910294776);
+export function RefreshAgentUsage(adapterID: string): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(2910294776, adapterID);
 }
 
 export function ReloadAppExtension(id: string): $CancellablePromise<void> {
@@ -2603,6 +2603,14 @@ export function RunAgentCLIInstaller(adapterID: string): $CancellablePromise<str
 }
 
 /**
+ * RunAgentSignIn runs an agent's sign-in in a new visible terminal and
+ * returns its session id.
+ */
+export function RunAgentSignIn(adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(264932301, adapterID);
+}
+
+/**
  * RunAllProviderUpdates updates every enabled provider that is behind.
  */
 export function RunAllProviderUpdates(): $CancellablePromise<$models.ProviderUpdate[] | null> {
@@ -2695,6 +2703,14 @@ export function SaveDefaultIDE(name: string): $CancellablePromise<void> {
     return $Call.ByID(999690215, name);
 }
 
+/**
+ * SaveDefaultSessionView sets what new sessions open as: "chat" or "cli".
+ * An agent with no chat always opens in the terminal.
+ */
+export function SaveDefaultSessionView(view: string): $CancellablePromise<void> {
+    return $Call.ByID(2224140458, view);
+}
+
 export function SaveFontSize(size: number): $CancellablePromise<void> {
     return $Call.ByID(804883668, size);
 }
@@ -2719,6 +2735,13 @@ export function SaveKeybindings(bindings: config$0.KeybindingOverrides): $Cancel
 
 export function SaveLayout(key: string, layout: config$0.SplitNode): $CancellablePromise<void> {
     return $Call.ByID(3376902806, key, layout);
+}
+
+/**
+ * SaveLiveUsageShown shows or hides the live usage in the title bar.
+ */
+export function SaveLiveUsageShown(shown: boolean): $CancellablePromise<void> {
+    return $Call.ByID(2189008830, shown);
 }
 
 export function SaveMcpServer(cliID: string, name: string, scope: string, configJSON: string, previousJSON: string, projectPath: string): $CancellablePromise<void> {

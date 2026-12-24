@@ -3,6 +3,7 @@ package agentusage
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -31,25 +32,17 @@ func TestScanTranscripts(t *testing.T) {
 	}
 }
 
-func TestParseWindowLine(t *testing.T) {
-	limits := &Limits{}
-	text := "Current session: 18% used · resets Jun 27 at 7:39am (Asia/Calcutta)\n"
-	for _, raw := range []string{text} {
-		m := windowRE.FindStringSubmatch(ansiRE.ReplaceAllString(raw, ""))
-		if m == nil {
-			t.Fatal("no match")
-		}
-		limits.Windows = append(limits.Windows, Window{Label: m[1], UsedPercent: 18})
+func TestParseClaudeReport(t *testing.T) {
+	got := parseClaudeReport("You are using your subscription\n\n\x1b[1mCurrent session\x1b[0m: 18% used · resets Jun 27 at 7:39am (Asia/Calcutta)\n" +
+		"Current week (all models): 53% used\nCurrent week (Opus): 9% used\nExtra usage: 1% used\n")
+	want := []Window{
+		{Label: "Current session", UsedPercent: 18, ResetsAt: "Jun 27 at 7:39am", Kind: KindSession},
+		{Label: "Current week (all models)", UsedPercent: 53, Kind: KindWeekly},
+		{Label: "Current week (Opus)", UsedPercent: 9, Kind: KindWeekly, Scoped: true},
+		{Label: "Extra usage", UsedPercent: 1, Kind: KindExtra},
 	}
-	if len(limits.Windows) != 1 || limits.Windows[0].Label != "Current session" {
-		t.Fatalf("%#v", limits)
-	}
-}
-
-func TestCollectEmpty(t *testing.T) {
-	got := Collect([]AdapterRef{{ID: "demo", Name: "Demo"}, {ID: "plain", Name: "Plain Terminal"}})
-	if len(got) != 1 || got[0].AdapterID != "demo" || got[0].Totals.TotalTokens != 0 {
-		t.Fatalf("%#v", got)
+	if got == nil || !reflect.DeepEqual(got.Windows, want) || got.Note != "You are using your subscription" {
+		t.Fatalf("%+v", got)
 	}
 }
 
@@ -69,10 +62,15 @@ func TestScanCodexSessions(t *testing.T) {
 	if r.Totals.TotalTokens != 2600 || r.Totals.Sessions != 1 {
 		t.Fatalf("unexpected codex totals: %#v", r.Totals)
 	}
+	// The cached part of the input is counted, and priced, once.
+	if r.Totals.InputTokens != 1500 || r.Totals.CacheReadTokens != 500 {
+		t.Fatalf("unexpected codex split: %#v", r.Totals)
+	}
 	if r.Totals.CostUSD == nil || *r.Totals.CostUSD <= 0 {
 		t.Fatalf("expected non-zero codex cost estimate, got %#v", r.Totals.CostUSD)
 	}
-	if r.Limits == nil || len(r.Limits.Windows) != 2 || r.Limits.Windows[0].Label != "5h limit" || r.Limits.Windows[1].Label != "Weekly limit" {
+	if r.Limits == nil || len(r.Limits.Windows) != 2 || r.Limits.Windows[0].Label != "5h limit" || r.Limits.Windows[1].Label != "Weekly limit" ||
+		r.Limits.Windows[0].Kind != KindSession || r.Limits.Windows[1].Kind != KindWeekly {
 		t.Fatalf("unexpected codex limits: %#v", r.Limits)
 	}
 }
@@ -97,27 +95,5 @@ func TestScanAntigravityBrain(t *testing.T) {
 	}
 	if r.Totals.CostUSD == nil || *r.Totals.CostUSD <= 0 {
 		t.Fatalf("expected non-zero agy cost estimate, got %#v", r.Totals.CostUSD)
-	}
-}
-
-type fakeUsageProvider struct{}
-
-func (fakeUsageProvider) IDs() []string { return []string{"custom-test-provider"} }
-
-func (fakeUsageProvider) Fill(r *Report, _ AdapterRef) {
-	acc := newReportAccumulator()
-	acc.add("custom-model", 100, 50, 0, 0, 150, 1750000000000)
-	acc.addSession()
-	acc.flush(r)
-}
-
-func TestProviderRegistryPluggable(t *testing.T) {
-	Register(fakeUsageProvider{})
-	if _, ok := Lookup("custom-test-provider"); !ok {
-		t.Fatal("expected custom-test-provider to be registered")
-	}
-	got := Collect([]AdapterRef{{ID: "custom-test-provider", Name: "Custom"}})
-	if len(got) != 1 || got[0].Totals.TotalTokens != 150 || got[0].Totals.Sessions != 1 {
-		t.Fatalf("unexpected custom provider report: %#v", got)
 	}
 }

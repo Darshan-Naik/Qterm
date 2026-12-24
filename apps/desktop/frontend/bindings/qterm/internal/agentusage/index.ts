@@ -6,6 +6,7 @@ export type {
     Limits,
     ModelStat,
     Report,
+    Snapshot,
     Totals,
     Window
 } from "./models.js";

@@ -10,6 +10,7 @@ export type {
     ChatFileRewind,
     Features,
     InstallResult,
+    MCPServer,
     PluginUpdate,
     Session,
     ToolItem,

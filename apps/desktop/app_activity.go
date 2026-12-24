@@ -102,6 +102,9 @@ func (a *App) onActivityChange(c activity.Change) {
 		}
 		a.refreshBadge()
 	}
+	if c.Before.Busy() && !c.After.Busy() {
+		a.usageAfterTurn(c.After.SessionID)
+	}
 	if c.Before.AtWork() != c.After.AtWork() {
 		a.syncKeepAwake()
 	}

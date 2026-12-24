@@ -85,7 +85,7 @@ func CLIInstalled(id string) bool {
 
 func lookInstalls() []CLIInstall {
 	list := AgentAdapters()
-	env := shellEnv()
+	env := ShellEnv()
 	out := make([]CLIInstall, len(list))
 	var wg sync.WaitGroup
 	for i, a := range list {
@@ -105,9 +105,9 @@ func lookInstalls() []CLIInstall {
 	return out
 }
 
-// shellEnv looks variables up in the user's shell environment: an app opened
+// ShellEnv looks variables up in the user's shell environment: an app opened
 // from the Dock has none of the keys their shell sets.
-func shellEnv() core.Env {
+func ShellEnv() core.Env {
 	vars := shellenv.Env(core.UserHomeDir())
 	return func(key string) string {
 		for _, kv := range vars {
@@ -145,5 +145,5 @@ func AgentAdapters() []core.Adapter {
 // SignedIn asks one adapter, now, whether its CLI is signed in.
 func SignedIn(id string) bool {
 	a, ok := Find(id)
-	return ok && core.AuthOf(a, shellEnv()).Status == core.AuthConnected
+	return ok && core.AuthOf(a, ShellEnv()).Status == core.AuthConnected
 }

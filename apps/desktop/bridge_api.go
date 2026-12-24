@@ -233,8 +233,7 @@ func (a *App) SetProviderEnabled(id string, enabled bool) (map[string]bool, erro
 		}
 	}
 	if a.app != nil && !a.shuttingDown {
-		a.emit("providers:changed", nil)
-		a.providerUpdates().Kick()
+		a.providersChanged()
 	}
 	return a.DisabledProviders(), nil
 }
@@ -258,8 +257,16 @@ func (a *App) autoConnectAvailableCLIs() {
 		connected = true
 	}
 	if connected && a.app != nil && !a.shuttingDown {
-		a.emit("providers:changed", nil)
+		a.providersChanged()
 	}
+}
+
+// providersChanged tells the UI, and what follows the agents in use, that one
+// was added, switched on or off, or made the default.
+func (a *App) providersChanged() {
+	a.emit("providers:changed", nil)
+	a.providerUpdates().Kick()
+	go a.usage().AgentsChanged()
 }
 
 // upgradeOutdatedAgentCLIs runs on launch after an app update (or any time the

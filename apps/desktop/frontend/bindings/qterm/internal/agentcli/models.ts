@@ -24,7 +24,21 @@ export type CLIInfo = core$0.CLIInfo;
 export interface CLIInstall {
     "adapterId": string;
     "installed": boolean;
+
+    /**
+     * Command installs it, empty when the vendor has only a download page.
+     */
     "command": string;
+
+    /**
+     * AuthStatus is connected, not-signed-in or unknown, for installed CLIs.
+     */
+    "authStatus"?: string;
+
+    /**
+     * AuthDetail is the account, or "API key".
+     */
+    "authDetail"?: string;
 }
 
 /**

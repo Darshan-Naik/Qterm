@@ -12,7 +12,6 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
-	"qterm/internal/agentusage"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -253,6 +252,7 @@ func (a *App) startup() {
 	a.noteLaunchVersion()
 	a.startProviderUpdates()
 	a.startPluginUpkeep()
+	a.startUsage()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
 	a.emit("app:ready")
 	go a.runUpdateClock()
@@ -261,8 +261,8 @@ func (a *App) startup() {
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,
-// symbol index for the primary project, and transcript usage caches behind
-// first paint so Quick Open, Git, and Usage open warm.
+// and symbol index for the primary project behind first paint so Quick Open
+// and Git open warm.
 func (a *App) prewarmWorkspace() {
 	time.Sleep(800 * time.Millisecond)
 	if a.shuttingDown || a.projects == nil {
@@ -283,9 +283,6 @@ func (a *App) prewarmWorkspace() {
 			symbols.List(p.Path)
 			warmedSymbols = true
 		}
-	}
-	if !a.shuttingDown {
-		agentusage.WarmTranscripts()
 	}
 }
 
@@ -324,6 +321,7 @@ func (a *App) shutdown() {
 		a.stopAutomations()
 		a.stopProviderUpdates()
 		a.stopPluginUpkeep()
+		a.stopUsage()
 		a.stopComputerUse()
 		a.stopDictation()
 		a.stopHarness()

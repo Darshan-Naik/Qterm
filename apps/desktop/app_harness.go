@@ -205,6 +205,16 @@ func (a *App) defaultSessionView() string {
 	return sessionlaunch.ViewChat
 }
 
+// SaveDefaultSessionView sets what new sessions open as: "chat" or "cli".
+// An agent with no chat always opens in the terminal.
+func (a *App) SaveDefaultSessionView(view string) error {
+	if a.store == nil {
+		return errAppNotReady()
+	}
+	view = sessionlaunch.NormalizeView(view)
+	return a.store.Update(func(cfg *config.AppConfig) { cfg.DefaultSessionView = view })
+}
+
 // createAgentSession creates a session and, for an ordinary chat session,
 // warms its chat connection. Sessions a bot or team owns are warmed by the
 // caller once their records exist, so their standing instructions are known.
@@ -235,6 +245,17 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		name = sessionlaunch.DefaultName(adapterID, n)
 	}
 	view := sessionlaunch.NormalizeView(spec.View)
+	if spec.BotID != "" || spec.CreatedBy == "bot" || spec.CreatedBy == "team" {
+		if err := checkCrewAdapter(adapterID); err != nil {
+			return SessionDTO{}, err
+		}
+	}
+	// An agent that only has a terminal interface opens in one.
+	if _, known := agentcli.Find(adapterID); known && view == sessionlaunch.ViewChat {
+		if _, chats := a.chatProvider(adapterID); !chats {
+			view = sessionlaunch.ViewCLI
+		}
+	}
 	sess, err := a.pty.Create(ptymgr.CreateOpts{
 		Name: name, ProjectID: projectID, Cwd: cwd,
 	})
@@ -799,7 +820,7 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	}
 	adapter := strings.TrimSpace(input.AdapterID)
 	if adapter == "" {
-		adapter = a.defaultAdapterID()
+		adapter = a.crewAdapterID()
 	}
 	color := strings.TrimSpace(input.Color)
 	if color == "" {
@@ -932,32 +953,6 @@ func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (co
 	return job, nil
 }
 
-// defaultAdapterID is the configured default agent, else the first one
-// installed (then the first one on PATH). "" when there is none.
-func (a *App) defaultAdapterID() string {
-	if a.store != nil {
-		if id := strings.TrimSpace(a.store.Get().DefaultAdapterID); id != "" && id != "plain" && !a.isProviderDisabled(id) {
-			return id
-		}
-	}
-	dataDir := ""
-	if a.store != nil {
-		dataDir = a.store.DataDir()
-	}
-	clis := agentcli.ListCLIs(dataDir)
-	for _, cli := range clis {
-		if cli.ID != "plain" && cli.Installed && !a.isProviderDisabled(cli.ID) {
-			return cli.ID
-		}
-	}
-	for _, cli := range clis {
-		if cli.ID != "plain" && cli.Available && !a.isProviderDisabled(cli.ID) {
-			return cli.ID
-		}
-	}
-	return ""
-}
-
 // DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.
 func (a *App) DefaultAdapterID() string {
 	return a.defaultAdapterID()
@@ -978,7 +973,7 @@ func (a *App) SaveDefaultAdapterID(id string) error {
 		return err
 	}
 	if a.app != nil && !a.shuttingDown {
-		a.emit("providers:changed", nil)
+		a.providersChanged()
 	}
 	return nil
 }

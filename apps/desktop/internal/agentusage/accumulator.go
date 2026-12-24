@@ -52,8 +52,14 @@ func (a *reportAccumulator) add(model string, input, output, cacheRead, cacheCre
 	}
 }
 
-func (a *reportAccumulator) addSession() {
-	a.sessions++
+func (a *reportAccumulator) addRecord(rec usageRec) {
+	a.add(rec.model, rec.inputTokens, rec.outputTokens, rec.cacheReadTokens, rec.cacheCreationTokens, rec.total(), rec.tsMs)
+	if m := a.models[rec.model]; m != nil && rec.costUSD != nil {
+		if m.CostUSD == nil {
+			m.CostUSD = new(float64)
+		}
+		*m.CostUSD += *rec.costUSD
+	}
 }
 
 func (a *reportAccumulator) flush(r *Report) {

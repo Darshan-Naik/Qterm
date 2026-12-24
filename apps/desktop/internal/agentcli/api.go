@@ -98,6 +98,13 @@ func ListCLIs(dataDir string) []core.CLIInfo {
 // SignInCommand is what signs the user in to an agent, in a terminal.
 func SignInCommand(a core.Adapter) string { return core.AboutOf(a).SignInCommand }
 
+// MemoryFile is the standing-notes file an agent reads in every project, ""
+// when it has none.
+func MemoryFile(a core.Adapter) string { return core.ExpandHome(core.AboutOf(a).MemoryFile) }
+
+// TakesAppTools: a chat with the agent can be handed the app's own tools.
+func TakesAppTools(a core.Adapter) bool { return core.AdapterFeatures(a).AppTools }
+
 // ChatFor returns a chat provider when the adapter supports headless chat.
 func ChatFor(id string) (core.ChatProvider, bool) {
 	a, ok := Find(id)

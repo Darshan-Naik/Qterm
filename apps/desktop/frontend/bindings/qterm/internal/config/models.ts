@@ -197,6 +197,11 @@ export interface AppConfig {
     "defaultSessionView"?: string;
 
     /**
+     * HideLiveUsage leaves the live usage out of the title bar.
+     */
+    "hideLiveUsage"?: boolean;
+
+    /**
      * Bots are standing agents; BotJobs are workers they dispatched.
      */
     "bots"?: BotMeta[] | null;

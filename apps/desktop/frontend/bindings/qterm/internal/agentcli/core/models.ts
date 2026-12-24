@@ -26,6 +26,18 @@ export interface CLIInfo {
      */
     "outdated"?: boolean;
     "features"?: Features;
+
+    /**
+     * Integrated: Qterm keeps hooks or a plugin in this CLI, which can be
+     * reconnected or removed. The rest need no setup.
+     */
+    "integrated"?: boolean;
+    "description"?: string;
+    "homepage"?: string;
+    "featured"?: boolean;
+    "essential"?: boolean;
+    "signInCommand"?: string;
+    "installCommand"?: string;
 }
 
 /**
@@ -50,6 +62,12 @@ export interface Features {
      * History: the app can delete the agent's own record of a session.
      */
     "history"?: boolean;
+
+    /**
+     * AppTools: a chat gets the app's own tools, which bots and teams work
+     * through.
+     */
+    "appTools"?: boolean;
 }
 
 /**
@@ -59,6 +77,21 @@ export interface InstallResult {
     "cli": string;
     "installed": boolean;
     "message": string;
+}
+
+/**
+ * MCPServer describes how to start or reach an MCP server.
+ */
+export interface MCPServer {
+    /**
+     * stdio | http | sse
+     */
+    "type": string;
+    "command"?: string;
+    "args"?: string[] | null;
+    "env"?: { [_ in string]?: string } | null;
+    "url"?: string;
+    "headers"?: { [_ in string]?: string } | null;
 }
 
 /**
@@ -131,6 +164,11 @@ export interface ToolItem {
     "hooks"?: ToolPart[] | null;
     "agents"?: ToolPart[] | null;
     "mcpServers"?: ToolPart[] | null;
+
+    /**
+     * MCP is how a server is set up, on entries the app can edit.
+     */
+    "mcp"?: MCPServer | null;
 }
 
 /**
@@ -174,4 +212,15 @@ export interface ToolsCaps {
     "kinds": ToolKind[] | null;
     "installPlaceholder"?: string;
     "hint"?: string;
+
+    /**
+     * MCPScopes are where servers can be added and edited; empty when the
+     * agent's MCP configuration isn't the app's to change.
+     */
+    "mcpScopes"?: string[] | null;
+
+    /**
+     * MCPStatus: the CLI has a command that reports its servers' health.
+     */
+    "mcpStatus"?: boolean;
 }

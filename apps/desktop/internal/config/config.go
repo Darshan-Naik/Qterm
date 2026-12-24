@@ -527,6 +527,8 @@ type AppConfig struct {
 	ComposerGlow *bool `json:"composerGlow,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
+	// HideLiveUsage leaves the live usage out of the title bar.
+	HideLiveUsage bool `json:"hideLiveUsage,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`

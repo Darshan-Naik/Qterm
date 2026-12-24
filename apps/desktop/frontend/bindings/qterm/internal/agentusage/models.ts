@@ -43,6 +43,25 @@ export interface Report {
     "limits": Limits | null;
     "firstAt": number | null;
     "lastAt": number | null;
+
+    /**
+     * FetchedAt is when this was last read, in unix milliseconds.
+     */
+    "fetchedAt"?: number;
+}
+
+/**
+ * Snapshot is the last reading of every agent, and which are being read.
+ */
+export interface Snapshot {
+    "reports": Report[] | null;
+
+    /**
+     * unix milliseconds
+     */
+    "updatedAt"?: number;
+    "syncing": boolean;
+    "syncingIds": string[] | null;
 }
 
 /**
@@ -66,4 +85,16 @@ export interface Window {
     "usedPercent": number;
     "resetsAt"?: string;
     "detail"?: string;
+
+    /**
+     * Kind is what the window measures (session, daily, weekly, monthly,
+     * extra); empty when the provider doesn't say.
+     */
+    "kind"?: string;
+
+    /**
+     * Scoped: it limits one model or feature, so it never speaks for the plan
+     * while a window for the whole account exists.
+     */
+    "scoped"?: boolean;
 }

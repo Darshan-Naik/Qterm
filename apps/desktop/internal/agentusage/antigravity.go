@@ -1,161 +1,45 @@
 package agentusage
 
 import (
-	"bufio"
-	"encoding/json"
-	"math"
+	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
-
-	"qterm/internal/filecache"
 )
 
-func init() {
-	Register(antigravityProvider{})
-}
+const agyUsageTimeout = 18 * time.Second
 
-type antigravityProvider struct{}
-
-func (antigravityProvider) IDs() []string { return []string{"agy", "antigravity"} }
-
-func (antigravityProvider) Fill(r *Report, ref AdapterRef) {
-	fillAntigravity(r, ref.Path)
-}
-
-type agyTranscriptLine struct {
-	Type                string `json:"type"`
-	Model               string `json:"model"`
-	CreatedAt           string `json:"created_at"`
-	InputTokens         int64  `json:"input_tokens"`
-	OutputTokens        int64  `json:"output_tokens"`
-	CacheReadTokens     int64  `json:"cache_read_tokens"`
-	CacheCreationTokens int64  `json:"cache_creation_tokens"`
-}
-
-type agyUsageRec struct {
-	model               string
-	inputTokens         int64
-	outputTokens        int64
-	cacheReadTokens     int64
-	cacheCreationTokens int64
-	totalTokens         int64
-	tsMs                int64
-}
-
-var agyTranscriptCache = filecache.New[[]agyUsageRec](10_000)
-
-func fillAntigravity(r *Report, bin string) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return
-	}
-	brainDir := filepath.Join(home, ".gemini", "antigravity-cli", "brain")
-	if bin == "" {
-		if p, err := exec.LookPath("agy"); err == nil {
-			bin = p
-		}
-	}
-	var limits *Limits
-	var wg sync.WaitGroup
-	if bin != "" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			limits = liveLimits.get("agy:"+bin, false, func() *Limits {
-				return fetchAntigravityLimits(bin)
-			})
-		}()
-	}
-	scanAntigravityBrain(r, brainDir)
-	wg.Wait()
-	r.Limits = limits
-}
-
-func parseAgyTranscriptFile(file string) ([]agyUsageRec, bool) {
-	f, err := os.Open(file)
-	if err != nil {
-		return nil, false
-	}
-	defer f.Close()
-
-	var recs []agyUsageRec
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 || !strings.Contains(string(line), `"PLANNER_RESPONSE"`) {
-			continue
-		}
-		var row agyTranscriptLine
-		if json.Unmarshal(line, &row) != nil || row.Type != "PLANNER_RESPONSE" {
-			continue
-		}
-		model := strings.TrimSpace(row.Model)
-		if model == "" {
-			continue
-		}
-		total := row.InputTokens + row.OutputTokens + row.CacheReadTokens + row.CacheCreationTokens
-		if total <= 0 {
-			continue
-		}
-		recs = append(recs, agyUsageRec{
-			model:               model,
-			inputTokens:         row.InputTokens,
-			outputTokens:        row.OutputTokens,
-			cacheReadTokens:     row.CacheReadTokens,
-			cacheCreationTokens: row.CacheCreationTokens,
-			totalTokens:         total,
-			tsMs:                parseTS(row.CreatedAt),
-		})
-	}
-	return recs, true
+func scanAntigravity(r *Report, m *Machine) {
+	scanAntigravityBrain(r, m.path(".gemini", "antigravity-cli", "brain"))
 }
 
 func scanAntigravityBrain(r *Report, brainDir string) {
-	entries, err := os.ReadDir(brainDir)
-	if err != nil {
-		return
-	}
-	acc := newReportAccumulator()
-
+	entries, _ := os.ReadDir(brainDir)
+	var files []string
 	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		logsDir := filepath.Join(brainDir, e.Name(), ".system_generated", "logs")
-		file := filepath.Join(logsDir, "transcript.jsonl")
-		if _, err := os.Stat(file); err != nil {
-			file = filepath.Join(logsDir, "transcript_full.jsonl")
-			if _, err := os.Stat(file); err != nil {
-				continue
+		logs := filepath.Join(brainDir, e.Name(), ".system_generated", "logs")
+		for _, name := range []string{"transcript.jsonl", "transcript_full.jsonl"} {
+			if _, err := os.Stat(filepath.Join(logs, name)); err == nil {
+				files = append(files, filepath.Join(logs, name))
+				break
 			}
 		}
-		recs, _, ok := agyTranscriptCache.Get(file, func() ([]agyUsageRec, bool) {
-			return parseAgyTranscriptFile(file)
-		})
-		if !ok || len(recs) == 0 {
-			continue
-		}
-		for _, rec := range recs {
-			acc.add(
-				rec.model,
-				rec.inputTokens,
-				rec.outputTokens,
-				rec.cacheReadTokens,
-				rec.cacheCreationTokens,
-				rec.totalTokens,
-				rec.tsMs,
-			)
-		}
-		acc.addSession()
 	}
+	scanFiles(r, files, parseAgyTranscriptFile)
+}
 
-	acc.flush(r)
+func parseAgyTranscriptFile(file string) ([]usageRec, bool) {
+	var recs []usageRec
+	ok := jsonLines(file, `"PLANNER_RESPONSE"`, func(_ []byte, row fields) {
+		rec := row.tokens()
+		rec.model, rec.tsMs = row.text("model"), row.at("created_at")
+		if row.text("type") == "PLANNER_RESPONSE" && rec.model != "" && rec.total() > 0 {
+			recs = append(recs, rec)
+		}
+	})
+	return recs, ok
 }
 
 var effortSuffixRE = regexp.MustCompile(`(?i)\s*\((?:none|low|medium|high|xhigh|extra high|max)\)\s*$`)
@@ -185,86 +69,61 @@ func agyPoolForBucket(id, name string) string {
 	}
 }
 
-func fetchAntigravityLimits(bin string) *Limits {
-	out, ok := runCommandWithTimeout(bin, []string{"usage", "--json"}, 18*time.Second)
-	if !ok || len(out) == 0 {
-		return nil
+// antigravityLimits asks the CLI for each model's quota; it has no windows
+// for the plan as a whole.
+func antigravityLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error) {
+	if ref.Path == "" {
+		return nil, nil
 	}
-	raw := string(out)
-	idx := strings.IndexByte(raw, '{')
-	if idx < 0 {
-		return nil
+	doc, err := m.askCLI(ctx, agyUsageTimeout, ref.Path, "usage", "--json")
+	if err != nil {
+		return nil, err
 	}
-	var parsed struct {
-		Command struct {
-			Data struct {
-				Groups []struct {
-					Name    string `json:"name"`
-					Buckets []struct {
-						ID                string   `json:"id"`
-						Name              string   `json:"name"`
-						RemainingFraction *float64 `json:"remaining_fraction"`
-						ResetTime         any      `json:"reset_time"`
-						ResetsAt          any      `json:"resets_at"`
-					} `json:"buckets"`
-				} `json:"groups"`
-			} `json:"data"`
-		} `json:"command"`
-	}
-	if json.Unmarshal([]byte(raw[idx:]), &parsed) != nil {
-		return nil
-	}
-	groups := parsed.Command.Data.Groups
-	if len(groups) == 0 {
-		return nil
-	}
-	totalBuckets := 0
+	return antigravityWindows(doc), nil
+}
+
+func antigravityWindows(doc fields) *Limits {
+	groups := doc.object("command").object("data").list("groups")
+	buckets := []fields{}
 	for _, g := range groups {
-		totalBuckets += len(g.Buckets)
+		buckets = append(buckets, g.list("buckets")...)
 	}
-	if totalBuckets == 0 {
-		return nil
-	}
-	collapse := len(groups) == 1 && totalBuckets > 6
-	order := []string{}
-	byLabel := map[string]Window{}
-	for _, g := range groups {
-		for _, b := range g.Buckets {
-			if b.RemainingFraction == nil {
-				continue
-			}
-			name := b.Name
-			if name == "" {
-				name = b.ID
-			}
-			if name == "" {
-				continue
-			}
-			label := baseAgyModelName(name)
-			if collapse {
-				label = agyPoolForBucket(b.ID, name)
-			}
-			used := clampPct(math.Round((1 - *b.RemainingFraction) * 100))
-			resetRaw := b.ResetTime
-			if resetRaw == nil {
-				resetRaw = b.ResetsAt
-			}
-			resets := formatResetAny(resetRaw, 0)
-			prev, exists := byLabel[label]
-			if !exists {
-				order = append(order, label)
-				byLabel[label] = Window{Label: label, UsedPercent: used, ResetsAt: resets}
-			} else if used > prev.UsedPercent || (used == prev.UsedPercent && prev.ResetsAt == "" && resets != "") {
-				byLabel[label] = Window{Label: label, UsedPercent: used, ResetsAt: resets}
-			}
+	// One long flat list reads better as the few pools the models share.
+	collapse := len(groups) == 1 && len(buckets) > 6
+	pools := newPools()
+	for _, b := range buckets {
+		left, ok := b.number("remaining_fraction")
+		id := b.text("id")
+		name := b.text("name", "id")
+		if !ok || name == "" {
+			continue
 		}
+		label := baseAgyModelName(name)
+		if collapse {
+			label = agyPoolForBucket(id, name)
+		}
+		pools.add(Window{Label: label, UsedPercent: percent((1 - left) * 100), ResetsAt: b.reset("reset_time", "resets_at")})
 	}
-	windows := make([]Window, 0, len(order))
-	for _, label := range order {
-		windows = append(windows, byLabel[label])
+	return limitsOf(pools.windows, "")
+}
+
+// pools keeps the fullest window of each label, in the order they came.
+type pools struct {
+	windows []Window
+	at      map[string]int
+}
+
+func newPools() *pools { return &pools{at: map[string]int{}} }
+
+func (p *pools) add(w Window) {
+	i, known := p.at[w.Label]
+	if !known {
+		p.at[w.Label] = len(p.windows)
+		p.windows = append(p.windows, w)
+		return
 	}
-	if len(windows) == 0 {
-		return nil
+	old := p.windows[i]
+	if w.UsedPercent > old.UsedPercent || (w.UsedPercent == old.UsedPercent && old.ResetsAt == "") {
+		p.windows[i] = w
 	}
-	return &Limits{Windows: windows, Source: "live"}
 }

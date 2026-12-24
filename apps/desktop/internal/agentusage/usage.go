@@ -1,16 +1,13 @@
 // Package agentusage reports token usage, cost estimates, daily history, and
-// live rate-limit windows per agent CLI via pluggable Provider implementations.
+// live rate-limit windows per agent CLI. Each agent is a Source (source.go);
+// Service keeps the last reading of every one and refreshes it.
 package agentusage
 
 import (
 	"math"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -20,6 +17,12 @@ type Window struct {
 	UsedPercent float64 `json:"usedPercent"`
 	ResetsAt    string  `json:"resetsAt,omitempty"`
 	Detail      string  `json:"detail,omitempty"`
+	// Kind is what the window measures (session, daily, weekly, monthly,
+	// extra); empty when the provider doesn't say.
+	Kind string `json:"kind,omitempty"`
+	// Scoped: it limits one model or feature, so it never speaks for the plan
+	// while a window for the whole account exists.
+	Scoped bool `json:"scoped,omitempty"`
 }
 
 // Limits is a set of live or recent rate-limit windows.
@@ -67,6 +70,8 @@ type Report struct {
 	Limits    *Limits     `json:"limits"`
 	FirstAt   *int64      `json:"firstAt"`
 	LastAt    *int64      `json:"lastAt"`
+	// FetchedAt is when this was last read, in unix milliseconds.
+	FetchedAt int64 `json:"fetchedAt,omitempty"`
 }
 
 // AdapterRef is the minimum identity needed to build a report.
@@ -76,90 +81,12 @@ type AdapterRef struct {
 	Path string // binary path when Available
 }
 
-// Provider fills token totals, model breakdowns, daily history, and optional
-// live rate-limit windows for one or more adapter IDs.
-type Provider interface {
-	IDs() []string
-	Fill(r *Report, ref AdapterRef)
-}
-
-var (
-	registryMu sync.RWMutex
-	registry   = map[string]Provider{}
-)
-
-// Register attaches a usage provider to each adapter ID it reports.
-func Register(p Provider) {
-	if p == nil {
-		return
-	}
-	registryMu.Lock()
-	defer registryMu.Unlock()
-	for _, raw := range p.IDs() {
-		id := strings.ToLower(strings.TrimSpace(raw))
-		if id != "" {
-			registry[id] = p
-		}
-	}
-}
-
-// Lookup returns the usage provider registered for an adapter ID, if any.
-func Lookup(adapterID string) (Provider, bool) {
-	id := strings.ToLower(strings.TrimSpace(adapterID))
-	registryMu.RLock()
-	p, ok := registry[id]
-	registryMu.RUnlock()
-	return p, ok
-}
-
-// Collect builds reports concurrently for the given adapters, skipping plain
-// terminal adapters. Reports are sorted by total tokens descending.
-func Collect(adapters []AdapterRef) []Report {
-	filtered := make([]AdapterRef, 0, len(adapters))
-	for _, a := range adapters {
-		id := strings.ToLower(strings.TrimSpace(a.ID))
-		if id == "" || id == "plain" {
-			continue
-		}
-		filtered = append(filtered, a)
-	}
-	out := make([]Report, len(filtered))
-	var wg sync.WaitGroup
-	for i, a := range filtered {
-		wg.Add(1)
-		go func(idx int, ref AdapterRef) {
-			defer wg.Done()
-			r := Report{
-				AdapterID: ref.ID,
-				Name:      ref.Name,
-				ByModel:   []ModelStat{},
-				Daily:     []DayStat{},
-			}
-			if provider, ok := Lookup(ref.ID); ok {
-				provider.Fill(&r, ref)
-			}
-			finalizeReport(&r)
-			out[idx] = r
-		}(i, a)
-	}
-	wg.Wait()
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Totals.TotalTokens != out[j].Totals.TotalTokens {
-			return out[i].Totals.TotalTokens > out[j].Totals.TotalTokens
-		}
-		hasI := out[i].Limits != nil
-		hasJ := out[j].Limits != nil
-		if hasI != hasJ {
-			return hasI
-		}
-		return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
-	})
-	return out
-}
-
 func finalizeReport(r *Report) {
 	for i := range r.ByModel {
 		m := &r.ByModel[i]
+		if m.CostUSD != nil {
+			continue // the agent said what it cost
+		}
 		m.CostUSD = estimateCostUSD(m.Model, m.InputTokens, m.OutputTokens, m.CacheReadTokens, m.CacheCreationTokens)
 	}
 	sort.SliceStable(r.ByModel, func(i, j int) bool {
@@ -175,39 +102,20 @@ func finalizeReport(r *Report) {
 	}
 }
 
-// CollectFresh clears the live-limit TTL cache before collecting usage reports.
-func CollectFresh(adapters []AdapterRef) []Report {
-	ResetLiveLimitsCache()
-	return Collect(adapters)
-}
-
-func userHomeDir() (string, error) {
-	return os.UserHomeDir()
+// sortReports puts the agents used most first.
+func sortReports(list []Report) {
+	sort.SliceStable(list, func(i, j int) bool {
+		if a, b := list[i].Totals.TotalTokens, list[j].Totals.TotalTokens; a != b {
+			return a > b
+		}
+		if a, b := list[i].Limits != nil, list[j].Limits != nil; a != b {
+			return a
+		}
+		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+	})
 }
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
-
-func runCommandWithTimeout(bin string, args []string, timeout time.Duration) ([]byte, bool) {
-	cmd := exec.Command(bin, args...)
-	cmd.Env = os.Environ()
-	done := make(chan struct{})
-	var out []byte
-	var err error
-	go func() {
-		out, err = cmd.CombinedOutput()
-		close(done)
-	}()
-	select {
-	case <-done:
-		return out, err == nil || len(out) > 0
-	case <-time.After(timeout):
-		if cmd.Process != nil {
-			_ = cmd.Process.Kill()
-		}
-		<-done
-		return nil, false
-	}
-}
 
 func formatResetAny(raw any, eventTsMs int64) string {
 	if raw == nil {
@@ -254,17 +162,7 @@ func formatResetAny(raw any, eventTsMs int64) string {
 }
 
 func listJSONL(root string) []string {
-	var out []string
-	_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d == nil {
-			return nil
-		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".jsonl") {
-			out = append(out, path)
-		}
-		return nil
-	})
-	return out
+	return listFiles(root, func(name string) bool { return strings.HasSuffix(name, ".jsonl") })
 }
 
 func parseTS(s string) int64 {

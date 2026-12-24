@@ -1,167 +1,140 @@
 package agentusage
 
 import (
-	"bufio"
+	"context"
 	"encoding/json"
-	"os"
-	"os/exec"
-	"path/filepath"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
-
-	"qterm/internal/filecache"
 )
 
-func init() {
-	Register(claudeProvider{})
-}
+const (
+	claudeUsageURL = "https://api.anthropic.com/api/oauth/usage"
+	// The CLI's own report calls the API too, and takes its time.
+	claudeCLITimeout = 25 * time.Second
+)
 
-type claudeProvider struct{}
-
-func (claudeProvider) IDs() []string { return []string{"claude"} }
-
-func (claudeProvider) Fill(r *Report, ref AdapterRef) {
-	fillClaude(r, ref.Path)
-}
-
-type claudeUsageRec struct {
-	key                 string
-	model               string
-	inputTokens         int64
-	outputTokens        int64
-	cacheReadTokens     int64
-	cacheCreationTokens int64
-	totalTokens         int64
-	tsMs                int64
-}
-
-var claudeTranscriptCache = filecache.New[[]claudeUsageRec](10_000)
-
-func fillClaude(r *Report, bin string) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return
-	}
-	root := filepath.Join(home, ".claude", "projects")
-	if bin == "" {
-		if p, err := exec.LookPath("claude"); err == nil {
-			bin = p
-		}
-	}
-	var limits *Limits
-	var wg sync.WaitGroup
-	if bin != "" {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			limits = liveLimits.get("claude:"+bin, false, func() *Limits {
-				return fetchClaudeUsageLimits(bin)
-			})
-		}()
-	}
-	scanTranscripts(r, root)
-	wg.Wait()
-	r.Limits = limits
-}
-
-type usageBlock struct {
-	InputTokens         int64 `json:"input_tokens"`
-	OutputTokens        int64 `json:"output_tokens"`
-	CacheReadTokens     int64 `json:"cache_read_input_tokens"`
-	CacheCreationTokens int64 `json:"cache_creation_input_tokens"`
-}
-
-type assistantLine struct {
-	Type      string `json:"type"`
-	Timestamp string `json:"timestamp"`
-	Message   *struct {
-		ID    string      `json:"id"`
-		Model string      `json:"model"`
-		Usage *usageBlock `json:"usage"`
-	} `json:"message"`
-	RequestID string `json:"requestId"`
-}
-
-func parseClaudeTranscriptFile(file string) ([]claudeUsageRec, bool) {
-	f, err := os.Open(file)
-	if err != nil {
-		return nil, false
-	}
-	defer f.Close()
-
-	var recs []claudeUsageRec
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 || !strings.Contains(string(line), `"assistant"`) {
-			continue
-		}
-		var row assistantLine
-		if json.Unmarshal(line, &row) != nil || row.Type != "assistant" || row.Message == nil || row.Message.Usage == nil {
-			continue
-		}
-		u := row.Message.Usage
-		total := u.InputTokens + u.OutputTokens + u.CacheReadTokens + u.CacheCreationTokens
-		if total == 0 {
-			continue
-		}
-		key := row.Message.ID + ":" + row.RequestID
-		if key == ":" {
-			key = string(line)
-		}
-		recs = append(recs, claudeUsageRec{
-			key:                 key,
-			model:               strings.TrimSpace(row.Message.Model),
-			inputTokens:         u.InputTokens,
-			outputTokens:        u.OutputTokens,
-			cacheReadTokens:     u.CacheReadTokens,
-			cacheCreationTokens: u.CacheCreationTokens,
-			totalTokens:         total,
-			tsMs:                parseTS(row.Timestamp),
-		})
-	}
-	return recs, true
-}
+func scanClaude(r *Report, m *Machine) { scanTranscripts(r, m.path(".claude", "projects")) }
 
 func scanTranscripts(r *Report, root string) {
-	files := listJSONL(root)
-	seen := map[string]struct{}{}
-	acc := newReportAccumulator()
+	scanFiles(r, listJSONL(root), parseClaudeTranscriptFile)
+}
 
-	for _, file := range files {
-		recs, _, ok := claudeTranscriptCache.Get(file, func() ([]claudeUsageRec, bool) {
-			return parseClaudeTranscriptFile(file)
-		})
-		if !ok || len(recs) == 0 {
-			continue
+func parseClaudeTranscriptFile(file string) ([]usageRec, bool) {
+	var recs []usageRec
+	ok := jsonLines(file, `"assistant"`, func(line []byte, row fields) {
+		msg := row.object("message")
+		if row.text("type") != "assistant" || msg == nil {
+			return
 		}
-		contributed := false
-		for _, rec := range recs {
-			if _, dup := seen[rec.key]; dup {
-				continue
+		rec := msg.object("usage").tokens()
+		if rec.total() == 0 {
+			return
+		}
+		rec.model, rec.tsMs = msg.text("model"), row.at("timestamp")
+		// One reply is written once per block it holds, all with its usage.
+		if rec.key = msg.text("id") + ":" + row.text("requestId"); rec.key == ":" {
+			rec.key = string(line)
+		}
+		recs = append(recs, rec)
+	})
+	return recs, ok
+}
+
+// claudeLimits asks the account's usage endpoint with the CLI's own login,
+// and falls back to the CLI's report where there is none it can use.
+func claudeLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error) {
+	if token, plan := claudeLogin(ctx, m); token != "" {
+		doc, err := m.ask(ctx, request{url: claudeUsageURL, token: token, headers: map[string]string{
+			"anthropic-beta": "oauth-2025-04-20", "User-Agent": "claude-code/2.1.0",
+		}})
+		if err == nil {
+			if named := doc.text("subscription_type"); named != "" {
+				plan = named
 			}
-			seen[rec.key] = struct{}{}
-			contributed = true
-			acc.add(
-				rec.model,
-				rec.inputTokens,
-				rec.outputTokens,
-				rec.cacheReadTokens,
-				rec.cacheCreationTokens,
-				rec.totalTokens,
-				rec.tsMs,
-			)
-		}
-		if contributed {
-			acc.addSession()
+			return limitsOf(claudeWindows(doc), planNote(plan)), nil
 		}
 	}
+	if ref.Path == "" {
+		return nil, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, claudeCLITimeout)
+	defer cancel()
+	out, err := m.Run(ctx, ref.Path, "-p", "/usage", "--output-format", "text")
+	if err != nil {
+		return nil, err
+	}
+	return parseClaudeReport(string(out)), nil
+}
 
-	acc.flush(r)
+func claudeLogin(ctx context.Context, m *Machine) (token, plan string) {
+	read := func(doc fields) (string, string) {
+		if oauth := doc.object("claudeAiOauth"); oauth != nil {
+			return oauth.text("accessToken"), oauth.text("subscriptionType")
+		}
+		return "", ""
+	}
+	if raw := m.Keychain(ctx, "Claude Code-credentials"); raw != "" {
+		var doc fields
+		if json.Unmarshal([]byte(raw), &doc) == nil {
+			if token, plan = read(doc); token != "" {
+				return token, plan
+			}
+		}
+	}
+	return read(m.readJSON(".claude", ".credentials.json"))
+}
+
+func claudeWindows(doc fields) []Window {
+	var out []Window
+	add := func(label, kind string, scoped bool, w fields) {
+		used, ok := w.number("utilization")
+		if !ok {
+			return
+		}
+		out = append(out, Window{Label: label, UsedPercent: percent(used), ResetsAt: w.reset("resets_at"), Kind: kind, Scoped: scoped})
+	}
+	add("Current session", KindSession, false, doc.object("five_hour"))
+	add("Current week (all models)", KindWeekly, false, doc.object("seven_day"))
+	// The server's own per-model rows when it sends them; the two fixed ones
+	// are what older answers carry instead.
+	if rows := doc.list("model_scoped"); len(rows) > 0 {
+		for _, row := range rows {
+			add("Current week ("+row.text("display_name")+")", KindWeekly, true, row)
+		}
+	} else {
+		add("Current week (Opus)", KindWeekly, true, doc.object("seven_day_opus"))
+		add("Current week (Sonnet)", KindWeekly, true, doc.object("seven_day_sonnet"))
+	}
+	extra := doc.object("extra_usage")
+	used, ok := extra.number("utilization")
+	if on, _ := extra["is_enabled"].(bool); !on || !ok {
+		return out
+	}
+	w := Window{Label: "Extra usage", UsedPercent: percent(used), Kind: KindExtra}
+	spent, ok1 := extra.number("used_credits")
+	cap, ok2 := extra.number("monthly_limit")
+	if ok1 && ok2 {
+		// Amounts are in the currency's smallest unit.
+		w.Detail = fmt.Sprintf("%s of %s this month", money(spent/100, extra.text("currency")), money(cap/100, extra.text("currency")))
+	}
+	return append(out, w)
+}
+
+func money(amount float64, currency string) string {
+	switch strings.ToUpper(currency) {
+	case "", "USD":
+		return fmt.Sprintf("$%.2f", amount)
+	case "EUR":
+		return fmt.Sprintf("€%.2f", amount)
+	case "GBP":
+		return fmt.Sprintf("£%.2f", amount)
+	case "CNY":
+		return fmt.Sprintf("¥%.2f", amount)
+	}
+	return fmt.Sprintf("%.2f %s", amount, strings.ToUpper(currency))
 }
 
 var (
@@ -171,36 +144,42 @@ var (
 	noteRE   = regexp.MustCompile(`(?i)subscription|api|credit|plan`)
 )
 
-func fetchClaudeUsageLimits(bin string) *Limits {
-	out, ok := runCommandWithTimeout(bin, []string{"-p", "/usage", "--output-format", "text"}, 25*time.Second)
-	if !ok || len(out) == 0 {
-		return nil
-	}
-	text := ansiRE.ReplaceAllString(string(out), "")
+// parseClaudeReport reads the windows out of the CLI's `/usage` text.
+func parseClaudeReport(out string) *Limits {
 	var windows []Window
-	var note string
-	for _, raw := range strings.Split(text, "\n") {
+	note := ""
+	for _, raw := range strings.Split(ansiRE.ReplaceAllString(out, ""), "\n") {
 		line := strings.TrimSpace(raw)
-		if line == "" {
-			continue
-		}
 		m := windowRE.FindStringSubmatch(line)
-		if m != nil {
-			pct, _ := strconv.ParseFloat(m[2], 64)
-			resets := strings.TrimSpace(tzRE.ReplaceAllString(strings.TrimSpace(m[3]), ""))
-			windows = append(windows, Window{
-				Label:       strings.TrimSpace(m[1]),
-				UsedPercent: clampPct(pct),
-				ResetsAt:    resets,
-			})
+		if m == nil {
+			if note == "" && noteRE.MatchString(line) {
+				note = line
+			}
 			continue
 		}
-		if note == "" && noteRE.MatchString(line) {
-			note = line
+		used, _ := strconv.ParseFloat(m[2], 64)
+		w := Window{
+			Label:       strings.TrimSpace(m[1]),
+			UsedPercent: clampPct(used),
+			ResetsAt:    strings.TrimSpace(tzRE.ReplaceAllString(strings.TrimSpace(m[3]), "")),
 		}
+		w.Kind, w.Scoped = claudeKind(w.Label)
+		windows = append(windows, w)
 	}
-	if len(windows) == 0 {
-		return nil
+	return limitsOf(windows, note)
+}
+
+// claudeKind reads what a window measures off its name: "Current session",
+// "Current week (all models)", "Current week (Opus)", "Extra usage".
+func claudeKind(label string) (kind string, scoped bool) {
+	lower := strings.ToLower(label)
+	switch {
+	case strings.Contains(lower, "extra"):
+		return KindExtra, false
+	case strings.Contains(lower, "session"):
+		return KindSession, false
+	case strings.Contains(lower, "week"):
+		return KindWeekly, strings.Contains(lower, "(") && !strings.Contains(lower, "all models")
 	}
-	return &Limits{Windows: windows, Source: "live", Note: note}
+	return "", false
 }

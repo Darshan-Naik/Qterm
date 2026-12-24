@@ -2,26 +2,65 @@ package agentusage
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"qterm/internal/filecache"
 )
 
-func init() {
-	Register(codexProvider{})
+const codexUsageURL = "https://chatgpt.com/backend-api/wham/usage"
+
+// codexLimits asks the account's usage endpoint with the CLI's own login. An
+// API key has no plan to report on; the last session's record stands in.
+func codexLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) {
+	tokens := m.readJSON(".codex", "auth.json").object("tokens")
+	token := tokens.text("access_token")
+	if token == "" {
+		return nil, nil
+	}
+	headers := map[string]string{"OpenAI-Beta": "codex-1", "originator": "qterm"}
+	if account := tokens.text("account_id"); account != "" {
+		headers["ChatGPT-Account-Id"] = account
+	}
+	doc, err := m.ask(ctx, request{url: codexUsageURL, token: token, headers: headers})
+	if err != nil {
+		return nil, err
+	}
+	return codexAccountLimits(doc), nil
 }
 
-type codexProvider struct{}
-
-func (codexProvider) IDs() []string { return []string{"codex"} }
-
-func (codexProvider) Fill(r *Report, _ AdapterRef) {
-	fillCodex(r)
+func codexAccountLimits(doc fields) *Limits {
+	var windows []Window
+	rate := doc.object("rate_limit")
+	for _, key := range []string{"primary_window", "secondary_window"} {
+		w := rate.object(key)
+		seconds, _ := w.number("limit_window_seconds")
+		used, _ := w.number("used_percent")
+		if win := toCodexWindow(&codexRateWindow{
+			UsedPercent: used, WindowMinutes: math.Ceil(seconds / 60), ResetsAt: w["reset_at"],
+		}, 0); w != nil && win != nil {
+			windows = append(windows, *win)
+		}
+	}
+	if cap := doc.object("spend_control").object("individual_limit"); cap != nil {
+		if left, ok := cap.number("remaining_percent"); ok {
+			// Credits are spent once the plan's windows run out.
+			windows = append(windows, Window{
+				Label: "Monthly credit limit", UsedPercent: percent(100 - left), ResetsAt: cap.reset("reset_at"), Kind: KindExtra,
+			})
+		}
+	}
+	credits := doc.object("credits")
+	has, _ := credits["has_credits"].(bool)
+	unlimited, _ := credits["unlimited"].(bool)
+	if left, ok := credits.number("balance"); ok && has && !unlimited && len(windows) > 0 {
+		windows[len(windows)-1].Detail = fmt.Sprintf("%.0f credits left", left)
+	}
+	return limitsOf(windows, planNote(doc.text("plan_type")))
 }
 
 type codexTotalTokenUsage struct {
@@ -70,13 +109,7 @@ type codexFileScan struct {
 
 var codexSessionCache = filecache.New[codexFileScan](10_000)
 
-func fillCodex(r *Report) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return
-	}
-	scanCodexSessions(r, filepath.Join(home, ".codex", "sessions"))
-}
+func scanCodex(r *Report, m *Machine) { scanCodexSessions(r, m.path(".codex", "sessions")) }
 
 func parseCodexSessionFile(file string) (codexFileScan, bool) {
 	f, err := os.Open(file)
@@ -175,8 +208,11 @@ func scanCodexSessions(r *Report, root string) {
 		if key == "" {
 			key = "codex"
 		}
-		acc.add(key, scan.usage.InputTokens, scan.usage.OutputTokens, scan.usage.CachedInputTokens, 0, total, at)
-		acc.addSession()
+		// Its input count includes what was read from the cache, which costs
+		// less: keep the two apart.
+		cached := min(scan.usage.CachedInputTokens, scan.usage.InputTokens)
+		acc.add(key, scan.usage.InputTokens-cached, scan.usage.OutputTokens, cached, 0, total, at)
+		acc.sessions++
 	}
 
 	acc.flush(r)
@@ -234,6 +270,7 @@ func toCodexWindow(w *codexRateWindow, eventTsMs int64) *Window {
 		Label:       codexWindowLabel(mins),
 		UsedPercent: clampPct(math.Round(used)),
 		ResetsAt:    formatResetAny(resetsRaw, eventTsMs),
+		Kind:        kindForMinutes(mins),
 	}
 }
 
