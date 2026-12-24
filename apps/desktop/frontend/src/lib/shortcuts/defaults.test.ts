@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_BINDINGS, SHORTCUT_META } from "./defaults.ts";
+import { DEFAULT_BINDINGS, SHORTCUT_GROUPS, SHORTCUT_META } from "./defaults.ts";
 import type { KeyChord } from "./types.ts";
 
 // Same shape as chordId, minus the codes: two defaults on one key collide
@@ -21,6 +21,20 @@ describe("DEFAULT_BINDINGS", () => {
         owners.set(key, id);
       }
     }
+  });
+
+  it("names the physical key wherever Shift or Option changes the character", () => {
+    for (const [id, chords] of Object.entries(DEFAULT_BINDINGS)) {
+      for (const chord of chords) {
+        const changes = chord.key.length === 1 && (chord.alt || (chord.shift && !/[a-z]/.test(chord.key)));
+        if (changes) assert.ok(chord.codes?.length, `${id} can't be pressed`);
+      }
+    }
+  });
+
+  it("lists every shortcut once in Settings, in a group shown there", () => {
+    assert.deepEqual(SHORTCUT_META.map((m) => m.id).sort(), Object.keys(DEFAULT_BINDINGS).sort());
+    for (const meta of SHORTCUT_META) assert.ok(SHORTCUT_GROUPS.includes(meta.group), meta.id);
   });
 
   it("has no duplicate ids in SHORTCUT_META", () => {

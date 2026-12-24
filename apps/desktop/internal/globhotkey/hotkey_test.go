@@ -52,10 +52,10 @@ func TestChordEqual(t *testing.T) {
 }
 
 func TestRegisterUnregister(t *testing.T) {
-	if err := Register(Default(), func() {}); err != nil {
+	if err := RegisterNamed(IDVisor, Default(), func() {}); err != nil {
 		t.Fatal(err)
 	}
-	Unregister()
+	UnregisterNamed(IDVisor)
 }
 
 func TestCarbonQuickEntry(t *testing.T) {

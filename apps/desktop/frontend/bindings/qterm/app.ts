@@ -2797,13 +2797,6 @@ export function SaveFontSize(size: number): $CancellablePromise<void> {
 }
 
 /**
- * SaveGlobalHotkey registers a system-wide show/hide chord. Empty key resets to default.
- */
-export function SaveGlobalHotkey(chord: config$0.KeyChord): $CancellablePromise<void> {
-    return $Call.ByID(994044973, chord);
-}
-
-/**
  * SaveInstallUpdatesWhenIdle stores the setting.
  */
 export function SaveInstallUpdatesWhenIdle(on: boolean): $CancellablePromise<void> {
@@ -2873,14 +2866,6 @@ export function SaveProviderUpdateSettings(settings: $models.ProviderUpdateSetti
 }
 
 /**
- * SaveQuickEntryHotkey registers the system-wide Quick Entry chord.
- * Empty key disables the global shortcut.
- */
-export function SaveQuickEntryHotkey(chord: config$0.KeyChord): $CancellablePromise<void> {
-    return $Call.ByID(3774171623, chord);
-}
-
-/**
  * SaveReleaseChannel persists the update channel (stable | pre).
  */
 export function SaveReleaseChannel(channel: string): $CancellablePromise<void> {
@@ -2893,6 +2878,14 @@ export function SaveShell(shell: string): $CancellablePromise<void> {
 
 export function SaveSnippets(snippets: config$0.Snippet[] | null): $CancellablePromise<void> {
     return $Call.ByID(3135394354, snippets);
+}
+
+/**
+ * SaveSystemHotkey sets a shortcut that works from any app; nil turns it off.
+ * One the system won't give leaves the shortcut as it was.
+ */
+export function SaveSystemHotkey(id: string, chord: config$0.KeyChord | null): $CancellablePromise<$models.SystemHotkey[] | null> {
+    return $Call.ByID(1129787719, id, chord);
 }
 
 /**
@@ -3335,6 +3328,13 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
  */
 export function SyncBotOverlays(): $CancellablePromise<void> {
     return $Call.ByID(555044398);
+}
+
+/**
+ * SystemHotkeys lists the shortcuts that work from any app.
+ */
+export function SystemHotkeys(): $CancellablePromise<$models.SystemHotkey[] | null> {
+    return $Call.ByID(1602579119);
 }
 
 /**

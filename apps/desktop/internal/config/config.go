@@ -532,10 +532,16 @@ type AppConfig struct {
 	NotifyCommandMinSec int `json:"notifyCommandMinSec,omitempty"`
 	// GlobalHotkey shows or hides the window from any app. Nil means Control+`.
 	GlobalHotkey *KeyChord `json:"globalHotkey,omitempty"`
+	// GlobalHotkeyDisabled turns that shortcut off.
+	GlobalHotkeyDisabled bool `json:"globalHotkeyDisabled,omitempty"`
 	// QuickEntryHotkey opens the floating prompt from any app. Nil means Option+Space.
 	QuickEntryHotkey *KeyChord `json:"quickEntryHotkey,omitempty"`
 	// QuickEntryHotkeyDisabled turns off the system-wide Quick Entry chord.
 	QuickEntryHotkeyDisabled bool `json:"quickEntryHotkeyDisabled,omitempty"`
+	// BotsHotkey opens the list of bots from any app. Nil means Option+Shift+B.
+	BotsHotkey *KeyChord `json:"botsHotkey,omitempty"`
+	// BotsHotkeyDisabled turns that shortcut off.
+	BotsHotkeyDisabled bool `json:"botsHotkeyDisabled,omitempty"`
 	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
 	ZenMode bool `json:"zenMode,omitempty"`
 	// AutoCompactWindows is where each agent's next chats start: the size last

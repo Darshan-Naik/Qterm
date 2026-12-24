@@ -55,7 +55,7 @@ func registerNamed(id string, c config.KeyChord, h Handler) error {
 	}
 	key, mods, ok := carbon(c)
 	if !ok {
-		return fmt.Errorf("hotkey needs a modifier and a known key")
+		return ErrUnsupported
 	}
 	handlerMu.Lock()
 	handlers[slot] = h

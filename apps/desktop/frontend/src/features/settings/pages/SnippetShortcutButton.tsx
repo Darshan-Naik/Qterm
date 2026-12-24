@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil, X } from "lucide-react";
-import { chordFromEvent, formatChords, setKeybindingCapturing, type KeyChord } from "@/lib/shortcuts";
+import { chordFromEvent, formatChords, type KeyChord } from "@/lib/shortcuts";
 import { describeChordConflict } from "@/lib/snippets";
 import { uiStore } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { ShortcutKeys } from "../ui/ShortcutKeys";
+import { useChordRecorder } from "./useChordRecorder";
 
 export function SnippetShortcutButton({
   snippetId,
@@ -15,69 +16,31 @@ export function SnippetShortcutButton({
   chord?: KeyChord;
   onChange: (chord: KeyChord | undefined) => void;
 }) {
-  const [recording, setRecording] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-
-  const stop = useCallback(() => {
-    setKeybindingCapturing(false);
-    setRecording(false);
-    setConflict(null);
-  }, []);
-
-  useEffect(() => {
-    if (!recording) return;
-    setKeybindingCapturing(true);
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (e.key === "Escape") {
-        stop();
-        return;
-      }
-      if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        setConflict("Shortcuts need ⌘ or Ctrl, like ⌘G. Return does not save a shortcut.");
-        return;
-      }
-      if (e.key === "Backspace" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        onChange(undefined);
-        stop();
-        return;
-      }
-      const next = chordFromEvent(e);
-      if (!next) {
-        if (e.key !== "Meta" && e.key !== "Control" && e.key !== "Alt" && e.key !== "Shift") {
-          setConflict("Shortcuts need ⌘ or Ctrl, like ⌘G.");
-        }
-        return;
-      }
-      const other = describeChordConflict(next, {
-        keybindings: uiStore.get().keybindings,
-        snippets: uiStore.get().snippets,
-        exceptSnippetId: snippetId,
-      });
-      if (other) {
-        setConflict(`Used by ${other}`);
-        return;
-      }
-      onChange(next);
-      stop();
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (wrapRef.current?.contains(e.target as Node)) return;
-      stop();
-    };
-
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      setKeybindingCapturing(false);
-    };
-  }, [recording, snippetId, onChange, stop]);
+  const { recording, start } = useChordRecorder(wrapRef, (e) => {
+    const bare = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if (bare && e.key === "Backspace") {
+      onChange(undefined);
+      return true;
+    }
+    const next = chordFromEvent(e);
+    if (!next) {
+      if (!["Meta", "Control", "Alt", "Shift"].includes(e.key)) setConflict("Shortcuts need ⌘ or Ctrl, like ⌘G.");
+      return false;
+    }
+    const other = describeChordConflict(next, {
+      keybindings: uiStore.get().keybindings,
+      snippets: uiStore.get().snippets,
+      exceptSnippetId: snippetId,
+    });
+    if (other) {
+      setConflict(`Used by ${other}`);
+      return false;
+    }
+    onChange(next);
+    return true;
+  });
 
   const chords = chord ? [chord] : [];
 
@@ -96,7 +59,7 @@ export function SnippetShortcutButton({
           onClick={() => {
             if (recording) return;
             setConflict(null);
-            setRecording(true);
+            start();
           }}
           className={cn(
             "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-input/90 bg-background/60 px-3 transition-colors",
@@ -127,7 +90,7 @@ export function SnippetShortcutButton({
           </button>
         )}
       </div>
-      {conflict && <div className="max-w-[260px] text-[11px] text-destructive">{conflict}</div>}
+      {recording && conflict && <div className="max-w-[260px] text-[11px] text-destructive">{conflict}</div>}
     </div>
   );
 }

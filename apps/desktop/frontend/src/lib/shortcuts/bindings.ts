@@ -1,5 +1,5 @@
 import { DEFAULT_BINDINGS, SHORTCUT_META, metaFor } from "./defaults";
-import { chordId, eventMatchesChord, formatChords } from "./chords";
+import { chordsOverlap, eventMatchesChord, formatChords } from "./chords";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "./types";
 
 /** Effective bindings = defaults with user overrides applied. Cached per overrides ref. */
@@ -56,11 +56,10 @@ export function findConflict(
   overrides: KeybindingOverrides,
   exceptId?: ShortcutId
 ): ShortcutId | null {
-  const id = chordId(chord);
   const bindings = resolveBindings(overrides);
   for (const meta of SHORTCUT_META) {
     if (meta.id === exceptId) continue;
-    if (bindings[meta.id].some((c) => chordId(c) === id)) return meta.id;
+    if (bindings[meta.id].some((c) => chordsOverlap(c, chord))) return meta.id;
   }
   return null;
 }

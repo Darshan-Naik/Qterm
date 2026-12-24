@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil, RotateCcw } from "lucide-react";
 import {
   chordFromEvent,
   effectiveChords,
   formatChords,
   isCustomized,
-  setKeybindingCapturing,
   type ShortcutId,
 } from "@/lib/shortcuts";
 import { describeChordConflict } from "@/lib/snippets";
 import { resetKeybinding, setKeybinding, uiStore, useUI } from "@/store/ui";
 import { cn } from "@/lib/utils";
 import { ShortcutKeys } from "../ui/ShortcutKeys";
+import { useChordRecorder } from "./useChordRecorder";
 
 export function ShortcutRow({
   id,
@@ -26,59 +26,24 @@ export function ShortcutRow({
   const singleMap = customChords ? { [id]: customChords } : {};
   const customized = isCustomized(id, singleMap);
   const chords = effectiveChords(id, singleMap);
-  const [recording, setRecording] = useState(false);
   const [conflict, setConflict] = useState<string | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
-
-  const stop = useCallback(() => {
-    setKeybindingCapturing(false);
-    setRecording(false);
-    setConflict(null);
-  }, []);
-
-  useEffect(() => {
-    if (!recording) return;
-    setKeybindingCapturing(true);
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      if (e.key === "Escape") {
-        stop();
-        return;
-      }
-
-      const next = chordFromEvent(e);
-      if (!next) return;
-
-      const other = describeChordConflict(next, {
-        keybindings: uiStore.get().keybindings,
-        snippets: uiStore.get().snippets,
-        exceptShortcutId: id,
-      });
-      if (other) {
-        setConflict(`Used by ${other}`);
-        return;
-      }
-
-      void setKeybinding(id, [next]);
-      stop();
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (rowRef.current?.contains(e.target as Node)) return;
-      stop();
-    };
-
-    window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("pointerdown", onPointerDown, true);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      setKeybindingCapturing(false);
-    };
-  }, [recording, id, stop]);
+  const { recording, start } = useChordRecorder(rowRef, (e) => {
+    const next = chordFromEvent(e);
+    if (!next) return false;
+    const other = describeChordConflict(next, {
+      keybindings: uiStore.get().keybindings,
+      snippets: uiStore.get().snippets,
+      exceptShortcutId: id,
+    });
+    if (other) {
+      setConflict(`Used by ${other}`);
+      return false;
+    }
+    void setKeybinding(id, [next]);
+    return true;
+  });
+  const problem = recording ? conflict : null;
 
   return (
     <div
@@ -90,14 +55,14 @@ export function ShortcutRow({
     >
       <div className="min-w-0 flex-1">
         <div className="text-[13px] font-medium leading-snug">{label}</div>
-        {(description || conflict) && (
+        {(description || problem) && (
           <div
             className={cn(
               "mt-0.5 text-[12px] leading-snug",
-              conflict ? "text-destructive" : "text-muted-foreground"
+              problem ? "text-destructive" : "text-muted-foreground"
             )}
           >
-            {conflict || description}
+            {problem || description}
           </div>
         )}
       </div>
@@ -120,7 +85,7 @@ export function ShortcutRow({
           onClick={() => {
             if (recording) return;
             setConflict(null);
-            setRecording(true);
+            start();
           }}
           className={cn(
             "inline-flex h-8 items-center gap-1.5 rounded-lg px-1.5 transition-colors",

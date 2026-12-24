@@ -13,8 +13,6 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/appwin"
 	"qterm/internal/chat"
-	"qterm/internal/config"
-	"qterm/internal/globhotkey"
 	"qterm/internal/sessionlaunch"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -27,47 +25,6 @@ const (
 	quickEntryMinH    = 64
 	quickEntryMaxH    = 520
 )
-
-func (a *App) initQuickEntryHotkey() {
-	chord := globhotkey.DefaultQuickEntry()
-	if a.store != nil {
-		if c := a.store.Get().QuickEntryHotkey; c != nil && strings.TrimSpace(c.Key) != "" {
-			chord = *c
-		} else if a.store.Get().QuickEntryHotkeyDisabled {
-			return
-		}
-	}
-	_ = globhotkey.RegisterNamed(globhotkey.IDQuickEntry, chord, func() {
-		a.toggleQuickEntry()
-	})
-}
-
-// SaveQuickEntryHotkey registers the system-wide Quick Entry chord.
-// Empty key disables the global shortcut.
-func (a *App) SaveQuickEntryHotkey(chord config.KeyChord) error {
-	if strings.TrimSpace(chord.Key) == "" {
-		globhotkey.UnregisterNamed(globhotkey.IDQuickEntry)
-		return a.store.Update(func(cfg *config.AppConfig) {
-			cfg.QuickEntryHotkey = nil
-			cfg.QuickEntryHotkeyDisabled = true
-		})
-	}
-	if err := globhotkey.RegisterNamed(globhotkey.IDQuickEntry, chord, func() {
-		a.toggleQuickEntry()
-	}); err != nil {
-		return err
-	}
-	def := globhotkey.DefaultQuickEntry()
-	return a.store.Update(func(cfg *config.AppConfig) {
-		cfg.QuickEntryHotkeyDisabled = false
-		if globhotkey.ChordEqual(chord, def) {
-			cfg.QuickEntryHotkey = nil
-			return
-		}
-		c := chord
-		cfg.QuickEntryHotkey = &c
-	})
-}
 
 func (a *App) toggleQuickEntry() {
 	if a == nil || a.windows == nil {

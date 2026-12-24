@@ -170,6 +170,11 @@ export interface AppConfig {
     "globalHotkey"?: KeyChord | null;
 
     /**
+     * GlobalHotkeyDisabled turns that shortcut off.
+     */
+    "globalHotkeyDisabled"?: boolean;
+
+    /**
      * QuickEntryHotkey opens the floating prompt from any app. Nil means Option+Space.
      */
     "quickEntryHotkey"?: KeyChord | null;
@@ -178,6 +183,16 @@ export interface AppConfig {
      * QuickEntryHotkeyDisabled turns off the system-wide Quick Entry chord.
      */
     "quickEntryHotkeyDisabled"?: boolean;
+
+    /**
+     * BotsHotkey opens the list of bots from any app. Nil means Option+Shift+B.
+     */
+    "botsHotkey"?: KeyChord | null;
+
+    /**
+     * BotsHotkeyDisabled turns that shortcut off.
+     */
+    "botsHotkeyDisabled"?: boolean;
 
     /**
      * ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.

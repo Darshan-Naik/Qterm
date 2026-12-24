@@ -6,6 +6,7 @@ import { extensionShortcutBound } from "@/features/extensions/extensionShortcuts
 import { fuzzyMatches } from "@/lib/fuzzy";
 import {
   effectiveChords,
+  formatChord,
   formatChords,
   SHORTCUT_GROUPS,
   SHORTCUT_META,
@@ -13,13 +14,12 @@ import {
 } from "@/lib/shortcuts";
 import { formatShortcutKey } from "@/lib/shortcutLabel";
 import { resetAllKeybindings, useUI } from "@/store/ui";
+import { SYSTEM_HOTKEY_ROWS, useSystemHotkeys } from "../systemHotkeys";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
-import { BotsHotkeyRow } from "./BotsHotkeyRow";
 import { ComposerShortcutRows } from "./ComposerShortcutRows";
-import { GlobalHotkeyRow } from "./GlobalHotkeyRow";
-import { QuickEntryHotkeyRow } from "./QuickEntryHotkeyRow";
 import { ShortcutRow } from "./ShortcutRow";
+import { SystemHotkeyRow } from "./SystemHotkeyRow";
 
 type InfoRow = {
   id: string;
@@ -84,12 +84,7 @@ const EDITOR_ROWS: InfoRow[] = [
   },
 ];
 
-const SYSTEM_SEARCH = {
-  global: "show hide window visor global hotkey ctrl grave backquote",
-  quickEntry: "quick entry launcher prompt global alt space option",
-  bots: "show hide bots overlay bubbles floating global alt shift b option",
-  composer: "chat box composer send queue retract undo stop suggestion tab recall history esc enter",
-};
+const COMPOSER_SEARCH = "chat box composer send queue retract undo stop suggestion tab recall history esc enter";
 
 function parseKeybindingDisplay(raw: string): string[] {
   return raw
@@ -113,11 +108,14 @@ export function ShortcutsPage() {
   const hasCustom = Object.keys(keybindings).length > 0;
   const q = query.trim();
 
-  const showGlobal = !q || fuzzyMatches(q, SYSTEM_SEARCH.global);
-  const showQuickEntry = !q || fuzzyMatches(q, SYSTEM_SEARCH.quickEntry);
-  const showBots = !q || fuzzyMatches(q, SYSTEM_SEARCH.bots);
-  const showComposer = !q || fuzzyMatches(q, SYSTEM_SEARCH.composer);
-  const showSystem = showGlobal || showQuickEntry || showBots;
+  const systemHotkeys = useSystemHotkeys();
+  const systemRows = SYSTEM_HOTKEY_ROWS.flatMap((row) => {
+    const hotkey = systemHotkeys.find((h) => h.id === row.id);
+    if (!hotkey) return [];
+    const keys = hotkey.chord ? formatChord(hotkey.chord) : "off";
+    return !q || fuzzyMatches(q, `${row.label} ${row.search} ${keys}`) ? [{ row, hotkey }] : [];
+  });
+  const showComposer = !q || fuzzyMatches(q, COMPOSER_SEARCH);
 
   const filteredGroups = useMemo(() => {
     return SHORTCUT_GROUPS.map((group) => {
@@ -177,7 +175,7 @@ export function ShortcutsPage() {
   }, [extensions, keybindings, q]);
 
   const anyVisible =
-    showSystem ||
+    systemRows.length > 0 ||
     showComposer ||
     filteredGroups.length > 0 ||
     filteredEditorRows.length > 0 ||
@@ -231,13 +229,13 @@ export function ShortcutsPage() {
         </p>
       ) : (
         <>
-          {showSystem ? (
+          {systemRows.length > 0 ? (
             <div className="mb-6">
-              <SectionLabel>System</SectionLabel>
+              <SectionLabel>From any app</SectionLabel>
               <SettingCard>
-                {showGlobal ? <GlobalHotkeyRow /> : null}
-                {showQuickEntry ? <QuickEntryHotkeyRow /> : null}
-                {showBots ? <BotsHotkeyRow /> : null}
+                {systemRows.map(({ row, hotkey }) => (
+                  <SystemHotkeyRow key={row.id} hotkey={hotkey} label={row.label} description={row.description} />
+                ))}
               </SettingCard>
             </div>
           ) : null}

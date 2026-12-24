@@ -62,33 +62,6 @@ export async function hydrateWorkspace() {
     confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
     menuBarIcon: cfg.menuBarIcon !== false,
     showLiveUsage: !cfg.hideLiveUsage,
-    globalHotkey:
-      cfg.globalHotkey && typeof cfg.globalHotkey === "object"
-        ? {
-            key: typeof cfg.globalHotkey.key === "string" ? cfg.globalHotkey.key : "",
-            codes: Array.isArray(cfg.globalHotkey.codes)
-              ? cfg.globalHotkey.codes.filter((c): c is string => typeof c === "string")
-              : undefined,
-            metaOrCtrl: !!cfg.globalHotkey.metaOrCtrl,
-            ctrlOnly: !!cfg.globalHotkey.ctrlOnly,
-            shift: !!cfg.globalHotkey.shift,
-            alt: !!cfg.globalHotkey.alt,
-          }
-        : null,
-    quickEntryHotkey:
-      cfg.quickEntryHotkey && typeof cfg.quickEntryHotkey === "object"
-        ? {
-            key: typeof cfg.quickEntryHotkey.key === "string" ? cfg.quickEntryHotkey.key : "",
-            codes: Array.isArray(cfg.quickEntryHotkey.codes)
-              ? cfg.quickEntryHotkey.codes.filter((c): c is string => typeof c === "string")
-              : undefined,
-            metaOrCtrl: !!cfg.quickEntryHotkey.metaOrCtrl,
-            ctrlOnly: !!cfg.quickEntryHotkey.ctrlOnly,
-            shift: !!cfg.quickEntryHotkey.shift,
-            alt: !!cfg.quickEntryHotkey.alt,
-          }
-        : null,
-    quickEntryHotkeyDisabled: !!cfg.quickEntryHotkeyDisabled,
     zenMode: !!cfg.zenMode,
     composerGlow: typeof cfg.composerGlow === "boolean" ? cfg.composerGlow : COMPOSER_GLOW_DEFAULT,
   });

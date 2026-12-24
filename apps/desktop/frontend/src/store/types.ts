@@ -1,5 +1,5 @@
 import type { Snippet } from "@/lib/snippets";
-import type { KeybindingOverrides, KeyChord } from "@/lib/shortcuts/types";
+import type { KeybindingOverrides } from "@/lib/shortcuts/types";
 import type { SidebarGroupBy, SidebarLayout } from "./defaults";
 import type { BarLayout } from "@/features/bars/barLayout";
 
@@ -238,12 +238,6 @@ export type UIState = {
   menuBarIcon: boolean;
   /** Live plan usage in the title bar. */
   showLiveUsage: boolean;
-  /** System-wide show/hide. Null means Control+`. */
-  globalHotkey: KeyChord | null;
-  /** System-wide Quick Entry. Null means Option+Space; disabled stores a sentinel via prefs. */
-  quickEntryHotkey: KeyChord | null;
-  /** When true, the system-wide Quick Entry chord is off. */
-  quickEntryHotkeyDisabled: boolean;
   /** Hide sidebar / top / bottom chrome without touching stored open flags. */
   zenMode: boolean;
   /** The chat box glows while the agent works. */

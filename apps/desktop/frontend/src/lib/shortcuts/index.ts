@@ -11,16 +11,14 @@ export {
   chordId,
   chordKeys,
   chordsEqual,
+  chordsOverlap,
   eventMatchesChord,
   formatChord,
   formatChords,
 } from "./chords";
 
 export {
-  BOTS_GLOBAL_HOTKEY,
   DEFAULT_BINDINGS,
-  DEFAULT_GLOBAL_HOTKEY,
-  DEFAULT_QUICK_ENTRY_HOTKEY,
   SHORTCUT_GROUPS,
   SHORTCUT_META,
   metaFor,

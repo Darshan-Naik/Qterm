@@ -28,6 +28,7 @@ export type ShortcutId =
   | "nextProject"
   | "prevProject"
   | "renameTerminal"
+  | "archiveSession"
   | "deleteTerminal"
   | "newTerminalInProject"
   | "renameProject"

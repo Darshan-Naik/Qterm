@@ -1,6 +1,14 @@
 package globhotkey
 
-import "qterm/internal/config"
+import (
+	"errors"
+
+	"qterm/internal/config"
+)
+
+// ErrUnsupported is a chord the system can't register: no modifier, or a key
+// outside the ones known here.
+var ErrUnsupported = errors.New("hotkey needs a modifier and a known key")
 
 // Named system-wide hotkey slots.
 const (
@@ -170,20 +178,9 @@ var codeToVK = map[string]uint32{
 // Handler is invoked on the hotkey thread; keep it short and bounce to the app.
 type Handler func()
 
-// Register installs a system-wide hotkey for the visor (show/hide) slot.
-// Prefer RegisterNamed for new call sites.
-func Register(c config.KeyChord, h Handler) error {
-	return RegisterNamed(IDVisor, c, h)
-}
-
 // RegisterNamed installs a system-wide hotkey for a named slot.
 func RegisterNamed(id string, c config.KeyChord, h Handler) error {
 	return registerNamed(id, c, h)
-}
-
-// Unregister removes the visor hotkey.
-func Unregister() {
-	unregisterNamed(IDVisor)
 }
 
 // UnregisterNamed removes one named hotkey.

@@ -382,6 +382,25 @@ export interface SessionDTO {
 }
 
 /**
+ * SystemHotkey is a shortcut that works from any app, as Settings shows it.
+ */
+export interface SystemHotkey {
+    "id": string;
+
+    /**
+     * Chord is nil while the shortcut is off.
+     */
+    "chord": config$0.KeyChord | null;
+    "default": config$0.KeyChord;
+
+    /**
+     * Taken: the system wouldn't give it to the app, usually because another
+     * one holds it.
+     */
+    "taken": boolean;
+}
+
+/**
  * TeamDTO is a team plus its members and open gate for the rail.
  */
 export interface TeamDTO {

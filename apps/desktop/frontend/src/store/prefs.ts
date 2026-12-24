@@ -1,5 +1,5 @@
-import { chordId, chordsEqual } from "@/lib/shortcuts/chords";
-import { DEFAULT_BINDINGS, DEFAULT_GLOBAL_HOTKEY, DEFAULT_QUICK_ENTRY_HOTKEY } from "@/lib/shortcuts/defaults";
+import { chordsEqual } from "@/lib/shortcuts/chords";
+import { DEFAULT_BINDINGS } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
 import { sanitizeBarLayout, type BarLayout } from "@/features/bars/barLayout";
 import {
@@ -7,8 +7,6 @@ import {
   SaveComposerGlow,
   SaveKeybindings,
   SaveNotifyPrefs,
-  SaveGlobalHotkey,
-  SaveQuickEntryHotkey,
   SaveUIPrefs,
 } from "../../wailsjs/go/main/App";
 import {
@@ -231,26 +229,4 @@ export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: 
 export async function saveComposerGlow(on: boolean) {
   uiStore.set({ composerGlow: on });
   await SaveComposerGlow(on);
-}
-
-export async function saveGlobalHotkey(chord: KeyChord | null) {
-  const payload = chord ?? DEFAULT_GLOBAL_HOTKEY;
-  uiStore.set({
-    globalHotkey: chordId(payload) === chordId(DEFAULT_GLOBAL_HOTKEY) ? null : payload,
-  });
-  await SaveGlobalHotkey(payload);
-}
-
-export async function saveQuickEntryHotkey(chord: KeyChord | null) {
-  if (chord == null) {
-    uiStore.set({ quickEntryHotkey: null, quickEntryHotkeyDisabled: true });
-    await SaveQuickEntryHotkey({ key: "" });
-    return;
-  }
-  uiStore.set({
-    quickEntryHotkey:
-      chordId(chord) === chordId(DEFAULT_QUICK_ENTRY_HOTKEY) ? null : chord,
-    quickEntryHotkeyDisabled: false,
-  });
-  await SaveQuickEntryHotkey(chord);
 }

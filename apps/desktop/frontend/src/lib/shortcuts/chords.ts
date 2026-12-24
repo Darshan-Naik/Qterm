@@ -1,5 +1,6 @@
-import { formatShortcutKey, shortcutLabel } from "@/lib/shortcutLabel";
-import type { KeyChord } from "./types";
+import { IS_MAC } from "../platform.ts";
+import { formatShortcutKey, shortcutLabel } from "../shortcutLabel.ts";
+import type { KeyChord } from "./types.ts";
 
 const MODIFIER_KEYS = new Set(["Meta", "Control", "Alt", "Shift", "Hyper", "Super"]);
 
@@ -28,111 +29,93 @@ function eventKey(e: KeyboardEvent): string {
   return e.key.length === 1 ? e.key.toLowerCase() : e.key;
 }
 
-export function eventMatchesChord(e: KeyboardEvent, c: KeyChord): boolean {
-  if (c.ctrlOnly) {
-    if (!e.ctrlKey || e.metaKey) return false;
-    if (!!e.altKey !== !!c.alt) return false;
-  } else if (c.metaOrCtrl) {
-    if (!(e.metaKey || e.ctrlKey)) return false;
-    if (!!e.altKey !== !!c.alt) return false;
-  } else {
-    // Plain or Alt-only chords (e.g. Alt+Arrow for in-app history).
-    if (e.metaKey || e.ctrlKey) return false;
-    if (!!e.altKey !== !!c.alt) return false;
-  }
-
-  if (!!e.shiftKey !== !!c.shift) return false;
-
-  if (c.codes?.length && c.codes.includes(e.code)) return true;
-  const key = eventKey(e);
-  return key === c.key || e.key === c.key;
-}
-
-/** Codes that should be grouped when capturing (physical key variants). */
-function codesForEvent(e: KeyboardEvent): string[] | undefined {
-  switch (e.code) {
-    case "Equal":
-    case "NumpadAdd":
-      return ["Equal", "NumpadAdd"];
-    case "Minus":
-    case "NumpadSubtract":
-      return ["Minus", "NumpadSubtract"];
-    case "Digit0":
-    case "Numpad0":
-      return ["Digit0", "Numpad0"];
-    case "BracketLeft":
-    case "BracketRight":
-    case "Tab":
-    case "Backspace":
-    case "Comma":
-    case "Slash":
-    case "ArrowUp":
-    case "ArrowDown":
-    case "ArrowLeft":
-    case "ArrowRight":
-    case "Backquote":
-      return [e.code];
-    default:
-      return undefined;
-  }
-}
-
-function keyFromEvent(e: KeyboardEvent): string {
-  switch (e.code) {
-    case "Equal":
-    case "NumpadAdd":
-      return "=";
-    case "Minus":
-    case "NumpadSubtract":
-      return "-";
-    case "Digit0":
-    case "Numpad0":
-      return "0";
-    case "BracketLeft":
-      return "[";
-    case "BracketRight":
-      return "]";
-    case "Comma":
-      return ",";
-    case "Slash":
-      return "/";
-    case "Tab":
-      return "Tab";
-    case "Backspace":
-      return "Backspace";
-    case "ArrowUp":
-      return "ArrowUp";
-    case "ArrowDown":
-      return "ArrowDown";
-    case "Backquote":
-      return "`";
-    default:
-      return eventKey(e);
-  }
+/** Two chords one key press could set off, however each was written down. */
+export function chordsOverlap(a: KeyChord, b: KeyChord): boolean {
+  if (!a.ctrlOnly !== !b.ctrlOnly || !a.metaOrCtrl !== !b.metaOrCtrl) return false;
+  if (!a.alt !== !b.alt || !a.shift !== !b.shift) return false;
+  return (
+    a.key.toLowerCase() === b.key.toLowerCase() || Boolean(a.codes?.some((code) => b.codes?.includes(code)))
+  );
 }
 
 /**
- * Build a KeyChord from a keydown event.
- * Returns null for bare modifiers or chords with no modifier (not used for app shortcuts).
+ * Whether a key press is this chord. On a Mac the app's modifier is ⌘ alone:
+ * Ctrl+W, Ctrl+P and the rest are the shell's.
  */
-export function chordFromEvent(e: KeyboardEvent): KeyChord | null {
+export function eventMatchesChord(e: KeyboardEvent, c: KeyChord, mac: boolean = IS_MAC): boolean {
+  const mod = mac ? e.metaKey : e.ctrlKey || e.metaKey;
+  const modifiers = c.ctrlOnly
+    ? e.ctrlKey && !e.metaKey
+    : c.metaOrCtrl
+      ? mod && !(mac && e.ctrlKey)
+      : // Plain or Alt-only chords (e.g. Alt+Arrow for in-app history).
+        !e.metaKey && !e.ctrlKey;
+  if (!modifiers || e.altKey !== !!c.alt || e.shiftKey !== !!c.shift) return false;
+  if (c.codes?.includes(e.code)) return true;
+  return (e.key.length === 1 ? e.key.toLowerCase() : e.key) === c.key || e.key === c.key;
+}
+
+/** Keys named by where they are: Shift and Option change the character they type. */
+const KEY_BY_CODE: Record<string, string> = {
+  Equal: "=",
+  NumpadAdd: "=",
+  Minus: "-",
+  NumpadSubtract: "-",
+  Numpad0: "0",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Backquote: "`",
+  Space: " ",
+};
+
+/** Keys that are the same to the user. */
+const SAME_KEY = [
+  ["Equal", "NumpadAdd"],
+  ["Minus", "NumpadSubtract"],
+  ["Digit0", "Numpad0"],
+];
+
+function physicalKey(e: KeyboardEvent): string | null {
+  const known = KEY_BY_CODE[e.code];
+  if (known) return known;
+  if (/^Digit\d$/.test(e.code)) return e.code.slice(5);
+  // Letters go by what they type, so other layouts keep theirs, until Option
+  // turns them into something else.
+  if (e.altKey && /^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+  return null;
+}
+
+/**
+ * Build a KeyChord from a keydown event. Null for a bare modifier, or for keys
+ * that would take typing away: a letter needs ⌘ or Ctrl, other keys at least ⌥.
+ * With `anywhere`, a shortcut for the whole system, ⌥ is enough for any key.
+ */
+export function chordFromEvent(
+  e: KeyboardEvent,
+  { mac = IS_MAC, anywhere = false }: { mac?: boolean; anywhere?: boolean } = {}
+): KeyChord | null {
   if (MODIFIER_KEYS.has(e.key)) return null;
+  if (mac && e.metaKey && e.ctrlKey) return null;
+  const command = e.metaKey || e.ctrlKey;
+  const typesText = e.key.length === 1 || physicalKey(e) !== null;
+  if (!command && (!e.altKey || (typesText && !anywhere))) return null;
 
-  const hasMod = e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
-  // Require at least meta/ctrl (or ctrl-only Tab family). Plain Shift+letter is not an app shortcut.
-  if (!e.metaKey && !e.ctrlKey) return null;
-  if (!hasMod) return null;
-
-  const key = keyFromEvent(e);
-  const codes = codesForEvent(e);
-
-  // Ctrl+Tab (no meta) is a distinct chord family.
-  const ctrlOnly = e.ctrlKey && !e.metaKey && (key === "Tab" || e.code === "Tab");
+  const physical = physicalKey(e);
+  const key = physical ?? (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const codes = SAME_KEY.find((group) => group.includes(e.code)) ?? (physical || key.length > 1 ? [e.code] : undefined);
+  // Ctrl+Tab is its own family where Ctrl is the app's modifier too.
+  const ctrlOnly = e.ctrlKey && !e.metaKey && (mac || e.code === "Tab");
 
   return {
     key,
     ...(codes ? { codes } : {}),
-    ...(ctrlOnly ? { ctrlOnly: true } : { metaOrCtrl: true }),
+    ...(ctrlOnly ? { ctrlOnly: true } : command ? { metaOrCtrl: true } : {}),
     ...(e.shiftKey ? { shift: true } : {}),
     ...(e.altKey ? { alt: true } : {}),
   };
@@ -148,6 +131,12 @@ function displayKey(key: string): string {
       return "↓";
     case "`":
       return "`";
+    case "arrowleft":
+      return "←";
+    case "arrowright":
+      return "→";
+    case " ":
+      return "Space";
     case "tab":
       return "Tab";
     case ",":

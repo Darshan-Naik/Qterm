@@ -202,6 +202,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "archiveSession",
+    label: "Archive session",
+    description: "Close it and keep its history",
+    group: "Terminal",
+    whenSettings: "block",
+  },
+  {
     id: "deleteTerminal",
     label: "Delete session",
     group: "Terminal",
@@ -401,28 +408,6 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
 ];
 
-/** System-wide show/hide. Control+` (grave). Not in the in-app binding catalog. */
-export const DEFAULT_GLOBAL_HOTKEY: KeyChord = {
-  key: "`",
-  codes: ["Backquote"],
-  ctrlOnly: true,
-};
-
-/** System-wide Quick Entry. Option+Space. Not in the in-app binding catalog. */
-export const DEFAULT_QUICK_ENTRY_HOTKEY: KeyChord = {
-  key: " ",
-  codes: ["Space"],
-  alt: true,
-};
-
-/** System-wide show/hide bots. Option+Shift+B, registered in Go. Not rebindable. */
-export const BOTS_GLOBAL_HOTKEY: KeyChord = {
-  key: "b",
-  codes: ["KeyB"],
-  alt: true,
-  shift: true,
-};
-
 const mod = (key: string, extra?: Partial<KeyChord>): KeyChord => ({
   key,
   metaOrCtrl: true,
@@ -476,6 +461,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   nextProject: [mod("]", { alt: true, codes: ["BracketRight"] })],
   prevProject: [mod("[", { alt: true, codes: ["BracketLeft"] })],
   renameTerminal: [modShift("r")],
+  archiveSession: [mod("w", { alt: true, codes: ["KeyW"] })],
   deleteTerminal: [modShift("Backspace", { codes: ["Backspace"] })],
   newTerminalInProject: [modShift("t")],
   renameProject: [modShift("e")],
@@ -493,7 +479,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   pullRequests: [mod("p", { alt: true, codes: ["KeyP"] })],
   toggleChat: [modShift("h")],
   keepAwake: [modShift("k")],
-  scriptRunner: [modShift(";")],
+  scriptRunner: [modShift(";", { codes: ["Semicolon"] })],
   browserPanel: [modShift("b")],
   newAutomation: [modShift("m")],
   toggleZenMode: [mod("z", { alt: true, codes: ["KeyZ"] })],

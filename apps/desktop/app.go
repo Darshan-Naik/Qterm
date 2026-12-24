@@ -179,6 +179,7 @@ type App struct {
 	notchFrontMu        sync.Mutex
 	notchFrontTimer     *time.Timer
 	themes              themeMenuState
+	hotkeysTaken        hotkeyTaken
 }
 
 func NewApp() *App {
@@ -215,9 +216,7 @@ func (a *App) startup() {
 	a.initNotify()
 	a.initNotch()
 	a.initShellTracker()
-	a.initGlobalHotkey()
-	a.initQuickEntryHotkey()
-	a.initBotsHotkey()
+	a.initSystemHotkeys()
 	// Finder-launched apps miss Homebrew/nvm PATH — enrich before CLI detection.
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)

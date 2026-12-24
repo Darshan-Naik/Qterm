@@ -34,6 +34,7 @@ export type {
     QuickEntrySubmitResult,
     ResolveTeamGateDecision,
     SessionDTO,
+    SystemHotkey,
     TeamDTO,
     TeamMemberInput,
     TeamMissingSkills,

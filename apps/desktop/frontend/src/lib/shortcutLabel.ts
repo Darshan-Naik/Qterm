@@ -1,25 +1,19 @@
-function isMacPlatform(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    (/Mac|iPhone|iPad/.test(navigator.platform) || navigator.userAgent.includes("Mac"))
-  );
-}
+import { IS_MAC } from "./platform.ts";
 
 /** Single-key glyph/label for keycaps and compact shortcut strings. */
 export function formatShortcutKey(key: string): string {
-  const isMac = isMacPlatform();
   switch (key.toLowerCase()) {
     case "mod":
     case "meta":
     case "cmd":
-      return isMac ? "⌘" : "Ctrl";
+      return IS_MAC ? "⌘" : "Ctrl";
     case "ctrl":
-      return isMac ? "⌃" : "Ctrl";
+      return IS_MAC ? "⌃" : "Ctrl";
     case "alt":
     case "opt":
-      return isMac ? "⌥" : "Alt";
+      return IS_MAC ? "⌥" : "Alt";
     case "shift":
-      return isMac ? "⇧" : "Shift";
+      return IS_MAC ? "⇧" : "Shift";
     case "backspace":
     case "delete":
       return "⌫";
@@ -32,5 +26,5 @@ export function formatShortcutKey(key: string): string {
 
 /** Display strings for menu shortcut hints (Mac-first app). */
 export function shortcutLabel(...keys: string[]): string {
-  return keys.map(formatShortcutKey).join(isMacPlatform() ? "" : "+");
+  return keys.map(formatShortcutKey).join(IS_MAC ? "" : "+");
 }
