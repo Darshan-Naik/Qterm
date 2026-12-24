@@ -36,7 +36,7 @@ func (a *App) RemoveProject(id string) error {
 	if p, ok := a.projects.Get(id); ok {
 		oldPath = p.Path
 	}
-	if err := a.projects.Remove(id); err != nil {
+	if err := a.removeProjectWork(id, func() error { return a.projects.Remove(id) }); err != nil {
 		return err
 	}
 	if oldPath != "" {
@@ -145,8 +145,10 @@ func (a *App) GitStashDrop(path, ref string) git.Result {
 	return git.StashDrop(path, ref)
 }
 
+// ListGitWorktrees returns a repo's worktrees for the UI, without the ones bots
+// made for their own jobs.
 func (a *App) ListGitWorktrees(path string) []git.Worktree {
-	return git.ListWorktrees(path)
+	return visibleWorktrees(git.ListWorktrees(path), a.hiddenWorktrees())
 }
 
 func (a *App) ListGitBranchSet(path string) git.BranchSet {
