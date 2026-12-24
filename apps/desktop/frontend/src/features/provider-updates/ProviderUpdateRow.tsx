@@ -73,6 +73,7 @@ export function ProviderUpdateRow({
                   Needs {formatVersion(p.minVersion)} or newer
                 </span>
               ) : null}
+              {p.channelSwitch ? <span>Moves to the Latest package</span> : null}
               {manualBehind ? <span>Updated outside Qterm</span> : null}
               {p.installed && p.checkedAt && !behind ? (
                 <span>Checked {formatTime(p.checkedAt)}</span>
@@ -100,6 +101,7 @@ export function ProviderUpdateRow({
               variant={p.status === "required-update" ? "default" : "outline"}
               className="h-7 gap-1.5 text-[11.5px]"
               disabled={running}
+              title={p.updateCommand}
               onClick={() => void runProviderUpdate(p.adapterId)}
             >
               {running ? (

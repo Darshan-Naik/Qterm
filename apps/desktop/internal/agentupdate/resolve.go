@@ -41,6 +41,18 @@ type spec struct {
 	Env      map[string]string
 	Unset    []string
 	Homebrew bool
+	// Replaces is the cask that has to go for the one Args installs: the two
+	// can't sit side by side.
+	Replaces string
+	Cask     string
+}
+
+// source is a package an update comes from.
+type source struct {
+	Spec *spec
+	// LatestKey caches Latest's answer; "" when there's nothing to ask.
+	LatestKey string
+	Latest    func(ctx context.Context) string
 }
 
 // resolved is what a CLI's install looks like and how to update it.
@@ -60,6 +72,9 @@ type resolved struct {
 	// (`brew update`), once per RefreshKey.
 	RefreshKey string
 	Refresh    func(ctx context.Context)
+	// Switch is the package for the chosen release channel, when the installed
+	// one is for another. Worth moving to only while it is the newer.
+	Switch *source
 }
 
 func noLatest(context.Context) string { return "" }
@@ -241,7 +256,7 @@ func (r resolver) resolve(ctx context.Context, id string, m core.Maintenance) re
 	}
 
 	if owner, ok := homebrewOwnerOf(real); ok {
-		if res, ok := r.resolveHomebrew(ctx, bin, real, owner); ok {
+		if res, ok := r.resolveHomebrew(ctx, bin, real, owner, m); ok {
 			return res
 		}
 	}
@@ -446,7 +461,7 @@ func parseMiseInstalls(stdout, tool string) ([]miseInstall, bool) {
 	return nil, false
 }
 
-func (r resolver) resolveHomebrew(ctx context.Context, bin, real string, owner homebrewOwner) (resolved, bool) {
+func (r resolver) resolveHomebrew(ctx context.Context, bin, real string, owner homebrewOwner, m core.Maintenance) (resolved, bool) {
 	candidates := []string{}
 	if b := r.sys.Which("brew"); b != "" {
 		candidates = append(candidates, b)
@@ -477,14 +492,9 @@ func (r resolver) resolveHomebrew(ctx context.Context, bin, real string, owner h
 	return resolved{
 		Installed: true, BinaryPath: bin, RealPath: real, Method: method,
 		Spec:      &spec{Command: displayCommand("brew", args), Exe: brew, Args: args, Lock: homebrewLock, Homebrew: true},
-		LatestKey: "homebrew:" + kind + ":" + owner.Name,
-		Latest: func(ctx context.Context) string {
-			info := r.sys.Probe(ctx, brew, []string{"info", "--json=v2", owner.Name}, probeOpts{})
-			if !info.OK {
-				return ""
-			}
-			return parseHomebrewLatest(info.Stdout, owner.Cask)
-		},
+		LatestKey: homebrewKey(kind, owner.Name),
+		Latest:    r.homebrewLatest(brew, owner.Name, owner.Cask),
+		Switch:    r.latestCask(brew, owner, m),
 		RefreshKey: "homebrew-update:" + brew,
 		Refresh: func(ctx context.Context) {
 			cfg := r.sys.Probe(ctx, brew, []string{"config"}, probeOpts{})
@@ -494,6 +504,38 @@ func (r resolver) resolveHomebrew(ctx context.Context, bin, real string, owner h
 			r.sys.Probe(ctx, brew, []string{"update", "--auto-update"}, probeOpts{Timeout: homebrewUpdateTimeout})
 		},
 	}, true
+}
+
+func homebrewKey(kind, name string) string { return "homebrew:" + kind + ":" + name }
+
+func (r resolver) homebrewLatest(brew, name string, cask bool) func(context.Context) string {
+	return func(ctx context.Context) string {
+		info := r.sys.Probe(ctx, brew, []string{"info", "--json=v2", name}, probeOpts{})
+		if !info.OK {
+			return ""
+		}
+		return parseHomebrewLatest(info.Stdout, cask)
+	}
+}
+
+// latestCask is the move to the latest channel's cask. `brew upgrade` never
+// leaves the installed cask, so following "latest" from the stable one means
+// replacing it. Not the other way: that would be a downgrade.
+func (r resolver) latestCask(brew string, owner homebrewOwner, m core.Maintenance) *source {
+	stable, latest := m.Casks[core.ChannelStable], m.Casks[core.ChannelLatest]
+	if !owner.Cask || latest == "" || owner.Name != stable ||
+		m.Channel == nil || m.Channel.Get == nil || m.Channel.Get() != core.ChannelLatest {
+		return nil
+	}
+	install := []string{"install", "--cask", latest}
+	return &source{
+		Spec: &spec{
+			Command: displayCommand("brew", []string{"uninstall", "--cask", stable}) + " && " + displayCommand("brew", install),
+			Exe:     brew, Args: install, Lock: homebrewLock, Homebrew: true, Replaces: stable, Cask: latest,
+		},
+		LatestKey: homebrewKey("cask", latest),
+		Latest:    r.homebrewLatest(brew, latest, true),
+	}
 }
 
 func parseHomebrewLatest(out string, cask bool) string {

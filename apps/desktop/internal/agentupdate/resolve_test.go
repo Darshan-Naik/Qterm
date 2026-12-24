@@ -338,3 +338,102 @@ func TestDueForAuto(t *testing.T) {
 		t.Fatal("new release due at once")
 	}
 }
+
+func caskMaintenance(channel string) core.Maintenance {
+	return core.Maintenance{
+		Command: "tool",
+		Channel: &core.ReleaseChannel{Get: func() string { return channel }},
+		Casks:   map[string]string{core.ChannelStable: "tool", core.ChannelLatest: "tool@latest"},
+	}
+}
+
+// caskSys is a machine with one of tool's casks installed.
+func caskSys(cask, installed, stable, latest string) fakeSys {
+	real := "/opt/homebrew/Caskroom/" + cask + "/" + installed + "/tool"
+	info := func(v string) probeResult {
+		return probeResult{OK: true, Stdout: `{"casks":[{"version":"` + v + `"}]}`}
+	}
+	return fakeSys{
+		which: map[string]string{"tool": "/opt/homebrew/bin/tool", "brew": "/opt/homebrew/bin/brew"},
+		real:  map[string]string{"/opt/homebrew/bin/tool": real},
+		probes: map[string]probeResult{
+			"/opt/homebrew/bin/brew --prefix":                   {OK: true, Stdout: "/opt/homebrew\n"},
+			"/opt/homebrew/bin/brew info --json=v2 tool":        info(stable),
+			"/opt/homebrew/bin/brew info --json=v2 tool@latest": info(latest),
+			"/opt/homebrew/bin/tool --version":                  {OK: true, Stdout: "tool " + installed},
+		},
+	}
+}
+
+func TestLatestChannelMovesToItsCask(t *testing.T) {
+	cases := []struct {
+		name, channel, cask, installed, stable, latest string
+		wantLatest, wantUnattended                     string
+		wantMove                                       bool
+	}{
+		{"stable is current, latest is ahead", "latest", "tool", "2.0.0", "2.0.0", "2.1.0", "2.1.0", "", true},
+		{"both are ahead", "latest", "tool", "1.9.0", "2.0.0", "2.1.0", "2.1.0", "2.0.0", true},
+		{"stable caught up", "latest", "tool", "2.0.0", "2.1.0", "2.1.0", "2.1.0", "2.1.0", false},
+		{"following stable", "stable", "tool", "2.0.0", "2.0.0", "2.1.0", "2.0.0", "", false},
+		{"already on the latest cask", "latest", "tool@latest", "2.0.0", "1.9.0", "2.1.0", "2.1.0", "2.1.0", false},
+		{"never back down to stable", "stable", "tool@latest", "2.1.0", "2.0.0", "2.1.0", "2.1.0", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := caskMaintenance(tc.channel)
+			s := newService(Host{Adapters: func() []core.Adapter { return nil }}, caskSys(tc.cask, tc.installed, tc.stable, tc.latest))
+			res := resolver{sys: s.sys}.resolve(context.Background(), "tool", m)
+			got := s.choose(context.Background(), res, tc.installed, false, false)
+			if got.latest != tc.wantLatest || (got.move != nil) != tc.wantMove {
+				t.Fatalf("latest %q, move %+v", got.latest, got.move)
+			}
+			snap := Snapshot{
+				Enabled: true, Installed: true, CanAutoUpdate: true, LatestVersion: got.latest, ChannelSwitch: got.move,
+				Status: deriveStatus(true, tc.installed, got.latest, ""),
+			}
+			if v := snap.unattended(); v != tc.wantUnattended {
+				t.Fatalf("unattended %q, want %q", v, tc.wantUnattended)
+			}
+			if tc.wantMove && got.Spec.Command != "brew uninstall --cask tool && brew install --cask tool@latest" {
+				t.Fatalf("command %q", got.Spec.Command)
+			}
+		})
+	}
+}
+
+func TestReplaceCask(t *testing.T) {
+	s := &spec{Cask: "tool@latest", Replaces: "tool"}
+	cases := []struct {
+		name string
+		fail map[string]bool
+		want []string
+		ok   bool
+		says string
+	}{
+		{"goes through", nil, []string{"fetch tool@latest", "uninstall tool", "install tool@latest"}, true, ""},
+		{"download fails, nothing removed", map[string]bool{"fetch tool@latest": true}, []string{"fetch tool@latest"}, false, "broke"},
+		{"install fails, old one put back", map[string]bool{"install tool@latest": true},
+			[]string{"fetch tool@latest", "uninstall tool", "install tool@latest", "install tool"}, false, "broke. The previous version was put back."},
+		{"and when that fails too", map[string]bool{"install tool@latest": true, "install tool": true},
+			[]string{"fetch tool@latest", "uninstall tool", "install tool@latest", "install tool"}, false, "run brew install --cask tool"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var ran []string
+			out := replaceCask(s, func(args []string, env map[string]string) runResult {
+				step := args[0] + " " + args[len(args)-1]
+				ran = append(ran, step)
+				if (args[0] != "fetch") != (env["HOMEBREW_NO_AUTO_UPDATE"] == "1") {
+					t.Errorf("%s: env %v", step, env)
+				}
+				if tc.fail[step] {
+					return runResult{Error: "broke."}
+				}
+				return runResult{OK: true}
+			})
+			if out.OK != tc.ok || strings.Join(ran, "|") != strings.Join(tc.want, "|") || !strings.Contains(out.Error, strings.TrimSuffix(tc.says, ".")) {
+				t.Fatalf("ok %v, ran %v, error %q", out.OK, ran, out.Error)
+			}
+		})
+	}
+}

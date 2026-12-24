@@ -243,6 +243,47 @@ func (t *throttle) stop() {
 
 // runUpdate runs s to completion, reporting progress lines as it goes.
 func runUpdate(ctx context.Context, s *spec, onProgress func(line string)) runResult {
+	if s.Replaces == "" {
+		return runCommand(ctx, s, onProgress)
+	}
+	return replaceCask(s, func(args []string, env map[string]string) runResult {
+		step := *s
+		step.Args, step.Env = args, env
+		return runCommand(ctx, &step, onProgress)
+	})
+}
+
+// replaceCask swaps one cask for another. The old one has to go before the new
+// one can be installed, so the download comes first: it is what usually fails,
+// and nothing has been removed yet. If the install fails anyway, the old cask
+// goes back.
+func replaceCask(s *spec, brew func(args []string, env map[string]string) runResult) runResult {
+	// Past the download, brew must not refresh itself and want a newer one.
+	pinned := map[string]string{"HOMEBREW_NO_AUTO_UPDATE": "1"}
+	for k, v := range s.Env {
+		pinned[k] = v
+	}
+	if out := brew([]string{"fetch", "--cask", s.Cask}, s.Env); !out.OK {
+		return out
+	}
+	if out := brew([]string{"uninstall", "--cask", s.Replaces}, pinned); !out.OK {
+		return out
+	}
+	installed := brew([]string{"install", "--cask", s.Cask}, pinned)
+	if installed.OK {
+		return installed
+	}
+	restored := brew([]string{"install", "--cask", s.Replaces}, pinned)
+	after := "The previous version was put back."
+	if !restored.OK {
+		after = "To put the previous version back, run brew install --cask " + s.Replaces
+	}
+	installed.Error = strings.TrimSuffix(installed.Error, ".") + ". " + after
+	installed.Output = strings.TrimSpace(installed.Output + "\n\n" + restored.Output)
+	return installed
+}
+
+func runCommand(ctx context.Context, s *spec, onProgress func(line string)) runResult {
 	extra := map[string]string{}
 	for k, v := range s.Env {
 		extra[k] = v

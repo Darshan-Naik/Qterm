@@ -39,6 +39,7 @@ func (adapter) CLIMaintenance() core.Maintenance {
 			ParseLatest: parseClaudeLatest,
 		},
 		Channel: &core.ReleaseChannel{Get: readClaudeChannel, Set: writeClaudeChannel},
+		Casks:   map[string]string{core.ChannelStable: "claude-code", core.ChannelLatest: "claude-code@latest"},
 	}
 }
 

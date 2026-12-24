@@ -72,14 +72,40 @@ type Snapshot struct {
 	UpdateCommand  string `json:"updateCommand,omitempty"`
 	InstallCommand string `json:"installCommand,omitempty"`
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
+	// ChannelSwitch is set when the update replaces the installed package with
+	// the one for the chosen release channel.
+	ChannelSwitch *ChannelSwitch `json:"channelSwitch,omitempty"`
 	CheckedAt      int64  `json:"checkedAt,omitempty"`
 	Checking       bool   `json:"checking"`
 	Run            Run    `json:"run"`
 }
 
+// ChannelSwitch is a move to another channel's package.
+type ChannelSwitch struct {
+	// InstalledLatest is the newer version the installed package itself
+	// offers; "" when it has none.
+	InstalledLatest string `json:"installedLatest,omitempty"`
+}
+
 // Behind reports whether a newer version is waiting.
 func (s Snapshot) Behind() bool {
 	return s.Status == StatusUpdateAvailable || s.Status == StatusRequiredUpdate
+}
+
+// unattended is the version the app may install without being asked for that
+// one, in the background or along with its own update; "" when there is none.
+// Moving to another package never is: until the user clicks Update, only a
+// newer version of the package they have counts.
+func (s Snapshot) unattended() string {
+	switch {
+	case !s.Enabled || !s.Installed || !s.CanAutoUpdate:
+		return ""
+	case s.ChannelSwitch != nil:
+		return s.ChannelSwitch.InstalledLatest
+	case s.Behind():
+		return s.LatestVersion
+	}
+	return ""
 }
 
 // Host is what the service needs from the app.
@@ -172,7 +198,7 @@ func (s *Service) Start(afterAppUpdate bool) {
 				return
 			}
 			s.Check("", false)
-			s.UpdateAll()
+			s.updateAll(true)
 		}()
 	}
 }
@@ -379,25 +405,16 @@ func (s *Service) performCheck(a core.Adapter, fresh, stale bool, refreshed *syn
 		}
 	}
 
-	var current, latest, channel string
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		current = s.readVersion(ctx, res.BinaryPath, m)
-	}()
-	go func() {
-		defer wg.Done()
-		if res.LatestKey != "" {
-			latest = s.latest.lookup(ctx, res.LatestKey, res.Latest, fresh, stale)
-		}
-	}()
-	if res.Method == MethodNative && m.Channel != nil && m.Channel.Get != nil {
+	channel := ""
+	followsChannel := res.Method == MethodNative || (res.Method == MethodHomebrewCask && len(m.Casks) > 0)
+	if followsChannel && m.Channel != nil && m.Channel.Get != nil {
 		channel = m.Channel.Get()
 	}
-	wg.Wait()
+	current := s.readVersion(ctx, res.BinaryPath, m)
+	chosen := s.choose(ctx, res, current, fresh, stale)
+	latest := chosen.latest
 
-	sp := pinPnpm(res.Spec, m.NpmPackage, latest)
+	sp := pinPnpm(chosen.Spec, m.NpmPackage, latest)
 	command := res.ManualCommand
 	if sp != nil {
 		command = sp.Command
@@ -409,9 +426,47 @@ func (s *Service) performCheck(a core.Adapter, fresh, stale bool, refreshed *syn
 			CurrentVersion: current, LatestVersion: latest, MinVersion: m.MinVersion,
 			Status:        deriveStatus(true, current, latest, m.MinVersion),
 			CanAutoUpdate: sp != nil, UpdateCommand: command, InstallCommand: install,
-			ReleaseChannel: channel, CheckedAt: now, Run: p.Run,
+			ReleaseChannel: channel, ChannelSwitch: chosen.move, CheckedAt: now, Run: p.Run,
 		}
 	})
+}
+
+// chosenUpdate is the update to offer, and the version it brings.
+type chosenUpdate struct {
+	source
+	latest string
+	move   *ChannelSwitch
+}
+
+// choose picks the installed package's own update, or a move to the package
+// for the chosen release channel while that one is ahead of it.
+func (s *Service) choose(ctx context.Context, res resolved, current string, fresh, stale bool) chosenUpdate {
+	look := func(src source) string {
+		if src.LatestKey == "" {
+			return ""
+		}
+		return s.latest.lookup(ctx, src.LatestKey, src.Latest, fresh, stale)
+	}
+	own := chosenUpdate{source: source{Spec: res.Spec, LatestKey: res.LatestKey, Latest: res.Latest}}
+	var other string
+	var wg sync.WaitGroup
+	if res.Switch != nil {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			other = look(*res.Switch)
+		}()
+	}
+	own.latest = look(own.source)
+	wg.Wait()
+	if other == "" || current == "" || update.Compare(other, own.latest) <= 0 || update.Compare(other, current) <= 0 {
+		return own
+	}
+	move := &ChannelSwitch{}
+	if update.Compare(own.latest, current) > 0 {
+		move.InstalledLatest = own.latest
+	}
+	return chosenUpdate{source: *res.Switch, latest: other, move: move}
 }
 
 func (s *Service) readVersion(ctx context.Context, bin string, m core.Maintenance) string {
@@ -424,7 +479,11 @@ func (s *Service) readVersion(ctx context.Context, bin string, m core.Maintenanc
 
 // Update runs one provider's update and returns its snapshot when done. A
 // second call while one runs waits for it.
-func (s *Service) Update(id string) Snapshot {
+func (s *Service) Update(id string) Snapshot { return s.update(id, false) }
+
+// update is Update. An unattended one, which the user didn't ask for, stays on
+// the installed package.
+func (s *Service) update(id string, unattended bool) Snapshot {
 	s.seed()
 	s.mu.Lock()
 	if c, ok := s.updates[id]; ok {
@@ -441,7 +500,7 @@ func (s *Service) Update(id string) Snapshot {
 		s.mu.Unlock()
 		close(c.done)
 	}()
-	s.performUpdate(id)
+	s.performUpdate(id, unattended)
 	return s.snapshot(id)
 }
 
@@ -449,7 +508,7 @@ func (s *Service) setRun(id string, run Run) {
 	s.patch(id, func(p *Snapshot) { p.Run = run })
 }
 
-func (s *Service) performUpdate(id string) {
+func (s *Service) performUpdate(id string, unattended bool) {
 	a, ok := s.adapter(id)
 	if !ok {
 		return
@@ -484,21 +543,25 @@ func (s *Service) performUpdate(id string) {
 			return
 		}
 		before := s.readVersion(ctx, res.BinaryPath, m)
-		target := ""
-		if res.LatestKey != "" {
-			target = s.latest.lookup(ctx, res.LatestKey, res.Latest, true, false)
+		if unattended {
+			res.Switch = nil
 		}
-		sp := pinPnpm(res.Spec, m.NpmPackage, target)
+		chosen := s.choose(ctx, res, before, true, false)
+		sp := pinPnpm(chosen.Spec, m.NpmPackage, chosen.latest)
 		running("Running " + sp.Command + "…")
 
 		out := runUpdate(ctx, sp, running)
 		finished := time.Now().UnixMilli()
 		if !out.OK {
+			if sp.Replaces != "" {
+				// It may have changed what is installed all the same.
+				s.checkAdapter(a, true, true, &sync.Map{})
+			}
 			s.setRun(id, Run{Status: RunFailed, StartedAt: started, FinishedAt: finished, Message: out.Error, Output: out.Output})
 			return
 		}
-		if res.LatestKey != "" {
-			s.latest.invalidate(res.LatestKey)
+		if chosen.LatestKey != "" {
+			s.latest.invalidate(chosen.LatestKey)
 		}
 		if ad, ok := s.adapter(id); ok {
 			s.checkAdapter(ad, true, false, &sync.Map{})
@@ -521,30 +584,35 @@ func (s *Service) performUpdate(id string) {
 	})
 }
 
-func (s *Service) updatable() []Snapshot {
+// updatable is every provider with an update the app can run; unattended ones
+// only when nobody asked.
+func (s *Service) updatable(unattended bool) []Snapshot {
 	out := []Snapshot{}
 	for _, snap := range s.State() {
-		if snap.Enabled && snap.Installed && snap.CanAutoUpdate && snap.Behind() {
+		asked := snap.Enabled && snap.Installed && snap.CanAutoUpdate && snap.Behind()
+		if (unattended && snap.unattended() != "") || (!unattended && asked) {
 			out = append(out, snap)
 		}
 	}
 	return out
 }
 
-// HasUpdatable reports whether any enabled provider has an update the app
-// can run.
+// HasUpdatable reports whether any provider has an update that can run along
+// with the app's own.
 func (s *Service) HasUpdatable() bool {
-	return s.host.ChecksOn() && len(s.updatable()) > 0
+	return s.host.ChecksOn() && len(s.updatable(true)) > 0
 }
 
 // UpdateAll updates every enabled provider that is behind, side by side.
-func (s *Service) UpdateAll() []Snapshot {
+func (s *Service) UpdateAll() []Snapshot { return s.updateAll(false) }
+
+func (s *Service) updateAll(unattended bool) []Snapshot {
 	var wg sync.WaitGroup
-	for _, snap := range s.updatable() {
+	for _, snap := range s.updatable(unattended) {
 		wg.Add(1)
 		go func(id string) {
 			defer wg.Done()
-			s.Update(id)
+			s.update(id, unattended)
 		}(snap.AdapterID)
 	}
 	wg.Wait()
@@ -608,7 +676,8 @@ func (s *Service) autoSweep() {
 		if !s.host.AutoOn() || s.host.Working() {
 			return
 		}
-		if !snap.Enabled || !snap.Installed || !snap.CanAutoUpdate || snap.LatestVersion == "" || !snap.Behind() {
+		version := snap.unattended()
+		if version == "" {
 			continue
 		}
 		if a, ok := s.adapter(snap.AdapterID); ok {
@@ -616,10 +685,10 @@ func (s *Service) autoSweep() {
 				continue
 			}
 		}
-		if !s.dueForAuto(snap.AdapterID, snap.LatestVersion, now) {
+		if !s.dueForAuto(snap.AdapterID, version, now) {
 			continue
 		}
-		s.Update(snap.AdapterID)
+		s.update(snap.AdapterID, true)
 	}
 }
 

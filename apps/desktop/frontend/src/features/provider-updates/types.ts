@@ -24,6 +24,8 @@ export type ProviderUpdate = {
   updateCommand?: string;
   installCommand?: string;
   releaseChannel?: string;
+  /** The update replaces the install with the chosen channel's own package. */
+  channelSwitch?: { installedLatest?: string };
   checkedAt?: number;
   checking: boolean;
   run: {

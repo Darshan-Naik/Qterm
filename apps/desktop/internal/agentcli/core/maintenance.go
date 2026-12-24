@@ -26,6 +26,9 @@ type Maintenance struct {
 	AutoUpdateOff func() bool
 	// Channel is the CLI's release channel, when it has one to pick.
 	Channel *ReleaseChannel
+	// Casks names the Homebrew cask of each release channel, when each is a
+	// cask of its own.
+	Casks map[string]string
 }
 
 // NativeUpdate is a CLI's self-updater (`<cli> update`).
