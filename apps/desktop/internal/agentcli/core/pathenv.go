@@ -5,7 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -43,9 +46,10 @@ func commonUserBinDirs() []string {
 			filepath.Join(home, ".fnm", "current", "bin"),
 			filepath.Join(home, ".volta", "bin"),
 			filepath.Join(home, ".asdf", "shims"),
+			filepath.Join(home, ".local", "share", "mise", "shims"),
 			filepath.Join(home, ".local", "share", "pnpm"),
 		)
-		// Active nvm default alias, if present.
+		// Shells often load nvm lazily, so its node is not on the captured PATH.
 		if nvm := nvmDefaultBin(home); nvm != "" {
 			dirs = append(dirs, nvm)
 		}
@@ -61,22 +65,80 @@ func commonUserBinDirs() []string {
 	return dirs
 }
 
+// nvmDefaultBin is the bin folder of the node nvm would pick in a new shell:
+// the version its default alias names, or the newest one installed. An alias
+// may name another alias ("lts/*" -> "lts/krypton") or only part of a version
+// ("22"), so it is followed and then matched against what is installed.
 func nvmDefaultBin(home string) string {
-	// ~/.nvm/alias/default → version string → ~/.nvm/versions/node/<ver>/bin
-	alias := filepath.Join(home, ".nvm", "alias", "default")
-	b, err := os.ReadFile(alias)
+	root := filepath.Join(home, ".nvm", "versions", "node")
+	entries, err := os.ReadDir(root)
 	if err != nil {
 		return ""
 	}
-	ver := strings.TrimSpace(string(b))
-	if ver == "" {
+	installed := make([]string, 0, len(entries))
+	for _, e := range entries {
+		if nodeVersionRe.MatchString(e.Name()) {
+			installed = append(installed, e.Name())
+		}
+	}
+	if len(installed) == 0 {
 		return ""
 	}
-	dir := filepath.Join(home, ".nvm", "versions", "node", ver, "bin")
-	if st, err := os.Stat(dir); err == nil && st.IsDir() {
-		return dir
+	sort.Slice(installed, func(i, j int) bool { return newerVersion(installed[i], installed[j]) })
+	pick := installed[0]
+	if want := nvmAlias(home, "default"); want != "" {
+		for _, v := range installed {
+			if v == want || strings.HasPrefix(v, want+".") {
+				pick = v
+				break
+			}
+		}
+	}
+	return filepath.Join(root, pick, "bin")
+}
+
+// nodeVersionRe matches a whole or partial node version, "v" optional.
+var nodeVersionRe = regexp.MustCompile(`^v?\d+(\.\d+)*$`)
+
+// nvmAliasHops bounds how many aliases one may lead through.
+const nvmAliasHops = 4
+
+// nvmAlias follows an nvm alias to the version it names ("v22", "v22.11.0"),
+// or "" when it names none.
+func nvmAlias(home, name string) string {
+	for hop := 0; hop < nvmAliasHops; hop++ {
+		b, err := os.ReadFile(filepath.Join(home, ".nvm", "alias", filepath.FromSlash(name)))
+		if err != nil {
+			return ""
+		}
+		name = strings.TrimSpace(string(b))
+		if nodeVersionRe.MatchString(name) {
+			return "v" + strings.TrimPrefix(name, "v")
+		}
+		if name == "" || strings.Contains(name, "..") {
+			return ""
+		}
 	}
 	return ""
+}
+
+// newerVersion reports whether dotted version a is newer than b.
+func newerVersion(a, b string) bool {
+	pa := strings.Split(strings.TrimPrefix(a, "v"), ".")
+	pb := strings.Split(strings.TrimPrefix(b, "v"), ".")
+	for i := 0; i < max(len(pa), len(pb)); i++ {
+		var na, nb int
+		if i < len(pa) {
+			na, _ = strconv.Atoi(pa[i])
+		}
+		if i < len(pb) {
+			nb, _ = strconv.Atoi(pb[i])
+		}
+		if na != nb {
+			return na > nb
+		}
+	}
+	return false
 }
 
 // loginShellPATH asks the user's login shell for PATH (covers .zprofile / .zshrc exports).
