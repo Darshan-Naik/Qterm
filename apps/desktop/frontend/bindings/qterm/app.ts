@@ -3380,6 +3380,13 @@ export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
 }
 
 /**
+ * TeamRolesOff are the roles a project's new teams start without.
+ */
+export function TeamRolesOff(projectID: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3526440818, projectID);
+}
+
+/**
  * ToggleBotBubbles flips that switch and answers with where it now stands.
  */
 export function ToggleBotBubbles(): $CancellablePromise<boolean> {

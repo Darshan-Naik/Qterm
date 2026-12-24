@@ -1,6 +1,8 @@
 package main
 
 import (
+	"maps"
+
 	"qterm/internal/bots"
 	"qterm/internal/config"
 )
@@ -21,7 +23,11 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 	if err := remove(); err != nil {
 		return err
 	}
-	_ = a.store.Update(func(cfg *config.AppConfig) { bots.RemoveProject(cfg, id) })
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		bots.RemoveProject(cfg, id)
+		cfg.TeamRolesOff = maps.Clone(cfg.TeamRolesOff)
+		delete(cfg.TeamRolesOff, id)
+	})
 	for _, s := range cfg.Sessions {
 		if s.ProjectID == id {
 			a.stopSession(s.ID)

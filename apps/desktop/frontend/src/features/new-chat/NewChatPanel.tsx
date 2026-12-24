@@ -24,7 +24,7 @@ import { usePromptMenu } from "@/features/prompt";
 import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
-import { hireableRoles, useTeamsData } from "@/features/teams";
+import { hireableRoles, rosterRoleIds, useTeamRolesOff, useTeamsData } from "@/features/teams";
 import { errorMessage } from "@/lib/errorMessage";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -82,6 +82,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   // ── Each kind's settings ──────────────────────────────────────────────
   const { roles } = useTeamsData();
   const hireable = useMemo(() => hireableRoles(roles), [roles]);
+  const roleIds = rosterRoleIds(draft.team.roster, hireable, useTeamRolesOff(projectId, kind === "team"));
   const schedule = useMemo(() => scheduleFromDraft(draft.automation.schedule), [draft.automation.schedule]);
   const preview = useSchedulePreview(schedule, kind === "automation");
 
@@ -134,7 +135,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
     kind === "session"
       ? Boolean(agent) && (text.length > 0 || (canAttach && attachments.length > 0))
       : kind === "team"
-        ? Boolean(agent) && text.length > 0
+        ? Boolean(agent) && text.length > 0 && hireable.length > 0
         : kind === "automation"
           ? Boolean(agent) && text.length > 0 && preview?.ok === true
           : draft.bot.name.trim().length > 0;
@@ -157,7 +158,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
           startedWith: defaults,
         });
       } else if (kind === "team") {
-        await startTeam({ projectId, worktree, adapterId, brief: text, setup: draft.team, choices });
+        await startTeam({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.team, choices });
       } else if (kind === "automation") {
         await createAutomation({ projectId, adapterId, prompt: text, setup: draft.automation, choices });
       } else {
@@ -246,6 +247,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
               {kind === "team" ? (
                 <TeamSetup
                   roles={hireable}
+                  roleIds={roleIds}
                   value={draft.team}
                   onChange={(patch) => setDraft({ team: { ...draft.team, ...patch } })}
                 />

@@ -267,6 +267,12 @@ export interface AppConfig {
     "teamRoles"?: TeamRoleMeta[] | null;
 
     /**
+     * TeamRolesOff are the roles the user leaves out of a project's teams, by
+     * project id: a new team there starts without them picked.
+     */
+    "teamRolesOff"?: { [_ in string]?: string[] | null } | null;
+
+    /**
      * DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
      */
     "defaultAdapterId"?: string;

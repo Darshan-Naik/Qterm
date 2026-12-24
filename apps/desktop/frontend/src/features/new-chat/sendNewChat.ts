@@ -69,6 +69,8 @@ export async function startTeam(opts: {
   worktree: string;
   adapterId: string;
   brief: string;
+  /** Empty for any role. */
+  roleIds: string[];
   setup: TeamSetupState;
   choices: ChatChoices;
 }): Promise<boolean> {
@@ -80,7 +82,8 @@ export async function startTeam(opts: {
     cwd: opts.worktree,
     adapterId: opts.adapterId,
     approvalMode: opts.setup.approvalMode,
-    roleIds: opts.setup.roleIds,
+    roleIds: opts.roleIds,
+    rememberRoles: opts.setup.roster.remember,
     lead: { role: "lead", name: "", adapterId: opts.adapterId },
     members: [],
     ...modelAndEffort(opts.choices),

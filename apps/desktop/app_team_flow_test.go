@@ -1,14 +1,15 @@
 package main
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"qterm/internal/config"
 	"qterm/internal/control"
-	"qterm/internal/teams"
 	ptymgr "qterm/internal/pty"
+	"qterm/internal/teams"
 )
 
 func teamByID(a *App, id string) TeamDTO {
@@ -28,10 +29,16 @@ func TestCreateTeamFromBriefStartsLead(t *testing.T) {
 	dto, err := a.CreateTeam(CreateTeamInput{
 		Brief: "Add rate limiting to the API\nwith tests", ProjectID: "p1",
 		RoleIDs: []string{"builtin-builder"}, Lead: TeamMemberInput{AdapterID: "claude"},
-		Model: "opus", Effort: "high",
+		Model: "opus", Effort: "high", RememberRoles: true,
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if off := a.TeamRolesOff("p1"); len(off) == 0 || slices.Contains(off, "builtin-builder") {
+		t.Fatalf("the roles left out should be remembered: %v", off)
+	}
+	if off := a.TeamRolesOff("other"); len(off) != 0 {
+		t.Fatalf("for that project only: %v", off)
 	}
 	if dto.Title != "Add rate limiting to the API" || dto.Model != "opus" || dto.Effort != "high" {
 		t.Fatalf("dto %+v", dto)

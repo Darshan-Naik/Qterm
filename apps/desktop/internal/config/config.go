@@ -580,6 +580,9 @@ type AppConfig struct {
 	TeamGates []TeamGateMeta `json:"teamGates,omitempty"`
 	// TeamRoles is the global roles library (seeded with built-ins on load).
 	TeamRoles []TeamRoleMeta `json:"teamRoles,omitempty"`
+	// TeamRolesOff are the roles the user leaves out of a project's teams, by
+	// project id: a new team there starts without them picked.
+	TeamRolesOff map[string][]string `json:"teamRolesOff,omitempty"`
 	// DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
 	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.

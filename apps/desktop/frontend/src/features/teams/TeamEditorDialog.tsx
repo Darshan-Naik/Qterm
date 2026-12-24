@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
 import { toast } from "sonner";
 import { CreateTeam } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
@@ -14,10 +13,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { hireableRoles } from "./teamApproval";
+import { DEFAULT_TEAM_ROSTER, rosterRoleIds, type TeamRoster } from "./teamRoster";
+import { TeamRosterField } from "./TeamRosterField";
+import { useTeamRolesOff } from "./useTeamRolesOff";
 import { PromptField } from "@/features/prompt";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { cn } from "@/lib/utils";
 import { useGitWorktrees } from "@/queries";
 import { useUI } from "@/store/ui";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
@@ -57,10 +59,11 @@ export function TeamEditorDialog({
   const [worktree, setWorktree] = useState("");
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "" });
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
-  const [roster, setRoster] = useState<Set<string>>(new Set());
+  const [roster, setRoster] = useState<TeamRoster>(DEFAULT_TEAM_ROSTER);
   const [busy, setBusy] = useState(false);
 
-  const hireRoles = useMemo(() => roles.filter((r) => r.name !== "lead" && r.enabled), [roles]);
+  const hireRoles = useMemo(() => hireableRoles(roles), [roles]);
+  const roleIds = rosterRoleIds(roster, hireRoles, useTeamRolesOff(projectId, open));
 
   useEffect(() => {
     if (!open) return;
@@ -69,30 +72,17 @@ export function TeamEditorDialog({
     setProjectId(isUnbound(initialProjectId) ? "" : initialProjectId);
     setWorktree("");
     setApprovalMode("autonomous");
+    setRoster(DEFAULT_TEAM_ROSTER);
     setChoices({ model: "", effort: "" });
     setAdapterId("");
     setBusy(false);
   }, [open, initialProjectId]);
 
-  // Every enabled role starts on the roster; reopening resets it.
-  useEffect(() => {
-    if (open) setRoster(new Set(hireRoles.map((r) => r.id)));
-  }, [open, hireRoles]);
-
-  const toggleRole = (id: string) => {
-    setRoster((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const project = projects.find((p) => p.id === projectId);
   const { data: worktrees } = useGitWorktrees(project?.path, open && !!project);
   const linked = (worktrees ?? []).filter((w) => !w.main && !w.bare);
 
-  const ready = brief.trim().length > 0 && roster.size > 0 && !busy;
+  const ready = brief.trim().length > 0 && hireRoles.length > 0 && !busy;
 
   const submit = async () => {
     if (!ready) return;
@@ -104,7 +94,8 @@ export function TeamEditorDialog({
         projectId: isUnbound(projectId) ? "" : projectId,
         cwd: worktree,
         approvalMode,
-        roleIds: hireRoles.filter((r) => roster.has(r.id)).map((r) => r.id),
+        roleIds,
+        rememberRoles: roster.remember,
         adapterId,
         model: choices.model,
         effort: choices.effort,
@@ -235,28 +226,7 @@ export function TeamEditorDialog({
             {hireRoles.length === 0 ? (
               <p className="text-[12px] text-muted-foreground">Turn on a role in Settings first.</p>
             ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {hireRoles.map((r) => {
-                  const on = roster.has(r.id);
-                  return (
-                    <button
-                      key={r.id}
-                      type="button"
-                      aria-pressed={on}
-                      className={cn(
-                        "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors",
-                        on
-                          ? "border-primary/40 bg-primary/10 text-foreground"
-                          : "border-border/70 text-muted-foreground hover:text-foreground"
-                      )}
-                      onClick={() => toggleRole(r.id)}
-                    >
-                      {on ? <Check className="size-3" /> : null}
-                      {r.label || r.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <TeamRosterField roles={hireRoles} roleIds={roleIds} value={roster} onChange={setRoster} />
             )}
           </div>
 

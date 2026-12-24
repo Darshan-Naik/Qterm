@@ -214,6 +214,11 @@ export interface CreateTeamInput {
     "cwd"?: string;
     "approvalMode"?: string;
     "roleIds"?: string[] | null;
+
+    /**
+     * RememberRoles keeps that pick for the project's next teams.
+     */
+    "rememberRoles"?: boolean;
     "adapterId"?: string;
     "model"?: string;
     "effort"?: string;

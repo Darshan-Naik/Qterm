@@ -31,14 +31,16 @@ type CreateTeamInput struct {
 	Brief     string `json:"brief,omitempty"`
 	ProjectID string `json:"projectId"`
 	// Cwd is a worktree of the project to work in instead of its own folder.
-	Cwd          string            `json:"cwd,omitempty"`
-	ApprovalMode string            `json:"approvalMode,omitempty"`
-	RoleIDs      []string          `json:"roleIds,omitempty"`
-	AdapterID    string            `json:"adapterId,omitempty"`
-	Model        string            `json:"model,omitempty"`
-	Effort       string            `json:"effort,omitempty"`
-	Lead         TeamMemberInput   `json:"lead"`
-	Members      []TeamMemberInput `json:"members"`
+	Cwd          string   `json:"cwd,omitempty"`
+	ApprovalMode string   `json:"approvalMode,omitempty"`
+	RoleIDs      []string `json:"roleIds,omitempty"`
+	// RememberRoles keeps that pick for the project's next teams.
+	RememberRoles bool              `json:"rememberRoles,omitempty"`
+	AdapterID     string            `json:"adapterId,omitempty"`
+	Model         string            `json:"model,omitempty"`
+	Effort        string            `json:"effort,omitempty"`
+	Lead          TeamMemberInput   `json:"lead"`
+	Members       []TeamMemberInput `json:"members"`
 }
 
 // TeamDTO is a team plus its members and open gate for the rail.
@@ -162,6 +164,9 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	}
 	if hireable == 0 && len(input.Members) == 0 {
 		return TeamDTO{}, fmt.Errorf("a team needs at least one role besides the lead")
+	}
+	if input.RememberRoles {
+		a.rememberTeamRoles(projectID, enabled, roleIDs)
 	}
 	leadSpec, ok := teams.FindRole(library, teams.LeadRoleID)
 	if !ok {

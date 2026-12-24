@@ -25,3 +25,6 @@ export type { TeamMessageKind, TeamMessageRecord } from "./graphGeometry";
 export { TeamRolesField } from "./TeamRolesField";
 export { TEAM_APPROVAL_OPTIONS, hireableRoles, type TeamApprovalMode } from "./teamApproval";
 export type { TeamRoleOpt } from "./TeamEditorDialog";
+export { TeamRosterField } from "./TeamRosterField";
+export { DEFAULT_TEAM_ROSTER, rosterRoleIds, type TeamRoster } from "./teamRoster";
+export { useTeamRolesOff } from "./useTeamRolesOff";
