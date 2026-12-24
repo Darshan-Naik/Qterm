@@ -1,13 +1,14 @@
 package projectscripts
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"qterm/internal/jsonc"
 )
 
 // Run configurations from .vscode/launch.json. Services are rarely runnable
@@ -28,57 +29,7 @@ func (c launchConfig) str(key string) string {
 	return s
 }
 
-// stripJSONC removes // and /* */ comments and trailing commas, leaving
-// strings alone.
-func stripJSONC(text string) string {
-	var b strings.Builder
-	b.Grow(len(text))
-	inString := false
-	for i := 0; i < len(text); i++ {
-		ch := text[i]
-		if inString {
-			b.WriteByte(ch)
-			if ch == '\\' && i+1 < len(text) {
-				i++
-				b.WriteByte(text[i])
-				continue
-			}
-			if ch == '"' {
-				inString = false
-			}
-			continue
-		}
-		if ch == '"' {
-			inString = true
-			b.WriteByte(ch)
-			continue
-		}
-		if ch == '/' && i+1 < len(text) && text[i+1] == '/' {
-			for i < len(text) && text[i] != '\n' {
-				i++
-			}
-			if i < len(text) {
-				b.WriteByte('\n')
-			}
-			continue
-		}
-		if ch == '/' && i+1 < len(text) && text[i+1] == '*' {
-			i += 2
-			for i+1 < len(text) && !(text[i] == '*' && text[i+1] == '/') {
-				i++
-			}
-			i++
-			continue
-		}
-		b.WriteByte(ch)
-	}
-	return trailingComma.ReplaceAllString(b.String(), "$1")
-}
-
-var (
-	trailingComma = regexp.MustCompile(`,(\s*[}\]])`)
-	anyVariable   = regexp.MustCompile(`\$\{[^}]+\}`)
-)
+var anyVariable = regexp.MustCompile(`\$\{[^}]+\}`)
 
 func substitute(value, dir string) string {
 	home, _ := os.UserHomeDir()
@@ -135,7 +86,7 @@ func readLaunchConfigs(dir, typ string) []launchConfig {
 	var file struct {
 		Configurations []map[string]interface{} `json:"configurations"`
 	}
-	if json.Unmarshal([]byte(stripJSONC(text)), &file) != nil {
+	if jsonc.Unmarshal([]byte(text), &file) != nil {
 		return nil
 	}
 	var out []launchConfig

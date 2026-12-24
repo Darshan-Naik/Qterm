@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"qterm/internal/jdk"
 )
 
 func write(t *testing.T, dir, name, body string) {
@@ -98,20 +100,10 @@ func TestGoMergesLaunchMakefileAndStandard(t *testing.T) {
 }
 
 func TestJavaMavenMultiModuleLaunch(t *testing.T) {
-	prev := jdkCandidates
 	jdkHome := t.TempDir()
 	write(t, jdkHome, "bin/java", "")
 	write(t, jdkHome, "release", `JAVA_VERSION="1.8.0_392"`+"\n")
-	jdkCandidates = func() []string { return []string{jdkHome} }
-	jdkMu.Lock()
-	jdkCached = nil
-	jdkMu.Unlock()
-	t.Cleanup(func() {
-		jdkCandidates = prev
-		jdkMu.Lock()
-		jdkCached = nil
-		jdkMu.Unlock()
-	})
+	t.Cleanup(jdk.SetCandidatesForTest(jdkHome))
 
 	dir := t.TempDir()
 	write(t, dir, "pom.xml", `<project><artifactId>root</artifactId>
@@ -149,17 +141,7 @@ func TestJavaMavenMultiModuleLaunch(t *testing.T) {
 }
 
 func TestJavaRuntimeMissingAndGradle(t *testing.T) {
-	prev := jdkCandidates
-	jdkCandidates = func() []string { return nil }
-	jdkMu.Lock()
-	jdkCached = nil
-	jdkMu.Unlock()
-	t.Cleanup(func() {
-		jdkCandidates = prev
-		jdkMu.Lock()
-		jdkCached = nil
-		jdkMu.Unlock()
-	})
+	t.Cleanup(jdk.SetCandidatesForTest())
 	dir := t.TempDir()
 	write(t, dir, "build.gradle.kts", "java { toolchain { languageVersion.set(JavaLanguageVersion.of(17)) } }")
 	write(t, dir, "gradlew", "")
@@ -186,14 +168,6 @@ func TestRequiredJavaMajorSources(t *testing.T) {
 		if got := requiredJavaMajor(dir); got != want[name] {
 			t.Errorf("%s: got %d want %d", name, got, want[name])
 		}
-	}
-}
-
-func TestStripJSONCKeepsStrings(t *testing.T) {
-	in := `{"a": "http://x//y", /* c */ "b": [1,2,], // tail
-}`
-	if got := stripJSONC(in); !strings.Contains(got, `"http://x//y"`) || strings.Contains(got, "tail") || strings.Contains(got, ",]") {
-		t.Fatalf("got %s", got)
 	}
 }
 
