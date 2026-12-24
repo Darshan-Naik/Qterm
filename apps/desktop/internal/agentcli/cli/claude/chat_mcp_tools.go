@@ -1,13 +1,13 @@
 package claude
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // ToggleMCP turns one MCP server off, or back on, for this session alone.
@@ -58,7 +58,7 @@ func readSettingsFile(path string) map[string]any {
 		return nil
 	}
 	var out map[string]any
-	if json.Unmarshal(b, &out) != nil {
+	if jsonc.Unmarshal(b, &out) != nil {
 		return nil
 	}
 	return out
@@ -152,12 +152,5 @@ func (chatProvider) SetMCPToolPermission(cwd, server, tool, permission string) e
 		}
 	}
 	settings["permissions"] = perms
-	b, err := json.MarshalIndent(settings, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, append(b, '\n'), 0o644)
+	return core.SaveUserJSON(path, settings)
 }

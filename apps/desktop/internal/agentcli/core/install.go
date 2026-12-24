@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,7 +42,7 @@ func RemoveQtermHooks(path string) error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	hooks, ok := root["hooks"].(map[string]any)
@@ -61,7 +62,7 @@ func RemoveQtermHooks(path string) error {
 	if desc, ok := root["description"].(string); ok && strings.Contains(desc, HookMarker) {
 		delete(root, "description")
 	}
-	return WriteConfigJSON(path, root)
+	return SaveUserJSON(path, root)
 }
 
 // StripQtermGroups removes qterm handlers from nested hook groups.
@@ -118,7 +119,29 @@ func IsQtermHandler(h map[string]any) bool {
 	return false
 }
 
-// WriteConfigJSON marshals v as indented JSON to path, creating parent dirs.
+// ReadUserJSON decodes a config file the user also edits, comments and all. A
+// file that can't be read as an object is an error, so a caller never goes on
+// to replace it with only its own part.
+func ReadUserJSON(path string, src []byte, root *map[string]any) error {
+	if err := jsonc.Unmarshal(src, root); err != nil {
+		return fmt.Errorf("%s isn't valid JSON, so it was left as it is: %w", path, err)
+	}
+	if *root == nil {
+		*root = map[string]any{}
+	}
+	return nil
+}
+
+// SaveUserJSON makes a config file the user also edits hold root, changing
+// only what differs, so their comments and order survive.
+func SaveUserJSON(path string, root map[string]any) error {
+	return jsonc.EditFile(path, func(src []byte) ([]byte, error) {
+		return jsonc.Merge(src, root)
+	})
+}
+
+// WriteConfigJSON writes a file that is Qterm's alone, whole. Use SaveUserJSON
+// for one the user or their agent also writes.
 func WriteConfigJSON(path string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err

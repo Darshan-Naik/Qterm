@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -9,6 +8,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // forceClaudePluginReinstall drops Claude's cached qterm plugin and installs it
@@ -66,7 +66,7 @@ func dropInstalledQtermEntries() error {
 		return err
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	plugins, _ := root["plugins"].(map[string]any)
@@ -84,7 +84,7 @@ func dropInstalledQtermEntries() error {
 		return nil
 	}
 	root["plugins"] = plugins
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func readQtermInstalledAt() string {
@@ -93,7 +93,7 @@ func readQtermInstalledAt() string {
 		return ""
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return ""
 	}
 	return qtermInstalledAt(root)
@@ -114,7 +114,9 @@ func pointInstalledPlugin(installPath, installedAt string) error {
 	path := installedPluginsJSON()
 	root := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+		if err := core.ReadUserJSON(path, b, &root); err != nil {
+			return err
+		}
 	}
 	if _, ok := root["version"]; !ok {
 		root["version"] = 2
@@ -142,7 +144,7 @@ func pointInstalledPlugin(installPath, installedAt string) error {
 		},
 	}
 	root["plugins"] = plugins
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func qtermInstalledAt(root map[string]any) string {

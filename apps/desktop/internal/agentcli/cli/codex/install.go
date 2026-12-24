@@ -1,17 +1,16 @@
 package codex
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/control"
+	"qterm/internal/jsonc"
 )
 
 const (
@@ -124,7 +123,7 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 
 	// Clean legacy installs (root hooks.json + nested qterm-marketplace + top-level mcp).
 	_ = stripQtermFromUserHooksJSON(userHooksJSON())
-	_ = removeMCPToml(configToml())
+	_ = removeMCPToml()
 	_ = os.RemoveAll(legacyMarketplaceRoot())
 	if err := core.PublishQtermPlugin(root, (adapter{}).SnapshotRoots()); err != nil {
 		return core.InstallResult{CLI: "codex"}, err
@@ -155,7 +154,7 @@ func uninstall() error {
 	_ = exec.Command("codex", "plugin", "remove", core.PluginName+"@"+marketName).Run()
 	_ = removeQtermFromPersonalMarketplace()
 	_ = stripQtermFromUserHooksJSON(userHooksJSON())
-	_ = removeMCPToml(configToml())
+	_ = removeMCPToml()
 	_ = os.RemoveAll(pluginRoot())
 	_ = os.RemoveAll(legacyMarketplaceRoot())
 	return nil
@@ -273,7 +272,9 @@ func upsertPersonalMarketplaceEntry() (marketName string, err error) {
 	}
 	root := map[string]any{}
 	if b, readErr := os.ReadFile(path); readErr == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+		if err := core.ReadUserJSON(path, b, &root); err != nil {
+			return "", err
+		}
 	}
 	marketName = personalMarketplaceName
 	if n, ok := root["name"].(string); ok && n != "" {
@@ -300,7 +301,7 @@ func upsertPersonalMarketplaceEntry() (marketName string, err error) {
 	}
 	out = append(out, qtermMarketplacePluginEntry())
 	root["plugins"] = out
-	return marketName, core.WriteConfigJSON(path, root)
+	return marketName, core.SaveUserJSON(path, root)
 }
 
 func readPersonalMarketplaceName() string {
@@ -309,7 +310,7 @@ func readPersonalMarketplaceName() string {
 		return personalMarketplaceName
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return personalMarketplaceName
 	}
 	if n, ok := root["name"].(string); ok && n != "" {
@@ -325,7 +326,7 @@ func removeQtermFromPersonalMarketplace() error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	plugins, _ := root["plugins"].([]any)
@@ -340,45 +341,29 @@ func removeQtermFromPersonalMarketplace() error {
 		out = append(out, p)
 	}
 	root["plugins"] = out
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func ensurePersonalMarketplaceRegistered(marketName string) error {
 	path := configToml()
-	b, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
+	err := jsonc.EditFile(path, func(src []byte) ([]byte, error) {
+		return []byte(ensureHooksFeature(string(src))), nil
+	})
+	if err != nil {
 		return err
 	}
-	text := string(b)
-	text = ensureHooksFeature(text)
-	// Drop legacy nested marketplace key if present.
-	text = regexp.MustCompile(`(?s)\n?\[marketplaces\.qterm\][^\[]*`).ReplaceAllString(text, "\n")
-
-	blockKey := "[marketplaces." + marketName + "]"
-	if !strings.Contains(text, blockKey) {
-		block := fmt.Sprintf(`
-%s
-last_updated = %q
-source_type = "local"
-source = %q
-`, blockKey, time.Now().UTC().Format(time.RFC3339), core.UserHomeDir())
-		if !strings.HasSuffix(text, "\n") && text != "" {
-			text += "\n"
-		}
-		text += block
-	}
-	return os.WriteFile(path, []byte(text), 0o644)
+	return core.SetTOMLTables(path, isLegacyMarketplace, core.TOMLTable{
+		Path: []string{"marketplaces", marketName},
+		Body: fmt.Sprintf("last_updated = %q\nsource_type = \"local\"\nsource = %q",
+			time.Now().UTC().Format(time.RFC3339), core.UserHomeDir()),
+		IfMissing: true,
+	})
 }
 
 func disablePlugin(marketName string) error {
-	path := configToml()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	text := stripPluginTables(string(b), marketName)
-	text = regexp.MustCompile(`(?s)\n?\[marketplaces\.qterm\][^\[]*`).ReplaceAllString(text, "\n")
-	return os.WriteFile(path, []byte(text), 0o644)
+	return core.SetTOMLTables(configToml(), func(path []string) bool {
+		return isPluginTable(path, marketName) || isLegacyMarketplace(path)
+	})
 }
 
 func stripQtermFromUserHooksJSON(path string) error {
@@ -387,7 +372,7 @@ func stripQtermFromUserHooksJSON(path string) error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	hooks, ok := root["hooks"].(map[string]any)
@@ -407,7 +392,7 @@ func stripQtermFromUserHooksJSON(path string) error {
 	if desc, ok := root["description"].(string); ok && strings.Contains(desc, core.HookMarker) {
 		delete(root, "description")
 	}
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 // CLIInstallCommand installs the Codex CLI from npm.

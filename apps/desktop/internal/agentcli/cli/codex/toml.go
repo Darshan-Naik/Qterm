@@ -1,25 +1,17 @@
 package codex
 
 import (
-	"fmt"
-	"os"
 	"regexp"
 	"strings"
+
+	"qterm/internal/agentcli/core"
 )
 
-var reQtermMCPBlock = regexp.MustCompile(`(?m)^\[mcp_servers\.qterm(?:\.[^\]]+)?\][^\n]*\n(?:[^\[\n][^\n]*\n)*`)
-
-func removeMCPToml(path string) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	text := stripQtermMCPBlocks(string(b))
-	return os.WriteFile(path, []byte(text), 0o644)
-}
-
-func stripQtermMCPBlocks(text string) string {
-	return strings.TrimRight(reQtermMCPBlock.ReplaceAllString(text, ""), "\n") + "\n"
+// removeMCPToml drops Qterm's own server entry: its tools come with the plugin.
+func removeMCPToml() error {
+	return core.SetTOMLTables(configToml(), func(path []string) bool {
+		return len(path) >= 2 && path[0] == "mcp_servers" && path[1] == core.PluginName
+	})
 }
 
 func ensureHooksFeature(text string) string {
@@ -55,33 +47,26 @@ func ensureQtermMCPApproval(marketName string) error {
 	if marketName == "" {
 		marketName = personalMarketplaceName
 	}
-	path := configToml()
-	b, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	text := string(b)
-	text = stripPluginTables(text, marketName)
-	if !strings.HasSuffix(text, "\n") && text != "" {
-		text += "\n"
-	}
-	text += fmt.Sprintf(`
-[plugins."qterm@%s"]
-enabled = true
-
-[plugins."qterm@%s".mcp_servers.qterm]
-enabled = true
-default_tools_approval_mode = "approve"
-`, marketName, marketName)
-	return os.WriteFile(path, []byte(text), 0o644)
+	plugin := []string{"plugins", pluginKey(marketName)}
+	return core.SetTOMLTables(configToml(),
+		func(path []string) bool { return isPluginTable(path, marketName) },
+		core.TOMLTable{Path: plugin, Body: "enabled = true"},
+		core.TOMLTable{
+			Path: append(plugin[:2:2], "mcp_servers", core.PluginName),
+			Body: "enabled = true\ndefault_tools_approval_mode = \"approve\"",
+		},
+	)
 }
 
-func stripPluginTables(text, marketName string) string {
-	if marketName == "" {
-		return text
-	}
-	re := regexp.MustCompile(`(?s)\n?\[plugins\."qterm@` + regexp.QuoteMeta(marketName) + `"(?:\.[^\]]*)?\][^\[]*`)
-	text = re.ReplaceAllString(text, "\n")
-	text = regexp.MustCompile(`(?s)\n?\[plugins\."qterm@qterm"(?:\.[^\]]*)?\][^\[]*`).ReplaceAllString(text, "\n")
-	return text
+func pluginKey(marketName string) string { return core.PluginName + "@" + marketName }
+
+// isPluginTable reports the plugin's tables, under this marketplace or the one
+// earlier versions used.
+func isPluginTable(path []string, marketName string) bool {
+	return len(path) >= 2 && path[0] == "plugins" &&
+		(path[1] == pluginKey(core.PluginName) || marketName != "" && path[1] == pluginKey(marketName))
+}
+
+func isLegacyMarketplace(path []string) bool {
+	return len(path) == 2 && path[0] == "marketplaces" && path[1] == core.PluginName
 }

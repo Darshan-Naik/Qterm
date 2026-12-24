@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -9,6 +8,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // Keeping `claude` current. Its own installer puts versions under
@@ -78,7 +78,7 @@ func claudeAutoUpdateOff() bool {
 		Env map[string]any `json:"env"`
 	}
 	b, err := os.ReadFile(settingsJSON())
-	if err != nil || json.Unmarshal(b, &s) != nil {
+	if err != nil || jsonc.Unmarshal(b, &s) != nil {
 		return false
 	}
 	return truthyFlag(s.Env["DISABLE_AUTOUPDATER"])
@@ -97,7 +97,7 @@ func readClaudeChannel() string {
 			Channel string `json:"autoUpdatesChannel"`
 		}
 		b, err := os.ReadFile(p)
-		if err != nil || json.Unmarshal(b, &s) != nil {
+		if err != nil || jsonc.Unmarshal(b, &s) != nil {
 			continue
 		}
 		if s.Channel == core.ChannelStable || s.Channel == core.ChannelLatest {
@@ -114,12 +114,12 @@ func writeClaudeChannel(channel string) error {
 	path := settingsJSON()
 	root := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(b))) > 0 {
-		if json.Unmarshal(b, &root) != nil {
+		if jsonc.Unmarshal(b, &root) != nil {
 			return errors.New("the agent's settings file couldn't be read, so it was left as it is")
 		}
 	} else if err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	root["autoUpdatesChannel"] = channel
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }

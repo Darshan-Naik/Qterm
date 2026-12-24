@@ -3,7 +3,6 @@ package claude
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"qterm/internal/agentcli/core"
@@ -44,7 +43,7 @@ func TestClaudeChannelRoundTrip(t *testing.T) {
 		t.Fatalf("after write %q", got)
 	}
 	b, _ := os.ReadFile(path)
-	if !strings.Contains(string(b), `"model": "x"`) {
+	if readSettingsFile(path)["model"] != "x" {
 		t.Fatalf("lost other keys: %s", b)
 	}
 	if err := os.WriteFile(path, []byte(`{broken`), 0o644); err != nil {

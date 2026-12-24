@@ -1,12 +1,12 @@
 package claude
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // Claude Code plugin at ~/.claude/plugins/qterm/
@@ -181,7 +181,7 @@ func pluginInstalled() bool {
 		return true
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return true
 	}
 	ep, _ := root["enabledPlugins"].(map[string]any)
@@ -201,7 +201,9 @@ func upsertLocalMarketplace() error {
 	path := marketplaceJSON()
 	root := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+		if err := core.ReadUserJSON(path, b, &root); err != nil {
+			return err
+		}
 	}
 	root["name"] = localMarketplaceName
 	if _, ok := root["owner"]; !ok {
@@ -225,7 +227,7 @@ func upsertLocalMarketplace() error {
 		"version":     core.Version,
 	})
 	root["plugins"] = out
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func removeQtermFromMarketplace() error {
@@ -235,7 +237,7 @@ func removeQtermFromMarketplace() error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	plugins, _ := root["plugins"].([]any)
@@ -254,14 +256,16 @@ func removeQtermFromMarketplace() error {
 		_ = os.Remove(path)
 		return nil
 	}
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func enablePluginKey(key string) error {
 	path := settingsJSON()
 	root := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+		if err := core.ReadUserJSON(path, b, &root); err != nil {
+			return err
+		}
 	}
 	ep, _ := root["enabledPlugins"].(map[string]any)
 	if ep == nil {
@@ -272,7 +276,7 @@ func enablePluginKey(key string) error {
 		delete(ep, "qterm@skills-dir")
 	}
 	root["enabledPlugins"] = ep
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func disablePluginKey(key string) error {
@@ -282,13 +286,13 @@ func disablePluginKey(key string) error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	if ep, ok := root["enabledPlugins"].(map[string]any); ok {
 		delete(ep, key)
 		root["enabledPlugins"] = ep
-		return core.WriteConfigJSON(path, root)
+		return core.SaveUserJSON(path, root)
 	}
 	return nil
 }
@@ -311,7 +315,9 @@ func ensureQtermPermissions() error {
 	path := settingsJSON()
 	root := map[string]any{}
 	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+		if err := core.ReadUserJSON(path, b, &root); err != nil {
+			return err
+		}
 	}
 	perms, _ := root["permissions"].(map[string]any)
 	if perms == nil {
@@ -337,7 +343,7 @@ func ensureQtermPermissions() error {
 		delete(perms, "deny")
 	}
 	root["permissions"] = perms
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 // CLIInstallCommand installs Claude Code with its native installer.

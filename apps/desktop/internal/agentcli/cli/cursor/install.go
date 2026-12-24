@@ -1,7 +1,6 @@
 package cursor
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -192,7 +191,7 @@ func upsertUserHooks(command string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func stripUserHooks() error {
@@ -202,7 +201,7 @@ func stripUserHooks() error {
 		return nil
 	}
 	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
+	if jsonc.Unmarshal(b, &root) != nil {
 		return nil
 	}
 	hooks, ok := root["hooks"].(map[string]any)
@@ -219,7 +218,7 @@ func stripUserHooks() error {
 		}
 	}
 	root["hooks"] = hooks
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 func stripQtermCommands(entries []any) []any {
@@ -255,7 +254,7 @@ func ensureQtermPermissions() error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return core.WriteConfigJSON(path, root)
+	return core.SaveUserJSON(path, root)
 }
 
 // CLIInstallCommand installs Cursor Agent with its own installer.

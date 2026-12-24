@@ -1,13 +1,13 @@
 package agy
 
 import (
-	"encoding/json"
+	"bytes"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strconv"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // agy reads hooks only from ~/.gemini/config/hooks.json (a plugin's own
@@ -93,53 +93,18 @@ func hooksEntry(script string) map[string]any {
 	return out
 }
 
-// mergeHooks puts Qterm's entry into a hooks.json document. It reports false
-// when the file isn't a JSON object (never written over) or nothing changed.
+// mergeHooks puts Qterm's entry into a hooks.json document, leaving the rest as
+// written. It reports false when the file isn't a JSON object (never written
+// over) or nothing changed.
 func mergeHooks(raw []byte, entry map[string]any) ([]byte, bool) {
-	root := map[string]any{}
-	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &root); err != nil || root == nil {
-			return nil, false
-		}
-	}
-	want := normalizeJSON(entry)
-	if reflect.DeepEqual(root[hooksKey], want) {
-		return nil, false
-	}
-	root[hooksKey] = want
-	out, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return nil, false
-	}
-	return append(out, '\n'), true
+	out, err := jsonc.Set(raw, entry, hooksKey)
+	return out, err == nil && !bytes.Equal(raw, out)
 }
 
 // dropHooks removes Qterm's entry; false when there was none.
 func dropHooks(raw []byte) ([]byte, bool) {
-	root := map[string]any{}
-	if len(raw) == 0 || json.Unmarshal(raw, &root) != nil || root == nil {
-		return nil, false
-	}
-	if _, ok := root[hooksKey]; !ok {
-		return nil, false
-	}
-	delete(root, hooksKey)
-	out, err := json.MarshalIndent(root, "", "  ")
-	if err != nil {
-		return nil, false
-	}
-	return append(out, '\n'), true
-}
-
-// normalizeJSON round-trips v so it compares equal to what was read from disk.
-func normalizeJSON(v any) any {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return v
-	}
-	var out any
-	_ = json.Unmarshal(b, &out)
-	return out
+	out, err := jsonc.Delete(raw, hooksKey)
+	return out, err == nil && !bytes.Equal(raw, out)
 }
 
 // registerHooks writes hook.sh and registers it in agy's hooks.json.
