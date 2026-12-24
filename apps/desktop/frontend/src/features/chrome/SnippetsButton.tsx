@@ -12,18 +12,19 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
-import { insertSnippet } from "@/lib/snippets";
+import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import { cn } from "@/lib/utils";
 import { openSettings, useUI } from "@/store/ui";
 
 /** Saved snippets one click away. Absent until the user has one. */
 export function SnippetsButton() {
-  const snippets = useUI((s) => s.snippets);
+  const all = useUI((s) => s.snippets);
   const [open, setOpen] = useExclusiveMenu("bar-snippets");
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = useShortcutLabel("snippetPalette");
   const { side, align } = useBarPlacement();
-  if (snippets.length === 0) return null;
+  if (all.length === 0) return null;
+  const snippets = open ? snippetsFor(all, focusedProjectId()) : [];
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -60,6 +61,9 @@ export function SnippetsButton() {
       >
         <DropdownMenuLabel className="text-[12px] font-medium text-foreground">Snippets</DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {snippets.length === 0 ? (
+          <div className="px-2 py-1.5 text-[12px] text-muted-foreground">None for this project</div>
+        ) : null}
         {snippets.map((snippet) => {
           const Icon = snippet.send ? SquareTerminal : TextQuote;
           const preview = snippet.body.trim().split("\n")[0] || "Empty";
