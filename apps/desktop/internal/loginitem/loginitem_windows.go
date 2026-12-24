@@ -52,6 +52,6 @@ func set(enabled bool) Status {
 	if err != nil {
 		return get()
 	}
-	_ = k.SetStringValue(valueName, `"`+exe+`" --launched-at-login`)
+	_ = k.SetStringValue(valueName, `"`+exe+`" `+LaunchArg)
 	return get()
 }

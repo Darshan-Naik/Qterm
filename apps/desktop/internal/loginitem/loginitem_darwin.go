@@ -92,7 +92,7 @@ func set(enabled bool) Status {
     <string>-a</string>
     <string>` + bundle + `</string>
     <string>--args</string>
-    <string>--launched-at-login</string>
+    <string>` + LaunchArg + `</string>
   </array>
   <key>RunAtLoad</key>
   <true/>

@@ -84,6 +84,12 @@ func setLidSleepDisabled(disabled bool) bool {
 	return exec.Command(sudoBin, "-n", pmsetBin, "-a", "disablesleep", value).Run() == nil
 }
 
+// readBattery is what the system says about power.
+func readBattery() string {
+	out, _ := exec.Command(pmsetBin, "-g", "batt").Output()
+	return string(out)
+}
+
 func appleQuote(value string) string {
 	escaped := strings.ReplaceAll(value, `\`, `\\`)
 	escaped = strings.ReplaceAll(escaped, `"`, `\"`)

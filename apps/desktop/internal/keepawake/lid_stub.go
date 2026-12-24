@@ -13,3 +13,5 @@ func AuthorizeLidClosed() (ok bool, message string) {
 }
 
 func setLidSleepDisabled(bool) bool { return false }
+
+func readBattery() string { return "" }

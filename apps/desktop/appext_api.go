@@ -180,6 +180,11 @@ func (c *appextCallbacks) GetActivity() appext.Activity {
 	return out
 }
 
+func (c *appextCallbacks) SetKeepAwake(mode string) error {
+	_, err := c.app.SetKeepAwakeMode(mode)
+	return err
+}
+
 func (c *appextCallbacks) RevealSession(sessionID string) error {
 	if c.app.app == nil {
 		return fmt.Errorf("The app is not ready.")

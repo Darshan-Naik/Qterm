@@ -1,11 +1,14 @@
 package main
 
 import (
+	"os"
+	"slices"
 	"sync"
 	"time"
 
 	"qterm/internal/appwin"
 	"qterm/internal/config"
+	"qterm/internal/loginitem"
 	"qterm/internal/relaunch"
 	"qterm/internal/sysidle"
 
@@ -47,8 +50,12 @@ func (a *App) readWindowOpening() {
 	a.opening.dir = dir
 	a.opening.place = appwin.LoadPlacement(dir)
 	a.relaunched = relaunch.Take(dir, time.Now())
-	if a.relaunched.Window != "" {
+	switch {
+	case a.relaunched.Window != "":
 		a.opening.as = a.relaunched.Window
+	case slices.Contains(os.Args[1:], loginitem.LaunchArg):
+		// Opened with the machine, not by the user: it waits in the Dock.
+		a.opening.as = relaunch.Hidden
 	}
 }
 

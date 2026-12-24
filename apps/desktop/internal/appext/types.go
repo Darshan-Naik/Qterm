@@ -567,6 +567,8 @@ type HostCallbacks interface {
 	PromptSession(sessionID, prompt string) error
 	InterruptSession(sessionID string) error
 	GetActivity() Activity
+	// SetKeepAwake picks off | agents | always.
+	SetKeepAwake(mode string) error
 	ActiveWorkspace() map[string]any
 	GetChat(sessionID string) (any, error)
 	ListBots() []map[string]any

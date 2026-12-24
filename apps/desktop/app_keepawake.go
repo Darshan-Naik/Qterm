@@ -28,6 +28,8 @@ type KeepAwakeStatus struct {
 }
 
 type keepAwakeState struct {
+	// mu is held from working out whether to hold to doing it, so an old
+	// answer can't undo a newer one.
 	mu      sync.Mutex
 	release *time.Timer
 }
@@ -35,6 +37,7 @@ type keepAwakeState struct {
 // startKeepAwake applies the saved mode and lid choice at launch.
 func (a *App) startKeepAwake() {
 	keepawake.OnChange(func(bool) { a.emitKeepAwake() })
+	keepawake.Init(a.store.DataDir())
 	keepawake.SetLid(a.store.Get().KeepAwakeLid)
 	a.syncKeepAwake()
 }
@@ -110,35 +113,32 @@ func (a *App) SetKeepAwake(on bool) error {
 	return err
 }
 
+// syncKeepAwake looks again at whether to hold, without holding up the caller:
+// taking the hold starts a process, and may ask sudo.
 func (a *App) syncKeepAwake() {
-	_ = a.syncKeepAwakeNow(false)
+	go func() { _ = a.syncKeepAwakeNow(false) }()
 }
 
 // syncKeepAwakeNow takes or lets go of the hold for the current mode. In
 // agents mode a release waits keepAwakeRelease unless immediate is set.
 func (a *App) syncKeepAwakeNow(immediate bool) error {
+	a.keepAwake.mu.Lock()
+	defer a.keepAwake.mu.Unlock()
+	if a.shuttingDown {
+		return nil
+	}
 	mode := a.keepAwakeMode()
 	// Work left running in the background counts as much as a turn.
 	wanted := mode == config.KeepAwakeAlways || (mode == config.KeepAwakeAgents && a.activity.AnyAtWork())
-	a.keepAwake.mu.Lock()
-	if wanted || immediate || mode != config.KeepAwakeAgents {
-		if a.keepAwake.release != nil {
-			a.keepAwake.release.Stop()
-			a.keepAwake.release = nil
+	if !wanted && !immediate && mode == config.KeepAwakeAgents {
+		if keepawake.Active() && a.keepAwake.release == nil {
+			a.keepAwake.release = time.AfterFunc(keepAwakeRelease, func() { _ = a.syncKeepAwakeNow(true) })
 		}
-		a.keepAwake.mu.Unlock()
-		err := keepawake.Set(wanted)
-		a.refreshTrayMenu()
-		return err
+		return nil
 	}
-	if keepawake.Active() && a.keepAwake.release == nil {
-		a.keepAwake.release = time.AfterFunc(keepAwakeRelease, func() {
-			a.keepAwake.mu.Lock()
-			a.keepAwake.release = nil
-			a.keepAwake.mu.Unlock()
-			_ = a.syncKeepAwakeNow(true)
-		})
+	if a.keepAwake.release != nil {
+		a.keepAwake.release.Stop()
+		a.keepAwake.release = nil
 	}
-	a.keepAwake.mu.Unlock()
-	return nil
+	return keepawake.Set(wanted)
 }

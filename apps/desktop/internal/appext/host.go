@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"qterm/internal/keepawake"
 	"runtime"
 	"strings"
 	"sync"
@@ -993,28 +994,25 @@ func (h *Host) methods() map[string]hostMethod {
 		// One-level SDK proxy: qterm.system.keepAwake({ active? }) — omit active to read.
 		"system.keepAwake": {needs: "system:control", run: func(_ string, params hostParams) (any, error) {
 			if _, ok := params["active"]; ok {
-				if err := keepAwakeSet(params["active"] == true); err != nil {
+				if err := h.setKeepAwake(keepAwakeModeOf(params["active"] == true, "")); err != nil {
 					return nil, err
 				}
 			} else if _, ok := params["on"]; ok {
-				if err := keepAwakeSet(params["on"] == true); err != nil {
+				if err := h.setKeepAwake(keepAwakeModeOf(params["on"] == true, "")); err != nil {
 					return nil, err
 				}
 			}
-			return map[string]any{"active": keepAwakeActive()}, nil
+			return map[string]any{"active": keepawake.Active()}, nil
 		}},
 		"keepAwake.get": {needs: "system:read", run: func(_ string, _ hostParams) (any, error) {
-			return map[string]any{"active": keepAwakeActive()}, nil
+			return map[string]any{"active": keepawake.Active()}, nil
 		}},
 		"keepAwake.set": {needs: "system:control", run: func(_ string, params hostParams) (any, error) {
-			active := params["active"] == true || params["on"] == true
-			if mode := params.optStr("mode", 20); mode != "" {
-				active = mode == "on" || mode == "active" || mode == "display"
-			}
-			if err := keepAwakeSet(active); err != nil {
+			on := params["active"] == true || params["on"] == true
+			if err := h.setKeepAwake(keepAwakeModeOf(on, params.optStr("mode", 20))); err != nil {
 				return nil, err
 			}
-			return map[string]any{"active": keepAwakeActive()}, nil
+			return map[string]any{"active": keepawake.Active()}, nil
 		}},
 		"notifications.show": {needs: "notifications", run: func(_ string, params hostParams) (any, error) {
 			title, err := params.str("title", 120)
