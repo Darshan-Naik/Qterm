@@ -58,13 +58,15 @@ func (a *App) SaveDefaultIDE(name string) error {
 }
 
 func (a *App) SaveKeybindings(bindings config.KeybindingOverrides) error {
-	return a.store.Update(func(cfg *config.AppConfig) {
+	err := a.store.Update(func(cfg *config.AppConfig) {
 		if len(bindings) == 0 {
 			cfg.Keybindings = nil
 			return
 		}
 		cfg.Keybindings = bindings
 	})
+	a.rebuildAppMenu()
+	return err
 }
 
 func (a *App) SaveSnippets(snippets []config.Snippet) error {

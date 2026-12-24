@@ -48,13 +48,13 @@ func (a *App) buildAppMenu() *application.Menu {
 		a.emit("app:check-updates")
 	})
 	appMenu.AddSeparator()
-	appMenu.Add("Settings").SetAccelerator("CmdOrCtrl+,").OnClick(func(_ *application.Context) {
+	a.withMenuKey(appMenu.Add("Settings"), "openSettings", "CmdOrCtrl+,").OnClick(func(_ *application.Context) {
 		a.revealWindow()
 		a.emit("app:open-settings", "appearance")
 	})
 	appMenu.AddSeparator()
-	// No accelerators on these: their shortcuts are rebindable in the renderer,
-	// and a native menu accelerator would pin the key and swallow it first.
+	// No accelerators on these: a native one takes its key before a terminal or
+	// a field that wants it, and the renderer knows when to leave it to them.
 	appMenu.Add("Add Project").OnClick(func(_ *application.Context) {
 		a.sendMenuCommand("add-project")
 	})
@@ -100,13 +100,13 @@ func (a *App) buildAppMenu() *application.Menu {
 	view.AddSeparator()
 	// Route zoom through the renderer store instead of native WKWebView zoom roles
 	// so persisted UI zoom and Settings > Appearance always stay in sync.
-	view.Add("Zoom In").SetAccelerator("CmdOrCtrl+=").OnClick(func(_ *application.Context) {
+	a.withMenuKey(view.Add("Zoom In"), "zoomIn", "CmdOrCtrl+=").OnClick(func(_ *application.Context) {
 		a.sendZoomCommand("in")
 	})
-	view.Add("Zoom Out").SetAccelerator("CmdOrCtrl+-").OnClick(func(_ *application.Context) {
+	a.withMenuKey(view.Add("Zoom Out"), "zoomOut", "CmdOrCtrl+-").OnClick(func(_ *application.Context) {
 		a.sendZoomCommand("out")
 	})
-	view.Add("Actual Size").SetAccelerator("CmdOrCtrl+0").OnClick(func(_ *application.Context) {
+	a.withMenuKey(view.Add("Actual Size"), "zoomReset", "CmdOrCtrl+0").OnClick(func(_ *application.Context) {
 		a.sendZoomCommand("reset")
 	})
 	view.AddSeparator()
@@ -116,7 +116,7 @@ func (a *App) buildAppMenu() *application.Menu {
 	})
 	a.fillThemeMenu(view.AddSubmenu("Theme"))
 	view.AddSeparator()
-	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
+	a.withMenuKey(view.Add("Toggle Zen Mode"), "toggleZenMode", "CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")
 	})
 	if runtime.GOOS == "darwin" && a.app != nil {
@@ -133,4 +133,12 @@ func (a *App) setupMenu() {
 	a.menuSetup = true
 	a.app.Menu.Set(a.buildAppMenu())
 	a.initTray()
+}
+
+// rebuildAppMenu draws the menu again after something it shows changed.
+func (a *App) rebuildAppMenu() {
+	if a.app == nil || !a.menuSetup {
+		return
+	}
+	application.InvokeAsync(func() { a.app.Menu.Set(a.buildAppMenu()) })
 }

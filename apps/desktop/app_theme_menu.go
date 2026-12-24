@@ -95,15 +95,11 @@ func (a *App) ReportThemes(themes MenuThemes) {
 	if next.Current != prev.Current {
 		a.emit(themeChangedEvent, next.Current)
 	}
-	if a.app == nil || !a.menuSetup {
-		return
+	if next.Current != prev.Current || !slices.Equal(next.Extensions, prev.Extensions) {
+		// The marks span two radio groups, so the menu is rebuilt with them set
+		// rather than one item being checked in place.
+		a.rebuildAppMenu()
 	}
-	if next.Current == prev.Current && slices.Equal(next.Extensions, prev.Extensions) {
-		return
-	}
-	// The marks span two radio groups, so the menu is rebuilt with them set
-	// rather than one item being checked in place.
-	application.InvokeAsync(func() { a.app.Menu.Set(a.buildAppMenu()) })
 }
 
 // fillThemeMenu lists every theme there is to pick, the current one marked.
