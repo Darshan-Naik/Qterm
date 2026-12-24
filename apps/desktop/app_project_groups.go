@@ -44,7 +44,7 @@ func (a *App) SetProjectColor(id, color string) error {
 	if err := a.projects.SetProjectColor(id, color); err != nil {
 		return err
 	}
-	a.scheduleTrayRefresh() // its rows wear the colour
+	a.refreshSessionNames() // its sessions wear the colour
 	return nil
 }
 

@@ -1,56 +1,26 @@
 package main
 
 import (
-	"sync"
-
+	"qterm/internal/activity"
 	"qterm/internal/notch"
 )
 
-// notchFeed is where the notch's activity comes from: the same view of the
-// sessions the menu bar icon has, without what is a bot's own business.
-type notchFeed struct {
-	app  *App
-	mu   sync.Mutex
-	subs map[int]func()
-	next int
-}
+// notchFeed is where the notch's activity comes from: what the sessions are
+// doing, without what is a bot's own business.
+type notchFeed struct{ app *App }
 
-func newNotchFeed(a *App) *notchFeed {
-	return &notchFeed{app: a, subs: map[int]func(){}}
-}
-
-// Subscribe implements notch.Feed.
-func (f *notchFeed) Subscribe(changed func()) (stop func()) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	id := f.next
-	f.next++
-	f.subs[id] = changed
-	return func() {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		delete(f.subs, id)
-	}
-}
-
-// changed tells subscribers the activity may differ now. Safe on nil.
-func (f *notchFeed) changed() {
-	if f == nil {
-		return
-	}
-	f.mu.Lock()
-	subs := make([]func(), 0, len(f.subs))
-	for _, fn := range f.subs {
-		subs = append(subs, fn)
-	}
-	f.mu.Unlock()
-	for _, fn := range subs {
-		fn()
-	}
+// Subscribe implements notch.Feed. The notch lists sessions by what they want
+// from the user, so only a move between those lists is a change to it.
+func (f notchFeed) Subscribe(changed func()) (stop func()) {
+	return f.app.activity.Subscribe(func(c activity.Change) {
+		if c.Before.Bucket() != c.After.Bucket() {
+			changed()
+		}
+	})
 }
 
 // Activity implements notch.Feed.
-func (f *notchFeed) Activity() notch.Activity {
+func (f notchFeed) Activity() notch.Activity {
 	a := f.app
 	act := a.resolvedTrayActivity()
 	botSessions, workers := map[string]bool{}, map[string]bool{}
@@ -74,4 +44,13 @@ func (f *notchFeed) Activity() notch.Activity {
 		func(id string) bool { return workers[id] },
 		a.waitsOnApproval,
 	)
+}
+
+// refreshSessionNames has the menu bar and the notch show sessions and
+// projects as they are called and coloured now.
+func (a *App) refreshSessionNames() {
+	a.scheduleTrayRefresh()
+	if a.notch != nil {
+		a.notch.SetActivity(notchFeed{a}.Activity())
+	}
 }

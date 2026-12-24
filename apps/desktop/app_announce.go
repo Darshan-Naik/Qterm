@@ -105,7 +105,9 @@ func (a *App) replyTo(sessionID string) (func(text string) error, notch.ReplyBox
 		if err := send(sessionID, text); err != nil {
 			return err
 		}
-		a.AckSessionAttention(sessionID)
+		// Not everything the notch shows of it: news that came since stays.
+		a.activity.Typed(sessionID)
+		a.removeSessionBanners(sessionID)
 		return nil
 	}, notch.ReplyBox{ProjectID: meta.ProjectID, AdapterID: adapter}
 }

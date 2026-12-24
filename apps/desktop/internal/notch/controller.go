@@ -521,6 +521,13 @@ func (c *Controller) anyLocked(match func(*slot) bool) bool {
 	return slices.ContainsFunc(c.slots, match)
 }
 
+// Writing reports whether the user has a reply half-written in the notch.
+func (c *Controller) Writing() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.writingLocked()
+}
+
 // writingLocked: there is text of the user's in the box, or about to be.
 func (c *Controller) writingLocked() bool {
 	return (c.board.active != nil && c.board.active.unsent()) ||

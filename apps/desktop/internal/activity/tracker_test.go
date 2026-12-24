@@ -328,3 +328,18 @@ func TestIsWork(t *testing.T) {
 		}
 	}
 }
+
+func TestAChatTurnEndsOnceWithHowItEnded(t *testing.T) {
+	c := Chat{Working: true}
+	tr := New(Sources{Chat: func(string) (Chat, bool) { return c, true }, TerminalUp: func(string) bool { return true }})
+	tr.Apply("s", Event{Kind: Prompt})
+	var got []Status
+	tr.Subscribe(func(c Change) { got = append(got, c.After.Status) })
+	// The engine says it stopped working a moment before it says why.
+	c = Chat{}
+	tr.Touch("s")
+	tr.Apply("s", Event{Kind: TurnEnd})
+	if len(got) != 1 || got[0] != StatusTaskComplete {
+		t.Fatalf("got %v", got)
+	}
+}

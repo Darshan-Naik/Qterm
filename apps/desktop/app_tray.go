@@ -305,9 +305,6 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 }
 
 func (a *App) refreshTrayMenu() {
-	if a != nil {
-		a.notchFeed.changed()
-	}
 	if a == nil || a.app == nil || a.tray == nil {
 		return
 	}

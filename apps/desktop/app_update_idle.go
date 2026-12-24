@@ -173,7 +173,7 @@ func (a *App) someoneThere() bool {
 	a.updates.unsavedMu.Lock()
 	unsaved := len(a.updates.unsaved) > 0
 	a.updates.unsavedMu.Unlock()
-	if unsaved {
+	if unsaved || (a.notch != nil && a.notch.Writing()) {
 		return true
 	}
 	if a.app == nil {

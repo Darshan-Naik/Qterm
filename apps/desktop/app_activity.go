@@ -96,7 +96,8 @@ func (a *App) onActivityChange(c activity.Change) {
 	a.emit(eventSessionActivity, c.After)
 	a.announceActivity(c)
 	if c.Before.NeedsUser() != c.After.NeedsUser() {
-		if !c.After.NeedsUser() {
+		// Looked at again: by the time this is passed on it may be asking anew.
+		if !c.After.NeedsUser() && !a.activity.State(c.After.SessionID).NeedsUser() {
 			a.clearApprovalBanner(c.After.SessionID)
 		}
 		a.refreshBadge()

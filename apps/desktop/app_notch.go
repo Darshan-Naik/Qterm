@@ -36,7 +36,6 @@ func (a *App) initNotch() {
 			a.poster.Post(notify.Note{ID: "reply-" + n.SessionID, Title: n.Title, Body: n.Body, SessionID: n.SessionID})
 		},
 	})
-	a.notchFeed = newNotchFeed(a)
 }
 
 // startNotch opens it once the native app runs and screens can be read.
@@ -45,9 +44,10 @@ func (a *App) startNotch() {
 		return
 	}
 	a.notchDesk.Report(a.notch.PointerMoved, a.notch.KeyboardLost)
-	a.notch.Follow(a.notchFeed)
+	feed := notchFeed{a}
+	a.notch.Follow(feed)
 	pokeBots, _ := a.notch.Gather(func() { a.notch.SetBots(a.notchBots()) })
-	a.notchFeed.Subscribe(pokeBots)
+	feed.Subscribe(pokeBots)
 	a.app.Event.On("bots:changed", func(*application.CustomEvent) { pokeBots() })
 	pokeBots()
 	a.app.Event.OnApplicationEvent(events.Mac.ApplicationDidChangeScreenParameters, func(*application.ApplicationEvent) {

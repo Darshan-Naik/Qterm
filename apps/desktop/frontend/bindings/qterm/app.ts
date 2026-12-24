@@ -55,6 +55,9 @@ import * as fsx$0 from "./internal/fsx/models.js";
 import * as git$0 from "./internal/git/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as localmedia$0 from "./internal/localmedia/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as loginitem$0 from "./internal/loginitem/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -68,6 +71,9 @@ import * as mcp$0 from "./internal/mcp/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as memory$0 from "./internal/memory/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as notch$0 from "./internal/notch/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as projectscripts$0 from "./internal/projectscripts/models.js";
@@ -676,22 +682,6 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 }
 
 /**
- * ChatHandOffAdapter opens a new chat session in the same project/folder using
- * another agent provider and optional model, preserving permission mode.
- */
-export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, targetModel: string): $CancellablePromise<$models.SessionDTO> {
-    return $Call.ByID(1002941646, sessionID, targetAdapterID, targetModel);
-}
-
-/**
- * ChatImage reads the full-size copy of an image sent in a chat, for opening
- * its thumbnail larger. Only the app's own kept copies are served.
- */
-export function ChatImage(path: string): $CancellablePromise<fsx$0.MediaRead> {
-    return $Call.ByID(1051545304, path);
-}
-
-/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */
@@ -734,6 +724,15 @@ export function ChatMcpToggle(sessionID: string, name: string, enabled: boolean)
  */
 export function ChatMcpTools(sessionID: string, name: string): $CancellablePromise<mcp$0.ChatTool[] | null> {
     return $Call.ByID(676765264, sessionID, name);
+}
+
+/**
+ * ChatMediaFiles finds the pictures, video and sound a reply or a tool result
+ * names, relative to the session's folder, and where the page can load each
+ * from. An entry has no URL when its path isn't such a file (yet).
+ */
+export function ChatMediaFiles(sessionID: string, paths: string[] | null): $CancellablePromise<localmedia$0.File[] | null> {
+    return $Call.ByID(3915108064, sessionID, paths);
 }
 
 /**
@@ -899,6 +898,16 @@ export function ChatSessionModels(sessionID: string): $CancellablePromise<$model
 }
 
 /**
+ * ChatSetAutoCompact sets how big the conversation may get before the agent
+ * summarises it; 0 leaves it to the agent. The size is fixed when the agent
+ * starts, so a running one is swapped for a new one that picks the
+ * conversation up.
+ */
+export function ChatSetAutoCompact(sessionID: string, window: number): $CancellablePromise<void> {
+    return $Call.ByID(3285231775, sessionID, window);
+}
+
+/**
  * ChatSetAutoContinue has a turn the usage limit stopped carry on by itself
  * once the limit resets, or not after all.
  */
@@ -975,8 +984,8 @@ export function ChatStopTask(sessionID: string, taskID: string): $CancellablePro
 /**
  * ChatSwitchAdapter moves a chat session to another agent in place: same
  * session, same tab, the earlier timeline kept above. The old agent's chat
- * is closed and the new one starts with a short hand-off of the
- * conversation so far. The same agent just switches model.
+ * is closed, and the new one gets the conversation so far with the next
+ * message. The same agent just switches model.
  */
 export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(974412010, sessionID, adapterID, model);
@@ -988,6 +997,14 @@ export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: s
  */
 export function ChatSwitchAdapterWithBrief(sessionID: string, adapterID: string, model: string, customBrief: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(3932531414, sessionID, adapterID, model, customBrief);
+}
+
+/**
+ * ChatSwitchBrief is the hand-off a chat's next agent would start with, for
+ * the user to go over first.
+ */
+export function ChatSwitchBrief(sessionID: string, adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(1406380357, sessionID, adapterID);
 }
 
 /**
@@ -1086,7 +1103,8 @@ export function ConsumePluginRefresh(): $CancellablePromise<string[] | null> {
 }
 
 /**
- * ConversationBrief builds a hand-off markdown from the chat timeline.
+ * ConversationBrief is the session's conversation as the hand-off another
+ * agent would be given.
  */
 export function ConversationBrief(sessionID: string): $CancellablePromise<string> {
     return $Call.ByID(807066750, sessionID);
@@ -1262,6 +1280,13 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
  */
 export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
     return $Call.ByID(751959541);
+}
+
+/**
+ * DismissNotchAlert closes an alert.
+ */
+export function DismissNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(1723228019, alertID);
 }
 
 export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -1520,6 +1545,20 @@ export function GetGitStatus(path: string): $CancellablePromise<git$0.Status> {
 
 export function GetLayout(key: string): $CancellablePromise<config$0.SplitNode> {
     return $Call.ByID(3526113653, key);
+}
+
+/**
+ * GetNotchSettings reports the notch setting and whether there is a notch.
+ */
+export function GetNotchSettings(): $CancellablePromise<$models.NotchSettings> {
+    return $Call.ByID(1103275822);
+}
+
+/**
+ * GetNotchSnapshot is what a display's notch should be showing.
+ */
+export function GetNotchSnapshot(displayID: number): $CancellablePromise<notch$0.Snapshot | null> {
+    return $Call.ByID(355365123, displayID);
 }
 
 /**
@@ -2124,6 +2163,13 @@ export function MoveProjectToGroup(projectID: string, groupID: string): $Cancell
 }
 
 /**
+ * NewSessionFromNotch opens Quick Entry.
+ */
+export function NewSessionFromNotch(): $CancellablePromise<void> {
+    return $Call.ByID(3935596363);
+}
+
+/**
  * OpenAppExtensionPanel asks the main window UI to host a panel tab.
  */
 export function OpenAppExtensionPanel(extensionID: string, panelID: string): $CancellablePromise<void> {
@@ -2145,12 +2191,26 @@ export function OpenBotOverlayChat(botID: string): $CancellablePromise<void> {
     return $Call.ByID(903479948, botID);
 }
 
+/**
+ * OpenFromNotch brings Qterm forward, on a session when given one.
+ */
+export function OpenFromNotch(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2315959389, sessionID);
+}
+
 export function OpenInFinder(path: string): $CancellablePromise<void> {
     return $Call.ByID(2568891526, path);
 }
 
 export function OpenInIDE(path: string): $CancellablePromise<void> {
     return $Call.ByID(3167701326, path);
+}
+
+/**
+ * OpenNotchAlert follows an alert to its session.
+ */
+export function OpenNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(4108714073, alertID);
 }
 
 /**
@@ -2206,6 +2266,13 @@ export function PluginAutoUpdate(): $CancellablePromise<$models.PluginAutoUpdate
  */
 export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $CancellablePromise<automations$0.SchedulePreview> {
     return $Call.ByID(2002295093, schedule);
+}
+
+/**
+ * PreviewNotch shows a sample approval in the notch, Qterm in front or not.
+ */
+export function PreviewNotch(): $CancellablePromise<void> {
+    return $Call.ByID(739583251);
 }
 
 /**
@@ -2351,8 +2418,23 @@ export function ReorderSessions(projectID: string, ids: string[] | null): $Cance
     return $Call.ByID(3638044125, projectID, ids);
 }
 
+/**
+ * ReplyFromNotch sends what was typed under an alert to its agent.
+ */
+export function ReplyFromNotch(alertID: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3951440983, alertID, text);
+}
+
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(2035078869, path, $number, threadID, body);
+}
+
+/**
+ * ReportNotchSize says how much of its window the page draws on, so clicks
+ * beside it reach what is underneath.
+ */
+export function ReportNotchSize(displayID: number, size: notch$0.Size): $CancellablePromise<void> {
+    return $Call.ByID(3814382558, displayID, size);
 }
 
 /**
@@ -2496,6 +2578,13 @@ export function RunAutomationNow(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RunNotchAction presses one of an alert's buttons.
+ */
+export function RunNotchAction(alertID: string, actionID: string): $CancellablePromise<void> {
+    return $Call.ByID(1291732550, alertID, actionID);
+}
+
+/**
  * RunProviderUpdate updates one provider's CLI and returns its state after.
  */
 export function RunProviderUpdate(adapterID: string): $CancellablePromise<$models.ProviderUpdate> {
@@ -2603,6 +2692,13 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {
     return $Call.ByID(3723655616, level);
+}
+
+/**
+ * SaveNotchMode sets how much the notch shows and applies it at once.
+ */
+export function SaveNotchMode(mode: string): $CancellablePromise<void> {
+    return $Call.ByID(3922578993, mode);
 }
 
 /**
@@ -2837,6 +2933,13 @@ export function SetKeepAwakeLid(on: boolean): $CancellablePromise<$models.KeepAw
  */
 export function SetKeepAwakeMode(mode: string): $CancellablePromise<$models.KeepAwakeStatus> {
     return $Call.ByID(2668072470, mode);
+}
+
+/**
+ * SetNotchReply follows the reply box: closed, held or typing.
+ */
+export function SetNotchReply(displayID: number, state: notch$0.ReplyState): $CancellablePromise<void> {
+    return $Call.ByID(3148225497, displayID, state);
 }
 
 /**

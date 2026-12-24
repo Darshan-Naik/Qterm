@@ -80,7 +80,7 @@ func (a *App) watchAppextState() {
 			next := appextSeenOf(cfg)
 			a.emitAppextStateDiff(cfg, seen, next)
 			if !reflect.DeepEqual(seen, next) {
-				a.scheduleTrayRefresh() // it names sessions and counts bots' jobs
+				a.refreshSessionNames() // the menu bar names sessions and counts bots' jobs
 			}
 			seen = next
 		}

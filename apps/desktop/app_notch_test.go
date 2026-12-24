@@ -4,7 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -42,15 +41,12 @@ func newNotchTestApp(t *testing.T) (*App, *badgePoster, *notchTestPanel) {
 		cfg.BotJobs = []config.BotJobMeta{{ID: "j1", BotID: "b1", SessionID: "w1", Status: "running"}}
 	})
 	poster := &badgePoster{}
-	a := &App{
-		store: store, poster: poster,
-		waiting: map[string]struct{}{}, waitingAt: map[string]time.Time{},
-		attentionText: map[string]string{}, lastNeeds: map[string]time.Time{},
-	}
-	a.chat = chat.NewManager(func(chat.Event) {}, func(string, string, chat.Delivery) error { return nil })
+	a := &App{store: store, poster: poster}
+	a.chat = chat.NewManager(func(ev chat.Event) { a.noteChatEvent(ev) }, func(string, string, chat.Delivery) error { return nil })
+	a.chat.SetTurnObserver(a.onChatTurn)
+	trackActivity(a)
 	p := &notchTestPanel{}
 	a.notch = notch.New(notch.Options{Desk: notchTestDesk{panel: p}})
-	a.notchFeed = newNotchFeed(a)
 	a.notch.SetMode(notch.Always)
 	a.notch.SetDisplays([]notch.Display{{ID: 1, Frame: notch.Rect{W: 1512, H: 982}, Center: 756}})
 	return a, poster, p
@@ -78,19 +74,19 @@ func TestAnnouncementsGoToOnePlace(t *testing.T) {
 }
 
 func TestReplyReachesTheChatOrComesBack(t *testing.T) {
-	a, _, p := newNotchTestApp(t)
+	a, _, _ := newNotchTestApp(t)
 	sent := make(chan string, 1)
 	fail := false
-	a.chat = chat.NewManager(func(chat.Event) {}, func(_, prompt string, _ chat.Delivery) error {
+	a.chat = chat.NewManager(func(ev chat.Event) { a.noteChatEvent(ev) }, func(_, prompt string, _ chat.Delivery) error {
 		if fail {
 			return errors.New("The agent is gone.")
 		}
 		sent <- prompt
 		return nil
 	})
-	a.markWaiting("s1", true)
+	a.noteAttention("s1", "", "Which port?")
 	a.announce(announcement{tag: "x", kind: notch.KindInput, title: "Which port?", sessionID: "s1", reply: true})
-	a.ReplyFromNotch(p.shown.Alert.ID, "3000")
+	a.ReplyFromNotch(a.GetNotchSnapshot(1).Alert.ID, "3000")
 	if got := <-sent; got != "3000" {
 		t.Fatalf("sent %q", got)
 	}
@@ -99,7 +95,7 @@ func TestReplyReachesTheChatOrComesBack(t *testing.T) {
 	fail = true
 	a.chat.SetWorking("s1", false)
 	a.announce(announcement{tag: "x", kind: notch.KindInput, title: "Which host?", sessionID: "s1", reply: true})
-	a.ReplyFromNotch(p.shown.Alert.ID, "localhost")
+	a.ReplyFromNotch(a.GetNotchSnapshot(1).Alert.ID, "localhost")
 	waitFor(t, "the reply to come back", func() bool {
 		al := a.GetNotchSnapshot(1).Alert
 		return al != nil && al.Kind == notch.KindError && al.Reply != nil && al.Reply.Draft == "localhost"
@@ -116,16 +112,24 @@ func TestPlainTerminalCannotBeAnswered(t *testing.T) {
 
 func TestOnlyWhatABotSaysIsAnnounced(t *testing.T) {
 	a, poster, p := newNotchTestApp(t)
-	a.onChatTurn(chat.TurnEvent{SessionID: "bot-s1", Reply: "—"})
-	a.onChatTurn(chat.TurnEvent{SessionID: "bot-s1", Reply: ""})
-	a.onChatTurn(chat.TurnEvent{SessionID: "w1", Reply: "Done."})
-	a.notifyKind(notify.KindNeedsInput, "w1", "needs input", "x")
+	turn := func(id, reply string) {
+		a.onChatTurn(chat.TurnEvent{SessionID: id, Working: true})
+		a.onChatTurn(chat.TurnEvent{SessionID: id, Reply: reply})
+	}
+	turn("bot-s1", "—")
+	turn("bot-s1", "")
 	if p.shown.Alert != nil || len(poster.posted) != 0 {
 		t.Fatalf("announced: %+v %+v", p.shown.Alert, poster.posted)
 	}
-	a.onChatTurn(chat.TurnEvent{SessionID: "bot-s1", Reply: "## The build is green\nand more"})
-	if al := p.shown.Alert; al == nil || al.Title != "Scout" || al.Body != "The build is green" {
-		t.Fatalf("%+v", al)
+	turn("bot-s1", "## The build is green\nand more")
+	said := p.shown.Alert
+	if said == nil || said.Title != "Scout" || said.Body != "The build is green" {
+		t.Fatalf("%+v", said)
+	}
+	turn("w1", "Done.")
+	a.notifyKind(notify.KindNeedsInput, "w1", "needs input", "x")
+	if al := p.shown.Alert; al == nil || al.ID != said.ID || len(poster.posted) != 0 {
+		t.Fatalf("a worker reports to its bot: %+v %+v", al, poster.posted)
 	}
 	a.approvalAdded("w1", chat.Approval{ID: "a1", Title: "Run rm"})
 	if al := p.shown.Alert; al == nil || al.Kind != notch.KindApproval || al.SessionID != "w1" {
@@ -158,17 +162,22 @@ func TestApprovalsAreShownOneAfterTheOther(t *testing.T) {
 
 func TestNotchFeedLeavesOutABotsOwnBusiness(t *testing.T) {
 	a, _, _ := newNotchTestApp(t)
-	a.activity = AgentActivity{Running: []AgentActivityRow{
-		{SessionID: "s1", Name: "Fix login"}, {SessionID: "bot-s1", Name: "Scout"}, {SessionID: "w1", Name: "Worker"},
-	}}
-	if got := a.notchFeed.Activity(); len(got.Running) != 1 || got.Running[0].SessionID != "s1" {
+	feed, changes := notchFeed{a}, 0
+	defer feed.Subscribe(func() { changes++ })()
+	for _, id := range []string{"s1", "bot-s1", "w1"} {
+		a.chat.SetWorking(id, true)
+	}
+	if changes != 3 {
+		t.Fatalf("told of %d changes", changes)
+	}
+	if got := feed.Activity(); len(got.Running) != 1 || got.Running[0].SessionID != "s1" {
 		t.Fatalf("%+v", got)
 	}
 	if b := a.notchBots(); len(b) != 1 || b[0].Running != 1 || b[0].Waiting != 0 {
 		t.Fatalf("%+v", b)
 	}
 	a.approvalAdded("w1", chat.Approval{ID: "a1", Title: "Run rm"})
-	if got := a.notchFeed.Activity(); len(got.Waiting) != 1 || got.Waiting[0].SessionID != "w1" {
+	if got := feed.Activity(); len(got.Waiting) != 1 || got.Waiting[0].SessionID != "w1" {
 		t.Fatalf("%+v", got)
 	}
 	if b := a.notchBots(); b[0].Running != 0 || b[0].Waiting != 1 {

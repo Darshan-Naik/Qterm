@@ -168,7 +168,6 @@ type App struct {
 	appInFront          bool
 	notch               *notch.Controller
 	notchDesk           *panel.Desk
-	notchFeed           *notchFeed
 	notchSyncMu         sync.Mutex
 	notchFrontMu        sync.Mutex
 	notchFrontTimer     *time.Timer
