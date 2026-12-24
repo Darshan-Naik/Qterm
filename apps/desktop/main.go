@@ -42,6 +42,13 @@ func main() {
 	}
 
 	host := NewApp()
+	host.readWindowOpening()
+	policy := application.ActivationPolicyRegular
+	if host.opensUnasked() {
+		// A regular app is brought to the front as it starts. This one takes
+		// its place in the Dock once its window is where it belongs.
+		policy = application.ActivationPolicyAccessory
+	}
 
 	app := application.New(application.Options{
 		Name:        appmode.AppTitle,
@@ -54,7 +61,7 @@ func main() {
 			application.NewService(host),
 		},
 		Mac: application.MacOptions{
-			ActivationPolicy: application.ActivationPolicyRegular,
+			ActivationPolicy: policy,
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 		ShouldQuit: host.shouldQuit,
@@ -82,11 +89,9 @@ func main() {
 		host.shuttingDown = true
 	})
 
-	mainWindow, err := host.windows.Ensure(application.WebviewWindowOptions{
+	mainOpts := application.WebviewWindowOptions{
 		Name:             appwin.Main,
 		Title:            appmode.AppTitle,
-		Width:            1280,
-		Height:           800,
 		MinWidth:         900,
 		MinHeight:        560,
 		StartState:       application.WindowStateNormal,
@@ -100,7 +105,9 @@ func main() {
 				application.MacWindowCollectionBehaviorParticipatesInCycle |
 				application.MacWindowCollectionBehaviorFullScreenPrimary,
 		},
-	})
+	}
+	host.placeMainWindow(&mainOpts)
+	mainWindow, err := host.windows.Ensure(mainOpts)
 	if err != nil {
 		println("Error:", err.Error())
 		os.Exit(1)
@@ -135,10 +142,12 @@ func main() {
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
 		host.refreshBadge()
+		host.updates.noteUse()
 		host.onMainFocusChange(false)
 	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
+		host.presentMainWindow(mainWindow)
 		host.onMainReady()
 		if pendingDeepLink != "" {
 			link := pendingDeepLink

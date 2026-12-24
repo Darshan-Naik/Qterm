@@ -1,4 +1,5 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
+import { setUnsaved } from "@/lib/unsavedWork";
 import { DEFAULT_AUTOMATION_SETUP, type AutomationSetupState } from "./AutomationSetup";
 import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
 import { DEFAULT_TEAM_SETUP, type TeamSetupState } from "./TeamSetup";
@@ -32,8 +33,9 @@ export function readNewChatDraft(): NewChatDraft {
 
 export function writeNewChatDraft(next: NewChatDraft): void {
   draft = next;
+  setUnsaved("new-chat", next.text.trim() !== "" || next.attachments.length > 0);
 }
 
 export function clearNewChatDraft(): void {
-  draft = EMPTY_NEW_CHAT_DRAFT;
+  writeNewChatDraft(EMPTY_NEW_CHAT_DRAFT);
 }

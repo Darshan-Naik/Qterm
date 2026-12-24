@@ -31,43 +31,107 @@ func RunningAppBundle() (string, bool) {
 	return AppBundleFromExecutable(exe)
 }
 
-// ApplyScript is the helper that waits for Qterm to quit, copies the DMG app, and relaunches.
+// After is what the helper does once the new version is in place.
+type After string
+
+const (
+	// Open starts the app: the user asked for the restart.
+	Open After = "open"
+	// OpenBehind starts it without taking the focus: nobody asked.
+	OpenBehind After = "background"
+	// StayClosed leaves it closed: the user quit, and that was the point.
+	StayClosed After = "none"
+)
+
+// ApplyScript is the helper that outlives the app: it waits for Qterm to quit,
+// swaps in the version from the DMG, and starts it. There is no UI left to
+// report into, so every way it can fail puts the old version back and starts
+// that instead.
+//
+// The bundle's contents are swapped, not the bundle: that needs no rights over
+// /Applications, and keeps Dock entries pointing at the app.
 func ApplyScript() string {
 	return `#!/bin/bash
-set -euo pipefail
+set -u
 PID="${1:?}"
 DMG="${2:?}"
 APP="${3:?}"
+AFTER="${4:-open}"
 SRC_NAME="` + appNameInDMG + `"
+HDIUTIL="${QTERM_HDIUTIL:-/usr/bin/hdiutil}"
+OPEN="${QTERM_OPEN:-/usr/bin/open}"
 
-while /bin/kill -0 "$PID" 2>/dev/null; do
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/qterm-update.XXXXXX")" || exit 1
+MNT="$WORK/mnt"
+NEW="$WORK/new.app"
+OLD="$APP/.qterm-previous"
+
+# kill -0 also succeeds for a zombie, so ask for the state.
+running() {
+  local state
+  state="$(/bin/ps -o state= -p "$PID" 2>/dev/null)" || return 1
+  [[ -n "$state" && "$state" != Z* ]]
+}
+
+put_back() {
+  [[ -d "$OLD" ]] || return 0
+  for entry in "$OLD"/*; do
+    [[ -e "$entry" ]] || continue
+    rm -rf "$APP/$(basename "$entry")"
+    mv "$entry" "$APP/"
+  done
+  rm -rf "$OLD"
+}
+
+finish() {
+  put_back
+  "$HDIUTIL" detach "$MNT" -quiet >/dev/null 2>&1 || "$HDIUTIL" detach "$MNT" -force -quiet >/dev/null 2>&1
+  rm -rf "$WORK"
+  case "$AFTER" in
+    open) "$OPEN" "$APP" ;;
+    background) "$OPEN" -g "$APP" ;;
+  esac
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+
+fail() {
+  echo "update: $1" >&2
+  exit 1
+}
+
+for _ in $(seq 1 1500); do
+  running || break
   sleep 0.2
 done
-sleep 0.4
+if running; then
+  AFTER=none
+  fail "Qterm is still open"
+fi
 
-MNT="$(mktemp -d /tmp/qterm-update.XXXXXX)"
-cleanup() {
-  /usr/bin/hdiutil detach "$MNT" -quiet >/dev/null 2>&1 || true
-  rmdir "$MNT" >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-
-/usr/bin/hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$DMG"
+mkdir -p "$MNT"
+"$HDIUTIL" attach -nobrowse -readonly -mountpoint "$MNT" "$DMG" >/dev/null || fail "could not open the installer"
 SRC="$MNT/$SRC_NAME"
 if [[ ! -d "$SRC" ]]; then
   SRC="$(/usr/bin/find "$MNT" -maxdepth 2 -name '*.app' -type d -print -quit)"
 fi
-if [[ ! -d "$SRC" ]]; then
-  echo "update: Qterm.app missing in installer" >&2
-  exit 1
-fi
+[[ -n "$SRC" && -d "$SRC/Contents/MacOS" ]] || fail "$SRC_NAME missing in installer"
 
-/usr/bin/ditto "$SRC" "$APP"
-/usr/bin/xattr -cr "$APP" >/dev/null 2>&1 || true
-trap - EXIT
-/usr/bin/hdiutil detach "$MNT" -quiet >/dev/null 2>&1 || true
-rmdir "$MNT" >/dev/null 2>&1 || true
-/usr/bin/open "$APP"
+# A whole copy first: the app is only touched once everything is at hand.
+/usr/bin/ditto "$SRC" "$NEW" || fail "could not copy the new version"
+/usr/bin/xattr -cr "$NEW" >/dev/null 2>&1
+
+rm -rf "$OLD"
+mkdir "$OLD" || fail "no permission to change $APP"
+for entry in "$APP"/*; do
+  [[ -e "$entry" ]] || continue
+  mv "$entry" "$OLD/" || fail "could not move the old version aside"
+done
+for entry in "$NEW"/*; do
+  mv "$entry" "$APP/" || fail "could not move the new version in"
+done
+rm -rf "$OLD"
+touch "$APP"
 `
 }
 

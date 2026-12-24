@@ -5,6 +5,7 @@ import {
   ListAgentCLIs,
   SaveAgentInstructions,
 } from "../../../../wailsjs/go/main/App";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
@@ -29,6 +30,7 @@ function InstructionBox({
 }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
+  useUnsavedWork(`instructions:${label}`, draft !== value);
   return (
     <textarea
       value={draft}

@@ -108,7 +108,7 @@ export async function loadScopeLayout(scope: string) {
 }
 
 /** Team and automation tabs a restored layout keeps: those whose team or automation is still live. */
-async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
+export async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
   const open = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
   if (!open.length) return [];
   try {

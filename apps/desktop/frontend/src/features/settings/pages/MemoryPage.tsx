@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { PageTitle } from "../ui/PageTitle";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
@@ -35,6 +36,7 @@ export function MemoryPage() {
   const [editingBot, setEditingBot] = useState<BotRow | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  useUnsavedWork("memory", !!editingAgent || !!editingBot);
 
   const refresh = useCallback(() => {
     void MemoryOverview()

@@ -11,6 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import type { KeyChord } from "@/lib/shortcuts";
 import { canSaveSnippet, type Snippet } from "@/lib/snippets";
 import { saveSnippet, uiStore } from "@/store/ui";
@@ -30,6 +31,7 @@ export function SnippetEditorDialog({
 }) {
   const [draft, setDraft] = useState<Snippet | null>(snippet);
   const [saving, setSaving] = useState(false);
+  useUnsavedWork("snippet", !!draft && draft !== snippet);
 
   useEffect(() => {
     setDraft(snippet);

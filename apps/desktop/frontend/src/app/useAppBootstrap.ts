@@ -3,6 +3,7 @@ import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extens
 import { startNavHistory } from "@/lib/navHistory";
 import { applyTheme, useUI } from "@/store/ui";
 import { hydrateWorkspace } from "./hydrateWorkspace";
+import { keepTabsForRestart, restoreTabsAfterRestart } from "./restartTabsBridge";
 import { splitFocused } from "./splitActions";
 import { subscribeAppEvents } from "./subscribeAppEvents";
 import { subscribeFileDrop } from "./subscribeFileDrop";
@@ -26,18 +27,20 @@ export function useAppBootstrap() {
   useEffect(() => {
     let cancelled = false;
     let offNav: (() => void) | undefined;
-    void hydrateWorkspace().then(() => {
+    void hydrateWorkspace().then(restoreTabsAfterRestart).then(() => {
       if (cancelled) return;
       offNav = startNavHistory();
     });
     const offEvents = subscribeAppEvents();
     const offStates = subscribeSessionStates();
+    const offTabs = keepTabsForRestart();
     const offDrop = subscribeFileDrop();
     return () => {
       cancelled = true;
       offNav?.();
       offEvents();
       offStates();
+      offTabs();
       offDrop();
     };
   }, []);

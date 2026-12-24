@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"os"
@@ -36,6 +37,7 @@ import (
 	"qterm/internal/oscnotify"
 	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
+	"qterm/internal/relaunch"
 	"qterm/internal/ptyemit"
 	"qterm/internal/scrollback"
 	"qterm/internal/sessionlaunch"
@@ -107,6 +109,11 @@ type App struct {
 	pluginRefreshMu  sync.Mutex
 	pluginRefresh    []string
 	upd              *appUpdateDL
+	updates          updateClock
+	opening          windowOpening
+	relaunchMu       sync.Mutex
+	relaunchTabs     chan json.RawMessage // waiting for the window's open tabs
+	relaunched       relaunch.Note        // what the last run left for this one
 	poster           notify.Poster
 	waitingMu        sync.Mutex
 	keepAwake        keepAwakeState
@@ -231,6 +238,8 @@ func (a *App) startup() {
 	a.startAppExtensions()
 	a.startKeepAwake()
 
+	a.loadBotPutAway()
+
 	// Recreate terminals from last session
 	a.restoreSessions()
 	// Menu.Update no-ops while app.running is false, and Menu.Set then panics
@@ -246,7 +255,7 @@ func (a *App) startup() {
 	a.startPluginUpkeep()
 	// Best-effort notify; WindowRuntimeReady also emits once the main webview is live.
 	a.emit("app:ready")
-	go a.notifyAppUpdate()
+	go a.runUpdateClock()
 	go a.prewarmWorkspace()
 	go a.runIdleSweep()
 }
@@ -295,6 +304,7 @@ func (a *App) Ready() bool {
 
 func (a *App) shutdown() {
 	a.shutdownOnce.Do(func() {
+		a.applyUpdateOnQuit()
 		a.shuttingDown = true
 		// Lid-closed sleep is a system-wide pmset flag; never leave it set behind us.
 		_ = keepawake.Set(false)

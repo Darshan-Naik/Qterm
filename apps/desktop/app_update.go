@@ -10,13 +10,13 @@ import (
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/procs"
+	"qterm/internal/relaunch"
 	"qterm/internal/update"
 )
 
 const (
-	appUpdateNotifyDelay     = 4 * time.Second
-	appUpdateRecheckInterval = time.Hour
-	appUpdateProgressEvent   = "app:update-progress"
+	appUpdateNotifyDelay   = 4 * time.Second
+	appUpdateProgressEvent = "app:update-progress"
 )
 
 type appUpdateDL struct {
@@ -24,6 +24,8 @@ type appUpdateDL struct {
 	prog    update.Progress
 	cancel  context.CancelFunc
 	lastPub time.Time
+	// applying: the helper that installs it is waiting for the app to quit.
+	applying bool
 }
 
 func (a *App) updateDL() *appUpdateDL {
@@ -55,11 +57,15 @@ func (a *App) releaseChannel() string {
 }
 
 func (a *App) checkAppUpdate() (update.Status, error) {
+	return a.checkAppUpdateCtx(a.updateContext())
+}
+
+func (a *App) checkAppUpdateCtx(ctx context.Context) (update.Status, error) {
 	current := appmode.AppVersion
 	c := update.Default()
 	c.UA = "Qterm/" + current + " (+https://github.com/" + update.GitHubOwner + "/" + update.GitHubRepo + ")"
 	c.Channel = a.releaseChannel()
-	st, err := c.Check(a.updateContext(), current, a.skippedAppUpdate())
+	st, err := c.Check(ctx, current, a.skippedAppUpdate())
 	if err != nil {
 		return st, err
 	}
@@ -187,25 +193,57 @@ func (a *App) StartAppUpdateDownload() error {
 	return nil
 }
 
+// updateClickCheck is how long a click on Restart waits to learn whether
+// something newer than the downloaded update is out.
+const updateClickCheck = 15 * time.Second
+
 // ApplyAppUpdateAndRestart replaces this Mac app from the downloaded DMG after quit.
 func (a *App) ApplyAppUpdateAndRestart() error {
 	if a == nil {
 		return nil
 	}
-	st, err := a.checkAppUpdate()
-	if err != nil {
-		return err
+	ctx, cancel := context.WithTimeout(a.updateContext(), updateClickCheck)
+	st, err := a.checkAppUpdateCtx(ctx)
+	cancel()
+	path, ok := "", false
+	if err == nil {
+		path, ok = update.CachedReady(st.LatestVersion)
 	}
-	version := st.LatestVersion
-	if version == "" {
-		return fmt.Errorf("The update is still downloading")
-	}
-	path, ok := update.CachedReady(version)
-	if !ok {
-		return fmt.Errorf("The update is still downloading")
+	if st.LatestVersion == "" || !ok {
+		// Offline, or something newer is still on its way: the one at hand.
+		if _, path, ok = a.readyAppUpdate(); !ok {
+			if err != nil {
+				return err
+			}
+			return fmt.Errorf("The update is still downloading")
+		}
 	}
 	a.beforeAppUpdateRestart()
-	if err := update.ApplyAndRelaunch(path); err != nil {
+	return a.restartInto(path, update.Open, relaunch.Front)
+}
+
+// readyAppUpdate is the downloaded update waiting to be installed.
+func (a *App) readyAppUpdate() (version, path string, ok bool) {
+	dl := a.updateDL()
+	if dl == nil {
+		return "", "", false
+	}
+	dl.mu.Lock()
+	p := dl.prog
+	dl.mu.Unlock()
+	if p.State != update.StateReady || update.Compare(p.Version, appmode.AppVersion) <= 0 {
+		return "", "", false
+	}
+	path, ok = update.CachedReady(p.Version)
+	return p.Version, path, ok
+}
+
+// restartInto hands the downloaded update to the helper and quits. as is how
+// the window comes back.
+func (a *App) restartInto(path string, after update.After, as relaunch.As) error {
+	a.leaveRelaunchNote(as)
+	if err := a.applyUpdate(path, after); err != nil {
+		a.discardRelaunchNote()
 		return err
 	}
 	a.markQuitConfirmed()
@@ -213,6 +251,33 @@ func (a *App) ApplyAppUpdateAndRestart() error {
 		a.app.Quit()
 	}
 	return nil
+}
+
+// applyUpdate starts the helper, once: a second would race it for the bundle.
+func (a *App) applyUpdate(path string, after update.After) error {
+	dl := a.updateDL()
+	dl.mu.Lock()
+	defer dl.mu.Unlock()
+	if dl.applying {
+		return nil
+	}
+	if err := update.Apply(path, after); err != nil {
+		return err
+	}
+	dl.applying = true
+	return nil
+}
+
+// applyUpdateOnQuit lets a plain quit finish the job, so the next launch is
+// the new version. Not one the user put off.
+func (a *App) applyUpdateOnQuit() {
+	version, path, ok := a.readyAppUpdate()
+	if !ok || update.Normalize(version) == update.Normalize(a.skippedAppUpdate()) {
+		return
+	}
+	if err := a.applyUpdate(path, update.StayClosed); err == nil {
+		a.leaveProviderUpdatesForLaunch()
+	}
 }
 
 func (a *App) startAppUpdateDownload(st update.Status) {
@@ -365,38 +430,16 @@ func (a *App) ListUpdateRisk() UpdateRisk {
 	return risk
 }
 
-func (a *App) notifyAppUpdate() {
-	timer := time.NewTimer(appUpdateNotifyDelay)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-	case <-a.updateContext().Done():
-		return
-	}
-	a.emitAppUpdateIfAvailable()
-	tick := time.NewTicker(appUpdateRecheckInterval)
-	defer tick.Stop()
-	for {
-		select {
-		case <-tick.C:
-			a.emitAppUpdateIfAvailable()
-		case <-a.updateContext().Done():
-			return
-		}
-	}
-}
-
-func (a *App) emitAppUpdateIfAvailable() {
+// emitAppUpdateIfAvailable looks for an update, and reports whether it could.
+func (a *App) emitAppUpdateIfAvailable() bool {
 	if a == nil || a.shuttingDown {
-		return
+		return false
 	}
 	st, err := a.CheckForAppUpdate()
-	if err != nil || !st.Available || st.Skipped {
-		return
-	}
-	if a.app != nil {
+	if err == nil && st.Available && !st.Skipped {
 		a.emit("app:update-available", st)
 	}
+	return err == nil
 }
 
 func (a *App) noteLaunchVersion() {
@@ -413,6 +456,9 @@ func (a *App) noteLaunchVersion() {
 			cfg.PendingUpdateFrom = prev
 		}
 		cfg.LastLaunchedAppVersion = current
+		if update.Compare(current, cfg.IdleUpdateTried) >= 0 {
+			cfg.IdleUpdateTried = ""
+		}
 	})
 }
 

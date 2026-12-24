@@ -4,8 +4,8 @@ package update
 
 import "fmt"
 
-// ApplyAndRelaunch is Mac-only. The helper script is still unit-tested on all OSes.
-func ApplyAndRelaunch(dmgPath string) error {
+// Apply is Mac-only. The helper script is still unit-tested on all OSes.
+func Apply(dmgPath string, _ After) error {
 	if dmgPath == "" {
 		return fmt.Errorf("update: installer missing")
 	}

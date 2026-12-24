@@ -10,8 +10,8 @@ import (
 	"syscall"
 )
 
-// ApplyAndRelaunch starts a detached helper that replaces this .app after we quit.
-func ApplyAndRelaunch(dmgPath string) error {
+// Apply starts a detached helper that replaces this .app once we have quit.
+func Apply(dmgPath string, after After) error {
 	if dmgPath == "" {
 		return fmt.Errorf("update: installer missing")
 	}
@@ -30,7 +30,7 @@ func ApplyAndRelaunch(dmgPath string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("/bin/bash", script, strconv.Itoa(os.Getpid()), dmgPath, app)
+	cmd := exec.Command("/bin/bash", script, strconv.Itoa(os.Getpid()), dmgPath, app, string(after))
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdout = nil
 	cmd.Stderr = nil

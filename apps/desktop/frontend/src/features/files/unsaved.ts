@@ -1,5 +1,6 @@
 import { uiStore } from "@/store/store";
 import { confirm } from "@/lib/confirm";
+import { setUnsaved } from "@/lib/unsavedWork";
 
 // Unsaved editor text outlives the editor: focusing a session, opening
 // another file or going back in history all swap the overlay out, and the
@@ -27,8 +28,14 @@ function followMoves(path: string): string {
   return path;
 }
 
+/** Edits here hold off an update's restart until they are saved or dropped. */
+function report() {
+  setUnsaved("files", buffers.size > 0 || !!active?.dirty);
+}
+
 export function stashUnsaved(path: string, text: string) {
   buffers.set(followMoves(path), text);
+  report();
 }
 
 /** Carry unsaved edits for a file (or everything under a folder) to its new path. */
@@ -55,11 +62,13 @@ export function dropUnsaved(path: string) {
   buffers.delete(path);
   buffers.delete(followMoves(path));
   if (active?.path === path) active = null;
+  report();
 }
 
 /** The editor on screen reports its file and whether it has unsaved edits. */
 export function setActiveEditor(next: { path: string; dirty: boolean } | null) {
   active = next;
+  report();
 }
 
 export async function confirmDiscardUnsaved(absPath: string, dirtyHint?: boolean): Promise<boolean> {

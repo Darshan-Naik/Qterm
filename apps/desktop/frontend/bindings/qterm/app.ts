@@ -1847,6 +1847,13 @@ export function InstallMcpExtension(): $CancellablePromise<mcp$0.ExtensionInstal
 }
 
 /**
+ * InstallUpdatesWhenIdle reports the setting.
+ */
+export function InstallUpdatesWhenIdle(): $CancellablePromise<boolean> {
+    return $Call.ByID(418297784);
+}
+
+/**
  * IsPanelWindowOpen reports whether a named panel window is registered and visible.
  */
 export function IsPanelWindowOpen(kind: string): $CancellablePromise<boolean> {
@@ -1865,6 +1872,13 @@ export function KeepAwakeActive(): $CancellablePromise<boolean> {
  */
 export function KeepAwakeStatus(): $CancellablePromise<$models.KeepAwakeStatus> {
     return $Call.ByID(1919376821);
+}
+
+/**
+ * KeepTabsForRestart is the main window's answer to app:restarting.
+ */
+export function KeepTabsForRestart(tabsJSON: string): $CancellablePromise<void> {
+    return $Call.ByID(2438764274, tabsJSON);
 }
 
 export function KillSession(id: string): $CancellablePromise<void> {
@@ -2236,7 +2250,7 @@ export function PullRequestForCommit(path: string, sha: string): $CancellablePro
 
 /**
  * PutAwayBotBubble hides a bot's floating face until it needs the user again.
- * This state is in-memory only, so a fresh launch brings faces back.
+ * It stays that way across launches.
  */
 export function PutAwayBotBubble(botID: string, putAway: boolean): $CancellablePromise<void> {
     return $Call.ByID(1928313307, botID, putAway);
@@ -2555,6 +2569,13 @@ export function SaveFontSize(size: number): $CancellablePromise<void> {
  */
 export function SaveGlobalHotkey(chord: config$0.KeyChord): $CancellablePromise<void> {
     return $Call.ByID(994044973, chord);
+}
+
+/**
+ * SaveInstallUpdatesWhenIdle stores the setting.
+ */
+export function SaveInstallUpdatesWhenIdle(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(608655117, on);
 }
 
 export function SaveKeybindings(bindings: config$0.KeybindingOverrides): $CancellablePromise<void> {
@@ -2907,6 +2928,14 @@ export function SetTeamMemberState(teamID: string, sessionID: string, state: str
 }
 
 /**
+ * SetUnsavedWork is a window saying whether it holds text that was typed but
+ * not saved or sent. Only its own page knows.
+ */
+export function SetUnsavedWork(window: string, held: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3847739074, window, held);
+}
+
+/**
  * ShowBotBubble creates (if needed) and shows a bot's floating face.
  */
 export function ShowBotBubble(botID: string): $CancellablePromise<void> {
@@ -3053,6 +3082,14 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
  */
 export function SyncBotOverlays(): $CancellablePromise<void> {
     return $Call.ByID(555044398);
+}
+
+/**
+ * TabsAfterRestart is what was open before the restart that installed an
+ * update, once, with the browser's pages opened again. "" on any other launch.
+ */
+export function TabsAfterRestart(): $CancellablePromise<string> {
+    return $Call.ByID(1188574640);
 }
 
 /**

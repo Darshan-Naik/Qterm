@@ -6,6 +6,7 @@ import { hasChatChoices, type ChatChoices } from "@/features/chat/chatChoices";
 import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
 import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
 import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
+import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
 import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
@@ -104,6 +105,7 @@ export function QuickEntry() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picker, setPicker] = useState<Picker | null>(null);
+  useUnsavedWork("quick-entry", text.trim() !== "" || screenshot !== null);
   const [pickerIdx, setPickerIdx] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);

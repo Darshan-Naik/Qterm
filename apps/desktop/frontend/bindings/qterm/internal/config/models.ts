@@ -124,6 +124,17 @@ export interface AppConfig {
     "lastLaunchedAppVersion"?: string;
 
     /**
+     * InstallUpdatesWhenIdle: nil means DefaultInstallUpdatesWhenIdle.
+     */
+    "installUpdatesWhenIdle"?: boolean | null;
+
+    /**
+     * IdleUpdateTried is the version last installed without being asked. Still
+     * on an older one, it didn't take, and isn't tried that way again.
+     */
+    "idleUpdateTried"?: string;
+
+    /**
      * PendingUpdateFrom is the version we upgraded from, until the UI shows the installed toast.
      */
     "pendingUpdateFrom"?: string;
@@ -190,6 +201,11 @@ export interface AppConfig {
      */
     "bots"?: BotMeta[] | null;
     "botJobs"?: BotJobMeta[] | null;
+
+    /**
+     * PutAwayBots are bots hidden until they need the user.
+     */
+    "putAwayBots"?: string[] | null;
 
     /**
      * BotChatWidth / BotChatHeight are the size the user dragged the bot

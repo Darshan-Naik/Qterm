@@ -495,6 +495,11 @@ type AppConfig struct {
 	SkippedAppUpdate string `json:"skippedAppUpdate,omitempty"`
 	// LastLaunchedAppVersion is the normalized version from the previous successful start.
 	LastLaunchedAppVersion string `json:"lastLaunchedAppVersion,omitempty"`
+	// InstallUpdatesWhenIdle: nil means DefaultInstallUpdatesWhenIdle.
+	InstallUpdatesWhenIdle *bool `json:"installUpdatesWhenIdle,omitempty"`
+	// IdleUpdateTried is the version last installed without being asked. Still
+	// on an older one, it didn't take, and isn't tried that way again.
+	IdleUpdateTried string `json:"idleUpdateTried,omitempty"`
 	// PendingUpdateFrom is the version we upgraded from, until the UI shows the installed toast.
 	PendingUpdateFrom string `json:"pendingUpdateFrom,omitempty"`
 	// SetupComplete is true after first-run setup (or skipped). Fresh installs stay false.
@@ -524,6 +529,8 @@ type AppConfig struct {
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
+	// PutAwayBots are bots hidden until they need the user.
+	PutAwayBots []string `json:"putAwayBots,omitempty"`
 	// BotChatWidth / BotChatHeight are the size the user dragged the bot
 	// chat popover to. Zero means the default.
 	BotChatWidth  int `json:"botChatWidth,omitempty"`
@@ -699,15 +706,24 @@ func NewTestStore(path string) *Store {
 	return s
 }
 
-func NewStore() (*Store, error) {
+// DataDir is where the app keeps its own files, created if missing.
+// Prod: ~/Library/Application Support/q-term. Dev has its own, so a dev build
+// never touches real sessions.
+func DataDir() (string, error) {
 	dir, err := os.UserConfigDir()
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	// Prod: ~/Library/Application Support/q-term
-	// Dev (wails dev): …/q-term-dev — avoids clobbering prod sessions/bridge.
 	base := filepath.Join(dir, appmode.DataDir)
 	if err := os.MkdirAll(base, 0o755); err != nil {
+		return "", err
+	}
+	return base, nil
+}
+
+func NewStore() (*Store, error) {
+	base, err := DataDir()
+	if err != nil {
 		return nil, err
 	}
 	path := filepath.Join(base, "config.json")

@@ -113,6 +113,9 @@ func CommandLabel(p Proc) string {
 	return base
 }
 
+// Name is a process's executable name as the system shows it.
+func Name(p Proc) string { return filepath.Base(strings.TrimSpace(p.Comm)) }
+
 const maxActiveCommands = 5
 
 // ActiveCommands lists non-shell descendant commands under a terminal shell.

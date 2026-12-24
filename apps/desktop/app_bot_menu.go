@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"qterm/internal/appwin"
+	"qterm/internal/config"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -38,18 +39,43 @@ func (a *App) setBotPutAway(botID string, putAway bool) bool {
 		return false
 	}
 	a.botPutAwayMu.Lock()
-	defer a.botPutAwayMu.Unlock()
-	if putAway {
-		if a.botPutAway == nil {
-			a.botPutAway = map[string]bool{}
-		}
-		was := a.botPutAway[botID]
-		a.botPutAway[botID] = true
-		return !was
+	if a.botPutAway[botID] == putAway {
+		a.botPutAwayMu.Unlock()
+		return false
 	}
-	was := a.botPutAway[botID]
-	delete(a.botPutAway, botID)
-	return was
+	if a.botPutAway == nil {
+		a.botPutAway = map[string]bool{}
+	}
+	if putAway {
+		a.botPutAway[botID] = true
+	} else {
+		delete(a.botPutAway, botID)
+	}
+	a.botPutAwayMu.Unlock()
+	a.saveBotPutAway()
+	return true
+}
+
+// loadBotPutAway brings back which bots stay hidden until they need the user:
+// the app starting again is not a bot asking.
+func (a *App) loadBotPutAway() {
+	if a.store == nil {
+		return
+	}
+	a.botPutAwayMu.Lock()
+	defer a.botPutAwayMu.Unlock()
+	a.botPutAway = map[string]bool{}
+	for _, id := range a.store.Get().PutAwayBots {
+		a.botPutAway[id] = true
+	}
+}
+
+func (a *App) saveBotPutAway() {
+	if a.store == nil {
+		return
+	}
+	ids := a.ListPutAwayBots()
+	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.PutAwayBots = ids })
 }
 
 func (a *App) clearAllBotPutAway() {
@@ -59,6 +85,7 @@ func (a *App) clearAllBotPutAway() {
 	a.botPutAwayMu.Lock()
 	clear(a.botPutAway)
 	a.botPutAwayMu.Unlock()
+	a.saveBotPutAway()
 }
 
 // ListPutAwayBots returns bot IDs currently hidden until they need the user.
@@ -79,7 +106,7 @@ func (a *App) ListPutAwayBots() []string {
 }
 
 // PutAwayBotBubble hides a bot's floating face until it needs the user again.
-// This state is in-memory only, so a fresh launch brings faces back.
+// It stays that way across launches.
 func (a *App) PutAwayBotBubble(botID string, putAway bool) error {
 	botID = strings.TrimSpace(botID)
 	if _, ok := a.botByID(botID); !ok {

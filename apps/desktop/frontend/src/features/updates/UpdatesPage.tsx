@@ -15,6 +15,7 @@ import {
   skipAppUpdate,
   type AppUpdateStatus,
 } from "./checkAppUpdate";
+import { IdleInstallRow } from "./IdleInstallRow";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { GetReleaseChannel, SaveReleaseChannel } from "../../../wailsjs/go/main/App";
 
@@ -129,6 +130,7 @@ export function UpdatesPage() {
             />
           }
         />
+        <IdleInstallRow />
         <SettingRow
           title="Latest release"
           description={statusHint(shown, error)}

@@ -1,5 +1,6 @@
 import { Call } from "@wailsio/runtime";
 import { routeAppFind } from "@/features/sidebar/appFind";
+import { releaseDraft } from "@/features/chat/composer/composerDrafts";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
@@ -62,6 +63,7 @@ export function subscribeAppEvents(): () => void {
       const raw = sessions || [];
       const live = mapLiveSessions(raw, uiStore.get().sessions);
       const alive = new Set(live.map((s) => s.id));
+      for (const s of uiStore.get().sessions) if (!alive.has(s.id)) releaseDraft(s.id);
       const agents = agentsFromLiveSessions(raw);
       for (const [id, v] of Object.entries(uiStore.get().sessionAgents)) {
         // Keep hook-detected CLI only when backend session metadata doesn't already name one.

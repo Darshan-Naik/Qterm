@@ -79,9 +79,14 @@ func (a *App) stopProviderUpdates() {
 // beforeAppUpdateRestart lets a running provider update finish and leaves
 // the rest for the next launch, so one restart brings everything current.
 func (a *App) beforeAppUpdateRestart() {
-	svc := a.providerUpdates()
-	svc.WaitForUpdates(providerUpdateQuitWait)
-	if a.store == nil || !svc.HasUpdatable() {
+	a.providerUpdates().WaitForUpdates(providerUpdateQuitWait)
+	a.leaveProviderUpdatesForLaunch()
+}
+
+// leaveProviderUpdatesForLaunch has the next launch run the provider updates
+// still waiting.
+func (a *App) leaveProviderUpdatesForLaunch() {
+	if a.store == nil || !a.providerUpdates().HasUpdatable() {
 		return
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {

@@ -1,5 +1,6 @@
 import { createStore, createUseStore } from "qortex-store-react";
 import { toast } from "sonner";
+import { setUnsaved } from "@/lib/unsavedWork";
 import { GenerateGitCommitMessage } from "../../../wailsjs/go/main/App";
 
 // Commit-box state that outlives the panel: the message being written per
@@ -21,6 +22,7 @@ export function setCommitDraft(path: string, message: string) {
   if (message) next[path] = message;
   else delete next[path];
   commitDraftStore.set({ drafts: next });
+  setUnsaved(`commit:${path}`, message.trim() !== "");
 }
 
 function setGenerating(path: string, on: boolean) {
