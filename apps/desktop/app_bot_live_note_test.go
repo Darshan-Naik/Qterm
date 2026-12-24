@@ -2,19 +2,6 @@ package main
 
 import "testing"
 
-func TestBotNoteLine(t *testing.T) {
-	if got := botNoteLine("\n\n## Done\nmore"); got != "Done" {
-		t.Fatalf("first line %q", got)
-	}
-	long := ""
-	for i := 0; i < 200; i++ {
-		long += "x"
-	}
-	if got := []rune(botNoteLine(long)); len(got) != botNoteMaxRunes {
-		t.Fatalf("clip to %d, got %d", botNoteMaxRunes, len(got))
-	}
-}
-
 func TestBotChatNotes(t *testing.T) {
 	a, _, _ := newTestBotHarness(t)
 	// A silent reply says nothing beside the face.

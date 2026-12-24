@@ -2,6 +2,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ResolveTeamGate } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
+import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { firstMarkdownLine, stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 
 type Gate = {
@@ -25,6 +27,7 @@ export function TeamGateBar({
 }) {
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const summary = firstMarkdownLine(gate.summary);
 
   const decide = async (decision: "approved" | "rejected") => {
     if (busy) return;
@@ -54,9 +57,14 @@ export function TeamGateBar({
         <p className="truncate text-[11.5px] font-medium text-foreground">
           {memberLabel ? `${memberLabel} is asking to proceed` : "Approval needed"}
         </p>
-        <p className="truncate text-[10.5px] text-muted-foreground">
+        <p className="truncate text-[10.5px] text-muted-foreground" title={stripInlineMarkdown(summary) || undefined}>
           <span className="font-mono text-[10px] opacity-80">{gate.checkpoint}</span>
-          {gate.summary ? ` · ${gate.summary}` : ""}
+          {summary ? (
+            <>
+              {" · "}
+              <InlineMarkdown text={summary} />
+            </>
+          ) : null}
         </p>
       </div>
       <input

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"qterm/internal/mdtext"
 )
 
 // Host lets the scheduler start sessions, deliver prompts, and cancel active turns.
@@ -330,7 +332,7 @@ func (s *Service) execute(ctx context.Context, ar *activeRun, id string, schedul
 			r.Error = err.Error()
 		default:
 			r.Status = StatusCompleted
-			r.Summary = SummarizeReply(reply, 200)
+			r.Summary = mdtext.Summary(reply, 200)
 		}
 	})
 }
@@ -441,17 +443,6 @@ func (s *Service) updateRun(id, runID string, edit func(*Run)) {
 		}
 		return
 	}
-}
-
-// SummarizeReply is the first non-empty line of a reply, cut to n bytes.
-func SummarizeReply(reply string, n int) string {
-	for _, line := range strings.Split(reply, "\n") {
-		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#*->"))
-		if line != "" {
-			return truncate(line, n)
-		}
-	}
-	return ""
 }
 
 // recordRun puts a run that started at the top of the history.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CornerDownRight } from "lucide-react";
+import { ChatMarkdown } from "@/features/chat/ChatMarkdown";
 import { formatTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import {
@@ -226,9 +227,10 @@ export function CoordinationTimeline({
                       </div>
                     ) : null}
 
-                    <p className="mt-0.5 whitespace-pre-wrap break-words text-[12px] leading-snug text-foreground/90">
-                      {msg.body}
-                    </p>
+                    <ChatMarkdown
+                      source={msg.body}
+                      className="mt-0.5 space-y-1 text-[12px] leading-snug text-foreground/90"
+                    />
                     {msg.artifacts?.length ? (
                       <ul className="mt-1 flex flex-wrap gap-1">
                         {msg.artifacts.map((a) => (

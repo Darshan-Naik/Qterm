@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"qterm/internal/mdtext"
 )
 
 // AgentFile describes the standing memory file one agent CLI reads.
@@ -122,10 +124,10 @@ const (
 	maxBotNotesCount = 50
 )
 
-var (
-	noteSlugUnsafe = regexp.MustCompile(`[^a-z0-9]+`)
-	noteHeading    = regexp.MustCompile(`^#+\s*`)
-)
+// notePreviewChars is how much of a note's first line is listed with it.
+const notePreviewChars = 120
+
+var noteSlugUnsafe = regexp.MustCompile(`[^a-z0-9]+`)
 
 // BotNote describes one named markdown note stored in a bot's notes folder.
 type BotNote struct {
@@ -172,7 +174,7 @@ func ListBotNotes(dataDir, botID string) []BotNote {
 		p := filepath.Join(dir, file)
 		firstLine := ""
 		if raw, err := os.ReadFile(p); err == nil {
-			firstLine = firstLineOf(string(raw))
+			firstLine = mdtext.Preview(string(raw), notePreviewChars)
 		}
 		out = append(out, BotNote{
 			Name:      strings.TrimSuffix(file, ".md"),
@@ -241,7 +243,7 @@ func SaveBotNote(dataDir, botID, name, content string) (BotNote, error) {
 	if err := os.WriteFile(p, []byte(text+"\n"), 0o644); err != nil {
 		return BotNote{}, err
 	}
-	return BotNote{Name: slug, Path: p, FirstLine: firstLineOf(text)}, nil
+	return BotNote{Name: slug, Path: p, FirstLine: mdtext.Preview(text, notePreviewChars)}, nil
 }
 
 // DeleteBotNote removes a named markdown note from a bot's folder.

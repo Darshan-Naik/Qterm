@@ -4,11 +4,13 @@ import {
   botActions,
   botJobLook,
   botJobsOf,
-  firstJobLine,
   isLiveJob,
+  jobDetail,
   useBotWorkerPane,
   type BotJobData,
 } from "@/features/bots";
+import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { useBotJobs } from "@/queries";
 import { ArchivedBotJobs } from "./ArchivedBotJobs";
@@ -28,7 +30,7 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
         <ul className="-mx-1.5 flex max-h-64 flex-col overflow-y-auto">
           {jobs.map((job) => {
             const look = botJobLook(job);
-            const detail = firstJobLine(job.status === "needs-you" ? job.question : job.result);
+            const detail = jobDetail(job);
             return (
               <li
                 key={job.id}
@@ -48,7 +50,11 @@ export function BotJobsSection({ botId, botSessionId }: { botId: string; botSess
                     >
                       {look.label}
                     </span>
-                    {detail ? <span className="truncate text-muted-foreground">{detail}</span> : null}
+                    {detail ? (
+                      <span className="truncate text-muted-foreground" title={stripInlineMarkdown(detail)}>
+                        <InlineMarkdown text={detail} />
+                      </span>
+                    ) : null}
                   </span>
                 </button>
                 {isLiveJob(job) ? (

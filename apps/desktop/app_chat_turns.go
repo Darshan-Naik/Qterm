@@ -9,6 +9,7 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
+	"qterm/internal/mdtext"
 	"qterm/internal/notify"
 )
 
@@ -76,7 +77,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 func (a *App) announceTurnEnd(sessionID, reply string) {
 	suffix, body := "finished", summarizeChatReply(reply)
 	if _, isBot := a.botForOwnSession(sessionID); isBot {
-		line := botNoteLine(reply)
+		line := mdtext.Preview(reply, botNoteMaxRunes)
 		if bots.IsSilentReply(reply) || line == "" {
 			return
 		}
@@ -86,21 +87,10 @@ func (a *App) announceTurnEnd(sessionID, reply string) {
 }
 
 func summarizeChatReply(reply string) string {
-	line := strings.TrimSpace(reply)
-	if line == "" {
-		return "The agent finished a turn."
+	if line := mdtext.Preview(reply, 120); line != "" {
+		return line
 	}
-	if idx := strings.IndexByte(line, '\n'); idx >= 0 {
-		line = strings.TrimSpace(line[:idx])
-	}
-	if line == "" {
-		return "The agent finished a turn."
-	}
-	runes := []rune(line)
-	if len(runes) > 120 {
-		return string(runes[:119]) + "…"
-	}
-	return line
+	return "The agent finished a turn."
 }
 
 // sessionEnded fails a worker's live job and wakes anything waiting on it.

@@ -1,3 +1,4 @@
+import { firstMarkdownLine } from "../../lib/inlineMarkdown.ts";
 // A bot's jobs as every list of them reads them: which are going, which need
 // the user, what order they come in. Pure, so the lists can't disagree.
 
@@ -72,15 +73,7 @@ export function countBotJobs(jobs: readonly BotJobData[]): BotJobCounts {
   return { live, running: live - needsYou, needsYou };
 }
 
-/** The first line of a job's question or result with words in it, without its markdown marks. */
-export function firstJobLine(text: string | undefined): string {
-  for (const raw of (text ?? "").split("\n")) {
-    const line = raw
-      .trim()
-      .replace(/^(#{1,6}|[-*>]|\d+\.)\s+/, "")
-      .replace(/(\*\*|__|`)/g, "")
-      .trim();
-    if (line) return line;
-  }
-  return "";
+/** The line under a job's title: what it asks, else what came of it. Its inline formatting stays. */
+export function jobDetail(job: BotJobData): string {
+  return firstMarkdownLine(job.status === "needs-you" ? job.question : job.result);
 }

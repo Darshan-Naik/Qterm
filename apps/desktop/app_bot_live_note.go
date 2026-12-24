@@ -8,6 +8,7 @@ import (
 	"qterm/internal/appwin"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/mdtext"
 )
 
 // Notes a bot's own chat raises beside its face: an approval it is stopped
@@ -29,22 +30,6 @@ func (a *App) botForSession(sessionID string) (config.BotMeta, bool) {
 	return config.BotMeta{}, false
 }
 
-// botNoteLine is the first non-empty line of text, clipped for a note.
-func botNoteLine(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#>*- "))
-		if line == "" {
-			continue
-		}
-		runes := []rune(line)
-		if len(runes) > botNoteMaxRunes {
-			return string(runes[:botNoteMaxRunes-1]) + "…"
-		}
-		return line
-	}
-	return ""
-}
-
 func (a *App) botChatVisible(botID string) bool {
 	if a == nil || a.windows == nil {
 		return false
@@ -59,7 +44,7 @@ func (a *App) setBotChatNote(sessionID, kind, title, text string) {
 	if !ok {
 		return
 	}
-	text = botNoteLine(text)
+	text = mdtext.Preview(text, botNoteMaxRunes)
 	if text == "" {
 		return
 	}

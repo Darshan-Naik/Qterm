@@ -1,3 +1,5 @@
+import { markdownPreview } from "../../lib/inlineMarkdown.ts";
+
 /**
  * Pure geometry, layout, hit-testing, and viewport math for the team canvas.
  *
@@ -591,17 +593,7 @@ export function messageKindLabel(kind: TeamMessageKind): string {
   return KIND_LABELS[kind] ?? "Message";
 }
 
-/** Flatten a message body into a concise single-line preview for arrival bubbles and tooltips. */
+/** A message body as one line, for arrival bubbles and tooltips. */
 export function previewMessageBody(body: string, max = 88): string {
-  const line =
-    body
-      .split("\n")
-      .map((l) =>
-        l
-          .replace(/[#>*`_~[\]]/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-      )
-      .find((l) => l.length > 0) ?? "";
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+  return markdownPreview(body, max);
 }

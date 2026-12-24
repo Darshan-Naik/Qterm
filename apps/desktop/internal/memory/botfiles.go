@@ -10,7 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"unicode/utf8"
+
+	"qterm/internal/mdtext"
 )
 
 // Every file in a bot's own folder: MEMORY.md, its notes, and anything else it
@@ -106,25 +107,10 @@ func botFileAt(dir, path string) (BotFile, bool) {
 	}
 	if st.Size() > 0 && st.Size() <= botFilePreviewBytes {
 		if raw, err := os.ReadFile(path); err == nil && bytes.IndexByte(raw[:min(len(raw), 512)], 0) < 0 {
-			f.FirstLine = firstLineOf(string(raw))
+			f.FirstLine = mdtext.Preview(string(raw), notePreviewChars)
 		}
 	}
 	return f, true
-}
-
-// firstLineOf is the first line with words in it, without its heading marks.
-func firstLineOf(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(noteHeading.ReplaceAllString(strings.TrimSpace(line), ""))
-		if line == "" {
-			continue
-		}
-		if utf8.RuneCountInString(line) > firstLineChars {
-			return string([]rune(line)[:firstLineChars])
-		}
-		return line
-	}
-	return ""
 }
 
 var errOutsideBotFolder = errors.New("Use a relative path inside the bot’s folder.")

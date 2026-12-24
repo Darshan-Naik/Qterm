@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { botJobLook, botJobsOf, countBotJobs, firstJobLine, isJobWaitingOnUser, type BotJobData } from "./jobs.ts";
+import { botJobLook, botJobsOf, countBotJobs, isJobWaitingOnUser, jobDetail, type BotJobData } from "./jobs.ts";
 import { BOT_MOODS } from "./botPose.ts";
 
 const job = (id: string, status: string, extra: Partial<BotJobData> = {}): BotJobData => ({
@@ -36,10 +36,10 @@ describe("bot jobs", () => {
     assert.deepEqual(botJobsOf(jobs, "b1").map((j) => j.id), ["asks", "going", "new", "old"]);
   });
 
-  it("reads the first line with words in it", () => {
-    assert.equal(firstJobLine("\n\n## **All** green\nmore"), "All green");
-    assert.equal(firstJobLine("- `pnpm test` passed"), "pnpm test passed");
-    assert.equal(firstJobLine(undefined), "");
+  it("says what a job asks, else what came of it", () => {
+    assert.equal(jobDetail(job("a", "needs-you", { question: "\n\n## **Which** one?\nmore", result: "x" })), "**Which** one?");
+    assert.equal(jobDetail(job("a", "done", { question: "old", result: "- `pnpm test` passed" })), "`pnpm test` passed");
+    assert.equal(jobDetail(job("a", "running")), "");
   });
 });
 

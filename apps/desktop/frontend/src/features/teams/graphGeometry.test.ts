@@ -207,7 +207,7 @@ describe("message presentation helpers", () => {
     );
     assert.equal(
       previewMessageBody("   \n**Done** checking all edge cases in the canvas layout.", 24),
-      "Done checking all edge …"
+      "Done checking all edge…"
     );
   });
 });

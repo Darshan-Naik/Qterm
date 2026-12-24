@@ -1,4 +1,6 @@
 import { AlertTriangle, Check, Loader2, Minus, Square } from "lucide-react";
+import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { firstMarkdownLine } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format";
 import type { AutomationRun } from "./types";
@@ -33,7 +35,7 @@ export function AutomationRunRow({
   onSelect: (sessionId: string) => void;
 }) {
   const took = formatRunDuration(run.startedAt, run.endedAt);
-  const detail = run.error || run.summary;
+  const summary = run.error ? "" : firstMarkdownLine(run.summary);
   return (
     <button
       type="button"
@@ -56,14 +58,14 @@ export function AutomationRunRow({
             </span>
           ) : null}
         </span>
-        {detail ? (
+        {run.error || summary ? (
           <span
             className={cn(
               "line-clamp-2 text-[11.5px] leading-snug",
               run.error ? "text-destructive/90" : "text-muted-foreground"
             )}
           >
-            {detail}
+            {run.error || <InlineMarkdown text={summary} />}
           </span>
         ) : null}
       </span>

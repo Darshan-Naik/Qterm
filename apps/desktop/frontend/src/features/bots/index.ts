@@ -6,9 +6,9 @@ export {
   botJobLook,
   botJobsOf,
   countBotJobs,
-  firstJobLine,
   isJobWaitingOnUser,
   isLiveJob,
+  jobDetail,
   type BotJobData,
 } from "./jobs";
 export { botOfAutomation, botSchedulesOf, projectAutomationsOf } from "./schedules";

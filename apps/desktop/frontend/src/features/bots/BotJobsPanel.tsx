@@ -3,11 +3,13 @@ import { Archive, ChevronRight, CircleStop, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
+import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { useBotJobs } from "@/queries";
 import { useUI } from "@/store/ui";
 import { botActions } from "./botActions";
-import { botJobLook, botJobsOf, countBotJobs, firstJobLine, isLiveJob, type BotJobData } from "./jobs";
+import { botJobLook, botJobsOf, countBotJobs, isLiveJob, jobDetail, type BotJobData } from "./jobs";
 
 /**
  * Job strip docked above a bot's composer when the bot has active or recent
@@ -92,7 +94,7 @@ export function BotJobsPanel({
             {jobs.map((job) => {
               const going = isLiveJob(job);
               const look = botJobLook(job);
-              const detail = firstJobLine(job.status === "needs-you" ? job.question : job.result);
+              const detail = jobDetail(job);
               const project =
                 job.projectId && !isUnbound(job.projectId)
                   ? projects.find((p) => p.id === job.projectId)
@@ -138,7 +140,11 @@ export function BotJobsPanel({
                         {look.label}
                       </span>
                     </div>
-                    {detail ? <p className="truncate text-[11px] text-muted-foreground">{detail}</p> : null}
+                    {detail ? (
+                      <p className="truncate text-[11px] text-muted-foreground" title={stripInlineMarkdown(detail)}>
+                        <InlineMarkdown text={detail} />
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
