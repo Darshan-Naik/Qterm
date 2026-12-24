@@ -50,6 +50,7 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 	spec := sessionlaunch.Spec{
 		ProjectID: place.projectID,
 		Name:      argString(args, "name"),
+		NameFixed: argString(args, "name") != "", // what the user was told to look for
 		Cwd:       place.cwd,
 		AdapterID: adapterID,
 		View:      sessionlaunch.NormalizeView(view),
