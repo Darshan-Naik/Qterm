@@ -22,34 +22,36 @@ func FilesContaining(ctx context.Context, files []string, query string) map[stri
 	if strings.TrimSpace(query) == "" || len(files) == 0 {
 		return out
 	}
-	if _, err := exec.LookPath("rg"); err == nil {
-		if hits, ok := filesContainingRipgrep(ctx, files, query); ok {
+	if rg := ripgrepPath(""); rg != "" {
+		if hits, ok := filesContainingRipgrep(ctx, rg, files, query); ok {
 			return hits
 		}
 	}
 	return filesContainingScan(ctx, files, query)
 }
 
-func filesContainingRipgrep(ctx context.Context, files []string, query string) (map[string]bool, bool) {
+func filesContainingRipgrep(ctx context.Context, rg string, files []string, query string) (map[string]bool, bool) {
 	out := map[string]bool{}
 	for start := 0; start < len(files); start += filesPerRipgrep {
 		end := min(start+filesPerRipgrep, len(files))
-		args := []string{"--files-with-matches", "--fixed-strings", "--ignore-case", "--no-messages", "--", query}
+		// --text: a stray byte must not make rg call a transcript binary.
+		args := []string{"--files-with-matches", "--null", "--fixed-strings", "--ignore-case", "--text", "--no-messages", "--no-config", "--", query}
 		args = append(args, files[start:end]...)
-		cmd := exec.CommandContext(ctx, "rg", args...)
+		cmd := exec.CommandContext(ctx, rg, args...)
 		raw, err := cmd.Output()
 		if ctx.Err() != nil {
 			return out, true
 		}
 		// Exit 1 is "no match"; anything else means ripgrep couldn't run.
 		if err != nil {
-			if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 {
+			// 2 with some output is one unreadable file among good ones.
+			if ee, ok := err.(*exec.ExitError); !ok || (ee.ExitCode() != 1 && len(raw) == 0) {
 				return nil, false
 			}
 		}
-		for _, line := range strings.Split(string(raw), "\n") {
-			if line = strings.TrimSpace(line); line != "" {
-				out[line] = true
+		for _, path := range strings.Split(string(raw), "\x00") {
+			if path != "" {
+				out[path] = true
 			}
 		}
 	}

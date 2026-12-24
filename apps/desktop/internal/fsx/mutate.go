@@ -72,12 +72,19 @@ func Rename(projectPath, fromRel, toRel string) MutateResult {
 	return MutateResult{OK: true, Path: CleanRel(toRel)}
 }
 
+// moveToTrash is swapped by tests, which must not fill the user's Trash.
+var moveToTrash = trashPath
+
+// Delete moves an entry to the Trash, where it can be brought back from.
 func Delete(projectPath, rel string) MutateResult {
 	abs, ok := AbsInProject(projectPath, rel)
 	if !ok {
 		return MutateResult{Error: "Path is outside the project root"}
 	}
-	if err := os.RemoveAll(abs); err != nil {
+	if CleanRel(rel) == "" || abs == filepath.Clean(projectPath) {
+		return MutateResult{Error: "Can't delete the project's own folder"}
+	}
+	if err := moveToTrash(abs); err != nil {
 		return MutateResult{Error: err.Error()}
 	}
 	MarkFileCacheStale(projectPath)
@@ -124,6 +131,9 @@ func CreateDir(projectPath, parentPath, name string) MutateResult {
 	abs, ok := AbsInProject(projectPath, rel)
 	if !ok {
 		return MutateResult{Error: "Path is outside the project root"}
+	}
+	if _, err := os.Lstat(abs); err == nil {
+		return MutateResult{Error: "Already exists"}
 	}
 	if err := os.MkdirAll(abs, 0o755); err != nil {
 		return MutateResult{Error: err.Error()}

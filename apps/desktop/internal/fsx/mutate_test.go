@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
 
@@ -142,5 +143,59 @@ func TestReadMedia(t *testing.T) {
 	}
 	if res := ReadMedia(root, "../x.png"); res.Error == "" {
 		t.Fatal("outside path should fail")
+	}
+}
+
+func TestDeleteGoesToTheTrash(t *testing.T) {
+	prev := moveToTrash
+	t.Cleanup(func() { moveToTrash = prev })
+	var trashed []string
+	moveToTrash = func(abs string) error {
+		trashed = append(trashed, abs)
+		return nil
+	}
+	root := t.TempDir()
+	writeFile(t, root, "dir/a.txt", "a")
+	if res := Delete(root, "dir/a.txt"); !res.OK || res.Path != "dir/a.txt" {
+		t.Fatalf("delete: %+v", res)
+	}
+	for _, rel := range []string{"", ".", "/", "dir/..", "../elsewhere"} {
+		if res := Delete(root, rel); res.OK {
+			t.Fatalf("deleted %q", rel)
+		}
+	}
+	if len(trashed) != 1 || trashed[0] != filepath.Join(root, "dir", "a.txt") {
+		t.Fatalf("trashed %v", trashed)
+	}
+}
+
+func TestCreateDirRefusesAnExistingName(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "dir/a.txt", "a")
+	if res := CreateDir(root, "", "dir"); res.OK {
+		t.Fatal("created a folder that was there")
+	}
+	if res := CreateDir(root, "dir", "sub"); !res.OK || res.Path != "dir/sub" {
+		t.Fatalf("create: %+v", res)
+	}
+}
+
+func TestListKeepsBuildFoldersThatAreNotIgnored(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, ".gitignore", "dist/\n")
+	writeFile(t, root, "build/release.sh", "")
+	writeFile(t, root, "dist/app.js", "")
+	writeFile(t, root, "AGENTS.md", "")
+	if err := os.Symlink("AGENTS.md", filepath.Join(root, "CLAUDE.md")); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{".gitignore", "AGENTS.md", "CLAUDE.md", "build/release.sh"}
+	for name, got := range map[string][]string{
+		"walk": walkProjectFiles(root, 100),
+		"list": listProjectFiles(root, 100),
+	} {
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s: got %v", name, got)
+		}
 	}
 }

@@ -60,19 +60,29 @@ func readMedia(display, abs string) MediaRead {
 	return out
 }
 
+// mediaTypes are the ones the system's own table gets wrong or may not have.
+var mediaTypes = map[string]string{
+	".svg":  "image/svg+xml",
+	".avif": "image/avif",
+	".webp": "image/webp",
+	".mov":  "video/quicktime",
+	".m4v":  "video/mp4",
+	".ogv":  "video/ogg",
+	".m4a":  "audio/mp4",
+	".aac":  "audio/aac",
+	".flac": "audio/flac",
+	".oga":  "audio/ogg",
+	".ogg":  "audio/ogg",
+	".opus": "audio/ogg",
+	".pdf":  "application/pdf",
+}
+
 // mimeFor prefers the extension (sniffing can't tell an SVG or a .mov apart)
 // and falls back to the content.
 func mimeFor(abs string, buf []byte) string {
 	ext := strings.ToLower(filepath.Ext(abs))
-	switch ext {
-	case ".svg":
-		return "image/svg+xml"
-	case ".mov":
-		return "video/quicktime"
-	case ".m4a":
-		return "audio/mp4"
-	case ".pdf":
-		return "application/pdf"
+	if t := mediaTypes[ext]; t != "" {
+		return t
 	}
 	if t := mime.TypeByExtension(ext); t != "" {
 		if i := strings.IndexByte(t, ';'); i >= 0 {

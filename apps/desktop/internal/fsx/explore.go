@@ -25,10 +25,13 @@ const (
 	maxResolve = 64
 )
 
+// indexSkipDirs hold tool output in any project. Names like build and dist are
+// not here: some projects keep source in them, and where they are output the
+// project's .gitignore says so. projectscripts.SkipDirs adds the ones a kind
+// of project always generates.
 var indexSkipDirs = map[string]struct{}{
 	".git": {}, ".worktree": {}, "node_modules": {}, ".next": {}, ".turbo": {},
-	".cache": {}, ".parcel-cache": {}, ".vite": {}, "coverage": {}, "vendor": {},
-	"target": {}, "dist": {}, "build": {},
+	".cache": {}, ".parcel-cache": {}, ".vite": {}, "coverage": {},
 }
 
 type projectWatcher interface {
@@ -465,8 +468,12 @@ func walkProjectFiles(projectPath string, maxFiles int) []string {
 				subDirs = append(subDirs, childRel)
 				continue
 			}
+			// A link to a file (CLAUDE.md -> AGENTS.md) is one of the files; a
+			// link to a folder could lead back up the tree.
 			if e.Type()&os.ModeSymlink != 0 {
-				continue
+				if st, err := os.Stat(filepath.Join(abs, name)); err != nil || !st.Mode().IsRegular() {
+					continue
+				}
 			}
 			if isIgnored(frames, childRel, false) {
 				continue
