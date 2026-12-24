@@ -125,6 +125,7 @@ func (a *App) startSessionFromLink(action deeplink.Action) bool {
 			View:      a.defaultSessionView(),
 		})
 		if err != nil {
+			a.emit("deeplink:failed", err.Error())
 			return
 		}
 		a.emit("deeplink:session", map[string]any{"sessionId": dto.ID})
@@ -132,7 +133,9 @@ func (a *App) startSessionFromLink(action deeplink.Action) bool {
 			return
 		}
 		go func(sid, prompt string) {
-			_ = a.submitPromptWhenUp(sid, prompt)
+			if err := a.submitPromptWhenUp(sid, prompt); err != nil {
+				a.emit("deeplink:failed", err.Error())
+			}
 		}(dto.ID, action.Prompt)
 	}
 	if action.Prompt == "" {
@@ -149,8 +152,8 @@ func (a *App) confirmLinkPrompt(where, prompt string, onStart func()) {
 		return
 	}
 	shown := prompt
-	if len(shown) > 1200 {
-		shown = shown[:1200] + "…"
+	if r := []rune(shown); len(r) > 1200 {
+		shown = string(r[:1200]) + "…"
 	}
 	application.InvokeAsync(func() {
 		dlg := a.app.Dialog.Question().

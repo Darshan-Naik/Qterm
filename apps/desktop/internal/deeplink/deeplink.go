@@ -73,8 +73,8 @@ func init() {
 		q := u.Query()
 		path := ExpandPath(q.Get("path"))
 		prompt := strings.TrimSpace(q.Get("prompt"))
-		if len(prompt) > MaxPromptChars {
-			prompt = prompt[:MaxPromptChars]
+		if r := []rune(prompt); len(r) > MaxPromptChars {
+			prompt = string(r[:MaxPromptChars])
 		}
 		return Action{Kind: "new", Path: path, Prompt: prompt, Agent: strings.TrimSpace(q.Get("agent"))}, path != ""
 	})
