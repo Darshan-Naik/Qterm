@@ -157,9 +157,8 @@ export async function pasteEntries(clip: TreeClipboard, toDir: string): Promise<
 
 export async function deleteEntry(projectId: string, entry: DirEntry): Promise<boolean> {
   const ok = await confirm({
-    title: `Delete ${entry.name}?`,
-    description: entry.kind === "dir" ? "The folder and everything in it is removed from disk." : "The file is removed from disk.",
-    confirmLabel: "Delete",
+    title: `Move ${entry.name} to the Trash?`,
+    confirmLabel: "Move to Trash",
     destructive: true,
   });
   if (!ok) return false;

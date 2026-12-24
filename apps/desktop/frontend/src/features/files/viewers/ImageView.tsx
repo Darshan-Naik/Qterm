@@ -1,33 +1,184 @@
-import { useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { Maximize, Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { clampScale, fitScale, PADDING, scrollFor, toggledScale, type Point, type Size } from "./zoom";
 
-/** An image fitted to the pane; click toggles actual size. */
-export function ImageView({ url, name, onSize }: { url: string; name: string; onSize?: (w: number, h: number) => void }) {
-  const [actual, setActual] = useState(false);
+/** How far one press of a zoom button goes. */
+const BUTTON_ZOOM = 1.25;
+const WHEEL_RATE = 0.0025;
+// A pinch sent as a wheel event moves far less than a wheel does.
+const PINCH_RATE = 0.01;
+/** For a drawing that doesn't say how big it is. */
+const UNSIZED: Size = { w: 512, h: 512 };
+
+const CONTROL =
+  "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded px-1 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground";
+
+// WebKit's own pinch events; the DOM types don't have them.
+type GestureEvent = Event & { scale: number; clientX: number; clientY: number };
+
+/**
+ * A picture fitted to the pane. Pinch, ⌘-scroll or the buttons zoom, scroll
+ * and drag pan, a double click goes between fitted and actual size.
+ */
+export function ImageView({ url, name }: { url: string; name: string }) {
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<Size | null>(null);
+  const [pane, setPane] = useState<Size>({ w: 0, h: 0 });
+  /** Null follows the pane's size. */
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const fit = size ? fitScale(size, pane) : 1;
+  const scale = zoom ?? fit;
+  const latest = useRef({ size, pane, scale });
+  latest.current = { size, pane, scale };
+  // Where the pane has to be scrolled to once the new scale is laid out.
+  const pendingScroll = useRef<Point | null>(null);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  useLayoutEffect(() => {
+    const el = paneRef.current;
+    if (!el) return;
+    const measure = () => setPane({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [failed]);
+
+  const zoomTo = useCallback((next: number, at?: Point) => {
+    const el = paneRef.current;
+    const { size, pane, scale } = latest.current;
+    if (!el || !size) return;
+    const to = clampScale(next);
+    const rect = el.getBoundingClientRect();
+    const x = at ? at.x - rect.left : pane.w / 2;
+    const y = at ? at.y - rect.top : pane.h / 2;
+    pendingScroll.current = {
+      x: scrollFor({ image: size.w, pane: pane.w, scroll: el.scrollLeft, at: x, from: scale, to }),
+      y: scrollFor({ image: size.h, pane: pane.h, scroll: el.scrollTop, at: y, from: scale, to }),
+    };
+    setZoom(to);
+  }, []);
+
+  useLayoutEffect(() => {
+    const to = pendingScroll.current;
+    if (!to) return;
+    pendingScroll.current = null;
+    paneRef.current?.scrollTo(to.x, to.y);
+  }, [scale]);
+
+  // Native listeners: React's wheel listener can't stop the page from
+  // scrolling, and it knows nothing of WebKit's pinch.
+  useEffect(() => {
+    const el = paneRef.current;
+    if (!el) return;
+    let pinchFrom = 1;
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const rate = e.ctrlKey ? PINCH_RATE : WHEEL_RATE;
+      zoomTo(latest.current.scale * Math.exp(-e.deltaY * rate), { x: e.clientX, y: e.clientY });
+    };
+    const onPinchStart = (e: Event) => {
+      e.preventDefault();
+      pinchFrom = latest.current.scale;
+    };
+    const onPinch = (e: Event) => {
+      e.preventDefault();
+      const g = e as GestureEvent;
+      zoomTo(pinchFrom * g.scale, { x: g.clientX, y: g.clientY });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("gesturestart", onPinchStart);
+    el.addEventListener("gesturechange", onPinch);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onPinchStart);
+      el.removeEventListener("gesturechange", onPinch);
+    };
+  }, [zoomTo, failed]);
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    const el = paneRef.current;
+    if (e.button !== 0 || !el || (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)) return;
+    e.preventDefault();
+    const from = { x: e.clientX + el.scrollLeft, y: e.clientY + el.scrollTop };
+    const move = (ev: globalThis.PointerEvent) => el.scrollTo(from.x - ev.clientX, from.y - ev.clientY);
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      setDragging(false);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    setDragging(true);
+  };
+
+  if (failed) {
+    return (
+      <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+        This image can't be shown
+      </div>
+    );
+  }
+
   return (
-    <div
-      className={cn(
-        "flex h-full min-h-0 w-full overflow-auto p-4",
-        actual ? "items-start justify-start" : "items-center justify-center",
-      )}
-    >
-      <img
-        src={url}
-        alt={name}
-        draggable={false}
-        onLoad={(e) => onSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
-        onClick={() => setActual((v) => !v)}
-        className={cn(
-          "rounded-sm",
-          actual ? "max-w-none cursor-zoom-out" : "max-h-full max-w-full cursor-zoom-in object-contain",
-        )}
-        style={{
-          // A neutral check behind transparent pixels, from the theme's own greys.
-          backgroundImage:
-            "conic-gradient(var(--muted) 25%, transparent 0 50%, var(--muted) 0 75%, transparent 0)",
-          backgroundSize: "16px 16px",
-        }}
-      />
+    <div className="relative h-full min-h-0 w-full">
+      <div
+        ref={paneRef}
+        className={cn("h-full w-full overflow-auto", dragging ? "cursor-grabbing" : "cursor-grab")}
+        onPointerDown={onPointerDown}
+        onDoubleClick={(e) => zoomTo(toggledScale(scale, fit), { x: e.clientX, y: e.clientY })}
+      >
+        <div className="flex min-h-full w-max min-w-full items-center justify-center" style={{ padding: PADDING }}>
+          <img
+            src={url}
+            alt={name}
+            draggable={false}
+            onLoad={(e) => {
+              const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+              setSize(w > 0 && h > 0 ? { w, h } : UNSIZED);
+            }}
+            onError={() => setFailed(true)}
+            className={cn("max-w-none select-none rounded-sm", !size && "opacity-0")}
+            style={{
+              width: size ? size.w * scale : undefined,
+              height: size ? size.h * scale : undefined,
+              // Past double size, pixels are what is being looked at.
+              imageRendering: scale > 2 ? "pixelated" : undefined,
+              // A neutral check behind transparent pixels, from the theme's own greys.
+              backgroundImage: "conic-gradient(var(--muted) 25%, transparent 0 50%, var(--muted) 0 75%, transparent 0)",
+              backgroundSize: "16px 16px",
+            }}
+          />
+        </div>
+      </div>
+      {size ? (
+        <div className="absolute bottom-3 right-3 flex items-center gap-0.5 rounded-md border border-border/60 bg-popover/90 px-1 py-0.5 text-[10px] text-muted-foreground shadow-sm backdrop-blur">
+          <span className="px-1.5 tabular-nums">
+            {size.w} × {size.h}
+          </span>
+          <button type="button" aria-label="Zoom out" title="Zoom out" className={CONTROL} onClick={() => zoomTo(scale / BUTTON_ZOOM)}>
+            <Minus className="size-3" />
+          </button>
+          <button type="button" title="Actual size" className={cn(CONTROL, "w-11 tabular-nums")} onClick={() => zoomTo(1)}>
+            {Math.round(scale * 100)}%
+          </button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" className={CONTROL} onClick={() => zoomTo(scale * BUTTON_ZOOM)}>
+            <Plus className="size-3" />
+          </button>
+          <button type="button" aria-label="Fit" title="Fit" className={CONTROL} onClick={() => setZoom(null)}>
+            <Maximize className="size-3" />
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

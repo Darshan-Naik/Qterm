@@ -1,16 +1,8 @@
-import { useMemo } from "react";
-import { ChatMarkdown } from "@/features/chat/ChatMarkdown";
+import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { cn } from "@/lib/utils";
-import { tidyGitHubMarkdown } from "./githubMarkdown";
 
-/** A PR body or comment, through the chat's safe markdown renderer. */
+/** A PR body or comment. */
 export function PRMarkdown({ source, className }: { source: string; className?: string }) {
-  const text = useMemo(() => tidyGitHubMarkdown(source), [source]);
-  if (!text) return null;
-  return (
-    <ChatMarkdown
-      source={text}
-      className={cn("min-w-0 space-y-1.5 text-[12.5px] leading-relaxed", className)}
-    />
-  );
+  if (!source.trim()) return null;
+  return <MarkdownView source={source} breaks className={cn("min-w-0 text-[12.5px]", className)} />;
 }

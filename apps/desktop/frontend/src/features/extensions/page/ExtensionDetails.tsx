@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Switch } from "@/components/ui/switch";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { MarkdownPreview } from "@/features/files/MarkdownPreview";
+import { MarkdownView } from "@/components/markdown/MarkdownView";
 import { AppExtensionReadme, RevealAppExtension } from "../api";
 import { ExtensionSettings } from "../ExtensionSettings";
 import {
@@ -271,7 +271,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
 
             {readme.data ? (
               <div className="border-t border-border/60 pt-2">
-                <MarkdownPreview source={String(readme.data)} className="h-auto overflow-visible px-0 py-2" />
+                <MarkdownView source={String(readme.data)} className="py-2 text-[13px]" />
               </div>
             ) : null}
           </div>

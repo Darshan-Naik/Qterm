@@ -7,11 +7,11 @@ export type MediaState =
   | { kind: "too-large"; size: number }
   | { kind: "error"; message: string };
 
-function toBlobUrl(base64: string, mime: string): string {
+export function mediaBlob(base64: string, mime: string): Blob {
   const bin = atob(base64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return URL.createObjectURL(new Blob([bytes], { type: mime }));
+  return new Blob([bytes], { type: mime });
 }
 
 /** Read a media file into a blob URL for <img>, <video>, <audio> or a PDF frame. */
@@ -30,7 +30,7 @@ export function useMediaUrl(opts: { projectId: string | null; path: string; abso
         if (res.error) setState({ kind: "error", message: res.error });
         else if (res.tooLarge) setState({ kind: "too-large", size: res.size });
         else {
-          url = toBlobUrl(res.data || "", res.mime);
+          url = URL.createObjectURL(mediaBlob(res.data || "", res.mime));
           setState({ kind: "ready", url, mime: res.mime, size: res.size });
         }
       })

@@ -23,15 +23,11 @@ export function MediaViewer({
   absolute: boolean;
 }) {
   const state = useMediaUrl({ projectId, path, absolute });
-  const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
+  // Some containers and codecs only other players take.
+  const [failedUrl, setFailedUrl] = useState("");
   const name = path.split("/").pop() || path;
 
-  const details =
-    state.kind === "ready"
-      ? [dims ? `${dims.w} × ${dims.h}` : null, formatBytes(state.size)].filter(Boolean).join(" · ")
-      : state.kind === "too-large"
-        ? formatBytes(state.size)
-        : "";
+  const details = state.kind === "ready" || state.kind === "too-large" ? formatBytes(state.size) : "";
 
   let body;
   if (state.kind === "loading") {
@@ -48,18 +44,24 @@ export function MediaViewer({
         Too large to preview
       </div>
     );
+  } else if (failedUrl === state.url) {
+    body = (
+      <div className="flex h-full items-center justify-center px-4 text-[12px] text-muted-foreground">
+        This file can't be played here
+      </div>
+    );
   } else if (kind === "image") {
-    body = <ImageView url={state.url} name={name} onSize={(w, h) => setDims({ w, h })} />;
+    body = <ImageView url={state.url} name={name} />;
   } else if (kind === "video") {
     body = (
       <div className="flex h-full items-center justify-center p-4">
-        <video src={state.url} controls className="max-h-full max-w-full rounded-sm" />
+        <video src={state.url} controls onError={() => setFailedUrl(state.url)} className="max-h-full max-w-full rounded-sm" />
       </div>
     );
   } else if (kind === "audio") {
     body = (
       <div className="flex h-full items-center justify-center p-4">
-        <audio src={state.url} controls className="w-full max-w-md" />
+        <audio src={state.url} controls onError={() => setFailedUrl(state.url)} className="w-full max-w-md" />
       </div>
     );
   } else {

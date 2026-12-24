@@ -17,4 +17,21 @@ describe("fileKinds", () => {
     assert.equal(mediaKindOf("icons/logo.svg"), null);
     assert.equal(mediaKindOf("photo.png"), "image");
   });
+
+  it("knows a language by extension or by the file's name", () => {
+    const cases = {
+      "a.mts": "typescript",
+      "a.kt": "kotlin",
+      "a.toml": "ini",
+      "a.scss": "scss",
+      Dockerfile: "dockerfile",
+      "app/Dockerfile.dev": "dockerfile",
+      Makefile: "shell",
+      ".env.local": "ini",
+      ".gitignore": "ini",
+      LICENSE: "plaintext",
+      "a.b/notes": "plaintext",
+    };
+    for (const [path, want] of Object.entries(cases)) assert.equal(languageOf(path), want, path);
+  });
 });

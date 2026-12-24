@@ -863,6 +863,121 @@ html[data-transparent] #root {
   color: var(--primary-foreground);
 }
 
+/* A rendered markdown document (components/markdown). Sizes follow the text size it is given. */
+.markdown-view {
+  color: var(--foreground);
+  line-height: 1.6;
+  overflow-wrap: break-word;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.markdown-view > :first-child {
+  margin-top: 0;
+}
+.markdown-view > :last-child {
+  margin-bottom: 0;
+}
+.markdown-view :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1.4em 0 0.6em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.markdown-view :is(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+.markdown-view h1 {
+  font-size: 1.6em;
+}
+.markdown-view h2 {
+  font-size: 1.35em;
+}
+.markdown-view h3 {
+  font-size: 1.15em;
+}
+.markdown-view :is(p, ul, ol, blockquote, pre, table, details) {
+  margin: 0.75em 0;
+}
+.markdown-view :is(ul, ol) {
+  padding-left: 1.6em;
+}
+.markdown-view ul {
+  list-style: disc;
+}
+.markdown-view ol {
+  list-style: decimal;
+}
+.markdown-view li + li {
+  margin-top: 0.25em;
+}
+.markdown-view li > :is(ul, ol, p) {
+  margin: 0.25em 0;
+}
+.markdown-view li:has(> input[type="checkbox"]) {
+  margin-left: -1.4em;
+  list-style: none;
+}
+.markdown-view input[type="checkbox"] {
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+.markdown-view a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown-view :is(code, kbd) {
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+  font-family: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  font-size: 0.88em;
+}
+.markdown-view pre {
+  overflow: auto;
+  padding: 0.85em 1em;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--muted) 70%, transparent);
+}
+.markdown-view pre code {
+  padding: 0;
+  background: transparent;
+}
+.markdown-view blockquote {
+  padding: 0.1em 0.9em;
+  border-left: 3px solid var(--border);
+  color: var(--muted-foreground);
+}
+.markdown-view hr {
+  margin: 1.4em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.markdown-view table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.markdown-view :is(th, td) {
+  padding: 0.4em 0.75em;
+  border: 1px solid var(--border);
+}
+.markdown-view th {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+  font-weight: 600;
+}
+.markdown-view img {
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 4px;
+}
+.markdown-view summary {
+  cursor: pointer;
+}
+
 .qterm-link-underline {
   text-decoration: underline;
   text-underline-offset: 2px;

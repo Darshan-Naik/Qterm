@@ -854,7 +854,12 @@ export function FileViewer({
       <div className="relative min-h-0 flex-1">
         {previewKind === "markdown" && preview ? (
           <div ref={previewContainerRef} className="h-full min-h-0">
-            <MarkdownPreview source={value} />
+            <MarkdownPreview
+              source={value}
+              projectId={useAbs ? null : projectId}
+              repoPath={useAbs && !path.startsWith("/") ? repoPath : undefined}
+              path={path}
+            />
           </div>
         ) : previewKind === "table" && preview ? (
           <div ref={previewContainerRef} className="h-full min-h-0">
