@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { keepKeysInField } from "@/lib/menuField";
 import { createAgentChat, createTerminal } from "@/lib/sessions";
 import { fuzzyRank, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
@@ -296,7 +297,7 @@ export function CreateWorktreeDialog({
                   <div
                     className="flex items-center gap-1.5 px-2 py-1.5"
                     onPointerDown={(e) => e.stopPropagation()}
-                    onKeyDown={(e) => e.stopPropagation()}
+                    onKeyDown={keepKeysInField}
                   >
                     <Search className="size-3.5 text-muted-foreground" />
                     <input

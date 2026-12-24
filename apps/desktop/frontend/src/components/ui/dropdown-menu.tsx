@@ -4,6 +4,10 @@ import { PortalZoom } from "@/lib/portalZoom"
 import { cn } from "@/lib/utils"
 import { MenuHighlightOverlay } from "./MenuHighlightOverlay"
 
+// A menu keeps to the room there is on its side and scrolls inside it: one that
+// grows while open (a list that loads) would reach past the window, and
+// focusing a field in it would scroll the whole app.
+
 export const DropdownMenu = DropdownMenuPrimitive.Root
 export const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 export const DropdownMenuGroup = DropdownMenuPrimitive.Group
@@ -19,12 +23,13 @@ export function DropdownMenuContent({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.Content
         sideOffset={sideOffset}
-        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
+        collisionPadding={8}
+        className="motion-menu z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "relative min-w-[10rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-h-0 min-w-[10rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
@@ -65,12 +70,13 @@ export function DropdownMenuSubContent({
     <DropdownMenuPrimitive.Portal>
       <DropdownMenuPrimitive.SubContent
         sideOffset={sideOffset}
-        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
+        collisionPadding={8}
+        className="motion-menu z-50 flex max-h-[var(--radix-dropdown-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "relative min-w-[10rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-h-0 min-w-[10rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >

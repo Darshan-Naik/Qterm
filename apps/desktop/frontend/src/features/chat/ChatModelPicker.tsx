@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { fuzzyMatches } from "@/lib/fuzzy";
+import { keepKeysInField } from "@/lib/menuField";
 import type { ChatModelOption, ChatProviderModels } from "./types";
 
 const SECTION_LABEL =
@@ -187,7 +188,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
               onPointerDown={(e) => e.stopPropagation()}
               onPointerUp={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={keepKeysInField}
             >
               <Search className="size-3.5 shrink-0 text-muted-foreground" />
               <input

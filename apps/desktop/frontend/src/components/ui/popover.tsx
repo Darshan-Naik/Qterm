@@ -20,12 +20,12 @@ export function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         collisionPadding={10}
-        className="motion-popover z-50 bg-transparent p-0 shadow-none outline-none"
+        className="motion-popover z-50 flex max-h-[var(--radix-popover-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "w-[26rem] max-h-[min(70vh,34rem)] overflow-hidden rounded-lg border border-border/80 bg-popover text-popover-foreground shadow-xl",
+            "min-h-0 w-[26rem] max-h-[min(70vh,34rem)] overflow-hidden rounded-lg border border-border/80 bg-popover text-popover-foreground shadow-xl",
             className
           )}
         >

@@ -9,6 +9,7 @@ import {
 import { MatchText } from "@/components/ui/match-text";
 import { confirm } from "@/lib/confirm";
 import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
+import { keepKeysInField } from "@/lib/menuField";
 import { invalidateGit, useGitBranchSet } from "@/queries";
 import {
   GitCheckout,
@@ -167,7 +168,7 @@ export function BranchPickerMenu({
         onPointerDown={(e) => e.stopPropagation()}
         onPointerUp={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.stopPropagation()}
+        onKeyDown={keepKeysInField}
       >
         <Search className="size-3.5 shrink-0 text-muted-foreground" />
         <input

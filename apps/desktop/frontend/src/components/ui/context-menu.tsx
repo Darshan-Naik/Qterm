@@ -17,12 +17,13 @@ export function ContextMenuContent({
   return (
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.Content
-        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
+        collisionPadding={8}
+        className="motion-menu z-50 flex max-h-[var(--radix-context-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "relative min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-h-0 min-w-[11rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >
@@ -63,12 +64,13 @@ export function ContextMenuSubContent({
     <ContextMenuPrimitive.Portal>
       <ContextMenuPrimitive.SubContent
         sideOffset={sideOffset}
-        className="motion-menu z-50 bg-transparent p-0 shadow-none outline-none"
+        collisionPadding={8}
+        className="motion-menu z-50 flex max-h-[var(--radix-context-menu-content-available-height)] flex-col bg-transparent p-0 shadow-none outline-none"
         {...props}
       >
         <PortalZoom
           className={cn(
-            "relative min-w-[11rem] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+            "relative min-h-0 min-w-[11rem] overflow-y-auto overflow-x-hidden overscroll-contain rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
             className
           )}
         >

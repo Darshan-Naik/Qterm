@@ -47,7 +47,7 @@ export function ExtensionPopover({
         align={align}
         side={side}
         sideOffset={6}
-        className="w-auto max-h-none p-0"
+        className="max-h-none w-auto overflow-y-auto p-0"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <div style={{ width, height: frameHeight, maxWidth: "calc(100vw - 2rem)" }}>
