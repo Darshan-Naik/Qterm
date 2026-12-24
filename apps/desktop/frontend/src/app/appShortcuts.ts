@@ -67,6 +67,15 @@ async function cycleProject(dir: number) {
   if (latest) await focusSession(latest.id);
 }
 
+/** An open dialog, menu or popover, or the editor's own widgets, close on Escape before what is behind them does. */
+function escapeIsTaken(e: KeyboardEvent): boolean {
+  if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return true;
+  const target = e.target as HTMLElement | null;
+  return Boolean(
+    target?.closest(".find-widget, .suggest-widget, .monaco-inputbox, [role='menu'], [data-keep-escape]")
+  );
+}
+
 function isTerminalClearCmdK(e: KeyboardEvent, id: ShortcutId): boolean {
   return (
     id === "commandPalette" &&
@@ -413,22 +422,14 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       return true;
     }
     if (settings) {
+      if (escapeIsTaken(e)) return false;
       e.preventDefault();
       e.stopPropagation();
       closeSettings();
       return true;
     }
     if (uiStore.get().editorOverlay) {
-      // Let open Radix dialogs/popovers or Monaco's find/suggest widgets handle Escape first.
-      const target = e.target as HTMLElement | null;
-      if (
-        document.querySelector('[role="dialog"][data-state="open"]') ||
-        target?.closest(
-          ".find-widget, .suggest-widget, .monaco-inputbox, [role='menu'], [data-keep-escape]"
-        )
-      ) {
-        return false;
-      }
+      if (escapeIsTaken(e)) return false;
       e.preventDefault();
       e.stopPropagation();
       void closeEditorOverlayGuarded();

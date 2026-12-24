@@ -141,6 +141,7 @@ export const uiStore = createStore<UIState>({
 
 export const useUI = createUseStore(uiStore);
 
+/** Settings lies over the workspace: panels, tabs and open files stay as they were. */
 export function openSettings(page: SettingsPage = "appearance") {
   if (uiStore.get().appMode === "setup") return;
   uiStore.set({
@@ -150,18 +151,8 @@ export function openSettings(page: SettingsPage = "appearance") {
     quickOpen: false,
     projectPickerOpen: false,
     terminalFindOpen: false,
-  terminalFindFocusToken: 0,
-  terminalDrawerOpen: false,
-  terminalDrawerHeight: loadTerminalDrawerHeight(),
-  terminalDrawerActiveId: null,
-  terminalDrawerSplitId: null,
-  terminalDrawerTabsByScope: {},
     agentSessionsOpen: false,
     snippetsOpen: false,
-    gitPanel: null,
-    filesPanel: null,
-    browserPanel: null,
-    editorOverlay: null,
   });
 }
 
@@ -174,12 +165,6 @@ export function openProjectPicker(initialQuery = "") {
     agentSessionsOpen: false,
     snippetsOpen: false,
     terminalFindOpen: false,
-  terminalFindFocusToken: 0,
-  terminalDrawerOpen: false,
-  terminalDrawerHeight: loadTerminalDrawerHeight(),
-  terminalDrawerActiveId: null,
-  terminalDrawerSplitId: null,
-  terminalDrawerTabsByScope: {},
   });
 }
 
