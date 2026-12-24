@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"qterm/internal/activity"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 )
@@ -98,5 +99,42 @@ func TestAgentThatDiedIsNotWorking(t *testing.T) {
 	a.noteCommandFinished("shell")
 	if !a.activity.State("shell").Flagged {
 		t.Fatal("the shell's notification was dropped")
+	}
+}
+
+// hook feeds one agent hook the way the bridge does.
+func hook(a *App, event string, raw map[string]any) {
+	for _, in := range core.ParseHook(core.ParseInput{Source: "claude", Event: event, SessionID: "s", Raw: raw}) {
+		a.noteAgentEvent(in)
+	}
+}
+
+func TestBackgroundCommandShowsThroughLaterTurns(t *testing.T) {
+	a, p := activityApp(t, func(*config.AppConfig) {})
+	left := func(n int) map[string]any {
+		tasks := make([]any, n)
+		for i := range tasks {
+			tasks[i] = map[string]any{"type": "shell"}
+		}
+		return map[string]any{"background_tasks": tasks}
+	}
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "PreToolUse", map[string]any{
+		"tool_name": "Bash", "tool_use_id": "1", "tool_input": map[string]any{"run_in_background": true},
+	})
+	hook(a, "PostToolUse", map[string]any{"tool_name": "Bash", "tool_use_id": "1"})
+	hook(a, "Stop", left(1))
+	if s := a.activity.State("s"); s.Commands != 1 || s.Unread || !s.AtWork() || len(p.posted) != 0 {
+		t.Fatalf("waiting on its command: %+v, posted %d", s, len(p.posted))
+	}
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "Stop", left(1))
+	if s := a.activity.State("s"); s.Commands != 1 || !s.Unread || !s.AtWork() || len(p.posted) != 1 {
+		t.Fatalf("a later turn: %+v, posted %d", s, len(p.posted))
+	}
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "Stop", left(0))
+	if s := a.activity.State("s"); s.Commands != 0 || s.AtWork() {
+		t.Fatalf("it ended: %+v", s)
 	}
 }

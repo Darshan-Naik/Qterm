@@ -77,10 +77,14 @@ func (a *App) noteAgentEvent(intent agentcli.Intent) {
 	if intent.Event == nil || intent.SessionID == "" {
 		return
 	}
-	if intent.Event.IsWork() {
+	ev := *intent.Event
+	if ev.IsWork() {
 		a.noteAgentActivity(intent.SessionID)
 	}
-	a.activity.Apply(intent.SessionID, *intent.Event)
+	if ev.Kind == activity.TurnEnd {
+		ev.Quiet = a.quietTurn(intent.SessionID)
+	}
+	a.activity.Apply(intent.SessionID, ev)
 }
 
 // onActivityChange passes a session's new state to everything that shows or
