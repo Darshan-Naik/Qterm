@@ -19,6 +19,12 @@ void QBWEval(const char *tabID, const char *js, bool pageWorld, long long callID
 void QBWSetPasswordScript(const char *js);
 void QBWPasswordEval(const char *tabID, const char *js);
 void QBWSnapshot(const char *tabID, const char *path, double x, double y, double w, double h, long long callID);
+void QBWSnapshotAll(const char *tabID, const char *path, long long callID);
+void QBWSize(const char *tabID, double w, double h);
+// Draws an agent at work over the page (browser.AgentView as JSON); an empty
+// view takes it away.
+void QBWShowAgent(const char *tabID, const char *viewJSON);
+void QBWAnswerMedia(const char *tabID, long long askID, bool allow);
 void QBWFind(const char *tabID, const char *text, bool backwards, long long callID);
 void QBWSetZoom(const char *tabID, double zoom);
 void QBWSetUserAgent(const char *tabID, const char *ua);

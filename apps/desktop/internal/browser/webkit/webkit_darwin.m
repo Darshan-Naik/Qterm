@@ -4,6 +4,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #include "webkit_darwin.h"
+#import "agent_view_darwin.h"
 #include "_cgo_export.h"
 
 // Everything here runs on the main thread. The C entry points copy their
@@ -43,8 +44,13 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic, strong) WKWebView *webView;
 @property(nonatomic, strong) NSWindow *popWindow;
 @property(nonatomic, strong) QBWPopWindowDelegate *popDelegate;
+@property(nonatomic, strong) QBWAgentView *agentView;
 @property(nonatomic) BOOL observing;
+// Pages waiting to hear whether they may use the camera or microphone.
+@property(nonatomic, strong) NSMutableDictionary<NSNumber *, void (^)(WKPermissionDecision)> *mediaAsks API_AVAILABLE(macos(12.0));
 @end
+
+static long long gMediaSeq;
 
 static NSMutableDictionary<NSString *, QBWEntry *> *gEntries;
 static __weak NSWindow *gHost;
@@ -252,6 +258,27 @@ static void reportState(QBWEntry *e, int finished) {
 	completionHandler([panel runModal] == NSModalResponseOK ? panel.URLs : nil);
 }
 
+- (void)webView:(WKWebView *)webView
+    requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin
+                          initiatedByFrame:(WKFrameInfo *)frame
+                                      type:(WKMediaCaptureType)type
+                           decisionHandler:(void (^)(WKPermissionDecision))decide API_AVAILABLE(macos(12.0)) {
+	if (!self.mediaAsks) self.mediaAsks = [NSMutableDictionary new];
+	long long askID = ++gMediaSeq;
+	self.mediaAsks[@(askID)] = decide;
+	qbwOnMediaRequest(cstr(self.tabID), cstr(originOf(origin)), type != WKMediaCaptureTypeMicrophone,
+	                  type != WKMediaCaptureTypeCamera, askID);
+}
+
+// A page is always answered: WebKit doesn't take silence.
+- (void)refuseMediaAsks {
+	if (@available(macOS 12.0, *)) {
+		NSArray *waiting = self.mediaAsks.allValues;
+		self.mediaAsks = nil;
+		for (void (^decide)(WKPermissionDecision) in waiting) decide(WKPermissionDecisionDeny);
+	}
+}
+
 // MARK: messages
 
 // Console lines, network summaries and page details from the page script
@@ -453,6 +480,7 @@ void QBWDestroy(const char *tabID) {
 		if (!e) return;
 		[gEntries removeObjectForKey:tid];
 		[e stopObserving];
+		[e refuseMediaAsks];
 		NSWindow *pop = e.popWindow;
 		e.popWindow = nil;
 		e.popDelegate = nil;
@@ -464,6 +492,20 @@ void QBWDestroy(const char *tabID) {
 		e.webView.UIDelegate = nil;
 		[e.webView removeFromSuperview];
 		e.webView = nil;
+	});
+}
+
+void QBWAnswerMedia(const char *tabID, long long askID, bool allow) {
+	NSString *tid = str(tabID);
+	BOOL yes = allow;
+	dispatch_async(dispatch_get_main_queue(), ^{
+		if (@available(macOS 12.0, *)) {
+			QBWEntry *e = entryFor(tid);
+			void (^decide)(WKPermissionDecision) = e.mediaAsks[@(askID)];
+			if (!decide) return;
+			[e.mediaAsks removeObjectForKey:@(askID)];
+			decide(yes ? WKPermissionDecisionGrant : WKPermissionDecisionDeny);
+		}
 	});
 }
 
@@ -509,6 +551,15 @@ void QBWEval(const char *tabID, const char *js, bool pageWorld, long long callID
 	});
 }
 
+static void writePNG(NSBitmapImageRep *rep, NSString *path, long long callID) {
+	NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+	if (![png writeToFile:path atomically:YES]) {
+		qbwOnResult(callID, cstr(@""), cstr(@"Couldn't save the screenshot."));
+		return;
+	}
+	qbwOnResult(callID, cstr(path), cstr(@""));
+}
+
 static void writeSnapshot(QBWEntry *e, NSString *path, NSRect clip, long long callID, BOOL restoreHidden) {
 	WKSnapshotConfiguration *config = [WKSnapshotConfiguration new];
 	if (clip.size.width >= 1 && clip.size.height >= 1) config.rect = clip;
@@ -526,13 +577,7 @@ static void writeSnapshot(QBWEntry *e, NSString *path, NSRect clip, long long ca
 			qbwOnResult(callID, cstr(@""), cstr(@"Couldn't capture the page."));
 			return;
 		}
-		NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:cg];
-		NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-		if (![png writeToFile:path atomically:YES]) {
-			qbwOnResult(callID, cstr(@""), cstr(@"Couldn't save the screenshot."));
-			return;
-		}
-		qbwOnResult(callID, cstr(path), cstr(@""));
+		writePNG([[NSBitmapImageRep alloc] initWithCGImage:cg], path, callID);
 	}];
 }
 
@@ -555,6 +600,80 @@ void QBWSnapshot(const char *tabID, const char *path, double x, double y, double
 			return;
 		}
 		writeSnapshot(e, p, clip, callID, NO);
+	});
+}
+
+// The tallest picture of a whole page; a longer one is scaled down to it.
+static const CGFloat kMaxPicture = 16000;
+
+// A picture of the view ends at its edge, so the whole page is drawn as one
+// long PDF page first.
+void QBWSnapshotAll(const char *tabID, const char *path, long long callID) {
+	NSString *tid = str(tabID), *p = str(path);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) {
+			qbwOnResult(callID, cstr(@""), cstr(@"No page for that tab."));
+			return;
+		}
+		[e.webView createPDFWithConfiguration:[WKPDFConfiguration new] completionHandler:^(NSData *data, NSError *error) {
+			NSPDFImageRep *pdf = data ? [NSPDFImageRep imageRepWithData:data] : nil;
+			NSSize size = pdf.bounds.size;
+			if (!pdf || size.width < 1 || size.height < 1) {
+				qbwOnResult(callID, cstr(@""), cstr(error.localizedDescription ?: @"Couldn't capture the page."));
+				return;
+			}
+			CGFloat scale = e.webView.window.backingScaleFactor ?: 2;
+			scale = MIN(scale, kMaxPicture / MAX(size.width, size.height));
+			NSRect box = NSMakeRect(0, 0, floor(size.width * scale), floor(size.height * scale));
+			NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL
+			                                                                pixelsWide:box.size.width
+			                                                                pixelsHigh:box.size.height
+			                                                             bitsPerSample:8
+			                                                           samplesPerPixel:4
+			                                                                  hasAlpha:YES
+			                                                                  isPlanar:NO
+			                                                            colorSpaceName:NSDeviceRGBColorSpace
+			                                                               bytesPerRow:0
+			                                                              bitsPerPixel:0];
+			NSGraphicsContext *context = rep ? [NSGraphicsContext graphicsContextWithBitmapImageRep:rep] : nil;
+			if (!context) {
+				qbwOnResult(callID, cstr(@""), cstr(@"Couldn't capture the page."));
+				return;
+			}
+			[NSGraphicsContext saveGraphicsState];
+			NSGraphicsContext.currentContext = context;
+			[NSColor.whiteColor set];
+			NSRectFill(box);
+			[pdf drawInRect:box];
+			[NSGraphicsContext restoreGraphicsState];
+			writePNG(rep, p, callID);
+		}];
+	});
+}
+
+void QBWSize(const char *tabID, double w, double h) {
+	NSString *tid = str(tabID);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (e && !e.popWindow && e.webView.hidden) [e.webView setFrameSize:NSMakeSize(w, h)];
+	});
+}
+
+void QBWShowAgent(const char *tabID, const char *viewJSON) {
+	NSString *tid = str(tabID), *json = str(viewJSON);
+	dispatch_async(dispatch_get_main_queue(), ^{
+		QBWEntry *e = entryFor(tid);
+		if (!e) return;
+		NSData *data = [json dataUsingEncoding:NSUTF8StringEncoding];
+		NSDictionary *view = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+		if (![view isKindOfClass:[NSDictionary class]]) {
+			[e.agentView leave];
+			e.agentView = nil;
+			return;
+		}
+		if (!e.agentView) e.agentView = [QBWAgentView over:e.webView];
+		[e.agentView draw:view];
 	});
 }
 

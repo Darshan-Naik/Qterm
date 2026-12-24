@@ -81,6 +81,22 @@ func (s *nativeSurface) Screenshot(tabID, path string, clip *browser.Rect) error
 	return webkit.Snapshot(tabID, path, r, 10*time.Second)
 }
 
+func (s *nativeSurface) ScreenshotAll(tabID, path string) error {
+	return webkit.SnapshotAll(tabID, path, 20*time.Second)
+}
+
+func (s *nativeSurface) ShowAgent(tabID string, view *browser.AgentView) {
+	if view == nil {
+		webkit.ShowAgent(tabID, nil)
+		return
+	}
+	webkit.ShowAgent(tabID, view)
+}
+
+func (s *nativeSurface) SizePage(tabID string, width, height int) {
+	webkit.Size(tabID, width, height)
+}
+
 func (s *nativeSurface) Find(tabID, text string, backwards bool) (bool, error) {
 	return webkit.Find(tabID, text, backwards)
 }
@@ -105,8 +121,39 @@ func (s *nativeSurface) Dock(tabID string) error {
 	return nil
 }
 
+// logNewsEvery is how often a busy page's log is told of.
+const logNewsEvery = 250 * time.Millisecond
+
+// logNews tells of additions to a tab's log, many at once as one.
+type logNews struct {
+	mu  sync.Mutex
+	due map[string]bool
+}
+
+func (n *logNews) tell(tabID string, send func()) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.due[tabID] {
+		return
+	}
+	if n.due == nil {
+		n.due = map[string]bool{}
+	}
+	n.due[tabID] = true
+	time.AfterFunc(logNewsEvery, func() {
+		n.mu.Lock()
+		delete(n.due, tabID)
+		n.mu.Unlock()
+		send()
+	})
+}
+
 // browserEvents turns native view events into manager updates and UI events.
 type browserEvents struct{ app *App }
+
+func (e browserEvents) logged(tabID string) {
+	e.app.browserLogs.tell(tabID, func() { e.app.emit("browser:logs", tabID) })
+}
 
 func (e browserEvents) State(tabID string, st webkit.State) {
 	m := e.app.browser
@@ -135,7 +182,10 @@ func (e browserEvents) Message(tabID string, trusted bool, raw string) {
 		return
 	}
 	switch ev.Kind {
+	case "console", "network":
+		e.logged(tabID)
 	case "meta":
+		e.logged(tabID)
 		if tab, ok := m.Get(tabID); ok {
 			e.app.emit("browser:tab", tab)
 		}
@@ -173,6 +223,7 @@ func (e browserEvents) LoadFailed(tabID, url, errText string) {
 		return
 	}
 	m.LoadFailed(tabID, url, errText)
+	e.logged(tabID)
 	if tab, ok := m.Get(tabID); ok {
 		e.app.emit("browser:tab", tab)
 	}
@@ -191,6 +242,9 @@ func (e browserEvents) AllowNavigation(tabID, url string, mainFrame bool) int {
 		go func() { _ = e.app.openSystemURL(url) }()
 		return webkit.Block
 	}
-	go m.AddConsole(tabID, "error", "Blocked navigation to "+url, "")
+	go func() {
+		m.AddConsole(tabID, "error", "Blocked navigation to "+url, "")
+		e.logged(tabID)
+	}()
 	return webkit.Block
 }

@@ -41,6 +41,11 @@ func Eval(string, string, bool, time.Duration) (json.RawMessage, error) {
 
 func Snapshot(string, string, *Rect, time.Duration) error { return errUnsupported }
 
+func SnapshotAll(string, string, time.Duration) error { return errUnsupported }
+
+func Size(string, int, int) {}
+func ShowAgent(string, any) {}
+
 type Cookie struct {
 	Name       string  `json:"name"`
 	Value      string  `json:"value"`

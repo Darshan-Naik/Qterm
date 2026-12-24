@@ -208,6 +208,33 @@ func Snapshot(tabID, path string, clip *Rect, timeout time.Duration) error {
 	return err
 }
 
+// SnapshotAll writes a PNG of the whole page, past what is on screen.
+func SnapshotAll(tabID, path string, timeout time.Duration) error {
+	id := newCall()
+	withCStrings(func(c []*C.char) { C.QBWSnapshotAll(c[0], c[1], C.longlong(id)) }, tabID, path)
+	_, err := await(id, timeout)
+	return err
+}
+
+// Size sizes a page that isn't on screen.
+func Size(tabID string, width, height int) {
+	withCStrings(func(c []*C.char) { C.QBWSize(c[0], C.double(width), C.double(height)) }, tabID)
+}
+
+// ShowAgent draws an agent at work over the tab's page (browser.AgentView);
+// nil takes it away.
+func ShowAgent(tabID string, view any) {
+	raw := ""
+	if view != nil {
+		b, err := json.Marshal(view)
+		if err != nil {
+			return
+		}
+		raw = string(b)
+	}
+	withCStrings(func(c []*C.char) { C.QBWShowAgent(c[0], c[1]) }, tabID, raw)
+}
+
 // Find highlights the next match of text and reports whether there was one.
 func Find(tabID, text string, backwards bool) (bool, error) {
 	id := newCall()
@@ -409,6 +436,20 @@ func qbwOnPasswordMessage(tabID, origin, body *C.char) {
 			(*h)(id, o, raw)
 		}
 	})
+}
+
+//export qbwOnMediaRequest
+func qbwOnMediaRequest(tabID, origin *C.char, camera, microphone C.int, askID C.longlong) {
+	id, o, ask := C.GoString(tabID), C.GoString(origin), int64(askID)
+	cam, mic := camera != 0, microphone != 0
+	// Not one of the events that may be dropped: the page waits for this.
+	go func() {
+		if h := currentHandler(); h != nil {
+			h.MediaRequest(id, o, cam, mic, func(allow bool) {
+				withCStrings(func(c []*C.char) { C.QBWAnswerMedia(c[0], C.longlong(ask), C.bool(allow)) }, id)
+			})
+		}
+	}()
 }
 
 //export qbwOnOpenWindow

@@ -20,6 +20,14 @@ type Surface interface {
 	Eval(tabID, body string, pageWorld bool, timeout time.Duration) (json.RawMessage, error)
 	// Screenshot writes a PNG of the visible page, or of clip (page points).
 	Screenshot(tabID, path string, clip *Rect) error
+	// ScreenshotAll writes a PNG of the whole page, past what is on screen.
+	ScreenshotAll(tabID, path string) error
+	// ShowAgent draws an agent at work over the tab's page, never into it;
+	// nil takes it away.
+	ShowAgent(tabID string, view *AgentView)
+	// SizePage sizes a page nobody is looking at; one on screen has the size
+	// it is shown at.
+	SizePage(tabID string, width, height int)
 	// Find highlights the next match and reports whether there was one.
 	Find(tabID, text string, backwards bool) (bool, error)
 	SetZoom(tabID string, zoom float64) error
