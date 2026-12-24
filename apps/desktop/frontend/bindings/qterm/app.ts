@@ -679,14 +679,6 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 }
 
 /**
- * ChatHandOffAdapter opens a new chat session in the same project/folder using
- * another agent provider and optional model, preserving permission mode.
- */
-export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, targetModel: string): $CancellablePromise<$models.SessionDTO> {
-    return $Call.ByID(1002941646, sessionID, targetAdapterID, targetModel);
-}
-
-/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */

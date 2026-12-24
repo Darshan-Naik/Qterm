@@ -9,6 +9,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/config"
+	"qterm/internal/sessionhandoff"
 )
 
 // defaultSessionNameRE matches default names generated on creation
@@ -84,7 +85,12 @@ func (a *App) applyChatPromptTitle(id, prompt string) bool {
 // session_info_update, Claude ai-title/custom-title, Codex thread name).
 // Respects nameLocked so user renames always win.
 func (a *App) applyChatAgentTitle(id, rawTitle string) bool {
-	title := collapseTitleWhitespace(rawTitle)
+	// An agent the chat was switched to may name it after its first message,
+	// which opens with the hand-off; what the user wrote comes after that.
+	title := collapseTitleWhitespace(sessionhandoff.StripInline(rawTitle))
+	if strings.HasPrefix(title, "<qterm-") {
+		return false
+	}
 	if title == "" || a.guardUserLifecycle(id) != nil || a.isNameLocked(id) {
 		return false
 	}

@@ -245,7 +245,10 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	if a.handoffs == nil {
 		return "", fmt.Errorf("hand-offs are not ready")
 	}
-	brief := a.ConversationBrief(sourceID)
+	// The receiver may be told where to read what was left out for length.
+	brief := a.briefFor(sourceID, sessionhandoff.Options{
+		CanLookUp: a.hasControlTools(sessionAdapterID(tgt.AdapterID, tgt.AgentCLI)),
+	})
 	if strings.TrimSpace(brief) == "" {
 		return "", fmt.Errorf("nothing to hand off yet. Chat a bit first.")
 	}
@@ -253,7 +256,7 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	existing := a.chat != nil && len(a.chat.ItemsForHandoff(targetID)) > 0
+	existing := len(a.conversationItems(tgt)) > 0
 	instructions := sessionhandoff.PromptNew
 	if existing {
 		instructions = sessionhandoff.PromptExisting

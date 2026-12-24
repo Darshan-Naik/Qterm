@@ -15,7 +15,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/sessionhandoff"
-	"qterm/internal/sessionlaunch"
 	"qterm/internal/teams"
 )
 
@@ -404,52 +403,6 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 		}
 	}
 	return st, nil
-}
-
-// ChatHandOffAdapter opens a new chat session in the same project/folder using
-// another agent provider and optional model, preserving permission mode.
-func (a *App) ChatHandOffAdapter(sessionID, targetAdapterID, targetModel string) (SessionDTO, error) {
-	sessionID = strings.TrimSpace(sessionID)
-	targetAdapterID = strings.TrimSpace(targetAdapterID)
-	targetModel = strings.TrimSpace(targetModel)
-	if targetAdapterID == "" {
-		return SessionDTO{}, fmt.Errorf("Need a target agent provider.")
-	}
-	meta, ok := a.sessionMeta(sessionID)
-	if !ok {
-		return SessionDTO{}, fmt.Errorf("session not found")
-	}
-	if err := a.guardUserInput(sessionID); err != nil {
-		return SessionDTO{}, err
-	}
-
-	newSess, err := a.createAgentSession(sessionlaunch.Spec{
-		ProjectID: meta.ProjectID,
-		Cwd:       meta.Cwd,
-		AdapterID: targetAdapterID,
-		View:      sessionlaunch.ViewChat,
-	})
-	if err != nil {
-		return SessionDTO{}, err
-	}
-
-	if a.chat != nil {
-		prev := a.chat.Snapshot(sessionID)
-		mode := prev.PermissionMode
-		if mode == "" {
-			mode = chat.ModeAsk
-		}
-		a.chat.SyncMeta(newSess.ID, mode, targetModel, "")
-		if len(prev.Items) > 0 {
-			summary := fmt.Sprintf("Continued from %s (%d messages in previous session).", meta.Name, len(prev.Items))
-			a.chat.UpsertItem(newSess.ID, chat.Item{
-				Kind: "notice",
-				ID:   "handoff-from-" + sessionID,
-				Text: summary,
-			})
-		}
-	}
-	return newSess, nil
 }
 
 func (a *App) acpMCPServers(sessionID string) []map[string]any {

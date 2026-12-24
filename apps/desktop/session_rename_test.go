@@ -6,6 +6,7 @@ import (
 
 	"qterm/internal/config"
 	ptymgr "qterm/internal/pty"
+	"qterm/internal/sessionhandoff"
 )
 
 func TestManualRenameBlocksAutoSync(t *testing.T) {
@@ -290,5 +291,20 @@ func TestChatPromptAndAgentTitleFlow(t *testing.T) {
 	}
 	if a.applyChatAgentTitle(sess.ID, "New agent title") {
 		t.Fatal("agent title should respect user rename lock")
+	}
+}
+
+func TestAgentTitleNeverNamesTheHandoff(t *testing.T) {
+	a := testLifecycleApp(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "agent 1"}}
+	})
+	framed := sessionhandoff.WrapInline("One", "# Hand-off: x\n\n## User\n\nhello", "add a settings page")
+	a.applyChatAgentTitle("s", framed)
+	if meta, _ := a.sessionMeta("s"); meta.Name != "add a settings page" {
+		t.Fatalf("named %q", meta.Name)
+	}
+	if a.applyChatAgentTitle("s", framed[:60]) {
+		t.Fatal("took a cut-off hand-off as the title")
 	}
 }
