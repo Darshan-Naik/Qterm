@@ -4,7 +4,8 @@ import { ChatPanel } from "@/features/chat";
 import { projectAccent } from "@/lib/projectColors";
 import { providerLabel } from "@/lib/providers";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { useAutomations } from "@/queries";
+import { botOfAutomation } from "@/features/bots/schedules";
+import { useAutomations, useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AutomationDetail } from "./AutomationDetail";
 import type { Automation } from "./types";
@@ -15,6 +16,7 @@ import type { Automation } from "./types";
  */
 export function AutomationTab({ automationId }: { automationId: string }) {
   const { data } = useAutomations();
+  const { data: bots } = useBots();
   const automation = useMemo(
     () => ((data as Automation[] | undefined) || []).find((a) => a.id === automationId),
     [data, automationId]
@@ -46,7 +48,10 @@ export function AutomationTab({ automationId }: { automationId: string }) {
 
   const sessionId = picked || automation.sessionId || automation.runs?.[0]?.sessionId || null;
   const session = sessionId ? sessions.find((s) => s.id === sessionId) : undefined;
-  const projectName = project?.name || (isUnbound(automation.projectId) ? "Home" : "Project");
+  const bot = botOfAutomation(bots ?? [], automation);
+  const projectName = bot?.name || project?.name || (isUnbound(automation.projectId) ? "Home" : "Project");
+
+  const agentId = bot?.adapterId || automation.adapterId;
 
   return (
     <div className="flex size-full min-h-0 bg-panel">
@@ -54,8 +59,8 @@ export function AutomationTab({ automationId }: { automationId: string }) {
         <AutomationDetail
           automation={automation}
           projectName={projectName}
-          projectColor={project ? projectAccent(project.color) : undefined}
-          agentName={automation.adapterId ? providerLabel(automation.adapterId) : "Default agent"}
+          projectColor={bot?.color || (project ? projectAccent(project.color) : undefined)}
+          agentName={agentId ? providerLabel(agentId) : "Default agent"}
           now={now}
           selectedSessionId={sessionId}
           onSelectSession={setPicked}

@@ -1,8 +1,8 @@
 export { AutomationsHost, openAutomationsManager, openNewAutomation } from "./AutomationsHost";
 export { AutomationsManagerDialog } from "./AutomationsManagerDialog";
 export { AutomationEditorDialog } from "./AutomationEditorDialog";
-export { AutomationsSection } from "./AutomationsSection";
-export { ProjectAutomations } from "./ProjectAutomations";
+export { AutomationRow } from "./AutomationRow";
+export { automationActions } from "./automationActions";
 export { ArchivedAutomationRow } from "./ArchivedAutomationRow";
 export { AutomationTab } from "./AutomationTab";
 export { AutomationTabTitle } from "./AutomationTabTitle";

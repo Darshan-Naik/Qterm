@@ -9,9 +9,13 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/automations"
 	"qterm/internal/config"
-	"qterm/internal/notch"
+	"qterm/internal/control"
+	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
 )
+
+// createdByAutomation marks sessions a schedule started for its own runs.
+const createdByAutomation = "automation"
 
 type automationHost struct{ app *App }
 
@@ -19,12 +23,24 @@ func (h *automationHost) IsBusy(sessionID string) bool {
 	return h.app.activity.State(sessionID).Busy()
 }
 
-func (h *automationHost) IsAlive(sessionID string) bool {
-	if h.app.pty == nil || sessionID == "" {
+func (h *automationHost) OpenSession(sessionID string) bool {
+	meta, ok := h.app.sessionMeta(sessionID)
+	if !ok {
 		return false
 	}
-	_, ok := h.app.pty.Get(sessionID)
-	return ok
+	if meta.Archived {
+		_, err := h.app.UnarchiveSession(sessionID)
+		return err == nil
+	}
+	return true
+}
+
+func (h *automationHost) RetireSession(sessionID string) {
+	meta, ok := h.app.sessionMeta(sessionID)
+	if !ok || meta.Archived || meta.Pinned || meta.CreatedBy != createdByAutomation {
+		return
+	}
+	_ = h.app.ArchiveSession(sessionID)
 }
 
 func (h *automationHost) StartSession(a automations.Automation) (string, error) {
@@ -43,7 +59,7 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 		Name:         a.Name,
 		AdapterID:    adapter,
 		View:         sessionlaunch.ViewChat,
-		CreatedBy:    "automation",
+		CreatedBy:    createdByAutomation,
 		AutomationID: a.ID,
 	})
 	if err != nil {
@@ -53,6 +69,7 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 }
 
 func (h *automationHost) Deliver(sessionID, prompt string) error {
+	h.app.noteBotPrompt(sessionID)
 	return h.app.submitPromptWhenUp(sessionID, prompt)
 }
 
@@ -66,14 +83,6 @@ func (h *automationHost) Interrupt(sessionID string) error {
 
 func (h *automationHost) ApplyChoices(sessionID string, c automations.ChatChoices) {
 	h.app.applyChatChoices(sessionID, c.Model, c.Effort, c.PermissionMode)
-}
-
-func (h *automationHost) Notify(a automations.Automation, title, body string) {
-	h.app.announce(announcement{
-		tag: "automation-" + a.ID, kind: notch.KindDone,
-		title: title, body: body, sessionID: a.SessionID, reply: true,
-	})
-	// Clicking the notification focuses the session; a run never steals focus.
 }
 
 func (h *automationHost) Persist(list []automations.Automation) {
@@ -94,6 +103,8 @@ func (h *automationHost) EmitChanged() {
 		h.app.emit("automations:changed", nil)
 	}
 }
+
+func init() { control.AutomationExpiryDays = automations.DefaultExpiryDays }
 
 func (a *App) startAutomations() {
 	if a.store == nil {
@@ -124,7 +135,7 @@ func metaToAutomation(m config.AutomationMeta) automations.Automation {
 	}
 	return automations.Automation{
 		ID: m.ID, ProjectID: m.ProjectID, Name: m.Name, Prompt: m.Prompt,
-		Schedule: automations.Schedule{Kind: m.Schedule.Kind, EveryMinutes: m.Schedule.EveryMinutes, Expr: m.Schedule.Expr},
+		Schedule:  automations.Schedule{Kind: m.Schedule.Kind, EveryMinutes: m.Schedule.EveryMinutes, Expr: m.Schedule.Expr},
 		AdapterID: m.AdapterID, SessionMode: m.SessionMode, SessionID: m.SessionID, Notify: m.Notify,
 		Enabled: m.Enabled, NextRunAt: m.NextRunAt, LastRunAt: m.LastRunAt, ExpiresAt: m.ExpiresAt,
 		CreatedAt: m.CreatedAt, CreatedBy: m.CreatedBy, Runs: runs, RunCount: m.RunCount,
@@ -156,7 +167,7 @@ func automationToMeta(a automations.Automation) config.AutomationMeta {
 	}
 	return config.AutomationMeta{
 		ID: a.ID, ProjectID: a.ProjectID, Name: a.Name, Prompt: a.Prompt,
-		Schedule: config.AutomationSchedule{Kind: a.Schedule.Kind, EveryMinutes: a.Schedule.EveryMinutes, Expr: a.Schedule.Expr},
+		Schedule:  config.AutomationSchedule{Kind: a.Schedule.Kind, EveryMinutes: a.Schedule.EveryMinutes, Expr: a.Schedule.Expr},
 		AdapterID: a.AdapterID, SessionMode: a.SessionMode, SessionID: a.SessionID, Notify: a.Notify,
 		Enabled: a.Enabled, NextRunAt: a.NextRunAt, LastRunAt: a.LastRunAt, ExpiresAt: a.ExpiresAt,
 		CreatedAt: a.CreatedAt, CreatedBy: a.CreatedBy, Runs: runs, RunCount: a.RunCount,
@@ -174,10 +185,27 @@ func (a *App) ListAutomations() []automations.Automation {
 
 // CreateAutomation adds a user-authored automation.
 func (a *App) CreateAutomation(input automations.Input) (automations.Automation, error) {
+	return a.createAutomation(input, "")
+}
+
+// createAutomation is CreateAutomation for whoever asks, once what it names is
+// known to be there.
+func (a *App) createAutomation(input automations.Input, by string) (automations.Automation, error) {
 	if a.automations == nil {
 		return automations.Automation{}, fmt.Errorf("Automations are not ready.")
 	}
-	return a.automations.Create(input, "")
+	if id := strings.TrimSpace(input.ProjectID); id != "" && id != project.HomeID && a.projects != nil {
+		if _, ok := a.projects.Get(id); !ok {
+			return automations.Automation{}, fmt.Errorf("That project is no longer in the app.")
+		}
+	}
+	if input.SessionID != "" {
+		meta, ok := a.sessionMeta(input.SessionID)
+		if !ok || meta.Archived || !runsAgent(meta) {
+			return automations.Automation{}, fmt.Errorf("That session is no longer open.")
+		}
+	}
+	return a.automations.Create(input, by)
 }
 
 // UpdateAutomation patches an automation.
@@ -244,12 +272,4 @@ func (a *App) automationOf(sessionID string) (automations.Automation, automation
 		}
 	}
 	return automations.Automation{}, automations.Run{}, false
-}
-
-// quietTurn reports a turn that isn't news when it ends: a scheduled run of an
-// automation that isn't meant to announce every one. One that stops to ask
-// still gets through, and the run history has the result.
-func (a *App) quietTurn(sessionID string) bool {
-	item, run, ok := a.automationOf(sessionID)
-	return ok && run.Status == automations.StatusRunning && item.Notify != automations.NotifyAlways
 }

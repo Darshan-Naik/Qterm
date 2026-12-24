@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { isUnbound } from "@/lib/sessions";
+import { HOME_PROJECT_ID, isUnbound } from "@/lib/sessions";
 import { invalidateAutomations, useAutomations } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AutomationEditorDialog } from "./AutomationEditorDialog";
@@ -12,7 +12,6 @@ type Mode = "manage" | "create";
 export type ScheduleSessionDetail = {
   sessionId: string;
   projectId?: string;
-  automationId?: string;
   /** Always start a new schedule, even if the session already has one. */
   fresh?: boolean;
 };
@@ -72,17 +71,14 @@ export function AutomationsHost() {
       if (!detail?.sessionId) return;
       const existing = detail.fresh
         ? null
-        : (detail.automationId
-          ? automations.find((a) => a.id === detail.automationId)
-          : undefined) ??
-        automations.find((a) => a.sessionId === detail.sessionId) ??
-        null;
+        : automations.find((a) => a.sessionId === detail.sessionId) ?? null;
       const session = sessions.find((s) => s.id === detail.sessionId);
+      // A bot belongs to no project: its schedules are filed under Home, with it.
       const targetProjectId =
         existing?.projectId ||
-        resolveProjectId(detail.projectId || session?.projectId) ||
-        projects[0]?.id ||
-        "";
+        (session?.botId
+          ? HOME_PROJECT_ID
+          : resolveProjectId(detail.projectId || session?.projectId) || projects[0]?.id || "");
       if (!targetProjectId) {
         toast.error("Add a project first.");
         return;
@@ -94,10 +90,18 @@ export function AutomationsHost() {
         editing: existing,
       });
     };
+    const onEdit = (e: Event) => {
+      const editing = (e as CustomEvent<Automation>).detail;
+      if (!editing?.id) return;
+      setOpen(false);
+      setSessionEditor({ sessionId: editing.sessionId ?? "", projectId: editing.projectId, editing });
+    };
+    window.addEventListener("qterm:edit-automation", onEdit);
     window.addEventListener("qterm:new-automation", onNew);
     window.addEventListener("qterm:manage-automations", onManage);
     window.addEventListener("qterm:schedule-session", onScheduleSession);
     return () => {
+      window.removeEventListener("qterm:edit-automation", onEdit);
       window.removeEventListener("qterm:new-automation", onNew);
       window.removeEventListener("qterm:manage-automations", onManage);
       window.removeEventListener("qterm:schedule-session", onScheduleSession);
@@ -135,6 +139,11 @@ export function openAutomationsManager(projectId?: string) {
 
 export function openNewAutomation(projectId?: string) {
   window.dispatchEvent(new CustomEvent("qterm:new-automation", { detail: { projectId } }));
+}
+
+/** Opens an automation's editor from any list of them. */
+export function editAutomation(automation: Automation) {
+  window.dispatchEvent(new CustomEvent("qterm:edit-automation", { detail: automation }));
 }
 
 export function openSessionSchedule(detail: ScheduleSessionDetail) {

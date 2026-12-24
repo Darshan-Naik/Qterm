@@ -19,7 +19,8 @@ type fakeAutoHost struct {
 	waitBlock    chan struct{}
 	waitStarted  chan struct{}
 	interrupted  []string
-	notified     []string
+	retired      []string
+	started      int
 	persisted    []Automation
 	changedCount int
 	choices      []ChatChoices
@@ -31,8 +32,17 @@ func (f *fakeAutoHost) ApplyChoices(_ string, c ChatChoices) {
 	f.choices = append(f.choices, c)
 }
 
-func (f *fakeAutoHost) IsBusy(string) bool  { f.mu.Lock(); defer f.mu.Unlock(); return f.busy }
-func (f *fakeAutoHost) IsAlive(string) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.alive }
+func (f *fakeAutoHost) IsBusy(string) bool { f.mu.Lock(); defer f.mu.Unlock(); return f.busy }
+func (f *fakeAutoHost) OpenSession(string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.alive
+}
+func (f *fakeAutoHost) RetireSession(sid string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.retired = append(f.retired, sid)
+}
 func (f *fakeAutoHost) StartSession(a Automation) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -40,6 +50,7 @@ func (f *fakeAutoHost) StartSession(a Automation) (string, error) {
 		return "", f.startErr
 	}
 	f.alive = true
+	f.started++
 	return "sess-" + a.ID, nil
 }
 func (f *fakeAutoHost) Deliver(string, string) error {
@@ -74,11 +85,6 @@ func (f *fakeAutoHost) Interrupt(sid string) error {
 	defer f.mu.Unlock()
 	f.interrupted = append(f.interrupted, sid)
 	return nil
-}
-func (f *fakeAutoHost) Notify(_ Automation, title, _ string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.notified = append(f.notified, title)
 }
 func (f *fakeAutoHost) Persist(list []Automation) {
 	f.mu.Lock()
@@ -116,7 +122,7 @@ func TestServiceReconcilesStaleRunningOnStartup(t *testing.T) {
 	}
 }
 
-func TestServiceManualRunAndNotify(t *testing.T) {
+func TestServiceManualRun(t *testing.T) {
 	host := &fakeAutoHost{waitReply: "# Summary\nAll green."}
 	svc := NewService(nil, host)
 	a, err := svc.Create(Input{
@@ -137,12 +143,6 @@ func TestServiceManualRunAndNotify(t *testing.T) {
 	cur, _ := svc.Get(a.ID)
 	if cur.RunCount != 1 || cur.Runs[0].Summary != "Summary" || cur.Runs[0].Trigger != TriggerManual {
 		t.Fatalf("unexpected completed run: %+v", cur)
-	}
-	host.mu.Lock()
-	notified := len(host.notified)
-	host.mu.Unlock()
-	if notified != 1 {
-		t.Fatalf("expected 1 notification, got %d", notified)
 	}
 }
 
@@ -296,5 +296,136 @@ func TestServiceArchivePauses(t *testing.T) {
 	}
 	if got, _ = svc.Update(a.ID, Patch{Archived: &no}); got.ArchivedAt != 0 || got.Enabled {
 		t.Fatalf("restore keeps it paused: %+v", got)
+	}
+}
+
+func TestServiceManualRunRefusedWhileBusy(t *testing.T) {
+	host := &fakeAutoHost{alive: true, busy: true}
+	svc := NewService(nil, host)
+	a, _ := svc.Create(Input{
+		ProjectID: "p1", Name: "x", Prompt: "y", SessionID: "s1",
+		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+	}, "user")
+	if err := svc.RunNow(a.ID); err == nil {
+		t.Fatal("a busy session can't take a manual run")
+	}
+	if cur, _ := svc.Get(a.ID); len(cur.Runs) != 0 || svc.IsRunning(a.ID) {
+		t.Fatalf("a run that never started isn't history: %+v", cur)
+	}
+}
+
+func TestServiceFreshRunRetiresTheLastSession(t *testing.T) {
+	host := &fakeAutoHost{waitReply: "ok"}
+	svc := NewService(nil, host)
+	a, _ := svc.Create(Input{
+		ProjectID: "p1", Name: "x", Prompt: "y", SessionMode: SessionFresh,
+		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+	}, "user")
+	for i := 0; i < 2; i++ {
+		if err := svc.RunNow(a.ID); err != nil {
+			t.Fatal(err)
+		}
+		waitUntil(t, func() bool { return !svc.IsRunning(a.ID) })
+	}
+	host.mu.Lock()
+	defer host.mu.Unlock()
+	if host.started != 2 || len(host.retired) != 1 {
+		t.Fatalf("started %d, retired %v", host.started, host.retired)
+	}
+}
+
+func TestServiceWaitingAndQuietRuns(t *testing.T) {
+	host := &fakeAutoHost{waitBlock: make(chan struct{}), waitStarted: make(chan struct{}, 1)}
+	svc := NewService(nil, host)
+	a, _ := svc.Create(Input{
+		ProjectID: "p1", Name: "x", Prompt: "y", Notify: NotifyOnAlert,
+		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+	}, "user")
+	if err := svc.RunNow(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	<-host.waitStarted
+	sid := "sess-" + a.ID
+	if !svc.QuietRunIn(sid) || svc.QuietRunIn("other") {
+		t.Fatal("a run that only alerts isn't announced")
+	}
+	status := func() string { cur, _ := svc.Get(a.ID); return cur.Runs[0].Status }
+	svc.NoteWaiting(sid, true)
+	if got := status(); got != StatusWaiting {
+		t.Fatalf("status %s", got)
+	}
+	svc.NoteWaiting(sid, false)
+	if got := status(); got != StatusRunning {
+		t.Fatalf("status %s", got)
+	}
+	close(host.waitBlock)
+	waitUntil(t, func() bool { return !svc.IsRunning(a.ID) })
+	if svc.QuietRunIn(sid) {
+		t.Fatal("the run is over")
+	}
+}
+
+func TestServiceMissedSlotsReadAsOne(t *testing.T) {
+	now := time.Now()
+	svc := NewService([]Automation{{
+		ID: "m", ProjectID: "p1", Name: "x", Prompt: "p", Enabled: true,
+		Schedule:  Schedule{Kind: "cron", Expr: "0 9 * * *"},
+		NextRunAt: now.Add(-2 * time.Hour).UnixMilli(),
+		Runs:      []Run{{ID: "old", Status: StatusMissed}, {ID: "ok", Status: StatusCompleted}},
+	}}, &fakeAutoHost{})
+	svc.tickAt(now)
+	m, _ := svc.Get("m")
+	if len(m.Runs) != 2 || m.Runs[0].ID == "old" || m.Runs[1].ID != "ok" {
+		t.Fatalf("runs %+v", m.Runs)
+	}
+}
+
+func TestServiceStopsABrokenSchedule(t *testing.T) {
+	now := time.Now()
+	svc := NewService([]Automation{{
+		ID: "b", ProjectID: "p1", Name: "x", Prompt: "p", Enabled: true,
+		Schedule: Schedule{Kind: "cron", Expr: "nope"}, NextRunAt: now.Add(-time.Minute).UnixMilli(),
+	}}, &fakeAutoHost{})
+	svc.tickAt(now)
+	b, _ := svc.Get("b")
+	if b.Enabled || len(b.Runs) != 1 || b.Runs[0].Status != StatusFailed {
+		t.Fatalf("got %+v", b)
+	}
+}
+
+func TestServiceResumePastExpiry(t *testing.T) {
+	past := time.Now().Add(-time.Hour).UnixMilli()
+	svc := NewService([]Automation{{
+		ID: "e", ProjectID: "p1", Name: "x", Prompt: "p", ExpiresAt: &past,
+		Schedule: Schedule{Kind: "interval", EveryMinutes: 5},
+	}}, &fakeAutoHost{})
+	on := true
+	got, err := svc.Update("e", Patch{Enabled: &on})
+	if err != nil || !got.Enabled || got.ExpiresAt != nil {
+		t.Fatalf("got %+v %v", got, err)
+	}
+}
+
+func TestServiceRefusedPatchChangesNothing(t *testing.T) {
+	svc := NewService([]Automation{{ID: "e", Name: "Old", Prompt: "p", Schedule: Schedule{Kind: "interval", EveryMinutes: 5}}}, &fakeAutoHost{})
+	name, prompt := "New", " "
+	if _, err := svc.Update("e", Patch{Name: &name, Prompt: &prompt}); err == nil {
+		t.Fatal("expected a refusal")
+	}
+	if got, _ := svc.Get("e"); got.Name != "Old" {
+		t.Fatalf("name %q", got.Name)
+	}
+}
+
+func TestServiceHoldsAfterWake(t *testing.T) {
+	svc := NewService(nil, &fakeAutoHost{})
+	svc.settledAt = time.Time{}
+	start := time.Now()
+	if svc.wokeUp(start) || svc.wokeUp(start.Add(tickMS)) {
+		t.Fatal("ordinary ticks are not a wake")
+	}
+	woke := start.Add(time.Hour)
+	if !svc.wokeUp(woke) || !svc.settledAt.After(woke) {
+		t.Fatal("a gap in the ticks is a wake")
 	}
 }

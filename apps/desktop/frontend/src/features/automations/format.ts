@@ -70,7 +70,7 @@ export function runStatusLabel(status: string): string {
 
 export function isAutomationRunning(item: Pick<Automation, "runs">): boolean {
   const latest: AutomationRun | undefined = item.runs?.[0];
-  return latest?.status === "running";
+  return latest?.status === "running" || latest?.status === "waiting";
 }
 
 export function scheduleLabel(schedule: {

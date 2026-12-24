@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/dialog";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
+import { cn } from "@/lib/utils";
+import { useBots } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
 import { AutomationScheduleFields } from "./AutomationScheduleFields";
@@ -51,6 +53,10 @@ export function AutomationEditorDialog({
     () => (boundSessionId ? sessions.find((s) => s.id === boundSessionId) ?? null : null),
     [sessions, boundSessionId]
   );
+
+  // A bot's schedule runs in its own chat, under its own agent.
+  const { data: bots } = useBots();
+  const boundBot = boundSession?.botId ? bots?.find((b) => b.id === boundSession.botId) : undefined;
 
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
@@ -103,7 +109,8 @@ export function AutomationEditorDialog({
           prompt,
           schedule: finalSchedule,
           sessionMode,
-          sessionId: sessionMode === "same" ? boundSessionId : "",
+          // A fresh run's last session is the app's to put away.
+          ...(sessionMode === "same" ? { sessionId: boundSessionId } : {}),
           notify,
           adapterId,
           chat,
@@ -138,7 +145,13 @@ export function AutomationEditorDialog({
     <Dialog open={open} onOpenChange={(next) => (!next ? onClose() : undefined)}>
       <DialogContent size="lg" className="max-h-[min(88vh,680px)] overflow-y-auto" showClose>
         <DialogHeader>
-          <DialogTitle>{editing ? "Edit automation" : "New automation"}</DialogTitle>
+          <DialogTitle>
+            {boundBot
+              ? `${editing ? "Edit" : "New"} schedule for ${boundBot.name}`
+              : editing
+                ? "Edit automation"
+                : "New automation"}
+          </DialogTitle>
           <DialogDescription>
             A prompt Qterm delivers on a schedule. It survives session restarts.
           </DialogDescription>
@@ -177,19 +190,21 @@ export function AutomationEditorDialog({
               <AutomationScheduleFields draft={schedule} onChange={setSchedule} preview={preview} />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <label className="block space-y-1.5">
-                <span className="text-[12px] font-medium text-muted-foreground">Session</span>
-                <NativeSelect
-                  value={sessionMode}
-                  onChange={(e) => setSessionMode(e.target.value)}
-                >
-                  <option value="same">
-                    {boundSession ? `Continue in “${boundSession.name}”` : "Same session"}
-                  </option>
-                  <option value="fresh">Fresh each run</option>
-                </NativeSelect>
-              </label>
+            <div className={cn("grid gap-3", boundBot ? "grid-cols-2" : "grid-cols-3")}>
+              {boundBot ? null : (
+                <label className="block space-y-1.5">
+                  <span className="text-[12px] font-medium text-muted-foreground">Session</span>
+                  <NativeSelect
+                    value={sessionMode}
+                    onChange={(e) => setSessionMode(e.target.value)}
+                  >
+                    <option value="same">
+                      {boundSession ? `Continue in “${boundSession.name}”` : "Same session"}
+                    </option>
+                    <option value="fresh">Fresh each run</option>
+                  </NativeSelect>
+                </label>
+              )}
               <label className="block space-y-1.5">
                 <span className="text-[12px] font-medium text-muted-foreground">Notify</span>
                 <NativeSelect
@@ -219,14 +234,14 @@ export function AutomationEditorDialog({
                 </NativeSelect>
               </label>
             </div>
-            {boundSession && sessionMode === "same" ? (
+            {boundSession && !boundBot && sessionMode === "same" ? (
               <p className="text-[11.5px] text-muted-foreground">
                 Scheduled prompts will be delivered to{" "}
                 <span className="font-medium text-foreground">{boundSession.name}</span>.
               </p>
             ) : null}
 
-            {adapters.length > 0 ? (
+            {!boundBot && adapters.length > 0 ? (
               <div className="space-y-1.5">
                 <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
                 <ProviderPicker
@@ -243,7 +258,7 @@ export function AutomationEditorDialog({
               </div>
             ) : null}
             <AgentChoiceFields
-              adapterId={adapterId || boundSession?.adapterId || defaultAdapterId}
+              adapterId={boundBot?.adapterId || adapterId || boundSession?.adapterId || defaultAdapterId}
               value={choices}
               onChange={setChoices}
               withMode

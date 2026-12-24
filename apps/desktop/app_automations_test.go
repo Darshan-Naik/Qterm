@@ -17,11 +17,11 @@ type stubAutoHost struct {
 }
 
 func (s *stubAutoHost) IsBusy(string) bool                                        { return false }
-func (s *stubAutoHost) IsAlive(string) bool                                       { return true }
+func (s *stubAutoHost) OpenSession(string) bool                                   { return true }
+func (s *stubAutoHost) RetireSession(string)                                      {}
 func (s *stubAutoHost) StartSession(a automations.Automation) (string, error)     { return "s-new", nil }
 func (s *stubAutoHost) Deliver(string, string) error                              { return nil }
 func (s *stubAutoHost) Interrupt(string) error                                    { return nil }
-func (s *stubAutoHost) Notify(automations.Automation, string, string)             {}
 func (s *stubAutoHost) Persist([]automations.Automation)                          {}
 func (s *stubAutoHost) EmitChanged()                                              {}
 func (s *stubAutoHost) ApplyChoices(string, automations.ChatChoices)              {}
