@@ -26,6 +26,15 @@ describe("foldRows", () => {
     assert.deepEqual(foldRows(long, new Set([0])), [{ kind: "rows", from: 0, to: 8 }]);
   });
 
+  it("keeps noted rows in sight", () => {
+    const lines = Array.from({ length: 12 }, (_, i) => ctx(i));
+    assert.deepEqual(foldRows(lines, new Set(), new Set([6])), [
+      { kind: "fold", id: 0, from: 0, to: 5 },
+      { kind: "rows", from: 6, to: 6 },
+      { kind: "fold", id: 7, from: 7, to: 11 },
+    ]);
+  });
+
   it("an unchanged file folds whole", () => {
     const lines = Array.from({ length: 6 }, (_, i) => ctx(i));
     assert.deepEqual(foldRows(lines, new Set()), [{ kind: "fold", id: 0, from: 0, to: 5 }]);

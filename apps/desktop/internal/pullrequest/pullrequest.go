@@ -267,7 +267,26 @@ func (s *Service) detailNow(cwd string, number int) DetailResult {
 		return DetailResult{Error: "Could not read the pull request."}
 	}
 	d := buildDetail(raw, extras)
+	if raw.State == "OPEN" && !d.BehindBase && !hasConflicts(raw) {
+		d.BehindBase = s.behindBase(cwd, raw.BaseRefOid, raw.HeadRefOid)
+	}
 	return DetailResult{OK: true, PR: &d}
+}
+
+func hasConflicts(raw ghDetail) bool {
+	return raw.Mergeable == "CONFLICTING" || raw.MergeStateStatus == "DIRTY"
+}
+
+// behindBase: GitHub calls a branch behind only where the repository insists
+// on it being up to date, so elsewhere the commits are asked. That takes both
+// being here already; when they aren't, nothing is said.
+func (s *Service) behindBase(cwd, base, head string) bool {
+	if !isCommitHash(base) || !isCommitHash(head) {
+		return false
+	}
+	r := s.git(cwd, "merge-base", base, head)
+	from := strings.TrimSpace(r.Stdout)
+	return r.Code == 0 && from != "" && from != base
 }
 
 var reviewDecisions = map[string]string{
@@ -368,8 +387,7 @@ func buildDetail(raw ghDetail, extras *ghExtras) Detail {
 			d.Threads = toThreads(pr.ReviewThreads.Nodes)
 		}
 	}
-	conflicting := raw.Mergeable == "CONFLICTING" || raw.MergeStateStatus == "DIRTY"
-	d.BehindBase = raw.State == "OPEN" && !conflicting && raw.MergeStateStatus == "BEHIND"
+	d.BehindBase = raw.State == "OPEN" && !hasConflicts(raw) && raw.MergeStateStatus == "BEHIND"
 	d.MergeBlock = mergeBlock(mergeFacts{
 		State: raw.State, IsDraft: raw.IsDraft, Mergeable: raw.Mergeable,
 		MergeStateStatus: raw.MergeStateStatus, ReviewDecision: raw.ReviewDecision,

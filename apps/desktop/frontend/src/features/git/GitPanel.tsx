@@ -10,6 +10,7 @@ import { prompt } from "@/lib/prompt";
 import { removeWorktree } from "@/lib/removeWorktree";
 import { openDiffViewer } from "@/features/files";
 import { openReview } from "@/features/review/openReview";
+import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
@@ -529,6 +530,8 @@ export function GitPanel({
           onReview={() => openReview(projectId || resolvedProjectId, path, "all")}
         />
       )}
+
+      <ReviewNotesTray scopeKey={path} projectId={projectId || resolvedProjectId} />
 
       <PullRequestPanel
         open={prOpen}

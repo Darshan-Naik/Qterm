@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { diffSignature } from "./diffSignature.ts";
-import type { DiffFile } from "../diff/parseDiff.ts";
+import type { DiffFile } from "./parseDiff.ts";
 
 const file = (text: string): DiffFile => ({
   path: "a.ts",

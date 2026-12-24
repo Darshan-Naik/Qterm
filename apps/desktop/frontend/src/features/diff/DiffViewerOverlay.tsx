@@ -141,6 +141,7 @@ export function DiffViewerOverlay({
                   side: note.side,
                   text: note.text,
                   codeSnippet: note.codeSnippet,
+                  context: commit ? `commit ${commit.slice(0, 7)}` : staged ? "the staged changes" : undefined,
                 });
               }}
             />

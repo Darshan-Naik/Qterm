@@ -15,8 +15,13 @@ export type RowBlock =
   // opened run stays open across refreshes.
   | { kind: "fold"; id: number; from: number; to: number };
 
-export function foldRows(lines: readonly DiffLine[], unfolded: ReadonlySet<number>): RowBlock[] {
-  const visible = new Array<boolean>(lines.length).fill(false);
+/** keep: rows that stay in sight wherever they are, such as ones with a note. */
+export function foldRows(
+  lines: readonly DiffLine[],
+  unfolded: ReadonlySet<number>,
+  keep: ReadonlySet<number> = new Set(),
+): RowBlock[] {
+  const visible = lines.map((_, index) => keep.has(index));
   lines.forEach((line, index) => {
     // A hunk header only appears in the short-context fallback, where it
     // marks a real gap, so it stays.

@@ -2,13 +2,14 @@ import "@/lib/monaco/setup";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DiffEditor } from "@monaco-editor/react";
-import { Loader2, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Uri, type editor } from "monaco-editor";
 import { languageOf } from "@/features/files/fileKinds";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
 import { useGitFileVersions } from "@/queries";
-import type { ReviewNoteSide } from "@/features/review/reviewNotes";
+import { ReviewNoteBox } from "@/features/review/ReviewNoteBox";
+import { MAX_QUOTED_LINES, noteLines, type ReviewNoteSide } from "@/features/review/reviewNotes";
 import { useUI } from "@/store/ui";
 
 type FileVersions = {
@@ -42,7 +43,6 @@ function asVersions(raw: unknown): FileVersions {
 
 /** A working-tree diff is re-read on this beat while open. */
 const POLL_MS = 4_000;
-const NOTE_SNIPPET_MAX_LINES = 30;
 // Monaco enum numeric values: MouseTargetType.GUTTER_GLYPH_MARGIN = 2,
 // ContentWidgetPositionPreference.ABOVE = 1, BELOW = 2.
 const GUTTER_GLYPH_MARGIN = 2;
@@ -103,85 +103,6 @@ type NoteDraft = {
   pane: editor.ICodeEditor;
   node: HTMLDivElement;
 };
-
-function InlineNotePopover({
-  anchor,
-  onSave,
-  onCancel,
-}: {
-  anchor: NoteAnchor;
-  onSave: (text: string) => void;
-  onCancel: () => void;
-}) {
-  const [text, setText] = useState("");
-  const label =
-    anchor.endLine && anchor.endLine > anchor.line
-      ? `Lines ${anchor.line}–${anchor.endLine}`
-      : `Line ${anchor.line}`;
-
-  const submit = () => {
-    const trimmed = text.trim();
-    if (!trimmed) return;
-    onSave(trimmed);
-  };
-
-  return (
-    <div
-      className="z-50 w-80 max-w-[78vw] rounded-lg border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
-      onKeyDown={(e) => e.stopPropagation()}
-      onMouseDown={(e) => e.stopPropagation()}
-    >
-      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-        <span className="font-medium text-foreground">
-          {label}
-          {anchor.side === "original" ? " (before changes)" : ""}
-        </span>
-        <button
-          type="button"
-          aria-label="Cancel note"
-          onClick={onCancel}
-          className="flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <X className="size-3" />
-        </button>
-      </div>
-      <textarea
-        autoFocus
-        rows={2}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            onCancel();
-          } else if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-        placeholder="Add a review note… (Enter to save)"
-        className="w-full resize-none rounded-md border border-border/70 bg-background px-2 py-1.5 text-[12px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring"
-      />
-      <div className="mt-1.5 flex items-center justify-end gap-1.5">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="cursor-pointer rounded px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!text.trim()}
-          onClick={submit}
-          className="cursor-pointer rounded bg-primary px-2.5 py-0.5 text-[11px] font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          Add note
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function DiffView({
   projectPath,
@@ -437,7 +358,7 @@ export function DiffView({
           endLine = last;
         }
       }
-      const snippetEnd = Math.min(endLine, startLine + NOTE_SNIPPET_MAX_LINES - 1);
+      const snippetEnd = Math.min(endLine, startLine + MAX_QUOTED_LINES - 1);
       const codeSnippet = model.getValueInRange({
         startLineNumber: startLine,
         startColumn: 1,
@@ -522,8 +443,9 @@ export function DiffView({
       />
       {draft && onAddNote
         ? createPortal(
-            <InlineNotePopover
-              anchor={draft.anchor}
+            <ReviewNoteBox
+              label={noteLines(draft.anchor)}
+              className="w-80 max-w-[78vw]"
               onSave={(text) => {
                 onAddNote({ ...draft.anchor, text });
                 setDraft(null);

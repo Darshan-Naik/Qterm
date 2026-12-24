@@ -248,3 +248,22 @@ func TestCreatePushesWhenNoUpstream(t *testing.T) {
 		t.Fatalf("calls: %v", f.calls)
 	}
 }
+
+func TestBehindBase(t *testing.T) {
+	const base, head, older = "aaaaaaa1", "bbbbbbb2", "ccccccc3"
+	cases := []struct {
+		name   string
+		answer Result
+		want   bool
+	}{
+		{"the base has moved on", ok(older + "\n"), true},
+		{"the branch has the base's tip", ok(base + "\n"), false},
+		{"the commits aren't here", Result{Code: 128, Stderr: "fatal: Not a valid commit name"}, false},
+	}
+	for _, tc := range cases {
+		f := (&fakeRunner{}).on("git merge-base "+base+" "+head, tc.answer)
+		if got := New(f.run).behindBase("/repo", base, head); got != tc.want {
+			t.Errorf("%s: got %v", tc.name, got)
+		}
+	}
+}

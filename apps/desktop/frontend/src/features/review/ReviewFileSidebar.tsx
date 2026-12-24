@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, CircleCheck, List, ListTree, Search, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { DiffFileTree, type DiffFile } from "@/features/diff";
+import { DiffFileTree, NoteCount, type DiffFile } from "@/features/diff";
 import { getFileIcon, getFolderIcon } from "@/features/files/fileIcons";
 import { buildFileTree, compactTree, flattenTree } from "@/features/git/fileTree";
 import { fuzzyFilter } from "@/lib/fuzzy";
@@ -35,12 +35,15 @@ export function ReviewFileSidebar({
   activePath,
   viewedCount,
   isViewed,
+  noteCounts,
   onJump,
 }: {
   files: DiffFile[];
   activePath: string | null;
   viewedCount: number;
   isViewed: (file: DiffFile) => boolean;
+  /** Notes waiting on each file, by path. */
+  noteCounts?: ReadonlyMap<string, number>;
   onJump: (path: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -133,6 +136,7 @@ export function ReviewFileSidebar({
           activePath={activePath}
           onJump={onJump}
           isViewed={isViewed}
+          noteCounts={noteCounts}
           className="flex-1"
         />
       ) : (
@@ -218,6 +222,7 @@ export function ReviewFileSidebar({
                     >
                       {node.name}
                     </span>
+                    <NoteCount count={noteCounts?.get(file.path) ?? 0} />
                     {viewed ? (
                       <CircleCheck
                         className="size-3 shrink-0 text-primary"

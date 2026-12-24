@@ -1,18 +1,19 @@
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Loader2, MessageSquarePlus } from "lucide-react";
-import { useQuery } from "qortex-query-react";
 import { Button } from "@/components/ui/button";
-import { parseDiff, type DiffLine } from "@/features/diff/parseDiff";
+import type { DiffLine } from "@/features/diff/parseDiff";
 import { useDiffHighlight } from "@/features/diff/useDiffHighlight";
 import { cn } from "@/lib/utils";
-import { CommentPullRequestLine, GetPullRequestDiff } from "../../../wailsjs/go/main/App";
+import { CommentPullRequestLine } from "../../../wailsjs/go/main/App";
 import { anchorOf, placeThreads } from "./diffThreads";
 import { TEXTAREA_CLASS } from "./PRComment";
 import { PRThread } from "./PRThread";
+import { usePullRequestDiff } from "./queries";
 import { errorText, type PRAct, type PullRequestDetail } from "./types";
 
 const DIFF_LINE_ESTIMATE = 19;
+const NO_LINES: DiffLine[] = [];
 
 const TONE: Record<DiffLine["kind"], string> = {
   context: "",
@@ -90,21 +91,12 @@ export function PRFileDiff({
   filePath: string;
   act: PRAct;
 }) {
-  const diffQuery = useQuery(["pr-diff", path, pr.number, pr.headOid, filePath], {
-    fetcher: async () => {
-      const res = await GetPullRequestDiff(path, pr.number, filePath, pr.headOid);
-      if (!res?.ok) throw new Error(res?.error || "Could not load the diff.");
-      return res.diff || "";
-    },
-    staleTime: Infinity,
-    persist: false,
-  });
-  const diff = diffQuery.data ?? "";
+  const { files, error } = usePullRequestDiff(path, pr.number, pr.headOid);
   const [draftAt, setDraftAt] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const file = useMemo(() => (diff.trim() ? parseDiff(diff)[0] : undefined), [diff]);
-  const lines = useMemo(() => file?.lines ?? [], [file]);
+  const file = files?.get(filePath);
+  const lines = file?.lines ?? NO_LINES;
   const binary = !!file?.binary;
   const highlight = useDiffHighlight(filePath, lines, { enabled: true, binary });
   const threads = useMemo(() => pr.threads.filter((t) => t.path === filePath), [pr.threads, filePath]);
@@ -121,9 +113,9 @@ export function PRFileDiff({
     overscan: 30,
   });
 
-  if (diffQuery.data === undefined) {
-    return diffQuery.error ? (
-      <p className="py-6 text-center text-[11.5px] text-destructive">{errorText(diffQuery.error)}</p>
+  if (!files) {
+    return error ? (
+      <p className="py-6 text-center text-[11.5px] text-destructive">{errorText(error)}</p>
     ) : (
       <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
         <Loader2 className="size-4 animate-spin" />

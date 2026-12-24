@@ -3,7 +3,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { diffSignature } from "@/features/diff/diffSignature";
+import { useViewedFiles } from "@/features/diff/useViewedFiles";
+import { ViewedButton } from "@/features/diff/ViewedButton";
+import { cn } from "@/lib/utils";
 import { PRFileDiff } from "./PRFileDiff";
+import { usePullRequestDiff } from "./queries";
 import { usePRThreadQueue } from "./threadQueue";
 import type { PRAct, PullRequestDetail } from "./types";
 
@@ -25,6 +30,17 @@ export function PRFiles({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { queuedIds } = usePRThreadQueue();
+  // A tick is for the diff that was looked at, as in the changes review.
+  const { files: diffs } = usePullRequestDiff(path, pr.number, pr.headOid);
+  const { viewed, setFileViewed } = useViewedFiles(`qterm.prViewed.${pr.url}`);
+  const isViewed = (file: string) => {
+    const diff = diffs?.get(file);
+    return !!diff && viewed[file] === diffSignature(diff);
+  };
+  const toggleViewed = (file: string) => {
+    const diff = diffs?.get(file);
+    if (diff) setFileViewed(file, isViewed(file) ? null : diffSignature(diff));
+  };
 
   const threadCounts = useMemo(() => {
     const map = new Map<string, { total: number; open: number; queued: number }>();
@@ -84,6 +100,7 @@ export function PRFiles({
               {open}
             </span>
           ) : null}
+          <ViewedButton viewed={isViewed(selected)} onToggle={() => toggleViewed(selected)} />
           <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
             {index + 1}/{pr.files.length}
           </span>
@@ -114,53 +131,63 @@ export function PRFiles({
     return <p className="py-8 text-center text-xs text-muted-foreground">No files changed.</p>;
   }
 
+  const viewedCount = pr.files.filter((f) => isViewed(f.path)).length;
+
   return (
-    <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-      <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((vItem) => {
-          const f = pr.files[vItem.index];
-          if (!f) return null;
-          const counts = threadCounts.get(f.path);
-          const total = counts?.total ?? 0;
-          const open = counts?.open ?? 0;
-          const queued = counts?.queued ?? 0;
-          return (
-            <div
-              key={f.path}
-              className="absolute left-0 top-0 w-full"
-              style={{ transform: `translateY(${vItem.start}px)`, height: PR_FILE_ROW_HEIGHT }}
-            >
-              <button
-                type="button"
-                onClick={() => onSelect(f.path)}
-                className="flex h-full w-full cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+    <div className="flex min-h-0 flex-1 flex-col">
+      {viewedCount > 0 ? (
+        <p className="shrink-0 px-2 pb-1 text-[11px] text-muted-foreground">
+          {viewedCount} of {pr.files.length} viewed
+        </p>
+      ) : null}
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+          {virtualizer.getVirtualItems().map((vItem) => {
+            const f = pr.files[vItem.index];
+            if (!f) return null;
+            const counts = threadCounts.get(f.path);
+            const total = counts?.total ?? 0;
+            const open = counts?.open ?? 0;
+            const queued = counts?.queued ?? 0;
+            return (
+              <div
+                key={f.path}
+                className="absolute left-0 top-0 flex w-full items-center gap-1"
+                style={{ transform: `translateY(${vItem.start}px)`, height: PR_FILE_ROW_HEIGHT }}
               >
-                <span className="min-w-0 flex-1 truncate font-mono" title={f.path}>
-                  {f.path}
-                </span>
-                {queued > 0 ? (
-                  <span className="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
-                    {queued} queued
+                <button
+                  type="button"
+                  onClick={() => onSelect(f.path)}
+                  className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                >
+                  <span className={cn("min-w-0 flex-1 truncate font-mono", isViewed(f.path) && "text-muted-foreground")} title={f.path}>
+                    {f.path}
                   </span>
-                ) : null}
-                {total > 0 ? (
-                  <span
-                    className={
-                      open > 0
-                        ? "inline-flex items-center gap-1 text-[10.5px] text-status-waiting"
-                        : "inline-flex items-center gap-1 text-[10.5px] text-muted-foreground"
-                    }
-                  >
-                    <MessageSquare className="size-3" />
-                    {open || total}
-                  </span>
-                ) : null}
-                <span className="tabular-nums text-status-success">+{f.additions}</span>
-                <span className="tabular-nums text-status-error">−{f.deletions}</span>
-              </button>
-            </div>
-          );
-        })}
+                  {queued > 0 ? (
+                    <span className="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
+                      {queued} queued
+                    </span>
+                  ) : null}
+                  {total > 0 ? (
+                    <span
+                      className={
+                        open > 0
+                          ? "inline-flex items-center gap-1 text-[10.5px] text-status-waiting"
+                          : "inline-flex items-center gap-1 text-[10.5px] text-muted-foreground"
+                      }
+                    >
+                      <MessageSquare className="size-3" />
+                      {open || total}
+                    </span>
+                  ) : null}
+                  <span className="tabular-nums text-status-success">+{f.additions}</span>
+                  <span className="tabular-nums text-status-error">−{f.deletions}</span>
+                </button>
+                <ViewedButton viewed={isViewed(f.path)} onToggle={() => toggleViewed(f.path)} />
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

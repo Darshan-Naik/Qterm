@@ -1,4 +1,4 @@
-import type { DiffFile } from "../diff/parseDiff";
+import type { DiffFile } from "./parseDiff";
 
 // A fingerprint of one file's diff. A file stays "viewed" only while its diff
 // is the one that was looked at: change it and the tick clears.

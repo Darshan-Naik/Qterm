@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { AgentTargetPicker, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ChatSend, WriteSession } from "../../../wailsjs/go/main/App";
+import { SendPromptToSession } from "../../../wailsjs/go/main/App";
 import {
   clearReviewNotes,
   formatNoteLocation,
@@ -37,11 +37,7 @@ export function ReviewNotesTray({
     setSending(true);
     try {
       const destination = await agentTarget.resolveSession();
-      if (destination.view === "cli") {
-        await WriteSession(destination.id, prompt.endsWith("\n") ? prompt : `${prompt}\n`);
-      } else {
-        await ChatSend(destination.id, prompt, null);
-      }
+      await SendPromptToSession(destination.id, prompt);
       clearReviewNotes(
         scopeKey,
         snapshot.map((n) => n.id),

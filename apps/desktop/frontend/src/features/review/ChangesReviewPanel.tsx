@@ -19,7 +19,7 @@ import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
-import { diffSignature } from "./diffSignature";
+import { diffSignature } from "@/features/diff/diffSignature";
 import {
   initialReviewScope,
   onReviewScopeRequest,
@@ -32,9 +32,16 @@ import { ReviewFile } from "./ReviewFile";
 import { ReviewFileSidebar } from "./ReviewFileSidebar";
 import { ReviewNotesTray } from "./ReviewNotesTray";
 import { ReviewPrButton } from "./ReviewPrButton";
-import { addReviewNote, useReviewNotes, type ReviewNote, type ReviewNoteInput } from "./reviewNotes";
+import {
+  addReviewNote,
+  removeReviewNote,
+  updateReviewNote,
+  useReviewNotes,
+  type ReviewNote,
+  type ReviewNoteInput,
+} from "./reviewNotes";
 import { useReviewData } from "./useReviewData";
-import { useViewedFiles } from "./useViewedFiles";
+import { useViewedFiles } from "@/features/diff/useViewedFiles";
 
 /** Cap heavy file mounts; grow on scroll so the first paint stays light. */
 const REVIEW_MOUNT_BATCH = 12;
@@ -102,13 +109,10 @@ export function ChangesReviewPanel({
     }
     return map;
   }, [reviewNotes]);
+  const noteCounts = useMemo(() => new Map([...notesByFile].map(([p, list]) => [p, list.length])), [notesByFile]);
 
-  const onAddNote = useCallback(
-    (note: ReviewNoteInput) => {
-      addReviewNote(notesScopeKey, note);
-    },
-    [notesScopeKey],
-  );
+  const onEditNote = useCallback((id: string, text: string) => updateReviewNote(notesScopeKey, id, text), [notesScopeKey]);
+  const onRemoveNote = useCallback((id: string) => removeReviewNote(notesScopeKey, id), [notesScopeKey]);
 
   const toggleSidebar = () => {
     setSidebarOpen((cur) => {
@@ -132,6 +136,20 @@ export function ChangesReviewPanel({
   const branch = useReviewData(path, { kind: "all", base: base || undefined }, kind === "commit");
   const data = review.data;
   const files = data?.files ?? null;
+
+  // Said back to the agent with each note, so it knows which change is meant.
+  const context =
+    kind === "commit"
+      ? `commit ${commitHash.slice(0, 7)}`
+      : kind === "uncommitted"
+        ? "the uncommitted changes"
+        : `the changes since ${data?.base ?? "the base branch"}`;
+  const onAddNote = useCallback(
+    (note: ReviewNoteInput) => {
+      addReviewNote(notesScopeKey, { ...note, context });
+    },
+    [notesScopeKey, context],
+  );
 
   useEffect(() => {
     setMountLimit(REVIEW_MOUNT_BATCH);
@@ -367,6 +385,7 @@ export function ChangesReviewPanel({
             activePath={activePath}
             viewedCount={viewedCount}
             isViewed={isViewed}
+            noteCounts={noteCounts}
             onJump={jumpTo}
           />
         ) : null}
@@ -410,6 +429,8 @@ export function ChangesReviewPanel({
                   onOpenFile={onOpenFile}
                   onOpenDiff={onOpenDiff}
                   onAddNote={onAddNote}
+                  onEditNote={onEditNote}
+                  onRemoveNote={onRemoveNote}
                 />
               ))}
               {mountLimit < files.length ? (

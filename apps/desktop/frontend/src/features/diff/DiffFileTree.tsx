@@ -3,6 +3,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleCheck } from "lucide-react";
 import { getFileIcon } from "@/features/files/fileIcons";
 import { cn } from "@/lib/utils";
+import { NoteCount } from "./NoteCount";
 import type { DiffFile } from "./parseDiff";
 
 const DIFF_TREE_ROW_HEIGHT = 26;
@@ -12,6 +13,7 @@ export function DiffFileTree({
   activePath,
   onJump,
   isViewed,
+  noteCounts,
   className,
 }: {
   files: DiffFile[];
@@ -19,6 +21,8 @@ export function DiffFileTree({
   onJump: (path: string) => void;
   /** Viewed files read quieter and carry a tick. */
   isViewed?: (file: DiffFile) => boolean;
+  /** Notes waiting on each file, by path. */
+  noteCounts?: ReadonlyMap<string, number>;
   className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -70,6 +74,7 @@ export function DiffFileTree({
                 >
                   {name}
                 </span>
+                <NoteCount count={noteCounts?.get(file.path) ?? 0} />
                 {viewed ? <CircleCheck className="size-3 shrink-0 text-primary" aria-label="Viewed" /> : null}
                 {file.additions > 0 ? (
                   <span className="shrink-0 text-[10.5px] tabular-nums text-emerald-500">

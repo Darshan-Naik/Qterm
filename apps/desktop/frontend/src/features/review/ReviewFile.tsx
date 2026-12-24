@@ -1,11 +1,16 @@
-import { memo, useMemo, useState } from "react";
-import { ArrowUpRight, ChevronRight, CircleCheck, FileDiff, Plus, X } from "lucide-react";
+import { memo, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, ChevronRight, FileDiff, MessageSquarePlus, Plus } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { DiffRow, useDiffHighlight, type DiffFile, type DiffLine } from "@/features/diff";
+import { ViewedButton } from "@/features/diff/ViewedButton";
 import { cn } from "@/lib/utils";
 import { foldRows } from "./foldRows";
 import { ReviewFoldBar } from "./ReviewFoldBar";
-import type { ReviewNote, ReviewNoteInput, ReviewNoteSide } from "./reviewNotes";
+import { lineNumber, locateNote, sideOf } from "./locateNote";
+import { ReviewNoteBox } from "./ReviewNoteBox";
+import { ReviewNoteCard } from "./ReviewNoteCard";
+import { MAX_QUOTED_LINES, noteLines, type ReviewNote, type ReviewNoteInput } from "./reviewNotes";
+import { rowAttr, useRowSelection } from "./useRowSelection";
 
 const STATUS_TAG: Partial<Record<DiffFile["status"], string>> = {
   added: "Added",
@@ -18,12 +23,25 @@ const DIFF_CHUNK_SIZE = 50;
 const HEADER_BUTTON =
   "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground";
 
-function lineAnchorOf(line: DiffLine): { line: number; side: ReviewNoteSide } | null {
-  if (line.kind === "hunk") return null;
-  if (line.kind === "del" && line.oldNo != null) return { line: line.oldNo, side: "original" };
-  if (line.newNo != null) return { line: line.newNo, side: "modified" };
-  if (line.oldNo != null) return { line: line.oldNo, side: "original" };
-  return null;
+/** Rows a new note covers, or the note being rewritten. */
+type Draft = { start: number; end: number; noteId?: string };
+
+/** The note a run of rows would make: its version's lines among them. */
+function noteAt(lines: readonly DiffLine[], start: number, end: number): Pick<ReviewNote, "line" | "endLine" | "side" | "codeSnippet"> | null {
+  const side = sideOf(lines[start]);
+  const own = lines.slice(start, end + 1).filter((l) => l.kind !== "hunk" && sideOf(l) === side);
+  const first = own.length > 0 ? lineNumber(own[0], side) : null;
+  const last = own.length > 0 ? lineNumber(own[own.length - 1], side) : null;
+  if (first === null || last === null) return null;
+  return {
+    line: first,
+    endLine: last > first ? last : undefined,
+    side,
+    codeSnippet: own
+      .slice(0, MAX_QUOTED_LINES)
+      .map((l) => l.text)
+      .join("\n"),
+  };
 }
 
 /**
@@ -40,6 +58,8 @@ export const ReviewFile = memo(function ReviewFile({
   onOpenFile,
   onOpenDiff,
   onAddNote,
+  onEditNote,
+  onRemoveNote,
 }: {
   file: DiffFile;
   expanded: boolean;
@@ -49,44 +69,115 @@ export const ReviewFile = memo(function ReviewFile({
   onToggleViewed: (path: string) => void;
   onOpenFile: (path: string) => void;
   onOpenDiff: (file: DiffFile) => void;
-  onAddNote?: (note: ReviewNoteInput) => void;
+  onAddNote: (note: ReviewNoteInput) => void;
+  onEditNote: (id: string, text: string) => void;
+  onRemoveNote: (id: string) => void;
 }) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<number>>(() => new Set());
-  const [draftIdx, setDraftIdx] = useState<number | null>(null);
-  const [draftText, setDraftText] = useState("");
-  const blocks = useMemo(
-    () => (expanded ? foldRows(file.lines, unfolded) : []),
-    [expanded, file.lines, unfolded],
-  );
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const { lines } = file;
+  const { selection, read: readSelection, clear: clearSelection } = useRowSelection(bodyRef, lines);
+
+  // Each note under its last row in today's diff; ones whose code is gone are
+  // listed above the rows instead.
+  const { placed, noted, unplaced } = useMemo(() => {
+    const placed = new Map<number, ReviewNote[]>();
+    const noted = new Set<number>();
+    const unplaced: ReviewNote[] = [];
+    for (const note of notes ?? []) {
+      const at = locateNote(note, lines);
+      if (!at) {
+        unplaced.push(note);
+        continue;
+      }
+      placed.set(at.end, [...(placed.get(at.end) ?? []), note]);
+      for (let i = at.start; i <= at.end; i++) noted.add(i);
+    }
+    return { placed, noted, unplaced };
+  }, [notes, lines]);
+
+  const blocks = useMemo(() => {
+    if (!expanded) return [];
+    const keep = new Set(noted);
+    if (draft) for (let i = draft.start; i <= draft.end; i++) keep.add(i);
+    return foldRows(lines, unfolded, keep);
+  }, [expanded, lines, unfolded, noted, draft]);
   const highlight = useDiffHighlight(file.path, file.lines, { enabled: expanded, binary: file.binary });
   const slash = file.path.lastIndexOf("/");
   const name = slash >= 0 ? file.path.slice(slash + 1) : file.path;
   const dir = slash >= 0 ? file.path.slice(0, slash) : "";
 
-  const notesByAnchor = useMemo(() => {
-    const map = new Map<string, ReviewNote[]>();
-    for (const note of notes ?? []) {
-      const key = `${note.side}:${note.line}`;
-      const list = map.get(key);
-      if (list) list.push(note);
-      else map.set(key, [note]);
+  // Shift-click stretches the note being written, within its version.
+  const startNote = (index: number, stretch: boolean) => {
+    if (stretch && draft && !draft.noteId && sideOf(lines[draft.start]) === sideOf(lines[index])) {
+      setDraft({ start: Math.min(draft.start, index), end: Math.max(draft.end, index) });
+    } else {
+      setDraft({ start: index, end: index });
     }
-    return map;
-  }, [notes]);
+  };
+  const draftNote = draft && !draft.noteId ? noteAt(lines, draft.start, draft.end) : null;
 
-  const submitDraft = (line: DiffLine) => {
-    const anchor = lineAnchorOf(line);
-    const trimmed = draftText.trim();
-    if (!anchor || !trimmed || !onAddNote) return;
-    onAddNote({
-      path: file.path,
-      line: anchor.line,
-      side: anchor.side,
-      text: trimmed,
-      codeSnippet: line.text,
-    });
-    setDraftIdx(null);
-    setDraftText("");
+  const renderRow = (i: number) => {
+    const line = lines[i];
+    const writing = draft !== null && !draft.noteId;
+    const inDraft = writing && i >= draft.start && i <= draft.end;
+    return (
+      <div
+        key={i}
+        {...rowAttr(i)}
+        className={cn(
+          "group/diffline relative",
+          (noted.has(i) || inDraft) && "bg-primary/8 shadow-[inset_2px_0_0_var(--primary)]",
+        )}
+      >
+        {line.kind !== "hunk" ? (
+          <button
+            type="button"
+            aria-label="Add note"
+            title="Add note (Shift-click for a range)"
+            onClick={(e) => startNote(i, e.shiftKey)}
+            className="pointer-events-none absolute left-0.5 top-0.5 z-[1] flex size-4 cursor-pointer items-center justify-center rounded bg-primary text-primary-foreground opacity-0 transition-opacity group-hover/diffline:pointer-events-auto group-hover/diffline:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
+          >
+            <Plus className="size-3" />
+          </button>
+        ) : null}
+        <DiffRow line={line} html={highlight?.get(i)} />
+        {placed.get(i)?.map((note) =>
+          draft?.noteId === note.id ? (
+            <ReviewNoteBox
+              key={note.id}
+              label={noteLines(note)}
+              initial={note.text}
+              className="mx-3 my-1.5 max-w-3xl"
+              onSave={(text) => {
+                onEditNote(note.id, text);
+                setDraft(null);
+              }}
+              onCancel={() => setDraft(null)}
+            />
+          ) : (
+            <ReviewNoteCard
+              key={note.id}
+              note={note}
+              onEdit={() => setDraft({ start: i, end: i, noteId: note.id })}
+              onRemove={() => onRemoveNote(note.id)}
+            />
+          ),
+        )}
+        {draftNote && draft?.end === i ? (
+          <ReviewNoteBox
+            label={noteLines(draftNote)}
+            className="mx-3 my-1.5 max-w-3xl"
+            onSave={(text) => {
+              onAddNote({ ...draftNote, path: file.path, text });
+              setDraft(null);
+            }}
+            onCancel={() => setDraft(null)}
+          />
+        ) : null}
+      </div>
+    );
   };
 
   return (
@@ -159,17 +250,7 @@ export const ReviewFile = memo(function ReviewFile({
             </button>
           </WithTooltip>
         ) : null}
-        <WithTooltip label={viewed ? "Mark as not viewed" : "Mark as viewed"}>
-          <button
-            type="button"
-            aria-pressed={viewed}
-            aria-label="Viewed"
-            className={cn(HEADER_BUTTON, viewed && "text-primary hover:text-primary")}
-            onClick={() => onToggleViewed(file.path)}
-          >
-            <CircleCheck className="size-3.5" />
-          </button>
-        </WithTooltip>
+        <ViewedButton viewed={viewed} onToggle={() => onToggleViewed(file.path)} />
       </div>
       {expanded ? (
         file.binary ? (
@@ -177,7 +258,32 @@ export const ReviewFile = memo(function ReviewFile({
         ) : file.lines.length === 0 ? (
           <p className="px-3 py-3 text-[11px] text-muted-foreground">No content changes</p>
         ) : (
-          <div className="overflow-x-auto pb-1">
+          <div ref={bodyRef} className="selectable relative overflow-x-auto pb-1" onMouseUp={readSelection}>
+            {selection ? (
+              <button
+                type="button"
+                // Before the click lands, so the selection is still there.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseUp={(e) => e.stopPropagation()}
+                onClick={() => {
+                  setDraft({ start: selection.start, end: selection.end });
+                  clearSelection();
+                }}
+                style={{ top: selection.top, left: selection.left }}
+                className="absolute z-20 inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-popover px-2 py-1 text-[11px] text-popover-foreground shadow-md transition-colors hover:bg-accent"
+              >
+                <MessageSquarePlus className="size-3" />
+                Add note
+              </button>
+            ) : null}
+            {unplaced.length > 0 ? (
+              <div className="border-b border-border/40 py-1">
+                <p className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</p>
+                {unplaced.map((note) => (
+                  <ReviewNoteCard key={note.id} note={note} onRemove={() => onRemoveNote(note.id)} />
+                ))}
+              </div>
+            ) : null}
             {blocks.map((block) => {
               if (block.kind === "fold") {
                 return (
@@ -192,112 +298,7 @@ export const ReviewFile = memo(function ReviewFile({
               for (let start = block.from; start <= block.to; start += DIFF_CHUNK_SIZE) {
                 const end = Math.min(block.to, start + DIFF_CHUNK_SIZE - 1);
                 const rows = [];
-                for (let i = start; i <= end; i++) {
-                  const line = file.lines[i];
-                  const anchor = onAddNote ? lineAnchorOf(line) : null;
-                  const lineNotes = anchor
-                    ? notesByAnchor.get(`${anchor.side}:${anchor.line}`)
-                    : undefined;
-                  const hasNote = Boolean(lineNotes && lineNotes.length > 0);
-                  const composing = draftIdx === i;
-
-                  rows.push(
-                    <div
-                      key={i}
-                      className={cn(
-                        "group/diffline relative",
-                        hasNote && "bg-primary/8 shadow-[inset_2px_0_0_var(--primary)]",
-                      )}
-                    >
-                      {anchor ? (
-                        <button
-                          type="button"
-                          aria-label={`Add note on line ${anchor.line}`}
-                          title={`Add note on line ${anchor.line}`}
-                          onClick={() => {
-                            setDraftIdx(composing ? null : i);
-                            setDraftText("");
-                          }}
-                          className="pointer-events-none absolute left-0.5 top-0.5 z-[1] flex size-4 cursor-pointer items-center justify-center rounded bg-primary text-primary-foreground opacity-0 transition-opacity group-hover/diffline:pointer-events-auto group-hover/diffline:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100"
-                        >
-                          <Plus className="size-3" />
-                        </button>
-                      ) : null}
-                      <DiffRow line={line} html={highlight?.get(i)} />
-                      {hasNote ? (
-                        <div className="mx-3 my-1 space-y-1">
-                          {lineNotes!.map((note) => (
-                            <div
-                              key={note.id}
-                              className="rounded-md border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11.5px] text-foreground"
-                            >
-                              {note.text}
-                            </div>
-                          ))}
-                        </div>
-                      ) : null}
-                      {composing && anchor ? (
-                        <div className="mx-3 my-1.5 max-w-md rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-md">
-                          <div className="mb-1 flex items-center justify-between text-[11px] text-muted-foreground">
-                            <span className="font-medium text-foreground">
-                              Line {anchor.line}
-                              {anchor.side === "original" ? " (before changes)" : ""}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="Cancel note"
-                              onClick={() => {
-                                setDraftIdx(null);
-                                setDraftText("");
-                              }}
-                              className="flex size-4 cursor-pointer items-center justify-center rounded hover:bg-accent hover:text-foreground"
-                            >
-                              <X className="size-3" />
-                            </button>
-                          </div>
-                          <textarea
-                            autoFocus
-                            rows={2}
-                            value={draftText}
-                            onChange={(e) => setDraftText(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape") {
-                                e.preventDefault();
-                                setDraftIdx(null);
-                                setDraftText("");
-                              } else if (e.key === "Enter" && !e.shiftKey) {
-                                e.preventDefault();
-                                submitDraft(line);
-                              }
-                            }}
-                            placeholder="Add a review note… (Enter to save)"
-                            className="w-full resize-none rounded-md border border-border/70 bg-background px-2 py-1 text-[12px] outline-none placeholder:text-muted-foreground/70 focus-visible:ring-1 focus-visible:ring-ring"
-                          />
-                          <div className="mt-1.5 flex justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDraftIdx(null);
-                                setDraftText("");
-                              }}
-                              className="cursor-pointer rounded px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!draftText.trim()}
-                              onClick={() => submitDraft(line)}
-                              className="cursor-pointer rounded bg-primary px-2 py-0.5 text-[11px] font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              Add note
-                            </button>
-                          </div>
-                        </div>
-                      ) : null}
-                    </div>,
-                  );
-                }
+                for (let i = start; i <= end; i++) rows.push(renderRow(i));
                 const estHeight = (end - start + 1) * 19;
                 chunks.push(
                   <div

@@ -3,4 +3,5 @@ export type { DiffFile, DiffFileStatus, DiffLine, DiffLineKind } from "./parseDi
 export { DiffRow } from "./DiffRow";
 export { useDiffHighlight } from "./useDiffHighlight";
 export { DiffFileTree } from "./DiffFileTree";
+export { NoteCount } from "./NoteCount";
 export { DiffViewerOverlay } from "./DiffViewerOverlay";

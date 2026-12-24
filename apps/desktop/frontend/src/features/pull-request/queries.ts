@@ -2,11 +2,13 @@ import { useEffect } from "react";
 import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
 import {
   GetPullRequestDetail,
+  GetPullRequestDiff,
   ListPullRequests,
   LookupPullRequest,
   SessionPullRequest,
   SessionPullRequests,
 } from "../../../wailsjs/go/main/App";
+import { parseDiff } from "@/features/diff/parseDiff";
 import type { PullRequestDetail, PullRequestList, PullRequestLookup, SessionPullRequests as TSessionPullRequests } from "./types";
 
 // Every PR read goes through here: a panel opens on its last answer and the
@@ -32,6 +34,23 @@ export function usePullRequestDetail(path: string, number: number | null, enable
     usePreviousDataOnError: true,
     persist: true,
   });
+}
+
+/**
+ * What a pull request changes, by file. One patch for all of them, kept for as
+ * long as its head commit is the one on GitHub.
+ */
+export function usePullRequestDiff(path: string, number: number, head: string) {
+  const query = useQuery(["pr-diff", path, number, head], {
+    fetcher: async () => {
+      const res = await GetPullRequestDiff(path, number, "", head);
+      if (!res?.ok) throw new Error(res?.error || "Could not load the diff.");
+      return new Map(parseDiff(res.diff || "").map((file) => [file.path, file]));
+    },
+    staleTime: Infinity,
+    persist: false,
+  });
+  return { files: query.data ?? null, error: query.error };
 }
 
 export function usePullRequestLookup(path: string, enabled: boolean) {
