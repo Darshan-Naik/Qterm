@@ -37,6 +37,7 @@ import (
 	"qterm/internal/ptyemit"
 	"qterm/internal/scrollback"
 	"qterm/internal/sessionlaunch"
+	"qterm/internal/sessionhandoff"
 	"qterm/internal/shellint"
 	"qterm/internal/symbols"
 	"qterm/internal/sysperm"
@@ -74,7 +75,8 @@ type App struct {
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
-	switchBriefs     sync.Map             // sessionID → hand-off for the agent it just moved to
+	pendingOnce      sync.Once
+	pendingHandoffs  *sessionhandoff.PendingStore // hand-offs waiting for a chat's next message; use handoffsWaiting
 	sideMu           sync.Mutex
 	sideChats        map[string]*sideChatSession // parentSessionID → live side chat
 	sideStarts       map[string]*sideChatStart   // in-flight side chat starts
@@ -482,6 +484,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 
 func (a *App) removeSessionMeta(sessionID string) {
 	a.clearAgentBindsForQterm(sessionID)
+	a.handoffsWaiting().Clear(sessionID)
 	if a.chatCatalog != nil {
 		a.chatCatalog.Flush()
 	}

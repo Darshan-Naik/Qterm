@@ -10,6 +10,7 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 	"qterm/internal/teams"
 )
@@ -172,14 +173,8 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 	if _, isBot := a.botForOwnSession(sessionID); isBot {
 		opts.AskWhenBlocked = true
 	}
-	// Just moved here from another agent: start with the hand-off.
-	brief := a.takeSwitchBrief(sessionID)
-	opts.Instructions = withSwitchBrief(opts.Instructions, brief)
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
-		if brief != "" {
-			a.switchBriefs.Store(sessionID, brief)
-		}
 		return nil, nil, err
 	}
 	return conn, &acpSession{conn: conn, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
@@ -517,9 +512,18 @@ func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
 }
 
 func (a *App) deliverViaACP(sessionID, prompt string, d chat.Delivery) error {
+	// What came before is loaded before the agent has the message: read later,
+	// its record would hold this turn as well, and show it twice.
+	a.loadChatHistory(sessionID)
 	conn, err := a.ensureACP(sessionID)
 	if err != nil {
 		return err
+	}
+	// The first message to an agent the chat was switched to carries the
+	// conversation so far; the timeline shows only what the user wrote.
+	if waiting, ok := a.handoffsWaiting().Get(sessionID); ok && !d.Now {
+		prompt = sessionhandoff.WrapInline(waiting.FromAgent, waiting.Brief, prompt)
+		defer a.handoffsWaiting().Clear(sessionID)
 	}
 	if r, ok := conn.(core.ChatRecordedSender); ok && d.UUID != "" {
 		r.SendRecorded(prompt, d.Images, d.Now, d.UUID)

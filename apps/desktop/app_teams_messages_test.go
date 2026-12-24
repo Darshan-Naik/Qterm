@@ -33,6 +33,8 @@ func TestTeamCoordinationMessagesAndRelay(t *testing.T) {
 		t.Fatalf("expected unframed direct user message, got %#v", msgs)
 	}
 
+	a.chat.SetWorking("builder-s", false)
+
 	// 4. Relay instruction via SendTeamMessage with relayToSessionID.
 	if err := a.SendTeamMessage("t1", "builder-s", "Share the schema changes.", "tester-s"); err != nil {
 		t.Fatalf("SendTeamMessage relay: %v", err)

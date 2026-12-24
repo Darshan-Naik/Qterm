@@ -188,11 +188,13 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 		a.status.Clear(sessionID)
 	}
 	a.clearAgentBindsForQterm(sessionID)
+	a.handoffsWaiting().Clear(sessionID)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {
 			if cfg.Sessions[i].ID == sessionID {
 				cfg.Sessions[i].AgentSessionID = ""
 				cfg.Sessions[i].RewoundFrom = nil
+				cfg.Sessions[i].EarlierConversations = nil
 				return
 			}
 		}

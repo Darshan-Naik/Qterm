@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
-import { ConversationBrief } from "../../../wailsjs/go/main/App";
+import { ChatSwitchBrief } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,6 +38,8 @@ export function ChatProviderHandoffDialog({
   onConfirm,
 }: ChatProviderHandoffDialogProps) {
   const [brief, setBrief] = useState("");
+  // As it was written for the user; sent back only when they changed it.
+  const [written, setWritten] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,9 +54,12 @@ export function ChatProviderHandoffDialog({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    void ConversationBrief(sessionId)
+    void ChatSwitchBrief(sessionId, target.toAdapterId)
       .then((text) => {
-        if (!cancelled) setBrief(String(text || "").trim());
+        if (cancelled) return;
+        const next = String(text || "").trim();
+        setBrief(next);
+        setWritten(next);
       })
       .catch((e) => {
         if (!cancelled) {
@@ -78,7 +83,7 @@ export function ChatProviderHandoffDialog({
     if (submitting) return;
     setSubmitting(true);
     try {
-      await onConfirm(brief);
+      await onConfirm(brief.trim() === written ? "" : brief);
     } catch {
       // Toast already surfaced by caller.
     } finally {

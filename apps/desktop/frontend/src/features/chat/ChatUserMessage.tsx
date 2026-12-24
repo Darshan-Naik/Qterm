@@ -12,7 +12,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
   const { onRewind, onFork, onOpenFile, branchBlocked, disabled } = useChatTimeline();
   const [copied, setCopied] = useState(false);
   const text = item.text || "";
-  const branchable = !disabled && !!text.trim();
+  const branchable = !disabled && !item.earlier && !!text.trim();
 
   const tokens = useMemo(() => tokenizeUserMessage(text), [text]);
   const thumbnails = item.thumbnails ?? [];

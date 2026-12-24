@@ -2,23 +2,19 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/sessionhandoff"
 )
-
-// switchBriefChars keeps the hand-off a new agent starts with short: the
-// latest part of the conversation, not all of it.
-const switchBriefChars = 24_000
-
-// switchBriefIntro frames the hand-off in the new agent's instructions.
-const switchBriefIntro = "You are continuing an in-progress coding session handed off from another agent in this same chat. Treat the context hand-off below as prior history: verify current files on disk before editing, avoid redoing completed work, and pick up cleanly from the user's next message without replying to this hand-off."
 
 // ChatSwitchAdapter moves a chat session to another agent in place: same
 // session, same tab, the earlier timeline kept above. The old agent's chat
-// is closed and the new one starts with a short hand-off of the
-// conversation so far. The same agent just switches model.
+// is closed, and the new one gets the conversation so far with the next
+// message. The same agent just switches model.
 func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsSnap, error) {
 	return a.chatSwitchAdapter(sessionID, adapterID, model, "")
 }
@@ -54,46 +50,69 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	if _, ok := a.chatProvider(adapterID); !ok {
 		return ChatModelsSnap{}, fmt.Errorf("That agent has no chat mode.")
 	}
+	// Moving ends the agent's process, and its turn with it.
+	if a.chat.IsUnsettled(sessionID) {
+		return ChatModelsSnap{}, fmt.Errorf("The agent is still working. Stop it first.")
+	}
+	a.loadChatHistory(sessionID)
 
 	// Written before anything changes, while it still names the old agent.
 	brief := strings.TrimSpace(customBrief)
 	if brief == "" {
-		brief = strings.TrimSpace(a.conversationBrief(sessionID, switchBriefChars))
-	} else if len(brief) > switchBriefChars {
-		brief = brief[len(brief)-switchBriefChars:]
+		brief = a.briefFor(sessionID, sessionhandoff.Options{
+			Limit: sessionhandoff.MaxInlineChars, CanLookUp: a.hasControlTools(adapterID),
+		})
 	}
-	if brief != "" {
-		a.switchBriefs.Store(sessionID, switchBriefIntro+"\n\n"+brief)
-	} else {
-		a.switchBriefs.Delete(sessionID)
+	waiting, unused := a.handoffsWaiting().Get(sessionID)
+	from := agentName(current)
+	earlier := slices.Clone(meta.EarlierConversations)
+	toModel := a.modelLabel(adapterID, model)
+	switch {
+	case unused:
+		// An agent moved away from before it was sent anything has no part in
+		// the conversation to keep.
+		from = waiting.FromAgent
+		if n := len(earlier); n > 0 {
+			earlier[n-1].ToModel = toModel
+		}
+	case brief != "" && meta.AgentSessionID != "":
+		earlier = append(earlier, config.EarlierConversation{
+			AdapterID: current, ResumeID: meta.AgentSessionID, Cwd: a.chatCwd(meta), ToModel: toModel,
+		})
 	}
 
 	if err := a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {
-			if cfg.Sessions[i].ID == sessionID {
-				cfg.Sessions[i].AdapterID = adapterID
-				cfg.Sessions[i].AgentCLI = adapterID
-				// The new agent starts its own conversation.
-				cfg.Sessions[i].AgentSessionID = ""
-				return
+			s := &cfg.Sessions[i]
+			if s.ID != sessionID {
+				continue
 			}
+			s.AdapterID = adapterID
+			s.AgentCLI = adapterID
+			// The new agent starts its own conversation.
+			s.AgentSessionID = ""
+			s.EarlierConversations = earlier
+			// Those rewinds were of the old agent's record.
+			s.RewoundFrom = nil
+			return
 		}
 	}); err != nil {
-		a.switchBriefs.Delete(sessionID)
 		return ChatModelsSnap{}, err
+	}
+	if brief != "" {
+		_ = a.handoffsWaiting().Set(sessionID, sessionhandoff.Pending{FromAgent: from, Brief: brief})
+	} else {
+		a.handoffsWaiting().Clear(sessionID)
 	}
 	a.closeACP(sessionID)
 	a.chatCtxMu.Lock()
 	delete(a.chatContext, sessionID)
 	a.chatCtxMu.Unlock()
-	notice := ""
-	if strings.TrimSpace(brief) != "" {
-		notice = "Handed off to " + agentName(adapterID)
-		if model != "" {
-			notice += " · " + model
-		}
-	}
-	a.chat.SwitchAgent(sessionID, model, notice)
+	a.chat.SwitchAgent(sessionID, chat.AgentSwitch{
+		To:        chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID), Model: toModel},
+		Model:     model,
+		HandsOver: brief != "",
+	})
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}
@@ -105,16 +124,6 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	return snap, nil
 }
 
-// takeSwitchBrief is the hand-off waiting for the session's next agent.
-func (a *App) takeSwitchBrief(sessionID string) string {
-	v, ok := a.switchBriefs.LoadAndDelete(sessionID)
-	if !ok {
-		return ""
-	}
-	s, _ := v.(string)
-	return s
-}
-
 // agentName is the agent's display name, or its id when unknown.
 func agentName(adapterID string) string {
 	if ad, ok := agentcli.Find(adapterID); ok && ad.Name() != "" {
@@ -123,14 +132,22 @@ func agentName(adapterID string) string {
 	return adapterID
 }
 
-// withSwitchBrief adds a waiting hand-off to the start options' instructions.
-func withSwitchBrief(instructions, brief string) string {
-	brief = strings.TrimSpace(brief)
-	if brief == "" {
-		return instructions
+// modelLabel is a model's name as the picker shows it; "" for the agent's
+// default.
+func (a *App) modelLabel(adapterID, model string) string {
+	if model == "" || a.chatCatalog == nil {
+		return model
 	}
-	if strings.TrimSpace(instructions) == "" {
-		return brief
+	for _, m := range a.chatCatalog.KnownModels(adapterID) {
+		if m.ID == model && m.Label != "" {
+			return m.Label
+		}
 	}
-	return instructions + "\n\n" + brief
+	return model
+}
+
+// hasControlTools: whether an agent's chat is given the app's own tools.
+func (a *App) hasControlTools(adapterID string) bool {
+	_, ok := a.chatProvider(adapterID)
+	return ok
 }

@@ -158,6 +158,12 @@ export type ChatItem = {
   /** User items sent into a running turn; pending until the agent's next step takes them in. */
   steered?: boolean;
   pending?: boolean;
+  /** User items the current agent can't go back to (another agent held that part, or only a summary is left). */
+  earlier?: boolean;
+  /** Notices: the divider where the chat moved to another agent. */
+  handoff?: { agentId: string; agentName: string; model?: string };
+  /** Notices: the divider where the agent summarised everything above it. */
+  summarised?: boolean;
   /** Notices: the usage limit that stopped the turn (resetsAt in epoch ms). */
   limit?: { resetsAt: number; autoContinue: boolean };
 };

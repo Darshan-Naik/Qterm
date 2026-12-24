@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/sessionhandoff"
 	"qterm/internal/filecache"
 )
 
@@ -211,7 +212,7 @@ func scanRolloutUncached(path string) rolloutMeta {
 			}
 		case "event_msg":
 			if row.Payload.Type == "user_message" {
-				msg := strings.TrimSpace(row.Payload.Message)
+				msg := userWords(row.Payload.Message)
 				if msg != "" && out.title == "" && !isNoiseUserText(msg) {
 					out.title = msg
 				}
@@ -222,7 +223,7 @@ func scanRolloutUncached(path string) rolloutMeta {
 					if c.Type != "input_text" && c.Type != "text" {
 						continue
 					}
-					t := strings.TrimSpace(c.Text)
+					t := userWords(c.Text)
 					if t == "" || isNoiseUserText(t) {
 						continue
 					}
@@ -242,6 +243,12 @@ func scanRolloutUncached(path string) rolloutMeta {
 		}
 	}
 	return out
+}
+
+// userWords is what the user wrote in a recorded message: a chat handed over
+// from another agent opens with that conversation in front of it.
+func userWords(text string) string {
+	return strings.TrimSpace(sessionhandoff.StripInline(text))
 }
 
 func isNoiseUserText(s string) bool {

@@ -426,6 +426,26 @@ export interface BotMeta {
 }
 
 /**
+ * EarlierConversation is a conversation a session held with another agent
+ * before it was switched to the one it has now. The record stays with the
+ * agent that wrote it.
+ */
+export interface EarlierConversation {
+    "adapterId": string;
+    "resumeId": string;
+
+    /**
+     * Cwd is where it was held: the session may have moved since.
+     */
+    "cwd"?: string;
+
+    /**
+     * ToModel is the model it was handed to, for the divider after it.
+     */
+    "toModel"?: string;
+}
+
+/**
  * KeyChord is a single keyboard shortcut chord (mirrors frontend KeyChord).
  */
 export interface KeyChord {
@@ -537,6 +557,13 @@ export interface SessionMeta {
      * (newest last), so a rewind can be undone until the user sends again.
      */
     "rewoundFrom"?: string[] | null;
+
+    /**
+     * EarlierConversations is what was said before each in-place switch of
+     * agent, oldest first. An agent's record only has its own part, so the
+     * whole conversation is these and then AgentSessionID.
+     */
+    "earlierConversations"?: EarlierConversation[] | null;
 
     /**
      * Kind is "agent" or "terminal" (empty = terminal).

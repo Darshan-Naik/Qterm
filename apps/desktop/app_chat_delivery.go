@@ -61,7 +61,9 @@ func (a *App) submitPrompt(sessionID, prompt string) error {
 	}
 	if a.chat != nil && a.isChatView(sessionID) {
 		// Adds the message to the timeline, then deliverChatPrompt sends it.
-		return a.chat.Send(sessionID, prompt)
+		// While the agent is busy it waits its turn behind what is queued.
+		_, err := a.chat.SubmitUser(sessionID, prompt, nil)
+		return err
 	}
 	return a.typePrompt(sessionID, prompt)
 }

@@ -37,12 +37,21 @@ func (a *App) ResumeAgentSession(cli, sessionID, projectID string) (SessionDTO, 
 	}
 
 	if qid := a.lookupAgentBind(sessionID); qid != "" {
-		if s, ok := a.pty.Get(qid); ok {
-			return SessionDTO{
-				ID: s.ID, Name: s.Name, ProjectID: s.ProjectID, Cwd: s.Cwd, Pinned: s.Pinned,
-			}, nil
+		if _, ok := a.pty.Get(qid); ok {
+			return a.sessionDTOFromID(qid), nil
 		}
 		a.clearAgentBind(sessionID)
+	}
+
+	// Any part of a chat opens the whole of it, not a second session on that
+	// part alone.
+	if held, ok := a.sessionHolding(sessionID); ok {
+		if held.Archived {
+			return a.UnarchiveSession(held.ID)
+		}
+		if _, live := a.pty.Get(held.ID); live {
+			return a.sessionDTOFromID(held.ID), nil
+		}
 	}
 
 	spec, err := agentcli.Resume(cli, sessionID)
@@ -114,6 +123,15 @@ func (a *App) ActiveAgentBinds() map[string]string {
 	a.agentMu.Unlock()
 
 	out := make(map[string]string, len(snap))
+	if a.store != nil {
+		// A chat holds its conversation without a terminal bind, and every
+		// part of one that switched agents.
+		for id, meta := range sessionsByConversation(a.store.Get().Sessions, false) {
+			if _, ok := a.pty.Get(meta.ID); ok {
+				out[id] = meta.ID
+			}
+		}
+	}
 	for k, v := range snap {
 		if _, ok := a.pty.Get(v); ok {
 			out[k] = v

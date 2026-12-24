@@ -133,6 +133,15 @@ export interface FormField {
 }
 
 /**
+ * Handoff marks the divider where a chat moved to another agent in place.
+ */
+export interface Handoff {
+    "agentId": string;
+    "agentName": string;
+    "model"?: string;
+}
+
+/**
  * Image is an attachment the agent looks at: an image, or a PDF it reads
  * as a document.
  */
@@ -231,6 +240,22 @@ export interface Item {
     "pending"?: boolean;
 
     /**
+     * User items the current agent can't go back to: it has no record of them
+     * (another agent held that part), or only a summary.
+     */
+    "earlier"?: boolean;
+
+    /**
+     * Notices: the divider where the chat moved to another agent.
+     */
+    "handoff"?: Handoff | null;
+
+    /**
+     * Notices: the divider where the agent summarised everything above it.
+     */
+    "summarised"?: boolean;
+
+    /**
      * Notices: the usage limit that stopped the turn, and when it resets.
      */
     "limit"?: UsageLimit | null;
@@ -327,6 +352,11 @@ export interface RecoveryAction {
  */
 export interface State {
     "sessionId": string;
+
+    /**
+     * Seq orders snapshots: a higher one is newer.
+     */
+    "seq"?: number;
     "items": Item[] | null;
     "working": boolean;
     "permissionMode"?: string;

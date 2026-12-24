@@ -140,3 +140,43 @@ func TestSignInCommandAndFeatures(t *testing.T) {
 		t.Fatalf("unexpected features: %+v", f)
 	}
 }
+
+func TestSavedConversationsJoinTheHistory(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	saved := `{"conversations":{
+		"chat-1":{"summary":{"Title":"Fix login","NumSteps":4,"WorkspaceURIs":["file:///work/my%20app"],"UpdatedAt":"2026-12-20T10:00:00Z"}},
+		"inner":{"is_internal":true,"summary":{"Title":"x","NumSteps":4,"WorkspaceURIs":["file:///work"]}},
+		"empty":{"summary":{"Title":"y","NumSteps":0,"WorkspaceURIs":["file:///work"]}},
+		"odd":7}}`
+	if err := os.MkdirAll(filepath.Dir(agySavedPath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(agySavedPath(), []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	transcript := agyTranscriptPath("chat-1")
+	if err := os.MkdirAll(filepath.Dir(transcript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(transcript, []byte(`{"content":"hi"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list, err := adapter{}.ListSessions(core.SessionQuery{})
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list: %+v %v", list, err)
+	}
+	if list[0].ID != "chat-1" || list[0].Title != "Fix login" || list[0].Cwd != "/work/my app" || list[0].UpdatedAt == 0 {
+		t.Fatalf("session: %+v", list[0])
+	}
+	files := adapter{}.TranscriptFiles()
+	if len(files) != 1 || files[0] != transcript {
+		t.Fatalf("files: %v", files)
+	}
+	if s, ok := (adapter{}).TranscriptSession(transcript); !ok || s.ID != "chat-1" {
+		t.Fatalf("session of a file: %+v %v", s, ok)
+	}
+	if (adapter{}).TranscriptPath("", "../../etc") != "" {
+		t.Fatal("an id must not name a path")
+	}
+}

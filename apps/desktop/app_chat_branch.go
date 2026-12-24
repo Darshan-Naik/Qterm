@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/managed"
+	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -177,7 +179,7 @@ func (a *App) ChatRewindToWithFiles(sessionID, itemID string, restoreFiles bool)
 			}
 		}
 	})
-	a.reloadChatForSession(sessionID, adapterID, cwd, newResumeID, true)
+	a.reloadChatForSession(sessionID, true)
 	return ChatRewindResult{Text: msgText, Files: files}, nil
 }
 
@@ -236,8 +238,7 @@ func (a *App) ChatUndoRewind(sessionID string) error {
 	if !found {
 		return fmt.Errorf("There’s no rewind to undo.")
 	}
-	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
-	a.reloadChatForSession(sessionID, adapterID, a.chatCwd(meta), prev, more)
+	a.reloadChatForSession(sessionID, more)
 	return nil
 }
 
@@ -258,26 +259,14 @@ func (a *App) clearRewindHistory(sessionID string) {
 }
 
 // reloadChatForSession restarts the live connection and reloads the timeline
-// from the given resume id after a rewind or undo.
-func (a *App) reloadChatForSession(sessionID, adapterID, cwd, resumeID string, canUndoRewind bool) {
+// after a rewind or undo pointed the session at another record.
+func (a *App) reloadChatForSession(sessionID string, canUndoRewind bool) {
 	a.closeACP(sessionID)
 	a.forgetHistory(sessionID)
-	var items []chat.Item
-	if resumeID != "" {
-		if provider, ok := a.chatProvider(adapterID); ok {
-			items, _ = provider.LoadChatHistory(cwd, resumeID)
-		}
+	if meta, ok := a.sessionMeta(sessionID); ok && a.chat != nil {
+		a.chat.ResetTimeline(sessionID, a.readConversation(meta), canUndoRewind)
 	}
-	if a.chat != nil {
-		a.chat.ResetTimeline(sessionID, items, canUndoRewind)
-	}
-	a.historyMu.Lock()
-	if a.historyDone == nil {
-		a.historyDone = map[string]bool{}
-		a.historyLoads = map[string]chan struct{}{}
-	}
-	a.historyDone[sessionID] = true
-	a.historyMu.Unlock()
+	a.markHistoryLoaded(sessionID)
 	if a.chatRouted(sessionID) {
 		a.warmChat(sessionID)
 	}
@@ -350,6 +339,12 @@ func (a *App) ForkSessionFrom(sessionID, fromItemID string) (SessionDTO, error) 
 		forkedTranscript = true
 	}
 
+	earlier := slices.Clone(meta.EarlierConversations)
+	var handoff *sessionhandoff.Pending
+	if !forkedTranscript {
+		handoff, earlier = a.forkByHandoff(meta, adapterID, earlier)
+	}
+
 	view := sessionlaunch.NormalizeView(meta.View)
 	name := strings.TrimSpace(meta.Name)
 	if name == "" {
@@ -367,6 +362,7 @@ func (a *App) ForkSessionFrom(sessionID, fromItemID string) (SessionDTO, error) 
 		ParentID:  sessionID,
 		ExtraArgs: meta.ExtraArgs,
 		ResumeID:  newResumeID,
+		Earlier:   earlier,
 	})
 	if err != nil {
 		if forkedTranscript && newResumeID != "" {
@@ -377,11 +373,31 @@ func (a *App) ForkSessionFrom(sessionID, fromItemID string) (SessionDTO, error) 
 	if a.chat != nil {
 		prev := a.chat.Snapshot(sessionID)
 		a.chat.SyncMeta(dto.ID, prev.PermissionMode, prev.Model, prev.Effort)
-		if !forkedTranscript {
-			a.chat.CloneTimeline(sessionID, dto.ID)
+		if handoff != nil {
+			_ = a.handoffsWaiting().Set(dto.ID, *handoff)
 		}
 	}
 	return dto, nil
+}
+
+// forkByHandoff is a fork for when there is no record to copy: the agent
+// can't, or has just been switched to and has nothing of its own yet. The
+// new session starts on the hand-off instead, and shows the conversation it
+// came from above.
+func (a *App) forkByHandoff(meta config.SessionMeta, adapterID string, earlier []config.EarlierConversation) (*sessionhandoff.Pending, []config.EarlierConversation) {
+	if waiting, ok := a.handoffsWaiting().Get(meta.ID); ok {
+		return &waiting, earlier
+	}
+	if !a.isChatView(meta.ID) || meta.AgentSessionID == "" {
+		return nil, earlier
+	}
+	brief := a.ChatSwitchBrief(meta.ID, adapterID)
+	if brief == "" {
+		return nil, earlier
+	}
+	return &sessionhandoff.Pending{FromAgent: agentName(adapterID), Brief: brief}, append(earlier, config.EarlierConversation{
+		AdapterID: adapterID, ResumeID: meta.AgentSessionID, Cwd: a.chatCwd(meta),
+	})
 }
 
 // ── Side chat (ephemeral forked conversation) ────────────────────────────────

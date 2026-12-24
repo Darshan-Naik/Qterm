@@ -8,7 +8,8 @@ import (
 // Helpers for branching a conversation (rewind, fork) and driving a side chat
 // on its own forked agent connection without disturbing the main timeline.
 
-// UserMessage returns the agent's message id and text for a user item on the timeline.
+// UserMessage returns the agent's message id and text for a user item on the
+// timeline that the current agent can go back to.
 func (m *Manager) UserMessage(sessionID, itemID string) (uuid, text string, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -17,7 +18,7 @@ func (m *Manager) UserMessage(sessionID, itemID string) (uuid, text string, ok b
 		return "", "", false
 	}
 	it, found := m.itemByID(c, itemID)
-	if !found || it.Kind != "user" {
+	if !found || it.Kind != "user" || it.Earlier {
 		return "", "", false
 	}
 	return it.UUID, it.Text, true

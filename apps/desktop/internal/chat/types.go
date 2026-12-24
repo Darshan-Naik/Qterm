@@ -69,6 +69,13 @@ type Item struct {
 	// Pending until the agent has had a chance to read it (its next step).
 	Steered bool `json:"steered,omitempty"`
 	Pending bool `json:"pending,omitempty"`
+	// User items the current agent can't go back to: it has no record of them
+	// (another agent held that part), or only a summary.
+	Earlier bool `json:"earlier,omitempty"`
+	// Notices: the divider where the chat moved to another agent.
+	Handoff *Handoff `json:"handoff,omitempty"`
+	// Notices: the divider where the agent summarised everything above it.
+	Summarised bool `json:"summarised,omitempty"`
 	// Notices: the usage limit that stopped the turn, and when it resets.
 	Limit *UsageLimit `json:"limit,omitempty"`
 }

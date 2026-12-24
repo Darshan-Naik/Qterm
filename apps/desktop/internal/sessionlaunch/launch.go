@@ -1,7 +1,11 @@
 // Package sessionlaunch creates agent sessions and delivers first prompts.
 package sessionlaunch
 
-import "strings"
+import (
+	"strings"
+
+	"qterm/internal/config"
+)
 
 // ViewCLI / ViewChat are how a session is shown.
 const (
@@ -28,6 +32,9 @@ type Spec struct {
 	BotID        string
 	ExtraArgs    string
 	ResumeID     string
+	// Earlier is what was said before ResumeID's conversation, with other
+	// agents (a fork shares it with the session it was made from).
+	Earlier      []config.EarlierConversation
 	ExtensionID  string // the app extension that started it
 	Background   bool   // an extension's background run
 }

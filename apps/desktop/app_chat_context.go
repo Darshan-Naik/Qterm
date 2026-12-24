@@ -170,81 +170,8 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 	return strings.Join(parts, "\n\n")
 }
 
-// loadChatHistory puts the session's earlier conversation ahead of its
-// timeline, once. Concurrent callers wait on the same load.
-func (a *App) loadChatHistory(sessionID string) {
-	if a.chat == nil || sessionID == "" {
-		return
-	}
-	a.historyMu.Lock()
-	if a.historyDone == nil {
-		a.historyDone = map[string]bool{}
-		a.historyLoads = map[string]chan struct{}{}
-	}
-	if a.historyDone[sessionID] {
-		a.historyMu.Unlock()
-		return
-	}
-	if wait := a.historyLoads[sessionID]; wait != nil {
-		a.historyMu.Unlock()
-		<-wait
-		return
-	}
-	meta, ok := a.sessionMeta(sessionID)
-	var provider agentcli.ChatProvider
-	if ok && meta.AgentSessionID != "" && a.chat.ItemCount(sessionID) == 0 {
-		provider, ok = a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
-	} else {
-		ok = false
-	}
-	if !ok {
-		a.historyDone[sessionID] = true
-		a.historyMu.Unlock()
-		return
-	}
-	done := make(chan struct{})
-	a.historyLoads[sessionID] = done
-	a.historyMu.Unlock()
-
-	items, _ := provider.LoadChatHistory(a.chatCwd(meta), meta.AgentSessionID)
-	if len(items) > 0 {
-		a.chat.MergeHistory(sessionID, items)
-	}
-
-	a.historyMu.Lock()
-	delete(a.historyLoads, sessionID)
-	a.historyDone[sessionID] = true
-	a.historyMu.Unlock()
-	close(done)
-}
-
-// reloadChatHistory replaces the timeline with the agent's own record of the
-// conversation (it may have gone on in the terminal).
-func (a *App) reloadChatHistory(sessionID string) {
-	if a.chat == nil {
-		return
-	}
-	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.AgentSessionID == "" {
-		return
-	}
-	provider, ok := a.chatProvider(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
-	if !ok {
-		return
-	}
-	items, _ := provider.LoadChatHistory(a.chatCwd(meta), meta.AgentSessionID)
-	if len(items) > 0 {
-		a.chat.ReplaceItems(sessionID, items)
-	}
-	a.historyMu.Lock()
-	if a.historyDone == nil {
-		a.historyDone = map[string]bool{}
-		a.historyLoads = map[string]chan struct{}{}
-	}
-	a.historyDone[sessionID] = true
-	a.historyMu.Unlock()
-}
-
+// forgetHistory has the session's conversation read again when it is next
+// needed.
 func (a *App) forgetHistory(sessionID string) {
 	a.historyMu.Lock()
 	delete(a.historyDone, sessionID)

@@ -257,6 +257,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			ParentSessionID: spec.ParentID, CreatedBy: spec.CreatedBy,
 			BotID: spec.BotID, ExtraArgs: spec.ExtraArgs,
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
+			EarlierConversations: spec.Earlier,
 			ExtensionID: spec.ExtensionID, Background: spec.Background,
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
@@ -681,53 +682,59 @@ func permissionModeSlash(mode string) string {
 	}
 }
 
-// ConversationBrief builds a hand-off markdown from the chat timeline.
+// ConversationBrief is the session's conversation as the hand-off another
+// agent would be given.
 func (a *App) ConversationBrief(sessionID string) string {
-	return a.conversationBrief(sessionID, 0)
+	return a.briefFor(sessionID, sessionhandoff.Options{})
 }
 
-// conversationBrief is ConversationBrief kept within limit characters
-// (0: the hand-off default).
-func (a *App) conversationBrief(sessionID string, limit int) string {
+// ChatSwitchBrief is the hand-off a chat's next agent would start with, for
+// the user to go over first.
+func (a *App) ChatSwitchBrief(sessionID, adapterID string) string {
+	return a.briefFor(sessionID, sessionhandoff.Options{
+		Limit: sessionhandoff.MaxInlineChars, CanLookUp: a.hasControlTools(adapterID),
+	})
+}
+
+func (a *App) briefFor(sessionID string, opts sessionhandoff.Options) string {
 	meta, ok := a.sessionMeta(sessionID)
 	if !ok {
 		return ""
 	}
-	from := meta.AdapterID
-	if from == "" {
-		from = meta.AgentCLI
-	}
+	from := agentName(sessionAdapterID(meta.AdapterID, meta.AgentCLI))
 	if from == "" {
 		from = "agent"
 	}
 	var items []sessionhandoff.Item
-	if a.chat != nil {
-		for _, it := range a.chat.ItemsForHandoff(sessionID) {
-			items = append(items, sessionhandoff.Item{
-				Kind: it.Kind, Text: it.Text, Name: it.Name, Summary: it.Summary,
-				Status: it.Status, ImageCount: it.ImageCount, Answers: it.Answers,
-			})
+	for _, it := range a.conversationItems(meta) {
+		items = append(items, sessionhandoff.Item{
+			Kind: it.Kind, Text: it.Text, Name: it.Name, Summary: it.Summary,
+			Status: it.Status, ImageCount: it.ImageCount, Answers: it.Answers,
+		})
+	}
+	if len(items) == 0 {
+		if text := a.terminalTail(sessionID, handoffTerminalChars); text != "" {
+			items = []sessionhandoff.Item{{Kind: "user", Text: "(from the terminal)"}, {Kind: "assistant", Text: text}}
 		}
 	}
-	if len(items) == 0 && a.scrollback != nil {
-		if raw, _ := a.scrollback.Snapshot(sessionID); len(raw) > 0 {
-			const tailLimit = 8000
-			if len(raw) > tailLimit {
-				raw = raw[len(raw)-tailLimit:]
-			}
-			plain := strings.TrimSpace(stripANSICodes(string(raw)))
-			if plain != "" {
-				items = append(items, sessionhandoff.Item{
-					Kind: "assistant",
-					Text: plain,
-				})
-			}
-		}
+	return sessionhandoff.Brief(sessionhandoff.Source{
+		SessionID: sessionID, Name: meta.Name, Cwd: meta.Cwd, Agent: from,
+	}, items, opts)
+}
+
+// handoffTerminalChars is how much of a terminal's output stands in for a
+// conversation the agent keeps no readable record of.
+const handoffTerminalChars = 8000
+
+func (a *App) terminalTail(sessionID string, limit int) string {
+	if a.scrollback == nil {
+		return ""
 	}
-	if limit > 0 {
-		return sessionhandoff.BriefWithin(meta.Name, meta.Cwd, from, items, limit)
+	raw, _ := a.scrollback.Snapshot(sessionID)
+	if len(raw) > limit {
+		raw = raw[len(raw)-limit:]
 	}
-	return sessionhandoff.Brief(meta.Name, meta.Cwd, from, items)
+	return strings.TrimSpace(strings.ToValidUTF8(stripANSICodes(string(raw)), ""))
 }
 
 func stripANSICodes(s string) string {

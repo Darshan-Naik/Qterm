@@ -12,6 +12,7 @@ export type {
     Fix,
     Form,
     FormField,
+    Handoff,
     Image,
     Item,
     ModelInfo,

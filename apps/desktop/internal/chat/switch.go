@@ -1,15 +1,26 @@
 package chat
 
 import (
+	"slices"
 	"strings"
 	"time"
 )
 
-// SwitchAgent marks the session's move to another agent: the timeline so far
-// stays, with a notice where the new agent takes over. Whatever the old agent
-// was doing has ended; its model, effort, meter and pending approvals go
-// with it.
-func (m *Manager) SwitchAgent(sessionID, model, notice string) State {
+// AgentSwitch is a session's move to another agent.
+type AgentSwitch struct {
+	To Handoff
+	// Model is the id the new agent starts on ("" for its default).
+	Model string
+	// HandsOver: the conversation so far goes to the new agent, so a divider
+	// marks where it took over.
+	HandsOver bool
+}
+
+// SwitchAgent moves the session's timeline to another agent: what was said
+// stays, above a divider. Whatever the old agent was doing has ended; its
+// model, effort, meter and pending approvals go with it. Moving twice before
+// anything is sent leaves one divider, not a stack of them.
+func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	was := c.working
@@ -24,14 +35,24 @@ func (m *Manager) SwitchAgent(sessionID, model, notice string) State {
 	c.contextUsed, c.contextMax = 0, 0
 	c.bgTasks = nil
 	c.approvals = nil
-	c.model = strings.TrimSpace(model)
+	c.canUndoRewind = false
+	c.model = strings.TrimSpace(sw.Model)
 	c.effort = ""
 	c.turnStart = time.Time{}
+	m.cancelAutoContinueLocked(c)
 	m.finishThinkingLocked(c)
 	m.finishRunningToolsLocked(c)
+	c.steering = nil
 	c.thinkID, c.toolID, c.permID, c.planID = "", "", "", ""
-	if notice = strings.TrimSpace(notice); notice != "" {
-		it := Item{Kind: "notice", ID: "switch-" + shortID(), Text: notice}
+	for i, it := range c.items {
+		c.items[i] = asEarlier(it)
+	}
+	if n := len(c.items); n > 0 && c.items[n-1].Handoff != nil {
+		delete(c.index, c.items[n-1].ID)
+		c.items = slices.Clip(c.items[:n-1])
+	}
+	if sw.HandsOver {
+		it := HandoffNotice("handoff:"+shortID(), sw.To)
 		c.index[it.ID] = len(c.items)
 		c.items = append(c.items, it)
 	}

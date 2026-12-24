@@ -87,6 +87,8 @@ func TestBotWorkerJobLifecycleTools(t *testing.T) {
 		t.Fatalf("worker messages: %#v", (*delivered)["worker-s1"])
 	}
 
+	a.chat.SetWorking("bot-s1", false)
+
 	// Worker reports completion via job_report.
 	if _, err := control.RunTool(h, "job_report", "worker-s1", map[string]any{"summary": "Looks solid, 1 minor nit.", "status": "done"}); err != nil {
 		t.Fatalf("job_report: %v", err)
@@ -250,6 +252,7 @@ func TestUserCancelAndTakeOverNotifyBot(t *testing.T) {
 	if parsed == nil || parsed.What != bots.JobMessageCancelledByUser {
 		t.Fatalf("unexpected cancel msg: %q", msgs[0])
 	}
+	a.chat.SetWorking("bot-s1", false)
 
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.BotJobs = append(cfg.BotJobs, config.BotJobMeta{

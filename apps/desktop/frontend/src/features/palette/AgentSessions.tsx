@@ -182,9 +182,11 @@ export function AgentSessions() {
 
   const focusOpen = async (terminalId: string, cli: string) => {
     close();
-    uiStore.set({
-      sessionAgents: { ...uiStore.get().sessionAgents, [terminalId]: cli },
-    });
+    const st = uiStore.get();
+    // A chat may have moved on to another agent since this part of it.
+    if (!st.sessions.find((s) => s.id === terminalId)?.agentCli) {
+      uiStore.set({ sessionAgents: { ...st.sessionAgents, [terminalId]: cli } });
+    }
     await focusSession(terminalId);
   };
 
@@ -203,6 +205,10 @@ export function AgentSessions() {
         projectId: sess.projectId || "",
         cwd: sess.cwd,
         pinned: sess.pinned,
+        kind: sess.kind,
+        view: sess.view as SessionInfo["view"],
+        adapterId: sess.adapterId,
+        agentCli: sess.agentCli,
       };
       const state = uiStore.get();
       const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
@@ -220,7 +226,7 @@ export function AgentSessions() {
         splitTree: tree,
         focusedPaneId: shown?.id ?? paneId ?? null,
         focusedSessionId: info.id,
-        sessionAgents: { ...state.sessionAgents, [info.id]: hit.cli },
+        sessionAgents: { ...state.sessionAgents, [info.id]: sess.agentCli || hit.cli },
       });
       void SetFocusedSession(info.id);
       await SaveLayout(layoutScope, tree as any);

@@ -146,7 +146,11 @@ func (adapter) TranscriptSession(path string) (core.Session, bool) {
 	if !safeSessionID.MatchString(id) {
 		return core.Session{}, false
 	}
-	title, _ := firstUserPrompts(path, 12)
+	head := readHeader(path)
+	title, cwd := head.title, head.cwd
+	if cwd == "" {
+		cwd = decodeClaudeProjectDir(filepath.Base(filepath.Dir(path)))
+	}
 	if title == "" {
 		title = "Claude session"
 	}
@@ -155,7 +159,7 @@ func (adapter) TranscriptSession(path string) (core.Session, bool) {
 		CLI:       "claude",
 		CLIName:   "Claude Code",
 		Title:     core.Clip(title, 80),
-		Cwd:       decodeClaudeProjectDir(filepath.Base(filepath.Dir(path))),
+		Cwd:       cwd,
 		UpdatedAt: core.MtimeMS(path),
 	}, true
 }

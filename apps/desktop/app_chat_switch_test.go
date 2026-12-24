@@ -6,11 +6,14 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 )
 
 func TestChatSwitchAdapterContinuesInTheSameSession(t *testing.T) {
-	a, prov := newChatTestApp(t, chatSession("c1"))
+	started := chatSession("c1")
+	started.AgentSessionID = "rec-1"
+	a, prov := newChatTestApp(t, started)
 	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
 	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
 		switch id {
@@ -37,6 +40,9 @@ func TestChatSwitchAdapterContinuesInTheSameSession(t *testing.T) {
 		t.Fatalf("snapshot for the same session on the new agent: %+v", snap)
 	}
 	meta, _ := a.sessionMeta("c1")
+	if len(meta.EarlierConversations) != 1 || meta.EarlierConversations[0].ResumeID != "rec-1" || meta.EarlierConversations[0].ToModel != "big-model" {
+		t.Fatalf("the session keeps where the old agent's part is: %+v", meta.EarlierConversations)
+	}
 	if meta.AdapterID != "fake2" || meta.AgentCLI != "fake2" || meta.AgentSessionID != "" || meta.View != sessionlaunch.ViewChat {
 		t.Fatalf("session moved to the new agent in place: %+v", meta)
 	}
@@ -51,9 +57,8 @@ func TestChatSwitchAdapterContinuesInTheSameSession(t *testing.T) {
 	other.mu.Lock()
 	opts := other.opts["c1"]
 	other.mu.Unlock()
-	if opts.Model != "big-model" || !strings.Contains(opts.Instructions, "Rename the config loader") ||
-		!strings.Contains(opts.Instructions, "Renamed it in loader.go.") {
-		t.Fatalf("the new agent starts on the model with a hand-off: model=%q instructions=%q", opts.Model, opts.Instructions)
+	if opts.Model != "big-model" {
+		t.Fatalf("the new agent starts on the model: %q", opts.Model)
 	}
 
 	st := a.chat.Snapshot("c1")
@@ -67,8 +72,21 @@ func TestChatSwitchAdapterContinuesInTheSameSession(t *testing.T) {
 	if _, err := a.ChatSend("c1", "Now add a test", nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := other.conn("c1").messages(); len(got) != 1 || got[0] != "Now add a test" {
-		t.Fatalf("the next message goes to the new agent: %v", got)
+	got := other.conn("c1").messages()
+	if len(got) != 1 || sessionhandoff.StripInline(got[0]) != "Now add a test" ||
+		!strings.Contains(got[0], "Rename the config loader") || !strings.Contains(got[0], "Renamed it in loader.go.") {
+		t.Fatalf("the next message takes the conversation to the new agent: %v", got)
+	}
+	items := a.chat.Snapshot("c1").Items
+	if last := items[len(items)-1]; last.Text != "Now add a test" {
+		t.Fatalf("the user sees what they wrote: %q", last.Text)
+	}
+	a.chat.SetWorking("c1", false)
+	if _, err := a.ChatSend("c1", "and docs", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := other.conn("c1").messages(); len(got) != 2 || got[1] != "and docs" {
+		t.Fatalf("the hand-off goes once: %v", got)
 	}
 	if got := old.messages(); len(got) != 1 {
 		t.Fatalf("nothing more reaches the old agent: %v", got)
@@ -149,15 +167,39 @@ func TestChatSwitchAdapterWithCustomBrief(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "new agent starts", func() bool { return other.conn("c1") != nil })
-	other.mu.Lock()
-	opts := other.opts["c1"]
-	other.mu.Unlock()
-	if !strings.Contains(opts.Instructions, "Summary: finish auth refactor") {
-		t.Fatalf("expected custom brief in instructions, got %q", opts.Instructions)
+	if _, err := a.ChatSend("c1", "go on", nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := other.conn("c1").messages(); len(got) != 1 || !strings.Contains(got[0], "Summary: finish auth refactor") {
+		t.Fatalf("the user's own brief goes with the message: %v", got)
 	}
 	st := a.chat.Snapshot("c1")
-	if len(st.Items) == 0 || st.Items[len(st.Items)-1].Kind != "notice" {
+	if len(st.Items) != 2 || st.Items[0].Handoff == nil || st.Items[0].Handoff.AgentID != "fake2" {
 		t.Fatalf("expected handoff notice when brief is present: %+v", st.Items)
+	}
+}
+
+func TestChatSwitchAdapterWaitsForTheTurn(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	first := a.chatProviderFor
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		if id == "fake2" {
+			return other, true
+		}
+		return first(id)
+	}
+	if err := a.submitPrompt("c1", "work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", ""); err == nil {
+		t.Fatal("a turn under way would be cut off")
+	}
+	if err := a.submitPrompt("c1", "and then this"); err != nil {
+		t.Fatal(err)
+	}
+	if st := a.chat.Snapshot("c1"); len(st.Queued) != 1 {
+		t.Fatalf("a prompt sent for the user waits for the turn: %+v", st.Queued)
 	}
 }
 

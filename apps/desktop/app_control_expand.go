@@ -215,6 +215,17 @@ func (h *controlHost) ReadSessionOutput(caller string, args map[string]any) (any
 			maxChars = 20000
 		}
 	}
+	// A chat has no terminal to read: the conversation itself, as text.
+	if meta, ok := h.app.sessionMeta(sid); ok && h.app.chatRouted(sid) {
+		before := -1
+		if n, ok := argFloat(args, "before"); ok && n >= 0 {
+			before = int(n)
+		}
+		text, start := h.app.chatTranscript(meta, maxChars, before)
+		return map[string]any{
+			"sessionId": sid, "text": text, "start": start, "truncated": start > 0, "maxChars": maxChars,
+		}, nil
+	}
 	text, seq := h.app.sessionOutputTail(sid, maxChars)
 	return map[string]any{
 		"sessionId": sid, "text": text, "seq": seq, "maxChars": maxChars,

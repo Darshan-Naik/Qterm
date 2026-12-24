@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -365,6 +366,45 @@ func SearchConversations(ctx context.Context, query, cliID string, limit int) []
 		out = out[:limit]
 	}
 	return out
+}
+
+// ConversationsWithAll finds one agent's conversations held in cwd whose
+// record has every one of the given texts, oldest first.
+func ConversationsWithAll(ctx context.Context, cliID, cwd string, texts []string) []core.Session {
+	a, ok := Find(cliID)
+	if !ok || len(texts) == 0 {
+		return nil
+	}
+	l, ok := core.AsTranscriptLister(a)
+	if !ok {
+		return nil
+	}
+	files := l.TranscriptFiles()
+	for _, text := range texts {
+		hits := fsx.FilesContaining(ctx, files, text)
+		if ctx.Err() != nil {
+			return nil
+		}
+		files = slices.DeleteFunc(files, func(path string) bool { return !hits[path] })
+	}
+	var out []core.Session
+	for _, path := range files {
+		if s, ok := l.TranscriptSession(path); ok && samePath(s.Cwd, cwd) {
+			out = append(out, s)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt < out[j].UpdatedAt })
+	return out
+}
+
+func samePath(a, b string) bool {
+	real := func(p string) string {
+		if r, err := filepath.EvalSymlinks(p); err == nil {
+			return r
+		}
+		return filepath.Clean(p)
+	}
+	return a != "" && b != "" && real(a) == real(b)
 }
 
 // TranscriptPath is the file holding a conversation, or "" when the adapter

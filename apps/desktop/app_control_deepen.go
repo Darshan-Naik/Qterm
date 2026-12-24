@@ -37,21 +37,12 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 	}
 
 	hist := h.app.ListAgentSessions(query, adapterID)
-	liveByResume := map[string]config.SessionMeta{}
-	archivedByResume := map[string]config.SessionMeta{}
+	var sessions []config.SessionMeta
 	if h.app.store != nil {
-		cfg := h.app.store.Get()
-		for _, s := range cfg.Sessions {
-			if s.AgentSessionID == "" {
-				continue
-			}
-			if s.Archived {
-				archivedByResume[s.AgentSessionID] = s
-			} else {
-				liveByResume[s.AgentSessionID] = s
-			}
-		}
+		sessions = h.app.store.Get().Sessions
 	}
+	liveByResume := sessionsByConversation(sessions, false)
+	archivedByResume := sessionsByConversation(sessions, true)
 
 	type row struct {
 		ConversationID string `json:"conversationId"`
@@ -135,29 +126,23 @@ func (h *controlHost) ReopenSession(caller string, args map[string]any) (any, er
 	adapterID := argString(args, "adapterId")
 	name := argString(args, "name")
 
-	if h.app.store != nil {
-		cfg := h.app.store.Get()
-		for _, s := range cfg.Sessions {
-			if s.AgentSessionID != conversationID {
-				continue
-			}
-			if s.Archived {
-				dto, err := h.app.UnarchiveSession(s.ID)
-				if err != nil {
-					return nil, control.Fail(err.Error())
-				}
-				return map[string]any{
-					"ok": true, "restoredFromArchive": true,
-					"sessionId": dto.ID, "conversationId": conversationID,
-					"link": "qterm://session/" + dto.ID,
-				}, nil
+	if held, ok := h.app.sessionHolding(conversationID); ok {
+		if held.Archived {
+			dto, err := h.app.UnarchiveSession(held.ID)
+			if err != nil {
+				return nil, control.Fail(err.Error())
 			}
 			return map[string]any{
-				"ok": true, "alreadyOpen": true,
-				"sessionId": s.ID, "conversationId": conversationID,
-				"link": "qterm://session/" + s.ID,
+				"ok": true, "restoredFromArchive": true,
+				"sessionId": dto.ID, "conversationId": conversationID,
+				"link": "qterm://session/" + dto.ID,
 			}, nil
 		}
+		return map[string]any{
+			"ok": true, "alreadyOpen": true,
+			"sessionId": held.ID, "conversationId": conversationID,
+			"link": "qterm://session/" + held.ID,
+		}, nil
 	}
 
 	if adapterID == "" {

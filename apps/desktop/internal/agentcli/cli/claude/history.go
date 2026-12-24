@@ -9,9 +9,11 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/filecache"
+	"qterm/internal/sessionhandoff"
 )
 
 type claudePromptScan struct {
+	cwd     string
 	title   string
 	prompts []string
 }
@@ -143,22 +145,24 @@ func loadProjectTranscripts(byID map[string]*sessionAgg) {
 				a = &sessionAgg{cwd: cwd}
 				byID[id] = a
 			}
-			if a.cwd == "" && cwd != "" {
-				a.cwd = cwd
-			}
 			mt := core.MtimeMS(path)
 			if mt > a.updated {
 				a.updated = mt
 			}
-			if a.title != "" && len(a.body) > 0 {
+			if a.title != "" && len(a.body) > 0 && a.cwd != "" {
 				continue
 			}
-			title, prompts := firstUserPrompts(path, 12)
-			if a.title == "" && title != "" {
-				a.title = title
+			head := readHeader(path)
+			// The folder's name can't be turned back into a path when that had
+			// dashes in it; the record says where it was held.
+			if a.cwd == "" || (a.cwd == cwd && head.cwd != "") {
+				a.cwd = head.cwd
+			}
+			if a.title == "" && head.title != "" {
+				a.title = head.title
 			}
 			if len(a.body) == 0 {
-				a.body = prompts
+				a.body = head.prompts
 			}
 		}
 	}
@@ -176,51 +180,71 @@ func decodeClaudeProjectDir(name string) string {
 	return ""
 }
 
-func firstUserPrompts(path string, limit int) (title string, prompts []string) {
-	if limit == 12 {
-		if cached, _, ok := claudeHeaderCache.Get(path, func() (claudePromptScan, bool) {
-			t, p := scanFirstUserPrompts(path, 12)
-			return claudePromptScan{title: t, prompts: p}, true
-		}); ok {
-			return cached.title, cached.prompts
-		}
+// headerPrompts is how many of a conversation's first prompts are kept to
+// match a search against.
+const headerPrompts = 12
+
+// readHeader is what the history list shows of a transcript: all of it is in
+// the first lines, so that is all that is read, and only when it changed.
+func readHeader(path string) claudePromptScan {
+	head, _, ok := claudeHeaderCache.Get(path, func() (claudePromptScan, bool) {
+		return scanHeader(path), true
+	})
+	if !ok {
+		return scanHeader(path)
 	}
-	return scanFirstUserPrompts(path, limit)
+	return head
 }
 
-func scanFirstUserPrompts(path string, limit int) (title string, prompts []string) {
+func scanHeader(path string) claudePromptScan {
+	var out claudePromptScan
 	f, err := os.Open(path)
 	if err != nil {
-		return "", nil
+		return out
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for sc.Scan() {
-		var row map[string]any
-		if json.Unmarshal(sc.Bytes(), &row) != nil {
-			continue
+	r := bufio.NewReaderSize(f, 64*1024)
+	for len(out.prompts) < headerPrompts {
+		// Not a Scanner: one line can be megabytes (a pasted image), and must
+		// not end the read.
+		line, err := r.ReadBytes('\n')
+		if len(line) > 0 {
+			out.take(line)
 		}
-		typ, _ := row["type"].(string)
-		if typ != "" && typ != "user" {
-			continue
-		}
-		text := extractClaudeUserText(row)
-		if text == "" {
-			continue
-		}
-		prompts = append(prompts, text)
-		if title == "" && !strings.HasPrefix(text, "/") {
-			title = text
-		}
-		if len(prompts) >= limit {
+		if err != nil {
 			break
 		}
 	}
-	if title == "" && len(prompts) > 0 {
-		title = prompts[0]
+	if out.title == "" && len(out.prompts) > 0 {
+		out.title = out.prompts[0]
 	}
-	return title, prompts
+	return out
+}
+
+func (h *claudePromptScan) take(line []byte) {
+	var row map[string]any
+	if json.Unmarshal(line, &row) != nil {
+		return
+	}
+	if h.cwd == "" {
+		h.cwd, _ = row["cwd"].(string)
+	}
+	if typ, _ := row["type"].(string); typ != "" && typ != "user" {
+		return
+	}
+	if isTrue(row["isMeta"]) || isTrue(row["isSidechain"]) {
+		return
+	}
+	// A chat handed over from another agent opens with that conversation;
+	// what the user wrote comes after it.
+	text := sessionhandoff.StripInline(extractClaudeUserText(row))
+	if text == "" {
+		return
+	}
+	h.prompts = append(h.prompts, text)
+	if h.title == "" && !strings.HasPrefix(text, "/") {
+		h.title = text
+	}
 }
 
 func extractClaudeUserText(row map[string]any) string {

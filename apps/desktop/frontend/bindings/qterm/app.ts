@@ -975,8 +975,8 @@ export function ChatStopTask(sessionID: string, taskID: string): $CancellablePro
 /**
  * ChatSwitchAdapter moves a chat session to another agent in place: same
  * session, same tab, the earlier timeline kept above. The old agent's chat
- * is closed and the new one starts with a short hand-off of the
- * conversation so far. The same agent just switches model.
+ * is closed, and the new one gets the conversation so far with the next
+ * message. The same agent just switches model.
  */
 export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(974412010, sessionID, adapterID, model);
@@ -988,6 +988,14 @@ export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: s
  */
 export function ChatSwitchAdapterWithBrief(sessionID: string, adapterID: string, model: string, customBrief: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(3932531414, sessionID, adapterID, model, customBrief);
+}
+
+/**
+ * ChatSwitchBrief is the hand-off a chat's next agent would start with, for
+ * the user to go over first.
+ */
+export function ChatSwitchBrief(sessionID: string, adapterID: string): $CancellablePromise<string> {
+    return $Call.ByID(1406380357, sessionID, adapterID);
 }
 
 /**
@@ -1086,7 +1094,8 @@ export function ConsumePluginRefresh(): $CancellablePromise<string[] | null> {
 }
 
 /**
- * ConversationBrief builds a hand-off markdown from the chat timeline.
+ * ConversationBrief is the session's conversation as the hand-off another
+ * agent would be given.
  */
 export function ConversationBrief(sessionID: string): $CancellablePromise<string> {
     return $Call.ByID(807066750, sessionID);

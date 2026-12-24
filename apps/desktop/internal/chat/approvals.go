@@ -86,14 +86,25 @@ func (m *Manager) MergeHistory(sessionID string, history []Item) State {
 	}
 	merged := make([]Item, 0, len(history)+len(c.items))
 	seen := make(map[string]struct{}, len(history))
+	// A message shown live is in the record too, under its own item id; the
+	// agent's id for it is what the two share.
+	live := make(map[string]struct{})
+	for _, it := range c.items {
+		if it.Kind == "user" && it.UUID != "" {
+			live[it.UUID] = struct{}{}
+		}
+	}
 	for _, it := range history {
 		if it.ID == "" {
 			continue
 		}
-		if _, live := c.index[it.ID]; live {
+		if _, shown := c.index[it.ID]; shown {
 			continue
 		}
 		if _, dup := seen[it.ID]; dup {
+			continue
+		}
+		if _, shown := live[it.UUID]; shown && it.Kind == "user" && it.UUID != "" {
 			continue
 		}
 		seen[it.ID] = struct{}{}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,25 +23,43 @@ type agentRecord struct {
 	id  string
 }
 
+// sessionRecords is every record a session's conversation is in: its own,
+// the ones it moved off on a rewind, and what it held with earlier agents.
 func sessionRecords(meta config.SessionMeta) []agentRecord {
+	var out []agentRecord
+	seen := map[string]bool{}
+	add := func(cli, cwd, id string) {
+		id = strings.TrimSpace(id)
+		if cli == "" || id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, agentRecord{cli: cli, cwd: cwd, id: id})
+	}
 	cli := meta.AgentCLI
 	if cli == "" {
 		cli = meta.AdapterID
 	}
-	if cli == "" {
-		return nil
+	add(cli, meta.Cwd, meta.AgentSessionID)
+	for _, id := range meta.RewoundFrom {
+		add(cli, meta.Cwd, id)
 	}
-	out := make([]agentRecord, 0, 1+len(meta.RewoundFrom))
-	seen := map[string]bool{}
-	for _, id := range append([]string{meta.AgentSessionID}, meta.RewoundFrom...) {
-		id = strings.TrimSpace(id)
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		out = append(out, agentRecord{cli: cli, cwd: meta.Cwd, id: id})
+	for _, part := range meta.EarlierConversations {
+		add(part.AdapterID, part.Cwd, part.ResumeID)
 	}
 	return out
+}
+
+// unsharedRecords drops the records a session that stays still shows: a fork
+// shares what its original held with earlier agents.
+func unsharedRecords(records []agentRecord, left []config.SessionMeta) []agentRecord {
+	shown := map[string]bool{}
+	for _, meta := range left {
+		for _, rec := range sessionRecords(meta) {
+			shown[rec.id] = true
+		}
+	}
+	return slices.DeleteFunc(records, func(r agentRecord) bool { return shown[r.id] })
 }
 
 // sessionDeleteSet is what deleting these sessions removes: each one, and a
@@ -127,6 +146,7 @@ func (a *App) DeleteSessionsWithHistory(ids []string) ([]string, error) {
 			a.emit("sessions:archived-changed")
 		}
 	}
+	records = unsharedRecords(records, a.store.Get().Sessions)
 	// After the sessions are gone, so their agents are stopped and can't
 	// write the record back.
 	deleteAgentRecords(records)

@@ -423,13 +423,19 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "read_session_output",
-			Description: "Read a plain-text tail of a session's terminal output (for following workers).",
+			Description: "Read the end of a session as plain text: its conversation when it is a chat, its terminal output otherwise.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
 				"properties": map[string]any{
 					"sessionId": map[string]any{"type": "string"},
-					"maxChars":  map[string]any{"type": "number"},
+					"maxChars": map[string]any{
+						"type": "number", "description": "How many trailing characters to return. Default 4000, max 20000.",
+					},
+					"before": map[string]any{
+						"type":        "number",
+						"description": "Chats only: read further back, ending at this position. Pass the `start` of the last answer to page towards the beginning.",
+					},
 				},
 			},
 		},
