@@ -71,6 +71,8 @@ export type GitWorktree = {
   bare: boolean;
   locked: boolean;
   main: boolean;
+  /** Its folder is gone; Prune makes git forget it. */
+  prunable: boolean;
 };
 
 export function asWorktrees(raw: unknown): GitWorktree[] {
@@ -83,6 +85,7 @@ export function asWorktrees(raw: unknown): GitWorktree[] {
       bare: !!(w.bare ?? w.Bare),
       locked: !!(w.locked ?? w.Locked),
       main: !!(w.main ?? w.Main),
+      prunable: !!w.prunable,
     };
   });
 }

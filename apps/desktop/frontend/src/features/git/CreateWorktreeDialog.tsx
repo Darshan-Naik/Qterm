@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { createAgentChat, createTerminal } from "@/lib/sessions";
+import { fuzzyRank, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { invalidateGit, useGitWorktrees } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
@@ -40,21 +41,6 @@ const DETACHED_LABEL = "HEAD (detached)";
 
 function toDirName(branch: string): string {
   return branch.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "worktree";
-}
-
-function rank(query: string, items: string[]): string[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return items;
-  return items
-    .map((item) => {
-      const lower = item.toLowerCase();
-      const idx = lower.indexOf(q);
-      const score = idx < 0 ? -1 : idx === 0 ? 0 : idx;
-      return { item, score };
-    })
-    .filter((x) => x.score >= 0)
-    .sort((a, b) => a.score - b.score || a.item.localeCompare(b.item))
-    .map((x) => x.item);
 }
 
 export function CreateWorktreeDialog({
@@ -129,7 +115,10 @@ export function CreateWorktreeDialog({
     return () => {
       alive = false;
     };
-  }, [open, path, project?.worktreeSetup, project?.worktreeCleanup, project?.worktreeShared]);
+    // The project's saved scripts are read once, on opening: saving them on
+    // Create must not reset what is being created.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, path]);
 
   const trimmed = branch.trim();
   const dirName = mode === "new-branch" ? toDirName(normalizeBranchName(trimmed)) : toDirName(existingBranch);
@@ -140,17 +129,17 @@ export function CreateWorktreeDialog({
 
   const baseOptions = useMemo(
     () => ({
-      local: rank(baseQuery, localBranches),
-      remote: rank(baseQuery, remoteBranches),
+      local: fuzzyRank(baseQuery, localBranches, { keys: TEXT_KEYS }),
+      remote: fuzzyRank(baseQuery, remoteBranches, { keys: TEXT_KEYS }),
     }),
     [localBranches, remoteBranches, baseQuery]
   );
   const filteredCheckoutable = useMemo(
-    () => rank(existingQuery, checkoutable),
+    () => fuzzyRank(existingQuery, checkoutable, { keys: TEXT_KEYS }),
     [checkoutable, existingQuery]
   );
 
-  const extras = asWorktrees(worktreeQuery.data).filter((w) => !w.main);
+  const extras = asWorktrees(worktreeQuery.data).filter((w) => !w.main && !w.prunable);
 
   const openExisting = async (cwd: string) => {
     onOpenChange(false);
@@ -210,9 +199,14 @@ export function CreateWorktreeDialog({
       invalidateGit(path);
       invalidateGit(res.path);
       onOpenChange(false);
-      const createdBranch =
-        mode === "new-branch" ? normalizeBranchName(trimmed) : existingBranch;
-      toast.success(createdBranch ? `Worktree ready on ${createdBranch}` : "Worktree ready");
+      const broughtOver = [
+        res.copied?.length ? `Copied ${res.copied.join(", ")}` : "",
+        res.linked?.length ? `Linked ${res.linked.join(", ")}` : "",
+      ].filter(Boolean);
+      toast.success(res.branch ? `Worktree ready on ${res.branch}` : "Worktree ready", {
+        description: broughtOver.join(" · ") || undefined,
+        action: { label: "New session", onClick: () => void createAgentChat(projectId, { cwd: res.path }) },
+      });
       // Only open a terminal when the project configured a setup script that
       // needs a shell to run and show its output.
       if (res.setupCommand) {
@@ -314,6 +308,9 @@ export function CreateWorktreeDialog({
                     />
                   </div>
                   <DropdownMenuSeparator />
+                  {baseOptions.local.length + baseOptions.remote.length === 0 ? (
+                    <p className="px-2 py-3 text-center text-xs text-muted-foreground">No branches match</p>
+                  ) : null}
                   {baseOptions.local.length > 0 ? (
                     <>
                       <DropdownMenuLabel className="text-[10px] uppercase tracking-wider">
@@ -370,6 +367,9 @@ export function CreateWorktreeDialog({
                   </div>
                 ) : null}
                 <div className="max-h-44 overflow-y-auto rounded-md border border-border/60">
+                  {filteredCheckoutable.length === 0 ? (
+                    <p className="px-2.5 py-2 text-xs text-muted-foreground">No branches match</p>
+                  ) : null}
                   {filteredCheckoutable.map((b) => (
                     <button
                       key={b}

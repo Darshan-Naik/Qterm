@@ -188,7 +188,7 @@ export function ProjectRow({
   const linkedWorktrees = useMemo(() => {
     if (isHome || (filtering && !projectHit)) return [];
     return asWorktrees(worktreesData)
-      .filter((w) => !w.main && !!w.path)
+      .filter((w) => !w.main && !w.prunable && !!w.path)
       .map((w) => ({ path: w.path, branch: w.branch }));
   }, [isHome, filtering, projectHit, worktreesData]);
 

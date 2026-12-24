@@ -2475,7 +2475,8 @@ export function ReportNotchSize(displayID: number, size: notch$0.Size): $Cancell
 }
 
 /**
- * RequestDictationAccess prompts for microphone / speech recognition when unset.
+ * RequestDictationAccess prompts for microphone / speech recognition when
+ * unset. Once refused, macOS won't ask again: its settings pane opens instead.
  */
 export function RequestDictationAccess(): $CancellablePromise<dictation$0.Status> {
     return $Call.ByID(643373261);

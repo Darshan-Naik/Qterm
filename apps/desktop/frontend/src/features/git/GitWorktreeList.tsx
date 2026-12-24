@@ -1,8 +1,16 @@
-import { ChevronLeft, FolderTree, Loader2, Plus, Trash2 } from "lucide-react";
+import { ChevronLeft, FolderTree, Loader2, Lock, MessageSquarePlus, Plus, Trash2 } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { GitWorktree } from "./types";
+
+const ROW_ACTION =
+  "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-accent group-hover/wt:opacity-100 group-focus-within/wt:opacity-100";
+
+/** Inside the repo, from its folder; elsewhere, the whole path. */
+function shortPath(path: string, root?: string): string {
+  return root && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path;
+}
 
 export function GitWorktreeList({
   worktrees,
@@ -10,6 +18,7 @@ export function GitWorktreeList({
   error,
   onBack,
   onCreate,
+  onNewSession,
   onRemove,
   onPrune,
 }: {
@@ -18,10 +27,12 @@ export function GitWorktreeList({
   error?: string;
   onBack: () => void;
   onCreate?: () => void;
+  onNewSession?: (path: string) => void;
   onRemove: (path: string) => void;
   onPrune: () => void;
 }) {
   const extras = worktrees.filter((w) => !w.main);
+  const root = worktrees.find((w) => w.main)?.path;
 
   const remove = async (wt: GitWorktree) => {
     const ok = await confirm({
@@ -92,22 +103,38 @@ export function GitWorktreeList({
                 <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] text-foreground" title={w.path}>
-                    {w.branch || "HEAD"}
+                    {w.branch === "HEAD" ? "Detached" : w.branch}
+                  </div>
+                  <div className="truncate text-[11px] text-muted-foreground" title={w.path}>
+                    {w.prunable ? "Folder is gone. Prune to forget it." : shortPath(w.path, root)}
                   </div>
                 </div>
+                {w.locked ? (
+                  <WithTooltip label="Locked">
+                    <Lock aria-label="Locked" className="size-3 shrink-0 text-muted-foreground" />
+                  </WithTooltip>
+                ) : null}
+                {onNewSession && !w.prunable && !spinning ? (
+                  <WithTooltip label="New session here">
+                    <button
+                      type="button"
+                      aria-label="New session here"
+                      className={cn(ROW_ACTION, "hover:text-foreground")}
+                      onClick={() => onNewSession(w.path)}
+                    >
+                      <MessageSquarePlus className="size-3.5" />
+                    </button>
+                  </WithTooltip>
+                ) : null}
                 {spinning ? (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-                ) : (
+                ) : w.prunable ? null : (
                   <WithTooltip label="Remove worktree">
                     <button
                       type="button"
                       disabled={!!busy}
                       aria-label="Remove worktree"
-                      className={cn(
-                        "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
-                        "opacity-0 hover:bg-accent hover:text-destructive group-hover/wt:opacity-100 group-focus-within/wt:opacity-100",
-                        "disabled:opacity-0"
-                      )}
+                      className={cn(ROW_ACTION, "hover:text-destructive disabled:opacity-0")}
                       onClick={() => void remove(w)}
                     >
                       <Trash2 className="size-3.5" />

@@ -156,6 +156,8 @@ func parseWorktreeList(out string) []Worktree {
 				cur.Locked = true
 			case "detached":
 				cur.Branch = "HEAD"
+			case "prunable":
+				cur.Prunable = true
 			}
 			continue
 		}
@@ -165,8 +167,10 @@ func parseWorktreeList(out string) []Worktree {
 			cur.Path = val
 		case "branch":
 			cur.Branch = strings.TrimPrefix(val, "refs/heads/")
-		case "HEAD":
-			// sha; unused
+		case "locked":
+			cur.Locked = true
+		case "prunable":
+			cur.Prunable = true
 		}
 	}
 	flush()

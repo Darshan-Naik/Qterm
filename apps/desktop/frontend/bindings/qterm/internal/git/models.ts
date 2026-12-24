@@ -253,6 +253,11 @@ export interface Worktree {
     "bare": boolean;
     "locked": boolean;
     "main": boolean;
+
+    /**
+     * Prunable: its folder is gone and git only remembers it.
+     */
+    "prunable"?: boolean;
 }
 
 export interface WorktreeAddOptions {

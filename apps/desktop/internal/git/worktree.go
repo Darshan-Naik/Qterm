@@ -19,6 +19,8 @@ type Worktree struct {
 	Bare   bool   `json:"bare"`
 	Locked bool   `json:"locked"`
 	Main   bool   `json:"main"`
+	// Prunable: its folder is gone and git only remembers it.
+	Prunable bool `json:"prunable,omitempty"`
 }
 
 type WorktreeAddResult struct {
@@ -88,6 +90,7 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 	if err != nil || root == "" {
 		return WorktreeAddResult{Stderr: "not a git repository", Cmd: "git worktree add"}
 	}
+	root = mainCheckout(root)
 
 	rel := strings.TrimSpace(opts.Path)
 	if rel == "" {
@@ -106,7 +109,14 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 	}
 	dest = filepath.Clean(dest)
 
-	if existing := worktreeAt(root, dest); existing != nil {
+	existing := worktreeAt(root, dest)
+	if existing != nil && !existing.Prunable {
+		if want := wantedBranch(opts); want != "" && want != existing.Branch {
+			return WorktreeAddResult{
+				Stderr: dest + " is already a worktree on " + existing.Branch,
+				Cmd:    "git worktree add",
+			}
+		}
 		return WorktreeAddResult{
 			OK:     true,
 			Path:   existing.Path,
@@ -126,7 +136,8 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 	}
 
 	args := []string{"worktree", "add"}
-	if opts.Force {
+	// Where git still remembers a deleted worktree it wants to be told.
+	if opts.Force || existing != nil {
 		args = append(args, "--force")
 	}
 	if opts.Detach {
@@ -135,6 +146,10 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 		nb = NormalizeBranchName(nb)
 		if !ValidBranchName(nb) {
 			return WorktreeAddResult{Stderr: invalidBranchMsg, Cmd: "git worktree add"}
+		}
+		// Started from another branch on a remote, it would push there.
+		if tracksAnother(nb, opts.Commitish) {
+			args = append(args, "--no-track")
 		}
 		args = append(args, "-b", nb)
 	}
@@ -168,6 +183,34 @@ func AddWorktreeOpts(path string, opts WorktreeAddOptions) WorktreeAddResult {
 		res.Setup = cmd
 	}
 	return res
+}
+
+// mainCheckout is the repo's own folder when root is one of its worktrees, so
+// a worktree made from another isn't nested inside it.
+func mainCheckout(root string) string {
+	if trees := ListWorktrees(root); len(trees) > 0 && !trees[0].Bare && isDir(trees[0].Path) {
+		return trees[0].Path
+	}
+	return root
+}
+
+func isDir(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
+}
+
+// wantedBranch is the branch opts leave checked out, or "" when it isn't one
+// that can be told from the options.
+func wantedBranch(opts WorktreeAddOptions) string {
+	if opts.Detach {
+		return ""
+	}
+	return NormalizeBranchName(opts.NewBranch)
+}
+
+func tracksAnother(branch, start string) bool {
+	start = strings.TrimSpace(start)
+	return start != "" && start != branch && !strings.HasSuffix(start, "/"+branch)
 }
 
 func SuggestWorktree(path string) WorktreeSuggest {
