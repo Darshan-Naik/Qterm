@@ -29,6 +29,7 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 		Browse:             true,
 		Kinds:              []core.ToolKind{core.ToolKindPlugin, core.ToolKindMarketplace, core.ToolKindSkill, core.ToolKindMCP},
 		InstallPlaceholder: "name@marketplace",
+		MCPStatus:          true,
 	}
 }
 
@@ -37,7 +38,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 	out = append(out, listPluginsCLI()...)
 	out = append(out, listMarketplacesCLI()...)
 	out = append(out, listStandaloneSkills()...)
-	out = append(out, listUserMCP()...)
+	out = append(out, mcpServers{}.List()...)
 	return out, nil
 }
 
@@ -538,37 +539,6 @@ func listStandaloneSkills() []core.ToolItem {
 			Enabled:     true,
 			System:      core.IsQtermToolID(e.Name()),
 		})
-	}
-	return out
-}
-
-func listUserMCP() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	for _, path := range []string{userMCPJSON(), filepath.Join(core.UserHomeDir(), ".claude", "mcp.json")} {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		var root map[string]any
-		if json.Unmarshal(b, &root) != nil {
-			continue
-		}
-		servers, _ := root["mcpServers"].(map[string]any)
-		for name := range servers {
-			if seen[name] {
-				continue
-			}
-			seen[name] = true
-			out = append(out, core.ToolItem{
-				ID:      name,
-				Name:    name,
-				Kind:    core.ToolKindMCP,
-				Source:  path,
-				Enabled: true,
-				System:  name == core.PluginName,
-			})
-		}
 	}
 	return out
 }

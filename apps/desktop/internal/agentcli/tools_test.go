@@ -21,11 +21,11 @@ func TestAllAdaptersImplementTooling(t *testing.T) {
 				t.Fatalf("%s does not implement core.Tooling", a.ID())
 			}
 			caps := tooling.ToolsCaps()
-			if !caps.List {
-				t.Fatalf("%s ToolsCaps.List = false", a.ID())
+			if a.RelayPath() != "" && !caps.List {
+				t.Fatalf("%s has a Qterm plugin but lists no tools", a.ID())
 			}
-			if len(caps.Kinds) == 0 {
-				t.Fatalf("%s ToolsCaps.Kinds empty", a.ID())
+			if caps.List != (len(caps.Kinds) > 0) {
+				t.Fatalf("%s lists %v but has kinds %v", a.ID(), caps.List, caps.Kinds)
 			}
 		})
 	}

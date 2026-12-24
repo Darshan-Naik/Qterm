@@ -1,6 +1,7 @@
 package agy
 
 import (
+	"qterm/internal/agentcli/core"
 	"testing"
 )
 
@@ -57,7 +58,7 @@ func TestDeleteProjectSkillRejectsOtherPaths(t *testing.T) {
 func TestReadMCPServers(t *testing.T) {
 	path := t.TempDir() + "/mcp_config.json"
 	_ = writeFile(path, `{"mcpServers":{"web":{"serverUrl":"https://x"},"local":{"command":"node","args":["a"],"disabled":true}}}`)
-	items := readMCPServers(path)
+	items := core.JSONMCP{MCPFiles: core.MCPFiles{Global: path}, Shape: core.MCPShapeServers, URLKey: "serverUrl"}.List()
 	if len(items) != 2 || items[0].Name != "local" || items[0].Enabled || items[1].Description != "http · https://x" {
 		t.Fatalf("got %+v", items)
 	}

@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"qterm/internal/jsonc"
 )
 
 // WriteRelayScript writes the shared legacy relay under dataDir/agent/scripts/.
@@ -17,37 +19,19 @@ func WriteRelayScript(dataDir, token string) (string, error) {
 	return relay, nil
 }
 
-// WriteMCPConfig upserts the qterm MCP server into a JSON mcpServers file.
+// WriteMCPConfig upserts the qterm MCP server into a JSON mcpServers file,
+// leaving the rest of it as the user wrote it.
 func WriteMCPConfig(path, mcpCommand, dataDir, token string) error {
-	root := map[string]any{}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
-	}
-	servers, _ := root["mcpServers"].(map[string]any)
-	if servers == nil {
-		servers = map[string]any{}
-	}
-	servers["qterm"] = QtermMCPServer(mcpCommand, dataDir, token)
-	root["mcpServers"] = servers
-	return WriteConfigJSON(path, root)
+	return jsonc.EditFile(path, func(src []byte) ([]byte, error) {
+		return jsonc.Set(src, QtermMCPServer(mcpCommand, dataDir, token), "mcpServers", PluginName)
+	})
 }
 
 // RemoveMCP removes the qterm MCP server entry from a JSON mcpServers file.
 func RemoveMCP(path string) error {
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
-		return nil
-	}
-	if servers, ok := root["mcpServers"].(map[string]any); ok {
-		delete(servers, "qterm")
-		root["mcpServers"] = servers
-		return WriteConfigJSON(path, root)
-	}
-	return nil
+	return jsonc.EditFile(path, func(src []byte) ([]byte, error) {
+		return jsonc.Delete(src, "mcpServers", PluginName)
+	})
 }
 
 // RemoveQtermHooks strips qterm handlers from a nested-command hooks.json.

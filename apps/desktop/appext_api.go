@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"qterm/internal/activity"
+	"qterm/internal/agentcli"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -366,34 +367,27 @@ func (a *App) InstallMcpExtension() mcp.ExtensionInstallResult {
 }
 
 func (a *App) SaveMcpServer(cliID, name, scope, configJSON, previousJSON, projectPath string) error {
-	var cfg mcp.ServerConfig
-	if err := json.Unmarshal([]byte(configJSON), &cfg); err != nil {
+	edit := agentcli.MCPEdit{Name: name, Scope: scope, ProjectPath: projectPath}
+	if err := json.Unmarshal([]byte(configJSON), &edit.Server); err != nil {
 		return fmt.Errorf("invalid server config: %w", err)
-	}
-	in := mcp.SaveInput{
-		Name:        name,
-		Scope:       scope,
-		Config:      cfg,
-		ProjectPath: projectPath,
-		AdapterID:   cliID,
 	}
 	if strings.TrimSpace(previousJSON) != "" {
 		var prev struct {
 			Name  string `json:"name"`
 			Scope string `json:"scope"`
 		}
-		if err := json.Unmarshal([]byte(previousJSON), &prev); err == nil && prev.Name != "" {
-			in.Previous = &struct {
-				Name  string
-				Scope mcp.Scope
-			}{Name: prev.Name, Scope: prev.Scope}
+		if err := json.Unmarshal([]byte(previousJSON), &prev); err != nil {
+			return fmt.Errorf("invalid previous server: %w", err)
 		}
+		edit.PreviousName, edit.PreviousScope = prev.Name, prev.Scope
 	}
-	return mcp.SaveServer(cliID, in)
+	defer mcp.ClearStatusCache()
+	return agentcli.SaveMCP(cliID, edit)
 }
 
 func (a *App) RemoveMcpServer(cliID, name, scope, projectPath string) error {
-	return mcp.RemoveServer(cliID, name, scope, projectPath)
+	defer mcp.ClearStatusCache()
+	return agentcli.RemoveMCP(cliID, name, scope, projectPath)
 }
 
 // ── App extensions ──────────────────────────────────────────────────────────

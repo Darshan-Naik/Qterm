@@ -10,9 +10,11 @@ import (
 // Agent configures one CLI that speaks the Agent Client Protocol.
 // Nothing here names a specific product; callers fill bin/args/modes.
 type Agent struct {
-	Bin  string
-	Args []string
-	Env  map[string]string
+	Bin string
+	// Aliases are other names the binary goes by.
+	Aliases []string
+	Args    []string
+	Env     map[string]string
 	// FallbackPath is used when Bin is not on PATH.
 	FallbackPath func() string
 	// Modes maps app permission modes to the agent's own mode ids (best first).
@@ -69,7 +71,7 @@ type provider struct {
 }
 
 func (p *provider) resolveBin() (string, bool) {
-	if path, ok := core.LookPath([]string{p.agent.Bin}); ok {
+	if path, ok := core.LookPath(append([]string{p.agent.Bin}, p.agent.Aliases...)); ok {
 		return path, true
 	}
 	if p.agent.FallbackPath != nil {

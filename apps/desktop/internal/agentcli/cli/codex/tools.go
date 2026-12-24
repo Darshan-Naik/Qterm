@@ -33,7 +33,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 	}
 	out = append(out, listMarketplaces()...)
 	out = append(out, listSkills()...)
-	out = append(out, listMCP()...)
+	out = append(out, mcpServers().List()...)
 	return out, nil
 }
 
@@ -361,35 +361,6 @@ func listSkills() []core.ToolItem {
 				System: core.IsQtermToolID(e.Name()),
 			})
 		}
-	}
-	return out
-}
-
-func listMCP() []core.ToolItem {
-	// Plugin MCP servers are nested under plugins via enrichPluginFromDisk.
-	// Only surface top-level user MCP entries from config.toml.
-	var out []core.ToolItem
-	b, err := os.ReadFile(filepath.Join(home(), "config.toml"))
-	if err != nil {
-		return out
-	}
-	seen := map[string]bool{}
-	for _, line := range strings.Split(string(b), "\n") {
-		line = strings.TrimSpace(line)
-		const prefix = "[mcp_servers."
-		if !strings.HasPrefix(line, prefix) || !strings.HasSuffix(line, "]") {
-			continue
-		}
-		name := strings.TrimSuffix(strings.TrimPrefix(line, prefix), "]")
-		if name == "" || strings.Contains(name, ".") || seen[name] {
-			continue
-		}
-		seen[name] = true
-		out = append(out, core.ToolItem{
-			ID: name, Name: name, Kind: core.ToolKindMCP,
-			Source: filepath.Join(home(), "config.toml"), Enabled: true,
-			System: name == core.PluginName,
-		})
 	}
 	return out
 }

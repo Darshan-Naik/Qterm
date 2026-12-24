@@ -21,6 +21,7 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 		Update:             true,
 		Browse:             true,
 		Kinds:              []core.ToolKind{core.ToolKindPlugin, core.ToolKindMarketplace, core.ToolKindSkill, core.ToolKindMCP},
+		MCPStatus:          true,
 		InstallPlaceholder: "Git URL, owner/repo, or local path",
 	}
 }
@@ -34,7 +35,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 	}
 	out = append(out, listMarketplacesCLI()...)
 	out = append(out, listStandaloneSkills()...)
-	out = append(out, listUserMCP()...)
+	out = append(out, mcpServers().List()...)
 	return out, nil
 }
 
@@ -330,49 +331,6 @@ func listStandaloneSkills() []core.ToolItem {
 				ID: e.Name(), Name: e.Name(), Kind: core.ToolKindSkill,
 				Source: filepath.Join(root, e.Name()), Enabled: true,
 				System: core.IsQtermToolID(e.Name()),
-			})
-		}
-	}
-	return out
-}
-
-var reMCPServer = regexp.MustCompile(`(?m)^\[mcp_servers\.([^\]]+)\]`)
-
-func listUserMCP() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	b, err := os.ReadFile(configToml())
-	if err == nil {
-		for _, m := range reMCPServer.FindAllStringSubmatch(string(b), -1) {
-			name := strings.TrimSpace(m[1])
-			if name == "" || seen[name] {
-				continue
-			}
-			seen[name] = true
-			out = append(out, core.ToolItem{
-				ID: name, Name: name, Kind: core.ToolKindMCP, Source: configToml(),
-				Enabled: true, System: name == core.PluginName,
-			})
-		}
-	}
-	for _, rel := range []string{filepath.Join(pluginRoot(), ".mcp.json")} {
-		b, err := os.ReadFile(rel)
-		if err != nil {
-			continue
-		}
-		var root map[string]any
-		if json.Unmarshal(b, &root) != nil {
-			continue
-		}
-		servers, _ := root["mcpServers"].(map[string]any)
-		for name := range servers {
-			if seen[name] {
-				continue
-			}
-			seen[name] = true
-			out = append(out, core.ToolItem{
-				ID: name, Name: name, Kind: core.ToolKindMCP, Source: rel,
-				Enabled: true, System: name == core.PluginName,
 			})
 		}
 	}

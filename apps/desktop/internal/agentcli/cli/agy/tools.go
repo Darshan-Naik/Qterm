@@ -18,6 +18,7 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 		Enable:             true,
 		Update:             false, // agy has no plugin update; `agy update` upgrades the CLI
 		Kinds:              []core.ToolKind{core.ToolKindPlugin, core.ToolKindSkill, core.ToolKindMCP},
+		MCPStatus:          true,
 		InstallPlaceholder: "Git URL or local plugin path",
 	}
 }
@@ -27,7 +28,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 	out = append(out, listPlugins()...)
 	out = append(out, listGlobalSkills()...)
 	out = append(out, listBuiltinSkills()...)
-	out = append(out, listGlobalMCP()...)
+	out = append(out, mcpServers().List()...)
 	return out, nil
 }
 

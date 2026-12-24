@@ -1,14 +1,9 @@
 package mcp
 
+import "qterm/internal/agentcli/core"
+
 // ServerConfig describes how to start or reach an MCP server.
-type ServerConfig struct {
-	Type    string            `json:"type"` // stdio | http | sse
-	Command string            `json:"command,omitempty"`
-	Args    []string          `json:"args,omitempty"`
-	Env     map[string]string `json:"env,omitempty"`
-	URL     string            `json:"url,omitempty"`
-	Headers map[string]string `json:"headers,omitempty"`
-}
+type ServerConfig = core.MCPServer
 
 // DirectoryEntry is one server listed by the public MCP registry.
 type DirectoryEntry struct {
@@ -44,28 +39,6 @@ type ExtensionInstallResult struct {
 	OK    bool            `json:"ok"`
 	Draft *ExtensionDraft `json:"draft,omitempty"`
 	Error string          `json:"error,omitempty"`
-}
-
-// Scope is where an MCP server is persisted: user | project | local.
-type Scope = string
-
-const (
-	ScopeUser    Scope = "user"
-	ScopeProject Scope = "project"
-	ScopeLocal   Scope = "local"
-)
-
-// SaveInput is the payload for SaveServer.
-type SaveInput struct {
-	Name        string
-	Scope       Scope
-	Config      ServerConfig
-	Previous    *struct {
-		Name  string
-		Scope Scope
-	}
-	ProjectPath string
-	AdapterID   string
 }
 
 // LiveStatus is one MCP server’s health from an agent `mcp list` probe.

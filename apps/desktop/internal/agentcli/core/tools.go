@@ -38,6 +38,8 @@ type ToolItem struct {
 	Hooks        []ToolPart `json:"hooks,omitempty"`
 	Agents       []ToolPart `json:"agents,omitempty"`
 	MCPServers   []ToolPart `json:"mcpServers,omitempty"`
+	// MCP is how a server is set up, on entries the app can edit.
+	MCP *MCPServer `json:"mcp,omitempty"`
 }
 
 // ToolPart is a nested skill / hook / agent / MCP entry under a plugin.
@@ -57,6 +59,11 @@ type ToolsCaps struct {
 	Kinds              []ToolKind `json:"kinds"`
 	InstallPlaceholder string     `json:"installPlaceholder,omitempty"`
 	Hint               string     `json:"hint,omitempty"`
+	// MCPScopes are where servers can be added and edited; empty when the
+	// agent's MCP configuration isn't the app's to change.
+	MCPScopes []string `json:"mcpScopes,omitempty"`
+	// MCPStatus: the CLI has a command that reports its servers' health.
+	MCPStatus bool `json:"mcpStatus,omitempty"`
 }
 
 // Tooling is an optional adapter surface for third-party plugin/skill management.
@@ -114,6 +121,11 @@ func GuardQtermSystem(id string) error {
 // ignored unless stdout is empty, so CLI warnings don't corrupt JSON payloads).
 // On failure it returns combined stdout+stderr for diagnostics.
 func RunCLI(timeout time.Duration, binary string, args ...string) (string, error) {
+	return RunCLIIn("", timeout, binary, args...)
+}
+
+// RunCLIIn is RunCLI from a folder; "" is the app's own.
+func RunCLIIn(dir string, timeout time.Duration, binary string, args ...string) (string, error) {
 	if timeout <= 0 {
 		timeout = DefaultToolsTimeout
 	}
@@ -121,6 +133,7 @@ func RunCLI(timeout time.Duration, binary string, args ...string) (string, error
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
+	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

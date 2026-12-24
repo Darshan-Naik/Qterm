@@ -17,6 +17,9 @@ type Features struct {
 	Fork   bool `json:"fork,omitempty"`
 	// History: the app can delete the agent's own record of a session.
 	History bool `json:"history,omitempty"`
+	// AppTools: a chat gets the app's own tools, which bots and teams work
+	// through.
+	AppTools bool `json:"appTools,omitempty"`
 }
 
 // Featured is implemented by adapters that advertise capability flags.
@@ -295,11 +298,20 @@ func AsLauncher(a Adapter) (Launcher, bool) {
 
 // AdapterFeatures returns advertised features (empty when unset).
 func AdapterFeatures(a Adapter) Features {
+	provider, chatOK := AsChatter(a)
+	features := Features{Chat: chatOK}
 	if f, ok := a.(Featured); ok {
-		return f.Features()
+		features = f.Features()
 	}
-	_, chatOK := AsChatter(a)
-	return Features{Chat: chatOK}
+	_, toolless := provider.(ToollessChat)
+	features.AppTools = features.Chat && !toolless
+	return features
+}
+
+// ToollessChat marks a ChatProvider whose agent can't be handed the app's
+// tools, so it can chat but not run a bot or sit on a team.
+type ToollessChat interface {
+	WithoutAppTools()
 }
 
 // SkipPluginVersion is true for adapters with no installable plugin snapshot

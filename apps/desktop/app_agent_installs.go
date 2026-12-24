@@ -44,12 +44,36 @@ func (a *App) AgentCLIInstalls(fresh bool) ([]AgentCLIInstall, error) {
 func (a *App) RunAgentCLIInstaller(adapterID string) (string, error) {
 	adapterID = strings.TrimSpace(adapterID)
 	row, ok := agentcli.CLIInstallFor(adapterID)
-	if !ok {
+	if !ok || row.Command == "" {
 		return "", fmt.Errorf("No installer for this agent.")
 	}
-	name := "Install agent"
+	return a.runAgentSetup("Install", adapterID, row.Command, func() bool {
+		row, ok := agentcli.CLIInstallFor(adapterID)
+		return ok && row.Installed
+	})
+}
+
+// RunAgentSignIn runs an agent's sign-in in a new visible terminal and
+// returns its session id.
+func (a *App) RunAgentSignIn(adapterID string) (string, error) {
+	adapterID = strings.TrimSpace(adapterID)
+	ad, ok := agentcli.Find(adapterID)
+	if !ok {
+		return "", fmt.Errorf("Unknown agent.")
+	}
+	command := agentcli.SignInCommand(ad)
+	if command == "" {
+		return "", fmt.Errorf("Sign in from the agent’s own terminal.")
+	}
+	return a.runAgentSetup("Sign in to", adapterID, command, func() bool { return agentcli.SignedIn(adapterID) })
+}
+
+// runAgentSetup types a setup command into a new terminal and re-checks every
+// agent once it has done its job.
+func (a *App) runAgentSetup(verb, adapterID, command string, done func() bool) (string, error) {
+	name := verb + " agent"
 	if ad, ok := agentcli.Find(adapterID); ok {
-		name = "Install " + ad.Name()
+		name = verb + " " + ad.Name()
 	}
 	dto, err := a.createShellSession("", name, "", "", false)
 	if err != nil {
@@ -58,17 +82,17 @@ func (a *App) RunAgentCLIInstaller(adapterID string) (string, error) {
 	installerWatch.mu.Lock()
 	installerWatch.terminals[dto.ID] = adapterID
 	installerWatch.mu.Unlock()
-	go func(id, command string) {
+	go func() {
 		time.Sleep(150 * time.Millisecond)
-		_ = a.WriteSessionInternal(id, command+"\r")
-	}(dto.ID, row.Command)
-	go a.pollInstaller(dto.ID, adapterID)
+		_ = a.WriteSessionInternal(dto.ID, command+"\r")
+	}()
+	go a.pollAgentSetup(dto.ID, done)
 	return dto.ID, nil
 }
 
-// pollInstaller re-checks while the installer terminal is open, for shells
-// that don't mark when a command ends.
-func (a *App) pollInstaller(sessionID, adapterID string) {
+// pollAgentSetup re-checks while the terminal is open: some shells don't mark
+// when a command ends, and some sign-ins leave the agent running.
+func (a *App) pollAgentSetup(sessionID string, done func() bool) {
 	deadline := time.Now().Add(installerPollFor)
 	for time.Now().Before(deadline) {
 		time.Sleep(installerPollEvery)
@@ -78,7 +102,7 @@ func (a *App) pollInstaller(sessionID, adapterID string) {
 		if !open {
 			return
 		}
-		if row, ok := agentcli.CLIInstallFor(adapterID); ok && row.Installed {
+		if done() {
 			a.installerFinished(sessionID)
 			return
 		}
@@ -145,17 +169,20 @@ func (a *App) checkChatCLI(sessionID, adapterID string) error {
 	installerWatch.chats[sessionID] = adapterID
 	installerWatch.mu.Unlock()
 	if a.chat != nil {
-		a.chat.UpsertItem(sessionID, chat.Item{
+		notice := chat.Item{
 			Kind: "notice",
 			ID:   notInstalledNoticeID,
 			Tone: "error",
 			Text: "Couldn't start the agent. " + msg,
-			Fixes: []chat.Fix{{
+		}
+		if row.Command != "" {
+			notice.Fixes = []chat.Fix{{
 				Kind:    "install",
 				Label:   "Install the agent",
 				Command: row.Command,
-			}},
-		})
+			}}
+		}
+		a.chat.UpsertItem(sessionID, notice)
 	}
 	return fmt.Errorf("%s", msg)
 }

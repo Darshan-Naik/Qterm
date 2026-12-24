@@ -1,10 +1,12 @@
 package agentcli
 
 import (
+	"strings"
 	"sync"
 	"time"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/shellenv"
 )
 
 // CLIInstall says whether one agent's own CLI is on this machine and how to
@@ -12,11 +14,17 @@ import (
 type CLIInstall struct {
 	AdapterID string `json:"adapterId"`
 	Installed bool   `json:"installed"`
-	Command   string `json:"command"`
+	// Command installs it, empty when the vendor has only a download page.
+	Command string `json:"command"`
+	// AuthStatus is connected, not-signed-in or unknown, for installed CLIs.
+	AuthStatus string `json:"authStatus,omitempty"`
+	// AuthDetail is the account, or "API key".
+	AuthDetail string `json:"authDetail,omitempty"`
 }
 
-// installsCacheTTL keeps the PATH walk off every caller; an install made from
-// the app asks fresh as soon as its terminal finishes.
+// installsCacheTTL keeps the PATH walk and the sign-in checks off every
+// caller; an install made from the app asks fresh as soon as its terminal
+// finishes.
 const installsCacheTTL = 30 * time.Second
 
 type installsLook struct {
@@ -65,7 +73,7 @@ func CLIInstalls(fresh bool) []CLIInstall {
 }
 
 // CLIInstalled reports (from the cache when warm) whether an adapter's CLI is present.
-// Adapters the app can't install count as installed.
+// An id that isn't an agent's counts as installed.
 func CLIInstalled(id string) bool {
 	for _, it := range CLIInstalls(false) {
 		if it.AdapterID == id {
@@ -76,31 +84,51 @@ func CLIInstalled(id string) bool {
 }
 
 func lookInstalls() []CLIInstall {
-	out := make([]CLIInstall, 0, 8)
-	for _, a := range All() {
-		cmd := core.CLIInstallCommand(a)
-		if cmd == "" || !isAgentAdapter(a) {
+	list := AgentAdapters()
+	env := shellEnv()
+	out := make([]CLIInstall, len(list))
+	var wg sync.WaitGroup
+	for i, a := range list {
+		out[i] = CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: core.CLIInstallCommand(a)}
+		if !out[i].Installed {
 			continue
 		}
-		out = append(out, CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: cmd})
+		// Some checks ask the CLI itself, so they run side by side.
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			auth := core.AuthOf(a, env)
+			out[i].AuthStatus, out[i].AuthDetail = auth.Status, auth.Detail
+		}()
 	}
+	wg.Wait()
 	return out
+}
+
+// shellEnv looks variables up in the user's shell environment: an app opened
+// from the Dock has none of the keys their shell sets.
+func shellEnv() core.Env {
+	vars := shellenv.Env(core.UserHomeDir())
+	return func(key string) string {
+		for _, kv := range vars {
+			if v, ok := strings.CutPrefix(kv, key+"="); ok {
+				return v
+			}
+		}
+		return ""
+	}
 }
 
 // isAgentAdapter is false for the plain shell, which is never an agent.
 func isAgentAdapter(a core.Adapter) bool { return a.ID() != "plain" }
 
-// CLIInstallFor returns one adapter's install row.
+// CLIInstallFor returns one adapter's install row, without its sign-in state.
 func CLIInstallFor(id string) (CLIInstall, bool) {
 	a, ok := Find(id)
 	if !ok || !isAgentAdapter(a) {
 		return CLIInstall{}, false
 	}
-	cmd := core.CLIInstallCommand(a)
-	if cmd == "" {
-		return CLIInstall{}, false
-	}
-	return CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: cmd}, true
+	return CLIInstall{AdapterID: a.ID(), Installed: core.CLIPresent(a), Command: core.CLIInstallCommand(a)}, true
 }
 
 // AgentAdapters lists every agent adapter, never the plain shell.
@@ -112,4 +140,10 @@ func AgentAdapters() []core.Adapter {
 		}
 	}
 	return out
+}
+
+// SignedIn asks one adapter, now, whether its CLI is signed in.
+func SignedIn(id string) bool {
+	a, ok := Find(id)
+	return ok && core.AuthOf(a, shellEnv()).Status == core.AuthConnected
 }

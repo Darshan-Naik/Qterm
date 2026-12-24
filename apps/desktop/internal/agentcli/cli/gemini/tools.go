@@ -18,6 +18,7 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 		Enable:             true,
 		Update:             true, // gemini extensions update
 		Kinds:              []core.ToolKind{core.ToolKindExtension, core.ToolKindSkill, core.ToolKindMCP},
+		MCPStatus:          true,
 		InstallPlaceholder: "Git URL, local path, or extension name",
 	}
 }
@@ -42,7 +43,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 		}
 		out = append(out, s)
 	}
-	for _, m := range listStandaloneMCP() {
+	for _, m := range mcpServers().List() {
 		if ownedMCP[strings.ToLower(m.ID)] || ownedMCP[strings.ToLower(m.Name)] {
 			continue
 		}
@@ -191,31 +192,6 @@ func listStandaloneSkills() []core.ToolItem {
 				System: core.IsQtermToolID(e.Name()),
 			})
 		}
-	}
-	return out
-}
-
-func listStandaloneMCP() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	b, err := os.ReadFile(settingsJSON())
-	if err != nil {
-		return out
-	}
-	var root map[string]any
-	if json.Unmarshal(b, &root) != nil {
-		return out
-	}
-	servers, _ := root["mcpServers"].(map[string]any)
-	for name := range servers {
-		if seen[name] {
-			continue
-		}
-		seen[name] = true
-		out = append(out, core.ToolItem{
-			ID: name, Name: name, Kind: core.ToolKindMCP, Source: settingsJSON(),
-			Enabled: true, System: name == core.PluginName,
-		})
 	}
 	return out
 }

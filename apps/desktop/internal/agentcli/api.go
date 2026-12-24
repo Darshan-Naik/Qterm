@@ -9,13 +9,6 @@ import (
 	"sort"
 	"strings"
 
-	"qterm/internal/agentcli/cli/agy"
-	"qterm/internal/agentcli/cli/claude"
-	"qterm/internal/agentcli/cli/codex"
-	"qterm/internal/agentcli/cli/cursor"
-	"qterm/internal/agentcli/cli/gemini"
-	"qterm/internal/agentcli/cli/grok"
-	"qterm/internal/agentcli/cli/plain"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/fsx"
 )
@@ -70,39 +63,6 @@ func SkipPluginVersion(a core.Adapter) bool { return core.SkipPluginVersion(a) }
 // EnsureUserPath merges login-shell / Homebrew paths into PATH for GUI launches.
 func EnsureUserPath() { core.EnsureUserPath() }
 
-// All returns every registered CLI adapter.
-func All() []core.Adapter {
-	return []core.Adapter{
-		claude.New(),
-		codex.New(),
-		gemini.New(),
-		grok.New(),
-		agy.New(),
-		cursor.New(),
-		plain.New(),
-	}
-}
-
-// Find returns an adapter by id.
-func Find(id string) (core.Adapter, bool) {
-	for _, a := range All() {
-		if a.ID() == id {
-			return a, true
-		}
-	}
-	return nil, false
-}
-
-// FindBySource returns an adapter by hook source id.
-func FindBySource(source string) (core.Adapter, bool) {
-	for _, a := range All() {
-		if a.ID() == source {
-			return a, true
-		}
-	}
-	return nil, false
-}
-
 // IsAdapterLabel reports whether label matches any registered adapter's ID,
 // display name, or base display name (without a trailing "CLI"/"Agent"/"Code"),
 // so callers avoid hardcoding vendor names.
@@ -128,24 +88,15 @@ func IsAdapterLabel(label string) bool {
 
 // ListCLIs returns settings rows for every adapter.
 func ListCLIs(dataDir string) []core.CLIInfo {
-	out := make([]core.CLIInfo, 0, 8)
+	out := make([]core.CLIInfo, 0, len(All()))
 	for _, a := range All() {
-		info := core.CLIInfo{
-			ID: a.ID(), Name: a.Name(), ExpectedVersion: core.PluginVersion(),
-			Features: core.AdapterFeatures(a),
-		}
-		if path, ok := a.Available(); ok {
-			info.Available = true
-			info.Path = path
-		}
-		info.Installed = a.Installed()
-		if _, ok := core.AsHistoryDeleter(a); ok {
-			info.Features.History = true
-		}
-		out = append(out, info)
+		out = append(out, core.InfoOf(a))
 	}
 	return out
 }
+
+// SignInCommand is what signs the user in to an agent, in a terminal.
+func SignInCommand(a core.Adapter) string { return core.AboutOf(a).SignInCommand }
 
 // ChatFor returns a chat provider when the adapter supports headless chat.
 func ChatFor(id string) (core.ChatProvider, bool) {
@@ -447,14 +398,18 @@ func asTooling(id string) (core.Tooling, core.Adapter, error) {
 
 // GetToolsCaps returns management capabilities for a CLI (empty caps if unsupported).
 func GetToolsCaps(id string) (core.ToolsCaps, error) {
-	t, _, err := asTooling(id)
+	t, a, err := asTooling(id)
 	if err != nil {
 		if err == core.ErrToolsUnsupported {
 			return core.ToolsCaps{}, nil
 		}
 		return core.ToolsCaps{}, err
 	}
-	return t.ToolsCaps(), nil
+	caps := t.ToolsCaps()
+	if m, ok := core.AsMCPManager(a); ok {
+		caps.MCPScopes = m.MCPScopes()
+	}
+	return caps, nil
 }
 
 // ListTools returns installed/registered tools for a connected CLI.
@@ -467,7 +422,7 @@ func ListTools(id string) ([]core.ToolItem, error) {
 		return nil, err
 	}
 	if !a.Installed() {
-		return nil, fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
+		return nil, fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
 	return t.ListTools()
 }
@@ -484,6 +439,9 @@ func ListToolsIn(id, projectPath string) ([]core.ToolItem, error) {
 			items = append(items, more...)
 		}
 	}
+	if m, ok := core.AsMCPManager(a); ok {
+		items = append(items, m.ListProject(projectPath)...)
+	}
 	return items, nil
 }
 
@@ -494,10 +452,10 @@ func InstallTool(id string, kind core.ToolKind, source string) error {
 		return err
 	}
 	if !a.Installed() {
-		return fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
+		return fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
 	if _, ok := a.Available(); !ok {
-		return fmt.Errorf("%s CLI not found on PATH", a.Name())
+		return fmt.Errorf("%s isn’t installed.", a.Name())
 	}
 	source = strings.TrimSpace(source)
 	if source == "" {
@@ -517,7 +475,7 @@ func UninstallTool(id string, kind core.ToolKind, toolID string) error {
 		return err
 	}
 	if !a.Installed() {
-		return fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
+		return fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
 	if err := core.GuardQtermSystem(toolID); err != nil {
 		return err
@@ -536,7 +494,7 @@ func SetToolEnabled(id string, kind core.ToolKind, toolID string, enabled bool) 
 		return err
 	}
 	if !a.Installed() {
-		return fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
+		return fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
 	if !enabled {
 		if err := core.GuardQtermSystem(toolID); err != nil {
@@ -557,7 +515,7 @@ func UpdateTool(id string, kind core.ToolKind, toolID string) error {
 		return err
 	}
 	if !a.Installed() {
-		return fmt.Errorf("%s is not connected — connect it in Settings first", a.Name())
+		return fmt.Errorf("%s isn’t connected. Connect it in Settings first.", a.Name())
 	}
 	if err := core.GuardQtermSystem(toolID); err != nil {
 		return err

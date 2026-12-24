@@ -1,13 +1,11 @@
 package agy
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"qterm/internal/agentcli/core"
 )
@@ -73,56 +71,6 @@ func listBuiltinSkills() []core.ToolItem {
 	return out
 }
 
-type agyMCPEntry struct {
-	Command   string `json:"command"`
-	Args      []any  `json:"args"`
-	URL       string `json:"url"`
-	ServerURL string `json:"serverUrl"`
-	Disabled  bool   `json:"disabled"`
-}
-
-// readMCPServers lists the servers in an mcp_config.json. agy creates the
-// file empty before anything is added.
-func readMCPServers(path string) []core.ToolItem {
-	b, err := os.ReadFile(path)
-	if err != nil || strings.TrimSpace(string(b)) == "" {
-		return nil
-	}
-	var doc struct {
-		MCPServers map[string]agyMCPEntry `json:"mcpServers"`
-	}
-	if json.Unmarshal(b, &doc) != nil {
-		return nil
-	}
-	out := make([]core.ToolItem, 0, len(doc.MCPServers))
-	for name, e := range doc.MCPServers {
-		out = append(out, core.ToolItem{
-			ID: name, Name: name, Kind: core.ToolKindMCP,
-			Description: mcpDescription(e), Source: path, Enabled: !e.Disabled,
-			Scope: "user", System: core.IsQtermToolID(name),
-		})
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-func mcpDescription(e agyMCPEntry) string {
-	url := e.URL
-	if url == "" {
-		url = e.ServerURL
-	}
-	switch {
-	case url != "":
-		return "http · " + url
-	case e.Command != "" && len(e.Args) > 0:
-		return e.Command + " …"
-	default:
-		return e.Command
-	}
-}
-
-func listGlobalMCP() []core.ToolItem { return readMCPServers(globalMCPConfig()) }
-
 // deleteUserSkill moves a global skill folder to the Trash. Built-in and
 // plugin skills can't be deleted one by one; project skills are removed by
 // path from the project's own files.
@@ -141,19 +89,7 @@ func deleteUserSkill(id string) error {
 	if st, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil || st.IsDir() {
 		return fmt.Errorf("agy: skill not found")
 	}
-	return moveToTrash(dir)
-}
-
-func moveToTrash(path string) error {
-	trash := filepath.Join(core.UserHomeDir(), ".Trash")
-	if err := os.MkdirAll(trash, 0o755); err != nil {
-		return err
-	}
-	dest := filepath.Join(trash, filepath.Base(path))
-	if _, err := os.Stat(dest); err == nil {
-		dest = fmt.Sprintf("%s %d", dest, time.Now().Unix())
-	}
-	return os.Rename(path, dest)
+	return core.MoveToTrash(dir)
 }
 
 // deleteProjectSkill trashes a skill folder only when it sits directly in a
@@ -178,5 +114,5 @@ func deleteProjectSkill(dir string) error {
 	if st, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil || st.IsDir() {
 		return fmt.Errorf("agy: skill not found")
 	}
-	return moveToTrash(dir)
+	return core.MoveToTrash(dir)
 }

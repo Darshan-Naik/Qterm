@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"qterm/internal/agentcli/core"
+	"qterm/internal/jsonc"
 )
 
 // Cursor Agent: official user hooks + MCP (CLI), plus local plugin package (IDE).
@@ -169,8 +170,8 @@ func pluginInstalled() bool {
 func upsertUserHooks(command string) error {
 	path := userHooksJSON()
 	root := map[string]any{"version": 1}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+	if err := jsonc.ReadFile(path, &root); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
 	}
 	root["version"] = 1
 	hooks, _ := root["hooks"].(map[string]any)
@@ -245,8 +246,8 @@ func stripQtermCommands(entries []any) []any {
 func ensureQtermPermissions() error {
 	path := permissionsJSON()
 	root := map[string]any{}
-	if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-		_ = json.Unmarshal(b, &root)
+	if err := jsonc.ReadFile(path, &root); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
 	}
 	list := core.AsStringSlice(root["mcpAllowlist"])
 	list = core.AddUniqueString(list, "qterm:*")

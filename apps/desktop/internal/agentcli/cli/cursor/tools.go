@@ -14,12 +14,13 @@ func (adapter) ToolsCaps() core.ToolsCaps {
 	return core.ToolsCaps{
 		List:               true,
 		Install:            false,
-		Uninstall:          false,
+		Uninstall:          true, // skills; plugins are Cursor's own
 		Enable:             false,
 		Update:             false,
 		Kinds:              []core.ToolKind{core.ToolKindPlugin, core.ToolKindSkill, core.ToolKindMCP},
 		InstallPlaceholder: "",
-		Hint:               "Install and manage Cursor plugins in Cursor Customize / Marketplace. Qterm lists local inventory only.",
+		Hint:               "Plugins are managed in Cursor itself.",
+		MCPStatus:          true,
 	}
 }
 
@@ -27,7 +28,7 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 	var out []core.ToolItem
 	out = append(out, listPlugins()...)
 	out = append(out, listSkills()...)
-	out = append(out, listMCP()...)
+	out = append(out, mcpServers().List()...)
 	return out, nil
 }
 
@@ -35,7 +36,10 @@ func (adapter) InstallTool(core.ToolKind, string) error {
 	return fmt.Errorf("cursor: install from Qterm is not supported — use Cursor Customize / Marketplace")
 }
 
-func (adapter) UninstallTool(core.ToolKind, string) error {
+func (adapter) UninstallTool(kind core.ToolKind, id string) error {
+	if kind == core.ToolKindSkill {
+		return skills().Delete(id)
+	}
 	return fmt.Errorf("cursor: uninstall from Qterm is not supported — use Cursor Customize / Marketplace")
 }
 
@@ -77,55 +81,8 @@ func listPlugins() []core.ToolItem {
 }
 
 func listSkills() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	roots := []string{
-		filepath.Join(pluginRoot(), "skills"),
-		filepath.Join(core.UserHomeDir(), ".cursor", "skills"),
-		filepath.Join(core.UserHomeDir(), ".agents", "skills"),
-	}
-	for _, root := range roots {
-		entries, _ := os.ReadDir(root)
-		for _, e := range entries {
-			if !e.IsDir() || seen[e.Name()] {
-				continue
-			}
-			seen[e.Name()] = true
-			out = append(out, core.ToolItem{
-				ID: e.Name(), Name: e.Name(), Kind: core.ToolKindSkill,
-				Source: filepath.Join(root, e.Name()), Enabled: true,
-				System: core.IsQtermToolID(e.Name()),
-			})
-		}
-	}
-	return out
-}
-
-func listMCP() []core.ToolItem {
-	var out []core.ToolItem
-	seen := map[string]bool{}
-	for _, path := range []string{userMCPJSON(), filepath.Join(pluginRoot(), "mcp.json")} {
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
-		var root map[string]any
-		if json.Unmarshal(b, &root) != nil {
-			continue
-		}
-		servers, _ := root["mcpServers"].(map[string]any)
-		for name := range servers {
-			if seen[name] {
-				continue
-			}
-			seen[name] = true
-			out = append(out, core.ToolItem{
-				ID: name, Name: name, Kind: core.ToolKindMCP, Source: path,
-				Enabled: true, System: name == core.PluginName,
-			})
-		}
-	}
-	return out
+	bundled := core.SkillStore{GlobalDirs: []string{filepath.Join(pluginRoot(), "skills")}}
+	return append(bundled.List(), skills().List()...)
 }
 
 func readPluginVersion(root string) string {

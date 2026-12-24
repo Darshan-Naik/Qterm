@@ -21,7 +21,7 @@ func (a *App) McpStatus(projectID, adapterID string, force bool) mcp.StatusResul
 		}
 	}
 	bin := ""
-	if adapterID != "" {
+	if adapterID != "" && agentcli.ReportsMCPStatus(adapterID) {
 		if ad, ok := agentcli.Find(adapterID); ok {
 			if path, avail := ad.Available(); avail {
 				bin = path

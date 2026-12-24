@@ -46,6 +46,30 @@ type CLIInfo struct {
 	ExpectedVersion string   `json:"expectedVersion,omitempty"` // app's current qterm plugin version
 	Outdated        bool     `json:"outdated,omitempty"`        // installed but version != expected
 	Features        Features `json:"features,omitempty"`
+	// Integrated: Qterm keeps hooks or a plugin in this CLI, which can be
+	// reconnected or removed. The rest need no setup.
+	Integrated     bool   `json:"integrated,omitempty"`
+	Description    string `json:"description,omitempty"`
+	Homepage       string `json:"homepage,omitempty"`
+	Featured       bool   `json:"featured,omitempty"`
+	Essential      bool   `json:"essential,omitempty"`
+	SignInCommand  string `json:"signInCommand,omitempty"`
+	InstallCommand string `json:"installCommand,omitempty"`
+}
+
+// InfoOf fills a settings row for one adapter.
+func InfoOf(a Adapter) CLIInfo {
+	about := AboutOf(a)
+	info := CLIInfo{
+		ID: a.ID(), Name: a.Name(), ExpectedVersion: PluginVersion(),
+		Features: AdapterFeatures(a), Installed: a.Installed(), Integrated: a.RelayPath() != "",
+		Description: about.Description, Homepage: about.Homepage,
+		Featured: about.Featured, Essential: about.Essential,
+		SignInCommand: about.SignInCommand, InstallCommand: CLIInstallCommand(a),
+	}
+	info.Path, info.Available = a.Available()
+	_, info.Features.History = AsHistoryDeleter(a)
+	return info
 }
 
 // Session is one resumable conversation from an agent CLI's on-disk history.
