@@ -1,6 +1,6 @@
 // Package projectscripts reads what a project can run: its package.json
-// scripts, Go toolchain tasks and Makefile targets, Maven or Gradle tasks,
-// and its .vscode/launch.json run configurations. Every command comes back
+// scripts, Go toolchain tasks and Makefile targets, Maven or Gradle tasks, a
+// Taskfile's tasks, and its .vscode/launch.json run configurations. Every command comes back
 // ready to type into a terminal in the project's folder; the UI never builds
 // or rewrites one.
 package projectscripts
@@ -34,7 +34,7 @@ type Runtime struct {
 
 // Scripts is everything a project can run.
 type Scripts struct {
-	// Kind is nodejs, go, java or make.
+	// Kind is nodejs, go, java, make or task.
 	Kind string `json:"kind"`
 	// Badge is the short tag shown beside the menu title (pnpm, go, maven…).
 	Badge   string   `json:"badge"`
@@ -68,6 +68,18 @@ func Read(dir, pmOverride string) *Scripts {
 	if dir == "" {
 		return nil
 	}
+	tasks := taskfileTargets(dir)
+	if s := readToolchain(dir, pmOverride); s != nil {
+		s.Scripts = merge(s.Scripts, tasks)
+		return s
+	}
+	if len(tasks) > 0 {
+		return &Scripts{Kind: "task", Badge: "task", Scripts: tasks}
+	}
+	return nil
+}
+
+func readToolchain(dir, pmOverride string) *Scripts {
 	if s := readNode(dir, pmOverride); s != nil {
 		return s
 	}

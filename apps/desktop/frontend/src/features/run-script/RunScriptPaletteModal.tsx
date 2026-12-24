@@ -3,36 +3,22 @@ import { useQuery } from "qortex-query-react";
 import { Download, Eraser, Pin, PinOff, Play, Search, Square, SquareTerminal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppExtensions } from "@/features/extensions";
-import { selectActiveProjectId } from "@/lib/activeProject";
 import { fuzzyRank, type FuzzyKey } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
-import { useUI } from "@/store/ui";
-import { FsReadAbsolute } from "../../../wailsjs/go/main/App";
-import {
-  USER_SCRIPTS_EXTENSION,
-  listUserScripts,
-  runProjectScript,
-  runUserScript,
-  stopScript,
-} from "./runScript";
-import { toggleScriptPin, usePinnedScripts, useScriptTerminals } from "./scriptPrefs";
 import { RuntimeLabel } from "./RuntimeLabel";
+import { USER_SCRIPTS_EXTENSION, listUserScripts, runUserScript } from "./runScript";
 import { CLEAN_KEY, INSTALL_KEY, groupScripts } from "./scripts";
-import { useBusyTerminals, useProjectScripts } from "./useProjectScripts";
-
-const EMPTY_IDS: string[] = [];
-const TASKFILE_NAMES = ["Taskfile.yml", "Taskfile.yaml", "taskfile.yml", "taskfile.yaml"];
+import { useScriptRunner } from "./useScriptRunner";
 
 type PaletteScriptItem = {
   key: string;
   name: string;
   label: string;
   detail?: string;
-  source: "project" | "taskfile" | "saved" | "install" | "clean";
+  source: "project" | "saved" | "install" | "clean";
   badge?: string;
   running: boolean;
   pinned: boolean;
-  terminalId?: string;
   run: () => void;
   stop?: () => void;
   togglePin?: () => void;
@@ -43,61 +29,7 @@ const SCRIPT_KEYS: readonly FuzzyKey<PaletteScriptItem>[] = [
   { text: (item) => item.detail, weight: 0.5 },
 ];
 
-/** Extract top-level task names under `tasks:` in a Taskfile YAML. */
-function parseTaskfileTargets(text: string): string[] {
-  const lines = text.split("\n");
-  const targets: string[] = [];
-  const seen = new Set<string>();
-  let inTasks = false;
-  let taskIndent: number | null = null;
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-
-    const indent = rawLine.length - rawLine.trimStart().length;
-    if (!inTasks) {
-      if (indent === 0 && /^tasks\s*:\s*(#.*)?$/.test(trimmed)) {
-        inTasks = true;
-        taskIndent = null;
-      }
-      continue;
-    }
-
-    if (indent === 0) {
-      inTasks = false;
-      continue;
-    }
-
-    if (taskIndent === null) {
-      taskIndent = indent;
-    }
-    if (indent !== taskIndent) continue;
-
-    const match = /^([a-zA-Z0-9_.:-]+)\s*:/.exec(trimmed);
-    if (!match) continue;
-    const name = match[1];
-    if (!seen.has(name)) {
-      seen.add(name);
-      targets.push(name);
-    }
-  }
-  return targets;
-}
-
-async function loadTaskfileScripts(dir: string): Promise<string[]> {
-  const root = dir.replace(/\/+$/, "");
-  if (!root) return [];
-  for (const file of TASKFILE_NAMES) {
-    const res = await FsReadAbsolute(`${root}/${file}`).catch(() => null);
-    if (res?.kind === "text" && res.content) {
-      return parseTaskfileTargets(res.content);
-    }
-  }
-  return [];
-}
-
-/** Keyboard-driven fuzzy-searchable palette for running project, Taskfile, and saved scripts. */
+/** Keyboard-driven fuzzy-searchable palette for running project and saved scripts. */
 export function RunScriptPaletteModal({
   open,
   onOpenChange,
@@ -105,28 +37,14 @@ export function RunScriptPaletteModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const projectId = useUI(selectActiveProjectId);
-  const dir = useUI((s) => {
-    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (session && session.projectId === projectId && session.cwd) return session.cwd;
-    return s.projects.find((p) => p.id === projectId)?.path || "";
-  });
-
+  const runner = useScriptRunner(open);
+  const { projectId, dir, data } = runner;
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
-  const { data, isLoading } = useProjectScripts(projectId ?? "", dir, open);
-  const busy = useBusyTerminals(open).data ?? EMPTY_IDS;
-
-  const taskfileQuery = useQuery(["taskfile-scripts", dir], {
-    fetcher: () => loadTaskfileScripts(dir),
-    enabled: open && !!dir,
-    staleTime: 5_000,
-    persist: false,
-  });
 
   const userScriptsQuery = useQuery(["user-scripts"], {
     fetcher: listUserScripts,
@@ -139,74 +57,33 @@ export function RunScriptPaletteModal({
     if (!open) return;
     setQuery("");
     setActiveIndex(0);
-    if (dir) void taskfileQuery.refetch();
     if (userScriptsOn) void userScriptsQuery.refetch();
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
   }, [open, dir, userScriptsOn]);
 
-  const pinned = usePinnedScripts(dir);
-  const terminals = useScriptTerminals(dir);
-
-  const runningNames = useMemo(() => {
-    const out = new Set<string>();
-    const ids = new Set(busy);
-    for (const [name, id] of Object.entries(terminals ?? {})) {
-      if (ids.has(id)) out.add(name);
-    }
-    return out;
-  }, [busy, terminals]);
-
   const items = useMemo<PaletteScriptItem[]>(() => {
+    const { commands, running, pinned, recent } = runner;
     const close = () => onOpenChange(false);
     const list: PaletteScriptItem[] = [];
-    const seenProjectNames = new Set<string>();
 
-    const commandOf = new Map((data?.scripts ?? []).map((s) => [s.name, s.command]));
-    const projectScripts = [...commandOf.keys()];
-    const taskTargets = (taskfileQuery.data ?? []).filter((t) => !projectScripts.includes(t));
-    const combinedNames = [...projectScripts, ...taskTargets];
-    const taskSet = new Set(taskTargets);
-
-    const groups = groupScripts(combinedNames, runningNames, pinned);
-    for (const group of groups) {
+    for (const group of groupScripts([...commands.keys()], { running, pinned, recent })) {
       for (const name of group.names) {
-        seenProjectNames.add(name);
-        const isTaskfile = taskSet.has(name);
-        const command = isTaskfile ? `task ${name}` : (commandOf.get(name) ?? "");
-        const running = runningNames.has(name);
-        const isPinned = pinned.includes(name);
-        const terminalId = terminals?.[name];
-
         list.push({
-          key: `${isTaskfile ? "task" : "proj"}:${name}`,
+          key: `project:${name}`,
           name,
           label: name,
-          detail: command,
-          source: isTaskfile ? "taskfile" : "project",
-          badge:
-            group.id === "running"
-              ? "Running"
-              : group.id === "pinned"
-                ? "Pinned"
-                : isTaskfile
-                  ? "Taskfile"
-                  : undefined,
-          running,
-          pinned: isPinned,
-          terminalId,
+          detail: commands.get(name),
+          source: "project",
+          badge: group.id === "all" ? undefined : group.label,
+          running: running.has(name),
+          pinned: pinned.includes(name),
           run: () => {
-            if (!projectId || !command) return;
-            void runProjectScript({ projectId, dir, name, command, running });
+            void runner.run(name);
             close();
           },
-          stop:
-            running && terminalId
-              ? () => {
-                  void stopScript(terminalId);
-                }
-              : undefined,
-          togglePin: dir ? () => toggleScriptPin(dir, name) : undefined,
+          stop: running.has(name) ? () => void runner.stop(name) : undefined,
+          togglePin: () => runner.togglePin(name),
         });
       }
     }
@@ -216,24 +93,20 @@ export function RunScriptPaletteModal({
       ["clean", CLEAN_KEY, data?.clean],
     ] as const) {
       if (!action) continue;
-      const running = runningNames.has(key);
-      const terminalId = terminals?.[key];
       list.push({
         key: `action:${source}`,
         name: action.label,
         label: action.label,
         detail: action.command,
         source,
-        badge: running ? "Running" : undefined,
-        running,
+        badge: running.has(key) ? "Running" : undefined,
+        running: running.has(key),
         pinned: false,
-        terminalId,
         run: () => {
-          if (!projectId) return;
-          void runProjectScript({ projectId, dir, name: action.label, command: action.command, running, key });
+          void runner.runAction(key, action);
           close();
         },
-        stop: running && terminalId ? () => void stopScript(terminalId) : undefined,
+        stop: running.has(key) ? () => void runner.stop(key) : undefined,
       });
     }
 
@@ -259,12 +132,11 @@ export function RunScriptPaletteModal({
     return list;
   }, [
     data,
-    taskfileQuery.data,
     userScriptsOn,
     userScriptsQuery.data,
-    runningNames,
-    pinned,
-    terminals,
+    runner.running,
+    runner.pinned,
+    runner.recent,
     projectId,
     dir,
     onOpenChange,
@@ -293,8 +165,6 @@ export function RunScriptPaletteModal({
     }
   }, [activeIndex, open]);
 
-  const badge = data?.badge || ((taskfileQuery.data?.length ?? 0) > 0 ? "task" : null);
-
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -316,7 +186,7 @@ export function RunScriptPaletteModal({
     }
   };
 
-  const loading = isLoading && !data && items.length === 0;
+  const loading = runner.loading && items.length === 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -341,15 +211,15 @@ export function RunScriptPaletteModal({
                 ? "Open a project to run scripts"
                 : loading
                   ? "Loading scripts…"
-                  : "Search scripts — press Enter to run"
+                  : "Search scripts"
             }
             className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             autoFocus
           />
           {data?.runtime ? <RuntimeLabel runtime={data.runtime} /> : null}
-          {badge ? (
+          {data?.badge ? (
             <span className="shrink-0 rounded border border-border/60 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              {badge}
+              {data.badge}
             </span>
           ) : null}
           {filtered.length > 0 ? (
@@ -364,7 +234,7 @@ export function RunScriptPaletteModal({
         <div ref={listRef} className="min-h-0 max-h-[50vh] flex-1 overflow-y-auto p-1.5">
           {!projectId ? (
             <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
-              Open a project to run scripts.
+              Open a project to run scripts
             </div>
           ) : loading ? (
             <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
@@ -372,7 +242,7 @@ export function RunScriptPaletteModal({
             </div>
           ) : items.length === 0 ? (
             <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
-              No runnable scripts found in this project.
+              No scripts in this project
             </div>
           ) : filtered.length === 0 ? (
             <div className="px-3 py-6 text-center text-[12.5px] text-muted-foreground">
@@ -395,7 +265,7 @@ export function RunScriptPaletteModal({
                     type="button"
                     onClick={item.run}
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-left"
-                    title={item.running ? "Already running — focus terminal" : "Run script"}
+                    title={item.running ? "Show its terminal" : "Run script"}
                   >
                     <span className="flex size-3.5 shrink-0 items-center justify-center">
                       {item.running ? (

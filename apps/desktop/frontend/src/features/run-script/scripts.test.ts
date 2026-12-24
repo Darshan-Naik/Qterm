@@ -1,23 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupScripts, matchesFilter, nextPackageManager } from "./scripts.ts";
+import { groupScripts, nextPackageManager, recentNames } from "./scripts.ts";
 
-test("matchesFilter matches substrings and subsequences", () => {
-  assert.ok(matchesFilter("bd", "build:docs"));
-  assert.ok(matchesFilter("", "dev"));
-  assert.ok(!matchesFilter("xz", "dev"));
-});
-
-test("groupScripts puts running, then pinned, then the rest", () => {
-  const groups = groupScripts(["dev", "build", "test"], new Set(["test"]), ["build"]);
+test("groupScripts puts running, pinned and recent before the rest, each script once", () => {
+  const groups = groupScripts(["dev", "build", "test", "lint", "docs"], {
+    running: new Set(["test", "gone"]),
+    pinned: ["lint", "build", "removed"],
+    recent: ["test", "docs", "build"],
+  });
   assert.deepEqual(
     groups.map((g) => [g.id, g.names]),
     [
       ["running", ["test"]],
-      ["pinned", ["build"]],
+      ["pinned", ["lint", "build"]],
+      ["recent", ["docs"]],
       ["all", ["dev"]],
     ]
   );
+});
+
+test("recentNames keeps the last five, latest first", () => {
+  assert.deepEqual(recentNames({ a: 1, b: 6, c: 3, d: 4, e: 5, f: 2 }), ["b", "e", "d", "c", "f"]);
+  assert.deepEqual(recentNames({}), []);
 });
 
 test("nextPackageManager cycles and clears the override back at the detected one", () => {

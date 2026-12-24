@@ -37,7 +37,7 @@ export interface Script {
  */
 export interface Scripts {
     /**
-     * Kind is nodejs, go, java or make.
+     * Kind is nodejs, go, java, make or task.
      */
     "kind": string;
 

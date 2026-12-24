@@ -41,6 +41,9 @@ func (a *App) initShellTracker() {
 		a.noteCommandFinished(sessionID)
 		a.maybeNotifyCommand(sessionID, res)
 	})
+	a.shells.OnRunning(func(sessionID string, running bool) {
+		a.emit("session:command", map[string]any{"sessionId": sessionID, "running": running})
+	})
 	a.oscNotes = oscnotify.NewTracker(func(sessionID string, ev oscnotify.Event) {
 		a.onOSCNotify(sessionID, ev)
 	})

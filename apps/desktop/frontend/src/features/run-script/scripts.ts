@@ -1,6 +1,6 @@
 export type { Action, Runtime, Script, Scripts as ProjectScripts } from "../../../bindings/qterm/internal/projectscripts/models";
 
-export type ScriptGroup = { id: "running" | "pinned" | "all"; label: string; names: string[] };
+export type ScriptGroup = { id: "running" | "pinned" | "recent" | "all"; label: string; names: string[] };
 
 /** The badge's cycle order. */
 export const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
@@ -19,27 +19,30 @@ export function nextPackageManager(effective: string, detected: string | undefin
   return detected && next === detected ? "" : next;
 }
 
-/** Case-insensitive subsequence match ("bd" finds "build:docs"). */
-export function matchesFilter(filter: string, name: string): boolean {
-  const q = filter.trim().toLowerCase();
-  if (!q) return true;
-  const n = name.toLowerCase();
-  if (n.includes(q)) return true;
-  let i = 0;
-  for (const ch of n) {
-    if (ch === q[i]) i += 1;
-    if (i === q.length) return true;
-  }
-  return false;
+/** When each script was last run, by name. */
+export type LastRuns = Record<string, number>;
+
+const RECENT_LIMIT = 5;
+
+/** The last few run, latest first. */
+export function recentNames(runs: LastRuns): string[] {
+  return Object.keys(runs)
+    .sort((a, b) => runs[b] - runs[a])
+    .slice(0, RECENT_LIMIT);
 }
 
-/** Running first, then pinned, then the rest in the project's order. */
-export function groupScripts(names: string[], running: Set<string>, pinned: string[]): ScriptGroup[] {
-  const pin = new Set(pinned);
+/** Running first, then pinned and recent in their own order, then the rest in the project's. */
+export function groupScripts(
+  names: string[],
+  { running, pinned, recent }: { running: ReadonlySet<string>; pinned: string[]; recent: string[] },
+): ScriptGroup[] {
+  const left = new Set(names);
+  const take = (wanted: Iterable<string>) => [...wanted].filter((n) => left.delete(n));
   const groups: ScriptGroup[] = [
-    { id: "running", label: "Running", names: names.filter((n) => running.has(n)) },
-    { id: "pinned", label: "Pinned", names: names.filter((n) => !running.has(n) && pin.has(n)) },
-    { id: "all", label: "Scripts", names: names.filter((n) => !running.has(n) && !pin.has(n)) },
+    { id: "running", label: "Running", names: take(names.filter((n) => running.has(n))) },
+    { id: "pinned", label: "Pinned", names: take(pinned) },
+    { id: "recent", label: "Recent", names: take(recent) },
+    { id: "all", label: "Scripts", names: [...left] },
   ];
   return groups.filter((g) => g.names.length > 0);
 }

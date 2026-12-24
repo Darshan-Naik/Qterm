@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "qortex-query-react";
-import { ListUpdateRisk, ProjectScripts } from "../../../wailsjs/go/main/App";
+import { ProjectScripts } from "../../../wailsjs/go/main/App";
 
 const SCRIPTS_STALE_MS = 5_000;
 
@@ -16,23 +16,5 @@ export function useProjectScripts(projectId: string, dir: string, open: boolean)
   useEffect(() => {
     if (open && projectId && dir) void result.refetch();
   }, [open, projectId, dir]);
-  return result;
-}
-
-/** Terminals running a command right now (refreshed each time the menu opens). */
-export function useBusyTerminals(open: boolean) {
-  const result = useQuery(["busy-terminals"], {
-    fetcher: async () => {
-      const risk = await ListUpdateRisk();
-      return (risk?.busy ?? []).map((b) => String(b?.id || ""));
-    },
-    enabled: false,
-    persist: false,
-    staleTime: 0,
-    refetchOnSubscribe: "always",
-  });
-  useEffect(() => {
-    if (open) void result.refetch();
-  }, [open]);
   return result;
 }

@@ -181,3 +181,48 @@ func TestSkipDirs(t *testing.T) {
 		t.Fatal("empty folder should have no scripts")
 	}
 }
+
+func TestTaskfile(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("Taskfile.yml", `version: '3'
+vars:
+  NAME: x
+tasks: # everything
+  # a comment
+  build:
+    cmds:
+      - go build
+  "docs:serve":
+    deps: [build]
+  test: go test ./...
+  build:
+    cmds: []
+includes:
+  other: ./other
+`)
+	s := Read(dir, "")
+	if s == nil || s.Kind != "task" {
+		t.Fatalf("got %+v", s)
+	}
+	names := func(s *Scripts) string {
+		var out []string
+		for _, x := range s.Scripts {
+			out = append(out, x.Command)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := names(s); got != "task build,task docs:serve,task test" {
+		t.Fatalf("got %s", got)
+	}
+	// Beside another toolchain, whose own script keeps a name both have.
+	write("package.json", `{"scripts":{"build":"vite build"}}`)
+	if got := names(Read(dir, "")); got != "npm run build,task docs:serve,task test" {
+		t.Fatalf("got %s", got)
+	}
+}

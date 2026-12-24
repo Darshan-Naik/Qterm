@@ -1,6 +1,7 @@
 package osc133
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -64,5 +65,20 @@ func TestTrackerSplitChunkNoDup(t *testing.T) {
 	}
 	if strings.Count(res.Output, "hello") != 1 || strings.Contains(res.Output, "]133") {
 		t.Fatalf("output %q", res.Output)
+	}
+}
+
+func TestOnRunningReportsChangesOnly(t *testing.T) {
+	var got []string
+	tr := NewTracker(nil)
+	tr.OnRunning(func(id string, running bool) { got = append(got, fmt.Sprint(id, running)) })
+	tr.Feed("s", []byte("\x1b]133;D;0\x07\x1b]133;A\x07$ "))
+	tr.Feed("s", []byte("\x1b]133;C\x07building"))
+	tr.Feed("s", []byte("still"))
+	tr.Feed("s", []byte("\x1b]133;D;0\x07\x1b]133;A\x07$ "))
+	// Over before anyone could have shown it as running.
+	tr.Feed("s", []byte("\x1b]133;C\x07hi\x1b]133;D;0\x07"))
+	if strings.Join(got, " ") != "strue sfalse" {
+		t.Fatalf("got %v", got)
 	}
 }

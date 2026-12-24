@@ -20,11 +20,16 @@ type Result struct {
 // DoneFunc is called after Feed returns when a command ends.
 type DoneFunc func(sessionID string, res Result)
 
+// RunningFunc is called after Feed returns when a session starts or stops
+// running a command.
+type RunningFunc func(sessionID string, running bool)
+
 // Tracker keeps per-session OSC 133 state and last output.
 type Tracker struct {
 	mu    sync.Mutex
 	sess  map[string]*session
 	onEnd DoneFunc
+	onRun RunningFunc
 }
 
 type session struct {
@@ -40,6 +45,10 @@ func NewTracker(onEnd DoneFunc) *Tracker {
 	return &Tracker{sess: make(map[string]*session), onEnd: onEnd}
 }
 
+// OnRunning sets who hears that a command started or ended. Set it before
+// the first Feed.
+func (t *Tracker) OnRunning(fn RunningFunc) { t.onRun = fn }
+
 func (t *Tracker) Feed(sessionID string, chunk []byte) {
 	if sessionID == "" || len(chunk) == 0 {
 		return
@@ -50,6 +59,7 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 		s = &session{}
 		t.sess[sessionID] = s
 	}
+	wasRunning := s.running
 	data, events := s.parser.Feed(chunk)
 	var done []Result
 	now := time.Now()
@@ -86,8 +96,11 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 	if s.running && cursor < len(data) {
 		s.out = appendCapped(s.out, data[cursor:])
 	}
-	cb := t.onEnd
+	cb, running := t.onEnd, s.running
 	t.mu.Unlock()
+	if t.onRun != nil && running != wasRunning {
+		t.onRun(sessionID, running)
+	}
 	if cb != nil {
 		for _, res := range done {
 			cb(sessionID, res)
