@@ -6,8 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BarMenuTrigger, useBarPlacement } from "@/components/bar-item";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
@@ -32,19 +32,22 @@ export function KeepAwakeButton() {
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = useShortcutLabel("keepAwake");
   const stateLabel = keepAwakeStateLabel(status);
+  const { side, align } = useBarPlacement();
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) refreshKeepAwake();
+    else suppressTipAfterMenuClose();
+  };
 
   return (
     <DropdownMenu
       modal={false}
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) refreshKeepAwake();
-        else suppressTipAfterMenuClose();
-      }}
+      onOpenChange={onOpenChange}
     >
-      <WithTooltip label={`Keep awake: ${stateLabel}`} shortcut={shortcut} disabled={open || suppressTip}>
-        <DropdownMenuTrigger asChild>
+      <WithTooltip label={`Keep awake: ${stateLabel}`} shortcut={shortcut} side={side} disabled={open || suppressTip}>
+        <BarMenuTrigger open={open} onOpenChange={onOpenChange} asChild>
           <Button
             size="icon"
             variant="ghost"
@@ -62,9 +65,9 @@ export function KeepAwakeButton() {
           >
             <Coffee className="size-3.5" />
           </Button>
-        </DropdownMenuTrigger>
+        </BarMenuTrigger>
       </WithTooltip>
-      <DropdownMenuContent align="end" className="w-64" onCloseAutoFocus={(e) => e.preventDefault()}>
+      <DropdownMenuContent side={side} align={align} className="w-64" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuLabel className="flex items-center justify-between gap-3 text-[12px] font-medium text-foreground">
           <span>Keep awake</span>
           <span className="font-normal text-muted-foreground">{stateLabel}</span>

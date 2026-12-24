@@ -500,6 +500,8 @@ type AppConfig struct {
 	SidebarLayout string `json:"sidebarLayout,omitempty"`
 	// ProjectRailWidth is the one-project layout's switcher width in px. 0 = default.
 	ProjectRailWidth int `json:"projectRailWidth,omitempty"`
+	// BarLayout is how the user arranged the title and bottom bars. Nil = as they come.
+	BarLayout *BarLayout `json:"barLayout,omitempty"`
 	// AgentCLIs maps connected CLI plugin id → qterm plugin version at connect/update time.
 	// Compared to the app's current plugin version to detect stale installs.
 	AgentCLIs map[string]string `json:"agentCLIs,omitempty"`

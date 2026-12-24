@@ -15,8 +15,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BarMenuTrigger, useBarPlacement } from "@/components/bar-item";
+import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { invalidateGit, useGitSnapshot, useGitStatus } from "@/queries";
 import { branchChanged } from "@/features/pull-request/queries";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,8 @@ export function BranchBadge({
 }) {
   const { data, refetch } = useGitStatus(path);
   const git = asStatus(data);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useExclusiveMenu("bar-branch");
+  const { side, align } = useBarPlacement();
   const [activeOp, setActiveOp] = useState<RemoteOp | null>(null);
   const { data: snapData, refetch: refetchSnap } = useGitSnapshot(path, open);
   const snap = asSnapshot(snapData);
@@ -75,8 +77,10 @@ export function BranchBadge({
   const hasUpstream = upstream !== undefined ? Boolean(upstream) : git.ahead > 0 || git.behind > 0;
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <BarMenuTrigger
+        open={open}
+        onOpenChange={setOpen}
         aria-label="Switch branch"
         title={git.branch}
         className={cn(
@@ -107,8 +111,13 @@ export function BranchBadge({
         {git.dirty && !track ? (
           <span className="size-1.5 shrink-0 rounded-full bg-amber-400" />
         ) : null}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="flex max-h-96 w-72 flex-col">
+      </BarMenuTrigger>
+      <DropdownMenuContent
+        side={side}
+        align={align}
+        className="flex max-h-96 w-72 flex-col overflow-hidden"
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
         <BranchPickerMenu
           path={path}
           open={open}

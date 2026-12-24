@@ -93,6 +93,11 @@ export interface AppConfig {
     "projectRailWidth"?: number;
 
     /**
+     * BarLayout is how the user arranged the title and bottom bars. Nil = as they come.
+     */
+    "barLayout"?: BarLayout | null;
+
+    /**
      * AgentCLIs maps connected CLI plugin id → qterm plugin version at connect/update time.
      * Compared to the app's current plugin version to detect stale installs.
      */
@@ -438,6 +443,23 @@ export interface AutomationSchedule {
     "kind": string;
     "everyMinutes"?: number;
     "expr"?: string;
+}
+
+/**
+ * BarLayout is what the user changed about the title bar and the bottom bar,
+ * over where each item starts out. Ids of items that are gone for now stay, so
+ * one that returns goes back where it was.
+ */
+export interface BarLayout {
+    /**
+     * Areas holds the items of each area the user arranged, in order.
+     */
+    "areas"?: { [_ in string]?: string[] | null } | null;
+
+    /**
+     * Hidden items keep their place.
+     */
+    "hidden"?: string[] | null;
 }
 
 /**

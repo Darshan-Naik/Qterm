@@ -1,7 +1,9 @@
 import { chordId, chordsEqual } from "@/lib/shortcuts/chords";
 import { DEFAULT_BINDINGS, DEFAULT_GLOBAL_HOTKEY, DEFAULT_QUICK_ENTRY_HOTKEY } from "@/lib/shortcuts/defaults";
 import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/types";
+import { sanitizeBarLayout, type BarLayout } from "@/features/bars/barLayout";
 import {
+  SaveBarLayout,
   SaveComposerGlow,
   SaveKeybindings,
   SaveNotifyPrefs,
@@ -113,6 +115,7 @@ export function applyConfigChrome(cfg: {
   sidebarGroupBy?: string;
   sidebarLayout?: string;
   projectRailWidth?: number;
+  barLayout?: unknown;
 }) {
   const zoom = clampUiZoom(typeof cfg.uiZoom === "number" ? cfg.uiZoom : UI_ZOOM_DEFAULT);
   applyUiZoom(zoom);
@@ -132,7 +135,15 @@ export function applyConfigChrome(cfg: {
     sidebarGroupBy: sanitizeSidebarGroupBy(cfg.sidebarGroupBy),
     sidebarLayout: sanitizeSidebarLayout(cfg.sidebarLayout),
     projectRailWidth: clampProjectRailWidth(cfg.projectRailWidth ?? 0),
+    barLayout: sanitizeBarLayout(cfg.barLayout),
   });
+}
+
+/** Null puts every bar item back where it starts out. */
+export async function saveBarLayout(layout: BarLayout | null) {
+  const next = sanitizeBarLayout(layout);
+  uiStore.set({ barLayout: next });
+  await SaveBarLayout(next);
 }
 
 export function setSidebarGroupBy(groupBy: SidebarGroupBy) {

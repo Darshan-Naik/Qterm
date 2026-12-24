@@ -12,6 +12,7 @@ export type {
     AutomationMeta,
     AutomationRunMeta,
     AutomationSchedule,
+    BarLayout,
     BotExpression,
     BotJobMeta,
     BotMeta,

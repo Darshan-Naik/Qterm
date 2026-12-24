@@ -88,6 +88,7 @@ export {
   resetAllKeybindings,
   resetKeybinding,
   sanitizeKeybindings,
+  saveBarLayout,
   saveComposerGlow,
   saveGlobalHotkey,
   saveNotifyPrefs,

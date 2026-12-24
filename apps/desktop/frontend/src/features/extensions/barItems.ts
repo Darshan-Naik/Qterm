@@ -10,12 +10,15 @@ import type {
   ExtensionTone,
 } from "./types";
 
-export type ShownBarItem = {
+/** One button an extension adds to a bar, with what it last asked to show. */
+export type ExtensionBarEntry = {
   /** `${extensionId}:${itemId}`, the key ui.* actions address. */
   key: string;
   extension: ExtensionInfo;
   item: ExtensionBottomBarItem;
   runtime?: BarItemRuntime;
+  /** False while the extension holds it back. */
+  visible: boolean;
 };
 
 export const BAR_BUTTON_CLASS =
@@ -37,20 +40,19 @@ export function hasLabel(runtime?: BarItemRuntime): boolean {
   return Boolean(runtime?.label || runtime?.segments?.length);
 }
 
-/** The items one bar shows right now, in manifest `order` (stable for ties). */
-export function useShownBarItems(bar: "titleBar" | "bottomBar"): ShownBarItem[] {
+/** What enabled extensions add to one bar, in manifest `order` (stable for ties). */
+export function useExtensionBarItems(bar: "titleBar" | "bottomBar"): ExtensionBarEntry[] {
   const extensions = useAppExtensions();
   const runtime = useBarRuntime();
   return useMemo(() => {
-    const out: ShownBarItem[] = [];
+    const out: ExtensionBarEntry[] = [];
     for (const extension of extensions) {
       if (!extension.enabled) continue;
       const items: Array<ExtensionBarItem | ExtensionBottomBarItem> = extension.contributes?.[bar] || [];
       for (const item of items) {
         const key = `${extension.id}:${item.id}`;
         const rt = runtime[key];
-        const visible = rt?.visible ?? !item.hidden;
-        if (visible) out.push({ key, extension, item, runtime: rt });
+        out.push({ key, extension, item, runtime: rt, visible: rt?.visible ?? !item.hidden });
       }
     }
     return out.sort((a, b) => (a.item.order ?? 0) - (b.item.order ?? 0));

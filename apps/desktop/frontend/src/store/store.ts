@@ -129,6 +129,7 @@ export const uiStore = createStore<UIState>({
   sidebarGroupBy: SIDEBAR_GROUP_BY_DEFAULT,
   sidebarLayout: SIDEBAR_LAYOUT_DEFAULT,
   projectRailWidth: PROJECT_RAIL_DEFAULT,
+  barLayout: null,
   sidebarView: "sessions",
   gitPanel: null,
   filesPanel: null,

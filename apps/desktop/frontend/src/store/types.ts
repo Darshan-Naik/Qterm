@@ -1,6 +1,7 @@
 import type { Snippet } from "@/lib/snippets";
 import type { KeybindingOverrides, KeyChord } from "@/lib/shortcuts/types";
 import type { SidebarGroupBy, SidebarLayout } from "./defaults";
+import type { BarLayout } from "@/features/bars/barLayout";
 
 export type { SidebarGroupBy, SidebarLayout } from "./defaults";
 
@@ -257,6 +258,8 @@ export type UIState = {
   sidebarLayout: SidebarLayout;
   /** Project rail width in px (one-project layout). */
   projectRailWidth: number;
+  /** How the user arranged the title bar and the bottom bar; null as they come. */
+  barLayout: BarLayout | null;
   /** Active right tool panel (session, files, git, extension key) or `"sessions"` when closed. */
   sidebarView: SidebarView;
   /** Which git project fills the right git panel. */

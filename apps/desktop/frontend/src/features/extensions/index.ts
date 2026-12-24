@@ -1,5 +1,4 @@
 export type {
-  ExtensionBarItem,
   ExtensionCommand,
   ExtensionContributes,
   ExtensionInfo,
@@ -39,9 +38,9 @@ export {
 export { useExtensionRuntime } from "./useExtensionRuntime";
 export { useExtensionWindowEvents } from "./useExtensionWindowEvents";
 export { ExtensionFrame } from "./ExtensionFrame";
-export { ExtensionBarItems } from "./ExtensionBarItems";
+export { ExtensionBarItem } from "./ExtensionBarItem";
 export { ExtensionIcon } from "./ExtensionIcon";
-export { useShownBarItems, type ShownBarItem } from "./barItems";
+export { useExtensionBarItems, type ExtensionBarEntry } from "./barItems";
 export {
   APP_TAB_ORDER,
   DEFAULT_EXTENSION_TAB_ORDER,

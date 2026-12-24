@@ -1,7 +1,8 @@
 import { Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useBarPlacement } from "@/components/bar-item";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { shortcutLabelFor } from "@/lib/shortcuts";
+import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { openInBrowserTab } from "./actions";
@@ -15,13 +16,11 @@ import { getBrowserTabs } from "./tabsStore";
  */
 export function BrowserTopChrome() {
   const browserPanel = useUI((s) => s.browserPanel);
-  const keybindings = useUI((s) => s.keybindings);
   const projectId = useUI(browserProjectOf);
 
   const open = !!browserPanel;
-  const label = open
-    ? "New browser tab"
-    : `Open browser (${shortcutLabelFor("browserPanel", keybindings)})`;
+  const shortcut = useShortcutLabel("browserPanel");
+  const { side } = useBarPlacement();
 
   const onClick = () => {
     const alreadyOpen = uiStore.get().browserPanel?.projectId === projectId;
@@ -32,21 +31,23 @@ export function BrowserTopChrome() {
   };
 
   return (
-    <div className="flex shrink-0 items-center titlebar-no-drag">
-      <WithTooltip label={label}>
-        <Button
-          size="icon"
-          variant="ghost"
-          className={cn(
-            "size-7 shrink-0",
-            open ? "bg-accent/70 text-accent-foreground" : "text-foreground/80"
-          )}
-          aria-label={open ? "New browser tab" : "Open browser"}
-          onClick={onClick}
-        >
-          <Globe className="size-3.5" />
-        </Button>
-      </WithTooltip>
-    </div>
+    <WithTooltip
+      label={open ? "New browser tab" : "Open browser"}
+      shortcut={open ? undefined : shortcut}
+      side={side}
+    >
+      <Button
+        size="icon"
+        variant="ghost"
+        className={cn(
+          "size-7 shrink-0 titlebar-no-drag",
+          open ? "bg-accent/70 text-accent-foreground" : "text-foreground/80"
+        )}
+        aria-label={open ? "New browser tab" : "Open browser"}
+        onClick={onClick}
+      >
+        <Globe className="size-3.5" />
+      </Button>
+    </WithTooltip>
   );
 }

@@ -8,18 +8,18 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BarMenuTrigger, useBarPlacement } from "@/components/bar-item";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useAppExtensions } from "@/features/extensions";
 import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
 import { useShortcutLabel } from "@/hooks/useShortcutLabel";
 import { fuzzyMatches } from "@/lib/fuzzy";
+import { keepKeysInField } from "@/lib/menuField";
 import { cn } from "@/lib/utils";
 import { openSettings } from "@/store/ui";
 import { PackageManagerBadge } from "./PackageManagerBadge";
-import { RunScriptPaletteModal } from "./RunScriptPaletteModal";
 import { RuntimeLabel } from "./RuntimeLabel";
 import { ScriptGroupLabel } from "./ScriptGroupLabel";
 import { ScriptRow } from "./ScriptRow";
@@ -29,17 +29,22 @@ import { useScriptRunner } from "./useScriptRunner";
 
 const SEARCH_THRESHOLD = 5;
 
-/** Event that opens this menu (the shortcut and the palette fire it). */
-export const OPEN_RUN_SCRIPT_EVENT = "qterm:open-run-script";
 const LEGACY_CHIP_KEY = `${USER_SCRIPTS_EXTENSION}:scripts`;
 
 /** The active project's scripts, plus the user's own scripts. */
 export function RunScriptButton() {
   const [open, setOpen] = useExclusiveMenu("titlebar-run-script");
-  const [paletteOpen, setPaletteOpen] = useState(false);
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = useShortcutLabel("scriptRunner");
   const [filter, setFilter] = useState("");
+  const { side, align } = useBarPlacement();
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) return;
+    setFilter("");
+    suppressTipAfterMenuClose();
+  };
 
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
   const runner = useScriptRunner(open);
@@ -57,20 +62,10 @@ export function RunScriptButton() {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const detail = (e as CustomEvent<unknown>).detail;
-      if (e.type === OPEN_RUN_SCRIPT_EVENT) {
-        setOpen(false);
-        setPaletteOpen(true);
-      } else if (detail === LEGACY_CHIP_KEY) {
-        setOpen(true);
-      }
+      if ((e as CustomEvent<unknown>).detail === LEGACY_CHIP_KEY) setOpen(true);
     };
-    window.addEventListener(OPEN_RUN_SCRIPT_EVENT, onOpen);
     window.addEventListener("qterm:open-extension-chip", onOpen);
-    return () => {
-      window.removeEventListener(OPEN_RUN_SCRIPT_EVENT, onOpen);
-      window.removeEventListener("qterm:open-extension-chip", onOpen);
-    };
+    return () => window.removeEventListener("qterm:open-extension-chip", onOpen);
   }, [setOpen]);
 
   const scripts = useMemo(() => (data?.scripts ?? []).map((s) => s.name), [data]);
@@ -126,20 +121,9 @@ export function RunScriptButton() {
   }
 
   return (
-    <>
-      <DropdownMenu
-        modal={false}
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) {
-            setFilter("");
-            suppressTipAfterMenuClose();
-          }
-        }}
-      >
-      <WithTooltip label="Run script" shortcut={shortcut} disabled={open || suppressTip}>
-        <DropdownMenuTrigger asChild disabled={!runner.projectId}>
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
+      <WithTooltip label="Run script" shortcut={shortcut} side={side} disabled={open || suppressTip}>
+        <BarMenuTrigger open={open} onOpenChange={onOpenChange} asChild disabled={!runner.projectId}>
           <Button
             size="icon"
             variant="ghost"
@@ -153,11 +137,12 @@ export function RunScriptButton() {
           >
             <Play className="size-3.5" />
           </Button>
-        </DropdownMenuTrigger>
+        </BarMenuTrigger>
       </WithTooltip>
       <DropdownMenuContent
-        align="end"
-        className="max-h-[80vh] w-64 overflow-y-auto"
+        side={side}
+        align={align}
+        className="w-64"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuLabel className="flex items-center justify-between text-[12px] font-medium text-foreground">
@@ -185,7 +170,7 @@ export function RunScriptButton() {
                 type="text"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                onKeyDown={(e) => e.stopPropagation()}
+                onKeyDown={keepKeysInField}
                 placeholder="Search scripts…"
                 className="h-7 w-full rounded-sm border border-input bg-background pl-7 pr-2 text-xs outline-none focus-visible:ring-1 focus-visible:ring-ring/40"
                 autoFocus
@@ -239,8 +224,6 @@ export function RunScriptButton() {
           </>
         ) : null}
       </DropdownMenuContent>
-      </DropdownMenu>
-      <RunScriptPaletteModal open={paletteOpen} onOpenChange={setPaletteOpen} />
-    </>
+    </DropdownMenu>
   );
 }

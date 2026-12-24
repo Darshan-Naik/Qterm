@@ -2721,6 +2721,14 @@ export function SaveAgentInstructions(spec: config$0.AgentInstructions): $Cancel
 }
 
 /**
+ * SaveBarLayout stores how the title and bottom bars are arranged. Nil puts
+ * every item back where it starts out.
+ */
+export function SaveBarLayout(layout: config$0.BarLayout | null): $CancellablePromise<void> {
+    return $Call.ByID(3961750591, layout);
+}
+
+/**
  * SaveBotBubblePosition remembers where the user dragged a face.
  */
 export function SaveBotBubblePosition(botID: string, x: number, y: number): $CancellablePromise<void> {

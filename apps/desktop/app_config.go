@@ -131,6 +131,15 @@ func (a *App) SaveUIPrefs(prefs config.UIPrefs) error {
 	})
 }
 
+// SaveBarLayout stores how the title and bottom bars are arranged. Nil puts
+// every item back where it starts out.
+func (a *App) SaveBarLayout(layout *config.BarLayout) error {
+	layout = config.NormalizeBarLayout(layout)
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.BarLayout = layout
+	})
+}
+
 // GetScrollback returns base64 terminal output history and a sequence number
 // so the UI can ignore duplicate live events already covered by the snapshot.
 func (a *App) GetScrollback(sessionID string) map[string]any {

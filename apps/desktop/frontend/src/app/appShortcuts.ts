@@ -44,6 +44,7 @@ import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
 import { openNewChat } from "@/features/new-chat/newChatTab";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
+import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { focusSidebarSearch } from "@/features/sidebar/sidebarSearchFocus";
 
@@ -281,8 +282,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   scriptRunner: () => {
-    // The top bar's Run script menu listens for this.
-    window.dispatchEvent(new CustomEvent("qterm:open-run-script"));
+    window.dispatchEvent(new CustomEvent(OPEN_RUN_SCRIPT_EVENT));
   },
   browserPanel: () => {
     void import("@/features/browser").then(({ browserProjectOf, openBrowserPanel }) => {

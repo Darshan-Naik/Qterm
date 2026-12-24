@@ -6,8 +6,8 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BarMenuTrigger, useBarPlacement } from "@/components/bar-item";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { useExclusiveMenu } from "@/hooks/useExclusiveMenu";
 import { useMenuTooltipGate } from "@/hooks/useMenuTooltipGate";
@@ -19,22 +19,25 @@ import { openSettings, useUI } from "@/store/ui";
 /** Saved snippets one click away. Absent until the user has one. */
 export function SnippetsButton() {
   const snippets = useUI((s) => s.snippets);
-  const [open, setOpen] = useExclusiveMenu("titlebar-snippets");
+  const [open, setOpen] = useExclusiveMenu("bar-snippets");
   const { suppressTip, suppressTipAfterMenuClose, tipTriggerProps } = useMenuTooltipGate();
   const shortcut = useShortcutLabel("snippetPalette");
+  const { side, align } = useBarPlacement();
   if (snippets.length === 0) return null;
+
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) suppressTipAfterMenuClose();
+  };
 
   return (
     <DropdownMenu
       modal={false}
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) suppressTipAfterMenuClose();
-      }}
+      onOpenChange={onOpenChange}
     >
-      <WithTooltip label="Snippets" shortcut={shortcut} disabled={open || suppressTip}>
-        <DropdownMenuTrigger asChild>
+      <WithTooltip label="Snippets" shortcut={shortcut} side={side} disabled={open || suppressTip}>
+        <BarMenuTrigger open={open} onOpenChange={onOpenChange} asChild>
           <Button
             size="icon"
             variant="ghost"
@@ -47,11 +50,12 @@ export function SnippetsButton() {
           >
             <Zap className="size-3.5" />
           </Button>
-        </DropdownMenuTrigger>
+        </BarMenuTrigger>
       </WithTooltip>
       <DropdownMenuContent
-        align="end"
-        className="max-h-[80vh] w-72 overflow-y-auto"
+        side={side}
+        align={align}
+        className="w-72"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuLabel className="text-[12px] font-medium text-foreground">Snippets</DropdownMenuLabel>

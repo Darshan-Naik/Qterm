@@ -93,7 +93,9 @@ All lists hold at most 64 entries; every `id` is unique in its list.
 - `styles`: `{ file, windows?: ["app","panel","overlay","quick-entry"] }`, a CSS file applied to the app.
 - `titleBar`: `{ id, title, icon?, command? | entry?, width?, height?, hidden?, order? }`.
   `entry` opens a popover page; `command` runs a command.
-- `bottomBar`: the same, plus `align: "left"|"right"`.
+- `bottomBar`: the same, plus `align: "left"|"right"`. The bar is there only while something is showing in it.
+  Both bars are only where an item starts out: the user can hide it, reorder it or move it to the other bar,
+  and that wins over the manifest and `ui.setVisible`. Style an item by `[data-extension-item]`, not by its bar.
 - `sidebar`: `{ id, title, entry, side: "left"|"right", icon?, placement: "tab"|"top"|"bottom", when?: "git", height?, hidden?, order? }`.
 - `panels`: `{ id, title, entry, icon? }`, a page opened as a workspace tab.
 - `windows`: `{ id, title, entry, width?, height?, minWidth?, minHeight?, resizable?, frame?, transparent?, alwaysOnTop? }`.

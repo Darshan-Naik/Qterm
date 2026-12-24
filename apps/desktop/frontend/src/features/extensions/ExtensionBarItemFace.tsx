@@ -1,9 +1,9 @@
 import { ExtensionIcon } from "./ExtensionIcon";
-import { hasLabel, TONE_COLOR, type ShownBarItem } from "./barItems";
+import { hasLabel, TONE_COLOR, type ExtensionBarEntry } from "./barItems";
 
 /** What a bar item shows: its icon, the extension's text or coloured counts, and a badge. */
-export function ExtensionBarItemFace({ shown }: { shown: ShownBarItem }) {
-  const { item, extension, runtime } = shown;
+export function ExtensionBarItemFace({ entry }: { entry: ExtensionBarEntry }) {
+  const { item, extension, runtime } = entry;
   const labelled = hasLabel(runtime);
   return (
     <>

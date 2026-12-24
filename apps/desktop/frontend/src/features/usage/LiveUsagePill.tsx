@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
+import { useBarPlacement } from "@/components/bar-item";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
@@ -12,16 +13,6 @@ import { LiveUsagePanel } from "./LiveUsagePanel";
 import { UsageBar } from "./UsageBar";
 import { USAGE_TEXT } from "./UsageWindowRow";
 
-/**
- * How much of a plan is left, at a glance: the agent in front, or the fullest
- * plan when it has none. Opens onto every agent's limits. Self-contained:
- * place it anywhere in the window's chrome.
- */
-export function LiveUsagePill() {
-  const shown = useUI((s) => s.showLiveUsage);
-  return shown ? <Pill /> : null;
-}
-
 /** The agent of the session in front, "" for a plain terminal. */
 function useCurrentAgent(): string {
   return useUI((s) => {
@@ -30,8 +21,14 @@ function useCurrentAgent(): string {
   });
 }
 
-function Pill() {
+/**
+ * How much of a plan is left, at a glance: the agent in front, or the fullest
+ * plan when it has none. Opens onto every agent's limits. Whether it is in a
+ * bar at all is the bar's to say.
+ */
+export function LiveUsagePill() {
   const [open, setOpen] = useState(false);
+  const { side, align } = useBarPlacement();
   const { reports, updatedAt, syncingIds } = useLiveUsage();
   const { defaultAdapterId } = useInstalledAdapters();
   const inFront = useCurrentAgent();
@@ -64,7 +61,7 @@ function Pill() {
           <BarChart3 className="size-4" />
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
+      <PopoverContent side={side} align={align} className="w-80">
         <LiveUsagePanel
           reports={ordered}
           updatedAt={updatedAt}
