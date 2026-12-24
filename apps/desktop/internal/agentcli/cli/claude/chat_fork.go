@@ -82,27 +82,10 @@ func (chatProvider) ForkChat(opts core.ChatForkOptions) (string, error) {
 			return "", errNoMessage
 		}
 		cut = at
-		// Only the target's own ancestors: a branch an earlier rewind left
-		// in the file isn't part of the conversation being copied.
-		byID := map[string]int{}
-		for i := 0; i < cut; i++ {
-			if lines[i].UUID != "" {
-				byID[lines[i].UUID] = i
-			}
-		}
-		keepTurn = map[string]bool{}
-		seen := map[string]bool{}
-		for id := lines[at].ParentUUID; id != "" && !seen[id]; {
-			seen[id] = true
-			i, ok := byID[id]
-			if !ok {
-				break
-			}
-			if lines[i].isTurn() {
-				keepTurn[id] = true
-			}
-			id = lines[i].ParentUUID
-		}
+		// Only what leads up to the target, past any summary: a branch an
+		// earlier rewind left in the file isn't part of the conversation
+		// being copied.
+		keepTurn = turnsBefore(raw[:cut], lines[at].ParentUUID)
 		if len(keepTurn) == 0 {
 			return "", nil
 		}
@@ -143,6 +126,31 @@ func (chatProvider) ForkChat(opts core.ChatForkOptions) (string, error) {
 		return "", err
 	}
 	return newID, nil
+}
+
+// turnsBefore is the messages of the conversation that ends at the line leaf.
+func turnsBefore(raw [][]byte, leaf string) map[string]bool {
+	var entries []transcriptEntry
+	at := -1
+	for _, line := range raw {
+		var e transcriptEntry
+		if json.Unmarshal(line, &e) != nil || !isChained(e.Type) || e.UUID == "" {
+			continue
+		}
+		if e.UUID == leaf {
+			at = len(entries)
+		}
+		entries = append(entries, e)
+	}
+	keep := map[string]bool{}
+	for _, part := range conversationChains(entries, at) {
+		for _, i := range part {
+			if entries[i].isTurn() {
+				keep[entries[i].UUID] = true
+			}
+		}
+	}
+	return keep
 }
 
 // DiscardChat removes a copy nobody will resume.
@@ -195,6 +203,13 @@ func rewriteLine(line []byte, sessionID string, remap map[string]string) ([]byte
 			}
 		}
 	}
+	if meta, ok := obj["compactMetadata"].(map[string]any); ok {
+		for _, key := range []string{"preservedSegment", "preservedMessages"} {
+			if kept, ok := meta[key]; ok {
+				meta[key] = remapIDs(kept, remap)
+			}
+		}
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -202,6 +217,25 @@ func rewriteLine(line []byte, sessionID string, remap map[string]string) ([]byte
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// remapIDs replaces every message id in a loosely typed value.
+func remapIDs(v any, remap map[string]string) any {
+	switch t := v.(type) {
+	case string:
+		if next, ok := remap[t]; ok {
+			return next
+		}
+	case []any:
+		for i := range t {
+			t[i] = remapIDs(t[i], remap)
+		}
+	case map[string]any:
+		for k := range t {
+			t[k] = remapIDs(t[k], remap)
+		}
+	}
+	return v
 }
 
 func readLines(path string) ([][]byte, error) {

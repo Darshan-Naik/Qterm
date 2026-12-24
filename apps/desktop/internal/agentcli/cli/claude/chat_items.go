@@ -380,10 +380,26 @@ func field(xml, tag string) string {
 	return strings.TrimSpace(rest[:j])
 }
 
+// summarised is the divider where the agent summarised what came before.
+const summarised = "Earlier conversation summarised"
+
+// summarisedText is the divider with the conversation's size on each side.
+func summarisedText(before, after int) string {
+	if before <= 0 {
+		return summarised
+	}
+	if after <= 0 {
+		return summarised + " · " + thousands(before) + " tokens"
+	}
+	return summarised + " · " + thousands(before) + " → " + thousands(after) + " tokens"
+}
+
 // userText is what a piece of text recorded under the user's role really is.
 type userText struct {
 	kind string // user | notice | report | task-notification
 	text string
+	// The note that everything above was summarised.
+	summarised bool
 }
 
 func classifyUserText(text string) (userText, bool) {
@@ -429,7 +445,7 @@ func classifyUserText(text string) (userText, bool) {
 	// What a compacted conversation resumes from: a summary written for the
 	// agent, pages long.
 	if strings.HasPrefix(head, compactContinuePfx) {
-		return userText{kind: "notice", text: "Earlier conversation was summarised."}, true
+		return userText{kind: "notice", text: summarised, summarised: true}, true
 	}
 	for _, p := range harnessProse {
 		if strings.HasPrefix(head, p) {

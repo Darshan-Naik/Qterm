@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"bufio"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -79,93 +78,31 @@ func resolvedPath(p string) string {
 	return p
 }
 
-// transcriptEntry is one recorded message.
-type transcriptEntry struct {
-	Type          string          `json:"type"`
-	UUID          string          `json:"uuid"`
-	ParentUUID    string          `json:"parentUuid"`
-	IsSidechain   bool            `json:"isSidechain"`
-	IsMeta        bool            `json:"isMeta"`
-	Message       json.RawMessage `json:"message"`
-	ToolUseResult json.RawMessage `json:"toolUseResult"`
-}
-
-// readTranscript returns the conversation as it stands: the chain from the
-// latest message back to its start. Rewound or abandoned branches stay in
-// the file but aren't on that chain.
-func readTranscript(path string) ([]transcriptEntry, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	var all []transcriptEntry
-	byID := map[string]int{}
-	leaf := -1
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 256*1024), 64*1024*1024)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if len(line) == 0 {
-			continue
-		}
-		var e transcriptEntry
-		if json.Unmarshal(line, &e) != nil || e.UUID == "" {
-			continue
-		}
-		switch e.Type {
-		case "user", "assistant", "system", "attachment", "progress":
-		default:
-			continue
-		}
-		byID[e.UUID] = len(all)
-		all = append(all, e)
-		if (e.Type == "user" || e.Type == "assistant") && !e.IsSidechain {
-			leaf = len(all) - 1
-		}
-	}
-	if err := sc.Err(); err != nil {
-		return nil, err
-	}
-	if leaf < 0 {
-		return nil, nil
-	}
-	chain := []transcriptEntry{}
-	seen := map[string]bool{}
-	for i := leaf; i >= 0; {
-		e := all[i]
-		if seen[e.UUID] {
-			break
-		}
-		seen[e.UUID] = true
-		chain = append(chain, e)
-		next, ok := byID[e.ParentUUID]
-		if e.ParentUUID == "" || !ok {
-			break
-		}
-		i = next
-	}
-	out := make([]transcriptEntry, 0, len(chain))
-	for i := len(chain) - 1; i >= 0; i-- {
-		e := chain[i]
-		if (e.Type == "user" || e.Type == "assistant") && !e.IsSidechain && !e.IsMeta {
-			out = append(out, e)
-		}
-	}
-	return out, nil
-}
-
 // LoadChatHistory reads a past conversation as timeline items.
 func (chatProvider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 	path := transcriptPath(cwd, resumeID)
 	if path == "" {
 		return nil, nil
 	}
-	entries, err := readTranscript(path)
+	whole, err := readTranscript(path)
 	if err != nil {
 		return nil, err
 	}
-	return transcriptItems(entries), nil
+	items := transcriptItems(whole.messages)
+	for i, it := range items {
+		switch {
+		case it.Kind == "user" && whole.summarised[it.UUID]:
+			// The agent can't go back to a message it only has a summary of.
+			items[i].UUID = ""
+			items[i].Earlier = true
+		case it.Summarised:
+			uuid, _, _ := strings.Cut(it.ID, ":")
+			if size, ok := whole.summaries[uuid]; ok {
+				items[i].Text = summarisedText(size.PreTokens, size.PostTokens)
+			}
+		}
+	}
+	return items, nil
 }
 
 func transcriptItems(entries []transcriptEntry) []chat.Item {
@@ -263,7 +200,7 @@ func userItems(uuid string, blocks []jsonObj, structured any, tools *toolTracker
 				emit(task)
 			}
 		case "notice":
-			emit(chat.Item{Kind: "notice", ID: id, Tone: "info", Text: what.text})
+			emit(chat.Item{Kind: "notice", ID: id, Tone: "info", Text: what.text, Summarised: what.summarised})
 		case "user":
 			it := chat.Item{Kind: "user", ID: id, Text: what.text, UUID: uuid}
 			if !shown {

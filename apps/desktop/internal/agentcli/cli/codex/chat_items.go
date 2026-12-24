@@ -155,7 +155,7 @@ func toItem(raw any, includeUser bool) (chat.Item, bool) {
 	case "contextCompaction":
 		return chat.Item{
 			Kind: "notice", ID: id, Tone: "info",
-			Text: "Earlier parts of the conversation were summarised to make room.",
+			Text: "Earlier conversation summarised", Summarised: true,
 		}, true
 	default:
 		return chat.Item{}, false

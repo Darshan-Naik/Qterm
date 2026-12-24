@@ -36,7 +36,7 @@ func chainKinds(t *testing.T, path string) []string {
 		t.Fatal(err)
 	}
 	out := []string{}
-	for _, it := range transcriptItems(entries) {
+	for _, it := range transcriptItems(entries.messages) {
 		out = append(out, it.Kind+":"+it.Text)
 	}
 	return out

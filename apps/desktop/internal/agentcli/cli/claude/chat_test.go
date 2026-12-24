@@ -669,7 +669,7 @@ func TestTranscriptHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := transcriptItems(entries)
+	items := transcriptItems(entries.messages)
 	kinds := []string{}
 	for _, it := range items {
 		kinds = append(kinds, it.Kind+":"+it.ID)
