@@ -13,6 +13,7 @@ import { addProjectFolder } from "@/lib/menuActions";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { useSidebarAutomations } from "@/features/automations";
 import { useTeamsData } from "@/features/teams";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { projectBuckets } from "./projectBuckets";
@@ -34,6 +35,7 @@ export function ProjectsSection() {
     [sessions]
   );
   const { teams } = useTeamsData();
+  const automations = useSidebarAutomations();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const [groupDialog, setGroupDialog] = useState<
@@ -56,13 +58,14 @@ export function ProjectsSection() {
     ) {
       return true;
     }
+    if (automations.some((a) => isUnbound(a.projectId) && textMatchesQuery(a.name, query))) return true;
     return teams.some(
       (t) =>
         isUnbound(t.projectId || "") &&
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds]);
+  }, [query, sidebarSessions, teams, automations, botOwnSessionIds, contentIds]);
 
   const buckets = useMemo(() => projectBuckets(projects, groups), [projects, groups]);
 
@@ -76,6 +79,7 @@ export function ProjectsSection() {
           : bucket.projects.filter(
               (project) =>
                 projectMatchesSidebarQuery(project, sidebarSessions, query, contentIds) ||
+                automations.some((a) => a.projectId === project.id && textMatchesQuery(a.name, query)) ||
                 teams.some(
                   (t) =>
                     t.projectId === project.id &&
@@ -86,7 +90,7 @@ export function ProjectsSection() {
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sidebarSessions, teams, contentIds]);
+  }, [buckets, query, sidebarSessions, teams, automations, contentIds]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 

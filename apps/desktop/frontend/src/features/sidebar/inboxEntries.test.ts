@@ -74,14 +74,34 @@ test("activity is the latest inside, falling back to start time", () => {
   assert.equal(entryHolds(entry, null), false);
 });
 
-test("an automation is filed by its latest run", () => {
-  const auto = (id: string, status?: string) => ({
-    id,
+test("automations and an extension's background runs are entries of their own", () => {
+  const automation = {
+    id: "nightly",
     projectId: "p1",
-    createdAt: 5,
-    runs: status ? [{ status, startedAt: 20, endedAt: status === "completed" ? 30 : undefined }] : [],
-  });
-  const entries = buildInboxEntries([], [], [auto("a", "waiting"), auto("b", "running"), auto("c", "completed"), auto("d")]);
-  assert.deepEqual(entries.map((e) => entryBucket(e, {})), ["needs-you", "working", "idle", "idle"]);
-  assert.deepEqual(entries.map((e) => entryActivity(e, {}, new Map())), [20, 20, 30, 5]);
+    enabled: true,
+    createdAt: 7,
+    runs: [{ id: "r", scheduledFor: 0, startedAt: 40, status: "waiting", trigger: "schedule" }],
+  };
+  const entries = buildInboxEntries(
+    [
+      s("a"),
+      s("x1", { background: true, extensionId: "ext" }),
+      s("x2", { background: true, extensionId: "ext" }),
+      s("y", { background: true, extensionId: "ext", projectId: "p2" }),
+    ],
+    [],
+    [automation]
+  );
+  assert.deepEqual(
+    entries.map((e) => [e.key, e.ids]),
+    [
+      ["automation:nightly", []],
+      ["extension:ext:p1", ["x1", "x2"]],
+      ["extension:ext:p2", ["y"]],
+      ["a", ["a"]],
+    ]
+  );
+  assert.equal(entryBucket(entries[0], {}), "needs-you");
+  assert.equal(entryActivity(entries[0], {}, new Map()), 40);
+  assert.equal(entryBucket(entries[1], { x2: "thinking" }), "working");
 });

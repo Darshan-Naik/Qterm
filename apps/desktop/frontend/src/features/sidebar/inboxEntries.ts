@@ -1,10 +1,13 @@
 import type { AnimateState, SessionInfo } from "../../store/types.ts";
+import { automationActivity, automationState } from "../automations/automationRows.ts";
+import type { AutomationRun } from "../automations/types.ts";
 import { compareSessions, type SessionNode } from "./groupProjectSessions.ts";
 import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.ts";
 
 /**
  * What the status / recent lists show at their top level: a team (its lead
- * and members inside), or a session with its sub-sessions nested under it.
+ * and members inside), an automation, one extension's background runs in a
+ * project, or a session with its sub-sessions nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
  */
@@ -21,14 +24,24 @@ export type InboxTeamLike = {
 export type InboxAutomationLike = {
   id: string;
   projectId: string;
+  enabled: boolean;
+  runs: AutomationRun[];
+  lastRunAt?: number;
   createdAt: number;
-  runs: { status: string; startedAt: number; endedAt?: number }[];
 };
 
-export type InboxEntry<T extends InboxTeamLike = InboxTeamLike, A extends InboxAutomationLike = InboxAutomationLike> =
-  | { kind: "automation"; key: string; automation: A; ids: string[]; projectId: string; pinned: false }
-  | { kind: "session"; key: string; node: SessionNode; ids: string[]; projectId: string; pinned: boolean }
-  | { kind: "team"; key: string; team: T; ids: string[]; projectId: string; pinned: false };
+type EntryBase = { key: string; ids: string[]; projectId: string; pinned: boolean };
+
+export type InboxEntry<
+  T extends InboxTeamLike = InboxTeamLike,
+  A extends InboxAutomationLike = InboxAutomationLike,
+> = EntryBase &
+  (
+    | { kind: "session"; node: SessionNode }
+    | { kind: "team"; team: T }
+    | { kind: "automation"; automation: A }
+    | { kind: "extension"; extensionId: string; sessions: SessionInfo[] }
+  );
 
 /** Sub-sessions under the session that started them; an orphan stands on its own. */
 export function nestSessions(sessions: readonly SessionInfo[]): SessionNode[] {
@@ -59,30 +72,45 @@ export function isTeamEnded(team: InboxTeamLike): boolean {
   return team.status === "done" || team.status === "cancelled" || team.status === "archived";
 }
 
-export function buildInboxEntries<T extends InboxTeamLike, A extends InboxAutomationLike>(
-  sessions: readonly SessionInfo[],
-  teams: readonly T[],
-  automations: readonly A[] = []
-): InboxEntry<T, A>[] {
+export function buildInboxEntries<
+  T extends InboxTeamLike,
+  A extends InboxAutomationLike = InboxAutomationLike,
+>(sessions: readonly SessionInfo[], teams: readonly T[], automations: readonly A[] = []): InboxEntry<T, A>[] {
   const out: InboxEntry<T, A>[] = [];
-  for (const automation of automations) {
-    const key = `automation:${automation.id}`;
-    out.push({ kind: "automation", key, automation, ids: [], projectId: automation.projectId, pinned: false });
-  }
   for (const team of teams) {
     if (team.status === "archived") continue;
     const ids = team.members.map((m) => m.sessionId);
     if (team.leadSessionId && !ids.includes(team.leadSessionId)) ids.unshift(team.leadSessionId);
+    out.push({ kind: "team", key: `team:${team.id}`, team, ids, projectId: team.projectId || "", pinned: false });
+  }
+  for (const automation of automations) {
     out.push({
-      kind: "team",
-      key: `team:${team.id}`,
-      team,
-      ids,
-      projectId: team.projectId || "",
+      kind: "automation",
+      key: `automation:${automation.id}`,
+      automation,
+      ids: [],
+      projectId: automation.projectId,
       pinned: false,
     });
   }
-  for (const node of nestSessions(sessions)) {
+  const runs = new Map<string, SessionInfo[]>();
+  for (const s of sessions) {
+    if (!s.background || !s.extensionId) continue;
+    const key = `extension:${s.extensionId}:${s.projectId}`;
+    runs.set(key, [...(runs.get(key) ?? []), s]);
+  }
+  for (const [key, own] of runs) {
+    out.push({
+      kind: "extension",
+      key,
+      extensionId: own[0].extensionId!,
+      sessions: own,
+      ids: own.map((s) => s.id),
+      projectId: own[0].projectId,
+      pinned: false,
+    });
+  }
+  for (const node of nestSessions(sessions.filter((s) => !s.background || !s.extensionId))) {
     out.push({
       kind: "session",
       key: node.session.id,
@@ -100,13 +128,13 @@ export function entryBucket(
   entry: InboxEntry,
   anims: Readonly<Record<string, AnimateState | undefined>>
 ): InboxBucket {
-  if (entry.kind === "automation") {
-    const status = entry.automation.runs[0]?.status;
-    return status === "waiting" ? "needs-you" : status === "running" ? "working" : "idle";
-  }
   if (entry.kind === "team") {
     if (isTeamEnded(entry.team)) return "idle";
     if (entry.team.openGate || entry.team.status === "awaiting-approval") return "needs-you";
+  }
+  if (entry.kind === "automation") {
+    const state = automationState(entry.automation);
+    return state === "running" ? "working" : state === "waiting" ? "needs-you" : "idle";
   }
   return loudestBucket(entry.ids.map((id) => bucketOfAnim(anims[id])));
 }
@@ -117,10 +145,7 @@ export function entryActivity(
   activityAt: Readonly<Record<string, number | undefined>>,
   startedAt: ReadonlyMap<string, number>
 ): number {
-  if (entry.kind === "automation") {
-    const run = entry.automation.runs[0];
-    return run ? run.endedAt || run.startedAt : entry.automation.createdAt;
-  }
+  if (entry.kind === "automation") return automationActivity(entry.automation);
   let at = 0;
   for (const id of entry.ids) {
     const t = activityAt[id] || startedAt.get(id) || 0;

@@ -40,11 +40,10 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
-import { useAutomations, useBots, useGitStatus, useGitWorktrees } from "@/queries";
+import { useGitStatus, useGitWorktrees } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
 import { asWorktrees } from "@/features/git/types";
-import { AutomationRow, openNewAutomation, type Automation } from "@/features/automations";
-import { projectAutomationsOf } from "@/features/bots/schedules";
+import { AutomationRow, openNewAutomation, useSidebarAutomations } from "@/features/automations";
 import {
   TeamRow,
   collectTeamSessionIds,
@@ -179,13 +178,15 @@ export function ProjectRow({
     );
   }, [filtering, projectHit, projectTeams, query]);
 
-  // A bot's schedules sit under the bot instead.
-  const { data: automationsData } = useAutomations();
-  const { data: botsData } = useBots();
-  const automations = useMemo(() => {
-    const own = projectAutomationsOf((automationsData as Automation[] | undefined) ?? [], id, botsData ?? []);
-    return !filtering || projectHit ? own : own.filter((a) => textMatchesQuery(a.name, query));
-  }, [automationsData, botsData, id, filtering, projectHit, query]);
+  const automations = useSidebarAutomations();
+  const shownAutomations = useMemo(
+    () =>
+      automations.filter(
+        (a) =>
+          (isHome ? isUnbound(a.projectId) : a.projectId === id) && (projectHit || textMatchesQuery(a.name, query))
+      ),
+    [automations, id, isHome, projectHit, query]
+  );
 
   const { data: gitData } = useGitStatus(isHome ? undefined : path);
   const git = isHome
@@ -249,7 +250,7 @@ export function ProjectRow({
     !projectHit &&
     shownSessions.length === 0 &&
     shownTeams.length === 0 &&
-    automations.length === 0
+    shownAutomations.length === 0
   ) {
     return null;
   }
@@ -277,7 +278,7 @@ export function ProjectRow({
   const totalPlainOrTeam =
     shownSessions.length +
     shownTeams.length +
-    automations.length +
+    shownAutomations.length +
     tree.worktrees.length +
     extensionRuns.length;
   const hasAnySessions = sessions.length > 0;
@@ -619,7 +620,7 @@ export function ProjectRow({
               openIds={openSessionIds}
               color={accent}
               teams={
-                expanded && (shownTeams.length > 0 || automations.length > 0 || extensionRuns.length > 0) ? (
+                expanded && shownTeams.length + shownAutomations.length + extensionRuns.length > 0 ? (
                   <div className="mt-0.5 min-w-0 space-y-0.5">
                     {shownTeams.map((team) => (
                       <TeamRow
@@ -630,8 +631,8 @@ export function ProjectRow({
                         clis={teamClis}
                       />
                     ))}
-                    {automations.map((automation) => (
-                      <AutomationRow key={automation.id} automation={automation} color={accent} className="pl-3" />
+                    {shownAutomations.map((automation) => (
+                      <AutomationRow key={automation.id} automation={automation} color={accent} />
                     ))}
                     {extensionRuns.map(([extensionId, runs]) => (
                       <ExtensionRunsRow

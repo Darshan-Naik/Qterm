@@ -3,6 +3,7 @@ export { AutomationsManagerDialog } from "./AutomationsManagerDialog";
 export { AutomationEditorDialog } from "./AutomationEditorDialog";
 export { AutomationRow } from "./AutomationRow";
 export { automationActions } from "./automationActions";
+export { useSidebarAutomations } from "./useSidebarAutomations";
 export { ArchivedAutomationRow } from "./ArchivedAutomationRow";
 export { AutomationTab } from "./AutomationTab";
 export { AutomationTabTitle } from "./AutomationTabTitle";

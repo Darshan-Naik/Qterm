@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MessageSquareText } from "lucide-react";
-import { useUI, type SessionInfo } from "@/store/ui";
+import { collectSessionIds, useUI, type SessionInfo } from "@/store/ui";
 import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { projectAccent } from "@/lib/projectColors";
 import { isSessionWorktree } from "@/features/git";
 import { TeamRow, collectTeamSessionIds, useTeamsData, type TeamItem } from "@/features/teams";
-import { AutomationRow, type Automation } from "@/features/automations";
-import { botOfAutomation } from "@/features/bots/schedules";
-import { useAutomations, useBots } from "@/queries";
+import { AutomationRow, useSidebarAutomations, type Automation } from "@/features/automations";
+import { transitionIn, scopeOf } from "@/lib/viewTransition";
+import { ExtensionRunsRow } from "./ExtensionRunsRow";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
 import {
@@ -79,6 +79,8 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
   const now = useSidebarNow();
   const folded = useFoldedSet();
   const listRef = useRef<HTMLDivElement>(null);
+  const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
+  const openIds = useMemo(() => new Set(layoutKey.split("\0")), [layoutKey]);
 
   const inScope = useCallback(
     (pid: string) => {
@@ -103,19 +105,14 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     [listed]
   );
 
-  const { data: automationsData } = useAutomations();
-  const { data: botsData } = useBots();
-  const automations = useMemo(
-    () =>
-      ((automationsData as Automation[] | undefined) ?? []).filter(
-        (a) => !a.archivedAt && inScope(a.projectId) && !botOfAutomation(botsData ?? [], a)
-      ),
-    [automationsData, botsData, inScope]
+  const automations = useSidebarAutomations();
+  const scopedAutomations = useMemo(
+    () => automations.filter((a) => inScope(a.projectId)),
+    [automations, inScope]
   );
-
   const entries = useMemo(
-    () => buildInboxEntries(listed, scopedTeams, automations),
-    [listed, scopedTeams, automations]
+    () => buildInboxEntries(listed, scopedTeams, scopedAutomations),
+    [listed, scopedTeams, scopedAutomations]
   );
   const entryByKey = useMemo(() => new Map(entries.map((e) => [e.key, e] as const)), [entries]);
 
@@ -182,7 +179,8 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     if (signature !== shownRef.current) {
       const before = shownRef.current;
       shownRef.current = signature;
-      setArranged(next);
+      // What moves glides to its new place instead of jumping there.
+      void transitionIn(scopeOf(listRef.current), () => setArranged(next));
       // The session you are in moved: keep its row in view.
       const focused = focusedRef.current;
       const holder = entriesRef.current.find((e) => entryHolds(e, focused));
@@ -230,9 +228,17 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
       if (entry.kind === "automation") {
         const line = lineFor(entry.projectId);
         return [
+          <AutomationRow key={entry.key} automation={entry.automation} color={line?.color}>
+            {line ? <SessionProjectLine line={line} /> : null}
+          </AutomationRow>,
+        ];
+      }
+      if (entry.kind === "extension") {
+        const line = lineFor(entry.projectId);
+        return [
           <div key={entry.key} className="min-w-0">
             {line ? <SessionProjectLine line={line} className="px-3 pt-0.5" /> : null}
-            <AutomationRow automation={entry.automation} color={line?.color} className="pl-3" />
+            <ExtensionRunsRow extensionId={entry.extensionId} sessions={entry.sessions} openIds={openIds} />
           </div>,
         ];
       }
@@ -254,7 +260,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
         />
       ));
     },
-    [folded, lineFor, projectById, roles, clis]
+    [folded, lineFor, projectById, roles, clis, openIds, now]
   );
 
   // Rows are built only when the arrangement, folds or rows themselves change,
@@ -282,7 +288,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             label={section.label}
             count={section.entries.length}
             folded={isFolded}
-            onToggle={() => toggleFolded(foldKey)}
+            onToggle={() => void transitionIn(scopeOf(listRef.current), () => toggleFolded(foldKey))}
           />
           <div className="flex min-w-0 flex-col gap-1 py-0.5">{visible.flatMap(renderEntry)}</div>
         </div>
@@ -307,17 +313,16 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     const byConversation = listed.filter(
       (s) => !titled.has(s.id) && matchedOnlyInConversation(s, query, contentIds)
     );
-    const automationHits = entries.filter(
-      (e) => e.kind === "automation" && textMatchesQuery(e.automation.name, query)
-    );
+    const automationHits = scopedAutomations.filter((a) => textMatchesQuery(a.name, query));
     return { teamHits, automationHits, byTitle, byConversation };
     // activityAt is read for order only; a status flip shouldn't reshuffle results.
-  }, [query, scopedTeams, entries, listed, contentIds, projectById, startedAt]);
+  }, [query, scopedTeams, scopedAutomations, listed, contentIds, projectById, startedAt]);
 
   const hitCount = searchHits
     ? searchHits.teamHits.length +
       searchHits.automationHits.length +
-      searchHits.byTitle.length + searchHits.byConversation.length
+      searchHits.byTitle.length +
+      searchHits.byConversation.length
     : 0;
   useReportSidebarHit("projects", !query || hitCount > 0);
 
@@ -335,7 +340,16 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             pinned: false,
           })
         )}
-        {searchHits.automationHits.map(renderEntry)}
+        {searchHits.automationHits.map((automation) =>
+          renderEntry({
+            kind: "automation",
+            key: `automation:${automation.id}`,
+            automation,
+            ids: [],
+            projectId: automation.projectId,
+            pinned: false,
+          })
+        )}
         {searchHits.byTitle.map((s) => (
           <SessionRow key={s.id} session={s} projectLine={lineFor(s.projectId, s.cwd)} />
         ))}

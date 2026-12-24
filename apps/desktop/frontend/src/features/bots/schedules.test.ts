@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Automation } from "../automations/types.ts";
-import { botOfAutomation, botSchedulesOf, projectAutomationsOf } from "./schedules.ts";
+import { botOfAutomation, botSchedulesOf } from "./schedules.ts";
 
 const auto = (id: string, extra: Partial<Automation> = {}): Automation => ({
   id,
@@ -38,10 +38,5 @@ describe("bot schedules", () => {
       auto("other", { sessionId: "s2" }),
     ];
     assert.deepEqual(botSchedulesOf(list, "s1").map((a) => a.id), ["soon", "late", "paused"]);
-  });
-
-  it("leaves a bot's out of its project's", () => {
-    const list = [auto("mine"), auto("bots", { sessionId: "s1" }), auto("elsewhere", { projectId: "p2" })];
-    assert.deepEqual(projectAutomationsOf(list, "home", bots).map((a) => a.id), ["mine"]);
   });
 });

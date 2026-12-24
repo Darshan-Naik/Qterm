@@ -25,14 +25,3 @@ export const bySchedule = (
 export function botSchedulesOf(automations: readonly Automation[], botSessionId: string): Automation[] {
   return automations.filter((a) => !a.archivedAt && isScheduleOf(a, botSessionId)).sort(bySchedule);
 }
-
-/** A project's own automations: not archived, and not a bot's. */
-export function projectAutomationsOf(
-  automations: readonly Automation[],
-  projectId: string,
-  bots: readonly { sessionId?: string }[]
-): Automation[] {
-  return automations
-    .filter((a) => a.projectId === projectId && !a.archivedAt && !botOfAutomation(bots, a))
-    .sort(bySchedule);
-}
