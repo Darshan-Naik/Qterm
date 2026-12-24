@@ -22,3 +22,5 @@ apps/web/tsconfig.tsbuildinfo
 .vercel
 
 .DS_Store
+# go build in apps/desktop
+apps/desktop/qterm
