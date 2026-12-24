@@ -5,7 +5,6 @@ import { isUnbound } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
 import {
   clampTerminalDrawerHeight,
-  clampTerminalDrawerSplitRatio,
   drawerScopeKey,
   drawerTerminalsForScope,
   isTerminalDrawerPaneId,

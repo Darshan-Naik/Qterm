@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 
 // Whether each bot's schedules and workers are unfolded in the sidebar. A
 // per-device preference; a bot the user never folded or opened goes by the
@@ -7,28 +8,18 @@ import { useState } from "react";
 const KEY = "qterm.sidebar.botWorkersOpen";
 
 function load(): Record<string, boolean> {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "{}");
-    // Once a list of the open ones.
-    if (Array.isArray(parsed)) {
-      return Object.fromEntries(parsed.filter((id) => typeof id === "string").map((id) => [id, true]));
-    }
-    if (!parsed || typeof parsed !== "object") return {};
-    return Object.fromEntries(Object.entries(parsed).filter(([, open]) => typeof open === "boolean"));
-  } catch {
-    return {};
-  }
+  const stored = readDeviceJSON<unknown>(KEY, null);
+  // Once a list of the open ones.
+  if (Array.isArray(stored)) return Object.fromEntries(stored.map((id) => [String(id), true]));
+  if (!stored || typeof stored !== "object") return {};
+  return Object.fromEntries(Object.entries(stored).filter(([, open]) => typeof open === "boolean"));
 }
 
 export function useBotUnfolded(botId: string, byDefault: boolean): [boolean, () => void] {
   const [chosen, setChosen] = useState<boolean | undefined>(() => load()[botId]);
   const open = chosen ?? byDefault;
   const toggle = () => {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify({ ...load(), [botId]: !open }));
-    } catch {
-      // Remembered for this visit only.
-    }
+    writeDeviceJSON(KEY, { ...load(), [botId]: !open });
     setChosen(!open);
   };
   return [open, toggle];
