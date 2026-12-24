@@ -62,7 +62,7 @@ function memberStatusTone(state: string | undefined, anim: string): string {
 
 function memberStatusLabel(state: string | undefined, anim: string): string {
   if (state === "dismissed") return "Dismissed";
-  if (state === "blocked") return "At gate";
+  if (state === "blocked") return "Blocked";
   if (state === "done" || anim === "task_complete") return "Done";
   if (state === "waiting" || anim === "action_required") return "Needs you";
   if (isWorkingState(anim)) {
@@ -88,7 +88,7 @@ function teamPulseKey(team: TeamItem, animations: PaneAnim): string {
     live += 1;
     const anim = animations[m.sessionId] || "none";
     const label = memberStatusLabel(m.state, anim);
-    if (label === "Needs you" || label === "At gate") needs = true;
+    if (label === "Needs you" || label === "Blocked") needs = true;
     else if (label === "Working") working = true;
     else if (label === "Done") done += 1;
   }

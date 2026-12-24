@@ -21,8 +21,10 @@ const (
 
 // Spec describes a new agent session to create.
 type Spec struct {
+	ID           string // set when something has to point at the session first
 	ProjectID    string
 	Name         string
+	NameFixed    bool // the name was chosen for it: no title taken from its prompts
 	Cwd          string
 	AdapterID    string
 	View         string // cli | chat; empty = cli

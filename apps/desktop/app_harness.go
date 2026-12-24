@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
-	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/chatimage"
 	"qterm/internal/config"
@@ -19,8 +18,6 @@ import (
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
-
-	"github.com/google/uuid"
 )
 
 func (a *App) harnessState() managed.State {
@@ -104,6 +101,7 @@ func (a *App) startHarness() {
 	a.chat.SetProviderCheck(a.chatRouted)
 	a.chat.SetInitialChoices(a.initialChatChoices)
 	a.chat.SetTurnObserver(a.onChatTurn)
+	a.chat.SetStepObserver(a.onChatStep)
 	a.chat.SetServerCallObserver(a.diagnoseServerCall)
 	// Full-size copies of images sent in chats, for opening them larger.
 	chatimage.Init(a.store.DataDir())
@@ -257,7 +255,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		}
 	}
 	sess, err := a.pty.Create(ptymgr.CreateOpts{
-		Name: name, ProjectID: projectID, Cwd: cwd,
+		ID: spec.ID, Name: name, ProjectID: projectID, Cwd: cwd,
 	})
 	if err != nil {
 		return SessionDTO{}, err
@@ -272,6 +270,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
 			EarlierConversations: spec.Earlier,
 			ExtensionID: spec.ExtensionID, Background: spec.Background,
+			NameLocked: spec.NameFixed,
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
@@ -424,6 +423,7 @@ func (a *App) sendUserMessage(sessionID, prompt string, images []chat.Image, ste
 		}
 	}
 	kept, res := a.acceptedAttachments(sessionID, images)
+	a.loadChatHistory(sessionID)
 	queued, err := a.chat.SubmitUserSteer(sessionID, prompt, kept, steer)
 	res.Queued = queued
 	if err == nil {
@@ -433,6 +433,8 @@ func (a *App) sendUserMessage(sessionID, prompt string, images []chat.Image, ste
 			go a.applyChatPromptTitle(sessionID, prompt)
 		}
 		a.noteBotPrompt(sessionID)
+		// Said mid-turn, it is a new ask with a budget of its own.
+		a.budgets().Renew(sessionID)
 		a.noteTeamUserMessage(sessionID, prompt)
 	}
 	return res, err
@@ -786,171 +788,6 @@ func stripANSICodes(s string) string {
 		b.WriteByte(s[i])
 	}
 	return b.String()
-}
-
-// --- Bots ---
-
-func (a *App) ListBots() []config.BotMeta {
-	if a.store == nil {
-		return []config.BotMeta{}
-	}
-	out := a.store.Get().Bots
-	if out == nil {
-		return []config.BotMeta{}
-	}
-	return out
-}
-
-func (a *App) ListBotJobs() []config.BotJobMeta {
-	if a.store == nil {
-		return []config.BotJobMeta{}
-	}
-	out := a.store.Get().BotJobs
-	if out == nil {
-		return []config.BotJobMeta{}
-	}
-	return out
-}
-
-// CreateBot registers a bot and opens its chat session in Home.
-func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
-	name := strings.TrimSpace(input.Name)
-	if name == "" {
-		return config.BotMeta{}, fmt.Errorf("a bot needs a name")
-	}
-	adapter := strings.TrimSpace(input.AdapterID)
-	if adapter == "" {
-		adapter = a.crewAdapterID()
-	}
-	color := strings.TrimSpace(input.Color)
-	if color == "" {
-		color = "#5B8DEF"
-	}
-	id := uuid.NewString()
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	sess, err := a.createAgentSession(sessionlaunch.Spec{
-		ProjectID: project.HomeID,
-		Name:      name,
-		AdapterID: adapter,
-		View:      sessionlaunch.ViewChat,
-		BotID:     id,
-	})
-	if err != nil {
-		return config.BotMeta{}, err
-	}
-	showBubble := true
-	if input.ShowBubble != nil {
-		showBubble = *input.ShowBubble
-	}
-	bot := config.BotMeta{
-		ID: id, Name: name, Purpose: strings.TrimSpace(input.Purpose),
-		Soul: strings.TrimSpace(input.Soul), AdapterID: adapter,
-		Icon: strings.TrimSpace(input.Icon), Color: color,
-		SessionID: sess.ID, ShowBubble: &showBubble, CreatedAt: time.Now(),
-	}
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		cfg.Bots = append(cfg.Bots, bot)
-	})
-	a.warmChat(sess.ID)
-	if a.app != nil {
-		a.emit("bots:changed")
-		if showBubble && !a.mainInFront() {
-			_ = a.ShowBotBubble(bot.ID)
-		}
-	}
-	return bot, nil
-}
-
-// DeleteBot removes a bot and closes its session / live jobs.
-func (a *App) DeleteBot(botID string) error {
-	botID = strings.TrimSpace(botID)
-	if botID == "" {
-		return fmt.Errorf("bot not found")
-	}
-	var sessionID string
-	var jobSessions []string
-	var worktreePaths []string
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		kept := cfg.Bots[:0]
-		for _, b := range cfg.Bots {
-			if b.ID == botID {
-				sessionID = b.SessionID
-				worktreePaths = append([]string(nil), b.WorktreeIDs...)
-				continue
-			}
-			kept = append(kept, b)
-		}
-		cfg.Bots = kept
-		jobs := cfg.BotJobs[:0]
-		for _, j := range cfg.BotJobs {
-			if j.BotID == botID {
-				if j.SessionID != "" {
-					jobSessions = append(jobSessions, j.SessionID)
-				}
-				continue
-			}
-			jobs = append(jobs, j)
-		}
-		cfg.BotJobs = jobs
-	})
-	for _, sid := range jobSessions {
-		a.removeSessionMeta(sid)
-		a.stopSession(sid)
-	}
-	if sessionID != "" {
-		a.removeSessionMeta(sessionID)
-		a.stopSession(sessionID)
-	}
-	if len(worktreePaths) > 0 {
-		go a.sweepWorktreePaths(worktreePaths)
-	}
-	a.hideOverlaysForBot(botID)
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("sessions:changed")
-		a.emit("bot-overlay:changed", botID)
-	}
-	return nil
-}
-
-// AttachBotJob records a worker session as managed by a bot (control / bot tools).
-func (a *App) AttachBotJob(botID, title, brief, projectID, sessionID string) (config.BotJobMeta, error) {
-	botID = strings.TrimSpace(botID)
-	sessionID = strings.TrimSpace(sessionID)
-	if botID == "" || sessionID == "" {
-		return config.BotJobMeta{}, fmt.Errorf("bot and session required")
-	}
-	found := false
-	for _, b := range a.ListBots() {
-		if b.ID == botID {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return config.BotJobMeta{}, fmt.Errorf("bot not found")
-	}
-	id := uuid.NewString()
-	if len(id) > 8 {
-		id = id[:8]
-	}
-	job := config.BotJobMeta{
-		ID: id, BotID: botID, Title: strings.TrimSpace(title), Brief: strings.TrimSpace(brief),
-		ProjectID: projectID, SessionID: sessionID, Status: bots.JobRunning, CreatedAt: time.Now(),
-		StartedAt: time.Now().UnixMilli(),
-	}
-	if job.Title == "" {
-		job.Title = "Job"
-	}
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		cfg.BotJobs = append(cfg.BotJobs, job)
-	})
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
-	return job, nil
 }
 
 // DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.

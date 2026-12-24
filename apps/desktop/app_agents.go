@@ -16,8 +16,34 @@ func (a *App) defaultAdapterID() string {
 }
 
 // crewAdapterID is the default agent for bots and teams, which work through
-// the app's own tools.
-func (a *App) crewAdapterID() string { return a.pickAdapter(agentcli.TakesAppTools) }
+// the app's own tools and only in the chat view.
+func (a *App) crewAdapterID() string {
+	return a.pickAdapter(func(ad agentcli.Adapter) bool { return agentcli.TakesAppTools(ad) && a.hasChatView(ad.ID()) })
+}
+
+func (a *App) hasChatView(adapterID string) bool {
+	_, ok := a.chatProvider(adapterID)
+	return ok
+}
+
+// crewAdapter is the agent a bot or a team member runs: the one asked for, or
+// the default one.
+func (a *App) crewAdapter(wanted string) (string, error) {
+	wanted = strings.TrimSpace(wanted)
+	if wanted == "" {
+		if id := a.crewAdapterID(); id != "" {
+			return id, nil
+		}
+		return "", fmt.Errorf("No agent here can run a bot or join a team. Install one with a chat view first.")
+	}
+	if err := checkCrewAdapter(wanted); err != nil {
+		return "", err
+	}
+	if a.isProviderDisabled(wanted) || !a.hasChatView(wanted) {
+		return "", fmt.Errorf("That agent can’t run a bot or join a team: it has no chat view here.")
+	}
+	return wanted, nil
+}
 
 func (a *App) pickAdapter(fits func(agentcli.Adapter) bool) string {
 	if a.store != nil {

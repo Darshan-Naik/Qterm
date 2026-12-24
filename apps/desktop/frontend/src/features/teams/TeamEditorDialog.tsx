@@ -18,6 +18,7 @@ import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { useGitWorktrees } from "@/queries";
 import { useUI } from "@/store/ui";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { openTeamView } from "./openTeamView";
@@ -53,6 +54,7 @@ export function TeamEditorDialog({
   const [projectId, setProjectId] = useState(initialProjectId);
   const [pickedAdapterId, setAdapterId] = useState("");
   const adapterId = pickedAdapterId || defaultAdapterId;
+  const [worktree, setWorktree] = useState("");
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "" });
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
   const [roster, setRoster] = useState<Set<string>>(new Set());
@@ -65,6 +67,7 @@ export function TeamEditorDialog({
     setBrief("");
     setTitle("");
     setProjectId(isUnbound(initialProjectId) ? "" : initialProjectId);
+    setWorktree("");
     setApprovalMode("autonomous");
     setChoices({ model: "", effort: "" });
     setAdapterId("");
@@ -85,6 +88,10 @@ export function TeamEditorDialog({
     });
   };
 
+  const project = projects.find((p) => p.id === projectId);
+  const { data: worktrees } = useGitWorktrees(project?.path, open && !!project);
+  const linked = (worktrees ?? []).filter((w) => !w.main && !w.bare);
+
   const ready = brief.trim().length > 0 && roster.size > 0 && !busy;
 
   const submit = async () => {
@@ -95,6 +102,7 @@ export function TeamEditorDialog({
         title: title.trim(),
         brief: brief.trim(),
         projectId: isUnbound(projectId) ? "" : projectId,
+        cwd: worktree,
         approvalMode,
         roleIds: hireRoles.filter((r) => roster.has(r.id)).map((r) => r.id),
         adapterId,
@@ -159,7 +167,10 @@ export function TeamEditorDialog({
                 className="w-full"
                 value={projectId}
                 options={projectOptions}
-                onChange={setProjectId}
+                onChange={(id) => {
+                  setProjectId(id);
+                  setWorktree("");
+                }}
               />
             </label>
             <label className="block space-y-1.5">
@@ -199,6 +210,21 @@ export function TeamEditorDialog({
               />
             </label>
           </div>
+
+          {linked.length > 0 ? (
+            <label className="block space-y-1.5">
+              <span className={fieldLabel}>Where</span>
+              <PillSelect
+                className="w-full"
+                value={worktree}
+                options={[
+                  { value: "", label: "Project folder" },
+                  ...linked.map((w) => ({ value: w.path, label: w.branch || w.path })),
+                ]}
+                onChange={setWorktree}
+              />
+            </label>
+          ) : null}
 
           <AgentChoiceFields
             adapterId={adapterId}

@@ -62,7 +62,7 @@ export function resolveMemberNodeStatus(
   anim: AnimateState | undefined
 ): { tone: NodeStatusTone; label: string } {
   if (state === "dismissed") return { tone: "released", label: "Released" };
-  if (state === "blocked") return { tone: "waiting", label: "At gate" };
+  if (state === "blocked") return { tone: "waiting", label: "Blocked" };
   if (state === "waiting" || anim === "action_required") {
     return { tone: "waiting", label: "Needs you" };
   }

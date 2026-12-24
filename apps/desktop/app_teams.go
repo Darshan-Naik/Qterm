@@ -27,9 +27,11 @@ type TeamMemberInput struct {
 // every enabled role). Model and effort apply to the team's sessions on its
 // agent (adapterId, else the lead's).
 type CreateTeamInput struct {
-	Title        string            `json:"title"`
-	Brief        string            `json:"brief,omitempty"`
-	ProjectID    string            `json:"projectId"`
+	Title     string `json:"title"`
+	Brief     string `json:"brief,omitempty"`
+	ProjectID string `json:"projectId"`
+	// Cwd is a worktree of the project to work in instead of its own folder.
+	Cwd          string            `json:"cwd,omitempty"`
 	ApprovalMode string            `json:"approvalMode,omitempty"`
 	RoleIDs      []string          `json:"roleIds,omitempty"`
 	AdapterID    string            `json:"adapterId,omitempty"`
@@ -47,6 +49,7 @@ type TeamDTO struct {
 	Plan          string                  `json:"plan,omitempty"`
 	Summary       string                  `json:"summary,omitempty"`
 	ProjectID     string                  `json:"projectId,omitempty"`
+	Cwd           string                  `json:"cwd,omitempty"`
 	LeadSessionID string                  `json:"leadSessionId,omitempty"`
 	Status        string                  `json:"status"`
 	ApprovalMode  string                  `json:"approvalMode,omitempty"`
@@ -74,7 +77,7 @@ type TeamMissingSkills struct {
 func (a *App) teamDTO(t config.TeamMeta, cfg config.AppConfig) TeamDTO {
 	dto := TeamDTO{
 		ID: t.ID, Title: t.Title, Brief: t.Brief, Plan: t.Plan, Summary: t.Summary,
-		ProjectID: t.ProjectID, LeadSessionID: t.LeadSessionID, Status: t.Status,
+		ProjectID: t.ProjectID, Cwd: t.Cwd, LeadSessionID: t.LeadSessionID, Status: t.Status,
 		ApprovalMode: t.ApprovalMode, RoleIDs: append([]string(nil), t.RoleIDs...),
 		AdapterID: t.AdapterID, Model: t.Model, Effort: t.Effort,
 		EndedAt: t.EndedAt, EndedReason: t.EndedReason, ArchivedAt: t.ArchivedAt,
@@ -169,8 +172,13 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	if leadAdapter == "" {
 		leadAdapter = strings.TrimSpace(input.AdapterID)
 	}
-	if leadAdapter == "" {
-		leadAdapter = a.crewAdapterID()
+	leadAdapter, err := a.crewAdapter(leadAdapter)
+	if err != nil {
+		return TeamDTO{}, err
+	}
+	cwd := strings.TrimSpace(input.Cwd)
+	if cwd != "" && !isDir(cwd) {
+		return TeamDTO{}, fmt.Errorf("that worktree is not there any more")
 	}
 	leadName := strings.TrimSpace(input.Lead.Name)
 	if leadName == "" {
@@ -182,7 +190,9 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	}
 	lead, err := a.createAgentSessionWarm(sessionlaunch.Spec{
 		ProjectID: projectID,
+		Cwd:       cwd,
 		Name:      leadName,
+		NameFixed: true,
 		AdapterID: leadAdapter,
 		View:      sessionlaunch.ViewChat,
 	}, false)
@@ -197,7 +207,7 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 	}
 	team := config.TeamMeta{
 		ID: teamID, Title: title, Brief: brief,
-		ProjectID: projectID, LeadSessionID: lead.ID,
+		ProjectID: projectID, Cwd: cwd, LeadSessionID: lead.ID,
 		Status: teams.StatusActive, ApprovalMode: approval,
 		RoleIDs: roleIDs, CreatedAt: time.Now(),
 		AdapterID: leadAdapter, Model: strings.TrimSpace(input.Model), Effort: strings.TrimSpace(input.Effort),
@@ -250,6 +260,10 @@ func (a *App) addTeamSeat(team config.TeamMeta, leadID string, lead config.TeamM
 	if adapter == "" {
 		adapter = team.AdapterID
 	}
+	adapter, err := a.crewAdapter(adapter)
+	if err != nil {
+		return
+	}
 	roleKey := strings.TrimSpace(seat.RoleID)
 	if roleKey == "" {
 		roleKey = strings.TrimSpace(seat.Role)
@@ -266,7 +280,7 @@ func (a *App) addTeamSeat(team config.TeamMeta, leadID string, lead config.TeamM
 		name = team.Title + " · " + strings.ToLower(spec.Label)
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
-		ProjectID: team.ProjectID, Name: name, AdapterID: adapter,
+		ProjectID: team.ProjectID, Cwd: team.Cwd, Name: name, NameFixed: true, AdapterID: adapter,
 		View: sessionlaunch.ViewChat, ParentID: leadID, CreatedBy: "team",
 	})
 	if err != nil {

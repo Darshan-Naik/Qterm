@@ -32,6 +32,35 @@ func teamEnded(status string) bool {
 	return status == teams.StatusDone || status == teams.StatusCancelled
 }
 
+// teamRunning reports whether a team is still at work.
+func (a *App) teamRunning(teamID string) bool {
+	t, ok := a.teamMeta(teamID)
+	return ok && teams.Running(t.Status)
+}
+
+// noteMemberTurn keeps a member's place in its job in step with its agent.
+func (a *App) noteMemberTurn(sessionID string, working, failed bool) {
+	t, seat, ok := a.teamSeat(sessionID)
+	if !ok {
+		return
+	}
+	next := teams.AfterTurn(seat.State, working, failed, teams.AtGate(a.store.Get().TeamGates, t.ID, sessionID))
+	if next == seat.State {
+		return
+	}
+	a.updateSeat(t.ID, sessionID, func(m *config.TeamMemberMeta) { m.State = next })
+	a.emit("teams:changed")
+}
+
+// startTeams pauses the teams whose agents went down with the last run.
+func (a *App) startTeams() {
+	var paused []string
+	_ = a.store.Update(func(cfg *config.AppConfig) { paused = teams.PauseAtLaunch(cfg) })
+	for _, id := range paused {
+		a.logTeam(id, teams.MessageKindNote, nil, nil, "Paused: the app closed while the team was working.", nil)
+	}
+}
+
 func isLeadSeat(m config.TeamMemberMeta) bool { return m.Role == managed.LeadRoleName }
 
 // memberLabel is how a member is named on the record: "api middleware (builder)".
@@ -252,12 +281,15 @@ func (a *App) hireTeamMember(in teamHireInput) (config.TeamMemberMeta, error) {
 	if adapterID == "" {
 		adapterID = t.AdapterID
 	}
-	if adapterID == "" {
-		adapterID = a.crewAdapterID()
+	adapterID, err := a.crewAdapter(adapterID)
+	if err != nil {
+		return config.TeamMemberMeta{}, err
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: t.ProjectID,
+		Cwd:       t.Cwd,
 		Name:      title,
+		NameFixed: true,
 		AdapterID: adapterID,
 		View:      sessionlaunch.ViewChat,
 		ParentID:  t.LeadSessionID,
@@ -607,6 +639,12 @@ func (a *App) noteTeamUserMessage(sessionID, body string) {
 		return
 	}
 	a.logTeam(t.ID, teams.MessageKindUser, nil, &seat, body, nil)
+	// Speaking to a paused team picks it up again.
+	if t.Status == teams.StatusPaused {
+		a.updateTeam(t.ID, func(tm *config.TeamMeta) { tm.Status = teams.StatusActive })
+		a.logTeam(t.ID, teams.MessageKindNote, nil, nil, "Resumed by the user.", nil)
+		a.emit("teams:changed")
+	}
 }
 
 // ── skills ──────────────────────────────────────────────────────────────────
