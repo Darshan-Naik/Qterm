@@ -40,6 +40,7 @@ type Machine struct {
 	Run      func(ctx context.Context, bin string, args ...string) ([]byte, error)
 	HTTP     *http.Client
 
+	slot    chan struct{}
 	mu      sync.Mutex
 	blocked map[[sha256.Size]byte]time.Time
 }
@@ -48,20 +49,27 @@ type Machine struct {
 // user's shell environment.
 func NewMachine(getenv func(string) string) *Machine {
 	home, _ := os.UserHomeDir()
-	m := &Machine{Home: home, Getenv: getenv, HTTP: &http.Client{Timeout: httpTimeout}, Keychain: readKeychain}
-	// CLIs asked for their usage start one at a time, so a refresh doesn't
-	// launch several at once.
-	slot := make(chan struct{}, 1)
+	m := &Machine{Home: home, Getenv: getenv, HTTP: &http.Client{Timeout: httpTimeout}, Keychain: readKeychain, slot: make(chan struct{}, 1)}
 	m.Run = func(ctx context.Context, bin string, args ...string) ([]byte, error) {
-		select {
-		case slot <- struct{}{}:
-			defer func() { <-slot }()
-		case <-ctx.Done():
-			return nil, ctx.Err()
+		done, err := m.turn(ctx)
+		if err != nil {
+			return nil, err
 		}
+		defer done()
 		return exec.CommandContext(ctx, bin, args...).Output()
 	}
 	return m
+}
+
+// turn waits for a go at starting a CLI. They start one at a time, so a
+// refresh doesn't launch several at once.
+func (m *Machine) turn(ctx context.Context) (done func(), err error) {
+	select {
+	case m.slot <- struct{}{}:
+		return func() { <-m.slot }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func (m *Machine) env(keys ...string) string {

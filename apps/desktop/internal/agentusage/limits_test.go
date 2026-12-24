@@ -44,6 +44,7 @@ func testMachine(t *testing.T, files map[string]string, reply roundTrip) *Machin
 		Keychain: func(context.Context, string) string { return "" },
 		Run:      func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("no such command") },
 		HTTP:     &http.Client{Transport: reply},
+		slot:     make(chan struct{}, 1),
 	}
 }
 
@@ -183,6 +184,70 @@ func TestCLIReaders(t *testing.T) {
 	src, _ := sourceFor(sources, "copilot")
 	if got, _ := src.Limits(context.Background(), m, AdapterRef{ID: "copilot"}); got != nil {
 		t.Fatalf("%s", show(got))
+	}
+}
+
+// script writes a stand-in CLI.
+func script(t *testing.T, body string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "cli")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// Where the endpoint can't be asked, the CLI is.
+func TestTheCLIAnswersForItsAccount(t *testing.T) {
+	const codexServer = `read init; echo '{"id":1,"result":{}}'; read ready; read ask
+case "$ask" in *account/rateLimits/read*) ;; *) exit 1;; esac
+echo '{"method":"configWarning","params":{}}'
+`
+	const claudeCLI = `case "$*" in *stream-json*) ;; *) exit 1;; esac
+read init; echo '{"type":"control_response","response":{"subtype":"success","request_id":"init","response":{}}}'
+read ask; case "$ask" in *get_usage*) ;; *) exit 1;; esac
+`
+	claudeSays := func(response string) string {
+		return claudeCLI + `echo '{"type":"control_response","response":{"request_id":"usage",` + response + `}}'` + "\nread never\n"
+	}
+	expired := map[string]string{
+		".codex/auth.json":          `{"tokens":{"access_token":"tok"}}`,
+		".claude/.credentials.json": `{"claudeAiOauth":{"accessToken":"tok"}}`,
+	}
+	cases := []struct {
+		name, id string
+		files    map[string]string
+		script   string
+		want     string
+	}{
+		{"codex with an expired login", "codex", expired, codexServer + `echo '{"id":2,"result":{"rateLimits":{"planType":"pro",
+"primary":{"usedPercent":30,"windowDurationMins":300,"resetsAt":1900000000},"secondary":{"usedPercent":7,"windowDurationMins":10080},
+"individualLimit":{"limit":"2000","used":"1539.87","remainingPercent":23},"credits":{"hasCredits":true,"unlimited":false,"balance":"5"}}}}' | tr -d '\n'; echo; read never`,
+			"5h limit 30 session; Weekly limit 7 weekly; Monthly credit limit 77 extra (1540 of 2000 credits used)"},
+		{"codex signed out", "codex", nil, codexServer + `echo '{"id":2,"error":{"code":-32600,"message":"authentication required"}}'; read never`, "none"},
+		{"codex with an API key", "codex", map[string]string{".codex/auth.json": `{"OPENAI_API_KEY":"k"}`}, "exit 1", "none"},
+		{"claude with an expired login", "claude", expired, claudeSays(`"subtype":"success","response":{"subscription_type":"max","rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":12},"model_scoped":[{"display_name":"Opus","utilization":4}]}}`),
+			"Current session 12 session; Current week (Opus) 4 weekly*"},
+		{"claude signed out", "claude", nil, claudeSays(`"subtype":"success","response":{"rate_limits_available":false,"rate_limits":null}`), "none"},
+		{"claude too old to say", "claude", nil, claudeSays(`"subtype":"error","error":"unknown request"`), "Current session 18 session"},
+	}
+	for _, c := range cases {
+		m := testMachine(t, c.files, func(*http.Request) (int, string) { return 401, "" })
+		m.Run = func(context.Context, string, ...string) ([]byte, error) {
+			return []byte("Current session: 18% used"), nil
+		}
+		src, _ := sourceFor(sources, c.id)
+		got, err := src.Limits(context.Background(), m, AdapterRef{ID: c.id, Path: script(t, c.script)})
+		if err != nil || show(got) != c.want {
+			t.Errorf("%s: %v %s", c.name, err, show(got))
+		}
+	}
+	m := testMachine(t, nil, nil)
+	src, _ := sourceFor(sources, "codex")
+	for _, broken := range []string{"exit 1", codexServer + `echo '{"id":2,"error":{"code":-32603,"message":"503"}}'; read never`} {
+		if _, err := src.Limits(context.Background(), m, AdapterRef{ID: "codex", Path: script(t, broken)}); err == nil {
+			t.Errorf("%q said nothing about the plan", broken)
+		}
 	}
 }
 

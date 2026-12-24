@@ -8,11 +8,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"qterm/internal/agentcli/cli/claude"
 )
 
 const (
 	claudeUsageURL = "https://api.anthropic.com/api/oauth/usage"
-	// The CLI's own report calls the API too, and takes its time.
+	// The CLI calls the API too, and takes its time.
 	claudeCLITimeout = 25 * time.Second
 )
 
@@ -44,7 +46,8 @@ func parseClaudeTranscriptFile(file string) ([]usageRec, bool) {
 }
 
 // claudeLimits asks the account's usage endpoint with the CLI's own login,
-// and falls back to the CLI's report where there is none it can use.
+// and the CLI itself where there is none it can use: for the same data, or
+// for its written report when it is too old to give that.
 func claudeLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error) {
 	if token, plan := claudeLogin(ctx, m); token != "" {
 		doc, err := m.ask(ctx, request{url: claudeUsageURL, token: token, headers: map[string]string{
@@ -60,6 +63,10 @@ func claudeLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, err
 	if ref.Path == "" {
 		return nil, nil
 	}
+	if doc, err := askClaude(ctx, m, ref.Path); err == nil {
+		// Signed out, or an account with no plan, says so with no limits.
+		return limitsOf(claudeWindows(doc.object("rate_limits")), planNote(doc.text("subscription_type"))), nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, claudeCLITimeout)
 	defer cancel()
 	out, err := m.Run(ctx, ref.Path, "-p", "/usage", "--output-format", "text")
@@ -67,6 +74,17 @@ func claudeLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, err
 		return nil, err
 	}
 	return parseClaudeReport(string(out)), nil
+}
+
+func askClaude(ctx context.Context, m *Machine, bin string) (fields, error) {
+	done, err := m.turn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	ctx, cancel := context.WithTimeout(ctx, claudeCLITimeout)
+	defer cancel()
+	return claude.ReadPlanUsage(ctx, bin)
 }
 
 func claudeLogin(ctx context.Context, m *Machine) (token, plan string) {

@@ -8,59 +8,116 @@ import (
 	"math"
 	"os"
 	"strings"
+	"time"
 
+	"qterm/internal/agentcli/cli/codex"
 	"qterm/internal/filecache"
 )
 
-const codexUsageURL = "https://chatgpt.com/backend-api/wham/usage"
+const (
+	codexUsageURL = "https://chatgpt.com/backend-api/wham/usage"
+	// The CLI's own server has to start before it can answer.
+	codexCLITimeout = 15 * time.Second
+)
 
-// codexLimits asks the account's usage endpoint with the CLI's own login. An
-// API key has no plan to report on; the last session's record stands in.
-func codexLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) {
-	tokens := m.readJSON(".codex", "auth.json").object("tokens")
+// codexLimits asks the account's usage endpoint with the CLI's own login, and
+// the CLI itself where there is none it can use: its login may be in the
+// keychain, or due a renewal only the CLI can do. An API key has no plan to
+// report on; the last session's record stands in.
+func codexLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error) {
+	login := m.readJSON(".codex", "auth.json")
+	tokens := login.object("tokens")
 	token := tokens.text("access_token")
-	if token == "" {
+	if token == "" && login.text("OPENAI_API_KEY") != "" {
 		return nil, nil
 	}
-	headers := map[string]string{"OpenAI-Beta": "codex-1", "originator": "qterm"}
-	if account := tokens.text("account_id"); account != "" {
-		headers["ChatGPT-Account-Id"] = account
+	err := error(nil)
+	if token != "" {
+		headers := map[string]string{"OpenAI-Beta": "codex-1", "originator": "qterm"}
+		if account := tokens.text("account_id"); account != "" {
+			headers["ChatGPT-Account-Id"] = account
+		}
+		var doc fields
+		if doc, err = m.ask(ctx, request{url: codexUsageURL, token: token, headers: headers}); err == nil {
+			rate := doc.object("rate_limit")
+			return codexPlan{
+				windows: []fields{rate.object("primary_window"), rate.object("secondary_window")},
+				cap:     doc.object("spend_control").object("individual_limit"),
+				credits: doc.object("credits"),
+				name:    doc.text("plan_type"),
+			}.limits(), nil
+		}
 	}
-	doc, err := m.ask(ctx, request{url: codexUsageURL, token: token, headers: headers})
+	if ref.Path == "" {
+		return nil, err
+	}
+	done, err := m.turn(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return codexAccountLimits(doc), nil
+	defer done()
+	ctx, cancel := context.WithTimeout(ctx, codexCLITimeout)
+	defer cancel()
+	answer, err := codex.ReadRateLimits(ctx, ref.Path)
+	if err != nil {
+		return nil, err
+	}
+	doc := fields(answer)
+	return codexPlan{
+		windows:  []fields{doc.object("primary"), doc.object("secondary")},
+		cap:      doc.object("individualLimit"),
+		capLabel: doc.text("limitName"),
+		credits:  doc.object("credits"),
+		name:     doc.text("planType"),
+	}.limits(), nil
 }
 
-func codexAccountLimits(doc fields) *Limits {
+// codexPlan is an account's plan as either of the two says it: the same
+// numbers under differently spelled names.
+type codexPlan struct {
+	windows  []fields
+	cap      fields // on credits, spent once the plan's windows run out
+	capLabel string
+	credits  fields
+	name     string
+}
+
+func (p codexPlan) limits() *Limits {
 	var windows []Window
-	rate := doc.object("rate_limit")
-	for _, key := range []string{"primary_window", "secondary_window"} {
-		w := rate.object(key)
-		seconds, _ := w.number("limit_window_seconds")
-		used, _ := w.number("used_percent")
-		if win := toCodexWindow(&codexRateWindow{
-			UsedPercent: used, WindowMinutes: math.Ceil(seconds / 60), ResetsAt: w["reset_at"],
-		}, 0); w != nil && win != nil {
+	for _, w := range p.windows {
+		minutes, ok := w.number("windowDurationMins")
+		if !ok {
+			seconds, _ := w.number("limit_window_seconds")
+			minutes = math.Ceil(seconds / 60)
+		}
+		used, _ := w.number("used_percent", "usedPercent")
+		if win := toCodexWindow(&codexRateWindow{UsedPercent: used, WindowMinutes: minutes}, 0); win != nil {
+			win.ResetsAt = w.reset("reset_at", "resetsAt")
 			windows = append(windows, *win)
 		}
 	}
-	if cap := doc.object("spend_control").object("individual_limit"); cap != nil {
-		if left, ok := cap.number("remaining_percent"); ok {
-			// Credits are spent once the plan's windows run out.
-			windows = append(windows, Window{
-				Label: "Monthly credit limit", UsedPercent: percent(100 - left), ResetsAt: cap.reset("reset_at"), Kind: KindExtra,
-			})
+	if left, ok := p.cap.number("remaining_percent", "remainingPercent"); ok && p.cap.text("limit") != "unlimited" {
+		cap := Window{Label: p.capLabel, UsedPercent: percent(100 - left), ResetsAt: p.cap.reset("reset_at", "resetsAt"), Kind: KindExtra}
+		if cap.Label == "" {
+			cap.Label = "Monthly credit limit"
 		}
+		used, ok1 := p.cap.number("used")
+		limit, ok2 := p.cap.number("limit")
+		if unit := p.cap.text("unit"); ok1 && ok2 && (unit == "" || strings.HasPrefix(unit, "credit")) {
+			cap.Detail = fmt.Sprintf("%.0f of %.0f credits used", used, limit)
+		}
+		windows = append(windows, cap)
 	}
-	credits := doc.object("credits")
-	has, _ := credits["has_credits"].(bool)
-	unlimited, _ := credits["unlimited"].(bool)
-	if left, ok := credits.number("balance"); ok && has && !unlimited && len(windows) > 0 {
+	has, _ := p.credits["has_credits"].(bool)
+	hasToo, _ := p.credits["hasCredits"].(bool)
+	unlimited, _ := p.credits["unlimited"].(bool)
+	if left, ok := p.credits.number("balance"); ok && (has || hasToo) && !unlimited && len(windows) > 0 && windows[len(windows)-1].Detail == "" {
 		windows[len(windows)-1].Detail = fmt.Sprintf("%.0f credits left", left)
 	}
-	return limitsOf(windows, planNote(doc.text("plan_type")))
+	if p.name == "unknown" {
+		p.name = ""
+	}
+	return limitsOf(windows, planNote(p.name))
 }
 
 type codexTotalTokenUsage struct {
