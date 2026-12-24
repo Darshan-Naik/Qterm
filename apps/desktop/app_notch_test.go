@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -74,6 +75,35 @@ func TestAnnouncementsGoToOnePlace(t *testing.T) {
 	if len(poster.posted) != 1 {
 		t.Fatal("with the app in front it is a macOS notification")
 	}
+}
+
+func TestReplyReachesTheChatOrComesBack(t *testing.T) {
+	a, _, p := newNotchTestApp(t)
+	sent := make(chan string, 1)
+	fail := false
+	a.chat = chat.NewManager(func(chat.Event) {}, func(_, prompt string, _ chat.Delivery) error {
+		if fail {
+			return errors.New("The agent is gone.")
+		}
+		sent <- prompt
+		return nil
+	})
+	a.markWaiting("s1", true)
+	a.announce(announcement{tag: "x", kind: notch.KindInput, title: "Which port?", sessionID: "s1", reply: true})
+	a.ReplyFromNotch(p.shown.Alert.ID, "3000")
+	if got := <-sent; got != "3000" {
+		t.Fatalf("sent %q", got)
+	}
+	waitFor(t, "the session to stop waiting", func() bool { return len(a.listUnread()) == 0 })
+
+	fail = true
+	a.chat.SetWorking("s1", false)
+	a.announce(announcement{tag: "x", kind: notch.KindInput, title: "Which host?", sessionID: "s1", reply: true})
+	a.ReplyFromNotch(p.shown.Alert.ID, "localhost")
+	waitFor(t, "the reply to come back", func() bool {
+		al := a.GetNotchSnapshot(1).Alert
+		return al != nil && al.Kind == notch.KindError && al.Reply != nil && al.Reply.Draft == "localhost"
+	})
 }
 
 func TestPlainTerminalCannotBeAnswered(t *testing.T) {
