@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 
@@ -21,7 +22,7 @@ export function Splitter({
     e.preventDefault();
     dragging.current = true;
     start.current = direction === "horizontal" ? e.clientX : e.clientY;
-    const parent = (e.currentTarget.parentElement as HTMLElement)?.getBoundingClientRect();
+    const parent = viewportRect(e.currentTarget.parentElement as HTMLElement);
     parentSize.current = direction === "horizontal" ? parent.width : parent.height || 1;
     e.currentTarget.setPointerCapture(e.pointerId);
     beginDragResize(direction === "horizontal" ? "col-resize" : "row-resize");

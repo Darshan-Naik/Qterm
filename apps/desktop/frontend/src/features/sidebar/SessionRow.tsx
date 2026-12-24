@@ -27,6 +27,7 @@ import {
 import { collectSessionIds, uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { RenameSession, SessionManager } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
+import { viewportRect } from "@/lib/viewportRect";
 import { formatTime } from "@/lib/formatTime";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession, promotePreviewSession } from "@/lib/sessions";
@@ -392,7 +393,7 @@ export function SessionRow({
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
             trackSessionDragPoint(e.clientX, e.clientY);
-            const place = rowDropPlace(e.currentTarget.getBoundingClientRect(), e.clientY);
+            const place = rowDropPlace(viewportRect(e.currentTarget), e.clientY);
             if (place !== dropMark) setDropMark(place);
           }}
           onDragLeave={(e) => {
@@ -408,7 +409,7 @@ export function SessionRow({
             void reorderSessionDrop(
               dragged,
               session.id,
-              rowDropPlace(e.currentTarget.getBoundingClientRect(), e.clientY)
+              rowDropPlace(viewportRect(e.currentTarget), e.clientY)
             );
           }}
         >

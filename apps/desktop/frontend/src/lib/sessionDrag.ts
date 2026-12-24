@@ -1,3 +1,4 @@
+import { viewportRect } from "@/lib/viewportRect";
 import { scopeKey } from "@/lib/sessions";
 import {
   findLeafBySession,
@@ -85,9 +86,9 @@ export function finishSessionDragFromPoint(sessionId: string) {
   const targetRow = row?.dataset?.sessionRow || "";
   if (row && targetRow && canReorderOnto(sessionId, targetRow)) {
     dropHandled = true;
-    void reorderSessionDrop(sessionId, targetRow, rowDropPlace(row.getBoundingClientRect(), y));
+    void reorderSessionDrop(sessionId, targetRow, rowDropPlace(viewportRect(row), y));
   } else if (pane?.dataset?.paneId) {
-    const rect = pane.getBoundingClientRect();
+    const rect = viewportRect(pane);
     const edge = dropEdgeFromPoint(rect, x, y);
     dropHandled = true;
     void dropSessionOnPane(sessionId, pane.dataset.paneId, edge);

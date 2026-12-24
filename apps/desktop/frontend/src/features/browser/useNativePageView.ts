@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { BrowserHideView, BrowserShowView } from "../../../wailsjs/go/main/App";
 import { isOccluded, subscribeOcclusion } from "./occlusion";
+import { viewportRect } from "@/lib/viewportRect";
 import { captureTabSnapshot, isTabSnapshotFresh } from "./snapshot";
 
 const FREEZE_SNAPSHOT_TIMEOUT_MS = 180;
@@ -91,17 +92,11 @@ export function useNativePageView(
       }
 
       hideGen += 1;
-      // Under CSS zoom some WebKit builds report rects in the zoomed
-      // element's own pixels. If so, scale them into viewport pixels.
-      let scale = 1;
-      const zoom = Number(document.documentElement.style.getPropertyValue("--ui-zoom")) || 1;
-      if (zoom !== 1 && el.offsetWidth > 0 && Math.abs(rect.width / el.offsetWidth - 1) < 0.01) {
-        scale = zoom;
-      }
-      const x = Math.round(rect.left * scale);
-      const y = Math.round(rect.top * scale);
-      const w = Math.round(rect.width * scale);
-      const h = Math.round(rect.height * scale);
+      const shown = viewportRect(el);
+      const x = Math.round(shown.left);
+      const y = Math.round(shown.top);
+      const w = Math.round(shown.width);
+      const h = Math.round(shown.height);
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const key = `${id}:${x},${y},${w},${h}:${vw}x${vh}`;

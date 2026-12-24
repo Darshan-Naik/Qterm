@@ -51,6 +51,7 @@ import {
   TERMINAL_DRAWER_SPLIT_PANE_ID,
   TERMINAL_DRAWER_SPLIT_RATIO_KEY,
 } from "@/lib/terminalPanel";
+import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { TerminalView } from "./TerminalView";
@@ -213,7 +214,8 @@ export function TerminalDrawer() {
 
   const onSplitPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!splitResizing) return;
-    const rect = splitContainerRef.current?.getBoundingClientRect();
+    const container = splitContainerRef.current;
+    const rect = container ? viewportRect(container) : null;
     if (!rect || rect.width <= 0) return;
     const next = clampTerminalDrawerSplitRatio((e.clientX - rect.left) / rect.width);
     setSplitRatio(next);

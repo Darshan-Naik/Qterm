@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { motion, useAnimate } from "motion/react";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
+import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import {
   canMergeSessions,
@@ -85,7 +86,7 @@ export function PaneLeaf({
     trackSessionDragPoint(e.clientX, e.clientY);
     const el = rootRef.current;
     if (!el) return;
-    setEdge(dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY));
+    setEdge(dropEdgeFromPoint(viewportRect(el), e.clientX, e.clientY));
   };
 
   const onDrop = (e: DragEvent) => {
@@ -96,7 +97,7 @@ export function PaneLeaf({
     const id = readDraggedSessionId(e);
     const el = rootRef.current;
     const nextEdge = el
-      ? dropEdgeFromPoint(el.getBoundingClientRect(), e.clientX, e.clientY)
+      ? dropEdgeFromPoint(viewportRect(el), e.clientX, e.clientY)
       : edge || "center";
     clear();
     if (!id) return;

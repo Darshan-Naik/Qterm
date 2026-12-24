@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { MoveProjectToGroup, ReorderProjects } from "../../../wailsjs/go/main/App";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { uiStore } from "@/store/ui";
+import { viewportRect } from "@/lib/viewportRect";
 import { dropPlace, moveId, type DropPlace } from "./projectOrder";
 
 /**
@@ -35,7 +36,7 @@ function hitTest(x: number, y: number): { id: string; place: DropPlace } | null 
   );
   const id = row?.dataset.projectRow;
   if (!row || !id) return null;
-  const rect = row.getBoundingClientRect();
+  const rect = viewportRect(row);
   return { id, place: dropPlace(y, rect.top, rect.height) };
 }
 
