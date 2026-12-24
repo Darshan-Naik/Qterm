@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -931,6 +932,13 @@ func (s *Store) Get() AppConfig {
 		}
 		cfg.Sessions = sessions
 	}
+	// Edited in place by Update while readers hold theirs.
+	cfg.Projects = slices.Clone(cfg.Projects)
+	cfg.Bots = slices.Clone(cfg.Bots)
+	cfg.BotJobs = slices.Clone(cfg.BotJobs)
+	cfg.Teams = slices.Clone(cfg.Teams)
+	cfg.TeamMembers = slices.Clone(cfg.TeamMembers)
+	cfg.TeamGates = slices.Clone(cfg.TeamGates)
 	return cfg
 }
 
