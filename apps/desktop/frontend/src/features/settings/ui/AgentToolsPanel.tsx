@@ -574,7 +574,7 @@ export function AgentToolsPanel({
                     busy={busy}
                     sections={view.marketplaceSections}
                     installedIDs={view.installedIDs}
-                    expanded={expanded}
+                    searching={query.trim() !== ""}
                     showAddMarketplace={showAddMarketplace}
                     marketplaceSource={marketplaceSource}
                     showQuickInstall={showQuickInstall}
@@ -585,7 +585,6 @@ export function AgentToolsPanel({
                     onToggleQuickInstall={() => setShowQuickInstall((v) => !v)}
                     onQuickSourceChange={setQuickSource}
                     onInstallPlugin={(source) => void installPlugin(source)}
-                    onToggleExpand={toggleExpand}
                     onUpdate={(tool) => void update(tool)}
                     onUninstall={(tool) => void uninstall(tool)}
                   />

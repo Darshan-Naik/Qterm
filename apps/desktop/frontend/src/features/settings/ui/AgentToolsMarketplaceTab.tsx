@@ -10,6 +10,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
+import { useCollapsedSections } from "./useCollapsedSections";
 import { isToolInstalled, type MarketplaceSection, type ToolsCaps } from "./agentToolsModel";
 
 export type AgentToolsMarketplaceTabProps = {
@@ -18,7 +19,7 @@ export type AgentToolsMarketplaceTabProps = {
   busy: boolean;
   sections: MarketplaceSection[];
   installedIDs: Set<string>;
-  expanded: Record<string, boolean>;
+  searching: boolean;
   showAddMarketplace: boolean;
   marketplaceSource: string;
   showQuickInstall: boolean;
@@ -29,7 +30,6 @@ export type AgentToolsMarketplaceTabProps = {
   onToggleQuickInstall: () => void;
   onQuickSourceChange: (value: string) => void;
   onInstallPlugin: (source: string) => void;
-  onToggleExpand: (key: string) => void;
   onUpdate: (tool: AgentToolItem) => void;
   onUninstall: (tool: AgentToolItem) => void;
 };
@@ -40,7 +40,7 @@ export function AgentToolsMarketplaceTab({
   busy,
   sections,
   installedIDs,
-  expanded,
+  searching,
   showAddMarketplace,
   marketplaceSource,
   showQuickInstall,
@@ -51,10 +51,12 @@ export function AgentToolsMarketplaceTab({
   onToggleQuickInstall,
   onQuickSourceChange,
   onInstallPlugin,
-  onToggleExpand,
   onUpdate,
   onUninstall,
 }: AgentToolsMarketplaceTabProps) {
+  const { isCollapsed, toggle } = useCollapsedSections(searching);
+  // A search shows only the marketplaces it found something in.
+  const shown = searching ? sections.filter((s) => s.items.length > 0) : sections;
   return (
     <div className="space-y-4 px-5 py-4">
       {caps.install ? (
@@ -121,14 +123,14 @@ export function AgentToolsMarketplaceTab({
         </div>
       ) : null}
 
-      {sections.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="py-6 text-[12.5px] text-muted-foreground">
-          {loading ? "Loading…" : "No marketplaces yet. Add one to browse plugins."}
+          {loading ? "Loading…" : searching ? "No plugins match." : "No marketplaces yet. Add one to browse plugins."}
         </p>
       ) : (
         <div className="space-y-2">
-          {sections.map((section) => {
-            const openSection = expanded[`mp:${section.name}`] ?? true;
+          {shown.map((section) => {
+            const openSection = !isCollapsed(section.name);
             return (
               <div
                 key={section.name}
@@ -138,7 +140,8 @@ export function AgentToolsMarketplaceTab({
                   <button
                     type="button"
                     className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-left hover:bg-secondary/60"
-                    onClick={() => onToggleExpand(`mp:${section.name}`)}
+                    aria-expanded={openSection}
+                    onClick={() => toggle(section.name)}
                   >
                     <ChevronRight
                       className={cn(
