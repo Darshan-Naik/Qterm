@@ -96,7 +96,7 @@ func TestAskWhenBlockedAllowGrantsOneRetry(t *testing.T) {
 		"request_id": "req-pre-1",
 		"request": jsonObj{
 			"subtype":     "hook_callback",
-			"callback_id": hookBlockedAllow,
+			"callback_id": hookBeforeTool,
 			"input": jsonObj{
 				"hook_event_name": "PreToolUse",
 				"tool_name":       "Bash",
@@ -119,7 +119,7 @@ func TestAskWhenBlockedAllowGrantsOneRetry(t *testing.T) {
 		"request_id": "req-pre-2",
 		"request": jsonObj{
 			"subtype":     "hook_callback",
-			"callback_id": hookBlockedAllow,
+			"callback_id": hookBeforeTool,
 			"input": jsonObj{
 				"hook_event_name": "PreToolUse",
 				"tool_name":       "Bash",
@@ -170,7 +170,7 @@ func TestAskWhenBlockedDenyDoesNotGrantRetry(t *testing.T) {
 		"request_id": "req-pre-deny",
 		"request": jsonObj{
 			"subtype":     "hook_callback",
-			"callback_id": hookBlockedAllow,
+			"callback_id": hookBeforeTool,
 			"input": jsonObj{
 				"hook_event_name": "PreToolUse",
 				"tool_name":       "Bash",

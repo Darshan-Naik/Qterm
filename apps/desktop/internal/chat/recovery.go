@@ -180,6 +180,7 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 	}
 	m.upsertRecoveryLocked(c, "Couldn't send", msg)
 	turn, fire := m.turnChangeLocked(c, was)
+	turn.Failed = msg
 	emitID := sessionID
 	isSide := c.side
 	if isSide {

@@ -2,6 +2,7 @@ package core
 
 import (
 	"errors"
+	"strings"
 
 	"qterm/internal/chat"
 )
@@ -62,10 +63,34 @@ type ChatStartOptions struct {
 	// the agent summarises it; 0 leaves it to the agent. Fixed once the agent
 	// is running, and ignored by one that can't set it.
 	AutoCompactWindow int
+	// DisallowedTools are the agent's own tools this chat goes without.
+	// Agents that can't leave a tool out ignore it.
+	DisallowedTools []string
+	// StepGate is asked before each step the agent takes itself: why it may
+	// not, told to the agent, or "" to let it. Agents that can't hold a step
+	// ignore it.
+	StepGate func(toolName string) string
 }
 
 // EditTools are the file-editing tools a read-only Claude chat starts without.
 var EditTools = []string{"Edit", "Write", "NotebookEdit"}
+
+// HelperTools are the tools an agent starts helpers of its own with. A bot
+// goes without them: it hands work to its workers, where the user can see it
+// and the bot stays free.
+var HelperTools = []string{"Agent", "Task", "Workflow"}
+
+// neverAsks are the app's tools that change nothing outside the conversation:
+// the agent showing its plan, its closing question, or a bot its mood.
+var neverAsks = map[string]bool{"update_plan": true, "wrap_up": true, "bot_express": true}
+
+// NeverAsks reports whether a tool call is never something to ask the user
+// about. name may carry the prefix an agent gives a server's tools
+// ("mcp__qterm__wrap_up").
+func NeverAsks(name string) bool {
+	i := strings.LastIndex(name, "__")
+	return i >= 0 && strings.Contains(name[:i], PluginName) && neverAsks[name[i+2:]]
+}
 
 // ChatHost is the app-facing surface a chat connection talks to.
 type ChatHost interface {

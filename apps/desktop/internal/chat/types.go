@@ -155,6 +155,8 @@ type Delivery struct {
 	// UUID is the id the agent records the message under, so it can be
 	// rewound to (files included) or forked from later.
 	UUID string
+	// ifFree sends only to an agent nothing else has (see SendIfFree).
+	ifFree bool
 }
 
 // ContextRow is one part of the conversation's space.

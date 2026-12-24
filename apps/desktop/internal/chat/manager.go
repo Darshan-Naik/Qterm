@@ -38,6 +38,8 @@ type Manager struct {
 	// Numbers what is said about each chat's state, so the UI can tell a
 	// snapshot that arrives late from a newer one. Guarded by mu.
 	seq int64
+	// Told as the agent begins each tool call on a main timeline.
+	onStep func(sessionID, tool string)
 }
 
 // TurnEvent is a main-timeline turn starting or ending.
@@ -50,6 +52,8 @@ type TurnEvent struct {
 	Interrupted bool
 	// Gone: the app ended the agent, and the turn went with it.
 	Gone bool
+	// Failed is why the message that started the turn never reached the agent.
+	Failed string
 }
 
 // DeliveryError is a send the timeline already shows as failed (a recovery
@@ -70,6 +74,13 @@ func (m *Manager) SetProviderCheck(fn func(sessionID string) bool) {
 func (m *Manager) SetTurnObserver(fn func(TurnEvent)) {
 	m.mu.Lock()
 	m.onTurn = fn
+	m.mu.Unlock()
+}
+
+// SetStepObserver is told as an agent begins each tool call of its turn.
+func (m *Manager) SetStepObserver(fn func(sessionID, tool string)) {
+	m.mu.Lock()
+	m.onStep = fn
 	m.mu.Unlock()
 }
 
@@ -286,6 +297,10 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	item := withPreviews(Item{Kind: "user", Text: prompt, ImageCount: len(d.Images), UUID: d.UUID}, d.Images)
 	m.mu.Lock()
 	c := m.get(sessionID)
+	if d.ifFree && (c.busyLocked() || c.autoContinue != nil) {
+		m.mu.Unlock()
+		return ErrBusy
+	}
 	if d.Now && c.canSteerLocked() {
 		m.mu.Unlock()
 		return m.steer(sessionID, item, d)
@@ -641,6 +656,10 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 	} else {
 		c.index[item.ID] = len(c.items)
 		c.items = append(c.items, item)
+		if item.Kind == "tool" && item.AgentID == "" && !c.side && c.working && m.onStep != nil {
+			// Not inline: the observer may talk back to this agent.
+			go m.onStep(sessionID, item.Name)
+		}
 	}
 	m.markDirty(c.sessionID, item)
 	m.stepEndedLocked(c, item)

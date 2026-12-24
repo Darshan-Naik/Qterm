@@ -379,6 +379,30 @@ func TranscriptPath(cliID, cwd, sessionID string) string {
 	return l.TranscriptPath(cwd, sessionID)
 }
 
+// CanRelocateHistory reports whether an agent's conversations can be moved to
+// another folder.
+func CanRelocateHistory(cliID string) bool {
+	a, ok := Find(cliID)
+	if !ok {
+		return false
+	}
+	_, ok = core.AsHistoryRelocator(a)
+	return ok
+}
+
+// RelocateHistory files a conversation under another folder.
+func RelocateHistory(cliID, fromCwd, toCwd, sessionID string) error {
+	a, ok := Find(cliID)
+	if !ok {
+		return fmt.Errorf("unknown agent CLI %q", cliID)
+	}
+	r, ok := core.AsHistoryRelocator(a)
+	if !ok {
+		return fmt.Errorf("this agent can’t move its conversations")
+	}
+	return r.RelocateSession(fromCwd, toCwd, sessionID)
+}
+
 // Resume asks the CLI adapter for the shell command to continue a session.
 func Resume(cliID, sessionID string) (core.ResumeSpec, error) {
 	a, ok := Find(cliID)

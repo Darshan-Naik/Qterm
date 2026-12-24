@@ -160,6 +160,11 @@ func (c *connection) answerPermission(id string, req jsonObj, g *gate) {
 	tool := str(req["tool_name"])
 	input := rec(req["input"])
 	toolUseID := str(req["tool_use_id"])
+	if core.NeverAsks(tool) {
+		c.closeGate(id)
+		c.reply(id, map[string]any{"toolUseID": toolUseID, "behavior": "allow", "updatedInput": input})
+		return
+	}
 	summary := toolSummary(tool, input)
 
 	title := tool
@@ -406,28 +411,34 @@ func initPayload(opts core.ChatStartOptions, servers map[string]any) map[string]
 	if len(servers) > 0 {
 		init["mcpServers"] = servers
 	}
-	if opts.AskWhenBlocked {
-		init["hooks"] = blockedHooks()
+	if hooks := chatHooks(opts); len(hooks) > 0 {
+		init["hooks"] = hooks
 	}
 	return init
 }
 
-// blockedHooks registers the PermissionDenied + PreToolUse pair used when
-// AskWhenBlocked turns an auto-mode classifier block into a user question.
-func blockedHooks() map[string]any {
-	return map[string]any{
-		"PermissionDenied": []any{
+// chatHooks registers what the chat has a say in. AskWhenBlocked turns an
+// auto-mode classifier block into a user question: PermissionDenied asks, and
+// PreToolUse lets the one retry the user allowed through. A StepGate is asked
+// on the same PreToolUse.
+func chatHooks(opts core.ChatStartOptions) map[string]any {
+	hooks := map[string]any{}
+	if opts.AskWhenBlocked {
+		hooks["PermissionDenied"] = []any{
 			map[string]any{
 				"hookCallbackIds": []string{hookBlockedDenied},
 				"timeout":         blockedAskTimeoutS,
 			},
-		},
-		"PreToolUse": []any{
-			map[string]any{
-				"hookCallbackIds": []string{hookBlockedAllow},
-			},
-		},
+		}
 	}
+	if opts.AskWhenBlocked || opts.StepGate != nil {
+		hooks["PreToolUse"] = []any{
+			map[string]any{
+				"hookCallbackIds": []string{hookBeforeTool},
+			},
+		}
+	}
+	return hooks
 }
 
 func callKey(toolName string, input any) string {
@@ -497,7 +508,7 @@ func (c *connection) answerHookCallback(id string, req jsonObj, g *gate) {
 				"retry":         true,
 			},
 		})
-	case hookBlockedAllow:
+	case hookBeforeTool:
 		c.closeGate(id)
 		if eventName != "PreToolUse" {
 			c.reply(id, map[string]any{})
@@ -510,19 +521,38 @@ func (c *connection) answerHookCallback(id string, req jsonObj, g *gate) {
 			delete(c.granted, key)
 		}
 		c.grantedMu.Unlock()
-		if !allowed {
-			c.reply(id, map[string]any{})
+		if allowed {
+			c.reply(id, beforeToolAnswer("allow", "The user allowed this call."))
 			return
 		}
-		c.reply(id, map[string]any{
-			"hookSpecificOutput": map[string]any{
-				"hookEventName":            "PreToolUse",
-				"permissionDecision":       "allow",
-				"permissionDecisionReason": "The user allowed this call.",
-			},
-		})
+		if why := c.stepRefusal(input); why != "" {
+			c.reply(id, beforeToolAnswer("deny", why))
+			return
+		}
+		c.reply(id, map[string]any{})
 	default:
 		c.closeGate(id)
 		c.reply(id, map[string]any{})
 	}
+}
+
+func beforeToolAnswer(decision, reason string) map[string]any {
+	return map[string]any{
+		"hookSpecificOutput": map[string]any{
+			"hookEventName":            "PreToolUse",
+			"permissionDecision":       decision,
+			"permissionDecisionReason": reason,
+		},
+	}
+}
+
+// stepRefusal asks the chat's step gate about a call. Only the agent's own
+// steps count, not a sub-agent's, and a question to the user is always theirs
+// to be asked.
+func (c *connection) stepRefusal(input jsonObj) string {
+	tool := str(input["tool_name"])
+	if c.opts.StepGate == nil || tool == questionTool || str(input["agent_id"]) != "" {
+		return ""
+	}
+	return c.opts.StepGate(tool)
 }

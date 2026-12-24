@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -59,9 +60,10 @@ const (
 	killGrace = 3 * time.Second
 	// How long a blocked auto-mode call waits for the user's answer (seconds).
 	blockedAskTimeoutS = 24 * 60 * 60
-	// Callback ids registered on initialize when AskWhenBlocked is enabled.
+	// Callback ids registered on initialize: a call the auto-mode check
+	// blocked, and every call before it runs.
 	hookBlockedDenied = "blocked-denied"
-	hookBlockedAllow  = "blocked-allow"
+	hookBeforeTool    = "before-tool"
 )
 
 // Permission modes as the agent names them.
@@ -126,6 +128,15 @@ func savedEffort() string {
 	return s.EffortLevel
 }
 
+// disallowedTools is every tool of the agent's own this chat goes without.
+func disallowedTools(opts core.ChatStartOptions) []string {
+	out := slices.Clone(opts.DisallowedTools)
+	if opts.ReadOnly {
+		out = append(out, core.EditTools...)
+	}
+	return out
+}
+
 // chatArgs are the flags for one conversation.
 func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	mode := toAgentMode[chat.NormalizePermissionMode(opts.PermissionMode)]
@@ -154,8 +165,8 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	if resume {
 		args = append(args, "--resume="+opts.ResumeID)
 	}
-	if opts.ReadOnly {
-		args = append(args, "--disallowedTools="+strings.Join(core.EditTools, ","))
+	if without := disallowedTools(opts); len(without) > 0 {
+		args = append(args, "--disallowedTools="+strings.Join(without, ","))
 	}
 	// Read only when the agent starts. Wins over what the user saved with
 	// /autocompact.

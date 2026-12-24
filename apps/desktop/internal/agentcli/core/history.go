@@ -39,3 +39,16 @@ func AsTranscriptLister(a Adapter) (TranscriptLister, bool) {
 	l, ok := a.(TranscriptLister)
 	return l, ok && l != nil
 }
+
+// HistoryRelocator is an adapter that files conversations by folder and can
+// move one to another, so a session that changes place takes its conversation
+// with it. Adapters without it can't.
+type HistoryRelocator interface {
+	RelocateSession(fromCwd, toCwd, sessionID string) error
+}
+
+// AsHistoryRelocator returns the move surface when the adapter has one.
+func AsHistoryRelocator(a Adapter) (HistoryRelocator, bool) {
+	r, ok := a.(HistoryRelocator)
+	return r, ok && r != nil
+}
