@@ -73,6 +73,7 @@ export function WorkspaceLayout() {
                         repoPath={overlay.repoPath}
                         path={overlay.path}
                         revealLine={overlay.revealLine}
+                        revealColumn={overlay.revealColumn}
                         revealToken={overlay.revealToken}
                       />
                     ) : null}

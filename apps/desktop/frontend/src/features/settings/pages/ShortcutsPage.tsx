@@ -70,11 +70,18 @@ const EDITOR_ROWS: InfoRow[] = [
   {
     id: "editor-definition",
     label: "Go to definition",
+    description: "On a declaration, its usages",
     keys: ["F12"],
     altKeys: [mod, "Click"],
     searchExtra: "F12 Cmd+Click definition jump",
   },
-  { id: "editor-references", label: "Find references", keys: [shift, "F12"], searchExtra: "Shift+F12 references" },
+  {
+    id: "editor-usages",
+    label: "Find usages",
+    keys: [shift, "F12"],
+    altKeys: [alt, "F7"],
+    searchExtra: "Shift+F12 Alt+F7 references",
+  },
 ];
 
 const SYSTEM_SEARCH = {

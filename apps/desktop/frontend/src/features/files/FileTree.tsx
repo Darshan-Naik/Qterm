@@ -24,6 +24,7 @@ import { transitionIn, vtKey } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
 import { toggleLineBlame } from "./fileBlamePref";
 import { FileHistoryDialog } from "./FileHistoryButton";
+import { findFileUsages } from "./navigation";
 import type { DirEntry } from "./types";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
 import { FileTreeNode } from "./FileTreeNode";
@@ -256,6 +257,9 @@ export function FileTree({
           return;
         case "toggleBlame":
           toggleLineBlame();
+          return;
+        case "findUsages":
+          if (entry.kind === "file") void findFileUsages(projectId, entry.path);
           return;
         case "history":
           if (entry.kind === "file" && repoPath) setHistoryPath(entry.path);

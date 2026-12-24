@@ -37,6 +37,9 @@ import * as browser$0 from "./internal/browser/models.js";
 import * as chat$0 from "./internal/chat/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as codenav$0 from "./internal/codenav/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as commitmsg$0 from "./internal/commitmsg/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -2103,7 +2106,10 @@ export function LspLanguageForPath(path: string): $CancellablePromise<string> {
     return $Call.ByID(3910518002, path);
 }
 
-export function LspNotify(projectID: string, languageID: string, method: string, params: any): $CancellablePromise<void> {
+/**
+ * LspNotify reports whether a running server took the notification.
+ */
+export function LspNotify(projectID: string, languageID: string, method: string, params: any): $CancellablePromise<boolean> {
     return $Call.ByID(3324365433, projectID, languageID, method, params);
 }
 
@@ -2160,6 +2166,37 @@ export function MoveBotBubble(botID: string, x: number, y: number): $Cancellable
 
 export function MoveProjectToGroup(projectID: string, groupID: string): $CancellablePromise<void> {
     return $Call.ByID(1943257139, projectID, groupID);
+}
+
+/**
+ * NavFileReferences is everywhere a project file is imported.
+ */
+export function NavFileReferences(projectID: string, path: string, dynamicOnly: boolean): $CancellablePromise<codenav$0.Reference[] | null> {
+    return $Call.ByID(2389513926, projectID, path, dynamicOnly);
+}
+
+/**
+ * NavFollowLazy is where the lazy wrapper at a place really leads, or nil when
+ * there is no wrapper there. text is the file's unsaved content, if any.
+ */
+export function NavFollowLazy(projectID: string, at: codenav$0.Target, text: string | null): $CancellablePromise<codenav$0.Target | null> {
+    return $Call.ByID(2383467269, projectID, at, text);
+}
+
+/**
+ * NavResolveImport finds where the import or name at a place leads without a
+ * language server. path is project-relative, or absolute with no project for a
+ * file outside of one.
+ */
+export function NavResolveImport(projectID: string, path: string, text: string, line: number, column: number): $CancellablePromise<codenav$0.Target | null> {
+    return $Call.ByID(29419543, projectID, path, text, line, column);
+}
+
+/**
+ * NavSnippets reads the given lines, one answer each.
+ */
+export function NavSnippets(lines: codenav$0.LineRef[] | null): $CancellablePromise<codenav$0.Snippet[] | null> {
+    return $Call.ByID(1058792864, lines);
 }
 
 /**

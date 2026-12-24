@@ -13,6 +13,7 @@ export type TreeAction =
   | "reveal"
   | "toggleBlame"
   | "history"
+  | "findUsages"
   | "newFile"
   | "newFolder";
 

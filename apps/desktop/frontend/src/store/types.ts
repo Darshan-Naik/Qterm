@@ -288,6 +288,7 @@ export type OpenFileTab = {
   pinned?: boolean;
   dirty?: boolean;
   revealLine?: number;
+  revealColumn?: number;
   revealToken?: number;
 };
 
@@ -298,6 +299,7 @@ export type EditorOverlayState =
       repoPath?: string;
       path: string;
       revealLine?: number;
+      revealColumn?: number;
       revealToken?: number;
     }
   | {

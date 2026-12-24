@@ -66,6 +66,7 @@ export function openFileViewer(opts: {
   repoPath?: string;
   path: string;
   revealLine?: number;
+  revealColumn?: number;
   revealToken?: number;
   preview?: boolean;
 }) {
@@ -99,6 +100,7 @@ export function openFileViewer(opts: {
             ...t,
             preview: normalized.preview ? t.preview : false,
             revealLine: normalized.revealLine ?? t.revealLine,
+            revealColumn: normalized.revealLine ? normalized.revealColumn : t.revealColumn,
             revealToken: normalized.revealToken ?? t.revealToken,
           }
         : t,
@@ -111,6 +113,7 @@ export function openFileViewer(opts: {
       path: normalized.path,
       preview: normalized.preview ?? false,
       revealLine: normalized.revealLine,
+      revealColumn: normalized.revealColumn,
       revealToken: normalized.revealToken,
     };
     const previewIdx = normalized.preview
@@ -129,6 +132,7 @@ export function openFileViewer(opts: {
     repoPath: normalized.repoPath,
     path: normalized.path,
     revealLine: normalized.revealLine,
+    revealColumn: normalized.revealColumn,
     revealToken: normalized.revealToken,
   };
   uiStore.set({ openFileTabs: nextTabs, editorOverlay: overlay });
@@ -144,6 +148,7 @@ export function activateFileTab(id: string) {
       repoPath: tab.repoPath,
       path: tab.path,
       revealLine: tab.revealLine,
+      revealColumn: tab.revealColumn,
       revealToken: tab.revealToken,
     },
   });
@@ -247,6 +252,7 @@ export async function closeFileTab(id: string): Promise<boolean> {
           repoPath: fallback.repoPath,
           path: fallback.path,
           revealLine: fallback.revealLine,
+          revealColumn: fallback.revealColumn,
           revealToken: fallback.revealToken,
         }
       : null,
@@ -255,12 +261,13 @@ export async function closeFileTab(id: string): Promise<boolean> {
 }
 
 /** Open an absolute path in the viewer, in the project that owns it when there is one. */
-export function openAbsoluteFile(abs: string, line?: number) {
+export function openAbsoluteFile(abs: string, line?: number, column?: number) {
   const owner = ownerOf(abs, uiStore.get().projects);
   openFileViewer({
     projectId: owner ? owner.project.id : null,
     path: owner ? owner.rel : abs,
     revealLine: line,
+    revealColumn: column,
     revealToken: Date.now(),
   });
 }

@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"qterm/internal/lsp"
+	"qterm/internal/project"
 )
 
 // lspInitMu guards the lazy creation of the manager: two editors opening at
@@ -32,9 +33,18 @@ func (a *App) ensureLSP() *lsp.Manager {
 	return m
 }
 
+// codeRoot is the folder of a project whose code can be looked into. Home is
+// not one: a language server started there would index everything in it.
+func (a *App) codeRoot(projectID string) (string, bool) {
+	if projectID == project.HomeID {
+		return "", false
+	}
+	return a.projectPath(projectID)
+}
+
 func (a *App) LspEnsure(projectID, languageID string) lsp.ServerStatus {
 	m := a.ensureLSP()
-	root, ok := a.projectPath(projectID)
+	root, ok := a.codeRoot(projectID)
 	if !ok {
 		return lsp.ServerStatus{
 			ProjectID: projectID, LanguageID: languageID,
@@ -46,20 +56,21 @@ func (a *App) LspEnsure(projectID, languageID string) lsp.ServerStatus {
 
 func (a *App) LspRequest(projectID, languageID, method string, params interface{}) lsp.Response {
 	m := a.ensureLSP()
-	root, ok := a.projectPath(projectID)
+	root, ok := a.codeRoot(projectID)
 	if !ok {
 		return lsp.Response{Error: "Project not found"}
 	}
 	return m.Request(projectID, root, languageID, method, params)
 }
 
-func (a *App) LspNotify(projectID, languageID, method string, params interface{}) {
+// LspNotify reports whether a running server took the notification.
+func (a *App) LspNotify(projectID, languageID, method string, params interface{}) bool {
 	m := a.ensureLSP()
-	root, ok := a.projectPath(projectID)
+	root, ok := a.codeRoot(projectID)
 	if !ok {
-		return
+		return false
 	}
-	m.Notify(projectID, root, languageID, method, params)
+	return m.Notify(projectID, root, languageID, method, params)
 }
 
 func (a *App) LspShutdown(projectID string) {

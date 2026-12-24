@@ -7,6 +7,7 @@ import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
 import { PromptHost } from "@/lib/prompt";
+import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { useExtensionRuntime } from "@/features/extensions";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
@@ -32,6 +33,9 @@ const AgentSessions = lazy(() =>
 const SnippetPalette = lazy(() =>
   import("@/features/palette/SnippetPalette").then((m) => ({ default: m.SnippetPalette })),
 );
+const UsagesPanel = lazy(() =>
+  import("@/features/files/navigation/UsagesPanel").then((m) => ({ default: m.UsagesPanel })),
+);
 const AboutDialog = lazy(() =>
   import("@/features/about/AboutDialog").then((m) => ({ default: m.AboutDialog })),
 );
@@ -51,6 +55,7 @@ function LazyGlobalModals() {
   const agentSessionsOpen = useUI((s) => s.agentSessionsOpen);
   const snippetsOpen = useUI((s) => s.snippetsOpen);
   const aboutOpen = useUI((s) => s.aboutOpen);
+  const usagesOpen = useUsagesPanelOpen();
 
   return (
     <Suspense fallback={null}>
@@ -68,6 +73,9 @@ function LazyGlobalModals() {
       </MountOnFirstOpen>
       <MountOnFirstOpen open={snippetsOpen}>
         <SnippetPalette />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={usagesOpen}>
+        <UsagesPanel />
       </MountOnFirstOpen>
       <MountOnFirstOpen open={aboutOpen}>
         <AboutDialog />

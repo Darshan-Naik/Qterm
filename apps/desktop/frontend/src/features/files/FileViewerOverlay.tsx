@@ -28,12 +28,14 @@ export function FileViewerOverlay({
   repoPath,
   path,
   revealLine,
+  revealColumn,
   revealToken,
 }: {
   projectId: string | null;
   repoPath?: string;
   path: string;
   revealLine?: number;
+  revealColumn?: number;
   revealToken?: number;
 }) {
   const splitTree = useUI((s) => s.splitTree);
@@ -172,6 +174,7 @@ export function FileViewerOverlay({
             repoPath={repoPath}
             path={path}
             revealLine={revealLine}
+            revealColumn={revealColumn}
             revealToken={revealToken}
             onDirtyChange={handleDirtyChange}
           />

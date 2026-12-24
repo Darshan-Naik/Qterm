@@ -1,44 +1,39 @@
 // The editor's side of the language servers. Keeps each open file in sync
 // with its server (didOpen, debounced didChange, didClose on unmount),
-// registers Monaco hover, completion, definition and references providers
-// that forward to it, and shows its diagnostics as editor markers.
+// registers the Monaco providers that forward to it, and shows its
+// diagnostics as editor markers. Definitions and usages are asked for from
+// navigation/, which has an answer without a server too.
 //
-// A model's URI is its file's (the editor is given the absolute path), so
-// a definition or reference in another file is just another URI: Monaco
-// peeks it from a model loaded here, and opening it goes through the
-// editor opener below into the app's viewer.
+// A model's URI is its file's: the editor is given the absolute path.
 import * as monaco from "monaco-editor";
 import { typescript } from "monaco-editor";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import {
-  FsReadAbsolute,
-  LspEnsure,
-  LspLanguageForPath,
-  LspNotify,
-  LspRequest,
-} from "../../../wailsjs/go/main/App";
+import { LspEnsure, LspLanguageForPath, LspNotify, LspRequest } from "../../../wailsjs/go/main/App";
 import {
   fileUriToPath,
-  normalizeLocations,
   toLspPosition,
   toMonacoCompletions,
   toMonacoDocumentSymbols,
   toMonacoHover,
   toMonacoMarker,
-  toMonacoRange,
   type LspDiagnostic,
 } from "./lspConvert";
-import { openAbsoluteFile } from "./open";
 
 type Doc = {
   projectId: string;
   languageId: string;
   uri: string;
   model: monaco.editor.ITextModel;
+  /** Settles once the server has the file: false when none is running. Null until it is asked. */
+  opened: Promise<boolean> | null;
+  /** The server has the file open now, so it can answer without a wait. */
+  live: boolean;
+  /** The model version the server has. */
   synced: number;
+  onDiagnostics: (count: number) => void;
 };
 
-/** Open documents by model URI (which is the file URI the server knows). */
+/** Files on screen by model URI (which is the file URI the server knows). */
 const docs = new Map<string, Doc>();
 
 // Monaco language ids served by a language server here.
@@ -49,52 +44,68 @@ const SYNC_DEBOUNCE_MS = 300;
 const family = (languageId: string) =>
   languageId.startsWith("typescript") || languageId.startsWith("javascript") ? "typescript" : languageId;
 
-async function syncIfChanged(doc: Doc) {
-  if (doc.model.isDisposed()) return;
+/** Gives the server the file unless it has it, starting the server when it isn't running. */
+function openDoc(doc: Doc): Promise<boolean> {
+  if (doc.opened) return doc.opened;
   const version = doc.model.getVersionId();
-  if (version === doc.synced) return;
+  const attempt = LspNotify(doc.projectId, doc.languageId, "textDocument/didOpen", {
+    textDocument: { uri: doc.uri, languageId: doc.languageId, version, text: doc.model.getValue() },
+  })
+    .catch(() => false)
+    .then((took) => {
+      if (doc.opened !== attempt) return false;
+      if (took) {
+        doc.live = true;
+        if (family(doc.languageId) === "typescript") quietBuiltinTypescript();
+      } else {
+        doc.opened = null;
+      }
+      return took;
+    });
   doc.synced = version;
-  await LspNotify(doc.projectId, doc.languageId, "textDocument/didChange", {
-    textDocument: { uri: doc.uri, version },
-    contentChanges: [{ text: doc.model.getValue() }],
-  });
+  doc.opened = attempt;
+  return attempt;
 }
 
-async function request(model: monaco.editor.ITextModel, method: string, params: Record<string, unknown>) {
+/** Brings the server up to date with the editor. False when there is no server. */
+async function syncDoc(doc: Doc): Promise<boolean> {
+  if (doc.model.isDisposed() || !(await openDoc(doc)) || doc.model.isDisposed()) return false;
+  const version = doc.model.getVersionId();
+  if (version === doc.synced) return true;
+  doc.synced = version;
+  return LspNotify(doc.projectId, doc.languageId, "textDocument/didChange", {
+    textDocument: { uri: doc.uri, version },
+    contentChanges: [{ text: doc.model.getValue() }],
+  }).catch(() => false);
+}
+
+export type LspAnswer = { ok: true; result: unknown } | { ok: false; error: string };
+
+/** Asks the file's language server; the answer says when there is none. */
+export async function askServer(
+  model: monaco.editor.ITextModel,
+  method: string,
+  params: Record<string, unknown>,
+): Promise<LspAnswer> {
   const doc = docs.get(model.uri.toString());
-  if (!doc) return null;
-  await syncIfChanged(doc);
+  if (!doc) return { ok: false, error: "" };
+  await syncDoc(doc);
+  // Asked even when the file wasn't taken: the refusal says why.
   const res = await LspRequest(doc.projectId, doc.languageId, method, {
     textDocument: { uri: doc.uri },
     ...params,
-  });
-  return res?.ok ? res.result : null;
+  }).catch((e) => ({ ok: false, error: String(e), result: undefined }));
+  return res?.ok ? { ok: true, result: res.result } : { ok: false, error: res?.error || "" };
 }
 
-// Other files a peek shows need a model. Loaded on demand and capped, the
-// oldest dropped unless an editor is showing it.
-const PEEK_MODELS_MAX = 40;
-const peekModels: monaco.Uri[] = [];
+/** Whether the file's server can answer now, rather than after it has started. */
+export const serverIsLive = (model: monaco.editor.ITextModel): boolean =>
+  docs.get(model.uri.toString())?.live ?? false;
 
-async function ensureModel(uriText: string): Promise<monaco.Uri> {
-  const uri = monaco.Uri.parse(uriText);
-  if (monaco.editor.getModel(uri)) return uri;
-  const read = await FsReadAbsolute(fileUriToPath(uriText)).catch(() => null);
-  if (!read || read.kind !== "text" || monaco.editor.getModel(uri)) return uri;
-  monaco.editor.createModel(read.content || "", undefined, uri);
-  peekModels.push(uri);
-  while (peekModels.length > PEEK_MODELS_MAX) {
-    const old = peekModels.shift()!;
-    if (!docs.has(old.toString())) monaco.editor.getModel(old)?.dispose();
-  }
-  return uri;
-}
-
-async function toMonacoLocations(result: unknown): Promise<monaco.languages.Location[]> {
-  const locations = normalizeLocations(result).slice(0, 200);
-  const files = [...new Set(locations.map((l) => l.uri))].slice(0, 20);
-  await Promise.all(files.map((uri) => ensureModel(uri)));
-  return locations.map((l) => ({ uri: monaco.Uri.parse(l.uri), range: toMonacoRange(l.range) }));
+async function request(model: monaco.editor.ITextModel, method: string, params: Record<string, unknown>) {
+  if (!docs.has(model.uri.toString())) return null;
+  const answer = await askServer(model, method, params);
+  return answer.ok ? answer.result : null;
 }
 
 let installed = false;
@@ -106,7 +117,7 @@ let builtinTsOff = false;
 // language id) would double every syntax error.
 const serverDiagnosed = new WeakSet<monaco.editor.ITextModel>();
 
-const isTsJs = (model: monaco.editor.ITextModel) => {
+export const isTsJs = (model: monaco.editor.ITextModel) => {
   const lang = model.getLanguageId();
   return lang === "typescript" || lang === "javascript";
 };
@@ -117,6 +128,45 @@ function dropWorkerMarkers(model: monaco.editor.ITextModel) {
   monaco.editor.setModelMarkers(model, owner, []);
 }
 
+type ServerStatusEvent = { projectId?: string; languageId?: string; state?: string; detail?: string };
+type DiagnosticsEvent = { projectId?: string; uri?: string; diagnostics?: LspDiagnostic[] };
+
+const payloadOf = <T,>(raw: unknown): T => (Array.isArray(raw) ? raw[0] : raw) as T;
+
+const clearServerMarkers = (doc: Doc) => {
+  if (doc.model.isDisposed()) return;
+  serverDiagnosed.delete(doc.model);
+  monaco.editor.setModelMarkers(doc.model, "lsp", []);
+  doc.onDiagnostics(0);
+};
+
+/** A server that went away took its files with it; the one that replaces it is given them again. */
+function onServerStatus(st: ServerStatusEvent) {
+  for (const doc of docs.values()) {
+    if (doc.projectId !== st.projectId || family(doc.languageId) !== family(st.languageId || "")) continue;
+    if (st.state === "ready") void syncDoc(doc);
+    else if (doc.live) {
+      doc.live = false;
+      doc.opened = null;
+      clearServerMarkers(doc);
+    }
+  }
+}
+
+function onServerDiagnostics(ev: DiagnosticsEvent) {
+  const path = fileUriToPath(ev.uri || "");
+  for (const doc of docs.values()) {
+    if (doc.projectId !== ev.projectId || doc.model.uri.path !== path || doc.model.isDisposed()) continue;
+    if (isTsJs(doc.model)) {
+      serverDiagnosed.add(doc.model);
+      dropWorkerMarkers(doc.model);
+    }
+    const markers = (ev.diagnostics || []).map(toMonacoMarker).filter((m): m is monaco.editor.IMarkerData => !!m);
+    monaco.editor.setModelMarkers(doc.model, "lsp", markers);
+    doc.onDiagnostics(markers.length);
+  }
+}
+
 function installProviders() {
   if (installed) return;
   installed = true;
@@ -124,19 +174,6 @@ function installProviders() {
     monaco.languages.registerHoverProvider(lang, {
       provideHover: async (model, position) =>
         toMonacoHover((await request(model, "textDocument/hover", { position: toLspPosition(position) })) as never),
-    });
-    monaco.languages.registerDefinitionProvider(lang, {
-      provideDefinition: async (model, position) =>
-        toMonacoLocations(await request(model, "textDocument/definition", { position: toLspPosition(position) })),
-    });
-    monaco.languages.registerReferenceProvider(lang, {
-      provideReferences: async (model, position, context) =>
-        toMonacoLocations(
-          await request(model, "textDocument/references", {
-            position: toLspPosition(position),
-            context: { includeDeclaration: context.includeDeclaration },
-          }),
-        ),
     });
     monaco.languages.registerDocumentSymbolProvider(lang, {
       provideDocumentSymbols: async (model) =>
@@ -166,16 +203,8 @@ function installProviders() {
       if (model && serverDiagnosed.has(model)) dropWorkerMarkers(model);
     }
   });
-  // A definition in another file opens it in the viewer, at the line.
-  monaco.editor.registerEditorOpener({
-    openCodeEditor(source, resource, selectionOrPosition) {
-      if (resource.scheme !== "file") return false;
-      if (source.getModel()?.uri.toString() === resource.toString()) return false;
-      const sel = selectionOrPosition as { startLineNumber?: number; lineNumber?: number } | undefined;
-      openAbsoluteFile(resource.path, sel?.startLineNumber ?? sel?.lineNumber);
-      return true;
-    },
-  });
+  EventsOn("lsp:status", (raw: unknown) => onServerStatus(payloadOf(raw)));
+  EventsOn("lsp:diagnostics", (raw: unknown) => onServerDiagnostics(payloadOf(raw)));
 }
 
 /** Once a TypeScript server answers, Monaco's single-file one would only repeat it. */
@@ -196,20 +225,32 @@ function quietBuiltinTypescript() {
   typescript.javascriptDefaults.setModeConfiguration({ ...typescript.javascriptDefaults.modeConfiguration, ...off });
 }
 
-type ServerStatusEvent = { projectId?: string; languageId?: string; state?: string; detail?: string };
+/** What to say about a file's language server, when there is something to say. */
+export type LspNotice = { text: string; detail?: string; busy?: boolean };
 
-const payloadOf = <T,>(raw: unknown): T => (Array.isArray(raw) ? raw[0] : raw) as T;
+function noticeFor(st: ServerStatusEvent | null): LspNotice | null {
+  switch (st?.state) {
+    case "installing":
+      return { text: "Installing language server…", detail: st.detail, busy: true };
+    case "unavailable":
+      return { text: "No language server", detail: st.detail };
+    case "error":
+      return { text: "Language server failed", detail: st.detail };
+    default:
+      return null;
+  }
+}
 
 /**
- * Connect an editor showing a project file to its language server. Status
- * text ("Installing language server…") and the issue count come back
- * through the callbacks. Dispose on unmount: it closes the document.
+ * Connect an editor showing a project file to its language server. What the
+ * server is up to and the issue count come back through the callbacks.
+ * Dispose on unmount: it closes the document.
  */
 export function attachLsp(opts: {
   editor: monaco.editor.IStandaloneCodeEditor;
   projectId: string;
   relPath: string;
-  onStatus: (text: string | null) => void;
+  onNotice: (notice: LspNotice | null) => void;
   onDiagnostics: (count: number) => void;
 }): monaco.IDisposable {
   const { editor, projectId } = opts;
@@ -217,163 +258,59 @@ export function attachLsp(opts: {
   if (!model) return { dispose() {} };
   installProviders();
   const uri = model.uri.toString();
+  let doc: Doc | null = null;
   let disposed = false;
-  let languageId = "";
   let timer: number | null = null;
-  const offs: Array<() => void> = [];
 
-  offs.push(
-    EventsOn("lsp:status", (raw: unknown) => {
-      const st = payloadOf<ServerStatusEvent>(raw);
-      if (disposed || !languageId || st?.projectId !== projectId || family(st.languageId || "") !== family(languageId)) return;
-      if (st.state === "installing") opts.onStatus("Installing language server…");
-      else if (st.state === "error") opts.onStatus("Language server failed");
-      else opts.onStatus(null);
-    }),
-  );
-
-  offs.push(
-    EventsOn("lsp:diagnostics", (raw: unknown) => {
-      const ev = payloadOf<{ projectId?: string; uri?: string; diagnostics?: LspDiagnostic[] }>(raw);
-      if (disposed || ev?.projectId !== projectId || !ev.uri || fileUriToPath(ev.uri) !== model.uri.path) return;
-      if (model.isDisposed()) return;
-      if (isTsJs(model)) {
-        serverDiagnosed.add(model);
-        dropWorkerMarkers(model);
-      }
-      const markers = (ev.diagnostics || []).map(toMonacoMarker).filter((m): m is monaco.editor.IMarkerData => !!m);
-      monaco.editor.setModelMarkers(model, "lsp", markers);
-      opts.onDiagnostics(markers.length);
-    }),
-  );
+  const offStatus = EventsOn("lsp:status", (raw: unknown) => {
+    const st = payloadOf<ServerStatusEvent>(raw);
+    if (!doc || st?.projectId !== projectId || family(st.languageId || "") !== family(doc.languageId)) return;
+    opts.onNotice(noticeFor(st));
+  });
 
   void (async () => {
-    languageId = (await LspLanguageForPath(opts.relPath).catch(() => "")) || "";
-    if (disposed || !languageId) return;
+    const languageId = (await LspLanguageForPath(opts.relPath).catch(() => "")) || "";
+    if (disposed || !languageId || model.isDisposed()) return;
+    doc = { projectId, languageId, uri, model, opened: null, live: false, synced: 0, onDiagnostics: opts.onDiagnostics };
+    docs.set(uri, doc);
     const status = await LspEnsure(projectId, languageId).catch(() => null);
     if (disposed) return;
-    if (!status || status.state !== "ready") {
-      opts.onStatus(status?.state === "error" ? "Language server failed" : null);
-      return;
-    }
-    opts.onStatus(null);
-    if (family(languageId) === "typescript") quietBuiltinTypescript();
-    const doc: Doc = { projectId, languageId, uri, model, synced: model.getVersionId() };
-    docs.set(uri, doc);
-    await LspNotify(projectId, languageId, "textDocument/didOpen", {
-      textDocument: { uri, languageId, version: doc.synced, text: model.getValue() },
-    });
+    opts.onNotice(noticeFor(status));
+    if (status?.state === "ready") void syncDoc(doc);
   })();
 
   const change = model.onDidChangeContent(() => {
     if (timer) window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       timer = null;
-      const doc = docs.get(uri);
-      if (doc) void syncIfChanged(doc);
+      if (doc) void syncDoc(doc);
     }, SYNC_DEBOUNCE_MS);
   });
 
-  // Cmd/Ctrl+hover underline backed by textDocument/definition: only tokens
-  // with a resolved definition are underlined, matching Cmd-click navigation.
-  let linkDeco: string[] = [];
-  let hoverSeq = 0;
-  let hoverKey = "";
-  const clearUnderline = () => {
-    if (linkDeco.length > 0 && !model.isDisposed()) {
-      linkDeco = editor.deltaDecorations(linkDeco, []);
-    }
-    hoverKey = "";
+  const close = () => {
+    disposed = true;
+    if (timer) window.clearTimeout(timer);
+    timer = null;
+    const closing = doc;
+    doc = null;
+    if (!closing) return;
+    if (docs.get(uri) === closing) docs.delete(uri);
+    clearServerMarkers(closing);
+    // After the open it undoes, should that still be on its way.
+    void closing.opened?.then((open) => {
+      if (open && !docs.has(uri)) {
+        void LspNotify(projectId, closing.languageId, "textDocument/didClose", { textDocument: { uri } });
+      }
+    });
   };
-
-  const moveDisp = editor.onMouseMove(async (e) => {
-    if (!(e.event.metaKey || e.event.ctrlKey)) {
-      clearUnderline();
-      return;
-    }
-    const position = e.target.position;
-    if (!position || disposed || model.isDisposed()) {
-      clearUnderline();
-      return;
-    }
-    if (!docs.has(uri)) {
-      clearUnderline();
-      return;
-    }
-    const word = model.getWordAtPosition(position);
-    const key = `${position.lineNumber}:${word ? word.startColumn : position.column}`;
-    if (key === hoverKey) return;
-    hoverKey = key;
-    const seq = ++hoverSeq;
-    const res = await request(model, "textDocument/definition", { position: toLspPosition(position) }).catch(
-      () => null,
-    );
-    if (disposed || seq !== hoverSeq || model.isDisposed()) return;
-    const locations = normalizeLocations(res);
-    if (locations.length === 0) {
-      clearUnderline();
-      return;
-    }
-    const first = (Array.isArray(res) ? res[0] : res) as {
-      originSelectionRange?: { start: { line: number; character: number }; end: { line: number; character: number } };
-    } | null;
-    const range = first?.originSelectionRange
-      ? toMonacoRange(first.originSelectionRange)
-      : word
-        ? {
-            startLineNumber: position.lineNumber,
-            endLineNumber: position.lineNumber,
-            startColumn: word.startColumn,
-            endColumn: word.endColumn,
-          }
-        : null;
-    if (!range) {
-      clearUnderline();
-      return;
-    }
-    linkDeco = editor.deltaDecorations(linkDeco, [
-      {
-        range,
-        options: {
-          inlineClassName: "qterm-link-underline",
-          stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges,
-        },
-      },
-    ]);
-  });
-  const leaveDisp = editor.onMouseLeave(() => clearUnderline());
-  const blurDisp = editor.onDidBlurEditorWidget(() => clearUnderline());
-  const keyUpDisp = editor.onKeyUp((e) => {
-    if (e.keyCode === monaco.KeyCode.Meta || e.keyCode === monaco.KeyCode.Ctrl) {
-      clearUnderline();
-    }
-  });
-
-  const closeDoc = () => {
-    const doc = docs.get(uri);
-    if (!doc) return;
-    docs.delete(uri);
-    void LspNotify(doc.projectId, doc.languageId, "textDocument/didClose", { textDocument: { uri } });
-  };
-  const modelDisp = editor.onDidChangeModel(() => {
-    clearUnderline();
-    closeDoc();
-  });
+  const modelChange = editor.onDidChangeModel(close);
 
   return {
     dispose() {
-      disposed = true;
-      if (timer) window.clearTimeout(timer);
       change.dispose();
-      moveDisp.dispose();
-      leaveDisp.dispose();
-      blurDisp.dispose();
-      keyUpDisp.dispose();
-      modelDisp.dispose();
-      clearUnderline();
-      for (const off of offs) off();
-      if (!model.isDisposed()) monaco.editor.setModelMarkers(model, "lsp", []);
-      closeDoc();
+      modelChange.dispose();
+      offStatus();
+      close();
     },
   };
 }

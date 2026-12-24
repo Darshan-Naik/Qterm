@@ -1,6 +1,6 @@
 import "@/lib/monaco/setup";
 import "./mergeConflicts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import { KeyCode, KeyMod, Uri, type editor as MonacoEditor } from "monaco-editor";
 import {
@@ -49,7 +49,9 @@ import { confirm } from "@/lib/confirm";
 import { dropUnsaved, setActiveEditor, stashUnsaved, takeUnsaved } from "./unsaved";
 import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
-import { attachLsp } from "./lspClient";
+import { keepView, restoreView, takeReveal } from "./editorViewState";
+import { attachLsp, type LspNotice } from "./lspClient";
+import { attachNavigation } from "./navigation/editorNavigation";
 import { MarkdownPreview } from "./MarkdownPreview";
 import { SvgPreview } from "./SvgPreview";
 import { MediaViewer } from "./viewers/MediaViewer";
@@ -151,6 +153,7 @@ export function FileViewer({
   repoPath,
   path,
   revealLine,
+  revealColumn,
   revealToken,
   onDirtyChange,
 }: {
@@ -158,6 +161,7 @@ export function FileViewer({
   repoPath?: string;
   path: string;
   revealLine?: number;
+  revealColumn?: number;
   revealToken?: number;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -191,7 +195,7 @@ export function FileViewer({
   const [blameRefresh, setBlameRefresh] = useState(0);
   const [blameData, setBlameData] = useState<GitBlameData | null>(null);
   const [diagCount, setDiagCount] = useState(0);
-  const [lspStatus, setLspStatus] = useState<string | null>(null);
+  const [lspNotice, setLspNotice] = useState<LspNotice | null>(null);
   // Bumped on each editor mount, so the language server & blame re-attach.
   const [editorGen, setEditorGen] = useState(0);
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null);
@@ -348,22 +352,53 @@ export function FileViewer({
       editor,
       projectId,
       relPath: path,
-      onStatus: setLspStatus,
+      onNotice: setLspNotice,
       onDiagnostics: setDiagCount,
     });
     return () => {
       sub.dispose();
-      setLspStatus(null);
+      setLspNotice(null);
     };
   }, [editorGen, editorShown, projectId, useAbs, path, modelPath, fileUri]);
 
+  // A file outside the project (or in one of its other checkouts) has no
+  // language server here, but its imports can still be followed.
   useEffect(() => {
-    if (revealLine == null || !editorRef.current) return;
-    const line = Math.max(1, revealLine);
-    editorRef.current.revealLineInCenter(line);
-    editorRef.current.setPosition({ lineNumber: line, column: 1 });
-    editorRef.current.focus();
-  }, [revealLine, revealToken, result?.kind]);
+    const editor = editorRef.current;
+    if (!editor || !editorShown || modelPath !== fileUri) return;
+    const sub = attachNavigation(editor, {
+      projectId: useAbs ? null : projectId,
+      path: useAbs ? absPath : path,
+      absPath,
+      root: projectPath || "",
+    });
+    return () => sub.dispose();
+  }, [editorGen, editorShown, projectId, useAbs, path, absPath, projectPath, modelPath, fileUri]);
+
+  // Back to where the file was left. The model is on its file by now, and
+  // the editor still exists when this is cleaned up on unmount.
+  useLayoutEffect(() => {
+    const editor = editorRef.current;
+    if (!editor || !editorShown || modelPath !== fileUri) return;
+    restoreView(absPath, editor);
+    return () => {
+      if (editorRef.current === editor) keepView(absPath, editor);
+    };
+  }, [editorGen, editorShown, absPath, modelPath, fileUri]);
+
+  // The place the file was opened at, once the editor (editorGen) is there: it
+  // mounts a moment after the file is read.
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (revealLine == null || !editor || !editorShown) return;
+    if (!takeReveal(absPath, `${revealLine}:${revealColumn ?? 1}:${revealToken ?? ""}`)) return;
+    const at = { lineNumber: Math.max(1, revealLine), column: Math.max(1, revealColumn ?? 1) };
+    // Created hidden, it doesn't know its height yet, which centring needs.
+    editor.layout();
+    editor.setPosition(at);
+    editor.revealPositionInCenter(at);
+    editor.focus();
+  }, [absPath, revealLine, revealColumn, revealToken, editorGen, editorShown]);
 
   // Fetch git blame for the file when enabled and when the file is saved/updated.
   useEffect(() => {
@@ -680,12 +715,13 @@ export function FileViewer({
                   title="Unsaved changes"
                 />
               ) : null}
-              {lspStatus ? (
-                <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground/80">
-                  {lspStatus.startsWith("Installing") ? (
-                    <Loader2 className="size-2.5 animate-spin" />
-                  ) : null}
-                  {lspStatus}
+              {lspNotice ? (
+                <span
+                  className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground/80"
+                  title={lspNotice.detail}
+                >
+                  {lspNotice.busy ? <Loader2 className="size-2.5 animate-spin" /> : null}
+                  {lspNotice.text}
                 </span>
               ) : diagCount > 0 ? (
                 <span className="shrink-0 text-[10px] text-muted-foreground/80">
@@ -855,7 +891,6 @@ export function FileViewer({
               cursorBlinking: "smooth",
               padding: { top: 8, bottom: 8 },
               multiCursorModifier: "alt",
-              gotoLocation: { multipleDefinitions: "goto" },
             }}
           />
         )}

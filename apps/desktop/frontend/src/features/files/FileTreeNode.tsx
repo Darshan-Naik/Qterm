@@ -13,6 +13,7 @@ import {
   Link,
   Pencil,
   Scissors,
+  Search,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -159,6 +160,10 @@ export const FileTreeNode = memo(function FileTreeNode({
             <ContextMenuItem onSelect={act("open")} shortcut="↵">
               <File className="size-3.5 opacity-70" />
               Open
+            </ContextMenuItem>
+            <ContextMenuItem onSelect={act("findUsages")}>
+              <Search className="size-3.5 opacity-70" />
+              Find Usages
             </ContextMenuItem>
             <ContextMenuItem onSelect={act("toggleBlame")}>
               <UserRound className="size-3.5 opacity-70" />

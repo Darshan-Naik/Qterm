@@ -873,10 +873,9 @@ html[data-transparent] #root {
   color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
   font-style: italic;
   font-size: 12px;
-  pointer-events: none;
 }
 
-/* An extension's line note: like blame, but hoverable for its details. */
+/* An extension's line note. */
 .line-ext-note {
   color: color-mix(in oklab, var(--muted-foreground) 55%, transparent);
   font-size: 12px;
