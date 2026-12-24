@@ -12,12 +12,8 @@ export type BriefTarget = {
   cwd?: string;
 };
 
-/**
- * Resolves the target agent session (focusing an existing one or starting a new
- * agent chat when "new" is selected) and delivers a PR brief to it.
- */
-export async function deliverBriefToTarget(
-  text: string,
+/** The session a brief goes to: an existing one, focused, or a new agent chat. */
+export async function resolveBriefTarget(
   target?: BriefTarget
 ): Promise<{ id: string; name: string } | null> {
   let sessionId = target?.sessionId;
@@ -42,8 +38,17 @@ export async function deliverBriefToTarget(
     }
   }
 
-  await DeliverPRBrief(sessionId, text);
   return { id: sessionId, name: sessionName };
+}
+
+/** Delivers a PR brief to its target session. */
+export async function deliverBriefToTarget(
+  text: string,
+  target?: BriefTarget
+): Promise<{ id: string; name: string } | null> {
+  const destination = await resolveBriefTarget(target);
+  if (destination) await DeliverPRBrief(destination.id, text);
+  return destination;
 }
 
 /**

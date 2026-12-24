@@ -1,22 +1,32 @@
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useQuery } from "qortex-query-react";
+import { toast } from "sonner";
+import { AgentTargetPicker, findProjectIdForPath, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { CreatePullRequest, PullRequestCreateDefaults } from "../../../wailsjs/go/main/App";
+import { useUI } from "@/store/ui";
+import { CreatePullRequest, PullRequestCreateDefaults, SendPromptToSession } from "../../../wailsjs/go/main/App";
+import { resolveBriefTarget } from "./agentBrief";
+import { createPullRequestBrief } from "./createBrief";
 import type { ActionResult } from "./types";
 
 /** New PR for the checked-out branch, prefilled from its commits. */
 export function PRCreate({
   path,
   onCreated,
+  onHandedOff,
 }: {
   path: string;
   onCreated: () => void;
+  /** The agent was asked to open it instead. */
+  onHandedOff: () => void;
 }) {
+  const repoProjectId = useUI((s) => findProjectIdForPath(s.projects, path));
+  const agentTarget = useAgentTarget(repoProjectId);
   const defaults = useQuery(["pr-create-defaults", path], {
     fetcher: () => PullRequestCreateDefaults(path),
     staleTime: 0,
@@ -62,6 +72,32 @@ export function PRCreate({
       }
       setTouched(false);
       onCreated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const askAgent = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const destination = await resolveBriefTarget({
+        sessionId: agentTarget.target,
+        projectId: agentTarget.targetProjectId,
+        cwd: path,
+      });
+      if (!destination) return;
+      // What the form filled in by itself is only a guess at it.
+      const written = touched ? { title, body } : {};
+      await SendPromptToSession(
+        destination.id,
+        createPullRequestBrief({ cwd: path, branch: d.branch, base, draft, ...written }),
+      );
+      toast.success(`Sent to ${destination.name}`);
+      onHandedOff();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -127,6 +163,20 @@ export function PRCreate({
           {d.hasUpstream ? "Create pull request" : "Push and create"}
         </Button>
         <span className="text-[11px] text-muted-foreground">⌘↵</span>
+        <span className="flex-1" />
+        <AgentTargetPicker
+          candidates={agentTarget.candidates}
+          target={agentTarget.target}
+          onChange={agentTarget.setTarget}
+          projectId={agentTarget.targetProjectId}
+          onProjectChange={agentTarget.setTargetProjectId}
+          side="top"
+          label="Ask"
+          disabled={busy}
+        />
+        <Button size="sm" variant="outline" disabled={busy || !base} onClick={() => void askAgent()}>
+          Ask the agent
+        </Button>
       </div>
     </div>
   );

@@ -268,6 +268,7 @@ export function PullRequestPanel({
       ) : (
         <PRCreate
           path={path}
+          onHandedOff={() => onOpenChange(false)}
           onCreated={() => {
             toast.success("Pull request created");
             invalidatePullRequest(path, null);
