@@ -1,5 +1,4 @@
 import { Call } from "@wailsio/runtime";
-import { toast } from "sonner";
 import { writeDevice } from "@/lib/deviceStore";
 import { deleteSession } from "@/lib/panes";
 import { isUnbound } from "@/lib/sessions";
@@ -26,7 +25,7 @@ import {
   type SessionInfo,
   type UIState,
 } from "@/store/ui";
-import { RenameSession, SetFocusedSession } from "../../wailsjs/go/main/App";
+import { SetFocusedSession } from "../../wailsjs/go/main/App";
 
 export {
   clampTerminalDrawerHeight,
@@ -362,22 +361,6 @@ export function closeAllTerminalDrawerTabs(scopeArg?: string) {
     },
   });
   restoreWorkspaceFocus();
-}
-
-/** Rename a terminal shown in the bottom drawer. */
-export async function renameDrawerTerminal(sessionId: string, nextName: string) {
-  const trimmed = nextName.trim();
-  if (!trimmed) return;
-  const current = uiStore.get().sessions.find((x) => x.id === sessionId);
-  if (!current || current.name === trimmed) return;
-  try {
-    await RenameSession(sessionId, trimmed);
-    uiStore.set({
-      sessions: uiStore.get().sessions.map((s) => (s.id === sessionId ? { ...s, name: trimmed } : s)),
-    });
-  } catch (e) {
-    toast.error(String((e as { message?: string })?.message || e || "Could not rename terminal"));
-  }
 }
 
 /** Kill and permanently delete a terminal from the bottom drawer (and sidebar/layouts). */

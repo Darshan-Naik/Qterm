@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
-import { RenameSession } from "../../../wailsjs/go/main/App";
+import { renameSession } from "@/lib/sessionRename";
 import { uiStore, useUI } from "@/store/ui";
 import { LiveBotFace } from "@/features/bots/LiveBotFace";
 import { useBots } from "@/queries";
@@ -68,18 +67,9 @@ export function PaneTitle({
     });
   }, [editing]);
 
-  const commit = async () => {
+  const commit = () => {
     setEditing(false);
-    const next = draft.trim();
-    if (!next || next === name) return;
-    try {
-      if (!(await RenameSession(sessionId, next))) throw new Error("This session can’t be renamed here.");
-      uiStore.set({
-        sessions: uiStore.get().sessions.map((s) => (s.id === sessionId ? { ...s, name: next } : s)),
-      });
-    } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not rename session"));
-    }
+    void renameSession(sessionId, draft);
   };
 
   if (isNewChatTab(sessionId)) return <NewChatTabTitle />;
@@ -95,13 +85,13 @@ export function PaneTitle({
           ref={inputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => void commit()}
+          onBlur={() => commit()}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.nativeEvent.isComposing) return;
             if (e.key === "Enter") {
               e.preventDefault();
-              void commit();
+              commit();
             } else if (e.key === "Escape") {
               e.preventDefault();
               setEditing(false);

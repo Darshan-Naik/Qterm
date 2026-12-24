@@ -39,7 +39,6 @@ import {
   drawerTerminalsForScope,
   isTerminalDrawerPaneId,
   openDrawerTabIds,
-  renameDrawerTerminal,
   resolveActiveDrawerTabId,
   resolveDrawerSplitId,
   resolveTerminalDrawerScope,
@@ -52,6 +51,7 @@ import {
   TERMINAL_DRAWER_SPLIT_PANE_ID,
   TERMINAL_DRAWER_SPLIT_RATIO_KEY,
 } from "@/lib/terminalPanel";
+import { renameSession } from "@/lib/sessionRename";
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
@@ -234,7 +234,7 @@ export function TerminalDrawer() {
     const target = renaming;
     if (!target) return;
     setRenaming(null);
-    await renameDrawerTerminal(target.id, renameDraft);
+    await renameSession(target.id, renameDraft);
   };
 
   const handleCreate = () => {

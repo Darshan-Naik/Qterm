@@ -25,8 +25,9 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import { collectSessionIds, uiStore, useUI, type SessionInfo } from "@/store/ui";
-import { RenameSession, SessionManager } from "../../../wailsjs/go/main/App";
+import { SessionManager } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
+import { renameSession } from "@/lib/sessionRename";
 import { viewportRect } from "@/lib/viewportRect";
 import { formatTime } from "@/lib/formatTime";
 import { projectAccent } from "@/lib/projectColors";
@@ -297,17 +298,9 @@ export function SessionRow({
     e.preventDefault();
   };
 
-  const commit = async () => {
-    const next = draft.trim();
+  const commit = () => {
     setEditing(false);
-    if (!next || next === session.name) {
-      setDraft(session.name);
-      return;
-    }
-    await RenameSession(session.id, next);
-    uiStore.set({
-      sessions: uiStore.get().sessions.map((s) => (s.id === session.id ? { ...s, name: next } : s)),
-    });
+    void renameSession(session.id, draft);
   };
 
   const nested = depth > 0;
@@ -504,12 +497,12 @@ export function SessionRow({
                     onFocus={(e) => e.currentTarget.select()}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => setDraft(e.target.value)}
-                    onBlur={() => void commit()}
+                    onBlur={() => commit()}
                     onKeyDown={(e) => {
                       e.stopPropagation();
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        void commit();
+                        commit();
                       }
                       if (e.key === "Escape") {
                         e.preventDefault();

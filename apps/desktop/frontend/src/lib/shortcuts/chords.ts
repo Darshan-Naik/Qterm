@@ -25,10 +25,6 @@ export function chordsEqual(a: KeyChord[], b: KeyChord[]): boolean {
   return sa === sb;
 }
 
-function eventKey(e: KeyboardEvent): string {
-  return e.key.length === 1 ? e.key.toLowerCase() : e.key;
-}
-
 /** Two chords one key press could set off, however each was written down. */
 export function chordsOverlap(a: KeyChord, b: KeyChord): boolean {
   if (!a.ctrlOnly !== !b.ctrlOnly || !a.metaOrCtrl !== !b.metaOrCtrl) return false;
