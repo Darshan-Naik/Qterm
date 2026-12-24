@@ -16,6 +16,7 @@ type Server struct {
 	mu     sync.Mutex
 	path   string
 	ln     net.Listener
+	file   os.FileInfo // the socket ln made, to tell it from a later one
 	host   Host
 	closed bool
 }
@@ -46,14 +47,20 @@ func (s *Server) Start() error {
 	if err != nil {
 		return err
 	}
+	// Closing would unlink whatever is at the path by then; Stop checks first.
+	if u, ok := ln.(*net.UnixListener); ok {
+		u.SetUnlinkOnClose(false)
+	}
 	_ = os.Chmod(s.path, 0o600)
+	s.file, _ = os.Lstat(s.path)
 	s.ln = ln
 	s.closed = false
 	go s.acceptLoop(ln)
 	return nil
 }
 
-// Stop closes the listener and removes the socket file.
+// Stop closes the listener and removes its socket file. A restarted app may
+// already be listening at the same path, and that one is left alone.
 func (s *Server) Stop() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -62,7 +69,10 @@ func (s *Server) Stop() {
 		_ = s.ln.Close()
 		s.ln = nil
 	}
-	_ = os.Remove(s.path)
+	if now, err := os.Lstat(s.path); err == nil && s.file != nil && os.SameFile(now, s.file) {
+		_ = os.Remove(s.path)
+	}
+	s.file = nil
 }
 
 func (s *Server) acceptLoop(ln net.Listener) {

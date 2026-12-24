@@ -126,3 +126,24 @@ func TestServer_ListAllowedAndConcurrentCalls(t *testing.T) {
 		t.Fatalf("slow reply %+v", got)
 	}
 }
+
+// A restart overlaps: the new app listens before the old one has quit.
+func TestServer_StoppingLeavesALaterServersSocket(t *testing.T) {
+	dir := shortTempDir(t)
+	first, second := NewServer(dir, newRoleHost()), NewServer(dir, newRoleHost())
+	for _, s := range []*Server{first, second} {
+		if err := s.Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first.Stop()
+	conn, err := net.Dial("unix", second.Path())
+	if err != nil {
+		t.Fatalf("the running server can't be reached: %v", err)
+	}
+	_ = conn.Close()
+	second.Stop()
+	if _, err := os.Lstat(second.Path()); !os.IsNotExist(err) {
+		t.Fatalf("socket left behind: %v", err)
+	}
+}
