@@ -5,6 +5,7 @@ package pi
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +25,10 @@ const readOnlyTools = "read,grep,find,ls"
 const defaultEffort = "medium"
 
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"}
+
+// signInRE matches the ways Pi, or the model's provider through it, says it
+// has no working login.
+var signInRE = regexp.MustCompile(`(?i)api.?key|unauthorized|authentication|not logged in|\b401\b`)
 
 type provider struct{}
 
@@ -140,7 +145,11 @@ func (c *connection) notice(tone, text string) {
 	c.mu.Lock()
 	id := c.nextIDLocked("notice")
 	c.mu.Unlock()
-	c.host.UpsertItem(chat.Item{Kind: "notice", ID: id, Tone: tone, Text: text})
+	item := chat.Item{Kind: "notice", ID: id, Tone: tone, Text: text}
+	if tone == "error" && signInRE.MatchString(text) {
+		item.Fixes = []chat.Fix{{Kind: "sign-in"}}
+	}
+	c.host.UpsertItem(item)
 }
 
 func (c *connection) setWorking(working bool) {

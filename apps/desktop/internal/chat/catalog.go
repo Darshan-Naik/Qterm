@@ -234,21 +234,23 @@ func DefaultModelsForAdapter(adapterID string) []ModelInfo {
 	switch normalizeAdapterKey(adapterID) {
 	case "claude":
 		return []ModelInfo{
+			// The CLI's own names for the newest of each family, so they never
+			// go out of date.
 			{
-				ID:          "claude-sonnet-4-6",
-				Label:       "Claude Sonnet 4.6",
+				ID:          "sonnet",
+				Label:       "Sonnet",
 				Description: "Fast, capable everyday coding model",
 				Efforts:     []string{"low", "medium", "high"},
 			},
 			{
-				ID:          "claude-opus-4-6",
-				Label:       "Claude Opus 4.6",
+				ID:          "opus",
+				Label:       "Opus",
 				Description: "Deepest reasoning for complex architecture and debugging",
 				Efforts:     []string{"low", "medium", "high", "max"},
 			},
 			{
-				ID:          "claude-haiku-4-5",
-				Label:       "Claude Haiku 4.5",
+				ID:          "haiku",
+				Label:       "Haiku",
 				Description: "Lightweight and fastest for quick edits",
 			},
 		}

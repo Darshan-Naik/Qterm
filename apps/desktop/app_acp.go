@@ -128,7 +128,6 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 		}
 		a.watchServers(sessionID, conn)
 		a.chatCLIStarted(sessionID)
-		a.clearSignInNotice(sessionID)
 		go func() {
 			a.applyChoicesMadeWhileStarting(sessionID, sess)
 			a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
@@ -206,25 +205,6 @@ func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) 
 	}
 	if now.Mode != sess.started.PermissionMode {
 		_ = sess.conn.SetPermissionMode(now.Mode)
-	}
-}
-
-const signInNoticeID = "start:sign-in"
-
-// noteSignInNeeded offers to sign in when that is why the agent didn't start.
-func (a *App) noteSignInNeeded(sessionID string, err error) {
-	if a.chat == nil || err == nil || !strings.Contains(err.Error(), acp.ErrSignIn) {
-		return
-	}
-	a.chat.UpsertItem(sessionID, chat.Item{
-		Kind: "notice", ID: signInNoticeID, Tone: "error", Text: acp.ErrSignIn,
-		Fixes: []chat.Fix{{Kind: "sign-in"}},
-	})
-}
-
-func (a *App) clearSignInNotice(sessionID string) {
-	if a.chat != nil {
-		a.chat.RemoveItem(sessionID, signInNoticeID)
 	}
 }
 

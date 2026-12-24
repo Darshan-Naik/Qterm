@@ -91,11 +91,14 @@ func (a adapter) CLIInstallCommand() string { return a.spec.Install }
 
 // CLIMaintenance: whatever installed the CLI updates it.
 func (a adapter) CLIMaintenance() core.Maintenance {
-	m := core.Maintenance{Command: a.spec.Bins[0], NpmPackage: a.spec.Npm}
-	if a.spec.FallbackPath != "" {
-		m.FallbackPath = a.fallbackPath
+	return core.Maintenance{
+		Command: a.spec.Bins[0], NpmPackage: a.spec.Npm,
+		// Under another of its names, or where its installer leaves it.
+		FallbackPath: func() string {
+			path, _ := a.Available()
+			return path
+		},
 	}
-	return m
 }
 
 func (a adapter) About() core.About {

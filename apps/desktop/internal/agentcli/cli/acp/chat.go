@@ -19,7 +19,7 @@ import (
 )
 
 var sessionLostRE = regexp.MustCompile(`(?i)session not found|failed to rebuild agent`)
-var signInRE = regexp.MustCompile(`(?i)no browser is available here|authentication required|unauthenticated`)
+var signInRE = regexp.MustCompile(`(?i)no browser is available|auth(entication)? required|not (signed|logged) in|unauthenticated|unauthorized|\b401\b`)
 
 func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (core.ChatConnection, error) {
 	bin, ok := p.resolveBin()
@@ -624,9 +624,11 @@ func (c *connection) autoDecision(raw jsonValue) string {
 }
 
 func (c *connection) notice(tone, text string) {
-	c.host.UpsertItem(chat.Item{
-		Kind: "notice", ID: "acp:" + shortID(8), Text: text, Tone: tone,
-	})
+	item := chat.Item{Kind: "notice", ID: "acp:" + shortID(8), Text: text, Tone: tone}
+	if tone == "error" && signInRE.MatchString(text) {
+		item.Fixes = []chat.Fix{{Kind: "sign-in"}}
+	}
+	c.host.UpsertItem(item)
 }
 
 func (c *connection) abortWaiting() {

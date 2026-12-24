@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/chat"
 )
 
@@ -19,6 +20,8 @@ const (
 	// notInstalledNoticeID is the notice a chat opens on when its agent's CLI
 	// is missing; it goes once the agent starts.
 	notInstalledNoticeID = "start:not-installed"
+	// signInNoticeID is the one it opens on when the agent is signed out.
+	signInNoticeID = "start:sign-in"
 	// installerPollEvery / installerPollFor bound the fallback re-check for
 	// shells without command-end marks.
 	installerPollEvery = 3 * time.Second
@@ -26,7 +29,7 @@ const (
 )
 
 // installerWatch tracks terminals running an agent installer (session id →
-// adapter id) and chats waiting on a missing CLI (session id → adapter id).
+// adapter id) and chats waiting on a missing CLI or a sign-in (session id → adapter id).
 var installerWatch = struct {
 	mu        sync.Mutex
 	terminals map[string]string
@@ -188,13 +191,31 @@ func (a *App) checkChatCLI(sessionID, adapterID string) error {
 	return fmt.Errorf("%s", msg)
 }
 
-// chatCLIStarted clears the not-installed notice once the agent starts.
+// noteSignInNeeded offers to sign in when that is why a chat's agent didn't
+// start, and starts it again once that is done.
+func (a *App) noteSignInNeeded(sessionID string, err error) {
+	if a.chat == nil || err == nil || !strings.Contains(err.Error(), acp.ErrSignIn) {
+		return
+	}
+	if meta, ok := a.sessionMeta(sessionID); ok {
+		installerWatch.mu.Lock()
+		installerWatch.chats[sessionID] = sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+		installerWatch.mu.Unlock()
+	}
+	a.chat.UpsertItem(sessionID, chat.Item{
+		Kind: "notice", ID: signInNoticeID, Tone: "error", Text: acp.ErrSignIn,
+		Fixes: []chat.Fix{{Kind: "sign-in"}},
+	})
+}
+
+// chatCLIStarted clears the notices a chat opened on once the agent starts,
+// one from before the app was last closed included.
 func (a *App) chatCLIStarted(sessionID string) {
 	installerWatch.mu.Lock()
-	_, waiting := installerWatch.chats[sessionID]
 	delete(installerWatch.chats, sessionID)
 	installerWatch.mu.Unlock()
-	if waiting && a.chat != nil {
+	if a.chat != nil {
 		a.chat.RemoveItem(sessionID, notInstalledNoticeID)
+		a.chat.RemoveItem(sessionID, signInNoticeID)
 	}
 }
