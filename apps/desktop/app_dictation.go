@@ -48,7 +48,8 @@ func (a *App) GetDictationStatus() dictation.Status {
 	return st
 }
 
-// RequestDictationAccess prompts for microphone / speech recognition when unset.
+// RequestDictationAccess prompts for microphone / speech recognition when
+// unset. Once refused, macOS won't ask again: its settings pane opens instead.
 func (a *App) RequestDictationAccess() dictation.Status {
 	if a.dictation == nil {
 		a.startDictation()
@@ -56,6 +57,13 @@ func (a *App) RequestDictationAccess() dictation.Status {
 	resetDeniedDictationTCC(a.dictation.Status())
 	st := a.dictation.RequestAccess()
 	noteDictationGrants(st)
+	switch {
+	case !st.Supported:
+	case st.Speech == "denied":
+		sysperm.OpenPane(sysperm.TCCSpeechRecognition)
+	case st.Microphone == "denied":
+		sysperm.OpenPane(sysperm.TCCMicrophone)
+	}
 	return st
 }
 
@@ -64,7 +72,6 @@ func (a *App) StartDictation() dictation.StartResult {
 	if a.dictation == nil {
 		a.startDictation()
 	}
-	resetDeniedDictationTCC(a.dictation.Status())
 	res := a.dictation.Start()
 	if res.Status != nil {
 		noteDictationGrants(*res.Status)

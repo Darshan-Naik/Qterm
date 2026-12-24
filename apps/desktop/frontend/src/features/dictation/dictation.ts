@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore, type RefObject } from "react";
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { WriteSession } from "../../../wailsjs/go/main/App";
-import { startDictation as startNative, stopDictation as stopNative } from "./api";
+import { requestDictationAccess, startDictation as startNative, stopDictation as stopNative } from "./api";
 
 export type DictationState = {
   phase: "idle" | "starting" | "listening" | "finishing";
@@ -16,7 +16,11 @@ const inlineTargets = new Set<Element>();
 let target: Element | null = null;
 let discard = false;
 let subscribed = false;
+// Tells a start that was cancelled from the one after it.
+let attempts = 0;
 let finishTimer: number | null = null;
+
+const isIdle = () => state.phase === "idle";
 
 const clearFinishTimer = () => {
   if (finishTimer !== null) {
@@ -46,30 +50,16 @@ const isTextField = (element: Element | null): element is HTMLInputElement | HTM
   (element instanceof HTMLInputElement &&
     ["text", "search", "url", "email", ""].includes(element.type));
 
-const sessionIdFromElement = (element: Element): string | null => {
-  const host = element.closest("[data-session-id]");
-  const id = host?.getAttribute("data-session-id");
-  return id || null;
-};
+/** The session whose terminal an element belongs to (xterm's hidden text field, usually). */
+const terminalSessionOf = (element: Element): string | null =>
+  element.closest(".xterm")?.closest("[data-session-id]")?.getAttribute("data-session-id") || null;
 
+/** Types the words where the cursor was. False when there is nowhere to put them. */
 const deliver = async (text: string): Promise<boolean> => {
   const element = target;
   if (!element || !element.isConnected) return false;
-  if (isTextField(element)) {
-    element.focus();
-    const before = element.value.slice(0, element.selectionStart ?? element.value.length);
-    const spaced = before && !/\s$/.test(before) ? ` ${text}` : text;
-    const start = element.selectionStart ?? element.value.length;
-    const end = element.selectionEnd ?? element.value.length;
-    element.setRangeText(spaced, start, end, "end");
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    return true;
-  }
-  if (element instanceof HTMLElement && element.isContentEditable) {
-    element.focus();
-    return document.execCommand("insertText", false, text);
-  }
-  const sessionId = sessionIdFromElement(element);
+  // First: xterm's text field is one too, but what goes in it isn't sent.
+  const sessionId = terminalSessionOf(element);
   if (sessionId) {
     try {
       await WriteSession(sessionId, text);
@@ -77,6 +67,21 @@ const deliver = async (text: string): Promise<boolean> => {
     } catch {
       return false;
     }
+  }
+  if (isTextField(element)) {
+    element.focus();
+    const start = element.selectionStart ?? element.value.length;
+    const before = element.value.slice(0, start);
+    const spaced = before && !/\s$/.test(before) ? ` ${text}` : text;
+    // As a real edit, so undo takes it back.
+    if (document.execCommand("insertText", false, spaced)) return true;
+    element.setRangeText(spaced, start, element.selectionEnd ?? start, "end");
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  }
+  if (element instanceof HTMLElement && element.isContentEditable) {
+    element.focus();
+    return document.execCommand("insertText", false, text);
   }
   return false;
 };
@@ -141,7 +146,11 @@ const refused = (message: string, denied?: "microphone" | "speech") => {
   toast.error(
     denied === "microphone" ? "Dictation needs the microphone" : "Dictation needs Speech Recognition",
     {
-      description: "Allow it under Privacy in System Settings, then try again.",
+      action: {
+        label: "Allow",
+        onClick: () =>
+          void requestDictationAccess().catch(() => toast.error("Could not ask for access")),
+      },
     },
   );
 };
@@ -157,9 +166,15 @@ export const toggleDictation = async (into?: Element | null): Promise<void> => {
   if (state.phase !== "idle") return;
   target = into ?? document.activeElement;
   discard = false;
+  const attempt = ++attempts;
   set({ phase: "starting", text: "" });
   try {
     const started = await startNative();
+    if (attempt !== attempts) {
+      // Cancelled while it was getting ready; a newer start is left alone.
+      if (started.ok && isIdle()) void stopNative();
+      return;
+    }
     if (!started.ok) {
       target = null;
       set({ phase: "idle" });
@@ -169,6 +184,7 @@ export const toggleDictation = async (into?: Element | null): Promise<void> => {
     if (target instanceof HTMLElement && target.isConnected) target.focus();
     set({ phase: "listening" });
   } catch (e) {
+    if (attempt !== attempts) return;
     target = null;
     set({ phase: "idle" });
     refused(String((e as { message?: string })?.message || e || "Dictation couldn’t start."));
@@ -179,6 +195,7 @@ export const cancelDictation = (): void => {
   if (state.phase === "idle") return;
   discard = true;
   if (state.phase === "starting") {
+    attempts++;
     clearFinishTimer();
     target = null;
     set({ phase: "idle", text: "" });

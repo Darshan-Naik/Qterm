@@ -34,13 +34,14 @@ type Client struct {
 	Path    string
 	Timeout time.Duration
 	OnEvent func(Event)
+	// OnExit hears that the helper ended by itself (not through Stop).
+	OnExit func()
 
 	mu      sync.Mutex
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	nextID  int
 	pending map[int]chan reply
-	buf     string
 }
 
 type reply struct {
@@ -118,8 +119,8 @@ func (c *Client) Stop() {
 		c.stdin = nil
 	}
 	if c.cmd != nil && c.cmd.Process != nil {
+		// readLoop reaps it.
 		_ = c.cmd.Process.Kill()
-		_, _ = c.cmd.Process.Wait()
 	}
 	c.cmd = nil
 }
@@ -158,7 +159,6 @@ func (c *Client) ensureLocked() error {
 	}
 	c.cmd = cmd
 	c.stdin = stdin
-	c.buf = ""
 	if c.pending == nil {
 		c.pending = map[int]chan reply{}
 	}
@@ -174,14 +174,23 @@ func (c *Client) readLoop(stdout io.Reader, cmd *exec.Cmd) {
 	for sc.Scan() {
 		c.onLine(sc.Text())
 	}
+	// A line too long to read ends the scan with the helper still running.
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.cmd != cmd {
+		c.mu.Unlock()
 		return
 	}
 	c.cmd = nil
 	c.stdin = nil
 	c.failAllLocked(&Error{Code: "helper_exited", Message: c.name() + " stopped. Try again."})
+	onExit := c.OnExit
+	c.mu.Unlock()
+	if onExit != nil {
+		onExit()
+	}
 }
 
 func (c *Client) onLine(line string) {

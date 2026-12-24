@@ -182,6 +182,11 @@ func lidState() State {
 	}
 }
 
+// OpenPane opens the privacy settings for service.
+func OpenPane(service TCCService) {
+	openPrivacyPane("Privacy_" + string(service))
+}
+
 func openPrivacyPane(pane string) {
 	url := "x-apple.systempreferences:com.apple.preference.security?" + pane
 	_ = exec.Command("open", url).Start()

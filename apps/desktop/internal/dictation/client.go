@@ -37,33 +37,24 @@ type Event struct {
 	Message string  `json:"message,omitempty"`
 }
 
-// Service owns the helper and emits recognition events.
+// Service owns the helper and emits recognition events. The helper listens in
+// the language the Mac is set to.
 type Service struct {
 	mu       sync.Mutex
 	client   *helperproc.Client
 	override string
 	helper   string
-	locale   string
 	onEvent  func(Event)
 	idle     *time.Timer
 }
 
 // New builds a dictation service.
 func New() *Service {
-	s := &Service{locale: "en-US"}
+	s := &Service{}
 	if v := os.Getenv("QTERM_DICTATION_HELPER"); v != "" {
 		s.override = v
 	}
 	return s
-}
-
-// SetLocale sets the recognition locale (system locale when empty).
-func (s *Service) SetLocale(locale string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if locale != "" {
-		s.locale = locale
-	}
 }
 
 // SetOnEvent registers the UI callback.
@@ -109,7 +100,7 @@ func (s *Service) Status() Status {
 	if !s.Available() {
 		return Status{Available: false, Microphone: "not-asked", Speech: "not-asked"}
 	}
-	result, err := s.call("status", map[string]any{"locale": s.localeLocked()})
+	result, err := s.call("status", nil)
 	if err != nil {
 		return Status{Available: true, Microphone: "not-asked", Speech: "not-asked"}
 	}
@@ -118,7 +109,7 @@ func (s *Service) Status() Status {
 
 // RequestAccess prompts for microphone / speech when unset.
 func (s *Service) RequestAccess() Status {
-	result, err := s.call("request", map[string]any{"locale": s.localeLocked()})
+	result, err := s.call("request", nil)
 	if err != nil {
 		return s.Status()
 	}
@@ -127,7 +118,7 @@ func (s *Service) RequestAccess() Status {
 
 // Start begins listening.
 func (s *Service) Start() StartResult {
-	result, err := s.call("start", map[string]any{"locale": s.localeLocked()})
+	result, err := s.call("start", nil)
 	if err != nil {
 		out := StartResult{OK: false, Message: err.Error()}
 		if he, ok := err.(*helperproc.Error); ok {
@@ -153,7 +144,7 @@ func (s *Service) StopListening() {
 	if !live {
 		return
 	}
-	_, _ = s.call("stop", map[string]any{})
+	_, _ = s.call("stop", nil)
 }
 
 func (s *Service) call(method string, params map[string]any) (map[string]any, error) {
@@ -180,28 +171,35 @@ func (s *Service) ensure() (*helperproc.Client, error) {
 		Path:    path,
 		Timeout: 120 * time.Second,
 		OnEvent: s.forwardEvent,
+		// Nothing more is coming: whoever is listening keeps what was heard.
+		OnExit: func() { s.send(Event{Type: "final"}) },
 	}
 	return s.client, nil
 }
 
 func (s *Service) forwardEvent(ev helperproc.Event) {
-	s.mu.Lock()
-	cb := s.onEvent
-	s.mu.Unlock()
-	if cb == nil {
-		return
-	}
+	// Someone is speaking, however long ago they started.
+	s.bumpIdle()
 	typ, _ := ev["event"].(string)
 	switch typ {
 	case "partial", "final":
 		text, _ := ev["text"].(string)
-		cb(Event{Type: typ, Text: text})
+		s.send(Event{Type: typ, Text: text})
 	case "level":
 		val, _ := ev["value"].(float64)
-		cb(Event{Type: "level", Value: val})
+		s.send(Event{Type: "level", Value: val})
 	case "error":
 		msg, _ := ev["message"].(string)
-		cb(Event{Type: "error", Message: msg})
+		s.send(Event{Type: "error", Message: msg})
+	}
+}
+
+func (s *Service) send(ev Event) {
+	s.mu.Lock()
+	cb := s.onEvent
+	s.mu.Unlock()
+	if cb != nil {
+		cb(ev)
 	}
 }
 
@@ -209,15 +207,10 @@ func (s *Service) bumpIdle() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.idle != nil {
-		s.idle.Stop()
+		s.idle.Reset(idleStop)
+		return
 	}
-	s.idle = time.AfterFunc(idleStop, func() { s.Stop() })
-}
-
-func (s *Service) localeLocked() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.locale
+	s.idle = time.AfterFunc(idleStop, s.Stop)
 }
 
 func (s *Service) helperPath() string {

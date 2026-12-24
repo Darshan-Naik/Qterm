@@ -25,3 +25,6 @@ func ClearStaleTCC(speechGranted func() bool) {
 
 // AppBundleID is empty off macOS.
 func AppBundleID() string { return "" }
+
+// OpenPane opens the privacy settings for service (macOS only).
+func OpenPane(service TCCService) {}

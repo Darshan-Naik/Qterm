@@ -47,3 +47,40 @@ func buildStub(t *testing.T) string {
 	}
 	return out
 }
+
+func TestClient_HelperThatDies(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "dies")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nread line\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	exited := make(chan struct{}, 4)
+	c := &Client{Name: "Helper", Path: script, Timeout: 5 * time.Second, OnExit: func() { exited <- struct{}{} }}
+	defer c.Stop()
+	_, err := c.Call("start", nil)
+	if he, ok := err.(*Error); !ok || he.Code != "helper_exited" {
+		t.Fatalf("got %v", err)
+	}
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("nobody was told")
+	}
+	// The next call starts it again.
+	if _, err := c.Call("start", nil); err == nil {
+		t.Fatal("expected it to die again")
+	}
+}
+
+func TestClient_StopIsNotAnExit(t *testing.T) {
+	exited := make(chan struct{}, 1)
+	c := &Client{Path: buildStub(t), OnExit: func() { exited <- struct{}{} }}
+	if _, err := c.Call("status", nil); err != nil {
+		t.Fatal(err)
+	}
+	c.Stop()
+	select {
+	case <-exited:
+		t.Fatal("a stop on purpose was reported as an exit")
+	case <-time.After(200 * time.Millisecond):
+	}
+}
