@@ -118,7 +118,7 @@ func (h *controlHost) BotDispatch(caller string, args map[string]any) (any, erro
 		adapterID = bot.AdapterID
 	}
 	if adapterID == "" {
-		adapterID = h.app.defaultAdapterID()
+		adapterID = h.app.crewAdapterID()
 	}
 	sess, err := h.app.createAgentSession(sessionlaunch.Spec{
 		ProjectID: projectID,

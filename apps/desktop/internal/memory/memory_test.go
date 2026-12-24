@@ -1,25 +1,32 @@
 package memory
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 )
 
 func TestOverviewAndWrite(t *testing.T) {
-	home := t.TempDir()
-	_ = os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
-	list := Overview(home, []string{"claude"})
-	if len(list) != 1 || list[0].Exists {
+	path := filepath.Join(t.TempDir(), ".tool", "NOTES.md")
+	pathOf := func(id string) string {
+		if id == "a" {
+			return path
+		}
+		return ""
+	}
+	if list := Overview([]string{"a", "none"}, pathOf); len(list) != 1 || list[0].Exists {
 		t.Fatalf("got %#v", list)
 	}
-	res := Write(home, "claude", "hello\n")
-	if !res.OK {
+	if res := Write(path, "hello\n"); !res.OK {
 		t.Fatal(res.Error)
 	}
-	text, err := Read(home, "claude")
-	if err != nil || text != "hello\n" {
+	if text, err := Read(path); err != nil || text != "hello\n" {
 		t.Fatalf("got %q %v", text, err)
+	}
+	if list := Overview([]string{"a"}, pathOf); !list[0].Exists {
+		t.Fatalf("got %#v", list)
+	}
+	if _, err := Read(""); err == nil || Write("", "x").OK {
+		t.Fatal("expected an error without a file")
 	}
 }
 

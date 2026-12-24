@@ -253,7 +253,7 @@ func (a *App) hireTeamMember(in teamHireInput) (config.TeamMemberMeta, error) {
 		adapterID = t.AdapterID
 	}
 	if adapterID == "" {
-		adapterID = a.defaultAdapterID()
+		adapterID = a.crewAdapterID()
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: t.ProjectID,

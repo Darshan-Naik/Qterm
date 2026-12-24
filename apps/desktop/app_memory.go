@@ -1,27 +1,43 @@
 package main
 
 import (
-	"os"
+	"slices"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/memory"
 )
 
-// MemoryOverview lists standing agent memory files.
+func memoryFile(adapterID string) string {
+	ad, ok := agentcli.Find(adapterID)
+	if !ok {
+		return ""
+	}
+	return agentcli.MemoryFile(ad)
+}
+
+// MemoryOverview lists the standing memory files of the agents in use, and
+// any other agent's that has been written.
 func (a *App) MemoryOverview() []memory.AgentFile {
-	home, _ := os.UserHomeDir()
-	return memory.Overview(home, nil)
+	var ids []string
+	inUse := map[string]bool{}
+	for _, ad := range agentcli.AgentAdapters() {
+		ids = append(ids, ad.ID())
+		_, available := ad.Available()
+		inUse[ad.ID()] = available && !a.isProviderDisabled(ad.ID())
+	}
+	return slices.DeleteFunc(memory.Overview(ids, memoryFile), func(f memory.AgentFile) bool {
+		return !f.Exists && !inUse[f.AdapterID]
+	})
 }
 
 // MemoryRead returns one agent’s memory file contents.
 func (a *App) MemoryRead(adapterID string) (string, error) {
-	home, _ := os.UserHomeDir()
-	return memory.Read(home, adapterID)
+	return memory.Read(memoryFile(adapterID))
 }
 
 // MemoryWrite saves one agent’s memory file.
 func (a *App) MemoryWrite(adapterID, content string) memory.Result {
-	home, _ := os.UserHomeDir()
-	return memory.Write(home, adapterID, content)
+	return memory.Write(memoryFile(adapterID), content)
 }
 
 // BotMemoryRead returns a bot’s MEMORY.md.

@@ -1,6 +1,7 @@
 package memory
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,77 +23,37 @@ type Result struct {
 	Error string `json:"error,omitempty"`
 }
 
-// Paths for adapters that keep a user-editable memory file. Keys match
-// agentcli ids. Paths use the user’s home; missing adapters are omitted.
-func agentPaths(home string) map[string]string {
-	if home == "" {
-		return nil
-	}
-	return map[string]string{
-		"claude": filepath.Join(home, ".claude", "CLAUDE.md"),
-		"codex":  filepath.Join(home, ".codex", "AGENTS.md"),
-		"gemini": filepath.Join(home, ".gemini", "GEMINI.md"),
-		"agy":    filepath.Join(home, ".gemini", "GEMINI.md"),
-		"grok":   filepath.Join(home, ".grok", "AGENTS.md"),
-		"cursor": filepath.Join(home, ".cursor", "AGENTS.md"),
-	}
-}
-
-// Overview lists memory files for the given adapter ids (empty = all known).
-func Overview(home string, adapterIDs []string) []AgentFile {
-	paths := agentPaths(home)
-	if len(adapterIDs) == 0 {
-		adapterIDs = make([]string, 0, len(paths))
-		for id := range paths {
-			adapterIDs = append(adapterIDs, id)
-		}
-		// Stable-ish order for UI.
-		order := []string{"claude", "codex", "gemini", "agy", "grok", "cursor"}
-		adapterIDs = order
-	}
-	out := make([]AgentFile, 0, len(adapterIDs))
-	seen := map[string]struct{}{}
-	for _, id := range adapterIDs {
-		p, ok := paths[id]
-		if !ok {
+// Overview looks up the memory file of each agent; paths are by agent id, in
+// the order given by ids.
+func Overview(ids []string, pathOf func(id string) string) []AgentFile {
+	out := make([]AgentFile, 0, len(ids))
+	for _, id := range ids {
+		path := pathOf(id)
+		if path == "" {
 			continue
 		}
-		if _, dup := seen[id]; dup {
-			continue
-		}
-		seen[id] = struct{}{}
-		_, err := os.Stat(p)
-		out = append(out, AgentFile{AdapterID: id, Path: p, Exists: err == nil})
+		_, err := os.Stat(path)
+		out = append(out, AgentFile{AdapterID: id, Path: path, Exists: err == nil})
 	}
 	return out
 }
 
-func pathOf(home, adapterID string) (string, bool) {
-	p, ok := agentPaths(home)[adapterID]
-	return p, ok
-}
-
-// Read returns the agent memory file contents (empty string if missing).
-func Read(home, adapterID string) (string, error) {
-	path, ok := pathOf(home, adapterID)
-	if !ok {
-		return "", fmt.Errorf("That agent keeps no memory file.")
+// Read returns a memory file's contents (empty string if missing).
+func Read(path string) (string, error) {
+	if path == "" {
+		return "", errNoFile
 	}
 	data, err := os.ReadFile(path)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return "", nil
-		}
-		return "", err
+	if os.IsNotExist(err) {
+		return "", nil
 	}
-	return string(data), nil
+	return string(data), err
 }
 
-// Write saves agent memory, creating parent dirs as needed.
-func Write(home, adapterID, content string) Result {
-	path, ok := pathOf(home, adapterID)
-	if !ok {
-		return Result{OK: false, Error: "That agent keeps no memory file."}
+// Write saves a memory file, creating parent dirs as needed.
+func Write(path, content string) Result {
+	if path == "" {
+		return Result{OK: false, Error: errNoFile.Error()}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Result{OK: false, Error: err.Error()}
@@ -102,6 +63,8 @@ func Write(home, adapterID, content string) Result {
 	}
 	return Result{OK: true}
 }
+
+var errNoFile = errors.New("That agent keeps no memory file.")
 
 const botMemoryFile = "MEMORY.md"
 

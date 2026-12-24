@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/automations"
 	"qterm/internal/config"
 	"qterm/internal/notch"
@@ -30,6 +31,12 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 	adapter := a.AdapterID
 	if adapter == "" {
 		adapter = h.app.DefaultAdapterID()
+	}
+	// Only a chat says when a run has finished and what it had to say.
+	if ad, ok := agentcli.Find(adapter); ok {
+		if _, chats := h.app.chatProvider(adapter); !chats {
+			return "", fmt.Errorf("%s has no chat, so automations can’t run on it.", ad.Name())
+		}
 	}
 	dto, err := h.app.createAgentSession(sessionlaunch.Spec{
 		ProjectID:    a.ProjectID,

@@ -170,7 +170,7 @@ func (a *App) CreateTeam(input CreateTeamInput) (TeamDTO, error) {
 		leadAdapter = strings.TrimSpace(input.AdapterID)
 	}
 	if leadAdapter == "" {
-		leadAdapter = a.defaultAdapterID()
+		leadAdapter = a.crewAdapterID()
 	}
 	leadName := strings.TrimSpace(input.Lead.Name)
 	if leadName == "" {

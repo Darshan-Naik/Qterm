@@ -21,6 +21,9 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 		return config.BotMeta{}, fmt.Errorf("a bot needs a name")
 	}
 	var updated config.BotMeta
+	if err := checkCrewAdapter(strings.TrimSpace(input.AdapterID)); err != nil {
+		return config.BotMeta{}, err
+	}
 	found := false
 	var oldSessionID string
 	var renameTo string
