@@ -4,10 +4,12 @@ import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
 import { matchProviders, SEARCH_FROM } from "@/components/agent/matchProviders";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
-import { hasChatChoices, type ChatChoices } from "@/features/chat/chatChoices";
+import type { ChatChoices } from "@/features/chat/chatChoices";
 import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
 import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
 import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
+import { fetchChatDefaults } from "@/features/chat/useChatDefaults";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import {
   DictateButton,
@@ -18,6 +20,7 @@ import {
 } from "@/features/dictation";
 import { usePromptMenu } from "@/features/prompt";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
+import { agentStatus } from "@/lib/agentStatus";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
 import { readDevice, readDeviceJSON, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
@@ -35,13 +38,13 @@ import {
   modelEffortOptions,
   pickModelEffort,
   resolveQuickEntryAgent,
-  sanitizeQuickEntryMemory,
-  type QuickEntryMemory,
+  resolveQuickEntryProject,
+  storedAgent,
   type QuickEntryOption,
 } from "./quickEntryChoices";
 
 type Project = { id: string; name: string; path: string; color?: string };
-type Agent = { id: string; name: string; chat: boolean; installed: boolean };
+type Agent = { id: string; name: string; chat: boolean; installed: boolean; hint?: string };
 type Picker = "project" | "agent" | "model" | "mode";
 type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
 
@@ -79,14 +82,15 @@ const MEMORY_KEY = "qterm.quickEntry";
 /** Floating prompt box. No PTY / session React state — submit goes straight to Go. */
 export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [models, setModels] = useState<AgentModels>({});
   const [chatView, setChatView] = useState(true);
-  const [memory, setMemory] = useState<QuickEntryMemory>(() =>
-    sanitizeQuickEntryMemory(readDeviceJSON(MEMORY_KEY, null))
-  );
+  // Where each agent's chats start, and what was picked here instead, for this box only.
+  const [defaults, setDefaults] = useState<Record<string, ChatChoices>>({});
+  const [choices, setChoices] = useState<Record<string, ChatChoices>>({});
   const [text, setText] = useState("");
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -101,46 +105,51 @@ export function QuickEntry() {
 
   const refresh = useCallback(async () => {
     try {
-      const [list, clis, cfg, installs, known, fallback] = await Promise.all([
+      const [list, clis, cfg, installs, known, fallback, starts] = await Promise.all([
         ListProjects(),
         ListAgentCLIs(),
         GetConfig(),
         fetchAgentInstalls(),
         fetchAgentModels().catch(() => ({}) as AgentModels),
         DefaultAdapterID().catch(() => ""),
+        fetchChatDefaults().catch(() => ({})),
       ]);
       const next = Array.isArray(list) ? (list as Project[]) : [];
       setProjects(next);
-      setProjectId((current) => {
-        const known = (id: string | null) => Boolean(id && next.some((p) => p.id === id));
-        if (known(current)) return current;
-        const last = readDevice(LAST_PROJECT_KEY);
-        if (known(last)) return last;
-        return next[0]?.id ?? null;
-      });
+      setLoaded(true);
+      const ids = next.map((p) => p.id);
+      setProjectId((current) =>
+        current && ids.includes(current)
+          ? current
+          : resolveQuickEntryProject(ids, readDevice(LAST_PROJECT_KEY), cfg?.activeScope)
+      );
       // Agents only: the plain terminal is a shell, not one to send a prompt to.
       const disabled =
         ((cfg as { disabledProviders?: Record<string, boolean | undefined> | null } | null)
           ?.disabledProviders ?? {}) as Record<string, boolean | undefined>;
       const offered: Agent[] = agentsInUse(clis as AgentCLI[] | null, disabled as Record<string, boolean>).map(
-        (c) => ({
-          id: c.id,
-          name: c.name || c.id,
-          chat: Boolean(c.features?.chat),
-          installed: isAgentInstalled(installs, c),
-        })
+        (c) => {
+          const installed = isAgentInstalled(installs, c);
+          const status = agentStatus(installed, installs?.find((i) => i.adapterId === c.id));
+          return {
+            id: c.id,
+            name: c.name || c.id,
+            chat: Boolean(c.features?.chat),
+            installed,
+            hint: status.tone === "warn" ? status.label : undefined,
+          };
+        }
       );
       setAgents(offered);
       setModels(known);
       setChatView(String(cfg?.defaultSessionView ?? "").toLowerCase() !== "cli");
-      const remembered = sanitizeQuickEntryMemory(readDeviceJSON(MEMORY_KEY, null));
-      setMemory(remembered);
+      setDefaults(starts);
       setAgentId((current) =>
         current && offered.some((a) => a.id === current)
           ? current
           : resolveQuickEntryAgent(
               offered.map((a) => a.id),
-              remembered.agent,
+              storedAgent(readDeviceJSON(MEMORY_KEY, null)),
               fallback || undefined
             )
       );
@@ -208,7 +217,7 @@ export function QuickEntry() {
   const notInstalled = agent ? !agent.installed : false;
   // Mode, model and effort only mean something for a session that opens as a chat.
   const inChat = Boolean(agent?.chat && chatView);
-  const picked: ChatChoices = (agentId && memory.choices[agentId]) || {};
+  const picked: ChatChoices = (agentId && (choices[agentId] ?? defaults[agentId])) || {};
   const agentModels = useMemo(() => (agentId && models[agentId]) || [], [agentId, models]);
   const model = picked.model ? agentModels.find((m) => m.id === picked.model) : agentModels[0];
   const mode = (MODE_ORDER as readonly string[]).includes(picked.permissionMode ?? "")
@@ -217,12 +226,7 @@ export function QuickEntry() {
   const modeLook = MODE_LOOKS[mode];
 
   const choose = (next: ChatChoices) => {
-    if (!agentId) return;
-    setMemory((current) => {
-      const updated = { ...current, choices: { ...current.choices, [agentId]: next } };
-      writeDeviceJSON(MEMORY_KEY, updated);
-      return updated;
-    });
+    if (agentId) setChoices((current) => ({ ...current, [agentId]: next }));
   };
 
   const options: QuickEntryOption[] = useMemo(() => {
@@ -238,7 +242,7 @@ export function QuickEntry() {
         return matchProviders(agents, agentQuery).map((a) => ({
           id: a.id,
           label: a.name,
-          hint: a.installed ? undefined : "Not installed",
+          hint: a.hint,
           checked: a.id === agentId,
         }));
       case "mode":
@@ -318,6 +322,7 @@ export function QuickEntry() {
     }
   };
 
+  const noProjects = loaded && projects.length === 0;
   const canSend = Boolean(projectId) && !notInstalled && (text.trim().length > 0 || screenshot !== null) && !busy;
 
   const submit = async () => {
@@ -330,18 +335,14 @@ export function QuickEntry() {
         text,
         imageDataUrl: screenshot ?? "",
         adapterId: agentId ?? "",
-        chat: inChat && hasChatChoices(picked) ? picked : null,
+        chat: inChat && agentId && choices[agentId] ? picked : null,
       })) as SubmitResult | null;
       if (!result?.ok) {
         setError(result?.error || "Could not start session");
         return;
       }
       writeDevice(LAST_PROJECT_KEY, projectId);
-      if (agentId) {
-        const updated = { ...memory, agent: agentId };
-        setMemory(updated);
-        writeDeviceJSON(MEMORY_KEY, updated);
-      }
+      if (agentId) writeDeviceJSON(MEMORY_KEY, { agent: agentId });
       setText("");
       setScreenshot(null);
     } catch (e) {
@@ -399,6 +400,7 @@ export function QuickEntry() {
             type="button"
             className={cn(chip, "max-w-[45%] font-medium text-foreground/90")}
             onClick={() => openPicker("project")}
+            disabled={projects.length === 0}
             aria-expanded={picker === "project"}
           >
             {project ? <ProjectDot color={project.color} className="mr-0.5 size-2" /> : null}
@@ -413,6 +415,7 @@ export function QuickEntry() {
               aria-expanded={picker === "agent"}
               aria-label="Agent"
             >
+              {agent ? <AgentIcon agent={agent.id} className="size-3.5" /> : null}
               <span className="truncate">{agent?.name || "Pick an agent"}</span>
               <ChevronDown className="size-3.5 shrink-0" />
             </button>
@@ -464,8 +467,8 @@ export function QuickEntry() {
             ref={inputRef}
             rows={2}
             value={text}
-            disabled={busy}
-            placeholder="Ask an agent…"
+            disabled={busy || noProjects}
+            placeholder={noProjects ? "Add a project in Qterm first" : "Ask an agent…"}
             className={cn(
               "w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:opacity-60",
               dictating && "sr-only"

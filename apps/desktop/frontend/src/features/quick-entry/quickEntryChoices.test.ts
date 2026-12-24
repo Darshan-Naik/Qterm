@@ -4,7 +4,8 @@ import {
   modelEffortOptions,
   pickModelEffort,
   resolveQuickEntryAgent,
-  sanitizeQuickEntryMemory,
+  resolveQuickEntryProject,
+  storedAgent,
 } from "./quickEntryChoices.ts";
 
 const MODELS = [
@@ -12,13 +13,20 @@ const MODELS = [
   { id: "small", label: "Small", efforts: ["low"] },
 ];
 
-describe("sanitizeQuickEntryMemory", () => {
-  it("drops junk and empty choices", () => {
-    assert.deepEqual(sanitizeQuickEntryMemory(null), { choices: {} });
-    assert.deepEqual(
-      sanitizeQuickEntryMemory({ agent: "a", choices: { a: { model: "big", x: 1 }, b: {}, c: 3 } }),
-      { agent: "a", choices: { a: { model: "big" } } }
-    );
+describe("what the box remembers", () => {
+  it("is the agent, whatever else is stored", () => {
+    assert.equal(storedAgent({ agent: "a", choices: { a: { model: "big" } } }), "a");
+    assert.equal(storedAgent({ agent: 3 }), "");
+    assert.equal(storedAgent(null), "");
+  });
+});
+
+describe("resolveQuickEntryProject", () => {
+  it("prefers the last sent to, then the one open in the app, then the first", () => {
+    assert.equal(resolveQuickEntryProject(["p", "q", "r"], "q", "r"), "q");
+    assert.equal(resolveQuickEntryProject(["p", "q", "r"], "gone", "r"), "r");
+    assert.equal(resolveQuickEntryProject(["p", "q"], null, "_default"), "p");
+    assert.equal(resolveQuickEntryProject([], "p", "p"), null);
   });
 });
 

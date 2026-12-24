@@ -2,30 +2,23 @@ import {
   chooseField,
   chooseModel,
   resolveChoiceModel,
-  sanitizeChatChoices,
   type ChatChoiceModel,
   type ChatChoices,
 } from "../chat/chatChoices.ts";
 
-/** What the box remembers on this device: the last agent and its choices. */
-export type QuickEntryMemory = {
-  agent?: string;
-  /** Mode, model and effort per agent id. */
-  choices: Record<string, ChatChoices>;
-};
+/** The agent last sent to from the box on this device, from whatever is stored. "" for none. */
+export function storedAgent(raw: unknown): string {
+  const agent = raw && typeof raw === "object" ? (raw as { agent?: unknown }).agent : undefined;
+  return typeof agent === "string" ? agent : "";
+}
 
-export function sanitizeQuickEntryMemory(raw: unknown): QuickEntryMemory {
-  const out: QuickEntryMemory = { choices: {} };
-  if (!raw || typeof raw !== "object") return out;
-  const obj = raw as Record<string, unknown>;
-  if (typeof obj.agent === "string" && obj.agent) out.agent = obj.agent;
-  if (obj.choices && typeof obj.choices === "object") {
-    for (const [id, value] of Object.entries(obj.choices as Record<string, unknown>)) {
-      const clean = sanitizeChatChoices(value);
-      if (Object.keys(clean).length) out.choices[id] = clean;
-    }
-  }
-  return out;
+/** The project to start on: the one last sent to, else the one open in the app, else the first. */
+export function resolveQuickEntryProject(
+  known: readonly string[],
+  last: string | null,
+  active: string | undefined
+): string | null {
+  return [last, active].find((id) => !!id && known.includes(id)) ?? known[0] ?? null;
 }
 
 /** The remembered agent if still offered, else the default, else the first. */
