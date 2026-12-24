@@ -514,7 +514,7 @@ export function FileViewer({
       const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
       if (onDisk && Math.round(onDisk) !== Math.round(known)) {
         if (opts?.silentConflict) {
-          setSaveError("Changed on disk — click Save to overwrite");
+          setSaveError("Changed on disk. Save again to overwrite it.");
           return;
         }
         const overwrite = await confirm({
@@ -633,7 +633,7 @@ export function FileViewer({
   if (result.kind === "too-large") {
     return (
       <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
-        File is {typeof result.size === "number" ? formatSize(result.size) : "too large"} — too large to preview.
+        File is {typeof result.size === "number" ? formatSize(result.size) : "too large"}: too large to preview.
       </div>
     );
   }

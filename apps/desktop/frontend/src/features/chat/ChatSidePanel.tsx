@@ -152,7 +152,7 @@ export function ChatSidePanel({
           variant="ghost"
           className="size-6 shrink-0 text-muted-foreground"
           onClick={onClose}
-          title="Close — the side chat is discarded"
+          title="Close and discard the side chat"
           aria-label="Close side chat"
         >
           <X className="size-3.5" />

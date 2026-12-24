@@ -72,7 +72,7 @@ function CommandPaletteDialog({
             <Command.Input
               value={q}
               onValueChange={setQ}
-              placeholder="Type a command — settings, theme, new session, extensions…"
+              placeholder="Type a command"
               className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
             <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground/70">

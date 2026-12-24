@@ -6,7 +6,6 @@ import {
   ArrowUp,
   Bell,
   Bot,
-  Brain,
   ClipboardCopy,
   Clock,
   Coffee,
@@ -23,8 +22,6 @@ import {
   GitPullRequest,
   Globe,
   History,
-  Info,
-  KeyRound,
   Keyboard,
   Maximize2,
   MessageSquare,
@@ -34,19 +31,18 @@ import {
   PanelRight,
   Pin,
   PinOff,
+  Play,
   Plus,
-  Puzzle,
   RefreshCw,
   Rows2,
   Search,
   Settings,
-  Shield,
   Sparkles,
   SquarePen,
   SquareStack,
+  SquareTerminal,
   Terminal,
   Trash2,
-  User,
   Users,
   X,
   XCircle,
@@ -54,7 +50,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  applyTheme,
   collectSessionIds,
   listLeaves,
   openProjectPicker,
@@ -63,7 +58,6 @@ import {
   toggleZenMode,
   uiStore,
   useUI,
-  type ThemeMode,
 } from "@/store/ui";
 import { removeAllUnpinnedTabsInTree } from "@/store/splits";
 import { fileTabId, promoteFileTab, toggleFileTabPin } from "@/features/files/open";
@@ -106,6 +100,10 @@ import {
   resolveExtensionIcon,
   useAppExtensions,
 } from "@/features/extensions";
+import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
+import { NAV } from "@/features/settings/nav";
+import { archiveFocusedSession } from "@/lib/menuActions";
+import { toggleProjectTerminal } from "@/lib/terminalPanel";
 import { applyThemeChoice, useThemeChoices } from "@/features/themes";
 import { openTeamView } from "@/features/teams/openTeamView";
 import { useTeamsData } from "@/features/teams/useTeams";
@@ -396,14 +394,6 @@ export function usePaletteCommands(
         },
       },
       {
-        id: "settings-updates",
-        label: "Settings: Updates",
-        group: "Workspace",
-        icon: Download,
-        keywords: ["version", "release"],
-        run: () => openSettings("updates"),
-      },
-      {
         id: "reload-window",
         label: "Reload Window",
         group: "Workspace",
@@ -614,7 +604,6 @@ export function usePaletteCommands(
         label: "New Terminal",
         group: "Session",
         icon: Terminal,
-        hotkey: key("toggleTerminal"),
         keywords: ["shell", "zsh", "bash", "cli"],
         run: async () => {
           await createDefaultTerminal();
@@ -633,6 +622,37 @@ export function usePaletteCommands(
           if (scope === DEFAULT_SCOPE) await createDefaultTerminal();
           else await createTerminal(scope);
         },
+      },
+      {
+        id: "toggle-terminal",
+        label: "Toggle Terminal Panel",
+        group: "View",
+        icon: SquareTerminal,
+        hotkey: key("toggleTerminal"),
+        keywords: ["shell", "bottom", "drawer"],
+        run: () => toggleProjectTerminal(),
+      },
+      {
+        id: "run-script",
+        label: "Run Script",
+        group: "Project",
+        icon: Play,
+        hotkey: key("scriptRunner"),
+        keywords: ["npm", "package", "task", "dev", "build"],
+        available: Boolean(activeProjectId),
+        run: () => {
+          window.dispatchEvent(new CustomEvent(OPEN_RUN_SCRIPT_EVENT));
+        },
+      },
+      {
+        id: "archive-session",
+        label: "Archive Session",
+        group: "Session",
+        icon: Archive,
+        hotkey: key("archiveSession"),
+        keywords: ["close", "remove", "sidebar"],
+        available: Boolean(focusedSession),
+        run: () => archiveFocusedSession(),
       },
       {
         id: "toggle-session-view",
@@ -968,44 +988,23 @@ export function usePaletteCommands(
         keywords: ["schedule", "cron", "manage"],
         run: () => dispatchManageAutomations(resolveProjectId() || undefined),
       },
-      {
-        id: "settings-memory",
-        label: "Settings: Memory",
-        group: "Agents",
-        icon: Brain,
-        keywords: ["agent", "context"],
-        run: () => openSettings("memory"),
-      },
-      {
-        id: "settings-instructions",
-        label: "Settings: Instructions",
-        group: "Agents",
-        icon: Info,
-        keywords: ["system prompt", "rules", "agent"],
-        run: () => openSettings("instructions"),
-      },
-      {
-        id: "settings-permissions",
-        label: "Settings: Permissions",
-        group: "Agents",
-        icon: Shield,
-        keywords: ["approval", "security", "access"],
-        run: () => openSettings("permissions"),
-      },
-      {
-        id: "settings-account",
-        label: "Settings: Account",
-        group: "Workspace",
-        icon: User,
-        keywords: ["profile", "login", "auth"],
-        run: () => openSettings("account"),
-      },
 
-      // ── Quick Commands / Snippets ─────────────────────────────────────────
+      // ── Settings pages ────────────────────────────────────────────────────
+      // Shortcuts has an entry of its own above.
+      ...NAV.filter((page) => page.id !== "shortcuts").map<PaletteCommand>((page) => ({
+        id: `settings-${page.id}`,
+        label: `Settings: ${page.label}`,
+        group: "Settings",
+        icon: page.icon,
+        keywords: page.keywords.split(" "),
+        run: () => openSettings(page.id),
+      })),
+
+      // ── Snippets ──────────────────────────────────────────────────────────
       {
         id: "insert-snippet",
-        label: "Insert Quick Command",
-        group: "Quick Commands",
+        label: "Insert Snippet",
+        group: "Snippets",
         icon: Zap,
         hotkey: key("snippetPalette"),
         keywords: ["snippet", "macro", "command", "run"],
@@ -1013,18 +1012,10 @@ export function usePaletteCommands(
           uiStore.set({ snippetsOpen: true, paletteOpen: false, quickOpen: false, agentSessionsOpen: false });
         },
       },
-      {
-        id: "settings-snippets",
-        label: "Manage Quick Commands",
-        group: "Quick Commands",
-        icon: KeyRound,
-        keywords: ["snippets", "settings", "edit"],
-        run: () => openSettings("snippets"),
-      },
       ...snippetsFor(snippets, focusedProjectId()).map<PaletteCommand>((snippet) => ({
         id: `snippet-${snippet.id}`,
         label: snippet.name,
-        group: "Quick Commands",
+        group: "Snippets",
         icon: Zap,
         hotkey: snippet.chord ? formatChord(snippet.chord) : undefined,
         detail: snippet.keyword || undefined,
@@ -1059,14 +1050,6 @@ export function usePaletteCommands(
             run: () => executeExtensionCommand(ext, cmd),
           })),
         ),
-      {
-        id: "app-extensions-manage",
-        label: "App Extensions: Manage",
-        group: "Extensions",
-        icon: Puzzle,
-        keywords: ["extension", "plugin", "addon", "install", "marketplace"],
-        run: () => openSettings("extensions"),
-      },
     ];
   }, [
     keybindings,
