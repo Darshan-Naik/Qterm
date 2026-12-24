@@ -5,6 +5,7 @@ import {
   ListProjects,
   ListSessions,
   ListAgentCLIs,
+  ListArchivedBotJobs,
   ListAutomations,
   ListBots,
   ListBotJobs,
@@ -18,6 +19,7 @@ import {
 } from "../../wailsjs/go/main/App";
 
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { invalidateGitViews } from "./git";
 import { useEnabledRefetch } from "./enabledRefetch";
 
@@ -107,6 +109,7 @@ export function useGitStashes(path: string | undefined, enabled: boolean) {
 
 export function useGitWorktrees(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
+  useEffect(() => (active && path ? watchWorktrees(path) : undefined), [active, path]);
   const res = useQuery(["git-worktrees", path || ""], {
     fetcher: () => ListGitWorktrees(path || ""),
     enabled: active,
@@ -176,16 +179,41 @@ export function useInstalledIDEs() {
   });
 }
 
-let botsFocusBound = false;
+let botsLive = false;
 
+/** Keeps bots, their jobs and automations in step with the app, whoever shows them. */
 function ensureBotsFocusRefresh() {
-  if (botsFocusBound) return;
-  botsFocusBound = true;
+  if (botsLive) return;
+  botsLive = true;
   window.addEventListener("focus", () => {
-    invalidateQuery(["bots"]);
-    invalidateQuery(["bot-jobs"]);
-    invalidateQuery(["automations"]);
+    invalidateBots();
+    invalidateAutomations();
   });
+  EventsOn("automations:changed", invalidateAutomations);
+  EventsOn("bots:changed", invalidateBots);
+}
+
+// Worktree lists on screen. A bot's scratch checkouts are left out of them, and
+// which those are changes with its jobs and sessions.
+const worktreePaths = new Map<string, number>();
+let worktreesLive = false;
+
+function invalidateWorktrees() {
+  for (const path of worktreePaths.keys()) invalidateQuery(["git-worktrees", path]);
+}
+
+function watchWorktrees(path: string): () => void {
+  if (!worktreesLive) {
+    worktreesLive = true;
+    EventsOn("bots:changed", invalidateWorktrees);
+    EventsOn("sessions:changed", invalidateWorktrees);
+  }
+  worktreePaths.set(path, (worktreePaths.get(path) ?? 0) + 1);
+  return () => {
+    const left = (worktreePaths.get(path) ?? 1) - 1;
+    if (left > 0) worktreePaths.set(path, left);
+    else worktreePaths.delete(path);
+  };
 }
 
 /** Standing bots list with focus refresh (fast-and-fresh). */
@@ -213,9 +241,23 @@ export function useBotJobs() {
   });
 }
 
+/** Ended jobs put away, every bot's, newest first. */
+export function useArchivedBotJobs() {
+  useEffect(() => {
+    ensureBotsFocusRefresh();
+  }, []);
+  return useQuery(["bot-jobs-archived"], {
+    fetcher: () => ListArchivedBotJobs(),
+    staleTime: 2_000,
+    persist: false,
+    refetchOnSubscribe: "always",
+  });
+}
+
 export function invalidateBots() {
   invalidateQuery(["bots"]);
   invalidateQuery(["bot-jobs"]);
+  invalidateQuery(["bot-jobs-archived"]);
 }
 
 /** Automations with focus + subscribe refresh. */

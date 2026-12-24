@@ -1,20 +1,18 @@
 import { useMemo } from "react";
 import { Clock, Pause, Play, Plus } from "lucide-react";
-import { SetAutomationEnabled } from "../../../wailsjs/go/main/App";
-import { openAutomationDetail, type Automation } from "@/features/automations";
+import { automationActions, openAutomationDetail, type Automation } from "@/features/automations";
 import { openSessionSchedule } from "@/features/automations/AutomationsHost";
 import { formatNextRun, scheduleLabel } from "@/features/automations/format";
+import { botSchedulesOf } from "@/features/bots";
 import { cn } from "@/lib/utils";
-import { invalidateAutomations, useAutomations } from "@/queries";
+import { useAutomations } from "@/queries";
+import { rowIconButton } from "./styles";
 
 /** Automations whose runs arrive in this bot's own chat. */
-export function BotSchedulesSection({ sessionId, projectId }: { sessionId: string; projectId: string }) {
+export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
   const { data } = useAutomations();
   const schedules = useMemo(
-    () =>
-      ((data as Automation[] | undefined) || []).filter(
-        (a) => a.sessionId === sessionId && a.sessionMode === "same" && !a.archivedAt
-      ),
+    () => botSchedulesOf((data as Automation[] | undefined) ?? [], sessionId),
     [data, sessionId]
   );
 
@@ -47,10 +45,8 @@ export function BotSchedulesSection({ sessionId, projectId }: { sessionId: strin
                   type="button"
                   aria-label={a.enabled ? "Pause schedule" : "Resume schedule"}
                   title={a.enabled ? "Pause" : "Resume"}
-                  className="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100 group-hover/row:opacity-100"
-                  onClick={() =>
-                    void SetAutomationEnabled(a.id, !a.enabled).then(() => invalidateAutomations())
-                  }
+                  className={rowIconButton}
+                  onClick={() => void automationActions.togglePaused(a)}
                 >
                   {a.enabled ? <Pause className="size-3" /> : <Play className="size-3" />}
                 </button>
@@ -62,7 +58,7 @@ export function BotSchedulesSection({ sessionId, projectId }: { sessionId: strin
       <button
         type="button"
         className="-mx-1.5 mt-1 inline-flex items-center gap-1 self-start rounded px-1.5 py-0.5 text-[11px] text-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
-        onClick={() => openSessionSchedule({ sessionId, projectId, fresh: true })}
+        onClick={() => openSessionSchedule({ sessionId, fresh: true })}
       >
         <Plus className="size-3" /> Add schedule
       </button>

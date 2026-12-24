@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { addProjectFolder } from "@/lib/menuActions";
-import { openNewBot } from "@/features/bots/BotsSection";
+import { dispatchNewBot } from "@/lib/workspaceEvents";
 import { openNewAutomation } from "@/features/automations";
 import {
   openSettings,
@@ -87,7 +87,7 @@ export function useAppMenuEntries(): AppMenuEntry[] {
           ]
         : []),
       { kind: "separator", id: "sep-new" },
-      { kind: "item", id: "new-bot", label: "New bot…", icon: Bot, onSelect: () => openNewBot() },
+      { kind: "item", id: "new-bot", label: "New bot…", icon: Bot, onSelect: () => dispatchNewBot() },
       {
         kind: "item",
         id: "new-automation",

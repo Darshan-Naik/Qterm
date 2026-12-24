@@ -127,10 +127,6 @@ export function AddBotFollowedSession(botID: string, sessionID: string): $Cancel
     return $Call.ByID(2629736159, botID, sessionID);
 }
 
-export function AddBotWorktree(botID: string, path: string): $CancellablePromise<void> {
-    return $Call.ByID(1593464732, botID, path);
-}
-
 export function AddProject(path: string, name: string): $CancellablePromise<config$0.ProjectMeta> {
     return $Call.ByID(1121292353, path, name);
 }
@@ -185,17 +181,17 @@ export function ApproveAppExtension(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * ArchiveBotJob puts an ended job away, its worker's session with it.
+ */
+export function ArchiveBotJob(jobID: string): $CancellablePromise<void> {
+    return $Call.ByID(2591777369, jobID);
+}
+
+/**
  * ArchiveSession marks a live session archived and stops its PTY.
  */
 export function ArchiveSession(id: string): $CancellablePromise<void> {
     return $Call.ByID(4269540239, id);
-}
-
-/**
- * AttachBotJob records a worker session as managed by a bot (control / bot tools).
- */
-export function AttachBotJob(botID: string, title: string, brief: string, projectID: string, sessionID: string): $CancellablePromise<config$0.BotJobMeta> {
-    return $Call.ByID(2111190664, botID, title, brief, projectID, sessionID);
 }
 
 /**
@@ -210,6 +206,13 @@ export function AuthorizeKeepAwakeLid(): $CancellablePromise<sysperm$0.AuthResul
  */
 export function BotBubbleVisible(botID: string): $CancellablePromise<boolean> {
     return $Call.ByID(362597138, botID);
+}
+
+/**
+ * BotFiles lists every file in a bot's own folder.
+ */
+export function BotFiles(botID: string): $CancellablePromise<memory$0.BotFolder> {
+    return $Call.ByID(312109993, botID);
 }
 
 /**
@@ -255,6 +258,13 @@ export function BrowserAddUnpackedExtension(dir: string): $CancellablePromise<br
 }
 
 /**
+ * BrowserAnswerPermission answers a page asking for the camera or microphone.
+ */
+export function BrowserAnswerPermission(id: string, allow: boolean, remember: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1019452414, id, allow, remember);
+}
+
+/**
  * BrowserClearLogs empties the captured console and network buffers for a tab.
  */
 export function BrowserClearLogs(tabID: string): $CancellablePromise<void> {
@@ -262,10 +272,11 @@ export function BrowserClearLogs(tabID: string): $CancellablePromise<void> {
 }
 
 /**
- * BrowserClearSiteData clears cookies, storage, and caches for origin (or host).
+ * BrowserClearSiteData clears the cookies, storage and caches of the site a
+ * tab is on.
  */
-export function BrowserClearSiteData(origin: string): $CancellablePromise<void> {
-    return $Call.ByID(2713530587, origin);
+export function BrowserClearSiteData(tabID: string): $CancellablePromise<void> {
+    return $Call.ByID(2713530587, tabID);
 }
 
 /**
@@ -343,6 +354,20 @@ export function BrowserGetConsoleLog(tabID: string): $CancellablePromise<browser
  */
 export function BrowserGetNetworkLog(tabID: string): $CancellablePromise<browser$0.NetworkEntry[] | null> {
     return $Call.ByID(105325597, tabID);
+}
+
+/**
+ * BrowserGetNetworkRequest returns one request of a tab in full.
+ */
+export function BrowserGetNetworkRequest(tabID: string, requestID: string): $CancellablePromise<browser$0.NetworkDetail> {
+    return $Call.ByID(2929510838, tabID, requestID);
+}
+
+/**
+ * BrowserHasPermissions reports whether answers are kept for a site.
+ */
+export function BrowserHasPermissions(origin: string): $CancellablePromise<boolean> {
+    return $Call.ByID(1483899187, origin);
 }
 
 /**
@@ -568,7 +593,7 @@ export function BrowserRemoveNote(tabID: string, noteID: string): $CancellablePr
 }
 
 /**
- * BrowserResetPermissions clears any stored site permissions for origin.
+ * BrowserResetPermissions drops the answers kept for a site.
  */
 export function BrowserResetPermissions(origin: string): $CancellablePromise<void> {
     return $Call.ByID(1937381758, origin);
@@ -646,7 +671,8 @@ export function CancelAutomationRun(id: string): $CancellablePromise<void> {
 }
 
 /**
- * CancelBotJob stops a live job at the user's request and keeps its session readable.
+ * CancelBotJob stops a live job at the user's request and keeps its session
+ * readable.
  */
 export function CancelBotJob(jobID: string): $CancellablePromise<void> {
     return $Call.ByID(3320452819, jobID);
@@ -1072,13 +1098,6 @@ export function ChooseAccountPhoto(): $CancellablePromise<account$0.Result> {
 }
 
 /**
- * ClearBotJob removes an ended job and closes its worker session.
- */
-export function ClearBotJob(jobID: string): $CancellablePromise<void> {
-    return $Call.ByID(379275674, jobID);
-}
-
-/**
  * ClosePanelWindow hides an undocked panel window when present.
  */
 export function ClosePanelWindow(kind: string): $CancellablePromise<boolean> {
@@ -1157,6 +1176,13 @@ export function CreateBot(input: bots$0.Input): $CancellablePromise<config$0.Bot
 }
 
 /**
+ * CreateBotFile makes a new file in a bot's folder: a note, for a plain name.
+ */
+export function CreateBotFile(botID: string, name: string): $CancellablePromise<memory$0.BotFile> {
+    return $Call.ByID(1645465464, botID, name);
+}
+
+/**
  * CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
  * isolated from project sidebar sessions.
  */
@@ -1216,10 +1242,19 @@ export function DeleteAutomation(id: string): $CancellablePromise<void> {
 }
 
 /**
- * DeleteBot removes a bot and closes its session / live jobs.
+ * DeleteBot removes a bot with its jobs, archived ones too, its workers'
+ * sessions and its schedules. Its folder (and memory) stays on disk: deleting a
+ * bot by accident should not also lose what it had learned.
  */
 export function DeleteBot(botID: string): $CancellablePromise<void> {
     return $Call.ByID(2398195659, botID);
+}
+
+/**
+ * DeleteBotFile removes a file from a bot's folder.
+ */
+export function DeleteBotFile(botID: string, relPath: string): $CancellablePromise<void> {
+    return $Call.ByID(2611657349, botID, relPath);
 }
 
 export function DeletePullRequestComment(path: string, $number: number, commentID: string, kind: string): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -1986,6 +2021,13 @@ export function ListAppExtensions(): $CancellablePromise<appext$0.Info[] | null>
 }
 
 /**
+ * ListArchivedBotJobs returns every bot's archived jobs, newest first.
+ */
+export function ListArchivedBotJobs(): $CancellablePromise<$models.ArchivedBotJob[] | null> {
+    return $Call.ByID(105603164);
+}
+
+/**
  * ListArchivedSessions returns sessions kept on disk without a live PTY.
  */
 export function ListArchivedSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
@@ -1999,6 +2041,9 @@ export function ListAutomations(): $CancellablePromise<automations$0.Automation[
     return $Call.ByID(3861691375);
 }
 
+/**
+ * ListBotJobs returns the jobs on every bot's list.
+ */
 export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[] | null> {
     return $Call.ByID(3555635834);
 }
@@ -2010,6 +2055,9 @@ export function ListBotPicker(): $CancellablePromise<$models.BotOverlaySnapshot[
     return $Call.ByID(770431352);
 }
 
+/**
+ * ListBots returns every bot.
+ */
 export function ListBots(): $CancellablePromise<config$0.BotMeta[] | null> {
     return $Call.ByID(1974124955);
 }
@@ -2026,6 +2074,10 @@ export function ListGitStashes(path: string): $CancellablePromise<git$0.StashEnt
     return $Call.ByID(3173797316, path);
 }
 
+/**
+ * ListGitWorktrees returns a repo's worktrees for the UI, without the ones bots
+ * made for their own jobs.
+ */
 export function ListGitWorktrees(path: string): $CancellablePromise<git$0.Worktree[] | null> {
     return $Call.ByID(3456402935, path);
 }
@@ -2402,10 +2454,6 @@ export function RemoveBotFollowedSession(botID: string, sessionID: string): $Can
     return $Call.ByID(70218286, botID, sessionID);
 }
 
-export function RemoveBotWorktree(botID: string, path: string): $CancellablePromise<void> {
-    return $Call.ByID(3373976607, botID, path);
-}
-
 export function RemoveMcpServer(cliID: string, name: string, scope: string, projectPath: string): $CancellablePromise<void> {
     return $Call.ByID(7192576, cliID, name, scope, projectPath);
 }
@@ -2562,6 +2610,13 @@ export function ResolveTeamGate(input: $models.ResolveTeamGateDecision): $Cancel
  */
 export function RestartSession(sessionID: string): $CancellablePromise<void> {
     return $Call.ByID(765004544, sessionID);
+}
+
+/**
+ * RestoreBotJob brings an archived job back, and returns its worker's session.
+ */
+export function RestoreBotJob(jobID: string): $CancellablePromise<string> {
+    return $Call.ByID(3761157181, jobID);
 }
 
 /**
@@ -2963,7 +3018,7 @@ export function SetBotExpression(botID: string, mood: string, durationMs: number
 }
 
 /**
- * SetBotMood puts a temporary face on a bot and refreshes its bubble.
+ * SetBotMood puts a temporary face on a bot; "" takes it off.
  */
 export function SetBotMood(botID: string, mood: string, durationMs: number): $CancellablePromise<void> {
     return $Call.ByID(1377771195, botID, mood, durationMs);
@@ -3265,7 +3320,8 @@ export function TabsAfterRestart(): $CancellablePromise<string> {
 }
 
 /**
- * TakeOverBotJob ends the job lock so the user owns the worker session.
+ * TakeOverBotJob ends the job's hold on its worker's session, which carries on
+ * as an ordinary one of the user's.
  */
 export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
     return $Call.ByID(3479983856, jobID);
@@ -3331,14 +3387,12 @@ export function UpdateAutomation(id: string, patch: automations$0.Patch): $Cance
 }
 
 /**
- * UpdateBot patches a bot's standing fields (name, purpose, soul, agent).
+ * UpdateBot changes a bot's standing fields. Who it is lives in its agent's
+ * instructions, which are only read at start: when that changes its chat is
+ * closed, and the next message starts it under the new ones, conversation kept.
  */
 export function UpdateBot(botID: string, input: bots$0.Input): $CancellablePromise<config$0.BotMeta> {
     return $Call.ByID(320634945, botID, input);
-}
-
-export function UpdateBotJob(jobID: string, status: string | null, question: string | null, result: string | null): $CancellablePromise<config$0.BotJobMeta> {
-    return $Call.ByID(3331633768, jobID, status, question, result);
 }
 
 export function UpdateProjectWorktreePrefs(id: string, setup: string, cleanup: string, shared: string): $CancellablePromise<void> {

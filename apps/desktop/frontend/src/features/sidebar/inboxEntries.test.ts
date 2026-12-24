@@ -73,3 +73,15 @@ test("activity is the latest inside, falling back to start time", () => {
   assert.equal(entryHolds(entry, "b"), true);
   assert.equal(entryHolds(entry, null), false);
 });
+
+test("an automation is filed by its latest run", () => {
+  const auto = (id: string, status?: string) => ({
+    id,
+    projectId: "p1",
+    createdAt: 5,
+    runs: status ? [{ status, startedAt: 20, endedAt: status === "completed" ? 30 : undefined }] : [],
+  });
+  const entries = buildInboxEntries([], [], [auto("a", "waiting"), auto("b", "running"), auto("c", "completed"), auto("d")]);
+  assert.deepEqual(entries.map((e) => entryBucket(e, {})), ["needs-you", "working", "idle", "idle"]);
+  assert.deepEqual(entries.map((e) => entryActivity(e, {}, new Map())), [20, 20, 30, 5]);
+});

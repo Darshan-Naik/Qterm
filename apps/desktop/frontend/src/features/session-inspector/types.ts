@@ -4,6 +4,8 @@ export type InspectorSectionId =
   | "usage"
   | "changes"
   | "connectors"
+  | "bot-soul"
+  | "bot-files"
   | "bot-jobs"
   | "bot-schedules"
   | "bot-memory";

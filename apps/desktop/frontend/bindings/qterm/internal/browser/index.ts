@@ -16,6 +16,7 @@ export type {
     ExternalProfile,
     HistoryEntry,
     HistoryImportResult,
+    NetworkDetail,
     NetworkEntry,
     Note,
     NoteElement,

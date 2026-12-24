@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import { BotMemoryRead, BotMemoryWrite } from "../../../wailsjs/go/main/App";
+import { BotFiles, BotMemoryRead, BotMemoryWrite } from "../../../wailsjs/go/main/App";
+import { openFileViewer } from "@/features/files/open";
 import { useUI } from "@/store/ui";
+import { textButton } from "./styles";
 
-const textButton =
-  "rounded px-1.5 py-0.5 text-[11px] text-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-foreground disabled:opacity-50";
 
 /** What the bot remembers, editable; read again whenever its turn ends. */
 export function BotMemorySection({ botId, botSessionId }: { botId: string; botSessionId: string }) {
@@ -36,6 +37,16 @@ export function BotMemorySection({ botId, botSessionId }: { botId: string; botSe
       toast.error(String((e as { message?: string })?.message || e || "Could not save"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const openFile = async () => {
+    try {
+      const { memoryPath, files } = await BotFiles(botId);
+      if (!files?.some((f) => f.kind === "memory")) await BotMemoryWrite(botId, text);
+      openFileViewer({ projectId: null, path: memoryPath });
+    } catch {
+      toast.error("Could not open the file");
     }
   };
 
@@ -71,9 +82,19 @@ export function BotMemorySection({ botId, botSessionId }: { botId: string; botSe
       ) : (
         <p className="py-1 text-[11.5px] text-muted-foreground">Nothing remembered yet.</p>
       )}
-      <button type="button" className={`${textButton} -mx-1.5 self-start`} onClick={() => setDraft(text)}>
-        Edit
-      </button>
+      <div className="-mx-1.5 flex items-center gap-1">
+        <button type="button" className={textButton} onClick={() => setDraft(text)}>
+          Edit
+        </button>
+        <button
+          type="button"
+          title="Open MEMORY.md in the editor"
+          className={`${textButton} inline-flex items-center gap-1 text-muted-foreground`}
+          onClick={() => void openFile()}
+        >
+          <ExternalLink className="size-3" /> Open file
+        </button>
+      </div>
     </div>
   );
 }

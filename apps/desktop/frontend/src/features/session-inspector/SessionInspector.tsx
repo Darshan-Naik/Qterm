@@ -13,9 +13,12 @@ import { ChangesSection } from "./ChangesSection";
 import { ConnectorsSection } from "./ConnectorsSection";
 import { useSessionChanges } from "./useSessionChanges";
 import { openPullRequest } from "@/features/pull-request";
+import { LiveBotFace, type BotRowData } from "@/features/bots";
+import { BotFilesSection } from "./BotFilesSection";
 import { BotJobsSection } from "./BotJobsSection";
 import { BotMemorySection } from "./BotMemorySection";
 import { BotSchedulesSection } from "./BotSchedulesSection";
+import { BotSoulSection } from "./BotSoulSection";
 import { ChatContext, ChatMcpServers, McpStatus, type ChatContextSnap } from "./api";
 import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types";
 
@@ -50,8 +53,7 @@ export function SessionInspector() {
   const { data: botsData } = useBots();
   const bot = useMemo(() => {
     if (!session) return null;
-    const list = Array.isArray(botsData) ? (botsData as Array<{ id: string; sessionId?: string }>) : [];
-    return list.find((b) => b.sessionId === session.id) ?? null;
+    return ((botsData as BotRowData[] | undefined) ?? []).find((b) => b.sessionId === session.id) ?? null;
   }, [botsData, session]);
 
   const gitPath = session?.cwd || project?.path || "";
@@ -181,15 +183,21 @@ export function SessionInspector() {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">
-      <div className="border-b border-sidebar-border/60 px-3 py-2.5">
-        <div className="truncate text-[13px] font-medium text-sidebar-foreground">{session.name || "Session"}</div>
-        <div className="truncate text-[11px] text-muted-foreground">
-          {project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
+      <div className="flex items-center gap-2 border-b border-sidebar-border/60 px-3 py-2.5">
+        {bot ? <LiveBotFace bot={bot} size={26} /> : null}
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium text-sidebar-foreground">{session.name || "Session"}</div>
+          <div className="truncate text-[11px] text-muted-foreground">
+            {bot ? bot.purpose || "Bot" : project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
+          </div>
         </div>
       </div>
 
       {bot ? (
         <>
+          <InspectorSection id="bot-soul" title="Soul" open={open("bot-soul")} onToggle={() => toggle("bot-soul")}>
+            <BotSoulSection bot={bot} />
+          </InspectorSection>
           <InspectorSection id="bot-jobs" title="Jobs" open={open("bot-jobs")} onToggle={() => toggle("bot-jobs")}>
             <BotJobsSection botId={bot.id} botSessionId={session.id} />
           </InspectorSection>
@@ -199,7 +207,7 @@ export function SessionInspector() {
             open={open("bot-schedules")}
             onToggle={() => toggle("bot-schedules")}
           >
-            <BotSchedulesSection sessionId={session.id} projectId={session.projectId} />
+            <BotSchedulesSection sessionId={session.id} />
           </InspectorSection>
           <InspectorSection
             id="bot-memory"
@@ -208,6 +216,14 @@ export function SessionInspector() {
             onToggle={() => toggle("bot-memory")}
           >
             <BotMemorySection botId={bot.id} botSessionId={session.id} />
+          </InspectorSection>
+          <InspectorSection
+            id="bot-files"
+            title="Files"
+            open={open("bot-files")}
+            onToggle={() => toggle("bot-files")}
+          >
+            <BotFilesSection botId={bot.id} botName={bot.name} botSessionId={session.id} />
           </InspectorSection>
         </>
       ) : null}
@@ -247,40 +263,43 @@ export function SessionInspector() {
         />
       </InspectorSection>
 
-      <InspectorSection
-        id="changes"
-        title="Changes"
-        open={open("changes")}
-        onToggle={() => toggle("changes")}
-        summary={changes.summary}
-      >
-        <ChangesSection
-          isRepo={!!git?.isRepo}
-          canOpenGit={!!project?.id}
-          dirty={!!git?.dirty}
-          branch={git?.branch}
-          ahead={git?.ahead}
-          behind={git?.behind}
-          branchPR={changes.branch}
-          branchRaised={changes.branchRaised}
-          otherPRs={changes.others}
-          stats={changes.stats}
-          uncommitted={changes.uncommitted}
-          onOpenPR={(number) => {
-            if (project?.id) void openPullRequest(project.id, number, session.id);
-          }}
-          onOpenReview={() => {
-            if (project?.id) openChangesReview(project.id, repoPath);
-          }}
-          onOpenGit={() => {
-            if (!project?.id) return;
-            void openGitToolkitAt(
-              { projectId: project.id, paneId: `project:${project.id}`, view: "main" },
-              session.id
-            );
-          }}
-        />
-      </InspectorSection>
+      {/* A bot has no repository, so nothing of its own to review. */}
+      {bot ? null : (
+        <InspectorSection
+          id="changes"
+          title="Changes"
+          open={open("changes")}
+          onToggle={() => toggle("changes")}
+          summary={changes.summary}
+        >
+          <ChangesSection
+            isRepo={!!git?.isRepo}
+            canOpenGit={!!project?.id}
+            dirty={!!git?.dirty}
+            branch={git?.branch}
+            ahead={git?.ahead}
+            behind={git?.behind}
+            branchPR={changes.branch}
+            branchRaised={changes.branchRaised}
+            otherPRs={changes.others}
+            stats={changes.stats}
+            uncommitted={changes.uncommitted}
+            onOpenPR={(number) => {
+              if (project?.id) void openPullRequest(project.id, number, session.id);
+            }}
+            onOpenReview={() => {
+              if (project?.id) openChangesReview(project.id, repoPath);
+            }}
+            onOpenGit={() => {
+              if (!project?.id) return;
+              void openGitToolkitAt(
+                { projectId: project.id, paneId: `project:${project.id}`, view: "main" },
+                session.id
+              );
+            }}
+          />
+        </InspectorSection>
+      )}
 
       <InspectorSection
         id="connectors"

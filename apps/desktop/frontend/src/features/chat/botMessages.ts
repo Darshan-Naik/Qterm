@@ -69,6 +69,8 @@ const SCHEDULED_NOTES = [
   "(Nobody is watching this run and it must not notify the user. Keep the reply short.)",
 ];
 
+const HAND_OVER_MARKER = "[Hand this over]\n";
+
 const TEAM_CLOSING = "(From a teammate, not the user.)";
 const TEAM_MARKER = /^\[Team ([a-z-]+) · (.+)\]\n/;
 
@@ -152,10 +154,9 @@ export function parseTeamMessage(text: string): TeamFramedMessage | null {
 
 export function isBotInternalMessage(text: string): boolean {
   return (
-    parseBotJobMessage(text) !== null ||
     parseBotPeerMessage(text) !== null ||
     parseBotSessionMessage(text) !== null ||
-    parseBotFollowMessage(text) !== null
+    isBotJobNews(text)
   );
 }
 
@@ -165,35 +166,68 @@ export function isBotSilentReply(text: string | null | undefined): boolean {
 }
 
 /**
- * A bot's conversation without the turns that came to nothing. A turn the
- * user started always shows; one started by a worker's report, another bot or
- * a followed session only once the bot said something about it. Steps
- * (tools, thoughts) and silent replies don't count. Returns `items` itself
- * when nothing is hidden.
+ * The part of those that is the bot's own bookkeeping: how its jobs and the
+ * sessions it follows are getting on, and the app's word to it mid-turn. The
+ * bot tells the user what matters of it.
+ */
+export function isBotJobNews(text: string): boolean {
+  return (
+    parseBotJobMessage(text) !== null || parseBotFollowMessage(text) !== null || text.startsWith(HAND_OVER_MARKER)
+  );
+}
+
+/** The call a bot puts a mood on its face with: the face shows it, so it isn't listed as a step. */
+export function isBotExpressTool(name: string | undefined): boolean {
+  return name === "bot_express" || !!name?.endsWith("__bot_express");
+}
+
+/**
+ * A bot's conversation as the user reads it. A turn the user started always
+ * shows; one started by a worker's report, another bot or a followed session
+ * only once the bot said something about it, and then without the report
+ * itself. Returns `items` itself when nothing is hidden.
  */
 export function hideQuietBotTurns(items: ChatItem[]): ChatItem[] {
-  let out: ChatItem[] | null = null;
-  let start = 0;
-  const flush = (end: number) => {
+  const out: ChatItem[] = [];
+  for (let start = 0, end = 0; start < items.length; start = end) {
+    end = start + 1;
+    while (end < items.length && items[end].kind !== "user") end++;
     const head = items[start];
-    let quiet = head?.kind === "user" && isBotInternalMessage(head.text || "");
-    for (let i = start + 1; quiet && i < end; i++) {
+    const internal = head.kind === "user" && isBotInternalMessage(head.text || "");
+    const said = (it: ChatItem) =>
+      it.kind !== "tool" && it.kind !== "thinking" && !(it.kind === "assistant" && isBotSilentReply(it.text));
+    if (internal && !items.slice(start + 1, end).some(said)) continue;
+    for (let i = start; i < end; i++) {
       const it = items[i];
-      if (it.kind === "tool" || it.kind === "thinking") continue;
-      if (it.kind === "assistant" && isBotSilentReply(it.text)) continue;
-      quiet = false;
-    }
-    if (quiet) {
-      out ??= items.slice(0, start);
-    } else if (out) {
-      for (let i = start; i < end; i++) out.push(items[i]);
-    }
-  };
-  for (let i = 1; i <= items.length; i++) {
-    if (i === items.length || items[i].kind === "user") {
-      flush(i);
-      start = i;
+      if (i === start && internal && isBotJobNews(it.text || "")) continue;
+      if (it.kind === "tool" && isBotExpressTool(it.name)) continue;
+      out.push(it);
     }
   }
-  return out ?? items;
+  return out.length === items.length ? items : out;
+}
+
+/**
+ * What the floating chat shows: what the user said, what the bot said, and
+ * whatever failed or is waiting for an answer. Steps, passing notices,
+ * scheduled prompts and what others tell the bot are for the full view.
+ */
+export function showsInBotPopover(item: ChatItem): boolean {
+  switch (item.kind) {
+    case "user":
+      return !isBotInternalMessage(item.text || "") && !parseScheduledPrompt(item.text || "");
+    case "assistant":
+      return !isBotSilentReply(item.text);
+    case "notice":
+      return item.tone === "error" || !!item.limit;
+    case "report":
+    case "error":
+    case "recovery":
+    case "permission":
+    case "form":
+    case "nextstep":
+      return true;
+    default:
+      return false;
+  }
 }

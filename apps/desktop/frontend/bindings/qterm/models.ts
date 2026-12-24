@@ -33,6 +33,17 @@ export interface AgentPlanEntry {
 }
 
 /**
+ * ArchivedBotJob is an ended job put away, as the UI lists it.
+ */
+export interface ArchivedBotJob {
+    "id": string;
+    "botId": string;
+    "title": string;
+    "status": string;
+    "archivedAt": number;
+}
+
+/**
  * BotOverlayChatAnchor places the chat popover's pointer arrow aimed at the bot bubble.
  */
 export interface BotOverlayChatAnchor {
@@ -196,6 +207,11 @@ export interface CreateTeamInput {
     "title": string;
     "brief"?: string;
     "projectId": string;
+
+    /**
+     * Cwd is a worktree of the project to work in instead of its own folder.
+     */
+    "cwd"?: string;
     "approvalMode"?: string;
     "roleIds"?: string[] | null;
     "adapterId"?: string;
@@ -357,6 +373,7 @@ export interface TeamDTO {
     "plan"?: string;
     "summary"?: string;
     "projectId"?: string;
+    "cwd"?: string;
     "leadSessionId"?: string;
     "status": string;
     "approvalMode"?: string;

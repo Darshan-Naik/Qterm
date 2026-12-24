@@ -134,6 +134,35 @@ export interface HistoryImportResult {
 }
 
 /**
+ * NetworkDetail is one request in full. Credentials are blanked.
+ */
+export interface NetworkDetail {
+    "id": string;
+    "method": string;
+    "url": string;
+    "status": number;
+    "type": string;
+    "error"?: string;
+    "sizeBytes"?: number;
+    "ms"?: number;
+    "at": number;
+
+    /**
+     * Pending requests have not been answered yet.
+     */
+    "pending"?: boolean;
+    "requestHeaders": { [_ in string]?: string } | null;
+    "responseHeaders": { [_ in string]?: string } | null;
+    "postData"?: string;
+    "body"?: string;
+
+    /**
+     * BodyNote says why there is no body.
+     */
+    "bodyNote"?: string;
+}
+
+/**
  * NetworkEntry summarizes one fetch or XHR the page made.
  */
 export interface NetworkEntry {
@@ -146,6 +175,11 @@ export interface NetworkEntry {
     "sizeBytes"?: number;
     "ms"?: number;
     "at": number;
+
+    /**
+     * Pending requests have not been answered yet.
+     */
+    "pending"?: boolean;
 }
 
 /**

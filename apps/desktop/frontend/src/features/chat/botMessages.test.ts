@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import type { ChatItem } from "./types.ts";
 import {
   hideQuietBotTurns,
+  isBotExpressTool,
   isBotInternalMessage,
+  isBotJobNews,
   isBotSilentReply,
   parseBotFollowMessage,
   parseBotJobMessage,
@@ -11,6 +13,7 @@ import {
   parseBotSessionMessage,
   parseScheduledPrompt,
   parseTeamMessage,
+  showsInBotPopover,
 } from "./botMessages.ts";
 
 describe("botMessages parsers", () => {
@@ -100,7 +103,7 @@ describe("botMessages parsers", () => {
 
 describe("hideQuietBotTurns", () => {
   const report = "[Job done · Fix · Core · id j1]\nok\n\n(From your worker, not the user.)";
-  it("drops internal turns where the bot said nothing", () => {
+  it("drops internal turns where the bot said nothing, and the report where it did", () => {
     const items: ChatItem[] = [
       { kind: "user", id: "u1", text: "hi" },
       { kind: "assistant", id: "a1", text: "hello" },
@@ -112,7 +115,20 @@ describe("hideQuietBotTurns", () => {
     ];
     assert.deepEqual(
       hideQuietBotTurns(items).map((i) => i.id),
-      ["u1", "a1", "u3", "a3"]
+      ["u1", "a1", "a3"]
+    );
+  });
+  it("keeps another bot's message once it was answered, and never lists a mood", () => {
+    const peer = "[From bot · Ops · id b2]\n\nFree?\n\n(From another bot, not the user. Answer it with bot_tell.)";
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: peer },
+      { kind: "tool", id: "t1", name: "mcp__qterm__bot_express" },
+      { kind: "tool", id: "t2", name: "mcp__qterm__bot_tell" },
+      { kind: "assistant", id: "a1", text: "Told Ops I'm free." },
+    ];
+    assert.deepEqual(
+      hideQuietBotTurns(items).map((i) => i.id),
+      ["u1", "t2", "a1"]
     );
   });
   it("keeps the same array when nothing is hidden", () => {
@@ -123,5 +139,40 @@ describe("hideQuietBotTurns", () => {
     assert.equal(hideQuietBotTurns(items), items);
     assert.equal(isBotSilentReply(" . "), true);
     assert.equal(isBotSilentReply("ok"), false);
+  });
+});
+
+describe("bot news", () => {
+  it("is jobs, followed sessions and the app's own word, not people", () => {
+    const report = "[Job done · Fix · Core · id j1]\nok\n\n(From your worker, not the user.)";
+    assert.equal(isBotJobNews(report), true);
+    assert.equal(isBotJobNews("[Hand this over]\n\nYou are doing this yourself."), true);
+    assert.equal(isBotJobNews("[From bot · Ops · id b2]\n\nFree?"), false);
+    assert.equal(isBotInternalMessage("[From bot · Ops · id b2]\n\nFree?"), true);
+  });
+  it("knows the mood call behind any prefix", () => {
+    assert.equal(isBotExpressTool("bot_express"), true);
+    assert.equal(isBotExpressTool("mcp__plugin_qterm_qterm__bot_express"), true);
+    assert.equal(isBotExpressTool("Bash"), false);
+    assert.equal(isBotExpressTool(undefined), false);
+  });
+});
+
+describe("showsInBotPopover", () => {
+  const shows = (kind: string, extra: Partial<ChatItem> = {}) =>
+    showsInBotPopover({ kind, id: "x", ...extra } as ChatItem);
+  it("keeps the conversation", () => {
+    assert.equal(shows("user", { text: "Hi" }), true);
+    assert.equal(shows("assistant", { text: "Done." }), true);
+    assert.equal(shows("recovery"), true);
+    assert.equal(shows("notice", { tone: "error", text: "Offline" }), true);
+  });
+  it("leaves out steps, scheduled prompts, reports and silence", () => {
+    assert.equal(shows("tool", { name: "Bash" }), false);
+    assert.equal(shows("thinking"), false);
+    assert.equal(shows("notice", { text: "Model: Opus" }), false);
+    assert.equal(shows("assistant", { text: "\u2014" }), false);
+    assert.equal(shows("user", { text: "[Scheduled run · Morning]\nCheck mail" }), false);
+    assert.equal(shows("user", { text: "[Job done · Fix · Core · id j1]\nok" }), false);
   });
 });

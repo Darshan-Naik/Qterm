@@ -213,6 +213,11 @@ export interface AppConfig {
     "putAwayBots"?: string[] | null;
 
     /**
+     * ArchivedBotJobs are ended jobs put away, newest first.
+     */
+    "archivedBotJobs"?: ArchivedBotJobMeta[] | null;
+
+    /**
      * BotChatWidth / BotChatHeight are the size the user dragged the bot
      * chat popover to. Zero means the default.
      */
@@ -347,6 +352,37 @@ export interface AppExtensionSource {
 }
 
 /**
+ * ArchivedBotJobMeta is an ended job put away. It carries its worker's session
+ * with it, so it comes back whole even when the worktree it ran in is gone.
+ */
+export interface ArchivedBotJobMeta {
+    "id": string;
+    "botId": string;
+    "title": string;
+    "brief": string;
+    "projectId": string;
+    "sessionId"?: string;
+    "status": string;
+    "question"?: string;
+    "result"?: string;
+    "createdAt": string;
+    "startedAt"?: number;
+    "endedAt"?: number;
+
+    /**
+     * Cwd is the worktree the worker runs in; empty is the project itself.
+     */
+    "cwd"?: string;
+
+    /**
+     * RestoredAt is when it was last brought back from the archive.
+     */
+    "restoredAt"?: number;
+    "archivedAt": number;
+    "session"?: SessionMeta | null;
+}
+
+/**
  * AutomationChat is the model, effort and mode a run's chat uses.
  */
 export interface AutomationChat {
@@ -428,6 +464,16 @@ export interface BotJobMeta {
     "createdAt": string;
     "startedAt"?: number;
     "endedAt"?: number;
+
+    /**
+     * Cwd is the worktree the worker runs in; empty is the project itself.
+     */
+    "cwd"?: string;
+
+    /**
+     * RestoredAt is when it was last brought back from the archive.
+     */
+    "restoredAt"?: number;
 }
 
 /**
@@ -813,6 +859,11 @@ export interface TeamMeta {
      * ArchivedAt moves the team off the live list (0 = not archived).
      */
     "archivedAt"?: number;
+
+    /**
+     * Cwd is the worktree the team works in; empty is the project's own folder.
+     */
+    "cwd"?: string;
 
     /**
      * The agent, model and effort the team's sessions start on.

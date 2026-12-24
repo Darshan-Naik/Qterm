@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 
 	"qterm/internal/agentcli"
@@ -54,4 +55,28 @@ func (a *App) BotMemoryWrite(botID, content string) memory.Result {
 		return memory.Result{OK: false, Error: "App is not ready."}
 	}
 	return memory.WriteBot(a.store.DataDir(), botID, content)
+}
+
+// BotFiles lists every file in a bot's own folder.
+func (a *App) BotFiles(botID string) memory.BotFolder {
+	if _, ok := a.botByID(botID); !ok {
+		return memory.BotFolder{Files: []memory.BotFile{}}
+	}
+	return memory.ListBotFiles(a.store.DataDir(), botID)
+}
+
+// CreateBotFile makes a new file in a bot's folder: a note, for a plain name.
+func (a *App) CreateBotFile(botID, name string) (memory.BotFile, error) {
+	if _, ok := a.botByID(botID); !ok {
+		return memory.BotFile{}, fmt.Errorf("bot not found")
+	}
+	return memory.CreateBotFile(a.store.DataDir(), botID, name)
+}
+
+// DeleteBotFile removes a file from a bot's folder.
+func (a *App) DeleteBotFile(botID, relPath string) error {
+	if _, ok := a.botByID(botID); !ok {
+		return fmt.Errorf("bot not found")
+	}
+	return memory.DeleteBotFile(a.store.DataDir(), botID, relPath)
 }

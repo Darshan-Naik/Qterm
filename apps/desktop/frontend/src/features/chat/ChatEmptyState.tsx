@@ -8,7 +8,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
-import { BotFace, type BotFaceBot } from "@/features/bots";
+import { LiveBotFace, type BotFaceBot } from "@/features/bots";
 import { isSessionWorktree } from "@/features/git";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { projectAccent } from "@/lib/projectColors";
@@ -103,7 +103,7 @@ export function ChatEmptyState({
     <div className="flex h-full items-center justify-center px-6 py-10">
       <div className="flex max-w-lg flex-col items-center gap-4 text-center">
         {bot ? (
-          <BotFace bot={bot} size={48} pose="idle" />
+          <LiveBotFace bot={bot} size={48} />
         ) : (
           <div className="flex size-12 items-center justify-center rounded-2xl border border-border/60 bg-muted/30 shadow-xs">
             <AgentIcon agent={adapterId || undefined} className="size-7" />

@@ -9,6 +9,7 @@ export {
 export type {
     AgentCLIInstall,
     AgentPlanEntry,
+    ArchivedBotJob,
     BotOverlayChatAnchor,
     BotOverlayMenuState,
     BotOverlayNote,

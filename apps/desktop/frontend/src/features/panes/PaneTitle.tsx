@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { RenameSession } from "../../../wailsjs/go/main/App";
 import { uiStore, useUI } from "@/store/ui";
+import { LiveBotFace } from "@/features/bots/LiveBotFace";
+import { useBots } from "@/queries";
 import { cn } from "@/lib/utils";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
@@ -36,6 +38,9 @@ export function PaneTitle({
   const activeSession = sessions.find((x) => x.id === sessionId);
   const agent = sessionAgents[sessionId] || activeSession?.adapterId || activeSession?.agentCli || "";
   const name = activeSession?.name || "Session";
+  const { data: bots } = useBots();
+  // A bot's chat wears the bot's face, and is renamed by editing the bot.
+  const bot = activeSession?.botId ? bots?.find((b) => b.sessionId === sessionId) : undefined;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,7 +73,7 @@ export function PaneTitle({
     const next = draft.trim();
     if (!next || next === name) return;
     try {
-      await RenameSession(sessionId, next);
+      if (!(await RenameSession(sessionId, next))) throw new Error("This session can’t be renamed here.");
       uiStore.set({
         sessions: uiStore.get().sessions.map((s) => (s.id === sessionId ? { ...s, name: next } : s)),
       });
@@ -122,11 +127,14 @@ export function PaneTitle({
           onPromotePreview();
           return;
         }
+        if (bot) return;
         setDraft(name);
         setEditing(true);
       }}
     >
-      {agent ? (
+      {bot ? (
+        <LiveBotFace bot={bot} size={18} />
+      ) : agent ? (
         <WithTooltip label={agentLabel(agent)} side="bottom">
           <span className="inline-flex shrink-0">
             <AgentIcon agent={agent} className="size-3.5" />

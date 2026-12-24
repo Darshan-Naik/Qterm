@@ -1,58 +1,18 @@
-import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, CircleStop, ExternalLink, X } from "lucide-react";
-import { toast } from "sonner";
-import { CancelBotJob, ClearBotJob, StopAllBotJobs } from "../../../wailsjs/go/main/App";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { useMemo, useState } from "react";
+import { Archive, ChevronRight, CircleStop, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { confirm } from "@/lib/confirm";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { invalidateBots, useBotJobs } from "@/queries";
+import { useBotJobs } from "@/queries";
 import { useUI } from "@/store/ui";
-
-export type BotJobData = {
-  id: string;
-  botId: string;
-  projectId?: string;
-  title: string;
-  status: string;
-  sessionId?: string;
-  question?: string;
-  createdAt?: string;
-  startedAt?: number;
-  endedAt?: number;
-};
-
-export const LIVE_STATUSES = new Set(["queued", "running", "needs-you"]);
-
-export const STATUS_LOOK: Record<string, { label: string; color?: string; order: number }> = {
-  "needs-you": { label: "Needs you", color: "var(--color-status-waiting)", order: 0 },
-  running: { label: "Running", color: "var(--color-status-running)", order: 1 },
-  queued: { label: "Queued", order: 2 },
-  done: { label: "Done", color: "var(--color-status-done)", order: 3 },
-  failed: { label: "Failed", color: "var(--destructive)", order: 4 },
-  cancelled: { label: "Cancelled", order: 5 },
-};
-
-const reportErr = (fallback: string) => (e: unknown) => {
-  toast.error(String((e as { message?: string })?.message || e || fallback));
-};
-
-function jobTimeMs(job: BotJobData): number {
-  if (job.endedAt && job.endedAt > 0) return job.endedAt;
-  if (job.startedAt && job.startedAt > 0) return job.startedAt;
-  if (job.createdAt) {
-    const ms = Date.parse(job.createdAt);
-    if (Number.isFinite(ms)) return ms;
-  }
-  return 0;
-}
+import { botActions } from "./botActions";
+import { botJobLook, botJobsOf, countBotJobs, firstJobLine, isLiveJob, type BotJobData } from "./jobs";
 
 /**
- * Collapsible job strip docked above a bot's composer when the bot has active
- * or recent jobs: running/needs-you counts, Stop all, and per-job Open /
- * Cancel / Clear. Open shows the worker beside the chat when the host can.
+ * Job strip docked above a bot's composer when the bot has active or recent
+ * jobs. Open while something needs the user, otherwise one line, until they
+ * choose. Open shows the worker beside the chat when the host can.
  */
 export function BotJobsPanel({
   botId,
@@ -66,87 +26,16 @@ export function BotJobsPanel({
   const { data: jobsData } = useBotJobs();
   const projects = useUI((s) => s.projects);
 
-  useEffect(() => {
-    const off = EventsOn("bots:changed", () => invalidateBots());
-    return () => off?.();
-  }, []);
-
-  const jobs = useMemo(() => {
-    const all = Array.isArray(jobsData) ? (jobsData as BotJobData[]) : [];
-    return all
-      .filter((j) => j.botId === botId)
-      .sort((a, b) => {
-        const oa = STATUS_LOOK[a.status]?.order ?? 9;
-        const ob = STATUS_LOOK[b.status]?.order ?? 9;
-        if (oa !== ob) return oa - ob;
-        return jobTimeMs(b) - jobTimeMs(a);
-      });
-  }, [jobsData, botId]);
-
-  const liveJobs = useMemo(() => jobs.filter((j) => LIVE_STATUSES.has(j.status)), [jobs]);
-  const runningCount = useMemo(
-    () => liveJobs.filter((j) => j.status === "running" || j.status === "queued").length,
-    [liveJobs]
+  const jobs = useMemo(
+    () => botJobsOf((jobsData as BotJobData[] | undefined) ?? [], botId),
+    [jobsData, botId]
   );
-  const needsYouCount = useMemo(
-    () => liveJobs.filter((j) => j.status === "needs-you").length,
-    [liveJobs]
-  );
-
-  const [open, setOpen] = useState(() => liveJobs.length > 0);
-  const [userToggled, setUserToggled] = useState(false);
-
-  // Auto-expand when live work starts unless the user manually collapsed it.
-  useEffect(() => {
-    if (!userToggled && liveJobs.length > 0) setOpen(true);
-  }, [liveJobs.length, userToggled]);
-
-  // Reset manual toggle when switching bots.
-  useEffect(() => {
-    setUserToggled(false);
-    setOpen(liveJobs.length > 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [botId]);
+  const { live, running, needsYou } = useMemo(() => countBotJobs(jobs), [jobs]);
+  // What the user chose, and for which bot: another bot's strip starts afresh.
+  const [chosen, setChosen] = useState<{ botId: string; open: boolean } | null>(null);
+  const open = chosen?.botId === botId ? chosen.open : needsYou > 0;
 
   if (jobs.length === 0) return null;
-
-  const stopAll = async () => {
-    const ok = await confirm({
-      title: `Stop all jobs for “${botName}”?`,
-      description: `${liveJobs.length} running ${liveJobs.length === 1 ? "job" : "jobs"} will be cancelled.`,
-      confirmLabel: "Stop all",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await StopAllBotJobs(botId);
-      invalidateBots();
-    } catch (e) {
-      reportErr("Could not stop jobs")(e);
-    }
-  };
-
-  const cancelJob = async (job: BotJobData) => {
-    const ok = await confirm({
-      title: `Cancel “${job.title || "this job"}”?`,
-      description: "The worker will stop.",
-      confirmLabel: "Cancel job",
-      destructive: true,
-    });
-    if (!ok) return;
-    try {
-      await CancelBotJob(job.id);
-      invalidateBots();
-    } catch (e) {
-      reportErr("Could not cancel job")(e);
-    }
-  };
-
-  const clearJob = (job: BotJobData) => {
-    void ClearBotJob(job.id)
-      .then(() => invalidateBots())
-      .catch(reportErr("Could not clear job"));
-  };
 
   return (
     <div className="mx-auto w-full max-w-5xl shrink-0 px-6 pt-1">
@@ -155,10 +44,7 @@ export function BotJobsPanel({
         <button
           type="button"
           aria-expanded={open}
-          onClick={() => {
-            setUserToggled(true);
-            setOpen((v) => !v);
-          }}
+          onClick={() => setChosen({ botId, open: !open })}
           className="flex min-w-0 flex-1 items-center gap-2 text-left text-[12px] text-muted-foreground transition-colors hover:text-foreground"
         >
           <ChevronRight
@@ -166,19 +52,19 @@ export function BotJobsPanel({
           />
           <span className="font-medium text-foreground">Jobs</span>
           <div className="flex flex-wrap items-center gap-1.5">
-            {runningCount > 0 ? (
+            {running > 0 ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/12 px-2 py-0.5 text-[11px] font-medium text-[color:var(--color-status-running)]">
                 <span className="size-1.5 animate-pulse rounded-full bg-[color:var(--color-status-running)]" />
-                {runningCount} running
+                {running} running
               </span>
             ) : null}
-            {needsYouCount > 0 ? (
+            {needsYou > 0 ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[color:var(--color-status-waiting)]/15 px-2 py-0.5 text-[11px] font-medium text-[color:var(--color-status-waiting)]">
                 <span className="size-1.5 rounded-full bg-[color:var(--color-status-waiting)]" />
-                {needsYouCount} needs you
+                {needsYou} {needsYou === 1 ? "needs you" : "need you"}
               </span>
             ) : null}
-            {liveJobs.length === 0 ? (
+            {live === 0 ? (
               <span className="text-[11px] text-muted-foreground">
                 {jobs.length === 1 ? "1 recent" : `${jobs.length} recent`}
               </span>
@@ -186,13 +72,13 @@ export function BotJobsPanel({
           </div>
         </button>
 
-        {liveJobs.length > 0 ? (
+        {live > 0 ? (
           <Button
             type="button"
             size="sm"
             variant="ghost"
             className="h-6 gap-1 px-2 text-[11px] text-muted-foreground hover:text-destructive"
-            onClick={() => void stopAll()}
+            onClick={() => void botActions.stopAll({ id: botId, name: botName }, live)}
           >
             <CircleStop className="size-3" />
             Stop all
@@ -204,8 +90,9 @@ export function BotJobsPanel({
         <div className="max-h-44 w-full overflow-y-auto px-2 pb-2">
           <div className="divide-y divide-border/40 overflow-hidden rounded-md border border-border/50 bg-background/70">
             {jobs.map((job) => {
-              const live = LIVE_STATUSES.has(job.status);
-              const look = STATUS_LOOK[job.status] ?? { label: job.status, order: 9 };
+              const going = isLiveJob(job);
+              const look = botJobLook(job);
+              const detail = firstJobLine(job.status === "needs-you" ? job.question : job.result);
               const project =
                 job.projectId && !isUnbound(job.projectId)
                   ? projects.find((p) => p.id === job.projectId)
@@ -251,9 +138,7 @@ export function BotJobsPanel({
                         {look.label}
                       </span>
                     </div>
-                    {job.status === "needs-you" && job.question ? (
-                      <p className="truncate text-[11px] text-muted-foreground">{job.question}</p>
-                    ) : null}
+                    {detail ? <p className="truncate text-[11px] text-muted-foreground">{detail}</p> : null}
                   </div>
 
                   <div className="flex shrink-0 items-center gap-1">
@@ -273,13 +158,13 @@ export function BotJobsPanel({
                         Open
                       </Button>
                     ) : null}
-                    {live ? (
+                    {going ? (
                       <Button
                         type="button"
                         size="sm"
                         variant="ghost"
                         className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
-                        onClick={() => void cancelJob(job)}
+                        onClick={() => void botActions.cancelJob(job)}
                       >
                         Cancel
                       </Button>
@@ -289,10 +174,10 @@ export function BotJobsPanel({
                         size="sm"
                         variant="ghost"
                         className="h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
-                        onClick={() => clearJob(job)}
+                        onClick={() => void botActions.archiveJob(job)}
                       >
-                        <X className="size-3" />
-                        Clear
+                        <Archive className="size-3" />
+                        Archive
                       </Button>
                     )}
                   </div>

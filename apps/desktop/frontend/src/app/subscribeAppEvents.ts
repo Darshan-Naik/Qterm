@@ -96,6 +96,13 @@ export function subscribeAppEvents(): () => void {
       const timer = window.setTimeout(stop, 5_000);
     }),
 
+    // Opened by an agent for a session of its own: listed, without going there.
+    on("projects:added", (project?: { id?: string }) => {
+      const { projects } = uiStore.get();
+      if (!project?.id || projects.some((p) => p.id === project.id)) return;
+      uiStore.set({ projects: [...projects, project as (typeof projects)[number]] });
+    }),
+
     on("deeplink:project-opened", (project?: { id?: string; name?: string; path?: string }) => {
       const id = String(project?.id || "").trim();
       if (!id) return;

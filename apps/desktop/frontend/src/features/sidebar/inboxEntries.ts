@@ -18,7 +18,15 @@ export type InboxTeamLike = {
   openGate?: unknown;
 };
 
-export type InboxEntry<T extends InboxTeamLike = InboxTeamLike> =
+export type InboxAutomationLike = {
+  id: string;
+  projectId: string;
+  createdAt: number;
+  runs: { status: string; startedAt: number; endedAt?: number }[];
+};
+
+export type InboxEntry<T extends InboxTeamLike = InboxTeamLike, A extends InboxAutomationLike = InboxAutomationLike> =
+  | { kind: "automation"; key: string; automation: A; ids: string[]; projectId: string; pinned: false }
   | { kind: "session"; key: string; node: SessionNode; ids: string[]; projectId: string; pinned: boolean }
   | { kind: "team"; key: string; team: T; ids: string[]; projectId: string; pinned: false };
 
@@ -51,11 +59,16 @@ export function isTeamEnded(team: InboxTeamLike): boolean {
   return team.status === "done" || team.status === "cancelled" || team.status === "archived";
 }
 
-export function buildInboxEntries<T extends InboxTeamLike>(
+export function buildInboxEntries<T extends InboxTeamLike, A extends InboxAutomationLike>(
   sessions: readonly SessionInfo[],
-  teams: readonly T[]
-): InboxEntry<T>[] {
-  const out: InboxEntry<T>[] = [];
+  teams: readonly T[],
+  automations: readonly A[] = []
+): InboxEntry<T, A>[] {
+  const out: InboxEntry<T, A>[] = [];
+  for (const automation of automations) {
+    const key = `automation:${automation.id}`;
+    out.push({ kind: "automation", key, automation, ids: [], projectId: automation.projectId, pinned: false });
+  }
   for (const team of teams) {
     if (team.status === "archived") continue;
     const ids = team.members.map((m) => m.sessionId);
@@ -87,6 +100,10 @@ export function entryBucket(
   entry: InboxEntry,
   anims: Readonly<Record<string, AnimateState | undefined>>
 ): InboxBucket {
+  if (entry.kind === "automation") {
+    const status = entry.automation.runs[0]?.status;
+    return status === "waiting" ? "needs-you" : status === "running" ? "working" : "idle";
+  }
   if (entry.kind === "team") {
     if (isTeamEnded(entry.team)) return "idle";
     if (entry.team.openGate || entry.team.status === "awaiting-approval") return "needs-you";
@@ -100,6 +117,10 @@ export function entryActivity(
   activityAt: Readonly<Record<string, number | undefined>>,
   startedAt: ReadonlyMap<string, number>
 ): number {
+  if (entry.kind === "automation") {
+    const run = entry.automation.runs[0];
+    return run ? run.endedAt || run.startedAt : entry.automation.createdAt;
+  }
   let at = 0;
   for (const id of entry.ids) {
     const t = activityAt[id] || startedAt.get(id) || 0;

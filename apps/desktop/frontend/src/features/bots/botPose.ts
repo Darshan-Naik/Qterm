@@ -15,15 +15,23 @@ export type BotPose = "idle" | "thinking" | "searching" | "command" | "using" | 
 /** A bot nobody has asked anything for this long is shown asleep. */
 export const BOT_SLEEPS_AFTER_MS = 4 * 60 * 60 * 1000;
 
-/** The moods a bot can put on itself (set_mood). */
+/** The moods a bot can put on itself (bot_express). */
 export const BOT_MOODS = [
   "happy",
   "excited",
   "celebrating",
   "proud",
+  "grateful",
+  "playful",
+  "surprised",
   "curious",
+  "confused",
   "focused",
+  "creative",
   "cool",
+  "relaxed",
+  "worried",
+  "sorry",
   "sad",
   "sleepy",
 ] as const;

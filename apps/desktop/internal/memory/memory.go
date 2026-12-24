@@ -172,16 +172,7 @@ func ListBotNotes(dataDir, botID string) []BotNote {
 		p := filepath.Join(dir, file)
 		firstLine := ""
 		if raw, err := os.ReadFile(p); err == nil {
-			for _, line := range strings.Split(string(raw), "\n") {
-				cleaned := strings.TrimSpace(noteHeading.ReplaceAllString(strings.TrimSpace(line), ""))
-				if cleaned != "" {
-					if len(cleaned) > 120 {
-						cleaned = cleaned[:120]
-					}
-					firstLine = cleaned
-					break
-				}
-			}
+			firstLine = firstLineOf(string(raw))
 		}
 		out = append(out, BotNote{
 			Name:      strings.TrimSuffix(file, ".md"),
@@ -250,18 +241,7 @@ func SaveBotNote(dataDir, botID, name, content string) (BotNote, error) {
 	if err := os.WriteFile(p, []byte(text+"\n"), 0o644); err != nil {
 		return BotNote{}, err
 	}
-	firstLine := ""
-	for _, line := range strings.Split(text, "\n") {
-		cleaned := strings.TrimSpace(noteHeading.ReplaceAllString(strings.TrimSpace(line), ""))
-		if cleaned != "" {
-			if len(cleaned) > 120 {
-				cleaned = cleaned[:120]
-			}
-			firstLine = cleaned
-			break
-		}
-	}
-	return BotNote{Name: slug, Path: p, FirstLine: firstLine}, nil
+	return BotNote{Name: slug, Path: p, FirstLine: firstLineOf(text)}, nil
 }
 
 // DeleteBotNote removes a named markdown note from a bot's folder.

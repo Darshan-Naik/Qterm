@@ -22,7 +22,7 @@ export function BotPickerRow({
   const anim = useBotSessionAnim(bot.sessionId || "");
   const status =
     bot.needsYouJobs > 0
-      ? `${bot.needsYouJobs} needs you`
+      ? `${bot.needsYouJobs} ${bot.needsYouJobs === 1 ? "needs" : "need"} you`
       : bot.liveJobs > 0
         ? `${bot.liveJobs} running`
         : bot.purpose || "";

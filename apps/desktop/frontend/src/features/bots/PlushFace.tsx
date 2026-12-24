@@ -42,9 +42,39 @@ const MOODS: Record<BotMood, PlushProps> = {
     whirl: 1,
   },
   proud: { ...CALM, face: "mouth", hat: "crown", bowTie: true },
+  // Hopping gently. No smile: the bow tie would cover it.
+  grateful: { state: "working", face: "eyes", speed: 0.6, bowTie: true },
+  // Tumbling from side to side.
+  playful: {
+    state: "default",
+    face: "mouth",
+    jumpEvery: 1.4,
+    jumpLean: 24,
+    jumpSquashEase: "bouncy",
+    jumpRiseEase: "bouncy",
+  },
+  // Startled straight up into the air.
+  surprised: {
+    state: "default",
+    face: "eyes",
+    jumpEvery: 1.2,
+    jumpHeight: 44,
+    jumpSpin: 0,
+    jumpStretch: 2,
+  },
+  // Head tipped up and to one side.
   curious: { ...CALM, pose: { pitch: 0.18, roll: 0.26 } },
+  // Tipped the other way, peering through its glasses.
+  confused: { ...CALM, glasses: "round", pose: { yaw: -0.3, roll: -0.3 } },
   focused: { ...CALM, glasses: "square", turn: 0 },
+  creative: { ...CALM, face: "mouth", hat: "beret" },
   cool: { ...CALM, glasses: "shades", turn: 0.5 },
+  relaxed: { ...CALM, face: "mouth", hat: "beanie", headphones: true, speed: 0.6 },
+  // Glancing about, quickly.
+  worried: { ...CALM, speed: 2.4, turn: 1.8 },
+  // Looking down and away.
+  sorry: { ...CALM, pose: { yaw: 0.45, pitch: -0.25 } },
+  // Head hung, everything slowed.
   sad: { ...CALM, speed: 0.5, pose: { pitch: -0.32 } },
   sleepy: ASLEEP,
 };

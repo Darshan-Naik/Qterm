@@ -6,6 +6,9 @@ import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { projectAccent } from "@/lib/projectColors";
 import { isSessionWorktree } from "@/features/git";
 import { TeamRow, collectTeamSessionIds, useTeamsData, type TeamItem } from "@/features/teams";
+import { AutomationRow, type Automation } from "@/features/automations";
+import { botOfAutomation } from "@/features/bots/schedules";
+import { useAutomations, useBots } from "@/queries";
 import { flattenSessionTree } from "./flattenSessionTree";
 import { toggleFolded, useFoldedSet } from "./foldState";
 import {
@@ -43,7 +46,7 @@ import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from
 /** While a menu holds the list, look again this often: closing one fires nothing we hear. */
 const MENU_RECHECK_MS = 300;
 
-type Entry = InboxEntry<TeamItem>;
+type Entry = InboxEntry<TeamItem, Automation>;
 
 function basename(path: string): string {
   const n = (path || "").replace(/\/+$/, "");
@@ -100,7 +103,20 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     [listed]
   );
 
-  const entries = useMemo(() => buildInboxEntries(listed, scopedTeams), [listed, scopedTeams]);
+  const { data: automationsData } = useAutomations();
+  const { data: botsData } = useBots();
+  const automations = useMemo(
+    () =>
+      ((automationsData as Automation[] | undefined) ?? []).filter(
+        (a) => !a.archivedAt && inScope(a.projectId) && !botOfAutomation(botsData ?? [], a)
+      ),
+    [automationsData, botsData, inScope]
+  );
+
+  const entries = useMemo(
+    () => buildInboxEntries(listed, scopedTeams, automations),
+    [listed, scopedTeams, automations]
+  );
   const entryByKey = useMemo(() => new Map(entries.map((e) => [e.key, e] as const)), [entries]);
 
   const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p] as const)), [projects]);
@@ -211,6 +227,15 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           </div>,
         ];
       }
+      if (entry.kind === "automation") {
+        const line = lineFor(entry.projectId);
+        return [
+          <div key={entry.key} className="min-w-0">
+            {line ? <SessionProjectLine line={line} className="px-3 pt-0.5" /> : null}
+            <AutomationRow automation={entry.automation} color={line?.color} className="pl-3" />
+          </div>,
+        ];
+      }
       return flattenSessionTree([entry.node], folded).map((row) => (
         <SessionRow
           key={row.session.id}
@@ -282,12 +307,17 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     const byConversation = listed.filter(
       (s) => !titled.has(s.id) && matchedOnlyInConversation(s, query, contentIds)
     );
-    return { teamHits, byTitle, byConversation };
+    const automationHits = entries.filter(
+      (e) => e.kind === "automation" && textMatchesQuery(e.automation.name, query)
+    );
+    return { teamHits, automationHits, byTitle, byConversation };
     // activityAt is read for order only; a status flip shouldn't reshuffle results.
-  }, [query, scopedTeams, listed, contentIds, projectById, startedAt]);
+  }, [query, scopedTeams, entries, listed, contentIds, projectById, startedAt]);
 
   const hitCount = searchHits
-    ? searchHits.teamHits.length + searchHits.byTitle.length + searchHits.byConversation.length
+    ? searchHits.teamHits.length +
+      searchHits.automationHits.length +
+      searchHits.byTitle.length + searchHits.byConversation.length
     : 0;
   useReportSidebarHit("projects", !query || hitCount > 0);
 
@@ -305,6 +335,7 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             pinned: false,
           })
         )}
+        {searchHits.automationHits.map(renderEntry)}
         {searchHits.byTitle.map((s) => (
           <SessionRow key={s.id} session={s} projectLine={lineFor(s.projectId, s.cwd)} />
         ))}

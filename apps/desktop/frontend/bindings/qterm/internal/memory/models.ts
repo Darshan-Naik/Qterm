@@ -11,6 +11,56 @@ export interface AgentFile {
 }
 
 /**
+ * BotFile is one file in a bot's folder.
+ */
+export interface BotFile {
+    /**
+     * RelPath is the path inside the folder, with forward slashes.
+     */
+    "relPath": string;
+    "path": string;
+
+    /**
+     * Name is how it is shown: a note's name, else the path.
+     */
+    "name": string;
+    "kind": BotFileKind;
+    "firstLine": string;
+    "size": number;
+}
+
+/**
+ * BotFileKind is what a file in a bot's folder is to the bot.
+ */
+export enum BotFileKind {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    BotFileMemory = "memory",
+
+    /**
+     * BotFileNote is a named note, listed in the bot's instructions.
+     */
+    BotFileNote = "note",
+    BotFileOther = "file",
+};
+
+/**
+ * BotFolder is a bot's folder and what is in it.
+ */
+export interface BotFolder {
+    "dir": string;
+
+    /**
+     * MemoryPath is where MEMORY.md is, or will be.
+     */
+    "memoryPath": string;
+    "files": BotFile[] | null;
+}
+
+/**
  * Result is a save outcome.
  */
 export interface Result {

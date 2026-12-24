@@ -32,8 +32,11 @@ import { isWorkspaceTab, liveWorkspaceTabIds } from "@/lib/workspaceTabs";
 
 export { DEFAULT_SCOPE };
 
+/** The project everything that belongs to none is filed under. */
+export const HOME_PROJECT_ID = "home";
+
 export function isUnbound(projectId: string) {
-  return !projectId || projectId === "home" || projectId === "quick" || projectId === DEFAULT_SCOPE;
+  return !projectId || projectId === HOME_PROJECT_ID || projectId === "quick" || projectId === DEFAULT_SCOPE;
 }
 
 export function scopeKey(projectId: string) {

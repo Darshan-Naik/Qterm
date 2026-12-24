@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { ArrowUp, ArrowUpRight, Loader2, Square, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -8,12 +16,14 @@ import {
   ChatRespondPermission,
   ChatRespondRecovery,
   ChatRunShell,
-  ChatSend,
+  ChatSteer,
+  HandleDeepLink,
 } from "../../../wailsjs/go/main/App";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { BrowserOpenURL, EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
 import { ChatItemView } from "@/features/chat/ChatItemView";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
+import { showsInBotPopover } from "@/features/chat/botMessages";
 import { findDockedPlan } from "@/features/chat/planSteps";
 import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
@@ -33,6 +43,29 @@ function botIdFromQuery(): string {
   return new URLSearchParams(window.location.search).get("bot") || "";
 }
 
+// The popover keeps the recent end of a long conversation; the rest is a click
+// away in the app.
+const MAX_MESSAGES = 150;
+// Closer to the bottom than this is still following along.
+const FOLLOW_PX = 48;
+
+/**
+ * Links in a reply open outside this window, which has no workspace: a session
+ * in the app, a web page in the system browser.
+ */
+function openLinkOutside(e: ReactMouseEvent<HTMLDivElement>) {
+  const target = e.target as HTMLElement;
+  const session = target.closest?.("[data-session]")?.getAttribute("data-session");
+  const href = session
+    ? `qterm://session/${session}`
+    : (target.closest?.("a")?.getAttribute("href") ?? "");
+  if (!/^(https?:|mailto:|qterm:)/i.test(href)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (/^qterm:/i.test(href)) void HandleDeepLink(href);
+  else BrowserOpenURL(href);
+}
+
 /** Compact always-on-top chat popover for one standing bot. Quiet chrome. */
 export function BotOverlayChat() {
   const botID = botIdFromQuery();
@@ -43,6 +76,7 @@ export function BotOverlayChat() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -58,7 +92,9 @@ export function BotOverlayChat() {
     setDraft("");
     setSending(true);
     try {
-      await ChatSend(snap.sessionId, text, []);
+      // Into the turn it is on, as in the app: it isn't kept waiting.
+      await ChatSteer(snap.sessionId, text, []);
+      following.current = true;
     } catch (e) {
       setDraft(text);
       toast.error(String((e as { message?: string })?.message || e || "Could not send message"));
@@ -122,16 +158,24 @@ export function BotOverlayChat() {
   }, [botID]);
 
   const sessionId = snap?.sessionId || "";
+  useEffect(() => {
+    const off = EventsOn("bot-overlay:chat-shown", (id: string) => {
+      if (id !== botID) return;
+      following.current = true;
+      bottomRef.current?.scrollIntoView({ block: "end" });
+      inputRef.current?.focus();
+    });
+    return () => off?.();
+  }, [botID]);
   const anim = useBotSessionAnim(sessionId);
   const { state, approvals, dismissApproval } = useChatSession(sessionId);
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
-  const visibleItems = useMemo(
-    () => (dockedPlan ? state.items.filter((i) => i.id !== dockedPlan.item.id) : state.items),
-    [state.items, dockedPlan]
-  );
+  const messages = useMemo(() => state.items.filter(showsInBotPopover), [state.items]);
+  const visibleItems = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
 
+  // Newest in view, unless the reader scrolled up.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
+    if (following.current) bottomRef.current?.scrollIntoView({ block: "end" });
   }, [state.items.length, state.working, state.activity, approvals.length, dockedPlan?.steps.length]);
 
   if (snap === undefined) {
@@ -170,7 +214,7 @@ export function BotOverlayChat() {
             {(snap?.needsYouJobs ?? 0) > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-waiting)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-waiting)]">
                 <span className="size-1.5 rounded-full bg-[color:var(--color-status-waiting)]" />
-                {snap!.needsYouJobs} needs you
+                {snap!.needsYouJobs} {snap!.needsYouJobs === 1 ? "needs you" : "need you"}
               </span>
             ) : (snap?.liveJobs ?? 0) > 0 ? (
               <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color:var(--color-status-running)]/15 px-1.5 py-px text-[10px] font-medium text-[color:var(--color-status-running)]">
@@ -206,11 +250,27 @@ export function BotOverlayChat() {
         </Button>
       </div>
 
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3">
-        {state.items.length === 0 ? (
+      <div
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          following.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_PX;
+        }}
+        onClickCapture={openLinkOutside}
+      >
+        {messages.length === 0 ? (
           <p className="text-[12.5px] text-muted-foreground">
-            Message this bot without opening the main window.
+            {snap?.purpose || "Message this bot without opening the main window."}
           </p>
+        ) : null}
+        {messages.length > visibleItems.length ? (
+          <button
+            type="button"
+            className="mx-auto block text-[11px] text-muted-foreground hover:text-foreground"
+            onClick={() => void PickBotBubbleMenu(botID, "open-bot")}
+          >
+            Earlier messages are in Qterm
+          </button>
         ) : null}
         {visibleItems.map((item) => (
           <ChatItemView
@@ -242,6 +302,10 @@ export function BotOverlayChat() {
           />
         ))}
         {state.error ? <p className="text-[12px] text-destructive">{state.error}</p> : null}
+        {/* With its steps out of sight, this is what says it is at work. */}
+        {state.working && approvals.length === 0 ? (
+          <p className="text-[11.5px] text-muted-foreground motion-safe:animate-pulse">Working…</p>
+        ) : null}
         <div ref={bottomRef} />
       </div>
 

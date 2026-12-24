@@ -7,6 +7,7 @@ export type {
     AppConfig,
     AppExtensionRecord,
     AppExtensionSource,
+    ArchivedBotJobMeta,
     AutomationChat,
     AutomationMeta,
     AutomationRunMeta,
