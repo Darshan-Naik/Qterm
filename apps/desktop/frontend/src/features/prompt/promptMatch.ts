@@ -1,4 +1,5 @@
-import type { ChatCommand } from "../types";
+/** A command as the menu ranks it. */
+export type RankedCommand = { name: string; description?: string; argumentHint?: string };
 
 /** How many rows each menu shows at most. */
 export const MAX_COMMAND_MATCHES = 50;
@@ -60,13 +61,13 @@ function matchScore(query: string, text: string): number {
 }
 
 /** Commands for what was typed after "/": by name first, then by description. */
-export function rankCommands(
+export function rankCommands<T extends RankedCommand>(
   query: string,
-  commands: readonly ChatCommand[],
+  commands: readonly T[],
   limit = MAX_COMMAND_MATCHES
-): ChatCommand[] {
+): T[] {
   const q = query.toLowerCase();
-  const scored: { cmd: ChatCommand; score: number; order: number }[] = [];
+  const scored: { cmd: T; score: number; order: number }[] = [];
   commands.forEach((cmd, order) => {
     const name = cmd.name.replace(/^\//, "");
     const byName = matchScore(q, name);
@@ -78,10 +79,7 @@ export function rankCommands(
   return scored.slice(0, limit).map((s) => s.cmd);
 }
 
-/**
- * Project files for what was typed after "@". Kept to this one function so
- * a different matcher can replace it in one place.
- */
+/** Project files for what was typed after "@". */
 export function rankPaths(query: string, paths: readonly string[], limit = MAX_FILE_MATCHES): string[] {
   const q = query.toLowerCase();
   if (!q) return paths.slice(0, limit);

@@ -46,6 +46,14 @@ describe("tokenizeUserMessage", () => {
       { kind: "text", value: " and me@example.com" },
     ]);
   });
+
+  it("picks out MCP servers and leaves paths alone", () => {
+    assert.deepEqual(tokenizeUserMessage("ask @mcp:linear/list_issues, then look in /usr/bin"), [
+      { kind: "text", value: "ask " },
+      { kind: "mcp", value: "@mcp:linear/list_issues" },
+      { kind: "text", value: ", then look in /usr/bin" },
+    ]);
+  });
 });
 
 describe("computeTurnSummaries & closingReplyPreview", () => {

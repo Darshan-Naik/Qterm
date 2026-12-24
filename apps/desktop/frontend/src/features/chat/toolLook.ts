@@ -1,3 +1,4 @@
+import { parseMcpToolName } from "../prompt/invocations.ts";
 import {
   Bot,
   FileText,
@@ -7,6 +8,8 @@ import {
   Search,
   SquareTerminal,
   Wrench,
+  Plug,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -25,6 +28,7 @@ const TOOL_LOOK: Record<string, { verb: string; Icon: LucideIcon }> = {
   WebSearch: { verb: "Searched the web", Icon: Globe },
   Agent: { verb: "Delegated", Icon: Bot },
   Task: { verb: "Delegated", Icon: Bot },
+  Skill: { verb: "Used skill", Icon: Sparkles },
   TodoWrite: { verb: "Updated tasks", Icon: ListChecks },
 };
 
@@ -37,7 +41,17 @@ export function connectedToolName(name: string): string {
 
 export function toolLook(name?: string): { verb: string; Icon: LucideIcon } {
   const n = name || "Tool";
-  return TOOL_LOOK[n] ?? { verb: connectedToolName(n), Icon: Wrench };
+  return TOOL_LOOK[n] ?? { verb: connectedToolName(n), Icon: parseMcpToolName(n) ? Plug : Wrench };
+}
+
+/** The skill or MCP server a call went to, shown as a chip on its row. */
+export function toolInvocation(name: string | undefined, input: unknown): { kind: "skill" | "mcp"; label: string } | null {
+  const mcp = parseMcpToolName(name);
+  if (mcp) return { kind: "mcp", label: mcp.server };
+  if (name !== "Skill" || !input || typeof input !== "object") return null;
+  const { skill, name: named } = input as { skill?: unknown; name?: unknown };
+  const label = [skill, named].find((v): v is string => typeof v === "string" && v.trim() !== "");
+  return label ? { kind: "skill", label: label.trim() } : null;
 }
 
 export function isShellTool(name?: string): boolean {

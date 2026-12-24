@@ -1,6 +1,5 @@
 import {
   useCallback,
-  useDeferredValue,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -13,16 +12,12 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { ArrowUp, MessagesSquare, Mic, Plus, RotateCcw, Square } from "lucide-react";
+import { ArrowUp, MessagesSquare, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
-import {
-  DictationView,
-  toggleDictation,
-  useDictation,
-  useInlineDictation,
-} from "@/features/dictation";
+import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
+import { usePromptMenu, type PromptCommand } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
@@ -30,23 +25,12 @@ import { ChatModelPicker } from "./ChatModelPicker";
 import { ComposerAttachments } from "./composer/ComposerAttachments";
 import { ComposerEffortPicker } from "./composer/ComposerEffortPicker";
 import { ComposerGlow } from "./composer/ComposerGlow";
-import { ComposerMenu, type ComposerMenuItem } from "./composer/ComposerMenu";
 import { ComposerModePicker } from "./composer/ComposerModePicker";
 import { ComposerQueue } from "./composer/ComposerQueue";
 import { appendText, type ComposerAttachment } from "./composer/attachments";
 import { readDraft, writeDraft } from "./composer/composerDrafts";
 import { enterAction, escapeAction, tabAction } from "./composer/composerKeys";
-import {
-  baseName,
-  mentionToken,
-  rankCommands,
-  rankPaths,
-  replaceToken,
-  slashToken,
-  wrapIndex,
-} from "./composer/menuMatch";
 import { useComposerAttachments } from "./composer/useComposerAttachments";
-import { useProjectFiles } from "./composer/useProjectFiles";
 import type {
   ChatCommand,
   ChatImage,
@@ -69,6 +53,13 @@ const ICON_BUTTON_CLASS =
   "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
 const NO_COMMANDS: ChatCommand[] = [];
+const NO_APP_COMMANDS: PromptCommand[] = [];
+const SIDE_CHAT_ITEM: PromptCommand = {
+  name: "btw",
+  description: "Ask a side question without interrupting",
+  app: true,
+};
+const CHROME_ITEM: PromptCommand = { name: "chrome", description: "Toggle the built-in browser panel", app: true };
 const NO_HISTORY: string[] = [];
 const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
 const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
@@ -205,14 +196,9 @@ export function ChatComposer({
   onRetract,
 }: ChatComposerProps) {
   const [text, setText] = useState(() => readDraft(sessionKey).text);
-  const [caret, setCaret] = useState(0);
-  const [highlight, setHighlight] = useState(0);
-  // Escape hides the menu for the text as it stands; typing brings it back.
-  const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const [recallIdx, setRecallIdx] = useState(-1);
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const keyboardMoveRef = useRef(false);
   const dictating = useInlineDictation(areaRef);
   const dictation = useDictation();
   const busy = working || waiting;
@@ -231,6 +217,27 @@ export function ChatComposer({
     insertText,
   });
 
+  // The app's own commands, sent like the agent's but carried out here.
+  const appCommands = useMemo(() => {
+    if (compact) return NO_APP_COMMANDS;
+    return onSideChat ? [SIDE_CHAT_ITEM, CHROME_ITEM] : [CHROME_ITEM];
+  }, [compact, onSideChat]);
+  const sessionCwd = useUI((s) => (sessionKey ? s.sessions.find((x) => x.id === sessionKey)?.cwd : undefined));
+  const menu = usePromptMenu({
+    value: text,
+    onChange: (next) => {
+      setText(next);
+      setRecallIdx(-1);
+    },
+    inputRef: areaRef,
+    projectId,
+    folder: sessionCwd || undefined,
+    adapterId,
+    commands,
+    appCommands,
+    enabled: !disabled,
+  });
+
   // Another session's composer: swap to its draft.
   const ownerRef = useRef(sessionKey);
   useEffect(() => {
@@ -239,8 +246,6 @@ export function ChatComposer({
     const draft = readDraft(sessionKey);
     setText(draft.text);
     setAttachments(draft.attachments);
-    setHighlight(0);
-    setDismissedFor(null);
     setRecallIdx(-1);
     savedDraftRef.current = "";
   }, [sessionKey, setAttachments]);
@@ -277,7 +282,7 @@ export function ChatComposer({
   useImperativeHandle(composerRef, () => ({
     setText: (next: string) => {
       setText(next);
-      setCaret(next.length);
+      menu.setCaret(next.length);
       setRecallIdx(-1);
     },
     focus: () => areaRef.current?.focus(),
@@ -312,82 +317,6 @@ export function ChatComposer({
     el.style.height = "auto";
     el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
   }, [text, compact]);
-
-  // Combine app-owned slash commands (/btw, /chrome) with the agent's own commands.
-  const allCommands = useMemo(() => {
-    if (compact) return commands;
-    const builtIns: ChatCommand[] = [];
-    if (onSideChat) {
-      builtIns.push({
-        name: "btw",
-        description: "Ask a side question without interrupting",
-      });
-    }
-    builtIns.push({
-      name: "chrome",
-      description: "Toggle the built-in browser panel",
-    });
-    const builtInNames = new Set(builtIns.map((c) => c.name));
-    return [
-      ...builtIns,
-      ...commands.filter((c) => !builtInNames.has(c.name.replace(/^\//, "").toLowerCase())),
-    ];
-  }, [compact, onSideChat, commands]);
-
-  // ── The menu: "/" commands and "@" files ──────────────────────────────
-  const typedCommand = allCommands.length ? slashToken(text, caret) : undefined;
-  const typedFile = typedCommand === undefined && projectId ? mentionToken(text, caret) : undefined;
-  const files = useProjectFiles(projectId, typedFile !== undefined);
-  const fileQuery = useDeferredValue(typedFile);
-
-  const menu = useMemo((): { label: string; items: (ComposerMenuItem & { insert: string })[] } => {
-    if (typedCommand !== undefined) {
-      return {
-        label: "Commands",
-        items: rankCommands(typedCommand, allCommands).map((cmd) => {
-          const name = cmd.name.replace(/^\//, "");
-          return {
-            key: name,
-            label: `/${name}`,
-            hint: cmd.argumentHint || undefined,
-            detail: cmd.description,
-            insert: `/${name} `,
-          };
-        }),
-      };
-    }
-    if (fileQuery !== undefined && typedFile !== undefined) {
-      return {
-        label: "Files",
-        items: rankPaths(fileQuery, files).map((path) => ({
-          key: path,
-          label: baseName(path),
-          detail: path,
-          insert: `@${path} `,
-        })),
-      };
-    }
-    return { label: "", items: [] };
-  }, [typedCommand, typedFile, fileQuery, allCommands, files]);
-
-  const menuOpen = menu.items.length > 0 && dismissedFor !== text;
-  const active = Math.min(highlight, Math.max(0, menu.items.length - 1));
-
-  const pickMenu = (index: number) => {
-    const item = menu.items[index];
-    const token = typedCommand ?? typedFile;
-    if (!item || token === undefined) return;
-    const next = replaceToken(text, caret, token, item.insert);
-    setText(next.text);
-    setCaret(next.caret);
-    setHighlight(0);
-    setRecallIdx(-1);
-    // Once React has the new text in the box, put the caret after the pick.
-    requestAnimationFrame(() => {
-      areaRef.current?.focus();
-      areaRef.current?.setSelectionRange(next.caret, next.caret);
-    });
-  };
 
   // ── Sending ────────────────────────────────────────────────────────────
   const trimmedText = text.trim();
@@ -485,26 +414,14 @@ export function ChatComposer({
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.nativeEvent.isComposing) return;
-    const keyState = { menuOpen, busy, canSend, queuedCount: queuedList.length };
-
-    if (menuOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-      e.preventDefault();
-      keyboardMoveRef.current = true;
-      setHighlight(wrapIndex(active, e.key === "ArrowDown" ? 1 : -1, menu.items.length));
-      return;
-    }
-    if (menuOpen && e.key === "Tab") {
-      e.preventDefault();
-      pickMenu(active);
-      return;
-    }
+    if (menu.handleKey(e)) return;
+    const keyState = { busy, canSend, queuedCount: queuedList.length };
 
     if (e.key === "Escape") {
       const action = escapeAction(keyState);
       if (action === "none") return;
       e.preventDefault();
-      if (action === "dismiss-menu") setDismissedFor(text);
-      else if (action === "retract" && onRetract) {
+      if (action === "retract" && onRetract) {
         // Sent a moment too soon: it comes back to be reworded.
         void onRetract()
           .then(takeBack)
@@ -553,7 +470,7 @@ export function ChatComposer({
       if (action === "suggest" && suggestion) {
         e.preventDefault();
         setText(suggestion);
-        setCaret(suggestion.length);
+        menu.setCaret(suggestion.length);
         return;
       }
       // Tab while the agent works: after its turn, not into it.
@@ -567,8 +484,7 @@ export function ChatComposer({
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const action = enterAction(keyState);
-      if (action === "pick") pickMenu(active);
-      else if (action === "send") send();
+      if (action === "send") send();
       // One press, one message: a held key would empty the queue unread.
       else if (action === "send-queued" && !e.repeat && onSendQueuedNow) onSendQueuedNow(queuedList[0].id);
     }
@@ -609,6 +525,7 @@ export function ChatComposer({
       )}
       onClick={() => areaRef.current?.focus()}
     >
+      {menu.chips}
       <ComposerAttachments attachments={attachments} onRemove={remove} />
       {dictating && dictation.phase !== "idle" ? (
         <DictationView
@@ -623,12 +540,12 @@ export function ChatComposer({
         value={text}
         onChange={(e) => {
           setText(e.target.value);
-          setCaret(e.target.selectionStart);
-          setHighlight(0);
+          menu.track(e.target);
           // Editing a recalled message makes it the message being written.
           setRecallIdx(-1);
         }}
-        onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+        onSelect={(e) => menu.track(e.currentTarget)}
+        {...menu.inputProps}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
         disabled={disabled}
@@ -738,23 +655,7 @@ export function ChatComposer({
           </WithTooltip>
         ) : null}
 
-        <WithTooltip label={dictating ? "Stop dictating" : "Dictate"} side="top">
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={dictating ? "Stop dictating" : "Dictate"}
-            aria-pressed={dictating}
-            onClick={() => void toggleDictation(areaRef.current)}
-            className={cn(
-              "ml-1 flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent disabled:opacity-40",
-              dictating
-                ? "text-[color:var(--color-status-waiting)]"
-                : "text-muted-foreground hover:text-accent-foreground"
-            )}
-          >
-            <Mic className="size-4" />
-          </button>
-        </WithTooltip>
+        <DictateButton inputRef={areaRef} disabled={disabled} className="ml-1" />
 
         {/* Mid-turn with nothing typed, the button stops the agent; once
             there is something to send it sends (into the turn, or queued). */}
@@ -790,16 +691,7 @@ export function ChatComposer({
 
   return (
     <form onSubmit={onSubmit} className="relative">
-      {menuOpen ? (
-        <ComposerMenu
-          label={menu.label}
-          items={menu.items}
-          active={active}
-          keyboardMove={keyboardMoveRef}
-          onHover={setHighlight}
-          onPick={pickMenu}
-        />
-      ) : null}
+      {menu.popup}
 
       {canQueue ? (
         <ComposerQueue

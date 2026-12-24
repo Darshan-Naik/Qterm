@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { PromptField } from "@/features/prompt";
 import type { KeyChord } from "@/lib/shortcuts";
 import { canSaveSnippet, type Snippet } from "@/lib/snippets";
 import { saveSnippet, uiStore } from "@/store/ui";
@@ -87,23 +87,21 @@ export function SnippetEditorDialog({
               />
             </label>
 
-            <label className="block space-y-1.5">
+            <div className="space-y-1.5">
               <span className="block text-[12px] font-medium text-muted-foreground">Text</span>
-              <Textarea
-                aria-label="Snippet text"
+              <PromptField
+                ariaLabel="Snippet text"
                 value={draft.body}
                 placeholder="git status"
-                spellCheck={false}
                 rows={4}
                 className="font-mono text-[12.5px]"
-                onChange={(e) => patch({ body: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter" || (!e.metaKey && !e.ctrlKey) || e.nativeEvent.isComposing) return;
-                  e.preventDefault();
-                  void save();
-                }}
+                projectId={draft.projectId}
+                // Run in a terminal of its own it is a command line, not a prompt.
+                prompt={!draft.newTerminal}
+                onChange={(body) => patch({ body })}
+                onSubmit={() => void save()}
               />
-            </label>
+            </div>
 
             <div className="grid grid-cols-2 gap-3.5">
               <label className="min-w-0 space-y-1.5">

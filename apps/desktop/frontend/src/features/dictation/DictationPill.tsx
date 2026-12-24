@@ -1,23 +1,14 @@
-import { useEffect } from "react";
-import { cancelDictation, useDictation, useDictationInlineActive } from "./dictation";
+import { useDictation, useDictationInlineActive } from "./dictation";
 import { DictationView } from "./DictationView";
+import { useDictationEscape } from "./useDictationEscape";
 
+/** Dictation headed anywhere that doesn't show it itself. */
 export function DictationPill() {
   const { phase, text } = useDictation();
   const inlineActive = useDictationInlineActive();
   const active = phase !== "idle";
 
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      cancelDictation();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [active]);
+  useDictationEscape();
 
   if (!active || inlineActive) return null;
 

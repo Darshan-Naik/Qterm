@@ -3,6 +3,7 @@ import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
+import { InvocationChip } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFixes } from "./ChatFixes";
@@ -13,7 +14,7 @@ import { ChatToolInput } from "./ChatToolInput";
 import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
 import { filePathOf, inputEditStats, relativeTo } from "./toolInput";
-import { isShellTool, toolLook } from "./toolLook";
+import { isShellTool, toolInvocation, toolLook } from "./toolLook";
 import type { ChatItem } from "./types";
 
 /** One tool call: a row that reads as what it did, opening onto its input, diff and result. */
@@ -34,6 +35,7 @@ export const ChatToolCard = memo(function ChatToolCard({
   const shellish = isShellTool(item.name);
   const command = (item.summary || item.code || "").trim();
   const look = toolLook(item.name);
+  const invocation = toolInvocation(item.name, item.input);
   const filePath = filePathOf(item.input);
   const summary = relativeTo(cwd, item.summary || "");
   const hasInput = item.input !== undefined && item.input !== null;
@@ -80,6 +82,9 @@ export const ChatToolCard = memo(function ChatToolCard({
         ) : (
           <look.Icon className="pointer-events-none size-3.5 shrink-0 opacity-75" />
         )}
+        {invocation ? (
+          <InvocationChip {...invocation} inline className="pointer-events-none shrink-0" />
+        ) : null}
         <span className="pointer-events-none shrink-0 text-muted-foreground">{look.verb}</span>
         {filePath && onOpenFile && summary ? (
           <>

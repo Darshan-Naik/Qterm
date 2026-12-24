@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { motion } from "motion/react";
-import { ArrowUp, Download, GitBranch, Loader2, Mic, Plus } from "lucide-react";
+import { ArrowUp, Download, GitBranch, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { DefaultAdapterID } from "../../../wailsjs/go/main/App";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
@@ -18,7 +18,8 @@ import { ChatModeChoice, ChatModelChoice, type ChatChoices } from "@/features/ch
 import { runAgentInstaller } from "@/features/agent-installs";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
-import { DictationView, toggleDictation, useDictation, useInlineDictation } from "@/features/dictation";
+import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
+import { usePromptMenu } from "@/features/prompt";
 import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
 import { hireableRoles, useTeamsData } from "@/features/teams";
@@ -168,6 +169,15 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   useEffect(() => {
     if (attachments !== readNewChatDraft().attachments) setDraft({ attachments });
   }, [attachments, setDraft]);
+  const menu = usePromptMenu({
+    value: draft.text,
+    onChange: (next) => setDraft({ text: next }),
+    inputRef,
+    projectId: projectId || undefined,
+    adapterId: agent?.id,
+    // A bot's box holds who it is, not a prompt.
+    enabled: kind !== "bot",
+  });
   const dictating = useInlineDictation(inputRef);
   useLayoutEffect(() => {
     const el = inputRef.current;
@@ -221,6 +231,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (menu.handleKey(e)) return;
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void send();
@@ -329,6 +340,8 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
           )}
           onClick={() => inputRef.current?.focus()}
         >
+          {menu.popup}
+          {menu.chips}
           <ComposerAttachments attachments={attachments} onRemove={remove} />
           {dictating && dictation.phase !== "idle" ? (
             <DictationView phase={dictation.phase} text={dictation.text} before={draft.text} className="-ml-1.5 -mt-1" />
@@ -338,7 +351,12 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
             data-new-chat="input"
             autoFocus
             value={draft.text}
-            onChange={(e) => setDraft({ text: e.target.value })}
+            onChange={(e) => {
+              setDraft({ text: e.target.value });
+              menu.track(e.target);
+            }}
+            onSelect={(e) => menu.track(e.currentTarget)}
+            {...menu.inputProps}
             onKeyDown={onKeyDown}
             onPaste={onPaste}
             rows={2}
@@ -368,21 +386,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
             {showModel && agent ? (
               <ChatModelChoice adapterId={agent.id} value={choices} onChange={setChoices} />
             ) : null}
-            <WithTooltip label={dictating ? "Stop dictating" : "Dictate"} side="top">
-              <button
-                type="button"
-                aria-label={dictating ? "Stop dictating" : "Dictate"}
-                aria-pressed={dictating}
-                onClick={() => void toggleDictation(inputRef.current)}
-                className={cn(
-                  ICON_BUTTON_CLASS,
-                  "ml-1",
-                  dictating && "text-[color:var(--color-status-waiting)]"
-                )}
-              >
-                <Mic className="size-4" />
-              </button>
-            </WithTooltip>
+            <DictateButton inputRef={inputRef} className="ml-1" />
             {missing ? (
               <WithTooltip label={missing.installCommand || `Install ${missing.name}`} side="top">
                 <button

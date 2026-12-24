@@ -4,7 +4,6 @@ import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +16,9 @@ import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import { useBots } from "@/queries";
+import { isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
+import { PromptField } from "@/features/prompt";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
 import { AutomationScheduleFields } from "./AutomationScheduleFields";
 import {
@@ -173,17 +174,20 @@ export function AutomationEditorDialog({
                 autoFocus
               />
             </label>
-            <label className="block space-y-1.5">
+            <div className="space-y-1.5">
               <span className="text-[12px] font-medium text-muted-foreground">Prompt</span>
-              <Textarea
+              <PromptField
+                ariaLabel="Prompt"
                 value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                rows={5}
-                spellCheck={false}
+                onChange={setPrompt}
+                onSubmit={() => void save()}
+                projectId={isUnbound(projectId) ? undefined : projectId}
+                folder={(sessionMode === "same" && boundSession?.cwd) || undefined}
+                adapterId={(sessionMode === "same" && boundSession?.adapterId) || adapterId || defaultAdapterId}
                 className="min-h-[120px]"
                 placeholder="What should the agent do?"
               />
-            </label>
+            </div>
 
             <div className="space-y-2.5">
               <span className="block text-[12px] font-medium text-muted-foreground">Schedule</span>

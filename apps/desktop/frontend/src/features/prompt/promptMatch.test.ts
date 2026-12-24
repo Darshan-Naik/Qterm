@@ -7,9 +7,9 @@ import {
   replaceToken,
   slashToken,
   wrapIndex,
-} from "./menuMatch.ts";
+} from "./promptMatch.ts";
 
-describe("composer menu matching", () => {
+describe("prompt menu matching", () => {
   it("finds a slash command at the start or after whitespace only", () => {
     assert.equal(slashToken("/rev", 4), "rev");
     assert.equal(slashToken("please /rev", 11), "rev");

@@ -28,6 +28,15 @@ import { findDockedPlan } from "@/features/chat/planSteps";
 import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
 import { Button } from "@/components/ui/button";
+import {
+  DictateButton,
+  DictationView,
+  useDictation,
+  useDictationEscape,
+  useInlineDictation,
+} from "@/features/dictation";
+import { usePromptMenu } from "@/features/prompt";
+import { cn } from "@/lib/utils";
 import { BotFace } from "@/features/bots/BotFace";
 import { deriveBotPose } from "@/features/bots/botPose";
 import { useExtensionRuntime } from "@/features/extensions/useExtensionRuntime";
@@ -168,7 +177,17 @@ export function BotOverlayChat() {
     return () => off?.();
   }, [botID]);
   const anim = useBotSessionAnim(sessionId);
-  const { state, approvals, dismissApproval } = useChatSession(sessionId);
+  const { state, approvals, commands, modelsSnap, dismissApproval } = useChatSession(sessionId);
+  const menu = usePromptMenu({
+    value: draft,
+    onChange: setDraft,
+    inputRef,
+    adapterId: modelsSnap?.adapterId,
+    commands,
+  });
+  const dictating = useInlineDictation(inputRef);
+  const dictation = useDictation();
+  useDictationEscape();
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
   const messages = useMemo(() => state.items.filter(showsInBotPopover), [state.items]);
   const visibleItems = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
@@ -342,23 +361,38 @@ export function BotOverlayChat() {
         </div>
       ) : null}
 
-      <div className="shrink-0 border-t border-border/60 p-2">
+      <div className="relative shrink-0 border-t border-border/60 p-2">
+        {menu.popup}
+        {menu.chips ? <div className="px-1 pb-1.5">{menu.chips}</div> : null}
+        {dictating && dictation.phase !== "idle" ? (
+          <DictationView phase={dictation.phase} text={dictation.text} before={draft} className="pb-1" />
+        ) : null}
         <div className="flex items-end gap-1.5">
           <textarea
             ref={inputRef}
             autoFocus
             rows={1}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              menu.track(e.target);
+            }}
+            onSelect={(e) => menu.track(e.currentTarget)}
+            {...menu.inputProps}
             onKeyDown={(e) => {
+              if (menu.handleKey(e)) return;
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void sendDraft();
               }
             }}
             placeholder={`Message ${snap?.name || "bot"}…`}
-            className="max-h-28 min-h-7 w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70"
+            className={cn(
+              "max-h-28 min-h-7 w-full resize-none bg-transparent px-1 py-1 text-[13px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70",
+              dictating && "sr-only"
+            )}
           />
+          <DictateButton inputRef={inputRef} className="ml-auto" />
           {state.working ? (
             <Button
               type="button"

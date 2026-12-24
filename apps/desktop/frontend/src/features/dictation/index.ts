@@ -10,3 +10,5 @@ export {
   useDictationInlineActive,
   getDictationLevel,
 } from "./dictation";
+export { DictateButton } from "./DictateButton";
+export { useDictationEscape } from "./useDictationEscape";

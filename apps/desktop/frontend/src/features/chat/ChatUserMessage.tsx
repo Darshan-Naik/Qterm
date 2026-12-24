@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
+import { InvocationChip, readMcpMention } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatMessageAction } from "./ChatMessageAction";
 import { ChatSentImage } from "./ChatSentImage";
@@ -73,25 +74,12 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
         <p className="whitespace-pre-wrap break-words">
           {tokens.map((tok, i) => {
             if (tok.kind === "text") return <span key={i}>{tok.value}</span>;
-            if (tok.kind === "command") {
-              return (
-                <span
-                  key={i}
-                  className="rounded bg-primary/15 px-1 py-px font-mono text-[12.5px] font-medium text-primary"
-                >
-                  {tok.value}
-                </span>
-              );
+            if (tok.kind === "mcp") {
+              const mention = readMcpMention(tok.value);
+              return <InvocationChip key={i} kind="mcp" label={mention?.label ?? tok.value} inline />;
             }
-            if (tok.kind === "skill") {
-              return (
-                <span
-                  key={i}
-                  className="rounded bg-[color:var(--color-status-running)]/15 px-1 py-px font-mono text-[12.5px] font-medium text-[color:var(--color-status-running)]"
-                >
-                  {tok.value}
-                </span>
-              );
+            if (tok.kind === "command" || tok.kind === "skill") {
+              return <InvocationChip key={i} kind={tok.kind} label={tok.value.slice(1)} inline />;
             }
             if (onOpenFile) {
               return (

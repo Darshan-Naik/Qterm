@@ -22,6 +22,7 @@ export function DialogContent({
   position = "center",
   showClose = true,
   size = "md",
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** `top` = Spotlight-style (command / quick open). */
@@ -52,6 +53,11 @@ export function DialogContent({
           position === "top" &&
             "left-1/2 top-[max(5.5rem,20vh)] flex max-h-[calc(100vh-max(5.5rem,20vh)-20vh)] -translate-x-1/2 flex-col overflow-hidden",
         )}
+        onEscapeKeyDown={(e) => {
+          onEscapeKeyDown?.(e);
+          // A menu open in a field closes first; it sees the key after this does.
+          if ((e.target as Element | null)?.closest?.("[data-keep-escape]")) e.preventDefault();
+        }}
         {...props}
       >
         <PortalZoom

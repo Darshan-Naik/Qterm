@@ -8,9 +8,17 @@ import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
 import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
 import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import {
+  DictateButton,
+  DictationView,
+  useDictation,
+  useDictationEscape,
+  useInlineDictation,
+} from "@/features/dictation";
+import { usePromptMenu } from "@/features/prompt";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
-import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
+import { readDevice, readDeviceJSON, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
 import {
   DefaultAdapterID,
@@ -67,22 +75,6 @@ function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; erro
 const LAST_PROJECT_KEY = "qterm.quickEntryProject";
 const MEMORY_KEY = "qterm.quickEntry";
 
-function readLastProject(): string | null {
-  try {
-    return window.localStorage.getItem(LAST_PROJECT_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeLastProject(projectId: string) {
-  try {
-    window.localStorage.setItem(LAST_PROJECT_KEY, projectId);
-  } catch {
-    // ignore
-  }
-}
-
 /** Floating prompt box. No PTY / session React state — submit goes straight to Go. */
 export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -121,7 +113,7 @@ export function QuickEntry() {
       setProjectId((current) => {
         const known = (id: string | null) => Boolean(id && next.some((p) => p.id === id));
         if (known(current)) return current;
-        const last = readLastProject();
+        const last = readDevice(LAST_PROJECT_KEY);
         if (known(last)) return last;
         return next[0]?.id ?? null;
       });
@@ -199,6 +191,19 @@ export function QuickEntry() {
 
   const project = projects.find((p) => p.id === projectId);
   const agent = agents.find((a) => a.id === agentId);
+  const menu = usePromptMenu({
+    value: text,
+    onChange: setText,
+    inputRef,
+    projectId: projectId ?? undefined,
+    folder: project?.path,
+    adapterId: agentId ?? undefined,
+    // The window hugs the box, so a floating list would be cut off.
+    placement: "inline",
+  });
+  const dictating = useInlineDictation(inputRef);
+  const dictation = useDictation();
+  useDictationEscape();
   const notInstalled = agent ? !agent.installed : false;
   // Mode, model and effort only mean something for a session that opens as a chat.
   const inChat = Boolean(agent?.chat && chatView);
@@ -325,7 +330,7 @@ export function QuickEntry() {
         setError(result?.error || "Could not start session");
         return;
       }
-      writeLastProject(projectId);
+      writeDevice(LAST_PROJECT_KEY, projectId);
       if (agentId) {
         const updated = { ...memory, agent: agentId };
         setMemory(updated);
@@ -444,22 +449,35 @@ export function QuickEntry() {
         ) : null}
 
         <div className="px-3 py-2">
+          {menu.chips ? <div className="pb-1.5">{menu.chips}</div> : null}
+          {dictating && dictation.phase !== "idle" ? (
+            <DictationView phase={dictation.phase} text={dictation.text} before={text} />
+          ) : null}
           <textarea
             ref={inputRef}
             rows={2}
             value={text}
             disabled={busy}
             placeholder="Ask an agent…"
-            className="w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:opacity-60"
-            onChange={(e) => setText(e.target.value)}
+            className={cn(
+              "w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:opacity-60",
+              dictating && "sr-only"
+            )}
+            {...menu.inputProps}
+            onChange={(e) => {
+              setText(e.target.value);
+              menu.track(e.target);
+            }}
+            onSelect={(e) => menu.track(e.currentTarget)}
             onKeyDown={(e) => {
-              if (picker) return;
+              if (picker || menu.handleKey(e)) return;
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 void submit();
               }
             }}
           />
+          {picker ? null : menu.popup}
           {screenshot ? (
             <div className="relative mt-2 w-fit">
               <img
@@ -533,6 +551,7 @@ export function QuickEntry() {
                   <ChevronDown className="size-3 shrink-0" />
                 </button>
               ) : null}
+              <DictateButton inputRef={inputRef} disabled={busy} />
               <Button
                 type="button"
                 size="icon"

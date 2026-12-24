@@ -12,9 +12,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { PromptField } from "@/features/prompt";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -143,22 +143,19 @@ export function TeamEditorDialog({
             void submit();
           }}
         >
-          <label className="block space-y-1.5">
+          <div className="space-y-1.5">
             <span className={fieldLabel}>Brief</span>
-            <Textarea
+            <PromptField
               autoFocus
-              rows={5}
+              ariaLabel="Brief"
               value={brief}
-              onChange={(e) => setBrief(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                  e.preventDefault();
-                  void submit();
-                }
-              }}
+              onChange={setBrief}
+              onSubmit={() => void submit()}
+              projectId={isUnbound(projectId) ? undefined : projectId}
+              adapterId={adapterId}
               placeholder="What should the team get done?"
             />
-          </label>
+          </div>
 
           <div className="grid grid-cols-2 gap-3.5">
             <label className="block space-y-1.5">
