@@ -1,3 +1,4 @@
+import { IS_MAC } from "@/lib/platform";
 import type { IBufferRange, IDisposable, ILink, Terminal } from "@xterm/xterm";
 import { toast } from "sonner";
 import { openAbsoluteFile } from "@/features/files/open";
@@ -12,7 +13,6 @@ import { findPathCandidates } from "./filePathLinks";
 // Click opens the file in the app at the line; Cmd-click (Ctrl elsewhere)
 // opens it in the default editor as before.
 
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 // Trust an exists/doesn't answer this long: scripts create and delete files
 // while their output is on screen.
 const CACHE_TTL_MS = 5000;

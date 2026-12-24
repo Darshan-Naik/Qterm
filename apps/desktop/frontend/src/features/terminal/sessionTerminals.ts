@@ -8,6 +8,7 @@
  * - Scrollback restore is simple write + flush pending data
  */
 
+import { IS_MAC } from "@/lib/platform";
 import { Terminal, type ILinkHandler, type IMarker, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon, type ISearchOptions } from "@xterm/addon-search";
@@ -34,7 +35,6 @@ import { acquireGpuRenderer, releaseGpuRenderer } from "@/features/terminal/gpuR
 import { SESSION_LINK_IN_TEXT } from "@/features/terminal/terminalLink";
 
 const textEncoder = new TextEncoder();
-const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
 function b64encode(u8: Uint8Array) {
   const CHUNK = 0x8000;

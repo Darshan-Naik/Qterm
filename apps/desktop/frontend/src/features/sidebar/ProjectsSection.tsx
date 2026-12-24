@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FolderPlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { uiStore, useUI, type ProjectGroupInfo, type ProjectInfo } from "@/store/ui";
+import { uiStore, useUI, type ProjectGroupInfo } from "@/store/ui";
 import {
   CreateProjectGroup,
   RemoveProjectGroup,
@@ -15,6 +15,7 @@ import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useTeamsData } from "@/features/teams";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
+import { projectBuckets } from "./projectBuckets";
 import { ProjectRow } from "./ProjectRow";
 import { useBotOwnSessionIds } from "./SessionLocks";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
@@ -23,13 +24,6 @@ import {
   SIDEBAR_PROJECTS_STICKY_H,
   SIDEBAR_STICKY_SEAL,
 } from "./sidebarLayout";
-
-type Bucket = {
-  key: string;
-  label: string | null;
-  group: ProjectGroupInfo | null;
-  projects: ProjectInfo[];
-};
 
 export function ProjectsSection() {
   const projects = useUI((s) => s.projects);
@@ -70,37 +64,7 @@ export function ProjectsSection() {
     );
   }, [query, sidebarSessions, teams, botOwnSessionIds, contentIds]);
 
-  const buckets = useMemo(() => {
-    const byGroup = new Map<string, ProjectInfo[]>();
-    const ungrouped: ProjectInfo[] = [];
-    for (const p of projects) {
-      if (p.groupId) {
-        const list = byGroup.get(p.groupId) || [];
-        list.push(p);
-        byGroup.set(p.groupId, list);
-      } else {
-        ungrouped.push(p);
-      }
-    }
-    const out: Bucket[] = [];
-    for (const g of groups) {
-      out.push({
-        key: g.id,
-        label: g.name,
-        group: g,
-        projects: byGroup.get(g.id) || [],
-      });
-      byGroup.delete(g.id);
-    }
-    // Orphan group ids still show under a quiet unlabeled bucket.
-    for (const [id, list] of byGroup) {
-      out.push({ key: id, label: null, group: null, projects: list });
-    }
-    if (ungrouped.length > 0 || out.length === 0) {
-      out.push({ key: "", label: null, group: null, projects: ungrouped });
-    }
-    return out;
-  }, [projects, groups]);
+  const buckets = useMemo(() => projectBuckets(projects, groups), [projects, groups]);
 
   const listed = useMemo(() => {
     if (!query) return buckets;

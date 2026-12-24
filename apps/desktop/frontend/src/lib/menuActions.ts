@@ -6,6 +6,8 @@ import {
   setActiveScope,
 } from "@/lib/sessions";
 import { selectActiveProjectId } from "@/lib/activeProject";
+import { archiveSession } from "@/lib/sessionArchive";
+import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
@@ -46,6 +48,13 @@ export async function closeFocusedTerminalPanes() {
 }
 
 /** Terminal — delete focused session (opens confirmation). */
+export async function archiveFocusedSession() {
+  const id = focusedSessionId();
+  const session = uiStore.get().sessions.find((s) => s.id === id);
+  if (!session || isPanelTerminal(session)) return;
+  await archiveSession(session.id);
+}
+
 export async function deleteFocusedTerminal() {
   const id = focusedSessionId();
   if (!id) return;

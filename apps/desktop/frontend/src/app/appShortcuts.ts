@@ -8,12 +8,12 @@ import {
   focusSession,
   isUnbound,
   promotePreviewSession,
-  setActiveScope,
 } from "@/lib/sessions";
 import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
   addProjectFolder,
+  archiveFocusedSession,
   deleteFocusedTerminal,
   newSessionInActiveProject,
   removeActiveProject,
@@ -21,6 +21,8 @@ import {
   renameFocusedTerminal,
   revealActiveProject,
 } from "@/lib/menuActions";
+import { goToProject } from "@/lib/goToProject";
+import { IS_MAC } from "@/lib/platform";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
 import { dispatchNewTeam } from "@/lib/workspaceEvents";
@@ -46,26 +48,16 @@ import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
 import { routeAppFind } from "@/features/sidebar/appFind";
+import { projectsInOrder, sessionsInOrder } from "@/features/sidebar/projectBuckets";
 import { focusSidebarSearch } from "@/features/sidebar/sidebarSearchFocus";
 
 async function cycleProject(dir: number) {
-  const state = uiStore.get();
-  if (state.projects.length === 0) return;
-  const curIdx = state.projects.findIndex((p) => p.id === state.activeScope);
-  const nextIdx =
-    curIdx < 0
-      ? dir > 0
-        ? 0
-        : state.projects.length - 1
-      : (curIdx + dir + state.projects.length) % state.projects.length;
-  const project = state.projects[nextIdx];
-  if (!project) return;
-  await setActiveScope(project.id);
-  const projSessions = state.sessions.filter(
-    (s) => !isPanelTerminal(s) && s.projectId === project.id,
-  );
-  const latest = projSessions[projSessions.length - 1];
-  if (latest) await focusSession(latest.id);
+  const { projects, projectGroups, activeScope } = uiStore.get();
+  const ordered = projectsInOrder(projects, projectGroups);
+  if (ordered.length === 0) return;
+  const at = ordered.findIndex((p) => p.id === activeScope);
+  const next = at < 0 ? (dir > 0 ? 0 : -1) : at + dir;
+  await goToProject(ordered[(next + ordered.length) % ordered.length].id);
 }
 
 /** An open dialog, menu or popover, or the editor's own widgets, close on Escape before what is behind them does. */
@@ -181,6 +173,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   nextProject: () => void cycleProject(1),
   prevProject: () => void cycleProject(-1),
   renameTerminal: () => renameFocusedTerminal(),
+  archiveSession: () => void archiveFocusedSession(),
   deleteTerminal: () => void deleteFocusedTerminal(),
   newTerminalInProject: () => void newSessionInActiveProject(),
   renameProject: () => void renameActiveProject(),
@@ -352,46 +345,37 @@ function indexDigit(e: KeyboardEvent): number | null {
   return null;
 }
 
+/** ⌘1 to ⌘9, with ⌥ for sessions rather than projects. */
+function isIndexShortcutEvent(e: KeyboardEvent): boolean {
+  const mod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey;
+  return mod && !e.shiftKey && indexDigit(e) !== null;
+}
+
 function handleIndexShortcut(e: KeyboardEvent): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
-  const idx = indexDigit(e);
+  const idx = isIndexShortcutEvent(e) ? indexDigit(e) : null;
   if (idx === null) return false;
   const state = uiStore.get();
   if (e.altKey) {
-    // ⌘⌥1–9: focus session by index within the active project (or home scope).
     const focused = state.sessions.find((s) => s.id === state.focusedSessionId);
-    const scope = focused
-      ? !isUnbound(focused.projectId)
-        ? focused.projectId
-        : ""
-      : !isUnbound(state.activeScope)
-        ? state.activeScope
-        : "";
-    const list = state.sessions.filter(
-      (s) => !isPanelTerminal(s) && (scope ? s.projectId === scope : isUnbound(s.projectId))
+    const scope = focused ? focused.projectId : state.activeScope;
+    const project = isUnbound(scope) ? undefined : state.projects.find((p) => p.id === scope);
+    const own = state.sessions.filter(
+      (s) =>
+        !isPanelTerminal(s) &&
+        !s.background &&
+        (project ? s.projectId === project.id : isUnbound(s.projectId) && !s.botId)
     );
-    const target = list[idx];
+    const target = sessionsInOrder(own, project?.path ?? "")[idx];
     if (!target) return false;
-    e.preventDefault();
-    e.stopPropagation();
     void focusSession(target.id);
-    return true;
+  } else {
+    const project = projectsInOrder(state.projects, state.projectGroups)[idx];
+    if (!project) return false;
+    void goToProject(project.id);
   }
-  // ⌘1–9: switch to project by index.
-  const project = state.projects[idx];
-  if (!project) return false;
   e.preventDefault();
   e.stopPropagation();
-  void setActiveScope(project.id);
-  const projSessions = state.sessions.filter((s) => !isPanelTerminal(s) && s.projectId === project.id);
-  const latest = projSessions[projSessions.length - 1];
-  if (latest) void focusSession(latest.id);
   return true;
-}
-
-function isIndexShortcutEvent(e: KeyboardEvent): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey) return false;
-  return indexDigit(e) !== null;
 }
 
 /**

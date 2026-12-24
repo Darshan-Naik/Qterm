@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { MatchText } from "@/components/ui/match-text";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
-import { focusSession, isUnbound, setActiveScope } from "@/lib/sessions";
+import { goToProject } from "@/lib/goToProject";
+import { focusSession, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
@@ -120,18 +121,11 @@ export function ProjectPicker() {
 
   const selectProject = (project: ProjectInfo) => {
     close();
-    void setActiveScope(project.id);
-    // Focus the project's most recent session if one exists.
-    const projSessions = sessions.filter(
-      (s) => s.projectId === project.id && !isPanelTerminal(s) && !s.background
-    );
-    const target = projSessions[projSessions.length - 1];
-    if (target) void focusSession(target.id);
+    void goToProject(project.id);
   };
 
   const selectSession = (entry: SessionEntry) => {
     close();
-    if (entry.project) void setActiveScope(entry.project.id);
     void focusSession(entry.session.id);
   };
 

@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { ProjectInfo, SessionInfo } from "../../store/types.ts";
+import { landingSession, projectBuckets, projectsInOrder, sessionsInOrder } from "./projectBuckets.ts";
+
+const project = (id: string, groupId?: string): ProjectInfo => ({ id, name: id, path: `/${id}`, groupId });
+const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
+  id,
+  name: id,
+  projectId: "p",
+  cwd: "/p",
+  createdAt: `2026-01-0${id.length}T00:00:00Z`,
+  ...over,
+});
+const ids = (list: { id: string }[]) => list.map((x) => x.id);
+
+describe("projectBuckets", () => {
+  const groups = [
+    { id: "g1", name: "Work" },
+    { id: "g2", name: "Empty" },
+  ];
+  it("lists groups first, empty ones too, then the rest", () => {
+    const buckets = projectBuckets([project("a"), project("b", "g1"), project("c", "gone")], groups);
+    assert.deepEqual(
+      buckets.map((b) => [b.label, ids(b.projects)]),
+      [
+        ["Work", ["b"]],
+        ["Empty", []],
+        [null, ["c"]],
+        [null, ["a"]],
+      ]
+    );
+  });
+
+  it("counts projects as they are listed", () => {
+    assert.deepEqual(ids(projectsInOrder([project("a"), project("b", "g1")], groups)), ["b", "a"]);
+    assert.deepEqual(ids(projectsInOrder([project("a"), project("b")], [])), ["a", "b"]);
+  });
+});
+
+describe("sessionsInOrder", () => {
+  it("follows pins, places, nesting and worktrees", () => {
+    const list = [
+      session("wt", { cwd: "/p-feature" }),
+      session("second", { sortOrder: 2 }),
+      session("first", { sortOrder: 1 }),
+      session("child", { parentSessionId: "first" }),
+      session("pinned", { pinned: true }),
+    ];
+    assert.deepEqual(ids(sessionsInOrder(list, "/p")), ["pinned", "first", "child", "second", "wt"]);
+  });
+});
+
+describe("landingSession", () => {
+  const list = [session("a"), session("bb"), session("ccc")];
+  it("prefers one already open, then the last active", () => {
+    assert.equal(landingSession(list, new Set(["a", "bb"]), { a: 9e15 })?.id, "a");
+    assert.equal(landingSession(list, new Set(), {})?.id, "ccc");
+    assert.equal(landingSession([], new Set(), {}), null);
+  });
+});

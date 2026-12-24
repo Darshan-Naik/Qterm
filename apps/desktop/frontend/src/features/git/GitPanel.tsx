@@ -96,7 +96,7 @@ export function GitPanel({
   const [prOpen, setPrOpen] = useState(false);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
-  const projectColor = useUI((s) => s.projects.find((p) => p.id === projectId)?.color);
+  const projectColor = useUI((s) => s.projects.find((p) => p.id === resolvedProjectId)?.color);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
   useEffect(() => {
     if (!open || !wantPullRequests) return;
