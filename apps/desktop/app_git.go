@@ -165,10 +165,6 @@ func (a *App) GitCreateWorktree(path string, opts git.WorktreeAddOptions) git.Wo
 	return git.AddWorktreeOpts(path, opts)
 }
 
-func (a *App) GitRemoveWorktree(path, worktreePath string, force bool) git.Result {
-	return git.RemoveWorktree(path, worktreePath, force)
-}
-
 func (a *App) GitPruneWorktrees(path string) git.Result {
 	return git.PruneWorktrees(path)
 }

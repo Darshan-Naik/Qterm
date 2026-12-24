@@ -41,7 +41,11 @@ func (a *App) MoveProjectToGroup(projectID, groupID string) error {
 }
 
 func (a *App) SetProjectColor(id, color string) error {
-	return a.projects.SetProjectColor(id, color)
+	if err := a.projects.SetProjectColor(id, color); err != nil {
+		return err
+	}
+	a.scheduleTrayRefresh() // its rows wear the colour
+	return nil
 }
 
 func (a *App) ListProjectColors() []string {

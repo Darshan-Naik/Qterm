@@ -34,5 +34,6 @@ export type {
     TeamDTO,
     TeamMemberInput,
     TeamMissingSkills,
-    UpdateRisk
+    UpdateRisk,
+    WorktreeRemoveChoice
 } from "./models.js";

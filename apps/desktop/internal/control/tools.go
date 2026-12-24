@@ -475,7 +475,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "remove_worktree",
-			Description: "Remove a linked worktree by path. Git refuses when it has uncommitted or untracked work; that refusal is returned, and the worktree stays.",
+			Description: "Remove a linked worktree by path. The project's cleanup script runs first, then sessions and terminals open in it are closed. Refuses the main checkout, and a worktree with uncommitted or untracked work.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"path"},

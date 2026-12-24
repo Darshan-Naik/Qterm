@@ -26,5 +26,6 @@ export type {
     Worktree,
     WorktreeAddOptions,
     WorktreeAddResult,
+    WorktreeRemoval,
     WorktreeSuggest
 } from "./models.js";

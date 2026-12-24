@@ -196,11 +196,11 @@ func TestWorktreeAddListRemove(t *testing.T) {
 		t.Fatalf("probe %s", Probe(added.Path).Branch)
 	}
 
-	r := RemoveWorktree(dir, list[0].Path, false)
+	r := RemoveWorktree(dir, list[0].Path, WorktreeRemoveOptions{})
 	if r.OK {
 		t.Fatal("should not remove main")
 	}
-	r = RemoveWorktree(dir, linked.Path, false)
+	r = RemoveWorktree(dir, linked.Path, WorktreeRemoveOptions{})
 	if !r.OK {
 		t.Fatalf("remove %+v", r)
 	}

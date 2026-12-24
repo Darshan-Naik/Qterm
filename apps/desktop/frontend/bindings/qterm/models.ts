@@ -404,6 +404,21 @@ export interface UpdateRisk {
     "busy": BusyTerminal[] | null;
 }
 
+/**
+ * WorktreeRemoveChoice is what the user agreed to lose.
+ */
+export interface WorktreeRemoveChoice {
+    /**
+     * Force discards uncommitted work.
+     */
+    "force": boolean;
+
+    /**
+     * SkipCleanup goes ahead without the project's cleanup script.
+     */
+    "skipCleanup": boolean;
+}
+
 export interface chatContextSnap {
     "used": number;
     "max": number;

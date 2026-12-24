@@ -21,6 +21,7 @@ func newTestTeamHarness(t *testing.T) (*App, *controlHost, *map[string][]string)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	delivered := map[string][]string{}
 	a := &App{
 		store:    store,

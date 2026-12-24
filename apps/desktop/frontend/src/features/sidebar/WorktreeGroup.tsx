@@ -13,11 +13,11 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { GitDirtyDot } from "@/features/git";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { confirm } from "@/lib/confirm";
+import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
 import { createAgentChat, createTerminal } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
-import { invalidateGit, useGitStatus } from "@/queries";
+import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
-import { GitRemoveWorktreeWithCleanup } from "../../../wailsjs/go/main/App";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { collectNodeIds, type WorktreeBucket } from "./groupProjectSessions";
 import { toggleFolded, useIsFolded, worktreeFoldKey } from "./foldState";
@@ -59,9 +59,6 @@ export function WorktreeGroup({
   const folded = useIsFolded(foldKey);
   const ids = useMemo(() => collectNodeIds(worktree.roots), [worktree.roots]);
   const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
-  const cleanupScript = useUI((s) =>
-    projectId ? s.projects.find((p) => p.id === projectId)?.worktreeCleanup ?? "" : ""
-  );
   const line = treeLineColor(color);
   const spine = worktreeSpine(index, count);
   const hasSessions = worktree.roots.length > 0;
@@ -75,32 +72,9 @@ export function WorktreeGroup({
       destructive: true,
     });
     if (!ok) return;
-    try {
-      const res = await GitRemoveWorktreeWithCleanup(projectPath, worktree.cwd, false, cleanupScript);
-      if (res?.ok) {
-        invalidateGit(projectPath);
-        invalidateGit(worktree.cwd);
-        toast.success(`Removed worktree “${label}”`);
-        return;
-      }
-      const force = await confirm({
-        title: `“${label}” has local changes`,
-        description: "Force-removing discards uncommitted files in this worktree.",
-        confirmLabel: "Discard and remove",
-        destructive: true,
-      });
-      if (!force) return;
-      const retry = await GitRemoveWorktreeWithCleanup(projectPath, worktree.cwd, true, cleanupScript);
-      if (retry?.ok) {
-        invalidateGit(projectPath);
-        invalidateGit(worktree.cwd);
-        toast.success(`Removed worktree “${label}”`);
-      } else {
-        toast.error(retry?.stderr || "Could not remove worktree");
-      }
-    } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not remove worktree"));
-    }
+    const failed = await deleteWorktree(projectPath, worktree.cwd, label);
+    if (failed) toast.error(failed);
+    else if (failed === "") toast.success(`Removed worktree “${label}”`);
   };
 
   return (

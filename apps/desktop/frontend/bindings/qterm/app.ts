@@ -1662,14 +1662,6 @@ export function GitPushTag(path: string, name: string): $CancellablePromise<git$
     return $Call.ByID(2325757517, path, name);
 }
 
-export function GitRemoveWorktree(path: string, worktreePath: string, force: boolean): $CancellablePromise<git$0.Result> {
-    return $Call.ByID(4002429606, path, worktreePath, force);
-}
-
-export function GitRemoveWorktreeWithCleanup(path: string, worktreePath: string, force: boolean, cleanupScript: string): $CancellablePromise<git$0.Result> {
-    return $Call.ByID(1755738106, path, worktreePath, force, cleanupScript);
-}
-
 export function GitResolveConflict(path: string, files: string[] | null, side: string): $CancellablePromise<git$0.Result> {
     return $Call.ByID(2184497351, path, files, side);
 }
@@ -2298,6 +2290,16 @@ export function RemoveProject(id: string): $CancellablePromise<void> {
 
 export function RemoveProjectGroup(id: string): $CancellablePromise<void> {
     return $Call.ByID(3997384049, id);
+}
+
+/**
+ * RemoveWorktree deletes a linked worktree of the repository at path: the
+ * project's cleanup script runs, what still works in the worktree is stopped,
+ * then the checkout goes. Agent sessions in it move to the archive, where they
+ * can still be read.
+ */
+export function RemoveWorktree(path: string, worktreePath: string, choice: $models.WorktreeRemoveChoice): $CancellablePromise<git$0.WorktreeRemoval> {
+    return $Call.ByID(3556111720, path, worktreePath, choice);
 }
 
 export function RenameProject(id: string, name: string): $CancellablePromise<void> {

@@ -282,6 +282,26 @@ export interface WorktreeAddResult {
     "setupCommand"?: string;
 }
 
+/**
+ * WorktreeRemoval is how removing one went.
+ */
+export interface WorktreeRemoval {
+    "ok": boolean;
+
+    /**
+     * Dirty: it was refused for uncommitted work, before anything was stopped.
+     */
+    "dirty": boolean;
+
+    /**
+     * CleanupFailed: the cleanup script failed, so the worktree was kept
+     * untouched. What it meant to tear down is still running, which should be
+     * seen before the checkout is gone.
+     */
+    "cleanupFailed": boolean;
+    "error"?: string;
+}
+
 export interface WorktreeSuggest {
     "path": string;
     "branch": string;

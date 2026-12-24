@@ -334,13 +334,15 @@ func (h *controlHost) RemoveWorktree(caller string, args map[string]any) (any, e
 	if wtPath == "" {
 		return nil, control.Fail("Need a worktree path.")
 	}
-	// Never forced: git's refusal on uncommitted or untracked work is the
-	// safeguard, and the agent is told why instead.
-	res := h.app.GitRemoveWorktree(path, wtPath, false)
-	if !res.OK {
-		msg := strings.TrimSpace(res.Stderr)
-		if msg == "" {
-			msg = "Could not remove worktree."
+	if meta, ok := h.app.sessionMeta(caller); ok && sessionContainsPath(realPath(wtPath), realPath(meta.Cwd)) {
+		return nil, control.Fail("You are running inside that worktree. Ask from a session outside it.")
+	}
+	// Never forced: uncommitted or untracked work keeps the worktree, and
+	// nothing in it is stopped.
+	if res := h.app.RemoveWorktree(path, wtPath, WorktreeRemoveChoice{}); !res.OK {
+		msg := res.Error
+		if res.CleanupFailed {
+			msg = "The cleanup script failed: " + msg
 		}
 		return nil, control.Fail(msg + " The worktree was left in place.")
 	}

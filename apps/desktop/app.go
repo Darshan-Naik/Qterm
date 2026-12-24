@@ -358,12 +358,7 @@ func (a *App) restoreSessions() {
 			// history. Agent sessions benefit from keeping prior context.
 			a.scrollback.Load(meta.ID)
 		}
-		cwd := meta.Cwd
-		if cwd == "" && meta.ProjectID != "" && meta.ProjectID != project.HomeID {
-			if p, ok := a.projects.Get(meta.ProjectID); ok {
-				cwd = p.Path
-			}
-		}
+		cwd := a.usableCwd(meta.Cwd, meta.ProjectID)
 		created := meta.CreatedAt
 		if created.IsZero() {
 			// Older configs: preserve prior config order as start time.

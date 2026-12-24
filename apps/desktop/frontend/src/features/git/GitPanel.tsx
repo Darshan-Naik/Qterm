@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { confirm } from "@/lib/confirm";
 import { prompt } from "@/lib/prompt";
+import { removeWorktree } from "@/lib/removeWorktree";
 import { openDiffViewer } from "@/features/files";
 import { openReview } from "@/features/review/openReview";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
@@ -25,7 +26,6 @@ import {
   GitPull,
   GitPush,
   GitPruneWorktrees,
-  GitRemoveWorktreeWithCleanup,
   GitResolveConflict,
   GitStageAll,
   GitStagePaths,
@@ -90,11 +90,6 @@ export function GitPanel({
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
-  const cleanupScript = useUI((s) => {
-    const id = projectId || s.gitPanel?.projectId || "";
-    return s.projects.find((p) => p.id === id)?.worktreeCleanup || "";
-  });
-
   useEffect(() => {
     if (!open || !wantPullRequests) return;
     setPrOpen(true);
@@ -290,42 +285,11 @@ export function GitPanel({
         onRemove={async (wtPath) => {
           setBusy(`worktree-remove:${wtPath}`);
           setError(null);
-          try {
-            let result = asResult(
-              await GitRemoveWorktreeWithCleanup(path, wtPath, false, cleanupScript)
-            );
-            if (!result.ok && result.stderr.toLowerCase().includes("local changes")) {
-              setBusy(null);
-              const force = await confirm({
-                title: "Worktree has local changes",
-                description: "Remove it anyway? Uncommitted work in that folder will be lost.",
-                confirmLabel: "Remove anyway",
-                destructive: true,
-              });
-              if (!force) {
-                return;
-              }
-              setBusy(`worktree-remove:${wtPath}`);
-              result = asResult(
-                await GitRemoveWorktreeWithCleanup(path, wtPath, true, cleanupScript)
-              );
-            }
-            if (!result.ok) {
-              setError(result);
-              return;
-            }
-            invalidateGit(path);
-            void worktreeQuery.refetch();
-          } catch (err) {
-            setError({
-              ok: false,
-              stdout: "",
-              stderr: err instanceof Error ? err.message : String(err),
-              cmd: "",
-            });
-          } finally {
-            setBusy(null);
-          }
+          const label = worktrees.find((w) => w.path === wtPath)?.branch || wtPath;
+          const failed = await removeWorktree(path, wtPath, label);
+          if (failed) setError({ ok: false, stdout: "", stderr: failed, cmd: "" });
+          else if (failed === "") void worktreeQuery.refetch();
+          setBusy(null);
         }}
         onPrune={() => void run("prune", () => GitPruneWorktrees(path))}
       />

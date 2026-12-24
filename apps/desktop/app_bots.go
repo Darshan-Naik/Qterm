@@ -8,7 +8,6 @@ import (
 
 	"qterm/internal/bots"
 	"qterm/internal/config"
-	"qterm/internal/git"
 )
 
 // UpdateBot patches a bot's standing fields (name, purpose, soul, agent).
@@ -365,9 +364,10 @@ func (a *App) sweepWorktreePaths(paths []string) []string {
 		}
 		// Never forced: git's refusal on uncommitted work is the safeguard.
 		// Such a worktree is the user's from here on, so it leaves the bot's
-		// list rather than being retried.
-		res := a.GitRemoveWorktree(rootPath, wtPath, false)
-		if !res.OK && !git.IsDirtyWorktreeError(res.Stderr) {
+		// list rather than being retried. So is one whose cleanup script
+		// failed, or every sweep would run it again.
+		res := a.RemoveWorktree(rootPath, wtPath, WorktreeRemoveChoice{})
+		if !res.OK && !res.Dirty && !res.CleanupFailed {
 			kept = append(kept, wtPath)
 		}
 	}

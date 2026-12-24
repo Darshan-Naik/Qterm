@@ -2,12 +2,10 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
 	"qterm/internal/config"
-	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionlaunch"
 )
@@ -49,16 +47,7 @@ func (a *App) RestartSession(sessionID string) error {
 	if cwd == "" && oldSess != nil {
 		cwd = strings.TrimSpace(oldSess.Cwd)
 	}
-	if cwd == "" && meta.ProjectID != "" && meta.ProjectID != project.HomeID && a.projects != nil {
-		if p, ok := a.projects.Get(meta.ProjectID); ok {
-			cwd = p.Path
-		}
-	}
-	if cwd == "" {
-		if home, err := os.UserHomeDir(); err == nil {
-			cwd = home
-		}
-	}
+	cwd = a.usableCwd(cwd, meta.ProjectID)
 
 	// Preserve existing scrollback: flush dirty in-memory bytes or load from disk
 	// if not currently buffered.

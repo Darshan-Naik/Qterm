@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"qterm/internal/config"
-	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
@@ -62,9 +61,15 @@ func (a *App) ArchiveSession(id string) error {
 	if !ok {
 		return fmt.Errorf("session not found")
 	}
+	return a.archiveSession(meta)
+}
+
+// archiveSession is ArchiveSession for callers that already checked who may.
+func (a *App) archiveSession(meta config.SessionMeta) error {
 	if meta.Archived {
 		return nil
 	}
+	id := meta.ID
 	now := time.Now()
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {
@@ -121,12 +126,7 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 			return a.sessionDTOFromID(id), nil
 		}
 	}
-	cwd := meta.Cwd
-	if cwd == "" && meta.ProjectID != "" && meta.ProjectID != project.HomeID {
-		if p, ok := a.projects.Get(meta.ProjectID); ok {
-			cwd = p.Path
-		}
-	}
+	cwd := a.usableCwd(meta.Cwd, meta.ProjectID)
 	if a.scrollback != nil {
 		a.scrollback.Load(meta.ID)
 	}

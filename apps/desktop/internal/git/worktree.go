@@ -222,54 +222,6 @@ func SuggestWorktree(path string) WorktreeSuggest {
 	}
 }
 
-func RemoveWorktree(path, worktreePath string, force bool) Result {
-	return RemoveWorktreeWithCleanup(path, worktreePath, force, "")
-}
-
-// RemoveWorktreeWithCleanup runs an optional cleanup script in the worktree,
-// then removes it. Cleanup failures abort the remove unless force is set.
-func RemoveWorktreeWithCleanup(path, worktreePath string, force bool, cleanupScript string) Result {
-	worktreePath = strings.TrimSpace(worktreePath)
-	if worktreePath == "" {
-		return Result{Stderr: "empty worktree path", Cmd: "git worktree remove"}
-	}
-	return withRoot(path, func(root string) Result {
-		trees := ListWorktrees(root)
-		var target *Worktree
-		for i := range trees {
-			if samePath(trees[i].Path, worktreePath) {
-				target = &trees[i]
-				break
-			}
-		}
-		if target == nil {
-			return Result{Stderr: "not a worktree of this repository", Cmd: "git worktree remove"}
-		}
-		if target.Main {
-			return Result{Stderr: "Cannot remove the main worktree", Cmd: "git worktree remove"}
-		}
-		if cmd, err := PrepareCleanupCommand(root, target.Path, target.Branch, cleanupScript); err != nil {
-			return Result{Stderr: err.Error(), Cmd: "worktree cleanup"}
-		} else if cmd != "" {
-			out, errb, err := runShell(target.Path, timeoutNetwork, cmd)
-			if err != nil && !force {
-				return Result{OK: false, Stdout: out, Stderr: strings.TrimSpace(errb), Cmd: cmd}
-			}
-		}
-		args := []string{"worktree", "remove"}
-		if force {
-			args = append(args, "--force")
-		}
-		args = append(args, target.Path)
-		out, errb, err := run(root, timeoutMutate, args...)
-		r := resultFrom(err, out, errb, args...)
-		if !r.OK && isDirtyWorktree(r.Stderr) {
-			r.Stderr = "Worktree has local changes"
-		}
-		return r
-	})
-}
-
 func PruneWorktrees(path string) Result {
 	return withRoot(path, func(root string) Result {
 		args := []string{"worktree", "prune"}
@@ -375,10 +327,6 @@ func samePath(a, b string) bool {
 	}
 	return os.SameFile(ia, ib)
 }
-
-// IsDirtyWorktreeError reports whether a failed remove was refused because
-// the worktree has uncommitted work.
-func IsDirtyWorktreeError(stderr string) bool { return isDirtyWorktree(stderr) }
 
 func isDirtyWorktree(stderr string) bool {
 	s := strings.ToLower(stderr)

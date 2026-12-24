@@ -92,7 +92,3 @@ func (a *App) GitUnstagePaths(path string, files []string) git.Result {
 func (a *App) GitDiscardPaths(path string, files []string, staged bool) git.Result {
 	return git.DiscardPaths(path, files, staged)
 }
-
-func (a *App) GitRemoveWorktreeWithCleanup(path, worktreePath string, force bool, cleanupScript string) git.Result {
-	return git.RemoveWorktreeWithCleanup(path, worktreePath, force, cleanupScript)
-}
