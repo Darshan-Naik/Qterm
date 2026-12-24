@@ -1,4 +1,5 @@
-import { createStore, createUseStore } from "qortex-store-react";
+import { createStore } from "qortex-store-react";
+import { createUseStore } from "@/store/createUseStore";
 import { toast } from "sonner";
 import { setUnsaved } from "@/lib/unsavedWork";
 import { GenerateGitCommitMessage } from "../../../wailsjs/go/main/App";

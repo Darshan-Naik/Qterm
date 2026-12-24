@@ -1,4 +1,5 @@
-import { createStore, createUseStore } from "qortex-store-react";
+import { createStore } from "qortex-store-react";
+import { createUseStore } from "./createUseStore";
 import type { SettingsPage, UIState } from "./types";
 import {
   DEFAULT_SCOPE,
