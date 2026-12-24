@@ -2,17 +2,14 @@ package agy
 
 import (
 	"bufio"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
-	"time"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/sessionhandoff"
@@ -44,7 +41,6 @@ func (a *agySessionAgg) session(preview string) core.Session {
 
 const (
 	untitledConversation = "Untitled conversation"
-	deleteTimeout        = 30 * time.Second
 )
 
 // safeConversationID keeps an id from naming a path outside the brain folder.
@@ -274,26 +270,6 @@ func (adapter) TranscriptSession(path string) (core.Session, bool) {
 		return core.Session{}, false
 	}
 	return agg.session(""), true
-}
-
-// DeleteSession has the CLI erase one conversation, which also takes it out
-// of the CLI's own lists.
-func (adapter) DeleteSession(sessionID string) (bool, error) {
-	if !safeConversationID.MatchString(sessionID) || !pathExists(filepath.Join(agyBrainDir(), sessionID)) {
-		return false, nil
-	}
-	bin, ok := core.LookPath([]string{"agy"})
-	if !ok {
-		bin = agyInstallPath()
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), deleteTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, bin, "conversations", "clean", "--yes", sessionID)
-	cmd.Env = append(os.Environ(), agyDisableUpdate+"=true")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return false, fmt.Errorf("Couldn't delete the conversation. %s", strings.TrimSpace(string(out)))
-	}
-	return true, nil
 }
 
 func loadAgyHistory(path string) map[string]*agySessionAgg {

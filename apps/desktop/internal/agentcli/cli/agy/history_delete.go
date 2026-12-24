@@ -6,24 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"time"
 
 	"qterm/internal/agentcli/core"
 )
-
-var agyConversationID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
-
-// TranscriptPath is the file holding a conversation, or "".
-func (adapter) TranscriptPath(_, sessionID string) string {
-	if !agyConversationID.MatchString(sessionID) {
-		return ""
-	}
-	if path := agyTranscriptPath(sessionID); pathExists(path) {
-		return path
-	}
-	return ""
-}
 
 // runAgyClean runs the CLI's own delete; swapped out in tests.
 var runAgyClean = func(bin, sessionID string) error {
@@ -47,7 +33,7 @@ func (a adapter) agyBinary() (string, bool) {
 // DeleteSession erases a conversation through the CLI's own delete. Without
 // the CLI (or when it refuses) its folder and prompt log lines go by hand.
 func (a adapter) DeleteSession(sessionID string) (bool, error) {
-	if !agyConversationID.MatchString(sessionID) {
+	if !safeConversationID.MatchString(sessionID) {
 		return false, fmt.Errorf("invalid session id")
 	}
 	if bin, ok := a.agyBinary(); ok && runAgyClean(bin, sessionID) == nil {
