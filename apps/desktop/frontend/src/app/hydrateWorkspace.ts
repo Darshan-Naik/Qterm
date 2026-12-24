@@ -15,7 +15,8 @@ import {
 } from "@/store/ui";
 import { sanitizeSnippets } from "@/lib/snippets";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
-import { GetConfig, ListProjectGroups, ListProjects, ListSessions } from "../../wailsjs/go/main/App";
+import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
+import { GetConfig, ListAgentCLIs, ListProjectGroups, ListProjects, ListSessions } from "../../wailsjs/go/main/App";
 import { whenAppReady } from "./whenAppReady";
 
 /** Load config → seed UI → sync live PTYs → restore layout (or leave empty start screen). */
@@ -58,6 +59,7 @@ export async function hydrateWorkspace() {
     ),
     confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
     menuBarIcon: cfg.menuBarIcon !== false,
+    showLiveUsage: !cfg.hideLiveUsage,
     globalHotkey:
       cfg.globalHotkey && typeof cfg.globalHotkey === "object"
         ? {
@@ -95,6 +97,10 @@ export async function hydrateWorkspace() {
     ListProjects(),
     ListSessions(),
     ListProjectGroups(),
+    // Sessions are labelled with their agent's name from the first render.
+    ListAgentCLIs()
+      .then((list) => registerAgentCLIs(list as AgentCLI[] | null))
+      .catch(() => undefined),
   ]);
   // Only live PTYs. Go restoreSessions() already recreated them before Ready().
   // Never fall back to config-only ghosts (that forced a pane open on reload).

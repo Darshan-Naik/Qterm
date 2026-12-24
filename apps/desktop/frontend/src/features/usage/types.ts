@@ -3,6 +3,10 @@ export type UsageWindow = {
   usedPercent: number;
   resetsAt?: string;
   detail?: string;
+  /** What it measures; absent when the provider doesn't say. */
+  kind?: "session" | "daily" | "weekly" | "monthly" | "extra" | (string & {});
+  /** Limits one model or feature, not the whole plan. */
+  scoped?: boolean;
 };
 
 export type UsageLimits = {
@@ -45,4 +49,6 @@ export type AgentUsageReport = {
   limits: UsageLimits | null;
   firstAt: number | null;
   lastAt: number | null;
+  /** Unix ms of when this was read. */
+  fetchedAt?: number;
 };

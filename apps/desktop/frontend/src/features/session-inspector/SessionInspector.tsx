@@ -241,7 +241,10 @@ export function SessionInspector() {
       </InspectorSection>
 
       <InspectorSection id="usage" title="Usage" open={open("usage")} onToggle={() => toggle("usage")}>
-        <UsageSection onOpenUsage={() => uiStore.set({ usageModalOpen: true })} />
+        <UsageSection
+          adapterId={session.adapterId || session.agentCli || ""}
+          onOpenUsage={() => uiStore.set({ usageModalOpen: true })}
+        />
       </InspectorSection>
 
       <InspectorSection

@@ -2,8 +2,10 @@ import { useEffect } from "react";
 import { setQueryData, useQuery } from "qortex-query-react";
 import { AgentCLIInstalls } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import type { AgentInstall } from "@/lib/agentInstalls";
 
-export type AgentInstall = { adapterId: string; installed: boolean; command: string };
+export type { AgentInstall };
+
 
 const KEY = ["agent-installs"] as const;
 

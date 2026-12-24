@@ -235,6 +235,8 @@ export type UIState = {
   confirmQuitWhileWorking: boolean;
   /** Show live agent activity in the menu bar. Default on. */
   menuBarIcon: boolean;
+  /** Live plan usage in the title bar. */
+  showLiveUsage: boolean;
   /** System-wide show/hide. Null means Control+`. */
   globalHotkey: KeyChord | null;
   /** System-wide Quick Entry. Null means Option+Space; disabled stores a sentinel via prefs. */

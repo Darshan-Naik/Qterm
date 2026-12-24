@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { adapterDisplayLabel, type AgentAdapterOption } from "@/lib/providers";
+import { adapterDisplayLabel, type AgentCLI } from "@/lib/providers";
 import { AgentCLIInstalls, DefaultAdapterID, ListAgentCLIs } from "../../../wailsjs/go/main/App";
 import { findInstall, type AgentInstall } from "./useAgentInstalls";
 import { runAgentInstaller } from "./runAgentInstaller";
@@ -24,8 +24,8 @@ export function MissingAgentPrompt() {
           ListAgentCLIs(),
         ]);
         const row = findInstall((installs ?? []) as AgentInstall[], id);
-        if (!row || row.installed) return;
-        const name = adapterDisplayLabel((clis ?? []) as AgentAdapterOption[], id);
+        if (!row || row.installed || !row.command) return;
+        const name = adapterDisplayLabel((clis ?? []) as AgentCLI[], id);
         toast(`${name} isn't installed`, {
           duration: 15_000,
           action: { label: "Install", onClick: () => void runAgentInstaller(id) },

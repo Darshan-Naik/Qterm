@@ -1,40 +1,40 @@
 import { useEffect, useMemo, useState } from "react";
 import { DefaultAdapterID } from "../../wailsjs/go/main/App";
-import { filterInstalledAdapters, type AgentAdapterOption } from "@/lib/providers";
 import { useAgentCLIs } from "@/queries";
+import { useAgentAdapters, type AgentAdapter } from "./useAgentAdapters";
 
-/**
- * Shared hook for installed agent CLIs and the user's preferred default adapter.
- * Reuses the central `useAgentCLIs` query cache instead of firing redundant IPC
- * calls from every dialog.
- */
-export function useInstalledAdapters(enabled = true) {
-  const query = useAgentCLIs(enabled);
-  const [defaultAdapterId, setDefaultAdapterId] = useState("");
+/** What the agent is for: some can only be used in a terminal, or only chat. */
+export type AgentUse = "any" | "chat" | "crew";
 
-  const adapters = useMemo(
-    () => filterInstalledAdapters((query.data as AgentAdapterOption[] | undefined) ?? []),
-    [query.data]
-  );
+const FITS: Record<AgentUse, (a: AgentAdapter) => boolean> = {
+  any: () => true,
+  chat: (a) => a.chat,
+  crew: (a) => a.appTools,
+};
+
+/** The agents a picker offers for one use, and the one it starts on. */
+export function useInstalledAdapters(enabled = true, use: AgentUse = "any") {
+  const cliQuery = useAgentCLIs(enabled);
+  const offered = useAgentAdapters(enabled);
+  const [preferredId, setPreferredId] = useState("");
+
+  const adapters = useMemo(() => offered.filter(FITS[use]), [offered, use]);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     void DefaultAdapterID()
-      .then((id) => {
-        if (!cancelled) setDefaultAdapterId(id || "");
-      })
-      .catch(() => {
-        if (!cancelled) setDefaultAdapterId("");
-      });
+      .then((id) => !cancelled && setPreferredId(id || ""))
+      .catch(() => !cancelled && setPreferredId(""));
     return () => {
       cancelled = true;
     };
   }, [enabled]);
 
+  const preferred = adapters.some((a) => a.id === preferredId) ? preferredId : "";
   return {
     adapters,
-    defaultAdapterId: defaultAdapterId || adapters[0]?.id || "",
-    loaded: !query.isLoading && query.data !== undefined,
+    defaultAdapterId: preferred || adapters[0]?.id || "",
+    loaded: !cliQuery.isLoading && cliQuery.data !== undefined,
   };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { invalidateQuery, useQuery } from "qortex-query-react";
+import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import {
   AGENT_INSTALLS_CHANGED,
@@ -7,49 +7,72 @@ import {
   isAgentInstalled,
   type AgentInstall,
 } from "@/lib/agentInstalls";
-import { useAgentCLIs, useDisabledProviders } from "@/queries";
+import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
+import { agentsInUse, type AgentCLI } from "@/lib/providers";
+import { invalidateAgentCLIs, useAgentCLIs, useDisabledProviders } from "@/queries";
 
 export type AgentAdapter = {
   id: string;
   name: string;
+  description?: string;
   chat: boolean;
+  /** Its chat gets the app's own tools, so it can run a bot or join a team. */
+  appTools: boolean;
   /** Its command-line tool is on this machine. */
   installed: boolean;
   /** What installs it, when the install check says. */
   installCommand?: string;
-};
-
-type CLIEntry = {
-  id: string;
-  name: string;
-  available?: boolean;
-  installed?: boolean;
-  features?: { chat?: boolean };
+  /** Installed and signed in, in a few words. */
+  status: { label: string; tone: AgentStatusTone };
 };
 
 const INSTALLS_KEY = ["agent-installs"];
-let installsBound = false;
+let bound = false;
 
-function bindInstallsRefresh() {
-  if (installsBound) return;
-  installsBound = true;
-  // An agent is often installed outside the app: look again on focus.
-  window.addEventListener("focus", () => invalidateQuery(INSTALLS_KEY));
+function bindRefresh() {
+  if (bound) return;
+  bound = true;
+  // An agent is often installed or signed in to outside the app: look again
+  // on focus.
+  window.addEventListener("focus", () => {
+    invalidateQuery(INSTALLS_KEY);
+    invalidateAgentCLIs();
+  });
   EventsOn(AGENT_INSTALLS_CHANGED, () => {
     invalidateQuery(INSTALLS_KEY);
-    invalidateQuery(["agent-clis"]);
+    invalidateAgentCLIs();
   });
+  EventsOn("providers:changed", invalidateAgentCLIs);
 }
 
-/**
- * Agents a picker may offer: enabled agent providers, never the plain
- * terminal, each marked with whether its CLI is installed here.
- */
-export function useAgentAdapters(enabled = true): AgentAdapter[] {
+function describe(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter {
+  const install = installs?.find((i) => i.adapterId === cli.id);
+  const installed = isAgentInstalled(installs, cli);
+  return {
+    id: cli.id,
+    name: cli.name || cli.id,
+    description: cli.description,
+    chat: Boolean(cli.features?.chat),
+    appTools: Boolean(cli.features?.appTools),
+    installed,
+    installCommand: install?.command || cli.installCommand,
+    status: agentStatus(installed, install),
+  };
+}
+
+/** Looks for agents again, past every cache. */
+export async function rescanAgents(): Promise<void> {
+  const list = await fetchAgentInstalls(true);
+  if (list) setQueryData(INSTALLS_KEY, list);
+  invalidateAgentCLIs();
+}
+
+/** Every agent CLI the app knows, with whether each is installed and signed in. */
+export function useAgentCatalog(enabled = true) {
   useEffect(() => {
-    if (enabled) bindInstallsRefresh();
+    if (enabled) bindRefresh();
   }, [enabled]);
-  const { data: rawClis } = useAgentCLIs(enabled);
+  const clis = useAgentCLIs(enabled);
   const { data: disabled } = useDisabledProviders(enabled);
   const { data: installs } = useQuery(INSTALLS_KEY, {
     fetcher: () => fetchAgentInstalls(),
@@ -58,18 +81,21 @@ export function useAgentAdapters(enabled = true): AgentAdapter[] {
     persist: true,
     refetchOnSubscribe: "always",
   });
+  return {
+    clis: (clis.data as AgentCLI[] | null | undefined) ?? undefined,
+    disabled: disabled as Record<string, boolean> | undefined,
+    installs: (installs as AgentInstall[] | null | undefined) ?? null,
+  };
+}
 
-  return useMemo(() => {
-    const list = ((rawClis as CLIEntry[] | null | undefined) ?? []).filter(
-      (c) => c.id && c.id !== "plain" && !(disabled && (disabled as Record<string, boolean>)[c.id])
-    );
-    const known = (installs as AgentInstall[] | null | undefined) ?? null;
-    return list.map((c) => ({
-      id: c.id,
-      name: c.name || c.id,
-      chat: Boolean(c.features?.chat),
-      installed: isAgentInstalled(known, c),
-      installCommand: known?.find((i) => i.adapterId === c.id)?.command,
-    }));
-  }, [rawClis, disabled, installs]);
+/**
+ * Agents a picker may offer: installed here and switched on, never the plain
+ * terminal. On a machine with none, the essential ones, marked as missing.
+ */
+export function useAgentAdapters(enabled = true): AgentAdapter[] {
+  const { clis, disabled, installs } = useAgentCatalog(enabled);
+  return useMemo(
+    () => agentsInUse(clis, disabled).map((c) => describe(c, installs)),
+    [clis, disabled, installs]
+  );
 }

@@ -12,8 +12,10 @@ import { motion } from "motion/react";
 import { ArrowUp, Download, GitBranch, Loader2, Mic, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { DefaultAdapterID } from "../../../wailsjs/go/main/App";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { ChatModeChoice, ChatModelChoice, type ChatChoices } from "@/features/chat";
+import { runAgentInstaller } from "@/features/agent-installs";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
 import { DictationView, toggleDictation, useDictation, useInlineDictation } from "@/features/dictation";
@@ -23,7 +25,6 @@ import { hireableRoles, useTeamsData } from "@/features/teams";
 import { useAgentAdapters, type AgentAdapter } from "@/hooks/useAgentAdapters";
 import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
 import { errorMessage } from "@/lib/errorMessage";
-import { installAgentInTerminal } from "@/lib/installAgent";
 import { MOTION_EASE } from "@/lib/motion";
 import { isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,6 @@ import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import { AutomationSetup } from "./AutomationSetup";
 import { BotSetup } from "./BotSetup";
-import { NewChatAgentPicker } from "./NewChatAgentPicker";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
@@ -121,8 +121,11 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
       cancelled = true;
     };
   }, []);
-  // A session opens as a chat, so only agents that have one.
-  const options = useMemo(() => (kind === "session" ? agents.filter((a) => a.chat) : agents), [agents, kind]);
+  // Sessions and automations open as a chat; teams and bots also need the app's tools.
+  const options = useMemo(
+    () => agents.filter((a) => (kind === "team" || kind === "bot" ? a.appTools : a.chat)),
+    [agents, kind]
+  );
   const agent = resolveAgent(options, memory.agents[kind], defaultAdapterId);
   const missing = agent && !agent.installed ? agent : undefined;
 
@@ -211,7 +214,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
     if (!missing || installing) return;
     setInstalling(true);
     try {
-      await installAgentInTerminal(missing, paneId);
+      await runAgentInstaller(missing.id, paneId);
     } finally {
       setInstalling(false);
     }
@@ -307,11 +310,15 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
               ) : null}
             </>
           )}
-          <NewChatAgentPicker
+          <ProviderPicker
             className="ml-auto"
-            agents={options}
-            agent={agent}
-            onPick={(id) => remember({ agents: { ...memory.agents, [kind]: id } })}
+            look="chip"
+            side="top"
+            align="end"
+            providers={options}
+            value={agent?.id ?? ""}
+            defaultId={defaultAdapterId}
+            onChange={(id) => remember({ agents: { ...memory.agents, [kind]: id } })}
           />
         </div>
 

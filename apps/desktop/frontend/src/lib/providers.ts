@@ -1,9 +1,9 @@
 /**
- * Pure, extensible registry of agent CLI providers.
+ * Pure registry of agent CLI providers, for names and labels outside React.
  *
- * Keeps all vendor metadata (display labels, aliases, descriptions, and
- * fallback sign-in commands) in one place so UI components and hooks stay
- * provider-agnostic and open to new adapters without scattered switches.
+ * Main owns the list and everything known about each agent; what it sends is
+ * registered as it arrives (see `registerAgentCLIs`). The few below are here
+ * for their aliases and so their names are right before the first answer.
  */
 
 export type ProviderDescriptor = {
@@ -12,7 +12,7 @@ export type ProviderDescriptor = {
   /** Human-readable provider name. */
   label: string;
   /** Short one-line description shown in Settings > Providers. */
-  description: string;
+  description?: string;
   /** Exact normalized aliases that map to this provider. */
   aliases?: readonly string[];
   /** Normalized prefixes that map to this provider (e.g. "claude-code" → "claude"). */
@@ -21,52 +21,36 @@ export type ProviderDescriptor = {
   signInCommand?: string;
 };
 
-export type AgentAdapterOption = {
-  id: string;
-  name: string;
-  installed?: boolean;
-  available?: boolean;
-};
-
 const BUILTIN_PROVIDERS: readonly ProviderDescriptor[] = [
   {
     id: "claude",
     label: "Claude Code",
-    description: "Anthropic Claude Code CLI with chat, resume, and session forking.",
     prefixes: ["claude"],
-    signInCommand: "claude auth login",
   },
   {
     id: "codex",
     label: "Codex",
-    description: "OpenAI Codex CLI with chat and session resume.",
     prefixes: ["codex"],
-    signInCommand: "codex login",
   },
   {
     id: "agy",
     label: "Antigravity",
-    description: "Antigravity CLI over ACP with native chat streaming.",
     aliases: ["antigravity"],
     prefixes: ["agy"],
-    signInCommand: "sh -c 'agy; agy login --status'",
   },
   {
     id: "gemini",
     label: "Gemini CLI",
-    description: "Google Gemini CLI with chat and session resume.",
     prefixes: ["gemini"],
   },
   {
     id: "cursor",
     label: "Cursor Agent",
-    description: "Cursor Agent CLI with chat and session resume.",
     prefixes: ["cursor"],
   },
   {
     id: "grok",
     label: "Grok Build",
-    description: "xAI Grok CLI with chat and session resume.",
     prefixes: ["grok"],
   },
 ];
@@ -81,6 +65,64 @@ export function registerProvider(desc: ProviderDescriptor): void {
   const id = normalizeKey(desc.id);
   if (!id) return;
   providers.set(id, { ...desc, id });
+}
+
+/** What main says about one agent CLI. */
+export type AgentCLI = {
+  id: string;
+  name: string;
+  available?: boolean;
+  installed?: boolean;
+  path?: string;
+  version?: string;
+  expectedVersion?: string;
+  outdated?: boolean;
+  /** Qterm keeps hooks or a plugin in this CLI. */
+  integrated?: boolean;
+  description?: string;
+  homepage?: string;
+  /** Listed before the rest of the catalog. */
+  featured?: boolean;
+  /** Offered even on a machine with no agent installed. */
+  essential?: boolean;
+  signInCommand?: string;
+  installCommand?: string;
+  features?: {
+    chat?: boolean;
+    resume?: boolean;
+    fork?: boolean;
+    history?: boolean;
+    /** Its chat gets the app's own tools, which bots and teams work through. */
+    appTools?: boolean;
+  };
+};
+
+/** Take in the agents main lists, keeping the aliases of those already known. */
+export function registerAgentCLIs(list: readonly AgentCLI[] | null | undefined): void {
+  for (const cli of list ?? []) {
+    if (!cli.id || cli.id === "plain") continue;
+    const known = providers.get(normalizeKey(cli.id));
+    registerProvider({
+      ...known,
+      id: cli.id,
+      label: known?.label ?? (cli.name || cli.id),
+      description: cli.description || known?.description,
+      signInCommand: cli.signInCommand || known?.signInCommand,
+    });
+  }
+}
+
+/**
+ * The agents a picker offers: installed here and not switched off. On a
+ * machine with none, the essential ones, so there is something to install.
+ */
+export function agentsInUse<T extends AgentCLI>(
+  list: readonly T[] | null | undefined,
+  disabled: Readonly<Record<string, boolean>> | null | undefined
+): T[] {
+  const enabled = (list ?? []).filter((c) => c.id && c.id !== "plain" && !disabled?.[c.id]);
+  const here = enabled.filter((c) => c.available || c.installed);
+  return here.length > 0 ? here : enabled.filter((c) => c.essential);
 }
 
 /** Return all registered provider descriptors in registration order. */
@@ -130,13 +172,8 @@ export function providerSignInCommand(id: string): string | undefined {
   return getProvider(id)?.signInCommand;
 }
 
-/** Filter adapter list down to installed agent providers (never plain shell). */
-export function filterInstalledAdapters<T extends AgentAdapterOption>(list: T[] | null | undefined): T[] {
-  return (list || []).filter((item) => item.id !== "plain" && Boolean(item.installed));
-}
-
 /** Resolve a display name from a live adapter list, falling back to the registry. */
-export function adapterDisplayLabel(list: AgentAdapterOption[], id: string): string {
+export function adapterDisplayLabel(list: readonly { id: string; name?: string }[], id: string): string {
   const hit = list.find((c) => c.id === id);
   if (hit?.name) return hit.name;
   if (!id || id === "agent") return "Default agent";

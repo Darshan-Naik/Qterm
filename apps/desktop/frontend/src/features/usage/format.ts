@@ -7,9 +7,9 @@ export function formatCompact(n: number): string {
   return String(Math.round(n));
 }
 
-/** Estimated USD spend formatting (null → em dash). */
+/** Estimated USD spend, "n/a" when the model has no known price. */
 export function formatUsd(usd: number | null | undefined): string {
-  if (usd == null || !Number.isFinite(usd)) return "—";
+  if (usd == null || !Number.isFinite(usd)) return "n/a";
   if (usd === 0) return "$0.00";
   if (usd < 0.01) return "<$0.01";
   if (usd >= 100) return `$${Math.round(usd).toLocaleString()}`;
@@ -20,9 +20,9 @@ export function exactTokens(n: number): string {
   return `${Math.round(n).toLocaleString()} tokens`;
 }
 
-/** Absolute date for "last active" subtitles; null → em dash. */
+/** Absolute date for "last active" subtitles. */
 export function fullDate(ts: number | null | undefined): string {
-  if (ts == null || !Number.isFinite(ts)) return "—";
+  if (ts == null || !Number.isFinite(ts)) return "never";
   return new Date(ts).toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",

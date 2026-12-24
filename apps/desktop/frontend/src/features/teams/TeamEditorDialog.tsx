@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { CreateTeam, DefaultAdapterID } from "../../../wailsjs/go/main/App";
+import { CreateTeam } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,12 +13,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
-import type { AgentCLIOption } from "./adapterLabels";
+import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { openTeamView } from "./openTeamView";
 
 export type TeamRoleOpt = { id: string; name: string; label: string; enabled: boolean };
@@ -33,13 +34,15 @@ export function TeamEditorDialog({
   open,
   initialProjectId = "",
   adapters,
+  defaultAdapterId,
   roles,
   onClose,
   onCreated,
 }: {
   open: boolean;
   initialProjectId?: string;
-  adapters: AgentCLIOption[];
+  adapters: AgentAdapter[];
+  defaultAdapterId: string;
   roles: TeamRoleOpt[];
   onClose: () => void;
   onCreated: (teamId: string) => void;
@@ -48,7 +51,8 @@ export function TeamEditorDialog({
   const [brief, setBrief] = useState("");
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState(initialProjectId);
-  const [adapterId, setAdapterId] = useState("");
+  const [pickedAdapterId, setAdapterId] = useState("");
+  const adapterId = pickedAdapterId || defaultAdapterId;
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "" });
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
   const [roster, setRoster] = useState<Set<string>>(new Set());
@@ -63,20 +67,9 @@ export function TeamEditorDialog({
     setProjectId(isUnbound(initialProjectId) ? "" : initialProjectId);
     setApprovalMode("autonomous");
     setChoices({ model: "", effort: "" });
+    setAdapterId("");
     setBusy(false);
-    let cancelled = false;
-    void DefaultAdapterID()
-      .then((id) => {
-        if (cancelled) return;
-        setAdapterId(id && adapters.some((a) => a.id === id) ? id : adapters[0]?.id || "");
-      })
-      .catch(() => {
-        if (!cancelled) setAdapterId(adapters[0]?.id || "");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, initialProjectId, adapters]);
+  }, [open, initialProjectId]);
 
   // Every enabled role starts on the roster; reopening resets it.
   useEffect(() => {
@@ -121,11 +114,6 @@ export function TeamEditorDialog({
       setBusy(false);
     }
   };
-
-  const adapterOptions =
-    adapters.length > 0
-      ? adapters.map((a) => ({ value: a.id, label: a.name || a.id }))
-      : [{ value: "", label: "Default" }];
 
   const projectOptions = [
     { value: "", label: "Home (unbound)" },
@@ -185,18 +173,19 @@ export function TeamEditorDialog({
           </div>
 
           <div className="grid grid-cols-2 gap-3.5">
-            <label className="block space-y-1.5">
+            <div className="space-y-1.5">
               <span className={fieldLabel}>Agent</span>
-              <PillSelect
-                className="w-full"
+              <ProviderPicker
+                className="h-9 w-full"
+                providers={adapters}
                 value={adapterId}
-                options={adapterOptions}
+                defaultId={defaultAdapterId}
                 onChange={(id) => {
                   setAdapterId(id);
                   setChoices({ model: "", effort: "" });
                 }}
               />
-            </label>
+            </div>
             <label className="block space-y-1.5">
               <span className={fieldLabel}>Approval</span>
               <PillSelect

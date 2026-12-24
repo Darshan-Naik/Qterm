@@ -1,7 +1,14 @@
 import { Call } from "@wailsio/runtime";
 
-/** Whether an agent's own command-line tool is on this machine. */
-export type AgentInstall = { adapterId: string; installed: boolean; command?: string };
+/** Whether an agent's own command-line tool is on this machine, and signed in. */
+export type AgentInstall = {
+  adapterId: string;
+  installed: boolean;
+  command?: string;
+  authStatus?: string;
+  /** The account, or "API key". */
+  authDetail?: string;
+};
 
 /** The bits of a listed agent CLI an install check falls back on. */
 export type AgentInstallFallback = { id: string; available?: boolean; installed?: boolean };
@@ -31,14 +38,4 @@ export function isAgentInstalled(
   if (hit) return hit.installed;
   if (cli.available === undefined && cli.installed === undefined) return true;
   return Boolean(cli.available || cli.installed);
-}
-
-/** Starts the agent's installer in a terminal; its session id, or null if unsupported. */
-export async function runAgentInstaller(adapterId: string): Promise<string | null> {
-  try {
-    const id = await Call.ByName("main.App.RunAgentCLIInstaller", adapterId);
-    return typeof id === "string" && id ? id : null;
-  } catch {
-    return null;
-  }
 }

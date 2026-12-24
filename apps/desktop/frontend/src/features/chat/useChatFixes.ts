@@ -8,7 +8,7 @@ import { useUI } from "@/store/ui";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { ChatRetry } from "../../../wailsjs/go/main/App";
 import { runInTerminal } from "./runInTerminal";
-import { runAgentInstaller } from "@/features/agent-installs";
+import { runAgentInstaller, runAgentSignIn } from "@/features/agent-installs";
 import type { ChatFix } from "./types";
 
 function safeUrl(raw?: string): string | null {
@@ -54,7 +54,9 @@ export function useChatFixes(sessionId: string, paneId?: string) {
 
       switch (fix.kind) {
         case "sign-in": {
-          const command = fix.command || providerSignInCommand(adapterId);
+          // Main watches a sign-in it started, and tries waiting chats again after.
+          if (adapterId && providerSignInCommand(adapterId)) return runAgentSignIn(adapterId, paneId);
+          const command = fix.command;
           if (!command) {
             toast.error("No sign-in command for this agent");
             return false;

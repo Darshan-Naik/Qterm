@@ -3,12 +3,13 @@ import { describe, it } from "node:test";
 import { errorMessage } from "./errorMessage.ts";
 import {
   adapterDisplayLabel,
-  filterInstalledAdapters,
+  agentsInUse,
   getProvider,
   normalizeProviderId,
   providerDescription,
   providerLabel,
   providerSignInCommand,
+  registerAgentCLIs,
   registerProvider,
 } from "./providers.ts";
 
@@ -25,15 +26,22 @@ describe("provider registry", () => {
     assert.equal(normalizeProviderId(""), "");
   });
 
-  it("resolves labels, descriptions, and fallback sign-in commands", () => {
+  it("resolves labels, and what main says about each agent once it has", () => {
     assert.equal(providerLabel("claude"), "Claude Code");
     assert.equal(providerLabel("antigravity"), "Antigravity");
     assert.equal(providerLabel(""), "Terminal");
     assert.equal(providerLabel("unknown-custom"), "Agent");
-    assert.ok(providerDescription("codex")?.includes("Codex"));
-    assert.equal(providerSignInCommand("claude"), "claude auth login");
-    assert.equal(providerSignInCommand("codex"), "codex login");
-    assert.equal(providerSignInCommand("gemini"), undefined);
+    assert.equal(providerSignInCommand("agy"), undefined);
+    registerAgentCLIs([
+      { id: "agy", name: "Antigravity CLI", description: "An agent", signInCommand: "agy login" },
+      { id: "kimi", name: "Kimi" },
+      { id: "plain", name: "Plain Terminal" },
+    ]);
+    assert.equal(providerLabel("antigravity"), "Antigravity");
+    assert.equal(providerDescription("antigravity"), "An agent");
+    assert.equal(providerSignInCommand("agy"), "agy login");
+    assert.equal(providerLabel("kimi"), "Kimi");
+    assert.equal(getProvider("plain"), undefined);
   });
 
   it("supports registering pluggable custom providers at runtime", () => {
@@ -51,19 +59,22 @@ describe("provider registry", () => {
     assert.equal(providerSignInCommand("acme"), "acme login");
   });
 
-  it("filters installed adapters while excluding plain terminals", () => {
-    const filtered = filterInstalledAdapters([
+  it("offers agents that are installed and switched on", () => {
+    const list = [
       { id: "plain", name: "Plain Terminal", installed: true },
-      { id: "claude", name: "Claude Code", installed: true },
-      { id: "codex", name: "Codex", installed: false },
-    ]);
-    assert.deepEqual(
-      filtered.map((a) => a.id),
-      ["claude"],
-    );
-    assert.equal(adapterDisplayLabel(filtered, "claude"), "Claude Code");
-    assert.equal(adapterDisplayLabel(filtered, "antigravity"), "Antigravity");
-    assert.equal(adapterDisplayLabel(filtered, ""), "Default agent");
+      { id: "claude", name: "Claude Code", essential: true, available: true },
+      { id: "codex", name: "Codex", essential: true },
+      { id: "kimi", name: "Kimi", installed: true },
+    ];
+    const ids = (disabled: Record<string, boolean>) => agentsInUse(list, disabled).map((a) => a.id);
+    assert.deepEqual(ids({}), ["claude", "kimi"]);
+    assert.deepEqual(ids({ claude: true }), ["kimi"]);
+    // Nothing left that is installed: offer the essential ones still on.
+    assert.deepEqual(ids({ claude: true, kimi: true }), ["codex"]);
+    assert.deepEqual(agentsInUse(undefined, undefined), []);
+    assert.equal(adapterDisplayLabel(list, "claude"), "Claude Code");
+    assert.equal(adapterDisplayLabel(list, "antigravity"), "Antigravity");
+    assert.equal(adapterDisplayLabel(list, ""), "Default agent");
   });
 });
 

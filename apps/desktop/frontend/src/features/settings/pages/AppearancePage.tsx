@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { setLiveUsageShown } from "@/features/usage/liveUsagePref";
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
@@ -80,6 +81,7 @@ export function AppearancePage() {
   const motion = useMotionLevel();
   const composerGlow = useUI((s) => s.composerGlow);
   const menuBarIcon = useUI((s) => s.menuBarIcon);
+  const showLiveUsage = useUI((s) => s.showLiveUsage);
   const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
   const extensions = useAppExtensions();
   const extThemes = listExtensionThemes(extensions);
@@ -276,6 +278,17 @@ export function AppearancePage() {
                   writeEditorAutoSave(on);
                 }}
                 aria-label="Editor auto-save"
+              />
+            }
+          />
+          <SettingRow
+            title="Live usage"
+            description="Show how much of your plan is used in the title bar."
+            control={
+              <Switch
+                checked={showLiveUsage}
+                onCheckedChange={(on) => void setLiveUsageShown(on)}
+                aria-label="Live usage in the title bar"
               />
             }
           />

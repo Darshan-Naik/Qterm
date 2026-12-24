@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { installedAdapters } from "./adapterLabels";
+import { useEffect, useState } from "react";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { TeamEditorDialog } from "./TeamEditorDialog";
 import { TeamGateRequestDialog } from "./TeamGateRequestDialog";
 import { refreshTeams, useTeamsData } from "./useTeams";
@@ -18,15 +18,14 @@ export function openHoldTeamGate(teamId: string, teamTitle: string, askerSession
 
 /** Mounted once in the shell to handle team creation and gate dialogs from any project row. */
 export function TeamDialogs() {
-  const { roles, clis } = useTeamsData();
+  const { roles } = useTeamsData();
   const [editorProjectId, setEditorProjectId] = useState<string | null>(null);
   const [gateTarget, setGateTarget] = useState<{
     teamId: string;
     teamTitle: string;
     askerSessionId: string;
   } | null>(null);
-
-  const adapters = useMemo(() => installedAdapters(clis), [clis]);
+  const { adapters, defaultAdapterId } = useInstalledAdapters(editorProjectId !== null, "crew");
 
   useEffect(() => {
     const onNew = (ev: Event) => {
@@ -59,6 +58,7 @@ export function TeamDialogs() {
         open={editorProjectId !== null}
         initialProjectId={editorProjectId ?? ""}
         adapters={adapters}
+        defaultAdapterId={defaultAdapterId}
         roles={roles}
         onClose={() => setEditorProjectId(null)}
         onCreated={() => void refreshTeams()}

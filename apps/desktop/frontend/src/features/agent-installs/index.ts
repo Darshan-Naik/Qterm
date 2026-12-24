@@ -1,3 +1,3 @@
 export { MissingAgentPrompt } from "./MissingAgentPrompt";
-export { runAgentInstaller } from "./runAgentInstaller";
+export { runAgentInstaller, runAgentSignIn } from "./runAgentInstaller";
 export { findInstall, useAgentInstalls, type AgentInstall } from "./useAgentInstalls";

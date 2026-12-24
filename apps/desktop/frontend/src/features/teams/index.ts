@@ -20,7 +20,7 @@ export {
   type TeamMember,
   type TeamMissingSkills,
 } from "./useTeams";
-export { adapterLabel, installedAdapters } from "./adapterLabels";
+export { adapterLabel } from "./adapterLabels";
 export type { TeamMessageKind, TeamMessageRecord } from "./graphGeometry";
 export { TeamRolesField } from "./TeamRolesField";
 export { TEAM_APPROVAL_OPTIONS, hireableRoles, type TeamApprovalMode } from "./teamApproval";
