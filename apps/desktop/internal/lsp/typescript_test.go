@@ -114,3 +114,20 @@ func TestJavaFilesGoToJdtls(t *testing.T) {
 		t.Fatal("launcher jar not found")
 	}
 }
+
+func TestAProjectWithoutTypescriptRunsTheAppsCopy(t *testing.T) {
+	shared, project := t.TempDir(), t.TempDir()
+	at := filepath.Join(shared, "typescript-7", "node_modules")
+	writeJSON(t, filepath.Join(at, "typescript", "package.json"), `{"version":"7.1.2"}`)
+	native := filepath.Join(at, "@typescript", "typescript-"+nodePlatformArch())
+	writeJSON(t, filepath.Join(native, "package.json"), `{}`)
+	writeJSON(t, filepath.Join(native, "lib", "tsc"), "")
+
+	spec, err := typescriptAdapter{}.resolve(resolveContext{projectPath: project, sharedDir: shared, onProgress: func(string) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(spec.Command) != "tsc" || len(spec.Args) == 0 || spec.Args[0] != "--lsp" {
+		t.Fatalf("spec = %+v", spec)
+	}
+}

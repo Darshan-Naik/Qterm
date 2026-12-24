@@ -72,7 +72,19 @@ func findProjectTypescript(projectPath string) *projectTypescript {
 }
 
 func typescriptFrom(dir string) *projectTypescript {
-	pkgDir := resolveNodePackage(dir, "typescript")
+	return readTypescript(resolveNodePackage(dir, "typescript"))
+}
+
+// typescriptIn is the one installed in dir itself, not in a folder above it.
+func typescriptIn(dir string) *projectTypescript {
+	pkgDir := filepath.Join(dir, "node_modules", "typescript")
+	if !fileExists(filepath.Join(pkgDir, "package.json")) {
+		return nil
+	}
+	return readTypescript(pkgDir)
+}
+
+func readTypescript(pkgDir string) *projectTypescript {
 	if pkgDir == "" {
 		return nil
 	}
@@ -131,7 +143,7 @@ func nativeTsc(ts *projectTypescript) string {
 
 // typescriptAdapter runs whatever TypeScript the project uses: 7 runs its own
 // native server; 6 and older run typescript-language-server pinned to the
-// project's tsserver; a project without TypeScript gets a private copy.
+// project's tsserver; a project without TypeScript gets the app's copy of 7.
 type typescriptAdapter struct{}
 
 func (typescriptAdapter) id() string { return "typescript" }
@@ -168,29 +180,35 @@ const publicNpmRegistry = "https://registry.npmjs.org/"
 // tsInstallMu keeps two projects from installing the shared copy at once.
 var tsInstallMu sync.Mutex
 
-// ensureTsServer is the app's own copy of the server, installed on first use.
-func ensureTsServer(ctx resolveContext) (string, error) {
+// The app's own copies, installed on first use and pinned so an upstream
+// release can't break them.
+const (
+	tsServerPin   = tsServerName + "@6.1.0"
+	typescriptPin = "typescript@7.1.2"
+)
+
+// ensureNodePackage installs a pinned package into a folder of its own under
+// the shared one and returns the folder. ready says whether it is there.
+func ensureNodePackage(ctx resolveContext, name, pin string, ready func(dir string) bool) (string, error) {
 	tsInstallMu.Lock()
 	defer tsInstallMu.Unlock()
-	dir := filepath.Join(ctx.sharedDir, "typescript")
-	bin := filepath.Join(dir, "node_modules", ".bin", tsServerName)
-	if fileExists(bin) {
-		return bin, nil
+	dir := filepath.Join(ctx.sharedDir, name)
+	if ready(dir) {
+		return dir, nil
 	}
 	npm := whichIn("npm", ctx.projectPath)
 	if npm == "" {
 		return "", fmt.Errorf("npm not found on PATH")
 	}
-	ctx.onProgress("Installing " + tsServerName + "…")
+	ctx.onProgress("Installing " + pin + "…")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"qterm-lsp-ts","private":true}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"name":"qterm-lsp","private":true}`), 0o644); err != nil {
 		return "", err
 	}
 	install := func(extraEnv []string, extraArgs ...string) ([]byte, error) {
-		args := append([]string{"install", "--prefix", dir, tsServerName, "typescript"}, extraArgs...)
-		cmd := exec.Command(npm, args...)
+		cmd := exec.Command(npm, append([]string{"install", "--prefix", dir, pin}, extraArgs...)...)
 		cmd.Env = append(shellenv.Env(ctx.projectPath), extraEnv...)
 		return cmd.CombinedOutput()
 	}
@@ -204,35 +222,62 @@ func ensureTsServer(ctx resolveContext) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("npm install failed: %s", trimErr(out))
 	}
-	if !fileExists(bin) {
-		return "", fmt.Errorf("%s install failed", tsServerName)
+	if !ready(dir) {
+		return "", fmt.Errorf("%s install failed", pin)
 	}
-	return bin, nil
+	return dir, nil
+}
+
+// appTypescript is the TypeScript for a project that has none.
+func appTypescript(ctx resolveContext) (*projectTypescript, error) {
+	dir, err := ensureNodePackage(ctx, "typescript-7", typescriptPin, func(dir string) bool {
+		ts := typescriptIn(dir)
+		return ts != nil && nativeTsc(ts) != ""
+	})
+	if err != nil {
+		return nil, err
+	}
+	return typescriptIn(dir), nil
+}
+
+// tsServerFor is the server for TypeScript 6 and older: the user's own, else
+// the app's copy.
+func tsServerFor(ctx resolveContext) (string, error) {
+	if bin := installedTsServer(ctx.projectPath); bin != "" {
+		return bin, nil
+	}
+	at := func(dir string) string { return filepath.Join(dir, "node_modules", ".bin", tsServerName) }
+	dir, err := ensureNodePackage(ctx, "typescript", tsServerPin, func(dir string) bool { return fileExists(at(dir)) })
+	if err != nil {
+		return "", err
+	}
+	return at(dir), nil
 }
 
 func (typescriptAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
 	ts := findProjectTypescript(ctx.projectPath)
-	if ts != nil && ts.major >= 7 {
+	if ts == nil {
+		var err error
+		if ts, err = appTypescript(ctx); err != nil {
+			return LaunchSpec{}, err
+		}
+	}
+	if ts.major >= 7 {
 		tsc := nativeTsc(ts)
 		if tsc == "" {
 			return LaunchSpec{}, fmt.Errorf("TypeScript %d's binary for this platform is missing; reinstall dependencies", ts.major)
 		}
 		return LaunchSpec{Command: tsc, Args: []string{"--lsp", "--stdio"}}, nil
 	}
-	bin := installedTsServer(ctx.projectPath)
-	if bin == "" {
-		var err error
-		if bin, err = ensureTsServer(ctx); err != nil {
-			return LaunchSpec{}, err
-		}
+	bin, err := tsServerFor(ctx)
+	if err != nil {
+		return LaunchSpec{}, err
 	}
 	spec := LaunchSpec{Command: bin, Args: []string{"--stdio"}}
 	// Pin tsserver to the project's own TypeScript so module resolution and
 	// the TS version match the real build.
-	if ts != nil {
-		if tsserver := filepath.Join(ts.dir, "lib", "tsserver.js"); fileExists(tsserver) {
-			spec.Init = map[string]interface{}{"tsserver": map[string]interface{}{"path": tsserver}}
-		}
+	if tsserver := filepath.Join(ts.dir, "lib", "tsserver.js"); fileExists(tsserver) {
+		spec.Init = map[string]interface{}{"tsserver": map[string]interface{}{"path": tsserver}}
 	}
 	return spec, nil
 }
