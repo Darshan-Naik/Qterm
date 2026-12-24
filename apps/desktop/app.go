@@ -205,6 +205,7 @@ func (a *App) startup() {
 	if err := shellint.Install(intDir); err == nil {
 		a.pty.SetIntegrationDir(intDir)
 	}
+	fsx.OnChange(func(path string) { a.emit("fs:changed", map[string]any{"path": path}) })
 	a.initNotify()
 	a.initNotch()
 	a.initShellTracker()

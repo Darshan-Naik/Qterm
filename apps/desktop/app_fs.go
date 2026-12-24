@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 
 	"qterm/internal/fsx"
 	"qterm/internal/git"
@@ -18,6 +19,12 @@ func (a *App) projectPath(projectID string) (string, bool) {
 		return "", false
 	}
 	return p.Path, true
+}
+
+// FsWatch follows a folder: "fs:changed" {path} says when files in it, or its
+// git state, changed. False when changes can't be followed here.
+func (a *App) FsWatch(path string) bool {
+	return fsx.Watch(strings.TrimSpace(path))
 }
 
 func (a *App) FsReadDir(projectID, path string) []fsx.DirEntry {

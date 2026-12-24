@@ -11,6 +11,7 @@ import { removeWorktree } from "@/lib/removeWorktree";
 import { openDiffViewer } from "@/features/files";
 import { openReview } from "@/features/review/openReview";
 import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { createAgentChat } from "@/lib/sessions";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
@@ -67,6 +68,9 @@ function asResult(raw: unknown): GitResult {
   };
 }
 
+/** How often the open panel re-reads where file changes can't be followed. */
+const SNAPSHOT_POLL_MS = 10_000;
+
 export function GitPanel({
   projectId,
   path,
@@ -102,6 +106,7 @@ export function GitPanel({
   }, [open, wantPullRequests]);
 
   const snapQuery = useGitSnapshot(path, open);
+  useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path, pollMs: SNAPSHOT_POLL_MS });
   const linked = scope === "worktree";
   const branchQuery = useGitBranchSet(path, open && view === "branches" && !linked);
   const stashQuery = useGitStashes(path, open && view === "stashes");

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { DiffEditor } from "@monaco-editor/react";
 import { Loader2 } from "lucide-react";
 import { Uri, type editor } from "monaco-editor";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { languageOf } from "@/features/files/fileKinds";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
@@ -274,18 +275,7 @@ export function DiffView({
   }, []);
 
   // A commit can't change; anything else follows the working tree.
-  useEffect(() => {
-    if (!live) return;
-    const tick = () => {
-      if (!document.hidden) void refetch();
-    };
-    const timer = window.setInterval(tick, POLL_MS);
-    window.addEventListener("focus", tick);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", tick);
-    };
-  }, [live, refetch]);
+  useLiveFolder(projectPath, () => void refetch(), { enabled: live, pollMs: POLL_MS });
 
   // Swap in new text only when it changed, remembering where the reader was:
   // Monaco resets the scroll when a read-only model's value is replaced.

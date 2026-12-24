@@ -1425,6 +1425,14 @@ export function FsSearchInFiles(projectID: string, query: string, opts: fsx$0.Se
     return $Call.ByID(3996141364, projectID, query, opts);
 }
 
+/**
+ * FsWatch follows a folder: "fs:changed" {path} says when files in it, or its
+ * git state, changed. False when changes can't be followed here.
+ */
+export function FsWatch(path: string): $CancellablePromise<boolean> {
+    return $Call.ByID(854165349, path);
+}
+
 export function FsWriteAbsolute(path: string, content: string): $CancellablePromise<fsx$0.WriteResult> {
     return $Call.ByID(2308149680, path, content);
 }

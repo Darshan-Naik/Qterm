@@ -23,6 +23,8 @@ const (
 	walkConcurrency    = 32
 	// maxResolve bounds one ResolveExisting call (one terminal line's worth).
 	maxResolve = 64
+	// Folders watched at once; past it the one asked for longest ago is let go.
+	maxWatchedFolders = 32
 )
 
 // indexSkipDirs hold tool output in any project. Names like build and dist are
@@ -45,6 +47,7 @@ type fileCacheEntry struct {
 	version  uint64 // bumps on every invalidation / completed fresh walk
 	fileVer  uint64 // version tag of `files`
 	usedAt   time.Time
+	askedAt  time.Time // last asked for in any way, for evicting its watcher
 	watcher  projectWatcher
 	debounce *time.Timer
 	rewalk   *time.Timer
@@ -268,12 +271,24 @@ func getOrCreateEntry(projectPath string) *fileCacheEntry {
 		entry = &fileCacheEntry{version: 1}
 		fileCache[projectPath] = entry
 	}
+	entry.askedAt = time.Now()
+	stale := ""
+	if len(fileCache) > maxWatchedFolders {
+		stale = leastRecentlyAskedLocked()
+	}
 	fileCacheMu.Unlock()
+	if stale != "" {
+		InvalidateFileCache(stale)
+	}
 
 	entry.mu.Lock()
 	if entry.watcher == nil && !entry.closed {
 		skip := skipDirsFor(projectPath)
 		entry.watcher = startProjectWatcher(projectPath, func(relPath string) {
+			if isGitState(relPath) {
+				notifyChanged(projectPath)
+				return
+			}
 			if hasSkippedSegment(skip, relPath) {
 				return
 			}
@@ -284,14 +299,27 @@ func getOrCreateEntry(projectPath string) *fileCacheEntry {
 	return entry
 }
 
+// leastRecentlyAskedLocked runs with fileCacheMu held, which guards askedAt.
+func leastRecentlyAskedLocked() string {
+	oldest, at := "", time.Time{}
+	for path, e := range fileCache {
+		if oldest == "" || e.askedAt.Before(at) {
+			oldest, at = path, e.askedAt
+		}
+	}
+	return oldest
+}
+
 func onProjectFSEvent(projectPath string, entry *fileCacheEntry) {
 	entry.mu.Lock()
 	defer entry.mu.Unlock()
 	if entry.closed {
 		return
 	}
+	// Not pushed back by later events: a file written to without pause would
+	// then keep the news of every other one waiting.
 	if entry.debounce != nil {
-		entry.debounce.Stop()
+		return
 	}
 	entry.debounce = time.AfterFunc(watchDebounceDelay, func() {
 		entry.mu.Lock()
@@ -301,6 +329,7 @@ func onProjectFSEvent(projectPath string, entry *fileCacheEntry) {
 		}
 		entry.debounce = nil
 		entry.invalidateLocked()
+		defer notifyChanged(projectPath)
 		keepWarm := !entry.usedAt.IsZero() && time.Since(entry.usedAt) <= keepWarmWindow
 		if keepWarm && entry.rewalk == nil {
 			entry.rewalk = time.AfterFunc(rewalkDelay, func() {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { parseDiff, reuseUnchanged, type DiffFile } from "@/features/diff";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { useGitReview, type GitReviewScopeInput } from "@/queries";
 
 export type ReviewCommit = { hash: string; subject: string; author: string; ts: number };
@@ -12,7 +13,7 @@ export type ReviewData = {
   commits: ReviewCommit[];
 };
 
-/** While visible, the working tree is re-read on this beat. */
+/** How often the working tree is re-read where file changes can't be followed. */
 const POLL_MS = 5_000;
 
 /**
@@ -24,18 +25,7 @@ export function useReviewData(path: string, scope: GitReviewScopeInput, enabled 
   const { refetch } = q;
   const live = enabled && scope.kind !== "commit";
 
-  useEffect(() => {
-    if (!live || !path) return;
-    const tick = () => {
-      if (!document.hidden) void refetch();
-    };
-    const timer = window.setInterval(tick, POLL_MS);
-    window.addEventListener("focus", tick);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", tick);
-    };
-  }, [live, path, refetch]);
+  useLiveFolder(path, () => void refetch(), { enabled: live && !!path, pollMs: POLL_MS });
 
   const raw = q.data;
   const patch = raw?.ok ? raw.patch || "" : null;

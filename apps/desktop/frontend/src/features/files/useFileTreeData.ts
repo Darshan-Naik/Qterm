@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
+import { useUI } from "@/store/ui";
 import { FsReadDir } from "../../../wailsjs/go/main/App";
 import type { DirEntry } from "./types";
 import { parentOf } from "./treeModel";
 
 type Listing = { root: DirEntry[] | null; children: Record<string, DirEntry[]> };
 
-/** How often an open tree re-reads what it shows, so agents' edits appear. */
+/** How often an open tree re-reads where file changes can't be followed. */
 const POLL_MS = 10_000;
-/** Focus and visibility refreshes closer together than this are merged. */
-const FOCUS_THROTTLE_MS = 1_000;
 
 // The last listing per project: a tree opens on it and refreshes behind it.
 const lastListing = new Map<string, Listing>();
@@ -49,7 +49,7 @@ async function readDir(projectId: string, path: string): Promise<DirEntry[]> {
 /**
  * A project's folder listings and which folders are open. Opens on the last
  * listing, re-reads every open folder on refresh (keeping them open), and
- * refreshes on window focus, when the app becomes visible, and on a slow poll.
+ * refreshes as files change and when the app comes back.
  */
 export function useFileTreeData(projectId: string) {
   const [listing, setListing] = useState<Listing>(
@@ -133,25 +133,9 @@ export function useFileTreeData(projectId: string) {
 
   useEffect(() => {
     void refresh();
-    let last = Date.now();
-    const onWake = () => {
-      if (document.hidden || Date.now() - last < FOCUS_THROTTLE_MS) return;
-      last = Date.now();
-      void refresh();
-    };
-    const timer = window.setInterval(() => {
-      if (document.hidden) return;
-      last = Date.now();
-      void refresh();
-    }, POLL_MS);
-    window.addEventListener("focus", onWake);
-    document.addEventListener("visibilitychange", onWake);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onWake);
-      document.removeEventListener("visibilitychange", onWake);
-    };
   }, [projectId, refresh]);
+  const root = useUI((s) => s.projects.find((p) => p.id === projectId)?.path);
+  useLiveFolder(root, () => void refresh(), { pollMs: POLL_MS });
 
   return {
     root: listing.root,

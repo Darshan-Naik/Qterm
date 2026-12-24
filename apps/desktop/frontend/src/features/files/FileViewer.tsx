@@ -33,6 +33,7 @@ import { useMonacoTheme } from "@/lib/monaco/setup";
 import { useLineNotes } from "./useLineNotes";
 import { browserProjectOf, openBrowserPanel } from "@/features/browser";
 import { openInBrowserTab } from "@/features/browser/actions";
+import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
 import { uiStore, useUI } from "@/store/ui";
@@ -245,31 +246,26 @@ export function FileViewer({
 
   // Agents edit files while they are open: reload a clean buffer when the
   // file changes on disk. A dirty buffer is left alone; Save asks first.
-  useEffect(() => {
-    if (result?.kind !== "text") return;
-    let alive = true;
-    const check = async () => {
-      if (document.hidden || dirtyRef.current || savingRef.current) return;
-      const known = diskMtimeRef.current;
-      const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
-      if (!alive || !onDisk || !known || Math.round(onDisk) === Math.round(known)) return;
-      const raw = useAbs ? await FsReadAbsolute(targetPath) : await FsReadFile(projectId!, path);
-      if (!alive || dirtyRef.current) return;
-      const next = asFileRead(raw);
-      if (next.kind !== "text") return;
-      rememberRead(absPath, next);
-      setResult(next);
-      setValue(next.content || "");
-    };
-    const timer = window.setInterval(() => void check(), DISK_CHECK_MS);
-    const onFocus = () => void check();
-    window.addEventListener("focus", onFocus);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-    };
-  }, [result?.kind, absPath, useAbs, targetPath, projectId, path]);
+  const shownPathRef = useRef(absPath);
+  shownPathRef.current = absPath;
+  const checkDisk = async () => {
+    if (dirtyRef.current || savingRef.current) return;
+    const known = diskMtimeRef.current;
+    const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
+    if (!onDisk || !known || Math.round(onDisk) === Math.round(known)) return;
+    const raw = await (useAbs ? FsReadAbsolute(targetPath) : FsReadFile(projectId!, path)).catch(() => null);
+    // Another file, or typing, got here first.
+    if (!raw || shownPathRef.current !== absPath || dirtyRef.current) return;
+    const next = asFileRead(raw);
+    if (next.kind !== "text") return;
+    rememberRead(absPath, next);
+    setResult(next);
+    setValue(next.content || "");
+  };
+  useLiveFolder(useAbs || !projectPath ? undefined : projectPath, () => void checkDisk(), {
+    enabled: result?.kind === "text",
+    pollMs: DISK_CHECK_MS,
+  });
 
   useEffect(() => {
     let alive = true;
