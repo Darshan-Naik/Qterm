@@ -260,6 +260,24 @@ export interface KeepAwakeStatus {
 }
 
 /**
+ * MenuTheme is one entry of the Theme menu. A built-in theme's key is its id;
+ * an extension's holds a colon, so the two never collide.
+ */
+export interface MenuTheme {
+    "key": string;
+    "label": string;
+}
+
+/**
+ * MenuThemes is what the main window reports: the theme that is on, and the
+ * extension themes to list after the built-in ones.
+ */
+export interface MenuThemes {
+    "current": string;
+    "extensions": MenuTheme[] | null;
+}
+
+/**
  * NotchSettings is what the settings page shows.
  */
 export interface NotchSettings {

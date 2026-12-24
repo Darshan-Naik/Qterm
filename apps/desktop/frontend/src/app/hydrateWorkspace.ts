@@ -13,6 +13,7 @@ import {
   uiStore,
   type ThemeMode,
 } from "@/store/ui";
+import { getActiveExtensionThemeKey } from "@/features/extensions/themes";
 import { sanitizeSnippets } from "@/lib/snippets";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
@@ -31,7 +32,8 @@ export async function hydrateWorkspace() {
   }
 
   const themeMode: ThemeMode = isThemeMode(cfg.theme) ? cfg.theme : "system";
-  applyTheme(themeMode);
+  // An extension theme already on brings its own light or dark.
+  if (!getActiveExtensionThemeKey()) applyTheme(themeMode);
   applyConfigChrome(cfg);
 
   const rawProjects = Array.isArray(cfg.projects) ? cfg.projects : [];

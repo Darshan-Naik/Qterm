@@ -10,7 +10,6 @@ import { automationHasTab, teamHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
-  applyTheme,
   openAbout,
   openSettings,
   setUiZoom,
@@ -18,7 +17,6 @@ import {
   toggleZenMode,
   UI_ZOOM_DEFAULT,
   uiStore,
-  isThemeMode,
   findLeafBySession,
   listLeaves,
   leaf,
@@ -193,13 +191,6 @@ export function subscribeAppEvents(): () => void {
 
     on("app:open-inspector", () => {
       void Call.ByName("main.App.ToggleDevTools").catch(() => {});
-    }),
-
-    on("app:theme", (theme?: string) => {
-      if (theme && isThemeMode(theme)) {
-        applyTheme(theme);
-        uiStore.set({ theme });
-      }
     }),
 
     on("app:focus-session", (sessionId?: string) => {

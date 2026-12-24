@@ -102,13 +102,11 @@ import { asStatus } from "@/features/git/types";
 import { runManualUpdateCheck } from "@/features/updates";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
 import {
-  applyExtensionTheme,
   executeExtensionCommand,
-  listExtensionThemes,
   resolveExtensionIcon,
-  useActiveExtensionThemeKey,
   useAppExtensions,
 } from "@/features/extensions";
+import { applyThemeChoice, useThemeChoices } from "@/features/themes";
 import { openTeamView } from "@/features/teams/openTeamView";
 import { useTeamsData } from "@/features/teams/useTeams";
 import { teamHasTab } from "@/lib/workspaceTabs";
@@ -118,14 +116,12 @@ import {
   GetGitStatus,
   KeepAwakeActive,
   SaveLayout,
-  SaveTheme,
   SetFocusedSession,
   SetKeepAwake,
   ShowQuickEntry,
 } from "../../../wailsjs/go/main/App";
 import { WindowReloadApp } from "../../../wailsjs/runtime/runtime";
 import {
-  BUILTIN_THEMES,
   type BotSummary,
   type PaletteCommand,
   type WorktreePickTarget,
@@ -139,7 +135,6 @@ export function usePaletteCommands(
   onPickWorktree: (target: WorktreePickTarget) => void,
 ): PaletteCommand[] {
   const snippets = useUI((s) => s.snippets);
-  const theme = useUI((s) => s.theme);
   const keybindings = useUI((s) => s.keybindings);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
@@ -151,7 +146,7 @@ export function usePaletteCommands(
   const projects = useUI((s) => s.projects);
   const activeScope = useUI((s) => s.activeScope);
   const extensions = useAppExtensions();
-  const activeExtThemeKey = useActiveExtensionThemeKey();
+  const themes = useThemeChoices();
   const { teams } = useTeamsData();
   const { data: botsData } = useBots();
   const bots = useMemo(() => ((botsData as BotSummary[]) || []).slice(), [botsData]);
@@ -181,13 +176,6 @@ export function usePaletteCommands(
       const target = resolveGitTarget();
       const scope = currentScope();
       return target?.projectId || (scope !== DEFAULT_SCOPE ? scope : "") || projects[0]?.id || "";
-    };
-
-    const setBuiltinTheme = async (mode: ThemeMode) => {
-      applyExtensionTheme(null);
-      uiStore.set({ theme: mode });
-      applyTheme(mode);
-      await SaveTheme(mode);
     };
 
     return [
@@ -1046,26 +1034,15 @@ export function usePaletteCommands(
         },
       })),
 
-      // ── Built-in Themes ───────────────────────────────────────────────────
-      ...BUILTIN_THEMES.map<PaletteCommand>((t) => ({
-        id: `theme-${t.id}`,
-        label: t.label,
+      // ── Themes ────────────────────────────────────────────────────────────
+      ...[...themes.builtin, ...themes.extensions].map<PaletteCommand>((t) => ({
+        id: `theme-${t.key}`,
+        label: `Theme: ${t.label}`,
         group: "Theme",
-        icon: Palette,
-        detail: !activeExtThemeKey && theme === t.id ? "Current" : undefined,
-        keywords: t.keywords,
-        run: () => setBuiltinTheme(t.id),
-      })),
-
-      // ── Extension Themes ──────────────────────────────────────────────────
-      ...listExtensionThemes(extensions).map<PaletteCommand>((extTheme) => ({
-        id: `extension-theme-${extTheme.key}`,
-        label: `Theme: ${extTheme.label}`,
-        group: "Theme",
-        icon: Palette,
-        detail: activeExtThemeKey === extTheme.key ? "Current" : extTheme.extensionName,
-        keywords: ["theme", "extension", extTheme.extensionName],
-        run: () => applyExtensionTheme(extTheme),
+        icon: t.icon ?? Palette,
+        detail: t.key === themes.current ? "Current" : t.source,
+        keywords: [...(t.keywords ?? ["appearance", "color", "extension"]), t.source ?? ""],
+        run: () => applyThemeChoice(t.key),
       })),
 
       // ── Extension Contributed Commands ────────────────────────────────────
@@ -1105,8 +1082,7 @@ export function usePaletteCommands(
     hasProject,
     activeProjectId,
     snippets,
-    theme,
-    activeExtThemeKey,
+    themes,
     extensions,
     teams,
     bots,

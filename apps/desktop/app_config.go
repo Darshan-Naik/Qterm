@@ -15,16 +15,12 @@ func (a *App) GetConfig() config.AppConfig {
 }
 
 func (a *App) SaveTheme(theme string) error {
-	var err error
-	if a.store != nil {
-		err = a.store.Update(func(cfg *config.AppConfig) {
-			cfg.Theme = theme
-		})
+	if a.store == nil {
+		return nil
 	}
-	if err == nil {
-		a.syncMenuTheme(theme)
-	}
-	return err
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Theme = theme
+	})
 }
 
 func (a *App) CompleteSetup() error {

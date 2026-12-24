@@ -2531,6 +2531,15 @@ export function ReportNotchSize(displayID: number, size: notch$0.Size): $Cancell
 }
 
 /**
+ * ReportThemes keeps the Theme menu and the other windows on the main window's
+ * theme. The main window owns the choice, so picks made in the menu come back
+ * through here too, which is what keeps the mark on the right entry.
+ */
+export function ReportThemes(themes: $models.MenuThemes): $CancellablePromise<void> {
+    return $Call.ByID(4067685693, themes);
+}
+
+/**
  * RequestDictationAccess prompts for microphone / speech recognition when
  * unset. Once refused, macOS won't ask again: its settings pane opens instead.
  */

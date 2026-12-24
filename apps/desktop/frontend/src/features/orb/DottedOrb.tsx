@@ -1,12 +1,10 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ThinkingOrb, type OrbSize } from "thinking-orbs";
 import { cn } from "@/lib/utils";
 import { motionPlayback, useMotionLevel } from "@/lib/motion";
-import { isRootDark, subscribeRootAttrs } from "@/lib/rootAttrs";
+import { useRootDark } from "@/lib/rootAttrs";
 import type { AgentOrbProps } from "./agentOrbProps";
 import { cssColorToRgb } from "./orbTint";
-
-const useRootDark = () => useSyncExternalStore(subscribeRootAttrs, isRootDark, isRootDark);
 
 // The thought-orbs ship hand-tuned sizes. Draw the nearest one at or above
 // the slot and let CSS shrink it, so every slot stays crisp.

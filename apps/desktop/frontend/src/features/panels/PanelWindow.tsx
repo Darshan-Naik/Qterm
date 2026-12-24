@@ -10,7 +10,7 @@ import { PaneLeaf } from "@/features/panes/PaneLeaf";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { triggerAppFind } from "@/lib/findController";
 import { handleTitlebarDoubleClick } from "@/lib/window";
-import { applyTheme, isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import { readPanelParams, type PanelWindowKind } from "./panelParams";
 import { clearUndockedFlag, redockPanel, sessionUndockKey, type UndockKind } from "./undock";
 
@@ -19,7 +19,6 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
   useTrafficInsetVar();
   const params = useMemo(() => readPanelParams(), []);
   const sessions = useUI((s) => s.sessions);
-  const theme = useUI((s) => s.theme);
   const panelKey: UndockKind =
     kind === "session" && params.sessionId ? sessionUndockKey(params.sessionId) : kind;
 
@@ -54,10 +53,6 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
       offSessions?.();
     };
   }, []);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   useEffect(() => {
     if (kind === "browser" && params.projectId) {

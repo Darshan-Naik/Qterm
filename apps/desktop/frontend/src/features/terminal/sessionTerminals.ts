@@ -17,7 +17,8 @@ import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetScrollback, ResizeSession, WriteSession, WriteSessionBytes } from "../../../wailsjs/go/main/App";
 import { isAppShortcut } from "@/app/appShortcuts";
 import { keywordExpandPayload, snippetsFor } from "@/lib/snippets";
-import { isDarkTheme, uiStore } from "@/store/ui";
+import { isRootDark, subscribeRootAttrs } from "@/lib/rootAttrs";
+import { uiStore } from "@/store/ui";
 import { TERMINAL_FONT_FAMILY_DEFAULT } from "@/store/defaults";
 import {
   getActiveExtensionTheme,
@@ -269,7 +270,7 @@ const FIND_DECORATIONS_LIGHT: NonNullable<ISearchOptions["decorations"]> = {
 };
 
 function findDecorations(): NonNullable<ISearchOptions["decorations"]> {
-  return isDarkTheme(uiStore.get().theme) ? FIND_DECORATIONS_DARK : FIND_DECORATIONS_LIGHT;
+  return isRootDark() ? FIND_DECORATIONS_DARK : FIND_DECORATIONS_LIGHT;
 }
 
 /**
@@ -743,7 +744,7 @@ export async function restartTerminal(sessionId: string): Promise<void> {
   cur.term.focus();
 }
 
-export function refreshAllTerminalThemes() {
+function refreshAllTerminalThemes() {
   const theme = terminalThemeFromCss();
   for (const entry of entries.values()) {
     entry.term.options.theme = theme;
@@ -787,6 +788,16 @@ function syncTerminalFont() {
     .catch(() => undefined)
     .then(() => putTerminalFont(font));
 }
+
+// The class on <html> says which theme is drawn, also when the Mac turns dark
+// by itself. Attributes that change no colour are let through without work.
+let drawnTheme = document.documentElement.className;
+subscribeRootAttrs(() => {
+  const next = document.documentElement.className;
+  if (next === drawnTheme) return;
+  drawnTheme = next;
+  refreshAllTerminalThemes();
+});
 
 // A theme's colours change the chrome the terminal blends into, too.
 subscribeExtensionTheme(() => {

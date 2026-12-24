@@ -6,7 +6,7 @@ import (
 	"qterm/internal/appmode"
 )
 
-func TestBuildAppMenuMatchesStructureAndThemeSync(t *testing.T) {
+func TestBuildAppMenuMatchesStructure(t *testing.T) {
 	a := &App{}
 	menu := a.buildAppMenu()
 
@@ -43,17 +43,6 @@ func TestBuildAppMenuMatchesStructureAndThemeSync(t *testing.T) {
 		if item := menu.FindByLabel(removed); item != nil {
 			t.Errorf("menu should not include top-level %q submenu", removed)
 		}
-	}
-
-	if !a.themeMenuItems["system"].Checked() {
-		t.Fatal("expected System theme radio item to be checked by default")
-	}
-	a.syncMenuTheme("modern-dark")
-	if !a.themeMenuItems["modern-dark"].Checked() {
-		t.Fatal("expected Modern Dark theme radio item to be checked after syncMenuTheme")
-	}
-	if a.themeMenuItems["system"].Checked() {
-		t.Fatal("expected System theme radio item to uncheck when Modern Dark is selected")
 	}
 
 	bindings := a.mainWindowKeyBindings()

@@ -8,6 +8,5 @@ export {
   findInSession,
   jumpSessionCommand,
   focusTerminal,
-  refreshAllTerminalThemes,
   terminalThemeFromCss,
 } from "./sessionTerminals";

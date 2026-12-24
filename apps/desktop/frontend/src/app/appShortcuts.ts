@@ -33,7 +33,6 @@ import {
   openProjectPicker,
   openSettings,
   persistUIPrefs,
-  setThemeMode,
   setUiZoom,
   toggleZenMode,
   UI_ZOOM_DEFAULT,
@@ -44,6 +43,7 @@ import { fileTabId, promoteFileTab } from "@/features/files/open";
 import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
 import { openNewChat } from "@/features/new-chat/newChatTab";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
+import { applyThemeChoice } from "@/features/themes";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { focusSidebarSearch } from "@/features/sidebar/sidebarSearchFocus";
 
@@ -129,7 +129,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   toggleTheme: () => {
     const current = uiStore.get().theme;
     const next = current === "dark" || current === "modern-dark" ? "light" : "dark";
-    setThemeMode(next);
+    applyThemeChoice(next);
   },
   zoomIn: () => void adjustUiZoom(1),
   zoomOut: () => void adjustUiZoom(-1),

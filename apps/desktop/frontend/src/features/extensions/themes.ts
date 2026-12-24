@@ -70,6 +70,11 @@ export function useActiveExtensionThemeKey(): string | null {
   return useSyncExternalStore(subscribeExtensionTheme, getActiveExtensionThemeKey, getActiveExtensionThemeKey);
 }
 
+/** The extension theme that is on; a new object whenever its look changes. */
+export function useActiveExtensionTheme(): ActiveTheme | null {
+  return useSyncExternalStore(subscribeExtensionTheme, getActiveExtensionTheme, getActiveExtensionTheme);
+}
+
 function getActiveEditorTheme(): ExtensionEditorTheme | null {
   return activeThemeObj?.editorTheme ?? null;
 }
@@ -146,11 +151,14 @@ function themeCss(theme: ActiveTheme): string {
   return [faces, declarationsCss(":root", themeDeclarations(theme))].filter(Boolean).join("\n");
 }
 
-/** Apply an extension theme's CSS variables, fonts and stylesheet. Pass null to clear. */
-export function applyExtensionTheme(theme: ActiveTheme | null) {
+/**
+ * Apply an extension theme's CSS variables, fonts and stylesheet. Pass null to
+ * clear; `keepSaved` then leaves it as the pick, to go back on later.
+ */
+export function applyExtensionTheme(theme: ActiveTheme | null, keepSaved = false) {
   const root = document.documentElement;
   if (!theme) {
-    writeSavedTheme(null);
+    if (!keepSaved) writeSavedTheme(null);
     document.getElementById(THEME_STYLE_ID)?.remove();
     applyThemeSheet(null);
     delete root.dataset.chatReplies;
@@ -176,8 +184,8 @@ export function applyExtensionTheme(theme: ActiveTheme | null) {
 
 /**
  * Keeps the active theme in step with a reload of its extension (new colours,
- * fonts or editor theme), and puts the saved one back on at launch. A theme
- * no longer listed is left as it is.
+ * fonts or editor theme), and puts the saved one back on at launch. One whose
+ * extension is off comes off with it, and goes back on when it returns.
  */
 export function resyncActiveExtensionTheme(extensions: ExtensionInfo[]) {
   const current = activeThemeObj;
@@ -190,8 +198,8 @@ export function resyncActiveExtensionTheme(extensions: ExtensionInfo[]) {
     return;
   }
   const next = listExtensionThemes(extensions).find((t) => t.key === activeThemeKey);
-  if (!next || JSON.stringify(next) === JSON.stringify(current)) return;
-  applyExtensionTheme(next);
+  if (!next) applyExtensionTheme(null, true);
+  else if (JSON.stringify(next) !== JSON.stringify(current)) applyExtensionTheme(next);
 }
 
 export function findExtensionTheme(

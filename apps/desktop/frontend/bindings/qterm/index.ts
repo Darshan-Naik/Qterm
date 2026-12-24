@@ -22,6 +22,8 @@ export type {
     CreateTeamInput,
     IDEInfo,
     KeepAwakeStatus,
+    MenuTheme,
+    MenuThemes,
     NotchSettings,
     PluginAutoUpdateSettings,
     ProviderUpdate,

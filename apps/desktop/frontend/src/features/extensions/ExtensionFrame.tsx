@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { isDarkTheme, useUI, type ThemeMode } from "@/store/ui";
+import { useRootDark } from "@/lib/rootAttrs";
+import { useActiveExtensionTheme } from "./themes";
+import { useUI } from "@/store/ui";
 import { CallAppExtension } from "./api";
 import { addFrame } from "./frames";
 import { useAssetBase, useExtensionsReady } from "./store";
@@ -50,8 +52,8 @@ const THEME_TOKENS = [
   "radius",
 ] as const;
 
-function themePayload(theme: ThemeMode) {
-  const dark = isDarkTheme(theme);
+/** `id` is a built-in theme or an extension theme's key, over the built-in `mode`. */
+function themePayload(id: string, mode: string, dark: boolean) {
   const tokens: Record<string, string> = {};
   if (typeof document !== "undefined") {
     const style = getComputedStyle(document.documentElement);
@@ -61,10 +63,10 @@ function themePayload(theme: ThemeMode) {
     }
   }
   return {
-    id: theme,
+    id,
     scheme: dark ? "dark" : "light",
     dark,
-    mode: theme,
+    mode,
     tokens,
   };
 }
@@ -94,10 +96,12 @@ export function ExtensionFrame({
   const [loaded, setLoaded] = useState(false);
   const contextRef = useRef(context);
   contextRef.current = context;
-  const themeRef = useRef(theme);
-  themeRef.current = theme;
+  const extensionTheme = useActiveExtensionTheme();
+  const dark = useRootDark();
+  const readTheme = () => themePayload(extensionTheme?.key ?? theme, theme, dark);
+  const readThemeRef = useRef(readTheme);
+  readThemeRef.current = readTheme;
 
-  const dark = isDarkTheme(theme);
   const scheme = dark ? "dark" : "light";
   const schemeRef = useRef(scheme);
   schemeRef.current = scheme;
@@ -143,7 +147,7 @@ export function ExtensionFrame({
         post({
           type: "init",
           context: contextRef.current || {},
-          theme: themePayload(themeRef.current),
+          theme: readThemeRef.current(),
         });
         setLoaded(true);
         return;
@@ -192,28 +196,10 @@ export function ExtensionFrame({
   }, [extensionId, minHeight, onHeight]);
 
   useEffect(() => {
-    // Read computed tokens on the next frame so applyTheme has updated DOM classes first.
-    let rafId = requestAnimationFrame(() => {
-      post({ type: "theme", theme: themePayload(theme) });
-    });
-
-    if (theme !== "system" || typeof window === "undefined") {
-      return () => cancelAnimationFrame(rafId);
-    }
-
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onSchemeChange = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        post({ type: "theme", theme: themePayload(theme) });
-      });
-    };
-    mq.addEventListener("change", onSchemeChange);
-    return () => {
-      cancelAnimationFrame(rafId);
-      mq.removeEventListener("change", onSchemeChange);
-    };
-  }, [theme]);
+    // Computed tokens are read on the next frame, once the new theme is on.
+    const raf = requestAnimationFrame(() => post({ type: "theme", theme: readThemeRef.current() }));
+    return () => cancelAnimationFrame(raf);
+  }, [theme, extensionTheme, dark]);
 
   useEffect(() => {
     post({ type: "context", context: context || {} });

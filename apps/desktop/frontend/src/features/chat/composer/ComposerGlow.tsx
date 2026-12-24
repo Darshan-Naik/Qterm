@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { BorderBeam } from "border-beam";
 import { VoiceBeam } from "voice-glow";
 import { getDictationLevel } from "@/features/dictation";
-import { isDarkTheme, useUI } from "@/store/ui";
+import { useRootDark } from "@/lib/rootAttrs";
+import { useUI } from "@/store/ui";
 
 type ComposerGlowProps = {
   /** The agent is mid-turn or paused on a decision. */
@@ -23,9 +24,8 @@ type ComposerGlowProps = {
  * the box on demand would remount the textarea and drop its focus.
  */
 export function ComposerGlow({ busy, waiting, dictating, radius, children }: ComposerGlowProps) {
-  const theme = useUI((s) => s.theme);
   const glowOn = useUI((s) => s.composerGlow);
-  const beamTheme = isDarkTheme(theme) ? "dark" : "light";
+  const beamTheme = useRootDark() ? "dark" : "light";
   return (
     <VoiceBeam active={dictating} level={getDictationLevel} borderRadius={radius} theme={beamTheme}>
       <BorderBeam

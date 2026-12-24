@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { setThemeMode, type ThemeMode } from "@/store/ui";
+import { applyThemeChoice } from "@/features/themes";
+import type { ThemeMode } from "@/store/ui";
 
 export function OnboardingThemeCard({
   id,
@@ -25,7 +26,7 @@ export function OnboardingThemeCard({
     <button
       type="button"
       aria-pressed={selected}
-      onClick={() => setThemeMode(id)}
+      onClick={() => applyThemeChoice(id)}
       className={cn(
         "flex flex-col gap-2 rounded-xl border p-2 text-left transition-colors",
         selected

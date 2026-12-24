@@ -55,7 +55,6 @@ import {
   onTerminalExitState,
   onTerminalScrolledUp,
   pasteIntoTerminal,
-  refreshAllTerminalThemes,
   restartTerminal,
   scrollTerminalToBottom,
   selectAllTerminal,
@@ -74,7 +73,6 @@ const scaledFontSize = (fontSize: number, uiZoom: number) =>
 
 export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const theme = useUI((s) => s.theme);
   const fontSize = useUI((s) => s.fontSize);
   const uiZoom = useUI((s) => s.uiZoom);
   const keybindings = useUI((s) => s.keybindings);
@@ -87,7 +85,6 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const [exited, setExited] = useState(() => isTerminalExited(sessionId));
   const [restarting, setRestarting] = useState(false);
   const [scrolledUp, setScrolledUp] = useState(() => isTerminalScrolledUp(sessionId));
-  const mountedThemeRef = useRef(theme);
   const mountedFontRef = useRef(termFontSize);
   const isDrawer = isTerminalDrawerPaneId(paneId);
 
@@ -145,16 +142,6 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId]);
-
-  useEffect(() => {
-    if (mountedThemeRef.current === theme) return;
-    mountedThemeRef.current = theme;
-    // Wait a frame so .dark class / CSS vars have applied.
-    const raf = requestAnimationFrame(() => {
-      refreshAllTerminalThemes();
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [theme]);
 
   useEffect(() => {
     if (mountedFontRef.current === termFontSize) return;

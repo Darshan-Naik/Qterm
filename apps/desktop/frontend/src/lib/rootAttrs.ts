@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from "react";
+
 /**
  * One MutationObserver on <html> for every reader of its attributes (theme
  * class, data-motion). Orbs and bot faces render in many rows; a shared
@@ -29,4 +31,9 @@ export function subscribeRootAttrs(onChange: () => void): () => void {
 /** Whether the app is drawn dark right now (the `dark` class on <html>). */
 export function isRootDark(): boolean {
   return typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+}
+
+/** Whether the app is drawn dark, whatever put it there: the pick, the Mac or an extension's theme. */
+export function useRootDark(): boolean {
+  return useSyncExternalStore(subscribeRootAttrs, isRootDark, isRootDark);
 }

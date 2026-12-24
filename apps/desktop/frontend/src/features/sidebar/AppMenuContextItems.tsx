@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Check } from "lucide-react";
 import {
   ContextMenuItem,
@@ -41,7 +42,10 @@ export function AppMenuContextItems() {
             </ContextMenuSubTrigger>
             <ContextMenuSubContent className="min-w-[10rem]">
               {entry.items.map((item) => (
-                <Leaf key={item.id} item={item} />
+                <Fragment key={item.id}>
+                  {item.startsSection ? <ContextMenuSeparator /> : null}
+                  <Leaf item={item} />
+                </Fragment>
               ))}
             </ContextMenuSubContent>
           </ContextMenuSub>

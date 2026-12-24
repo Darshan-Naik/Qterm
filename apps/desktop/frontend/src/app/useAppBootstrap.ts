@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useExtensionRuntime, useExtensionWindowEvents } from "@/features/extensions";
 import { startNavHistory } from "@/lib/navHistory";
-import { applyTheme, useUI } from "@/store/ui";
+import { useThemeReport, useThemeSync } from "@/features/themes";
 import { hydrateWorkspace } from "./hydrateWorkspace";
 import { keepTabsForRestart, restoreTabsAfterRestart } from "./restartTabsBridge";
 import { splitFocused } from "./splitActions";
@@ -11,7 +11,8 @@ import { subscribeSessionStates } from "./subscribeSessionStates";
 
 /** App shell bootstrap: hydrate store, subscribe to backend events, keep theme in sync. */
 export function useAppBootstrap() {
-  const theme = useUI((s) => s.theme);
+  useThemeSync();
+  useThemeReport();
   useExtensionRuntime();
   useExtensionWindowEvents();
 
@@ -45,7 +46,4 @@ export function useAppBootstrap() {
     };
   }, []);
 
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 }

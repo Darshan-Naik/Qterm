@@ -14,17 +14,16 @@ import {
 } from "lucide-react";
 import { addProjectFolder } from "@/lib/menuActions";
 import { dispatchNewBot } from "@/lib/workspaceEvents";
+import { applyThemeChoice, useThemeChoices } from "@/features/themes";
 import { openNewAutomation } from "@/features/automations";
 import {
   openSettings,
   setSidebarGroupBy,
-  setThemeMode,
   SIDEBAR_GROUP_BY_OPTIONS,
   uiStore,
   useUI,
   type SidebarGroupBy,
 } from "@/store/ui";
-import { THEMES } from "./SidebarThemeMenu";
 
 export type AppMenuLeaf = {
   id: string;
@@ -33,6 +32,8 @@ export type AppMenuLeaf = {
   checked?: boolean;
   /** Checkable choices keep the menu open so the change can be seen. */
   keepOpen?: boolean;
+  /** Drawn after a divider. */
+  startsSection?: boolean;
   onSelect: () => void;
 };
 
@@ -60,7 +61,7 @@ const CLOSED_OVERLAYS = {
  * behind its menu button, so the two can't drift apart.
  */
 export function useAppMenuEntries(): AppMenuEntry[] {
-  const theme = useUI((s) => s.theme);
+  const themes = useThemeChoices();
   const groupBy = useUI((s) => s.sidebarGroupBy);
   const layout = useUI((s) => s.sidebarLayout);
   // Project groups only exist in the all-projects tree.
@@ -135,13 +136,14 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         id: "theme",
         label: "Theme",
         icon: Palette,
-        items: THEMES.map(({ id, label, icon }) => ({
-          id,
+        items: [...themes.builtin, ...themes.extensions].map(({ key, label, icon }, index) => ({
+          id: key,
           label,
           icon,
-          checked: theme === id,
+          checked: themes.current === key,
+          startsSection: index > 0 && index === themes.builtin.length,
           keepOpen: true,
-          onSelect: () => setThemeMode(id),
+          onSelect: () => applyThemeChoice(key),
         })),
       },
       { kind: "separator", id: "sep-settings" },
@@ -153,6 +155,6 @@ export function useAppMenuEntries(): AppMenuEntry[] {
         onSelect: () => openSettings(),
       },
     ],
-    [theme, groupBy, showsGroups]
+    [themes, groupBy, showsGroups]
   );
 }

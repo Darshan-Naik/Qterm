@@ -1,9 +1,11 @@
 import { useEffect } from "react";
-import { isDarkTheme, useUI } from "@/store/ui";
+import { useRootDark } from "@/lib/rootAttrs";
+import { useUI } from "@/store/ui";
 import { DEFAULT_SCOPE } from "@/store/defaults";
 import { EmitAppExtensionEvent } from "./api";
 import { dispatchToFrames } from "./frames";
 import { useAppExtensions } from "./store";
+import { useActiveExtensionThemeKey } from "./themes";
 
 /**
  * The main window's news for extensions: the theme and visibility for
@@ -12,20 +14,22 @@ import { useAppExtensions } from "./store";
  */
 export function useExtensionWindowEvents() {
   const theme = useUI((s) => s.theme);
+  const extensionTheme = useActiveExtensionThemeKey();
+  const dark = useRootDark();
   const scope = useUI((s) => s.activeScope);
   const sessionId = useUI((s) => s.focusedSessionId);
   const extensions = useAppExtensions();
 
   useEffect(() => {
+    // One event for a change that moves both the theme and its scheme.
     const frame = requestAnimationFrame(() => {
-      const dark = isDarkTheme(theme);
       void EmitAppExtensionEvent(
         "theme.changed",
-        JSON.stringify({ id: theme, base: theme, scheme: dark ? "dark" : "light" }),
+        JSON.stringify({ id: extensionTheme ?? theme, base: theme, scheme: dark ? "dark" : "light" }),
       ).catch(() => undefined);
     });
     return () => cancelAnimationFrame(frame);
-  }, [theme]);
+  }, [theme, extensionTheme, dark]);
 
   useEffect(() => {
     const report = () =>

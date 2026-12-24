@@ -2,34 +2,11 @@ package main
 
 import (
 	"runtime"
-	"strings"
 
 	"qterm/internal/appmode"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
-
-type appThemeChoice struct {
-	id    string
-	label string
-}
-
-var appThemeChoices = []appThemeChoice{
-	{id: "system", label: "System"},
-	{id: "dark", label: "Dark"},
-	{id: "modern-dark", label: "Modern Dark"},
-	{id: "light", label: "Light"},
-}
-
-func normalizeThemeID(theme string) string {
-	t := strings.TrimSpace(theme)
-	for _, choice := range appThemeChoices {
-		if choice.id == t {
-			return t
-		}
-	}
-	return "system"
-}
 
 func (a *App) sendMenuCommand(command string) {
 	a.revealWindow()
@@ -38,35 +15,6 @@ func (a *App) sendMenuCommand(command string) {
 
 func (a *App) sendZoomCommand(direction string) {
 	a.emit("app:zoom", direction)
-}
-
-func (a *App) syncMenuTheme(theme string) {
-	if a == nil {
-		return
-	}
-	theme = normalizeThemeID(theme)
-	a.themeMenuMu.Lock()
-	if len(a.themeMenuItems) == 0 {
-		a.themeMenuMu.Unlock()
-		return
-	}
-	items := make(map[string]*application.MenuItem, len(a.themeMenuItems))
-	for id, item := range a.themeMenuItems {
-		items[id] = item
-	}
-	a.themeMenuMu.Unlock()
-	apply := func() {
-		for id, item := range items {
-			if item != nil {
-				item.SetChecked(id == theme)
-			}
-		}
-	}
-	if a.app != nil {
-		application.InvokeAsync(apply)
-		return
-	}
-	apply()
 }
 
 // mainWindowKeyBindings registers alternate native accelerators that are handled
@@ -166,21 +114,7 @@ func (a *App) buildAppMenu() *application.Menu {
 		a.revealWindow()
 		a.emit("app:open-usage")
 	})
-	themeMenu := view.AddSubmenu("Theme")
-	activeTheme := normalizeThemeID(a.GetConfig().Theme)
-	themeItems := make(map[string]*application.MenuItem, len(appThemeChoices))
-	for _, choice := range appThemeChoices {
-		id := choice.id
-		item := themeMenu.AddRadio(choice.label, id == activeTheme)
-		item.OnClick(func(_ *application.Context) {
-			_ = a.SaveTheme(id)
-			a.emit("app:theme", id)
-		})
-		themeItems[id] = item
-	}
-	a.themeMenuMu.Lock()
-	a.themeMenuItems = themeItems
-	a.themeMenuMu.Unlock()
+	a.fillThemeMenu(view.AddSubmenu("Theme"))
 	view.AddSeparator()
 	view.Add("Toggle Zen Mode").SetAccelerator("CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")

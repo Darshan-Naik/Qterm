@@ -18,6 +18,9 @@ const (
 
 	DefaultScope = "_default"
 
+	// DefaultTheme follows the system appearance.
+	DefaultTheme = "system"
+
 	DefaultSidebarWidth = 240
 	MinSidebarWidth     = 180
 	MaxSidebarWidth     = 480
@@ -701,7 +704,7 @@ func DefaultConfig() AppConfig {
 		Sessions:          []SessionMeta{},
 		Layouts:           LayoutStore{},
 		ActiveScope:       DefaultScope,
-		Theme:             "system",
+		Theme:             DefaultTheme,
 		Shell:             "",
 		FontSize:          DefaultFontSize,
 		DefaultIDE:        DefaultIDE,
@@ -790,7 +793,7 @@ func (s *Store) Load() error {
 		cfg.Layouts = LayoutStore{}
 	}
 	if cfg.Theme == "" {
-		cfg.Theme = "system"
+		cfg.Theme = DefaultTheme
 	}
 	if cfg.FontSize == 0 {
 		cfg.FontSize = DefaultFontSize

@@ -10,10 +10,11 @@ import { PromptHost } from "@/lib/prompt";
 import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { useExtensionRuntime } from "@/features/extensions";
 import ExtensionAskHost from "@/features/extensions/ExtensionAskHost";
+import { useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
 import { MotionProvider } from "./MotionProvider";
-import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
+import { isThemeMode, uiStore, useUI } from "@/store/ui";
 import { GetConfig } from "../../wailsjs/go/main/App";
 import { ThemedToaster } from "./ThemedToaster";
 
@@ -86,13 +87,10 @@ function LazyGlobalModals() {
 
 /** Minimal providers for secondary / overlay windows (no global palettes or duplicate listeners). */
 export function BaseProviders({ children }: { children: ReactNode }) {
-  const theme = useUI((s) => s.theme);
   useMotionSync();
+  useThemeSync();
+  useThemeFollow();
   useExtensionRuntime();
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   useEffect(() => {
     let alive = true;
@@ -102,7 +100,6 @@ export function BaseProviders({ children }: { children: ReactNode }) {
         const mode = (cfg as { theme?: string }).theme;
         if (mode && isThemeMode(mode)) {
           uiStore.set({ theme: mode });
-          applyTheme(mode);
         }
       })
       .catch(() => undefined);

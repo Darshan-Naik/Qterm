@@ -178,8 +178,7 @@ type App struct {
 	notchSyncMu         sync.Mutex
 	notchFrontMu        sync.Mutex
 	notchFrontTimer     *time.Timer
-	themeMenuMu         sync.Mutex
-	themeMenuItems      map[string]*application.MenuItem
+	themes              themeMenuState
 }
 
 func NewApp() *App {

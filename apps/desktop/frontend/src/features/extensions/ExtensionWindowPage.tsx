@@ -1,11 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { Loader2 } from "lucide-react";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { GetConfig } from "../../../wailsjs/go/main/App";
-import { applyTheme, isThemeMode, uiStore, useUI } from "@/store/ui";
 import { ExtensionFrame } from "./ExtensionFrame";
 import { useAppExtensions, useExtensionsReady } from "./store";
-import { useExtensionRuntime } from "./useExtensionRuntime";
 
 function queryParam(name: string): string {
   if (typeof window === "undefined") return "";
@@ -14,42 +10,10 @@ function queryParam(name: string): string {
 
 /** Dedicated webview for contributes.windows (opened via ui.openWindow). */
 export function ExtensionWindowPage() {
-  useExtensionRuntime();
   const extensions = useAppExtensions();
   const ready = useExtensionsReady();
-  const theme = useUI((s) => s.theme);
   const extId = queryParam("ext");
   const winId = queryParam("win");
-
-  useEffect(() => {
-    let alive = true;
-    void GetConfig()
-      .then((cfg) => {
-        if (!alive) return;
-        const nextTheme = (cfg as { theme?: string } | null)?.theme;
-        if (nextTheme && isThemeMode(nextTheme)) {
-          applyTheme(nextTheme);
-          uiStore.set({ theme: nextTheme });
-        }
-      })
-      .catch(() => undefined);
-
-    const offTheme = EventsOn("app:theme", (nextTheme?: string) => {
-      if (nextTheme && isThemeMode(nextTheme)) {
-        applyTheme(nextTheme);
-        uiStore.set({ theme: nextTheme });
-      }
-    });
-
-    return () => {
-      alive = false;
-      offTheme?.();
-    };
-  }, []);
-
-  useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
 
   const target = useMemo(() => {
     const ext = extensions.find((e) => e.id === extId && e.enabled);
