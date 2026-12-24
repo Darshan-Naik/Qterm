@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
+import { matchProviders, SEARCH_FROM } from "@/components/agent/matchProviders";
 import { Button } from "@/components/ui/button";
 import { hasChatChoices, type ChatChoices } from "@/features/chat/chatChoices";
 import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
@@ -101,6 +102,7 @@ export function QuickEntry() {
   const [picker, setPicker] = useState<Picker | null>(null);
   useUnsavedWork("quick-entry", text.trim() !== "" || screenshot !== null);
   const [pickerIdx, setPickerIdx] = useState(0);
+  const [agentQuery, setAgentQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -222,7 +224,7 @@ export function QuickEntry() {
       case "project":
         return projects.map((p) => ({ id: p.id, label: p.name, checked: p.id === projectId }));
       case "agent":
-        return agents.map((a) => ({
+        return matchProviders(agents, agentQuery).map((a) => ({
           id: a.id,
           label: a.name,
           hint: a.installed ? undefined : "Not installed",
@@ -240,7 +242,7 @@ export function QuickEntry() {
       default:
         return [];
     }
-  }, [picker, projects, projectId, agents, agentId, mode, agentModels, picked]);
+  }, [picker, projects, projectId, agents, agentQuery, agentId, mode, agentModels, picked]);
 
   const openPicker = (next: Picker) => {
     if (picker === next) {
@@ -248,6 +250,7 @@ export function QuickEntry() {
       return;
     }
     setPicker(next);
+    setAgentQuery("");
     // Starts on the current pick; the list is rebuilt for the new picker on render.
     setPickerIdx(-1);
   };
@@ -417,7 +420,24 @@ export function QuickEntry() {
             label={picker}
             options={options}
             activeIdx={pickerIdx}
-            empty={picker === "project" ? "Add a project in Qterm first." : undefined}
+            empty={
+              picker === "project"
+                ? "Add a project in Qterm first."
+                : picker === "agent"
+                  ? "No matching agents."
+                  : undefined
+            }
+            search={
+              picker === "agent" && agents.length >= SEARCH_FROM
+                ? {
+                    value: agentQuery,
+                    onChange: (query) => {
+                      setAgentQuery(query);
+                      setPickerIdx(0);
+                    },
+                  }
+                : undefined
+            }
             onHover={setPickerIdx}
             onPick={pick}
           />

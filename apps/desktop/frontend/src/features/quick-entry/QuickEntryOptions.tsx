@@ -7,6 +7,8 @@ type QuickEntryOptionsProps = {
   options: QuickEntryOption[];
   activeIdx: number;
   empty?: string;
+  /** A field above a long list, to find one by name. */
+  search?: { value: string; onChange: (query: string) => void };
   onHover: (idx: number) => void;
   onPick: (id: string) => void;
 };
@@ -15,9 +17,19 @@ type QuickEntryOptionsProps = {
  * A picker's choices, opened inline under the top row. The window only
  * hugs the box, so a floating menu would be cut off.
  */
-export function QuickEntryOptions({ label, options, activeIdx, empty, onHover, onPick }: QuickEntryOptionsProps) {
+export function QuickEntryOptions({ label, options, activeIdx, empty, search, onHover, onPick }: QuickEntryOptionsProps) {
   return (
     <div role="listbox" aria-label={label} className="max-h-48 overflow-y-auto border-b border-border/40 py-1">
+      {search ? (
+        <input
+          autoFocus
+          value={search.value}
+          onChange={(e) => search.onChange(e.target.value)}
+          placeholder="Search…"
+          aria-label={`Search ${label}s`}
+          className="w-full bg-transparent px-3 py-1.5 text-[12.5px] outline-none placeholder:text-muted-foreground/70"
+        />
+      ) : null}
       {options.map((option, idx) => (
         <div key={option.id}>
           {idx > 0 && option.section !== options[idx - 1]?.section ? (
