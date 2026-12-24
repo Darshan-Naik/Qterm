@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 // Turning the agent's messages into timeline items. Shared by the live
@@ -250,6 +251,7 @@ func (t *toolTracker) finished(block jsonObj, structured any) {
 	}
 	call.Streaming = false
 	call.Result = clip(agentResult(text), maxResultChars)
+	call.Images = chatimage.FromContent(arr(block["content"]))
 	if diff := unifiedDiff(structured); diff != "" {
 		call.Diff = diff
 	} else if diff := createdDiff(call.Name, call.Input, structured); diff != "" {

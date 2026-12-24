@@ -12,6 +12,7 @@ import (
 	_ "image/gif" // decoders for the formats a pasted image comes in
 	_ "image/jpeg"
 	"image/png"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -75,6 +76,22 @@ func Of(mediaType, b64 string) (Preview, bool) {
 		return Preview{}, false
 	}
 	return Preview{Thumb: thumb, Full: Keep(mediaType, b64)}, true
+}
+
+// maxFileBytes is the largest file OfFile reads.
+const maxFileBytes = 20 << 20
+
+// OfFile is Of for an image on disk.
+func OfFile(path string) (Preview, bool) {
+	st, err := os.Stat(path)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > maxFileBytes {
+		return Preview{}, false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Preview{}, false
+	}
+	return Of(http.DetectContentType(raw), base64.StdEncoding.EncodeToString(raw))
 }
 
 // Thumbnail is a small PNG data URL of a base64 image. PNG rather than JPEG:

@@ -2,6 +2,7 @@ package acp
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -95,48 +96,52 @@ func openJSONRPC(bin string, args []string, cwd string, env map[string]string, h
 }
 
 func (r *jsonRPC) readStdout(stdout io.Reader, h rpcHandlers) {
-	sc := bufio.NewScanner(stdout)
-	sc.Buffer(make([]byte, 0, 64*1024), 8*1024*1024)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
-			continue
+	// Not a Scanner: one line can be a screenshot, and a line too long for its
+	// buffer would end the read for good.
+	br := bufio.NewReaderSize(stdout, 64*1024)
+	for {
+		line, err := br.ReadBytes('\n')
+		r.handleLine(bytes.TrimSpace(line), h)
+		if err != nil {
+			return
 		}
-		var msg jsonValue
-		if json.Unmarshal([]byte(line), &msg) != nil {
-			continue
-		}
-		method, _ := msg["method"].(string)
-		if method != "" {
-			params := asRecord(msg["params"])
-			if msg["id"] != nil {
-				if h.onRequest != nil {
-					h.onRequest(msg["id"], method, params)
-				}
-			} else if h.onNotification != nil {
-				h.onNotification(method, params)
-			}
-			continue
-		}
-		id, ok := asInt(msg["id"])
-		if !ok {
-			continue
-		}
-		r.mu.Lock()
-		ch := r.pending[id]
-		delete(r.pending, id)
-		r.mu.Unlock()
-		if ch == nil {
-			continue
-		}
-		if errObj, has := msg["error"]; has {
-			er := asRecord(errObj)
-			code, _ := asInt(er["code"])
-			ch <- rpcResult{err: &rpcError{msg: asString(er["message"]), code: code}}
-			continue
-		}
-		ch <- rpcResult{value: asRecord(msg["result"])}
 	}
+}
+
+func (r *jsonRPC) handleLine(line []byte, h rpcHandlers) {
+	var msg jsonValue
+	if len(line) == 0 || json.Unmarshal(line, &msg) != nil {
+		return
+	}
+	if method, _ := msg["method"].(string); method != "" {
+		params := asRecord(msg["params"])
+		if msg["id"] != nil {
+			if h.onRequest != nil {
+				h.onRequest(msg["id"], method, params)
+			}
+		} else if h.onNotification != nil {
+			h.onNotification(method, params)
+		}
+		return
+	}
+	id, ok := asInt(msg["id"])
+	if !ok {
+		return
+	}
+	r.mu.Lock()
+	ch := r.pending[id]
+	delete(r.pending, id)
+	r.mu.Unlock()
+	if ch == nil {
+		return
+	}
+	if errObj, has := msg["error"]; has {
+		er := asRecord(errObj)
+		code, _ := asInt(er["code"])
+		ch <- rpcResult{err: &rpcError{msg: asString(er["message"]), code: code}}
+		return
+	}
+	ch <- rpcResult{value: asRecord(msg["result"])}
 }
 
 func (r *jsonRPC) readStderr(stderr io.Reader) {

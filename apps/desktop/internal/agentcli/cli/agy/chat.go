@@ -86,6 +86,7 @@ func (adapter) Chat() core.ChatProvider {
 			return strings.HasPrefix(toolCallID, "interaction_")
 		},
 		Steers:         true,
+		Subagents:      subagents{},
 		HiddenCommands: []string{"logout"},
 	})
 }

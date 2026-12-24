@@ -24,9 +24,12 @@ type Agent struct {
 	InstructionsMeta func(capabilities map[string]any, instructions string) map[string]any
 	// IsQuestion reports whether a permission toolCallId is really a user question.
 	IsQuestion func(toolCallID string) bool
-	// AutoApprove decides in `auto` mode (when the agent has no native `auto`
-	// mode) whether a permission request can proceed without asking the user.
+	// AutoApprove lets a call through in `auto` mode, where the agent has no
+	// native one, ahead of the app's own review (see autoReview).
 	AutoApprove func(toolCall map[string]any) bool
+	// Subagents finds the sub-agents the agent runs as conversations of their
+	// own without saying so over the protocol. Nil when it has none to follow.
+	Subagents Subagents
 	// Steers means a mid-turn prompt joins the turn in progress.
 	Steers bool
 	// HiddenCommands are slash commands not offered in the chat view.

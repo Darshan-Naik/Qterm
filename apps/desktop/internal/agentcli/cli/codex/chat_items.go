@@ -8,6 +8,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 const resultKept = 20_000
@@ -38,9 +39,11 @@ func durationOf(item map[string]any) int64 {
 	return 0
 }
 
-// userText is what the user sent, from the pieces it went in as.
-func userText(content any) (string, int) {
+// userText is what the user sent, from the pieces it went in as, with a
+// preview of each image that can have one.
+func userText(content any) (string, int, []chatimage.Preview) {
 	images := 0
+	var previews []chatimage.Preview
 	parts := []string{}
 	for _, part := range asArray(content) {
 		piece := asRecord(part)
@@ -49,11 +52,21 @@ func userText(content any) (string, int) {
 			if s := asString(piece["text"]); s != "" {
 				parts = append(parts, s)
 			}
-		case "image", "localImage":
+		case "image":
 			images++
+			if mediaType, data, ok := chatimage.SplitDataURL(asString(piece["url"])); ok {
+				if p, ok := chatimage.Of(mediaType, data); ok {
+					previews = append(previews, p)
+				}
+			}
+		case "localImage":
+			images++
+			if p, ok := chatimage.OfFile(asString(piece["path"])); ok {
+				previews = append(previews, p)
+			}
 		}
 	}
-	return strings.Join(parts, "\n"), images
+	return strings.Join(parts, "\n"), images, previews
 }
 
 // toItem maps one of the server's items onto a timeline item; false for the
@@ -70,11 +83,16 @@ func toItem(raw any, includeUser bool) (chat.Item, bool) {
 		if !includeUser {
 			return chat.Item{}, false
 		}
-		text, images := userText(item["content"])
+		text, images, previews := userText(item["content"])
 		if text == "" && images == 0 {
 			return chat.Item{}, false
 		}
-		return chat.Item{Kind: "user", ID: id, Text: text, ImageCount: images}, true
+		user := chat.Item{Kind: "user", ID: id, Text: text, ImageCount: images}
+		for _, p := range previews {
+			user.Thumbnails = append(user.Thumbnails, p.Thumb)
+			user.Images = append(user.Images, p.Full)
+		}
+		return user, true
 	case "agentMessage", "plan":
 		text := asString(item["text"])
 		if text == "" {
@@ -109,7 +127,8 @@ func toItem(raw any, includeUser bool) (chat.Item, bool) {
 	case "mcpToolCall":
 		errText := asString(asRecord(item["error"])["message"])
 		texts := []string{}
-		for _, part := range asArray(asRecord(item["result"])["content"]) {
+		content := asArray(asRecord(item["result"])["content"])
+		for _, part := range content {
 			if s := asString(asRecord(part)["text"]); s != "" {
 				texts = append(texts, s)
 			}
@@ -125,6 +144,7 @@ func toItem(raw any, includeUser bool) (chat.Item, bool) {
 			Input:      item["arguments"],
 			Status:     status,
 			Result:     tail(result),
+			Images:     chatimage.FromContent(content),
 			DurationMs: durationOf(item),
 		}, true
 	case "dynamicToolCall":
@@ -136,7 +156,25 @@ func toItem(raw any, includeUser bool) (chat.Item, bool) {
 		if b, ok := item["success"].(bool); ok && !b {
 			status = "error"
 		}
-		return chat.Item{Kind: "tool", ID: id, Name: name, Input: item["arguments"], Status: status, DurationMs: durationOf(item)}, true
+		return chat.Item{Kind: "tool", ID: id, Name: name, Input: item["arguments"], Status: status, DurationMs: durationOf(item), Images: chatimage.FromContent(asArray(item["contentItems"]))}, true
+	// The agent looking at an image file.
+	case "imageView":
+		path := asString(item["path"])
+		view := chat.Item{Kind: "tool", ID: id, Name: "Read", Summary: path, Input: map[string]any{"file_path": path}, Status: "done"}
+		if path != "" {
+			view.Images = []string{path}
+		}
+		return view, true
+	// An image it made is part of its answer, not one of its steps.
+	case "imageGeneration":
+		path := asString(item["savedPath"])
+		if path == "" {
+			path = chatimage.Keep("image/png", asString(item["result"]))
+		}
+		if path == "" {
+			return chat.Item{}, false
+		}
+		return chat.Item{Kind: "assistant", ID: id, Text: "![Generated image](<" + path + ">)"}, true
 	case "collabAgentToolCall":
 		prompt := asString(item["prompt"])
 		return chat.Item{
@@ -342,8 +380,12 @@ func errorNotice(id string, turnErr map[string]any, limits map[string]any) chat.
 	case kind == "unauthorized" || signInNeeded.MatchString(text):
 		item.Fixes = []chat.Fix{fixSignIn}
 	case kind == "usageLimitExceeded" || kind == "sessionBudgetExceeded":
-		if reset := limitReset(limits); reset != "" && !strings.Contains(strings.ToLower(text), "try again") {
-			item.Text += "\nResets " + reset + "."
+		if at := limitResetsAt(limits); at > 0 {
+			if !strings.Contains(strings.ToLower(text), "try again") {
+				item.Text += "\nResets " + resetTime(at) + "."
+			}
+			// The app can carry the turn on by itself once it resets.
+			item.Limit = &chat.UsageLimit{ResetsAt: at * 1000}
 		}
 		item.Fixes = []chat.Fix{fixRetry}
 	case kind == "contextWindowExceeded", kind == "cyberPolicy", kind == "misalignmentPolicyViolation", kind == "badRequest":
@@ -354,9 +396,9 @@ func errorNotice(id string, turnErr map[string]any, limits map[string]any) chat.
 	return item
 }
 
-// limitReset is when the exhausted rate-limit window opens again, from the
-// last snapshot the server sent.
-func limitReset(limits map[string]any) string {
+// limitResetsAt is when the exhausted rate-limit window opens again (epoch
+// seconds), from the last snapshot the server sent; 0 when it didn't say.
+func limitResetsAt(limits map[string]any) int64 {
 	var latest float64
 	for _, key := range []string{"primary", "secondary"} {
 		w := asRecord(limits[key])
@@ -366,10 +408,11 @@ func limitReset(limits map[string]any) string {
 			latest = at
 		}
 	}
-	if latest == 0 {
-		return ""
-	}
-	t := time.Unix(int64(latest), 0).Local()
+	return int64(latest)
+}
+
+func resetTime(at int64) string {
+	t := time.Unix(at, 0).Local()
 	now := time.Now()
 	if t.YearDay() == now.YearDay() && t.Year() == now.Year() {
 		return "at " + t.Format("3:04 PM")

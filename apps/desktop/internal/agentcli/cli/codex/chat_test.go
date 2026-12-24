@@ -14,6 +14,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 // ── Fakes ───────────────────────────────────────────────────────────────────
@@ -702,5 +703,47 @@ func TestRolloutHistory(t *testing.T) {
 	}
 	if items[4].Diff != "--- /tmp/p/a.txt\n+++ /tmp/p/a.txt\n@@ -1 +1 @@\n-a\n+b" {
 		t.Fatalf("diff: %q", items[4].Diff)
+	}
+}
+
+func TestItemsWithPictures(t *testing.T) {
+	chatimage.Init(t.TempDir())
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	image := map[string]any{"type": "image", "mimeType": "image/png", "data": png}
+	call, ok := toItem(map[string]any{
+		"id": "m", "type": "mcpToolCall", "server": "s", "tool": "shot", "status": "completed",
+		"result": map[string]any{"content": []any{image}},
+	}, false)
+	if !ok || len(call.Images) != 1 || !chatimage.IsKept(call.Images[0]) {
+		t.Fatalf("a tool's picture: %+v", call)
+	}
+	made, ok := toItem(map[string]any{"id": "g", "type": "imageGeneration", "result": png}, false)
+	if !ok || made.Kind != "assistant" || !strings.HasPrefix(made.Text, "![Generated image](</") {
+		t.Fatalf("a picture it made: %+v", made)
+	}
+	seen, ok := toItem(map[string]any{"id": "v", "type": "imageView", "path": "/w/a.png"}, false)
+	if !ok || seen.Name != "Read" || len(seen.Images) != 1 {
+		t.Fatalf("a picture it looked at: %+v", seen)
+	}
+	sent, ok := toItem(map[string]any{"id": "u", "type": "userMessage", "content": []any{
+		map[string]any{"type": "text", "text": "look"},
+		map[string]any{"type": "image", "url": "data:image/png;base64," + png},
+	}}, true)
+	if !ok || sent.ImageCount != 1 || len(sent.Thumbnails) != 1 || sent.Images[0] == "" {
+		t.Fatalf("a picture the user sent: %+v", sent)
+	}
+}
+
+func TestReadContextFromTheLastRequest(t *testing.T) {
+	c := &connection{model: "m", lastUsage: map[string]any{
+		"modelContextWindow": float64(1000),
+		"last":               map[string]any{"totalTokens": float64(400), "inputTokens": float64(300), "cachedInputTokens": float64(250), "outputTokens": float64(100)},
+	}}
+	got, err := c.ReadContext()
+	if err != nil || got.Used != 400 || got.Max != 1000 || len(got.Rows) != 4 || got.Rows[1].Tokens != 50 || got.Rows[3].Tokens != 600 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if none, _ := (&connection{}).ReadContext(); none != nil {
+		t.Fatalf("nothing said yet: %+v", none)
 	}
 }

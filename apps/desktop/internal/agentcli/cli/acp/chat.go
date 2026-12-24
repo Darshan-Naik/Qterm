@@ -1,8 +1,12 @@
 package acp
 
 import (
+	"encoding/base64"
 	"fmt"
+	"net/url"
+	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,37 +26,31 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 	if !ok {
 		return nil, fmt.Errorf("%s", ErrNotInstalled)
 	}
-	c := &connection{
-		agent:          p.agent,
-		host:           host,
-		opts:           opts,
-		permissionMode: opts.PermissionMode,
-		waiting:        map[*abortGate]struct{}{},
-		commands:       nil,
-		lastActivity:   time.Now(),
-	}
-	if c.permissionMode == "" {
-		c.permissionMode = chat.ModeAsk
-	}
-	c.timeline = newTimeline(func(item chat.Item) { host.UpsertItem(item) }, false, "acp-"+shortID(6))
+	c := newConnection(p.agent, opts, host)
 
-	handlers := rpcHandlers{
+	if p.agent.Subagents != nil {
+		c.children = newChildTracker(p.agent.Subagents, c)
+	}
+	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, sessionEnv(p.agent.Env, opts.SessionID), rpcHandlers{
 		onNotification: c.onNotification,
 		onRequest:      c.onRequest,
 		onExit:         c.onExit,
-	}
-	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, sessionEnv(p.agent.Env, opts.SessionID), handlers)
-	c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
+	})
+	go c.watchStall()
 
 	if err := c.openSession(); err != nil {
-		c.closing = true
-		c.rpc.close()
-		c.stallTimer.Stop()
+		c.Close()
 		return nil, openFailure(err)
 	}
-	_ = c.applyMode(c.permissionMode)
+	// The user's choices, once the conversation is open. One the agent turns
+	// down leaves its own in place, and says so.
+	if err := c.applyMode(c.mode()); err != nil {
+		c.failed("Couldn’t set the permission mode.", err)
+	}
 	if opts.Model != "" {
-		_ = c.applyModel(opts.Model)
+		if err := c.applyModel(opts.Model); err != nil {
+			c.failed("Couldn’t switch models.", err)
+		}
 	}
 	if opts.Effort != "" {
 		_ = c.applyEffort(opts.Effort)
@@ -61,6 +59,40 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 		go c.refreshTitle()
 	}
 	return c, nil
+}
+
+func newConnection(agent Agent, opts core.ChatStartOptions, host core.ChatHost) *connection {
+	c := &connection{
+		agent:          agent,
+		host:           host,
+		opts:           opts,
+		permissionMode: opts.PermissionMode,
+		waiting:        map[*abortGate]struct{}{},
+		lastActivity:   time.Now(),
+		done:           make(chan struct{}),
+		chain:          make(chan struct{}, 1),
+	}
+	if c.permissionMode == "" {
+		c.permissionMode = chat.ModeAsk
+	}
+	c.timeline = newTimeline(c.show, false, "acp-"+shortID(6))
+	return c
+}
+
+// show puts an item on the chat's timeline: a call that started a sub-agent
+// with what its child has done folded in.
+func (c *connection) show(item chat.Item) {
+	if c.children != nil && item.Kind == "tool" && item.Name == agentTool {
+		item = c.children.launched(item)
+	}
+	c.host.UpsertItem(item)
+}
+
+// failed says what went wrong, unless the connection itself is what ended.
+func (c *connection) failed(what string, err error) {
+	if !c.gone() {
+		c.notice("error", what+"\n"+err.Error())
+	}
 }
 
 // sessionEnv adds the app session id, so the agent's hooks and tools know
@@ -76,137 +108,50 @@ func sessionEnv(base map[string]string, sessionID string) map[string]string {
 	return env
 }
 
-func (p *provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
-	bin, ok := p.resolveBin()
-	if !ok || resumeID == "" {
-		return nil, nil
-	}
-	type result struct {
-		items []chat.Item
-	}
-	done := make(chan result, 1)
-	items := map[string]chat.Item{}
-	var mu sync.Mutex
-	tl := newTimeline(func(item chat.Item) {
-		mu.Lock()
-		items[item.ID] = item
-		mu.Unlock()
-	}, true, "acp-history-"+shortID(6))
-
-	var rpc *jsonRPC
-	rpc = openJSONRPC(bin, p.agent.Args, cwd, p.agent.Env, rpcHandlers{
-		onNotification: func(method string, params jsonValue) {
-			if method == "session/update" {
-				tl.apply(asRecord(params["update"]))
-			}
-		},
-		onRequest: func(id any, method string, _ jsonValue) {
-			rpc.reject(id, "Not supported here: "+method)
-		},
-		onExit: func(string) {
-			select {
-			case done <- result{}:
-			default:
-			}
-		},
-	})
-
-	timer := time.AfterFunc(time.Duration(historyTimeout)*time.Millisecond, func() {
-		select {
-		case done <- result{}:
-		default:
-		}
-		rpc.close()
-	})
-
-	go func() {
-		init, err := rpc.request("initialize", map[string]any{
-			"protocolVersion": protocolVersion,
-			"clientCapabilities": map[string]any{
-				"fs":       map[string]any{"readTextFile": false, "writeTextFile": false},
-				"terminal": false,
-			},
-			"clientInfo": map[string]any{"name": "qterm", "title": "Qterm", "version": core.PluginVersion()},
-		})
-		if err != nil {
-			select {
-			case done <- result{}:
-			default:
-			}
-			rpc.close()
-			return
-		}
-		caps := asRecord(init["agentCapabilities"])
-		if caps["loadSession"] != true {
-			select {
-			case done <- result{}:
-			default:
-			}
-			rpc.close()
-			return
-		}
-		if _, err := rpc.request("session/load", map[string]any{
-			"sessionId": resumeID, "cwd": cwd, "mcpServers": []any{},
-		}); err != nil {
-			select {
-			case done <- result{}:
-			default:
-			}
-			rpc.close()
-			return
-		}
-		mu.Lock()
-		out := make([]chat.Item, 0, len(items))
-		for _, it := range items {
-			if it.Kind == "tool" && it.Status == "running" {
-				it.Status = "done"
-			}
-			out = append(out, it)
-		}
-		mu.Unlock()
-		select {
-		case done <- result{items: out}:
-		default:
-		}
-		rpc.close()
-	}()
-
-	res := <-done
-	timer.Stop()
-	return res.items, nil
-}
-
 type connection struct {
-	agent          Agent
-	host           core.ChatHost
-	opts           core.ChatStartOptions
-	rpc            *jsonRPC
-	timeline       *timeline
-	stallTimer     *time.Timer
-	mu             sync.Mutex
-	closing        bool
-	exited         bool
-	sessionID      string
-	permissionMode string
-	promptCaps     jsonValue
-	modeIDs        []string
-	currentModeID  string
-	models         []core.ChatModel
-	configOptions  []jsonValue
-	commands       []core.ChatCommand
+	agent    Agent
+	host     core.ChatHost
+	opts     core.ChatStartOptions
+	rpc      *jsonRPC
+	timeline *timeline
+	children *childTracker // nil when the agent's sub-agents can't be followed
+	done     chan struct{}
+	doneOnce sync.Once
+	chain    chan struct{} // one prompt at a time, where the agent can't steer
+
+	// Everything below is conversation state, touched by the reader, by turns
+	// and by the app.
+	mu              sync.Mutex
+	closing         bool
+	exited          bool
+	sessionID       string
+	permissionMode  string
+	promptCaps      jsonValue
+	modeIDs         []string
+	currentModeID   string
+	models          []core.ChatModel
+	configOptions   []jsonValue
+	commands        []core.ChatCommand
 	contextUsed     int
 	contextMax      int
-	hasContext      bool
 	canListSessions bool
 	titledByAgent   bool
-	instrPending    bool
-	replaying      bool
-	turnsOpen      int
-	awake          bool
-	lastActivity   time.Time
-	waiting        map[*abortGate]struct{}
-	chain          chan struct{}
-	chainOnce      sync.Once
+	// Instructions go with the first message of a new conversation, unless
+	// the agent took them into its system prompt.
+	instrPending bool
+	// While an earlier conversation is loaded the agent replays it; the app
+	// already shows it.
+	replaying bool
+	// Prompts sent and not yet answered (more than one while steering).
+	turnsOpen int
+	// The agent woke up with no prompt open (a background command finished)
+	// and is working on its own.
+	awake        bool
+	lastActivity time.Time
+	waiting      map[*abortGate]struct{}
+	// Chosen in a turn the agent can't change them in: applied as it ends.
+	pendingModel  *string
+	pendingEffort *string
 }
 
 type abortGate struct {
@@ -221,22 +166,35 @@ func (g *abortGate) abort() {
 	}
 }
 
-func (c *connection) ensureChain() {
-	c.chainOnce.Do(func() {
-		c.chain = make(chan struct{}, 1)
-		c.chain <- struct{}{}
-	})
+// touch notes that the agent is still at it.
+func (c *connection) touch() {
+	c.mu.Lock()
+	c.lastActivity = time.Now()
+	c.mu.Unlock()
+}
+
+// gone: closed by the app, or the process has exited. What fails after that
+// isn't worth a notice each; the exit is reported once.
+func (c *connection) gone() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closing || c.exited
+}
+
+func (c *connection) session() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sessionID
+}
+
+func (c *connection) mode() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.permissionMode
 }
 
 func (c *connection) openSession() error {
-	init, err := c.rpc.request("initialize", map[string]any{
-		"protocolVersion": protocolVersion,
-		"clientCapabilities": map[string]any{
-			"fs":       map[string]any{"readTextFile": false, "writeTextFile": false},
-			"terminal": false,
-		},
-		"clientInfo": map[string]any{"name": "qterm", "title": "Qterm", "version": core.PluginVersion()},
-	})
+	init, err := c.rpc.request("initialize", initializeParams())
 	if err != nil {
 		return err
 	}
@@ -247,8 +205,11 @@ func (c *connection) openSession() error {
 		}
 	}
 	caps := asRecord(init["agentCapabilities"])
+	canList := asRecord(caps["sessionCapabilities"])["list"]
+	c.mu.Lock()
 	c.promptCaps = asRecord(caps["promptCapabilities"])
-	c.canListSessions = asRecord(caps["sessionCapabilities"])["list"] != nil && asRecord(caps["sessionCapabilities"])["list"] != false
+	c.canListSessions = canList != nil && canList != false
+	c.mu.Unlock()
 	mcpServers := c.opts.MCPServers
 	if mcpServers == nil {
 		mcpServers = []map[string]any{}
@@ -260,7 +221,10 @@ func (c *connection) openSession() error {
 		if instructions != "" && c.agent.InstructionsMeta != nil {
 			meta = c.agent.InstructionsMeta(caps, instructions)
 		}
+		// Taken into the system prompt, or sent with the first message.
+		c.mu.Lock()
 		c.instrPending = instructions != "" && meta == nil
+		c.mu.Unlock()
 		params := map[string]any{"cwd": c.opts.Cwd, "mcpServers": mcpServers}
 		if meta != nil {
 			params["_meta"] = meta
@@ -269,16 +233,21 @@ func (c *connection) openSession() error {
 		if err != nil {
 			return nil, err
 		}
-		c.sessionID = asString(opened["sessionId"])
-		if c.sessionID == "" {
+		id := asString(opened["sessionId"])
+		if id == "" {
 			return nil, fmt.Errorf("The agent didn’t open a conversation.")
 		}
+		c.mu.Lock()
+		c.sessionID = id
+		c.mu.Unlock()
 		return opened, nil
 	}
 
 	var opened jsonValue
 	if c.opts.ResumeID != "" {
+		c.mu.Lock()
 		c.sessionID = c.opts.ResumeID
+		c.mu.Unlock()
 		params := map[string]any{
 			"sessionId": c.opts.ResumeID, "cwd": c.opts.Cwd, "mcpServers": mcpServers,
 		}
@@ -286,9 +255,9 @@ func (c *connection) openSession() error {
 		if sessionCaps["resume"] != nil && sessionCaps["resume"] != false {
 			opened, err = c.rpc.request("session/resume", params)
 		} else if caps["loadSession"] == true {
-			c.replaying = true
+			c.setReplaying(true)
 			opened, err = c.rpc.request("session/load", params)
-			c.replaying = false
+			c.setReplaying(false)
 		} else {
 			err = fmt.Errorf("This agent can’t continue an earlier conversation.")
 		}
@@ -308,17 +277,25 @@ func (c *connection) openSession() error {
 			return err
 		}
 	}
-	if c.host != nil {
-		c.host.SetResumeID(c.sessionID)
-	}
+	c.host.SetResumeID(c.session())
 	c.readSessionState(opened)
 	return nil
+}
+
+func (c *connection) setReplaying(on bool) {
+	c.mu.Lock()
+	c.replaying = on
+	c.mu.Unlock()
 }
 
 // refreshTitle asks session/list for the agent-generated title when the server
 // did not push one via session_info_update.
 func (c *connection) refreshTitle() {
-	if c.closing || c.exited || !c.canListSessions || c.titledByAgent || c.sessionID == "" {
+	c.mu.Lock()
+	sessionID := c.sessionID
+	skip := c.closing || c.exited || !c.canListSessions || c.titledByAgent || sessionID == ""
+	c.mu.Unlock()
+	if skip {
 		return
 	}
 	res, err := c.rpc.request("session/list", map[string]any{"cwd": c.opts.Cwd})
@@ -327,19 +304,26 @@ func (c *connection) refreshTitle() {
 	}
 	for _, raw := range asArray(res["sessions"]) {
 		entry := asRecord(raw)
-		if asString(entry["sessionId"]) != c.sessionID {
+		if asString(entry["sessionId"]) != sessionID {
 			continue
 		}
 		title := strings.TrimSpace(asString(entry["title"]))
 		if title != "" && title != "(untitled)" {
-			c.titledByAgent = true
-			core.SetChatTitle(c.host, title)
+			c.setTitle(title)
 		}
 		return
 	}
 }
 
+func (c *connection) setTitle(title string) {
+	c.mu.Lock()
+	c.titledByAgent = true
+	c.mu.Unlock()
+	core.SetChatTitle(c.host, title)
+}
+
 func (c *connection) readSessionState(opened jsonValue) {
+	c.mu.Lock()
 	modes := asRecord(opened["modes"])
 	c.modeIDs = nil
 	for _, mode := range asArray(modes["availableModes"]) {
@@ -372,29 +356,30 @@ func (c *connection) readSessionState(opened jsonValue) {
 			c.currentModeID = v
 		}
 	}
-	model := ""
-	if opt := c.configOption("model"); opt != nil {
-		model = asString(opt["currentValue"])
+	meta := c.configMetaLocked()
+	c.mu.Unlock()
+	if meta.Model == "" {
+		meta.Model = asString(offered["currentModelId"])
 	}
-	if model == "" {
-		model = asString(offered["currentModelId"])
+	c.reportMeta(meta)
+}
+
+// configMetaLocked is the model and effort the agent's options say are on.
+func (c *connection) configMetaLocked() core.ChatMeta {
+	return core.ChatMeta{
+		Model:       asString(c.configOption("model")["currentValue"]),
+		EffortInUse: asString(c.configOption("thought_level")["currentValue"]),
 	}
-	effort := ""
-	if opt := c.configOption("thought_level"); opt != nil {
-		effort = asString(opt["currentValue"])
-	}
-	meta := core.ChatMeta{}
-	if model != "" {
-		meta.Model = model
-	}
-	if effort != "" {
-		meta.EffortInUse = effort
-	}
-	if meta.Model != "" || meta.EffortInUse != "" {
+}
+
+func (c *connection) reportMeta(meta core.ChatMeta) {
+	if meta != (core.ChatMeta{}) {
 		c.host.SetMeta(meta)
 	}
 }
 
+// configOption finds one of the agent's settings by what it is for. Callers
+// hold c.mu, as for everything that reads what the agent offers.
 func (c *connection) configOption(category string) jsonValue {
 	for _, opt := range c.configOptions {
 		if asString(opt["category"]) == category || asString(opt["id"]) == category {
@@ -460,6 +445,11 @@ func (c *connection) modeIDFor(mode string) string {
 // has no native `auto` mode, run under `accept-edits` (if offered) so workspace
 // edits go through while autoDecision handles the remaining requests.
 func (c *connection) effectiveModeID(mode string) string {
+	// Held in its asking mode, every edit of a read-only chat comes here
+	// first, and is refused.
+	if c.opts.ReadOnly {
+		return c.modeIDFor(chat.ModeAsk)
+	}
 	if id := c.modeIDFor(mode); id != "" {
 		return id
 	}
@@ -485,65 +475,88 @@ func (c *connection) appModeFor(modeID string) string {
 
 func (c *connection) setConfig(option jsonValue, value string) error {
 	_, err := c.rpc.request("session/set_config_option", map[string]any{
-		"sessionId": c.sessionID,
+		"sessionId": c.session(),
 		"configId":  asString(option["id"]),
 		"value":     value,
 	})
 	return err
 }
 
+// applyMode puts the agent in the mode standing for the app's, or the
+// closest it has; approvals are then answered to suit (see autoDecision).
 func (c *connection) applyMode(mode string) error {
+	c.mu.Lock()
 	id := c.effectiveModeID(mode)
-	if id == "" || id == c.currentModeID {
+	opt := c.configOption("mode")
+	same := id == "" || id == c.currentModeID
+	c.mu.Unlock()
+	if same {
 		return nil
 	}
-	if opt := c.configOption("mode"); opt != nil {
-		if err := c.setConfig(opt, id); err != nil {
-			return err
-		}
+	var err error
+	if opt != nil {
+		err = c.setConfig(opt, id)
 	} else {
-		if _, err := c.rpc.request("session/set_mode", map[string]any{
-			"sessionId": c.sessionID, "modeId": id,
-		}); err != nil {
-			return err
-		}
+		_, err = c.rpc.request("session/set_mode", map[string]any{"sessionId": c.session(), "modeId": id})
 	}
+	if err != nil {
+		return err
+	}
+	c.mu.Lock()
 	c.currentModeID = id
+	c.mu.Unlock()
 	return nil
 }
 
+// waitsForTurn reports whether a change has to wait for the turn to end:
+// only an agent that takes messages mid-turn takes settings there too.
+func (c *connection) waitsForTurnLocked() bool { return c.turnsOpen > 0 && !c.agent.Steers }
+
 func (c *connection) applyModel(model string) error {
-	if opt := c.configOption("model"); opt != nil {
-		if err := c.setConfig(opt, model); err != nil {
-			return err
-		}
+	c.mu.Lock()
+	opt := c.configOption("model")
+	if c.waitsForTurnLocked() {
+		c.pendingModel = &model
+		c.mu.Unlock()
+		c.host.SetMeta(core.ChatMeta{Model: model})
+		return nil
+	}
+	c.pendingModel = nil
+	c.mu.Unlock()
+	var err error
+	if opt != nil {
+		err = c.setConfig(opt, model)
 	} else {
-		if _, err := c.rpc.request("session/set_model", map[string]any{
-			"sessionId": c.sessionID, "modelId": model,
-		}); err != nil {
-			return err
-		}
+		_, err = c.rpc.request("session/set_model", map[string]any{"sessionId": c.session(), "modelId": model})
+	}
+	if err != nil {
+		return err
 	}
 	c.host.SetMeta(core.ChatMeta{Model: model})
 	return nil
 }
 
 func (c *connection) applyEffort(effort string) error {
+	c.mu.Lock()
 	opt := c.configOption("thought_level")
-	if opt == nil {
-		return nil
-	}
 	value := effort
 	if value == "" {
-		choices := optionChoices(opt)
-		if len(choices) == 0 {
-			return nil
+		if choices := optionChoices(opt); len(choices) > 0 {
+			value = asString(choices[0]["value"])
 		}
-		value = asString(choices[0]["value"])
 	}
-	if value == "" {
+	if opt == nil || value == "" {
+		c.mu.Unlock()
 		return nil
 	}
+	if c.waitsForTurnLocked() {
+		c.pendingEffort = &effort
+		c.mu.Unlock()
+		c.host.SetMeta(core.ChatMeta{EffortInUse: value})
+		return nil
+	}
+	c.pendingEffort = nil
+	c.mu.Unlock()
 	if err := c.setConfig(opt, value); err != nil {
 		return err
 	}
@@ -551,34 +564,59 @@ func (c *connection) applyEffort(effort string) error {
 	return nil
 }
 
+// applyPending puts in place what was chosen during the turn that just
+// ended, so the next prompt runs with it.
+func (c *connection) applyPending() {
+	c.mu.Lock()
+	model, effort := c.pendingModel, c.pendingEffort
+	c.pendingModel, c.pendingEffort = nil, nil
+	c.mu.Unlock()
+	if model != nil {
+		if err := c.applyModel(*model); err != nil {
+			c.failed("Couldn’t switch models.", err)
+		}
+	}
+	if effort != nil {
+		_ = c.applyEffort(*effort)
+	}
+}
+
+func isEditKind(kind string) bool { return kind == "edit" || kind == "delete" || kind == "move" }
+
+// autoDecision is what the app's mode says about a call without asking the
+// user, where the agent's own mode didn't settle it: "allow", "deny", or ""
+// to ask.
 func (c *connection) autoDecision(raw jsonValue) string {
 	kind := asString(raw["kind"])
+	c.mu.Lock()
+	mode := c.permissionMode
+	ownAuto := !c.opts.ReadOnly && c.modeIDFor(chat.ModeAuto) != ""
+	c.mu.Unlock()
+	looks := IsReadOnlyKind(kind)
 	// A read-only chat refuses every change to files, whatever its mode.
-	if c.opts.ReadOnly && (kind == "edit" || kind == "delete" || kind == "move") {
+	if c.opts.ReadOnly && isEditKind(kind) {
 		return "deny"
 	}
-	switch c.permissionMode {
+	switch mode {
 	case chat.ModeFullAccess:
 		return "allow"
 	case chat.ModeAcceptEdits:
-		if kind == "edit" {
-			return "allow"
-		}
-		if _, ok := readOnlyKinds[kind]; ok {
+		if kind == "edit" || looks {
 			return "allow"
 		}
 	case chat.ModeAuto:
-		if c.modeIDFor(chat.ModeAuto) == "" {
-			if c.agent.AutoApprove != nil {
-				if c.agent.AutoApprove(raw) {
-					return "allow"
-				}
-			} else if kind == "edit" || IsReadOnlyKind(kind) {
-				return "allow"
-			}
+		// No auto mode of its own here: the app reviews in its place.
+		if ownAuto {
+			return ""
+		}
+		if c.agent.AutoApprove != nil && c.agent.AutoApprove(raw) {
+			return "allow"
+		}
+		if autoReview(raw) {
+			return "allow"
 		}
 	case chat.ModePlan:
-		if _, ok := readOnlyKinds[kind]; !ok {
+		if !looks {
 			return "deny"
 		}
 	}
@@ -587,7 +625,7 @@ func (c *connection) autoDecision(raw jsonValue) string {
 
 func (c *connection) notice(tone, text string) {
 	c.host.UpsertItem(chat.Item{
-		Kind: "notice", ID: "acp:" + shortID(8), Text: text, Status: tone,
+		Kind: "notice", ID: "acp:" + shortID(8), Text: text, Tone: tone,
 	})
 }
 
@@ -609,8 +647,8 @@ func (c *connection) ask(id any, approval core.ChatApproval, answer func(core.Ch
 		defer func() {
 			c.mu.Lock()
 			delete(c.waiting, gate)
-			c.mu.Unlock()
 			c.lastActivity = time.Now()
+			c.mu.Unlock()
 		}()
 		resp, err := c.host.RequestApproval(approval, gate.ch)
 		if err != nil {
@@ -626,63 +664,63 @@ func (c *connection) ask(id any, approval core.ChatApproval, answer func(core.Ch
 	}()
 }
 
-func (c *connection) answerPermission(id any, params jsonValue) {
+// answerPermission settles a call the agent asks about. child is the
+// sub-agent it is one of, when it isn't the conversation's own: it goes in
+// that one's record, and the approval says whose it is.
+func (c *connection) answerPermission(id any, params jsonValue, child *childAgent) {
 	toolCall := asRecord(params["toolCall"])
 	toolCallID := asString(toolCall["toolCallId"])
 	if c.agent.IsQuestion != nil && c.agent.IsQuestion(toolCallID) {
 		c.answerQuestion(id, params)
 		return
 	}
-	raw := c.timeline.mergeTool(toolCall)
+	tl := c.timeline
+	if child != nil {
+		tl = child.timeline
+	}
+	raw := tl.mergeTool(toolCall)
 	options := mapRecords(asArray(params["options"]))
 	choose := func(kinds ...string) any {
 		for _, kind := range kinds {
 			for _, opt := range options {
 				if asString(opt["kind"]) == kind {
-					return map[string]any{
-						"outcome": map[string]any{
-							"outcome":  "selected",
-							"optionId": asString(opt["optionId"]),
-						},
-					}
+					return map[string]any{"outcome": map[string]any{
+						"outcome": "selected", "optionId": asString(opt["optionId"]),
+					}}
 				}
 			}
 		}
-		return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+		return cancelled()
 	}
-	kind := asString(raw["kind"])
-	if auto := c.autoDecision(raw); auto != "" {
-		if auto == "allow" {
-			c.rpc.respond(id, choose("allow_once", "allow_always"))
-		} else {
-			c.rpc.respond(id, choose("reject_once", "reject_always"))
-		}
+	switch c.autoDecision(raw) {
+	case "allow":
+		c.rpc.respond(id, choose("allow_once", "allow_always"))
+		return
+	case "deny":
+		c.rpc.respond(id, choose("reject_once", "reject_always"))
 		return
 	}
 	item := toToolItem(raw)
-	if item.ID != "" {
-		c.host.UpsertItem(item)
+	// A child's call relayed onto this conversation isn't this one's step.
+	if item.ID != "" && child == nil && !c.relayed(item.ID) {
+		c.show(item)
 	}
 	title := asString(raw["title"])
-	if title == "" {
+	switch {
+	case item.Name == "Bash":
+		title = "Run: " + item.Summary
+	case (item.Name == "Edit" || item.Name == "Write") && item.Summary != "":
+		title = "Edit: " + item.Summary
+	case title == "":
 		title = "Use a tool"
 	}
-	if item.Name == "Bash" {
-		title = "Run: " + item.Summary
-	} else if (item.Name == "Edit" || item.Name == "Write") && item.Summary != "" {
-		title = "Edit: " + item.Summary
+	if child != nil {
+		title = child.label + ": " + title
 	}
-	canAlways := false
-	for _, opt := range options {
-		if asString(opt["kind"]) == "allow_always" {
-			canAlways = true
-			break
-		}
-	}
-	_, readOnly := readOnlyKinds[kind]
+	canAlways := slices.ContainsFunc(options, func(opt jsonValue) bool { return asString(opt["kind"]) == "allow_always" })
 	c.ask(id, core.ChatApproval{
-		ID: toolCallID, ToolName: item.Name, Title: title,
-		CanAlwaysAllow: canAlways, ReadOnly: readOnly,
+		ID: toolCallID, ToolName: item.Name, Title: title, Input: item.Input,
+		CanAlwaysAllow: canAlways, ReadOnly: IsReadOnlyKind(asString(raw["kind"])),
 	}, func(response core.ChatApprovalResponse) any {
 		switch response.Decision {
 		case "allow-always":
@@ -695,57 +733,75 @@ func (c *connection) answerPermission(id any, params jsonValue) {
 	})
 }
 
+func cancelled() any {
+	return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+}
+
+// answerQuestion puts a question of the agent's to the user, its options the
+// answers. Never answered for them, whatever the mode.
 func (c *connection) answerQuestion(id any, params jsonValue) {
 	toolCall := asRecord(params["toolCall"])
+	toolCallID := asString(toolCall["toolCallId"])
 	options := mapRecords(asArray(params["options"]))
-	qText := asString(toolCall["title"])
-	if qText == "" {
-		qText = "The agent has a question"
+	q := core.ChatQuestion{Question: asString(toolCall["title"]), Options: []core.ChatQuestionOption{}}
+	if q.Question == "" {
+		q.Question = "The agent has a question"
 	}
-	q := core.ChatQuestion{Question: qText}
 	for _, opt := range options {
 		q.Options = append(q.Options, core.ChatQuestionOption{Label: asString(opt["name"])})
 	}
+	input := map[string]any{"questions": []core.ChatQuestion{q}}
 	c.ask(id, core.ChatApproval{
-		ID: asString(toolCall["toolCallId"]), ToolName: "AskUserQuestion",
-		Title: "The agent has a question", Questions: []core.ChatQuestion{q},
+		ID: toolCallID, ToolName: "AskUserQuestion", Title: "The agent has a question",
+		Input: input, Questions: []core.ChatQuestion{q},
 	}, func(response core.ChatApprovalResponse) any {
-		given := ""
-		if response.Decision == "answer" {
-			given = response.Answers[q.Question]
+		given := response.Answers[q.Question]
+		at := slices.IndexFunc(options, func(opt jsonValue) bool { return asString(opt["name"]) == given })
+		if response.Decision != "answer" || at < 0 {
+			return cancelled()
 		}
-		var chosen jsonValue
-		for _, opt := range options {
-			if asString(opt["name"]) == given {
-				chosen = opt
-				break
-			}
-		}
-		if chosen == nil {
-			return map[string]any{"outcome": map[string]any{"outcome": "cancelled"}}
+		// The exchange goes into the conversation, as with any other agent.
+		itemID := toolCallID
+		if itemID == "" {
+			itemID = shortID(6)
 		}
 		c.host.UpsertItem(chat.Item{
-			Kind: "tool", ID: "question:" + shortID(6), Name: "AskUserQuestion",
+			Kind: "tool", ID: "question:" + itemID, Name: "AskUserQuestion", Input: input,
 			Status: "done", Answers: map[string]string{q.Question: given},
 		})
-		return map[string]any{
-			"outcome": map[string]any{
-				"outcome":  "selected",
-				"optionId": asString(chosen["optionId"]),
-			},
-		}
+		return map[string]any{"outcome": map[string]any{
+			"outcome": "selected", "optionId": asString(options[at]["optionId"]),
+		}}
 	})
 }
 
+// relayed: a sub-agent's call shown on this conversation's stream as well as
+// on its own, which has it.
+func (c *connection) relayed(toolCallID string) bool {
+	return c.children != nil && isRelayedCall(toolCallID, c.session())
+}
+
 func (c *connection) setAwake(next bool) {
-	if c.awake == next {
+	c.mu.Lock()
+	same := c.awake == next
+	c.awake = next
+	c.mu.Unlock()
+	if same {
 		return
 	}
-	c.awake = next
 	if !next {
-		c.timeline.endTurn()
+		c.settleTurn()
 	}
 	c.host.SetWorking(next)
+}
+
+// settleTurn closes what a turn leaves open: what was streaming is complete,
+// and sub-agents that have reported are done.
+func (c *connection) settleTurn() {
+	c.timeline.endTurn()
+	if c.children != nil {
+		c.children.parentTurnEnded()
+	}
 }
 
 func isConversationUpdate(update jsonValue) bool {
@@ -762,103 +818,124 @@ func (c *connection) onNotification(method string, params jsonValue) {
 	if method != "session/update" {
 		return
 	}
-	c.lastActivity = time.Now()
 	update := asRecord(params["update"])
-	if c.replaying && isConversationUpdate(update) {
+	c.mu.Lock()
+	c.lastActivity = time.Now()
+	sessionID, replaying, idle := c.sessionID, c.replaying, c.turnsOpen == 0
+	c.mu.Unlock()
+
+	// A sub-agent's conversation, followed on this connection. Any other
+	// one's news isn't this chat's.
+	from := asString(params["sessionId"])
+	if from != "" && c.children != nil && c.children.apply(from, update) {
 		return
 	}
-	if !c.replaying && c.turnsOpen == 0 && isConversationUpdate(update) {
-		c.setAwake(true)
+	if from != "" && sessionID != "" && from != sessionID {
+		return
 	}
-	if !c.replaying && c.timeline.apply(update) {
+	toolCallID := asString(update["toolCallId"])
+	if toolCallID != "" && c.relayed(toolCallID) {
+		return
+	}
+	if isConversationUpdate(update) {
+		// The replay of an earlier conversation is only the conversation;
+		// what it says about commands and modes still stands.
+		if replaying {
+			return
+		}
+		// Work that arrives with no prompt open: the agent picked up where a
+		// background command left it.
+		if idle {
+			c.setAwake(true)
+		}
+	}
+	if !replaying && c.timeline.apply(update) {
+		if toolCallID != "" && c.children != nil {
+			c.children.onParentTool(c.timeline.tool(toolCallID))
+		}
 		return
 	}
 	switch asString(update["sessionUpdate"]) {
 	case "available_commands_update":
-		hidden := map[string]struct{}{}
-		for _, name := range c.agent.HiddenCommands {
-			hidden[name] = struct{}{}
-		}
-		c.commands = nil
-		for _, cmd := range asArray(update["availableCommands"]) {
-			rec := asRecord(cmd)
-			name := asString(rec["name"])
-			if name == "" {
+		commands := []core.ChatCommand{}
+		for _, cmd := range mapRecords(asArray(update["availableCommands"])) {
+			name := asString(cmd["name"])
+			if name == "" || slices.Contains(c.agent.HiddenCommands, name) {
 				continue
 			}
-			if _, skip := hidden[name]; skip {
-				continue
-			}
-			c.commands = append(c.commands, core.ChatCommand{
+			commands = append(commands, core.ChatCommand{
 				Name:         name,
-				Description:  asString(rec["description"]),
-				ArgumentHint: asString(asRecord(rec["input"])["hint"]),
+				Description:  asString(cmd["description"]),
+				ArgumentHint: asString(asRecord(cmd["input"])["hint"]),
 			})
 		}
-		c.host.SetCommands(c.commands)
+		c.mu.Lock()
+		c.commands = commands
+		c.mu.Unlock()
+		c.host.SetCommands(slices.Clone(commands))
 	case "current_mode_update":
+		c.mu.Lock()
 		c.currentModeID = asString(update["currentModeId"])
-		if mode := c.appModeFor(c.currentModeID); mode != "" && mode != c.permissionMode {
+		mode := c.appModeFor(c.currentModeID)
+		changed := mode != "" && mode != c.permissionMode
+		if changed {
 			c.permissionMode = mode
+		}
+		c.mu.Unlock()
+		if changed {
 			c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
 		}
 	case "config_option_update":
 		if arr, ok := update["configOptions"].([]any); ok {
+			c.mu.Lock()
 			c.configOptions = mapRecords(arr)
-			model, effort := "", ""
-			if opt := c.configOption("model"); opt != nil {
-				model = asString(opt["currentValue"])
-			}
-			if opt := c.configOption("thought_level"); opt != nil {
-				effort = asString(opt["currentValue"])
-			}
-			meta := core.ChatMeta{}
-			if model != "" {
-				meta.Model = model
-			}
-			if effort != "" {
-				meta.EffortInUse = effort
-			}
-			if meta.Model != "" || meta.EffortInUse != "" {
-				c.host.SetMeta(meta)
-			}
+			meta := c.configMetaLocked()
+			c.mu.Unlock()
+			c.reportMeta(meta)
 		}
 	case "session_info_update":
 		if title := strings.TrimSpace(asString(update["title"])); title != "" {
-			c.titledByAgent = true
-			core.SetChatTitle(c.host, title)
+			c.setTitle(title)
 		}
 	case "usage_update":
 		used, uOK := asInt(update["used"])
-		max, mOK := asInt(update["size"])
-		if uOK && mOK && max > 0 {
-			c.contextUsed, c.contextMax, c.hasContext = used, max, true
-			c.host.SetContext(used, max)
+		size, sOK := asInt(update["size"])
+		if uOK && sOK && size > 0 {
+			c.mu.Lock()
+			c.contextUsed, c.contextMax = used, size
+			c.mu.Unlock()
+			c.host.SetContext(used, size)
 		}
-		if c.turnsOpen == 0 {
+		// The end of a reply; for one nobody asked for, the end of it.
+		if idle {
 			c.setAwake(false)
 		}
 	}
 }
 
 func (c *connection) onRequest(id any, method string, params jsonValue) {
-	c.lastActivity = time.Now()
-	if method == "session/request_permission" {
-		c.answerPermission(id, params)
+	c.touch()
+	if method != "session/request_permission" {
+		c.rpc.reject(id, "Not supported here: "+method)
 		return
 	}
-	c.rpc.reject(id, "Not supported here: "+method)
+	var child *childAgent
+	if c.children != nil {
+		child = c.children.find(asString(params["sessionId"]))
+	}
+	c.answerPermission(id, params, child)
 }
 
 func (c *connection) onExit(stderr string) {
+	c.mu.Lock()
 	c.exited = true
-	if c.stallTimer != nil {
-		c.stallTimer.Stop()
-	}
+	closing := c.closing
+	c.mu.Unlock()
+	c.stop()
 	c.abortWaiting()
 	c.host.SetWorking(false)
 	msg := ""
-	if !c.closing {
+	if !closing {
 		msg = strings.TrimSpace(stderr)
 		if msg == "" {
 			msg = "The agent stopped unexpectedly."
@@ -867,33 +944,44 @@ func (c *connection) onExit(stderr string) {
 	c.host.Closed(msg)
 }
 
+// stop ends what runs beside the conversation.
+func (c *connection) stop() {
+	c.doneOnce.Do(func() {
+		close(c.done)
+		if c.children != nil {
+			c.children.close()
+		}
+	})
+}
+
 func (c *connection) cancel() {
-	c.rpc.notify("session/cancel", map[string]any{"sessionId": c.sessionID})
+	c.rpc.notify("session/cancel", map[string]any{"sessionId": c.session()})
 	c.abortWaiting()
 }
 
-func (c *connection) checkStall() {
-	defer func() {
-		if !c.closing && !c.exited {
-			c.stallTimer = time.AfterFunc(time.Duration(stallCheckMS)*time.Millisecond, c.checkStall)
+// watchStall ends a turn that went quiet with nothing to wait on (no question
+// open, no command still running), so the chat doesn't sit "working".
+func (c *connection) watchStall() {
+	tick := time.NewTicker(stallCheckMS * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-c.done:
+			return
+		case <-tick.C:
 		}
-	}()
-	if c.turnsOpen == 0 && !c.awake {
-		return
+		c.mu.Lock()
+		stuck := (c.turnsOpen > 0 || c.awake) && len(c.waiting) == 0 &&
+			time.Since(c.lastActivity) >= stallMS*time.Millisecond
+		c.mu.Unlock()
+		if !stuck || c.timeline.commandRunning() {
+			continue
+		}
+		c.touch()
+		c.cancel()
+		c.notice("error", "The agent stopped responding, so the turn was ended.")
+		c.setAwake(false)
 	}
-	c.mu.Lock()
-	waiting := len(c.waiting) > 0
-	c.mu.Unlock()
-	if waiting || c.timeline.commandRunning() {
-		return
-	}
-	if time.Since(c.lastActivity) < time.Duration(stallMS)*time.Millisecond {
-		return
-	}
-	c.lastActivity = time.Now()
-	c.cancel()
-	c.notice("error", "The agent stopped responding, so the turn was ended.")
-	c.setAwake(false)
 }
 
 func defuseCommands(text string) string {
@@ -928,36 +1016,44 @@ func userMessage(text, instructions string) string {
 }
 
 func (c *connection) toPrompt(text string, images []core.ChatImage) []any {
-	blocks := []any{}
+	c.mu.Lock()
 	instr := ""
 	if c.instrPending {
 		instr = c.opts.Instructions
 		c.instrPending = false
 	}
-	message := userMessage(text, instr)
-	if message != "" {
+	takesImages := c.promptCaps["image"] == true
+	embeds := c.promptCaps["embeddedContext"] == true
+	c.mu.Unlock()
+
+	blocks := []any{}
+	if message := userMessage(text, instr); message != "" {
 		blocks = append(blocks, map[string]any{"type": "text", "text": message})
 	}
 	dropped := 0
 	for i, image := range images {
+		var block map[string]any
 		switch {
-		case !c.AcceptsAttachment(image.MediaType):
-			dropped++
-		case image.IsPDF():
+		case image.IsPDF() && embeds:
 			// A document goes as embedded context: a resource with its bytes.
-			blocks = append(blocks, map[string]any{
+			block = map[string]any{
 				"type": "resource",
 				"resource": map[string]any{
 					"uri":      "attachment:///document-" + strconv.Itoa(i+1) + ".pdf",
 					"mimeType": image.MediaType,
 					"blob":     image.Data,
 				},
-			})
-		default:
-			blocks = append(blocks, map[string]any{
-				"type": "image", "mimeType": image.MediaType, "data": image.Data,
-			})
+			}
+		case image.IsPDF():
+			block = pdfLink(image)
+		case takesImages:
+			block = map[string]any{"type": "image", "mimeType": image.MediaType, "data": image.Data}
 		}
+		if block == nil {
+			dropped++
+			continue
+		}
+		blocks = append(blocks, block)
 	}
 	if dropped > 0 {
 		c.notice("info", "This agent can’t take attachments sent this way, so they were left out.")
@@ -965,37 +1061,48 @@ func (c *connection) toPrompt(text string, images []core.ChatImage) []any {
 	return blocks
 }
 
-// AcceptsAttachment: images when the agent says it takes them, PDFs when it
-// takes embedded documents.
+// pdfLink hands a PDF over as a link to a copy on disk: the one attachment
+// shape every agent takes. Nil when no copy could be made.
+func pdfLink(image core.ChatImage) map[string]any {
+	raw, err := base64.StdEncoding.DecodeString(image.Data)
+	if err != nil {
+		return nil
+	}
+	f, err := os.CreateTemp("", "qterm-attachment-*.pdf")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	if _, err := f.Write(raw); err != nil {
+		return nil
+	}
+	return map[string]any{
+		"type": "resource_link", "uri": (&url.URL{Scheme: "file", Path: f.Name()}).String(),
+		"name": "attachment.pdf", "mimeType": image.MediaType, "size": len(raw),
+	}
+}
+
+// AcceptsAttachment: images when the agent says it takes them; a PDF always,
+// as a link when it can't be embedded.
 func (c *connection) AcceptsAttachment(mediaType string) bool {
 	if mediaType == chat.MediaTypePDF {
-		return c.promptCaps["embeddedContext"] == true
+		return true
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return c.promptCaps["image"] == true
 }
 
 func (c *connection) runTurn(prompt []any) {
+	c.mu.Lock()
 	c.turnsOpen++
 	c.awake = false
 	c.lastActivity = time.Now()
+	c.mu.Unlock()
 	c.host.SetWorking(true)
-	defer func() {
-		c.turnsOpen--
-		if c.turnsOpen == 0 {
-			c.abortWaiting()
-			c.timeline.endTurn()
-			c.host.SetWorking(false)
-			go c.refreshTitle()
-		}
-	}()
-	result, err := c.rpc.request("session/prompt", map[string]any{
-		"sessionId": c.sessionID, "prompt": prompt,
-	})
+	result, err := c.rpc.request("session/prompt", map[string]any{"sessionId": c.session(), "prompt": prompt})
 	if err != nil {
-		if !c.closing && !c.exited {
-			c.notice("error", "Couldn’t send that to the agent.\n"+err.Error())
-		}
-		return
+		c.failed("Couldn’t send that to the agent.", err)
 	}
 	switch asString(result["stopReason"]) {
 	case "refusal":
@@ -1005,11 +1112,28 @@ func (c *connection) runTurn(prompt []any) {
 	case "max_turn_requests":
 		c.notice("info", "The agent stopped after too many steps in one turn.")
 	}
+	c.mu.Lock()
+	c.turnsOpen--
+	over := c.turnsOpen == 0
+	c.mu.Unlock()
+	if !over {
+		return
+	}
+	c.abortWaiting()
+	c.settleTurn()
+	c.applyPending()
+	c.host.SetWorking(false)
+	go c.refreshTitle()
 }
 
 func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent bool) {
 	prompt := c.toPrompt(text, images)
-	if interruptCurrent && c.turnsOpen > 0 {
+	c.mu.Lock()
+	open := c.turnsOpen > 0
+	c.mu.Unlock()
+	if interruptCurrent && open {
+		// Into the turn in progress, where the agent takes one that way;
+		// otherwise that turn stops and this one goes next.
 		if c.agent.Steers {
 			go c.runTurn(prompt)
 			return
@@ -1017,10 +1141,9 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 		c.cancel()
 	}
 	c.host.SetWorking(true)
-	c.ensureChain()
 	go func() {
-		<-c.chain
-		defer func() { c.chain <- struct{}{} }()
+		c.chain <- struct{}{}
+		defer func() { <-c.chain }()
 		c.runTurn(prompt)
 	}()
 }
@@ -1028,76 +1151,122 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 // CanSteer: whether a message sent mid-turn joins the turn under way.
 func (c *connection) CanSteer() bool { return c.agent.Steers }
 
+// MidTurnChanges: the mode applies at once, in how approvals are answered;
+// model and effort only where the agent takes messages mid-turn too.
+func (c *connection) MidTurnChanges() chat.MidTurnChanges {
+	return chat.MidTurnChanges{PermissionMode: true, Model: c.agent.Steers, Effort: c.agent.Steers}
+}
+
 func (c *connection) Interrupt() error {
-	if c.turnsOpen > 0 || c.awake {
+	c.mu.Lock()
+	busy := c.turnsOpen > 0 || c.awake
+	c.mu.Unlock()
+	// Stopping the turn stops the sub-agents it started, too.
+	if busy || (c.children != nil && c.children.running()) {
 		c.cancel()
+		if c.children != nil {
+			c.children.stopAll()
+		}
 	}
 	c.setAwake(false)
 	return nil
 }
 
 func (c *connection) SetPermissionMode(mode string) error {
+	c.mu.Lock()
+	was := c.permissionMode
 	c.permissionMode = mode
+	c.mu.Unlock()
+	if err := c.applyMode(mode); err != nil {
+		c.mu.Lock()
+		c.permissionMode = was
+		c.mu.Unlock()
+		return err
+	}
 	c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
-	return c.applyMode(mode)
+	return nil
 }
 
 func (c *connection) ListModels() ([]core.ChatModel, error) {
-	effortOpt := c.configOption("thought_level")
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	efforts := []string{}
-	if effortOpt != nil {
-		for _, choice := range optionChoices(effortOpt) {
-			if v := asString(choice["value"]); v != "" {
-				efforts = append(efforts, v)
-			}
+	for _, choice := range optionChoices(c.configOption("thought_level")) {
+		if v := asString(choice["value"]); v != "" {
+			efforts = append(efforts, v)
 		}
 	}
-	if opt := c.configOption("model"); opt != nil {
-		out := []core.ChatModel{}
-		for _, choice := range optionChoices(opt) {
-			id := asString(choice["value"])
-			if id == "" {
-				continue
-			}
-			label := asString(choice["name"])
-			if label == "" {
-				label = id
-			}
-			out = append(out, core.ChatModel{
-				ID: id, Label: label, Description: asString(choice["description"]), Efforts: efforts,
-			})
+	out := []core.ChatModel{}
+	opt := c.configOption("model")
+	if opt == nil {
+		for _, m := range c.models {
+			m.Efforts = efforts
+			out = append(out, m)
 		}
 		return out, nil
 	}
-	out := make([]core.ChatModel, len(c.models))
-	for i, m := range c.models {
-		m.Efforts = efforts
-		out[i] = m
+	for _, choice := range optionChoices(opt) {
+		id := asString(choice["value"])
+		if id == "" {
+			continue
+		}
+		label := asString(choice["name"])
+		if label == "" {
+			label = id
+		}
+		out = append(out, core.ChatModel{ID: id, Label: label, Description: asString(choice["description"]), Efforts: efforts})
 	}
 	return out, nil
 }
 
 func (c *connection) ListCommands() ([]core.ChatCommand, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return append([]core.ChatCommand{}, c.commands...), nil
 }
 
-func (c *connection) SetModel(model string) error  { return c.applyModel(model) }
+func (c *connection) SetModel(model string) error   { return c.applyModel(model) }
 func (c *connection) SetEffort(effort string) error { return c.applyEffort(effort) }
+
+// ReadContext: the protocol says how full the conversation is, not with what.
+func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
+	c.mu.Lock()
+	used, size := c.contextUsed, c.contextMax
+	c.mu.Unlock()
+	if size <= 0 {
+		return nil, nil
+	}
+	return &chat.ContextBreakdown{Used: used, Max: size, Rows: chat.NonEmptyRows(
+		chat.ContextRow{Label: "Conversation so far", Tokens: used, Kind: "used"},
+		chat.ContextRow{Label: "Free space", Tokens: size - used, Kind: "free"},
+	)}, nil
+}
+
+// ReadTask: its sub-agents are the only background work the app can see.
+func (c *connection) ReadTask(taskID, kind string) (chat.TaskLog, error) {
+	if kind == "agent" && c.children != nil {
+		return c.children.read(taskID), nil
+	}
+	return chat.TaskLog{Kind: "unavailable"}, nil
+}
+
+// StopTask stops one sub-agent.
+func (c *connection) StopTask(taskID string) error {
+	if c.children == nil || !c.children.stop(taskID) {
+		return fmt.Errorf("That task has already ended.")
+	}
+	return nil
+}
 
 // MCPServers lists MCP servers configured for this chat connection.
 func (c *connection) MCPServers() ([]map[string]any, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	out := make([]map[string]any, 0, len(c.opts.MCPServers))
 	for _, s := range c.opts.MCPServers {
 		name, _ := s["name"].(string)
 		if strings.TrimSpace(name) == "" {
 			continue
 		}
-		out = append(out, map[string]any{
-			"name":   name,
-			"status": "connected",
-		})
+		out = append(out, map[string]any{"name": name, "status": "connected"})
 	}
 	return out, nil
 }
@@ -1109,25 +1278,23 @@ func (c *connection) ReconnectMCP(name string) error {
 	if name == "" {
 		return fmt.Errorf("Need an MCP server name.")
 	}
-	if c.rpc == nil || c.sessionID == "" {
+	sessionID := c.session()
+	if sessionID == "" {
 		return core.ErrMCPReconnectUnsupported
 	}
-	_, err := c.rpc.request("session/reconnect_mcp", map[string]any{
-		"sessionId": c.sessionID,
-		"name":      name,
-	})
-	if err != nil {
-		// Most agents do not implement this yet; callers may reopen the chat.
+	if _, err := c.rpc.request("session/reconnect_mcp", map[string]any{"sessionId": sessionID, "name": name}); err != nil {
+		// Most agents do not implement this; callers may reopen the chat.
 		return core.ErrMCPReconnectUnsupported
 	}
 	return nil
 }
 
 func (c *connection) Close() {
+	c.mu.Lock()
 	c.closing = true
-	if c.stallTimer != nil {
-		c.stallTimer.Stop()
-	}
+	c.mu.Unlock()
+	c.stop()
+	c.abortWaiting()
 	c.rpc.close()
 }
 

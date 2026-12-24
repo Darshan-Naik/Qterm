@@ -5,6 +5,17 @@ import (
 	"time"
 )
 
+// NonEmptyRows drops the parts that take up nothing.
+func NonEmptyRows(rows ...ContextRow) []ContextRow {
+	out := []ContextRow{}
+	for _, r := range rows {
+		if r.Tokens > 0 {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // SetContext stores a calm context-window meter (not a dump of contents).
 func (m *Manager) SetContext(sessionID string, used, max int) {
 	if sessionID == "" || max <= 0 {

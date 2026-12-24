@@ -1,6 +1,8 @@
 package acp
 
 import (
+	"net/url"
+	"os"
 	"testing"
 
 	"qterm/internal/chat"
@@ -31,8 +33,17 @@ func TestAcceptsAttachmentFollowsPromptCapabilities(t *testing.T) {
 	if !c.AcceptsAttachment("image/jpeg") {
 		t.Fatal("images are taken when the agent says so")
 	}
-	if c.AcceptsAttachment(chat.MediaTypePDF) {
-		t.Fatal("PDFs need embedded context")
+	if !c.AcceptsAttachment(chat.MediaTypePDF) {
+		t.Fatal("a PDF goes as a link when it can't be embedded")
+	}
+	link := asRecord(c.toPrompt("", []chat.Image{{MediaType: chat.MediaTypePDF, Data: "cGRm"}})[0])
+	uri, err := url.Parse(asString(link["uri"]))
+	if err != nil || link["type"] != "resource_link" {
+		t.Fatalf("link block: %+v", link)
+	}
+	defer os.Remove(uri.Path)
+	if raw, err := os.ReadFile(uri.Path); err != nil || string(raw) != "pdf" {
+		t.Fatalf("the copy on disk: %q %v", raw, err)
 	}
 	none := &connection{promptCaps: jsonValue{}}
 	if none.AcceptsAttachment("image/png") {

@@ -1,11 +1,13 @@
 package acp
 
 import (
-	"encoding/json"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
 
 	"qterm/internal/chat"
+	"qterm/internal/chatimage"
 )
 
 // READ_ONLY_KINDS are tool kinds that only look; everything else may change something.
@@ -28,15 +30,25 @@ const (
 var instructionsRE = regexp.MustCompile(instructionsOpen + `[\s\S]*?` + instructionsClose + `\s*`)
 var subagentRE = regexp.MustCompile(`(?i)\b(start_subagent|invoke_subagent|manage_subagents)\b`)
 
+// agentTool is what a call that hands work to a sub-agent is named.
+const agentTool = "Agent"
+
+// timeline turns the agent's `session/update` stream into chat items.
+// Messages and thoughts come as chunks with no id of their own, so a run of
+// chunks of one kind is one item, closed by anything else arriving. Tool
+// calls are announced once and then updated by id with only the fields that
+// changed, so each is kept whole here and sent again.
 type timeline struct {
 	emit        func(chat.Item)
 	includeUser bool
 	idPrefix    string
-	seq         int
-	turn        int
-	open        *segment
-	tools       map[string]jsonValue
-	tasks       []chat.PlanStep
+
+	mu    sync.Mutex
+	seq   int
+	turn  int
+	open  *segment
+	tools map[string]jsonValue
+	tasks []chat.PlanStep
 }
 
 type segment struct {
@@ -59,22 +71,29 @@ func (t *timeline) nextID(what string) string {
 	return t.idPrefix + ":" + what + ":" + itoa(t.seq)
 }
 
-func (t *timeline) closeSegment() { t.open = nil }
+// split starts a new item for whatever streams next: something else was put
+// in the timeline.
+func (t *timeline) split() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.closeSegment()
+}
 
-func (t *timeline) emitSegment() {
-	if t.open == nil {
-		return
+func (t *timeline) closeSegment() {
+	if t.open != nil {
+		t.emitSegment(false)
 	}
-	switch t.open.kind {
-	case "user":
-		text := strings.TrimSpace(instructionsRE.ReplaceAllString(t.open.text, ""))
-		if text != "" {
-			t.emit(chat.Item{Kind: "user", ID: t.open.id, Text: text})
-		}
-	case "assistant", "thinking":
-		if t.open.text != "" {
-			t.emit(chat.Item{Kind: t.open.kind, ID: t.open.id, Text: t.open.text})
-		}
+	t.open = nil
+}
+
+func (t *timeline) emitSegment(streaming bool) {
+	text := t.open.text
+	if t.open.kind == "user" {
+		text = strings.TrimSpace(instructionsRE.ReplaceAllString(text, ""))
+		streaming = false
+	}
+	if text != "" {
+		t.emit(chat.Item{Kind: t.open.kind, ID: t.open.id, Text: text, Streaming: streaming})
 	}
 }
 
@@ -91,20 +110,25 @@ func (t *timeline) chunk(kind string, content any) {
 		t.turn++
 	}
 	if t.open == nil || t.open.kind != kind {
+		t.closeSegment()
 		t.open = &segment{kind: kind, id: t.nextID(kind)}
 	}
 	t.open.text += text
-	t.emitSegment()
+	t.emitSegment(true)
 }
 
+// mergeTool folds an update into what is known of a call: only the fields it
+// carries replace what was there.
 func (t *timeline) mergeTool(raw jsonValue) jsonValue {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.mergeToolLocked(raw)
+}
+
+func (t *timeline) mergeToolLocked(raw jsonValue) jsonValue {
 	id := asString(raw["toolCallId"])
-	known := t.tools[id]
-	if known == nil {
-		known = jsonValue{}
-	}
 	merged := jsonValue{}
-	for k, v := range known {
+	for k, v := range t.tools[id] {
 		merged[k] = v
 	}
 	for k, v := range raw {
@@ -116,13 +140,23 @@ func (t *timeline) mergeTool(raw jsonValue) jsonValue {
 	return merged
 }
 
+// tool is all that is known of a call so far. Never written to after: a
+// change makes a new one.
+func (t *timeline) tool(id string) jsonValue {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.tools[id]
+}
+
 // apply handles one session/update. Returns false for kinds the caller must handle.
 func (t *timeline) apply(update jsonValue) bool {
-	if !t.includeUser {
-		if meta := asRecord(update["_meta"]); asBool(meta["isReplay"]) {
-			return true
-		}
+	// Something the agent replays from earlier, not news: the app already
+	// shows it.
+	if !t.includeUser && asBool(asRecord(update["_meta"])["isReplay"]) {
+		return true
 	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	switch asString(update["sessionUpdate"]) {
 	case "user_message_chunk":
 		if t.includeUser {
@@ -140,7 +174,7 @@ func (t *timeline) apply(update jsonValue) bool {
 			return true
 		}
 		t.closeSegment()
-		merged := t.mergeTool(update)
+		merged := t.mergeToolLocked(update)
 		if planItem, ok := t.planFromTool(merged); ok {
 			t.emit(planItem)
 			return true
@@ -149,31 +183,32 @@ func (t *timeline) apply(update jsonValue) bool {
 		return true
 	case "plan":
 		t.closeSegment()
-		steps := planStepsFromEntries(asArray(update["entries"]))
-		if len(steps) == 0 {
-			return true
+		if steps := planStepsFromEntries(asArray(update["entries"])); len(steps) > 0 {
+			t.tasks = steps
+			t.emit(t.makePlanItem(steps))
 		}
-		t.tasks = steps
-		t.emit(t.makePlanItem(steps))
 		return true
 	default:
 		return false
 	}
 }
 
+// commandRunning: a command the agent started is still going.
 func (t *timeline) commandRunning() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	for _, tool := range t.tools {
-		if asString(tool["kind"]) == "execute" {
-			st := asString(tool["status"])
-			if st != "completed" && st != "failed" {
-				return true
-			}
+		if st := asString(tool["status"]); asString(tool["kind"]) == "execute" && st != "completed" && st != "failed" {
+			return true
 		}
 	}
 	return false
 }
 
+// endTurn: what was streaming is complete.
 func (t *timeline) endTurn() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.closeSegment()
 	t.tasks = nil
 	t.turn++
@@ -203,95 +238,123 @@ func (t *timeline) planFromTool(raw jsonValue) (chat.Item, bool) {
 	return chat.Item{}, false
 }
 
+// toToolItem is one tool call, as it stands, as a timeline item. Tools take
+// the names the timeline already has verbs and icons for.
 func toToolItem(raw jsonValue) chat.Item {
-	id := asString(raw["toolCallId"])
-	kind := asString(raw["kind"])
 	title := asString(raw["title"])
 	input := asRecord(raw["rawInput"])
 	content := mapRecords(asArray(raw["content"]))
-	locations := []string{}
-	for _, loc := range asArray(raw["locations"]) {
-		if p := asString(asRecord(loc)["path"]); p != "" {
-			locations = append(locations, p)
-		}
-	}
-	status := "running"
+	item := chat.Item{Kind: "tool", ID: asString(raw["toolCallId"]), Status: "running", Input: raw["rawInput"]}
 	switch {
 	case asString(raw["status"]) == "failed" || (asString(raw["status"]) == "completed" && failedExit(raw)):
-		status = "error"
+		item.Status = "error"
 	case asString(raw["status"]) == "completed":
-		status = "done"
+		item.Status = "done"
 	}
-	output := outputOf(raw, content)
-	result := ""
-	if output != "" {
-		result = tail(output)
-	}
-	pathOf := func() string {
-		if len(locations) > 0 {
-			return locations[0]
-		}
-		return firstString(input, pathKeys)
-	}
+	item.Result = tail(outputOf(raw, content))
+	item.Images = resultImages(content)
 
 	if mcp := mcpToolOf(raw, input); mcp != nil {
-		item := chat.Item{Kind: "tool", ID: id, Name: mcp.name, Status: status, Result: result}
+		item.Name = mcp.name
+		item.Input = mcp.input
 		return item
 	}
 	if subagentRE.MatchString(title) {
 		prompt := firstString(input, []string{"Prompt", "prompt", "Task", "task", "Message", "message"})
-		summary := title
+		item.Name, item.Summary = agentTool, title
 		if prompt != "" {
-			summary = strings.SplitN(prompt, "\n", 2)[0]
+			item.Summary, _, _ = strings.Cut(prompt, "\n")
+			item.Input = map[string]any{"prompt": prompt}
 		}
-		return chat.Item{Kind: "tool", ID: id, Name: "Agent", Summary: summary, Status: status, Result: result}
+		return item
 	}
-
-	switch kind {
+	path := firstString(input, pathKeys)
+	for _, loc := range mapRecords(asArray(raw["locations"])) {
+		if p := asString(loc["path"]); p != "" {
+			path = p
+			break
+		}
+	}
+	or := func(a, b string) string {
+		if a != "" {
+			return a
+		}
+		return b
+	}
+	switch asString(raw["kind"]) {
 	case "execute":
-		command := firstString(input, commandKeys)
-		if command == "" {
-			command = title
-		}
-		return chat.Item{Kind: "tool", ID: id, Name: "Bash", Summary: command, Status: status, Result: result}
+		command := or(firstString(input, commandKeys), title)
+		item.Name, item.Summary, item.Input = "Bash", command, map[string]any{"command": command}
 	case "edit":
-		filePath := pathOf()
-		summary := filePath
-		if summary == "" {
-			summary = title
-		}
-		name := "Edit"
-		return chat.Item{Kind: "tool", ID: id, Name: name, Summary: summary, Status: status}
+		return editItem(item, content, path, title)
 	case "read":
-		filePath := pathOf()
-		summary := filePath
-		if summary == "" {
-			summary = title
+		item.Name, item.Summary = "Read", or(path, title)
+		if path != "" {
+			item.Input = map[string]any{"file_path": path}
 		}
-		return chat.Item{Kind: "tool", ID: id, Name: "Read", Summary: summary, Status: status, Result: result}
 	case "search":
-		pattern := firstString(input, []string{"pattern", "Pattern", "query", "Query", "SearchPattern"})
-		if pattern == "" {
-			pattern = title
-		}
-		summary := title
-		if summary == "" {
-			summary = pattern
-		}
-		return chat.Item{Kind: "tool", ID: id, Name: "Grep", Summary: summary, Status: status, Result: result}
+		pattern := or(firstString(input, []string{"pattern", "Pattern", "query", "Query", "SearchPattern"}), title)
+		item.Name, item.Summary, item.Input = "Grep", or(title, pattern), map[string]any{"pattern": pattern}
 	case "fetch":
-		url := firstString(input, []string{"url", "Url", "URL", "query"})
-		if url == "" {
-			url = title
-		}
-		return chat.Item{Kind: "tool", ID: id, Name: "WebFetch", Summary: url, Status: status, Result: result}
+		url := or(firstString(input, []string{"url", "Url", "URL", "query"}), title)
+		item.Name, item.Summary, item.Input = "WebFetch", url, map[string]any{"url": url}
 	default:
-		name := title
-		if name == "" {
-			name = "Tool"
-		}
-		return chat.Item{Kind: "tool", ID: id, Name: name, Status: status, Result: result}
+		item.Name = or(title, "Tool")
 	}
+	return item
+}
+
+// editItem shows an edit as its change rather than its output.
+func editItem(item chat.Item, content []jsonValue, path, title string) chat.Item {
+	var diffs []jsonValue
+	var paths []string
+	for _, entry := range content {
+		if asString(entry["type"]) != "diff" {
+			continue
+		}
+		diffs = append(diffs, entry)
+		if p := asString(entry["path"]); p != "" && !slices.Contains(paths, p) {
+			paths = append(paths, p)
+		}
+	}
+	if len(paths) > 0 {
+		path = paths[0]
+	}
+	item.Name, item.Summary, item.Result = "Edit", title, ""
+	if len(paths) > 0 {
+		item.Summary = strings.Join(paths, ", ")
+	} else if path != "" {
+		item.Summary = path
+	}
+	input := map[string]any{"file_path": path}
+	switch {
+	case len(paths) > 1:
+		input["files"] = paths
+	case len(diffs) == 1 && diffs[0]["oldText"] == nil:
+		item.Name = "Write"
+		input["content"] = asString(diffs[0]["newText"])
+	case len(diffs) == 1:
+		input["old_string"], input["new_string"] = asString(diffs[0]["oldText"]), asString(diffs[0]["newText"])
+	case len(diffs) > 1:
+		edits := make([]any, len(diffs))
+		for i, d := range diffs {
+			edits[i] = map[string]any{"old_string": asString(d["oldText"]), "new_string": asString(d["newText"])}
+		}
+		input["edits"] = edits
+	}
+	item.Input = input
+	return item
+}
+
+// resultImages is the pictures a call handed back.
+func resultImages(content []jsonValue) []string {
+	var blocks []any
+	for _, entry := range content {
+		if asString(entry["type"]) == "content" {
+			blocks = append(blocks, entry["content"])
+		}
+	}
+	return chatimage.FromContent(blocks)
 }
 
 var commandKeys = []string{"command", "CommandLine", "commandLine", "command_line", "cmd"}
@@ -451,7 +514,10 @@ func (t *timeline) applyIncrementalTask(raw, input jsonValue) ([]chat.PlanStep, 
 	return nil, false
 }
 
-type mcpRef struct{ name string }
+type mcpRef struct {
+	name  string
+	input any
+}
 
 func mcpToolOf(raw, input jsonValue) *mcpRef {
 	server := asString(input["ServerName"])
@@ -463,13 +529,17 @@ func mcpToolOf(raw, input jsonValue) *mcpRef {
 		tool = asString(input["toolName"])
 	}
 	if server != "" && tool != "" {
-		return &mcpRef{name: "mcp__" + server + "__" + tool}
+		args := input["Arguments"]
+		if args == nil {
+			args = input["arguments"]
+		}
+		return &mcpRef{name: "mcp__" + server + "__" + tool, input: args}
 	}
 	title := asString(raw["title"])
 	if strings.HasPrefix(title, "Run mcp_") {
 		rest := strings.TrimPrefix(title, "Run mcp_")
 		if i := strings.IndexByte(rest, '_'); i > 0 {
-			return &mcpRef{name: "mcp__" + rest[:i] + "__" + rest[i+1:]}
+			return &mcpRef{name: "mcp__" + rest[:i] + "__" + rest[i+1:], input: raw["rawInput"]}
 		}
 	}
 	return nil
@@ -526,14 +596,6 @@ func tail(text string) string {
 func asBool(v any) bool {
 	b, _ := v.(bool)
 	return b
-}
-
-func encodeLoose(v any) string {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return ""
-	}
-	return string(b)
 }
 
 func itoa(n int) string {

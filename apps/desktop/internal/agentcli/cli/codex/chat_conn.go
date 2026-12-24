@@ -83,6 +83,8 @@ type connection struct {
 	waiting       map[string]*gate
 	limits        map[string]any
 	mcpStatus     map[string]map[string]any
+	// The last request's token counts, with the size of the window.
+	lastUsage     map[string]any
 	models        []core.ChatModel
 	modelsFetched time.Time
 }
@@ -311,6 +313,9 @@ func (c *connection) onNotification(method string, params map[string]any) {
 		used, uok := asNumber(asRecord(usage["last"])["totalTokens"])
 		max, mok := asNumber(usage["modelContextWindow"])
 		if uok && mok && max > 0 {
+			c.mu.Lock()
+			c.lastUsage = usage
+			c.mu.Unlock()
 			c.host.SetContext(int(used), int(max))
 		}
 	case "account/rateLimits/updated":
@@ -498,6 +503,11 @@ func (c *connection) onRequest(id any, method string, params map[string]any) {
 			CanAlwaysAllow: true,
 		}, decision, map[string]any{"decision": "cancel"})
 	case "item/fileChange/requestApproval":
+		// A read-only chat's sandbox can't write; asking to is refused.
+		if c.opts.ReadOnly {
+			c.client().Respond(id, map[string]any{"decision": "decline"})
+			return
+		}
 		c.mu.Lock()
 		item, ok := c.items[asString(params["itemId"])]
 		c.mu.Unlock()
@@ -983,6 +993,30 @@ func (c *connection) ListModels() ([]core.ChatModel, error) {
 	c.modelsFetched = time.Now()
 	c.mu.Unlock()
 	return append([]core.ChatModel(nil), out...), nil
+}
+
+// ReadContext: this agent reports what its last request sent and got back,
+// not what each part of the conversation costs, so that is the breakdown.
+func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
+	c.mu.Lock()
+	usage, model := c.lastUsage, c.model
+	c.mu.Unlock()
+	last := asRecord(usage["last"])
+	count := func(key string) int {
+		n, _ := asNumber(last[key])
+		return int(n)
+	}
+	window, _ := asNumber(usage["modelContextWindow"])
+	used, size, cached := count("totalTokens"), int(window), count("cachedInputTokens")
+	if size <= 0 {
+		return nil, nil
+	}
+	return &chat.ContextBreakdown{Used: used, Max: size, Model: model, Rows: chat.NonEmptyRows(
+		chat.ContextRow{Label: "Conversation so far (reused)", Tokens: cached, Kind: "used"},
+		chat.ContextRow{Label: "New since the last request", Tokens: count("inputTokens") - cached, Kind: "used"},
+		chat.ContextRow{Label: "Latest reply", Tokens: count("outputTokens"), Kind: "used"},
+		chat.ContextRow{Label: "Free space", Tokens: size - used, Kind: "free"},
+	)}, nil
 }
 
 // ListCommands is empty: its "/" commands belong to its terminal interface.
