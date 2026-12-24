@@ -3,7 +3,7 @@ import { Archive, ChevronRight, CircleStop, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { useBotJobs } from "@/queries";

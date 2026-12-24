@@ -59,24 +59,3 @@ export function mediaRow(token: Token): EmbeddedFile[] | null {
   }
   return items.length > 0 ? items : null;
 }
-
-const ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", hellip: "…", mdash: "—", ndash: "–",
-  copy: "©", reg: "®", trade: "™", times: "×", rarr: "→", larr: "←", bull: "•", middot: "·",
-};
-
-/** Text as it reads: the markup's own escapes resolved. */
-export function decodeEntities(text: string): string {
-  if (!text.includes("&")) return text;
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
-    if (name[0] !== "#") return ENTITIES[name] ?? whole;
-    const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
-  });
-}
-
-/** What a raw HTML piece shows as: a line break breaks, a comment is nothing, the rest is the text it is. */
-export function htmlText(raw: string): string {
-  const text = raw.replace(/<!--[\s\S]*?-->/g, "");
-  return /^\s*<br\s*\/?>\s*$/i.test(text) ? "\n" : text;
-}

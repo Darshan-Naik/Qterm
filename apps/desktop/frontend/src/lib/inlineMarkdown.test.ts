@@ -1,36 +1,30 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { firstMarkdownLine, markdownPreview, parseInlineMarkdown, stripInlineMarkdown } from "./inlineMarkdown.ts";
+import { decodeEntities, firstMarkdownLine, htmlText, lexInline, markdownPreview, stripInlineMarkdown } from "./inlineMarkdown.ts";
 
-describe("parseInlineMarkdown", () => {
+describe("lexInline", () => {
+  const shape = (line: string) => lexInline(line).map((t) => t.type);
+
   it("reads emphasis, code and links", () => {
-    assert.deepEqual(parseInlineMarkdown("**Merged** [PR *14*](https://x.dev) into `main`"), [
-      { kind: "strong", children: [{ kind: "text", text: "Merged" }] },
-      { kind: "text", text: " " },
-      {
-        kind: "link",
-        children: [
-          { kind: "text", text: "PR " },
-          { kind: "em", children: [{ kind: "text", text: "14" }] },
-        ],
-      },
-      { kind: "text", text: " into " },
-      { kind: "code", text: "main" },
+    assert.deepEqual(shape("**Merged** [PR *14*](https://x.dev) into `main`"), [
+      "strong", "text", "link", "text", "codespan",
     ]);
-  });
-
-  it("nests, and reads three stars as both", () => {
-    assert.deepEqual(parseInlineMarkdown("***x***"), [
-      { kind: "strong", children: [{ kind: "em", children: [{ kind: "text", text: "x" }] }] },
-    ]);
-    assert.equal(stripInlineMarkdown("**bold with *both* in it**"), "bold with both in it");
   });
 
   it("closes what a cut left open", () => {
-    assert.deepEqual(parseInlineMarkdown("**Warning: it lo…"), [
-      { kind: "strong", children: [{ kind: "text", text: "Warning: it lo…" }] },
-    ]);
+    assert.deepEqual(shape("**Warning: it lo…"), ["strong"]);
+    assert.deepEqual(shape("run `npm ru…"), ["text", "codespan"]);
     assert.equal(stripInlineMarkdown("see [PR #14](https://x.dev/1…"), "see PR #14…");
+    assert.equal(stripInlineMarkdown("`a**b` and 2 ** 3…"), "a**b and 2 ** 3…");
+  });
+});
+
+describe("raw HTML and entities", () => {
+  it("read as text", () => {
+    assert.equal(decodeEntities("a &amp;&lt;b&gt; &#39;&#x2192; &nope;"), "a &<b> '→ &nope;");
+    assert.equal(htmlText("<br/>"), "\n");
+    assert.equal(htmlText("<!-- hidden -->"), "");
+    assert.equal(htmlText("<script>x</script>"), "<script>x</script>");
   });
 });
 

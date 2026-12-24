@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ResolveTeamGate } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
-import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { firstMarkdownLine, stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 

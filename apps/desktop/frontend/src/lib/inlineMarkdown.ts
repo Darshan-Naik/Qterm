@@ -1,139 +1,77 @@
-/**
- * One line of the markdown agents write, for rows that show it in passing: a
- * job's question, a run's summary, a gate. Bold, italics, code and link labels;
- * never a link itself, since the rows are buttons.
- */
-export type InlineToken =
-  | { kind: "text" | "code"; text: string }
-  | { kind: "strong" | "em" | "del" | "link"; children: InlineToken[] };
+import { Lexer, type Token, type Tokens } from "marked";
+
+// Text inside a block of markdown, read by one parser for everything that
+// shows it. Rows show one line of what an agent wrote in passing: a job's
+// question, a run's summary, a gate.
 
 const RULE_LINE = /^[-*_=\s]{3,}$/;
 const TABLE_DIVIDER = /^\|?[\s:|-]*-[\s:|-]*\|[\s:|-]*$/;
 const HTML_COMMENT = /^<!--.*-->$/;
-const FORMAT_TAG = /^<\/?(?:b|strong|i|em|code|span|a|p|del|s|u|mark|small|sub|sup)(?:\s[^>]*)?>/i;
-const BREAK_TAG = /^<br\s*\/?>/i;
-const LINK = /^!?\[([^\]\n]*)\]\([^)\n]*\)/;
+const FORMAT_TAG = /^<\/?(?:b|strong|i|em|code|span|a|p|del|s|u|mark|small|sub|sup)(?:\s[^>]*)?>$/i;
+const CUT = /(?:…|\.{3})$/;
 /** A link whose address was cut off, with what marks the cut. */
-const CUT_LINK = /^!?\[([^\]\n]+)\]\([^)\n]*?(…|\.{3})?$/;
-const ESCAPED = /^\\([\\`*_{}[\]()#+\-.!~|>])/;
-const WORD = /[\p{L}\p{N}]/u;
+const CUT_LINK = /!?\[([^\]\n]+)\]\([^)\n]*?(…|\.{3})$/;
+const CODE_SPAN = /(`+)[^`][\s\S]*?\1/g;
 
-/** What each mark means, innermost first. Longest marks first, so `***` isn't read as `**` and a star. */
-const MARKS: { mark: string; kinds: ("strong" | "em" | "del")[] }[] = [
-  { mark: "***", kinds: ["em", "strong"] },
-  { mark: "**", kinds: ["strong"] },
-  { mark: "__", kinds: ["strong"] },
-  { mark: "~~", kinds: ["del"] },
-  { mark: "*", kinds: ["em"] },
-  { mark: "_", kinds: ["em"] },
-];
-
-/** Where the emphasis opened at `start` closes, or -1. Code in between is passed over. */
-function closingMark(text: string, start: number, mark: string): number {
-  const inside = start + mark.length;
-  if (!text[inside] || /\s/.test(text[inside])) return -1;
-  // user_id is a name: underscores count at word edges only.
-  if (mark[0] === "_" && start > 0 && WORD.test(text[start - 1])) return -1;
-  for (let i = inside; i < text.length; i += 1) {
-    if (text[i] === "\\") {
-      i += 1;
-      continue;
-    }
-    if (text[i] === "`") {
-      const end = text.indexOf("`", i + 1);
-      if (end < 0) return -1;
-      i = end;
-      continue;
-    }
-    if (!text.startsWith(mark, i) || i === inside || /\s/.test(text[i - 1])) continue;
-    const after = text[i + mark.length];
-    if (mark[0] === "_" && after && WORD.test(after)) continue;
-    // `*a **b***`: a lone star next to another belongs to the longer mark.
-    if (mark.length === 1 && after === mark) {
-      i += 1;
-      continue;
-    }
-    return i;
+/** A line cut short lost the closing marks with the rest: they go back on. */
+function mendCut(line: string): string {
+  if (!CUT.test(line)) return line;
+  let out = line.replace(CUT_LINK, "$1$2");
+  for (const mark of ["`", "~~", "__", "**"]) {
+    const prose = out.replace(CODE_SPAN, (code) => " ".repeat(code.length));
+    const open = prose.split(mark).length % 2 === 0 && /^\S/.test(prose.slice(prose.lastIndexOf(mark) + mark.length));
+    if (open) out += mark;
   }
-  return -1;
-}
-
-export function parseInlineMarkdown(source: string): InlineToken[] {
-  const out: InlineToken[] = [];
-  let plain = "";
-  const flush = () => {
-    if (plain) out.push({ kind: "text", text: plain });
-    plain = "";
-  };
-  const cut = /(…|\.{3})$/.exec(source)?.[0] ?? "";
-  let i = 0;
-
-  scan: while (i < source.length) {
-    const rest = source.slice(i);
-    const escaped = ESCAPED.exec(rest);
-    if (escaped) {
-      plain += escaped[1];
-      i += 2;
-      continue;
-    }
-    if (rest[0] === "`") {
-      const ticks = /^`+/.exec(rest)![0];
-      const end = rest.indexOf(ticks, ticks.length);
-      if (end > 0) {
-        flush();
-        out.push({ kind: "code", text: rest.slice(ticks.length, end).replace(/^ (.*\S.*) $/, "$1") });
-        i += end + ticks.length;
-        continue;
-      }
-    }
-    if (rest[0] === "[" || rest.startsWith("![")) {
-      const link = LINK.exec(rest) ?? CUT_LINK.exec(rest);
-      if (link) {
-        flush();
-        if (link[1]) out.push({ kind: "link", children: parseInlineMarkdown(link[1]) });
-        plain = link[2] ?? "";
-        i += link[0].length;
-        continue;
-      }
-    }
-    if (rest[0] === "<") {
-      const address = /^<(https?:\/\/[^>\s]+)>/.exec(rest);
-      const tag = address ?? BREAK_TAG.exec(rest) ?? FORMAT_TAG.exec(rest);
-      if (tag) {
-        if (address) plain += address[1];
-        else if (BREAK_TAG.test(rest)) plain += " ";
-        i += tag[0].length;
-        continue;
-      }
-    }
-    for (const { mark, kinds } of MARKS) {
-      if (!rest.startsWith(mark)) continue;
-      let end = closingMark(source, i, mark);
-      // A line cut short lost its closing mark with the rest.
-      const open = end < 0 && cut !== "" && mark.length > 1 && !/\s/.test(rest[mark.length] ?? " ");
-      if (open) end = source.length;
-      if (end < 0) continue;
-      flush();
-      let inner = parseInlineMarkdown(source.slice(i + mark.length, end));
-      for (const kind of kinds) inner = [{ kind, children: inner }];
-      out.push(...inner);
-      i = open ? end : end + mark.length;
-      continue scan;
-    }
-    plain += rest[0];
-    i += 1;
-  }
-  flush();
   return out;
 }
 
-function plainText(tokens: InlineToken[]): string {
-  return tokens.map((t) => ("text" in t ? t.text : plainText(t.children))).join("");
+export function lexInline(line: string): Token[] {
+  return Lexer.lexInline(mendCut(line), { gfm: true });
+}
+
+const ENTITIES: Record<string, string> = {
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0", hellip: "…", mdash: "—", ndash: "–",
+  copy: "©", reg: "®", trade: "™", times: "×", rarr: "→", larr: "←", bull: "•", middot: "·",
+};
+
+/** Text as it reads: the markup's own escapes resolved. */
+export function decodeEntities(text: string): string {
+  if (!text.includes("&")) return text;
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
+    if (name[0] !== "#") return ENTITIES[name] ?? whole;
+    const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+  });
+}
+
+/** What a raw HTML piece shows as: a line break breaks, a comment is nothing, the rest is the text it is. */
+export function htmlText(raw: string): string {
+  const text = raw.replace(/<!--[\s\S]*?-->/g, "");
+  return /^\s*<br\s*\/?>\s*$/i.test(text) ? "\n" : text;
+}
+
+/** What a raw HTML piece is in a single line: tags that only format are dropped. */
+export function lineHtml(raw: string): string {
+  if (FORMAT_TAG.test(raw)) return "";
+  const text = htmlText(raw);
+  return text === "\n" ? " " : text;
+}
+
+function plainText(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      if (token.type === "html") return lineHtml(token.raw);
+      if (token.type === "br") return " ";
+      if (token.type === "codespan") return (token as Tokens.Codespan).text;
+      if ("tokens" in token && token.tokens) return plainText(token.tokens);
+      return decodeEntities("text" in token ? String(token.text) : token.raw);
+    })
+    .join("");
 }
 
 /** The same line as text, for a tooltip or a label. */
 export function stripInlineMarkdown(line: string): string {
-  return plainText(parseInlineMarkdown(line)).replace(/\s+/g, " ").trim();
+  return plainText(lexInline(line)).replace(/\s+/g, " ").trim();
 }
 
 /** The first line that says something, without its block marks. Its inline formatting stays. */

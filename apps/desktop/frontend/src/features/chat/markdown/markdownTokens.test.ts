@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Tokens } from "marked";
 import { embedOf } from "../embeds.ts";
-import { decodeEntities, fenceKind, htmlText, isClosedFence, lexMarkdown, mediaRow } from "./markdownTokens.ts";
+import { fenceKind, isClosedFence, lexMarkdown, mediaRow } from "./markdownTokens.ts";
 
 const NONE = new Set<string>();
 const fence = (source: string) => lexMarkdown(source).find((t) => t.type === "code") as Tokens.Code;
@@ -46,11 +46,4 @@ test("nested lists and tasks keep their shape", () => {
   const [list] = lexMarkdown("- [x] done\n  - inner") as Tokens.List[];
   assert.equal(list.items[0].task, true);
   assert.ok(list.items[0].tokens.some((t) => t.type === "list"));
-});
-
-test("escapes and raw HTML read as text", () => {
-  assert.equal(decodeEntities("a &amp;&lt;b&gt; &#39;&#x2192; &nope;"), "a &<b> '→ &nope;");
-  assert.equal(htmlText("<br/>"), "\n");
-  assert.equal(htmlText("<!-- hidden -->"), "");
-  assert.equal(htmlText("<script>x</script>"), "<script>x</script>");
 });

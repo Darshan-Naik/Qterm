@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, Loader2, Minus, Square } from "lucide-react";
-import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { firstMarkdownLine } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format";

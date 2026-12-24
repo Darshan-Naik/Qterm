@@ -1,12 +1,13 @@
 import { memo } from "react";
 import type { Token, Tokens } from "marked";
+import { htmlText } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { ChatMediaRow } from "../ChatMediaRow";
 import { MarkdownFence } from "./MarkdownFence";
 import { MarkdownInline } from "./MarkdownInline";
 import { MarkdownList } from "./MarkdownList";
 import { MarkdownTable } from "./MarkdownTable";
-import { htmlText, mediaRow } from "./markdownTokens";
+import { mediaRow } from "./markdownTokens";
 
 type MarkdownBlocksProps = {
   tokens: Token[];

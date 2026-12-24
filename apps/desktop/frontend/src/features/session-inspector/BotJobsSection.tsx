@@ -9,7 +9,7 @@ import {
   useBotWorkerPane,
   type BotJobData,
 } from "@/features/bots";
-import { InlineMarkdown } from "@/components/ui/inline-markdown";
+import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { useBotJobs } from "@/queries";
