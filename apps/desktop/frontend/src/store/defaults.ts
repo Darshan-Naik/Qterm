@@ -70,6 +70,10 @@ export type MotionLevel = "full" | "reduced" | "off";
 export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];
 export const DEFAULT_MOTION_LEVEL: MotionLevel = "full";
 
+/** How much the notch shows. Matches config.DefaultNotchMode. */
+export type NotchMode = "always" | "notifications" | "off";
+export const DEFAULT_NOTCH_MODE: NotchMode = "always";
+
 export function clampFontSize(n: number) {
   const v = Math.round(Number(n) || FONT_SIZE_DEFAULT);
   return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, v));

@@ -12,6 +12,11 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, "index.html"),
+        // The notch is a page of its own, so its windows never load the app.
+        notch: path.resolve(__dirname, "notch.html"),
+      },
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
