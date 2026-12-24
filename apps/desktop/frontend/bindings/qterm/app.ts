@@ -2386,6 +2386,15 @@ export function PromoteSession(id: string, projectID: string): $CancellablePromi
 }
 
 /**
+ * PromptItems lists what a prompt can call by name in a folder, for a box with
+ * no running chat: the commands the agent last listed there with any skill
+ * installed since, and its MCP servers.
+ */
+export function PromptItems(adapterID: string, folder: string): $CancellablePromise<agentcli$0.PromptItems> {
+    return $Call.ByID(4100486453, adapterID, folder);
+}
+
+/**
  * ProviderUpdates returns the settings and every provider's last known state.
  */
 export function ProviderUpdates(): $CancellablePromise<$models.ProviderUpdateState> {

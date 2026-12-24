@@ -124,6 +124,12 @@ func listPlugins() []core.ToolItem {
 		}
 	}
 
+	return listPluginsFS(byID)
+}
+
+// listPluginsFS adds what the plugin folders say to the plugins already known
+// (by lowercase id), and lists the lot.
+func listPluginsFS(byID map[string]*core.ToolItem) []core.ToolItem {
 	roots := []string{
 		pluginsRoot(),
 		filepath.Join(core.UserHomeDir(), ".gemini", "config", "plugins"),

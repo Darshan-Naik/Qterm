@@ -26,6 +26,7 @@ const (
 
 type installedPluginRecord struct {
 	Scope       string `json:"scope"`
+	InstallPath string `json:"installPath"`
 	Version     string `json:"version"`
 	InstalledAt string `json:"installedAt"`
 	LastUpdated string `json:"lastUpdated"`

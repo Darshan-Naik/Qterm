@@ -349,17 +349,11 @@ func listSkills() []core.ToolItem {
 		filepath.Join(core.UserHomeDir(), ".agents", "skills"),
 		filepath.Join(home(), "skills"),
 	} {
-		entries, _ := os.ReadDir(root)
-		for _, e := range entries {
-			if !e.IsDir() || seen[e.Name()] {
-				continue
+		for _, it := range core.ReadSkillsDir(root, core.SkillOptions{Scope: "user"}) {
+			if !seen[it.ID] {
+				seen[it.ID] = true
+				out = append(out, it)
 			}
-			seen[e.Name()] = true
-			out = append(out, core.ToolItem{
-				ID: e.Name(), Name: e.Name(), Kind: core.ToolKindSkill,
-				Source: filepath.Join(root, e.Name()), Enabled: true,
-				System: core.IsQtermToolID(e.Name()),
-			})
 		}
 	}
 	return out

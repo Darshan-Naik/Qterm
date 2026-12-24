@@ -7,11 +7,13 @@ export {
 
 export type {
     CLIInfo,
+    ChatCommand,
     ChatFileRewind,
     Features,
     InstallResult,
     MCPServer,
     PluginUpdate,
+    PromptItems,
     Session,
     ToolItem,
     ToolPart,

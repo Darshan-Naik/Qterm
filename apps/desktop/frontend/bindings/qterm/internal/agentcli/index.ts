@@ -7,6 +7,7 @@ export type {
     CLIInstall,
     InstallResult,
     PluginUpdate,
+    PromptItems,
     ToolItem,
     ToolsCaps
 } from "./models.js";

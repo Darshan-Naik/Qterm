@@ -156,21 +156,22 @@ func (a *App) ListAgentToolsIn(cliID, projectPath string) ([]agentcli.ToolItem, 
 }
 
 func (a *App) InstallAgentTool(cliID, kind, source string) error {
-	defer a.agentPlugins().Bust(cliID)
+	defer a.toolsChanged(cliID)
 	return agentcli.InstallTool(cliID, agentcli.ToolKind(kind), source)
 }
 
 func (a *App) UninstallAgentTool(cliID, kind, toolID string) error {
-	defer a.agentPlugins().Bust(cliID)
+	defer a.toolsChanged(cliID)
 	return agentcli.UninstallTool(cliID, agentcli.ToolKind(kind), toolID)
 }
 
 func (a *App) SetAgentToolEnabled(cliID, kind, toolID string, enabled bool) error {
+	defer a.toolsChanged(cliID)
 	return agentcli.SetToolEnabled(cliID, agentcli.ToolKind(kind), toolID, enabled)
 }
 
 func (a *App) UpdateAgentTool(cliID, kind, toolID string) error {
-	defer a.agentPlugins().Bust(cliID)
+	defer a.toolsChanged(cliID)
 	return agentcli.UpdateTool(cliID, agentcli.ToolKind(kind), toolID)
 }
 

@@ -54,6 +54,11 @@ export type PluginUpdate = core$0.PluginUpdate;
 /**
  * Re-export core types used by the app / Wails bindings.
  */
+export type PromptItems = core$0.PromptItems;
+
+/**
+ * Re-export core types used by the app / Wails bindings.
+ */
 export type ToolItem = core$0.ToolItem;
 
 /**

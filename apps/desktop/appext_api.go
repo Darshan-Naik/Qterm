@@ -367,6 +367,7 @@ func (a *App) InstallMcpExtension() mcp.ExtensionInstallResult {
 }
 
 func (a *App) SaveMcpServer(cliID, name, scope, configJSON, previousJSON, projectPath string) error {
+	defer promptItems().Bust(cliID)
 	edit := agentcli.MCPEdit{Name: name, Scope: scope, ProjectPath: projectPath}
 	if err := json.Unmarshal([]byte(configJSON), &edit.Server); err != nil {
 		return fmt.Errorf("invalid server config: %w", err)
@@ -386,6 +387,7 @@ func (a *App) SaveMcpServer(cliID, name, scope, configJSON, previousJSON, projec
 }
 
 func (a *App) RemoveMcpServer(cliID, name, scope, projectPath string) error {
+	defer promptItems().Bust(cliID)
 	defer mcp.ClearStatusCache()
 	return agentcli.RemoveMCP(cliID, name, scope, projectPath)
 }

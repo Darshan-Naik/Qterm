@@ -28,6 +28,8 @@ type (
 	ToolItem      = core.ToolItem
 	ToolsCaps     = core.ToolsCaps
 	PluginUpdate  = core.PluginUpdate
+	PromptItems   = core.PromptItems
+	ChatCommand   = core.ChatCommand
 	Features      = core.Features
 	ChatProvider         = core.ChatProvider
 	ChatForker           = core.ChatForker
@@ -461,19 +463,29 @@ func ListTools(id string) ([]core.ToolItem, error) {
 // ListToolsIn lists a CLI's tools plus those the given project keeps itself.
 func ListToolsIn(id, projectPath string) ([]core.ToolItem, error) {
 	items, err := ListTools(id)
-	if err != nil || strings.TrimSpace(projectPath) == "" {
+	if err != nil {
 		return items, err
 	}
 	a, _ := Find(id)
+	return append(items, projectTools(a, projectPath)...), nil
+}
+
+// projectTools lists what a project keeps for an agent: its own skills and
+// MCP servers. None without a project.
+func projectTools(a core.Adapter, projectPath string) []core.ToolItem {
+	if strings.TrimSpace(projectPath) == "" {
+		return nil
+	}
+	var out []core.ToolItem
 	if pt, ok := a.(core.ProjectTooling); ok {
-		if more, perr := pt.ListProjectTools(projectPath); perr == nil {
-			items = append(items, more...)
+		if items, err := pt.ListProjectTools(projectPath); err == nil {
+			out = items
 		}
 	}
 	if m, ok := core.AsMCPManager(a); ok {
-		items = append(items, m.ListProject(projectPath)...)
+		out = append(out, m.ListProject(projectPath)...)
 	}
-	return items, nil
+	return out
 }
 
 // InstallTool installs a plugin/skill/marketplace from a source string.

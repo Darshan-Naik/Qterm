@@ -645,6 +645,7 @@ func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
 	if h.retired.Load() {
 		return
 	}
+	h.app.rememberCommands(h.sessionID, commands)
 	h.app.emit("chat:commands", map[string]any{
 		"sessionId": h.sessionID,
 		"commands":  commands,

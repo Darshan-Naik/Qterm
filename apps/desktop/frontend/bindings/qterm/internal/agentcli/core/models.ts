@@ -41,6 +41,15 @@ export interface CLIInfo {
 }
 
 /**
+ * ChatCommand is a slash command the agent offers.
+ */
+export interface ChatCommand {
+    "name": string;
+    "description"?: string;
+    "argumentHint"?: string;
+}
+
+/**
  * ChatFileRewind is what putting files back to an earlier message did, or
  * would do on a dry run.
  */
@@ -104,6 +113,15 @@ export interface PluginUpdate {
     "ref": string;
     "latestVersion": string;
     "updateAvailable": boolean;
+}
+
+/**
+ * PromptItems is what a prompt can call by name: the agent's "/" commands and
+ * skills, and the MCP servers it can be pointed at.
+ */
+export interface PromptItems {
+    "commands": ChatCommand[] | null;
+    "servers": ToolPart[] | null;
 }
 
 /**
