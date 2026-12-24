@@ -18,25 +18,6 @@ import * as chat$0 from "./internal/chat/models.js";
 import * as config$0 from "./internal/config/models.js";
 
 /**
- * AgentActivity groups live sessions by urgency: blocked on user, finished, or running.
- */
-export interface AgentActivity {
-    "input": AgentActivityRow[] | null;
-    "done": AgentActivityRow[] | null;
-    "running": AgentActivityRow[] | null;
-}
-
-/**
- * AgentActivityRow is one session entry shown in the menu-bar icon.
- */
-export interface AgentActivityRow {
-    "sessionId": string;
-    "name": string;
-    "project"?: string;
-    "color"?: string;
-}
-
-/**
  * AgentCLIInstall is one agent's own CLI: whether it is on this machine and
  * the command that installs it.
  */

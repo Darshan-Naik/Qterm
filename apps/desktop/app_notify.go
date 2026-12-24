@@ -2,24 +2,22 @@ package main
 
 import (
 	"fmt"
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
+	"qterm/internal/automations"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notch"
 	"qterm/internal/notify"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
-	"sort"
+	"qterm/internal/teams"
 	"strings"
 	"time"
 )
 
 func (a *App) initNotify() {
 	a.poster = notify.New()
-	a.waiting = map[string]struct{}{}
-	a.waitingAt = map[string]time.Time{}
-	a.attentionText = map[string]string{}
-	a.lastNeeds = map[string]time.Time{}
 	a.poster.SetOnActivate(func(sessionID string) {
 		a.focusSessionInApp(sessionID)
 	})
@@ -40,6 +38,7 @@ func (a *App) initNotify() {
 func (a *App) initShellTracker() {
 	a.shells = osc133.NewTracker(func(sessionID string, res osc133.Result) {
 		a.installerFinished(sessionID)
+		a.noteCommandFinished(sessionID)
 		a.maybeNotifyCommand(sessionID, res)
 	})
 	a.oscNotes = oscnotify.NewTracker(func(sessionID string, ev oscnotify.Event) {
@@ -68,43 +67,7 @@ func (a *App) emitHookIntent(intent agentcli.Intent) {
 	if a.app != nil {
 		a.emit("hook:intent", intent)
 	}
-	a.noteIntentActivity(intent)
 	a.forwardAgentEventToAppext(intent)
-	a.maybeNotifyAgent(intent)
-}
-
-func (a *App) maybeNotifyAgent(intent agentcli.Intent) {
-	if intent.Type != agentcli.IntentAnimate {
-		return
-	}
-	state, _ := intent.Payload["state"].(string)
-	sid := intent.SessionID
-	if sid == "" {
-		return
-	}
-	// A chat announces its own turns and approvals, and knows more of them.
-	announces := !a.chatRouted(sid)
-	switch state {
-	case "action_required":
-		a.markWaiting(sid, true)
-		msg := "An agent is waiting in this terminal."
-		a.setAttentionText(sid, msg)
-		if announces {
-			a.notifyKind(notify.KindNeedsInput, sid, "needs input", msg)
-		}
-	case "task_complete":
-		a.markWaiting(sid, false)
-		a.clearAttentionText(sid)
-		if announces {
-			a.notifyKind(notify.KindTaskComplete, sid, "finished", "The agent finished a turn.")
-		}
-	default:
-		// Tool use, search, edits, commands, and background work are not waiting.
-		a.markWaiting(sid, false)
-		if state == "none" {
-			a.clearAttentionText(sid)
-		}
-	}
 }
 
 func (a *App) maybeNotifyCommand(sessionID string, res osc133.Result) {
@@ -166,8 +129,9 @@ func (a *App) notifyNews(n sessionNews) {
 	if a.poster == nil || a.store == nil {
 		return
 	}
-	// A worker reports to its bot. Only an approval is the user's to settle.
-	if _, _, isWorker := a.jobForSession(n.sessionID); isWorker && !n.approval {
+	// Only an approval is the user's to settle whoever the session answers to.
+	if rule := a.notifyRuleFor(n.sessionID); !n.approval &&
+		(rule == notifyNothing || (rule == notifyBlocks && n.kind == notify.KindTaskComplete)) {
 		return
 	}
 	cfg := a.store.Get()
@@ -203,6 +167,9 @@ func (a *App) notifyNews(n sessionNews) {
 	})
 	if n.kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
+		if a.lastNeeds == nil {
+			a.lastNeeds = map[string]time.Time{}
+		}
 		a.lastNeeds[n.sessionID] = time.Now()
 		a.waitingMu.Unlock()
 	}
@@ -219,6 +186,12 @@ func (a *App) clearApprovalBanner(sessionID string) {
 		return
 	}
 	a.withdraw(notificationTag(notify.KindNeedsInput, sessionID))
+	a.forgetNeedsBanner(sessionID)
+}
+
+// forgetNeedsBanner lets the next needs-input banner through straight away:
+// what the last one was about is settled.
+func (a *App) forgetNeedsBanner(sessionID string) {
 	a.waitingMu.Lock()
 	delete(a.lastNeeds, sessionID)
 	a.waitingMu.Unlock()
@@ -269,30 +242,6 @@ func (a *App) sessionNotifyName(id string) string {
 	return "Qterm"
 }
 
-func (a *App) markWaiting(sessionID string, on bool) {
-	a.waitingMu.Lock()
-	if a.waiting == nil {
-		a.waiting = map[string]struct{}{}
-	}
-	if a.waitingAt == nil {
-		a.waitingAt = map[string]time.Time{}
-	}
-	if on {
-		a.waiting[sessionID] = struct{}{}
-		a.waitingAt[sessionID] = time.Now()
-	} else {
-		delete(a.waiting, sessionID)
-		delete(a.waitingAt, sessionID)
-		delete(a.lastNeeds, sessionID)
-	}
-	n, focusedWaiting := a.waitingSnapshotLocked()
-	a.waitingMu.Unlock()
-	if a.poster != nil {
-		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
-	}
-	a.refreshTrayMenu()
-}
-
 // focusSessionInApp brings the main window forward and focuses the target session.
 func (a *App) focusSessionInApp(sessionID string) {
 	a.revealWindow()
@@ -313,73 +262,36 @@ func (a *App) noteAttention(sessionID, title, body string) {
 	if text == "" {
 		text = "needs attention"
 	}
-	a.markWaiting(sessionID, true)
-	a.setAttentionText(sessionID, text)
-	if a.app != nil {
-		a.emit("hook:intent", agentcli.Intent{
-			ID:        "notify-" + sessionID,
-			HookID:    "notify",
-			SessionID: sessionID,
-			Type:      agentcli.IntentAnimate,
-			Payload: map[string]any{
-				"state": "action_required",
-				"text":  text,
-			},
-		})
-	}
+	a.activity.Apply(sessionID, activity.Event{Kind: activity.Attention, Notice: text})
 }
 
-func (a *App) setAttentionText(sessionID, text string) {
-	a.waitingMu.Lock()
-	if a.attentionText == nil {
-		a.attentionText = map[string]string{}
+// waitingSessions is every session that needs the user, the latest first.
+func (a *App) waitingSessions() []activity.State {
+	var out []activity.State
+	for _, s := range a.activity.Snapshot() {
+		if s.NeedsUser() {
+			out = append(out, s)
+		}
 	}
-	a.attentionText[sessionID] = text
-	a.waitingMu.Unlock()
-	if a.app != nil {
-		a.emit("session:notice", map[string]any{
-			"sessionId": sessionID,
-			"text":      text,
-		})
-	}
-}
-
-func (a *App) clearAttentionText(sessionID string) {
-	a.waitingMu.Lock()
-	delete(a.attentionText, sessionID)
-	a.waitingMu.Unlock()
-	if a.app != nil {
-		a.emit("session:notice", map[string]any{
-			"sessionId": sessionID,
-			"text":      "",
-		})
-	}
+	return out
 }
 
 func (a *App) listUnread() []map[string]any {
-	a.waitingMu.Lock()
-	defer a.waitingMu.Unlock()
-	out := make([]map[string]any, 0, len(a.waiting))
-	for id := range a.waiting {
-		item := map[string]any{"sessionId": id}
-		if t, ok := a.waitingAt[id]; ok {
-			item["at"] = t.UTC().Format(time.RFC3339Nano)
+	waiting := a.waitingSessions()
+	out := make([]map[string]any, 0, len(waiting))
+	for _, s := range waiting {
+		item := map[string]any{
+			"sessionId": s.SessionID,
+			"at":        time.UnixMilli(s.Since).UTC().Format(time.RFC3339Nano),
 		}
-		if text := a.attentionText[id]; text != "" {
-			item["text"] = text
+		if s.Notice != "" {
+			item["text"] = s.Notice
 		}
-		if a.pty != nil {
-			if s, ok := a.pty.Get(id); ok {
-				item["name"] = s.Name
-			}
+		if name := a.sessionDisplayName(s.SessionID); name != "" {
+			item["name"] = name
 		}
 		out = append(out, item)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		ai, _ := out[i]["at"].(string)
-		aj, _ := out[j]["at"].(string)
-		return ai > aj
-	})
 	return out
 }
 
@@ -392,22 +304,67 @@ func (a *App) jumpUnread() string {
 	return id
 }
 
+// refreshBadge puts how many sessions need the user on the Dock icon.
 func (a *App) refreshBadge() {
-	a.waitingMu.Lock()
-	n, focusedWaiting := a.waitingSnapshotLocked()
-	a.waitingMu.Unlock()
-	if a.poster != nil {
-		a.poster.SetBadge(notify.BadgeCount(n, focusedWaiting, a.appIsFront()))
+	if a.poster == nil {
+		return
 	}
-	a.refreshTrayMenu()
+	waiting := a.waitingSessions()
+	focused := false
+	for _, s := range waiting {
+		focused = focused || (a.focusedSessionID != "" && s.SessionID == a.focusedSessionID)
+	}
+	a.poster.SetBadge(notify.BadgeCount(len(waiting), focused, a.appIsFront()))
 }
 
-func (a *App) waitingSnapshotLocked() (waiting int, focusedWaiting bool) {
-	waiting = len(a.waiting)
-	if a.focusedSessionID != "" {
-		_, focusedWaiting = a.waiting[a.focusedSessionID]
+// notifyRule is how loudly a session may speak to the user.
+type notifyRule int
+
+const (
+	notifyEverything notifyRule = iota
+	// notifyBlocks: only when it is stopped on them.
+	notifyBlocks
+	notifyNothing
+)
+
+// notifyRuleFor holds back the sessions somebody else answers for. A bot's
+// worker reports to its bot and a hired member to its lead, so a banner each
+// is noise nobody can act on. The lead has nobody above it: its questions
+// reach the user, its routine turn ends don't, and the team says when it is
+// done. A scheduled run is announced by its automation.
+func (a *App) notifyRuleFor(sessionID string) notifyRule {
+	if _, _, worker := a.jobForSession(sessionID); worker {
+		return notifyNothing
 	}
-	return waiting, focusedWaiting
+	if a.store == nil {
+		return notifyEverything
+	}
+	cfg := a.store.Get()
+	live := func(teamID string) bool {
+		for _, t := range cfg.Teams {
+			if t.ID == teamID {
+				return !teamEnded(t.Status) && t.Status != teams.StatusArchived
+			}
+		}
+		return false
+	}
+	for _, t := range cfg.Teams {
+		if t.LeadSessionID == sessionID && live(t.ID) {
+			return notifyBlocks
+		}
+	}
+	for _, m := range cfg.TeamMembers {
+		if m.SessionID == sessionID && live(m.TeamID) {
+			if isLeadSeat(m) {
+				return notifyBlocks
+			}
+			return notifyNothing
+		}
+	}
+	if run, ok := a.automationRunIn(sessionID); ok && run.Status == automations.StatusRunning {
+		return notifyBlocks
+	}
+	return notifyEverything
 }
 
 func (a *App) appIsFront() bool {

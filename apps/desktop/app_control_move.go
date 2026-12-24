@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -122,15 +124,11 @@ func movable(cfg config.AppConfig, meta config.SessionMeta) error {
 // carryOutMove waits for the turn to end, restarts the session's terminal in
 // the target folder on the same conversation, and tells the agent where it is.
 func (h *controlHost) carryOutMove(sid string, target config.ProjectMeta, instruction string) {
-	if h.app.status != nil {
-		base := h.app.status.Snapshot(sid)
-		if base.Working || base.AwaitingInput {
-			if _, ok := h.app.status.WaitForChange(sid, base, "idle", moveIdleTimeout); !ok {
-				if _, live := h.app.pty.Get(sid); live {
-					return
-				}
-			}
-		}
+	ctx, cancel := context.WithTimeout(context.Background(), moveIdleTimeout)
+	_, idle := h.app.activity.Wait(ctx, sid, func(s activity.State) bool { return !s.Alive || !s.Busy() })
+	cancel()
+	if !idle {
+		return
 	}
 	time.Sleep(moveSettle)
 	if _, ok := h.app.sessionMeta(sid); !ok {
@@ -146,17 +144,9 @@ func (h *controlHost) carryOutMove(sid string, target config.ProjectMeta, instru
 	if _, err := h.app.UnarchiveSession(sid); err != nil {
 		return
 	}
-	if h.app.status != nil {
-		deadline := time.Now().Add(moveReadyTimeout)
-		for {
-			cur := h.app.status.Snapshot(sid)
-			remain := time.Until(deadline)
-			if cur.LastEventAt >= restartedAt || remain <= 0 {
-				break
-			}
-			h.app.status.WaitForChange(sid, cur, "", remain)
-		}
-	}
+	ctx, cancel = context.WithTimeout(context.Background(), moveReadyTimeout)
+	h.app.activity.Wait(ctx, sid, func(s activity.State) bool { return s.LastEventAt >= restartedAt })
+	cancel()
 	prompt := fmt.Sprintf("This session has been moved: you are now running in %s. Paths from before the move point at the previous checkout. ", target.Path)
 	if instruction != "" {
 		prompt += instruction

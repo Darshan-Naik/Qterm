@@ -58,7 +58,7 @@ func (a *App) noticeFor(n announcement) notch.Notice {
 	if n.sessionID == "" {
 		return out
 	}
-	row := a.trayRowForSession(n.sessionID, "", "", "")
+	row := a.trayRowForSession(n.sessionID)
 	out.Name, out.Project, out.Color = row.Name, row.Project, row.Color
 	if n.approvalID != "" {
 		out.Actions = approvalActions(func(decision string) {
@@ -106,7 +106,6 @@ func (a *App) replyTo(sessionID string) (func(text string) error, notch.ReplyBox
 			return err
 		}
 		a.AckSessionAttention(sessionID)
-		a.emitAnswered(sessionID, "thinking")
 		return nil
 	}, notch.ReplyBox{ProjectID: meta.ProjectID, AdapterID: adapter}
 }

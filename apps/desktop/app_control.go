@@ -3,8 +3,8 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -42,10 +42,6 @@ func (h *controlHost) viewOf(s SessionDTO) control.SessionView {
 			projectName = p.Name
 		}
 	}
-	status := control.SessionStatus{Alive: true}
-	if h.app.status != nil {
-		status = h.app.status.Snapshot(s.ID)
-	}
 	return control.SessionView{
 		SessionID:       s.ID,
 		Name:            s.Name,
@@ -54,7 +50,7 @@ func (h *controlHost) viewOf(s SessionDTO) control.SessionView {
 		AdapterID:       s.AdapterID,
 		ParentSessionID: s.ParentSessionID,
 		CreatedBy:       s.CreatedBy,
-		Status:          status,
+		Status:          h.SessionStatus(s.ID),
 	}
 }
 
@@ -116,10 +112,7 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 
 	if strings.TrimSpace(prompt) != "" {
 		go func(sid, p string) {
-			if h.app.status != nil && !h.app.isChatView(sid) {
-				_ = h.app.status.WaitForEvent(sid, 20*time.Second)
-			}
-			_ = h.app.submitPrompt(sid, p)
+			_ = h.app.submitPromptWhenUp(sid, p)
 		}(dto.ID, prompt)
 	}
 	return h.viewOf(dto), nil
@@ -230,14 +223,16 @@ func (h *controlHost) ReadHandoff(callerSessionID, handoffID string) (string, er
 }
 
 func (h *controlHost) SessionStatus(sessionID string) control.SessionStatus {
-	if h.app.status == nil {
-		if h.app.pty == nil {
-			return control.SessionStatus{}
-		}
-		_, alive := h.app.pty.Get(sessionID)
-		return control.SessionStatus{Alive: alive}
+	return controlStatus(h.app.activity.State(sessionID))
+}
+
+// controlStatus is a session's activity as the control tools report it.
+func controlStatus(s activity.State) control.SessionStatus {
+	return control.SessionStatus{
+		Alive: s.Alive, Working: s.Working, AwaitingInput: s.Blocked, Failed: s.Failed,
+		Tool: s.Tool, Subagents: s.Agents, BackgroundCommands: s.Commands,
+		Compacting: s.Compacting, LastEventAt: s.LastEventAt,
 	}
-	return h.app.status.Snapshot(sessionID)
 }
 
 func (h *controlHost) ensureCallerMayDrive(caller, target string) error {

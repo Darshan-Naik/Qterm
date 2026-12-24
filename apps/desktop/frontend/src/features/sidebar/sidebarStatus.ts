@@ -1,33 +1,15 @@
+import { isWorkingState } from "../../lib/workingStates.ts";
 import type { AnimateState } from "../../store/types.ts";
 
 /** What a row (or a group of rows) needs from the user, loudest first. */
 export type RollupStatus = "waiting" | "working" | "done";
-
-const WORKING: ReadonlySet<AnimateState> = new Set([
-  "thinking",
-  "searching",
-  "tool_use",
-  "editing",
-  "running",
-  "background",
-  "connecting",
-]);
 
 /** One session's status bucket, or null when nothing is live. */
 export function statusOfAnim(state: AnimateState | undefined): RollupStatus | null {
   if (!state) return null;
   if (state === "action_required") return "waiting";
   if (state === "task_complete") return "done";
-  return WORKING.has(state) ? "working" : null;
-}
-
-/**
- * Whether a hook state is the agent actually doing something. Launch
- * (`idle`) and exit (`none`) aren't, so opening or resuming a session leaves
- * its last-active time alone.
- */
-export function isAgentActivity(state: AnimateState | undefined): boolean {
-  return statusOfAnim(state) !== null;
+  return isWorkingState(state) ? "working" : null;
 }
 
 /**
@@ -69,15 +51,26 @@ const DETAIL: Partial<Record<AnimateState, string>> = {
   running: "Running command",
   background: "Working in the background",
   connecting: "Connecting",
+  compacting: "Compacting context",
   action_required: "Needs your input",
   task_complete: "Turn complete",
 };
 
-/** What the agent is doing now, for the row tooltip. Empty when idle. */
-export function sessionStatusDetail(state: AnimateState | undefined, notice?: string): string {
+/**
+ * What the session is doing now, for the row tooltip, with whatever it has
+ * running in the background after it. Empty when idle.
+ */
+export function sessionStatusDetail(
+  state: AnimateState | undefined,
+  notice?: string,
+  extra?: { failed?: boolean; background?: string }
+): string {
   if (!state) return "";
-  if (state === "action_required" && notice?.trim()) return notice.trim();
-  return DETAIL[state] ?? "";
+  if (state === "background" && extra?.background) return extra.background;
+  let detail = DETAIL[state] ?? "";
+  if (state === "action_required" && notice?.trim()) detail = notice.trim();
+  else if (state === "task_complete" && extra?.failed) detail = "Turn failed";
+  return [detail, extra?.background].filter(Boolean).join(" · ");
 }
 
 /** Row tooltip: the name, then the live detail after a middle dot. */

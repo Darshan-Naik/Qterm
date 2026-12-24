@@ -167,6 +167,18 @@ func (m *Manager) SubmitPrompt(id, text string) error {
 	return nil
 }
 
+// HasDraft reports whether the user has typed something there and not sent it.
+// A draft that can't be followed (the cursor moved, a multi-line paste) counts.
+func (m *Manager) HasDraft(id string) bool {
+	sess, ok := m.Get(id)
+	if !ok {
+		return false
+	}
+	sess.gate.mu.Lock()
+	defer sess.gate.mu.Unlock()
+	return !sess.gate.draft.Known() || sess.gate.draft.Text() != ""
+}
+
 func (s *Session) write(data []byte) error {
 	_, err := s.ptmx.Write(data)
 	return err

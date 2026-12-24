@@ -69,10 +69,7 @@ func (a *App) userMayType(sessionID string) bool {
 	if !managed.IsManaged(st, sessionID) {
 		return true
 	}
-	if a.status != nil && a.status.AwaitingInput(sessionID) {
-		return true
-	}
-	return false
+	return a.activity.State(sessionID).Blocked
 }
 
 func (a *App) guardUserInput(sessionID string) error {
@@ -91,17 +88,11 @@ func (a *App) guardUserLifecycle(sessionID string) error {
 }
 
 func (a *App) startHarness() {
-	a.status = control.NewStatus(func(id string) bool {
-		if a.pty == nil {
-			return false
-		}
-		_, ok := a.pty.Get(id)
-		return ok
-	})
 	a.handoffs = control.NewHandoffStore(a.store.DataDir())
 	a.follows = control.NewFollowRegistry()
 	a.chat = chat.NewManager(
 		func(ev chat.Event) {
+			a.noteChatEvent(ev)
 			if a.app == nil || a.shuttingDown {
 				return
 			}
@@ -994,22 +985,10 @@ func (a *App) SaveDefaultAdapterID(id string) error {
 
 // Team APIs live in app_teams.go.
 
-// observeHarnessIntent feeds hook intents into status + chat streaming cards.
+// observeHarnessIntent feeds hook intents into chat streaming cards.
 func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[string]any) {
 	if sessionID == "" {
 		return
-	}
-	state, _ := payload["state"].(string)
-	if a.status != nil && intentType == "animate" {
-		switch state {
-		case "thinking", "tool_use", "editing", "running", "searching", "connecting", "background":
-			a.status.Observe(sessionID, "start", state)
-		case "action_required":
-			a.status.Observe(sessionID, "needs_input", state)
-		case "none", "task_complete", "idle":
-			a.status.Observe(sessionID, "stop", state)
-		}
-		a.refreshTrayMenu()
 	}
 	// A live chat connection streams its own timeline; hook cards would repeat it.
 	if _, live := a.acpConn(sessionID); live {

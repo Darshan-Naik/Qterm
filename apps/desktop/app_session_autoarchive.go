@@ -3,7 +3,6 @@ package main
 import (
 	"time"
 
-	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/managed"
 )
@@ -18,16 +17,6 @@ const (
 	// only needs to be right to the minute.
 	activityStampEvery = time.Minute
 )
-
-// isAgentActivityState is whether an orb state is the agent doing something
-// (working, asking, finishing a turn). Launch and idle reminders aren't.
-func isAgentActivityState(state string) bool {
-	switch state {
-	case "", "none", "idle":
-		return false
-	}
-	return true
-}
 
 // noteAgentActivity stamps a session's last-active time from real agent
 // activity, at most once a minute.
@@ -50,20 +39,11 @@ func (a *App) noteAgentActivity(sessionID string) {
 	})
 }
 
-func (a *App) noteIntentActivity(intent agentcli.Intent) {
-	if intent.Type != agentcli.IntentAnimate {
-		return
-	}
-	if state, _ := intent.Payload["state"].(string); isAgentActivityState(state) {
-		a.noteAgentActivity(intent.SessionID)
-	}
-}
-
 // idleCandidate is what the sweep needs to know about one live session.
 type idleCandidate struct {
 	meta   config.SessionMeta
 	locked bool // a team's or a bot's
-	inUse  bool // open in a pane, or its agent mid-turn
+	inUse  bool // open in a pane, or with something unfinished in it
 }
 
 // idleSessions picks the sessions quiet for longer than autoArchiveAfter.
@@ -120,22 +100,15 @@ func (a *App) sweepIdleSessions(now time.Time) {
 	cfg := a.store.Get()
 	st := a.harnessState()
 	open := layoutSessionIDs(cfg)
-	busy := map[string]bool{}
-	if a.chat != nil {
-		for _, id := range a.chat.BusySessionIDs() {
-			busy[id] = true
-		}
-	}
 	list := make([]idleCandidate, 0, len(cfg.Sessions))
 	for _, meta := range cfg.Sessions {
 		if meta.Archived || meta.CreatedBy == "terminal-panel" {
 			continue
 		}
-		input, _, running := a.activityBucketOf(meta.ID)
 		list = append(list, idleCandidate{
 			meta:   meta,
 			locked: managed.IsManaged(st, meta.ID) || managed.IsBotSession(st, meta.ID),
-			inUse:  open[meta.ID] || busy[meta.ID] || input || running || meta.ID == a.focusedSessionID,
+			inUse:  open[meta.ID] || a.activity.Unfinished(meta.ID) || meta.ID == a.focusedSessionID,
 		})
 	}
 	for _, id := range idleSessions(list, now) {

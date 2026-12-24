@@ -48,6 +48,7 @@ func (a *App) startAgentBridge() {
 		}
 		a.trySlashAutoTitle(intent.SessionID)
 		a.observeHarnessIntent(intent.Type, intent.SessionID, intent.Payload)
+		a.noteAgentEvent(intent)
 		if a.app == nil {
 			return
 		}

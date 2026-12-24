@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"sort"
@@ -8,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"qterm/internal/activity"
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -191,12 +193,12 @@ func (h *controlHost) WaitSession(caller string, args map[string]any) (any, erro
 		timeout = time.Duration(ms) * time.Millisecond
 	}
 	baseline := h.SessionStatus(sid)
-	if h.app.status == nil {
-		return map[string]any{
-			"ok": false, "timedOut": true, "sessionId": sid, "status": baseline,
-		}, nil
-	}
-	status, ok := h.app.status.WaitForChange(sid, baseline, until, timeout)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	state, ok := h.app.activity.Wait(ctx, sid, func(s activity.State) bool {
+		return control.StatusReached(controlStatus(s), baseline, until)
+	})
+	status := controlStatus(state)
 	return map[string]any{
 		"ok": ok, "timedOut": !ok, "sessionId": sid, "status": status, "until": until,
 	}, nil

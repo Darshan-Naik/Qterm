@@ -67,21 +67,9 @@ export function subscribeAppEvents(): () => void {
         // Keep hook-detected CLI only when backend session metadata doesn't already name one.
         if (alive.has(id) && !agents[id]) agents[id] = v;
       }
-      const anims = Object.fromEntries(
-        Object.entries(uiStore.get().paneAnimations).filter(([id]) => alive.has(id)),
-      );
-      const notices = Object.fromEntries(
-        Object.entries(uiStore.get().sessionNotices).filter(([id]) => alive.has(id)),
-      );
-      const noticeAt = Object.fromEntries(
-        Object.entries(uiStore.get().sessionNoticeAt).filter(([id]) => alive.has(id)),
-      );
       uiStore.set({
         sessions: sortSessionsByStart(live),
         sessionAgents: agents,
-        paneAnimations: anims,
-        sessionNotices: notices,
-        sessionNoticeAt: noticeAt,
       });
     }),
 
@@ -158,12 +146,6 @@ export function subscribeAppEvents(): () => void {
       const next = { ...uiStore.get().undockedPanels };
       delete next[kind];
       uiStore.set({ undockedPanels: next });
-    }),
-
-    on("session:notice", (payload?: { sessionId?: string; text?: string }) => {
-      const id = payload?.sessionId;
-      if (!id) return;
-      void import("@/lib/jumpUnread").then((m) => m.setSessionNotice(id, String(payload?.text || "")));
     }),
 
     on("app:open-settings", (page?: string) => {

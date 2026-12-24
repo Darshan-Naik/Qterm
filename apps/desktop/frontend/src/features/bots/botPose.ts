@@ -32,6 +32,7 @@ export type BotMood = (typeof BOT_MOODS)[number];
 const SESSION_POSE: Partial<Record<AnimateState, BotPose>> = {
   thinking: "thinking",
   connecting: "thinking",
+  compacting: "thinking",
   searching: "searching",
   running: "command",
   tool_use: "using",

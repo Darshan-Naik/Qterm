@@ -125,11 +125,7 @@ func (c *appextCallbacks) CreateSession(req appext.CreateSessionRequest) (appext
 		a.emit("app:focus-session", dto.ID)
 	}
 	if strings.TrimSpace(req.Prompt) != "" {
-		// A terminal CLI needs a moment to start; a chat starts on send.
-		if view != sessionlaunch.ViewChat && a.status != nil {
-			_ = a.status.WaitForEvent(dto.ID, 20*time.Second)
-		}
-		if err := a.submitPrompt(dto.ID, req.Prompt); err != nil {
+		if err := a.submitPromptWhenUp(dto.ID, req.Prompt); err != nil {
 			return appext.SessionInfo{}, err
 		}
 	}
@@ -170,7 +166,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 	if !ok {
 		return fmt.Errorf("No session %q.", sessionID)
 	}
-	if (&automationHost{app: a}).IsBusy(sessionID) {
+	if a.activity.State(sessionID).Busy() {
 		return fmt.Errorf("The agent is still working. Interrupt it first.")
 	}
 	if meta.View == sessionlaunch.ViewChat {
@@ -184,9 +180,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 	} else {
 		a.stopCLIInPTY(sessionID)
 	}
-	if a.status != nil {
-		a.status.Clear(sessionID)
-	}
+	a.activity.Forget(sessionID)
 	a.clearAgentBindsForQterm(sessionID)
 	a.handoffsWaiting().Clear(sessionID)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
@@ -361,7 +355,6 @@ func (a *App) watchBackgroundSessions() {
 // sweepBackgroundSessions archives finished runs; false once none are left.
 func (a *App) sweepBackgroundSessions() bool {
 	runs := a.backgroundSessionIDs()
-	busy := &automationHost{app: a}
 	now := time.Now()
 	var done []string
 	backgroundMu.Lock()
@@ -373,14 +366,12 @@ func (a *App) sweepBackgroundSessions() bool {
 			seen = &backgroundRun{since: now}
 			backgroundRuns[s.ID] = seen
 		}
-		if busy.IsBusy(s.ID) {
+		state := a.activity.State(s.ID)
+		if state.Busy() || state.Background() {
 			seen.sawBusy = true
 			continue
 		}
-		a.waitingMu.Lock()
-		_, blocked := a.waiting[s.ID]
-		a.waitingMu.Unlock()
-		if blocked || (!seen.sawBusy && now.Sub(seen.since) < backgroundStartGrace) {
+		if state.NeedsUser() || (!seen.sawBusy && now.Sub(seen.since) < backgroundStartGrace) {
 			continue
 		}
 		if s.Pinned || s.ID == a.focusedSessionID || managed.IsReadOnly(a.harnessState(), s.ID) {

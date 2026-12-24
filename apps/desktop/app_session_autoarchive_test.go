@@ -39,19 +39,6 @@ func TestIdleSessionsKeepsTheLastActiveOne(t *testing.T) {
 	}
 }
 
-func TestAgentActivityStates(t *testing.T) {
-	for _, s := range []string{"", "none", "idle"} {
-		if isAgentActivityState(s) {
-			t.Fatalf("%q counted as activity", s)
-		}
-	}
-	for _, s := range []string{"thinking", "editing", "action_required", "task_complete"} {
-		if !isAgentActivityState(s) {
-			t.Fatalf("%q not counted as activity", s)
-		}
-	}
-}
-
 func TestNoteAgentActivityStampsAtMostOncePerMinute(t *testing.T) {
 	a := testLifecycleApp(t)
 	_ = a.store.Update(func(cfg *config.AppConfig) {

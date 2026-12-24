@@ -26,6 +26,10 @@ type SessionStatus struct {
 	Tool          string `json:"tool,omitempty"`
 	Subagents     int    `json:"subagents"`
 	Compacting    bool   `json:"compacting"`
+	// BackgroundCommands go on running after a turn ends.
+	BackgroundCommands int `json:"backgroundCommands,omitempty"`
+	// Failed: the last turn died on an error.
+	Failed bool `json:"failed,omitempty"`
 	LastEventAt   int64  `json:"lastEventAt,omitempty"`
 }
 

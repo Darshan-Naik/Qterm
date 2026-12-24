@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/managed"
 	"qterm/internal/project"
@@ -326,16 +325,8 @@ func (a *App) dismissMemberSession(sessionID string) {
 		a.chat.ReleaseLive(sessionID)
 		a.chat.SetWorking(sessionID, false)
 	}
-	if a.status != nil {
-		a.status.Clear(sessionID)
-	}
-	a.markWaiting(sessionID, false)
-	a.clearAttentionText(sessionID)
 	// Its face goes still: a released member is never shown working.
-	a.emit("hook:intent", agentcli.Intent{
-		ID: "released-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
-		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "idle"},
-	})
+	a.activity.Forget(sessionID)
 }
 
 // teamAllowedRoles returns the hireable roles permitted on team t.

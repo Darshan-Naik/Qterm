@@ -50,6 +50,7 @@ export const ANIMATE_LOOK: Record<Exclude<AnimateState, "none">, AgentOrbLook> =
   searching: LOOK_SEARCHING,
   // A shell command: a cursor glides about and clicks.
   running: LOOK_COMMAND,
+  compacting: LOOK_COMPACTING,
   // Helpers out: particles on tilted orbits.
   background: LOOK_WORKING,
   // Blocked on the user.

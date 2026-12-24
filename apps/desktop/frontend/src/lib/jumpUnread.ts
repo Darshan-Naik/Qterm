@@ -30,22 +30,3 @@ export function jumpToUnread(): boolean {
   void focusSession(next.id);
   return true;
 }
-
-export function setSessionNotice(sessionId: string, text: string) {
-  if (!sessionId) return;
-  const notices = { ...uiStore.get().sessionNotices };
-  const at = { ...uiStore.get().sessionNoticeAt };
-  const trimmed = text.trim();
-  if (!trimmed) {
-    delete notices[sessionId];
-    delete at[sessionId];
-  } else {
-    notices[sessionId] = trimmed;
-    at[sessionId] = Date.now();
-  }
-  uiStore.set({ sessionNotices: notices, sessionNoticeAt: at });
-}
-
-export function clearSessionNotice(sessionId: string) {
-  setSessionNotice(sessionId, "");
-}

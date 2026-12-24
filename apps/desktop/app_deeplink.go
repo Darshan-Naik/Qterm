@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -133,10 +132,7 @@ func (a *App) startSessionFromLink(action deeplink.Action) bool {
 			return
 		}
 		go func(sid, prompt string) {
-			if a.status != nil && !a.isChatView(sid) {
-				_ = a.status.WaitForEvent(sid, 20*time.Second)
-			}
-			_ = a.submitPrompt(sid, prompt)
+			_ = a.submitPromptWhenUp(sid, prompt)
 		}(dto.ID, action.Prompt)
 	}
 	if action.Prompt == "" {

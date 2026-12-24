@@ -7,8 +7,6 @@ export {
 };
 
 export type {
-    AgentActivity,
-    AgentActivityRow,
     AgentCLIInstall,
     AgentPlanEntry,
     BotOverlayChatAnchor,

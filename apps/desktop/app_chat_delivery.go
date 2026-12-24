@@ -123,6 +123,9 @@ func (a *App) interruptAgent(sessionID string) error {
 // queue ids by the timeline item each was.
 func (a *App) haltAgent(sessionID string) (map[string]string, error) {
 	if conn, ok := a.acpConn(sessionID); ok {
+		if a.chat != nil {
+			a.chat.NoteStopping(sessionID)
+		}
 		if cq, ok := conn.(core.ChatQueueCanceler); ok {
 			dropped, err := cq.InterruptCancelQueued()
 			var back map[string]string
@@ -161,6 +164,7 @@ func (a *App) interruptUnconnected(sessionID string) error {
 	if a.chat != nil && a.isChatView(sessionID) {
 		a.chat.MarkInterrupted(sessionID)
 	}
+	a.noteInterrupted(sessionID)
 	return nil
 }
 
@@ -189,15 +193,12 @@ func (a *App) stopSession(sessionID string) {
 	if a.chat != nil {
 		a.chat.Clear(sessionID)
 	}
-	if a.status != nil {
-		a.status.Clear(sessionID)
-	}
-	a.markWaiting(sessionID, false)
 	if a.pty != nil {
 		if _, live := a.pty.Get(sessionID); live {
 			_ = a.pty.Kill(sessionID)
 		}
 	}
+	a.activity.Forget(sessionID)
 	a.sessionEnded(sessionID)
 }
 

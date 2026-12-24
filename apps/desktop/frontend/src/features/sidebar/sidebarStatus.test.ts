@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
   animForStatus,
   formatAge,
-  isAgentActivity,
   latestActivity,
   rollupStatus,
   sessionRowTitle,
@@ -76,16 +75,14 @@ describe("formatAge", () => {
   });
 });
 
-describe("isAgentActivity", () => {
-  it("counts work, questions and finished turns", () => {
-    assert.equal(isAgentActivity("thinking"), true);
-    assert.equal(isAgentActivity("action_required"), true);
-    assert.equal(isAgentActivity("task_complete"), true);
+describe("sessionStatusDetail with work left running", () => {
+  it("keeps showing it through later turns", () => {
+    const extra = { background: "1 command running" };
+    assert.equal(sessionStatusDetail("background", "", extra), "1 command running");
+    assert.equal(sessionStatusDetail("thinking", "", extra), "Thinking · 1 command running");
+    assert.equal(sessionStatusDetail("task_complete", "", extra), "Turn complete · 1 command running");
   });
-
-  it("ignores launch and exit", () => {
-    assert.equal(isAgentActivity("idle"), false);
-    assert.equal(isAgentActivity("none"), false);
-    assert.equal(isAgentActivity(undefined), false);
+  it("says a turn failed", () => {
+    assert.equal(sessionStatusDetail("task_complete", "", { failed: true }), "Turn failed");
   });
 });

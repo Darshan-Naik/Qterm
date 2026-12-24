@@ -2,11 +2,13 @@ package main
 
 import (
 	"path/filepath"
+	"sort"
+	"strings"
 	"testing"
 
+	"qterm/internal/activity"
 	"qterm/internal/chat"
 	"qterm/internal/config"
-	"qterm/internal/control"
 )
 
 func TestTraySummaryAndBadgeLabel(t *testing.T) {
@@ -41,52 +43,40 @@ func TestTraySummaryAndBadgeLabel(t *testing.T) {
 	}
 }
 
-func TestResolvedTrayActivityMergesGoAndFrontendState(t *testing.T) {
+func TestTrayGroupsSessionsByWhatTheyWant(t *testing.T) {
 	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
 	defer store.Close()
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{
-			{ID: "s1", Name: "Frontend Input"},
-			{ID: "s2", Name: "Go Waiting"},
-			{ID: "s3", Name: "Done Session"},
-			{ID: "s4", Name: "Chat Busy"},
-			{ID: "s5", Name: "Status Running"},
+			{ID: "s1", Name: "Asking"},
+			{ID: "s2", Name: "Flagged"},
+			{ID: "s3", Name: "Done"},
+			{ID: "s4", Name: "Chat", View: "chat", AdapterID: "claude"},
+			{ID: "s5", Name: "Terminal"},
+			{ID: "s6", Name: "Resting"},
 		}
 	})
-
-	cm := chat.NewManager(func(chat.Event) {}, nil)
-	cm.SetWorking("s4", true)
-
-	st := control.NewStatus(func(string) bool { return true })
-	st.Observe("s5", "start", "tool_use")
-
-	a := &App{
-		store:   store,
-		chat:    cm,
-		status:  st,
-		waiting: map[string]struct{}{"s2": {}},
-	}
-	a.SetAgentActivity(AgentActivity{
-		Input: []AgentActivityRow{{SessionID: "s1", Name: "Frontend Input", Project: "api"}},
-		Done: []AgentActivityRow{
-			{SessionID: "s3", Name: "Done Session", Project: "web"},
-			// s4 is working in Go chat, so Go busy state should supersede stale done.
-			{SessionID: "s4", Name: "Chat Busy", Project: "api"},
-		},
-	})
+	a := &App{store: store, chat: chat.NewManager(nil, nil)}
+	a.chat.SetWorking("s4", true)
+	trackActivity(a)
+	block(a, "s1")
+	a.noteAttention("s2", "", "Build finished")
+	finishTurn(a, "s3")
+	a.activity.Touch("s4")
+	a.activity.Apply("s5", activity.Event{Kind: activity.ToolStart, Tool: "Bash"})
+	a.activity.Apply("s6", activity.Event{Kind: activity.SessionStart})
 
 	got := a.resolvedTrayActivity()
-	if len(got.Input) != 2 {
-		t.Fatalf("input = %#v, want 2 (s1 + s2)", got.Input)
+	ids := func(rows []AgentActivityRow) string {
+		var out []string
+		for _, r := range rows {
+			out = append(out, r.Name)
+		}
+		sort.Strings(out)
+		return strings.Join(out, ",")
 	}
-	if got.Input[0].SessionID != "s1" || got.Input[1].SessionID != "s2" {
-		t.Fatalf("input ids = %q, %q", got.Input[0].SessionID, got.Input[1].SessionID)
-	}
-	if len(got.Done) != 1 || got.Done[0].SessionID != "s3" {
-		t.Fatalf("done = %#v, want only s3", got.Done)
-	}
-	if len(got.Running) != 2 {
-		t.Fatalf("running = %#v, want 2 (s4 + s5)", got.Running)
+	if ids(got.Input) != "Asking,Flagged" || ids(got.Done) != "Done" || ids(got.Running) != "Chat,Terminal" {
+		t.Fatalf("got %+v", got)
 	}
 }
 

@@ -46,6 +46,10 @@ type TurnEvent struct {
 	Working   bool
 	// Reply is the agent's last message in the turn that just ended.
 	Reply string
+	// Interrupted: the turn was stopped rather than finished.
+	Interrupted bool
+	// Gone: the app ended the agent, and the turn went with it.
+	Gone bool
 }
 
 // DeliveryError is a send the timeline already shows as failed (a recovery
@@ -82,7 +86,9 @@ func (m *Manager) turnChangeLocked(c *chat, was bool) (TurnEvent, bool) {
 	ev := TurnEvent{SessionID: c.sessionID, Working: c.working}
 	if !c.working {
 		ev.Reply = lastReplyLocked(c)
+		ev.Interrupted = c.stopping
 	}
+	c.stopping = false
 	return ev, true
 }
 
@@ -151,6 +157,8 @@ type chat struct {
 	steers bool
 	// What of its settings it can change in that turn; nil until it runs.
 	midTurn *MidTurnChanges
+	// The user (or whoever steers it) asked for the turn to stop.
+	stopping bool
 	// Messages steered into the turn under way, oldest first, until it ends.
 	steering []steeredPrompt
 	// A turn to carry on when a usage limit resets.
@@ -550,7 +558,10 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 		c = m.get(sessionID)
 	}
 	was := c.working
-	defer func() { turn, fire = m.turnChangeLocked(c, was) }()
+	defer func() {
+		c.stopping = c.stopping || state == "idle" || state == "none"
+		turn, fire = m.turnChangeLocked(c, was)
+	}()
 	c.activity = state
 
 	switch state {
@@ -736,7 +747,7 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	was := c.working
-	c.working = false
+	c.working, c.stopping = false, true
 	c.canRetry = c.lastPrompt != ""
 	c.activity = ""
 	c.err = ""
@@ -774,41 +785,6 @@ func (m *Manager) IsActive(sessionID string) bool {
 	return ok
 }
 
-// IsBusy reports whether a main chat timeline is mid-turn or waiting on a pending approval.
-func (m *Manager) IsBusy(sessionID string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	c, ok := m.chats[sessionID]
-	return ok && !c.side && (c.working || len(c.approvals) > 0)
-}
-
-// AnyWorking reports whether any main timeline is mid-turn.
-func (m *Manager) AnyWorking() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	for _, c := range m.chats {
-		if c != nil && !c.side && c.working {
-			return true
-		}
-	}
-	return false
-}
-
-// BusySessionIDs returns all main-timeline session IDs currently working or awaiting approval.
-func (m *Manager) BusySessionIDs() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	var out []string
-	for id, c := range m.chats {
-		if c == nil || c.side {
-			continue
-		}
-		if c.working || len(c.approvals) > 0 {
-			out = append(out, id)
-		}
-	}
-	return out
-}
 
 // PermissionMode returns the current mode for a session.
 func (m *Manager) PermissionMode(sessionID string) string {

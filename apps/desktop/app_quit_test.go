@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"qterm/internal/activity"
 	"qterm/internal/chat"
 	"qterm/internal/config"
-	"qterm/internal/control"
 )
 
 func TestShouldQuitIdleAllowsImmediateQuit(t *testing.T) {
@@ -34,7 +34,7 @@ func TestShouldQuitConfirmsWhenChatOrStatusWorking(t *testing.T) {
 	defer store.Close()
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{
-			{ID: "s1", Name: "Builder"},
+			{ID: "s1", Name: "Builder", View: "chat", AdapterID: "claude"},
 			{ID: "s2", Name: "Reviewer"},
 		}
 	})
@@ -42,20 +42,20 @@ func TestShouldQuitConfirmsWhenChatOrStatusWorking(t *testing.T) {
 	cm := chat.NewManager(func(chat.Event) {}, nil)
 	cm.SetWorking("s1", true)
 
-	st := control.NewStatus(func(id string) bool { return id == "s2" })
-	st.Observe("s2", "start", "thinking")
-
 	var gotWorking []string
 	var decide func(bool)
 	a := &App{
-		store:  store,
-		chat:   cm,
-		status: st,
+		store: store,
+		chat:  cm,
 		quitPrompter: func(working []string, onDecision func(bool)) {
 			gotWorking = working
 			decide = onDecision
 		},
 	}
+
+	trackActivity(a)
+	a.activity.Touch("s1")
+	a.activity.Apply("s2", activity.Event{Kind: activity.Prompt})
 
 	if a.shouldQuit() {
 		t.Fatal("expected shouldQuit to cancel immediate terminate while agents work")
@@ -89,10 +89,8 @@ func TestShouldQuitRespectsDisabledSetting(t *testing.T) {
 	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
 	defer store.Close()
 
-	cm := chat.NewManager(func(chat.Event) {}, nil)
-	cm.SetWorking("s1", true)
-
-	a := &App{store: store, chat: cm}
+	a := trackActivity(&App{store: store})
+	a.activity.Apply("s1", activity.Event{Kind: activity.Prompt})
 	if err := a.SaveConfirmQuitWhileWorking(false); err != nil {
 		t.Fatalf("SaveConfirmQuitWhileWorking: %v", err)
 	}

@@ -117,15 +117,18 @@ func (t *Tracker) Touch(sessionID string) {
 		return
 	}
 	t.mu.Lock()
+	chat, isChat := t.chat(sessionID)
 	e := t.entries[sessionID]
-	if e == nil {
-		if _, isChat := t.chat(sessionID); !isChat {
-			t.wakeLocked(sessionID)
-			t.mu.Unlock()
-			return
-		}
+	if e == nil && isChat {
 		e = &entry{}
 		t.entries[sessionID] = e
+	}
+	// A turn that just began or ended is passed on by its own event, which
+	// says how: without it, one that finished would first read as at rest.
+	if turning := isChat && e.turn != chat.Working; e == nil || turning {
+		t.wakeLocked(sessionID)
+		t.mu.Unlock()
+		return
 	}
 	t.publishLocked(sessionID, e)
 	t.mu.Unlock()

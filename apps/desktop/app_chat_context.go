@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/bots"
@@ -184,13 +185,7 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 		a.chat.AddApproval(sessionID, req)
 	}
 	a.emit("chat:approval", map[string]any{"sessionId": sessionID, "approval": req})
-	text := "Needs your approval"
-	a.markWaiting(sessionID, true)
-	a.setAttentionText(sessionID, text)
-	a.emit("hook:intent", agentcli.Intent{
-		ID: "approval-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
-		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "action_required", "text": text},
-	})
+	a.noteBlockedOn(sessionID, req)
 	a.noteBotApproval(sessionID, req.Title)
 	a.announceApproval(sessionID, req)
 	a.wakeBotBubbleForSession(sessionID)
@@ -199,6 +194,17 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 		detail = "Waiting for approval."
 	}
 	a.reportToFollowers(sessionID, bots.FollowNeedsInput, detail)
+}
+
+// noteBlockedOn has the session read as stopped on an approval: the one that
+// has waited longest, when there are more.
+func (a *App) noteBlockedOn(sessionID string, req chat.Approval) {
+	if a.chat != nil {
+		if waiting := a.chat.Approvals(sessionID); len(waiting) > 0 {
+			req = waiting[0]
+		}
+	}
+	a.activity.Apply(sessionID, activity.Event{Kind: activity.Blocked, Notice: titleOr(req.Title, "Needs your approval")})
 }
 
 // announceApproval tells the user an agent is stopped on an approval.
@@ -223,28 +229,14 @@ func (a *App) approvalSettled(sessionID, approvalID string, answered bool) {
 		if rest := a.chat.Approvals(sessionID); len(rest) > 0 {
 			// What was shown may be the one just answered: show the next.
 			a.clearApprovalBanner(sessionID)
+			a.noteBlockedOn(sessionID, rest[0])
 			a.announceApproval(sessionID, rest[0])
 			return
 		}
 	}
-	a.markWaiting(sessionID, false)
-	a.clearAttentionText(sessionID)
+	a.activity.Apply(sessionID, activity.Event{Kind: activity.Answered})
 	a.clearApprovalBanner(sessionID)
 	a.clearBotChatNote(sessionID, "needs-you")
-	state := "idle"
-	if answered {
-		state = "thinking"
-	}
-	a.emitAnswered(sessionID, state)
-}
-
-// emitAnswered moves a session on from waiting on the user, wherever they
-// answered. Work alone doesn't clear that mark on a session they aren't in.
-func (a *App) emitAnswered(sessionID, state string) {
-	a.emit("hook:intent", agentcli.Intent{
-		ID: "answered-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
-		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": state, "answered": true},
-	})
 }
 
 func (a *App) sessionAdapter(sessionID string) string {

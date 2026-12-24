@@ -263,11 +263,7 @@ func (a *App) DeliverHandoff(sourceID, targetID string) (string, error) {
 	}
 	prompt := sessionhandoff.ReadToolPrompt(hid, instructions)
 	go func(sid, p string) {
-		// A terminal CLI needs a moment to start; a chat starts on send.
-		if a.status != nil && !a.isChatView(sid) {
-			_ = a.status.WaitForEvent(sid, 20*time.Second)
-		}
-		_ = a.submitPrompt(sid, p)
+		_ = a.submitPromptWhenUp(sid, p)
 	}(targetID, prompt)
 	return hid, nil
 }

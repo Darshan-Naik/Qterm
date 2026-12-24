@@ -40,6 +40,7 @@ import { HandoffContextSubmenu } from "@/features/handoff";
 import { switchSessionView } from "@/features/panes/switchSessionView";
 import { getSelectionAnchor, selectSession, setSelectionAnchor } from "@/lib/sessionSelection";
 import { toggleSessionPin } from "@/lib/sessionPin";
+import { backgroundDetail } from "@/lib/sessionStates";
 import {
   refreshHistoryAgents,
   requestBulkDelete,
@@ -172,6 +173,8 @@ export function SessionRow({
     (s) => s.sessionAgents[session.id] || session.adapterId || session.agentCli || ""
   );
   const notice = useUI((s) => s.sessionNotices[session.id] || "");
+  const failed = useUI((s) => !!s.sessionStates[session.id]?.failed);
+  const background = useUI((s) => backgroundDetail(s.sessionStates[session.id]));
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
   const selectedCount = useUI((s) => s.selectedSessionIds.length);
   const lock = useSessionLock(session.id);
@@ -310,7 +313,7 @@ export function SessionRow({
   const hasFold = foldable > 0 && !!onToggleFold;
   const sidebarNow = useSidebarNow();
   const live = isLiveAgentStatus(anim);
-  const detail = sessionStatusDetail(anim, notice);
+  const detail = sessionStatusDetail(anim, notice, { failed, background });
   const lastActive = activityAt || (session.createdAt ? Date.parse(session.createdAt) : 0);
   const age = formatAge(lastActive, sidebarNow);
   const isChat = session.view === "chat";

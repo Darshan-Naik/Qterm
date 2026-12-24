@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"qterm/internal/agentcli"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notify"
@@ -31,8 +30,8 @@ func (p *badgePoster) BringToFront()                        {}
 
 func TestMarkWaitingBadgesBackgroundFocus(t *testing.T) {
 	p := &badgePoster{active: false}
-	a := &App{poster: p, focusedSessionID: "s1"}
-	a.markWaiting("s1", true)
+	a := trackActivity(&App{poster: p, focusedSessionID: "s1"})
+	block(a, "s1")
 	if p.badge != 1 {
 		t.Fatalf("background badge = %d, want 1", p.badge)
 	}
@@ -45,8 +44,8 @@ func TestMarkWaitingBadgesBackgroundFocus(t *testing.T) {
 
 func TestMarkWaitingHiddenWindowBadges(t *testing.T) {
 	p := &badgePoster{active: true}
-	a := &App{poster: p, focusedSessionID: "s1", windowHidden: true}
-	a.markWaiting("s1", true)
+	a := trackActivity(&App{poster: p, focusedSessionID: "s1", windowHidden: true})
+	block(a, "s1")
 	if p.badge != 1 {
 		t.Fatalf("hidden badge = %d, want 1", p.badge)
 	}
@@ -54,9 +53,8 @@ func TestMarkWaitingHiddenWindowBadges(t *testing.T) {
 
 func TestAckSessionAttentionClearsWaiting(t *testing.T) {
 	p := &badgePoster{active: false}
-	a := &App{poster: p}
-	a.markWaiting("s1", true)
-	a.setAttentionText("s1", "needs you")
+	a := trackActivity(&App{poster: p})
+	a.noteAttention("s1", "", "needs you")
 	if p.badge != 1 {
 		t.Fatalf("badge = %d, want 1", p.badge)
 	}
@@ -80,22 +78,14 @@ func TestHiddenWindowStillPostsNotificationWhenAppActive(t *testing.T) {
 	})
 
 	p := &badgePoster{active: true}
-	a := &App{
+	a := trackActivity(&App{
 		store:            store,
 		poster:           p,
 		focusedSessionID: "s1",
 		windowHidden:     true,
-		waiting:          map[string]struct{}{},
-		waitingAt:        map[string]time.Time{},
-		attentionText:    map[string]string{},
-		lastNeeds:        map[string]time.Time{},
-	}
-
-	a.maybeNotifyAgent(agentcli.Intent{
-		SessionID: "s1",
-		Type:      agentcli.IntentAnimate,
-		Payload:   map[string]any{"state": "action_required"},
 	})
+
+	block(a, "s1")
 	if len(p.posted) != 1 {
 		t.Fatalf("posted = %d, want 1 when window is hidden", len(p.posted))
 	}
@@ -115,33 +105,21 @@ func TestFocusedVisibleSessionSuppressesNotification(t *testing.T) {
 	defer store.Close()
 
 	p := &badgePoster{active: true}
-	a := &App{
+	a := trackActivity(&App{
 		store:            store,
 		poster:           p,
 		focusedSessionID: "s1",
 		windowHidden:     false,
-		waiting:          map[string]struct{}{},
-		waitingAt:        map[string]time.Time{},
-		attentionText:    map[string]string{},
-		lastNeeds:        map[string]time.Time{},
-	}
+	})
 
 	// Same focused session in a visible front window -> suppressed.
-	a.maybeNotifyAgent(agentcli.Intent{
-		SessionID: "s1",
-		Type:      agentcli.IntentAnimate,
-		Payload:   map[string]any{"state": "task_complete"},
-	})
+	finishTurn(a, "s1")
 	if len(p.posted) != 0 {
 		t.Fatalf("expected 0 notifications for focused session, got %d", len(p.posted))
 	}
 
 	// Unfocused session while app is front -> still posts.
-	a.maybeNotifyAgent(agentcli.Intent{
-		SessionID: "s2",
-		Type:      agentcli.IntentAnimate,
-		Payload:   map[string]any{"state": "task_complete"},
-	})
+	finishTurn(a, "s2")
 	if len(p.posted) != 1 {
 		t.Fatalf("expected 1 notification for unfocused session, got %d", len(p.posted))
 	}
@@ -152,23 +130,15 @@ func TestNotificationPreferencesAreRespected(t *testing.T) {
 	defer store.Close()
 
 	p := &badgePoster{active: false}
-	a := &App{
-		store:         store,
-		poster:        p,
-		waiting:       map[string]struct{}{},
-		waitingAt:     map[string]time.Time{},
-		attentionText: map[string]string{},
-		lastNeeds:     map[string]time.Time{},
-	}
+	a := trackActivity(&App{
+		store:  store,
+		poster: p,
+	})
 
 	if err := a.SaveNotifyPrefs(false, false, 8); err != nil {
 		t.Fatalf("SaveNotifyPrefs: %v", err)
 	}
-	a.maybeNotifyAgent(agentcli.Intent{
-		SessionID: "s1",
-		Type:      agentcli.IntentAnimate,
-		Payload:   map[string]any{"state": "action_required"},
-	})
+	block(a, "s1")
 	a.maybeNotifyCommand("s1", osc133.Result{Duration: 20 * time.Second})
 	if len(p.posted) != 0 {
 		t.Fatalf("expected 0 notifications when prefs disabled, got %d", len(p.posted))
@@ -180,8 +150,8 @@ func TestOnChatTurnNotifiesOnFinishInBackground(t *testing.T) {
 	defer store.Close()
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{
-			{ID: "s1", Name: "Reviewer", View: "chat"},
-			{ID: "w1", Name: "Worker", View: "chat"},
+			{ID: "s1", Name: "Reviewer", View: "chat", AdapterID: "claude"},
+			{ID: "w1", Name: "Worker", View: "chat", AdapterID: "claude"},
 		}
 		cfg.Bots = []config.BotMeta{
 			{ID: "b1", Name: "Scout", SessionID: "bot-s1"},
@@ -192,15 +162,12 @@ func TestOnChatTurnNotifiesOnFinishInBackground(t *testing.T) {
 	})
 
 	p := &badgePoster{active: false}
-	a := &App{
-		store:         store,
-		poster:        p,
-		waiting:       map[string]struct{}{},
-		waitingAt:     map[string]time.Time{},
-		attentionText: map[string]string{},
-		lastNeeds:     map[string]time.Time{},
-	}
+	a := trackActivity(&App{
+		store:  store,
+		poster: p,
+	})
 
+	a.onChatTurn(chat.TurnEvent{SessionID: "s1", Working: true})
 	a.onChatTurn(chat.TurnEvent{SessionID: "s1", Working: false, Reply: "All checks pass.\nMore details."})
 	if len(p.posted) != 1 {
 		t.Fatalf("posted = %d, want 1", len(p.posted))
@@ -223,17 +190,14 @@ func TestApprovalBannerAnswersPlainPermissionsOnly(t *testing.T) {
 	store := config.NewTestStore(filepath.Join(t.TempDir(), "config.json"))
 	defer store.Close()
 	_ = store.Update(func(cfg *config.AppConfig) {
-		cfg.Sessions = []config.SessionMeta{{ID: "s1", Name: "Builder"}}
+		cfg.Sessions = []config.SessionMeta{{ID: "s1", Name: "Builder", View: "chat", AdapterID: "claude"}}
 	})
 	p := &badgePoster{active: false}
-	a := &App{
-		store:         store,
-		poster:        p,
-		waiting:       map[string]struct{}{},
-		waitingAt:     map[string]time.Time{},
-		attentionText: map[string]string{},
-		lastNeeds:     map[string]time.Time{},
-	}
+	a := trackActivity(&App{
+		store:  store,
+		poster: p,
+	})
+	a.chat = chat.NewManager(nil, nil)
 	a.approvalAdded("s1", chat.Approval{ID: "a1", ToolName: "Bash", Title: "Run npm test"})
 	if len(p.posted) != 1 || p.posted[0].Title != "Builder needs your approval" || p.posted[0].Body != "Run npm test" || p.posted[0].ApprovalID != "a1" {
 		t.Fatalf("permission banner: %+v", p.posted)

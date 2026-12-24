@@ -21,8 +21,31 @@ export type AnimateState =
   | "running"
   | "background"
   | "connecting"
+  | "compacting"
   | "action_required"
   | "task_complete";
+
+/** What one session's agent is doing, as the app reports it (internal/activity). */
+export type SessionState = {
+  sessionId: string;
+  status: AnimateState;
+  alive: boolean;
+  agentUp: boolean;
+  working: boolean;
+  blocked: boolean;
+  /** Something in the terminal asked for the user, without the agent being stopped. */
+  flagged: boolean;
+  unread: boolean;
+  failed: boolean;
+  compacting: boolean;
+  tool?: string;
+  /** Sub-agents and commands running in the background, which outlive a turn. */
+  agents: number;
+  commands: number;
+  notice?: string;
+  since: number;
+  lastEventAt: number;
+};
 export type SettingsPage =
   | "appearance"
   | "terminal"
@@ -186,6 +209,8 @@ export type UIState = {
   projects: ProjectInfo[];
   projectGroups: ProjectGroupInfo[];
   paneAnimations: Record<string, AnimateState>;
+  /** sessionId → everything the app says its agent is doing (paneAnimations is its status). */
+  sessionStates: Record<string, SessionState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */
   sessionAgents: Record<string, string>;
   /** sessionId → latest attention notice (notify / needs-input) */

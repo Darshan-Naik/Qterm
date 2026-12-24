@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -123,12 +124,6 @@ func (c *appextCallbacks) ListSessions(projectID string) []appext.SessionInfo {
 
 // describeSession is a session as extensions see it.
 func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionInfo {
-	state := "idle"
-	c.app.waitingMu.Lock()
-	if _, ok := c.app.waiting[s.ID]; ok {
-		state = "waiting"
-	}
-	c.app.waitingMu.Unlock()
 	agent := s.AdapterID
 	if agent == "" {
 		agent = s.AgentCLI
@@ -147,7 +142,7 @@ func (c *appextCallbacks) describeSession(s config.SessionMeta) appext.SessionIn
 		Cwd:         s.Cwd,
 		Agent:       agent,
 		View:        view,
-		State:       state,
+		State:       string(c.app.activity.State(s.ID).Bucket()),
 		IsBot:       s.BotID != "",
 		CreatedAt:   s.CreatedAt.UnixMilli(),
 		ExtensionID: s.ExtensionID,
@@ -163,30 +158,26 @@ func (c *appextCallbacks) GetActivity() appext.Activity {
 	for _, p := range cfg.Projects {
 		projects[p.ID] = p
 	}
-	activity := appext.Activity{
+	out := appext.Activity{
 		Input:   []appext.ActivityBucket{},
 		Done:    []appext.ActivityBucket{},
 		Running: []appext.ActivityBucket{},
 	}
-	c.app.waitingMu.Lock()
-	defer c.app.waitingMu.Unlock()
 	for _, s := range cfg.Sessions {
 		bucket := appext.ActivityBucket{SessionID: s.ID, Name: s.Name}
 		if p, ok := projects[s.ProjectID]; ok {
 			bucket.Project = p.Name
 		}
-		input, done, running := c.app.activityBucketOf(s.ID)
-		if _, waiting := c.app.waiting[s.ID]; waiting || input {
-			activity.Input = append(activity.Input, bucket)
-			continue
-		}
-		if done {
-			activity.Done = append(activity.Done, bucket)
-		} else if running {
-			activity.Running = append(activity.Running, bucket)
+		switch c.app.activity.State(s.ID).Bucket() {
+		case activity.BucketWaiting:
+			out.Input = append(out.Input, bucket)
+		case activity.BucketDone:
+			out.Done = append(out.Done, bucket)
+		case activity.BucketRunning:
+			out.Running = append(out.Running, bucket)
 		}
 	}
-	return activity
+	return out
 }
 
 func (c *appextCallbacks) RevealSession(sessionID string) error {

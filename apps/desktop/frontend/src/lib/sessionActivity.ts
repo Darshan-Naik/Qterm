@@ -1,7 +1,7 @@
 import { uiStore } from "@/store/ui";
 
 /**
- * When each session last did something (an agent status change), for the
+ * When each session's agent last did something, for the
  * rail's last-activity times. Per-device, so it lives in localStorage and is
  * written on a short debounce, never on the hook path itself.
  */
@@ -43,8 +43,7 @@ function save() {
   }
 }
 
-/** Activity map with `sessionId` stamped now. Pair it with the store write that caused it. */
-export function withSessionActivity(sessionId: string): Record<string, number> {
+/** Write the times out shortly: after the store change that moved one. */
+export function saveSessionActivitySoon(): void {
   if (!saveTimer) saveTimer = window.setTimeout(save, SAVE_DELAY_MS);
-  return { ...uiStore.get().sessionActivityAt, [sessionId]: Date.now() };
 }

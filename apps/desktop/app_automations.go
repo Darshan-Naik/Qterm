@@ -15,13 +15,7 @@ import (
 type automationHost struct{ app *App }
 
 func (h *automationHost) IsBusy(sessionID string) bool {
-	if sessionID == "" {
-		return false
-	}
-	if h.app.chat != nil && h.app.chat.Snapshot(sessionID).Working {
-		return true
-	}
-	return h.app.status != nil && h.app.status.Snapshot(sessionID).Working
+	return h.app.activity.State(sessionID).Busy()
 }
 
 func (h *automationHost) IsAlive(sessionID string) bool {
@@ -52,11 +46,7 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 }
 
 func (h *automationHost) Deliver(sessionID, prompt string) error {
-	// A terminal CLI needs a moment to start; a chat starts on send.
-	if h.app.status != nil && !h.app.isChatView(sessionID) {
-		_ = h.app.status.WaitForEvent(sessionID, 20*time.Second)
-	}
-	return h.app.submitPrompt(sessionID, prompt)
+	return h.app.submitPromptWhenUp(sessionID, prompt)
 }
 
 func (h *automationHost) WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error) {
@@ -228,4 +218,31 @@ func (a *App) SetAutomationArchived(id string, archived bool) (automations.Autom
 // SetAutomationEnabled pauses or resumes an automation.
 func (a *App) SetAutomationEnabled(id string, enabled bool) (automations.Automation, error) {
 	return a.UpdateAutomation(id, automations.Patch{Enabled: &enabled})
+}
+
+// automationRunIn is the latest run of an automation in a session, if one
+// started its turn.
+func (a *App) automationRunIn(sessionID string) (automations.Run, bool) {
+	_, run, ok := a.automationOf(sessionID)
+	return run, ok
+}
+
+func (a *App) automationOf(sessionID string) (automations.Automation, automations.Run, bool) {
+	if a.automations == nil {
+		return automations.Automation{}, automations.Run{}, false
+	}
+	for _, item := range a.automations.List() {
+		if len(item.Runs) > 0 && item.Runs[0].SessionID == sessionID {
+			return item, item.Runs[0], true
+		}
+	}
+	return automations.Automation{}, automations.Run{}, false
+}
+
+// quietTurn reports a turn that isn't news when it ends: a scheduled run of an
+// automation that isn't meant to announce every one. One that stops to ask
+// still gets through, and the run history has the result.
+func (a *App) quietTurn(sessionID string) bool {
+	item, run, ok := a.automationOf(sessionID)
+	return ok && run.Status == automations.StatusRunning && item.Notify != automations.NotifyAlways
 }

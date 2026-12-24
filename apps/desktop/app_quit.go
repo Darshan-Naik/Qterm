@@ -11,88 +11,24 @@ import (
 
 const maxQuitConfirmNames = 5
 
-// workingSessionNames returns the deduplicated display names of sessions whose
-// agents are currently mid-turn or waiting on user input.
+// workingSessionNames names the sessions quitting would cut short: an agent
+// mid-turn, stopped on a question, or with work left running.
 func (a *App) workingSessionNames() []string {
 	if a == nil {
 		return nil
 	}
-	seen := map[string]struct{}{}
 	var names []string
-	add := func(sessionID, fallbackName string) {
-		sessionID = strings.TrimSpace(sessionID)
-		if sessionID != "" {
-			if _, ok := seen[sessionID]; ok {
-				return
-			}
-			seen[sessionID] = struct{}{}
+	for _, s := range a.activity.Snapshot() {
+		if !s.Busy() && !s.Background() {
+			continue
 		}
-		name := strings.TrimSpace(a.sessionDisplayName(sessionID))
-		if name == "" {
-			name = strings.TrimSpace(fallbackName)
-		}
+		name := strings.TrimSpace(a.sessionDisplayName(s.SessionID))
 		if name == "" {
 			name = "Session"
 		}
 		names = append(names, name)
 	}
-
-	if a.chat != nil {
-		ids := a.chat.BusySessionIDs()
-		sort.Strings(ids)
-		for _, id := range ids {
-			add(id, "")
-		}
-	}
-	if a.status != nil {
-		ids := a.status.WorkingSessionIDs()
-		sort.Strings(ids)
-		for _, id := range ids {
-			add(id, "")
-		}
-		awaiting := a.status.AwaitingSessionIDs()
-		sort.Strings(awaiting)
-		for _, id := range awaiting {
-			add(id, "")
-		}
-	}
-
-	a.waitingMu.Lock()
-	waitingIDs := make([]string, 0, len(a.waiting))
-	for id := range a.waiting {
-		waitingIDs = append(waitingIDs, id)
-	}
-	a.waitingMu.Unlock()
-	sort.Strings(waitingIDs)
-	for _, id := range waitingIDs {
-		if a.pty != nil {
-			if _, ok := a.pty.Get(id); !ok {
-				continue
-			}
-		}
-		add(id, "")
-	}
-
-	a.activityMu.Lock()
-	act := a.activity
-	a.activityMu.Unlock()
-	for _, row := range act.Input {
-		if a.pty != nil && row.SessionID != "" {
-			if _, ok := a.pty.Get(row.SessionID); !ok {
-				continue
-			}
-		}
-		add(row.SessionID, row.Name)
-	}
-	for _, row := range act.Running {
-		if a.pty != nil && row.SessionID != "" {
-			if _, ok := a.pty.Get(row.SessionID); !ok {
-				continue
-			}
-		}
-		add(row.SessionID, row.Name)
-	}
-
+	sort.Strings(names)
 	return names
 }
 

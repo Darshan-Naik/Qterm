@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"qterm/internal/account"
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/agentusage"
@@ -59,7 +60,8 @@ type App struct {
 	ptyOut           *ptyemit.Coalescer
 	bridge           *bridge.Server
 	control          *control.Server
-	status           *control.StatusProjection
+	activity         *activity.Tracker // what every session's agent is doing
+	trayLater        trayTimer
 	handoffs         *control.HandoffStore
 	follows          *control.FollowRegistry
 	chat             *chat.Manager
@@ -107,11 +109,7 @@ type App struct {
 	upd              *appUpdateDL
 	poster           notify.Poster
 	waitingMu        sync.Mutex
-	waiting          map[string]struct{}
-	waitingAt        map[string]time.Time
 	keepAwake        keepAwakeState
-	agentActivity    reportedActivity
-	attentionText    map[string]string
 	lastNeeds        map[string]time.Time
 	shells           *osc133.Tracker
 	oscNotes         *oscnotify.Tracker
@@ -139,8 +137,6 @@ type App struct {
 	dictation           *dictation.Service
 	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
 	tray                *appTray
-	activityMu          sync.Mutex
-	activity            AgentActivity
 	quitMu              sync.Mutex
 	quitConfirmed       bool
 	quitPromptOpen      bool
@@ -213,6 +209,7 @@ func (a *App) startup() {
 	agentcli.EnsureUserPath()
 	a.hooks = hooks.NewHost(store.HooksDir(), a.onHookIntent)
 	a.chatCatalog = chat.NewCatalog(store.DataDir())
+	a.activity = a.newActivity()
 	a.startAgentBridge()
 	a.startHarness()
 	a.startBrowser()
@@ -313,6 +310,7 @@ func (a *App) shutdown() {
 		if a.ptyOut != nil {
 			a.ptyOut.FlushAll()
 		}
+		a.activity.Close()
 		a.stopAutomations()
 		a.stopProviderUpdates()
 		a.stopPluginUpkeep()
@@ -354,10 +352,7 @@ func (a *App) restoreSessions() {
 			continue
 		}
 		resumeAgent := meta.AgentCLI != "" && meta.AgentSessionID != ""
-		if a.chatCatalog != nil {
-		a.chatCatalog.Flush()
-	}
-	if a.scrollback != nil {
+		if a.scrollback != nil {
 			// Always Load scrollback - it applies restoreFilter to strip TUI
 			// content (alt-screen, fullscreen clears) while preserving shell
 			// history. Agent sessions benefit from keeping prior context.
@@ -433,9 +428,6 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 		a.shells.Feed(sessionID, data)
 	}
 	var seq uint64
-	if a.chatCatalog != nil {
-		a.chatCatalog.Flush()
-	}
 	if a.scrollback != nil {
 		seq = a.scrollback.Append(sessionID, data)
 	}
@@ -452,8 +444,7 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 func (a *App) onPtyExit(sessionID string, code int) {
 	a.cancelConnectNudgeChecks(sessionID)
 	a.installerFinished(sessionID)
-	a.markWaiting(sessionID, false)
-	a.clearAttentionText(sessionID)
+	a.activity.Forget(sessionID)
 	a.clearSessionNotifications(sessionID)
 	if a.shells != nil {
 		a.shells.Remove(sessionID)
@@ -482,15 +473,11 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	a.sessionEnded(sessionID)
 	a.removeSessionMeta(sessionID)
 	a.emit("sessions:changed")
-	a.refreshTrayMenu()
 }
 
 func (a *App) removeSessionMeta(sessionID string) {
 	a.clearAgentBindsForQterm(sessionID)
 	a.handoffsWaiting().Clear(sessionID)
-	if a.chatCatalog != nil {
-		a.chatCatalog.Flush()
-	}
 	if a.scrollback != nil {
 		a.scrollback.Remove(sessionID)
 	}
@@ -542,13 +529,19 @@ func pruneSessionFromLayout(node config.SplitNode, sessionID string) (config.Spl
 }
 
 func (a *App) onHookIntent(intent hooks.Intent) {
-	a.emitHookIntent(agentcli.Intent{
+	out := agentcli.Intent{
 		ID:        intent.ID,
 		HookID:    intent.HookID,
 		SessionID: intent.SessionID,
 		Type:      intent.Type,
 		Payload:   intent.Payload,
-	})
+	}
+	if state, ok := intent.Payload["state"].(string); ok && intent.Type == agentcli.IntentAnimate {
+		ev := activity.EventFor(activity.Status(state))
+		out.Event = &ev
+	}
+	a.noteAgentEvent(out)
+	a.emitHookIntent(out)
 }
 
 // --- About ---

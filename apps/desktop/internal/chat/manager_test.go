@@ -250,19 +250,3 @@ func TestContextRecoveryRewindAndSideChat(t *testing.T) {
 		t.Fatalf("mermaid missing: %+v", st.Items)
 	}
 }
-
-
-func TestAnyWorkingFollowsMainTimelineTurns(t *testing.T) {
-	m := NewManager(nil, func(string, string, Delivery) error { return nil })
-	if m.AnyWorking() {
-		t.Fatal("no chats should not be working")
-	}
-	m.SetWorking("s1", true)
-	if !m.AnyWorking() {
-		t.Fatal("a mid-turn chat should count as working")
-	}
-	m.SetWorking("s1", false)
-	if m.AnyWorking() {
-		t.Fatal("a finished turn should not count")
-	}
-}

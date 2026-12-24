@@ -262,6 +262,7 @@ func (a *App) WriteSession(id, data string) error {
 	if err := a.guardUserInput(id); err != nil {
 		return err
 	}
+	a.noteStopKey(id, []byte(data))
 	return a.pty.WriteInput(id, []byte(data))
 }
 
@@ -273,6 +274,7 @@ func (a *App) WriteSessionBytes(id string, b64 string) error {
 	if err != nil {
 		return err
 	}
+	a.noteStopKey(id, raw)
 	return a.pty.WriteInput(id, raw)
 }
 
@@ -304,18 +306,6 @@ func (a *App) SetFocusedSession(id string) {
 		a.seenSessionNotifications(id)
 	}
 	a.refreshBadge()
-}
-
-// AckSessionAttention clears needs-input waiting state after the user answers
-// in that pane (keeps dock badge + q-term jump-unread in sync with the UI).
-func (a *App) AckSessionAttention(id string) {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return
-	}
-	a.markWaiting(id, false)
-	a.clearAttentionText(id)
-	a.seenSessionNotifications(id)
 }
 
 func (a *App) PromoteSession(id, projectID string) error {

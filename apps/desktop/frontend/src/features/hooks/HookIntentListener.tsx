@@ -1,10 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { uiStore, useUI, type AnimateState, type HookIntent } from "@/store/ui";
-import { dismissSessionComplete, dismissSessionFeedback, nextAnimateState } from "@/lib/sessionAnim";
-import { loadSessionActivity, withSessionActivity } from "@/lib/sessionActivity";
-import { isAgentActivity } from "@/features/sidebar/sidebarStatus";
+import { uiStore, useUI, type HookIntent } from "@/store/ui";
+import { dismissSessionComplete, dismissSessionFeedback } from "@/lib/sessionAnim";
 import { ResolveHookIntent } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
@@ -28,16 +26,6 @@ export function HookIntentListener() {
   }, [focusedSessionId]);
 
   useEffect(() => {
-    const clearAnim = (sessionId: string) => {
-      const cur = { ...uiStore.get().paneAnimations };
-      if (cur[sessionId] && cur[sessionId] !== "none") {
-        cur[sessionId] = "none";
-        uiStore.set({ paneAnimations: cur });
-      }
-    };
-
-    uiStore.set({ paneAnimations: {}, sessionActivityAt: loadSessionActivity() });
-
     const onWindowBlur = () => {
       const id = uiStore.get().focusedSessionId;
       if (id) dismissSessionComplete(id);
@@ -58,44 +46,17 @@ export function HookIntentListener() {
       const agent = String(intent.payload?.agent || intent.hookId || "");
 
       if (intent.type === "animate") {
-        const state = (intent.payload?.state as AnimateState) || "none";
+        const state = String(intent.payload?.state || "none");
         if (!sessionId) return;
-
-        if (agent && state !== "none") {
-          const agents = { ...uiStore.get().sessionAgents };
-          agents[sessionId] = agent;
-          uiStore.set({ sessionAgents: agents });
-        }
-
+        const known = uiStore.get().sessionAgents[sessionId];
         if (state === "none") {
-          clearAnim(sessionId);
           // SessionEnd hook → back to terminal icon.
+          if (!known) return;
           const agents = { ...uiStore.get().sessionAgents };
-          if (agents[sessionId]) {
-            delete agents[sessionId];
-            uiStore.set({ sessionAgents: agents });
-          }
-          return;
-        }
-        const current = uiStore.get().paneAnimations[sessionId];
-        const focused = uiStore.get().focusedSessionId === sessionId;
-        // Answered from the notch or a notification: it no longer waits, seen or not.
-        const answered = intent.payload?.answered === true;
-        const next = nextAnimateState(answered ? undefined : current, state, focused);
-        if (!next) return;
-        const map = { ...uiStore.get().paneAnimations, [sessionId]: next };
-        // Only real agent work moves last-active; a launch or resume doesn't.
-        uiStore.set(
-          isAgentActivity(state)
-            ? { paneAnimations: map, sessionActivityAt: withSessionActivity(sessionId) }
-            : { paneAnimations: map }
-        );
-        const text = String(intent.payload?.text || "").trim();
-        if (next === "action_required" && text) {
-          void import("@/lib/jumpUnread").then((m) => m.setSessionNotice(sessionId, text));
-        }
-        if (next === "none") {
-          void import("@/lib/jumpUnread").then((m) => m.clearSessionNotice(sessionId));
+          delete agents[sessionId];
+          uiStore.set({ sessionAgents: agents });
+        } else if (agent && agent !== known) {
+          uiStore.set({ sessionAgents: { ...uiStore.get().sessionAgents, [sessionId]: agent } });
         }
       }
 
@@ -106,7 +67,7 @@ export function HookIntentListener() {
       if (intent.type === "request_approval") {
         uiStore.set({ pendingIntent: { ...intent, sessionId } });
       }
-      // notify intents are intentionally ignored — sidebar animation only.
+      // notify intents are intentionally ignored: a session's status comes with session:activity.
     });
     return () => {
       window.removeEventListener("blur", onWindowBlur);

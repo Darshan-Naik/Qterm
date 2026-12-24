@@ -28,9 +28,8 @@ type KeepAwakeStatus struct {
 }
 
 type keepAwakeState struct {
-	mu            sync.Mutex
-	agentsWorking bool
-	release       *time.Timer
+	mu      sync.Mutex
+	release *time.Timer
 }
 
 // startKeepAwake applies the saved mode and lid choice at launch.
@@ -111,17 +110,6 @@ func (a *App) SetKeepAwake(on bool) error {
 	return err
 }
 
-// setAgentsWorking is fed by the window's view of agent activity.
-func (a *App) setAgentsWorking(working bool) {
-	a.keepAwake.mu.Lock()
-	changed := a.keepAwake.agentsWorking != working
-	a.keepAwake.agentsWorking = working
-	a.keepAwake.mu.Unlock()
-	if changed {
-		a.syncKeepAwake()
-	}
-}
-
 func (a *App) syncKeepAwake() {
 	_ = a.syncKeepAwakeNow(false)
 }
@@ -130,12 +118,9 @@ func (a *App) syncKeepAwake() {
 // agents mode a release waits keepAwakeRelease unless immediate is set.
 func (a *App) syncKeepAwakeNow(immediate bool) error {
 	mode := a.keepAwakeMode()
-	// A chat-view turn counts even when the window hasn't reported it (a
-	// background or hidden session), so ask the chat manager directly.
-	chatWorking := a.chat != nil && a.chat.AnyWorking()
+	// Work left running in the background counts as much as a turn.
+	wanted := mode == config.KeepAwakeAlways || (mode == config.KeepAwakeAgents && a.activity.AnyAtWork())
 	a.keepAwake.mu.Lock()
-	working := a.keepAwake.agentsWorking || chatWorking
-	wanted := mode == config.KeepAwakeAlways || (mode == config.KeepAwakeAgents && working)
 	if wanted || immediate || mode != config.KeepAwakeAgents {
 		if a.keepAwake.release != nil {
 			a.keepAwake.release.Stop()

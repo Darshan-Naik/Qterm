@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"time"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/appext"
 	"qterm/internal/chat"
@@ -77,6 +79,9 @@ func (a *App) watchAppextState() {
 			cfg := a.store.Get()
 			next := appextSeenOf(cfg)
 			a.emitAppextStateDiff(cfg, seen, next)
+			if !reflect.DeepEqual(seen, next) {
+				a.scheduleTrayRefresh() // it names sessions and counts bots' jobs
+			}
 			seen = next
 		}
 	}()
@@ -140,39 +145,14 @@ func (a *App) emitAppextStateDiff(cfg config.AppConfig, seen, next appextStateSe
 	}
 }
 
-// appextSessionState names where a session sits in the reported activity.
-func appextSessionState(id string, input, done, running map[string]struct{}) string {
-	if _, ok := input[id]; ok {
-		return "waiting"
-	}
-	if _, ok := running[id]; ok {
-		return "running"
-	}
-	if _, ok := done[id]; ok {
-		return "done"
-	}
-	return "idle"
-}
-
-// emitAppextSessionStatus sends session.status for every session whose
-// activity bucket moved.
-func (a *App) emitAppextSessionStatus(before, after [3]map[string]struct{}) {
+// emitAppextSessionStatus tells extensions a session's bucket moved.
+func (a *App) emitAppextSessionStatus(c activity.Change) {
 	if a.appext == nil || !a.appext.HasListeners("workspace:read") {
 		return
 	}
-	ids := map[string]struct{}{}
-	for _, set := range append(before[:], after[:]...) {
-		for id := range set {
-			ids[id] = struct{}{}
-		}
-	}
-	for id := range ids {
-		was := appextSessionState(id, before[0], before[1], before[2])
-		now := appextSessionState(id, after[0], after[1], after[2])
-		if was != now {
-			a.appext.EmitEvent("session.status", map[string]any{"sessionId": id, "state": now}, "workspace:read")
-		}
-	}
+	a.appext.EmitEvent("session.status", map[string]any{
+		"sessionId": c.After.SessionID, "state": string(c.After.Bucket()),
+	}, "workspace:read")
 }
 
 // forwardChatEventToAppext passes a chat's growth and status to extensions.

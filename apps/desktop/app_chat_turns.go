@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"qterm/internal/agentcli"
+	"qterm/internal/activity"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -30,49 +30,37 @@ type turnEnd struct {
 
 func (a *App) onChatTurn(ev chat.TurnEvent) {
 	a.noteAgentActivity(ev.SessionID)
-	a.syncKeepAwake()
+	chatted := a.chatRouted(ev.SessionID)
 	if ev.Working {
-		if a.status != nil {
-			a.status.Observe(ev.SessionID, "start", "thinking")
+		if chatted {
+			a.activity.Apply(ev.SessionID, activity.Event{Kind: activity.Prompt})
 		}
-		if a.chatRouted(ev.SessionID) && a.app != nil {
-			a.emit("hook:intent", agentcli.Intent{
-				ID:        "chat-turn-" + ev.SessionID,
-				HookID:    a.sessionAdapter(ev.SessionID),
-				SessionID: ev.SessionID,
-				Type:      agentcli.IntentAnimate,
-				Payload:   map[string]any{"state": "thinking"},
-			})
-		}
-		a.refreshTrayMenu()
 		a.clearBotChatNote(ev.SessionID, "")
 		go a.reviveJob(ev.SessionID)
 		return
 	}
-	if a.status != nil {
-		a.status.Observe(ev.SessionID, "stop", "task_complete")
+	stopped := ev.Interrupted || ev.Gone
+	if !ev.Gone {
+		a.recordTurnEnd(ev.SessionID, turnEnd{at: time.Now(), reply: ev.Reply})
 	}
-	a.recordTurnEnd(ev.SessionID, turnEnd{at: time.Now(), reply: ev.Reply})
-	if !a.shuttingDown {
-		if a.chatRouted(ev.SessionID) && a.app != nil {
-			a.emit("hook:intent", agentcli.Intent{
-				ID:        "chat-turn-" + ev.SessionID,
-				HookID:    a.sessionAdapter(ev.SessionID),
-				SessionID: ev.SessionID,
-				Type:      agentcli.IntentAnimate,
-				Payload:   map[string]any{"state": "task_complete"},
-			})
+	if chatted {
+		// A terminal's agent reports its own turns, through its hooks.
+		kind := activity.TurnEnd
+		if stopped {
+			kind = activity.Interrupted
 		}
-		// Bot workers report back to their bot; user-visible sessions notify directly.
+		a.activity.Apply(ev.SessionID, activity.Event{Kind: kind, Quiet: a.quietTurn(ev.SessionID)})
+	}
+	if ev.Gone {
+		return
+	}
+	if !a.shuttingDown && !stopped && strings.TrimSpace(ev.Reply) != "" {
+		// Bot workers report back to their bot instead.
 		if _, _, isWorker := a.jobForSession(ev.SessionID); !isWorker {
-			a.announceTurnEnd(ev.SessionID, ev.Reply)
-			if strings.TrimSpace(ev.Reply) != "" {
-				a.wakeBotBubbleForSession(ev.SessionID)
-				a.noteBotTurnEnd(ev.SessionID, ev.Reply)
-			}
+			a.wakeBotBubbleForSession(ev.SessionID)
+			a.noteBotTurnEnd(ev.SessionID, ev.Reply)
 		}
 	}
-	a.refreshTrayMenu()
 	go func() {
 		a.finishJobTurn(ev.SessionID, ev.Reply)
 		a.reportToFollowers(ev.SessionID, bots.FollowFinished, ev.Reply)
@@ -138,6 +126,13 @@ func (a *App) recordTurnEnd(sessionID string, end turnEnd) {
 	for _, ch := range waiters {
 		ch <- end
 	}
+}
+
+// lastTurnReply is what the agent said in the session's last turn.
+func (a *App) lastTurnReply(sessionID string) string {
+	a.turnMu.Lock()
+	defer a.turnMu.Unlock()
+	return a.turnEnds[sessionID].reply
 }
 
 // waitTurnEnd waits for the session's first turn to end after since, and

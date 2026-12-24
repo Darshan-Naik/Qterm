@@ -102,6 +102,7 @@ export const uiStore = createStore<UIState>({
   projects: [],
   projectGroups: [],
   paneAnimations: {},
+  sessionStates: {},
   sessionAgents: {},
   sessionNotices: {},
   sessionNoticeAt: {},

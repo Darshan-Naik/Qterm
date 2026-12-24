@@ -1,5 +1,6 @@
 export type {
   AnimateState,
+  SessionState,
   AppMode,
   AppUpdateInfo,
   EditorOverlayState,

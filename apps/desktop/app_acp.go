@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
@@ -448,7 +449,16 @@ func (a *App) acpMCPServers(sessionID string) []map[string]any {
 	}}
 }
 
+// closeACP ends a session's chat agent, and whatever it had under way.
 func (a *App) closeACP(sessionID string) {
+	a.dropACP(sessionID)
+	if a.chat != nil {
+		a.chat.AgentGone(sessionID)
+	}
+}
+
+// dropACP lets go of a session's chat connection.
+func (a *App) dropACP(sessionID string) {
 	a.acpMu.Lock()
 	s := a.acpSessions[sessionID]
 	delete(a.acpSessions, sessionID)
@@ -775,7 +785,8 @@ func (h *chatHostBridge) Closed(errMsg string) {
 	if h.retired.Load() {
 		return
 	}
-	h.app.closeACP(h.sessionID)
+	// Dropped, not closed: this turn ended by itself, and is reported as one.
+	h.app.dropACP(h.sessionID)
 	if h.app.chat == nil {
 		return
 	}
@@ -793,4 +804,17 @@ func (h *chatHostBridge) Closed(errMsg string) {
 		h.app.chat.HoldQueue(h.sessionID)
 	}
 	h.app.chat.SetWorking(h.sessionID, false)
+}
+
+// SetCompacting has the session read as compacting while its agent summarises
+// the conversation.
+func (h *chatHostBridge) SetCompacting(on bool) {
+	if h.retired.Load() {
+		return
+	}
+	kind := activity.CompactEnd
+	if on {
+		kind = activity.CompactStart
+	}
+	h.app.activity.Apply(h.sessionID, activity.Event{Kind: kind})
 }

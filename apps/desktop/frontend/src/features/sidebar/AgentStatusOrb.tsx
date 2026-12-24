@@ -12,6 +12,7 @@ const LABEL: Record<Exclude<AnimateState, "none">, string> = {
   running: "Running a command",
   background: "Running in the background",
   connecting: "Connecting",
+  compacting: "Compacting context",
   action_required: "Needs input",
   task_complete: "Turn complete",
   idle: "Idle",

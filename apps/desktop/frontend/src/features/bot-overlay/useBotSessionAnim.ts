@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { SessionActivity } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import type { AnimateState } from "@/store/ui";
-
-type Intent = { type?: string; sessionId?: string; payload?: { state?: string } };
+import type { AnimateState, SessionState } from "@/store/ui";
 
 /**
  * The live status of one session, for overlay windows that keep no workspace
@@ -15,13 +14,23 @@ export function useBotSessionAnim(sessionId: string, onTurnEnded?: () => void): 
   useEffect(() => {
     setAnim("none");
     if (!sessionId) return;
-    const off = EventsOn("hook:intent", (intent: Intent) => {
-      if (intent?.type !== "animate" || intent.sessionId !== sessionId) return;
-      const next = (intent.payload?.state || "none") as AnimateState;
-      setAnim(next);
-      if (next === "task_complete") turnEnded.current?.();
+    let heard = false;
+    const off = EventsOn("session:activity", (state?: SessionState) => {
+      if (state?.sessionId !== sessionId) return;
+      heard = true;
+      setAnim(state.status);
+      if (state.status === "task_complete") turnEnded.current?.();
     });
-    return () => off?.();
+    void SessionActivity()
+      .then((list) => {
+        const now = ((list ?? []) as SessionState[]).find((s) => s.sessionId === sessionId);
+        if (now && !heard) setAnim(now.status);
+      })
+      .catch(() => undefined);
+    return () => {
+      heard = true;
+      off?.();
+    };
   }, [sessionId]);
   return anim;
 }

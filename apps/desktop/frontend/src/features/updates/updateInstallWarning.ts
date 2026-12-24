@@ -1,3 +1,5 @@
+import { isWorkingState } from "../../lib/workingStates.ts";
+
 export type BusyTerminal = {
   id: string;
   name: string;
@@ -114,22 +116,7 @@ function formatList(items: string[]): string {
 
 export function countAgentTasks(anims: Record<string, string> | undefined): number {
   if (!anims) return 0;
-  let n = 0;
-  for (const state of Object.values(anims)) {
-    if (
-      state === "thinking" ||
-      state === "searching" ||
-      state === "tool_use" ||
-      state === "editing" ||
-      state === "running" ||
-      state === "background" ||
-      state === "connecting" ||
-      state === "action_required"
-    ) {
-      n += 1;
-    }
-  }
-  return n;
+  return Object.values(anims).filter((state) => isWorkingState(state) || state === "action_required").length;
 }
 
 /** Copy for the restart confirm. Null when no running process would be killed. */

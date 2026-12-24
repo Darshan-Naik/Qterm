@@ -3,12 +3,13 @@ package main
 import (
 	"fmt"
 	"runtime"
-	"sort"
 	"strings"
 	"sync"
 
+	"qterm/internal/activity"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/project"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -102,41 +103,17 @@ func (a *App) syncTray() {
 	}
 }
 
-func (a *App) traySessionAlive(sessionID string) bool {
-	if sessionID == "" {
-		return false
-	}
-	if a.pty != nil {
-		_, ok := a.pty.Get(sessionID)
-		return ok
-	}
-	return true
-}
-
-func (a *App) trayRowForSession(sessionID, fallbackName, fallbackProject, fallbackColor string) AgentActivityRow {
-	name := strings.TrimSpace(fallbackName)
-	projectName := strings.TrimSpace(fallbackProject)
-	color := strings.TrimSpace(fallbackColor)
-	if a.pty != nil {
-		if s, ok := a.pty.Get(sessionID); ok {
-			if strings.TrimSpace(s.Name) != "" {
-				name = s.Name
-			}
-			if projectName == "" && s.ProjectID != "" && a.projects != nil {
-				if p, pok := a.projects.Get(s.ProjectID); pok {
-					projectName = p.Name
-					if color == "" {
-						color = p.Color
-					}
-				}
-			}
+func (a *App) trayRowForSession(sessionID string) AgentActivityRow {
+	name := strings.TrimSpace(a.sessionDisplayName(sessionID))
+	projectName, color := "", ""
+	meta, ok := a.sessionMeta(sessionID)
+	if ok && a.projects != nil {
+		if p, found := a.projects.Get(meta.ProjectID); found && p.ID != project.HomeID {
+			projectName, color = p.Name, p.Color
 		}
 	}
-	if name == "" {
-		name = strings.TrimSpace(a.sessionDisplayName(sessionID))
-	}
 	// A bot's own conversation wears the bot's colour.
-	if meta, ok := a.sessionMeta(sessionID); ok && meta.BotID != "" {
+	if ok && meta.BotID != "" {
 		for _, b := range a.store.Get().Bots {
 			if b.ID == meta.BotID && strings.TrimSpace(b.Color) != "" {
 				color = b.Color
@@ -155,110 +132,19 @@ func (a *App) trayRowForSession(sessionID, fallbackName, fallbackProject, fallba
 	}
 }
 
-// resolvedTrayActivity combines frontend-reported activity with live Go state
-// (waiting notifications, hook status, and chat turns) so the menu-bar icon
-// stays accurate regardless of which side observed the state change first.
+// resolvedTrayActivity groups live sessions by what they want from the user.
 func (a *App) resolvedTrayActivity() AgentActivity {
-	a.activityMu.Lock()
-	front := a.activity
-	a.activityMu.Unlock()
-
-	goWaiting := map[string]struct{}{}
-	a.waitingMu.Lock()
-	for id := range a.waiting {
-		if a.traySessionAlive(id) {
-			goWaiting[id] = struct{}{}
-		}
-	}
-	a.waitingMu.Unlock()
-	if a.status != nil {
-		for _, id := range a.status.AwaitingSessionIDs() {
-			if a.traySessionAlive(id) {
-				goWaiting[id] = struct{}{}
-			}
-		}
-	}
-
-	goRunning := map[string]struct{}{}
-	if a.chat != nil {
-		for _, id := range a.chat.BusySessionIDs() {
-			if a.traySessionAlive(id) {
-				goRunning[id] = struct{}{}
-			}
-		}
-	}
-	if a.status != nil {
-		for _, id := range a.status.WorkingSessionIDs() {
-			if a.traySessionAlive(id) {
-				goRunning[id] = struct{}{}
-			}
-		}
-	}
-
-	seen := map[string]struct{}{}
 	var out AgentActivity
-
-	// 1. Needs-input (highest urgency): frontend input + Go waiting/awaiting.
-	for _, row := range front.Input {
-		if !a.traySessionAlive(row.SessionID) {
-			continue
-		}
-		if _, dup := seen[row.SessionID]; dup {
-			continue
-		}
-		seen[row.SessionID] = struct{}{}
-		out.Input = append(out.Input, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
-	}
-	extraWaiting := make([]string, 0, len(goWaiting))
-	for id := range goWaiting {
-		if _, ok := seen[id]; !ok {
-			extraWaiting = append(extraWaiting, id)
+	for _, s := range a.activity.Snapshot() {
+		switch s.Bucket() {
+		case activity.BucketWaiting:
+			out.Input = append(out.Input, a.trayRowForSession(s.SessionID))
+		case activity.BucketDone:
+			out.Done = append(out.Done, a.trayRowForSession(s.SessionID))
+		case activity.BucketRunning:
+			out.Running = append(out.Running, a.trayRowForSession(s.SessionID))
 		}
 	}
-	sort.Strings(extraWaiting)
-	for _, id := range extraWaiting {
-		seen[id] = struct{}{}
-		out.Input = append(out.Input, a.trayRowForSession(id, "", "", ""))
-	}
-
-	// 2. Done: frontend done sessions that are not currently working in Go.
-	for _, row := range front.Done {
-		if !a.traySessionAlive(row.SessionID) {
-			continue
-		}
-		if _, dup := seen[row.SessionID]; dup {
-			continue
-		}
-		if _, busy := goRunning[row.SessionID]; busy {
-			continue
-		}
-		seen[row.SessionID] = struct{}{}
-		out.Done = append(out.Done, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
-	}
-
-	// 3. Running: frontend running + Go working/busy sessions.
-	for _, row := range front.Running {
-		if !a.traySessionAlive(row.SessionID) {
-			continue
-		}
-		if _, dup := seen[row.SessionID]; dup {
-			continue
-		}
-		seen[row.SessionID] = struct{}{}
-		out.Running = append(out.Running, a.trayRowForSession(row.SessionID, row.Name, row.Project, row.Color))
-	}
-	extraRunning := make([]string, 0, len(goRunning))
-	for id := range goRunning {
-		if _, ok := seen[id]; !ok {
-			extraRunning = append(extraRunning, id)
-		}
-	}
-	sort.Strings(extraRunning)
-	for _, id := range extraRunning {
-		seen[id] = struct{}{}
-		out.Running = append(out.Running, a.trayRowForSession(id, "", "", ""))
-	}
-
 	return out
 }
 
@@ -446,23 +332,6 @@ func (a *App) refreshTrayMenu() {
 	t.SetMenu(menu)
 }
 
-// SetAgentActivity records live session activity from the renderer and updates
-// the menu-bar icon and menu.
-func (a *App) SetAgentActivity(activity AgentActivity) {
-	if a == nil {
-		return
-	}
-	cp := AgentActivity{
-		Input:   append([]AgentActivityRow(nil), activity.Input...),
-		Done:    append([]AgentActivityRow(nil), activity.Done...),
-		Running: append([]AgentActivityRow(nil), activity.Running...),
-	}
-	a.activityMu.Lock()
-	a.activity = cp
-	a.activityMu.Unlock()
-	a.refreshTrayMenu()
-}
-
 // SaveMenuBarIcon persists whether the menu-bar icon is shown and syncs it immediately.
 func (a *App) SaveMenuBarIcon(enabled bool) error {
 	if a == nil || a.store == nil {
@@ -473,11 +342,6 @@ func (a *App) SaveMenuBarIcon(enabled bool) error {
 	})
 	a.syncTray()
 	return err
-}
-
-// RefreshTrayMenu rebuilds the tray menu (exposed for the frontend after activity changes).
-func (a *App) RefreshTrayMenu() {
-	a.refreshTrayMenu()
 }
 
 func (a *App) destroyTray() {
