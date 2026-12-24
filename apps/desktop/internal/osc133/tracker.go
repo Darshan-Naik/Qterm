@@ -3,6 +3,8 @@ package osc133
 import (
 	"sync"
 	"time"
+
+	"qterm/internal/ansitext"
 )
 
 const maxOutput = 256 << 10 // 256 KiB of last command output
@@ -65,7 +67,7 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 		case KindCommandEnd:
 			if s.running {
 				res := Result{
-					Output:   stripOSC(s.out),
+					Output:   ansitext.Plain(s.out),
 					ExitCode: ev.ExitCode,
 					Duration: now.Sub(s.started),
 					EndedAt:  now,
@@ -106,32 +108,6 @@ func appendCapped(dst, add []byte) []byte {
 	n := copy(dst, dst[cut:])
 	dst = dst[:n]
 	return append(dst, add...)
-}
-
-// stripOSC drops escape sequences so clipboard paste is plain text.
-func stripOSC(in []byte) string {
-	if len(in) == 0 {
-		return ""
-	}
-	out := make([]byte, 0, len(in))
-	i := 0
-	for i < len(in) {
-		if in[i] == 0x1b {
-			if i+1 < len(in) && in[i+1] == ']' {
-				rest := in[i+2:]
-				term := findTerm(rest)
-				if term > 0 {
-					i += 2 + term
-					continue
-				}
-			}
-			i++
-			continue
-		}
-		out = append(out, in[i])
-		i++
-	}
-	return string(out)
 }
 
 func (t *Tracker) Last(sessionID string) (Result, bool) {

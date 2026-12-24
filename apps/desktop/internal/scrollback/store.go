@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"qterm/internal/ansitext"
 )
 
 const defaultMaxBytes = 1 << 20 // 1 MiB per session
@@ -180,7 +182,7 @@ func stripANSI(in []byte) []byte {
 	for i < len(in) {
 		c := in[i]
 		if c == 0x1b {
-			if end := escapeEnd(in[i:]); end > 0 {
+			if end := ansitext.SequenceLen(in[i:]); end > 0 {
 				i += end
 				continue
 			}
@@ -364,7 +366,7 @@ func syncStart(data []byte) []byte {
 		return data
 	}
 	// Complete ESC sequence from offset 0, or skip to next newline.
-	if end := escapeEnd(data); end > 0 {
+	if end := ansitext.SequenceLen(data); end > 0 {
 		return data
 	}
 	if i := bytes.IndexByte(data, '\n'); i >= 0 {
@@ -373,39 +375,6 @@ func syncStart(data []byte) []byte {
 	// No newline found - return original data rather than losing all content.
 	// Garbled leading output is better than an empty terminal on reload.
 	return data
-}
-
-func escapeEnd(data []byte) int {
-	if len(data) < 2 || data[0] != 0x1b {
-		return -1
-	}
-	switch data[1] {
-	case '[': // CSI: ends with @-~
-		for i := 2; i < len(data); i++ {
-			if data[i] >= 0x40 && data[i] <= 0x7e {
-				return i + 1
-			}
-		}
-	case ']': // OSC: BEL or ST
-		for i := 2; i < len(data); i++ {
-			if data[i] == 0x07 {
-				return i + 1
-			}
-			if data[i] == 0x1b && i+1 < len(data) && data[i+1] == '\\' {
-				return i + 2
-			}
-		}
-	case 'P', 'X', '^', '_': // DCS/SOS/PM/APC: ST
-		for i := 2; i < len(data); i++ {
-			if data[i] == 0x1b && i+1 < len(data) && data[i+1] == '\\' {
-				return i + 2
-			}
-		}
-	default:
-		// Two-byte ESC Fe
-		return 2
-	}
-	return -1
 }
 
 // stripColorOSC removes OSC 10/11/12 (and 110–112) color set/report sequences.
