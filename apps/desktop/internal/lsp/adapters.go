@@ -123,10 +123,13 @@ func trimErr(out []byte) string {
 	return s
 }
 
+// LanguageIDForPath is the protocol's language id for a file, or "" when no
+// server here takes it. TypeScript's servers parse JSX only in documents
+// opened as one of the "react" ids, so .tsx and .jsx have their own.
 func LanguageIDForPath(path string) string {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch ext {
-	case ".ts":
+	case ".ts", ".mts", ".cts":
 		return "typescript"
 	case ".tsx":
 		return "typescriptreact"

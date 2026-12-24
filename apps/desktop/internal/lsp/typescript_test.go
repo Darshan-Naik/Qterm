@@ -78,6 +78,26 @@ func TestNativeTscResolvedThroughPnpmStore(t *testing.T) {
 	}
 }
 
+func TestProjectTypescriptFoundInWorkspacePackage(t *testing.T) {
+	root := t.TempDir()
+	writeJSON(t, filepath.Join(root, "apps", "docs", "package.json"), `{}`)
+	writeJSON(t, filepath.Join(root, "packages", "ui", "node_modules", "typescript", "package.json"), `{"version":"5.9.3"}`)
+	if ts := findProjectTypescript(root); ts == nil || ts.major != 5 {
+		t.Fatalf("got %+v", ts)
+	}
+}
+
+func TestLanguageIDForPath(t *testing.T) {
+	for path, want := range map[string]string{
+		"a.ts": "typescript", "a.mts": "typescript", "a.cts": "typescript", "A.TSX": "typescriptreact",
+		"a.js": "javascript", "a.mjs": "javascript", "a.jsx": "javascriptreact", "a.txt": "",
+	} {
+		if got := LanguageIDForPath(path); got != want {
+			t.Errorf("%s: got %q, want %q", path, got, want)
+		}
+	}
+}
+
 func TestJavaFilesGoToJdtls(t *testing.T) {
 	if got := LanguageIDForPath("/p/src/Main.java"); got != "java" {
 		t.Fatalf("language = %q", got)

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"qterm/internal/jdk"
 )
 
 const jdtlsURL = "https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz"
@@ -18,24 +20,63 @@ const jdtlsURL = "https://download.eclipse.org/jdtls/snapshots/jdt-language-serv
 // jdtlsInstallMu keeps two projects from downloading jdtls at once.
 var jdtlsInstallMu sync.Mutex
 
+// The Java releases jdtls runs on: current builds need 21, older ones ran on
+// 17. Anything before that dies at launch on its module flags.
+const (
+	jdtlsJava    = 21
+	jdtlsMinJava = 17
+)
+
 // jdtlsAdapter runs the Eclipse JDT Language Server: a tarball downloaded
 // once into the app's data dir, launched through its Equinox launcher jar
-// with a per-project workspace. Needs a JDK on PATH.
+// with a per-project workspace. The project may build with any Java; the
+// server itself runs on whichever installed JDK is new enough.
 type jdtlsAdapter struct{}
 
 func (jdtlsAdapter) id() string          { return "jdtls" }
 func (jdtlsAdapter) languages() []string { return []string{"java"} }
 func (jdtlsAdapter) detect(projectPath string) (bool, string) {
-	if whichIn("java", projectPath) != "" {
-		return true, ""
+	if _, err := jdtlsRuntime(projectPath); err != nil {
+		return false, err.Error()
 	}
-	return false, "Java (JDK) not found on PATH"
+	return true, ""
+}
+
+// jdtlsRuntime picks the JDK to run jdtls on: the project's own when it is
+// new enough, else the newest installed.
+func jdtlsRuntime(projectPath string) (jdk.JDK, error) {
+	candidates := jdk.Installed()
+	if own, ok := jdk.OfBinary(whichIn("java", projectPath)); ok {
+		candidates = append([]jdk.JDK{own}, candidates...)
+	}
+	return pickJdtlsRuntime(candidates)
+}
+
+// pickJdtlsRuntime takes the first candidate when it will do, else the newest.
+func pickJdtlsRuntime(candidates []jdk.JDK) (jdk.JDK, error) {
+	var best jdk.JDK
+	for i, c := range candidates {
+		if i == 0 && c.Major >= jdtlsJava {
+			return c, nil
+		}
+		if c.Major > best.Major {
+			best = c
+		}
+	}
+	switch {
+	case best.Major >= jdtlsMinJava:
+		return best, nil
+	case best.Major > 0:
+		return jdk.JDK{}, fmt.Errorf("Needs Java %d or newer (found Java %d)", jdtlsJava, best.Major)
+	default:
+		return jdk.JDK{}, fmt.Errorf("Needs Java %d or newer", jdtlsJava)
+	}
 }
 
 func (jdtlsAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
-	java := whichIn("java", ctx.projectPath)
-	if java == "" {
-		return LaunchSpec{}, fmt.Errorf("Java (JDK) not found on PATH")
+	runtimeJdk, err := jdtlsRuntime(ctx.projectPath)
+	if err != nil {
+		return LaunchSpec{}, err
 	}
 	home := filepath.Join(ctx.sharedDir, "jdtls")
 	launcher, err := ensureJdtls(home, ctx.onProgress)
@@ -47,7 +88,8 @@ func (jdtlsAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
 		return LaunchSpec{}, err
 	}
 	return LaunchSpec{
-		Command: java,
+		Command: runtimeJdk.Java(),
+		Env:     []string{"JAVA_HOME=" + runtimeJdk.Home},
 		Args: []string{
 			"-Declipse.application=org.eclipse.jdt.ls.core.id1",
 			"-Dosgi.bundles.defaultStartLevel=4",

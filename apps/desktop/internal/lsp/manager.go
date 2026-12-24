@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -34,12 +36,28 @@ type entry struct {
 	mu      sync.Mutex
 	conn    *Connection
 	status  ServerStatus
+	docs    *documents
 	// closed is set when the project's servers are shut down; a start that
 	// finishes after that disposes its connection instead of keeping it.
 	closed bool
-	// openURIs are documents the editor has open with this server (didOpen
-	// without a didClose yet), so a check from elsewhere doesn't open one twice.
-	openURIs map[string]bool
+	// startedAt and failedAt are when the last attempt began and gave up. A
+	// failed start isn't retried until retryCooldown has passed: requests come
+	// with every hover, and each would launch (or install) it again.
+	startedAt time.Time
+	failedAt  time.Time
+}
+
+// retryCooldown is swapped by tests.
+var retryCooldown = 15 * time.Second
+
+var errNotRunning = errors.New("The language server is not running.")
+
+// notReady says why a server can't answer, for whoever asked.
+func notReady(st ServerStatus) error {
+	if st.Detail != "" {
+		return errors.New(st.Detail)
+	}
+	return fmt.Errorf("The language server is %s.", st.State)
 }
 
 func NewManager(dataDir string) *Manager {
@@ -74,23 +92,22 @@ func (m *Manager) Ensure(projectID, projectPath, languageID string) ServerStatus
 			State: StateUnavailable, Detail: "No language server for this language",
 		}
 	}
-	if ok, detail := ad.detect(projectPath); !ok {
-		return ServerStatus{
-			ProjectID: projectID, LanguageID: languageID,
-			State: StateUnavailable, Detail: detail,
-		}
-	}
 
 	e := m.entryFor(projectID, languageID, ad)
-	if st, ok := e.readyStatus(); ok {
+	if st, ok := e.settledStatus(); ok {
 		return st
 	}
 
 	e.startMu.Lock()
 	defer e.startMu.Unlock()
 	// Another caller may have started it while this one waited.
-	if st, ok := e.readyStatus(); ok {
+	if st, ok := e.settledStatus(); ok {
 		return st
+	}
+	if ok, detail := ad.detect(projectPath); !ok {
+		e.fail()
+		m.setStatus(e, StateUnavailable, detail)
+		return e.currentStatus()
 	}
 	e.mu.Lock()
 	closed := e.closed
@@ -103,10 +120,10 @@ func (m *Manager) Ensure(projectID, projectPath, languageID string) ServerStatus
 	if old != nil {
 		_ = old.Dispose()
 	}
-	m.start(e, projectPath)
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.status
+	if !m.start(e, projectPath) {
+		e.fail()
+	}
+	return e.currentStatus()
 }
 
 // entryFor returns the project's entry for this server, creating it once.
@@ -127,17 +144,59 @@ func (m *Manager) entryFor(projectID, languageID string, ad adapter) *entry {
 	return e
 }
 
-func (e *entry) readyStatus() (ServerStatus, bool) {
+// settledStatus is the server's status when there is nothing to start: it is
+// ready, or its last start failed too recently to try again.
+func (e *entry) settledStatus() (ServerStatus, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.conn != nil && e.conn.IsReady() {
 		return e.status, true
 	}
+	if !e.failedAt.IsZero() && time.Since(e.failedAt) < retryCooldown {
+		return e.status, true
+	}
 	return ServerStatus{}, false
 }
 
-// start installs (when needed) and launches the server. Called with startMu held.
-func (m *Manager) start(e *entry, projectPath string) {
+func (e *entry) currentStatus() ServerStatus {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.status
+}
+
+func (e *entry) fail() {
+	e.mu.Lock()
+	e.failedAt = time.Now()
+	e.mu.Unlock()
+}
+
+// live is the running connection and its documents, nil when there is none.
+func (e *entry) live() (*Connection, *documents) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.conn == nil || !e.conn.IsReady() {
+		return nil, nil
+	}
+	return e.conn, e.docs
+}
+
+// entry is the project's server for a language, nil when it never started.
+func (m *Manager) entry(projectID, languageID string) *entry {
+	ad := adapterForLanguage(languageID)
+	if ad == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.entries[m.key(projectID, ad.id())]
+}
+
+// start installs (when needed) and launches the server, reporting whether it
+// came up. Called with startMu held.
+func (m *Manager) start(e *entry, projectPath string) bool {
+	e.mu.Lock()
+	e.startedAt, e.failedAt = time.Now(), time.Time{}
+	e.mu.Unlock()
 	m.setStatus(e, StateStarting, "")
 	launch, err := e.adapter.resolve(resolveContext{
 		projectPath: projectPath,
@@ -149,48 +208,71 @@ func (m *Manager) start(e *entry, projectPath string) {
 	})
 	if err != nil {
 		m.setStatus(e, StateError, err.Error())
-		return
+		return false
 	}
 	m.setStatus(e, StateStarting, "")
-	var conn *Connection
-	conn, err = startConnection(projectPath, launch, func(uri string, diags []interface{}) {
+	conn, err := startConnection(projectPath, launch, func(uri string, diags []interface{}) {
 		m.emitDiagnostics(e, uri, diags)
-	}, func() {
-		e.mu.Lock()
-		current := e.conn == conn
-		e.mu.Unlock()
-		if current {
-			m.setStatus(e, StateError, "Language server exited")
-		}
-	})
+	}, func(gone *Connection) { m.handleExit(e, gone) })
 	if err != nil {
 		m.setStatus(e, StateError, err.Error())
-		return
+		return false
 	}
 	e.mu.Lock()
 	if e.closed {
 		e.mu.Unlock()
 		_ = conn.Dispose()
-		return
+		return true
 	}
 	e.conn = conn
-	e.openURIs = map[string]bool{}
+	e.docs = newDocuments(conn.Notify)
 	e.mu.Unlock()
 	m.setStatus(e, StateReady, "")
+	return true
+}
+
+// handleExit drops a server that died on its own, so the next request starts
+// a fresh one; the editor opens its files with that one again.
+func (m *Manager) handleExit(e *entry, conn *Connection) {
+	e.mu.Lock()
+	if e.conn != conn {
+		e.mu.Unlock()
+		return
+	}
+	e.conn, e.docs = nil, nil
+	// One that dies as soon as it is up would otherwise be relaunched by
+	// every hover.
+	if time.Since(e.startedAt) < retryCooldown {
+		e.failedAt = time.Now()
+	}
+	e.mu.Unlock()
+	m.forgetDiagnostics(e)
+	m.setStatus(e, StateError, "Language server exited")
+}
+
+// forgetDiagnostics drops what a server reported: nothing will correct it now.
+func (m *Manager) forgetDiagnostics(e *entry) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for uri := range m.lastDiags[e.projectID] {
+		if adapterForLanguage(LanguageIDForPath(uriToPath(uri))) == e.adapter {
+			delete(m.lastDiags[e.projectID], uri)
+		}
+	}
 }
 
 func (m *Manager) Request(projectID, projectPath, languageID, method string, params interface{}) Response {
 	st := m.Ensure(projectID, projectPath, languageID)
 	if st.State != StateReady {
-		return Response{Error: "Language server not ready: " + string(st.State)}
+		return Response{Error: notReady(st).Error()}
 	}
-	ad := adapterForLanguage(languageID)
-	if ad == nil {
-		return Response{Error: "No language server"}
+	e := m.entry(projectID, languageID)
+	if e == nil {
+		return Response{Error: errNotRunning.Error()}
 	}
-	conn := m.conn(projectID, ad)
+	conn, _ := e.live()
 	if conn == nil {
-		return Response{Error: "Language server not running"}
+		return Response{Error: errNotRunning.Error()}
 	}
 	raw, err := conn.Request(method, params)
 	if err != nil {
@@ -203,48 +285,19 @@ func (m *Manager) Request(projectID, projectPath, languageID, method string, par
 	return Response{OK: true, Result: result}
 }
 
-func (m *Manager) Notify(projectID, projectPath, languageID, method string, params interface{}) {
+// Notify forwards one of the editor's notifications, reporting whether a
+// running server took it.
+func (m *Manager) Notify(projectID, projectPath, languageID, method string, params interface{}) bool {
 	st := m.Ensure(projectID, projectPath, languageID)
 	if st.State != StateReady {
-		return
+		return false
 	}
-	ad := adapterForLanguage(languageID)
-	if ad == nil {
-		return
-	}
-	m.mu.Lock()
-	e := m.entries[m.key(projectID, ad.id())]
-	m.mu.Unlock()
+	e := m.entry(projectID, languageID)
 	if e == nil {
-		return
+		return false
 	}
-	uri := documentURI(params)
-	e.mu.Lock()
-	conn := e.conn
-	if uri != "" && e.openURIs != nil {
-		switch method {
-		case "textDocument/didOpen":
-			e.openURIs[uriToPath(uri)] = true
-		case "textDocument/didClose":
-			delete(e.openURIs, uriToPath(uri))
-		}
-	}
-	e.mu.Unlock()
-	if conn != nil {
-		_ = conn.Notify(method, params)
-	}
-}
-
-func (m *Manager) conn(projectID string, ad adapter) *Connection {
-	m.mu.Lock()
-	e := m.entries[m.key(projectID, ad.id())]
-	m.mu.Unlock()
-	if e == nil {
-		return nil
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.conn
+	conn, docs := e.live()
+	return conn != nil && docs.notify(method, params) == nil
 }
 
 // ShutdownProject stops a project's servers and forgets its diagnostics.
@@ -433,18 +486,16 @@ func (m *Manager) CheckFile(projectID, projectPath, absPath string) CheckResult 
 	}
 	st := m.Ensure(projectID, projectPath, languageID)
 	if st.State != StateReady {
-		reason := st.Detail
-		if reason == "" {
-			reason = "The language server is " + string(st.State) + "."
-		}
-		return CheckResult{Reason: reason}
+		return CheckResult{Reason: notReady(st).Error()}
 	}
 	key := m.key(projectID, ad.id())
-	m.mu.Lock()
-	e := m.entries[key]
-	m.mu.Unlock()
+	e := m.entry(projectID, languageID)
 	if e == nil {
-		return CheckResult{Reason: "The language server is not running."}
+		return CheckResult{Reason: errNotRunning.Error()}
+	}
+	conn, docs := e.live()
+	if conn == nil {
+		return CheckResult{Reason: errNotRunning.Error()}
 	}
 	uri := pathToURI(absPath)
 	path := uriToPath(uri)
@@ -475,14 +526,7 @@ func (m *Manager) CheckFile(projectID, projectPath, absPath string) CheckResult 
 		}
 		return []interface{}{}
 	}
-	e.mu.Lock()
-	conn := e.conn
-	editorHasIt := e.openURIs[path]
-	e.mu.Unlock()
-	if conn == nil {
-		return CheckResult{Reason: "The language server is not running."}
-	}
-	if editorHasIt {
+	if docs.editorHas(path) {
 		return CheckResult{Checked: true, Diagnostics: read()}
 	}
 	text, err := os.ReadFile(absPath)
@@ -524,11 +568,7 @@ func (m *Manager) CheckFile(projectID, projectPath, absPath string) CheckResult 
 		}
 	}
 
-	_ = conn.Notify("textDocument/didOpen", map[string]interface{}{
-		"textDocument": map[string]interface{}{
-			"uri": uri, "languageId": languageID, "version": 1, "text": string(text),
-		},
-	})
+	uri = docs.borrowAnew(uri, languageID, string(text))
 	reported := next(firstReportWait)
 	var diags []interface{}
 	if reported {
@@ -539,13 +579,7 @@ func (m *Manager) CheckFile(projectID, projectPath, absPath string) CheckResult 
 		}
 	}
 	// Unless the editor opened it meanwhile, in which case it is the editor's.
-	e.mu.Lock()
-	editorHasIt = e.openURIs[path]
-	e.mu.Unlock()
-	if !editorHasIt {
-		_ = conn.Notify("textDocument/didClose", map[string]interface{}{
-			"textDocument": map[string]interface{}{"uri": uri},
-		})
+	if docs.release(uri) {
 		m.mu.Lock()
 		for u := range m.lastDiags[projectID] {
 			if isThis(u) {

@@ -57,10 +57,11 @@ func runFakeServer() {
 				TextDocument struct {
 					URI string `json:"uri"`
 				} `json:"textDocument"`
+				Position json.RawMessage `json:"position"`
 			} `json:"params"`
 		}
 		_ = json.Unmarshal(body, &msg)
-		if msg.Method == "exit" {
+		if msg.Method == "exit" || msg.Method == "crash" {
 			return
 		}
 		mode := os.Getenv(fakeModeEnv)
@@ -90,6 +91,11 @@ func runFakeServer() {
 		switch {
 		case msg.Method == "initialize" && mode == "pull":
 			result = map[string]interface{}{"capabilities": map[string]interface{}{"diagnosticProvider": map[string]interface{}{}}}
+		case msg.Method == "textDocument/definition" && mode == "definition":
+			result = []interface{}{map[string]interface{}{
+				"targetUri":            msg.Params.TextDocument.URI,
+				"targetSelectionRange": map[string]interface{}{"start": msg.Params.Position, "end": msg.Params.Position},
+			}}
 		case msg.Method == "textDocument/diagnostic":
 			result = map[string]interface{}{"kind": "full", "resultId": "r1", "items": []interface{}{diag}}
 		}
@@ -114,6 +120,7 @@ type fakeAdapter struct {
 	delay    time.Duration
 	mode     string
 	langs    []string
+	broken   bool
 }
 
 func (fakeAdapter) id() string { return "fake" }
@@ -128,6 +135,9 @@ func (f fakeAdapter) resolve(ctx resolveContext) (LaunchSpec, error) {
 	f.resolves.Add(1)
 	ctx.onProgress("Installing fake…")
 	time.Sleep(f.delay)
+	if f.broken {
+		return LaunchSpec{}, fmt.Errorf("no network")
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		return LaunchSpec{}, err
@@ -202,7 +212,7 @@ func TestShutdownProjectStopsServer(t *testing.T) {
 	if st := m.Ensure("p1", root, "fake"); st.State != StateReady {
 		t.Fatalf("ensure: %+v", st)
 	}
-	conn := m.conn("p1", registry[0])
+	conn, _ := m.entry("p1", "fake").live()
 	if conn == nil {
 		t.Fatal("no connection")
 	}
@@ -210,7 +220,7 @@ func TestShutdownProjectStopsServer(t *testing.T) {
 	if conn.IsReady() {
 		t.Fatal("connection still ready after shutdown")
 	}
-	if m.conn("p1", registry[0]) != nil {
+	if m.entry("p1", "fake") != nil {
 		t.Fatal("entry kept after shutdown")
 	}
 	// A later open starts a fresh server.
@@ -303,5 +313,72 @@ func TestPullDiagnosticsIgnorePushForOpenFiles(t *testing.T) {
 	// The pull's one problem, and not the empty push that followed it.
 	if len(reports) != 1 || reports[0] != 1 {
 		t.Fatalf("reports = %v", reports)
+	}
+}
+
+func TestFailedStartIsNotRetriedAtOnce(t *testing.T) {
+	var resolves atomic.Int32
+	ad := fakeAdapter{resolves: &resolves, broken: true}
+	withFakeRegistry(t, ad)
+	prev := retryCooldown
+	retryCooldown = 60 * time.Millisecond
+	t.Cleanup(func() { retryCooldown = prev })
+	m := NewManager(t.TempDir())
+	defer m.ShutdownAll()
+	root := t.TempDir()
+	for range 3 {
+		if st := m.Ensure("p1", root, "fake"); st.State != StateError || st.Detail == "" {
+			t.Fatalf("got %+v", st)
+		}
+	}
+	if n := resolves.Load(); n != 1 {
+		t.Fatalf("tried %d times, want 1", n)
+	}
+	time.Sleep(2 * retryCooldown)
+	m.Ensure("p1", root, "fake")
+	if n := resolves.Load(); n != 2 {
+		t.Fatalf("tried %d times after the cooldown, want 2", n)
+	}
+}
+
+func TestCrashedServerFailsItsRequestsAndRestarts(t *testing.T) {
+	var resolves atomic.Int32
+	withFakeRegistry(t, fakeAdapter{resolves: &resolves})
+	prev := retryCooldown
+	retryCooldown = 0
+	t.Cleanup(func() { retryCooldown = prev })
+	m := NewManager(t.TempDir())
+	defer m.ShutdownAll()
+	root := t.TempDir()
+	started := time.Now()
+	if res := m.Request("p1", root, "fake", "crash", nil); res.OK {
+		t.Fatalf("a crashed server answered: %+v", res)
+	}
+	if time.Since(started) > 5*time.Second {
+		t.Fatal("the request waited for its timeout")
+	}
+	if res := m.Request("p1", root, "fake", "textDocument/hover", map[string]interface{}{}); !res.OK {
+		t.Fatalf("not restarted: %+v", res)
+	}
+	if n := resolves.Load(); n != 2 {
+		t.Fatalf("started %d times, want 2", n)
+	}
+}
+
+func TestDefinitionLendsTheFile(t *testing.T) {
+	m, root, file := checkFixture(t, "definition")
+	got, err := m.Definition("p1", root, file, Position{Line: 3, Character: 7}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The fake server answers with the file it was lent and the place asked about.
+	if len(got) != 1 || got[0].Path != file || got[0].Start != (Position{Line: 3, Character: 7}) {
+		t.Fatalf("got %+v", got)
+	}
+	if _, docs := m.entry("p1", "go").live(); len(docs.open) != 0 {
+		t.Fatalf("still on loan: %+v", docs.open)
+	}
+	if _, err := m.Definition("p1", root, filepath.Join(root, "gone.go"), Position{}, nil); err == nil {
+		t.Fatal("a missing file was asked about")
 	}
 }

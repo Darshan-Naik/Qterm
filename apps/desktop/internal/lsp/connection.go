@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -33,13 +34,16 @@ type Connection struct {
 	stdout *bufio.Reader
 	cancel context.CancelFunc
 
+	nextID atomic.Int64
+	ready  atomic.Bool
+	// mu guards pending only. Writing has its own lock: a write can block
+	// until the server reads, which it may not do until its replies are read.
 	mu      sync.Mutex
-	nextID  int64
-	pending map[int64]chan rpcResult
-	ready   atomic.Bool
+	pending map[int64]chan rpcResult // nil once the server has gone
+	writeMu sync.Mutex
 
 	onDiagnostics func(uri string, diags []interface{})
-	onExit        func()
+	onExit        func(*Connection)
 
 	// Pull diagnostics, for a server that advertises diagnosticProvider
 	// (TypeScript 7's reports only when asked): documents open with it, each
@@ -115,7 +119,7 @@ func (id flexibleID) MarshalJSON() ([]byte, error) {
 	return []byte("null"), nil
 }
 
-func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, []interface{}), onExit func()) (*Connection, error) {
+func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, []interface{}), onExit func(*Connection)) (*Connection, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cmd := exec.CommandContext(ctx, launch.Command, launch.Args...)
 	cmd.Dir = projectPath
@@ -155,8 +159,9 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 	go func() {
 		_ = cmd.Wait()
 		c.ready.Store(false)
+		c.failPending()
 		if c.onExit != nil {
-			c.onExit()
+			c.onExit(c)
 		}
 	}()
 
@@ -215,10 +220,27 @@ func startConnection(projectPath string, launch LaunchSpec, onDiag func(string, 
 
 func (c *Connection) IsReady() bool { return c.ready.Load() }
 
+var errExited = errors.New("Language server exited")
+
+// failPending answers everyone still waiting on a server that has gone.
+func (c *Connection) failPending() {
+	c.mu.Lock()
+	waiting := c.pending
+	c.pending = nil
+	c.mu.Unlock()
+	for _, ch := range waiting {
+		ch <- rpcResult{err: errExited}
+	}
+}
+
 func (c *Connection) Request(method string, params interface{}) (json.RawMessage, error) {
-	id := atomic.AddInt64(&c.nextID, 1)
+	id := c.nextID.Add(1)
 	ch := make(chan rpcResult, 1)
 	c.mu.Lock()
+	if c.pending == nil {
+		c.mu.Unlock()
+		return nil, errExited
+	}
 	c.pending[id] = ch
 	c.mu.Unlock()
 
@@ -391,13 +413,10 @@ func (c *Connection) write(v interface{}) error {
 	if err != nil {
 		return err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
-	if _, err := io.WriteString(c.stdin, header); err != nil {
-		return err
-	}
-	_, err = c.stdin.Write(body)
+	msg := append([]byte(fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))), body...)
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	_, err = c.stdin.Write(msg)
 	return err
 }
 
@@ -505,8 +524,10 @@ func (c *Connection) readMessage() (rpcMessage, error) {
 		return rpcMessage{}, err
 	}
 	var msg rpcMessage
-	if err := json.Unmarshal(body, &msg); err != nil {
-		return rpcMessage{}, err
+	// One malformed message is skipped (it matches nothing); the framing still
+	// says where the next begins.
+	if json.Unmarshal(body, &msg) != nil {
+		return rpcMessage{}, nil
 	}
 	return msg, nil
 }
