@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useRef, type ReactNode } from "react";
 import {
   CaseSensitive,
   Check,
@@ -24,18 +24,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { createPathIndex } from "@/lib/fuzzy";
-import type { SearchViewMode } from "@/lib/textSearchTree";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { asSnapshot, asStatus } from "@/features/git/types";
 import { useGitSnapshot, useGitStatus } from "@/queries";
-import { useProjectFiles } from "@/features/palette/quickOpenData";
+import { useProjectFiles, useTextSearch } from "@/features/palette/quickOpenData";
 import { parseGlobs } from "@/features/palette/fuzzy";
-import { FsSearchInFiles } from "../../../wailsjs/go/main/App";
 import { closeFilesPanel, openFileViewer } from "./open";
 import { FileTree, type FileTreeHandle } from "./FileTree";
 import { FilesSearchResults } from "./FilesSearchResults";
-import type { SearchMatch } from "./types";
+import { useFilesSearch } from "./filesSearchState";
 
 const MAX_FILE_HITS = 50;
 
@@ -57,24 +55,16 @@ export function FilesPanel({
     return o?.kind === "file" && o.projectId === projectId && !o.repoPath ? o.path : null;
   });
   const treeRef = useRef<FileTreeHandle>(null);
-  const [filter, setFilter] = useState("");
-  const [caseSensitive, setCaseSensitive] = useState(false);
-  const [wholeWord, setWholeWord] = useState(false);
-  const [viewMode, setViewMode] = useState<SearchViewMode>("list");
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [includeRaw, setIncludeRaw] = useState("");
-  const [excludeRaw, setExcludeRaw] = useState("");
-  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  const [searchHits, setSearchHits] = useState<SearchMatch[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [search, updateSearch] = useFilesSearch(projectId);
+  const { query: filter, caseSensitive, wholeWord, viewMode, filtersOpen, collapsed } = search;
+  const setFilter = (query: string) => updateSearch({ query });
 
   const title = useMemo(() => project?.name || "Files", [project?.name]);
   const query = filter.trim();
   const deferredQuery = useDeferredValue(query);
   const hasQuery = query.length > 0;
-  const contentSearch = query.length >= 2;
-  const include = useMemo(() => parseGlobs(includeRaw), [includeRaw]);
-  const exclude = useMemo(() => parseGlobs(excludeRaw), [excludeRaw]);
+  const include = useMemo(() => parseGlobs(search.include), [search.include]);
+  const exclude = useMemo(() => parseGlobs(search.exclude), [search.exclude]);
   const filtering = include.length > 0 || exclude.length > 0;
   const narrowed = caseSensitive || wholeWord || filtering;
 
@@ -107,46 +97,18 @@ export function FilesPanel({
     [deferredQuery, searchFiles],
   );
 
-  useEffect(() => {
-    if (!projectId || !contentSearch) {
-      setSearchHits([]);
-      setSearching(false);
-      return;
-    }
-    let cancelled = false;
-    setSearching(true);
-    const timer = window.setTimeout(() => {
-      void FsSearchInFiles(projectId, query, {
-        caseSensitive,
-        wholeWord,
-        include,
-        exclude,
-      })
-        .then((hits) => {
-          if (!cancelled) setSearchHits((hits as SearchMatch[]) || []);
-        })
-        .catch(() => {
-          if (!cancelled) setSearchHits([]);
-        })
-        .finally(() => {
-          if (!cancelled) setSearching(false);
-        });
-    }, 160);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [projectId, query, contentSearch, caseSensitive, wholeWord, include, exclude]);
+  const searchOptions = useMemo(
+    () => ({ caseSensitive, wholeWord, include, exclude }),
+    [caseSensitive, wholeWord, include, exclude],
+  );
+  const text = useTextSearch(projectId, query, searchOptions, hasQuery);
 
   if (!projectId) return null;
 
   const toggleCollapsed = (path: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(path)) next.delete(path);
-      else next.add(path);
-      return next;
-    });
+    const next = new Set(collapsed);
+    if (!next.delete(path)) next.add(path);
+    updateSearch({ collapsed: next });
   };
 
   // The tree is hidden while searching; bring it back before adding to it.
@@ -247,13 +209,13 @@ export function FilesPanel({
                 icon={<CaseSensitive className="size-3.5" />}
                 label="Match case"
                 checked={caseSensitive}
-                onToggle={() => setCaseSensitive((v) => !v)}
+                onToggle={() => updateSearch({ caseSensitive: !caseSensitive })}
               />
               <OptionItem
                 icon={<WholeWord className="size-3.5" />}
                 label="Match whole word"
                 checked={wholeWord}
-                onToggle={() => setWholeWord((v) => !v)}
+                onToggle={() => updateSearch({ wholeWord: !wholeWord })}
               />
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="text-[10px] uppercase tracking-wide">View as</DropdownMenuLabel>
@@ -261,13 +223,13 @@ export function FilesPanel({
                 icon={<LayoutList className="size-3.5" />}
                 label="List"
                 checked={viewMode === "list"}
-                onToggle={() => setViewMode("list")}
+                onToggle={() => updateSearch({ viewMode: "list" })}
               />
               <OptionItem
                 icon={<FolderTree className="size-3.5" />}
                 label="Tree"
                 checked={viewMode === "tree"}
-                onToggle={() => setViewMode("tree")}
+                onToggle={() => updateSearch({ viewMode: "tree" })}
               />
               <DropdownMenuSeparator />
               <OptionItem
@@ -275,7 +237,7 @@ export function FilesPanel({
                 label="File filters"
                 hint={filtering && !filtersOpen ? "on" : undefined}
                 checked={filtersOpen}
-                onToggle={() => setFiltersOpen((v) => !v)}
+                onToggle={() => updateSearch({ filtersOpen: !filtersOpen })}
               />
             </DropdownMenuContent>
           </DropdownMenu>
@@ -286,8 +248,8 @@ export function FilesPanel({
             <input
               type="text"
               aria-label="Files to include"
-              value={includeRaw}
-              onChange={(e) => setIncludeRaw(e.target.value)}
+              value={search.include}
+              onChange={(e) => updateSearch({ include: e.target.value })}
               placeholder="Include, e.g. *.ts, src/**"
               spellCheck={false}
               className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
@@ -295,8 +257,8 @@ export function FilesPanel({
             <input
               type="text"
               aria-label="Files to exclude"
-              value={excludeRaw}
-              onChange={(e) => setExcludeRaw(e.target.value)}
+              value={search.exclude}
+              onChange={(e) => updateSearch({ exclude: e.target.value })}
               placeholder="Exclude, e.g. **/*.test.ts"
               spellCheck={false}
               className="h-6 rounded-md border border-border/50 bg-background/30 px-2 font-mono text-[11px] outline-none placeholder:font-sans placeholder:text-muted-foreground/60 focus-visible:ring-1 focus-visible:ring-ring/50"
@@ -310,15 +272,15 @@ export function FilesPanel({
           query={query}
           caseSensitive={caseSensitive}
           files={fileHits}
-          matches={searchHits}
-          loading={searching}
-          tooShort={!contentSearch}
+          matches={text.matches}
+          loading={text.loading}
+          tooShort={text.tooShort}
           viewMode={viewMode}
           collapsed={collapsed}
           onTogglePath={toggleCollapsed}
           onOpenFile={(path) => openFileViewer({ projectId, path, preview: true })}
           onOpenMatch={(path, line) =>
-            openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now() })
+            openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now(), preview: true })
           }
         />
       ) : (

@@ -92,7 +92,7 @@ var (
 func patternsFor(path string) []pattern {
 	ext := strings.ToLower(filepath.Ext(path))
 	switch ext {
-	case ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs":
+	case ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs":
 		return tsPatterns
 	case ".py":
 		return pyPatterns

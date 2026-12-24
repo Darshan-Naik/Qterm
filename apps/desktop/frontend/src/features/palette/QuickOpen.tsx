@@ -290,7 +290,7 @@ export function QuickOpen() {
   const openFile = (path: string, line?: number) => {
     if (!projectId) return;
     close();
-    openFileViewer({ projectId, path, revealLine: line, revealToken: line ? Date.now() : undefined });
+    openFileViewer({ projectId, path, revealLine: line, revealToken: line ? Date.now() : undefined, preview: true });
   };
 
   const openPlan = (path: string, line?: number) => {
@@ -303,7 +303,7 @@ export function QuickOpen() {
     if (raw.startsWith("./")) {
       const rel = raw.slice(2);
       if (projectId && rel) {
-        openFileViewer({ projectId, path: rel, revealLine: line, revealToken: line ? Date.now() : undefined });
+        openFileViewer({ projectId, path: rel, revealLine: line, revealToken: line ? Date.now() : undefined, preview: true });
         return;
       }
       if (project?.path) {

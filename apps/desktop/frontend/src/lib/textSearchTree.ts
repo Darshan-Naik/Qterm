@@ -115,7 +115,7 @@ function countMatches<T>(node: SearchTreeNode<T>): number {
 /** Flatten a text-search tree into rows respecting collapsed folders and files. */
 export function flattenSearchTree(
   nodes: readonly SearchTreeNode<SearchMatch>[],
-  collapsed: Set<string>,
+  collapsed: ReadonlySet<string>,
   depth = 0,
 ): SearchFlatRow[] {
   const out: SearchFlatRow[] = [];

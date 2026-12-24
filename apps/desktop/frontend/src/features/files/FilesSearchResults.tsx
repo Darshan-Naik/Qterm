@@ -55,7 +55,7 @@ export function FilesSearchResults({
   loading: boolean;
   tooShort: boolean;
   viewMode: SearchViewMode;
-  collapsed: Set<string>;
+  collapsed: ReadonlySet<string>;
   onTogglePath: (path: string) => void;
   onOpenFile: (path: string) => void;
   onOpenMatch: (path: string, line: number) => void;
