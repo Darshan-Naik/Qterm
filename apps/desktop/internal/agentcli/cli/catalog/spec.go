@@ -4,7 +4,11 @@
 // instead.
 package catalog
 
-import "qterm/internal/agentcli/core"
+import (
+	"regexp"
+
+	"qterm/internal/agentcli/core"
+)
 
 // Spec is everything the app knows about one agent CLI. Paths may start
 // with ~/.
@@ -17,6 +21,9 @@ type Spec struct {
 
 	// Bins are the names its binary goes by, the usual one first.
 	Bins []string
+	// Version is what its `--version` prints, for a name that other tools go
+	// by too: one that says anything else isn't it.
+	Version *regexp.Regexp
 	// FallbackPath is where its installer leaves it when PATH misses it.
 	FallbackPath string
 	// Args start its terminal interface; none for a bare command.

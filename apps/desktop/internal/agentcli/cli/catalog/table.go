@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"regexp"
+
 	"qterm/internal/agentcli/cli/pi"
 	"qterm/internal/agentcli/core"
 )
@@ -118,10 +120,12 @@ var table = []Spec{
 		Homepage:    "https://block.github.io/goose",
 		Featured:    true,
 		Bins:        []string{"goose"},
-		Install:     "brew install block-goose-cli",
-		SignIn:      "goose configure",
-		ACP:         &ACP{Args: []string{"acp"}},
-		Skills:      skillsIn("~/.config/goose/skills", ".goose/skills"),
+		// The database migration tool says "goose version: v3".
+		Version: regexp.MustCompile(`^(goose )?v?\d`),
+		Install: "brew install block-goose-cli",
+		SignIn:  "goose configure",
+		ACP:     &ACP{Args: []string{"acp"}},
+		Skills:  skillsIn("~/.config/goose/skills", ".goose/skills"),
 	},
 	{
 		ID:          "cline",
@@ -184,9 +188,12 @@ var table = []Spec{
 		Description: "Vercel's coding agent.",
 		Homepage:    "https://vercel.com",
 		Bins:        []string{"fx"},
-		ACP:         &ACP{Args: []string{"acp"}},
-		Skills:      skillsIn("~/.fx/skills"),
-		MCP:         mcpIn(core.MCPShapeServers, "~/.fx/mcp.json", ""),
+		// The JSON viewer says a bare "39.0".
+		Version:      regexp.MustCompile(`^fx v?\d`),
+		FallbackPath: "~/.local/bin/fx",
+		ACP:          &ACP{Args: []string{"acp"}},
+		Skills:       skillsIn("~/.fx/skills"),
+		MCP:          mcpIn(core.MCPShapeServers, "~/.fx/mcp.json", ""),
 	},
 	{
 		ID:          "devin",

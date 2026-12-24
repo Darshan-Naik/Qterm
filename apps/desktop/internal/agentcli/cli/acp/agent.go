@@ -11,12 +11,13 @@ import (
 // Nothing here names a specific product; callers fill bin/args/modes.
 type Agent struct {
 	Bin string
-	// Aliases are other names the binary goes by.
-	Aliases []string
 	Args    []string
 	Env     map[string]string
 	// FallbackPath is used when Bin is not on PATH.
 	FallbackPath func() string
+	// Find is set for an agent that is looked for some other way, instead of
+	// by Bin and FallbackPath.
+	Find func() (path string, ok bool)
 	// Modes maps app permission modes to the agent's own mode ids (best first).
 	Modes map[string][]string
 	// UnsupportedVersion returns why a version will not work, or "".
@@ -71,7 +72,10 @@ type provider struct {
 }
 
 func (p *provider) resolveBin() (string, bool) {
-	if path, ok := core.LookPath(append([]string{p.agent.Bin}, p.agent.Aliases...)); ok {
+	if p.agent.Find != nil {
+		return p.agent.Find()
+	}
+	if path, ok := core.LookPath([]string{p.agent.Bin}); ok {
 		return path, true
 	}
 	if p.agent.FallbackPath != nil {

@@ -26,12 +26,16 @@ func (a adapter) ID() string         { return a.spec.ID }
 func (a adapter) Name() string       { return a.spec.Name }
 func (a adapter) Binaries() []string { return a.spec.Bins }
 
-func (a adapter) Available() (string, bool) {
-	if path, ok := core.LookPath(a.spec.Bins); ok {
+func (a adapter) Available() (string, bool) { return a.find(a.spec.Bins) }
+
+// find is the first of bins that is this agent, else where its installer
+// leaves it.
+func (a adapter) find(bins []string) (string, bool) {
+	if path, ok := core.LookPath(bins); ok && a.isAgent(path) {
 		return path, true
 	}
 	path := a.fallbackPath()
-	return path, path != ""
+	return path, path != "" && a.isAgent(path)
 }
 
 func (a adapter) fallbackPath() string {
@@ -92,8 +96,9 @@ func (a adapter) CLIInstallCommand() string { return a.spec.Install }
 // CLIMaintenance: whatever installed the CLI updates it.
 func (a adapter) CLIMaintenance() core.Maintenance {
 	return core.Maintenance{
-		Command: a.spec.Bins[0], NpmPackage: a.spec.Npm,
-		// Under another of its names, or where its installer leaves it.
+		NpmPackage: a.spec.Npm,
+		// No Command: the name alone could be another tool's, which must not
+		// be updated in its place.
 		FallbackPath: func() string {
 			path, _ := a.Available()
 			return path
@@ -152,12 +157,10 @@ func (a adapter) Chat() core.ChatProvider {
 		bins = []string{a.spec.ACP.Bin}
 	}
 	return acp.NewChat(acp.Agent{
-		Bin:          bins[0],
-		Aliases:      bins[1:],
-		Args:         a.spec.ACP.Args,
-		Env:          a.spec.ACP.Env,
-		FallbackPath: a.fallbackPath,
-		Modes:        defaultModes,
+		Args:  a.spec.ACP.Args,
+		Env:   a.spec.ACP.Env,
+		Find:  func() (string, bool) { return a.find(bins) },
+		Modes: defaultModes,
 		AutoApprove: func(call map[string]any) bool {
 			kind, _ := call["kind"].(string)
 			return acp.IsReadOnlyKind(kind)
