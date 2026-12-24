@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { Call } from "@wailsio/runtime";
 import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
 import { matchProviders, SEARCH_FROM } from "@/components/agent/matchProviders";
+import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import { hasChatChoices, type ChatChoices } from "@/features/chat/chatChoices";
 import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
@@ -39,7 +40,7 @@ import {
   type QuickEntryOption,
 } from "./quickEntryChoices";
 
-type Project = { id: string; name: string; path: string };
+type Project = { id: string; name: string; path: string; color?: string };
 type Agent = { id: string; name: string; chat: boolean; installed: boolean };
 type Picker = "project" | "agent" | "model" | "mode";
 type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
@@ -227,7 +228,12 @@ export function QuickEntry() {
   const options: QuickEntryOption[] = useMemo(() => {
     switch (picker) {
       case "project":
-        return projects.map((p) => ({ id: p.id, label: p.name, checked: p.id === projectId }));
+        return projects.map((p) => ({
+          id: p.id,
+          label: p.name,
+          color: p.color,
+          checked: p.id === projectId,
+        }));
       case "agent":
         return matchProviders(agents, agentQuery).map((a) => ({
           id: a.id,
@@ -395,6 +401,7 @@ export function QuickEntry() {
             onClick={() => openPicker("project")}
             aria-expanded={picker === "project"}
           >
+            {project ? <ProjectDot color={project.color} className="mr-0.5 size-2" /> : null}
             <span className="truncate">{project?.name || "Pick a project"}</span>
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>

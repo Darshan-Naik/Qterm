@@ -10,6 +10,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
+import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import type { DiffFile } from "@/features/diff";
@@ -300,9 +301,12 @@ export function ChangesReviewPanel({
         ) : kind === "commit" ? (
           <ReviewCommitPicker commits={branch.data?.commits ?? []} hash={commitHash} onPick={setCommitHash} />
         ) : (
-          <span className="truncate text-[11px] text-muted-foreground">
-            {project?.name || "Project"}
-            {data?.head ? ` · ${data.head}` : ""}
+          <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+            {project ? <ProjectDot color={project.color} /> : null}
+            <span className="truncate">
+              {project?.name || "Project"}
+              {data?.head ? ` · ${data.head}` : ""}
+            </span>
           </span>
         )}
         {files && files.length > 0 ? (

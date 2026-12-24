@@ -24,6 +24,7 @@ import {
 } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalPanel";
 import { shortcutLabelFor } from "@/lib/shortcuts";
+import { ProjectDot } from "@/components/project";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { uiStore, useUI, type ProjectInfo } from "@/store/ui";
 
@@ -41,12 +42,10 @@ export function OpenWorkspace() {
   );
 
   const recentSessions = useMemo(() => {
-    const list = sessions.filter((s) => !isPanelTerminal(s)).slice(-5).reverse();
+    const list = sessions.filter((s) => !isPanelTerminal(s) && !s.background).slice(-5).reverse();
     return list.map((s) => ({
       session: s,
-      projectName: !isUnbound(s.projectId)
-        ? projects.find((p) => p.id === s.projectId)?.name || ""
-        : "Home",
+      project: isUnbound(s.projectId) ? undefined : projects.find((p) => p.id === s.projectId),
       agent: sessionAgents[s.id] || s.adapterId || s.agentCli || "",
     }));
   }, [sessions, projects, sessionAgents]);
@@ -127,8 +126,9 @@ export function OpenWorkspace() {
               <div className="mb-3 flex size-12 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground">
                 <Sparkles className="size-5" />
               </div>
-              <h1 className="text-[15px] font-semibold tracking-tight text-foreground">
-                {project ? project.name : "Ready to work"}
+              <h1 className="flex max-w-full items-center gap-2 text-[15px] font-semibold tracking-tight text-foreground">
+                {project ? <ProjectDot color={project.color} className="size-2" /> : null}
+                <span className="truncate">{project ? project.name : "Ready to work"}</span>
               </h1>
               <p className="mt-1 text-[12.5px] text-muted-foreground">
                 Start an agent session, open a terminal, or drag a session from the sidebar.
@@ -171,7 +171,7 @@ export function OpenWorkspace() {
                   Recent sessions
                 </div>
                 <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/60 bg-card/40">
-                  {recentSessions.map(({ session, projectName, agent }) => (
+                  {recentSessions.map(({ session, project, agent }) => (
                     <button
                       key={session.id}
                       type="button"
@@ -180,7 +180,10 @@ export function OpenWorkspace() {
                     >
                       <AgentIcon agent={agent || undefined} className="size-3.5 shrink-0 opacity-75" />
                       <span className="min-w-0 flex-1 truncate text-foreground/90">{session.name}</span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">{projectName}</span>
+                      <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                        {project ? <ProjectDot color={project.color} /> : null}
+                        <span className="truncate">{project?.name ?? "Home"}</span>
+                      </span>
                     </button>
                   ))}
                 </div>

@@ -20,6 +20,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
+import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -72,6 +73,7 @@ export function AutomationsManagerDialog({
     if (projects.some((p) => p.id === activeScope)) return activeScope;
     return projects[0]?.id || "";
   }, [preferredProjectId, activeScope, projects]);
+  const current = projects.find((p) => p.id === projectId);
 
   const visible = useMemo(() => {
     if (!preferredProjectId) return items;
@@ -145,8 +147,9 @@ export function AutomationsManagerDialog({
           </DialogHeader>
 
           <div className="flex items-center justify-between gap-2 px-4 py-2">
-            <div className="truncate text-[12px] text-muted-foreground">
-              {projects.find((p) => p.id === projectId)?.name || "No project"}
+            <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+              {current ? <ProjectDot color={current.color} /> : null}
+              <span className="truncate">{current?.name || "No project"}</span>
             </div>
             <Button
               size="sm"
@@ -174,7 +177,7 @@ export function AutomationsManagerDialog({
             ) : (
               <ul className="space-y-1">
                 {visible.map((item) => {
-                  const projectName = projects.find((p) => p.id === item.projectId)?.name;
+                  const project = projects.find((p) => p.id === item.projectId);
                   const runs = item.runs || [];
                   const lastRun = runs[0];
                   const running = isAutomationRunning(item);
@@ -221,10 +224,18 @@ export function AutomationsManagerDialog({
                               </span>
                             ) : null}
                           </div>
-                          <div className="truncate text-[11px] text-muted-foreground">
-                            {scheduleLabel(item.schedule)}
-                            {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · paused"}
-                            {projectName ? ` · ${projectName}` : ""}
+                          <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                            {project ? (
+                              <>
+                                <ProjectDot color={project.color} />
+                                <span className="max-w-[40%] shrink-0 truncate">{project.name}</span>
+                                <span>·</span>
+                              </>
+                            ) : null}
+                            <span className="truncate">
+                              {scheduleLabel(item.schedule)}
+                              {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · paused"}
+                            </span>
                           </div>
                           {lastRun?.status === "failed" && lastRun.error ? (
                             <div className="mt-0.5 truncate text-[11px] text-destructive/90">

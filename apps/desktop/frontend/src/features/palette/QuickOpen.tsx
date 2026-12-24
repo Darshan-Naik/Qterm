@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Command } from "cmdk";
 import { Braces, ChevronDown, ChevronRight, Search, TerminalSquare, TextSearch } from "lucide-react";
+import { ProjectDot } from "@/components/project";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { MatchText } from "@/components/ui/match-text";
@@ -22,6 +23,7 @@ type TerminalItem = {
   id: string;
   label: string;
   projectLabel: string;
+  projectColor?: string;
   agent: string;
   snippet?: string;
   indexes?: readonly number[];
@@ -49,6 +51,7 @@ const SYMBOL_KEYS: readonly FuzzyKey<ProjectSymbol>[] = [
 type SessionSearchCandidate = {
   session: SessionInfo;
   projectLabel: string;
+  projectColor?: string;
   location: string;
 };
 
@@ -230,7 +233,7 @@ export function QuickOpen() {
       sessions.map((session) => {
         const p = !isUnbound(session.projectId) ? projects.find((proj) => proj.id === session.projectId) : undefined;
         const projectLabel = p?.name || "Home";
-        return { session, projectLabel, location: `${projectLabel} ${session.cwd}` };
+        return { session, projectLabel, projectColor: p?.color, location: `${projectLabel} ${session.cwd}` };
       }),
     [sessions, projects],
   );
@@ -243,6 +246,7 @@ export function QuickOpen() {
         id: c.session.id,
         label: c.session.name,
         projectLabel: c.projectLabel,
+        projectColor: c.projectColor,
         agent: sessionAgents[c.session.id] || "",
       }));
     }
@@ -258,6 +262,7 @@ export function QuickOpen() {
         id: hit.item.session.id,
         label: hit.item.session.name,
         projectLabel: hit.item.projectLabel,
+        projectColor: hit.item.projectColor,
         agent: sessionAgents[hit.item.session.id] || "",
         snippet: contentHits[hit.item.session.id],
         indexes: hit.indexes[0],
@@ -273,6 +278,7 @@ export function QuickOpen() {
         id: c.session.id,
         label: c.session.name,
         projectLabel: c.projectLabel,
+        projectColor: c.projectColor,
         agent: sessionAgents[c.session.id] || "",
         snippet,
       });
@@ -492,7 +498,10 @@ export function QuickOpen() {
               <span className="min-w-0 flex-1">
                 <span className="block truncate">
                   <MatchText text={item.label} indexes={item.indexes} />
-                  <span className="ml-2 text-[11.5px] text-muted-foreground">{item.projectLabel}</span>
+                  <span className="ml-2 text-[11.5px] text-muted-foreground">
+                    {item.projectColor ? <ProjectDot color={item.projectColor} className="mr-1.5 align-middle" /> : null}
+                    {item.projectLabel}
+                  </span>
                 </span>
                 {item.snippet ? (
                   <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{item.snippet}</span>

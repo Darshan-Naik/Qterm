@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
 import { Search, TerminalSquare } from "lucide-react";
+import { ProjectDot } from "@/components/project";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { MatchText } from "@/components/ui/match-text";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
@@ -83,7 +84,7 @@ export function ProjectPicker() {
   const sessionEntries = useMemo<SessionEntry[]>(
     () =>
       sessions
-        .filter((session) => !isPanelTerminal(session))
+        .filter((session) => !isPanelTerminal(session) && !session.background)
         .map((session) => ({
           session,
           project: !isUnbound(session.projectId) ? projectById.get(session.projectId) ?? null : null,
@@ -121,7 +122,9 @@ export function ProjectPicker() {
     close();
     void setActiveScope(project.id);
     // Focus the project's most recent session if one exists.
-    const projSessions = sessions.filter((s) => s.projectId === project.id);
+    const projSessions = sessions.filter(
+      (s) => s.projectId === project.id && !isPanelTerminal(s) && !s.background
+    );
     const target = projSessions[projSessions.length - 1];
     if (target) void focusSession(target.id);
   };
@@ -132,7 +135,7 @@ export function ProjectPicker() {
     void focusSession(entry.session.id);
   };
 
-  const total = isSessionMode ? sessions.length : projects.length;
+  const total = isSessionMode ? sessionEntries.length : projects.length;
   const visible = isSessionMode ? sessionHits.length : projectHits.length;
   const status = `${visible}${total > visible ? `/${total}` : ""}`;
 
@@ -199,11 +202,7 @@ export function ProjectPicker() {
                       ) : (
                         <TerminalSquare className="size-3.5 shrink-0 text-muted-foreground" />
                       )}
-                      <span
-                        aria-hidden
-                        className="size-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: item.project?.color || "var(--muted-foreground)" }}
-                      />
+                      <ProjectDot color={item.project?.color} className="size-2" />
                       <span className="min-w-0 truncate">
                         <MatchText text={item.session.name} indexes={indexes[0]} />
                       </span>
@@ -235,11 +234,7 @@ export function ProjectPicker() {
                     onSelect={() => selectProject(project)}
                     className={itemClass}
                   >
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: project.color || "var(--muted-foreground)" }}
-                    />
+                    <ProjectDot color={project.color} className="size-2.5" />
                     <span className={cn("truncate", current && "font-medium")}>
                       <MatchText text={project.name} indexes={indexes[0]} />
                     </span>

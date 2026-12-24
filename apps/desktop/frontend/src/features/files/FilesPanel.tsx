@@ -13,6 +13,7 @@ import {
   WholeWord,
   X,
 } from "lucide-react";
+import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -150,7 +151,10 @@ export function FilesPanel({
       }
     >
       <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
-        <span className="min-w-0 flex-1 truncate px-1.5 text-[12px] font-medium">{title}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-[12px] font-medium">
+          {project ? <ProjectDot color={project.color} /> : null}
+          <span className="truncate">{title}</span>
+        </span>
         {iconButton("New file", () => create("file"), <FilePlus className="size-3.5" />)}
         {iconButton("New folder", () => create("dir"), <FolderPlus className="size-3.5" />)}
         {iconButton("Refresh", () => treeRef.current?.refresh(), <RefreshCw className="size-3.5" />)}

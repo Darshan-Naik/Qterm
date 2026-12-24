@@ -20,6 +20,7 @@ import { BotJobsSection } from "./BotJobsSection";
 import { BotMemorySection } from "./BotMemorySection";
 import { BotSchedulesSection } from "./BotSchedulesSection";
 import { BotSoulSection } from "./BotSoulSection";
+import { ProjectDot } from "@/components/project";
 import { ChatContext, ChatMcpServers, McpStatus, type ChatContextSnap } from "./api";
 import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types";
 
@@ -177,8 +178,11 @@ export function SessionInspector() {
         {bot ? <LiveBotFace bot={bot} size={26} /> : null}
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium text-sidebar-foreground">{session.name || "Session"}</div>
-          <div className="truncate text-[11px] text-muted-foreground">
-            {bot ? bot.purpose || "Bot" : project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
+          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            {project && !bot ? <ProjectDot color={project.color} /> : null}
+            <span className="truncate">
+              {bot ? bot.purpose || "Bot" : project?.name || (isUnbound(session.projectId) ? "Home" : "Project")}
+            </span>
           </div>
         </div>
       </div>

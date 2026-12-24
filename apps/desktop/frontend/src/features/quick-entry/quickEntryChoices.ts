@@ -44,6 +44,8 @@ export type QuickEntryOption = {
   id: string;
   label: string;
   hint?: string;
+  /** A project's colour, for its dot. */
+  color?: string;
   checked?: boolean;
   section?: string;
 };

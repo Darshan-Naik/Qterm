@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
+import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import { BrowserPanel } from "@/features/browser/BrowserPanel";
 import { DiffViewerOverlay } from "@/features/diff/DiffViewerOverlay";
@@ -19,6 +20,9 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
   useTrafficInsetVar();
   const params = useMemo(() => readPanelParams(), []);
   const sessions = useUI((s) => s.sessions);
+  const projects = useUI((s) => s.projects);
+  const session = sessions.find((s) => s.id === params.sessionId);
+  const project = projects.find((p) => p.id === (session?.projectId ?? params.projectId));
   const panelKey: UndockKind =
     kind === "session" && params.sessionId ? sessionUndockKey(params.sessionId) : kind;
 
@@ -109,8 +113,9 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
           style={{ paddingLeft: "var(--traffic-inset)" }}
           onDoubleClick={handleTitlebarDoubleClick}
         >
-          <div className="min-w-0 flex-1 select-none truncate text-[12px] font-medium text-foreground/90">
-            {title}
+          <div className="flex min-w-0 flex-1 select-none items-center gap-1.5 text-[12px] font-medium text-foreground/90">
+            {project ? <ProjectDot color={project.color} /> : null}
+            <span className="truncate">{title}</span>
           </div>
           <Button
             type="button"

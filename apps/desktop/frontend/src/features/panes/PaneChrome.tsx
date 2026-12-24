@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
 import { motion } from "motion/react";
 import { Pin, X } from "lucide-react";
@@ -7,14 +7,13 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { closeTab } from "@/lib/panes";
-import { projectAccent } from "@/lib/projectColors";
 import {
   SESSION_DRAG_MIME,
   beginSessionDrag,
   finishSessionDragFromPoint,
 } from "@/lib/sessionDrag";
 import { toggleSessionPin } from "@/lib/sessionPin";
-import { currentScope, isUnbound, promotePreviewSession } from "@/lib/sessions";
+import { currentScope, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { FileTabsStrip } from "@/features/files/FileTabsStrip";
@@ -22,6 +21,7 @@ import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
+import { useTabColors } from "./useTabColors";
 
 export { switchSessionView } from "./switchSessionView";
 
@@ -36,10 +36,11 @@ export function PaneChrome({
 }) {
   const [openMenuTabId, setOpenMenuTabId] = useState<string | null>(null);
   const sessions = useUI((s) => s.sessions);
-  const projects = useUI((s) => s.projects);
   const focusedPaneId = useUI((s) => s.focusedPaneId);
   const previewSessionId = useUI((s) => s.previewSessionId);
   const splitTree = useUI((s) => s.splitTree);
+  const rawTabs = useMemo(() => (tabs.length > 0 ? tabs : [sessionId]), [tabs, sessionId]);
+  const tabColors = useTabColors(rawTabs);
   const split = splitTree?.type === "split";
   const focused = focusedPaneId === paneId;
   const paneActive = focused || !split;
@@ -81,7 +82,6 @@ export function PaneChrome({
     beginSessionDrag(tabId);
   };
 
-  const rawTabs = tabs.length > 0 ? tabs : [sessionId];
   const pinnedIds = new Set(sessions.filter((s) => s.pinned).map((s) => s.id));
   const orderedTabs = [
     ...rawTabs.filter((id) => pinnedIds.has(id)),
@@ -102,11 +102,7 @@ export function PaneChrome({
           const isPreview = previewSessionId === tabId;
           const menuOpen = openMenuTabId === tabId;
           const tabSession = sessions.find((x) => x.id === tabId);
-          const tabProject =
-            tabSession && !isUnbound(tabSession.projectId)
-              ? projects.find((p) => p.id === tabSession.projectId)
-              : undefined;
-          const accentColor = tabProject?.color ? projectAccent(tabProject.color) : null;
+          const accentColor = tabColors.get(tabId);
 
           const inactiveTopAccent = accentColor
             ? `color-mix(in oklab, ${accentColor} 20%, transparent)`

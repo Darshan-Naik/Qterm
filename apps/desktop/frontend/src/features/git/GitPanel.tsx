@@ -14,6 +14,7 @@ import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { createAgentChat } from "@/lib/sessions";
 import { invalidateGit, useGitBranchSet, useGitSnapshot, useGitStashes, useGitWorktrees } from "@/queries";
+import { ProjectDot } from "@/components/project";
 import { uiStore, useUI, type GitPanelView } from "@/store/ui";
 import {
   GitAbortOperation,
@@ -95,6 +96,7 @@ export function GitPanel({
   const [prOpen, setPrOpen] = useState(false);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
+  const projectColor = useUI((s) => s.projects.find((p) => p.id === projectId)?.color);
   const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
   useEffect(() => {
     if (!open || !wantPullRequests) return;
@@ -391,8 +393,9 @@ export function GitPanel({
               </DropdownMenu>
             )}
           </div>
-          <p className="min-w-0 truncate pl-5 text-[11px] text-muted-foreground">
-            {linked ? `${projectName} · worktree` : projectName}
+          <p className="flex min-w-0 items-center gap-1.5 pl-5 text-[11px] text-muted-foreground">
+            <ProjectDot color={projectColor} />
+            <span className="truncate">{linked ? `${projectName} · worktree` : projectName}</span>
           </p>
         </div>
         <GitActionRow
