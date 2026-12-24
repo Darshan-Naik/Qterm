@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { ExtensionPanelTabs } from "@/features/extensions/ExtensionPanelTabs";
 import { motion } from "motion/react";
 import { Pin, X } from "lucide-react";
@@ -17,6 +17,7 @@ import { currentScope, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
 import { FileTabsStrip } from "@/features/files/FileTabsStrip";
+import { fileTabId } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
@@ -46,6 +47,16 @@ export function PaneChrome({
   const paneActive = focused || !split;
   const showFileTabs =
     paneActive || (!focusedPaneId && findFirstLeaf(splitTree)?.id === paneId);
+
+  // A tab brought forward from elsewhere may sit past the edge of a full strip.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const shownFileId = useUI((s) => (showFileTabs && s.editorOverlay?.kind === "file" ? fileTabId(s.editorOverlay) : null));
+  useEffect(() => {
+    const tab = [...(stripRef.current?.querySelectorAll<HTMLElement>("[data-pane-tab],[data-file-tab]") ?? [])].find(
+      (el) => (shownFileId ? el.dataset.fileTab === shownFileId : el.dataset.paneTab === sessionId)
+    );
+    tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [sessionId, shownFileId, tabs.length]);
 
   const selectTab = (tabId: string, promoteIfPreview: boolean) => {
     const cur = uiStore.get();
@@ -96,7 +107,7 @@ export function PaneChrome({
         focusThisPane();
       }}
     >
-      <div className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
+      <div ref={stripRef} className="flex min-w-0 flex-1 items-stretch overflow-x-auto [scrollbar-width:none]">
         {orderedTabs.map((tabId, index) => {
           const isActiveTab = tabId === sessionId;
           const isPreview = previewSessionId === tabId;

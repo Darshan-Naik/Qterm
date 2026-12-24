@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 import {
   Archive,
-  ChevronsRight,
   ClipboardCopy,
   Columns2,
   ExternalLink,
   GitFork,
-  Layers,
   MessageSquare,
   Pencil,
   Pin,
@@ -14,8 +12,6 @@ import {
   Rows2,
   Terminal,
   Trash2,
-  X,
-  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { splitFocused } from "@/app/splitActions";
@@ -33,19 +29,14 @@ import { undockSession } from "@/features/panels";
 import { restartTerminal } from "@/features/terminal/sessionTerminals";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
-import {
-  closeAllTabsInPane,
-  closeOtherTabs,
-  closeTab,
-  closeTabsToRight,
-  requestDeleteSession,
-} from "@/lib/panes";
+import { requestDeleteSession } from "@/lib/panes";
 import { archiveSession, forkSession } from "@/lib/sessionArchive";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
 import { requestSessionRename } from "./PaneTitle";
+import { TabCloseItems } from "./TabCloseItems";
 import { switchSessionView } from "./switchSessionView";
 import { useSessionViewLocked } from "./viewLock";
 
@@ -75,16 +66,25 @@ export function PaneContextMenu({
     window.setTimeout(() => requestSessionRename(sessionId), 30);
   };
 
-  // The New tab and team or automation tabs aren't sessions: nothing here applies to them.
-  if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) return <>{children}</>;
+  const handleOpenChange = (open: boolean) => {
+    if (open) dismissExclusiveMenus();
+    onOpenChange?.(open);
+  };
+
+  // The New tab and team or automation tabs aren't sessions: they only close.
+  if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) {
+    return (
+      <ContextMenu onOpenChange={handleOpenChange}>
+        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+        <ContextMenuContent className="min-w-[13rem]" onCloseAutoFocus={(e) => e.preventDefault()}>
+          <TabCloseItems paneId={paneId} tabId={sessionId} tabIndex={tabIndex} tabCount={tabCount} />
+        </ContextMenuContent>
+      </ContextMenu>
+    );
+  }
 
   return (
-    <ContextMenu
-      onOpenChange={(open) => {
-        if (open) dismissExclusiveMenus();
-        onOpenChange?.(open);
-      }}
-    >
+    <ContextMenu onOpenChange={handleOpenChange}>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent
         className="min-w-[13rem]"
@@ -172,31 +172,7 @@ export function PaneContextMenu({
           Split down
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem
-          shortcut={TerminalShortcuts.close.label}
-          onClick={() => void closeTab(paneId, sessionId)}
-        >
-          <X className="size-3.5 opacity-70" />
-          Close tab
-        </ContextMenuItem>
-        {tabCount > 1 ? (
-          <>
-            <ContextMenuItem onClick={() => void closeOtherTabs(paneId, sessionId)}>
-              <XCircle className="size-3.5 opacity-70" />
-              Close other tabs
-            </ContextMenuItem>
-            {tabIndex < tabCount - 1 ? (
-              <ContextMenuItem onClick={() => void closeTabsToRight(paneId, sessionId)}>
-                <ChevronsRight className="size-3.5 opacity-70" />
-                Close tabs to the right
-              </ContextMenuItem>
-            ) : null}
-            <ContextMenuItem onClick={() => void closeAllTabsInPane(paneId)}>
-              <Layers className="size-3.5 opacity-70" />
-              Close all tabs
-            </ContextMenuItem>
-          </>
-        ) : null}
+        <TabCloseItems paneId={paneId} tabId={sessionId} tabIndex={tabIndex} tabCount={tabCount} />
         <ContextMenuSeparator />
         <ContextMenuItem onClick={() => void archiveSession(sessionId)}>
           <Archive className="size-3.5 opacity-70" />
