@@ -41,12 +41,16 @@ apps/desktop/internal/agentcli/
   api.go         # app/bridge facade — ListCLIs, Install, ListSessions, Resume
   bridge/        # HTTP hook server + stdio MCP
 
+apps/desktop/internal/activity/
+  # What every session's agent is doing (working, blocked, done, background
+  # work). Ask it or subscribe; never work it out from the pty, chat or window.
+
 apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.
 
 apps/desktop/internal/update/
-  # GitHub Release check, background DMG download, restart to apply
+  # GitHub Release check, background DMG download, restart to apply (idle or asked)
 
 apps/web/
   app/           # Next.js App Router (layout, page, metadata)

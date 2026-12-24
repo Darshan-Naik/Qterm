@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/context-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { confirm } from "@/lib/confirm";
+import { isWorkingState } from "@/lib/workingStates";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { scopeOf, transitionIn } from "@/lib/viewTransition";
@@ -53,7 +54,7 @@ function memberStatusTone(state: string | undefined, anim: string): string {
   if (state === "blocked") return "bg-amber-500/80";
   if (state === "done" || anim === "task_complete") return "bg-emerald-500/80";
   if (state === "waiting" || anim === "action_required") return "bg-amber-500/80";
-  if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
+  if (isWorkingState(anim)) {
     return "bg-sky-500/80";
   }
   return "bg-muted-foreground/45";
@@ -64,7 +65,7 @@ function memberStatusLabel(state: string | undefined, anim: string): string {
   if (state === "blocked") return "At gate";
   if (state === "done" || anim === "task_complete") return "Done";
   if (state === "waiting" || anim === "action_required") return "Needs you";
-  if (anim === "thinking" || anim === "tool_use" || anim === "running" || anim === "editing") {
+  if (isWorkingState(anim)) {
     return "Working";
   }
   return state === "active" ? "Ready" : state || "Ready";
