@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { appDialogs, createDialogQueue } from "@/lib/dialogQueue";
 
 export type ConfirmOptions = {
   title: string;
@@ -17,50 +18,23 @@ export type ConfirmOptions = {
   destructive?: boolean;
 };
 
-type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
-
-let pending: Pending | null = null;
-const listeners = new Set<(p: Pending | null) => void>();
-
-function emit() {
-  for (const listener of listeners) listener(pending);
-}
+const questions = createDialogQueue<ConfirmOptions, boolean>(appDialogs);
 
 /**
- * Imperative confirm — same idea as `toast()`: call from anywhere, await the result.
- * Requires `<ConfirmHost />` mounted once (next to the toaster).
+ * Imperative confirm, same idea as `toast()`: call from anywhere, await the result.
+ * Waits its turn behind a question already on screen. Requires `<ConfirmHost />`
+ * mounted once (next to the toaster).
  */
-export function confirm(options: ConfirmOptions): Promise<boolean> {
-  if (pending) pending.resolve(false);
-  return new Promise((resolve) => {
-    pending = { ...options, resolve };
-    emit();
-  });
-}
-
-function settle(ok: boolean) {
-  const current = pending;
-  pending = null;
-  emit();
-  current?.resolve(ok);
-}
+export const confirm = questions.ask;
 
 /** One-shot host for `confirm()` — mount beside `<ThemedToaster />`. */
 export function ConfirmHost() {
-  const [state, setState] = useState<Pending | null>(null);
-
-  useEffect(() => {
-    listeners.add(setState);
-    setState(pending);
-    return () => {
-      listeners.delete(setState);
-    };
-  }, []);
-
-  if (!state) return null;
+  const pending = useSyncExternalStore(questions.subscribe, questions.current);
+  if (!pending) return null;
+  const state = pending.options;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && settle(false)}>
+    <Dialog key={pending.id} open onOpenChange={(open) => !open && questions.settle(false)}>
       <DialogContent showClose={false}>
         <DialogHeader>
           <DialogTitle>{state.title}</DialogTitle>
@@ -69,13 +43,13 @@ export function ConfirmHost() {
           ) : null}
         </DialogHeader>
         <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="ghost" onClick={() => settle(false)}>
+          <Button variant="ghost" onClick={() => questions.settle(false)}>
             {state.cancelLabel ?? "Cancel"}
           </Button>
           <Button
             variant={state.destructive ? "destructive" : "default"}
             autoFocus
-            onClick={() => settle(true)}
+            onClick={() => questions.settle(true)}
           >
             {state.confirmLabel ?? "Confirm"}
           </Button>
