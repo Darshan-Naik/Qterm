@@ -14,6 +14,7 @@ export type {
     BotExpression,
     BotJobMeta,
     BotMeta,
+    ChatChoices,
     EarlierConversation,
     KeyChord,
     KeybindingOverrides,

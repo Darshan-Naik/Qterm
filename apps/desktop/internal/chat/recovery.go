@@ -184,6 +184,7 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 		m.emitEvent(Event{Type: "side-working", SessionID: emitID, Working: &falseWorking})
 		m.emitEvent(Event{Type: "side-error", SessionID: emitID, Error: msg})
 	} else {
+		m.emitEvent(Event{Type: "working", SessionID: emitID, Seq: st.Seq, Working: &falseWorking})
 		m.emitMeta(emitID, st)
 	}
 	m.scheduleFlush()

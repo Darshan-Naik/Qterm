@@ -111,6 +111,7 @@ func (a *App) startHarness() {
 		a.deliverChatPrompt,
 	)
 	a.chat.SetProviderCheck(a.chatRouted)
+	a.chat.SetInitialChoices(a.initialChatChoices)
 	a.chat.SetTurnObserver(a.onChatTurn)
 	a.chat.SetServerCallObserver(a.diagnoseServerCall)
 	// Full-size copies of images sent in chats, for opening them larger.
@@ -473,14 +474,18 @@ func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) 
 	if err := a.guardUserInput(sessionID); err != nil {
 		return a.chat.Snapshot(sessionID), err
 	}
-	st := a.chat.SetPermissionMode(sessionID, mode)
+	was := a.chat.PermissionMode(sessionID)
+	mode = chat.NormalizePermissionMode(mode)
 	if conn, ok := a.acpConn(sessionID); ok {
-		if err := conn.SetPermissionMode(st.PermissionMode); err != nil {
-			return st, err
+		// Not every mode is available to every account or model: it stays on
+		// the one that is actually in force.
+		if err := conn.SetPermissionMode(mode); err != nil {
+			return a.chat.SyncMeta(sessionID, was, "", ""), fmt.Errorf("The agent couldn't switch to that mode.")
 		}
-		return st, nil
 	}
-	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
+	st := a.chat.SetPermissionMode(sessionID, mode)
+	a.rememberChatChoices(sessionID)
+	if a.chatRouted(sessionID) {
 		return st, nil
 	}
 	_ = a.deliverChatControl(sessionID, permissionModeSlash(st.PermissionMode))
@@ -496,6 +501,7 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		return a.chat.Snapshot(sessionID), err
 	}
 	st := a.chat.SetModel(sessionID, model)
+	a.rememberChatChoices(sessionID)
 	model = strings.TrimSpace(model)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {
@@ -526,6 +532,7 @@ func (a *App) applyChatChoices(sessionID, model, effort, mode string) {
 		return
 	}
 	a.chat.SyncMeta(sessionID, mode, model, effort)
+	a.rememberChatChoices(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {
 			_ = conn.SetModel(model)

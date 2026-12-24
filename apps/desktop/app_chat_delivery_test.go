@@ -99,6 +99,7 @@ func newChatTestApp(t *testing.T, sessions ...config.SessionMeta) (*App, *fakePr
 	}
 	a.chat = chat.NewManager(nil, a.deliverChatPrompt)
 	a.chat.SetProviderCheck(a.chatRouted)
+	a.chat.SetInitialChoices(a.initialChatChoices)
 	a.chat.SetTurnObserver(a.onChatTurn)
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = append(cfg.Sessions, sessions...)

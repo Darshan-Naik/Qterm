@@ -191,7 +191,11 @@ export type ChatState = {
   canUndoRewind?: boolean;
   /** A message sent mid-turn joins that turn rather than waiting for it to end. */
   steers?: boolean;
+  /** Which settings the agent applies to a turn under way. Absent until it runs. */
+  midTurn?: ChatMidTurnChanges;
 };
+
+export type ChatMidTurnChanges = { permissionMode: boolean; model: boolean; effort: boolean };
 
 export type ChatEvent = {
   type:
@@ -263,6 +267,17 @@ export type ChatContextBreakdown = {
   rows: { label: string; tokens: number; kind: "used" | "reserved" | "free" | "deferred" | string }[];
   /** What the bigger parts are made of, item by item. Absent when the agent doesn't say. */
   details?: { label: string; items: { name: string; tokens: number }[] | null }[] | null;
+  /** When the agent summarises on its own. Absent when that can't be changed. */
+  autoCompact?: ChatAutoCompact | null;
+};
+
+export type ChatAutoCompact = {
+  /** The size picked for this chat; absent leaves it to the agent. */
+  window?: number;
+  /** The size the agent picks by itself, once it has said. */
+  auto?: number;
+  /** How many tokens in it happens, once that is known. */
+  at?: number;
 };
 
 /** An attachment as it goes to the agent: an image, or a PDF. */

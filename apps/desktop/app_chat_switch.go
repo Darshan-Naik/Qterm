@@ -113,6 +113,7 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 		Model:     model,
 		HandsOver: brief != "",
 	})
+	a.rememberChatChoices(sessionID)
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}

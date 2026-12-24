@@ -9,12 +9,14 @@ import {
 import { cn } from "@/lib/utils";
 import type { ChatModeOption } from "../types";
 import { MODE_LOOKS, MODE_ORDER } from "./modeLooks";
-
+import { NextTurnLabel } from "./NextTurnLabel";
 
 type ComposerModePickerProps = {
   mode?: string;
   modes?: ChatModeOption[];
   disabled?: boolean;
+  /** Mid-turn, and the agent only takes this up on its next one. */
+  nextTurnOnly?: boolean;
   onChange: (mode: string) => void;
 };
 
@@ -23,6 +25,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
   mode,
   modes,
   disabled,
+  nextTurnOnly,
   onChange,
 }: ComposerModePickerProps) {
   const options = useMemo(() => {
@@ -41,7 +44,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="How much the agent may do without asking"
-        title={current.hint}
+        title={nextTurnOnly ? `${current.hint} (applies to the next turn)` : current.hint}
         className={cn(
           "inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
           current.tone
@@ -52,6 +55,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
         <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-72">
+        {nextTurnOnly ? <NextTurnLabel /> : null}
         {options.map((option) => (
           <DropdownMenuItem
             key={option.id}

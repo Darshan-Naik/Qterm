@@ -853,6 +853,10 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 	c.startTurn(input)
 }
 
+// MidTurnChanges: mode, model and effort go with the start of a turn, never
+// with a message steered into one.
+func (c *connection) MidTurnChanges() chat.MidTurnChanges { return chat.MidTurnChanges{} }
+
 // CanSteer: a message sent mid-turn joins the turn under way.
 func (c *connection) CanSteer() bool { return true }
 

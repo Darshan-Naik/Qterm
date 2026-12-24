@@ -1,0 +1,116 @@
+package main
+
+import (
+	"testing"
+
+	"qterm/internal/chat"
+	"qterm/internal/config"
+)
+
+func TestChatChoicesSurviveARestart(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	if _, err := a.ChatSetModel("c1", "big"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSetEffort("c1", "high"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModePlan); err != nil {
+		t.Fatal(err)
+	}
+	// As after a restart: the chat's state is gone, the session isn't.
+	a.chat.Clear("c1")
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	prov.mu.Lock()
+	opts := prov.opts["c1"]
+	prov.mu.Unlock()
+	if opts.Model != "big" || opts.Effort != "high" || opts.PermissionMode != chat.ModePlan {
+		t.Fatalf("started with %+v", opts)
+	}
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModeFullAccess); err != nil {
+		t.Fatal(err)
+	}
+	a.chat.Clear("c1")
+	if mode := a.chat.PermissionMode("c1"); mode != chat.ModeAsk {
+		t.Fatalf("full access must be turned on again each time, got %q", mode)
+	}
+}
+
+func TestAgentReportsDontReplaceAChoice(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	a.chat.ReportMeta("c1", "", "default-model", "medium")
+	if got := a.chat.Choices("c1"); got.Model != "" || got.Effort != "" {
+		t.Fatalf("a report isn't a choice: %+v", got)
+	}
+	if st := a.chat.Snapshot("c1"); st.Model != "default-model" || st.Effort != "medium" {
+		t.Fatalf("shown as in use: %+v", st)
+	}
+	a.chat.SetModel("c1", "big")
+	a.chat.ReportMeta("c1", "", "fallback", "")
+	if st := a.chat.Snapshot("c1"); st.Model != "big" {
+		t.Fatalf("the user's choice stays: %q", st.Model)
+	}
+}
+
+func TestSetAutoCompactRestartsAnIdleAgent(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"), chatSession("c2"))
+	if err := a.ChatSetAutoCompact("c1", 123); err == nil {
+		t.Fatal("only the offered sizes")
+	}
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	old := prov.conn("c1")
+	a.chat.SetWorking("c1", true)
+	if err := a.ChatSetAutoCompact("c1", 300_000); err == nil {
+		t.Fatal("a turn under way would be cut off")
+	}
+	a.chat.SetWorking("c1", false)
+	if err := a.ChatSetAutoCompact("c1", 300_000); err != nil {
+		t.Fatal(err)
+	}
+	prov.mu.Lock()
+	window := prov.opts["c1"].AutoCompactWindow
+	prov.mu.Unlock()
+	if window != 300_000 || !old.closed || prov.starts.Load() != 2 {
+		t.Fatalf("restarted with the size: %d closed=%v starts=%d", window, old.closed, prov.starts.Load())
+	}
+	if got := a.autoCompactWindow("c2", "fake"); got != 300_000 {
+		t.Fatalf("the agent's next chats start there: %d", got)
+	}
+	if err := a.ChatSetAutoCompact("c1", 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.autoCompactWindow("c1", "fake"); got != 0 {
+		t.Fatalf("back to the agent's own: %d", got)
+	}
+}
+
+func TestAReplacedAgentGoesQuiet(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	a.acpMu.Lock()
+	host := a.acpSessions["c1"].host
+	a.acpMu.Unlock()
+	a.closeACP("c1")
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	// The old process exits only now.
+	host.SetResumeID("old")
+	host.Closed("signal: terminated")
+	if _, ok := a.acpConn("c1"); !ok || prov.conn("c1").closed {
+		t.Fatal("the old agent's exit closed the new one")
+	}
+	meta := config.SessionMeta{}
+	if meta, _ = a.sessionMeta("c1"); meta.AgentSessionID != "" {
+		t.Fatalf("the old agent moved the session: %+v", meta)
+	}
+	if items := a.chat.Snapshot("c1").Items; len(items) != 0 {
+		t.Fatalf("nothing to report: %+v", items)
+	}
+}

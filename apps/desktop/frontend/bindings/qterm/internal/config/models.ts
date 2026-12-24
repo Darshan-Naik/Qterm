@@ -169,6 +169,12 @@ export interface AppConfig {
     "zenMode"?: boolean;
 
     /**
+     * AutoCompactWindows is where each agent's next chats start: the size last
+     * chosen for one, by adapter id.
+     */
+    "autoCompactWindows"?: { [_ in string]?: number } | null;
+
+    /**
      * ComposerGlow lights the chat box while the agent works. Nil means
      * DefaultComposerGlow.
      */
@@ -426,6 +432,22 @@ export interface BotMeta {
 }
 
 /**
+ * ChatChoices is a chat's mode, model and effort, kept so a restart carries
+ * on with them.
+ */
+export interface ChatChoices {
+    "permissionMode"?: string;
+    "model"?: string;
+    "effort"?: string;
+
+    /**
+     * AutoCompactWindow is how many tokens the conversation may reach before
+     * the agent summarises it; 0 leaves it to the agent.
+     */
+    "autoCompactWindow"?: number;
+}
+
+/**
  * EarlierConversation is a conversation a session held with another agent
  * before it was switched to the one it has now. The record stays with the
  * agent that wrote it.
@@ -564,6 +586,12 @@ export interface SessionMeta {
      * whole conversation is these and then AgentSessionID.
      */
     "earlierConversations"?: EarlierConversation[] | null;
+
+    /**
+     * Chat is what the user chose for this session's chat; nil runs on the
+     * agent's own defaults.
+     */
+    "chat"?: ChatChoices | null;
 
     /**
      * Kind is "agent" or "terminal" (empty = terminal).

@@ -4,8 +4,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync/atomic"
+
+	"github.com/google/uuid"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -17,6 +21,8 @@ import (
 
 type acpSession struct {
 	conn     core.ChatConnection
+	host     *chatHostBridge
+	started  core.ChatStartOptions
 	adapter  string
 	cwd      string
 	resumeID string
@@ -52,15 +58,20 @@ type chatContextSnap struct {
 	version int64
 }
 
+// chatHostBridge is what one connection reports to. It goes quiet once its
+// connection is closed: the process takes a moment to exit, by when the
+// session may have another.
 type chatHostBridge struct {
 	app       *App
 	sessionID string
+	retired   atomic.Bool
 }
 
 // acpStart is a connection being opened; later callers wait on done.
 type acpStart struct {
 	done      chan struct{}
 	conn      core.ChatConnection
+	host      *chatHostBridge
 	err       error
 	cancelled bool // closed while starting: drop the connection when it lands
 }
@@ -89,11 +100,11 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 		<-st.done
 		return st.conn, st.err
 	}
-	st := &acpStart{done: make(chan struct{})}
+	st := &acpStart{done: make(chan struct{}), host: &chatHostBridge{app: a, sessionID: sessionID}}
 	a.acpStarts[sessionID] = st
 	a.acpMu.Unlock()
 
-	conn, sess, err := a.startACP(sessionID)
+	conn, sess, err := a.startACP(sessionID, st.host)
 
 	a.acpMu.Lock()
 	if a.acpStarts[sessionID] == st {
@@ -113,17 +124,23 @@ func (a *App) ensureACP(sessionID string) (core.ChatConnection, error) {
 	close(st.done)
 	if err == nil {
 		if a.chat != nil {
-			a.chat.SetSteers(sessionID, core.CanSteer(conn))
+			a.chat.SetSteers(sessionID, core.CanSteer(conn), core.MidTurnChanges(conn))
 		}
 		a.watchServers(sessionID, conn)
 		a.chatCLIStarted(sessionID)
-		go a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
+		a.clearSignInNotice(sessionID)
+		go func() {
+			a.applyChoicesMadeWhileStarting(sessionID, sess)
+			a.syncACPCatalog(sessionID, sess.adapter, sess.cwd, conn)
+		}()
+	} else {
+		a.noteSignInNeeded(sessionID, err)
 	}
 	return conn, err
 }
 
 // startACP opens a chat connection for the session.
-func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, error) {
+func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnection, *acpSession, error) {
 	meta, ok := a.sessionMeta(sessionID)
 	if !ok {
 		return nil, nil, fmt.Errorf("session not found")
@@ -137,7 +154,6 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 		return nil, nil, err
 	}
 	cwd := a.chatCwd(meta)
-	host := &chatHostBridge{app: a, sessionID: sessionID}
 	opts := core.ChatStartOptions{
 		SessionID:      sessionID,
 		Cwd:            cwd,
@@ -145,18 +161,12 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 		PermissionMode: chat.ModeAsk,
 		Instructions:   a.chatInstructions(meta),
 		MCPServers:     a.acpMCPServers(sessionID),
+
+		AutoCompactWindow: a.autoCompactWindow(sessionID, adapterID),
 	}
 	if a.chat != nil {
-		st := a.chat.Snapshot(sessionID)
-		if st.PermissionMode != "" {
-			opts.PermissionMode = st.PermissionMode
-		}
-		if st.Model != "" {
-			opts.Model = st.Model
-		}
-		if st.Effort != "" {
-			opts.Effort = st.Effort
-		}
+		chosen := a.chat.Choices(sessionID)
+		opts.PermissionMode, opts.Model, opts.Effort = chosen.Mode, chosen.Model, chosen.Effort
 	}
 	// Bots, their workers and team members run unattended.
 	if a.runsUnattended(sessionID) {
@@ -177,7 +187,45 @@ func (a *App) startACP(sessionID string) (core.ChatConnection, *acpSession, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	return conn, &acpSession{conn: conn, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
+	return conn, &acpSession{conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
+}
+
+// applyChoicesMadeWhileStarting: the pickers are usable while the agent comes
+// up, and a choice made in that window reached no one.
+func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) {
+	if a.chat == nil {
+		return
+	}
+	now := a.chat.Choices(sessionID)
+	// Model first: the effort levels on offer belong to it.
+	if now.Model != "" && now.Model != sess.started.Model {
+		_ = sess.conn.SetModel(now.Model)
+	}
+	if now.Effort != sess.started.Effort {
+		_ = sess.conn.SetEffort(now.Effort)
+	}
+	if now.Mode != sess.started.PermissionMode {
+		_ = sess.conn.SetPermissionMode(now.Mode)
+	}
+}
+
+const signInNoticeID = "start:sign-in"
+
+// noteSignInNeeded offers to sign in when that is why the agent didn't start.
+func (a *App) noteSignInNeeded(sessionID string, err error) {
+	if a.chat == nil || err == nil || !strings.Contains(err.Error(), acp.ErrSignIn) {
+		return
+	}
+	a.chat.UpsertItem(sessionID, chat.Item{
+		Kind: "notice", ID: signInNoticeID, Tone: "error", Text: acp.ErrSignIn,
+		Fixes: []chat.Fix{{Kind: "sign-in"}},
+	})
+}
+
+func (a *App) clearSignInNotice(sessionID string) {
+	if a.chat != nil {
+		a.chat.RemoveItem(sessionID, signInNoticeID)
+	}
 }
 
 func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
@@ -349,6 +397,7 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 	}
 	effort = strings.TrimSpace(effort)
 	st := a.chat.SetEffort(sessionID, effort)
+	a.rememberChatChoices(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if err := conn.SetEffort(effort); err != nil {
 			return st, err
@@ -450,8 +499,12 @@ func (a *App) closeACP(sessionID string) {
 	a.acpMu.Lock()
 	s := a.acpSessions[sessionID]
 	delete(a.acpSessions, sessionID)
+	if s != nil && s.host != nil {
+		s.host.retired.Store(true)
+	}
 	if st := a.acpStarts[sessionID]; st != nil {
 		st.cancelled = true
+		st.host.retired.Store(true)
 		delete(a.acpStarts, sessionID)
 	}
 	a.acpMu.Unlock()
@@ -459,7 +512,7 @@ func (a *App) closeACP(sessionID string) {
 		s.conn.Close()
 	}
 	if a.chat != nil {
-		a.chat.SetSteers(sessionID, false)
+		a.chat.SetSteers(sessionID, false, nil)
 	}
 	a.approvalMu.Lock()
 	for id, ch := range a.approvals {
@@ -575,6 +628,9 @@ func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.Approv
 }
 
 func (h *chatHostBridge) UpsertItem(item chat.Item) {
+	if h.retired.Load() {
+		return
+	}
 	if h.app.chat != nil {
 		h.app.chat.UpsertItem(h.sessionID, item)
 	}
@@ -584,16 +640,19 @@ func (h *chatHostBridge) UpsertItem(item chat.Item) {
 }
 
 func (h *chatHostBridge) SetWorking(working bool) {
+	if h.retired.Load() {
+		return
+	}
 	if h.app.chat != nil {
 		h.app.chat.SetWorking(h.sessionID, working)
 	}
 }
 
 func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
-	if h.app.chat == nil {
+	if h.app.chat == nil || h.retired.Load() {
 		return
 	}
-	h.app.chat.SyncMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
+	h.app.chat.ReportMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
 	if meta.Model != "" || meta.EffortInUse != "" {
 		h.app.acpMu.Lock()
 		s := h.app.acpSessions[h.sessionID]
@@ -606,7 +665,7 @@ func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
 
 func (h *chatHostBridge) SetResumeID(id string) {
 	id = strings.TrimSpace(id)
-	if id == "" || h.app.store == nil {
+	if id == "" || h.app.store == nil || h.retired.Load() {
 		return
 	}
 	_ = h.app.store.Update(func(cfg *config.AppConfig) {
@@ -625,6 +684,9 @@ func (h *chatHostBridge) SetResumeID(id string) {
 }
 
 func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
+	if h.retired.Load() {
+		return
+	}
 	h.app.emit("chat:commands", map[string]any{
 		"sessionId": h.sessionID,
 		"commands":  commands,
@@ -632,6 +694,9 @@ func (h *chatHostBridge) SetCommands(commands []core.ChatCommand) {
 }
 
 func (h *chatHostBridge) SetContext(used, max int) {
+	if h.retired.Load() {
+		return
+	}
 	h.app.setChatContext(h.sessionID, used, max, -1)
 }
 
@@ -669,18 +734,27 @@ func (a *App) setChatContext(sessionID string, used, max int, ifVersion int64) {
 }
 
 func (h *chatHostBridge) SetSuggestion(text string) {
+	if h.retired.Load() {
+		return
+	}
 	if h.app.chat != nil {
 		h.app.chat.SetSuggestion(h.sessionID, strings.TrimSpace(text))
 	}
 }
 
 func (h *chatHostBridge) SetBackgroundTasks(tasks []chat.BackgroundTask) {
+	if h.retired.Load() {
+		return
+	}
 	if h.app.chat != nil {
 		h.app.chat.SetBackgroundTasks(h.sessionID, tasks)
 	}
 }
 
 func (h *chatHostBridge) SetTitle(title string) {
+	if h.retired.Load() {
+		return
+	}
 	h.app.applyChatAgentTitle(h.sessionID, title)
 }
 
@@ -696,6 +770,9 @@ func (a *App) ChatContext(sessionID string) chatContextSnap {
 }
 
 func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan struct{}) (core.ChatApprovalResponse, error) {
+	if h.retired.Load() {
+		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
+	}
 	id := strings.TrimSpace(req.ID)
 	if id == "" {
 		id = "approval"
@@ -730,11 +807,25 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 }
 
 func (h *chatHostBridge) Closed(errMsg string) {
-	h.app.closeACP(h.sessionID)
-	if errMsg != "" && h.app.chat != nil {
-		h.app.chat.UpsertItem(h.sessionID, chat.Item{
-			Kind: "notice", ID: "acp-closed", Text: errMsg, Tone: "error",
-		})
-		h.app.chat.SetWorking(h.sessionID, false)
+	if h.retired.Load() {
+		return
 	}
+	h.app.closeACP(h.sessionID)
+	if h.app.chat == nil {
+		return
+	}
+	// Whatever was running in the background went with the process.
+	h.app.chat.SetBackgroundTasks(h.sessionID, nil)
+	if errMsg != "" {
+		fix := chat.Fix{Kind: "retry"}
+		if strings.Contains(errMsg, acp.ErrSignIn) {
+			fix.Kind = "sign-in"
+		}
+		h.app.chat.UpsertItem(h.sessionID, chat.Item{
+			Kind: "notice", ID: "closed:" + uuid.NewString()[:8], Tone: "error",
+			Text: "The agent's connection ended unexpectedly.\n" + errMsg, Fixes: []chat.Fix{fix},
+		})
+		h.app.chat.HoldQueue(h.sessionID)
+	}
+	h.app.chat.SetWorking(h.sessionID, false)
 }

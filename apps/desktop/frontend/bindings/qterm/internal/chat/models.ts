@@ -44,6 +44,26 @@ export interface ApprovalResponse {
 }
 
 /**
+ * AutoCompact is when the agent summarises the conversation by itself.
+ */
+export interface AutoCompact {
+    /**
+     * Window is the size chosen for this chat; 0 leaves it to the agent.
+     */
+    "window"?: number;
+
+    /**
+     * Auto is the size the agent picks by itself, once it has said.
+     */
+    "auto"?: number;
+
+    /**
+     * At is how many tokens in it happens, once that is known.
+     */
+    "at"?: number;
+}
+
+/**
  * BackgroundTask is work the agent left running between turns.
  */
 export interface BackgroundTask {
@@ -68,6 +88,12 @@ export interface ContextBreakdown {
     "model"?: string;
     "rows": ContextRow[] | null;
     "details"?: ContextGroup[] | null;
+
+    /**
+     * AutoCompact is when the agent summarises on its own. Nil when that
+     * can't be changed: it has no such setting, or the user switched it off.
+     */
+    "autoCompact"?: AutoCompact | null;
 }
 
 /**
@@ -262,6 +288,16 @@ export interface Item {
 }
 
 /**
+ * MidTurnChanges is what a running agent can change while a turn is in
+ * progress; the rest waits for its next one.
+ */
+export interface MidTurnChanges {
+    "permissionMode": boolean;
+    "model": boolean;
+    "effort": boolean;
+}
+
+/**
  * ModelInfo describes one selectable model for an agent adapter.
  */
 export interface ModelInfo {
@@ -387,6 +423,12 @@ export interface State {
      * for it to end. False until the agent is running.
      */
     "steers"?: boolean;
+
+    /**
+     * MidTurn is which settings the agent applies to the turn under way. Nil
+     * until the agent is running.
+     */
+    "midTurn"?: MidTurnChanges | null;
 }
 
 /**

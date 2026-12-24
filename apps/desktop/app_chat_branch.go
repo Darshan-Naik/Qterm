@@ -371,8 +371,9 @@ func (a *App) ForkSessionFrom(sessionID, fromItemID string) (SessionDTO, error) 
 		return SessionDTO{}, err
 	}
 	if a.chat != nil {
-		prev := a.chat.Snapshot(sessionID)
-		a.chat.SyncMeta(dto.ID, prev.PermissionMode, prev.Model, prev.Effort)
+		prev := a.chat.Choices(sessionID)
+		a.chat.SyncMeta(dto.ID, prev.Mode, prev.Model, prev.Effort)
+		a.rememberChatChoices(dto.ID)
 		if handoff != nil {
 			_ = a.handoffsWaiting().Set(dto.ID, *handoff)
 		}
@@ -570,11 +571,9 @@ func (a *App) startSideChat(
 	}
 	side.addResumeID(resumeID)
 
-	var model, effort string
+	var chosen chat.Choices
 	if a.chat != nil {
-		st := a.chat.Snapshot(parentID)
-		model = st.Model
-		effort = st.Effort
+		chosen = a.chat.Choices(parentID)
 	}
 	instructions := sideChatPrompt
 	if userInstr := strings.TrimSpace(a.ResolveAgentInstructions(adapterID)); userInstr != "" {
@@ -587,10 +586,12 @@ func (a *App) startSideChat(
 		Cwd:            cwd,
 		ResumeID:       resumeID,
 		PermissionMode: chat.ModeAsk,
-		Model:          model,
-		Effort:         effort,
+		Model:          chosen.Model,
+		Effort:         chosen.Effort,
 		Instructions:   instructions,
 		SideChat:       true,
+
+		AutoCompactWindow: a.autoCompactWindow(parentID, adapterID),
 	}, host)
 	if err != nil {
 		if resumeID != "" {

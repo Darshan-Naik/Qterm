@@ -18,11 +18,30 @@ func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
 		return nil, err
 	}
 	out := contextBreakdown(usage)
+	if out != nil && isTrue(usage["isAutoCompactEnabled"]) {
+		out.AutoCompact = c.autoCompact(usage)
+	}
 	// Opening the breakdown also brings the ring up to date.
 	if out != nil {
 		c.applyContext(out.Used, out.Max, seq)
 	}
 	return out, nil
+}
+
+// autoCompact is when the agent summarises. Left to itself it only settles
+// on a size in its first turn; until then it reports the model's full one.
+func (c *connection) autoCompact(usage jsonObj) *chat.AutoCompact {
+	c.mu.Lock()
+	settled := c.turn > 0
+	c.mu.Unlock()
+	out := &chat.AutoCompact{Window: c.opts.AutoCompactWindow}
+	if out.Window == 0 && settled {
+		out.Auto = intOf(usage["maxTokens"])
+	}
+	if out.Window > 0 || settled {
+		out.At = intOf(usage["autoCompactThreshold"])
+	}
+	return out
 }
 
 // contextBreakdown reads the agent's context usage report. Nil when it gave

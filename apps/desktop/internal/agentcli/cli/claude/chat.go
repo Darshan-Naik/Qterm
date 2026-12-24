@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/google/uuid"
+
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
@@ -154,6 +156,11 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	}
 	if opts.ReadOnly {
 		args = append(args, "--disallowedTools="+strings.Join(core.EditTools, ","))
+	}
+	// Read only when the agent starts. Wins over what the user saved with
+	// /autocompact.
+	if opts.AutoCompactWindow > 0 {
+		args = append(args, fmt.Sprintf(`--settings={"autoCompactWindow":%d}`, opts.AutoCompactWindow))
 	}
 	// MCP servers go in the handshake rather than on the command line, where
 	// their env (tokens) would be readable by other processes.
@@ -391,7 +398,10 @@ type connection struct {
 	blocks    map[string]*streamBlock
 	flushing  *time.Timer
 	// Counters that give notices stable ids: one "retrying" line per turn,
-	// one line per compaction, one limit notice per reset window.
+	// one line per compaction, one limit notice per reset window. They count
+	// from this connection's start, so its own mark goes in the id: a chat
+	// restarted in place still shows the lines of the one before.
+	run           string
 	turn          int
 	compactions   int
 	limitNotice   int64
@@ -421,6 +431,7 @@ func newConnection(opts core.ChatStartOptions, host core.ChatHost) *connection {
 	c := &connection{
 		host:          host,
 		opts:          opts,
+		run:           uuid.NewString()[:8],
 		pending:       map[string]chan controlResult{},
 		done:          make(chan struct{}),
 		gates:         map[string]*gate{},
@@ -803,6 +814,11 @@ func (c *connection) kill() {
 
 func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent bool) {
 	c.SendRecorded(text, images, interruptCurrent, "")
+}
+
+// MidTurnChanges: the control channel applies all three to a running turn.
+func (c *connection) MidTurnChanges() chat.MidTurnChanges {
+	return chat.MidTurnChanges{PermissionMode: true, Model: true, Effort: true}
 }
 
 // CanSteer: a message sent mid-turn joins the turn under way.

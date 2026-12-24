@@ -55,6 +55,10 @@ type ChatStartOptions struct {
 	// without EditTools, Codex runs in a read-only sandbox, an ACP agent has
 	// every edit it asks to make refused. Shell commands still run.
 	ReadOnly bool
+	// AutoCompactWindow is how many tokens the conversation may reach before
+	// the agent summarises it; 0 leaves it to the agent. Fixed once the agent
+	// is running, and ignored by one that can't set it.
+	AutoCompactWindow int
 }
 
 // EditTools are the file-editing tools a read-only Claude chat starts without.
@@ -303,6 +307,24 @@ type ChatSteerer interface {
 func CanSteer(c ChatConnection) bool {
 	s, ok := c.(ChatSteerer)
 	return ok && s != nil && s.CanSteer()
+}
+
+// ChatMidTurnChanger is an optional ChatConnection surface saying which
+// settings take effect in a turn already under way. The app tells the user
+// when one waits for the next turn.
+type ChatMidTurnChanger interface {
+	MidTurnChanges() chat.MidTurnChanges
+}
+
+// MidTurnChanges is what the connection says it can change mid-turn; nil
+// when it doesn't say.
+func MidTurnChanges(c ChatConnection) *chat.MidTurnChanges {
+	m, ok := c.(ChatMidTurnChanger)
+	if !ok || m == nil {
+		return nil
+	}
+	changes := m.MidTurnChanges()
+	return &changes
 }
 
 // ChatRecordedSender is an optional ChatConnection surface that sends a

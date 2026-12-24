@@ -34,6 +34,7 @@ export function mapChatState(
     queued: Array.isArray(raw.queued) ? raw.queued : [],
     canUndoRewind: !!raw.canUndoRewind,
     steers: !!raw.steers,
+    midTurn: raw.midTurn ?? undefined,
   };
 }
 

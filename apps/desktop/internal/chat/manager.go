@@ -32,6 +32,7 @@ type Manager struct {
 	// (thinking, tools), so the manager adds no synthetic cards for them.
 	providerBacked func(sessionID string) bool
 	onTurn         func(TurnEvent)
+	initial        func(sessionID string) Choices
 	// Told once about each tool server call that failed on a main timeline.
 	onServerCallFailed func(sessionID string, item Item)
 	// Numbers what is said about each chat's state, so the UI can tell a
@@ -118,6 +119,10 @@ type chat struct {
 	mode        string
 	model       string
 	effort      string
+	// The user (or the app for them) picked it: from then on the agent's own
+	// report of what it runs doesn't replace it.
+	modelChosen  bool
+	effortChosen bool
 	suggestion  string
 	err         string
 	activity    string
@@ -144,6 +149,8 @@ type chat struct {
 	canUndoRewind bool
 	// The running agent takes messages into the turn under way.
 	steers bool
+	// What of its settings it can change in that turn; nil until it runs.
+	midTurn *MidTurnChanges
 	// Messages steered into the turn under way, oldest first, until it ends.
 	steering []steeredPrompt
 	// A turn to carry on when a usage limit resets.
@@ -196,6 +203,12 @@ func (m *Manager) get(sessionID string) *chat {
 			index:     make(map[string]int),
 			mode:      ModeAsk,
 		}
+		if m.initial != nil {
+			start := m.initial(sessionID)
+			c.mode = NormalizePermissionMode(start.Mode)
+			c.model, c.modelChosen = start.Model, start.Model != ""
+			c.effort, c.effortChosen = start.Effort, start.Effort != ""
+		}
 		m.chats[sessionID] = c
 	}
 	return c
@@ -232,6 +245,7 @@ func (m *Manager) metaLocked(c *chat) State {
 		Queued:          c.queuedView(),
 		CanUndoRewind:   c.canUndoRewind,
 		Steers:          c.steers,
+		MidTurn:         c.midTurn,
 	}
 }
 
@@ -376,6 +390,11 @@ func (m *Manager) SetModel(sessionID, model string) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.model = model
+	c.modelChosen = model != ""
+	// The agent names the new model's own effort on its next turn.
+	if !c.effortChosen {
+		c.effort = ""
+	}
 	label := model
 	if label == "" {
 		label = "Default"
@@ -401,14 +420,67 @@ func (m *Manager) SetEffort(sessionID, effort string) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.effort = effort
+	c.effortChosen = effort != ""
 	st := m.metaLocked(c)
 	m.mu.Unlock()
 	m.emitMeta(sessionID, st)
 	return st
 }
 
-// SyncMeta silently updates permission mode, model, and effort reported by a live agent
-// without appending redundant timeline notices.
+// Choices is the mode, model and effort a chat runs with. Empty model and
+// effort are the agent's own.
+type Choices struct {
+	Mode   string
+	Model  string
+	Effort string
+}
+
+// SetInitialChoices is asked what a chat starts out with when it is first
+// opened: what was chosen for that session before.
+func (m *Manager) SetInitialChoices(fn func(sessionID string) Choices) {
+	m.mu.Lock()
+	m.initial = fn
+	m.mu.Unlock()
+}
+
+// Choices is what has been chosen for a session, leaving out what the agent
+// only reported.
+func (m *Manager) Choices(sessionID string) Choices {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := m.get(sessionID)
+	out := Choices{Mode: c.mode}
+	if c.modelChosen {
+		out.Model = c.model
+	}
+	if c.effortChosen {
+		out.Effort = c.effort
+	}
+	return out
+}
+
+// ReportMeta takes in what the agent says it is running with. Its mode is
+// always the one in force; its model and effort only fill in what nobody
+// chose.
+func (m *Manager) ReportMeta(sessionID, mode, model, effort string) {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if strings.TrimSpace(mode) != "" {
+		c.mode = NormalizePermissionMode(mode)
+	}
+	if model = strings.TrimSpace(model); model != "" && !c.modelChosen {
+		c.model = model
+	}
+	if effort = strings.TrimSpace(effort); effort != "" && !c.effortChosen {
+		c.effort = effort
+	}
+	st := m.metaLocked(c)
+	m.mu.Unlock()
+	m.emitMeta(sessionID, st)
+}
+
+// SyncMeta puts choices made for a session on it without a timeline notice.
+// Empty ones leave what it has.
 func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
@@ -417,9 +489,11 @@ func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
 	}
 	if strings.TrimSpace(model) != "" {
 		c.model = strings.TrimSpace(model)
+		c.modelChosen = true
 	}
 	if strings.TrimSpace(effort) != "" {
 		c.effort = strings.TrimSpace(effort)
+		c.effortChosen = true
 	}
 	st := m.metaLocked(c)
 	m.mu.Unlock()
@@ -672,7 +746,9 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	m.upsertRecoveryLocked(c, "Stopped", "Pick up from here, retry, or rewind the last turn.")
 	turn, fire := m.turnChangeLocked(c, was)
 	st := m.metaLocked(c)
+	working := false
 	m.mu.Unlock()
+	m.emitEvent(Event{Type: "working", SessionID: sessionID, Seq: st.Seq, Working: &working})
 	m.emitMeta(sessionID, st)
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)

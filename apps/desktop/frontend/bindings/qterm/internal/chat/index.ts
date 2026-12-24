@@ -4,6 +4,7 @@
 export type {
     Approval,
     ApprovalResponse,
+    AutoCompact,
     BackgroundTask,
     ContextBreakdown,
     ContextEntry,
@@ -15,6 +16,7 @@ export type {
     Handoff,
     Image,
     Item,
+    MidTurnChanges,
     ModelInfo,
     ModelOption,
     PermissionModeOption,

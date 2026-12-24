@@ -224,6 +224,17 @@ type SplitNode struct {
 	Children  []SplitNode `json:"children,omitempty"`
 }
 
+// ChatChoices is a chat's mode, model and effort, kept so a restart carries
+// on with them.
+type ChatChoices struct {
+	PermissionMode string `json:"permissionMode,omitempty"`
+	Model          string `json:"model,omitempty"`
+	Effort         string `json:"effort,omitempty"`
+	// AutoCompactWindow is how many tokens the conversation may reach before
+	// the agent summarises it; 0 leaves it to the agent.
+	AutoCompactWindow int `json:"autoCompactWindow,omitempty"`
+}
+
 // EarlierConversation is a conversation a session held with another agent
 // before it was switched to the one it has now. The record stays with the
 // agent that wrote it.
@@ -256,6 +267,9 @@ type SessionMeta struct {
 	// agent, oldest first. An agent's record only has its own part, so the
 	// whole conversation is these and then AgentSessionID.
 	EarlierConversations []EarlierConversation `json:"earlierConversations,omitempty"`
+	// Chat is what the user chose for this session's chat; nil runs on the
+	// agent's own defaults.
+	Chat *ChatChoices `json:"chat,omitempty"`
 	// Kind is "agent" or "terminal" (empty = terminal).
 	Kind string `json:"kind,omitempty"`
 	// View is "cli" or "chat" (empty = cli). Only meaningful for agent sessions.
@@ -499,6 +513,9 @@ type AppConfig struct {
 	QuickEntryHotkeyDisabled bool `json:"quickEntryHotkeyDisabled,omitempty"`
 	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
 	ZenMode bool `json:"zenMode,omitempty"`
+	// AutoCompactWindows is where each agent's next chats start: the size last
+	// chosen for one, by adapter id.
+	AutoCompactWindows map[string]int `json:"autoCompactWindows,omitempty"`
 	// ComposerGlow lights the chat box while the agent works. Nil means
 	// DefaultComposerGlow.
 	ComposerGlow *bool `json:"composerGlow,omitempty"`

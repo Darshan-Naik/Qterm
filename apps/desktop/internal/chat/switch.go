@@ -37,7 +37,9 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	c.approvals = nil
 	c.canUndoRewind = false
 	c.model = strings.TrimSpace(sw.Model)
+	c.modelChosen = c.model != ""
 	c.effort = ""
+	c.effortChosen = false
 	c.turnStart = time.Time{}
 	m.cancelAutoContinueLocked(c)
 	m.finishThinkingLocked(c)

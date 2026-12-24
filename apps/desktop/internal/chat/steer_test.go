@@ -4,7 +4,7 @@ import "testing"
 
 func TestSteerJoinsTheRunningTurnAndSettlesOnTheNextStep(t *testing.T) {
 	m, sent := queueManager()
-	m.SetSteers("s1", true)
+	m.SetSteers("s1", true, nil)
 	if _, err := m.SubmitUserSteer("s1", "first", nil, true); err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestTabQueuesAndUnsteerableAgentQueues(t *testing.T) {
 	if queued, _ := m.SubmitUserSteer("s1", "second", nil, true); !queued {
 		t.Fatal("an agent that can't steer queues it")
 	}
-	m.SetSteers("s1", true)
+	m.SetSteers("s1", true, nil)
 	if queued, _ := m.SubmitUserSteer("s1", "third", nil, false); !queued {
 		t.Fatal("without steer it waits for the turn")
 	}
@@ -47,7 +47,7 @@ func TestTabQueuesAndUnsteerableAgentQueues(t *testing.T) {
 
 func TestRequeueUnreadPutsSteeredBackAtTheFront(t *testing.T) {
 	m, sent := queueManager()
-	m.SetSteers("s1", true)
+	m.SetSteers("s1", true, nil)
 	m.SubmitUserSteer("s1", "first", nil, true)
 	m.SubmitUser("s1", "queued", nil)
 	m.mu.Lock()

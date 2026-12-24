@@ -19,12 +19,13 @@ const SECTION_LABEL =
 type ModelRowProps = {
   model: ChatModelOption;
   selected?: boolean;
+  disabled?: boolean;
   onPick: () => void;
 };
 
-function ModelRow({ model, selected, onPick }: ModelRowProps) {
+function ModelRow({ model, selected, disabled, onPick }: ModelRowProps) {
   return (
-    <DropdownMenuItem onSelect={onPick} className="items-start py-1.5">
+    <DropdownMenuItem disabled={disabled} onSelect={onPick} className="items-start py-1.5">
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[12px] font-medium text-foreground">{model.label}</span>
         {model.description ? (
@@ -54,6 +55,10 @@ type ChatModelPickerProps = {
   allowSwitchProvider?: boolean;
   /** True once conversation turns exist (switching provider hands off context). */
   hasConversation?: boolean;
+  /** Mid-turn, and the agent only takes a model up on its next one. */
+  nextTurnOnly?: boolean;
+  /** Mid-turn: moving to another agent would end it, so that waits for a stop. */
+  switchBlocked?: boolean;
   triggerClassName: string;
   /** A model of this agent: switches in place. */
   onSelectModel: (modelId: string) => void;
@@ -74,6 +79,8 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   disabled,
   allowSwitchProvider = true,
   hasConversation = false,
+  nextTurnOnly = false,
+  switchBlocked = false,
   triggerClassName,
   onSelectModel,
   onSwitchProvider,
@@ -161,7 +168,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="Model"
-        title="Model"
+        title={nextTurnOnly ? "Model (applies to the next turn)" : "Model"}
         className={triggerClassName}
       >
         {adapterId ? <AgentIcon agent={adapterId} className="size-3.5 shrink-0" /> : null}
@@ -206,9 +213,13 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                 <DropdownMenuLabel className={SECTION_LABEL}>
                   <AgentIcon agent={group.adapterId} className="size-3 shrink-0" />
                   <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  {!group.isCurrent && hasConversation ? (
+                  {!group.isCurrent && (switchBlocked || hasConversation) ? (
                     <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
-                      Handoff
+                      {switchBlocked ? "Stop to switch" : "Handoff"}
+                    </span>
+                  ) : group.isCurrent && nextTurnOnly ? (
+                    <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
+                      Next turn
                     </span>
                   ) : null}
                 </DropdownMenuLabel>
@@ -219,6 +230,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                       key={`${group.adapterId}:${m.id}`}
                       model={m}
                       selected={selected}
+                      disabled={!group.isCurrent && switchBlocked}
                       onPick={() => {
                         setOpen(false);
                         if (group.isCurrent) {

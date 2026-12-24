@@ -899,6 +899,16 @@ export function ChatSessionModels(sessionID: string): $CancellablePromise<$model
 }
 
 /**
+ * ChatSetAutoCompact sets how big the conversation may get before the agent
+ * summarises it; 0 leaves it to the agent. The size is fixed when the agent
+ * starts, so a running one is swapped for a new one that picks the
+ * conversation up.
+ */
+export function ChatSetAutoCompact(sessionID: string, window: number): $CancellablePromise<void> {
+    return $Call.ByID(3285231775, sessionID, window);
+}
+
+/**
  * ChatSetAutoContinue has a turn the usage limit stopped carry on by itself
  * once the limit resets, or not after all.
  */

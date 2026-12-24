@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { NextTurnLabel } from "./NextTurnLabel";
 
 const EFFORT_LABELS: Record<string, string> = {
   low: "Low",
@@ -26,6 +27,8 @@ type ComposerEffortPickerProps = {
   /** What the agent runs with nothing chosen, when it says. */
   defaultEffort?: string;
   disabled?: boolean;
+  /** Mid-turn, and the agent only takes this up on its next one. */
+  nextTurnOnly?: boolean;
   triggerClassName: string;
   onChange: (effort: string) => void;
 };
@@ -36,6 +39,7 @@ export const ComposerEffortPicker = memo(function ComposerEffortPicker({
   efforts,
   defaultEffort,
   disabled,
+  nextTurnOnly,
   triggerClassName,
   onChange,
 }: ComposerEffortPickerProps) {
@@ -49,13 +53,14 @@ export const ComposerEffortPicker = memo(function ComposerEffortPicker({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="Reasoning effort"
-        title="Reasoning effort"
+        title={nextTurnOnly ? "Reasoning effort (applies to the next turn)" : "Reasoning effort"}
         className={triggerClassName}
       >
         <span className="truncate">{label}</span>
         <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" className="w-44">
+        {nextTurnOnly ? <NextTurnLabel /> : null}
         <DropdownMenuItem onClick={() => onChange("")}>
           <span className="flex-1 text-[12px]">
             Default{defaultEffort ? ` (${effortLabel(defaultEffort)})` : ""}

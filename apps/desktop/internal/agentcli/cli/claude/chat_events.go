@@ -50,6 +50,10 @@ func errorNotice(id, text string, retry bool) chat.Item {
 	return it
 }
 
+func (c *connection) noticeID(what string, n int) string {
+	return what + ":" + c.run + ":" + itoa64(int64(n))
+}
+
 func (c *connection) setWorkingLocked(working bool) {
 	if c.working == working {
 		return
@@ -120,7 +124,7 @@ func (c *connection) handleSystem(msg jsonObj) {
 		if str(msg["status"]) == "compacting" {
 			c.compactions++
 			c.host.UpsertItem(chat.Item{
-				Kind: "notice", ID: "compact:" + itoa64(int64(c.compactions)), Tone: "info",
+				Kind: "notice", ID: c.noticeID("compact", c.compactions), Tone: "info",
 				Text: "Summarising the conversation so far to free up room…", Streaming: true,
 			})
 		} else if str(msg["compact_result"]) == "failed" {
@@ -129,24 +133,20 @@ func (c *connection) handleSystem(msg jsonObj) {
 				text = "Couldn’t summarise the conversation: " + e
 			}
 			c.host.UpsertItem(chat.Item{
-				Kind: "notice", ID: "compact:" + itoa64(int64(c.compactions)), Tone: "error", Text: text,
+				Kind: "notice", ID: c.noticeID("compact", c.compactions), Tone: "error", Text: text,
 			})
 		}
 	case "compact_boundary":
 		meta := rec(msg["compact_metadata"])
-		text := "Earlier conversation was summarised."
-		if before, ok := num(meta["pre_tokens"]); ok {
-			if after, ok := num(meta["post_tokens"]); ok {
-				text = fmt.Sprintf("Earlier conversation was summarised (%s → %s tokens).",
-					thousands(int(before)), thousands(int(after)))
-			}
-		}
 		n := c.compactions
 		if n == 0 {
 			n = 1
 		}
 		// Replaces the "summarising…" line this compaction started with.
-		c.host.UpsertItem(chat.Item{Kind: "notice", ID: "compact:" + itoa64(int64(n)), Tone: "info", Text: text})
+		c.host.UpsertItem(chat.Item{
+			Kind: "notice", ID: c.noticeID("compact", n), Tone: "info", Summarised: true,
+			Text: summarisedText(intOf(meta["pre_tokens"]), intOf(meta["post_tokens"])),
+		})
 		after, ok := num(meta["post_tokens"])
 		c.compacted(int(after), ok)
 	case "api_retry":
@@ -157,7 +157,7 @@ func (c *connection) handleSystem(msg jsonObj) {
 			status = fmt.Sprintf(" (%d)", int(s))
 		}
 		c.host.UpsertItem(chat.Item{
-			Kind: "notice", ID: "retry:" + itoa64(int64(c.turn)), Tone: "info",
+			Kind: "notice", ID: c.noticeID("retry", c.turn), Tone: "info",
 			Text: fmt.Sprintf("The agent’s request failed%s. Retrying: attempt %d of %d.",
 				status, intOf(msg["attempt"]), intOf(msg["max_retries"])),
 		})
@@ -313,7 +313,7 @@ func (c *connection) handleRateLimit(info jsonObj) {
 	}
 	c.limitNotice = int64(resets)
 	text := "Usage limit reached."
-	id := "limit:" + itoa64(int64(c.turn))
+	id := c.noticeID("limit", c.turn)
 	var limit *chat.UsageLimit
 	if resets > 0 {
 		text += " It resets at " + time.Unix(int64(resets), 0).Local().Format("3:04 PM") + "."

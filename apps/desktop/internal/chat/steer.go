@@ -16,25 +16,23 @@ type steeredPrompt struct {
 }
 
 // SetSteers records whether the session's running agent can take a message
-// into the turn under way.
-func (m *Manager) SetSteers(sessionID string, steers bool) {
+// into the turn under way, and which settings it can change in it (nil when
+// no agent is running).
+func (m *Manager) SetSteers(sessionID string, steers bool, midTurn *MidTurnChanges) {
 	if sessionID == "" {
 		return
 	}
 	m.mu.Lock()
 	c, ok := m.chats[sessionID]
-	if !ok && !steers {
+	if !ok && !steers && midTurn == nil {
 		m.mu.Unlock()
 		return
 	}
 	if !ok {
 		c = m.get(sessionID)
 	}
-	if c.steers == steers {
-		m.mu.Unlock()
-		return
-	}
 	c.steers = steers
+	c.midTurn = midTurn
 	st := m.metaLocked(c)
 	m.mu.Unlock()
 	m.emitMeta(sessionID, st)

@@ -233,6 +233,7 @@ export function SessionInspector() {
         onToggle={() => toggle("context")}
       >
         <ContextSection
+          sessionId={session.view === "chat" ? session.id : null}
           model={context?.model}
           used={context && context.max > 0 ? context.used : null}
           max={context && context.max > 0 ? context.max : null}

@@ -1,10 +1,11 @@
 import { memo, useEffect, useRef, useState } from "react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { ChatOrb } from "@/features/orb";
 import { fullTokens } from "@/lib/formatTokens";
 import { cn } from "@/lib/utils";
 import { ChatContextBreakdown as ReadContextBreakdown } from "../../../wailsjs/go/main/App";
+import { AutoCompactControls } from "./AutoCompactControls";
 import { ContextBreakdownList } from "./ContextBreakdownList";
 import type { ChatContextBreakdown } from "./types";
 
@@ -13,13 +14,27 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 /** From here the ring turns the waiting colour. */
 const FULL_PCT = 80;
 
-type ChatContextMeterProps = { sessionId: string; used?: number; max?: number };
+type ChatContextMeterProps = {
+  sessionId: string;
+  used?: number;
+  max?: number;
+  /** The session isn't the user's to change. */
+  locked?: boolean;
+  /** The agent has work on, which changing how it runs would end. */
+  busy?: boolean;
+};
 
 /**
  * How full the conversation is: a ring that fills as it grows, the numbers
  * on hover, and on click what is taking the space.
  */
-export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used, max }: ChatContextMeterProps) {
+export const ChatContextMeter = memo(function ChatContextMeter({
+  sessionId,
+  used,
+  max,
+  locked = false,
+  busy = false,
+}: ChatContextMeterProps) {
   const [open, setOpen] = useState(false);
   // undefined while it is being read; null when the agent couldn't say.
   const [breakdown, setBreakdown] = useState<ChatContextBreakdown | null | undefined>(undefined);
@@ -36,14 +51,9 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
   if (!max || max <= 0 || used == null || used < 0) return null;
   const pct = Math.min(100, Math.max(0, Math.round((used / max) * 100)));
 
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) return;
-    // Read afresh on each open: it changes every turn. Reading it also
-    // brings the ring up to date.
-    setBreakdown(undefined);
+  const read = (): Promise<void> => {
     const id = ++requestRef.current;
-    void ReadContextBreakdown(sessionId)
+    return ReadContextBreakdown(sessionId)
       .then((b) => {
         if (requestRef.current === id) setBreakdown(b as ChatContextBreakdown);
       })
@@ -52,11 +62,20 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
       });
   };
 
+  const onOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (!next) return;
+    // Read afresh on each open: it changes every turn. Reading it also
+    // brings the ring up to date.
+    setBreakdown(undefined);
+    void read();
+  };
+
   const shownUsed = breakdown?.used || used;
   const shownMax = breakdown?.max || max;
 
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       {/* The hover text would sit on top of the breakdown, so it steps aside. */}
       <WithTooltip
         side="top"
@@ -70,7 +89,7 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
           </div>
         }
       >
-        <DropdownMenuTrigger
+        <PopoverTrigger
           aria-label={`${pct}% of the conversation's space used`}
           className={cn(
             "flex size-7 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -96,10 +115,10 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
               />
             ) : null}
           </svg>
-        </DropdownMenuTrigger>
+        </PopoverTrigger>
       </WithTooltip>
 
-      <DropdownMenuContent align="end" side="top" className="w-72 p-3">
+      <PopoverContent align="end" side="top" className="w-72 overflow-y-auto overscroll-contain p-3">
         <div className="flex items-baseline justify-between gap-3 pb-2">
           <span className="text-[13px] font-medium">Conversation space</span>
           <span className="text-[11.5px] tabular-nums text-muted-foreground">
@@ -116,10 +135,23 @@ export const ChatContextMeter = memo(function ChatContextMeter({ sessionId, used
         ) : (
           <ContextBreakdownList breakdown={breakdown} />
         )}
-        <div className="pt-2.5 text-[11px] text-muted-foreground">
-          The agent summarises earlier parts when this fills up.
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {breakdown?.autoCompact ? (
+          <AutoCompactControls
+            sessionId={sessionId}
+            used={breakdown.used}
+            autoCompact={breakdown.autoCompact}
+            locked={locked}
+            busy={busy}
+            onChanged={read}
+            onCompact={() => setOpen(false)}
+            className="mt-3 border-t border-border pt-3"
+          />
+        ) : (
+          <div className="pt-2.5 text-[11px] text-muted-foreground">
+            The agent summarises earlier parts when this fills up.
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 });

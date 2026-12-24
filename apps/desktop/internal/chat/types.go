@@ -184,7 +184,24 @@ type ContextBreakdown struct {
 	Model   string         `json:"model,omitempty"`
 	Rows    []ContextRow   `json:"rows"`
 	Details []ContextGroup `json:"details,omitempty"`
+	// AutoCompact is when the agent summarises on its own. Nil when that
+	// can't be changed: it has no such setting, or the user switched it off.
+	AutoCompact *AutoCompact `json:"autoCompact,omitempty"`
 }
+
+// AutoCompact is when the agent summarises the conversation by itself.
+type AutoCompact struct {
+	// Window is the size chosen for this chat; 0 leaves it to the agent.
+	Window int `json:"window,omitempty"`
+	// Auto is the size the agent picks by itself, once it has said.
+	Auto int `json:"auto,omitempty"`
+	// At is how many tokens in it happens, once that is known.
+	At int `json:"at,omitempty"`
+}
+
+// AutoCompactWindows are the sizes a conversation can be held to before the
+// agent summarises it. An agent whose model holds less uses all it has.
+var AutoCompactWindows = []int{1_000_000, 500_000, 400_000, 300_000, 200_000}
 
 // Approval is a permission, plan or question the agent needs answered.
 type Approval struct {
@@ -260,6 +277,17 @@ type State struct {
 	// Steers: a message sent mid-turn joins that turn rather than waiting
 	// for it to end. False until the agent is running.
 	Steers bool `json:"steers,omitempty"`
+	// MidTurn is which settings the agent applies to the turn under way. Nil
+	// until the agent is running.
+	MidTurn *MidTurnChanges `json:"midTurn,omitempty"`
+}
+
+// MidTurnChanges is what a running agent can change while a turn is in
+// progress; the rest waits for its next one.
+type MidTurnChanges struct {
+	PermissionMode bool `json:"permissionMode"`
+	Model          bool `json:"model"`
+	Effort         bool `json:"effort"`
 }
 
 // Event is a coalesced push to the UI.
