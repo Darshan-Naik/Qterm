@@ -129,7 +129,7 @@ func LookPath(binaries []string) (path string, ok bool) {
 // RequireCLI returns an error if no binary for the adapter is on PATH.
 func RequireCLI(a Adapter) error {
 	if _, ok := a.Available(); !ok {
-		return fmt.Errorf("%s CLI not found on PATH — install it first", a.Name())
+		return fmt.Errorf("%s isn’t installed. Install it first.", a.Name())
 	}
 	return nil
 }

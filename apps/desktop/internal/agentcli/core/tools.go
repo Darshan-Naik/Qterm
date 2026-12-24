@@ -30,7 +30,7 @@ type ToolItem struct {
 	Description  string     `json:"description,omitempty"`
 	Enabled      bool       `json:"enabled"`
 	Scope        string     `json:"scope,omitempty"`
-	System       bool       `json:"system,omitempty"`    // qterm bridge — manage via Connect/Disconnect
+	System       bool       `json:"system,omitempty"`    // qterm bridge: manage via Connect/Disconnect
 	Available    bool       `json:"available,omitempty"` // marketplace catalog entry (not installed)
 	InstallCount int        `json:"installCount,omitempty"`
 	ManagedBy    string     `json:"managedBy,omitempty"` // parent plugin id when owned by a plugin

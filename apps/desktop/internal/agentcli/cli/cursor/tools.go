@@ -33,14 +33,14 @@ func (adapter) ListTools() ([]core.ToolItem, error) {
 }
 
 func (adapter) InstallTool(core.ToolKind, string) error {
-	return fmt.Errorf("cursor: install from Qterm is not supported — use Cursor Customize / Marketplace")
+	return fmt.Errorf("Cursor installs its tools itself: use Customize or Marketplace there.")
 }
 
 func (adapter) UninstallTool(kind core.ToolKind, id string) error {
 	if kind == core.ToolKindSkill {
 		return skills().Delete(id)
 	}
-	return fmt.Errorf("cursor: uninstall from Qterm is not supported — use Cursor Customize / Marketplace")
+	return fmt.Errorf("Cursor removes its tools itself: use Customize or Marketplace there.")
 }
 
 func (adapter) SetToolEnabled(core.ToolKind, string, bool) error {
@@ -48,7 +48,7 @@ func (adapter) SetToolEnabled(core.ToolKind, string, bool) error {
 }
 
 func (adapter) UpdateTool(core.ToolKind, string) error {
-	return fmt.Errorf("cursor: update from Qterm is not supported — use Cursor Customize / Marketplace")
+	return fmt.Errorf("Cursor updates its tools itself: use Customize or Marketplace there.")
 }
 
 func listPlugins() []core.ToolItem {
