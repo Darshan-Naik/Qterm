@@ -2,7 +2,7 @@ import { GitPullRequest } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { openGitToolkitAt, resolveGitTarget } from "@/features/git/gitScope";
 import { cn } from "@/lib/utils";
-import { usePullRequestLookup } from "@/queries";
+import { usePullRequestLookup } from "@/features/pull-request/queries";
 
 /** Opens the branch's pull request, or the panel to create one. */
 export function ReviewPrButton({ projectId, path }: { projectId: string; path: string }) {

@@ -1,10 +1,11 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ArrowRight, Bot, Copy, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CommentPullRequest, ReviewPullRequest } from "../../../wailsjs/go/main/App";
+import { usePRDraft } from "./drafts";
 import { PRComment, TEXTAREA_CLASS } from "./PRComment";
 import { PRMarkdown } from "./PRMarkdown";
 import { PRMergeBox } from "./PRMergeBox";
@@ -51,7 +52,7 @@ export function PRConversation({
   onShowLog: (check: PullRequestCheck) => void;
   onBrief: (kind: "checks" | "review") => void;
 }) {
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = usePRDraft(path, pr.number, "comment");
   const { queuedIds } = usePRThreadQueue();
   const unresolved = pr.threads.filter((t) => !t.resolved).length;
   const queuedCount = pr.threads.filter((t) => queuedIds.has(t.id)).length;

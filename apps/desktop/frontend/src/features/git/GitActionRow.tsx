@@ -8,6 +8,7 @@ export function GitActionRow({
   ahead,
   behind,
   canPush,
+  canPublish,
   busy,
   onPull,
   onPush,
@@ -15,6 +16,8 @@ export function GitActionRow({
   ahead: number;
   behind: number;
   canPush: boolean;
+  /** The branch isn't on the remote yet, so a push publishes it. */
+  canPublish: boolean;
   busy: string | null;
   onPull: () => void;
   onPush: () => void;
@@ -32,7 +35,7 @@ export function GitActionRow({
         <ArrowDown className="size-3.5" />
       </GitIconButton>
       <GitIconButton
-        label={ahead > 0 ? `Push ${ahead}` : "Push"}
+        label={canPublish ? "Publish branch" : ahead > 0 ? `Push ${ahead}` : "Push"}
         count={ahead}
         busy={busy === "push"}
         disabled={!!busy || !canPush}

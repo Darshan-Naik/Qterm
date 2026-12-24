@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ReplyPullRequestThread, ResolvePullRequestThread } from "../../../wailsjs/go/main/App";
+import { usePRDraft } from "./drafts";
 import { PRComment, TEXTAREA_CLASS } from "./PRComment";
 import { usePRThreadQueue } from "./threadQueue";
 import type { PRAct, PullRequestThread } from "./types";
@@ -58,7 +59,7 @@ export function PRThread({
     was.current = thread.resolved;
     setOpen(!thread.resolved);
   }, [thread.resolved]);
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = usePRDraft(path, number, thread.id);
   const [pending, setPending] = useState(false);
   const { queuedIds, canQueue, toggleThread } = usePRThreadQueue();
   const queued = queuedIds.has(thread.id);

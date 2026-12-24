@@ -6,7 +6,6 @@ import {
   GetGitGraph,
   GetGitReviewDiff,
   ListGitBranchSet,
-  LookupPullRequest,
 } from "../../wailsjs/go/main/App";
 import { useEnabledRefetch } from "./enabledRefetch";
 
@@ -125,39 +124,6 @@ export function useGitFileVersions(input: GitFileVersionsInput, enabled: boolean
     persist: false,
   });
   useEnabledRefetch(active, res.refetch, `${path}\0${file}\0${staged}\0${commit}`);
-  return res;
-}
-
-let prFocusBound = false;
-const prPaths = new Set<string>();
-
-/** The current branch's pull request, if any. Network-backed, so it refreshes slowly. */
-export function usePullRequestLookup(path: string | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!path || !enabled) return;
-    prPaths.add(path);
-    if (!prFocusBound) {
-      prFocusBound = true;
-      window.addEventListener("focus", () => {
-        for (const p of prPaths) invalidateQuery(["git-pr", p]);
-      });
-    }
-    const timer = window.setInterval(() => {
-      if (!document.hidden) invalidateQuery(["git-pr", path]);
-    }, 60_000);
-    return () => {
-      prPaths.delete(path);
-      window.clearInterval(timer);
-    };
-  }, [path, enabled]);
-  const active = !!path && enabled;
-  const res = useQuery(["git-pr", path || ""], {
-    fetcher: () => LookupPullRequest(path || "", false),
-    enabled: active,
-    staleTime: 30_000,
-    persist: true,
-  });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 

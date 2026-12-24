@@ -91,6 +91,16 @@ export async function refreshPullRequest(path: string, number: number | null) {
   await Promise.allSettled(tasks);
 }
 
+/**
+ * After a push or a branch switch: another pull request may be the branch's
+ * now, or the same one has new commits. Read past both caches.
+ */
+export async function branchChanged(path: string) {
+  if (!path) return;
+  await refreshPullRequest(path, null);
+  notifyPullRequestsChanged();
+}
+
 /** After a write: Go has already dropped its copy, so these re-read GitHub. */
 export function invalidatePullRequest(path: string, number: number | null) {
   if (number) invalidateQuery(detailKey(path, number));

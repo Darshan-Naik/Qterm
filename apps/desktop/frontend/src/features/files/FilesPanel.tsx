@@ -79,8 +79,13 @@ export function FilesPanel({
     const snap = asSnapshot(gitSnapData);
     const out = new Set<string>();
     if (!snap?.isRepo || snap.files.length === 0) return out;
+    // Git names files from the repo's root; the project may be a folder in it.
+    const root = `${snap.path.replace(/\/+$/, "")}/`;
+    const own = `${(project?.path ?? "").replace(/\/+$/, "")}/`;
+    const prefix = own.startsWith(root) ? own.slice(root.length) : "";
     for (const file of snap.files) {
-      const norm = file.path.replace(/^\/+|\/+$/g, "");
+      if (!file.path.startsWith(prefix)) continue;
+      const norm = file.path.slice(prefix.length);
       if (!norm) continue;
       out.add(norm);
       let slash = norm.lastIndexOf("/");
@@ -90,7 +95,7 @@ export function FilesPanel({
       }
     }
     return out;
-  }, [gitSnapData]);
+  }, [gitSnapData, project?.path]);
   const searchFiles = useMemo(() => createPathIndex(files, (p) => p), [files]);
   const fileHits = useMemo(
     () => (deferredQuery ? searchFiles(deferredQuery, MAX_FILE_HITS) : []),

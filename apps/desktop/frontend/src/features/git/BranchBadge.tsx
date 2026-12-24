@@ -18,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { invalidateGit, useGitSnapshot, useGitStatus } from "@/queries";
+import { branchChanged } from "@/features/pull-request/queries";
 import { cn } from "@/lib/utils";
 import { GitFetch, GitPull, GitPush } from "../../../wailsjs/go/main/App";
 import { BranchPickerMenu } from "./BranchPickerMenu";
@@ -58,6 +59,7 @@ export function BranchBadge({
         return;
       }
       invalidateGit(path);
+      if (op === "push") void branchChanged(path);
       await refetch();
       void refetchSnap();
       toast.message(`${opLabels[op]} complete`);
@@ -112,6 +114,7 @@ export function BranchBadge({
           open={open}
           onClose={() => setOpen(false)}
           onAfterCheckout={() => {
+            void branchChanged(path);
             void refetch();
             void refetchSnap();
           }}

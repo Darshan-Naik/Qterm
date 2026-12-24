@@ -172,6 +172,18 @@ export function ConflictsSection({
                 >
                   Theirs
                 </Button>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-6 shrink-0"
+                  aria-label="Mark resolved"
+                  title="Mark resolved"
+                  disabled={!!busy}
+                  onClick={() => onMarkResolved([f])}
+                >
+                  <Check className="size-3" />
+                </Button>
               </li>
             ))}
           </ul>

@@ -1,9 +1,10 @@
 import "@/lib/monaco/setup";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DiffEditor } from "@monaco-editor/react";
 import { Loader2, X } from "lucide-react";
 import { Uri, type editor } from "monaco-editor";
+import { languageOf } from "@/features/files/fileKinds";
 import { registerFindHandler } from "@/lib/findController";
 import { useMonacoTheme } from "@/lib/monaco/setup";
 import { useGitFileVersions } from "@/queries";
@@ -13,7 +14,7 @@ import { useUI } from "@/store/ui";
 type FileVersions = {
   original: string | null;
   modified: string | null;
-  language: string;
+  binary: boolean;
 };
 
 export type DiffNoteDraftInput = {
@@ -35,19 +36,8 @@ function asVersions(raw: unknown): FileVersions {
   return {
     original: v.original ?? null,
     modified: v.modified ?? null,
-    language: v.language || "plaintext",
+    binary: !!v.binary,
   };
-}
-
-function monacoLanguage(lang: string): string {
-  switch (lang) {
-    case "typescriptreact":
-      return "typescript";
-    case "javascriptreact":
-      return "javascript";
-    default:
-      return lang || "plaintext";
-  }
 }
 
 /** A working-tree diff is re-read on this beat while open. */
@@ -323,13 +313,20 @@ export function DiffView({
     }
   }, [mounted, notedRanges, shown]);
 
-  // Detach models from the diff widget before disposing them so Monaco does
-  // not throw during React unmount.
-  useEffect(
-    () => () => {
+  const comparable =
+    !!shown && !shown.binary && (shown.original ?? "") !== (shown.modified ?? "");
+
+  // The editor's texts are let go of here, whenever it leaves the page. They
+  // come off the widget first (Monaco throws when one it still shows is
+  // disposed), which has to happen before the wrapper's own clean-up: a
+  // layout effect is undone ahead of that one.
+  useLayoutEffect(() => {
+    if (!comparable) return;
+    return () => {
       const ed = editorRef.current;
       editorRef.current = null;
       notedMarksRef.current = null;
+      setMounted(false);
       if (!ed) return;
       try {
         const model = ed.getModel();
@@ -339,9 +336,8 @@ export function DiffView({
       } catch {
         // Already torn down.
       }
-    },
-    [],
-  );
+    };
+  }, [comparable]);
 
   useEffect(() => {
     return registerFindHandler("editor", () => {
@@ -380,7 +376,7 @@ export function DiffView({
         cur &&
         cur.original === next.original &&
         cur.modified === next.modified &&
-        cur.language === next.language
+        cur.binary === next.binary
       ) {
         return cur;
       }
@@ -477,11 +473,19 @@ export function DiffView({
     );
   }
 
+  if (!comparable) {
+    return (
+      <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-muted-foreground">
+        {shown.binary ? "Binary file" : "No changes in the text"}
+      </div>
+    );
+  }
+
   return (
     <>
       <DiffEditor
         height="100%"
-        language={monacoLanguage(shown.language)}
+        language={languageOf(path)}
         theme={monacoTheme}
         original={shown.original ?? ""}
         modified={shown.modified ?? ""}
@@ -511,6 +515,9 @@ export function DiffView({
           lineHeight: editorLineHeight,
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
+          renderWhitespace: "selection",
+          // A change of indent is a change.
+          ignoreTrimWhitespace: false,
         }}
       />
       {draft && onAddNote

@@ -37,6 +37,10 @@ export type GitGraphCommit = {
 
 export type GitSnapshot = GitStatus & {
   upstream: string;
+  /** There is somewhere to publish a branch without an upstream. */
+  hasRemote: boolean;
+  /** The checked-out commit. */
+  head: string;
   inProgress: string;
   stashCount: number;
   files: GitFile[];
@@ -121,6 +125,8 @@ export function asSnapshot(raw: unknown): GitSnapshot | undefined {
   return {
     ...st,
     upstream: s.upstream || "",
+    hasRemote: !!s.hasRemote,
+    head: s.head || "",
     inProgress: s.inProgress || "",
     stashCount: Number(s.stashCount) || 0,
     files,

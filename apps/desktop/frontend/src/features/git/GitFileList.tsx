@@ -3,6 +3,7 @@ import { FileDiff, List, ListTree, Search, X } from "lucide-react";
 import { confirm } from "@/lib/confirm";
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { useTransitionedList, ViewTransitionScope } from "@/lib/viewTransition";
+import { discardPrompt } from "./discardPrompt";
 import { GitFileGroup } from "./GitFileGroup";
 import type { GitHeaderAction } from "./GitFileGroupHeader";
 import { GitIconButton } from "./GitIconButton";
@@ -66,14 +67,16 @@ export function GitFileList({
   };
 
   const discard = async (list: GitFile[], fromStaged: boolean, what: string, busyId?: string) => {
-    const ok = await confirm({
-      title: "Discard changes?",
-      description: `${what} will be restored. This cannot be undone.`,
-      confirmLabel: "Discard",
-      destructive: true,
-    });
+    if (list.length === 0) return;
+    const ok = await confirm({ ...discardPrompt(list, fromStaged, what), destructive: true });
     if (ok) onDiscard(list, fromStaged, busyId);
   };
+  const discardStaged = (list: GitFile[]): GitHeaderAction => ({
+    id: "discard-paths",
+    label: "Discard all",
+    danger: true,
+    onClick: () => void discard(list, true, `${list.length} staged ${list.length === 1 ? "file" : "files"}`),
+  });
 
   const discardAll = async () => {
     const ok = await confirm({
@@ -102,7 +105,7 @@ export function GitFileList({
           },
           { id: filtered ? "stage-paths" : "stage-all", label: "Stage all", onClick: stageShown },
         ]
-      : [{ id: filtered ? "unstage-paths" : "unstage-all", label: "Unstage all", onClick: () => unstageShown(changeFiles) }];
+      : [discardStaged(changeFiles), { id: filtered ? "unstage-paths" : "unstage-all", label: "Unstage all", onClick: () => unstageShown(changeFiles) }];
 
   return (
     <div className="flex min-h-0 min-w-0 flex-auto flex-col">
@@ -178,6 +181,7 @@ export function GitFileList({
                   action="unstage"
                   busy={busy}
                   actions={[
+                    discardStaged(staged),
                     {
                       id: filtered ? "unstage-paths" : "unstage-all",
                       label: "Unstage all",

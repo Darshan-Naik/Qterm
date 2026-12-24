@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FolderTree, GitBranch as GitBranchIcon, Loader2 } from "lucide-react";
 import {
   DropdownMenu,
@@ -36,7 +36,7 @@ import {
   GitUnstageAll,
   GitUnstagePaths,
 } from "../../../wailsjs/go/main/App";
-import { PullRequestPanel } from "@/features/pull-request";
+import { branchChanged, PullRequestPanel } from "@/features/pull-request";
 import { openFileViewer } from "@/features/files";
 import { BranchPickerMenu } from "./BranchPickerMenu";
 import { GitActionRow } from "./GitActionRow";
@@ -115,6 +115,16 @@ export function GitPanel({
     }
   }, [open, requestedView, linked]);
 
+  // The pull request follows the branch, whoever switched it: this panel, or
+  // the agent in its terminal.
+  const branch = snap?.branch;
+  const lastBranch = useRef(branch);
+  useEffect(() => {
+    const was = lastBranch.current;
+    lastBranch.current = branch;
+    if (was && branch && was !== branch) void branchChanged(path);
+  }, [path, branch]);
+
   useEffect(() => {
     if (!open || busy) return;
     // Debounced polling: coalesce with Go in-flight status, avoid storms.
@@ -132,12 +142,14 @@ export function GitPanel({
     setError(null);
     try {
       const result = asResult(await fn());
+      // Also after a failure: a pull or stash that stops at a conflict has
+      // changed the repo.
+      invalidateGit(path);
+      if (rootPath && rootPath !== path) invalidateGit(rootPath);
       if (!result.ok) {
         setError(result);
         return false;
       }
-      invalidateGit(path);
-      if (rootPath && rootPath !== path) invalidateGit(rootPath);
       return true;
     } catch (err) {
       setError({
@@ -152,11 +164,24 @@ export function GitPanel({
     }
   };
 
+  const push = async (): Promise<boolean> => {
+    const ok = await run("push", () => GitPush(path));
+    if (ok) void branchChanged(path);
+    return ok;
+  };
+
+  // Pull first: a push is refused while the branch is behind.
+  const sync = async () => {
+    if (!snap) return;
+    if (snap.upstream && snap.behind > 0 && !(await run("pull", () => GitPull(path)))) return;
+    if (!snap.upstream || snap.ahead > 0) await push();
+  };
+
   const commit = async (message: string, andPush: boolean) => {
     const ok = await run(andPush ? "commit-push" : "commit", () => GitCommit(path, message));
     if (!ok) return;
     setCommitDraft(path, "");
-    if (andPush) await run("push", () => GitPush(path));
+    if (andPush) await push();
   };
 
   const stash = async () => {
@@ -174,7 +199,7 @@ export function GitPanel({
       <GitGraphView
         projectId={resolvedProjectId}
         path={path}
-        refreshKey={`${snap?.branch}:${snap?.ahead}:${snap?.behind}:${snap?.inProgress}`}
+        refreshKey={`${snap?.head}:${snap?.branch}:${snap?.ahead}:${snap?.behind}:${snap?.inProgress}`}
         onBack={() => setView("main")}
       />
     );
@@ -305,7 +330,8 @@ export function GitPanel({
     );
   }
 
-  const canPush = !!snap && (snap.ahead > 0 || !snap.upstream);
+  const canPublish = !!snap && !snap.upstream && snap.hasRemote && !!snap.head && snap.branch !== "HEAD";
+  const canPush = canPublish || (snap?.ahead ?? 0) > 0;
   const stagedCount = snap?.files.filter((f) => f.staged).length ?? 0;
   const dirty = !!snap?.dirty;
   const loading = snapQuery.isLoading && !snap;
@@ -363,9 +389,10 @@ export function GitPanel({
           ahead={snap?.ahead ?? 0}
           behind={snap?.behind ?? 0}
           canPush={canPush}
+          canPublish={canPublish}
           busy={busy}
           onPull={() => void run("pull", () => GitPull(path))}
-          onPush={() => void run("push", () => GitPush(path))}
+          onPush={() => void push()}
         />
         <GitOverflowMenu
           scope={scope}
@@ -494,6 +521,9 @@ export function GitPanel({
           loading={loading}
           ahead={snap?.ahead ?? 0}
           behind={snap?.behind ?? 0}
+          canPublish={canPublish}
+          syncing={busy === "push" || busy === "pull"}
+          onSync={() => void sync()}
           isRepo={snap ? snap.isRepo : true}
           error={snap?.error}
           onReview={() => openReview(projectId || resolvedProjectId, path, "all")}

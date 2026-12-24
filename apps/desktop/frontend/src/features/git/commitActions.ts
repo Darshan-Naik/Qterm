@@ -21,7 +21,13 @@ async function runOp(path: string, op: () => Promise<GitResult>, done: string): 
     const r = await op();
     invalidateGit(path);
     if (!r?.ok) {
-      toast.error(r?.stderr || "Git command failed");
+      // Paused, not refused: the panel now has what to resolve, and its
+      // continue and abort.
+      if (/conflict|could not (?:revert|apply)/i.test(`${r?.stdout ?? ""}\n${r?.stderr ?? ""}`)) {
+        toast.warning("It conflicts with later changes", { description: "Resolve them in the git panel, or abort." });
+      } else {
+        toast.error(r?.stderr || "Git command failed");
+      }
       return false;
     }
     toast.success(done);
