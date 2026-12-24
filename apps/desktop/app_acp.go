@@ -517,6 +517,18 @@ func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
 	return s.conn, true
 }
 
+// liveConn is acpConn, waiting for an agent that is still starting: it was
+// just restarted, or the chat was just opened.
+func (a *App) liveConn(sessionID string) (core.ChatConnection, bool) {
+	a.acpMu.Lock()
+	st := a.acpStarts[sessionID]
+	a.acpMu.Unlock()
+	if st != nil {
+		<-st.done
+	}
+	return a.acpConn(sessionID)
+}
+
 func (a *App) deliverViaACP(sessionID, prompt string, d chat.Delivery) error {
 	// What came before is loaded before the agent has the message: read later,
 	// its record would hold this turn as well, and show it twice.
@@ -662,7 +674,7 @@ func (a *App) setChatContext(sessionID string, used, max int, ifVersion int64) {
 	}
 	model := ""
 	if a.chat != nil {
-		model = a.chat.Snapshot(sessionID).Model
+		model = a.chat.Model(sessionID)
 	}
 	a.chatCtxMu.Lock()
 	if a.chatContext == nil {

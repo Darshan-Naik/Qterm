@@ -15,6 +15,7 @@ import {
 import { ChatAnsweredQuestions } from "./ChatAnsweredQuestions";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFormCard } from "./ChatFormCard";
+import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMermaidCard } from "./ChatMermaidCard";
 import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatNotice } from "./ChatNotice";
@@ -82,6 +83,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
         }
         toggleLabel="prompt"
         body={scheduled.prompt}
+        markdown={false}
       />
     );
   }
@@ -256,11 +258,14 @@ function FramedNotice({
   label,
   toggleLabel,
   body,
+  markdown = true,
 }: {
   icon: ReactNode;
   label: ReactNode;
   toggleLabel: string;
   body: string;
+  /** An agent wrote it, so it reads as a reply does; a prompt shows as it was typed. */
+  markdown?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -281,8 +286,13 @@ function FramedNotice({
       </button>
       {/* The gap above sits inside the fold, so it goes with it. */}
       <Reveal open={open} className="pt-1.5">
-        <div className="whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85">
-          {body}
+        <div
+          className={cn(
+            "break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85",
+            !markdown && "whitespace-pre-wrap"
+          )}
+        >
+          {markdown ? <ChatMarkdown source={body} className="text-[12px] text-inherit" /> : body}
         </div>
       </Reveal>
     </div>

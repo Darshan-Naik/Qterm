@@ -106,7 +106,7 @@ func (a *App) ChatRewindPreview(sessionID, itemID string) int {
 	if !ok || msgUUID == "" {
 		return 0
 	}
-	conn, ok := a.acpConn(strings.TrimSpace(sessionID))
+	conn, ok := a.liveConn(strings.TrimSpace(sessionID))
 	if !ok {
 		return 0
 	}
@@ -184,7 +184,7 @@ func (a *App) ChatRewindToWithFiles(sessionID, itemID string, restoreFiles bool)
 }
 
 func (a *App) rewindFiles(sessionID, msgUUID string) *core.ChatFileRewind {
-	conn, ok := a.acpConn(sessionID)
+	conn, ok := a.liveConn(sessionID)
 	rw, can := conn.(core.ChatFileRewinder)
 	if !ok || !can || msgUUID == "" {
 		return &core.ChatFileRewind{Error: "The agent isn’t running, so the files couldn’t be restored."}
