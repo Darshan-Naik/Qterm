@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/ansitext"
 	"qterm/internal/chat"
 	"qterm/internal/chatimage"
 	"qterm/internal/config"
@@ -269,7 +270,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			BotID: spec.BotID, ExtraArgs: spec.ExtraArgs,
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
 			EarlierConversations: spec.Earlier,
-			ExtensionID: spec.ExtensionID, Background: spec.Background,
+			ExtensionID:          spec.ExtensionID, Background: spec.Background,
 			NameLocked: spec.NameFixed,
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
@@ -755,39 +756,7 @@ func (a *App) terminalTail(sessionID string, limit int) string {
 	if len(raw) > limit {
 		raw = raw[len(raw)-limit:]
 	}
-	return strings.TrimSpace(strings.ToValidUTF8(stripANSICodes(string(raw)), ""))
-}
-
-func stripANSICodes(s string) string {
-	var b strings.Builder
-	b.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x1b && i+1 < len(s) {
-			switch s[i+1] {
-			case '[':
-				i += 2
-				for i < len(s) && (s[i] < 0x40 || s[i] > 0x7e) {
-					i++
-				}
-				continue
-			case ']':
-				i += 2
-				for i < len(s) && s[i] != 0x07 {
-					if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '\\' {
-						i++
-						break
-					}
-					i++
-				}
-				continue
-			}
-		}
-		if s[i] == '\r' {
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
+	return strings.TrimSpace(strings.ToValidUTF8(ansitext.Plain(raw), ""))
 }
 
 // DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.

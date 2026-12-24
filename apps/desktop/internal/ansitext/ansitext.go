@@ -32,8 +32,12 @@ func SequenceLen(data []byte) int {
 			}
 		}
 	default:
-		// Two-byte ESC Fe
-		return 2
+		// Any intermediate bytes (a charset choice, "ESC ( B"), then the final one.
+		for i := 1; i < len(data); i++ {
+			if data[i] < 0x20 || data[i] > 0x2f {
+				return i + 1
+			}
+		}
 	}
 	return -1
 }
