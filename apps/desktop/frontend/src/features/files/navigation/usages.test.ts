@@ -5,6 +5,7 @@ import {
   countFiles,
   filterUsages,
   isDefaultExport,
+  isInImport,
   isLazyLine,
   labelIn,
   mergeUsages,
@@ -46,6 +47,11 @@ test("isDefaultExport sees inline, named and wrapped exports", () => {
   assert.equal(isDefaultExport("export default memo(forwardRef(Panel));", "", "Panel"), true);
   assert.equal(isDefaultExport("export default Panels;", "", "Panel"), false);
   assert.equal(isDefaultExport("export const Panel = 1;", "export const Panel = 1;", "Panel"), false);
+});
+
+test("isInImport follows a list up to its import", () => {
+  const lines = ["import {", "  Card,", "  type Panel as P,", '} from "./ui";', "", "const {", "  a,", "} = b;", 'const x = import("./x");'];
+  assert.deepEqual(lines.map((_, i) => isInImport(lines, i)), [true, true, true, true, false, false, false, false, false]);
 });
 
 test("isLazyLine", () => {

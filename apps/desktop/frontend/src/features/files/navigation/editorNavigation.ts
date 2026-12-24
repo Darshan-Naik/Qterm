@@ -15,6 +15,7 @@ import { resolveOnDisk, type EditorFile } from "./resolveOnDisk";
 import {
   containsPlace,
   isDefaultExport,
+  isInImport,
   isLazyLine,
   labelIn,
   mergeUsages,
@@ -157,6 +158,15 @@ async function goToDefinition(editor: Editor, file: EditorFile, at: monaco.IPosi
   }
 
   const [{ absPath, range }] = places;
+  // While the server is still reading the project it knows only this file, and
+  // stops at the import. The disk knows where that leads.
+  if (absPath === file.absPath && isTsJs(model) && isInImport(model.getLinesContent(), range.startLineNumber - 1)) {
+    const onDisk = await resolveOnDisk(model, file, at);
+    if (onDisk) {
+      jump(editor, file, onDisk);
+      return;
+    }
+  }
   if (absPath === file.absPath && containsPlace(range, at)) {
     await findUsages(editor, file, at, { jumpIfSingle: true, declaration: range });
     return;

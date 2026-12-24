@@ -37,6 +37,21 @@ export function labelIn(root: string, absPath: string): string {
   return base && absPath.startsWith(`${base}/`) ? absPath.slice(base.length + 1) : absPath;
 }
 
+/** How many lines a long import list is followed up to its start. */
+const IMPORT_LINES = 60;
+
+/** Whether a zero-based line of a file is part of an import of another module. */
+export function isInImport(lines: readonly string[], line: number): boolean {
+  for (let i = line; i >= 0 && line - i < IMPORT_LINES; i--) {
+    const text = lines[i] ?? "";
+    if (/^\s*import\b(?!\s*[(.])/.test(text)) return true;
+    // Only names, commas and braces come between an import and its end.
+    if (!/^[\w$\s,{}*]*(?:from\s*["'][^"']*["'];?\s*)?$/.test(text)) return false;
+    if (i < line && /[}"';]/.test(text)) return false;
+  }
+  return false;
+}
+
 const LAZY_CALL = /\b(?:lazy\w*|dynamic|loadable|defineAsyncComponent)\s*\(|=>\s*import\s*\(/i;
 
 /** Whether a line loads what it names on demand. */
