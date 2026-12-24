@@ -10,10 +10,10 @@ import {
   formatChords,
   SHORTCUT_GROUPS,
   SHORTCUT_META,
-  type ShortcutGroup,
 } from "@/lib/shortcuts";
 import { formatShortcutKey } from "@/lib/shortcutLabel";
 import { resetAllKeybindings, useUI } from "@/store/ui";
+import { FIXED_GROUPS, GROUP_ROWS, type InfoRow } from "../fixedShortcuts";
 import { SYSTEM_HOTKEY_ROWS, useSystemHotkeys } from "../systemHotkeys";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
@@ -21,68 +21,12 @@ import { ComposerShortcutRows } from "./ComposerShortcutRows";
 import { ShortcutRow } from "./ShortcutRow";
 import { SystemHotkeyRow } from "./SystemHotkeyRow";
 
-type InfoRow = {
-  id: string;
-  label: string;
-  description?: string;
-  keys: string[];
-  altKeys?: string[];
-  searchExtra?: string;
-};
-
-const INDEX_ROWS: Partial<Record<ShortcutGroup, InfoRow[]>> = {
-  Project: [
-    {
-      id: "project-by-index",
-      label: "Switch to project 1–9",
-      description: "Jump to a project by its sidebar position",
-      keys: [formatShortcutKey("mod"), "1–9"],
-      searchExtra: "cmd 1 2 3 4 5 6 7 8 9 index",
-    },
-  ],
-  Terminal: [
-    {
-      id: "session-by-index",
-      label: "Switch to session 1–9",
-      description: "Jump to a session in the active project by position",
-      keys: [formatShortcutKey("mod"), formatShortcutKey("alt"), "1–9"],
-      searchExtra: "cmd alt opt 1 2 3 4 5 6 7 8 9 index",
-    },
-  ],
-};
-
-const mod = formatShortcutKey("mod");
-const alt = formatShortcutKey("alt");
-const shift = formatShortcutKey("shift");
-
-const EDITOR_ROWS: InfoRow[] = [
-  { id: "editor-save", label: "Save file", keys: [mod, "S"], searchExtra: "Mod+S" },
-  { id: "editor-find", label: "Find", keys: [mod, "F"], searchExtra: "Mod+F" },
-  { id: "editor-replace", label: "Replace", keys: [mod, alt, "F"], searchExtra: "Mod+Alt+F" },
-  { id: "editor-find-next", label: "Find next", keys: [mod, "G"], searchExtra: "Mod+G" },
-  { id: "editor-find-prev", label: "Find previous", keys: [mod, shift, "G"], searchExtra: "Mod+Shift+G" },
-  { id: "editor-format", label: "Format document", keys: [alt, shift, "F"], searchExtra: "Alt+Shift+F" },
-  { id: "editor-comment", label: "Toggle line comment", keys: [mod, "/"], searchExtra: "Mod+/" },
-  { id: "editor-multi-cursor", label: "Add cursor to next match", keys: [mod, "D"], searchExtra: "Mod+D" },
-  { id: "editor-move-up", label: "Move line up", keys: [alt, "↑"], searchExtra: "Alt+ArrowUp" },
-  { id: "editor-move-down", label: "Move line down", keys: [alt, "↓"], searchExtra: "Alt+ArrowDown" },
-  { id: "editor-copy-down", label: "Copy line down", keys: [alt, shift, "↓"], searchExtra: "Alt+Shift+ArrowDown" },
-  {
-    id: "editor-definition",
-    label: "Go to definition",
-    description: "On a declaration, its usages",
-    keys: ["F12"],
-    altKeys: [mod, "Click"],
-    searchExtra: "F12 Cmd+Click definition jump",
-  },
-  {
-    id: "editor-usages",
-    label: "Find usages",
-    keys: [shift, "F12"],
-    altKeys: [alt, "F7"],
-    searchExtra: "Shift+F12 Alt+F7 references",
-  },
-];
+const rowMatches = (row: InfoRow, group: string, q: string): boolean =>
+  !q ||
+  fuzzyMatches(
+    q,
+    [row.label, row.description, row.keys.join(""), row.altKeys?.join(""), row.searchExtra, group].filter(Boolean).join(" ")
+  );
 
 const COMPOSER_SEARCH = "chat box composer send queue retract undo stop suggestion tab recall history esc enter";
 
@@ -126,29 +70,18 @@ export function ShortcutsPage() {
         const haystack = [s.label, s.description || "", formatted, group].join(" ");
         return fuzzyMatches(q, haystack);
       });
-      const infoRows = (INDEX_ROWS[group] || []).filter((row) => {
-        if (!q) return true;
-        const haystack = [row.label, row.description || "", row.keys.join(""), row.searchExtra || "", group].join(" ");
-        return fuzzyMatches(q, haystack);
-      });
+      const infoRows = (GROUP_ROWS[group] ?? []).filter((row) => rowMatches(row, group, q));
       return { group, items, infoRows };
     }).filter((g) => g.items.length > 0 || g.infoRows.length > 0);
   }, [keybindings, q]);
 
-  const filteredEditorRows = useMemo(() => {
-    if (!q) return EDITOR_ROWS;
-    return EDITOR_ROWS.filter((row) => {
-      const haystack = [
-        row.label,
-        row.description || "",
-        row.keys.join(""),
-        row.altKeys?.join("") || "",
-        row.searchExtra || "",
-        "Editor",
-      ].join(" ");
-      return fuzzyMatches(q, haystack);
-    });
-  }, [q]);
+  const fixedGroups = useMemo(
+    () =>
+      FIXED_GROUPS.map(({ title, rows }) => ({ title, rows: rows.filter((row) => rowMatches(row, title, q)) })).filter(
+        ({ rows }) => rows.length > 0
+      ),
+    [q]
+  );
 
   const extensionGroups = useMemo(() => {
     return extensions
@@ -163,11 +96,7 @@ export function ShortcutsPage() {
             description: extensionShortcutBound(ext.id, cmd.id) ? undefined : "Off: the app already uses this",
             searchExtra: `${cmd.keybinding} ${ext.name} extension`,
           }))
-          .filter((row) => {
-            if (!q) return true;
-            const haystack = [row.label, row.keys.join(""), row.searchExtra || ""].join(" ");
-            return fuzzyMatches(q, haystack);
-          });
+          .filter((row) => rowMatches(row, ext.name, q));
         return { id: ext.id, title: ext.name, rows };
       })
       .filter((g) => g.rows.length > 0);
@@ -178,7 +107,7 @@ export function ShortcutsPage() {
     systemRows.length > 0 ||
     showComposer ||
     filteredGroups.length > 0 ||
-    filteredEditorRows.length > 0 ||
+    fixedGroups.length > 0 ||
     extensionGroups.length > 0;
 
   return (
@@ -263,16 +192,16 @@ export function ShortcutsPage() {
             </div>
           ) : null}
 
-          {filteredEditorRows.length > 0 ? (
-            <div className="mb-6">
-              <SectionLabel>Editor</SectionLabel>
+          {fixedGroups.map(({ title, rows }) => (
+            <div key={title} className="mb-6">
+              <SectionLabel>{title}</SectionLabel>
               <SettingCard>
-                {filteredEditorRows.map((row) => (
+                {rows.map((row) => (
                   <DisplayShortcutRow key={row.id} row={row} />
                 ))}
               </SettingCard>
             </div>
-          ) : null}
+          ))}
 
           {extensionGroups.map((ext) => (
             <div key={ext.id} className="mb-6 last:mb-0">
