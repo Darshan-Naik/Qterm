@@ -33,6 +33,22 @@ type SessionStatus struct {
 	LastEventAt   int64  `json:"lastEventAt,omitempty"`
 }
 
+// ProjectView is what list_projects returns about a project.
+type ProjectView struct {
+	ProjectID string `json:"projectId"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	// IsCallerProject marks the one the asking session runs in.
+	IsCallerProject bool `json:"isCallerProject,omitempty"`
+}
+
+// Delivery says whether something meant for the user reached them.
+type Delivery struct {
+	OK        bool   `json:"ok"`
+	Delivered bool   `json:"delivered"`
+	Reason    string `json:"reason,omitempty"`
+}
+
 // SessionView is what list/spawn tools return about a session.
 type SessionView struct {
 	SessionID       string        `json:"sessionId"`
@@ -43,6 +59,7 @@ type SessionView struct {
 	AdapterID       string        `json:"adapterId,omitempty"`
 	ParentSessionID string        `json:"parentSessionId,omitempty"`
 	CreatedBy       string        `json:"createdBy,omitempty"`
+	IsCaller        bool          `json:"isCaller,omitempty"`
 	Status          SessionStatus `json:"status"`
 }
 
@@ -51,7 +68,13 @@ type Tool struct {
 	Name        string         `json:"name"`
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
+	// Meta is handed to the agent's CLI with the tool.
+	Meta map[string]any `json:"_meta,omitempty"`
 }
+
+// upFront has an agent whose CLI looks tools up as needed be given this one at
+// the start. For a tool nobody would think to look for.
+var upFront = map[string]any{"anthropic/alwaysLoad": true}
 
 // Error is a message written for the agent (not a stack dump).
 type Error struct {

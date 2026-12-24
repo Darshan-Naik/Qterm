@@ -6,22 +6,19 @@ type Host interface {
 	// app doesn't know (one it didn't start).
 	Caller(sessionID string) (Caller, bool)
 
-	ListProjects() []map[string]any
-	ListSessions(callerSessionID string) []SessionView
+	ListProjects(callerSessionID string) []ProjectView
+	ListSessions(callerSessionID, projectID string) ([]SessionView, error)
 	SpawnSession(callerSessionID string, args map[string]any) (SessionView, error)
 	SendPrompt(callerSessionID, sessionID, prompt string) error
 	InterruptSession(callerSessionID, sessionID string) error
 	CloseSession(callerSessionID, sessionID string) error
 	RenameSession(callerSessionID, sessionID, name string) error
-	NotifyUser(callerSessionID, title, body string, focus bool) error
+	NotifyUser(callerSessionID, title, body string, focus bool) (Delivery, error)
 	ReadHandoff(callerSessionID, handoffID string) (string, error)
 	SessionStatus(sessionID string) SessionStatus
 	MoveSession(callerSessionID string, args map[string]any) (any, error)
 
-	// Terminals (sessions that run a shell rather than an agent)
-	ReadTerminalOutput(callerSessionID string, args map[string]any) (any, error)
-	InterruptTerminal(callerSessionID string, args map[string]any) (any, error)
-	CloseTerminal(callerSessionID string, args map[string]any) (any, error)
+	TerminalHost
 
 	BrowserOpen(callerSessionID string, args map[string]any) (any, error)
 	BrowserListTabs(callerSessionID string, args map[string]any) (any, error)
@@ -54,9 +51,6 @@ type Host interface {
 
 	// Bot helpers
 	ListBots(callerSessionID string, args map[string]any) (any, error)
-	ListBotJobs(callerSessionID string, args map[string]any) (any, error)
-	AttachBotJob(callerSessionID string, args map[string]any) (any, error)
-	UpdateBotJob(callerSessionID string, args map[string]any) (any, error)
 	BotFollowSession(callerSessionID string, args map[string]any) (any, error)
 
 	// Team helpers
@@ -74,6 +68,8 @@ type Host interface {
 	BotDispatch(callerSessionID string, args map[string]any) (any, error)
 	BotJobs(callerSessionID string, args map[string]any) (any, error)
 	BotMessageJob(callerSessionID string, args map[string]any) (any, error)
+	BotArchiveJobs(callerSessionID string, args map[string]any) (any, error)
+	BotRestoreJob(callerSessionID string, args map[string]any) (any, error)
 	BotSessions(callerSessionID string, args map[string]any) (any, error)
 	BotRoster(callerSessionID string, args map[string]any) (any, error)
 	BotTell(callerSessionID string, args map[string]any) (any, error)

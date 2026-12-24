@@ -10,35 +10,6 @@ import (
 	"qterm/internal/teams"
 )
 
-func argStrings(args map[string]any, key string) []string {
-	raw, ok := args[key]
-	if !ok || raw == nil {
-		return nil
-	}
-	switch list := raw.(type) {
-	case []string:
-		out := make([]string, 0, len(list))
-		for _, s := range list {
-			if s = strings.TrimSpace(s); s != "" {
-				out = append(out, s)
-			}
-		}
-		return out
-	case []any:
-		out := make([]string, 0, len(list))
-		for _, item := range list {
-			if s, ok := item.(string); ok {
-				if s = strings.TrimSpace(s); s != "" {
-					out = append(out, s)
-				}
-			}
-		}
-		return out
-	default:
-		return nil
-	}
-}
-
 // teamToolErr passes a team refusal through as written: it is meant for the
 // agent reading it.
 func teamToolErr(err error) error {

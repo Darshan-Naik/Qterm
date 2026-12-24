@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
+	"qterm/internal/sessionlaunch"
 )
 
 // ListAgentSessions returns on-disk agent history (no plugin/PATH required).
@@ -24,6 +26,42 @@ func (a *App) ListAgentSessions(query, cliID string) []agentcli.AgentSession {
 		Limit: 80,
 	})
 	return append(list, a.searchHistoryConversations(query, cliID, list)...)
+}
+
+// projectOfFolder is the project a folder belongs to, one of its worktrees
+// included; empty when none has it.
+func (a *App) projectOfFolder(dir string) string {
+	dir = strings.TrimSpace(dir)
+	if dir == "" || a.projects == nil {
+		return ""
+	}
+	if id, _, ok := a.findProjectByPath(dir); ok {
+		return id
+	}
+	if p, ok := a.projectOfWorktree(filepath.Clean(dir)); ok {
+		return p.ID
+	}
+	return ""
+}
+
+// reopenConversation brings a past conversation back as a session, in the view
+// the user has their sessions open in.
+func (a *App) reopenConversation(past agentcli.AgentSession, projectID, name string) (SessionDTO, error) {
+	if _, chats := a.chatProvider(past.CLI); chats && a.defaultSessionView() == sessionlaunch.ViewChat {
+		cwd := past.Cwd
+		if !isDir(cwd) {
+			cwd = ""
+		}
+		return a.createAgentSession(sessionlaunch.Spec{
+			ProjectID: projectID, Cwd: cwd, Name: name, AdapterID: past.CLI,
+			View: sessionlaunch.ViewChat, ResumeID: past.ID,
+		})
+	}
+	dto, err := a.ResumeAgentSession(past.CLI, past.ID, projectID)
+	if err == nil && name != "" && name != dto.Name && a.renameSession(dto.ID, name, renameAgent) {
+		dto.Name = name
+	}
+	return dto, err
 }
 
 // ResumeAgentSession asks the CLI adapter for the resume command, opens a
@@ -285,6 +323,12 @@ func (a *App) ResizeSession(id string, cols, rows int) error {
 func (a *App) KillSession(id string) error {
 	if err := a.guardUserLifecycle(id); err != nil {
 		return err
+	}
+	// Helpers an agent started under it go with it.
+	for _, sub := range subSessionsOf(a.store.Get(), id) {
+		if a.guardUserLifecycle(sub) == nil {
+			_ = a.killSessionUnchecked(sub)
+		}
 	}
 	return a.killSessionUnchecked(id)
 }

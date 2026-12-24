@@ -135,9 +135,6 @@ func mayDrive(cfg config.AppConfig, c control.Caller, targetID string) error {
 	if c.Role != control.RoleBot {
 		return nil
 	}
-	if target.ParentSessionID == c.SessionID {
-		return nil
-	}
 	if b, ok := botByID(cfg, c.BotID); ok && slices.Contains(b.FollowedSessionIDs, targetID) {
 		return nil
 	}
@@ -187,51 +184,38 @@ func callerBot(cfg config.AppConfig, c control.Caller, requestedBotID string) (c
 	return b, nil
 }
 
+// followableSession is a session a bot may follow: an agent session of the
+// user's own. A bot's conversation, its workers and a team's members have
+// someone looking after them already.
+func followableSession(cfg config.AppConfig, id string) (config.SessionMeta, bool) {
+	meta, ok := sessionByID(cfg, id)
+	st := harnessStateOf(cfg)
+	if !ok || meta.Archived || meta.Kind != sessionlaunch.KindAgent || managed.IsBotSession(st, id) || managed.IsManaged(st, id) {
+		return config.SessionMeta{}, false
+	}
+	return meta, true
+}
+
 // botMayFollow decides whether bot b may start following targetID: an agent
 // session of the user's own, under the follow limit.
 func botMayFollow(cfg config.AppConfig, b config.BotMeta, targetID string) error {
-	target, ok := sessionByID(cfg, targetID)
-	if !ok {
+	if _, ok := sessionByID(cfg, targetID); !ok {
 		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
 	}
 	if slices.Contains(b.FollowedSessionIDs, targetID) {
 		return nil
 	}
-	st := harnessStateOf(cfg)
-	if targetID == b.SessionID || managed.IsBotSession(st, targetID) || managed.IsManaged(st, targetID) || target.Kind != sessionlaunch.KindAgent {
+	if _, ok := followableSession(cfg, targetID); !ok {
 		return control.Fail("That is not a session a bot can follow: it must be an agent session of the user's own.")
 	}
 	live := 0
 	for _, id := range b.FollowedSessionIDs {
-		if _, ok := sessionByID(cfg, id); ok {
+		if _, ok := followableSession(cfg, id); ok {
 			live++
 		}
 	}
 	if live >= botFollowLimit {
 		return control.Fail(fmt.Sprintf("You already follow %d sessions, which is the limit. Stop following some first.", live))
-	}
-	return nil
-}
-
-// botMayAttach decides whether bot b may make targetID one of its workers.
-// Attaching locks the session to the bot, so only a session the bot started
-// itself qualifies, never one of the user's.
-func botMayAttach(cfg config.AppConfig, b config.BotMeta, targetID string) error {
-	target, ok := sessionByID(cfg, targetID)
-	if !ok {
-		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
-	}
-	if target.ParentSessionID != b.SessionID {
-		return control.Fail(fmt.Sprintf("You cannot attach %q: only a session you started can become your worker.", target.Name))
-	}
-	st := harnessStateOf(cfg)
-	if managed.IsManaged(st, targetID) || managed.IsBotSession(st, targetID) {
-		return control.Fail(fmt.Sprintf("You cannot attach %q: it already has an owner.", target.Name))
-	}
-	for _, m := range cfg.TeamMembers {
-		if m.SessionID == targetID {
-			return control.Fail(fmt.Sprintf("You cannot attach %q: it is on a team.", target.Name))
-		}
 	}
 	return nil
 }
@@ -247,5 +231,5 @@ func jobOfBot(cfg config.AppConfig, b config.BotMeta, jobID string) (config.BotJ
 		}
 		return j, nil
 	}
-	return config.BotJobMeta{}, control.Fail("No such job. Use list_bot_jobs to see yours.")
+	return config.BotJobMeta{}, control.Fail("No such job. Use bot_jobs to see yours.")
 }

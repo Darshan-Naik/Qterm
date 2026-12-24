@@ -19,6 +19,7 @@ func builtinTools() []Tool {
 	allToolsOnce.Do(func() {
 		allTools = append(allTools, coreTools()...)
 		allTools = append(allTools, terminalTools()...)
+		allTools = append(allTools, automationTools()...)
 		allTools = append(allTools, deepenTools()...)
 		allTools = append(allTools, computerTools()...)
 	})
@@ -43,32 +44,40 @@ func coreTools() []Tool {
 	return []Tool{
 		{
 			Name:        "list_projects",
-			Description: "List projects open in Qterm.",
+			Description: "List the projects open in the app: id, name and folder. isCallerProject marks the one you run in. Worktrees belong to their project: use list_worktrees for those.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
 			Name:        "list_sessions",
-			Description: "List agent sessions the caller can see, with live status.",
-			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-		},
-		{
-			Name:        "spawn_session",
-			Description: "Start a new agent session. Optional prompt is delivered once it is up.",
+			Description: "List agent sessions across the app with their live status: whether each is working, blocked waiting for a human, or idle. Each carries a link: markdown that opens it in the app, to put in your reply wherever you name it. isCaller marks you.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string", "description": "Project to run in. Defaults to your own."},
-					"name":      map[string]any{"type": "string"},
-					"adapterId": map[string]any{"type": "string", "description": "Agent to run. Defaults to the one you run under, then the app's default agent."},
-					"view":      map[string]any{"type": "string", "description": "cli or chat"},
-					"prompt":    map[string]any{"type": "string"},
-					"cwd":       map[string]any{"type": "string"},
+					"projectId": map[string]any{"type": "string", "description": "Limit to one project. Omit for every project."},
+				},
+			},
+		},
+		{
+			Name:        "spawn_session",
+			Description: "Start a new agent session anywhere: in any project open in the app (see list_projects), or in any folder on disk by path, which is opened as a project if it is not one yet. Optionally give it a first prompt. It is either your sub-session (nested under you, closed when you are) or a top-level session of the project that outlives you; set subSession to choose. Make it a sub-session when it is a helper for your own work, and top-level when the user asks for a session of their own. The result carries a link: markdown that opens the session in the app. Put it in your reply wherever you name the session.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"projectId":  map[string]any{"type": "string", "description": "Project to run in, from list_projects. Defaults to your own."},
+					"path":       map[string]any{"type": "string", "description": "Folder to run in instead of projectId, for one that is not open in the app. Absolute, ~/…, or relative to your directory."},
+					"cwd":        map[string]any{"type": "string", "description": "Folder inside the project to run in, such as a worktree from create_worktree. Defaults to the project's own."},
+					"name":       map[string]any{"type": "string", "description": "Name for the session, shown in the app."},
+					"prompt":     map[string]any{"type": "string", "description": "First prompt, sent once the agent is up. Omit to leave the session idle."},
+					"adapterId":  map[string]any{"type": "string", "description": "Agent to run. Defaults to the one you run under, then the app's default agent."},
+					"view":       map[string]any{"type": "string", "description": "cli or chat. Defaults to chat when you are in one."},
+					"extraArgs":  map[string]any{"type": "string", "description": "Extra flags for the agent's CLI, for a session in the cli view. To continue a past conversation use reopen_session, not a resume flag."},
+					"subSession": map[string]any{"type": "boolean", "description": "True: nested under you and closed with you. False: a top-level session that outlives you. Defaults to true in your own project, false elsewhere."},
 				},
 			},
 		},
 		{
 			Name:        "send_prompt",
-			Description: "Send a prompt to a session the caller owns or spawned.",
+			Description: "Send a prompt to another session. If the user is part-way through typing there, it goes around their draft, never into it. The call returns straight away: use list_sessions or read_session_output to see what came of it.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId", "prompt"},
@@ -91,7 +100,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "close_session",
-			Description: "Close a session the caller spawned.",
+			Description: "Close a session you started and every sub-session under it, stopping their agents.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
@@ -137,14 +146,14 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "notify_user",
-			Description: "Show a notification to the user.",
+			Description: "Send the user a desktop notification. Use it when you need a person and cannot continue, not to report routine progress, which they can already see in the app.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"title":   map[string]any{"type": "string"},
-					"body":    map[string]any{"type": "string"},
+					"body":    map[string]any{"type": "string", "description": "What you need from them. One line."},
 					"message": map[string]any{"type": "string", "description": "Alias for body."},
-					"focus":   map[string]any{"type": "boolean"},
+					"focus":   map[string]any{"type": "boolean", "description": "Also bring the app forward on your session. Only when the user asked for that."},
 				},
 			},
 		},
@@ -290,87 +299,6 @@ func coreTools() []Tool {
 			},
 		},
 		{
-			Name:        "automations_list",
-			Description: "List scheduled automations the user can see.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
-			Name:        "automations_create",
-			Description: "Create a scheduled prompt the app will deliver. Prefer everyMinutes or a five-field cron expression.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"name", "prompt"},
-				"properties": map[string]any{
-					"name":          map[string]any{"type": "string"},
-					"prompt":        map[string]any{"type": "string"},
-					"projectId":     map[string]any{"type": "string"},
-					"everyMinutes":  map[string]any{"type": "number"},
-					"cron":          map[string]any{"type": "string"},
-					"adapterId":     map[string]any{"type": "string"},
-					"session":       map[string]any{"type": "string", "description": "same or fresh"},
-					"notify":        map[string]any{"type": "string", "description": "always, on-alert, or never"},
-					"expiresInDays": map[string]any{"type": "number"},
-				},
-			},
-		},
-		{
-			Name:        "automations_update",
-			Description: "Update or pause an automation.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"automationId"},
-				"properties": map[string]any{
-					"automationId": map[string]any{"type": "string"},
-					"name":         map[string]any{"type": "string"},
-					"prompt":       map[string]any{"type": "string"},
-					"everyMinutes": map[string]any{"type": "number"},
-					"cron":         map[string]any{"type": "string"},
-					"enabled":       map[string]any{"type": "boolean"},
-					"notify":        map[string]any{"type": "string"},
-					"session":       map[string]any{"type": "string"},
-					"expiresInDays": map[string]any{"type": "number"},
-				},
-			},
-		},
-		{
-			Name:        "automations_delete",
-			Description: "Delete an automation.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"automationId"},
-				"properties": map[string]any{
-					"automationId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
-			Name:        "automations_run_now",
-			Description: "Run an automation immediately.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"automationId"},
-				"properties": map[string]any{
-					"automationId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
-			Name:        "automations_cancel",
-			Description: "Stop an in-flight run for an automation.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"automationId"},
-				"properties": map[string]any{
-					"automationId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
 			Name:        "get_session_status",
 			Description: "Live status for one session (alive, working, awaiting input, current tool).",
 			InputSchema: map[string]any{
@@ -423,19 +351,14 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "read_session_output",
-			Description: "Read the end of a session as plain text: its conversation when it is a chat, its terminal output otherwise.",
+			Description: "Read the tail of another session, to check on progress or see why one is stuck. A session in the chat view comes back as its conversation in plain text: what was asked, what the agent replied, and a line per step it took. One in a terminal comes back as its output. A bot's conversation and its workers' can be read the same way.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"sessionId"},
 				"properties": map[string]any{
 					"sessionId": map[string]any{"type": "string"},
-					"maxChars": map[string]any{
-						"type": "number", "description": "How many trailing characters to return. Default 4000, max 20000.",
-					},
-					"before": map[string]any{
-						"type":        "number",
-						"description": "Chats only: read further back, ending at this position. Pass the `start` of the last answer to page towards the beginning.",
-					},
+					"maxChars":  map[string]any{"type": "number", "description": "Trailing characters to return. Default 4000, at most 100000."},
+					"before":    map[string]any{"type": "number", "description": "Chat view only: read further back, ending at this position. Pass the start of the last answer to page towards the beginning."},
 				},
 			},
 		},
@@ -461,15 +384,15 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "create_worktree",
-			Description: "Create a linked worktree. Uses the project's shared links and setup script when present.",
+			Description: "Create a git worktree for a branch, so a parallel line of work has its own checkout instead of switching branches under a running session. An existing branch is checked out; a new one is made from the current HEAD, or from commitish. Shares what the project shares with its worktrees and runs its setup script. Start work in it with spawn_session and cwd.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"projectId": map[string]any{"type": "string"},
-					"branch":    map[string]any{"type": "string"},
-					"path":      map[string]any{"type": "string"},
-					"commitish": map[string]any{"type": "string"},
-					"runSetup":  map[string]any{"type": "boolean"},
+					"projectId": map[string]any{"type": "string", "description": "Project to add it to. Defaults to your own."},
+					"branch":    map[string]any{"type": "string", "description": "Branch to check out in it. Omit for a suggested new one."},
+					"path":      map[string]any{"type": "string", "description": "Where to put it. Defaults to the project's worktree folder."},
+					"commitish": map[string]any{"type": "string", "description": "What a new branch starts from. Defaults to HEAD."},
+					"runSetup":  map[string]any{"type": "boolean", "description": "Default true."},
 				},
 			},
 		},
@@ -487,47 +410,8 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "list_bots",
-			Description: "List standing bots and which sessions they follow.",
+			Description: "The user's bots: standing agents, each with a role of its own, that hand work to workers. Shows what each is for and how many jobs it has going. Look here when something is a bot's kind of work, or before creating a bot that may already exist.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-		},
-		{
-			Name:        "list_bot_jobs",
-			Description: "List bot worker jobs. Pass botId to filter, or omit when the caller is a bot.",
-			InputSchema: map[string]any{
-				"type": "object",
-				"properties": map[string]any{
-					"botId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
-			Name:        "attach_bot_job",
-			Description: "Attach a session as a bot worker job the bot can drive and follow.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"sessionId"},
-				"properties": map[string]any{
-					"botId":     map[string]any{"type": "string"},
-					"sessionId": map[string]any{"type": "string"},
-					"title":     map[string]any{"type": "string"},
-					"brief":     map[string]any{"type": "string"},
-					"projectId": map[string]any{"type": "string"},
-				},
-			},
-		},
-		{
-			Name:        "update_bot_job",
-			Description: "Update a bot job status, question, or result.",
-			InputSchema: map[string]any{
-				"type":     "object",
-				"required": []any{"jobId"},
-				"properties": map[string]any{
-					"jobId":    map[string]any{"type": "string"},
-					"status":   map[string]any{"type": "string"},
-					"question": map[string]any{"type": "string"},
-					"result":   map[string]any{"type": "string"},
-				},
-			},
 		},
 		{
 			Name:        "bot_follow_session",
@@ -618,9 +502,10 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 	caller := c.SessionID
 	switch tool {
 	case "list_projects":
-		return host.ListProjects(), nil
+		return host.ListProjects(caller), nil
 	case "list_sessions":
-		return host.ListSessions(caller), nil
+		projectID, _ := args["projectId"].(string)
+		return host.ListSessions(caller, strings.TrimSpace(projectID))
 	case "spawn_session":
 		view, err := host.SpawnSession(caller, args)
 		if err != nil {
@@ -639,12 +524,6 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return map[string]any{"ok": true}, host.CloseSession(caller, sid)
 	case "move_session":
 		return host.MoveSession(caller, args)
-	case "read_terminal_output":
-		return host.ReadTerminalOutput(caller, args)
-	case "interrupt_terminal":
-		return host.InterruptTerminal(caller, args)
-	case "close_terminal":
-		return host.CloseTerminal(caller, args)
 	case "rename_session":
 		sid, _ := args["sessionId"].(string)
 		if strings.TrimSpace(sid) == "" {
@@ -666,7 +545,7 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 			body, _ = args["message"].(string)
 		}
 		focus, _ := args["focus"].(bool)
-		return map[string]any{"ok": true}, host.NotifyUser(caller, title, body, focus)
+		return host.NotifyUser(caller, title, body, focus)
 	case "update_plan":
 		return host.UpdatePlan(caller, args)
 	case "wrap_up":
@@ -719,12 +598,6 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.RemoveWorktree(caller, args)
 	case "list_bots":
 		return host.ListBots(caller, args)
-	case "list_bot_jobs":
-		return host.ListBotJobs(caller, args)
-	case "attach_bot_job":
-		return host.AttachBotJob(caller, args)
-	case "update_bot_job":
-		return host.UpdateBotJob(caller, args)
 	case "bot_follow_session":
 		return host.BotFollowSession(caller, args)
 	case "list_teams":
@@ -736,6 +609,9 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 	case "send_team_prompt":
 		return host.SendTeamPrompt(caller, args)
 	default:
+		if out, err, ok := runTerminalTool(host, tool, caller, args); ok {
+			return out, err
+		}
 		if out, err, ok := runDeepenTool(host, tool, caller, args); ok {
 			return out, err
 		}

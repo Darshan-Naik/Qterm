@@ -30,8 +30,9 @@ type MCPConfig struct {
 
 // RunMCP serves the stdio MCP server agents are given: qterm mcp.
 //
-// The terminal tools are answered over the Qterm bridge HTTP API; every other
-// tool (sessions, browser, computer use, extensions, bots, teams, …) is
+// What acts on the app's windows (panes, focus, theme) is answered over the
+// Qterm bridge HTTP API; every other tool (terminals, sessions, browser,
+// computer use, extensions, bots, teams, …) is
 // forwarded to the app's control socket, which owns their names, schemas and
 // rules. Both are offered as one tool list, filtered by what the calling
 // session may use.
@@ -275,24 +276,6 @@ func mcpTools() []map[string]any {
 			"type":       "object",
 			"properties": map[string]any{},
 		}),
-		tool("create_terminal", "Create a new terminal in Qterm. Omit projectId/cwd to create in the same project as this agent.", map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"projectId": map[string]any{"type": "string", "description": "Qterm project id from list_projects / get_terminal_id"},
-				"name":      map[string]any{"type": "string"},
-				"cwd":       map[string]any{"type": "string"},
-			},
-		}),
-		tool("rename_terminal", "Rename a Qterm terminal. Prefer id from get_terminal_id. NEVER use printf/OSC.", map[string]any{
-			"type":     "object",
-			"required": []any{"name"},
-			"properties": map[string]any{
-				"id":         map[string]any{"type": "string", "description": "Terminal id from get_terminal_id"},
-				"terminalId": map[string]any{"type": "string", "description": "Alias for id"},
-				"name":       map[string]any{"type": "string"},
-			},
-		}),
-		tool("list_terminals", "List Qterm terminals", map[string]any{"type": "object", "properties": map[string]any{}}),
 		tool("focus_terminal", "Focus a Qterm terminal pane", map[string]any{
 			"type":     "object",
 			"required": []any{"id"},
@@ -308,26 +291,6 @@ func mcpTools() []map[string]any {
 				"terminalId": map[string]any{"type": "string"},
 				"direction":  map[string]any{"type": "string", "description": "right or down"},
 				"name":       map[string]any{"type": "string"},
-			},
-		}),
-		tool("write_terminal", "Type text into a Qterm terminal. Set submit true to press Return. Omit id to write to THIS agent pane.", map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"id":         map[string]any{"type": "string"},
-				"terminalId": map[string]any{"type": "string"},
-				"data":       map[string]any{"type": "string"},
-				"text":       map[string]any{"type": "string", "description": "Alias for data"},
-				"submit":     map[string]any{"type": "boolean"},
-			},
-		}),
-		tool("notify_user", "Ring attention on a pane, show a macOS notification, and optionally bring Qterm forward (focus defaults true).", map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"title":   map[string]any{"type": "string"},
-				"body":    map[string]any{"type": "string"},
-				"message": map[string]any{"type": "string", "description": "Alias for body."},
-				"id":      map[string]any{"type": "string"},
-				"focus":   map[string]any{"type": "boolean", "description": "Bring Qterm forward and focus the pane. Default true."},
 			},
 		}),
 		tool("jump_unread", "Focus the most recent terminal that needs attention (needs-input / notify).", map[string]any{
@@ -362,7 +325,6 @@ func mcpTools() []map[string]any {
 				"name": map[string]any{"type": "string"},
 			},
 		}),
-		tool("list_projects", "List Qterm projects", map[string]any{"type": "object", "properties": map[string]any{}}),
 		tool("set_theme", "Change Qterm theme (system|dark|light)", map[string]any{
 			"type":     "object",
 			"required": []any{"theme"},
@@ -400,16 +362,6 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 	switch name {
 	case "get_terminal_id":
 		method, path = http.MethodGet, "/v1/tools/terminals/self"
-	case "list_terminals":
-		method, path = http.MethodGet, "/v1/tools/terminals"
-	case "create_terminal":
-		method, path, body = http.MethodPost, "/v1/tools/terminals", args
-	case "rename_terminal":
-		id := argString(args, "id", "terminalId")
-		if id == "" {
-			id = "focused"
-		}
-		method, path, body = http.MethodPost, "/v1/tools/terminals/"+id+"/rename", map[string]any{"name": args["name"]}
 	case "focus_terminal":
 		id := argString(args, "id", "terminalId")
 		method, path = http.MethodPost, "/v1/tools/terminals/"+id+"/focus"
@@ -420,25 +372,12 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 			id = "focused"
 		}
 		method, path, body = http.MethodPost, "/v1/tools/terminals/"+id+"/split", args
-	case "write_terminal":
-		id := argString(args, "id", "terminalId")
-		if id == "" {
-			id = "focused"
-		}
-		method, path, body = http.MethodPost, "/v1/tools/terminals/"+id+"/write", args
-	case "notify_user":
-		if args["focus"] == nil {
-			args["focus"] = true
-		}
-		method, path, body = http.MethodPost, "/v1/tools/notify", args
 	case "jump_unread":
 		method, path, body = http.MethodPost, "/v1/tools/jump-unread", map[string]any{}
 	case "list_unread":
 		method, path = http.MethodGet, "/v1/tools/unread"
 	case "open_in_ide":
 		method, path, body = http.MethodPost, "/v1/tools/open-ide", args
-	case "list_projects":
-		method, path = http.MethodGet, "/v1/tools/projects"
 	case "create_project":
 		method, path, body = http.MethodPost, "/v1/tools/projects", args
 	case "rename_project":

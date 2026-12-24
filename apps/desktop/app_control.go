@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"qterm/internal/activity"
@@ -14,25 +15,52 @@ import (
 	"qterm/internal/sessionlaunch"
 )
 
+// createdByAgent marks a session an agent opened, not the user.
+const createdByAgent = "agent"
+
 type controlHost struct{ app *App }
 
-func (h *controlHost) ListProjects() []map[string]any {
+func (h *controlHost) ListProjects(caller string) []control.ProjectView {
+	own := h.caller(caller).ProjectID
 	list := h.app.ListProjects()
-	out := make([]map[string]any, 0, len(list))
+	out := make([]control.ProjectView, 0, len(list))
 	for _, p := range list {
-		out = append(out, map[string]any{"id": p.ID, "name": p.Name, "path": p.Path})
+		out = append(out, control.ProjectView{ProjectID: p.ID, Name: p.Name, Path: p.Path, IsCallerProject: p.ID == own})
 	}
 	return out
 }
 
-func (h *controlHost) ListSessions(callerSessionID string) []control.SessionView {
-	_ = callerSessionID
+// knownProject refuses a project id nothing in the app has. None given is fine.
+func (h *controlHost) knownProject(id string) error {
+	if id == "" || id == project.HomeID {
+		return nil
+	}
+	if _, ok := h.projectMeta(id); !ok {
+		return control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", id))
+	}
+	return nil
+}
+
+// ListSessions lists the sessions with an agent in them. Shells are
+// list_terminals' to show.
+func (h *controlHost) ListSessions(caller, projectID string) ([]control.SessionView, error) {
+	if err := h.knownProject(projectID); err != nil {
+		return nil, err
+	}
 	live := h.app.ListSessions()
 	out := make([]control.SessionView, 0, len(live))
 	for _, s := range live {
-		out = append(out, h.viewOf(s))
+		if s.Kind != sessionlaunch.KindAgent && s.AgentCLI == "" {
+			continue
+		}
+		if projectID != "" && normProjectID(s.ProjectID) != normProjectID(projectID) {
+			continue
+		}
+		view := h.viewOf(s)
+		view.IsCaller = s.ID == caller
+		out = append(out, view)
 	}
-	return out
+	return out, nil
 }
 
 func (h *controlHost) viewOf(s SessionDTO) control.SessionView {
@@ -48,74 +76,11 @@ func (h *controlHost) viewOf(s SessionDTO) control.SessionView {
 		ProjectID:       s.ProjectID,
 		ProjectName:     projectName,
 		AdapterID:       s.AdapterID,
+		Link:            sessionLink(s.ID, s.Name),
 		ParentSessionID: s.ParentSessionID,
 		CreatedBy:       s.CreatedBy,
 		Status:          h.SessionStatus(s.ID),
 	}
-}
-
-func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) (control.SessionView, error) {
-	projectID, _ := args["projectId"].(string)
-	name, _ := args["name"].(string)
-	adapterID, _ := args["adapterId"].(string)
-	view, _ := args["view"].(string)
-	prompt, _ := args["prompt"].(string)
-	cwd, _ := args["cwd"].(string)
-
-	callerMeta, _ := h.app.sessionMeta(callerSessionID)
-	if projectID == "" {
-		projectID = callerMeta.ProjectID
-		if cwd == "" {
-			cwd = callerMeta.Cwd
-		}
-	} else if projectID != project.HomeID {
-		if _, ok := h.app.projects.Get(projectID); !ok {
-			return control.SessionView{}, control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", projectID))
-		}
-	}
-	adapterID, err := h.spawnAdapterID(adapterID, callerMeta)
-	if err != nil {
-		return control.SessionView{}, err
-	}
-	if strings.TrimSpace(view) == "" {
-		view = h.app.defaultSessionView()
-	}
-	view = sessionlaunch.NormalizeView(view)
-
-	// Cap agent-created sessions in this project.
-	n := 0
-	for _, s := range h.app.store.Get().Sessions {
-		if s.ProjectID == projectID && s.CreatedBy == "agent" {
-			n++
-		}
-	}
-	if n >= control.MaxAgentSessions() {
-		return control.SessionView{}, control.Fail("Too many agent sessions in this project. Close some before starting another.")
-	}
-
-	dto, err := h.app.createAgentSession(sessionlaunch.Spec{
-		ProjectID: projectID,
-		Name:      name,
-		Cwd:       cwd,
-		AdapterID: adapterID,
-		View:      view,
-		ParentID:  callerSessionID,
-		CreatedBy: "agent",
-	})
-	if err != nil {
-		return control.SessionView{}, err
-	}
-	// A bot follows what it starts, so it hears when the session finishes a turn.
-	if c := h.caller(callerSessionID); c.Role == control.RoleBot {
-		_ = h.app.AddBotFollowedSession(c.BotID, dto.ID)
-	}
-
-	if strings.TrimSpace(prompt) != "" {
-		go func(sid, p string) {
-			_ = h.app.submitPromptWhenUp(sid, p)
-		}(dto.ID, prompt)
-	}
-	return h.viewOf(dto), nil
 }
 
 // spawnAdapterID picks the agent for spawn_session: the one asked for, else
@@ -145,6 +110,12 @@ func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) erro
 	if sessionID == "" {
 		return control.Fail("Need a session id.")
 	}
+	if sessionID == callerSessionID {
+		return control.Fail("You cannot send a prompt to yourself.")
+	}
+	if strings.TrimSpace(prompt) == "" {
+		return control.Fail("Need a prompt.")
+	}
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
@@ -153,6 +124,9 @@ func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) erro
 
 func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error {
 	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == callerSessionID {
+		return control.Fail("You cannot interrupt yourself.")
+	}
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
@@ -164,19 +138,49 @@ func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
-	// Following a session lets a bot steer it, not end it: only a session the
-	// caller started (or manages) may be closed.
 	if sessionID == callerSessionID {
 		return control.Fail("You cannot close yourself. Just finish your turn.")
 	}
-	meta, ok := h.app.sessionMeta(sessionID)
-	if ok && meta.ParentSessionID != callerSessionID {
-		mgr := managed.Of(h.app.harnessState(), sessionID)
+	cfg := h.app.store.Get()
+	meta, _ := sessionByID(cfg, sessionID)
+	if managed.IsBotSession(harnessStateOf(cfg), sessionID) {
+		return control.Fail(fmt.Sprintf("%q is a bot. Only the user can remove one.", meta.Name))
+	}
+	// One the user started is theirs to close.
+	if meta.ParentSessionID != callerSessionID && meta.CreatedBy != createdByAgent {
+		mgr := managed.Of(harnessStateOf(cfg), sessionID)
 		if mgr == nil || mgr.OwnerSessionID != callerSessionID {
-			return control.Fail("You can only close sessions you started.")
+			return control.Fail("You can only close sessions an agent started.")
 		}
 	}
-	return h.app.killSessionUnchecked(sessionID)
+	doomed := append(subSessionsOf(cfg, sessionID), sessionID)
+	if slices.Contains(doomed, callerSessionID) {
+		return control.Fail("You cannot close a session you are running under.")
+	}
+	for _, id := range doomed {
+		_ = h.app.killSessionUnchecked(id)
+	}
+	return nil
+}
+
+// subSessionsOf is every session under one, deepest first: closed in that order
+// nothing is left pointing at a parent already gone.
+func subSessionsOf(cfg config.AppConfig, id string) []string {
+	var out []string
+	seen := map[string]bool{id: true}
+	var walk func(parent string)
+	walk = func(parent string) {
+		for _, s := range cfg.Sessions {
+			if s.ParentSessionID != parent || seen[s.ID] || s.Archived {
+				continue
+			}
+			seen[s.ID] = true
+			walk(s.ID)
+			out = append(out, s.ID)
+		}
+	}
+	walk(id)
+	return out
 }
 
 func (h *controlHost) RenameSession(callerSessionID, sessionID, name string) error {
@@ -188,13 +192,25 @@ func (h *controlHost) RenameSession(callerSessionID, sessionID, name string) err
 	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
 		return err
 	}
+	if managed.IsBotSession(harnessStateOf(h.app.store.Get()), sessionID) {
+		return control.Fail("A bot is renamed by editing the bot.")
+	}
+	if looksLikeAgentStatusTitle(name) {
+		return control.Fail(fmt.Sprintf("%q says what an agent is doing, not what the session is about.", name))
+	}
 	if !h.app.renameSession(sessionID, name, renameAgent) {
 		return control.Fail("Session not found.")
 	}
 	return nil
 }
 
-func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool) error {
+// NotifyUser puts something in front of the user, unless it isn't theirs to
+// hear or they are already looking.
+func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool) (control.Delivery, error) {
+	c := h.caller(callerSessionID)
+	if c.Role == control.RoleMember && h.app.teamRunning(c.TeamID) {
+		return control.Delivery{OK: true, Reason: "You are on a team, so the user is not watching you directly. Tell your lead with team_report, or call team_request_gate if you cannot continue without a person."}, nil
+	}
 	if strings.TrimSpace(title) == "" {
 		title = h.app.sessionNotifyName(callerSessionID)
 	}
@@ -202,17 +218,18 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 		body = "An agent needs you in Qterm."
 	}
 	h.app.noteAttention(callerSessionID, title, body)
+	if focus {
+		h.app.revealWindow()
+		h.app.emit("app:focus-session", callerSessionID)
+	}
+	if h.app.appIsFront() && h.app.focusedSessionID == callerSessionID {
+		return control.Delivery{OK: true, Reason: "the user is already looking at this session"}, nil
+	}
 	h.app.announce(announcement{
 		tag: "control-" + callerSessionID, kind: notch.KindInput,
 		title: title, body: body, sessionID: callerSessionID, reply: true,
 	})
-	if focus {
-		h.app.revealWindow()
-		if h.app.app != nil {
-			h.app.emit("app:focus-session", callerSessionID)
-		}
-	}
-	return nil
+	return control.Delivery{OK: true, Delivered: true}, nil
 }
 
 func (h *controlHost) ReadHandoff(callerSessionID, handoffID string) (string, error) {

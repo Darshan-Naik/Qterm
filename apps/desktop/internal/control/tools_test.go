@@ -14,38 +14,48 @@ func (stubHost) Caller(id string) (Caller, bool) {
 	}
 	return Caller{SessionID: id, Role: RoleSession, InChat: true}, true
 }
-func (stubHost) MoveSession(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+func (stubHost) MoveSession(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) ReadTerminalOutput(string, map[string]any) (any, error) {
 	return map[string]any{"output": ""}, nil
 }
 func (stubHost) InterruptTerminal(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) CloseTerminal(string, map[string]any) (any, error) { return map[string]any{"ok": true}, nil }
+func (stubHost) ListTerminals(string, map[string]any) (any, error)  { return []any{}, nil }
+func (stubHost) CreateTerminal(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) WriteTerminal(string, map[string]any) (any, error)  { return nil, nil }
+func (stubHost) RenameTerminal(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) CloseTerminal(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 
-func (stubHost) ListProjects() []map[string]any                           { return nil }
-func (stubHost) ListSessions(string) []SessionView                        { return nil }
+func (stubHost) ListProjects(string) []ProjectView                        { return nil }
+func (stubHost) ListSessions(string, string) ([]SessionView, error)       { return nil, nil }
 func (stubHost) SpawnSession(string, map[string]any) (SessionView, error) { return SessionView{}, nil }
 func (stubHost) SendPrompt(string, string, string) error                  { return nil }
 func (stubHost) InterruptSession(string, string) error                    { return nil }
 func (stubHost) CloseSession(string, string) error                        { return nil }
 func (stubHost) RenameSession(string, string, string) error               { return nil }
-func (stubHost) NotifyUser(string, string, string, bool) error            { return nil }
-func (stubHost) ReadHandoff(string, string) (string, error)               { return "hi", nil }
-func (stubHost) SessionStatus(string) SessionStatus                       { return SessionStatus{} }
-func (stubHost) BrowserOpen(string, map[string]any) (any, error)          { return nil, nil }
-func (stubHost) BrowserListTabs(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) BrowserNavigate(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) BrowserClose(string, map[string]any) (any, error)         { return nil, nil }
-func (stubHost) BrowserSnapshot(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) BrowserAct(string, map[string]any) (any, error)           { return nil, nil }
-func (stubHost) BrowserAnnotate(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) AutomationsList(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) AutomationsCreate(string, map[string]any) (any, error)    { return nil, nil }
-func (stubHost) AutomationsUpdate(string, map[string]any) (any, error)    { return nil, nil }
-func (stubHost) AutomationsDelete(string, map[string]any) (any, error)    { return nil, nil }
-func (stubHost) AutomationsRunNow(string, map[string]any) (any, error)    { return nil, nil }
-func (stubHost) AutomationsCancel(string, map[string]any) (any, error)    { return nil, nil }
+func (stubHost) NotifyUser(string, string, string, bool) (Delivery, error) {
+	return Delivery{OK: true}, nil
+}
+func (stubHost) ReadHandoff(string, string) (string, error)            { return "hi", nil }
+func (stubHost) SessionStatus(string) SessionStatus                    { return SessionStatus{} }
+func (stubHost) BrowserOpen(string, map[string]any) (any, error)       { return nil, nil }
+func (stubHost) BrowserListTabs(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) BrowserNavigate(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) BrowserClose(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) BrowserSnapshot(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) BrowserAct(string, map[string]any) (any, error)        { return nil, nil }
+func (stubHost) BrowserAnnotate(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) AutomationsList(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) AutomationsCreate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) AutomationsUpdate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) AutomationsDelete(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) AutomationsRunNow(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) AutomationsCancel(string, map[string]any) (any, error) { return nil, nil }
 func (stubHost) GetSessionStatus(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
@@ -70,10 +80,7 @@ func (stubHost) CreateWorktree(string, map[string]any) (any, error) {
 func (stubHost) RemoveWorktree(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) ListBots(string, map[string]any) (any, error)     { return []any{}, nil }
-func (stubHost) ListBotJobs(string, map[string]any) (any, error)  { return []any{}, nil }
-func (stubHost) AttachBotJob(string, map[string]any) (any, error) { return map[string]any{}, nil }
-func (stubHost) UpdateBotJob(string, map[string]any) (any, error) { return map[string]any{}, nil }
+func (stubHost) ListBots(string, map[string]any) (any, error) { return []any{}, nil }
 func (stubHost) BotFollowSession(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
@@ -97,8 +104,10 @@ func (stubHost) BotJobs(string, map[string]any) (any, error)     { return map[st
 func (stubHost) BotMessageJob(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) BotSessions(string, map[string]any) (any, error) { return map[string]any{}, nil }
-func (stubHost) BotRoster(string, map[string]any) (any, error)   { return map[string]any{}, nil }
+func (stubHost) BotArchiveJobs(string, map[string]any) (any, error) { return map[string]any{}, nil }
+func (stubHost) BotRestoreJob(string, map[string]any) (any, error)  { return map[string]any{}, nil }
+func (stubHost) BotSessions(string, map[string]any) (any, error)    { return map[string]any{}, nil }
+func (stubHost) BotRoster(string, map[string]any) (any, error)      { return map[string]any{}, nil }
 func (stubHost) BotTell(string, map[string]any) (any, error) {
 	return map[string]any{"sentTo": []any{}}, nil
 }
@@ -250,7 +259,8 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"create_worktree",
 		"list_bots",
 		"ask_bot",
-		"attach_bot_job",
+		"bot_archive_jobs",
+		"bot_restore_job",
 		"bot_follow_session",
 		"list_teams",
 		"send_team_prompt",

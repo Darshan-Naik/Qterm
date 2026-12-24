@@ -1,15 +1,18 @@
 package main
 
 import (
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"qterm/internal/agentcli"
 	"qterm/internal/appext"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -17,17 +20,19 @@ import (
 )
 
 const (
-	maxPastSessions   = 30
-	maxProblemFiles   = 10
+	maxPastSessions    = 30
+	maxProblemFiles    = 10
 	maxProblemsPerFile = 50
-	maxAppextLogTail  = 40
+	maxAppextLogTail   = 40
+	reopenedNameMax    = 48
 )
 
 func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any, error) {
 	_ = caller
 	query := argString(args, "query")
 	adapterID := argString(args, "adapterId")
-	projectID := h.resolveProjectID(caller, argString(args, "projectId"))
+	// Every project, unless one is named.
+	projectID := argString(args, "projectId")
 
 	var cwdFilter string
 	if projectID != "" && projectID != project.HomeID {
@@ -92,15 +97,15 @@ func (h *controlHost) FindPastSessions(caller string, args map[string]any) (any,
 		if live, ok := liveByResume[s.ID]; ok {
 			r.OpenSessionID = live.ID
 			r.ProjectID = live.ProjectID
-			r.Link = "qterm://session/" + live.ID
+			r.Link = sessionLink(live.ID, live.Name)
 		} else if arch, ok := archivedByResume[s.ID]; ok {
 			r.Archived = true
 			r.OpenSessionID = arch.ID
 			r.ProjectID = arch.ProjectID
-			r.Link = "qterm://session/" + arch.ID
+			r.Link = sessionLink(arch.ID, arch.Name)
 		}
-		if r.ProjectID == "" && projectID != "" {
-			r.ProjectID = projectID
+		if r.ProjectID == "" {
+			r.ProjectID = h.app.projectOfFolder(s.Cwd)
 		}
 		if r.ProjectID != "" && r.ProjectID != project.HomeID {
 			if p, ok := h.app.projects.Get(r.ProjectID); ok {
@@ -122,67 +127,59 @@ func (h *controlHost) ReopenSession(caller string, args map[string]any) (any, er
 	if conversationID == "" {
 		return nil, control.Fail("Need a conversation id.")
 	}
-	projectID := h.resolveProjectID(caller, argString(args, "projectId"))
-	adapterID := argString(args, "adapterId")
-	name := argString(args, "name")
-
-	if held, ok := h.app.sessionHolding(conversationID); ok {
-		if held.Archived {
-			dto, err := h.app.UnarchiveSession(held.ID)
+	for _, s := range h.app.store.Get().Sessions {
+		if s.AgentSessionID != conversationID {
+			continue
+		}
+		out := map[string]any{"ok": true, "conversationId": conversationID, "projectId": normProjectID(s.ProjectID)}
+		if s.Archived {
+			dto, err := h.app.UnarchiveSession(s.ID)
 			if err != nil {
 				return nil, control.Fail(err.Error())
 			}
-			return map[string]any{
-				"ok": true, "restoredFromArchive": true,
-				"sessionId": dto.ID, "conversationId": conversationID,
-				"link": "qterm://session/" + dto.ID,
-			}, nil
+			out["restoredFromArchive"] = true
+			s.ID, s.Name = dto.ID, dto.Name
+		} else {
+			out["alreadyOpen"] = true
 		}
-		return map[string]any{
-			"ok": true, "alreadyOpen": true,
-			"sessionId": held.ID, "conversationId": conversationID,
-			"link": "qterm://session/" + held.ID,
-		}, nil
+		out["sessionId"], out["name"], out["link"] = s.ID, s.Name, sessionLink(s.ID, s.Name)
+		return out, nil
 	}
 
-	if adapterID == "" {
-		hits := h.app.ListAgentSessions(conversationID, "")
-		for _, hit := range hits {
-			if hit.ID == conversationID {
-				adapterID = hit.CLI
-				if projectID == "" && hit.Cwd != "" && h.app.projects != nil {
-					for _, p := range h.app.ListProjects() {
-						root := strings.TrimRight(p.Path, string(os.PathSeparator))
-						if hit.Cwd == root || strings.HasPrefix(hit.Cwd, root+string(os.PathSeparator)) {
-							projectID = p.ID
-							break
-						}
-					}
-				}
-				if name == "" {
-					name = hit.Title
-				}
-				break
-			}
-		}
+	// Only a conversation an agent has on record: a session made on an id it
+	// doesn't know opens empty.
+	hits := h.app.ListAgentSessions(conversationID, argString(args, "adapterId"))
+	i := slices.IndexFunc(hits, func(s agentcli.AgentSession) bool { return s.ID == conversationID })
+	if i < 0 {
+		return nil, control.Fail(fmt.Sprintf("No conversation %q. Use find_past_sessions to see what there is.", conversationID))
 	}
-	if adapterID == "" {
-		return nil, control.Fail("Could not find that conversation.")
+	found := hits[i]
+	projectID := argString(args, "projectId")
+	if err := h.knownProject(projectID); err != nil {
+		return nil, err
 	}
-
-	dto, err := h.app.ResumeAgentSession(adapterID, conversationID, projectID)
+	if projectID == "" {
+		projectID = h.app.projectOfFolder(found.Cwd)
+	}
+	name := argString(args, "name")
+	if name == "" {
+		name = shorten(strings.Join(strings.Fields(found.Title), " "), reopenedNameMax)
+	}
+	dto, err := h.app.reopenConversation(found, normProjectID(projectID), name)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	if name != "" && name != dto.Name {
-		if h.app.RenameSession(dto.ID, name) {
-			dto.Name = name
-		}
-	}
 	return map[string]any{
-		"ok": true, "sessionId": dto.ID, "conversationId": conversationID,
-		"adapterId": adapterID, "link": "qterm://session/" + dto.ID,
+		"ok": true, "sessionId": dto.ID, "name": dto.Name, "conversationId": conversationID,
+		"projectId": normProjectID(dto.ProjectID), "adapterId": found.CLI, "link": sessionLink(dto.ID, dto.Name),
 	}, nil
+}
+
+func shorten(s string, limit int) string {
+	if r := []rune(s); len(r) > limit {
+		return strings.TrimSpace(string(r[:limit-1])) + "…"
+	}
+	return s
 }
 
 func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, error) {

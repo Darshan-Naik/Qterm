@@ -28,7 +28,9 @@ func (h *e2eHost) Caller(id string) (control.Caller, bool) {
 
 func (h *e2eHost) ComputerUseEnabled() bool                { return false }
 func (h *e2eHost) ListExtensionAgentTools() []control.Tool { return nil }
-func (h *e2eHost) ListProjects() []map[string]any          { return []map[string]any{{"id": "p1"}} }
+func (h *e2eHost) ListProjects(string) []control.ProjectView {
+	return []control.ProjectView{{ProjectID: "p1"}}
+}
 func (h *e2eHost) SpawnSession(caller string, args map[string]any) (control.SessionView, error) {
 	h.mu.Lock()
 	h.spawned = append(h.spawned, caller)
@@ -56,7 +58,7 @@ func TestControlEndToEnd(t *testing.T) {
 			t.Fatalf("%s listed %d times in %v", need, seen[need], names)
 		}
 	}
-	for _, hidden := range []string{"bot_dispatch", "attach_bot_job", "team_roster", "computer_click"} {
+	for _, hidden := range []string{"bot_dispatch", "bot_express", "team_roster", "computer_click"} {
 		if seen[hidden] != 0 {
 			t.Fatalf("%s should be hidden from a user session", hidden)
 		}
@@ -81,7 +83,7 @@ func TestControlEndToEnd(t *testing.T) {
 		t.Fatalf("bot tool from a user session: %q", text)
 	}
 
-	// A bot's list leaves out the terminal tools the bridge serves.
+	// A bot's list leaves out the terminal tools.
 	bot := startMCP(t, MCPConfig{SessionID: "bot-1", ControlSocket: srv.Path(), BridgeURL: "http://127.0.0.1:1"})
 	bot.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	botTools := map[string]bool{}
@@ -96,8 +98,7 @@ func TestControlEndToEnd(t *testing.T) {
 	stranger := startMCP(t, MCPConfig{SessionID: "nobody", ControlSocket: srv.Path(), BridgeURL: "http://127.0.0.1:1"})
 	stranger.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 		"params": map[string]any{"name": "list_projects"}})
-	// list_projects is a bridge tool; the app says the stranger may use none.
-	if text, isErr := callText(stranger.reply(1)); !isErr || !strings.Contains(text, "not available") {
+	if text, isErr := callText(stranger.reply(1)); !isErr || !strings.Contains(text, "not known") {
 		t.Fatalf("stranger: %q", text)
 	}
 }

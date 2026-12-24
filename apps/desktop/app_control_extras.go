@@ -86,7 +86,10 @@ func (h *controlHost) AutomationsList(caller string, args map[string]any) (any, 
 	if h.app.automations == nil {
 		return []any{}, nil
 	}
-	projectID, _ := args["projectId"].(string)
+	projectID := argString(args, "projectId")
+	if err := h.knownProject(projectID); err != nil {
+		return nil, err
+	}
 	list := h.app.automations.List()
 	out := make([]map[string]any, 0, len(list))
 	for _, a := range list {
@@ -122,6 +125,23 @@ func scheduleFromArgs(args map[string]any) (automations.Schedule, error) {
 	return automations.Schedule{}, control.Fail("Need everyMinutes or cron.")
 }
 
+// automationSession is where an automation runs: the caller's own session, or a
+// fresh one each time. A session someone else runs can't be put on a schedule
+// of its own.
+func (h *controlHost) automationSession(caller, asked string) (mode, sessionID string, err error) {
+	switch strings.ToLower(asked) {
+	case automations.SessionFresh:
+		return automations.SessionFresh, "", nil
+	case "", "this", automations.SessionSame:
+	default:
+		return "", "", control.Fail(`"session" has to be "this" or "fresh".`)
+	}
+	if c := h.caller(caller); c.OnTeam() || c.Role == control.RoleWorker {
+		return "", "", control.Fail(`This session is run by someone else, so it cannot be scheduled. Use session "fresh".`)
+	}
+	return automations.SessionSame, caller, nil
+}
+
 func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any, error) {
 	if h.app.automations == nil {
 		return nil, control.Fail("Automations are not ready.")
@@ -136,18 +156,16 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 	if err != nil {
 		return nil, err
 	}
-	adapterID, _ := args["adapterId"].(string)
-	session, _ := args["session"].(string)
-	session = strings.TrimSpace(strings.ToLower(session))
-	if session == "" || session == "this" {
-		session = automations.SessionSame
+	session, sessionID, err := h.automationSession(caller, argString(args, "session"))
+	if err != nil {
+		return nil, err
 	}
-	sessionID := ""
+	adapterID := argString(args, "adapterId")
+	if me, ok := h.app.sessionMeta(caller); ok && (adapterID == "" || session == automations.SessionSame) {
+		adapterID = sessionAdapterID(me.AdapterID, me.AgentCLI)
+	}
 	if session == automations.SessionSame {
-		if h.caller(caller).OnTeam() {
-			return nil, control.Fail(`This session is on a team, so it cannot be scheduled. Use session "fresh".`)
-		}
-		sessionID = caller
+		projectID = h.callerProjectID(caller)
 	}
 	notify, _ := args["notify"].(string)
 	if notify == "" {
@@ -166,10 +184,10 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 		ms := time.Now().Add(automations.DefaultExpiryDays * 24 * time.Hour).UnixMilli()
 		expiresAt = &ms
 	}
-	a, err := h.app.automations.Create(automations.Input{
+	a, err := h.app.createAutomation(automations.Input{
 		ProjectID: projectID, Name: name, Prompt: prompt, Schedule: sched,
 		AdapterID: adapterID, SessionMode: session, SessionID: sessionID, Notify: notify, ExpiresAt: expiresAt,
-	}, "agent")
+	}, createdByAgent)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
@@ -177,7 +195,6 @@ func (h *controlHost) AutomationsCreate(caller string, args map[string]any) (any
 }
 
 func (h *controlHost) AutomationsUpdate(caller string, args map[string]any) (any, error) {
-	_ = caller
 	if h.app.automations == nil {
 		return nil, control.Fail("Automations are not ready.")
 	}
@@ -193,12 +210,12 @@ func (h *controlHost) AutomationsUpdate(caller string, args map[string]any) (any
 	if notify, ok := args["notify"].(string); ok {
 		patch.Notify = &notify
 	}
-	if session, ok := args["session"].(string); ok {
-		s := strings.TrimSpace(strings.ToLower(session))
-		if s == "this" {
-			s = automations.SessionSame
+	if session := argString(args, "session"); session != "" {
+		mode, sessionID, err := h.automationSession(caller, session)
+		if err != nil {
+			return nil, err
 		}
-		patch.SessionMode = &s
+		patch.SessionMode, patch.SessionID = &mode, &sessionID
 	}
 	if enabled, ok := args["enabled"].(bool); ok {
 		patch.Enabled = &enabled

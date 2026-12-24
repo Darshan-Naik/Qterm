@@ -95,7 +95,7 @@ func TestMayDrive(t *testing.T) {
 		{"user-s", "worker-s", false}, // the bot's worker
 		{"user-s", "member-s", false}, // the lead's member
 		{"user-s", "bot-s", true},     // a bot's own conversation is not managed
-		{"bot-s", "spawned-s", true},  // the bot started it
+		{"bot-s", "spawned-s", false}, // one it no longer follows
 		{"bot-s", "followed-s", true}, // the bot follows it
 		{"bot-s", "worker-s", true},   // the bot's worker
 		{"bot-s", "other-s", false},   // a user session it doesn't follow
@@ -154,20 +154,6 @@ func TestBotMayFollow(t *testing.T) {
 	}
 }
 
-func TestBotMayAttach(t *testing.T) {
-	cfg := scopeConfig()
-	bot := cfg.Bots[0]
-	if err := botMayAttach(cfg, bot, "spawned-s"); err != nil {
-		t.Fatalf("own spawned session: %v", err)
-	}
-	// Attaching locks a session, so never one of the user's.
-	for _, bad := range []string{"followed-s", "other-s", "user-s", "worker-s", "bot-s", "ghost"} {
-		if err := botMayAttach(cfg, bot, bad); err == nil {
-			t.Errorf("%s should not be attachable", bad)
-		}
-	}
-}
-
 func TestJobOfBot(t *testing.T) {
 	cfg := scopeConfig()
 	bot := cfg.Bots[0]
@@ -205,7 +191,11 @@ func TestMovable(t *testing.T) {
 	chat := withConversation("user-s")
 	chat.View = sessionlaunch.ViewChat
 	if err := movable(cfg, chat); err == nil {
-		t.Fatal("a chat-view session moved")
+		t.Fatal("a chat moved whose agent can't carry its conversation")
+	}
+	chat.AgentCLI = "claude"
+	if err := movable(cfg, chat); err != nil {
+		t.Fatalf("a chat whose agent can: %v", err)
 	}
 }
 

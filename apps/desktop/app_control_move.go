@@ -77,6 +77,11 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 		// Nothing running: only bookkeeping. The conversation resumes in the
 		// new folder when the session is next opened.
 		defer pendingMoves.Delete(sid)
+		if agentcli.CanRelocateHistory(meta.AgentCLI) {
+			if err := agentcli.RelocateHistory(meta.AgentCLI, meta.Cwd, target.Path, meta.AgentSessionID); err != nil {
+				return nil, control.Fail("That session's conversation could not be moved.")
+			}
+		}
 		h.app.rehomeSession(sid, target)
 		return map[string]any{"ok": true, "sessionId": sid, "projectId": targetID, "moved": true}, nil
 	}
@@ -109,11 +114,14 @@ func movable(cfg config.AppConfig, meta config.SessionMeta) error {
 	if meta.Kind != sessionlaunch.KindAgent {
 		return control.Fail("Only agent sessions can move.")
 	}
-	if sessionlaunch.NormalizeView(meta.View) == sessionlaunch.ViewChat {
-		return control.Fail("A chat-view session can't move yet. Use spawn_session to start one there instead.")
-	}
 	if meta.AgentCLI == "" || meta.AgentSessionID == "" {
 		return control.Fail("That session has no conversation to carry over yet. Use spawn_session instead.")
+	}
+	if sessionlaunch.NormalizeView(meta.View) == sessionlaunch.ViewChat {
+		if !agentcli.CanRelocateHistory(meta.AgentCLI) {
+			return control.Fail("The agent in that session can't carry its conversation to another folder. Use spawn_session to start one there instead.")
+		}
+		return nil
 	}
 	if spec, err := agentcli.Resume(meta.AgentCLI, meta.AgentSessionID); err != nil || strings.TrimSpace(spec.Command) == "" {
 		return control.Fail("The agent in that session can't resume its conversation elsewhere. Use spawn_session instead.")
@@ -124,6 +132,10 @@ func movable(cfg config.AppConfig, meta config.SessionMeta) error {
 // carryOutMove waits for the turn to end, restarts the session's terminal in
 // the target folder on the same conversation, and tells the agent where it is.
 func (h *controlHost) carryOutMove(sid string, target config.ProjectMeta, instruction string) {
+	if h.app.isChatView(sid) {
+		h.carryOutChatMove(sid, target, instruction)
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), moveIdleTimeout)
 	_, idle := h.app.activity.Wait(ctx, sid, func(s activity.State) bool { return !s.Alive || !s.Busy() })
 	cancel()
@@ -139,6 +151,10 @@ func (h *controlHost) carryOutMove(sid string, target config.ProjectMeta, instru
 	if err := h.app.ArchiveSession(sid); err != nil {
 		return
 	}
+	if meta, ok := h.app.sessionMeta(sid); ok && agentcli.CanRelocateHistory(meta.AgentCLI) {
+		// Best effort: the agent resumes it from where it is, too.
+		_ = agentcli.RelocateHistory(meta.AgentCLI, meta.Cwd, target.Path, meta.AgentSessionID)
+	}
 	h.app.rehomeSession(sid, target)
 	restartedAt := time.Now().UnixMilli()
 	if _, err := h.app.UnarchiveSession(sid); err != nil {
@@ -147,11 +163,34 @@ func (h *controlHost) carryOutMove(sid string, target config.ProjectMeta, instru
 	ctx, cancel = context.WithTimeout(context.Background(), moveReadyTimeout)
 	h.app.activity.Wait(ctx, sid, func(s activity.State) bool { return s.LastEventAt >= restartedAt })
 	cancel()
-	prompt := fmt.Sprintf("This session has been moved: you are now running in %s. Paths from before the move point at the previous checkout. ", target.Path)
-	if instruction != "" {
-		prompt += instruction
+	_ = h.app.submitPrompt(sid, movedPrompt(target.Path, instruction))
+}
+
+func movedPrompt(path, instruction string) string {
+	if instruction == "" {
+		instruction = "Continue the work from here."
+	}
+	return fmt.Sprintf("This session has been moved: you are now running in %s. Paths from before the move point at the previous checkout. %s", path, instruction)
+}
+
+// carryOutChatMove is the same for a chat, which has no terminal to restart:
+// its agent is stopped once the turn ends, and the next message starts it in
+// the new place on the same conversation.
+func (h *controlHost) carryOutChatMove(sid string, target config.ProjectMeta, instruction string) {
+	// Never given up on: a question to the user can hold a turn open for as long
+	// as they are away. A session that closes is not working either.
+	_, _ = h.app.activity.Wait(context.Background(), sid, func(s activity.State) bool { return !s.Busy() })
+	time.Sleep(moveSettle)
+	meta, ok := h.app.sessionMeta(sid)
+	if !ok || meta.Archived {
+		return
+	}
+	h.app.closeACP(sid)
+	prompt := movedPrompt(target.Path, instruction)
+	if err := agentcli.RelocateHistory(meta.AgentCLI, meta.Cwd, target.Path, meta.AgentSessionID); err != nil {
+		prompt = fmt.Sprintf("The move to %s could not be completed, so this session stayed where it was.", target.Path)
 	} else {
-		prompt += "Continue the work from here."
+		h.app.rehomeSession(sid, target)
 	}
 	_ = h.app.submitPrompt(sid, prompt)
 }

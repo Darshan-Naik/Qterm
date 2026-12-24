@@ -50,13 +50,6 @@ const (
 	extensionToolPrefix    = "ext_"
 )
 
-// botOnlyTools are bot tools without the bot_ prefix.
-var botOnlyTools = map[string]bool{
-	"list_bot_jobs":  true,
-	"attach_bot_job": true,
-	"update_bot_job": true,
-}
-
 // teamTools are team tools without the team_ prefix: only for a session on a team.
 var teamTools = map[string]bool{
 	"set_team_member_state": true,
@@ -87,7 +80,6 @@ var botOwnTools = map[string]bool{
 	"list_projects":       true,
 	"list_sessions":       true,
 	"get_session_status":  true,
-	"wait_session":        true,
 	"list_followed":       true,
 	"read_session_output": true,
 	"read_handoff":        true,
@@ -123,10 +115,9 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	if c.Role == RoleBot {
 		return strings.HasPrefix(name, botToolPrefix) ||
 			strings.HasPrefix(name, browserToolPrefix) ||
-			botOnlyTools[name] ||
 			botOwnTools[name]
 	}
-	if strings.HasPrefix(name, botToolPrefix) || botOnlyTools[name] {
+	if strings.HasPrefix(name, botToolPrefix) {
 		return false
 	}
 	if strings.HasPrefix(name, jobToolPrefix) {

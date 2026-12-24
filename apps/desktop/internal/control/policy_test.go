@@ -53,12 +53,11 @@ func TestVisible_ByRole(t *testing.T) {
 	}{
 		// Bot tools only for bots.
 		{"user", "bot_dispatch", false},
-		{"user", "attach_bot_job", false},
-		{"user", "update_bot_job", false},
 		{"user", "bot_follow_session", false},
 		{"worker", "bot_follow_session", false},
 		{"bot", "bot_follow_session", true},
-		{"bot", "attach_bot_job", true},
+		{"bot", "bot_archive_jobs", true},
+		{"bot", "wait_session", false},
 		// A bot hands work out; it doesn't type into terminals or touch teams.
 		{"bot", "write_terminal", false},
 		{"bot", "create_terminal", false},
@@ -157,7 +156,7 @@ func TestToolsForCaller_ByRole(t *testing.T) {
 	}
 	user := names(ToolsForCaller(h.callers["user"], ToolOpts{}))
 	for name := range user {
-		if strings.HasPrefix(name, "bot_") || strings.HasPrefix(name, "team_") || name == "attach_bot_job" {
+		if strings.HasPrefix(name, "bot_") || strings.HasPrefix(name, "team_") {
 			t.Fatalf("user session sees %s", name)
 		}
 	}

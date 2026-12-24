@@ -1,12 +1,18 @@
 package control
 
+import (
+	"fmt"
+
+	"qterm/internal/bots"
+)
+
 // deepenTools returns control tools added after the expand tip (past sessions,
 // diagnostics, richer bots/teams, app extensions, MCP live status).
 func deepenTools() []Tool {
 	return []Tool{
 		{
 			Name:        "find_past_sessions",
-			Description: "Search past agent conversations on disk (and match open or archived sessions).",
+			Description: "Search the conversations agents have had, including ones since closed, archived, or never opened in the app, by what was said in them. Searches every project unless one is named. One that is already a session carries a link: markdown that opens it in the app, to put in your reply. For any other, call reopen_session and link to what it returns.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -46,37 +52,61 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "bot_dispatch",
-			Description: "Spawn a worker session under the caller's bot, attach a job, and deliver the brief.",
+			Description: "Hand a piece of work to a worker. This is how you get anything done: the worker is a fresh agent session in the project you name, it knows only the brief you write, and it reports back to you when it finishes or gets stuck. Dispatch one job per independent piece of work, all at once: they run side by side.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"title", "brief"},
 				"properties": map[string]any{
-					"title":     map[string]any{"type": "string"},
-					"brief":     map[string]any{"type": "string"},
-					"projectId": map[string]any{"type": "string"},
-					"adapterId": map[string]any{"type": "string"},
+					"title":     map[string]any{"type": "string", "description": "Short name for the job, shown to the user. Name the work: Review PR 482."},
+					"brief":     map[string]any{"type": "string", "description": "Everything the worker needs: what to do, where, what done looks like, and what to send back. It cannot ask the user and has not seen your conversation."},
+					"projectId": map[string]any{"type": "string", "description": "Project the worker runs in, from list_projects. Leave out for work that belongs to no codebase: the worker then runs in the Home folder."},
+					"worktree":  map[string]any{"type": "string", "description": "Path of a worktree to run in, from create_worktree, when the job needs its own checkout."},
+					"adapterId": map[string]any{"type": "string", "description": "Agent to run. Defaults to your own."},
 				},
 			},
 		},
 		{
 			Name:        "bot_jobs",
-			Description: "List this bot's jobs and where each stands (queued, running, needs-you, done, failed, cancelled).",
+			Description: "Your jobs and where each stands: queued, running, needs-you (its worker is waiting on an answer), done, failed or cancelled, with the result of the ones that ended. This is the record: call it rather than trusting your memory of the conversation.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"live": map[string]any{"type": "boolean", "description": "Only jobs that have not ended."},
+					"live":     map[string]any{"type": "boolean", "description": "Only jobs that have not ended."},
+					"archived": map[string]any{"type": "boolean", "description": "Your archived jobs instead, newest first."},
 				},
 			},
 		},
 		{
 			Name:        "bot_message_job",
-			Description: "Send a job's worker a message: answer its question, send a correction, or request another pass on an ended job.",
+			Description: "Send a job's worker a message: the answer to what it asked, a correction, or, for a job that already ended, another pass. The worker picks it up as its next turn and reports back again. An archived job is brought back by it.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"jobId", "message"},
 				"properties": map[string]any{
-					"jobId":   map[string]any{"type": "string"},
+					"jobId":   map[string]any{"type": "string", "description": "Job id, from bot_jobs."},
 					"message": map[string]any{"type": "string"},
+				},
+			},
+		},
+		{
+			Name:        "bot_archive_jobs",
+			Description: "Archive ended jobs of yours whose purpose is over: the user has the outcome and no other pass is planned. An archived job can be brought back (bot_restore_job). Nobody else does it for you.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"jobIds"},
+				"properties": map[string]any{
+					"jobIds": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Job ids, from bot_jobs."},
+				},
+			},
+		},
+		{
+			Name:        "bot_restore_job",
+			Description: "Bring back a job from your archive, with its worker's conversation, so the user can open it. To send the worker another pass, bot_message_job is enough: it brings the job back by itself.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"jobId"},
+				"properties": map[string]any{
+					"jobId": map[string]any{"type": "string", "description": "Job id, from bot_jobs with archived."},
 				},
 			},
 		},
@@ -159,16 +189,17 @@ func deepenTools() []Tool {
 			},
 		},
 		{
-			Name:        "bot_express",
-			Description: "Put a temporary mood on this bot's face, or \"neutral\" to clear it.",
+			Name:        bots.ExpressTool,
+			Description: "Put a mood on your own face for a while: the user sees it wherever you are shown. Call it before you write the reply it goes with. It wears off by itself and is cleared when you are next asked something; neutral takes it off now. While you are waiting on the user your face shows that instead.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"mood"},
 				"properties": map[string]any{
-					"mood":    map[string]any{"type": "string", "description": "happy, excited, celebrating, proud, curious, focused, cool, sad, sleepy, or neutral."},
-					"seconds": map[string]any{"type": "number", "description": "Duration in seconds (default 60, max 600)."},
+					"mood":    map[string]any{"type": "string", "enum": moodChoices(), "description": "How to look."},
+					"seconds": map[string]any{"type": "number", "description": fmt.Sprintf("How long it lasts. Default %d, at most %d.", int(bots.MoodDefault.Seconds()), int(bots.MoodMax.Seconds()))},
 				},
 			},
+			Meta: upFront,
 		},
 		{
 			Name:        "bot_answer_session",
@@ -490,6 +521,15 @@ func deepenTools() []Tool {
 	}
 }
 
+// moodChoices is every mood bot_express takes, and the word for none.
+func moodChoices() []any {
+	out := make([]any, 0, len(bots.Moods)+1)
+	for _, m := range bots.Moods {
+		out = append(out, m)
+	}
+	return append(out, bots.NeutralMood)
+}
+
 func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, error, bool) {
 	switch tool {
 	case "find_past_sessions":
@@ -509,6 +549,12 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		return out, err, true
 	case "bot_message_job":
 		out, err := host.BotMessageJob(caller, args)
+		return out, err, true
+	case "bot_archive_jobs":
+		out, err := host.BotArchiveJobs(caller, args)
+		return out, err, true
+	case "bot_restore_job":
+		out, err := host.BotRestoreJob(caller, args)
 		return out, err, true
 	case "bot_sessions":
 		out, err := host.BotSessions(caller, args)
@@ -534,7 +580,7 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 	case "bot_delete_note":
 		out, err := host.BotDeleteNote(caller, args)
 		return out, err, true
-	case "bot_express":
+	case bots.ExpressTool:
 		out, err := host.BotExpress(caller, args)
 		return out, err, true
 	case "bot_answer_session":

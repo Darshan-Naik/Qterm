@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +29,28 @@ func argBool(args map[string]any, key string, def bool) bool {
 		return def
 	}
 	return v
+}
+
+// argStrings reads a list of names, or a single one given on its own.
+func argStrings(args map[string]any, key string) []string {
+	var raw []any
+	switch v := args[key].(type) {
+	case string:
+		raw = []any{v}
+	case []any:
+		raw = v
+	case []string:
+		for _, s := range v {
+			raw = append(raw, s)
+		}
+	}
+	out := make([]string, 0, len(raw))
+	for _, item := range raw {
+		if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
+		}
+	}
+	return out
 }
 
 func argFloat(args map[string]any, key string) (float64, bool) {
@@ -204,33 +227,45 @@ func (h *controlHost) WaitSession(caller string, args map[string]any) (any, erro
 	}, nil
 }
 
+// How much of a session's output one read returns.
+const (
+	outputDefaultChars = 4_000
+	outputMinChars     = 200
+	outputMaxChars     = 100_000
+)
+
+func outputChars(args map[string]any) int {
+	n, ok := argFloat(args, "maxChars")
+	if !ok || n <= 0 {
+		return outputDefaultChars
+	}
+	return int(min(max(n, outputMinChars), outputMaxChars))
+}
+
 func (h *controlHost) ReadSessionOutput(caller string, args map[string]any) (any, error) {
 	_ = caller
 	sid := argString(args, "sessionId")
 	if sid == "" {
 		return nil, control.Fail("Need a session id.")
 	}
-	maxChars := 4000
-	if n, ok := argFloat(args, "maxChars"); ok && n > 0 {
-		maxChars = int(n)
-		if maxChars > 20000 {
-			maxChars = 20000
-		}
+	if !h.sessionExists(sid) {
+		return nil, control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", sid))
 	}
+	limit := outputChars(args)
 	// A chat has no terminal to read: the conversation itself, as text.
 	if meta, ok := h.app.sessionMeta(sid); ok && h.app.chatRouted(sid) {
 		before := -1
 		if n, ok := argFloat(args, "before"); ok && n >= 0 {
 			before = int(n)
 		}
-		text, start := h.app.chatTranscript(meta, maxChars, before)
+		text, start := h.app.chatTranscript(meta, limit, before)
 		return map[string]any{
-			"sessionId": sid, "text": text, "start": start, "truncated": start > 0, "maxChars": maxChars,
+			"sessionId": sid, "text": text, "start": start, "truncated": start > 0, "maxChars": limit,
 		}, nil
 	}
-	text, seq := h.app.sessionOutputTail(sid, maxChars)
+	text, seq := h.app.sessionOutputTail(sid, limit)
 	return map[string]any{
-		"sessionId": sid, "text": text, "seq": seq, "maxChars": maxChars,
+		"sessionId": sid, "text": text, "seq": seq, "maxChars": limit,
 	}, nil
 }
 
@@ -240,7 +275,7 @@ func (h *controlHost) ListWorktrees(caller string, args map[string]any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	trees := h.app.ListGitWorktrees(path)
+	trees := git.ListWorktrees(path)
 	out := make([]map[string]any, 0, len(trees))
 	for _, wt := range trees {
 		out = append(out, map[string]any{
@@ -276,6 +311,12 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 	commitish := argString(args, "commitish")
 	runSetup := argBool(args, "runSetup", true)
 
+	// A branch that exists is checked out; git refuses to create it again.
+	exists := branch != "" && slices.Contains(git.ListBranchSet(path).Local, branch)
+	if exists {
+		commitish = branch
+		branch = ""
+	}
 	opts := git.WorktreeAddOptions{
 		Path:        rel,
 		NewBranch:   branch,
@@ -286,7 +327,7 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 	if runSetup {
 		opts.SetupScript = meta.WorktreeSetup
 	}
-	if opts.NewBranch == "" && opts.Path == "" {
+	if opts.NewBranch == "" && opts.Path == "" && commitish == "" {
 		sug := git.SuggestWorktree(path)
 		opts.NewBranch = sug.Branch
 		opts.Path = sug.Path
@@ -303,12 +344,12 @@ func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, e
 		go runWorktreeSetup(res.Path, res.Setup)
 	}
 	if botID := h.botIDForCaller(caller); botID != "" && res.Path != "" {
-		h.app.noteWorktreeMade(res.Path)
-		_ = h.app.AddBotWorktree(botID, res.Path)
+		h.app.noteBotWorktree(botID, res.Path)
 	}
 	return map[string]any{
 		"ok": true, "projectId": projectID, "path": res.Path, "branch": res.Branch,
-		"copied": res.Copied, "linked": res.Linked, "setupCommand": res.Setup,
+		"createdBranch": opts.NewBranch != "",
+		"copied":        res.Copied, "linked": res.Linked, "setupCommand": res.Setup,
 	}, nil
 }
 
@@ -347,25 +388,33 @@ func (h *controlHost) RemoveWorktree(caller string, args map[string]any) (any, e
 		return nil, control.Fail(msg + " The worktree was left in place.")
 	}
 	if botID := h.botIDForCaller(caller); botID != "" {
-		_ = h.app.RemoveBotWorktree(botID, wtPath)
+		h.app.forgetBotWorktree(botID, wtPath)
 	}
 	return map[string]any{"ok": true, "path": wtPath}, nil
 }
 
-func botView(b config.BotMeta) map[string]any {
+func (h *controlHost) botView(b config.BotMeta) map[string]any {
+	running, waiting := 0, 0
+	for _, j := range h.app.ListBotJobs() {
+		if j.BotID != b.ID || !bots.LiveJob(j.Status) {
+			continue
+		}
+		running++
+		if bots.WaitingOnUser(j.Status, j.Question) {
+			waiting++
+		}
+	}
 	return map[string]any{
 		"botId": b.ID, "name": b.Name, "purpose": b.Purpose,
 		"adapterId": b.AdapterID, "sessionId": b.SessionID, "color": b.Color,
-		"followedSessionIds": b.FollowedSessionIDs, "worktreeIds": b.WorktreeIDs,
+		"link": sessionLink(b.SessionID, b.Name), "jobsRunning": running, "jobsWaitingOnUser": waiting,
 	}
 }
 
-func jobView(j config.BotJobMeta) map[string]any {
-	return map[string]any{
-		"jobId": j.ID, "botId": j.BotID, "title": j.Title, "brief": j.Brief,
-		"projectId": j.ProjectID, "sessionId": j.SessionID, "status": j.Status,
-		"question": j.Question, "result": j.Result,
-	}
+// sessionLink is markdown that opens a session in the app.
+func sessionLink(id, name string) string {
+	name = strings.NewReplacer("[", " ", "]", " ").Replace(name)
+	return "[" + strings.TrimSpace(name) + "](qterm://session/" + id + ")"
 }
 
 func (h *controlHost) ListBots(caller string, args map[string]any) (any, error) {
@@ -374,98 +423,9 @@ func (h *controlHost) ListBots(caller string, args map[string]any) (any, error) 
 	list := h.app.ListBots()
 	out := make([]map[string]any, 0, len(list))
 	for _, b := range list {
-		out = append(out, botView(b))
+		out = append(out, h.botView(b))
 	}
 	return out, nil
-}
-
-func (h *controlHost) ListBotJobs(caller string, args map[string]any) (any, error) {
-	bot, err := callerBot(h.app.store.Get(), h.caller(caller), argString(args, "botId"))
-	if err != nil {
-		return nil, err
-	}
-	botID := bot.ID
-	list := h.app.ListBotJobs()
-	out := make([]map[string]any, 0, len(list))
-	for _, j := range list {
-		if botID != "" && j.BotID != botID {
-			continue
-		}
-		out = append(out, jobView(j))
-	}
-	return out, nil
-}
-
-func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, error) {
-	cfg := h.app.store.Get()
-	bot, err := callerBot(cfg, h.caller(caller), argString(args, "botId"))
-	if err != nil {
-		return nil, err
-	}
-	sessionID := argString(args, "sessionId")
-	if sessionID == "" {
-		return nil, control.Fail("Need a session id.")
-	}
-	if err := botMayAttach(cfg, bot, sessionID); err != nil {
-		return nil, err
-	}
-	projectID := argString(args, "projectId")
-	if projectID == "" {
-		if meta, ok := h.app.sessionMeta(sessionID); ok {
-			projectID = meta.ProjectID
-		} else {
-			projectID = h.callerProjectID(caller)
-		}
-	}
-	job, err := h.app.AttachBotJob(
-		bot.ID,
-		argString(args, "title"),
-		argString(args, "brief"),
-		projectID,
-		sessionID,
-	)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	// Workers report as jobs rather than followed user sessions.
-	_ = h.app.RemoveBotFollowedSession(bot.ID, sessionID)
-	if h.app.follows != nil {
-		h.app.follows.Unfollow(caller, sessionID)
-	}
-	return jobView(job), nil
-}
-
-func (h *controlHost) UpdateBotJob(caller string, args map[string]any) (any, error) {
-	cfg := h.app.store.Get()
-	bot, err := callerBot(cfg, h.caller(caller), "")
-	if err != nil {
-		return nil, err
-	}
-	jobID := argString(args, "jobId")
-	if jobID == "" {
-		return nil, control.Fail("Need a job id.")
-	}
-	if _, err := jobOfBot(cfg, bot, jobID); err != nil {
-		return nil, err
-	}
-	var status, question, result *string
-	if v, ok := args["status"].(string); ok {
-		s := strings.TrimSpace(v)
-		status = &s
-	}
-	if v, ok := args["question"].(string); ok {
-		s := v
-		question = &s
-	}
-	if v, ok := args["result"].(string); ok {
-		s := v
-		result = &s
-	}
-	job, err := h.app.UpdateBotJob(jobID, status, question, result)
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	return jobView(job), nil
 }
 
 func (h *controlHost) BotFollowSession(caller string, args map[string]any) (any, error) {
@@ -487,10 +447,7 @@ func (h *controlHost) BotFollowSession(caller string, args map[string]any) (any,
 	if h.app.follows != nil {
 		h.app.follows.Follow(caller, sid)
 	}
-	view := h.viewOfSessionID(sid)
-	return map[string]any{
-		"ok": true, "botId": bot.ID, "sessionId": sid, "status": view.Status,
-	}, nil
+	return map[string]any{"ok": true, "sessionId": sid, "following": h.followedSessions(bot.ID)}, nil
 }
 
 func teamDTOView(t TeamDTO, statusOf func(string) control.SessionStatus) map[string]any {
@@ -671,110 +628,6 @@ func (a *App) RemoveBotFollowedSession(botID, sessionID string) error {
 		a.emit("bots:changed")
 	}
 	return nil
-}
-
-func (a *App) AddBotWorktree(botID, path string) error {
-	botID = strings.TrimSpace(botID)
-	path = strings.TrimSpace(path)
-	if botID == "" || path == "" {
-		return fmt.Errorf("bot and path required")
-	}
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID != botID {
-				continue
-			}
-			for _, id := range cfg.Bots[i].WorktreeIDs {
-				if id == path {
-					return
-				}
-			}
-			cfg.Bots[i].WorktreeIDs = append(cfg.Bots[i].WorktreeIDs, path)
-			return
-		}
-	})
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
-	return nil
-}
-
-func (a *App) RemoveBotWorktree(botID, path string) error {
-	botID = strings.TrimSpace(botID)
-	path = strings.TrimSpace(path)
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID != botID {
-				continue
-			}
-			kept := cfg.Bots[i].WorktreeIDs[:0]
-			for _, id := range cfg.Bots[i].WorktreeIDs {
-				if id == path {
-					continue
-				}
-				kept = append(kept, id)
-			}
-			cfg.Bots[i].WorktreeIDs = kept
-			return
-		}
-	})
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
-	return nil
-}
-
-func (a *App) UpdateBotJob(jobID string, status, question, result *string) (config.BotJobMeta, error) {
-	jobID = strings.TrimSpace(jobID)
-	if jobID == "" {
-		return config.BotJobMeta{}, fmt.Errorf("job not found")
-	}
-	var out config.BotJobMeta
-	found := false
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.BotJobs {
-			if cfg.BotJobs[i].ID != jobID {
-				continue
-			}
-			found = true
-			if status != nil && strings.TrimSpace(*status) != "" {
-				cfg.BotJobs[i].Status = strings.TrimSpace(*status)
-				switch cfg.BotJobs[i].Status {
-				case bots.JobDone, bots.JobFailed, bots.JobCancelled:
-					if cfg.BotJobs[i].EndedAt == 0 {
-						cfg.BotJobs[i].EndedAt = time.Now().UnixMilli()
-					}
-				case bots.JobRunning:
-					if cfg.BotJobs[i].StartedAt == 0 {
-						cfg.BotJobs[i].StartedAt = time.Now().UnixMilli()
-					}
-				case bots.JobNeedsYou:
-					// keep running timestamps
-				}
-			}
-			if question != nil {
-				cfg.BotJobs[i].Question = *question
-				if strings.TrimSpace(*question) != "" && cfg.BotJobs[i].Status == bots.JobRunning {
-					cfg.BotJobs[i].Status = bots.JobNeedsYou
-				}
-			}
-			if result != nil {
-				cfg.BotJobs[i].Result = *result
-			}
-			out = cfg.BotJobs[i]
-			return
-		}
-	})
-	if !found {
-		return config.BotJobMeta{}, fmt.Errorf("job not found")
-	}
-	if out.Status == bots.JobNeedsYou {
-		a.wakeBotBubble(out.BotID)
-	}
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
-	return out, nil
 }
 
 func (a *App) sessionOutputTail(sessionID string, maxChars int) (string, uint64) {

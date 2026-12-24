@@ -127,22 +127,7 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 		}
 	}
 	cwd := a.usableCwd(meta.Cwd, meta.ProjectID)
-	if a.scrollback != nil {
-		a.scrollback.Load(meta.ID)
-	}
-	created := meta.CreatedAt
-	if created.IsZero() {
-		created = time.Now()
-	}
-	_, err := a.pty.Create(ptymgr.CreateOpts{
-		ID:        meta.ID,
-		Name:      meta.Name,
-		ProjectID: meta.ProjectID,
-		Cwd:       cwd,
-		Pinned:    false,
-		CreatedAt: created,
-	})
-	if err != nil {
+	if err := a.openSessionPTY(meta, cwd); err != nil {
 		return SessionDTO{}, err
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
@@ -158,6 +143,35 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 			}
 		}
 	})
+	a.resumeSessionAgent(meta)
+	if a.app != nil {
+		a.emit("sessions:changed")
+		a.emit("sessions:archived-changed")
+	}
+	return a.sessionDTOFromID(id), nil
+}
+
+// openSessionPTY gives a session on record its terminal back.
+func (a *App) openSessionPTY(meta config.SessionMeta, cwd string) error {
+	if a.scrollback != nil {
+		a.scrollback.Load(meta.ID)
+	}
+	created := meta.CreatedAt
+	if created.IsZero() {
+		created = time.Now()
+	}
+	_, err := a.pty.Create(ptymgr.CreateOpts{
+		ID:        meta.ID,
+		Name:      meta.Name,
+		ProjectID: meta.ProjectID,
+		Cwd:       cwd,
+		CreatedAt: created,
+	})
+	return err
+}
+
+// resumeSessionAgent has a reopened session carry on its agent's conversation.
+func (a *App) resumeSessionAgent(meta config.SessionMeta) {
 	if meta.AgentCLI != "" && meta.AgentSessionID != "" {
 		a.bindAgentSession(meta.AgentSessionID, meta.ID)
 		if meta.View != sessionlaunch.ViewChat {
@@ -165,11 +179,6 @@ func (a *App) UnarchiveSession(id string) (SessionDTO, error) {
 		}
 	}
 	a.enqueueConnectNudgeChecks(meta.ID)
-	if a.app != nil {
-		a.emit("sessions:changed")
-		a.emit("sessions:archived-changed")
-	}
-	return a.sessionDTOFromID(id), nil
 }
 
 // DeleteArchivedSession permanently removes an archived session.

@@ -133,6 +133,14 @@ func (t *Tracker) Last(sessionID string) (Result, bool) {
 	return s.last, true
 }
 
+// Running reports whether a command is running in the session's shell.
+func (t *Tracker) Running(sessionID string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	s := t.sess[sessionID]
+	return s != nil && s.running
+}
+
 func (t *Tracker) Remove(sessionID string) {
 	t.mu.Lock()
 	delete(t.sess, sessionID)

@@ -205,7 +205,7 @@ func TestServeMCP_ForwardsToControlSocket(t *testing.T) {
 	if count["get_terminal_id"] != 1 || count["list_projects"] != 1 || count["browser_open"] != 1 {
 		t.Fatalf("tools %v", names)
 	}
-	if count["write_terminal"] != 0 {
+	if count["focus_terminal"] != 0 {
 		t.Fatalf("disallowed bridge tool listed: %v", names)
 	}
 
@@ -218,9 +218,9 @@ func TestServeMCP_ForwardsToControlSocket(t *testing.T) {
 
 	// A disallowed bridge tool is refused before reaching the bridge.
 	p.send(map[string]any{"jsonrpc": "2.0", "id": 4, "method": "tools/call",
-		"params": map[string]any{"name": "write_terminal", "arguments": map[string]any{"data": "rm -rf"}}})
+		"params": map[string]any{"name": "focus_terminal", "arguments": map[string]any{"id": "t9"}}})
 	if text, isErr := callText(p.reply(4)); !isErr || !strings.Contains(text, "not available") {
-		t.Fatalf("write_terminal should be refused: %q", text)
+		t.Fatalf("focus_terminal should be refused: %q", text)
 	}
 
 	fake.mu.Lock()
