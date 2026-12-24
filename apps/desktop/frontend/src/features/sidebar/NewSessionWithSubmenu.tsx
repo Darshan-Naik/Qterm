@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { Fragment } from "react";
 import { MessageSquare, Sparkles, Terminal } from "lucide-react";
 import {
   ContextMenuItem,
@@ -8,16 +8,8 @@ import {
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { createAgentChat } from "@/lib/sessions";
-import { useAgentCLIs, useDisabledProviders } from "@/queries";
+import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { AgentIcon } from "./AgentIcon";
-
-type CLIEntry = {
-  id: string;
-  name: string;
-  available?: boolean;
-  installed?: boolean;
-  features?: { chat?: boolean };
-};
 
 /**
  * Context-menu submenu listing Chat and CLI launch combinations for every
@@ -30,19 +22,7 @@ export function NewSessionWithSubmenu({
   projectId: string;
   cwd?: string;
 }) {
-  const { data: rawClis } = useAgentCLIs();
-  const { data: disabledMap } = useDisabledProviders();
-
-  const providers = useMemo(() => {
-    const list = ((rawClis as CLIEntry[] | null) ?? []).filter(
-      (c) =>
-        c.id &&
-        c.id !== "plain" &&
-        (c.available || c.installed) &&
-        !(disabledMap && disabledMap[c.id])
-    );
-    return list;
-  }, [rawClis, disabledMap]);
+  const providers = useAgentAdapters().filter((a) => a.installed);
 
   if (providers.length === 0) return null;
 
@@ -52,11 +32,11 @@ export function NewSessionWithSubmenu({
         <Sparkles className="size-3.5 opacity-70" />
         New session with
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="min-w-[13.5rem]">
+      <ContextMenuSubContent className="max-h-80 min-w-[13.5rem] overflow-y-auto">
         {providers.map((cli, idx) => (
           <Fragment key={cli.id}>
             {idx > 0 ? <ContextMenuSeparator /> : null}
-            {cli.features?.chat ? (
+            {cli.chat ? (
               <ContextMenuItem
                 onClick={() =>
                   void createAgentChat(projectId, { adapterId: cli.id, view: "chat", cwd })

@@ -9,6 +9,7 @@ import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentMode
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
 import { readDeviceJSON, writeDeviceJSON } from "@/lib/deviceStore";
+import { agentsInUse, type AgentCLI } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import {
   DefaultAdapterID,
@@ -31,13 +32,6 @@ import {
 
 type Project = { id: string; name: string; path: string };
 type Agent = { id: string; name: string; chat: boolean; installed: boolean };
-type CLIEntry = {
-  id: string;
-  name: string;
-  available?: boolean;
-  installed?: boolean;
-  features?: { chat?: boolean };
-};
 type Picker = "project" | "agent" | "model" | "mode";
 type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
 
@@ -133,14 +127,14 @@ export function QuickEntry() {
       const disabled =
         ((cfg as { disabledProviders?: Record<string, boolean | undefined> | null } | null)
           ?.disabledProviders ?? {}) as Record<string, boolean | undefined>;
-      const offered: Agent[] = ((clis as CLIEntry[] | null) ?? [])
-        .filter((c) => c.id && c.id !== "plain" && !disabled[c.id])
-        .map((c) => ({
+      const offered: Agent[] = agentsInUse(clis as AgentCLI[] | null, disabled as Record<string, boolean>).map(
+        (c) => ({
           id: c.id,
           name: c.name || c.id,
           chat: Boolean(c.features?.chat),
           installed: isAgentInstalled(installs, c),
-        }));
+        })
+      );
       setAgents(offered);
       setModels(known);
       setChatView(String(cfg?.defaultSessionView ?? "").toLowerCase() !== "cli");

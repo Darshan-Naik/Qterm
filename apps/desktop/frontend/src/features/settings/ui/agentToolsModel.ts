@@ -1,4 +1,4 @@
-import type { ServerConfig } from "@/features/mcp";
+import type { McpScope, McpServerDraft, ServerConfig } from "@/features/mcp";
 import type { AgentToolItem } from "./AgentToolRow";
 
 export type ToolsCaps = {
@@ -10,6 +10,10 @@ export type ToolsCaps = {
   browse?: boolean;
   kinds?: string[];
   installPlaceholder?: string;
+  /** Where MCP servers can be added and edited; none when they aren't the app's to change. */
+  mcpScopes?: McpScope[];
+  /** The CLI has a command that reports how its servers are doing. */
+  mcpStatus?: boolean;
 };
 
 export type AgentToolsTab = "plugins" | "skills" | "mcp" | "marketplace";
@@ -28,6 +32,7 @@ export type AgentToolsView = {
   marketplaceSections: MarketplaceSection[];
   catalogCount: number;
   installedIDs: Set<string>;
+  hasPlugins: boolean;
   hasSkills: boolean;
   hasMCP: boolean;
   hasMarketplace: boolean;
@@ -68,6 +73,30 @@ export function matchesToolQuery(tool: AgentToolItem, q: string): boolean {
     .join(" ")
     .toLowerCase()
     .includes(q);
+}
+
+/** Whether a listed server is in a configuration the app can write to. */
+export function canChangeMcp(tool: AgentToolItem, caps: ToolsCaps | null): boolean {
+  if (tool.system || tool.managedBy) return false;
+  return !!caps?.mcpScopes?.includes((tool.scope || "user") as McpScope);
+}
+
+/** The server editor's draft for a server already set up, or null for one the app can't edit. */
+export function editMcpDraft(tool: AgentToolItem, caps: ToolsCaps | null): McpServerDraft | null {
+  if (!tool.mcp || !canChangeMcp(tool, caps)) return null;
+  const scope = (tool.scope || "user") as McpScope;
+  return {
+    name: tool.name,
+    scope,
+    config: normalizeServerConfig(tool.mcp),
+    previous: { name: tool.name, scope },
+  };
+}
+
+/** The first tab that has something to show, for opening on. */
+export function firstTab(view: Pick<AgentToolsView, "hasPlugins" | "hasSkills" | "hasMCP">): AgentToolsTab {
+  if (view.hasPlugins) return "plugins";
+  return view.hasSkills || !view.hasMCP ? "skills" : "mcp";
 }
 
 export function pluginLabel(plugin: AgentToolItem): string {
@@ -179,12 +208,12 @@ export function deriveAgentToolsView(
     marketplaceSections,
     catalogCount,
     installedIDs,
+    hasPlugins: kinds.includes("plugin") || kinds.includes("extension") || plugins.length > 0,
     hasSkills: kinds.includes("skill") || skillRows.length > 0 || plugins.some((p) => (p.skills?.length || 0) > 0),
     hasMCP:
       kinds.includes("mcp") ||
       mcpRows.length > 0 ||
-      plugins.some((p) => (p.mcpServers?.length || 0) > 0) ||
-      !!caps?.list,
+      plugins.some((p) => (p.mcpServers?.length || 0) > 0),
     hasMarketplace: kinds.includes("marketplace") || !!caps?.browse || marketplaces.length > 0,
   };
 }

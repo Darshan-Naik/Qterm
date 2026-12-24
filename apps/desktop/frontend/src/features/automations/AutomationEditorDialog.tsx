@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { CreateAutomation, UpdateAutomation } from "../../../wailsjs/go/main/App";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -59,7 +60,7 @@ export function AutomationEditorDialog({
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
   const [adapterId, setAdapterId] = useState("");
   const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "", permissionMode: "" });
-  const { adapters, defaultAdapterId } = useInstalledAdapters(open);
+  const { adapters, defaultAdapterId } = useInstalledAdapters(open, "chat");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -226,23 +227,20 @@ export function AutomationEditorDialog({
             ) : null}
 
             {adapters.length > 0 ? (
-              <label className="block space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
-                <NativeSelect
+                <ProviderPicker
+                  className="h-9 w-full"
+                  providers={adapters}
                   value={adapterId}
-                  onChange={(e) => {
-                    setAdapterId(e.target.value);
+                  unsetLabel="Default agent"
+                  defaultId={defaultAdapterId}
+                  onChange={(id) => {
+                    setAdapterId(id);
                     setChoices((c) => ({ ...c, model: "", effort: "" }));
                   }}
-                >
-                  <option value="">Preferred default</option>
-                  {adapters.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name || a.id}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+                />
+              </div>
             ) : null}
             <AgentChoiceFields
               adapterId={adapterId || boundSession?.adapterId || defaultAdapterId}

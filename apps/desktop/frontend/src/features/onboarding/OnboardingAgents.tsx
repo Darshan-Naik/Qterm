@@ -9,7 +9,8 @@ import { OnboardingAgentRow } from "./OnboardingAgentRow";
 
 export function OnboardingAgents() {
   const { data, isLoading, isFetching } = useAgentCLIs();
-  const clis = data ?? [];
+  // The ones here and the ones to start with; the rest wait in Settings.
+  const clis = (data ?? []).filter((c) => c.available || c.installed || c.essential);
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
 
   const connect = async (id: string) => {

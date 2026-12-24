@@ -7,17 +7,10 @@ import {
   ContextMenuSubContent,
   ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
-import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { handOffToExistingSession, handOffToNewSession } from "@/lib/sessionArchive";
-import { useAgentCLIs } from "@/queries";
+import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { useUI } from "@/store/ui";
-
-type CLIEntry = {
-  id: string;
-  name?: string;
-  installed?: boolean;
-  available?: boolean;
-};
 
 /**
  * Direct submenu for handing a session's context over to a new session with any
@@ -26,13 +19,8 @@ type CLIEntry = {
 export function HandoffContextSubmenu({ sourceId }: { sourceId: string }) {
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
-  const { data: clisData } = useAgentCLIs();
+  const agents = useAgentAdapters().filter((a) => a.installed);
   const source = sessions.find((s) => s.id === sourceId);
-
-  const agents = useMemo(() => {
-    const list = (clisData as CLIEntry[] | undefined) || [];
-    return list.filter((c) => c.id && c.id !== "plain" && (c.installed || c.available));
-  }, [clisData]);
 
   const otherSessions = useMemo(() => {
     if (!source) return [];
@@ -61,7 +49,7 @@ export function HandoffContextSubmenu({ sourceId }: { sourceId: string }) {
             >
               <AgentIcon agent={agent.id} className="size-3.5 shrink-0" />
               <span className="min-w-0 flex-1 truncate">
-                New {agent.name || agentLabel(agent.id)} session
+                New {agent.name} session
               </span>
             </ContextMenuItem>
           ))

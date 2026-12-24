@@ -212,7 +212,8 @@ export async function createAgentChat(
       adapterID = "";
     }
   }
-  const view = opts?.view || "chat";
+  // Unset opens as the user's default (Settings › Providers), which main knows.
+  const view = opts?.view ?? "";
   const dir = opts?.cwd?.trim() || "";
   const sess = dir
     ? await CreateAgentSessionInDir(pid, "", adapterID, view, dir)
@@ -225,7 +226,7 @@ export async function createAgentChat(
     pinned: sess.pinned,
     createdAt: sess.createdAt,
     kind: "agent",
-    view: sess.view === "cli" || sess.view === "chat" ? sess.view : view,
+    view: sess.view === "cli" || sess.view === "chat" ? sess.view : view || "chat",
     adapterId: sess.adapterId || adapterID || undefined,
     agentCli: sess.agentCli,
   }, opts?.replaceTabId);

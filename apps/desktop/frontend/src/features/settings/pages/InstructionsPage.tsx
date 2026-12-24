@@ -2,17 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   GetAgentInstructions,
-  ListAgentCLIs,
   SaveAgentInstructions,
 } from "../../../../wailsjs/go/main/App";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
+import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { errorMessage } from "@/lib/errorMessage";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
 import { SettingCard } from "../ui/SettingCard";
-import { PillSelect } from "../ui/PillSelect";
 
 type Instructions = { shared?: string; byAgent?: Record<string, string> };
-type CLI = { id: string; name: string; installed?: boolean };
 
 const TEXTAREA =
   "block min-h-28 w-full resize-y border-0 bg-transparent px-4 py-3.5 text-[13px] leading-relaxed placeholder:text-muted-foreground/70 focus-visible:outline-none";
@@ -48,19 +48,12 @@ function InstructionBox({
 
 export function InstructionsPage() {
   const [spec, setSpec] = useState<Instructions>({});
-  const [clis, setClis] = useState<CLI[]>([]);
+  const agents = useAgentAdapters();
   const [picked, setPicked] = useState<string>("");
 
   const refresh = useCallback(() => {
     void GetAgentInstructions()
       .then((next) => setSpec((next as Instructions) || {}))
-      .catch(() => {});
-    void ListAgentCLIs()
-      .then((list) => {
-        const rows = ((list as CLI[]) || []).slice();
-        setClis(rows);
-        setPicked((prev) => (rows.some((c) => c.id === prev) ? prev : rows[0]?.id || ""));
-      })
       .catch(() => {});
   }, []);
 
@@ -86,12 +79,12 @@ export function InstructionsPage() {
       setSpec(payload);
       toast.success("Instructions saved");
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not save instructions"));
+      toast.error(errorMessage(e, "Could not save instructions"));
     }
   };
 
-  const agentId = picked;
-  const activeCli = clis.find((c) => c.id === agentId);
+  const agent = agents.find((a) => a.id === picked) ?? agents[0];
+  const agentId = agent?.id ?? "";
 
   return (
     <div>
@@ -114,22 +107,20 @@ export function InstructionsPage() {
         <div className="mt-6">
           <div className="mb-2 flex items-center justify-between gap-3">
             <SectionLabel>For one agent</SectionLabel>
-            {clis.length > 1 ? (
-              <PillSelect
-                value={agentId}
-                options={clis.map((c) => ({ value: c.id, label: c.name || c.id }))}
-                onChange={setPicked}
-              />
-            ) : (
-              <span className="rounded-md bg-secondary/70 px-2 py-0.5 text-[11.5px] font-medium text-foreground/85">
-                {activeCli?.name || agentId}
-              </span>
-            )}
+            <ProviderPicker
+              align="end"
+              providers={agents}
+              value={agentId}
+              onChange={setPicked}
+              renderExtra={(a) =>
+                spec.byAgent?.[a.id] ? <span className="text-[11px] text-muted-foreground">Written</span> : null
+              }
+            />
           </div>
           <SettingCard>
             <InstructionBox
               key={agentId}
-              label={`Instructions for ${activeCli?.name || agentId}`}
+              label={`Instructions for ${agent?.name ?? agentId}`}
               value={spec.byAgent?.[agentId] || ""}
               placeholder="Anything only this agent needs to be told."
               onSave={(text) => {

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
+import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
-import { formatTime } from "@/lib/formatTime";
+import { providerLabel } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
@@ -14,7 +15,9 @@ import {
   InstallMcpExtension,
   McpDirectoryDialog,
   McpServerDialog,
+  RemoveMcpServer,
   type DirectoryEntry,
+  type McpScope,
   type McpServerDraft,
 } from "@/features/mcp";
 import { ChatMcpReconnect, ChatMcpServers, McpStatus } from "@/features/mcp/api";
@@ -25,7 +28,7 @@ import {
   updatablePlugins,
   usePluginUpdates,
 } from "@/features/plugin-updates";
-import type { ChatMcpServer, McpServerStatus, McpStatusResult } from "@/features/mcp/types";
+import type { ChatMcpServer, McpStatusResult } from "@/features/mcp/types";
 import {
   GetAgentToolsCaps,
   InstallAgentTool,
@@ -35,30 +38,39 @@ import {
   UpdateAgentTool,
 } from "../../../../wailsjs/go/main/App";
 import { AgentToolRow, type AgentToolItem } from "./AgentToolRow";
+import { AgentToolsLiveServers, type LiveServer } from "./AgentToolsLiveServers";
+import { AgentToolsMcpTab } from "./AgentToolsMcpTab";
 import { AgentToolsMarketplaceTab } from "./AgentToolsMarketplaceTab";
 import {
   deriveAgentToolsView,
+  firstTab,
   normalizeServerConfig,
   type AgentToolsTab,
   type ToolsCaps,
 } from "./agentToolsModel";
 
+const NO_SCOPES: McpScope[] = [];
+
 export function AgentToolsPanel({
   cliID,
-  cliName,
   open,
+  onPick,
   onOpenChange,
 }: {
   cliID: string;
-  cliName: string;
   open: boolean;
+  /** Shows another agent's tools instead. */
+  onPick: (cliID: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
+  const providers = useAgentAdapters(open);
+  const cliName = providers.find((p) => p.id === cliID)?.name ?? providerLabel(cliID);
   const [caps, setCaps] = useState<ToolsCaps | null>(null);
   const [tools, setTools] = useState<AgentToolItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<AgentToolsTab>("plugins");
+  // Until the user picks a tab, the first one with something to show.
+  const [pickedTab, setTab] = useState<AgentToolsTab | null>(null);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [showAddMarketplace, setShowAddMarketplace] = useState(false);
@@ -138,7 +150,9 @@ export function AgentToolsPanel({
 
   useEffect(() => {
     if (!open) return;
-    setTab("plugins");
+    setTab(null);
+    setCaps(null);
+    setTools([]);
     setQuery("");
     setExpanded({});
     setShowAddMarketplace(false);
@@ -148,16 +162,11 @@ export function AgentToolsPanel({
     void refresh();
   }, [open, refresh]);
 
-  useEffect(() => {
-    if (!open || tab !== "mcp") return;
-    void refreshLiveMcp(false);
-  }, [open, tab, refreshLiveMcp]);
-
   const liveServers = useMemo(() => {
     const byName = new Map<string, ChatMcpServer>();
     for (const s of sessionMcpServers || []) byName.set(s.name, s);
 
-    const merged: Array<McpServerStatus & { live?: ChatMcpServer }> = (
+    const merged: LiveServer[] = (
       liveStatus?.servers || []
     ).map((s) => ({
       ...s,
@@ -206,6 +215,15 @@ export function AgentToolsPanel({
   };
 
   const view = useMemo(() => deriveAgentToolsView(tools, caps, query), [tools, caps, query]);
+  const tab = pickedTab ?? firstTab(view);
+  const mcpScopes = caps?.mcpScopes ?? NO_SCOPES;
+  const newServerScope: McpScope = projectPath && mcpScopes.includes("project") ? "project" : "user";
+  const reportsLive = !!caps?.mcpStatus || !!matchingChatSessionId;
+
+  useEffect(() => {
+    if (!open || tab !== "mcp" || !reportsLive) return;
+    void refreshLiveMcp(false);
+  }, [open, tab, reportsLive, refreshLiveMcp]);
 
   const runBusy = async (fallbackErr: string, fn: () => Promise<void>) => {
     setBusy(true);
@@ -233,7 +251,7 @@ export function AgentToolsPanel({
         name: res.draft.name || "",
         title: res.draft.title,
         description: res.draft.description,
-        scope: projectPath ? "project" : "user",
+        scope: newServerScope,
         config: normalizeServerConfig(res.draft.config),
         required: res.draft.required,
       });
@@ -245,7 +263,7 @@ export function AgentToolsPanel({
       name: entry.name || "",
       title: entry.title,
       description: entry.description,
-      scope: projectPath ? "project" : "user",
+      scope: newServerScope,
       config: normalizeServerConfig(entry.config),
       required: entry.required,
     });
@@ -287,14 +305,18 @@ export function AgentToolsPanel({
     if (tool.managedBy) return;
     const ok = await confirm({
       title: `Remove “${tool.name}”?`,
-      description: `This will uninstall the ${tool.kind} from ${cliName}.`,
-      confirmLabel: "Uninstall",
+      description:
+        tool.kind === "skill"
+          ? "Its folder moves to the Trash."
+          : `It goes from ${cliName}${tool.scope === "project" ? " in this project" : ""}.`,
+      confirmLabel: "Remove",
       destructive: true,
     });
     if (!ok) return;
     await runBusy("Uninstall failed", async () => {
-      await UninstallAgentTool(cliID, tool.kind, tool.id);
-      toast.success("Uninstalled");
+      if (tool.kind === "mcp") await RemoveMcpServer(cliID, tool.name, tool.scope || "user", projectPath);
+      else await UninstallAgentTool(cliID, tool.kind, tool.id);
+      toast.success("Removed");
       await refresh();
     });
   };
@@ -380,20 +402,31 @@ export function AgentToolsPanel({
           <div className="flex max-h-[min(40rem,calc(100vh-3rem))] flex-col overflow-hidden">
             <div className="shrink-0 space-y-4 border-b border-border/50 px-5 pb-4 pt-5">
               <DialogHeader>
-                <DialogTitle>{cliName}</DialogTitle>
+                <DialogTitle className="flex items-center gap-3">
+                  Tools
+                  <ProviderPicker
+                    className="font-normal"
+                    providers={providers}
+                    value={cliID}
+                    onChange={onPick}
+                    manage={false}
+                  />
+                </DialogTitle>
               </DialogHeader>
 
               {loading && !caps ? (
                 <div className="text-[12px] text-muted-foreground">Loading…</div>
               ) : !caps?.list ? (
-                <div className="text-[12px] text-muted-foreground">Tools aren’t available for this CLI.</div>
+                <div className="text-[12px] text-muted-foreground">{cliName} has no tools to manage here.</div>
               ) : (
                 <>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <TabChip active={tab === "plugins"} onClick={() => setTab("plugins")}>
-                      Plugins
-                      <Count>{view.plugins.length}</Count>
-                    </TabChip>
+                    {view.hasPlugins ? (
+                      <TabChip active={tab === "plugins"} onClick={() => setTab("plugins")}>
+                        Plugins
+                        <Count>{view.plugins.length}</Count>
+                      </TabChip>
+                    ) : null}
                     {view.hasSkills ? (
                       <TabChip active={tab === "skills"} onClick={() => setTab("skills")}>
                         Skills
@@ -504,197 +537,34 @@ export function AgentToolsPanel({
                 ) : null}
 
                 {tab === "mcp" ? (
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-5 py-3">
-                      <Button
-                        size="md"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          openServerEditor({
-                            name: "",
-                            scope: projectPath ? "project" : "user",
-                            config: { type: "stdio", command: "", args: [], env: {} },
-                          })
-                        }
-                      >
-                        <Plus className="size-3.5" />
-                        Add custom server
-                      </Button>
-                      <Button
-                        size="md"
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => setDirectoryOpen(true)}
-                      >
-                        Browse directory
-                      </Button>
-                      <Button
-                        size="md"
-                        variant="ghost"
-                        className="text-muted-foreground"
-                        disabled={busy}
-                        onClick={() => void installMcpb()}
-                      >
-                        Install .mcpb
-                      </Button>
-                    </div>
-                    {view.mcpRows.length === 0 ? (
-                      emptyState(
-                        "No MCP servers",
-                        "Add a custom server, browse the directory, or install a .mcpb package for this CLI.",
-                      )
-                    ) : (
-                      <div className="divide-y divide-border/40">
-                        {view.mcpRows.map((tool) => (
-                          <AgentToolRow
-                            key={`${tool.kind}:${tool.id}`}
-                            tool={tool}
-                            canUninstall={!tool.managedBy && !tool.system && !!caps.uninstall}
-                            busy={busy}
-                            onUninstall={() => void uninstall(tool)}
-                          />
-                        ))}
-                      </div>
-                    )}
-
-                    <div className="border-t border-border/50 px-5 py-4">
-                      <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Live loaded MCP servers
-                          </span>
-                          {liveServers.length > 0 ? (
-                            <span className="rounded bg-secondary/80 px-1.5 py-0.5 text-[10px] tabular-nums text-muted-foreground">
-                              {liveServers.length}
-                            </span>
-                          ) : null}
-                          {liveStatus?.checkedAt && !liveLoading ? (
-                            <span className="text-[11px] text-muted-foreground/75">
-                              Checked {formatTime(liveStatus.checkedAt)}
-                            </span>
-                          ) : null}
-                        </div>
-                        <button
-                          type="button"
-                          className="inline-flex cursor-pointer items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground disabled:opacity-50"
-                          disabled={liveLoading}
-                          onClick={() => void refreshLiveMcp(true)}
-                        >
-                          <RefreshCw className={cn("size-3", liveLoading && "animate-spin")} />
-                          {liveLoading ? "Checking…" : "Check again"}
-                        </button>
-                      </div>
-
-                      {liveStatus?.error ? (
-                        <p className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-[11.5px] text-destructive">
-                          {liveStatus.error}
-                        </p>
-                      ) : null}
-
-                      {liveLoading && liveServers.length === 0 ? (
-                        <p className="text-[12px] text-muted-foreground">
-                          Checking active MCP servers…
-                        </p>
-                      ) : !liveStatus?.supported && liveServers.length === 0 ? (
-                        <p className="text-[12px] text-muted-foreground">
-                          This CLI does not report live MCP server status.
-                        </p>
-                      ) : liveServers.length === 0 ? (
-                        <p className="text-[12px] text-muted-foreground">
-                          No live MCP servers loaded for this CLI.
-                        </p>
-                      ) : (
-                        <div className="divide-y divide-border/40 overflow-hidden rounded-lg border border-border/50">
-                          {liveServers.map((server) => {
-                            const status = server.live?.status || server.status;
-                            const label = server.live?.label || server.name;
-                            const reconnectKey = server.agentName || server.name;
-                            const canReconnect =
-                              Boolean(matchingChatSessionId) &&
-                              (status === "failed" ||
-                                status === "needs-auth" ||
-                                status === "unknown");
-                            return (
-                              <div
-                                key={`${server.kind}:${reconnectKey}`}
-                                className="flex items-start justify-between gap-3 px-3 py-2.5"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span
-                                      aria-hidden
-                                      className={cn(
-                                        "size-1.5 shrink-0 rounded-full",
-                                        status === "connected" && "bg-emerald-500",
-                                        status === "needs-auth" && "bg-amber-500",
-                                        status === "failed" && "bg-destructive",
-                                        status !== "connected" &&
-                                          status !== "needs-auth" &&
-                                          status !== "failed" &&
-                                          "bg-muted-foreground/50",
-                                      )}
-                                    />
-                                    <span className="truncate text-[12.5px] font-medium">
-                                      {label}
-                                    </span>
-                                    <span className="rounded bg-secondary/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                      {server.kind}
-                                    </span>
-                                    {server.plugin ? (
-                                      <span className="rounded bg-secondary/60 px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                                        {server.plugin}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  {server.target || server.detail || server.live?.detail ? (
-                                    <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                                      {server.live?.detail || server.detail || server.target}
-                                    </p>
-                                  ) : null}
-                                </div>
-                                <div className="flex shrink-0 items-center gap-2">
-                                  <span
-                                    className={cn(
-                                      "text-[11px]",
-                                      status === "connected" &&
-                                        "text-emerald-600 dark:text-emerald-400",
-                                      status === "needs-auth" &&
-                                        "text-amber-600 dark:text-amber-400",
-                                      status === "failed" && "text-destructive",
-                                      status !== "connected" &&
-                                        status !== "needs-auth" &&
-                                        status !== "failed" &&
-                                        "text-muted-foreground",
-                                    )}
-                                  >
-                                    {status === "connected"
-                                      ? "Connected"
-                                      : status === "needs-auth"
-                                        ? "Needs sign-in"
-                                        : status === "failed"
-                                          ? "Failed"
-                                          : "Unknown"}
-                                  </span>
-                                  {canReconnect ? (
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      className="h-6 px-2 text-[11px]"
-                                      disabled={reconnecting === reconnectKey}
-                                      onClick={() => void reconnectLiveServer(reconnectKey)}
-                                    >
-                                      {reconnecting === reconnectKey ? "…" : "Reconnect"}
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <AgentToolsMcpTab
+                    caps={caps}
+                    rows={view.mcpRows}
+                    busy={busy}
+                    onAdd={() =>
+                      openServerEditor({
+                        name: "",
+                        scope: newServerScope,
+                        config: { type: "stdio", command: "", args: [], env: {} },
+                      })
+                    }
+                    onBrowse={() => setDirectoryOpen(true)}
+                    onInstallPackage={() => void installMcpb()}
+                    onEdit={openServerEditor}
+                    onRemove={(tool) => void uninstall(tool)}
+                  >
+                    {reportsLive ? (
+                      <AgentToolsLiveServers
+                        servers={liveServers}
+                        checkedAt={liveStatus?.checkedAt ?? undefined}
+                        error={liveStatus?.error}
+                        loading={liveLoading}
+                        reconnecting={reconnecting}
+                        onCheck={() => void refreshLiveMcp(true)}
+                        onReconnect={matchingChatSessionId ? (name) => void reconnectLiveServer(name) : undefined}
+                      />
+                    ) : null}
+                  </AgentToolsMcpTab>
                 ) : null}
 
                 {tab === "marketplace" ? (
@@ -738,6 +608,7 @@ export function AgentToolsPanel({
           if (!next) setServerDraft(null);
         }}
         cliID={cliID}
+        scopes={mcpScopes}
         projectPath={projectPath}
         draft={serverDraft}
         onSaved={() => {

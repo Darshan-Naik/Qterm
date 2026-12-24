@@ -18,7 +18,9 @@ import { useProviderUpdates } from "./useProviderUpdates";
 export function ProviderUpdatesSection() {
   const q = useProviderUpdates();
   const providers = useMemo(
-    () => sortProviders(q.data?.providers ?? []),
+    () =>
+      // The rest of the catalog is a list to install from, not to update.
+      sortProviders((q.data?.providers ?? []).filter((p) => p.installed || isRunning(p))),
     [q.data?.providers],
   );
   const settings = q.data?.settings ?? {

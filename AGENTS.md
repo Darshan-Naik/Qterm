@@ -37,7 +37,8 @@ apps/desktop/frontend/src/
 
 apps/desktop/internal/agentcli/
   core/          # Adapter interface, schema, shared install/hook helpers
-  cli/<name>/    # one folder per CLI (claude, codex, gemini, grok, cursor, agy)
+  cli/<name>/    # one folder per CLI with an integration of its own (claude, codex, gemini, grok, cursor, agy)
+  cli/catalog/   # the rest: one table entry each (table.go), read by one adapter
   api.go         # app/bridge facade — ListCLIs, Install, ListSessions, Resume
   bridge/        # HTTP hook server + stdio MCP
 
@@ -48,6 +49,9 @@ apps/desktop/internal/activity/
 apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.
+
+apps/desktop/internal/agentusage/
+  # token totals and plan limits: one Source per agent (source.go), kept live by Service
 
 apps/desktop/internal/update/
   # GitHub Release check, background DMG download, restart to apply (idle or asked)

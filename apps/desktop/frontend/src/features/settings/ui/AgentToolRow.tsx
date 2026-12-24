@@ -32,6 +32,8 @@ export type AgentToolItem = {
   hooks?: AgentToolPart[];
   agents?: AgentToolPart[];
   mcpServers?: AgentToolPart[];
+  /** How an MCP server is set up, on the ones the app can edit. */
+  mcp?: unknown;
 };
 
 function Chip({ children }: { children: React.ReactNode }) {
@@ -82,6 +84,7 @@ export function AgentToolRow({
   onUpdate,
   onUninstall,
   onInstall,
+  onEdit,
   installed,
   latestVersion,
 }: {
@@ -97,6 +100,7 @@ export function AgentToolRow({
   onUpdate?: () => void;
   onUninstall?: () => void;
   onInstall?: () => void;
+  onEdit?: () => void;
   installed?: boolean;
   /** A newer version the marketplace offers. */
   latestVersion?: string;
@@ -109,7 +113,7 @@ export function AgentToolRow({
     (tool.mcpServers?.length || 0);
   const expandable = !!onToggleExpand && nestedCount > 0;
   const showMenu =
-    !tool.system && !managed && !tool.available && !!(canUpdate || canUninstall);
+    !tool.system && !managed && !tool.available && !!(canUpdate || canUninstall || onEdit);
 
   return (
     <div className="px-4 py-3.5">
@@ -138,6 +142,11 @@ export function AgentToolRow({
             {managed ? (
               <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
                 via {tool.managedBy}
+              </span>
+            ) : null}
+            {tool.scope === "project" || tool.scope === "local" ? (
+              <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                This project
               </span>
             ) : null}
             {tool.version && tool.version.toLowerCase() !== "unknown" ? (
@@ -226,19 +235,24 @@ export function AgentToolRow({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[9.5rem]">
+                {onEdit ? (
+                  <DropdownMenuItem disabled={busy} onSelect={() => onEdit()}>
+                    Edit
+                  </DropdownMenuItem>
+                ) : null}
                 {canUpdate && onUpdate ? (
                   <DropdownMenuItem disabled={busy} onSelect={() => onUpdate()}>
                     Update
                   </DropdownMenuItem>
                 ) : null}
-                {canUpdate && canUninstall ? <DropdownMenuSeparator /> : null}
+                {(canUpdate || onEdit) && canUninstall ? <DropdownMenuSeparator /> : null}
                 {canUninstall && onUninstall ? (
                   <DropdownMenuItem
                     disabled={busy}
                     className="text-destructive focus:bg-destructive/10 focus:text-destructive"
                     onSelect={() => onUninstall()}
                   >
-                    Uninstall
+                    {tool.kind === "plugin" || tool.kind === "extension" ? "Uninstall" : "Remove"}
                   </DropdownMenuItem>
                 ) : null}
               </DropdownMenuContent>

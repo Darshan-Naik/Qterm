@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  canChangeMcp,
   deriveAgentToolsView,
+  editMcpDraft,
+  firstTab,
   isToolInstalled,
   normalizeServerConfig,
   type ToolsCaps,
@@ -66,5 +69,42 @@ describe("agentToolsModel", () => {
     assert.equal(filtered.plugins.length, 1);
     assert.equal(filtered.skillRows.length, 1);
     assert.equal(filtered.catalogCount, 0);
+  });
+
+  it("offers only the changes an agent's configuration takes", () => {
+    const caps: ToolsCaps = {
+      list: true,
+      install: false,
+      uninstall: true,
+      enable: false,
+      kinds: ["skill", "mcp"],
+      mcpScopes: ["user", "project"],
+    };
+    const server: AgentToolItem = {
+      id: "fs",
+      name: "fs",
+      kind: "mcp",
+      enabled: true,
+      scope: "project",
+      mcp: { type: "stdio", command: "npx", args: ["fs"] },
+    };
+    assert.deepEqual(editMcpDraft(server, caps), {
+      name: "fs",
+      scope: "project",
+      config: { type: "stdio", command: "npx", args: ["fs"], env: {} },
+      previous: { name: "fs", scope: "project" },
+    });
+    // One it can't read can still be taken out; the rest aren't ours to touch.
+    assert.equal(editMcpDraft({ ...server, mcp: undefined }, caps), null);
+    assert.equal(canChangeMcp({ ...server, mcp: undefined }, caps), true);
+    assert.equal(canChangeMcp({ ...server, system: true }, caps), false);
+    assert.equal(canChangeMcp({ ...server, managedBy: "x" }, caps), false);
+    assert.equal(canChangeMcp({ ...server, scope: "local" }, caps), false);
+    assert.equal(canChangeMcp(server, { ...caps, mcpScopes: undefined }), false);
+
+    const view = deriveAgentToolsView([server], caps, "");
+    assert.equal(view.hasPlugins, false);
+    assert.equal(firstTab(view), "skills");
+    assert.equal(firstTab(deriveAgentToolsView([server], { ...caps, kinds: ["mcp"] }, "")), "mcp");
   });
 });

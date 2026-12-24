@@ -13,71 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PillSelect } from "@/features/settings/ui/PillSelect";
 import { SaveMcpServer } from "./api";
+import { formatArgs, linesToMap, mapToLines, parseArgs } from "./serverText";
 import type { McpScope, McpServerDraft, McpServerType, ServerConfig } from "./types";
 
-function linesToMap(text: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    out[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
-  }
-  return out;
-}
-
-function mapToLines(map?: Record<string, string> | null): string {
-  if (!map) return "";
-  return Object.entries(map)
-    .map(([k, v]) => `${k}=${v}`)
-    .join("\n");
-}
-
-function parseArgs(text: string): string[] {
-  const out: string[] = [];
-  let cur = "";
-  let quote: '"' | "'" | null = null;
-  let escape = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (escape) {
-      cur += ch;
-      escape = false;
-      continue;
-    }
-    if (ch === "\\" && quote !== "'") {
-      escape = true;
-      continue;
-    }
-    if (quote) {
-      if (ch === quote) quote = null;
-      else cur += ch;
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-      continue;
-    }
-    if (/\s/.test(ch)) {
-      if (cur.length > 0) {
-        out.push(cur);
-        cur = "";
-      }
-      continue;
-    }
-    cur += ch;
-  }
-  if (cur.length > 0) out.push(cur);
-  return out;
-}
-
-function formatArgs(args?: string[] | null): string {
-  if (!args || args.length === 0) return "";
-  return args
-    .map((a) => (/\s|["']/.test(a) ? `"${a.replace(/(["\\])/g, "\\$1")}"` : a))
-    .join(" ");
-}
+const SCOPES: { value: McpScope; label: string }[] = [
+  { value: "user", label: "All projects" },
+  { value: "project", label: "This project, shared" },
+  { value: "local", label: "This project, only me" },
+];
 
 function emptyConfig(type: McpServerType): ServerConfig {
   if (type === "stdio") return { type, command: "", args: [], env: {} };
@@ -88,6 +31,7 @@ export function McpServerDialog({
   open,
   onOpenChange,
   cliID,
+  scopes,
   projectPath,
   draft,
   onSaved,
@@ -95,6 +39,8 @@ export function McpServerDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   cliID: string;
+  /** Where this agent can keep a server. */
+  scopes: readonly McpScope[];
   projectPath: string;
   draft: McpServerDraft | null;
   onSaved?: () => void;
@@ -114,7 +60,7 @@ export function McpServerDialog({
     if (!open || !draft) return;
     const cfg = draft.config || emptyConfig("stdio");
     setName(draft.name || "");
-    setScope(draft.scope || "user");
+    setScope(scopes.includes(draft.scope) ? draft.scope : "user");
     setType(cfg.type || "stdio");
     setCommand(cfg.command || "");
     setArgsText(formatArgs(cfg.args));
@@ -123,7 +69,7 @@ export function McpServerDialog({
     setHeadersText(mapToLines(cfg.headers));
     setRequired(draft.required || []);
     setSaving(false);
-  }, [open, draft]);
+  }, [open, draft, scopes]);
 
   const canSave = useMemo(() => {
     if (!name.trim()) return false;
@@ -161,7 +107,7 @@ export function McpServerDialog({
         scope,
         JSON.stringify(config),
         previousJSON,
-        scope === "user" ? "" : projectPath,
+        projectPath,
       );
       toast.success("MCP server saved");
       onSaved?.();
@@ -228,11 +174,7 @@ export function McpServerDialog({
                 <PillSelect
                   className="w-full"
                   value={scope}
-                  options={[
-                    { value: "user", label: "User" },
-                    { value: "project", label: "Project" },
-                    { value: "local", label: "Local" },
-                  ]}
+                  options={SCOPES.filter((s) => scopes.includes(s.value))}
                   onChange={(v) => setScope(v as McpScope)}
                 />
               </label>

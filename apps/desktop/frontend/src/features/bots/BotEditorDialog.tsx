@@ -5,6 +5,7 @@ import {
   CreateBot,
   UpdateBot,
 } from "../../../wailsjs/go/main/App";
+import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,7 +63,7 @@ export function BotEditorDialog({
   const [purpose, setPurpose] = useState("");
   const [soul, setSoul] = useState("");
   const [adapterId, setAdapterId] = useState("");
-  const { adapters, defaultAdapterId, loaded: adaptersLoaded } = useInstalledAdapters(open);
+  const { adapters, defaultAdapterId, loaded: adaptersLoaded } = useInstalledAdapters(open, "crew");
   const [memory, setMemory] = useState("");
   const [loadedMemory, setLoadedMemory] = useState<string | null>(null);
   const [templateId, setTemplateId] = useState("blank");
@@ -258,24 +259,19 @@ export function BotEditorDialog({
 
             {adaptersLoaded && adapters.length === 0 ? (
               <p className="pl-24 text-[12.5px] text-amber-600 dark:text-amber-400">
-                No agent CLI installed yet. Install one in Settings to run this bot.
+                No installed agent can run a bot. Install one in Settings.
               </p>
             ) : adapters.length > 0 ? (
-              <label className="flex items-start gap-4">
+              <div className="flex items-start gap-4">
                 <span className={ROW_LABEL}>Agent</span>
-                <NativeSelect
-                  wrapperClassName="max-w-sm"
+                <ProviderPicker
+                  className="h-9 w-full max-w-sm"
+                  providers={adapters}
                   value={adapterId}
-                  onChange={(e) => setAdapterId(e.target.value)}
-                  aria-label="Agent"
-                >
-                  {adapters.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name || a.id}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+                  defaultId={defaultAdapterId}
+                  onChange={setAdapterId}
+                />
+              </div>
             ) : null}
 
             {editing ? (

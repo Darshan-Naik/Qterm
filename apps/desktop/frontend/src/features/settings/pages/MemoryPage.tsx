@@ -19,6 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { PageTitle } from "../ui/PageTitle";
 import { SettingCard } from "../ui/SettingCard";
 import { SettingRow } from "../ui/SettingRow";
@@ -160,7 +161,12 @@ export function MemoryPage() {
           agents.map((memory) => (
             <SettingRow
               key={memory.adapterId}
-              title={nameOf(memory.adapterId)}
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <AgentIcon agent={memory.adapterId} className="size-3.5" />
+                  {nameOf(memory.adapterId)}
+                </span>
+              }
               description={
                 memory.exists ? memory.path : "Not written yet"
               }
