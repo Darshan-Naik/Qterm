@@ -86,16 +86,49 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 	args = append(args, "--", query, ".")
 	ctx, cancel := context.WithTimeout(context.Background(), searchTimeout)
 	defer cancel()
+	hits := make([]SearchMatch, 0, 32)
+	ok := streamRipgrep(ctx, rg, projectPath, args, func(m rgMatch) bool {
+		text := m.text()
+		col := 1
+		if len(m.Data.Submatches) > 0 {
+			start := min(m.Data.Submatches[0].Start, len(text))
+			col = utf8.RuneCountInString(text[:start]) + 1
+		}
+		hits = append(hits, SearchMatch{
+			Path:    m.path(),
+			Line:    m.Data.LineNumber,
+			Column:  col,
+			Snippet: trimSnippet(text),
+		})
+		return len(hits) < maxSearchResults
+	})
+	if !ok {
+		return nil
+	}
+	return hits
+}
+
+func (m rgMatch) path() string {
+	return strings.TrimPrefix(filepath.ToSlash(filepath.Clean(m.Data.Path.Text)), "./")
+}
+
+func (m rgMatch) text() string { return strings.TrimRight(m.Data.Lines.Text, "\r\n") }
+
+// streamRipgrep runs rg --json in dir and hands over each match as it is
+// found, stopping rg as soon as onMatch says it has enough. False when rg
+// could not run.
+func streamRipgrep(ctx context.Context, rg, dir string, args []string, onMatch func(rgMatch) bool) bool {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
 	cmd := exec.CommandContext(ctx, rg, args...)
-	cmd.Dir = projectPath
+	cmd.Dir = dir
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
-		return nil
+		return false
 	}
 	if err := cmd.Start(); err != nil {
-		return nil
+		return false
 	}
-	hits := make([]SearchMatch, 0, 32)
 	sc := bufio.NewScanner(stdout)
 	sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for sc.Scan() {
@@ -107,28 +140,13 @@ func searchRipgrep(projectPath, query string, opts SearchOptions) []SearchMatch 
 		if json.Unmarshal(line, &m) != nil || m.Data.Path.Text == "" || m.Data.LineNumber <= 0 {
 			continue
 		}
-		text := strings.TrimRight(m.Data.Lines.Text, "\r\n")
-		col := 1
-		if len(m.Data.Submatches) > 0 {
-			start := m.Data.Submatches[0].Start
-			if start > len(text) {
-				start = len(text)
-			}
-			col = utf8.RuneCountInString(text[:start]) + 1
-		}
-		hits = append(hits, SearchMatch{
-			Path:    strings.TrimPrefix(filepath.ToSlash(filepath.Clean(m.Data.Path.Text)), "./"),
-			Line:    m.Data.LineNumber,
-			Column:  col,
-			Snippet: trimSnippet(text),
-		})
-		if len(hits) >= maxSearchResults {
+		if !onMatch(m) {
 			break
 		}
 	}
-	cancel()
+	stop()
 	_ = cmd.Wait()
-	return hits
+	return true
 }
 
 func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
