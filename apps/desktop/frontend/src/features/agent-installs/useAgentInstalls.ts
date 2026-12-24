@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { setQueryData, useQuery } from "qortex-query-react";
+import { setQueryData } from "qortex-query-react";
 import { AgentCLIInstalls } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { AgentInstall } from "@/lib/agentInstalls";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type { AgentInstall };
 
@@ -26,7 +27,7 @@ export function useAgentInstalls(enabled = true) {
   useEffect(() => {
     if (enabled) ensureSubscribed();
   }, [enabled]);
-  return useQuery(KEY, {
+  return useQueryWhen(KEY, {
     fetcher: async () => ((await AgentCLIInstalls(false)) ?? []) as AgentInstall[],
     enabled,
     staleTime: 30_000,

@@ -1,6 +1,6 @@
-import { useQuery } from "qortex-query-react";
 import { ChatSessionModels } from "../../../wailsjs/go/main/App";
 import type { ChatModelOption } from "./types";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type AgentModels = Record<string, ChatModelOption[]>;
 
@@ -23,7 +23,7 @@ export async function fetchAgentModels(): Promise<AgentModels> {
 
 /** Models per agent for pickers that run before a chat exists. */
 export function useAgentModels(enabled = true): AgentModels {
-  const { data } = useQuery(["chat-known-models"], {
+  const { data } = useQueryWhen(["chat-known-models"], {
     fetcher: fetchAgentModels,
     enabled,
     staleTime: 30_000,

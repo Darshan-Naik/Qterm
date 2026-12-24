@@ -1,8 +1,9 @@
 import { useEffect } from "react";
-import { setQueryData, useQuery } from "qortex-query-react";
+import { setQueryData } from "qortex-query-react";
 import { ProviderUpdates } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { ProviderUpdate, ProviderUpdateState } from "./types";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export const PROVIDER_UPDATES_KEY = ["provider-updates"] as const;
 
@@ -34,7 +35,7 @@ export function useProviderUpdates(enabled = true) {
   useEffect(() => {
     if (enabled) ensureSubscribed();
   }, [enabled]);
-  return useQuery(PROVIDER_UPDATES_KEY, {
+  return useQueryWhen(PROVIDER_UPDATES_KEY, {
     fetcher: async () => {
       const state = (await ProviderUpdates()) as unknown as ProviderUpdateState;
       return { settings: state.settings, providers: state.providers ?? [] };

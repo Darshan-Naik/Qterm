@@ -10,6 +10,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { parseDiff } from "@/features/diff/parseDiff";
 import type { PullRequestDetail, PullRequestList, PullRequestLookup, SessionPullRequests as TSessionPullRequests } from "./types";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 // Every PR read goes through here: a panel opens on its last answer and the
 // fresh one replaces it behind. Go caches per PR too, and drops that on writes.
@@ -26,7 +27,7 @@ async function fetchDetail(path: string, number: number, force: boolean): Promis
 }
 
 export function usePullRequestDetail(path: string, number: number | null, enabled: boolean) {
-  return useQuery(detailKey(path, number ?? 0), {
+  return useQueryWhen(detailKey(path, number ?? 0), {
     fetcher: () => fetchDetail(path, number ?? 0, false),
     enabled: enabled && !!path && !!number,
     staleTime: 15_000,
@@ -54,7 +55,7 @@ export function usePullRequestDiff(path: string, number: number, head: string) {
 }
 
 export function usePullRequestLookup(path: string, enabled: boolean) {
-  return useQuery(lookupKey(path), {
+  return useQueryWhen(lookupKey(path), {
     fetcher: async () => (await LookupPullRequest(path, false)) as unknown as PullRequestLookup,
     enabled: enabled && !!path,
     staleTime: 15_000,
@@ -65,7 +66,7 @@ export function usePullRequestLookup(path: string, enabled: boolean) {
 }
 
 export function usePullRequestList(path: string, query: string, state: "open" | "closed", enabled: boolean) {
-  return useQuery(listKey(path, query, state), {
+  return useQueryWhen(listKey(path, query, state), {
     fetcher: async () => (await ListPullRequests(path, query, state, false)) as unknown as PullRequestList,
     enabled: enabled && !!path,
     staleTime: 15_000,
@@ -77,7 +78,7 @@ export function usePullRequestList(path: string, query: string, state: "open" | 
 
 /** A session's branch PR, for the sidebar row. */
 export function useSessionPullRequest(sessionId: string, enabled: boolean) {
-  return useQuery(sessionPRKey(sessionId), {
+  return useQueryWhen(sessionPRKey(sessionId), {
     fetcher: async () => (await SessionPullRequest(sessionId)) as unknown as PullRequestLookup,
     enabled: enabled && !!sessionId,
     staleTime: 60_000,
@@ -89,7 +90,7 @@ export const sessionPRsKey = (sessionId: string) => ["pr-session-all", sessionId
 
 /** The branch's PR and the session's other PRs, for the session inspector. */
 export function useSessionPullRequests(sessionId: string, enabled: boolean) {
-  return useQuery(sessionPRsKey(sessionId), {
+  return useQueryWhen(sessionPRsKey(sessionId), {
     fetcher: async () => (await SessionPullRequests(sessionId)) as unknown as TSessionPullRequests,
     enabled: enabled && !!sessionId,
     staleTime: 30_000,

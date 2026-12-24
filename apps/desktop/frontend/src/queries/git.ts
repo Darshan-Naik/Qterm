@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { invalidateQuery, useQuery } from "qortex-query-react";
+import { invalidateQuery } from "qortex-query-react";
 import {
   GetGitCommitDetail,
   GetGitFileVersions,
@@ -7,7 +7,7 @@ import {
   GetGitReviewDiff,
   ListGitBranchSet,
 } from "../../wailsjs/go/main/App";
-import { useEnabledRefetch } from "./enabledRefetch";
+import { useQueryWhen } from "./useQueryWhen";
 
 // Git reads beyond status. Every hook keeps its last answer in the query
 // cache, so a panel reopens on it and refreshes behind it; invalidateGitViews
@@ -41,14 +41,13 @@ function useMountedKey(key: readonly string[], enabled: boolean) {
 export function useGitBranchSet(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
   useMountedKey(["git-branchset", path || ""], active);
-  const res = useQuery(["git-branchset", path || ""], {
+  const res = useQueryWhen(["git-branchset", path || ""], {
     fetcher: () => ListGitBranchSet(path || ""),
     enabled: active,
     staleTime: 5_000,
     persist: true,
     refetchOnSubscribe: "always",
   });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 
@@ -58,26 +57,24 @@ export function useGitGraph(path: string | undefined, limit: number, enabled: bo
   const active = !!path && enabled;
   graphLimits.set(key, limit);
   useMountedKey(["git-graph", key], active);
-  const res = useQuery(["git-graph", key], {
+  const res = useQueryWhen(["git-graph", key], {
     fetcher: () => GetGitGraph(key, graphLimits.get(key) || GRAPH_PAGE),
     enabled: active,
     staleTime: 3_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, key);
   return res;
 }
 
 /** A commit never changes, so its detail is read once. */
 export function useGitCommitDetail(path: string, hash: string, enabled: boolean) {
   const active = !!path && !!hash && enabled;
-  const res = useQuery(["git-commit", path, hash], {
+  const res = useQueryWhen(["git-commit", path, hash], {
     fetcher: () => GetGitCommitDetail(path, hash),
     enabled: active,
     staleTime: Number.POSITIVE_INFINITY,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, `${path}\0${hash}`);
   return res;
 }
 
@@ -94,13 +91,12 @@ export function useGitReview(path: string, scope: GitReviewScopeInput, enabled: 
   const key = reviewKey(path, scope);
   const active = !!path && enabled && (scope.kind !== "commit" || !!scope.hash);
   useMountedKey(key, !!path && enabled && scope.kind !== "commit");
-  const res = useQuery(key, {
+  const res = useQueryWhen(key, {
     fetcher: () => GetGitReviewDiff(path, { kind: scope.kind, base: scope.base, hash: scope.hash }),
     enabled: active,
     staleTime: scope.kind === "commit" ? Number.POSITIVE_INFINITY : 2_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, key.join("\0"));
   return res;
 }
 
@@ -117,13 +113,12 @@ export function useGitFileVersions(input: GitFileVersionsInput, enabled: boolean
   const { path, file, staged, commit = "", oldPath = "", base = "" } = input;
   const immutable = !!commit;
   const active = !!path && !!file && enabled;
-  const res = useQuery(["git-file-versions", path, file, staged, commit, oldPath, base], {
+  const res = useQueryWhen(["git-file-versions", path, file, staged, commit, oldPath, base], {
     fetcher: () => GetGitFileVersions(path, file, staged, commit, oldPath, base),
     enabled: active,
     staleTime: immutable ? Number.POSITIVE_INFINITY : 1_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, `${path}\0${file}\0${staged}\0${commit}`);
   return res;
 }
 

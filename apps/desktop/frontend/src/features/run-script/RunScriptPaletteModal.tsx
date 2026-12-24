@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "qortex-query-react";
 import { Download, Eraser, Pin, PinOff, Play, Search, Square, SquareTerminal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useAppExtensions } from "@/features/extensions";
@@ -9,6 +8,7 @@ import { RuntimeLabel } from "./RuntimeLabel";
 import { USER_SCRIPTS_EXTENSION, listUserScripts, runUserScript } from "./runScript";
 import { CLEAN_KEY, INSTALL_KEY, groupScripts } from "./scripts";
 import { useScriptRunner } from "./useScriptRunner";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 type PaletteScriptItem = {
   key: string;
@@ -46,7 +46,7 @@ export function RunScriptPaletteModal({
 
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
 
-  const userScriptsQuery = useQuery(["user-scripts"], {
+  const userScriptsQuery = useQueryWhen(["user-scripts"], {
     fetcher: listUserScripts,
     enabled: open && userScriptsOn,
     staleTime: 5_000,

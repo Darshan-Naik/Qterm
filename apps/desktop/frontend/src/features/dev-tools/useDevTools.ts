@@ -1,7 +1,7 @@
 import { useEffect } from "react";
-import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
-import { useEnabledRefetch } from "@/queries/enabledRefetch";
+import { invalidateQuery, setQueryData } from "qortex-query-react";
 import { CheckDevTools } from "../../../wailsjs/go/main/App";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type DevToolProblem = {
   tool: "git" | "git-lfs" | "gh" | string;
@@ -17,14 +17,13 @@ export const devToolsKey = (path: string) => ["dev-tools", path] as const;
 /** What the project at path is missing for git and pull requests. */
 export function useDevTools(path: string, enabled = true) {
   const on = enabled && !!path;
-  const query = useQuery(devToolsKey(path), {
+  const query = useQueryWhen(devToolsKey(path), {
     fetcher: async () => ((await CheckDevTools(path, false)) ?? []) as DevToolProblem[],
     enabled: on,
     staleTime: RECHECK_MS,
     persist: true,
     refetchOnSubscribe: "always",
   });
-  useEnabledRefetch(on, query.refetch, path);
   useEffect(() => {
     if (!on) return;
     const timer = window.setInterval(() => {

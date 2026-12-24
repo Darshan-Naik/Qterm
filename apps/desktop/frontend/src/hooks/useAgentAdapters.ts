@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { invalidateQuery, setQueryData, useQuery } from "qortex-query-react";
+import { invalidateQuery, setQueryData } from "qortex-query-react";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import {
   AGENT_INSTALLS_CHANGED,
@@ -10,6 +10,7 @@ import {
 import { agentStatus, type AgentStatusTone } from "@/lib/agentStatus";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
 import { invalidateAgentCLIs, useAgentCLIs, useDisabledProviders } from "@/queries";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type AgentAdapter = {
   id: string;
@@ -74,7 +75,7 @@ export function useAgentCatalog(enabled = true) {
   }, [enabled]);
   const clis = useAgentCLIs(enabled);
   const { data: disabled } = useDisabledProviders(enabled);
-  const { data: installs } = useQuery(INSTALLS_KEY, {
+  const { data: installs } = useQueryWhen(INSTALLS_KEY, {
     fetcher: () => fetchAgentInstalls(),
     enabled,
     staleTime: 30_000,

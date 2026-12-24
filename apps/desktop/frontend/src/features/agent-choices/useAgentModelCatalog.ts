@@ -1,5 +1,5 @@
-import { useQuery } from "qortex-query-react";
 import { ChatPermissionModes, ChatSessionModels } from "../../../wailsjs/go/main/App";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export type CatalogModel = { id: string; label: string; description?: string; efforts?: string[] };
 export type CatalogProvider = { adapterId: string; name: string; models: CatalogModel[] };
@@ -9,7 +9,7 @@ type Catalog = { providers: CatalogProvider[]; modes: CatalogMode[] };
 
 /** Every agent's known models and the chat modes, for pickers outside a chat. */
 export function useAgentModelCatalog(enabled = true): Catalog {
-  const res = useQuery(["agent-model-catalog"], {
+  const res = useQueryWhen(["agent-model-catalog"], {
     fetcher: async (): Promise<Catalog> => {
       const [snap, modes] = await Promise.all([
         ChatSessionModels("").catch(() => null),

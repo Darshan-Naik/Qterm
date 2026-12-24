@@ -21,7 +21,7 @@ import {
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { invalidateGitViews } from "./git";
-import { useEnabledRefetch } from "./enabledRefetch";
+import { useQueryWhen } from "./useQueryWhen";
 
 export * from "./git";
 
@@ -62,7 +62,7 @@ export function useGitStatus(path: string | undefined) {
     };
   }, [path]);
 
-  return useQuery(["git", path || ""], {
+  return useQueryWhen(["git", path || ""], {
     fetcher: () => GetGitStatus(path || ""),
     enabled: !!path,
     staleTime: 15_000,
@@ -72,51 +72,47 @@ export function useGitStatus(path: string | undefined) {
 
 export function useGitSnapshot(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
-  const res = useQuery(["git-snapshot", path || ""], {
+  const res = useQueryWhen(["git-snapshot", path || ""], {
     fetcher: () => GetGitSnapshot(path || ""),
     enabled: active,
     staleTime: 2_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 
 export function useGitBranches(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
-  const res = useQuery(["git-branches", path || ""], {
+  const res = useQueryWhen(["git-branches", path || ""], {
     fetcher: () => ListGitBranches(path || ""),
     enabled: active,
     staleTime: 5_000,
     persist: true,
     refetchOnSubscribe: "always",
   });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 
 export function useGitStashes(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
-  const res = useQuery(["git-stashes", path || ""], {
+  const res = useQueryWhen(["git-stashes", path || ""], {
     fetcher: () => ListGitStashes(path || ""),
     enabled: active,
     staleTime: 5_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 
 export function useGitWorktrees(path: string | undefined, enabled: boolean) {
   const active = !!path && enabled;
   useEffect(() => (active && path ? watchWorktrees(path) : undefined), [active, path]);
-  const res = useQuery(["git-worktrees", path || ""], {
+  const res = useQueryWhen(["git-worktrees", path || ""], {
     fetcher: () => ListGitWorktrees(path || ""),
     enabled: active,
     staleTime: 5_000,
     persist: false,
   });
-  useEnabledRefetch(active, res.refetch, path || "");
   return res;
 }
 
@@ -138,7 +134,7 @@ export function useAppConfig() {
 }
 
 export function useAgentCLIs(enabled = true) {
-  return useQuery(["agent-clis"], {
+  return useQueryWhen(["agent-clis"], {
     fetcher: async () => {
       const list = await ListAgentCLIs();
       registerAgentCLIs(list as AgentCLI[] | null);
@@ -152,7 +148,7 @@ export function useAgentCLIs(enabled = true) {
 }
 
 export function useDisabledProviders(enabled = true) {
-  return useQuery(["disabled-providers"], {
+  return useQueryWhen(["disabled-providers"], {
     fetcher: async () => {
       try {
         return ((await Call.ByName("main.App.DisabledProviders")) as Record<string, boolean> | null) ?? {};

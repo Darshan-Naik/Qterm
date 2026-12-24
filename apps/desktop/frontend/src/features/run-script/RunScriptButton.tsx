@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useQuery } from "qortex-query-react";
 import { Download, Eraser, Play, Search, Settings2, SquareTerminal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +25,7 @@ import { ScriptRow } from "./ScriptRow";
 import { USER_SCRIPTS_EXTENSION, listUserScripts, runUserScript } from "./runScript";
 import { CLEAN_KEY, INSTALL_KEY, groupScripts, type Action } from "./scripts";
 import { useScriptRunner } from "./useScriptRunner";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 const SEARCH_THRESHOLD = 5;
 
@@ -49,7 +49,7 @@ export function RunScriptButton() {
   const userScriptsOn = useAppExtensions().some((e) => e.id === USER_SCRIPTS_EXTENSION && e.enabled);
   const runner = useScriptRunner(open);
   const { data, running, pinned, recent } = runner;
-  const userScriptsQuery = useQuery(["user-scripts"], {
+  const userScriptsQuery = useQueryWhen(["user-scripts"], {
     fetcher: listUserScripts,
     enabled: userScriptsOn,
     staleTime: 5_000,

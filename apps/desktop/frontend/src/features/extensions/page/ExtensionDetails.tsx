@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from "react";
 import { FolderOpen, Link2, RefreshCw, ScrollText, ShieldAlert, Trash2 } from "lucide-react";
-import { useQuery } from "qortex-query-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -29,6 +28,7 @@ import {
   summarize,
   type ExtensionItem,
 } from "./model";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 const BACKGROUND_LABEL: Record<string, string | null> = {
   none: null,
@@ -112,7 +112,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
         ? "installed"
         : null;
   const readmeKey = readmeKind === "catalog" ? item?.entry?.folder || "" : installed?.id || "";
-  const readme = useQuery(
+  const readme = useQueryWhen(
     ["appext-readme", readmeKind || "", readmeKey, item?.entry?.sha || String(installed?.rev ?? "")],
     {
       fetcher: () => (readmeKind ? AppExtensionReadme(readmeKind, readmeKey) : Promise.resolve("")),

@@ -1,6 +1,7 @@
-import { setQueryData, useQuery } from "qortex-query-react";
+import { setQueryData } from "qortex-query-react";
 import { CheckAgentPluginUpdates } from "../../../wailsjs/go/main/App";
 import type { PluginUpdate } from "./types";
+import { useQueryWhen } from "@/queries/useQueryWhen";
 
 export const pluginUpdatesKey = (cliID: string) => ["plugin-updates", cliID] as const;
 
@@ -11,7 +12,7 @@ async function fetchPluginUpdates(cliID: string, fresh: boolean): Promise<Plugin
 
 /** Newer versions of a provider's installed plugins. Main caches the check. */
 export function usePluginUpdates(cliID: string, enabled = true) {
-  return useQuery(pluginUpdatesKey(cliID), {
+  return useQueryWhen(pluginUpdatesKey(cliID), {
     fetcher: () => fetchPluginUpdates(cliID, false),
     enabled: enabled && !!cliID,
     staleTime: 5 * 60_000,
