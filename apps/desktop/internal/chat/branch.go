@@ -69,7 +69,7 @@ func (m *Manager) ResetTimeline(sessionID string, items []Item, canUndoRewind bo
 	c.steering = nil
 	c.canUndoRewind = canUndoRewind
 	delete(m.dirty, sessionID)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return st
@@ -87,9 +87,9 @@ func (m *Manager) SetCanUndoRewind(sessionID string, can bool) {
 		return
 	}
 	c.canUndoRewind = can
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // AppendSideUser records a user question on the session's side chat timeline
@@ -111,7 +111,7 @@ func (m *Manager) AppendSideUser(sessionID, prompt string) (string, State) {
 	c.thinkID = ""
 	c.turnStart = time.Now()
 	m.markDirty(c.sessionID, item)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	st.SessionID = sessionID
 	working := true
 	m.mu.Unlock()
@@ -197,7 +197,7 @@ func (m *Manager) AddSideApproval(sessionID string, a Approval) {
 	if !replaced {
 		c.approvals = append(c.approvals, a)
 	}
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	st.SessionID = sessionID
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "side-state", SessionID: sessionID, State: &st})
@@ -223,7 +223,7 @@ func (m *Manager) RemoveSideApproval(sessionID, approvalID string) bool {
 		return false
 	}
 	c.approvals = append(c.approvals[:idx:idx], c.approvals[idx+1:]...)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	st.SessionID = sessionID
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "side-state", SessionID: sessionID, State: &st})

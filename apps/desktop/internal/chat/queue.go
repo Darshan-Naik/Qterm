@@ -47,6 +47,7 @@ func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, stee
 	// Sending is the user taking the conversation up again.
 	c.queueHeld = false
 	m.cancelAutoContinueLocked(c)
+	c.suggestion = ""
 	if steer && c.canSteerLocked() {
 		m.mu.Unlock()
 		return false, m.SendWith(sessionID, prompt, Delivery{Images: images, Now: true})
@@ -56,9 +57,9 @@ func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, stee
 		return false, m.SendWith(sessionID, prompt, Delivery{Images: images})
 	}
 	c.queue = append(c.queue, queuedPrompt{id: shortID(), text: prompt, images: images})
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	m.drainQueue(sessionID)
 	return true, nil
 }
@@ -83,9 +84,9 @@ func (m *Manager) SendQueuedNow(sessionID, id string) (bool, error) {
 	}
 	c.queueHeld = false
 	now := c.working
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	return true, m.SendWith(sessionID, q.text, Delivery{Images: q.images, Now: now})
 }
 
@@ -97,9 +98,9 @@ func (m *Manager) RemoveQueued(sessionID, id string) {
 		m.mu.Unlock()
 		return
 	}
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // TakeQueued hands a queued message back to be edited. It leaves the queue
@@ -113,9 +114,9 @@ func (m *Manager) TakeQueued(sessionID, id string) (TakenMessage, bool) {
 		m.mu.Unlock()
 		return TakenMessage{}, false
 	}
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	return TakenMessage{Text: q.text, Images: nonNilImages(q.images)}, true
 }
 
@@ -152,9 +153,9 @@ func (m *Manager) drainQueue(sessionID string) {
 		if err != nil {
 			c.queueHeld = true
 		}
-		st := c.snapshot()
+		st := m.metaLocked(c)
 		m.mu.Unlock()
-		m.emitState(sessionID, st)
+		m.emitMeta(sessionID, st)
 		m.drainQueue(sessionID)
 	}()
 }
@@ -221,7 +222,7 @@ func (m *Manager) Retract(sessionID, userID string) (TakenMessage, bool) {
 	c.lastImages = nil
 	c.canRetry = false
 	delete(m.dirty, sessionID)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return TakenMessage{Text: user.Text, Images: nonNilImages(images)}, true

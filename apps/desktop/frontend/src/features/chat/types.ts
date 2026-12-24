@@ -164,6 +164,8 @@ export type ChatItem = {
 
 export type ChatState = {
   sessionId: string;
+  /** Orders snapshots: a higher one is newer. */
+  seq?: number;
   items: ChatItem[];
   working: boolean;
   permissionMode?: string;
@@ -188,6 +190,8 @@ export type ChatState = {
 export type ChatEvent = {
   type:
     | "state"
+    /** State without its items: everything but the timeline. */
+    | "meta"
     | "item"
     | "working"
     | "error"
@@ -198,6 +202,7 @@ export type ChatEvent = {
     | "side-error"
     | "side-cleared";
   sessionId: string;
+  seq?: number;
   state?: ChatState;
   item?: ChatItem;
   working?: boolean;

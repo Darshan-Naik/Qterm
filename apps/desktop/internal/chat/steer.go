@@ -35,9 +35,9 @@ func (m *Manager) SetSteers(sessionID string, steers bool) {
 		return
 	}
 	c.steers = steers
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // canSteerLocked: a message can join the turn under way without stopping
@@ -113,7 +113,7 @@ func (m *Manager) RequeueUnread(sessionID string, uuids []string) map[string]str
 		return nil
 	}
 	c.queue = append(front, c.queue...)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return back

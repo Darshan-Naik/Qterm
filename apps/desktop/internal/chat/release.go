@@ -19,7 +19,7 @@ func (m *Manager) ReleaseLive(sessionID string) {
 	c.queueHeld = false
 	c.bgTasks = nil
 	c.suggestion = ""
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }

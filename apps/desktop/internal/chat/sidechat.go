@@ -11,7 +11,7 @@ func (m *Manager) SideSnapshot(sessionID string) State {
 	if !ok {
 		return State{SessionID: sessionID, Items: []Item{}}
 	}
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	st.SessionID = sessionID
 	return st
 }

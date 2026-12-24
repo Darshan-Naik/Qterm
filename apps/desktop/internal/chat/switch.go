@@ -36,7 +36,7 @@ func (m *Manager) SwitchAgent(sessionID, model, notice string) State {
 		c.items = append(c.items, it)
 	}
 	turn, fire := m.turnChangeLocked(c, was)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	delete(m.dirty, sessionID)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)

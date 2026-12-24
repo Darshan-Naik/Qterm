@@ -30,7 +30,7 @@ export function useAgentActivity(): void {
       let nextWorking: boolean | null = null;
       if (ev.type === "working" && typeof ev.working === "boolean") {
         nextWorking = ev.working;
-      } else if (ev.type === "state" && ev.state && typeof ev.state.working === "boolean") {
+      } else if ((ev.type === "state" || ev.type === "meta") && ev.state && typeof ev.state.working === "boolean") {
         nextWorking = ev.state.working;
       } else if (ev.type === "cleared" || ev.type === "error") {
         nextWorking = false;

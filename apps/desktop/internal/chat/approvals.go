@@ -21,9 +21,9 @@ func (m *Manager) AddApproval(sessionID string, a Approval) {
 	if !replaced {
 		c.approvals = append(c.approvals, a)
 	}
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // RemoveApproval drops a pending approval. Reports whether it was there.
@@ -46,9 +46,9 @@ func (m *Manager) RemoveApproval(sessionID, approvalID string) bool {
 		return false
 	}
 	c.approvals = append(c.approvals[:idx:idx], c.approvals[idx+1:]...)
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	return true
 }
 
@@ -80,7 +80,7 @@ func (m *Manager) MergeHistory(sessionID string, history []Item) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	if len(history) == 0 {
-		st := c.snapshot()
+		st := m.snapshotLocked(c)
 		m.mu.Unlock()
 		return st
 	}
@@ -106,7 +106,7 @@ func (m *Manager) MergeHistory(sessionID string, history []Item) State {
 	for i, it := range merged {
 		c.index[it.ID] = i
 	}
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return st

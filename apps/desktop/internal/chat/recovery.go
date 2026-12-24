@@ -17,9 +17,9 @@ func (m *Manager) SetContext(sessionID string, used, max int) {
 	c := m.get(sessionID)
 	c.contextUsed = used
 	c.contextMax = max
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // SetSuggestion stores what the agent suggests the user say next ("" clears it).
@@ -34,9 +34,9 @@ func (m *Manager) SetSuggestion(sessionID, text string) {
 		return
 	}
 	c.suggestion = text
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // SetBackgroundTasks replaces the work the agent has running between turns.
@@ -47,9 +47,9 @@ func (m *Manager) SetBackgroundTasks(sessionID string, tasks []BackgroundTask) {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.bgTasks = append([]BackgroundTask(nil), tasks...)
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 }
 
 // Rewind drops the last incomplete turn (last user prompt and everything after it).
@@ -89,7 +89,7 @@ func (m *Manager) Rewind(sessionID string) error {
 	notice := Item{Kind: "notice", ID: "rewind-" + shortID(), Text: "Rewound to before the last message."}
 	c.index[notice.ID] = len(c.items)
 	c.items = append(c.items, notice)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return nil
@@ -143,7 +143,7 @@ func (m *Manager) SetNextStep(sessionID, step string) {
 		c.items = append(c.items, it)
 		m.markDirty(sessionID, it)
 	}
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	m.scheduleFlush()
@@ -177,13 +177,14 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 			emitID = strings.Split(sessionID, "\x00")[0]
 		}
 	}
+	st := m.metaLocked(c)
 	m.mu.Unlock()
 	falseWorking := false
 	if isSide {
 		m.emitEvent(Event{Type: "side-working", SessionID: emitID, Working: &falseWorking})
 		m.emitEvent(Event{Type: "side-error", SessionID: emitID, Error: msg})
 	} else {
-		m.emitEvent(Event{Type: "working", SessionID: emitID, Working: &falseWorking})
+		m.emitMeta(emitID, st)
 	}
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)

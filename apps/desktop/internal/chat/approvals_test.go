@@ -11,7 +11,7 @@ func TestApprovalsLiveInState(t *testing.T) {
 	var mu sync.Mutex
 	var states []State
 	m := NewManager(func(ev Event) {
-		if ev.Type == "state" && ev.State != nil {
+		if ev.Type == "meta" && ev.State != nil {
 			mu.Lock()
 			states = append(states, *ev.State)
 			mu.Unlock()

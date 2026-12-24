@@ -230,7 +230,9 @@ type ApprovalResponse struct {
 
 // State is the snapshot sent to the frontend.
 type State struct {
-	SessionID      string `json:"sessionId"`
+	SessionID string `json:"sessionId"`
+	// Seq orders snapshots: a higher one is newer.
+	Seq            int64  `json:"seq,omitempty"`
 	Items          []Item `json:"items"`
 	Working        bool   `json:"working"`
 	PermissionMode string `json:"permissionMode,omitempty"`
@@ -255,8 +257,11 @@ type State struct {
 
 // Event is a coalesced push to the UI.
 type Event struct {
-	Type      string `json:"type"` // state | item | working | error | cleared | side-state | side-item | side-working | side-error | side-cleared
+	Type      string `json:"type"` // state | meta (state without its items) | item | working | error | cleared | side-state | side-item | side-working | side-error | side-cleared
 	SessionID string `json:"sessionId"`
+	// Seq is set on state, meta and working: one lower than what was already
+	// applied is out of date.
+	Seq       int64  `json:"seq,omitempty"`
 	State     *State `json:"state,omitempty"`
 	Item      *Item  `json:"item,omitempty"`
 	Working   *bool  `json:"working,omitempty"`

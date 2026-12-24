@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -33,6 +34,9 @@ type Manager struct {
 	onTurn         func(TurnEvent)
 	// Told once about each tool server call that failed on a main timeline.
 	onServerCallFailed func(sessionID string, item Item)
+	// Numbers what is said about each chat's state, so the UI can tell a
+	// snapshot that arrives late from a newer one. Guarded by mu.
+	seq int64
 }
 
 // TurnEvent is a main-timeline turn starting or ending.
@@ -197,12 +201,21 @@ func (m *Manager) get(sessionID string) *chat {
 	return c
 }
 
-func (c *chat) snapshot() State {
-	items := make([]Item, len(c.items))
-	copy(items, c.items)
+// snapshotLocked is the chat's whole state, its timeline included.
+func (m *Manager) snapshotLocked(c *chat) State {
+	st := m.metaLocked(c)
+	st.Items = make([]Item, len(c.items))
+	copy(st.Items, c.items)
+	return st
+}
+
+// metaLocked is the chat's state without its timeline: what most changes
+// touch, and cheap to send however long the conversation is.
+func (m *Manager) metaLocked(c *chat) State {
+	m.seq++
 	return State{
 		SessionID:       c.sessionID,
-		Items:           items,
+		Seq:             m.seq,
 		Working:         c.working,
 		PermissionMode:  c.mode,
 		Model:           c.model,
@@ -230,7 +243,7 @@ func sideKey(sessionID string) string {
 func (m *Manager) Snapshot(sessionID string) State {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.get(sessionID).snapshot()
+	return m.snapshotLocked(m.get(sessionID))
 }
 
 // Send appends a user message and delivers the prompt to the agent.
@@ -278,8 +291,9 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	}
 	turn, fire := m.turnChangeLocked(c, was)
 	working := true
+	seq := m.nextSeqLocked()
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
+	m.emitEvent(Event{Type: "working", SessionID: sessionID, Seq: seq, Working: &working})
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)
 
@@ -349,7 +363,7 @@ func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 	c.index[notice.ID] = len(c.items)
 	c.items = append(c.items, notice)
 	m.markDirty(sessionID, notice)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	m.scheduleFlush()
@@ -374,7 +388,7 @@ func (m *Manager) SetModel(sessionID, model string) State {
 	c.index[notice.ID] = len(c.items)
 	c.items = append(c.items, notice)
 	m.markDirty(sessionID, notice)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	m.scheduleFlush()
@@ -387,9 +401,9 @@ func (m *Manager) SetEffort(sessionID, effort string) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.effort = effort
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	return st
 }
 
@@ -407,9 +421,9 @@ func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
 	if strings.TrimSpace(effort) != "" {
 		c.effort = strings.TrimSpace(effort)
 	}
-	st := c.snapshot()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	return st
 }
 
@@ -583,8 +597,13 @@ func (m *Manager) SetWorking(sessionID string, working bool) {
 	}
 	turn, fire := m.turnChangeLocked(c, was)
 	side := c.side
+	seq := m.nextSeqLocked()
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Working: &working})
+	m.emitEvent(Event{Type: emitType, SessionID: emitSID, Seq: seq, Working: &working})
+	if !side {
+		m.emitMeta(sessionID, st)
+	}
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)
 	// The turn ended: the next queued message can go.
@@ -652,9 +671,9 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	m.finishRunningToolsLocked(c)
 	m.upsertRecoveryLocked(c, "Stopped", "Pick up from here, retry, or rewind the last turn.")
 	turn, fire := m.turnChangeLocked(c, was)
-	working := false
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitEvent(Event{Type: "working", SessionID: sessionID, Working: &working})
+	m.emitMeta(sessionID, st)
 	m.scheduleFlush()
 	m.fireTurn(turn, fire)
 }
@@ -816,7 +835,10 @@ func (m *Manager) flush() {
 	m.flushing = nil
 	m.flushMu.Unlock()
 	m.mu.Lock()
-	batch := m.dirty
+	batch := make(map[string][]Item, len(m.dirty))
+	for sid, bag := range m.dirty {
+		batch[sid] = m.inOrderLocked(sid, bag)
+	}
 	m.dirty = make(map[string]map[string]Item)
 	m.mu.Unlock()
 	for sid, bag := range batch {
@@ -833,6 +855,24 @@ func (m *Manager) flush() {
 	}
 }
 
+// inOrderLocked lists changed items by their place on the timeline: the UI
+// appends the ones it hasn't seen, so two that are new go out in order.
+func (m *Manager) inOrderLocked(sessionID string, bag map[string]Item) []Item {
+	items := make([]Item, 0, len(bag))
+	for _, it := range bag {
+		items = append(items, it)
+	}
+	if c, ok := m.chats[sessionID]; ok && len(items) > 1 {
+		sort.Slice(items, func(i, j int) bool { return c.index[items[i].ID] < c.index[items[j].ID] })
+	}
+	return items
+}
+
+func (m *Manager) nextSeqLocked() int64 {
+	m.seq++
+	return m.seq
+}
+
 func (m *Manager) emitEvent(ev Event) {
 	if m.emit != nil {
 		m.emit(ev)
@@ -841,7 +881,14 @@ func (m *Manager) emitEvent(ev Event) {
 
 func (m *Manager) emitState(sessionID string, st State) {
 	cp := st
-	m.emitEvent(Event{Type: "state", SessionID: sessionID, State: &cp})
+	m.emitEvent(Event{Type: "state", SessionID: sessionID, Seq: st.Seq, State: &cp})
+}
+
+// emitMeta pushes everything but the timeline.
+func (m *Manager) emitMeta(sessionID string, st State) {
+	cp := st
+	cp.Items = nil
+	m.emitEvent(Event{Type: "meta", SessionID: sessionID, Seq: st.Seq, State: &cp})
 }
 
 func newUUID() string { return uuid.NewString() }

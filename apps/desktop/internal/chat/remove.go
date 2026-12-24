@@ -20,7 +20,7 @@ func (m *Manager) RemoveItem(sessionID, itemID string) bool {
 		c.index[it.ID] = i
 	}
 	delete(m.dirty[sessionID], itemID)
-	st := c.snapshot()
+	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
 	return true
