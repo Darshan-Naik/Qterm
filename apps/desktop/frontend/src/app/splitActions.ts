@@ -1,9 +1,10 @@
 import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
 import { errorMessage } from "@/lib/errorMessage";
+import { listedSessions } from "@/lib/listedSession";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
-import { closeTerminalDrawerTab, isPanelTerminal, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
+import { closeTerminalDrawerTab, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
 import { projectsInOrder, sessionsInOrder, stepThrough } from "@/features/sidebar/projectBuckets";
 import { closeEditorOverlay, closeFileTab, fileTabId } from "@/features/files/open";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
@@ -20,7 +21,7 @@ export function cycleFocus(dir: number) {
 /** Next/previous session across all projects (sidebar order). */
 export async function cycleTerminal(dir: number) {
   const { sessions, projects, projectGroups, focusedSessionId } = uiStore.get();
-  const live = sessions.filter((s) => !isPanelTerminal(s) && !s.background);
+  const live = listedSessions(sessions);
   const known = new Set(projects.map((p) => p.id));
   const order = [
     ...sessionsInOrder(live.filter((s) => !s.projectId || !known.has(s.projectId)), ""),

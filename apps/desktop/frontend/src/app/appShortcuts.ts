@@ -9,7 +9,7 @@ import {
   isUnbound,
   promotePreviewSession,
 } from "@/lib/sessions";
-import { isPanelTerminal, toggleProjectTerminal } from "@/lib/terminalPanel";
+import { toggleProjectTerminal } from "@/lib/terminalPanel";
 import { toggleGitToolkit } from "@/features/git";
 import {
   addProjectFolder,
@@ -45,6 +45,7 @@ import { fileTabId, promoteFileTab } from "@/features/files/open";
 import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
 import { openNewChat } from "@/features/new-chat/newChatTab";
 import { errorMessage } from "@/lib/errorMessage";
+import { listedSessions } from "@/lib/listedSession";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
@@ -360,11 +361,8 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
     const focused = state.sessions.find((s) => s.id === state.focusedSessionId);
     const scope = focused ? focused.projectId : state.activeScope;
     const project = isUnbound(scope) ? undefined : state.projects.find((p) => p.id === scope);
-    const own = state.sessions.filter(
-      (s) =>
-        !isPanelTerminal(s) &&
-        !s.background &&
-        (project ? s.projectId === project.id : isUnbound(s.projectId) && !s.botId)
+    const own = listedSessions(state.sessions).filter((s) =>
+      project ? s.projectId === project.id : isUnbound(s.projectId)
     );
     const target = sessionsInOrder(own, project?.path ?? "")[idx];
     if (!target) return false;
