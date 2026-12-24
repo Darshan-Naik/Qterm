@@ -1,5 +1,6 @@
 import { SetFocusedSession } from "../../wailsjs/go/main/App";
 import { focusSession, setActiveScope } from "@/lib/sessions";
+import { fileTabId } from "@/features/files/open";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import {
   activateTabInPane,
@@ -16,7 +17,18 @@ import {
 export type { NavSnapshot } from "./navHistoryCore";
 export { navSnapshotsEqual } from "./navHistoryCore";
 
-const stack = new NavHistoryStack();
+/** The session, team, automation or file a place shows is still open. */
+function isReachable(snap: NavSnapshot): boolean {
+  const { sessions, splitTree, openFileTabs } = uiStore.get();
+  const file = snap.editorOverlay?.kind === "file" ? fileTabId(snap.editorOverlay) : null;
+  if (file && !openFileTabs.some((tab) => tab.id === file)) return false;
+  const id = snap.focusedSessionId;
+  if (!id) return true;
+  if (isWorkspaceTab(id)) return !!findLeafBySession(splitTree, id);
+  return sessions.some((s) => s.id === id);
+}
+
+const stack = new NavHistoryStack(isReachable);
 let applying = false;
 let listening = false;
 let coalesceQueued = false;
@@ -35,17 +47,6 @@ export function snapshotFromState(s: UIState): NavSnapshot {
     appMode: s.appMode,
     settingsPage: s.settingsPage,
   };
-}
-
-export function __resetNavHistoryForTests() {
-  stack.reset();
-  applying = false;
-  listening = false;
-  coalesceQueued = false;
-}
-
-export function __pushNavSnapshotForTests(snap: NavSnapshot) {
-  stack.push(snap);
 }
 
 export function canNavigateBack(): boolean {
@@ -155,11 +156,23 @@ export function startNavHistory(): () => void {
   recordFromStore();
   listening = true;
   unsub = uiStore.subscribe((s, prev) => {
+    if (s.sessions !== prev.sessions || s.splitTree !== prev.splitTree || s.openFileTabs !== prev.openFileTabs) {
+      stack.notify();
+    }
     if (applying) return;
     if (!navigableChanged(s, prev)) return;
     scheduleRecord();
   });
+  // A mouse's own back and forward buttons do the same, as in a browser.
+  const onMouse = (e: MouseEvent) => {
+    if (e.button !== 3 && e.button !== 4) return;
+    e.preventDefault();
+    if (e.button === 3) navigateBack();
+    else navigateForward();
+  };
+  window.addEventListener("mouseup", onMouse);
   return () => {
+    window.removeEventListener("mouseup", onMouse);
     listening = false;
     unsub?.();
     unsub = null;

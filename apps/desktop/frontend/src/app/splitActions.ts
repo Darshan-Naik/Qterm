@@ -1,8 +1,10 @@
 import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
+import { errorMessage } from "@/lib/errorMessage";
 import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
 import { closeTerminalDrawerTab, isPanelTerminal, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
+import { projectsInOrder, sessionsInOrder, stepThrough } from "@/features/sidebar/projectBuckets";
 import { closeEditorOverlay, closeFileTab, fileTabId } from "@/features/files/open";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
@@ -17,18 +19,17 @@ export function cycleFocus(dir: number) {
 
 /** Next/previous session across all projects (sidebar order). */
 export async function cycleTerminal(dir: number) {
-  const state = uiStore.get();
-  const sessions = state.sessions.filter((s) => !isPanelTerminal(s));
-  if (!sessions.length) return;
-  if (sessions.length === 1) {
-    await focusSession(sessions[0].id);
-    return;
-  }
-
-  let idx = sessions.findIndex((s) => s.id === state.focusedSessionId);
-  if (idx < 0) idx = 0;
-  const next = sessions[(idx + dir + sessions.length) % sessions.length];
-  await focusSession(next.id);
+  const { sessions, projects, projectGroups, focusedSessionId } = uiStore.get();
+  const live = sessions.filter((s) => !isPanelTerminal(s) && !s.background);
+  const known = new Set(projects.map((p) => p.id));
+  const order = [
+    ...sessionsInOrder(live.filter((s) => !s.projectId || !known.has(s.projectId)), ""),
+    ...projectsInOrder(projects, projectGroups).flatMap((p) =>
+      sessionsInOrder(live.filter((s) => s.projectId === p.id), p.path)
+    ),
+  ];
+  const next = stepThrough(order.map((s) => s.id), focusedSessionId, dir);
+  if (next && next !== focusedSessionId) await focusSession(next);
 }
 
 export async function splitFocused(direction: "horizontal" | "vertical") {
@@ -45,7 +46,13 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
   }
   const projectId = scope === DEFAULT_SCOPE ? "" : scope;
   const name = randomTerminalName(before.sessions.map((s) => s.name));
-  const sess = await CreateSession(projectId, name, "");
+  let sess: Awaited<ReturnType<typeof CreateSession>>;
+  try {
+    sess = await CreateSession(projectId, name, "");
+  } catch (e) {
+    toast.error(errorMessage(e, "Could not split the pane"));
+    return;
+  }
 
   // Re-read store after await so concurrent session/layout mutations are preserved.
   const state = uiStore.get();

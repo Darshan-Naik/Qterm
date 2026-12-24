@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ProjectInfo, SessionInfo } from "../../store/types.ts";
-import { landingSession, projectBuckets, projectsInOrder, sessionsInOrder } from "./projectBuckets.ts";
+import { landingSession, projectBuckets, projectsInOrder, sessionsInOrder, stepThrough } from "./projectBuckets.ts";
 
 const project = (id: string, groupId?: string): ProjectInfo => ({ id, name: id, path: `/${id}`, groupId });
 const session = (id: string, over: Partial<SessionInfo> = {}): SessionInfo => ({
@@ -57,5 +57,16 @@ describe("landingSession", () => {
     assert.equal(landingSession(list, new Set(["a", "bb"]), { a: 9e15 })?.id, "a");
     assert.equal(landingSession(list, new Set(), {})?.id, "ccc");
     assert.equal(landingSession([], new Set(), {}), null);
+  });
+});
+
+describe("stepThrough", () => {
+  it("goes around the ends, and starts at one from elsewhere", () => {
+    const list = ["a", "b", "c"];
+    assert.equal(stepThrough(list, "c", 1), "a");
+    assert.equal(stepThrough(list, "a", -1), "c");
+    assert.equal(stepThrough(list, "gone", 1), "a");
+    assert.equal(stepThrough(list, null, -1), "c");
+    assert.equal(stepThrough([], "a", 1), null);
   });
 });

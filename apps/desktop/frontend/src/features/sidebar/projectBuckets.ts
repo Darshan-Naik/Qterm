@@ -50,6 +50,14 @@ export function sessionsInOrder(sessions: readonly SessionInfo[], projectPath: s
   );
 }
 
+/** The id one step from `current`, around the ends. From elsewhere, the first or last. */
+export function stepThrough(ids: readonly string[], current: string | null, dir: number): string | null {
+  if (ids.length === 0) return null;
+  const at = current ? ids.indexOf(current) : -1;
+  if (at < 0) return dir > 0 ? ids[0] : ids[ids.length - 1];
+  return ids[(at + dir + ids.length) % ids.length];
+}
+
 /**
  * The session to show on going to a project: the one last active among those
  * already open in a tab, else the last active one.

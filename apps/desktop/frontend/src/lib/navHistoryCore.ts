@@ -43,11 +43,19 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
-/** In-memory back/forward stack (no store I/O). */
+/** Whether a place can still be shown: its session or tab may have closed since. */
+export type IsReachable = (snap: NavSnapshot) => boolean;
+
+/** In-memory back/forward stack (no store I/O). Places gone since are stepped over. */
 export class NavHistoryStack {
   private entries: NavSnapshot[] = [];
   private index = -1;
   private readonly listeners = new Set<() => void>();
+  private readonly reachable: IsReachable;
+
+  constructor(reachable: IsReachable = () => true) {
+    this.reachable = reachable;
+  }
 
   reset() {
     this.entries = [];
@@ -61,11 +69,11 @@ export class NavHistoryStack {
   }
 
   canGoBack(): boolean {
-    return this.index > 0;
+    return this.nearest(-1) >= 0;
   }
 
   canGoForward(): boolean {
-    return this.index >= 0 && this.index < this.entries.length - 1;
+    return this.nearest(1) >= 0;
   }
 
   current(): NavSnapshot | null {
@@ -73,36 +81,42 @@ export class NavHistoryStack {
   }
 
   push(snap: NavSnapshot) {
-    if (this.index >= 0 && navSnapshotsEqual(this.entries[this.index], snap)) return;
-    if (this.index < this.entries.length - 1) {
-      this.entries = this.entries.slice(0, this.index + 1);
-    }
-    this.entries.push(snap);
-    if (this.entries.length > NAV_HISTORY_MAX) {
-      const drop = this.entries.length - NAV_HISTORY_MAX;
-      this.entries = this.entries.slice(drop);
-      this.index = this.entries.length - 1;
-    } else {
-      this.index = this.entries.length - 1;
-    }
+    const here = this.current();
+    if (here && navSnapshotsEqual(here, snap)) return;
+    this.entries = [...this.entries.slice(0, this.index + 1), snap].slice(-NAV_HISTORY_MAX);
+    this.index = this.entries.length - 1;
     this.notify();
   }
 
   back(): NavSnapshot | null {
-    if (!this.canGoBack()) return null;
-    this.index -= 1;
-    this.notify();
-    return this.entries[this.index];
+    return this.go(-1);
   }
 
   forward(): NavSnapshot | null {
-    if (!this.canGoForward()) return null;
-    this.index += 1;
-    this.notify();
-    return this.entries[this.index];
+    return this.go(1);
   }
 
-  private notify() {
+  /** Something closed or came back, which may change where there is to go. */
+  notify() {
     for (const cb of this.listeners) cb();
+  }
+
+  private go(direction: 1 | -1): NavSnapshot | null {
+    const target = this.nearest(direction);
+    if (target < 0) return null;
+    this.index = target;
+    this.notify();
+    return this.entries[target];
+  }
+
+  /** The next place that way still there to show and not the one on screen, or -1. */
+  private nearest(direction: 1 | -1): number {
+    const here = this.current();
+    if (!here) return -1;
+    for (let i = this.index + direction; i >= 0 && i < this.entries.length; i += direction) {
+      const snap = this.entries[i];
+      if (this.reachable(snap) && !navSnapshotsEqual(snap, here)) return i;
+    }
+    return -1;
   }
 }

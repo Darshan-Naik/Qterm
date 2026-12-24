@@ -1,6 +1,6 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { NavHistoryStack, navSnapshotsEqual, type NavSnapshot } from "./navHistoryCore.ts";
+import { NAV_HISTORY_MAX, NavHistoryStack, navSnapshotsEqual, type NavSnapshot } from "./navHistoryCore.ts";
 
 function snap(partial: Partial<NavSnapshot>): NavSnapshot {
   return {
@@ -96,6 +96,28 @@ describe("NavHistoryStack", () => {
     assert.equal(stack.canGoForward(), false);
     assert.equal(stack.canGoBack(), true);
     assert.equal(stack.current()?.focusedSessionId, "d");
+  });
+
+  it("steps over places that are gone, and ones that look like here", () => {
+    const gone = new Set<string>();
+    const s = new NavHistoryStack((place) => !gone.has(place.focusedSessionId ?? ""));
+    for (const id of ["a", "b", "a", "c"]) s.push(snap({ focusedSessionId: id }));
+    gone.add("a");
+    assert.equal(s.back()?.focusedSessionId, "b");
+    assert.equal(s.canGoBack(), false);
+    assert.equal(s.forward()?.focusedSessionId, "c");
+    gone.clear();
+    s.back();
+    gone.add("b");
+    assert.equal(s.current()?.focusedSessionId, "a");
+    assert.equal(s.canGoBack(), false);
+  });
+
+  it("keeps the most recent places when full", () => {
+    for (let i = 0; i <= NAV_HISTORY_MAX; i++) stack.push(snap({ focusedSessionId: `s${i}` }));
+    let last = stack.current();
+    while (stack.canGoBack()) last = stack.back();
+    assert.equal(last?.focusedSessionId, "s1");
   });
 
   it("notifies subscribers on stack changes", () => {
