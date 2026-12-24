@@ -6,6 +6,8 @@ export type CrumbSegment = {
 export type ContextCrumbInput = {
   session?: { name?: string; cwd?: string } | null;
   project?: { name?: string; path?: string } | null;
+  /** What the tab in front shows when it isn't a session: a team, an automation, New. */
+  tabTitle?: string;
   /** The project's sidebar group, when it has one. */
   group?: { name?: string } | null;
 };
@@ -45,7 +47,7 @@ export function contextBreadcrumb(input: ContextCrumbInput): CrumbSegment[] {
     if (worktree) segments.push({ kind: "worktree", label: worktree });
   }
 
-  const sessionName = clean(input.session?.name);
+  const sessionName = clean(input.session?.name) || clean(input.tabTitle);
   if (sessionName) segments.push({ kind: "session", label: sessionName });
   return segments;
 }

@@ -3,6 +3,7 @@ import { isUnbound } from "@/lib/sessions";
 import { useBots } from "@/queries";
 import { useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import { contextBreadcrumb, type CrumbSegment } from "./breadcrumb";
+import { useTabTitle } from "./useTabTitle";
 
 export type WorkspacePlace = {
   session: SessionInfo | undefined;
@@ -16,6 +17,7 @@ export type WorkspacePlace = {
 /** Where the user is: what the breadcrumb says and what the bars' git items act on. */
 export function useWorkspacePlace(): WorkspacePlace {
   const session = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId));
+  const tabTitle = useTabTitle(useUI((s) => s.focusedSessionId));
   const inProject = !!session && !isUnbound(session.projectId);
   const project = useUI((s) => {
     // A session's own project, or the active one while no session is in front.
@@ -41,8 +43,9 @@ export function useWorkspacePlace(): WorkspacePlace {
         session: session ?? null,
         project: project ?? (isHome ? { name: "Home", path: "" } : null),
         group: group ?? null,
+        tabTitle,
       }),
     }),
-    [session, project, group, isHome]
+    [session, project, group, isHome, tabTitle]
   );
 }

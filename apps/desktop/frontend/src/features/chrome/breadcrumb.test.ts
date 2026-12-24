@@ -98,6 +98,13 @@ describe("contextBreadcrumb", () => {
     );
   });
 
+  it("ends with the tab's title when no session is in front", () => {
+    assert.equal(
+      formatContextBreadcrumb(contextBreadcrumb({ project: { name: "qterm", path: "/repo" }, tabTitle: "Nightly" })),
+      "qterm / Nightly"
+    );
+  });
+
   it("skips a worktree when there is no project", () => {
     assert.deepEqual(
       contextBreadcrumb({
