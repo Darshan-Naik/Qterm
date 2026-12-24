@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"qterm/internal/chat"
-	"qterm/internal/chatimage"
-	"qterm/internal/fsx"
 )
 
 // Past these the agents refuse an attachment outright.
@@ -69,13 +67,4 @@ func readAttachment(path string) (chat.Image, error) {
 		return chat.Image{}, fmt.Errorf("Couldn't read %s.", filepath.Base(path))
 	}
 	return chat.Image{MediaType: mediaType, Data: base64.StdEncoding.EncodeToString(raw)}, nil
-}
-
-// ChatImage reads the full-size copy of an image sent in a chat, for opening
-// its thumbnail larger. Only the app's own kept copies are served.
-func (a *App) ChatImage(path string) fsx.MediaRead {
-	if !chatimage.IsKept(path) {
-		return fsx.MediaRead{Path: path, Error: "Not a chat image"}
-	}
-	return fsx.ReadMediaAbsolute(path)
 }

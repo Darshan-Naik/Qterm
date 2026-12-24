@@ -714,7 +714,7 @@ func TestItemsWithPictures(t *testing.T) {
 		"id": "m", "type": "mcpToolCall", "server": "s", "tool": "shot", "status": "completed",
 		"result": map[string]any{"content": []any{image}},
 	}, false)
-	if !ok || len(call.Images) != 1 || !chatimage.IsKept(call.Images[0]) {
+	if !ok || len(call.Images) != 1 || filepath.Ext(call.Images[0]) != ".png" {
 		t.Fatalf("a tool's picture: %+v", call)
 	}
 	made, ok := toItem(map[string]any{"id": "g", "type": "imageGeneration", "result": png}, false)

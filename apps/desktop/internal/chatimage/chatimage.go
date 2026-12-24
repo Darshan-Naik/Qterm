@@ -158,16 +158,6 @@ func Keep(mediaType, b64 string) string {
 	return path
 }
 
-// IsKept reports whether path is a kept copy, so only those are served.
-func IsKept(path string) bool {
-	d := keepDir()
-	if d == "" || path == "" {
-		return false
-	}
-	rel, err := filepath.Rel(d, filepath.Clean(path))
-	return err == nil && rel != "." && filepath.Base(rel) == rel
-}
-
 // Prune deletes copies older than keep.
 func Prune(d string, keep time.Duration) {
 	entries, err := os.ReadDir(d)

@@ -213,58 +213,6 @@ export function splitPathAndLine(raw: string): FileTarget {
   return stripLineSuffix(raw.trim());
 }
 
-// ── Lightweight GFM Table Helpers ──────────────────────────────────────────
-
-export type TableAlign = "left" | "center" | "right";
-
-const TABLE_SEP_RE = /^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/;
-
-export function parseTableCells(line: string): string[] {
-  let trimmed = line.trim();
-  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
-  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) trimmed = trimmed.slice(0, -1);
-  const cells: string[] = [];
-  let cur = "";
-  for (let i = 0; i < trimmed.length; i++) {
-    if (trimmed[i] === "\\" && trimmed[i + 1] === "|") {
-      cur += "|";
-      i += 1;
-    } else if (trimmed[i] === "|") {
-      cells.push(cur.trim());
-      cur = "";
-    } else {
-      cur += trimmed[i];
-    }
-  }
-  cells.push(cur.trim());
-  return cells;
-}
-
-export function parseTableSeparator(line: string): TableAlign[] | null {
-  if (!line.includes("|") && !/^:?-+:?$/.test(line.trim())) return null;
-  if (!TABLE_SEP_RE.test(line)) return null;
-  const cells = parseTableCells(line);
-  if (cells.length === 0) return null;
-  const aligns: TableAlign[] = [];
-  for (const cell of cells) {
-    const c = cell.trim();
-    if (!/^:?-{3,}:?$/.test(c)) return null;
-    if (c.startsWith(":") && c.endsWith(":")) aligns.push("center");
-    else if (c.endsWith(":")) aligns.push("right");
-    else aligns.push("left");
-  }
-  return aligns;
-}
-
-export function isTableStart(headerLine: string | undefined, sepLine: string | undefined): boolean {
-  if (!headerLine || !sepLine) return false;
-  if (!headerLine.includes("|")) return false;
-  const aligns = parseTableSeparator(sepLine);
-  if (!aligns || aligns.length === 0) return false;
-  const headerCells = parseTableCells(headerLine);
-  return headerCells.length > 0 && headerCells.length === aligns.length;
-}
-
 // ── User Message Tokenization (/command, @file, $skill) ────────────────────
 
 export type UserToken =

@@ -54,11 +54,8 @@ func TestKeepAndPrune(t *testing.T) {
 	Init(t.TempDir())
 	b64 := pngB64(t, 4, 4)
 	path := Keep("image/png", b64)
-	if path == "" || !IsKept(path) || Keep("image/png", b64) != path {
+	if path == "" || Keep("image/png", b64) != path {
 		t.Fatalf("kept once, by content: %q", path)
-	}
-	if IsKept(filepath.Join(filepath.Dir(path), "..", "x.png")) {
-		t.Fatal("only kept copies are served")
 	}
 	old := time.Now().Add(-2 * KeepFor)
 	_ = os.Chtimes(path, old, old)

@@ -3,11 +3,8 @@ import { describe, it } from "node:test";
 import {
   closingReplyPreview,
   computeTurnSummaries,
-  isTableStart,
   parseInlineCodeFilePath,
   parseMarkdownFileHref,
-  parseTableCells,
-  parseTableSeparator,
   tokenizeUserMessage,
 } from "./markdownHelpers.ts";
 import type { ChatItem } from "./types.ts";
@@ -31,15 +28,6 @@ describe("markdownHelpers file links", () => {
     });
     assert.equal(parseMarkdownFileHref("https://github.com/a/b"), null);
     assert.equal(parseMarkdownFileHref("#section"), null);
-  });
-});
-
-describe("markdownHelpers GFM tables", () => {
-  it("detects and parses table headers, alignments, and cells", () => {
-    assert.equal(isTableStart("| Name | Count |", "| --- | ---: |"), true);
-    assert.equal(isTableStart("| Name | Count |", "| --- |"), false);
-    assert.deepEqual(parseTableSeparator("| :--- | :---: | ---: |"), ["left", "center", "right"]);
-    assert.deepEqual(parseTableCells("| alpha | beta \\| gamma | 3 |"), ["alpha", "beta | gamma", "3"]);
   });
 });
 

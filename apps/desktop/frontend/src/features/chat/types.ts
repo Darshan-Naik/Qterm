@@ -130,7 +130,10 @@ export type ChatItem = {
   language?: string;
   code?: string;
   imageCount?: number;
-  /** User items: a thumbnail per attached image that has one, and the path of each one's full-size copy. */
+  /**
+   * User items: a thumbnail per attached image that has one, and the path of
+   * each one's full-size copy. Tool calls: the pictures the tool handed back.
+   */
   thumbnails?: string[];
   images?: string[];
   durationMs?: number;

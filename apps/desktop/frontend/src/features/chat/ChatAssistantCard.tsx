@@ -1,34 +1,17 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useState } from "react";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
-import { ExtensionChatBlock } from "@/features/extensions";
 import { ChatOrb } from "@/features/orb";
 import { cn } from "@/lib/utils";
-import { ChatChartCard } from "./ChatChartCard";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { ChatMermaidCard } from "./ChatMermaidCard";
-import { ChatShellCard } from "./ChatShellCard";
-import { useChatTimeline } from "./chatTimelineContext";
-import { parseAssistantBlocks } from "./parseAssistantBlocks";
 import type { ChatItem } from "./types";
 
 /** A reply or a thought. Memoised on the item: a streaming reply re-parses only itself. */
 export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { item: ChatItem }) {
-  const { disabled, onRunShell, extensionBlocks } = useChatTimeline();
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
   const [thoughtOpen, setThoughtOpen] = useState(streaming);
   const [copied, setCopied] = useState(false);
-
-  const extensionByLang = useMemo(
-    () => new Map(extensionBlocks.map((b) => [b.language.toLowerCase(), b])),
-    [extensionBlocks]
-  );
-  const extensionLangs = useMemo(() => new Set(extensionByLang.keys()), [extensionByLang]);
-  const blocks = useMemo(
-    () => (thinking ? null : parseAssistantBlocks(item.text || "", extensionLangs)),
-    [thinking, item.text, extensionLangs]
-  );
 
   if (thinking) {
     const show = streaming || thoughtOpen;
@@ -82,62 +65,7 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
         </button>
       ) : null}
 
-      {!blocks || blocks.length === 0 ? (
-        <ChatMarkdown source={item.text || ""} />
-      ) : (
-        blocks.map((block, i) => {
-          if (block.type === "shell") {
-            return (
-              <ChatShellCard
-                key={`shell-${i}`}
-                item={{
-                  kind: "shell",
-                  id: `${item.id}-shell-${i}`,
-                  name: "Shell",
-                  language: block.language,
-                  code: block.code,
-                  status: "pending",
-                }}
-                disabled={disabled}
-                onRun={onRunShell}
-              />
-            );
-          }
-          if (block.type === "mermaid") {
-            return (
-              <ChatMermaidCard
-                key={`mermaid-${i}`}
-                item={{
-                  kind: "mermaid",
-                  id: `${item.id}-mermaid-${i}`,
-                  name: "Diagram",
-                  code: block.code,
-                }}
-              />
-            );
-          }
-          if (block.type === "extension") {
-            const ext = extensionByLang.get(block.language);
-            if (ext) {
-              return (
-                <ExtensionChatBlock
-                  key={`ext-${i}`}
-                  extensionId={ext.extensionId}
-                  language={block.language}
-                  entry={ext.entry}
-                  height={ext.height}
-                  code={block.code}
-                />
-              );
-            }
-            return <ChatMarkdown key={`ext-${i}`} source={"```" + block.language + "\n" + block.code + "\n```"} />;
-          }
-          if (block.type === "chart") {
-            return <ChatChartCard key={`chart-${i}`} name="Chart" code={block.code} />;
-          }
-          return <ChatMarkdown key={`text-${i}`} source={block.text} />;
-        })
-      )}
+      <ChatMarkdown source={item.text || ""} cardsFor={item.id} />
       {streaming ? (
         <span className="mt-1 inline-block size-1.5 animate-pulse rounded-full bg-foreground/50" aria-hidden />
       ) : null}

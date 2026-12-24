@@ -8,6 +8,7 @@ import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFixes } from "./ChatFixes";
 import { ChatStatusDot } from "./ChatStatusDot";
 import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
+import { ChatToolImages } from "./ChatToolImages";
 import { ChatToolInput } from "./ChatToolInput";
 import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
@@ -119,6 +120,8 @@ export const ChatToolCard = memo(function ChatToolCard({
       {isError && item.fixes?.length && onFix ? (
         <ChatFixes fixes={item.fixes} onFix={onFix} disabled={disabled} className="ml-5 pb-1 pt-0.5" />
       ) : null}
+
+      {item.images?.length ? <ChatToolImages paths={item.images} /> : null}
 
       {subSteps?.length ? <ChatSubAgentSteps steps={subSteps} running={running} /> : null}
 

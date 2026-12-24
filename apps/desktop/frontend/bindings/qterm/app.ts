@@ -52,6 +52,9 @@ import * as fsx$0 from "./internal/fsx/models.js";
 import * as git$0 from "./internal/git/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as localmedia$0 from "./internal/localmedia/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as loginitem$0 from "./internal/loginitem/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -684,14 +687,6 @@ export function ChatHandOffAdapter(sessionID: string, targetAdapterID: string, t
 }
 
 /**
- * ChatImage reads the full-size copy of an image sent in a chat, for opening
- * its thumbnail larger. Only the app's own kept copies are served.
- */
-export function ChatImage(path: string): $CancellablePromise<fsx$0.MediaRead> {
-    return $Call.ByID(1051545304, path);
-}
-
-/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */
@@ -734,6 +729,15 @@ export function ChatMcpToggle(sessionID: string, name: string, enabled: boolean)
  */
 export function ChatMcpTools(sessionID: string, name: string): $CancellablePromise<mcp$0.ChatTool[] | null> {
     return $Call.ByID(676765264, sessionID, name);
+}
+
+/**
+ * ChatMediaFiles finds the pictures, video and sound a reply or a tool result
+ * names, relative to the session's folder, and where the page can load each
+ * from. An entry has no URL when its path isn't such a file (yet).
+ */
+export function ChatMediaFiles(sessionID: string, paths: string[] | null): $CancellablePromise<localmedia$0.File[] | null> {
+    return $Call.ByID(3915108064, sessionID, paths);
 }
 
 /**

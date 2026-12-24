@@ -992,3 +992,33 @@ html[data-transparent] #root {
     animation: none !important;
   }
 }
+
+/* A diagram in a chat reply (features/chat/chatDiagram.ts), coloured from the
+   theme so one drawing suits them all. */
+.chat-diagram {
+  --pele-bg: var(--card);
+  --pele-fg: var(--foreground);
+  --pele-muted: var(--muted-foreground);
+  --pele-line: var(--muted-foreground);
+  --pele-surface: var(--muted);
+  --pele-surface-alt: var(--accent);
+  --pele-border: color-mix(in oklab, var(--foreground) 28%, transparent);
+  --pele-accent: var(--primary);
+  --pele-font: inherit;
+  --pele-series-1: var(--chat-chart-1, #3b82f6);
+  --pele-series-2: var(--chat-chart-2, #f59e0b);
+  --pele-series-3: var(--chat-chart-3, #14b8a6);
+  --pele-series-4: var(--chat-chart-4, #ec4899);
+  --pele-series-5: var(--chat-chart-5, #8b5cf6);
+  --pele-series-6: var(--chat-chart-6, #22c55e);
+  --pele-series-7: var(--chat-chart-7, #ef4444);
+  --pele-series-8: var(--chat-chart-8, #06b6d4);
+}
+.chat-diagram > svg {
+  display: block;
+  margin: 0 auto;
+}
+.chat-diagram-fit > svg {
+  max-width: 100%;
+  height: auto;
+}

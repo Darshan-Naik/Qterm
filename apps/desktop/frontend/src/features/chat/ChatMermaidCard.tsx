@@ -1,7 +1,7 @@
-import { useId, useMemo, useState } from "react";
+import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { renderMermaidSvg } from "./mermaidLite";
+import { useDiagram } from "./useDiagram";
 import type { ChatItem } from "./types";
 
 const MIN_ZOOM = 0.5;
@@ -12,9 +12,10 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
   const [sourceOpen, setSourceOpen] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [copied, setCopied] = useState(false);
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const source = item.code || item.text || "";
-  const svg = useMemo(() => renderMermaidSvg(source, `arrow-${uid}`), [source, uid]);
+  // Undefined while it is drawn, null when it isn't a diagram this can draw:
+  // either way the block reads as its text.
+  const svg = useDiagram(source);
 
   const copySource = () => {
     if (!source) return;
@@ -109,8 +110,8 @@ export function ChatMermaidCard({ item }: { item: ChatItem }) {
           <div className="overflow-auto">
             <div
               className={cn(
-                "origin-top-left text-foreground transition-transform duration-100 [&_svg]:mx-auto",
-                zoom === 1 && "[&_svg]:max-w-full"
+                "chat-diagram origin-top-left transition-transform duration-100",
+                zoom === 1 && "chat-diagram-fit"
               )}
               style={
                 zoom !== 1

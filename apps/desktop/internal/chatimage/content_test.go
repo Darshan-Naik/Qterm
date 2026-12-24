@@ -2,6 +2,7 @@ package chatimage
 
 import (
 	"encoding/base64"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -22,8 +23,8 @@ func TestFromContentReadsEveryShape(t *testing.T) {
 		t.Fatalf("paths: %v", paths)
 	}
 	for i, ext := range []string{".png", ".jpg", ".webp"} {
-		if filepath.Ext(paths[i]) != ext || !IsKept(paths[i]) {
-			t.Errorf("%d: %s", i, paths[i])
+		if _, err := os.Stat(paths[i]); err != nil || filepath.Ext(paths[i]) != ext {
+			t.Errorf("%d: %s %v", i, paths[i], err)
 		}
 	}
 	many := make([]any, 40)

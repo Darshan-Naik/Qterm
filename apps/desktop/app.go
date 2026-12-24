@@ -26,6 +26,7 @@ import (
 	"qterm/internal/globhotkey"
 	"qterm/internal/keepawake"
 	"qterm/internal/hooks"
+	"qterm/internal/localmedia"
 	"qterm/internal/lsp"
 	"qterm/internal/notch"
 	"qterm/internal/notch/panel"
@@ -75,6 +76,7 @@ type App struct {
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
+	media            localmedia.Server // pictures, video and sound shown in chats
 	pendingOnce      sync.Once
 	pendingHandoffs  *sessionhandoff.PendingStore // hand-offs waiting for a chat's next message; use handoffsWaiting
 	sideMu           sync.Mutex
@@ -324,6 +326,7 @@ func (a *App) shutdown() {
 		if a.appext != nil {
 			a.appext.Stop()
 		}
+		a.media.Stop()
 		if a.chatCatalog != nil {
 			a.chatCatalog.Flush()
 		}
