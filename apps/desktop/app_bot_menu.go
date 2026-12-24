@@ -215,8 +215,7 @@ func (a *App) OpenBotBubbleMenu(botID string) error {
 
 	a.emit("bot-overlay:menu", BotOverlayMenuState{BotID: b.ID, BotName: b.Name})
 	w.SetPosition(x, y)
-	w.Show()
-	makeOverlayWindowTransparent(w.NativeWindow())
+	appwin.ShowOverlay(w)
 	w.Focus()
 	return nil
 }
@@ -276,62 +275,21 @@ func (a *App) ensureBotMenuWindow() (application.Window, error) {
 	if w, ok := a.windows.Get(appwin.BotMenu); ok && w != nil {
 		return w, nil
 	}
-	w, err := a.windows.Ensure(application.WebviewWindowOptions{
-		Name:             appwin.BotMenu,
-		Title:            "Bot menu",
-		Width:            botMenuWidth,
-		Height:           botMenuHeight,
-		MinWidth:         botMenuWidth,
-		MaxWidth:         botMenuWidth,
-		MinHeight:        botMenuHeight,
-		MaxHeight:        botMenuHeight,
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		DisableResize:    true,
-		HideOnFocusLost:  true,
-		HideOnEscape:     true,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		URL:              "/?window=bot-menu",
-		Hidden:           true,
-		Mac: application.MacWindow{
-			Backdrop:      application.MacBackdropTransparent,
-			DisableShadow: true,
-			CornerType:    application.MacWindowCornerTypeSquare,
-			TitleBar:      application.MacTitleBarHidden,
-			Appearance:    application.NSAppearanceNameDarkAqua,
-			WindowClass:   application.MacWindowClassPanel,
-			PanelPreferences: application.MacPanelPreferences{
-				FloatingPanel:          true,
-				NonActivating:          true,
-				BecomesKeyOnlyIfNeeded: true,
-			},
-			WindowLevel: application.MacWindowLevelPopUpMenu,
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
-				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
-				application.MacWindowCollectionBehaviorIgnoresCycle,
-		},
-		Windows: application.WindowsWindow{
-			HiddenOnTaskbar: true,
-		},
+	return a.windows.EnsureOverlay(appwin.Overlay{
+		Name:        appwin.BotMenu,
+		Title:       "Bot menu",
+		URL:         "/?window=bot-menu",
+		Width:       botMenuWidth,
+		Height:      botMenuHeight,
+		Level:       application.MacWindowLevelPopUpMenu,
+		Dismissable: true,
+		KeyIfNeeded: true,
+		OnClose:     a.HideBotBubbleMenu,
+	}, func(w application.Window) {
+		w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
+			a.botMenuMu.Lock()
+			a.botMenuBotID = ""
+			a.botMenuMu.Unlock()
+		})
 	})
-	if err != nil {
-		return nil, err
-	}
-	makeOverlayWindowTransparent(w.NativeWindow())
-	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		makeOverlayWindowTransparent(w.NativeWindow())
-	})
-	w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
-		a.botMenuMu.Lock()
-		a.botMenuBotID = ""
-		a.botMenuMu.Unlock()
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if e != nil {
-			e.Cancel()
-		}
-		a.HideBotBubbleMenu()
-	})
-	return w, nil
 }

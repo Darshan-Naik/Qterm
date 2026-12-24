@@ -6,7 +6,6 @@ import (
 	"qterm/internal/appwin"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 // The bots shortcut opens a keyboard-driven list of bots from any app.
@@ -76,8 +75,7 @@ func (a *App) ShowBotPicker() error {
 	a.HideBotBubbleMenu()
 	w.SetPosition(x, y)
 	a.emit("bot-picker:shown")
-	w.Show()
-	makeOverlayWindowTransparent(w.NativeWindow())
+	appwin.ShowOverlay(w)
 	w.Focus()
 	return nil
 }
@@ -101,56 +99,13 @@ func (a *App) ensureBotPickerWindow() (application.Window, error) {
 	if w, ok := a.botPickerWindow(); ok {
 		return w, nil
 	}
-	w, err := a.windows.Ensure(application.WebviewWindowOptions{
-		Name:             appwin.BotPicker,
-		Title:            "Bots",
-		Width:            botPickerWidth,
-		Height:           botPickerHeight,
-		MinWidth:         botPickerWidth,
-		MaxWidth:         botPickerWidth,
-		MinHeight:        botPickerHeight,
-		MaxHeight:        botPickerHeight,
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		DisableResize:    true,
-		HideOnFocusLost:  true,
-		HideOnEscape:     true,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		URL:              "/?window=bot-picker",
-		Hidden:           true,
-		Mac: application.MacWindow{
-			Backdrop:      application.MacBackdropTransparent,
-			DisableShadow: true,
-			CornerType:    application.MacWindowCornerTypeSquare,
-			TitleBar:      application.MacTitleBarHidden,
-			Appearance:    application.NSAppearanceNameDarkAqua,
-			WindowClass:   application.MacWindowClassPanel,
-			PanelPreferences: application.MacPanelPreferences{
-				FloatingPanel: true,
-				NonActivating: true,
-			},
-			WindowLevel: application.MacWindowLevelFloating,
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
-				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
-				application.MacWindowCollectionBehaviorIgnoresCycle,
-		},
-		Windows: application.WindowsWindow{
-			HiddenOnTaskbar: true,
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-	makeOverlayWindowTransparent(w.NativeWindow())
-	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		makeOverlayWindowTransparent(w.NativeWindow())
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if e != nil {
-			e.Cancel()
-		}
-		a.HideBotPicker()
-	})
-	return w, nil
+	return a.windows.EnsureOverlay(appwin.Overlay{
+		Name:        appwin.BotPicker,
+		Title:       "Bots",
+		URL:         "/?window=bot-picker",
+		Width:       botPickerWidth,
+		Height:      botPickerHeight,
+		Dismissable: true,
+		OnClose:     a.HideBotPicker,
+	}, nil)
 }

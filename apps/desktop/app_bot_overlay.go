@@ -598,8 +598,7 @@ func (a *App) ShowBotBubble(botID string) error {
 		return err
 	}
 	w.SetPosition(snap.BubbleX, snap.BubbleY)
-	w.Show()
-	makeOverlayWindowTransparent(w.NativeWindow())
+	appwin.ShowOverlay(w)
 	a.emit("bot-overlay:bubble-shown", botID)
 	return nil
 }
@@ -646,8 +645,7 @@ func (a *App) OpenBotOverlayChat(botID string) error {
 	a.botLiveNoteMu.Lock()
 	delete(a.botLiveNotes, botID)
 	a.botLiveNoteMu.Unlock()
-	w.Show()
-	makeOverlayWindowTransparent(w.NativeWindow())
+	appwin.ShowOverlay(w)
 	w.Focus()
 	a.emit("bot-overlay:chat-shown", botID)
 	return nil
@@ -730,57 +728,17 @@ func (a *App) ensureBotBubbleWindow(botID, title string) (application.Window, er
 	if title == "" {
 		title = "Bot"
 	}
-	w, err := a.windows.Ensure(application.WebviewWindowOptions{
-		Name:             name,
-		Title:            title,
-		Width:            botBubbleSize,
-		Height:           botBubbleSize,
-		MinWidth:         botBubbleSize,
-		MaxWidth:         botBubbleSize,
-		MinHeight:        botBubbleSize,
-		MaxHeight:        botBubbleSize,
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		DisableResize:    true,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		URL:              "/?window=bot-bubble&bot=" + botID,
-		Hidden:           true,
-		Mac: application.MacWindow{
-			Backdrop:      application.MacBackdropTransparent,
-			DisableShadow: true,
-			CornerType:    application.MacWindowCornerTypeSquare,
-			TitleBar:      application.MacTitleBarHidden,
-			Appearance:    application.NSAppearanceNameDarkAqua,
-			WindowClass:   application.MacWindowClassPanel,
-			PanelPreferences: application.MacPanelPreferences{
-				FloatingPanel: true,
-				NonActivating: true,
-			},
-			WindowLevel: application.MacWindowLevelFloating,
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
-				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
-				application.MacWindowCollectionBehaviorIgnoresCycle,
+	return a.windows.EnsureOverlay(appwin.Overlay{
+		Name:   name,
+		Title:  title,
+		URL:    "/?window=bot-bubble&bot=" + botID,
+		Width:  botBubbleSize,
+		Height: botBubbleSize,
+		OnClose: func() {
+			a.HideBotBubble(botID)
+			a.HideBotOverlayChat(botID)
 		},
-		Windows: application.WindowsWindow{
-			HiddenOnTaskbar: true,
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-	makeOverlayWindowTransparent(w.NativeWindow())
-	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		makeOverlayWindowTransparent(w.NativeWindow())
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if e != nil {
-			e.Cancel()
-		}
-		a.HideBotBubble(botID)
-		a.HideBotOverlayChat(botID)
-	})
-	return w, nil
+	}, nil)
 }
 
 func (a *App) ensureBotChatWindow(botID, title string) (application.Window, error) {
@@ -792,67 +750,30 @@ func (a *App) ensureBotChatWindow(botID, title string) (application.Window, erro
 		title = "Bot chat"
 	}
 	chatW, chatH := a.botChatSize()
-	w, err := a.windows.Ensure(application.WebviewWindowOptions{
-		Name:             name,
-		Title:            title,
-		Width:            chatW,
-		Height:           chatH,
-		MinWidth:         botChatMinWidth,
-		MinHeight:        botChatMinH,
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		HideOnFocusLost:  true,
-		HideOnEscape:     true,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		URL:              "/?window=bot-chat&bot=" + botID,
-		Hidden:           true,
-		Mac: application.MacWindow{
-			Backdrop:      application.MacBackdropTransparent,
-			DisableShadow: true,
-			CornerType:    application.MacWindowCornerTypeSquare,
-			TitleBar:      application.MacTitleBarHidden,
-			Appearance:    application.NSAppearanceNameDarkAqua,
-			WindowClass:   application.MacWindowClassPanel,
-			PanelPreferences: application.MacPanelPreferences{
-				FloatingPanel:          true,
-				NonActivating:          true,
-				BecomesKeyOnlyIfNeeded: true,
-			},
-			WindowLevel: application.MacWindowLevelFloating,
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
-				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
-				application.MacWindowCollectionBehaviorIgnoresCycle,
-		},
-		Windows: application.WindowsWindow{
-			HiddenOnTaskbar: true,
-		},
+	return a.windows.EnsureOverlay(appwin.Overlay{
+		Name:        name,
+		Title:       title,
+		URL:         "/?window=bot-chat&bot=" + botID,
+		Width:       chatW,
+		Height:      chatH,
+		MinWidth:    botChatMinWidth,
+		MinHeight:   botChatMinH,
+		Dismissable: true,
+		KeyIfNeeded: true,
+		OnClose:     func() { a.HideBotOverlayChat(botID) },
+	}, func(w application.Window) {
+		w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
+			a.botChatDismissMu.Lock()
+			if a.botChatDismissed == nil {
+				a.botChatDismissed = map[string]time.Time{}
+			}
+			a.botChatDismissed[botID] = time.Now()
+			a.botChatDismissMu.Unlock()
+			if a.app != nil {
+				a.emit("bot-overlay:chat-hidden", botID)
+			}
+		})
 	})
-	if err != nil {
-		return nil, err
-	}
-	makeOverlayWindowTransparent(w.NativeWindow())
-	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		makeOverlayWindowTransparent(w.NativeWindow())
-	})
-	w.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
-		a.botChatDismissMu.Lock()
-		if a.botChatDismissed == nil {
-			a.botChatDismissed = map[string]time.Time{}
-		}
-		a.botChatDismissed[botID] = time.Now()
-		a.botChatDismissMu.Unlock()
-		if a.app != nil {
-			a.emit("bot-overlay:chat-hidden", botID)
-		}
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if e != nil {
-			e.Cancel()
-		}
-		a.HideBotOverlayChat(botID)
-	})
-	return w, nil
 }
 
 func (a *App) hideOverlaysForBot(botID string) {

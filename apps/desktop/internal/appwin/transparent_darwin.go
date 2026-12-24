@@ -1,6 +1,6 @@
 //go:build darwin
 
-package main
+package appwin
 
 /*
 #cgo CFLAGS: -x objective-c
@@ -55,7 +55,9 @@ static void QtermMakeOverlayWindowTransparent(void *nsWindowPtr) {
 import "C"
 import "unsafe"
 
-func makeOverlayWindowTransparent(native unsafe.Pointer) {
+// makeTransparent clears every background a window and its web view paint, so
+// only what the page draws shows.
+func makeTransparent(native unsafe.Pointer) {
 	if native == nil {
 		return
 	}

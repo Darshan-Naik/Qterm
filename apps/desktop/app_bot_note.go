@@ -6,7 +6,6 @@ import (
 	"qterm/internal/appwin"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 const (
@@ -72,8 +71,7 @@ func (a *App) ShowBotNote(botID string) error {
 	if err != nil {
 		return err
 	}
-	w.Show()
-	makeOverlayWindowTransparent(w.NativeWindow())
+	appwin.ShowOverlay(w)
 	a.placeBotNote(botID, snap.BubbleX, snap.BubbleY)
 	a.emit("bot-note:shown", botID)
 	return nil
@@ -94,54 +92,12 @@ func (a *App) ensureBotNoteWindow(botID string) (application.Window, error) {
 	if w, ok := a.windows.Get(name); ok && w != nil {
 		return w, nil
 	}
-	w, err := a.windows.Ensure(application.WebviewWindowOptions{
-		Name:             name,
-		Title:            "Bot note",
-		Width:            botNoteWidth,
-		Height:           botNoteHeight,
-		MinWidth:         botNoteWidth,
-		MaxWidth:         botNoteWidth,
-		MinHeight:        botNoteHeight,
-		MaxHeight:        botNoteHeight,
-		Frameless:        true,
-		AlwaysOnTop:      true,
-		DisableResize:    true,
-		BackgroundType:   application.BackgroundTypeTransparent,
-		BackgroundColour: application.NewRGBA(0, 0, 0, 0),
-		URL:              "/?window=bot-note&bot=" + botID,
-		Hidden:           true,
-		Mac: application.MacWindow{
-			Backdrop:      application.MacBackdropTransparent,
-			DisableShadow: true,
-			CornerType:    application.MacWindowCornerTypeSquare,
-			TitleBar:      application.MacTitleBarHidden,
-			Appearance:    application.NSAppearanceNameDarkAqua,
-			WindowClass:   application.MacWindowClassPanel,
-			PanelPreferences: application.MacPanelPreferences{
-				FloatingPanel: true,
-				NonActivating: true,
-			},
-			WindowLevel: application.MacWindowLevelFloating,
-			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
-				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
-				application.MacWindowCollectionBehaviorIgnoresCycle,
-		},
-		Windows: application.WindowsWindow{
-			HiddenOnTaskbar: true,
-		},
-	})
-	if err != nil {
-		return nil, err
-	}
-	makeOverlayWindowTransparent(w.NativeWindow())
-	w.OnWindowEvent(events.Common.WindowShow, func(_ *application.WindowEvent) {
-		makeOverlayWindowTransparent(w.NativeWindow())
-	})
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if e != nil {
-			e.Cancel()
-		}
-		a.HideBotNote(botID)
-	})
-	return w, nil
+	return a.windows.EnsureOverlay(appwin.Overlay{
+		Name:    name,
+		Title:   "Bot note",
+		URL:     "/?window=bot-note&bot=" + botID,
+		Width:   botNoteWidth,
+		Height:  botNoteHeight,
+		OnClose: func() { a.HideBotNote(botID) },
+	}, nil)
 }
