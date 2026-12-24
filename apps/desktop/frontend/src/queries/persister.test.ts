@@ -43,6 +43,22 @@ describe("createLocalQueryPersister", () => {
     assert.equal(hydrated.fromPersisterCache, true);
   });
 
+  it("keeps what another window saved since", () => {
+    const storage = memoryStorage();
+    const now = Date.now();
+    const entry = (key: string, data: string, updatedAt: number): [string, unknown] => [
+      key,
+      { key, status: "success", data, updatedAt, persist: true },
+    ];
+    createLocalQueryPersister(storage, 0).sync(new Map([entry("shared", "new", now), entry("theirs", "x", now)]));
+    createLocalQueryPersister(storage, 0).sync(new Map([entry("shared", "old", now - 1000), entry("mine", "y", now)]));
+
+    const cache = new Map<string, unknown>();
+    createLocalQueryPersister(storage, 0).load(cache, false);
+    assert.equal((cache.get("shared") as { data: string }).data, "new");
+    assert.deepEqual([...cache.keys()].sort(), ["mine", "shared", "theirs"]);
+  });
+
   it("drops entries older than 7 days", () => {
     const storage = memoryStorage();
     const p1 = createLocalQueryPersister(storage, 0);

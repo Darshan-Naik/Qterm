@@ -41,6 +41,20 @@ function readStorage(storage: Storage | undefined): StoredPayload | null {
   }
 }
 
+/**
+ * Every window writes the same store from its own cache: what another one
+ * fetched since, or this one never asked for, stays.
+ */
+function mergeStored(entries: StoredEntry[], stored: StoredEntry[], now: number) {
+  const own = new Map(entries.map((entry, index) => [entry.key, index]));
+  for (const other of stored) {
+    if (!other || typeof other.updatedAt !== "number" || now - other.updatedAt > MAX_AGE_MS) continue;
+    const index = own.get(other.key);
+    if (index === undefined) entries.push(other);
+    else if (other.updatedAt > entries[index].updatedAt) entries[index] = other;
+  }
+}
+
 export function createLocalQueryPersister(
   storage: Storage | undefined = (() => {
     try {
@@ -66,6 +80,7 @@ export function createLocalQueryPersister(
       if (now - updatedAt > MAX_AGE_MS) continue;
       entries.push({ key, data: entry.data, updatedAt });
     }
+    mergeStored(entries, readStorage(storage)?.entries ?? [], now);
     try {
       const payload: StoredPayload = { buster: BUSTER, entries };
       const serialized = JSON.stringify(payload);
