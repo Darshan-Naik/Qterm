@@ -3,10 +3,12 @@ package procs
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Proc is one OS process row.
@@ -15,6 +17,11 @@ type Proc struct {
 	PPID int
 	Comm string // executable name (basename)
 	Args string // full command line when available
+	// Started is when it began, good to the second.
+	Started time.Time
+	// Foreground is the process group in front in its terminal, 0 when it has
+	// none.
+	Foreground int
 }
 
 // List returns pid/ppid/comm for running processes (best-effort).
@@ -136,41 +143,75 @@ func ActiveCommands(shellPID int, all []Proc) []string {
 	return out
 }
 
-func parsePS(out []byte) []Proc {
+// parsePS reads `ps -o pid=,ppid=,tpgid=,etime=,args=` rows, as of now.
+func parsePS(out []byte, now time.Time) []Proc {
 	sc := bufio.NewScanner(bytes.NewReader(out))
 	// Long command lines
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	procs := make([]Proc, 0, 256)
+	list := make([]Proc, 0, 256)
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
+		pid, rest := cutField(sc.Text())
+		ppid, rest := cutField(rest)
+		front, rest := cutField(rest)
+		ran, args := cutField(rest)
+		comm, _ := cutField(args)
+		p := Proc{Comm: comm, Args: strings.TrimSpace(args)}
+		var err1, err2 error
+		p.PID, err1 = strconv.Atoi(pid)
+		p.PPID, err2 = strconv.Atoi(ppid)
+		if err1 != nil || err2 != nil || comm == "" {
 			continue
 		}
-		// pid ppid rest…
-		fields := strings.Fields(line)
-		if len(fields) < 3 {
-			continue
+		if n, err := strconv.Atoi(front); err == nil && n > 0 {
+			p.Foreground = n
 		}
-		pid, err1 := strconv.Atoi(fields[0])
-		ppid, err2 := strconv.Atoi(fields[1])
-		if err1 != nil || err2 != nil {
-			continue
+		if d, ok := parseElapsed(ran); ok {
+			p.Started = now.Add(-d)
 		}
-		rest := strings.TrimSpace(line[len(fields[0])+1:])
-		// strip ppid from rest start
-		rest = strings.TrimSpace(rest[len(fields[1]):])
-		comm := fields[2]
-		args := rest
-		procs = append(procs, Proc{PID: pid, PPID: ppid, Comm: comm, Args: args})
+		list = append(list, p)
 	}
-	return procs
+	return list
 }
 
+func cutField(s string) (field, rest string) {
+	s = strings.TrimLeft(s, " \t")
+	if i := strings.IndexAny(s, " \t"); i >= 0 {
+		return s[:i], s[i:]
+	}
+	return s, ""
+}
+
+// parseElapsed reads ps's [[dd-]hh:]mm:ss.
+func parseElapsed(s string) (time.Duration, bool) {
+	days := 0
+	if d, clock, ok := strings.Cut(s, "-"); ok {
+		n, err := strconv.Atoi(d)
+		if err != nil {
+			return 0, false
+		}
+		days, s = n, clock
+	}
+	secs := 0
+	for _, part := range strings.Split(s, ":") {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return 0, false
+		}
+		secs = secs*60 + n
+	}
+	return time.Duration(days)*24*time.Hour + time.Duration(secs)*time.Second, true
+}
+
+// listTimeout bounds a listing on a machine too busy to answer.
+const listTimeout = 5 * time.Second
+
 func runPS(args ...string) ([]Proc, error) {
-	cmd := exec.Command("ps", args...)
+	ctx, cancel := context.WithTimeout(context.Background(), listTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "ps", args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
-	return parsePS(out), nil
+	return parsePS(out, time.Now()), nil
 }
