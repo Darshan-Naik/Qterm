@@ -250,7 +250,7 @@ func (a *App) buildTrayMenu(act AgentActivity) *application.Menu {
 						continue
 					}
 					live++
-					if j.Status == bots.JobNeedsYou {
+					if bots.WaitingOnUser(j.Status, j.Question) {
 						waiting++
 					}
 				}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,28 +15,61 @@ import (
 	"qterm/internal/sessionlaunch"
 )
 
-func newTestBotHarness(t *testing.T) (*App, *controlHost, *map[string][]string) {
+// deliveries is what the test harness's agents were sent.
+type deliveries struct {
+	mu   sync.Mutex
+	sent map[string][]string
+}
+
+func (d *deliveries) to(sid string) []string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return append([]string(nil), d.sent[sid]...)
+}
+
+// wait returns a session's messages once there are n: most reach their agent a
+// moment after they were sent.
+func (d *deliveries) wait(t *testing.T, sid string, n int) []string {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if got := d.to(sid); len(got) >= n || time.Now().After(deadline) {
+			if len(got) != n {
+				t.Fatalf("%s got %d messages, want %d: %q", sid, len(got), n, got)
+			}
+			return got
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func newTestBotHarness(t *testing.T) (*App, *controlHost, *deliveries) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir())
 	store, err := config.NewStore()
 	if err != nil {
 		t.Fatal(err)
 	}
-	delivered := map[string][]string{}
+	delivered := &deliveries{sent: map[string][]string{}}
 	a := &App{
-		store:    store,
-		projects: project.NewService(store),
-		follows:  control.NewFollowRegistry(),
+		store:        store,
+		projects:     project.NewService(store),
+		follows:      control.NewFollowRegistry(),
+		botMailDelay: time.Millisecond,
 	}
+	t.Cleanup(func() { a.mailroom().Close() })
 	a.chat = chat.NewManager(nil, func(sid, prompt string, _ chat.Delivery) error {
-		delivered[sid] = append(delivered[sid], prompt)
+		delivered.mu.Lock()
+		defer delivered.mu.Unlock()
+		delivered.sent[sid] = append(delivered.sent[sid], prompt)
 		return nil
 	})
+	a.chat.SetTurnObserver(a.onChatTurn)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Projects = []config.ProjectMeta{{ID: "p1", Name: "Core", Path: t.TempDir()}}
 		cfg.Sessions = []config.SessionMeta{
-			{ID: "bot-s1", Name: "Reviewer", ProjectID: project.HomeID, Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, BotID: "b1"},
-			{ID: "bot-s2", Name: "Triage", ProjectID: project.HomeID, Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, BotID: "b2"},
+			{ID: "bot-s1", Name: "Reviewer", ProjectID: project.HomeID, Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, BotID: "b1", AdapterID: "claude"},
+			{ID: "bot-s2", Name: "Triage", ProjectID: project.HomeID, Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, BotID: "b2", AdapterID: "claude"},
 			{ID: "worker-s1", Name: "PR 42", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat, ParentSessionID: "bot-s1", CreatedBy: "bot"},
 			{ID: "user-s1", Name: "Auth work", ProjectID: "p1", Kind: sessionlaunch.KindAgent, View: sessionlaunch.ViewChat},
 		}
@@ -47,7 +81,7 @@ func newTestBotHarness(t *testing.T) (*App, *controlHost, *map[string][]string) 
 			{ID: "j1", BotID: "b1", Title: "PR 42", Brief: "Review PR 42", ProjectID: "p1", SessionID: "worker-s1", Status: bots.JobRunning, CreatedAt: time.Now()},
 		}
 	})
-	return a, &controlHost{app: a}, &delivered
+	return a, &controlHost{app: a}, delivered
 }
 
 func TestBotWorkerJobLifecycleTools(t *testing.T) {
@@ -61,17 +95,14 @@ func TestBotWorkerJobLifecycleTools(t *testing.T) {
 	if job == nil || job.Status != bots.JobNeedsYou || job.Question != "Should I check migrations too?" {
 		t.Fatalf("unexpected job after job_ask: %+v", job)
 	}
-	msgs := (*delivered)["bot-s1"]
-	if len(msgs) != 1 {
-		t.Fatalf("expected 1 message to bot, got %d", len(msgs))
-	}
+	msgs := delivered.wait(t, "bot-s1", 1)
 	parsed := bots.ParseJobMessage(msgs[0])
 	if parsed == nil || parsed.What != bots.JobMessageNeedsYou || parsed.JobID != "j1" {
 		t.Fatalf("bad framed ask message: %q", msgs[0])
 	}
 
 	// Ending turn after job_ask must NOT clobber needs-you status.
-	a.finishJobTurn("worker-s1", "Waiting for your answer.")
+	a.finishJobTurn(chat.TurnEvent{SessionID: "worker-s1", Reply: "Waiting for your answer."}, false)
 	if job := a.BotJobForSession("worker-s1"); job == nil || job.Status != bots.JobNeedsYou {
 		t.Fatalf("finishJobTurn overwrote needs-you: %+v", job)
 	}
@@ -83,11 +114,9 @@ func TestBotWorkerJobLifecycleTools(t *testing.T) {
 	if job := a.BotJobForSession("worker-s1"); job == nil || job.Status != bots.JobRunning || job.Question != "" {
 		t.Fatalf("job should resume running: %+v", job)
 	}
-	if len((*delivered)["worker-s1"]) != 1 || (*delivered)["worker-s1"][0] != "Yes, check migrations." {
-		t.Fatalf("worker messages: %#v", (*delivered)["worker-s1"])
+	if got := delivered.wait(t, "worker-s1", 1); got[0] != "Yes, check migrations." {
+		t.Fatalf("worker messages: %#v", got)
 	}
-
-	a.chat.SetWorking("bot-s1", false)
 
 	// Worker reports completion via job_report.
 	if _, err := control.RunTool(h, "job_report", "worker-s1", map[string]any{"summary": "Looks solid, 1 minor nit.", "status": "done"}); err != nil {
@@ -96,10 +125,12 @@ func TestBotWorkerJobLifecycleTools(t *testing.T) {
 	if job := a.BotJobForSession("worker-s1"); job == nil || job.Status != bots.JobDone {
 		t.Fatalf("job should be done: %+v", job)
 	}
-	msgs = (*delivered)["bot-s1"]
-	if len(msgs) != 2 {
-		t.Fatalf("expected 2 messages to bot, got %d", len(msgs))
+	time.Sleep(20 * time.Millisecond)
+	if n := len(delivered.to("bot-s1")); n != 1 {
+		t.Fatalf("the bot is still on its turn: it has %d messages", n)
 	}
+	a.chat.SetWorking("bot-s1", false)
+	msgs = delivered.wait(t, "bot-s1", 2)
 	report := bots.ParseJobMessage(msgs[1])
 	if report == nil || report.What != bots.JobMessageDone || !strings.Contains(report.Body, "Looks solid") {
 		t.Fatalf("bad framed report: %q", msgs[1])
@@ -138,10 +169,7 @@ func TestBotTellRosterAndAskSession(t *testing.T) {
 	if _, err := control.RunTool(h, "bot_tell", "bot-s1", map[string]any{"to": []any{"triage"}, "message": "Check issue #99"}); err != nil {
 		t.Fatalf("bot_tell: %v", err)
 	}
-	peerMsgs := (*delivered)["bot-s2"]
-	if len(peerMsgs) != 1 {
-		t.Fatalf("expected 1 peer msg, got %d", len(peerMsgs))
-	}
+	peerMsgs := delivered.wait(t, "bot-s2", 1)
 	peer := bots.ParsePeerMessage(peerMsgs[0])
 	if peer == nil || peer.FromName != "Reviewer" || peer.FromBotID != "b1" || peer.Body != "Check issue #99" {
 		t.Fatalf("bad peer frame: %q", peerMsgs[0])
@@ -156,10 +184,7 @@ func TestBotTellRosterAndAskSession(t *testing.T) {
 	if _, err := control.RunTool(h, "ask_bot", "user-s1", map[string]any{"bot": "Reviewer", "message": "Is PR 42 safe?"}); err != nil {
 		t.Fatalf("ask_bot: %v", err)
 	}
-	askedMsgs := (*delivered)["bot-s1"]
-	if len(askedMsgs) != 1 {
-		t.Fatalf("expected 1 session msg to bot, got %d", len(askedMsgs))
-	}
+	askedMsgs := delivered.wait(t, "bot-s1", 1)
 	asked := bots.ParseSessionMessage(askedMsgs[0])
 	if asked == nil || asked.FromSessionID != "user-s1" || asked.Body != "Is PR 42 safe?" {
 		t.Fatalf("bad session frame: %q", askedMsgs[0])
@@ -168,10 +193,7 @@ func TestBotTellRosterAndAskSession(t *testing.T) {
 	if _, err := control.RunTool(h, "bot_answer_session", "bot-s1", map[string]any{"sessionId": "user-s1", "message": "Yes, merge it."}); err != nil {
 		t.Fatalf("bot_answer_session: %v", err)
 	}
-	userMsgs := (*delivered)["user-s1"]
-	if len(userMsgs) != 1 {
-		t.Fatalf("expected 1 answer to user session, got %d", len(userMsgs))
-	}
+	userMsgs := delivered.wait(t, "user-s1", 1)
 	ans := bots.ParsePeerMessage(userMsgs[0])
 	if ans == nil || ans.FromName != "Reviewer" || ans.Body != "Yes, merge it." {
 		t.Fatalf("bad answer frame: %q", userMsgs[0])
@@ -244,10 +266,8 @@ func TestUserCancelAndTakeOverNotifyBot(t *testing.T) {
 	if err := a.CancelBotJob("j1"); err != nil {
 		t.Fatal(err)
 	}
-	msgs := (*delivered)["bot-s1"]
-	if len(msgs) != 1 {
-		t.Fatalf("expected user-cancel notification, got %d", len(msgs))
-	}
+	msgs := delivered.wait(t, "bot-s1", 1)
+	a.chat.SetWorking("bot-s1", false)
 	parsed := bots.ParseJobMessage(msgs[0])
 	if parsed == nil || parsed.What != bots.JobMessageCancelledByUser {
 		t.Fatalf("unexpected cancel msg: %q", msgs[0])
@@ -262,10 +282,7 @@ func TestUserCancelAndTakeOverNotifyBot(t *testing.T) {
 	if _, err := a.TakeOverBotJob("j2"); err != nil {
 		t.Fatal(err)
 	}
-	msgs = (*delivered)["bot-s1"]
-	if len(msgs) != 2 {
-		t.Fatalf("expected take-over notification, got %d", len(msgs))
-	}
+	msgs = delivered.wait(t, "bot-s1", 2)
 	taken := bots.ParseJobMessage(msgs[1])
 	if taken == nil || taken.What != bots.JobMessageTakenOver {
 		t.Fatalf("unexpected take-over msg: %q", msgs[1])

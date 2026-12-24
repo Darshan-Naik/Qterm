@@ -123,11 +123,8 @@ func TestBotPutAwayAndWake(t *testing.T) {
 		t.Fatalf("ListPutAwayBots = %v, want [b1]", got)
 	}
 
-	// Updating a job to needs-you wakes the put-away bot back up.
-	needs := bots.JobNeedsYou
-	if _, err := a.UpdateBotJob("j1", &needs, nil, nil); err != nil {
-		t.Fatal(err)
-	}
+	// A worker stopped on an approval wakes the put-away bot back up.
+	a.workerWaiting("s-worker", true)
 	if a.isBotPutAway("b1") {
 		t.Fatal("expected needs-you job to wake put-away bot")
 	}

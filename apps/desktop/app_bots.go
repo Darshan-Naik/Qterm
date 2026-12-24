@@ -2,488 +2,284 @@ package main
 
 import (
 	"fmt"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
+	"qterm/internal/automations"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/project"
+	"qterm/internal/sessionlaunch"
+
+	"github.com/google/uuid"
 )
 
-// UpdateBot patches a bot's standing fields (name, purpose, soul, agent).
+// A bot's standing record: making one, changing who it is, its face, and
+// taking it away. Its jobs are in app_bot_jobs.go, what reaches it from others
+// in app_bot_mail.go.
+//
+// A bot and its workers run in the chat view, never a terminal. That is what
+// makes a worker read-only for the user: its input is a message the app sends,
+// not keystrokes, so there is nothing to type into.
+
+const defaultBotColor = "#5B8DEF"
+
+// ListBots returns every bot.
+func (a *App) ListBots() []config.BotMeta {
+	if a.store == nil {
+		return []config.BotMeta{}
+	}
+	if out := a.store.Get().Bots; out != nil {
+		return out
+	}
+	return []config.BotMeta{}
+}
+
+func shortBotID() string { return uuid.NewString()[:8] }
+
+// updateBotMeta edits one bot in place and returns it as it now is.
+func (a *App) updateBotMeta(botID string, edit func(b *config.BotMeta)) (config.BotMeta, error) {
+	var out config.BotMeta
+	found := false
+	if a.store != nil {
+		_ = a.store.Update(func(cfg *config.AppConfig) {
+			for i := range cfg.Bots {
+				if cfg.Bots[i].ID == botID {
+					edit(&cfg.Bots[i])
+					out, found = cfg.Bots[i], true
+					return
+				}
+			}
+		})
+	}
+	if !found {
+		return config.BotMeta{}, fmt.Errorf("bot not found")
+	}
+	return out, nil
+}
+
+// CreateBot registers a bot and opens its chat session in Home.
+func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
+	name := strings.TrimSpace(input.Name)
+	if name == "" {
+		return config.BotMeta{}, fmt.Errorf("a bot needs a name")
+	}
+	adapter, err := a.crewAdapter(input.AdapterID)
+	if err != nil {
+		return config.BotMeta{}, err
+	}
+	color := strings.TrimSpace(input.Color)
+	if color == "" {
+		color = defaultBotColor
+	}
+	showBubble := input.ShowBubble == nil || *input.ShowBubble
+	bot := config.BotMeta{
+		ID: shortBotID(), Name: name, Purpose: strings.TrimSpace(input.Purpose),
+		Soul: strings.TrimSpace(input.Soul), AdapterID: adapter,
+		Icon: strings.TrimSpace(input.Icon), Color: color,
+		ShowBubble: &showBubble, CreatedAt: time.Now(),
+	}
+	sess, err := a.openBotSession(bot)
+	if err != nil {
+		return config.BotMeta{}, err
+	}
+	bot.SessionID = sess.ID
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Bots = append(cfg.Bots, bot)
+	})
+	a.warmChat(sess.ID)
+	a.emit("bots:changed")
+	if a.app != nil && showBubble && !a.mainInFront() {
+		_ = a.ShowBotBubble(bot.ID)
+	}
+	return bot, nil
+}
+
+func (a *App) openBotSession(bot config.BotMeta) (SessionDTO, error) {
+	return a.createAgentSession(sessionlaunch.Spec{
+		ProjectID: project.HomeID,
+		Name:      bot.Name,
+		AdapterID: bot.AdapterID,
+		View:      sessionlaunch.ViewChat,
+		BotID:     bot.ID,
+	})
+}
+
+// UpdateBot changes a bot's standing fields. Who it is lives in its agent's
+// instructions, which are only read at start: when that changes its chat is
+// closed, and the next message starts it under the new ones, conversation kept.
 func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) {
 	botID = strings.TrimSpace(botID)
-	if botID == "" {
+	before, ok := a.botByID(botID)
+	if !ok {
 		return config.BotMeta{}, fmt.Errorf("bot not found")
 	}
 	name := strings.TrimSpace(input.Name)
 	if name == "" {
 		return config.BotMeta{}, fmt.Errorf("a bot needs a name")
 	}
-	var updated config.BotMeta
-	if err := checkCrewAdapter(strings.TrimSpace(input.AdapterID)); err != nil {
-		return config.BotMeta{}, err
+	adapter := strings.TrimSpace(input.AdapterID)
+	if adapter == "" {
+		adapter = before.AdapterID
 	}
-	found := false
-	var oldSessionID string
-	var renameTo string
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID != botID {
-				continue
-			}
-			found = true
-			b := &cfg.Bots[i]
-			oldSessionID = b.SessionID
-			if name != b.Name {
-				renameTo = name
-			}
-			b.Name = name
-			b.Purpose = strings.TrimSpace(input.Purpose)
-			b.Soul = strings.TrimSpace(input.Soul)
-			if id := strings.TrimSpace(input.AdapterID); id != "" {
-				b.AdapterID = id
-			}
-			if color := strings.TrimSpace(input.Color); color != "" {
-				b.Color = color
-			}
-			if input.Icon != "" {
-				b.Icon = strings.TrimSpace(input.Icon)
-			}
-			if input.ShowBubble != nil {
-				b.ShowBubble = input.ShowBubble
-			}
-			updated = *b
-			return
+	if adapter != before.AdapterID {
+		if _, err := a.crewAdapter(adapter); err != nil {
+			return config.BotMeta{}, err
+		}
+	}
+	updated, err := a.updateBotMeta(botID, func(b *config.BotMeta) {
+		b.Name = name
+		b.Purpose = strings.TrimSpace(input.Purpose)
+		b.Soul = strings.TrimSpace(input.Soul)
+		b.AdapterID = adapter
+		if color := strings.TrimSpace(input.Color); color != "" {
+			b.Color = color
+		}
+		if icon := strings.TrimSpace(input.Icon); icon != "" {
+			b.Icon = icon
+		}
+		if input.ShowBubble != nil {
+			b.ShowBubble = input.ShowBubble
 		}
 	})
-	if !found {
-		return config.BotMeta{}, fmt.Errorf("bot not found")
+	if err != nil {
+		return config.BotMeta{}, err
 	}
-	if renameTo != "" && oldSessionID != "" && a.pty != nil {
-		_ = a.renameSession(oldSessionID, renameTo, renameUser)
-	} else if renameTo != "" && oldSessionID != "" {
-		_ = a.store.Update(func(cfg *config.AppConfig) {
-			for i := range cfg.Sessions {
-				if cfg.Sessions[i].ID == oldSessionID {
-					cfg.Sessions[i].Name = renameTo
-					cfg.Sessions[i].NameLocked = true
-					return
-				}
-			}
-		})
-	}
+	a.applyBotIdentity(before, updated)
 	if input.ShowBubble != nil {
 		a.setBotPutAway(botID, false)
 		if *input.ShowBubble {
-			if !a.mainInFront() {
+			if a.app != nil && !a.mainInFront() {
 				_ = a.ShowBotBubble(botID)
 			}
 		} else {
 			a.hideOverlaysForBot(botID)
 		}
 	}
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("sessions:changed")
-		a.emit("bot-overlay:changed", botID)
-	}
+	a.emit("bots:changed")
+	a.emit("sessions:changed")
+	a.emit("bot-overlay:changed", botID)
 	return updated, nil
 }
 
-// CancelBotJob stops a live job at the user's request and keeps its session readable.
-func (a *App) CancelBotJob(jobID string) error {
-	return a.cancelBotJob(jobID, "user")
+// applyBotIdentity carries a changed bot over to its session.
+func (a *App) applyBotIdentity(before, after config.BotMeta) {
+	if after.SessionID == "" {
+		return
+	}
+	if before.Name != after.Name {
+		a.nameBotSession(after.SessionID, after.Name)
+	}
+	if before.AdapterID != after.AdapterID {
+		// Another agent can't continue this one's conversation: it starts its
+		// own, with a hand-off of this one.
+		if _, err := a.moveChatToAgent(after.SessionID, after.AdapterID, "", ""); err != nil {
+			println("bot agent change:", err.Error())
+		}
+		return
+	}
+	if before.Name != after.Name || before.Purpose != after.Purpose || before.Soul != after.Soul {
+		a.restartBotChat(after)
+	}
 }
 
-func (a *App) cancelBotJob(jobID, by string) error {
-	jobID = strings.TrimSpace(jobID)
-	if jobID == "" {
-		return fmt.Errorf("job not found")
+// restartBotChat closes a bot's chat so the next message starts it afresh. One
+// under way is ended with its turn: what the user wants now is the new bot.
+func (a *App) restartBotChat(bot config.BotMeta) {
+	a.closeACP(bot.SessionID)
+	if a.chat != nil {
+		a.chat.SetWorking(bot.SessionID, false)
 	}
-	var job config.BotJobMeta
-	wasLive := false
-	found := false
+	a.mailroom().Schedule(bot.ID)
+}
+
+func (a *App) nameBotSession(sessionID, name string) {
+	if a.pty != nil {
+		_ = a.renameSession(sessionID, name, renameUser)
+		return
+	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.BotJobs {
-			j := &cfg.BotJobs[i]
-			if j.ID != jobID {
-				continue
-			}
-			found = true
-			if !bots.LiveJob(j.Status) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == sessionID {
+				cfg.Sessions[i].Name = name
+				cfg.Sessions[i].NameLocked = true
 				return
 			}
-			wasLive = true
-			j.Status = bots.JobCancelled
-			j.EndedAt = time.Now().UnixMilli()
-			j.Question = ""
-			job = *j
-			return
 		}
 	})
-	if !found {
-		return fmt.Errorf("job not found")
-	}
-	if job.SessionID != "" {
-		_ = a.interruptAgent(job.SessionID)
-		a.closeACP(job.SessionID)
-	}
-	if wasLive && by == "user" {
-		a.notifyBotForJob(job, bots.JobMessageCancelledByUser, "The user stopped this job.")
-	}
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
-	return nil
 }
 
-// TakeOverBotJob ends the job lock so the user owns the worker session.
-func (a *App) TakeOverBotJob(jobID string) (string, error) {
-	jobID = strings.TrimSpace(jobID)
-	if jobID == "" {
-		return "", fmt.Errorf("job not found")
-	}
-	var taken config.BotJobMeta
-	found := false
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		kept := cfg.BotJobs[:0]
-		for _, j := range cfg.BotJobs {
-			if j.ID != jobID {
-				kept = append(kept, j)
-				continue
-			}
-			found = true
-			taken = j
-		}
-		cfg.BotJobs = kept
-	})
-	if !found {
-		return "", fmt.Errorf("job not found")
-	}
-	if taken.SessionID != "" {
-		// Drop the worker's ACP connection so the next user message starts without worker instructions.
-		a.closeACP(taken.SessionID)
-	}
-	if bots.LiveJob(taken.Status) {
-		a.notifyBotForJob(
-			taken,
-			bots.JobMessageTakenOver,
-			"The user took this session over and will finish it themselves. It is no longer your job.",
-		)
-	}
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("sessions:changed")
-	}
-	return taken.SessionID, nil
-}
-
-func (a *App) notifyBotForJob(job config.BotJobMeta, kind bots.JobMessageKind, body string) {
-	if a.store == nil || job.BotID == "" {
-		return
-	}
-	var botSessionID string
-	for _, b := range a.ListBots() {
-		if b.ID == job.BotID {
-			botSessionID = b.SessionID
-			break
-		}
-	}
-	if botSessionID == "" {
-		return
-	}
-	msg := bots.FormatJobMessage(kind, job.Title, a.projectName(job.ProjectID), job.ID, body)
-	_ = a.submitPrompt(botSessionID, msg)
-}
-
-// StopAllBotJobs cancels every live job for a bot.
-func (a *App) StopAllBotJobs(botID string) error {
+// DeleteBot removes a bot with its jobs, archived ones too, its workers'
+// sessions and its schedules. Its folder (and memory) stays on disk: deleting a
+// bot by accident should not also lose what it had learned.
+func (a *App) DeleteBot(botID string) error {
 	botID = strings.TrimSpace(botID)
-	if botID == "" {
+	if botID == "" || a.store == nil {
 		return fmt.Errorf("bot not found")
 	}
-	var ids []string
-	for _, j := range a.ListBotJobs() {
-		if j.BotID == botID && bots.LiveJob(j.Status) {
-			ids = append(ids, j.ID)
-		}
-	}
-	for _, id := range ids {
-		_ = a.CancelBotJob(id)
-	}
-	return nil
-}
-
-// ClearBotJob removes an ended job and closes its worker session.
-func (a *App) ClearBotJob(jobID string) error {
-	jobID = strings.TrimSpace(jobID)
-	if jobID == "" {
-		return fmt.Errorf("job not found")
-	}
-	var botID string
-	var sessionID string
-	found := false
-	live := false
+	var bot config.BotMeta
+	var workers []string
+	var err error
 	_ = a.store.Update(func(cfg *config.AppConfig) {
-		kept := cfg.BotJobs[:0]
-		for _, j := range cfg.BotJobs {
-			if j.ID != jobID {
-				kept = append(kept, j)
-				continue
-			}
-			found = true
-			if bots.LiveJob(j.Status) {
-				live = true
-				kept = append(kept, j)
-				continue
-			}
-			botID = j.BotID
-			sessionID = j.SessionID
-		}
-		cfg.BotJobs = kept
+		bot, workers, err = bots.RemoveBot(cfg, botID)
 	})
-	if !found {
-		return fmt.Errorf("job not found")
+	if err != nil {
+		return err
 	}
-	if live {
-		return fmt.Errorf("stop the job before clearing it")
-	}
-	if sessionID != "" {
-		a.removeSessionMeta(sessionID)
-		a.stopSession(sessionID)
-	}
-	if botID != "" {
-		go a.sweepBotWorktrees(botID)
-	}
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("sessions:changed")
-	}
-	return nil
-}
-
-// sweepBotWorktrees removes worktrees a bot created that no session or job
-// still uses. Never forced: git's refusal on uncommitted work is the safeguard.
-func (a *App) sweepBotWorktrees(botID string) {
-	if a.store == nil || a.projects == nil {
-		return
-	}
-	cfg := a.store.Get()
-	var ids []string
-	for _, b := range cfg.Bots {
-		if b.ID == botID {
-			ids = append([]string(nil), b.WorktreeIDs...)
-			break
-		}
-	}
-	if len(ids) == 0 {
-		return
-	}
-	if _, busy := a.botSweeping.LoadOrStore(botID, true); busy {
-		return
-	}
-	defer a.botSweeping.Delete(botID)
-	kept := a.sweepWorktreePaths(ids)
-	swept := map[string]bool{}
-	for _, id := range ids {
-		swept[id] = true
-	}
-	_ = a.store.Update(func(c *config.AppConfig) {
-		for i := range c.Bots {
-			if c.Bots[i].ID == botID {
-				// Ones noted while the sweep ran stay too.
-				next := append([]string(nil), kept...)
-				for _, id := range c.Bots[i].WorktreeIDs {
-					if !swept[id] {
-						next = append(next, id)
-					}
-				}
-				c.Bots[i].WorktreeIDs = next
-				return
-			}
-		}
-	})
-}
-
-func (a *App) sweepWorktreePaths(paths []string) []string {
-	if a.store == nil || a.projects == nil || len(paths) == 0 {
-		return nil
-	}
-	cfg := a.store.Get()
-	projects := a.ListProjects()
-	projectPath := map[string]string{}
-	for _, p := range projects {
-		projectPath[p.ID] = p.Path
-	}
-	sessionCwd := map[string]string{}
-	for _, s := range cfg.Sessions {
-		sessionCwd[s.ID] = s.Cwd
-	}
-	kept := make([]string, 0, len(paths))
-	for _, wtPath := range paths {
-		wtPath = strings.TrimSpace(wtPath)
-		if wtPath == "" {
-			continue
-		}
-		// A bot makes a worktree, then dispatches into it, as two steps: a
-		// sweep landing between them must not take it away.
-		inUse := a.worktreeFresh(wtPath)
-		for _, s := range cfg.Sessions {
-			if inUse {
-				break
-			}
-			inUse = s.Cwd == wtPath
-		}
-		// Any bot's job there, live or kept for reading back.
-		for _, j := range cfg.BotJobs {
-			if inUse {
-				break
-			}
-			inUse = projectPath[j.ProjectID] == wtPath || (j.SessionID != "" && sessionCwd[j.SessionID] == wtPath)
-		}
-		if inUse {
-			kept = append(kept, wtPath)
-			continue
-		}
-		rootPath := ""
-		for _, p := range projects {
-			if p.Path == "" {
-				continue
-			}
-			for _, wt := range a.ListGitWorktrees(p.Path) {
-				if wt.Path == wtPath && !wt.Main {
-					rootPath = p.Path
-					break
-				}
-			}
-			if rootPath != "" {
-				break
-			}
-		}
-		if rootPath == "" {
-			// Worktree already removed manually.
-			continue
-		}
-		// Never forced: git's refusal on uncommitted work is the safeguard.
-		// Such a worktree is the user's from here on, so it leaves the bot's
-		// list rather than being retried. So is one whose cleanup script
-		// failed, or every sweep would run it again.
-		res := a.RemoveWorktree(rootPath, wtPath, WorktreeRemoveChoice{})
-		if !res.OK && !res.Dirty && !res.CleanupFailed {
-			kept = append(kept, wtPath)
-		}
-	}
-	return kept
-}
-
-// botWorktreeGrace is how long a worktree a bot just made is left alone.
-const botWorktreeGrace = 10 * time.Minute
-
-func (a *App) noteWorktreeMade(path string) {
-	a.worktreeMadeAt.Store(path, time.Now())
-}
-
-func (a *App) worktreeFresh(path string) bool {
-	v, ok := a.worktreeMadeAt.Load(path)
-	return ok && time.Since(v.(time.Time)) < botWorktreeGrace
-}
-
-// Ended jobs kept per bot, and for how long, for the user to read back.
-const (
-	botEndedJobsKept   = 20
-	botEndedJobMaxAge  = 3 * 24 * time.Hour
-	botPruneSweepEvery = time.Hour
-)
-
-// pruneBotJobs clears a bot's old ended jobs, closing their sessions: any
-// past the number kept, newest first, and any that ended too long ago.
-func (a *App) pruneBotJobs(botID string) {
-	if a.store == nil || botID == "" {
-		return
-	}
-	ended := []config.BotJobMeta{}
-	for _, j := range a.store.Get().BotJobs {
-		if j.BotID == botID && !bots.LiveJob(j.Status) {
-			ended = append(ended, j)
-		}
-	}
-	endedAt := func(j config.BotJobMeta) int64 {
-		if j.EndedAt > 0 {
-			return j.EndedAt
-		}
-		return j.CreatedAt.UnixMilli()
-	}
-	sort.SliceStable(ended, func(i, k int) bool { return endedAt(ended[i]) > endedAt(ended[k]) })
-	staleBefore := time.Now().Add(-botEndedJobMaxAge).UnixMilli()
-	gone := map[string]string{}
-	for i, j := range ended {
-		if i >= botEndedJobsKept || endedAt(j) < staleBefore {
-			gone[j.ID] = j.SessionID
-		}
-	}
-	if len(gone) == 0 {
-		return
-	}
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		kept := cfg.BotJobs[:0]
-		for _, j := range cfg.BotJobs {
-			if _, drop := gone[j.ID]; !drop {
-				kept = append(kept, j)
-			}
-		}
-		cfg.BotJobs = kept
-	})
-	for _, sid := range gone {
+	a.mailroom().Forget(botID)
+	a.budgets().Follow(bot.SessionID, bots.TurnIdle)
+	a.deleteBotSchedules(bot.SessionID)
+	for _, sid := range append(workers, bot.SessionID) {
 		if sid != "" {
 			a.removeSessionMeta(sid)
 			a.stopSession(sid)
 		}
 	}
-	go a.sweepBotWorktrees(botID)
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("sessions:changed")
+	// Its jobs went with it, so the worktrees it made are free to go too.
+	if len(bot.WorktreeIDs) > 0 {
+		go a.sweepWorktreePaths(bot.WorktreeIDs)
 	}
-}
-
-// startBotPruning clears stale ended jobs now and hourly, so a bot kept for
-// good doesn't pile up finished work.
-func (a *App) startBotPruning() {
-	prune := func() {
-		if a.store == nil || a.shuttingDown {
-			return
-		}
-		for _, b := range a.store.Get().Bots {
-			a.pruneBotJobs(b.ID)
-		}
-	}
-	go func() {
-		prune()
-		t := time.NewTicker(botPruneSweepEvery)
-		defer t.Stop()
-		for range t.C {
-			if a.shuttingDown {
-				return
-			}
-			prune()
-		}
-	}()
-}
-
-// BotJobForSession returns the job locking a session, if any.
-func (a *App) BotJobForSession(sessionID string) *config.BotJobMeta {
-	sessionID = strings.TrimSpace(sessionID)
-	if sessionID == "" {
-		return nil
-	}
-	for _, j := range a.ListBotJobs() {
-		if j.SessionID == sessionID {
-			job := j
-			return &job
-		}
-	}
+	a.hideOverlaysForBot(botID)
+	a.emit("bots:changed")
+	a.emit("sessions:changed")
+	a.emit("bot-overlay:changed", botID)
 	return nil
+}
+
+// deleteBotSchedules drops the schedules that run in a bot's conversation.
+func (a *App) deleteBotSchedules(sessionID string) {
+	if a.automations == nil || sessionID == "" {
+		return
+	}
+	for _, auto := range a.automations.List() {
+		if auto.SessionID == sessionID && auto.SessionMode == automations.SessionSame {
+			_ = a.automations.Delete(auto.ID)
+		}
+	}
+}
+
+// startBots puts right what the last run left behind, once sessions are back:
+// jobs cut short, a bot whose session went missing, and worktrees whose job was
+// put away too soon after they were made to go with it.
+func (a *App) startBots() {
+	if a.store == nil {
+		return
+	}
+	changed := false
+	_ = a.store.Update(func(cfg *config.AppConfig) { changed = bots.SettleAtLaunch(cfg, time.Now()) })
+	for _, b := range a.ListBots() {
+		if meta, ok := a.sessionMeta(b.SessionID); !ok || meta.Archived {
+			if sess, err := a.openBotSession(b); err == nil {
+				_, _ = a.updateBotMeta(b.ID, func(m *config.BotMeta) { m.SessionID = sess.ID })
+				changed = true
+			}
+		}
+		go a.tidyBotJobs(b.ID)
+	}
+	if changed {
+		a.emit("bots:changed")
+	}
 }
 
 // SetBotExpression puts a temporary mood on a bot's face.
@@ -491,67 +287,49 @@ func (a *App) BotJobForSession(sessionID string) *config.BotJobMeta {
 func (a *App) SetBotExpression(botID, mood string, durationMs int64) (config.BotMeta, error) {
 	botID = strings.TrimSpace(botID)
 	mood = strings.ToLower(strings.TrimSpace(mood))
-	if botID == "" {
-		return config.BotMeta{}, fmt.Errorf("bot not found")
-	}
-	if durationMs > 0 && !bots.ValidMood(mood) {
+	if durationMs > 0 && mood != "" && !bots.ValidMood(mood) {
 		return config.BotMeta{}, fmt.Errorf("unknown mood")
 	}
-	var updated config.BotMeta
-	found := false
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID != botID {
-				continue
-			}
-			found = true
-			b := &cfg.Bots[i]
-			if durationMs <= 0 || mood == "" {
-				b.Expression = nil
-			} else {
-				b.Expression = &config.BotExpression{
-					Mood:  mood,
-					Until: time.Now().UnixMilli() + durationMs,
-				}
-			}
-			updated = *b
-			return
+	updated, err := a.updateBotMeta(botID, func(b *config.BotMeta) {
+		b.Expression = nil
+		if durationMs > 0 && mood != "" {
+			b.Expression = &config.BotExpression{Mood: mood, Until: time.Now().UnixMilli() + durationMs}
 		}
 	})
-	if !found {
-		return config.BotMeta{}, fmt.Errorf("bot not found")
+	if err != nil {
+		return config.BotMeta{}, err
 	}
-	if a.app != nil {
-		a.emit("bots:changed")
-	}
+	a.emit("bots:changed")
+	a.emit("bot-overlay:changed", botID)
 	return updated, nil
 }
 
-// noteBotPrompt stamps the bot whose own session the user just prompted, so
-// its face can doze off after a long quiet spell and wake when asked again.
+// noteBotPrompt stamps the bot whose own session was just asked something, so
+// its face can doze off after a long quiet spell and wake when asked again. A
+// mood belongs to the exchange it was put on in, so it goes.
 func (a *App) noteBotPrompt(sessionID string) {
-	if a == nil || a.store == nil || strings.TrimSpace(sessionID) == "" {
+	if a == nil || a.store == nil {
 		return
 	}
-	botID := ""
-	for _, b := range a.store.Get().Bots {
-		if b.SessionID == sessionID {
-			botID = b.ID
-			break
-		}
-	}
-	if botID == "" {
+	bot, ok := a.botForOwnSession(strings.TrimSpace(sessionID))
+	if !ok {
 		return
 	}
-	now := time.Now().UnixMilli()
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID == botID {
-				cfg.Bots[i].LastPromptAt = now
-				return
-			}
-		}
+	_, _ = a.updateBotMeta(bot.ID, func(b *config.BotMeta) {
+		b.LastPromptAt = time.Now().UnixMilli()
+		b.Expression = nil
 	})
 	a.emit("bots:changed")
-	a.emit("bot-overlay:changed", botID)
+	a.emit("bot-overlay:changed", bot.ID)
+}
+
+// botFollowers are the bots following a session.
+func (a *App) botFollowers(sessionID string) []config.BotMeta {
+	var out []config.BotMeta
+	for _, b := range a.ListBots() {
+		if slices.Contains(b.FollowedSessionIDs, sessionID) {
+			out = append(out, b)
+		}
+	}
+	return out
 }

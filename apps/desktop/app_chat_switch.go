@@ -54,6 +54,19 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	if a.chat.IsUnsettled(sessionID) {
 		return ChatModelsSnap{}, fmt.Errorf("The agent is still working. Stop it first.")
 	}
+	return a.moveChatToAgent(sessionID, adapterID, model, customBrief)
+}
+
+// moveChatToAgent is the switch itself, for callers who may make it.
+func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
+	if a.chat == nil {
+		return ChatModelsSnap{}, fmt.Errorf("chat is not ready")
+	}
+	meta, ok := a.sessionMeta(sessionID)
+	if !ok {
+		return ChatModelsSnap{}, fmt.Errorf("session not found")
+	}
+	current := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
 	a.loadChatHistory(sessionID)
 
 	// Written before anything changes, while it still names the old agent.

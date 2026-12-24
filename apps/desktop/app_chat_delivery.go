@@ -60,6 +60,7 @@ func (a *App) submitPrompt(sessionID, prompt string) error {
 		return fmt.Errorf("need a session and a prompt")
 	}
 	if a.chat != nil && a.isChatView(sessionID) {
+		a.loadChatHistory(sessionID)
 		// Adds the message to the timeline, then deliverChatPrompt sends it.
 		// While the agent is busy it waits its turn behind what is queued.
 		_, err := a.chat.SubmitUser(sessionID, prompt, nil)

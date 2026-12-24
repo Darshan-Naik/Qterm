@@ -16,6 +16,7 @@ import (
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
 	"qterm/internal/automations"
+	"qterm/internal/bots"
 	"qterm/internal/browser"
 	"qterm/internal/chat"
 	"qterm/internal/computeruse"
@@ -94,7 +95,12 @@ type App struct {
 	turnEnds        map[string]turnEnd
 	turnWaiters     map[string][]chan turnEnd
 	followMu        sync.Mutex
-	followSent      map[string][]time.Time // bot id → recent follow updates
+	followSent      map[string][]time.Time // session id → recent updates to its followers
+	botMailOnce     sync.Once
+	botMail         *bots.Mailroom
+	botMailDelay    time.Duration // overrides bots.MailDelay (tests)
+	botBudgetOnce   sync.Once
+	botBudgets      *bots.Budgets
 	botPeerMu       sync.Mutex
 	botPeerSent     map[string][]time.Time     // sender id → recent peer/ask_bot sends
 	botAskers       map[string]map[string]bool // bot id → session ids that called ask_bot
@@ -127,6 +133,8 @@ type App struct {
 	browser             *browser.Manager
 	browserHist         *browser.History
 	browserExt          *browser.ExtensionManager
+	browserLogs         logNews
+	browserPerms        *browser.Permissions
 	automations         *automations.Service
 	accounts            *account.Store
 	teamMessagesMu      sync.Mutex
@@ -220,7 +228,6 @@ func (a *App) startup() {
 	a.startHarness()
 	a.startBrowser()
 	a.startAutomations()
-	a.startBotPruning()
 	a.startComputerUse()
 	a.startDictation()
 	sysperm.ConfigureTCC(store.DataDir(), appmode.AppVersion)
@@ -241,6 +248,8 @@ func (a *App) startup() {
 
 	// Recreate terminals from last session
 	a.restoreSessions()
+	a.startBots()
+	a.startTeams()
 	// Menu.Update no-ops while app.running is false, and Menu.Set then panics
 	// on a nil macosMenu. ServiceStartup runs before that flag flips, so wire
 	// the menu on ApplicationStarted (after the native loop is live).
@@ -308,6 +317,7 @@ func (a *App) shutdown() {
 		globhotkey.UnregisterAll()
 		a.destroyTray()
 		a.stopNotch()
+		a.mailroom().Close()
 		a.closeSecondaryWindows()
 		a.closeAllSideChats()
 		a.closeAllACP()

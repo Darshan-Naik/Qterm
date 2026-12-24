@@ -342,6 +342,18 @@ type BotJobMeta struct {
 	CreatedAt time.Time `json:"createdAt"`
 	StartedAt int64     `json:"startedAt,omitempty"`
 	EndedAt   int64     `json:"endedAt,omitempty"`
+	// Cwd is the worktree the worker runs in; empty is the project itself.
+	Cwd string `json:"cwd,omitempty"`
+	// RestoredAt is when it was last brought back from the archive.
+	RestoredAt int64 `json:"restoredAt,omitempty"`
+}
+
+// ArchivedBotJobMeta is an ended job put away. It carries its worker's session
+// with it, so it comes back whole even when the worktree it ran in is gone.
+type ArchivedBotJobMeta struct {
+	BotJobMeta
+	ArchivedAt int64        `json:"archivedAt"`
+	Session    *SessionMeta `json:"session,omitempty"`
 }
 
 // TeamMeta is one multi-agent team (lead + members).
@@ -362,6 +374,8 @@ type TeamMeta struct {
 	EndedReason string `json:"endedReason,omitempty"`
 	// ArchivedAt moves the team off the live list (0 = not archived).
 	ArchivedAt int64 `json:"archivedAt,omitempty"`
+	// Cwd is the worktree the team works in; empty is the project's own folder.
+	Cwd string `json:"cwd,omitempty"`
 	// The agent, model and effort the team's sessions start on.
 	AdapterID string `json:"adapterId,omitempty"`
 	Model     string `json:"model,omitempty"`
@@ -534,6 +548,8 @@ type AppConfig struct {
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
 	// PutAwayBots are bots hidden until they need the user.
 	PutAwayBots []string `json:"putAwayBots,omitempty"`
+	// ArchivedBotJobs are ended jobs put away, newest first.
+	ArchivedBotJobs []ArchivedBotJobMeta `json:"archivedBotJobs,omitempty"`
 	// BotChatWidth / BotChatHeight are the size the user dragged the bot
 	// chat popover to. Zero means the default.
 	BotChatWidth  int `json:"botChatWidth,omitempty"`
@@ -934,13 +950,19 @@ func (s *Store) Get() AppConfig {
 		}
 		cfg.Sessions = sessions
 	}
-	// Edited in place by Update while readers hold theirs.
+	// These change in place while they are read (a job ends, a member is
+	// released), so a snapshot has its own copy.
 	cfg.Projects = slices.Clone(cfg.Projects)
-	cfg.Bots = slices.Clone(cfg.Bots)
-	cfg.BotJobs = slices.Clone(cfg.BotJobs)
 	cfg.Teams = slices.Clone(cfg.Teams)
 	cfg.TeamMembers = slices.Clone(cfg.TeamMembers)
 	cfg.TeamGates = slices.Clone(cfg.TeamGates)
+	cfg.Bots = slices.Clone(cfg.Bots)
+	for i := range cfg.Bots {
+		cfg.Bots[i].WorktreeIDs = slices.Clone(cfg.Bots[i].WorktreeIDs)
+		cfg.Bots[i].FollowedSessionIDs = slices.Clone(cfg.Bots[i].FollowedSessionIDs)
+	}
+	cfg.BotJobs = slices.Clone(cfg.BotJobs)
+	cfg.ArchivedBotJobs = slices.Clone(cfg.ArchivedBotJobs)
 	return cfg
 }
 

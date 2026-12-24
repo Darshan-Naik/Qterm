@@ -14,17 +14,17 @@ import (
 )
 
 const (
-	botBubbleSize      = 72
-	botChatWidth       = 412
-	botChatHeight      = 552
-	botChatMinWidth    = 352
-	botChatMinH        = 392
+	botBubbleSize        = 72
+	botChatWidth         = 412
+	botChatHeight        = 552
+	botChatMinWidth      = 352
+	botChatMinH          = 392
 	botChatBubbleOverlap = 18
-	botScreenEdge      = 12
-	botDragThresholdPx = 4
-	botDragTick        = 16 * time.Millisecond
-	botDragLimit       = 20 * time.Second
-	botChatReopenGuard = 400 * time.Millisecond
+	botScreenEdge        = 12
+	botDragThresholdPx   = 4
+	botDragTick          = 16 * time.Millisecond
+	botDragLimit         = 20 * time.Second
+	botChatReopenGuard   = 400 * time.Millisecond
 )
 
 type botBubbleDrag struct {
@@ -119,7 +119,7 @@ func (a *App) botJobStats(botID string) (live, needsYou int, waiting *config.Bot
 			continue
 		}
 		live++
-		if j.Status == bots.JobNeedsYou {
+		if bots.WaitingOnUser(j.Status, j.Question) {
 			needsYou++
 			if waiting == nil {
 				job := j
@@ -229,15 +229,15 @@ func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
 		snap.MoodUntil = b.Expression.Until
 	}
 	if waiting != nil {
-		text := strings.TrimSpace(waiting.Question)
-		if text == "" {
-			text = "Waiting on you"
+		title := strings.TrimSpace(waiting.Title)
+		if title == "" {
+			title = "A job is waiting on you"
 		}
 		snap.Note = &BotOverlayNote{
-			Key:   waiting.ID + ":" + text,
+			Key:   waiting.ID,
 			Kind:  "needs-you",
-			Title: strings.TrimSpace(waiting.Title),
-			Text:  text,
+			Title: "Needs your approval",
+			Text:  title,
 			Side:  a.botNoteSide(x, y),
 		}
 	} else if n := a.botChatNote(b.ID); n != nil {
@@ -537,42 +537,13 @@ func (a *App) PlaceBotOverlayChat(botID string, anchorX, anchorY int) {
 	}
 }
 
-// SetBotMood puts a temporary face on a bot and refreshes its bubble.
+// SetBotMood puts a temporary face on a bot; "" takes it off.
 func (a *App) SetBotMood(botID, mood string, durationMs int64) error {
-	botID = strings.TrimSpace(botID)
-	mood = strings.TrimSpace(mood)
-	if botID == "" {
-		return fmt.Errorf("bot not found")
-	}
 	if durationMs <= 0 {
-		durationMs = 8000
+		durationMs = bots.MoodDefault.Milliseconds()
 	}
-	found := false
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.Bots {
-			if cfg.Bots[i].ID != botID {
-				continue
-			}
-			found = true
-			if mood == "" {
-				cfg.Bots[i].Expression = nil
-				return
-			}
-			cfg.Bots[i].Expression = &config.BotExpression{
-				Mood:  mood,
-				Until: time.Now().UnixMilli() + durationMs,
-			}
-			return
-		}
-	})
-	if !found {
-		return fmt.Errorf("bot not found")
-	}
-	if a.app != nil {
-		a.emit("bots:changed")
-		a.emit("bot-overlay:changed", botID)
-	}
-	return nil
+	_, err := a.SetBotExpression(botID, mood, durationMs)
+	return err
 }
 
 // ShowBotBubble creates (if needed) and shows a bot's floating face.

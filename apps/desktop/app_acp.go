@@ -12,6 +12,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
@@ -181,6 +182,8 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	// a question there rather than a dead end.
 	if _, isBot := a.botForOwnSession(sessionID); isBot {
 		opts.AskWhenBlocked = true
+		opts.DisallowedTools = core.HelperTools
+		opts.StepGate = a.botStepGate(sessionID)
 	}
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
@@ -782,6 +785,9 @@ func (h *chatHostBridge) Closed(errMsg string) {
 			Text: "The agent's connection ended unexpectedly.\n" + errMsg, Fixes: []chat.Fix{fix},
 		})
 		h.app.chat.HoldQueue(h.sessionID)
+		// Before the turn is marked over: a worker cut off mid-job hasn't
+		// finished it.
+		h.app.endJob(h.sessionID, bots.JobFailed, "The worker's agent stopped unexpectedly before reporting. "+errMsg)
 	}
 	h.app.chat.SetWorking(h.sessionID, false)
 }

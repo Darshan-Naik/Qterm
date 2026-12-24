@@ -189,11 +189,6 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 	a.noteBotApproval(sessionID, req.Title)
 	a.announceApproval(sessionID, req)
 	a.wakeBotBubbleForSession(sessionID)
-	detail := strings.TrimSpace(req.Title)
-	if detail == "" {
-		detail = "Waiting for approval."
-	}
-	a.reportToFollowers(sessionID, bots.FollowNeedsInput, detail)
 }
 
 // noteBlockedOn has the session read as stopped on an approval: the one that

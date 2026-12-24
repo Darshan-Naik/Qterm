@@ -8,6 +8,7 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/notify"
 	"qterm/internal/procs"
@@ -105,6 +106,9 @@ func (a *App) onActivityChange(c activity.Change) {
 	if c.Before.Busy() && !c.After.Busy() {
 		a.usageAfterTurn(c.After.SessionID)
 	}
+	if c.Before.Blocked != c.After.Blocked {
+		a.noteBlockedChange(c.After.SessionID, c.After.Blocked)
+	}
 	if c.Before.AtWork() != c.After.AtWork() {
 		a.syncKeepAwake()
 	}
@@ -112,6 +116,26 @@ func (a *App) onActivityChange(c activity.Change) {
 		a.emitActivityChanged()
 		a.emitAppextSessionStatus(c)
 		a.scheduleTrayRefresh()
+	}
+}
+
+// noteBlockedChange passes on that a session's agent stopped on the user, or
+// is back at work, to what waits on it: a bot's job, a scheduled run and the
+// bots following it.
+func (a *App) noteBlockedChange(sessionID string, blocked bool) {
+	state := a.activity.State(sessionID)
+	switch {
+	case blocked:
+		a.botTurn(sessionID, bots.TurnWaiting)
+	case state.Working:
+		a.botTurn(sessionID, bots.TurnWorking)
+	}
+	a.workerWaiting(sessionID, blocked)
+	if a.automations != nil {
+		a.automations.NoteWaiting(sessionID, blocked)
+	}
+	if blocked {
+		go a.reportToFollowers(sessionID, bots.FollowNeedsInput, state.Notice)
 	}
 }
 

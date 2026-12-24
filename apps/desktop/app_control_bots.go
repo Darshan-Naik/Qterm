@@ -9,17 +9,14 @@ import (
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/control"
-	"qterm/internal/managed"
 	"qterm/internal/memory"
 	"qterm/internal/project"
-	"qterm/internal/sessionlaunch"
 )
 
-const (
-	botPeerLimitPerHour  = 30
-	botMoodDefaultSec    = 60
-	botMoodMaxSec        = 600
-)
+// botPeerLimitPerHour is how many messages one bot or session may send bots in
+// an hour. Two that answer each other without end would run until something
+// stopped them: this is that something.
+const botPeerLimitPerHour = 30
 
 func (h *controlHost) allowPeerSend(senderID string, count int, now time.Time) bool {
 	h.app.botPeerMu.Lock()
@@ -27,13 +24,7 @@ func (h *controlHost) allowPeerSend(senderID string, count int, now time.Time) b
 	if h.app.botPeerSent == nil {
 		h.app.botPeerSent = map[string][]time.Time{}
 	}
-	cutoff := now.Add(-time.Hour)
-	recent := h.app.botPeerSent[senderID][:0]
-	for _, t := range h.app.botPeerSent[senderID] {
-		if t.After(cutoff) {
-			recent = append(recent, t)
-		}
-	}
+	recent := withinLastHour(h.app.botPeerSent[senderID], now)
 	if len(recent)+count > botPeerLimitPerHour {
 		h.app.botPeerSent[senderID] = recent
 		return false
@@ -82,12 +73,25 @@ func (h *controlHost) findBotByKey(key string) (config.BotMeta, error) {
 	return config.BotMeta{}, control.Fail(fmt.Sprintf("No bot %q. The bots are: %s.", key, strings.Join(names, ", ")))
 }
 
+func jobView(j config.BotJobMeta) map[string]any {
+	v := map[string]any{
+		"jobId": j.ID, "title": j.Title, "status": j.Status, "projectId": j.ProjectID,
+	}
+	for key, val := range map[string]string{
+		"sessionId": j.SessionID, "worktree": j.Cwd, "question": j.Question, "result": j.Result,
+	} {
+		if val != "" {
+			v[key] = val
+		}
+	}
+	return v
+}
+
 func (h *controlHost) jobViewWithProject(j config.BotJobMeta) map[string]any {
 	v := jobView(j)
+	v["projectName"] = "Home"
 	if name := h.app.projectName(j.ProjectID); name != "" {
 		v["projectName"] = name
-	} else {
-		v["projectName"] = "Home"
 	}
 	return v
 }
@@ -102,75 +106,89 @@ func (h *controlHost) BotDispatch(caller string, args map[string]any) (any, erro
 	if title == "" || brief == "" {
 		return nil, control.Fail("Need a title and brief.")
 	}
-	projectID := argString(args, "projectId")
-	if projectID == "" {
-		projectID = project.HomeID
-	} else if projectID != project.HomeID {
-		if h.app.projects == nil {
-			return nil, control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", projectID))
-		}
-		if _, ok := h.app.projects.Get(projectID); !ok {
-			return nil, control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", projectID))
-		}
-	}
-	adapterID := argString(args, "adapterId")
-	if adapterID == "" {
-		adapterID = bot.AdapterID
-	}
-	if adapterID == "" {
-		adapterID = h.app.crewAdapterID()
-	}
-	sess, err := h.app.createAgentSession(sessionlaunch.Spec{
-		ProjectID: projectID,
-		Name:      title,
-		AdapterID: adapterID,
-		View:      sessionlaunch.ViewChat,
-		CreatedBy: "bot",
-		ParentID:  caller,
-	})
-	if err != nil {
-		return nil, control.Fail(err.Error())
-	}
-	job, err := h.app.AttachBotJob(bot.ID, title, brief, projectID, sess.ID)
-	if err != nil {
-		h.app.removeSessionMeta(sess.ID)
-		h.app.stopSession(sess.ID)
-		return nil, control.Fail(err.Error())
-	}
-	_ = h.app.submitPrompt(sess.ID, bots.JobFirstPrompt(title, brief))
-	return h.jobViewWithProject(job), nil
-}
-
-func (h *controlHost) BotJobs(caller string, args map[string]any) (any, error) {
-	bot, err := callerBot(h.app.store.Get(), h.caller(caller), "")
+	projectID, worktree, err := h.dispatchPlace(argString(args, "projectId"), argString(args, "worktree"))
 	if err != nil {
 		return nil, err
 	}
-	liveOnly := argBool(args, "live", false)
-	list := h.app.ListBotJobs()
-	filtered := make([]config.BotJobMeta, 0, len(list))
-	for _, j := range list {
-		if j.BotID != bot.ID {
-			continue
-		}
-		if liveOnly && !bots.LiveJob(j.Status) {
-			continue
-		}
-		filtered = append(filtered, j)
-	}
-	sort.Slice(filtered, func(i, j int) bool {
-		return filtered[i].CreatedAt.After(filtered[j].CreatedAt)
+	adapterID := argString(args, "adapterId")
+	job, err := h.app.dispatchBotJob(botJobInput{
+		Bot: bot, ProjectID: projectID, Worktree: worktree,
+		AdapterID: adapterID, Title: title, Brief: brief,
 	})
-	out := make([]map[string]any, 0, len(filtered))
-	for _, j := range filtered {
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	out := h.jobViewWithProject(job)
+	out["ok"] = true
+	out["next"] = "Dispatch any other jobs now, then tell the user in one line and end your turn. The result arrives as a message; do not wait for it or check on it."
+	// Nothing wakes a bot to tidy up, so what is left to put away is mentioned
+	// while it is at work anyway.
+	var ended []map[string]any
+	for _, j := range h.app.ListBotJobs() {
+		if j.BotID == bot.ID && !bots.LiveJob(j.Status) {
+			ended = append(ended, map[string]any{"jobId": j.ID, "title": j.Title, "status": j.Status})
+		}
+	}
+	if len(ended) > 0 {
+		out["endedJobs"] = ended
+		out["tidy"] = "Archive the ended jobs whose purpose is over with bot_archive_jobs, in one call."
+	}
+	return out, nil
+}
+
+// dispatchPlace is the project and checkout a job runs in. A worktree says
+// which project it belongs to; with neither, the job runs in Home.
+func (h *controlHost) dispatchPlace(projectID, worktree string) (string, string, error) {
+	if worktree != "" {
+		p, ok := h.app.projectOfWorktree(worktree)
+		if !ok || (projectID != "" && projectID != p.ID) {
+			return "", "", control.Fail(fmt.Sprintf("No worktree at %q. Pass the path create_worktree returned.", worktree))
+		}
+		return p.ID, worktree, nil
+	}
+	if projectID == "" || projectID == project.HomeID {
+		return project.HomeID, "", nil
+	}
+	if h.app.projects != nil {
+		if _, ok := h.app.projects.Get(projectID); ok {
+			return projectID, "", nil
+		}
+	}
+	return "", "", control.Fail(fmt.Sprintf("No project %q. Use list_projects to see what there is.", projectID))
+}
+
+func (h *controlHost) BotJobs(caller string, args map[string]any) (any, error) {
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), "")
+	if err != nil {
+		return nil, err
+	}
+	if argBool(args, "archived", false) {
+		out := []map[string]any{}
+		for _, j := range cfg.ArchivedBotJobs {
+			if j.BotID == bot.ID {
+				out = append(out, h.jobViewWithProject(j.BotJobMeta))
+			}
+		}
+		return map[string]any{"archived": out}, nil
+	}
+	liveOnly := argBool(args, "live", false)
+	jobs := []config.BotJobMeta{}
+	for _, j := range cfg.BotJobs {
+		if j.BotID == bot.ID && (!liveOnly || bots.LiveJob(j.Status)) {
+			jobs = append(jobs, j)
+		}
+	}
+	sort.SliceStable(jobs, func(i, k int) bool { return jobs[i].CreatedAt.After(jobs[k].CreatedAt) })
+	out := make([]map[string]any, 0, len(jobs))
+	for _, j := range jobs {
 		out = append(out, h.jobViewWithProject(j))
 	}
 	return map[string]any{"jobs": out}, nil
 }
 
 func (h *controlHost) BotMessageJob(caller string, args map[string]any) (any, error) {
-	cfg := h.app.store.Get()
-	bot, err := callerBot(cfg, h.caller(caller), "")
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), "")
 	if err != nil {
 		return nil, err
 	}
@@ -179,76 +197,86 @@ func (h *controlHost) BotMessageJob(caller string, args map[string]any) (any, er
 	if jobID == "" || message == "" {
 		return nil, control.Fail("Need jobId and message.")
 	}
-	job, err := jobOfBot(cfg, bot, jobID)
+	job, err := h.app.messageBotJob(bot.ID, jobID, message)
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	return map[string]any{"ok": true, "job": h.jobViewWithProject(job)}, nil
+}
+
+func (h *controlHost) BotArchiveJobs(caller string, args map[string]any) (any, error) {
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), "")
 	if err != nil {
 		return nil, err
 	}
-	if job.Status == bots.JobQueued {
-		return nil, control.Fail("That job has not started yet. Cancel it and dispatch it again with a better brief.")
+	ids := argStrings(args, "jobIds")
+	if len(ids) == 0 {
+		return nil, control.Fail("jobIds has to list at least one job.")
 	}
-	if job.SessionID == "" || !h.sessionExists(job.SessionID) {
-		return nil, control.Fail("That job's worker is gone. Dispatch a new job instead.")
-	}
-	var updated config.BotJobMeta
-	_ = h.app.store.Update(func(c *config.AppConfig) {
-		for i := range c.BotJobs {
-			if c.BotJobs[i].ID == job.ID {
-				c.BotJobs[i].Status = bots.JobRunning
-				c.BotJobs[i].Question = ""
-				c.BotJobs[i].EndedAt = 0
-				updated = c.BotJobs[i]
-				return
-			}
-		}
-	})
-	if h.app.app != nil {
-		h.app.emit("bots:changed")
-	}
-	if err := h.app.submitPrompt(job.SessionID, message); err != nil {
+	n, err := h.app.archiveBotJobs(bot.ID, ids)
+	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true, "job": h.jobViewWithProject(updated)}, nil
+	return map[string]any{"ok": true, "archived": n}, nil
 }
 
-func (h *controlHost) BotSessions(caller string, args map[string]any) (any, error) {
-	_ = args
+func (h *controlHost) BotRestoreJob(caller string, args map[string]any) (any, error) {
 	cfg := h.app.store.Get()
 	bot, err := callerBot(cfg, h.caller(caller), "")
 	if err != nil {
 		return nil, err
 	}
-	st := harnessStateOf(cfg)
-	out := make([]map[string]any, 0, len(bot.FollowedSessionIDs))
-	liveIDs := make([]string, 0, len(bot.FollowedSessionIDs))
+	jobID := argString(args, "jobId")
+	if j, ok := bots.FindArchivedJob(cfg, jobID); !ok || j.BotID != bot.ID {
+		return nil, control.Fail("No such job in your archive. Use bot_jobs with archived to see it.")
+	}
+	job, err := h.app.restoreBotJob(jobID)
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	out := h.jobViewWithProject(job)
+	out["ok"] = true
+	return out, nil
+}
+
+func (h *controlHost) BotSessions(caller string, args map[string]any) (any, error) {
+	_ = args
+	bot, err := callerBot(h.app.store.Get(), h.caller(caller), "")
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"following": h.followedSessions(bot.ID)}, nil
+}
+
+// followedSessions are the sessions a bot follows that are still the user's
+// own; the rest are dropped from its list.
+func (h *controlHost) followedSessions(botID string) []map[string]any {
+	cfg := h.app.store.Get()
+	out := []map[string]any{}
+	bot, ok := botByID(cfg, botID)
+	if !ok {
+		return out
+	}
+	live := make([]string, 0, len(bot.FollowedSessionIDs))
 	for _, sid := range bot.FollowedSessionIDs {
-		meta, ok := sessionByID(cfg, sid)
-		if !ok || sid == bot.SessionID || managed.IsManaged(st, sid) || managed.IsBotSession(st, sid) || meta.Kind != sessionlaunch.KindAgent {
+		meta, ok := followableSession(cfg, sid)
+		if !ok {
 			continue
 		}
-		liveIDs = append(liveIDs, sid)
-		projName := h.app.projectName(meta.ProjectID)
-		if projName == "" {
-			projName = "Home"
+		live = append(live, sid)
+		name := h.app.projectName(meta.ProjectID)
+		if name == "" {
+			name = "Home"
 		}
 		out = append(out, map[string]any{
-			"sessionId":   meta.ID,
-			"name":        meta.Name,
-			"projectId":   meta.ProjectID,
-			"projectName": projName,
-			"status":      h.SessionStatus(meta.ID),
+			"sessionId": sid, "name": meta.Name, "projectId": meta.ProjectID, "projectName": name,
+			"status": h.SessionStatus(sid),
 		})
 	}
-	if len(liveIDs) != len(bot.FollowedSessionIDs) {
-		_ = h.app.store.Update(func(c *config.AppConfig) {
-			for i := range c.Bots {
-				if c.Bots[i].ID == bot.ID {
-					c.Bots[i].FollowedSessionIDs = liveIDs
-					return
-				}
-			}
-		})
+	if len(live) != len(bot.FollowedSessionIDs) {
+		_, _ = h.app.updateBotMeta(botID, func(b *config.BotMeta) { b.FollowedSessionIDs = live })
 	}
-	return map[string]any{"following": out}, nil
+	return out
 }
 
 func (h *controlHost) BotRoster(caller string, args map[string]any) (any, error) {
@@ -290,25 +318,7 @@ func (h *controlHost) BotTell(caller string, args map[string]any) (any, error) {
 	if len(others) == 0 {
 		return nil, control.Fail("There are no other bots to talk to.")
 	}
-	var keys []string
-	switch v := args["to"].(type) {
-	case string:
-		if s := strings.TrimSpace(v); s != "" {
-			keys = append(keys, s)
-		}
-	case []any:
-		for _, item := range v {
-			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-				keys = append(keys, strings.TrimSpace(s))
-			}
-		}
-	case []string:
-		for _, s := range v {
-			if s = strings.TrimSpace(s); s != "" {
-				keys = append(keys, s)
-			}
-		}
-	}
+	keys := argStrings(args, "to")
 	if len(keys) == 0 {
 		return nil, control.Fail("Say which bot to tell (by name or id, or \"all\").")
 	}
@@ -345,10 +355,7 @@ func (h *controlHost) BotTell(caller string, args map[string]any) (any, error) {
 	framed := bots.FormatPeerMessage(from.Name, from.ID, message, "bot")
 	sentNames := make([]string, 0, len(targets))
 	for _, target := range targets {
-		if target.SessionID == "" {
-			continue
-		}
-		_ = h.app.submitPrompt(target.SessionID, framed)
+		h.app.tellBot(target.ID, bots.Mail{Text: framed, Kind: bots.MailMessage})
 		sentNames = append(sentNames, target.Name)
 	}
 	return map[string]any{"ok": true, "sentTo": sentNames}, nil
@@ -454,35 +461,21 @@ func (h *controlHost) BotExpress(caller string, args map[string]any) (any, error
 		return nil, err
 	}
 	mood := strings.ToLower(argString(args, "mood"))
-	if mood == "" {
-		return nil, control.Fail("Need a mood.")
-	}
-	if mood == "neutral" {
-		_, err := h.app.SetBotExpression(bot.ID, "", 0)
-		if err != nil {
+	if mood == bots.NeutralMood {
+		if _, err := h.app.SetBotExpression(bot.ID, "", 0); err != nil {
 			return nil, control.Fail(err.Error())
 		}
-		return map[string]any{"ok": true, "mood": "neutral", "until": nil}, nil
+		return map[string]any{"ok": true, "mood": bots.NeutralMood, "until": nil}, nil
 	}
 	if !bots.ValidMood(mood) {
-		return nil, control.Fail("Unknown mood. Use one of: happy, excited, celebrating, proud, curious, focused, cool, sad, sleepy, neutral.")
+		return nil, control.Fail(fmt.Sprintf("Unknown mood. One of: %s, %s.", strings.Join(bots.Moods, ", "), bots.NeutralMood))
 	}
-	secs := botMoodDefaultSec
-	if s, ok := argFloat(args, "seconds"); ok && s > 0 {
-		secs = int(s)
-		if secs > botMoodMaxSec {
-			secs = botMoodMaxSec
-		}
-	}
-	updated, err := h.app.SetBotExpression(bot.ID, mood, int64(secs)*1000)
+	seconds, _ := argFloat(args, "seconds")
+	updated, err := h.app.SetBotExpression(bot.ID, mood, bots.MoodDuration(seconds).Milliseconds())
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	var until any
-	if updated.Expression != nil {
-		until = updated.Expression.Until
-	}
-	return map[string]any{"ok": true, "mood": mood, "until": until}, nil
+	return map[string]any{"ok": true, "mood": mood, "until": updated.Expression.Until}, nil
 }
 
 func (h *controlHost) BotAnswerSession(caller string, args map[string]any) (any, error) {
@@ -502,8 +495,7 @@ func (h *controlHost) BotAnswerSession(caller string, args map[string]any) (any,
 	if !ok {
 		return nil, control.Fail("That session is gone.")
 	}
-	framed := bots.FormatPeerMessage(bot.Name, bot.ID, message, "session")
-	if err := h.app.submitPrompt(target.ID, framed); err != nil {
+	if err := h.app.answerSessionAs(bot, target, message); err != nil {
 		return nil, control.Fail(err.Error())
 	}
 	return map[string]any{"ok": true, "sentTo": target.Name}, nil
@@ -544,14 +536,7 @@ func (h *controlHost) BotUnfollowSession(caller string, args map[string]any) (an
 	if h.app.follows != nil {
 		h.app.follows.Unfollow(caller, sid)
 	}
-	following := []string{}
-	for _, b := range h.app.ListBots() {
-		if b.ID == bot.ID {
-			following = append(following, b.FollowedSessionIDs...)
-			break
-		}
-	}
-	return map[string]any{"ok": true, "following": following}, nil
+	return map[string]any{"ok": true, "following": h.followedSessions(bot.ID)}, nil
 }
 
 func (h *controlHost) AskBot(caller string, args map[string]any) (any, error) {
@@ -575,10 +560,10 @@ func (h *controlHost) AskBot(caller string, args map[string]any) (any, error) {
 		callerName = meta.Name
 	}
 	h.recordBotAsker(target.ID, caller)
-	framed := bots.FormatSessionMessage(callerName, caller, message)
-	if err := h.app.submitPrompt(target.SessionID, framed); err != nil {
-		return nil, control.Fail(err.Error())
-	}
+	h.app.noteBotPrompt(target.SessionID)
+	h.app.tellBot(target.ID, bots.Mail{
+		Text: bots.FormatSessionMessage(callerName, caller, message), Kind: bots.MailMessage,
+	})
 	return map[string]any{"ok": true, "sentTo": target.Name, "botId": target.ID}, nil
 }
 
@@ -604,7 +589,7 @@ func (h *controlHost) CreateBot(_ string, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	out := botView(bot)
+	out := h.botView(bot)
 	out["ok"] = true
 	return out, nil
 }
@@ -651,7 +636,7 @@ func (h *controlHost) UpdateBot(_ string, args map[string]any) (any, error) {
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	out := botView(updated)
+	out := h.botView(updated)
 	out["ok"] = true
 	return out, nil
 }
@@ -676,12 +661,14 @@ func (h *controlHost) JobReport(caller string, args map[string]any) (any, error)
 	if !bots.LiveJob(job.Status) {
 		return nil, control.Fail("This job has already ended. Nothing more to report.")
 	}
-	h.app.endJob(caller, status, summary)
+	if !h.app.endJob(caller, status, summary) {
+		return nil, control.Fail("This job has already ended. Nothing more to report.")
+	}
 	return map[string]any{
 		"ok":      true,
 		"jobId":   job.ID,
 		"status":  status,
-		"message": "Reported. End your turn now — there is nothing more to do unless the bot writes back.",
+		"message": "Reported. End your turn now: there is nothing more to do unless the bot writes back.",
 	}, nil
 }
 
@@ -701,21 +688,7 @@ func (h *controlHost) JobAsk(caller string, args map[string]any) (any, error) {
 	if !bots.LiveJob(job.Status) {
 		return nil, control.Fail("This job has already ended.")
 	}
-	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		for i := range cfg.BotJobs {
-			if cfg.BotJobs[i].ID == job.ID {
-				cfg.BotJobs[i].Status = bots.JobNeedsYou
-				cfg.BotJobs[i].Question = question
-				job = cfg.BotJobs[i]
-				return
-			}
-		}
-	})
-	if h.app.app != nil {
-		h.app.emit("bots:changed")
-	}
-	h.app.wakeBotBubble(job.BotID)
-	h.app.notifyBotForJob(job, bots.JobMessageNeedsYou, question)
+	h.app.askBotFromJob(job, question)
 	return map[string]any{
 		"ok":      true,
 		"jobId":   job.ID,
