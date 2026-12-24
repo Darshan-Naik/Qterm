@@ -14,18 +14,17 @@ import (
 const (
 	maxWaitTimeout  = 30 * time.Second
 	waitPollEvery   = 250 * time.Millisecond
-	actSettle       = 350 * time.Millisecond
+	actSettle       = 250 * time.Millisecond
+	paintSettle     = 120 * time.Millisecond
+	actLoadTimeout  = 6 * time.Second
+	maxEffectErrors = 10
 	maxReadPageText = 40000
 )
 
 // Snapshot captures a compact DOM summary for agents.
 func (m *Manager) Snapshot(tabID string, o SnapshotOptions) (SnapshotResult, error) {
-	raw, err := m.eval(tabID, snapshotJS(o), defaultEvalTimeout)
-	if err != nil {
-		return SnapshotResult{}, err
-	}
-	out, err := DecodeSnapshot(raw)
-	if err != nil {
+	var out SnapshotResult
+	if err := m.run(tabID, snapshotJS(o), &out); err != nil {
 		return SnapshotResult{}, err
 	}
 	m.mu.Lock()
@@ -38,75 +37,125 @@ func (m *Manager) Snapshot(tabID string, o SnapshotOptions) (SnapshotResult, err
 
 // ReadText returns the visible text of the page or of one part of it.
 func (m *Manager) ReadText(tabID, selector string) (string, error) {
-	raw, err := m.eval(tabID, readTextJS(strings.TrimSpace(selector), maxReadPageText), defaultEvalTimeout)
+	var out struct {
+		Text string `json:"text"`
+	}
+	err := m.run(tabID, readTextJS(strings.TrimSpace(selector), maxReadPageText), &out)
+	return out.Text, err
+}
+
+// run runs a page script (see script) and decodes what it returned. What a
+// script couldn't do comes back as the error it named.
+func (m *Manager) run(tabID, body string, out any) error {
+	raw, err := m.eval(tabID, body, defaultEvalTimeout)
 	if err != nil {
-		return "", err
+		return err
 	}
-	var text string
-	if err := json.Unmarshal(raw, &text); err != nil {
-		return "", fmt.Errorf("The page returned no text.")
+	var failed struct {
+		Error string `json:"error"`
 	}
-	return text, nil
+	if json.Unmarshal(raw, &failed) == nil && failed.Error != "" {
+		return &PageError{failed.Error}
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("The page gave no answer. It may have been loading; try again.")
+	}
+	return nil
+}
+
+// PageError is something a page couldn't do, in words an agent can act on.
+type PageError struct{ msg string }
+
+func (e *PageError) Error() string { return e.msg }
+
+func (m *Manager) locate(tabID, ref, selector string) (Located, error) {
+	var at Located
+	err := m.run(tabID, locateJS(ref, selector), &at)
+	return at, err
+}
+
+// reach finds the element and brings the agent's cursor to it. The page may
+// have moved on by the time that arrives, so it is found again then.
+func (m *Manager) reach(tabID string, req ActRequest) error {
+	at, err := m.locate(tabID, req.Ref, req.Selector)
+	if err != nil {
+		return err
+	}
+	if wait := m.presence.pointAt(tabID, at); wait > 0 {
+		time.Sleep(wait)
+		_, err = m.locate(tabID, req.Ref, req.Selector)
+	}
+	return err
 }
 
 // Act performs a page interaction and reports what it changed: the new url
 // and title if they changed, console errors it caused, and loading when the
 // page was still loading afterwards.
 func (m *Manager) Act(tabID string, req ActRequest) (map[string]any, error) {
-	body, err := actJS(req)
+	req, err := req.normalized()
 	if err != nil {
 		return nil, err
 	}
 	m.mu.Lock()
-	before, ok := m.tabs[tabID]
-	var startURL, startTitle string
-	var startErrors int
-	if ok {
-		startURL, startTitle = before.URL, before.Title
-		startErrors = m.consoleErrorCount(tabID)
-	}
-	m.mu.Unlock()
+	tab, ok := m.tabs[tabID]
 	if !ok {
+		m.mu.Unlock()
 		return nil, errNoTab(tabID)
 	}
-	raw, err := m.eval(tabID, body, defaultEvalTimeout)
-	if err != nil {
-		return nil, err
+	before, seen := *tab, m.logsFor(tabID).errors
+	m.mu.Unlock()
+	if req.hasTarget() {
+		if err := m.reach(tabID, req); err != nil {
+			return nil, err
+		}
+	}
+	if action := actionKinds[req.Kind].show(req); action != nil {
+		m.presence.act(tabID, *action)
 	}
 	out := map[string]any{}
-	if len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &out)
+	if err := m.run(tabID, actJS(req), &out); err != nil {
+		// A click that leaves the page takes the script's answer with it.
+		if _, refused := err.(*PageError); refused || !m.leaving(tabID, before) {
+			return nil, err
+		}
+		out = map[string]any{}
 	}
 	out["ok"] = true
+	m.addEffects(tabID, before, seen, out)
+	return out, nil
+}
+
+// leaving reports whether a tab is on its way to another page.
+func (m *Manager) leaving(tabID string, before Tab) bool {
+	t, ok := m.Get(tabID)
+	return ok && (t.Loading || t.URL != before.URL)
+}
+
+// addEffects waits for what an action set off, then adds what it changed.
+func (m *Manager) addEffects(tabID string, before Tab, seenErrors int, out map[string]any) {
+	// Long enough for a navigation, or a re-render, to have begun.
 	time.Sleep(actSettle)
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	after, ok := m.tabs[tabID]
-	if !ok {
-		return out, nil
+	after, settled := m.WaitLoad(tabID, actLoadTimeout)
+	if after.ID == "" {
+		return
 	}
-	if after.URL != startURL {
+	if after.URL != before.URL {
 		out["url"] = after.URL
 	}
-	if after.Title != startTitle {
+	if after.Title != before.Title {
 		out["title"] = after.Title
 	}
-	if after.Loading {
+	if !settled {
 		out["loading"] = true
 	}
-	if n := m.consoleErrorCount(tabID); n > startErrors {
-		var errs []string
-		for _, e := range m.logsFor(tabID).console {
-			if e.Level == "error" {
-				errs = append(errs, e.Text)
-			}
-		}
-		if len(errs) > n-startErrors {
-			errs = errs[len(errs)-(n-startErrors):]
-		}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if errs := m.logsFor(tabID).errorsSince(seenErrors, maxEffectErrors); len(errs) > 0 {
 		out["consoleErrors"] = errs
 	}
-	return out, nil
 }
 
 // WaitQuery is what browser_wait waits for; every given part must hold.
@@ -134,14 +183,15 @@ func (m *Manager) Wait(tabID string, q WaitQuery, timeout time.Duration) (map[st
 			if q.Text == "" && q.Selector == "" {
 				return map[string]any{"matched": true, "url": t.URL}, nil
 			}
-			raw, err := m.eval(tabID, waitCheckJS(q.Text, q.Selector), 3*time.Second)
-			if err == nil {
-				var res struct {
-					Matched bool `json:"matched"`
-				}
-				if json.Unmarshal(raw, &res) == nil && res.Matched {
-					return map[string]any{"matched": true, "url": t.URL}, nil
-				}
+			var res struct {
+				Matched bool `json:"matched"`
+			}
+			err := m.run(tabID, waitCheckJS(q.Text, q.Selector), &res)
+			if refused, ok := err.(*PageError); ok {
+				return nil, refused
+			}
+			if err == nil && res.Matched {
+				return map[string]any{"matched": true, "url": t.URL}, nil
 			}
 		}
 		if time.Now().After(deadline) {
@@ -184,38 +234,41 @@ func (m *Manager) Evaluate(tabID, expression string) (json.RawMessage, error) {
 type ScreenshotOptions struct {
 	Ref      string
 	Selector string
+	// FullPage is the whole page, not just what is on screen.
+	FullPage bool
 }
 
-// Screenshot saves a PNG of the visible page, or of one element, and
-// returns its path.
+// Screenshot saves a PNG of the visible page, of one element, or of the whole
+// page, and returns its path.
 func (m *Manager) Screenshot(tabID string, o ScreenshotOptions) (string, error) {
 	surface, err := m.surfaceFor(tabID)
 	if err != nil {
 		return "", err
 	}
 	var clip *Rect
-	if strings.TrimSpace(o.Ref) != "" || strings.TrimSpace(o.Selector) != "" {
-		raw, err := m.eval(tabID, elementRectJS(strings.TrimSpace(o.Ref), strings.TrimSpace(o.Selector)), defaultEvalTimeout)
+	if ref, sel := strings.TrimSpace(o.Ref), strings.TrimSpace(o.Selector); ref != "" || sel != "" {
+		at, err := m.locate(tabID, ref, sel)
 		if err != nil {
 			return "", err
 		}
-		var r Rect
-		if err := json.Unmarshal(raw, &r); err != nil || r.W < 1 || r.H < 1 {
+		t, _ := m.Get(tabID)
+		if clip = at.clip(t.Zoom); clip == nil {
 			return "", fmt.Errorf("That element has no size on screen.")
 		}
-		t, _ := m.Get(tabID)
-		zoom := t.Zoom
-		if zoom <= 0 {
-			zoom = 1
-		}
-		clip = &Rect{X: r.X * zoom, Y: r.Y * zoom, W: r.W * zoom, H: r.H * zoom}
+		// The page was just scrolled to it; let that paint.
+		time.Sleep(paintSettle)
 	}
 	dir := ScreenshotDir()
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
 	path := filepath.Join(dir, fmt.Sprintf("%s-%d.png", shortID(tabID), time.Now().UnixMilli()))
-	if err := surface.Screenshot(tabID, path, clip); err != nil {
+	if o.FullPage && clip == nil {
+		err = surface.ScreenshotAll(tabID, path)
+	} else {
+		err = surface.Screenshot(tabID, path, clip)
+	}
+	if err != nil {
 		return "", err
 	}
 	return path, nil
@@ -267,19 +320,9 @@ func (m *Manager) Annotate(tabID string, req AnnotateRequest) (AnnotationView, e
 		return AnnotationView{}, nil
 	}
 	id := uuid.NewString()
-	raw, err := m.eval(tabID, annotateJS(req, id), defaultEvalTimeout)
-	if err != nil {
-		return AnnotationView{}, err
-	}
 	view := AnnotationView{ID: id, Ref: req.Ref, Selector: req.Selector, Label: req.Label, Color: req.Color}
-	if len(raw) > 0 && string(raw) != "null" {
-		_ = json.Unmarshal(raw, &view)
-		if view.ID == "" {
-			view.ID = id
-		}
-		if view.Label == "" {
-			view.Label = req.Label
-		}
+	if err := m.run(tabID, annotateJS(req, id), &view); err != nil {
+		return AnnotationView{}, err
 	}
 	m.mu.Lock()
 	m.marks[tabID] = append(m.marks[tabID], view)

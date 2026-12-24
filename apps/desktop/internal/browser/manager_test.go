@@ -15,6 +15,29 @@ type stubSurface struct {
 	ua    map[string]string
 	zoom  map[string]float64
 	evals []string
+	views []*AgentView
+	sizes [][2]int
+	whole int
+	clip  *Rect
+	// answer stands in for the page.
+	answer func(body string) json.RawMessage
+}
+
+func (s *stubSurface) ScreenshotAll(string, string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.whole++
+	return nil
+}
+func (s *stubSurface) ShowAgent(_ string, v *AgentView) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.views = append(s.views, v)
+}
+func (s *stubSurface) SizePage(_ string, w, h int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.sizes = append(s.sizes, [2]int{w, h})
 }
 
 func (s *stubSurface) EnsurePage(tabID, url, ua string) error {
@@ -42,7 +65,11 @@ func (s *stubSurface) ClosePage(tabID string) error {
 func (s *stubSurface) Eval(_ string, body string, pageWorld bool, _ time.Duration) (json.RawMessage, error) {
 	s.mu.Lock()
 	s.evals = append(s.evals, body)
+	answer := s.answer
 	s.mu.Unlock()
+	if answer != nil {
+		return answer(body), nil
+	}
 	switch {
 	case strings.Contains(body, "interactiveOnly"):
 		return json.RawMessage(`{"url":"https://example.com","title":"Example","text":"Hello","nodes":[{"ref":"e1","role":"link","name":"Home","tag":"a","visible":true}]}`), nil
@@ -53,7 +80,10 @@ func (s *stubSurface) Eval(_ string, body string, pageWorld bool, _ time.Duratio
 	}
 	return json.RawMessage(`{"ok":true}`), nil
 }
-func (s *stubSurface) Screenshot(string, string, *Rect) error  { return nil }
+func (s *stubSurface) Screenshot(_, _ string, clip *Rect) error {
+	s.clip = clip
+	return nil
+}
 func (s *stubSurface) Find(string, string, bool) (bool, error) { return true, nil }
 func (s *stubSurface) SetZoom(tabID string, z float64) error {
 	s.mu.Lock()
@@ -226,6 +256,7 @@ func TestDeviceAndZoom(t *testing.T) {
 func TestPageMessagesFillRingBuffers(t *testing.T) {
 	m, _ := newTestManager(t)
 	tab, _ := m.Open("p", "example.com", true)
+	m.HandlePageMessage(tab.ID, false, `{"k":"console","level":"error","text":"early"}`)
 	for i := 0; i < maxConsoleEntries+50; i++ {
 		m.HandlePageMessage(tab.ID, false, `{"k":"console","level":"log","text":"x"}`)
 	}
@@ -329,11 +360,5 @@ func TestOpenWithoutSurfaceGoesExternal(t *testing.T) {
 	tab, err := m.Open("p", "example.com", true)
 	if err != nil || tab.InApp || opened != "https://example.com" {
 		t.Fatalf("tab %#v opened %q err %v", tab, opened, err)
-	}
-}
-
-func TestActJSRejectsUnknown(t *testing.T) {
-	if _, err := actJS(ActRequest{Kind: "fly"}); err == nil {
-		t.Fatal("expected error")
 	}
 }

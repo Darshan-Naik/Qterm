@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"qterm/internal/browser"
+	"qterm/internal/config"
 	"qterm/internal/control"
 )
 
@@ -38,7 +39,24 @@ func (h *controlHost) scopedTab(caller string, args map[string]any) (*browser.Ma
 	if err := m.ScopedTab(tabID, h.callerProjectID(caller)); err != nil {
 		return nil, "", control.Fail(err.Error())
 	}
+	h.showAgent(caller, m, tabID)
 	return m, tabID, nil
+}
+
+// showAgent shows the user the agent is in the tab, in its project's colour.
+func (h *controlHost) showAgent(caller string, m *browser.Manager, tabID string) {
+	by := browser.Visitor{Agent: caller}
+	if h.app.store != nil {
+		by.Still = config.NormalizeMotionLevel(h.app.store.Get().MotionLevel) != config.MotionFull
+	}
+	if h.app.projects != nil {
+		if owner, ok := m.ProjectOf(tabID); ok {
+			if p, ok := h.app.projects.Get(owner); ok {
+				by.Color = p.Color
+			}
+		}
+	}
+	m.AgentUsing(tabID, by)
 }
 
 func agentTabView(t browser.Tab) map[string]any {
@@ -85,6 +103,7 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 		return nil, failAgent(err)
 	}
 	if tab.InApp {
+		h.showAgent(caller, m, tab.ID)
 		tab, _ = m.WaitLoad(tab.ID, agentLoadTimeout)
 	}
 	return agentTabView(tab), nil
@@ -181,6 +200,7 @@ func (h *controlHost) BrowserAct(caller string, args map[string]any) (any, error
 		DeltaX:   anyFloat(args["deltaX"]),
 		DeltaY:   anyFloat(args["deltaY"]),
 		Clear:    asBool(args["clear"]),
+		Submit:   asBool(args["submit"]),
 	})
 	if err != nil {
 		return nil, failAgent(err)
@@ -226,6 +246,7 @@ func (h *controlHost) BrowserScreenshot(caller string, args map[string]any) (any
 	path, err := m.Screenshot(tabID, browser.ScreenshotOptions{
 		Ref:      asString(args["ref"]),
 		Selector: asString(args["selector"]),
+		FullPage: asBool(args["fullPage"]),
 	})
 	if err != nil {
 		return nil, failAgent(err)
@@ -261,6 +282,13 @@ func (h *controlHost) BrowserNetwork(caller string, args map[string]any) (any, e
 	m, tabID, err := h.scopedTab(caller, args)
 	if err != nil {
 		return nil, err
+	}
+	if id := strings.TrimSpace(asString(args["requestId"])); id != "" {
+		detail, err := m.NetworkDetail(tabID, id)
+		if err != nil {
+			return nil, failAgent(err)
+		}
+		return detail, nil
 	}
 	entries, err := m.Network(tabID, browser.NetworkQuery{
 		FailedOnly:  asBool(args["failedOnly"]),

@@ -1,8 +1,8 @@
 package browser
 
 import (
+	"encoding/json"
 	"fmt"
-	"strconv"
 )
 
 // The scripts below run in the isolated world of a tab (see Manager.eval):
@@ -10,26 +10,44 @@ import (
 // apply to them. Element refs live on window.__qtermBrowser in that world and
 // as data-qterm-ref attributes on the elements.
 
-const resolveTargetJS = `
-  const __resolve = (ref, sel) => {
+// script makes a page script: its argument as p, the helpers every one of
+// them may use, then body. A body returns { error } for what the agent can
+// act on (see Manager.run).
+func script(body string, arg any) string {
+	raw, err := json.Marshal(arg)
+	if err != nil {
+		raw = []byte("{}")
+	}
+	return "  const p = " + string(raw) + ";\n" + helpersJS + body
+}
+
+const helpersJS = `
+  const find = (sel) => {
+    let el = null;
+    try { el = document.querySelector(sel); } catch (e) { return { error: 'That is not a valid CSS selector.' }; }
+    return el ? { el } : { error: 'Nothing on the page matches that selector.' };
+  };
+  const resolve = (t) => {
+    if (!t.ref) return find(t.selector);
     const store = window.__qtermBrowser;
-    if (ref) {
-      const el = store && store.refs ? store.refs.get(ref) : null;
-      if (el && document.contains(el)) return el;
-      const byAttr = document.querySelector('[data-qterm-ref=' + JSON.stringify(ref) + ']');
-      if (byAttr) return byAttr;
-    }
-    if (sel) return document.querySelector(sel);
-    return null;
+    const el = store && store.refs ? store.refs.get(t.ref) : null;
+    if (el && el.isConnected) return { el };
+    return { error: 'Ref "' + t.ref + '" is no longer on the page. Run browser_snapshot again for fresh refs.' };
+  };
+  const isDisabled = (el) => Boolean(el.disabled) || el.getAttribute('aria-disabled') === 'true';
+  const typeable = (el) => {
+    if (!el || isDisabled(el) || el.readOnly) return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+    return el.tagName === 'INPUT' && !/^(button|submit|reset|image|checkbox|radio|file|hidden|range|color)$/.test(el.type);
   };
 `
 
 // SnapshotOptions shapes browser_snapshot.
 type SnapshotOptions struct {
-	MaxNodes        int
-	MaxText         int
-	InteractiveOnly bool
-	Selector        string
+	MaxNodes        int    `json:"maxNodes"`
+	MaxText         int    `json:"maxText"`
+	InteractiveOnly bool   `json:"interactiveOnly"`
+	Selector        string `json:"selector"`
 }
 
 func snapshotJS(o SnapshotOptions) string {
@@ -39,76 +57,220 @@ func snapshotJS(o SnapshotOptions) string {
 	if o.MaxText <= 0 {
 		o.MaxText = 8000
 	}
-	return fmt.Sprintf(`
-  const maxNodes = %d, maxText = %d, interactiveOnly = %t, scopeSel = %s;
-  const root = scopeSel ? document.querySelector(scopeSel) : document.body;
-  if (!root) throw new Error('Nothing on the page matches that selector.');
+	return script(snapshotBodyJS, o)
+}
+
+// A password's value never leaves the page.
+const snapshotBodyJS = `
+  let root = document.body;
+  if (p.selector) {
+    const found = find(p.selector);
+    if (found.error) return found;
+    root = found.el;
+  }
   window.__qtermBrowser = { seq: 0, refs: new Map() };
   const store = window.__qtermBrowser;
   document.querySelectorAll('[data-qterm-ref]').forEach((el) => el.removeAttribute('data-qterm-ref'));
-  const interesting = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="textbox"], [role="combobox"], [contenteditable="true"], [onclick]' + (interactiveOnly ? '' : ', h1, h2, h3, h4, [role="heading"], img[alt], [role="alert"], [role="status"]');
+  const interesting = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], [role="radio"], [role="option"], [role="textbox"], [role="combobox"], [contenteditable=""], [contenteditable="true"], [onclick]' + (p.interactiveOnly ? '' : ', h1, h2, h3, h4, [role="heading"], img[alt], [role="alert"], [role="status"]');
   const nodes = [];
-  const visibleEl = (el) => {
+  const shown = (el) => {
     const style = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     return style.visibility !== 'hidden' && style.display !== 'none' && rect.width + rect.height > 0;
   };
-  for (const el of root.querySelectorAll(interesting)) {
-    if (nodes.length >= maxNodes) break;
-    const visible = visibleEl(el);
-    if (!visible) continue;
-    store.seq += 1;
-    const ref = 'e' + store.seq;
+  const nameOf = (el) => {
+    const byId = el.getAttribute('aria-labelledby');
+    const labelled = byId && byId.split(/\s+/).map((id) => (document.getElementById(id) || {}).innerText || '').join(' ');
+    const label = el.labels && el.labels[0] ? el.labels[0].innerText : '';
+    const own = el.tagName === 'INPUT' && /^(button|submit|reset)$/.test(el.type) ? el.value : '';
+    return (el.getAttribute('aria-label') || labelled || label || el.getAttribute('alt') || el.getAttribute('title') || (el.tagName === 'SELECT' ? '' : el.innerText) || own || el.placeholder || el.name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  };
+  for (const el of root ? root.querySelectorAll(interesting) : []) {
+    if (nodes.length >= p.maxNodes) break;
+    if (!shown(el)) continue;
+    const ref = 'e' + ++store.seq;
     store.refs.set(ref, el);
     el.setAttribute('data-qterm-ref', ref);
-    const name = (el.getAttribute('aria-label') || el.getAttribute('alt') || el.getAttribute('title') || el.innerText || el.value || el.placeholder || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    const tag = el.tagName.toLowerCase();
+    const toggle = tag === 'input' && (el.type === 'checkbox' || el.type === 'radio');
+    const ariaChecked = el.getAttribute('aria-checked');
     nodes.push({
       ref,
-      role: el.getAttribute('role') || el.tagName.toLowerCase(),
-      name,
-      tag: el.tagName.toLowerCase(),
+      role: el.getAttribute('role') || (tag === 'input' ? 'input[' + el.type + ']' : tag),
+      name: nameOf(el),
+      tag,
       href: el.href || undefined,
-      value: (typeof el.value === 'string' ? el.value : '').slice(0, 200) || undefined,
-      visible,
+      value: el.type !== 'password' && !toggle && typeof el.value === 'string' ? el.value.slice(0, 200) || undefined : undefined,
+      checked: toggle ? el.checked : ariaChecked ? ariaChecked === 'true' : undefined,
+      disabled: isDisabled(el) || undefined,
+      visible: true,
     });
   }
-  let text = '';
-  if (!interactiveOnly) {
-    text = (root.innerText || root.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
-    if (text.length > maxText) text = text.slice(0, maxText);
-  }
+  const text = p.interactiveOnly || !root ? '' : (root.innerText || root.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, p.maxText);
   return { url: location.href, title: document.title || '', text, nodes };
-`, o.MaxNodes, o.MaxText, o.InteractiveOnly, strconv.Quote(o.Selector))
-}
+`
 
 func readTextJS(selector string, maxText int) string {
-	return fmt.Sprintf(`
-  const sel = %s;
-  const root = sel ? document.querySelector(sel) : document.body;
-  if (!root) throw new Error('Nothing on the page matches that selector.');
-  const text = (root.innerText || root.textContent || '').replace(/\n{3,}/g, '\n\n').trim();
-  return text.slice(0, %d);
-`, strconv.Quote(selector), maxText)
+	return script(`
+  const { el, error } = p.selector ? find(p.selector) : { el: document.body };
+  if (error) return { error };
+  return { text: el ? (el.innerText || el.textContent || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, p.max) : '' };
+`, map[string]any{"selector": selector, "max": maxText})
 }
 
 func waitCheckJS(text, selector string) string {
-	return fmt.Sprintf(`
-  const text = %s, sel = %s;
-  const okText = !text || ((document.body && document.body.innerText) || '').includes(text);
-  const okSel = !sel || !!document.querySelector(sel);
-  return { url: location.href, matched: okText && okSel };
-`, strconv.Quote(text), strconv.Quote(selector))
+	return script(`
+  if (p.selector) {
+    try { if (!document.querySelector(p.selector)) return { matched: false }; }
+    catch (e) { return { error: 'That is not a valid CSS selector.' }; }
+  }
+  return { matched: !p.text || ((document.body && document.body.innerText) || '').includes(p.text) };
+`, map[string]string{"text": text, "selector": selector})
 }
 
-func elementRectJS(ref, selector string) string {
-	return resolveTargetJS + fmt.Sprintf(`
-  const el = __resolve(%s, %s);
-  if (!el) throw new Error('No element matched that ref or selector.');
-  el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
-`, strconv.Quote(ref), strconv.Quote(selector))
+// locateJS brings an element into view and says where it is, as shares of the
+// visible page. At once, even on a page that scrolls smoothly: where it is is
+// read next.
+func locateJS(ref, selector string) string {
+	return script(`
+  const { el, error } = resolve(p);
+  if (error) return { error };
+  el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+  const r = el.getBoundingClientRect(), v = window.visualViewport;
+  const width = window.innerWidth || 1, height = window.innerHeight || 1;
+  return {
+    target: { x: (r.left - v.offsetLeft) / width, y: (r.top - v.offsetTop) / height, w: r.width / width, h: r.height / height },
+    width, height, scale: v.scale,
+    visible: document.visibilityState === 'visible',
+    disabled: isDisabled(el),
+  };
+`, map[string]string{"ref": ref, "selector": selector})
 }
+
+// clickJS is what a mouse would leave behind: the whole sequence of events, at
+// the element's middle, for pages that listen to any one of them.
+const clickJS = `
+  const { el, error } = resolve(p);
+  if (error) return { error };
+  if (isDisabled(el)) return { error: 'That element is disabled.' };
+  const r = el.getBoundingClientRect();
+  const at = { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, button: 0 };
+  const pointer = { ...at, pointerId: 1, isPrimary: true, pointerType: 'mouse' };
+  for (const type of ['pointerover', 'pointermove']) el.dispatchEvent(new PointerEvent(type, pointer));
+  for (const type of ['mouseover', 'mousemove']) el.dispatchEvent(new MouseEvent(type, at));
+  el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, buttons: 1 }));
+  if (el.dispatchEvent(new MouseEvent('mousedown', { ...at, buttons: 1 })) && el.focus) el.focus({ preventScroll: true });
+  el.dispatchEvent(new PointerEvent('pointerup', pointer));
+  el.dispatchEvent(new MouseEvent('mouseup', at));
+  if (el.isConnected) {
+    if (typeof el.click === 'function') el.click();
+    else el.dispatchEvent(new MouseEvent('click', at));
+  }
+  return {};
+`
+
+// submitJS sends a field's form the way Enter in it would.
+const submitJS = `
+  const submit = (el) => {
+    if (!el.form) return;
+    const button = el.form.querySelector('button:not([type]), [type="submit"]');
+    if (!button || !button.disabled) el.form.requestSubmit(button);
+  };
+`
+
+// typeJS sets a field's value the way typing would leave it, so a framework
+// listening for input sees the change.
+const typeJS = submitJS + `
+  const { el, error } = resolve(p);
+  if (error) return { error };
+  if (isDisabled(el) || el.readOnly) return { error: 'That field is disabled or read-only.' };
+  const changed = () => {
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, data: p.text || '', inputType: 'insertText' }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const text = p.text || '';
+  if (el.tagName === 'SELECT') {
+    const options = Array.from(el.options);
+    const option = options.find((o) => o.value === text) || options.find((o) => o.text.trim() === text.trim());
+    if (!option) return { error: 'No such option. It has: ' + options.slice(0, 30).map((o) => JSON.stringify(o.text.trim())).join(', ') + '.' };
+    if (el.focus) el.focus({ preventScroll: true });
+    option.selected = true;
+    changed();
+  } else if (p.kind === 'select' || !typeable(el)) {
+    return { error: p.kind === 'select' ? 'That element is not a select.' : 'That element is not a text field, select, or editable region.' };
+  } else {
+    if (el.focus) el.focus({ preventScroll: true });
+    if (el.isContentEditable) {
+      const selection = window.getSelection();
+      selection.selectAllChildren(el);
+      if (!p.clear) selection.collapseToEnd();
+      document.execCommand(text ? 'insertText' : 'delete', false, text);
+    } else {
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, (p.clear ? '' : el.value) + text);
+      changed();
+    }
+  }
+  if (p.submit) {
+    let go = true;
+    for (const type of ['keydown', 'keypress', 'keyup']) {
+      if (!el.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true }))) go = false;
+    }
+    if (go) submit(el);
+  }
+  return {};
+`
+
+// pressJS presses a key on whatever has focus. A scripted key only reaches the
+// page's listeners, so what the browser itself would do with it follows, unless
+// the page took it.
+const pressJS = submitJS + `
+  let el = document.activeElement || document.body;
+  while (el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
+  if (p.ref || p.selector) {
+    const found = resolve(p);
+    if (found.error) return found;
+    el = found.el;
+    if (el.focus) el.focus({ preventScroll: true });
+  }
+  const key = p.key, one = Array.from(key).length === 1;
+  const codes = { Enter: 13, Escape: 27, Tab: 9, Backspace: 8, Delete: 46, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Home: 36, End: 35, PageUp: 33, PageDown: 34, ' ': 32 };
+  const keyCode = codes[key] || (one ? key.toUpperCase().charCodeAt(0) : 0);
+  const code = key === ' ' ? 'Space' : /^[a-z]$/i.test(key) ? 'Key' + key.toUpperCase() : /^[0-9]$/.test(key) ? 'Digit' + key : one ? '' : key;
+  const fire = (type) => el.dispatchEvent(new KeyboardEvent(type, { key, code, keyCode, which: keyCode, bubbles: true, cancelable: true, composed: true }));
+  let go = fire('keydown');
+  if (go && (one || key === 'Enter')) go = fire('keypress');
+  const pressable = /^(BUTTON|SUMMARY)$/.test(el.tagName) || (el.tagName === 'INPUT' && /^(button|submit|reset|checkbox|radio)$/.test(el.type));
+  if (go && key === 'Enter') {
+    if (el.isContentEditable) document.execCommand('insertParagraph');
+    else if (el.tagName === 'TEXTAREA') document.execCommand('insertText', false, '\n');
+    else if (pressable || (el.tagName === 'A' && el.href)) el.click();
+    else submit(el);
+  } else if (go && key === ' ' && pressable) el.click();
+  else if (go && one && typeable(el)) document.execCommand('insertText', false, key);
+  else if (go && key === 'Backspace' && typeable(el)) document.execCommand('delete');
+  else if (go && key === 'Delete' && typeable(el)) document.execCommand('forwardDelete');
+  else if (go && key === 'Tab') {
+    const stops = Array.from(document.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]')).filter((s) => s.tabIndex >= 0 && !isDisabled(s) && s.getClientRects().length > 0);
+    const next = stops[(stops.indexOf(el) + 1) % (stops.length || 1)];
+    if (next) next.focus();
+  }
+  fire('keyup');
+  return {};
+`
+
+const scrollJS = `
+  let el = document.scrollingElement || document.documentElement;
+  if (p.ref || p.selector) {
+    const found = resolve(p);
+    if (found.error) return found;
+    el = found.el;
+  }
+  const by = { left: p.deltaX || 0, top: p.deltaY || 0, behavior: 'instant' };
+  const page = el === document.scrollingElement || el === document.documentElement || el === document.body;
+  (page ? window : el).scrollBy(by);
+  return page ? { scrollX: Math.round(window.scrollX), scrollY: Math.round(window.scrollY) } : { scrollX: Math.round(el.scrollLeft), scrollY: Math.round(el.scrollTop) };
+`
 
 // pickJS lets the user point at an element: hovering outlines it, a click
 // picks it (the click never reaches the page) and Escape cancels. The pick is

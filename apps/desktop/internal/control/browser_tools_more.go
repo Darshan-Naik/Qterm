@@ -145,11 +145,12 @@ func moreBrowserTools() []Tool {
 		},
 		{
 			Name:        "browser_screenshot",
-			Description: "Save a PNG of a tab and return its file path; read that file to see the page. Captures the visible part by default, or one element with ref or selector. Prefer browser_snapshot when you only need to find or read something.",
+			Description: "Save a PNG of a tab and return its file path; read that file to see the page. Captures the visible part by default, one element with ref or selector, or the whole scrolling page with fullPage. Prefer browser_snapshot when you only need to find or read something.",
 			InputSchema: objectSchema([]string{"tabId"}, map[string]any{
 				"tabId":    tabIDProp,
 				"ref":      refProp(),
 				"selector": selectorProp(),
+				"fullPage": map[string]any{"type": "boolean", "description": "The whole page, not just what is on screen."},
 			}),
 		},
 		{
@@ -162,9 +163,10 @@ func moreBrowserTools() []Tool {
 		},
 		{
 			Name:        "browser_network",
-			Description: "Read what a tab's page asked the network for with fetch and XMLHttpRequest: each request's method, url, status, type, size and time, oldest first. Use it when a page shows the wrong data or an action does nothing; the failing API call is usually here. Pass failedOnly to see just the errors (status 400+ or no response), urlContains to narrow it, and clear to start fresh before reproducing something.",
+			Description: "Read what a tab's page asked the network for with fetch and XMLHttpRequest: each request's method, url, status, type, size and time, oldest first. Use it when a page shows the wrong data or an action does nothing; the failing API call is usually here. Pass failedOnly to see just the errors (status 400+ or no response), urlContains to narrow it, and clear to start fresh before reproducing something. Pass requestId (an id from the list) instead to get that one request in full: its headers, what was sent, and the response body.",
 			InputSchema: objectSchema([]string{"tabId"}, map[string]any{
 				"tabId":       tabIDProp,
+				"requestId":   map[string]any{"type": "string", "description": "One request's id, to get its headers and response body."},
 				"failedOnly":  map[string]any{"type": "boolean", "description": "Only requests that failed."},
 				"urlContains": map[string]any{"type": "string", "description": "Only requests whose url contains this."},
 				"clear":       map[string]any{"type": "boolean", "description": "Empty the log after reading it."},
@@ -189,13 +191,13 @@ func moreBrowserTools() []Tool {
 		},
 		{
 			Name:        "browser_type",
-			Description: "Set the value of a text field, textarea, select, or editable region, replacing what was there. Pass submit: true to press Enter afterwards. " + browserEffects,
+			Description: "Set the whole value of a text field, select or editable region, replacing what was there. Pass submit to submit its form (or press Enter) afterwards. " + browserEffects,
 			InputSchema: objectSchema([]string{"tabId", "text"}, map[string]any{
 				"tabId":    tabIDProp,
 				"ref":      refProp(),
 				"selector": selectorProp(),
 				"text":     map[string]any{"type": "string", "description": "The value to set."},
-				"submit":   map[string]any{"type": "boolean", "description": "Press Enter after setting the value."},
+				"submit":   map[string]any{"type": "boolean", "description": "Submit after setting the value."},
 			}),
 		},
 		{
@@ -314,6 +316,7 @@ func runMoreBrowserTool(host Host, tool, caller string, args map[string]any) (an
 		if !ok {
 			return nil, Fail(`"text" is required.`), true
 		}
+		submit, _ := args["submit"].(bool)
 		out, err := host.BrowserAct(caller, map[string]any{
 			"tabId":    tabID,
 			"kind":     "type",
@@ -321,17 +324,8 @@ func runMoreBrowserTool(host Host, tool, caller string, args map[string]any) (an
 			"selector": sel,
 			"text":     text,
 			"clear":    true,
+			"submit":   submit,
 		})
-		if err != nil {
-			return nil, err, true
-		}
-		if submit, _ := args["submit"].(bool); submit {
-			out, err = host.BrowserAct(caller, map[string]any{
-				"tabId": tabID,
-				"kind":  "press",
-				"key":   "Enter",
-			})
-		}
 		return out, err, true
 	case "browser_press_key":
 		tabID, _ := args["tabId"].(string)
@@ -339,7 +333,7 @@ func runMoreBrowserTool(host Host, tool, caller string, args map[string]any) (an
 			return nil, Fail("Need a tabId. Use browser_list_tabs to see the open ones."), true
 		}
 		key, _ := args["key"].(string)
-		if strings.TrimSpace(key) == "" {
+		if key == "" {
 			return nil, Fail(`"key" is required.`), true
 		}
 		out, err := host.BrowserAct(caller, map[string]any{

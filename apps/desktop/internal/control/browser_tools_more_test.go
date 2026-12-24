@@ -130,11 +130,10 @@ func TestRunMoreBrowserToolValidatesArgs(t *testing.T) {
 	if _, _, handled := runMoreBrowserTool(stub, "list_projects", "c", nil); handled {
 		t.Fatal("other tools pass through")
 	}
-	// click (1) + type with submit (2: type + Enter) + press_key (1) = 4 BrowserAct calls.
-	if len(stub.acts) != 4 {
-		t.Fatalf("expected 4 BrowserAct calls, got %d: %#v", len(stub.acts), stub.acts)
+	if len(stub.acts) != 3 {
+		t.Fatalf("expected 3 BrowserAct calls, got %d: %#v", len(stub.acts), stub.acts)
 	}
-	if stub.acts[0]["kind"] != "click" || stub.acts[1]["kind"] != "type" || stub.acts[2]["kind"] != "press" || stub.acts[2]["key"] != "Enter" || stub.acts[3]["kind"] != "press" {
+	if stub.acts[0]["kind"] != "click" || stub.acts[1]["kind"] != "type" || stub.acts[1]["submit"] != true || stub.acts[2]["kind"] != "press" {
 		t.Fatalf("unexpected BrowserAct sequence: %#v", stub.acts)
 	}
 }

@@ -56,6 +56,10 @@ const (
 	defaultLoadTimeout = 15 * time.Second
 	minZoom            = 0.3
 	maxZoom            = 3
+
+	// The size of a page that isn't on screen yet.
+	defaultPageWidth  = 1280
+	defaultPageHeight = 800
 )
 
 // Manager tracks tabs, their logs and notes, and history.
@@ -70,11 +74,12 @@ type Manager struct {
 	surface  Surface
 	external OpenExternalFunc
 	hist     *History
+	presence *presence
 }
 
 // NewManager creates an empty tab registry.
 func NewManager(hist *History, external OpenExternalFunc) *Manager {
-	return &Manager{
+	m := &Manager{
 		tabs:     make(map[string]*Tab),
 		marks:    make(map[string][]AnnotationView),
 		notes:    make(map[string][]Note),
@@ -83,6 +88,8 @@ func NewManager(hist *History, external OpenExternalFunc) *Manager {
 		external: external,
 		hist:     hist,
 	}
+	m.presence = newPresence(presenceIdle, m.drawAgent)
+	return m
 }
 
 // SetSurface attaches the native view driver. Without one, pages open in
@@ -285,6 +292,10 @@ func (m *Manager) ApplyState(tabID string, st PageState) (Tab, bool) {
 		// Agent marks belong to the page they were drawn on.
 		delete(m.marks, tabID)
 	}
+	if tab.Loading && m.loads[tabID] == nil {
+		// A page that went somewhere by itself: a link, a submitted form.
+		m.loads[tabID] = make(chan struct{})
+	}
 	if st.Finished {
 		if ch := m.loads[tabID]; ch != nil {
 			close(ch)
@@ -345,6 +356,7 @@ func (m *Manager) Forget(tabID string) bool {
 }
 
 func (m *Manager) forget(tabID string) bool {
+	m.presence.gone(tabID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	tab, ok := m.tabs[tabID]
@@ -467,10 +479,11 @@ func (m *Manager) SetDevice(tabID, spec string) (*Device, error) {
 	}
 	m.mu.Unlock()
 	if surface != nil {
-		ua := ""
+		ua, width, height := "", defaultPageWidth, defaultPageHeight
 		if device != nil {
-			ua = device.UserAgent
+			ua, width, height = device.UserAgent, device.Width, device.Height
 		}
+		surface.SizePage(tabID, width, height)
 		_ = surface.SetUserAgent(tabID, ua)
 		_ = surface.Command(tabID, NavReload)
 	}

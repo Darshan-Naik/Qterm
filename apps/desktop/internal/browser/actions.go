@@ -1,11 +1,10 @@
 package browser
 
 import (
-	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const defaultEvalTimeout = 10 * time.Second
@@ -28,6 +27,9 @@ type SnapshotNode struct {
 	Href    string `json:"href,omitempty"`
 	Value   string `json:"value,omitempty"`
 	Visible bool   `json:"visible"`
+	// Checked is set for checkboxes and radios.
+	Checked  *bool `json:"checked,omitempty"`
+	Disabled bool  `json:"disabled,omitempty"`
 }
 
 // ActRequest describes a page interaction.
@@ -40,6 +42,8 @@ type ActRequest struct {
 	DeltaX   float64 `json:"deltaX,omitempty"`
 	DeltaY   float64 `json:"deltaY,omitempty"`
 	Clear    bool    `json:"clear,omitempty"`
+	// Submit sends the field's form after typing.
+	Submit bool `json:"submit,omitempty"`
 }
 
 // AnnotateRequest draws a labeled mark on the page.
@@ -60,99 +64,59 @@ type AnnotationView struct {
 	Color    string `json:"color,omitempty"`
 }
 
-func actJS(req ActRequest) (string, error) {
-	kind := strings.ToLower(strings.TrimSpace(req.Kind))
-	if kind == "" {
-		return "", fmt.Errorf("Need an action kind (click, type, press, scroll, select).")
-	}
-	ref := strings.TrimSpace(req.Ref)
-	sel := strings.TrimSpace(req.Selector)
-	resolve := fmt.Sprintf(`
-  const resolve = () => {
-    const store = window.__qtermBrowser;
-    if (%s) {
-      const el = store && store.refs ? store.refs.get(%s) : null;
-      if (el && document.contains(el)) return el;
-      const byAttr = document.querySelector('[data-qterm-ref=' + JSON.stringify(%s) + ']');
-      if (byAttr) return byAttr;
-    }
-    if (%s) return document.querySelector(%s);
-    return null;
-  };
-`, strconv.FormatBool(ref != ""), strconv.Quote(ref), strconv.Quote(ref),
-		strconv.FormatBool(sel != ""), strconv.Quote(sel))
+// actionKinds are what browser_act can do, with how each is shown to the user
+// (nil when there is nothing to see) and whether it needs an element.
+var actionKinds = map[string]struct {
+	body         string
+	needsElement bool
+	show         func(ActRequest) *AgentAction
+}{
+	"click":  {clickJS, true, shownAs(ActionClick, "")},
+	"type":   {typeJS, true, shownAs(ActionType, "Typing")},
+	"select": {typeJS, true, shownAs(ActionType, "Choosing")},
+	"press":  {pressJS, false, func(r ActRequest) *AgentAction { return &AgentAction{Kind: ActionKey, Label: keyLabel(r.Key)} }},
+	"scroll": {scrollJS, false, func(ActRequest) *AgentAction { return nil }},
+}
 
-	switch kind {
-	case "click":
-		return resolve + `
-  const el = resolve();
-  if (!el) throw new Error('No element matched that ref or selector.');
-  el.scrollIntoView({ block: 'center', inline: 'nearest' });
-  el.focus?.();
-  el.click();
-  return { ok: true, kind: 'click', ref: el.getAttribute('data-qterm-ref') || '' };
-`, nil
-	case "type":
-		return resolve + fmt.Sprintf(`
-  const el = resolve();
-  if (!el) throw new Error('No element matched that ref or selector.');
-  el.scrollIntoView({ block: 'center', inline: 'nearest' });
-  el.focus?.();
-  const text = %s;
-  const clear = %s;
-  const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-  const desc = Object.getOwnPropertyDescriptor(proto, 'value');
-  if (clear && desc && desc.set) desc.set.call(el, '');
-  else if (clear) el.value = '';
-  if (desc && desc.set) desc.set.call(el, (clear ? '' : (el.value || '')) + text);
-  else if ('value' in el) el.value = (clear ? '' : (el.value || '')) + text;
-  else if (el.isContentEditable) {
-    if (clear) el.textContent = '';
-    el.textContent = (el.textContent || '') + text;
-  }
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  return { ok: true, kind: 'type', ref: el.getAttribute('data-qterm-ref') || '' };
-`, strconv.Quote(req.Text), strconv.FormatBool(req.Clear)), nil
-	case "press":
-		key := strings.TrimSpace(req.Key)
-		if key == "" {
-			return "", fmt.Errorf("Need a key for press.")
-		}
-		return resolve + fmt.Sprintf(`
-  const el = resolve() || document.activeElement || document.body;
-  el.focus?.();
-  const key = %s;
-  const opts = { key, code: key, bubbles: true, cancelable: true };
-  el.dispatchEvent(new KeyboardEvent('keydown', opts));
-  el.dispatchEvent(new KeyboardEvent('keypress', opts));
-  el.dispatchEvent(new KeyboardEvent('keyup', opts));
-  return { ok: true, kind: 'press', key };
-`, strconv.Quote(key)), nil
-	case "scroll":
-		return resolve + fmt.Sprintf(`
-  const el = resolve() || document.scrollingElement || document.documentElement;
-  const dx = %g, dy = %g;
-  if (el === document.scrollingElement || el === document.documentElement || el === document.body) {
-    window.scrollBy(dx, dy);
-  } else {
-    el.scrollBy(dx, dy);
-  }
-  return { ok: true, kind: 'scroll', deltaX: dx, deltaY: dy };
-`, req.DeltaX, req.DeltaY), nil
-	case "select":
-		return resolve + fmt.Sprintf(`
-  const el = resolve();
-  if (!el) throw new Error('No element matched that ref or selector.');
-  const value = %s;
-  el.value = value;
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-  el.dispatchEvent(new Event('change', { bubbles: true }));
-  return { ok: true, kind: 'select', value };
-`, strconv.Quote(req.Text)), nil
-	default:
-		return "", fmt.Errorf("Unknown action %q.", kind)
+func shownAs(kind ActionKind, label string) func(ActRequest) *AgentAction {
+	return func(ActRequest) *AgentAction { return &AgentAction{Kind: kind, Label: label} }
+}
+
+// keyLabel names a key. One character is typing; which one stays between the
+// agent and the page.
+func keyLabel(key string) string {
+	if utf8.RuneCountInString(key) == 1 {
+		return "Typing"
 	}
+	return key
+}
+
+func (r ActRequest) hasTarget() bool { return r.Ref != "" || r.Selector != "" }
+
+// normalized trims what an agent sent and refuses what can't be done.
+func (r ActRequest) normalized() (ActRequest, error) {
+	r.Kind = strings.ToLower(strings.TrimSpace(r.Kind))
+	r.Ref, r.Selector = strings.TrimSpace(r.Ref), strings.TrimSpace(r.Selector)
+	if r.Key != " " {
+		r.Key = strings.TrimSpace(r.Key)
+	}
+	if r.Kind == "" {
+		return r, fmt.Errorf("Need an action kind (click, type, press, scroll, select).")
+	}
+	kind, ok := actionKinds[r.Kind]
+	switch {
+	case !ok:
+		return r, fmt.Errorf("Unknown action %q. Use click, type, press, scroll or select.", r.Kind)
+	case kind.needsElement && !r.hasTarget():
+		return r, fmt.Errorf("Give the element as \"ref\" (from browser_snapshot) or \"selector\".")
+	case r.Kind == "press" && r.Key == "":
+		return r, fmt.Errorf("Need a key for press.")
+	}
+	return r, nil
+}
+
+func actJS(req ActRequest) string {
+	return script(actionKinds[req.Kind].body, req)
 }
 
 func annotateJS(req AnnotateRequest, id string) string {
@@ -176,42 +140,26 @@ func annotateJS(req AnnotateRequest, id string) string {
   return { ok: true, cleared: true };
 `
 	}
-	return fmt.Sprintf(`
-  const ref = %s, sel = %s, label = %s, color = %s, id = %s;
-  let el = null;
-  const store = window.__qtermBrowser;
-  if (ref && store && store.refs) el = store.refs.get(ref);
-  if ((!el || !document.contains(el)) && ref) el = document.querySelector('[data-qterm-ref=' + JSON.stringify(ref) + ']');
-  if (!el && sel) el = document.querySelector(sel);
-  if (!el) throw new Error('No element matched that ref or selector.');
+	return script(annotateBodyJS, map[string]string{"ref": ref, "selector": sel, "label": label, "color": color, "id": id})
+}
+
+const annotateBodyJS = `
+  const { label, color, id } = p;
+  const { el, error } = resolve(p);
+  if (error) return { error };
   el.setAttribute('data-qterm-outline-prev', el.style.outline || '');
   el.style.outline = '2px solid ' + color;
   el.setAttribute('data-qterm-annotate', id);
   el.setAttribute('data-qterm-label', label);
   el.setAttribute('data-qterm-color', color);
   const rect = el.getBoundingClientRect();
-  let badge = document.querySelector('[data-qterm-annotate-badge="' + id + '"]');
-  if (!badge) {
-    badge = document.createElement('div');
-    badge.setAttribute('data-qterm-annotate-badge', id);
-    badge.style.cssText = 'position:fixed;z-index:2147483647;padding:2px 6px;font:12px/1.2 ui-sans-serif,system-ui,sans-serif;border-radius:4px;pointer-events:none;color:#111;background:' + color + ';';
-    document.documentElement.appendChild(badge);
-  }
+  const badge = document.createElement('div');
+  badge.setAttribute('data-qterm-annotate-badge', id);
+  badge.style.cssText = 'position:fixed;z-index:2147483647;padding:2px 6px;font:12px/1.2 ui-sans-serif,system-ui,sans-serif;border-radius:4px;pointer-events:none;color:#111;';
+  badge.style.background = color;
+  document.documentElement.appendChild(badge);
   badge.textContent = label || id;
   badge.style.left = Math.max(0, rect.left) + 'px';
   badge.style.top = Math.max(0, rect.top - 18) + 'px';
-  return { ok: true, id, label, ref: el.getAttribute('data-qterm-ref') || ref || '' };
-`, strconv.Quote(ref), strconv.Quote(sel), strconv.Quote(label), strconv.Quote(color), strconv.Quote(id))
-}
-
-// DecodeSnapshot unmarshals a snapshot payload.
-func DecodeSnapshot(raw json.RawMessage) (SnapshotResult, error) {
-	var out SnapshotResult
-	if len(raw) == 0 || string(raw) == "null" {
-		return out, fmt.Errorf("Empty snapshot.")
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return out, err
-	}
-	return out, nil
-}
+  return { id, label, ref: el.getAttribute('data-qterm-ref') || p.ref || '' };
+`
