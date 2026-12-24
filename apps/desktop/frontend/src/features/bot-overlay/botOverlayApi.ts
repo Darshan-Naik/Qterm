@@ -48,7 +48,8 @@ export function SyncBotOverlays(): Promise<void> {
   return $Call.ByName(app("SyncBotOverlays"));
 }
 
-export function ToggleBotBubbles(): Promise<void> {
+/** Turns every bot's floating face on or off; answers with where it now stands. */
+export function ToggleBotBubbles(): Promise<boolean> {
   return $Call.ByName(app("ToggleBotBubbles"));
 }
 

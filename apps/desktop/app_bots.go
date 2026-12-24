@@ -90,8 +90,8 @@ func (a *App) CreateBot(input bots.Input) (config.BotMeta, error) {
 	})
 	a.warmChat(sess.ID)
 	a.emit("bots:changed")
-	if a.app != nil && showBubble && !a.mainInFront() {
-		_ = a.ShowBotBubble(bot.ID)
+	if showBubble {
+		a.revealBotBubble(bot.ID)
 	}
 	return bot, nil
 }
@@ -150,9 +150,7 @@ func (a *App) UpdateBot(botID string, input bots.Input) (config.BotMeta, error) 
 	if input.ShowBubble != nil {
 		a.setBotPutAway(botID, false)
 		if *input.ShowBubble {
-			if a.app != nil && !a.mainInFront() {
-				_ = a.ShowBotBubble(botID)
-			}
+			a.revealBotBubble(botID)
 		} else {
 			a.hideOverlaysForBot(botID)
 		}

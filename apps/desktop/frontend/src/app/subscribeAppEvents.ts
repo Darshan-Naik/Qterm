@@ -1,4 +1,6 @@
 import { Call } from "@wailsio/runtime";
+import { toast } from "sonner";
+import { NAV } from "@/features/settings/nav";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { releaseDraft } from "@/features/chat/composer/composerDrafts";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
@@ -101,6 +103,10 @@ export function subscribeAppEvents(): () => void {
       uiStore.set({ projects: [...projects, project as (typeof projects)[number]] });
     }),
 
+    on("deeplink:failed", (message?: string) => {
+      toast.error(String(message || "Could not start the session"));
+    }),
+
     on("deeplink:project-opened", (project?: { id?: string; name?: string; path?: string }) => {
       const id = String(project?.id || "").trim();
       if (!id) return;
@@ -155,24 +161,12 @@ export function subscribeAppEvents(): () => void {
       uiStore.set({ undockedPanels: next });
     }),
 
+    on("bot-overlay:enabled", (on?: boolean) => {
+      uiStore.set({ botBubbles: on !== false });
+    }),
+
     on("app:open-settings", (page?: string) => {
-      const p =
-        page === "terminal" ||
-        page === "browser" ||
-        page === "agent" ||
-        page === "appearance" ||
-        page === "shortcuts" ||
-        page === "snippets" ||
-        page === "extensions" ||
-        page === "memory" ||
-        page === "teams" ||
-        page === "instructions" ||
-        page === "permissions" ||
-        page === "account" ||
-        page === "updates"
-          ? page
-          : "appearance";
-      openSettings(p);
+      openSettings(NAV.find((n) => n.id === page)?.id ?? "appearance");
     }),
 
     on("browser:open-panel", (payload?: { projectId?: string; tabId?: string }) => {

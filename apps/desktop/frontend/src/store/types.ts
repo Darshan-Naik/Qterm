@@ -238,6 +238,8 @@ export type UIState = {
   menuBarIcon: boolean;
   /** Live plan usage in the title bar. */
   showLiveUsage: boolean;
+  /** Bots with a floating face may show it. Default on. */
+  botBubbles: boolean;
   /** Hide sidebar / top / bottom chrome without touching stored open flags. */
   zenMode: boolean;
   /** The chat box glows while the agent works. */

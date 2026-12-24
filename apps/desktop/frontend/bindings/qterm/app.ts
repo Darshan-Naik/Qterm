@@ -2745,6 +2745,14 @@ export function SaveBotBubblePosition(botID: string, x: number, y: number): $Can
 }
 
 /**
+ * SaveBotBubbles turns every bot's floating face on or off. Turning them on
+ * brings back the ones put away.
+ */
+export function SaveBotBubbles(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1007567948, on);
+}
+
+/**
  * SaveComposerGlow turns the chat box's working glow on or off.
  */
 export function SaveComposerGlow(on: boolean): $CancellablePromise<void> {
@@ -3324,7 +3332,9 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
 }
 
 /**
- * SyncBotOverlays ensures bubble windows match ShowBubble prefs.
+ * SyncBotOverlays shows the faces that should be on screen now and hides the
+ * rest. An open chat is left alone: it can be opened from the bots list for a
+ * bot with no face, and goes when its face is turned off.
  */
 export function SyncBotOverlays(): $CancellablePromise<void> {
     return $Call.ByID(555044398);
@@ -3354,9 +3364,9 @@ export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
 }
 
 /**
- * ToggleBotBubbles shows or hides every bot that opted into a face.
+ * ToggleBotBubbles flips that switch and answers with where it now stands.
  */
-export function ToggleBotBubbles(): $CancellablePromise<void> {
+export function ToggleBotBubbles(): $CancellablePromise<boolean> {
     return $Call.ByID(1619065241);
 }
 

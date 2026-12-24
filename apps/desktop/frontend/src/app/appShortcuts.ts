@@ -44,6 +44,7 @@ import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/spl
 import { fileTabId, promoteFileTab } from "@/features/files/open";
 import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
 import { openNewChat } from "@/features/new-chat/newChatTab";
+import { errorMessage } from "@/lib/errorMessage";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
@@ -294,8 +295,8 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   toggleBotBubbles: () => {
     void import("@/features/bot-overlay").then(({ ToggleBotBubbles }) =>
       ToggleBotBubbles().then(
-        () => undefined,
-        (e) => toast.error(String((e as { message?: string })?.message || e || "Could not toggle bot bubbles")),
+        (on) => toast.message(on ? "Bot bubbles on" : "Bot bubbles off"),
+        (e) => toast.error(errorMessage(e, "Could not toggle bot bubbles")),
       ),
     );
   },

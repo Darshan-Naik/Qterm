@@ -292,9 +292,7 @@ func (a *App) SetBotShowBubble(botID string, show bool) error {
 	}
 	a.setBotPutAway(botID, false)
 	if show {
-		if !a.mainInFront() {
-			_ = a.ShowBotBubble(botID)
-		}
+		a.revealBotBubble(botID)
 	} else {
 		a.HideBotBubble(botID)
 		a.HideBotOverlayChat(botID)
@@ -632,29 +630,6 @@ func (a *App) HideBotOverlayChat(botID string) {
 	}
 }
 
-// ToggleBotBubbles shows or hides every bot that opted into a face.
-func (a *App) ToggleBotBubbles() error {
-	if a == nil || a.windows == nil {
-		return fmt.Errorf("app is not ready")
-	}
-	anyVisible := false
-	for _, b := range a.ListBots() {
-		if !botWantsBubble(b) {
-			continue
-		}
-		if a.BotBubbleVisible(b.ID) {
-			anyVisible = true
-			break
-		}
-	}
-	if anyVisible {
-		a.HideAllBotOverlays()
-		return nil
-	}
-	a.clearAllBotPutAway()
-	return a.SyncBotOverlays()
-}
-
 // HideAllBotOverlays hides every bot bubble and chat overlay window.
 func (a *App) HideAllBotOverlays() {
 	if a == nil || a.windows == nil || a.app == nil {
@@ -667,25 +642,22 @@ func (a *App) HideAllBotOverlays() {
 	}
 }
 
-// SyncBotOverlays ensures bubble windows match ShowBubble prefs.
+// SyncBotOverlays shows the faces that should be on screen now and hides the
+// rest. An open chat is left alone: it can be opened from the bots list for a
+// bot with no face, and goes when its face is turned off.
 func (a *App) SyncBotOverlays() error {
 	if a == nil || a.windows == nil || a.app == nil {
 		return nil
 	}
-	front := a.mainInFront()
+	show := a.botBubblesOn() && !a.mainInFront()
 	for _, b := range a.ListBots() {
-		if botWantsBubble(b) && !a.isBotPutAway(b.ID) {
-			if front {
-				a.HideBotBubble(b.ID)
-				continue
-			}
-			if err := a.ShowBotBubble(b.ID); err != nil {
-				return err
-			}
+		if !show || !botWantsBubble(b) || a.isBotPutAway(b.ID) {
+			a.HideBotBubble(b.ID)
 			continue
 		}
-		a.HideBotBubble(b.ID)
-		a.HideBotOverlayChat(b.ID)
+		if err := a.ShowBotBubble(b.ID); err != nil {
+			return err
+		}
 	}
 	a.emit("bot-overlay:synced")
 	return nil

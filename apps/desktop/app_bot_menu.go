@@ -116,7 +116,7 @@ func (a *App) PutAwayBotBubble(botID string, putAway bool) error {
 	if putAway {
 		a.hideOverlaysForBot(botID)
 	} else {
-		_ = a.ShowBotBubble(botID)
+		a.revealBotBubble(botID)
 	}
 	if a.app != nil {
 		a.emit("bots:changed")
@@ -131,6 +131,11 @@ func (a *App) ShowBotBubbleNow(botID string) error {
 	b, ok := a.botByID(botID)
 	if !ok {
 		return fmt.Errorf("bot not found")
+	}
+	if !a.botBubblesOn() {
+		if err := a.SaveBotBubbles(true); err != nil {
+			return err
+		}
 	}
 	a.setBotPutAway(botID, false)
 	if !botWantsBubble(b) {
@@ -162,9 +167,7 @@ func (a *App) wakeBotBubble(botID string) {
 		return
 	}
 	if a.windows != nil && a.app != nil {
-		if !a.mainInFront() {
-			_ = a.ShowBotBubble(botID)
-		}
+		a.revealBotBubble(botID)
 		a.emit("bots:changed")
 		a.emit("bot-overlay:changed", botID)
 	}

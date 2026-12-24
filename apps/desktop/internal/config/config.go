@@ -195,6 +195,11 @@ func MenuBarIconEnabled(cfg AppConfig) bool {
 	return BoolOr(cfg.MenuBarIcon, true)
 }
 
+// BotBubblesEnabled reports whether bots may float over other apps.
+func BotBubblesEnabled(cfg AppConfig) bool {
+	return BoolOr(cfg.BotBubbles, true)
+}
+
 func ClampNotifyCommandMinSec(n int) int {
 	if n <= 0 {
 		return DefaultNotifyCommandMinSec
@@ -591,6 +596,9 @@ type AppConfig struct {
 	MenuBarIcon *bool `json:"menuBarIcon,omitempty"`
 	// NotchMode is always | notifications | off. Empty means DefaultNotchMode.
 	NotchMode string `json:"notchMode,omitempty"`
+	// BotBubbles: nil means on. Off hides every bot's floating face, whatever
+	// each bot's own choice is.
+	BotBubbles *bool `json:"botBubbles,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 	// AgentUpdates are the choices for keeping agent CLIs current.

@@ -4,8 +4,11 @@ import type { KeyChord, KeybindingOverrides, ShortcutId } from "@/lib/shortcuts/
 import { sanitizeBarLayout, type BarLayout } from "@/features/bars/barLayout";
 import {
   SaveBarLayout,
+  SaveBotBubbles,
   SaveComposerGlow,
+  SaveConfirmQuitWhileWorking,
   SaveKeybindings,
+  SaveMenuBarIcon,
   SaveNotifyPrefs,
   SaveUIPrefs,
 } from "../../wailsjs/go/main/App";
@@ -226,7 +229,20 @@ export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: 
   await SaveNotifyPrefs(agent, command, next);
 }
 
-export async function saveComposerGlow(on: boolean) {
-  uiStore.set({ composerGlow: on });
-  await SaveComposerGlow(on);
-}
+type SwitchPref = "composerGlow" | "menuBarIcon" | "confirmQuitWhileWorking" | "botBubbles";
+
+/** Saves an on/off choice that shows at once, and goes back if it can't be saved. */
+const switchPref = (key: SwitchPref, save: (on: boolean) => Promise<unknown>) => async (on: boolean) => {
+  uiStore.set({ [key]: on });
+  try {
+    await save(on);
+  } catch (e) {
+    uiStore.set({ [key]: !on });
+    throw e;
+  }
+};
+
+export const saveComposerGlow = switchPref("composerGlow", SaveComposerGlow);
+export const saveMenuBarIcon = switchPref("menuBarIcon", SaveMenuBarIcon);
+export const saveConfirmQuitWhileWorking = switchPref("confirmQuitWhileWorking", SaveConfirmQuitWhileWorking);
+export const saveBotBubbles = switchPref("botBubbles", SaveBotBubbles);

@@ -113,6 +113,7 @@ export const uiStore = createStore<UIState>({
   confirmQuitWhileWorking: true,
   menuBarIcon: true,
   showLiveUsage: true,
+  botBubbles: true,
   zenMode: false,
   composerGlow: COMPOSER_GLOW_DEFAULT,
   usageModalOpen: false,

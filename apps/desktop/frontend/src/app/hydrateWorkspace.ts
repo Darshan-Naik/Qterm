@@ -62,6 +62,7 @@ export async function hydrateWorkspace() {
     confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
     menuBarIcon: cfg.menuBarIcon !== false,
     showLiveUsage: !cfg.hideLiveUsage,
+    botBubbles: cfg.botBubbles !== false,
     zenMode: !!cfg.zenMode,
     composerGlow: typeof cfg.composerGlow === "boolean" ? cfg.composerGlow : COMPOSER_GLOW_DEFAULT,
   });

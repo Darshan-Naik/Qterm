@@ -307,6 +307,12 @@ export interface AppConfig {
     "notchMode"?: string;
 
     /**
+     * BotBubbles: nil means on. Off hides every bot's floating face, whatever
+     * each bot's own choice is.
+     */
+    "botBubbles"?: boolean | null;
+
+    /**
      * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
      */
     "releaseChannel"?: string;
