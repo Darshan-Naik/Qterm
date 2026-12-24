@@ -25,7 +25,7 @@ export const NAV: {
   keywords: string;
 }[] = [
   { id: "account", label: "Account", group: "general", icon: UserRound, keywords: "account name photo profile avatar" },
-  { id: "appearance", label: "Appearance", group: "general", icon: Palette, keywords: "theme dark light system zoom scale footer sidebar icons login startup launch" },
+  { id: "appearance", label: "Appearance", group: "general", icon: Palette, keywords: "theme dark light system zoom scale footer sidebar icons login startup launch notch" },
   { id: "permissions", label: "Permissions", group: "general", icon: ShieldCheck, keywords: "permissions macos accessibility screen microphone camera lid awake privacy computer dictation speech" },
   { id: "shortcuts", label: "Shortcuts", group: "general", icon: Keyboard, keywords: "hotkey keybinding keyboard chord remap rebind global visor show hide quick entry zen usage dictation" },
   { id: "snippets", label: "Snippets", group: "general", icon: TextQuote, keywords: "snippet shortcut command expand paste insert keyword" },
