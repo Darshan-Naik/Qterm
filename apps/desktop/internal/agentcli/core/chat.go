@@ -92,6 +92,19 @@ func SetChatTitle(host ChatHost, title string) {
 	}
 }
 
+// ChatCompactHost is an optional ChatHost surface for agents that say when they
+// are summarising the conversation to free up room.
+type ChatCompactHost interface {
+	SetCompacting(on bool)
+}
+
+// SetChatCompacting tells the host a compaction began or ended, when it asks.
+func SetChatCompacting(host ChatHost, on bool) {
+	if h, ok := host.(ChatCompactHost); ok && h != nil {
+		h.SetCompacting(on)
+	}
+}
+
 // ChatMeta is soft session state pushed from the agent.
 type ChatMeta struct {
 	PermissionMode string

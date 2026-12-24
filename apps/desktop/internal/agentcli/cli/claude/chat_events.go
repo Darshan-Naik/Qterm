@@ -123,11 +123,13 @@ func (c *connection) handleSystem(msg jsonObj) {
 		}
 		if str(msg["status"]) == "compacting" {
 			c.compactions++
+			core.SetChatCompacting(c.host, true)
 			c.host.UpsertItem(chat.Item{
 				Kind: "notice", ID: c.noticeID("compact", c.compactions), Tone: "info",
 				Text: "Summarising the conversation so far to free up room…", Streaming: true,
 			})
 		} else if str(msg["compact_result"]) == "failed" {
+			core.SetChatCompacting(c.host, false)
 			text := "Couldn’t summarise the conversation."
 			if e := str(msg["compact_error"]); e != "" {
 				text = "Couldn’t summarise the conversation: " + e
@@ -137,6 +139,7 @@ func (c *connection) handleSystem(msg jsonObj) {
 			})
 		}
 	case "compact_boundary":
+		core.SetChatCompacting(c.host, false)
 		meta := rec(msg["compact_metadata"])
 		n := c.compactions
 		if n == 0 {

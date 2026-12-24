@@ -3,6 +3,8 @@ package core
 import (
 	"fmt"
 	"strings"
+
+	"qterm/internal/activity"
 )
 
 // ParseInput is the normalized hook trigger after CLI-specific field extraction.
@@ -44,7 +46,14 @@ func ParseHook(in ParseInput) []Intent {
 			}
 		}
 	case "stop", "after_agent":
-		out = []Intent{anim("task_complete")}
+		state := "task_complete"
+		if stopKind(FirstString(in.Raw, "status", "stop_reason", "reason")) == activity.Interrupted {
+			state = "idle"
+		}
+		out = []Intent{anim(state)}
+	case "stop_cancelled":
+		// Whoever stopped it knows: nothing to announce.
+		out = []Intent{anim("idle")}
 	case "stop_failure":
 		// Failed turn (rate limit, billing, …) — done, not waiting for a question.
 		out = []Intent{anim("task_complete")}
@@ -56,8 +65,10 @@ func ParseHook(in ParseInput) []Intent {
 			out = []Intent{anim("action_required")}
 		} else {
 			switch compactHookName(nType) {
-			case "agent_completed", "elicitation_complete":
+			case "agent_completed":
 				out = []Intent{anim("task_complete")}
+			case "elicitation_complete":
+				out = []Intent{anim("thinking")}
 			case "idle_prompt", "idle":
 				out = []Intent{anim("idle")}
 			default:
@@ -88,6 +99,19 @@ func ParseHook(in ParseInput) []Intent {
 		// Do not adopt OSC titles from shell printf — those are process/cwd noise.
 	default:
 		out = nil
+	}
+	state := ""
+	if len(out) > 0 {
+		state, _ = out[0].Payload["state"].(string)
+	}
+	if ev := lifecycleEvent(in, state); ev != nil {
+		if len(out) == 0 {
+			out = []Intent{{
+				ID: in.Source + "-" + IntentActivity, HookID: in.Source, SessionID: in.SessionID,
+				Type: IntentActivity, Payload: map[string]any{"cwd": in.Cwd},
+			}}
+		}
+		out[0].Event = ev
 	}
 	// Explicit CLI session title from this hook payload — never PTY OSC scraping.
 	// `/rename` in the prompt wins over a stale customTitle echoed on the same event.
@@ -175,11 +199,8 @@ func truthy(m map[string]any, keys ...string) bool {
 }
 
 func isBackgroundTool(raw map[string]any) bool {
-	if truthy(raw, "run_in_background", "is_background", "background") {
-		return true
-	}
 	input := toolInput(raw)
-	if truthy(input, "run_in_background", "is_background", "background") {
+	if startsInBackground(raw) || startsInBackground(input) {
 		return true
 	}
 	if FirstString(input, "subagent_type", "subagentType") != "" || FirstString(raw, "subagent_type", "subagentType") != "" {
@@ -288,7 +309,10 @@ func isNeedsInputNotification(nType string) bool {
 	n := compactHookName(nType)
 	switch n {
 	case "permission_prompt", "agent_needs_input", "elicitation_dialog",
-		"request_user_input", "tool_permission", "toolpermission":
+		"request_user_input", "tool_permission", "toolpermission",
+		"elicitation_url_dialog",
+		// A usage-limit pause that won't end by itself.
+		"quota_auto_resume_stale", "quota_auto_resume_disabled":
 		return true
 	default:
 		return false
@@ -349,15 +373,24 @@ func normalizeEvent(event string) string {
 		return "user_prompt"
 	case "stopfailure":
 		return "stop_failure"
-	case "stopcancelled", "stop_cancelled":
-		return "stop"
-	case "permissionrequest", "permissiondenied", "permission_denied":
+	case "stopcancelled":
+		return "stop_cancelled"
+	case "permissionrequest":
 		return "permission"
+	case "subagentstart":
+		return "subagent_start"
+	case "subagentstop":
+		return "subagent_stop"
+	case "precompact", "precompress":
+		return "pre_compact"
+	case "postcompact":
+		return "post_compact"
 	case "requestuserinput", "request_user_input", "userinputrequest", "user_input_request":
 		return "request_user_input"
 	case "pretooluse", "beforetool", "beforeshellexecution", "beforemcpexecution":
 		return "pre_tool"
-	case "posttooluse", "posttoolusefailure", "aftertool", "aftershellexecution", "aftermcpexecution", "afterfileedit":
+	// A call refused by a permission rule is as over as one that ran.
+	case "posttooluse", "posttoolusefailure", "permissiondenied", "permission_denied", "aftertool", "aftershellexecution", "aftermcpexecution", "afterfileedit":
 		return "post_tool"
 	case "beforeagent":
 		return "before_agent"
@@ -547,6 +580,9 @@ const (
 	IntentAnimate   = "animate"
 	IntentRename    = "rename"
 	IntentAutoTitle = "auto_title"
+	// IntentActivity carries only an Event: something that moves the agent's
+	// state with nothing of its own to show.
+	IntentActivity = "activity"
 )
 
 // Intent is emitted to the Qterm UI.
@@ -557,4 +593,6 @@ type Intent struct {
 	TerminalID string         `json:"terminalId,omitempty"` // Qterm pane id when known (from QTERM_SESSION_ID)
 	Type       string         `json:"type"`
 	Payload    map[string]any `json:"payload"`
+	// Event is what the hook says about the agent's state, for internal/activity.
+	Event *activity.Event `json:"-"`
 }

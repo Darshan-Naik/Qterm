@@ -99,6 +99,9 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 	events := []string{
 		"SessionStart", "SessionEnd", "UserPromptSubmit", "Stop", "StopFailure",
 		"Notification", "PermissionRequest", "PreToolUse", "PostToolUse", "Elicitation",
+		// A call that failed or was refused sends one of these in place of PostToolUse.
+		"PostToolUseFailure", "PermissionDenied",
+		"SubagentStart", "SubagentStop", "PreCompact", "PostCompact",
 	}
 	hooks := core.NestedCommandHooks(events, "bash", []any{
 		"${CLAUDE_PLUGIN_ROOT}/hooks/relay.sh", "claude",

@@ -14,7 +14,7 @@ const PluginName = "qterm"
 // After an app update, connected CLIs still on an older version are reinstalled
 // so their Qterm skills, hooks, and MCP match this build. Bump this when those
 // artifacts change, and update TestPluginVersionBumped with the new value.
-const Version = "1.4.2"
+const Version = "1.4.3"
 
 // PluginVersion is the qterm plugin package version shipped with this app build.
 func PluginVersion() string { return Version }
