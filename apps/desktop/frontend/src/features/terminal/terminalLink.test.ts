@@ -19,6 +19,20 @@ describe("resolveTerminalLink", () => {
     });
   });
 
+  it("takes a session address, and no other in-app link", () => {
+    assert.deepEqual(resolveTerminalLink("qterm://session/abc-123"), {
+      kind: "session",
+      href: "qterm://session/abc-123",
+    });
+    assert.equal(resolveTerminalLink("qterm://new?path=/tmp&prompt=hi"), null);
+    assert.equal(resolveTerminalLink("qterm://session/abc?x=1"), null);
+  });
+
+  it("ignores another machine's files and broken escapes", () => {
+    assert.equal(resolveTerminalLink("file://build-box/etc/hosts"), null);
+    assert.equal(resolveTerminalLink("file:///tmp/%E0%A4%A"), null);
+  });
+
   it("rejects javascript and unknown schemes", () => {
     assert.equal(resolveTerminalLink("javascript:alert(1)"), null);
     assert.equal(resolveTerminalLink("data:text/html,hi"), null);

@@ -35,6 +35,7 @@ import { triggerAppFind } from "@/lib/findController";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isSessionDrag } from "@/lib/sessionDrag";
+import { formatDroppedPaths } from "@/lib/shellQuote";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { isTerminalDrawerPaneId } from "@/lib/terminalDrawerState";
 import { splitDrawerTerminal } from "@/lib/terminalPanel";
@@ -53,6 +54,7 @@ import {
   isTerminalScrolledUp,
   onTerminalExitState,
   onTerminalScrolledUp,
+  pasteIntoTerminal,
   refreshAllTerminalThemes,
   restartTerminal,
   scrollTerminalToBottom,
@@ -69,13 +71,6 @@ import { TerminalFindBar } from "./TerminalFindBar";
  */
 const scaledFontSize = (fontSize: number, uiZoom: number) =>
   Math.round(fontSize * (uiZoom / 100) * 10) / 10;
-
-/** POSIX single-quote shell escape when a path contains spaces or shell metacharacters. */
-function shellQuotePath(value: string): string {
-  return /^[A-Za-z0-9_\-./@:+,=~]+$/.test(value)
-    ? value
-    : `'${value.replace(/'/g, "'\\''")}'`;
-}
 
 export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -187,9 +182,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     if (manager?.readOnly) return;
     try {
       const text = await navigator.clipboard?.readText();
-      if (text) {
-        await WriteSession(sessionId, text);
-      }
+      if (text) pasteIntoTerminal(sessionId, text);
       focusTerminal(sessionId);
     } catch {
       toast.error("Could not read clipboard");
@@ -235,7 +228,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
           : `${project.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`;
       ensureFocus();
       focusTerminal(sessionId);
-      void WriteSession(sessionId, `${shellQuotePath(absPath)} `);
+      void WriteSession(sessionId, formatDroppedPaths([absPath]));
       return;
     }
 
@@ -252,11 +245,10 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
       } catch {
         // keep raw path if malformed escape
       }
-      void WriteSession(sessionId, `${shellQuotePath(decoded)} `);
+      void WriteSession(sessionId, formatDroppedPaths([decoded]));
       return;
     }
-    const payload = plain.includes("\n") ? plain : `${shellQuotePath(plain)} `;
-    void WriteSession(sessionId, payload);
+    pasteIntoTerminal(sessionId, plain);
   };
 
   return (

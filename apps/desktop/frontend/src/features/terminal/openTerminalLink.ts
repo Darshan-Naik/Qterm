@@ -1,4 +1,5 @@
 import { openWebLink } from "@/features/browser/openLink";
+import { HandleDeepLink } from "../../../wailsjs/go/main/App";
 import { activateFileLink } from "./fileLinkProvider";
 import { resolveTerminalLink } from "./terminalLink";
 
@@ -10,9 +11,7 @@ export function openTerminalLink(event: MouseEvent, uri: string): void {
   event.preventDefault();
   const link = resolveTerminalLink(uri);
   if (!link) return;
-  if (link.kind === "file") {
-    activateFileLink(event, link.path);
-    return;
-  }
+  if (link.kind === "file") return activateFileLink(event, link.path);
+  if (link.kind === "session") return void HandleDeepLink(link.href);
   openWebLink(link.href, event);
 }

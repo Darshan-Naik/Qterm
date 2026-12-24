@@ -70,10 +70,15 @@ export async function openFileExternally(path: string): Promise<void> {
 }
 
 /** Activation shared by path links and OSC 8 file links. */
-export function activateFileLink(event: MouseEvent, abs: string, line?: number) {
+export function activateFileLink(event: MouseEvent, abs: string, line?: number, column?: number) {
   const external = IS_MAC ? event.metaKey : event.ctrlKey;
   if (external) void openFileExternally(abs);
-  else openAbsoluteFile(abs, line);
+  else openAbsoluteFile(abs, line, column);
+}
+
+/** As a link the right-click menu can open or copy. */
+function pathToFileURL(abs: string): string {
+  return `file://${abs.split("/").map(encodeURIComponent).join("/")}`;
 }
 
 // The logical line around row `y` (1-based): a long path wraps across rows.
@@ -93,7 +98,11 @@ function readLogicalLine(terminal: Terminal, y: number): { text: string; firstRo
   return { text, firstRow: first };
 }
 
-export function registerFileLinks(terminal: Terminal, getCwd: () => string): IDisposable {
+export function registerFileLinks(
+  terminal: Terminal,
+  getCwd: () => string,
+  onHover: (uri: string | null) => void,
+): IDisposable {
   return terminal.registerLinkProvider({
     provideLinks: (y, callback) => {
       const logical = readLogicalLine(terminal, y);
@@ -118,7 +127,9 @@ export function registerFileLinks(terminal: Terminal, getCwd: () => string): IDi
             range,
             text: logical.text.slice(c.start, c.end),
             decorations: { underline: true, pointerCursor: true },
-            activate: (event) => activateFileLink(event, abs, c.line),
+            activate: (event) => activateFileLink(event, abs, c.line, c.column),
+            hover: () => onHover(pathToFileURL(abs)),
+            leave: () => onHover(null),
           });
         });
         callback(links.length > 0 ? links : undefined);

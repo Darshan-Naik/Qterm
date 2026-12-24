@@ -29,6 +29,8 @@ import {
 import { terminalFontFor } from "@/features/extensions/themeTokens";
 import { openTerminalLink } from "@/features/terminal/openTerminalLink";
 import { registerFileLinks } from "@/features/terminal/fileLinkProvider";
+import { acquireGpuRenderer, releaseGpuRenderer } from "@/features/terminal/gpuRenderer";
+import { SESSION_LINK_IN_TEXT } from "@/features/terminal/terminalLink";
 
 const textEncoder = new TextEncoder();
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -145,11 +147,13 @@ type Entry = {
   term: Terminal;
   fit: FitAddon;
   search: SearchAddon;
-  links: WebLinksAddon;
+  links: WebLinksAddon[];
   fileLinks: { dispose: () => void };
   appliedSeq: number;
   seeding: boolean;
   exited: boolean;
+  /** The old shell is being swapped for a new one: its exit isn't news. */
+  restarting: boolean;
   scrolledUp: boolean;
   hoveredLink: string | null;
   pending: Pending[];
@@ -174,15 +178,15 @@ function bindPtyWriters(entry: Entry, sessionId: string) {
   entry.binaryDisposable.dispose();
 
   entry.dataDisposable = entry.term.onData((data) => {
-    // During seed, don't forward anything to PTY
-    if (entry.seeding) return;
+    // During seed, don't forward anything to PTY. An exited shell has none.
+    if (entry.seeding || entry.exited) return;
     const bytes = textEncoder.encode(data);
     void WriteSessionBytes(sessionId, b64encode(bytes));
   });
 
   entry.binaryDisposable = entry.term.onBinary((data) => {
-    // During seed, don't forward anything to PTY
-    if (entry.seeding) return;
+    // During seed, don't forward anything to PTY. An exited shell has none.
+    if (entry.seeding || entry.exited) return;
     const bytes = new Uint8Array(data.length);
     for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i) & 0xff;
     void WriteSessionBytes(sessionId, b64encode(bytes));
@@ -232,10 +236,11 @@ function installOsc133(entry: Entry) {
   entry.commandMarks = [];
   entry.commandMarkIdx = 0;
   entry.osc133 = entry.term.parser.registerOscHandler(133, (data) => {
-    const kind = data.charAt(0);
-    if (kind === "A" || kind === "C") {
+    if (data.charAt(0) === "A") {
       const marker = entry.term.registerMarker(0);
-      if (marker) {
+      // A prompt drawn twice in place is still one stop.
+      if (marker && marker.line === entry.commandMarks.at(-1)?.line) marker.dispose();
+      else if (marker) {
         entry.commandMarks.push(marker);
         if (entry.commandMarks.length > MAX_MARKS) entry.commandMarks.shift()?.dispose();
         entry.commandMarkIdx = entry.commandMarks.length - 1;
@@ -296,13 +301,36 @@ function ensureListeners() {
     }
     applyChunk(entry, payload.data, seq);
   });
-  (EventsOn as any)("pty:exit", (payload: { sessionId: string }) => {
+  (EventsOn as any)("pty:exit", (payload: { sessionId: string; code?: number }) => {
     const entry = entries.get(payload.sessionId);
-    if (!entry || entry.exited) return;
+    if (!entry || entry.exited || entry.restarting) return;
     entry.exited = true;
-    entry.term.write("\r\n\x1b[2m[process exited]\x1b[0m\r\n");
+    const code = payload.code ? `: ${payload.code}` : "";
+    entry.term.write(`\r\n\x1b[2m[process exited${code}]\x1b[0m\r\n`);
     notifyExitState(payload.sessionId, true);
   });
+}
+
+let holder: HTMLDivElement | null = null;
+
+/**
+ * Where terminals wait while no pane shows them. Off-screen but laid out:
+ * they keep receiving output, and xterm measures its cells from the DOM, so
+ * `display: none` or no parent at all would leave it with none to show.
+ */
+function parkingHolder(): HTMLDivElement {
+  if (holder) return holder;
+  holder = document.createElement("div");
+  holder.setAttribute("aria-hidden", "true");
+  holder.style.cssText = "position:fixed;left:-99999px;top:0;width:800px;height:600px;overflow:hidden;pointer-events:none;";
+  document.body.appendChild(holder);
+  return holder;
+}
+
+/** On screen, so its size is the pane's and not the holder's. */
+function isShown(entry: Entry): boolean {
+  const el = entry.term.element;
+  return Boolean(el?.isConnected) && el?.parentElement !== holder;
 }
 
 /** Where a session's relative paths are resolved: its folder, else its project's. */
@@ -356,17 +384,21 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   term.loadAddon(fit);
   const search = new SearchAddon();
   term.loadAddon(search);
-  const links = new WebLinksAddon(openTerminalLink, {
-    hover(_event, uri) {
+  const linkHover = {
+    hover(_event: MouseEvent, uri: string) {
       setHoveredLink(uri);
     },
     leave() {
       setHoveredLink(null);
     },
-  });
-  term.loadAddon(links);
+  };
+  const links = [
+    new WebLinksAddon(openTerminalLink, linkHover),
+    new WebLinksAddon(openTerminalLink, { ...linkHover, urlRegex: SESSION_LINK_IN_TEXT }),
+  ];
+  for (const addon of links) term.loadAddon(addon);
   // Paths in output open in the viewer. Resolved on hover, not per chunk.
-  const fileLinks = registerFileLinks(term, () => sessionCwd(sessionId));
+  const fileLinks = registerFileLinks(term, () => sessionCwd(sessionId), setHoveredLink);
   // Handle native terminal chords (⌘C copy selection, ⌘A select all, ⌘K clear)
   // and let app chords (⌘P, …) skip xterm so the window handler can run.
   term.attachCustomKeyEventHandler((ev) => {
@@ -410,6 +442,7 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
     appliedSeq: 0,
     seeding: true,
     exited: false,
+    restarting: false,
     scrolledUp: false,
     hoveredLink,
     pending: [],
@@ -531,6 +564,7 @@ export function attachTerminal(sessionId: string, host: HTMLElement, opts: { fon
     fit.fit();
     syncScrolledUp(sessionId, entry);
     void ResizeSession(sessionId, term.cols, term.rows);
+    void acquireGpuRenderer(sessionId, term);
   });
 
   return entry;
@@ -552,10 +586,10 @@ export function detachTerminal(sessionId: string, host: HTMLElement) {
     cancelAnimationFrame(entry.fitRaf);
     entry.fitRaf = 0;
   }
-  if (!entry.term.element) return;
-  if (entry.term.element.parentElement === host) {
-    host.removeChild(entry.term.element);
-  }
+  // Another pane may have taken it already.
+  if (entry.term.element?.parentElement !== host) return;
+  parkingHolder().appendChild(entry.term.element);
+  entry.search.clearDecorations();
 }
 
 export function disposeSession(sessionId: string) {
@@ -565,6 +599,7 @@ export function disposeSession(sessionId: string) {
     cancelAnimationFrame(entry.fitRaf);
     entry.fitRaf = 0;
   }
+  releaseGpuRenderer(sessionId);
   pendingFindListeners.delete(sessionId);
   exitListeners.delete(sessionId);
   scrollUpListeners.delete(sessionId);
@@ -574,7 +609,7 @@ export function disposeSession(sessionId: string) {
   entry.binaryDisposable.dispose();
   entry.osc133.dispose();
   entry.search.dispose();
-  entry.links.dispose();
+  for (const addon of entry.links) addon.dispose();
   entry.fileLinks.dispose();
   entry.term.dispose();
   entries.delete(sessionId);
@@ -582,6 +617,17 @@ export function disposeSession(sessionId: string) {
 
 export function focusTerminal(sessionId: string) {
   entries.get(sessionId)?.term.focus();
+}
+
+/**
+ * Put text in the terminal as a paste: line breaks don't run it when the
+ * program there understands bracketed paste. False when there is no terminal.
+ */
+export function pasteIntoTerminal(sessionId: string, text: string): boolean {
+  const entry = entries.get(sessionId);
+  if (!entry || entry.exited) return false;
+  entry.term.paste(text);
+  return true;
 }
 
 export function clearTerminalBuffer(sessionId: string) {
@@ -669,12 +715,15 @@ export async function restartTerminal(sessionId: string): Promise<void> {
   if (entry) {
     entry.term.write("\r\n\x1b[2m[restarting…]\x1b[0m\r\n");
     entry.exited = false;
+    entry.restarting = true;
     entry.appliedSeq = 0;
     notifyExitState(sessionId, false);
   }
   try {
     await Call.ByName("main.App.RestartSession", sessionId);
+    if (entry) entry.restarting = false;
   } catch (err) {
+    if (entry) entry.restarting = false;
     const cur = entries.get(sessionId);
     if (cur && wasExited) {
       cur.exited = true;
@@ -685,13 +734,7 @@ export async function restartTerminal(sessionId: string): Promise<void> {
   const cur = entries.get(sessionId);
   if (!cur) return;
   ensurePtyWriters(cur, sessionId);
-  if (cur.term.element?.parentElement) {
-    try {
-      cur.fit.fit();
-    } catch {
-      /* ignore fit errors while detached */
-    }
-  }
+  if (isShown(cur)) cur.fit.fit();
   if (cur.term.cols > 0 && cur.term.rows > 0) {
     void ResizeSession(sessionId, cur.term.cols, cur.term.rows);
   }
@@ -726,7 +769,7 @@ function putTerminalFont(font: string) {
   for (const [sessionId, entry] of entries) {
     entry.term.options.fontFamily = font;
     // Parked terminals are fitted when they are attached again.
-    if (!entry.term.element?.isConnected) continue;
+    if (!isShown(entry)) continue;
     try {
       entry.fit.fit();
       void ResizeSession(sessionId, entry.term.cols, entry.term.rows);

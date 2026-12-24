@@ -53,9 +53,14 @@ export async function insertSnippet(snippet: Snippet): Promise<boolean> {
     if (target === "agent-terminal" && snippet.send) {
       // Sent around whatever is half-typed there, Enter as its own write.
       await SendPromptToSession(id, body);
+    } else if (target === "agent-terminal") {
+      await WriteSession(id, agentInsertText(body));
+    } else if (snippet.send) {
+      await WriteSession(id, snippetWriteText(body, true));
     } else {
-      const text = target === "agent-terminal" ? agentInsertText(body) : snippetWriteText(body, snippet.send === true);
-      await WriteSession(id, text);
+      // Inserted, not run: pasted, so its line breaks wait for the user too.
+      const { pasteIntoTerminal } = await import("@/features/terminal/sessionTerminals");
+      if (!pasteIntoTerminal(id, body)) await WriteSession(id, body);
     }
   } catch {
     toast.error("Could not insert snippet");
