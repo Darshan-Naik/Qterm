@@ -8,8 +8,8 @@ import (
 )
 
 func TestParseRenameKeepsOldPath(t *testing.T) {
-	_, files := parseStatus("## main\nR  old/name.go -> new/name.go\n")
-	if len(files) != 1 || files[0].Path != "new/name.go" || files[0].OldPath != "old/name.go" {
+	_, files := parseStatus("## main\x00R  new/name.go\x00old/name.go\x00 M a.go\x00")
+	if len(files) != 2 || files[0].Path != "new/name.go" || files[0].OldPath != "old/name.go" {
 		t.Fatalf("files = %+v", files)
 	}
 }
@@ -96,5 +96,45 @@ func TestPullUnpublishedBranchSaysPushFirst(t *testing.T) {
 	r := Pull(work)
 	if r.OK || !strings.Contains(r.Stderr, "Push it first") {
 		t.Fatalf("pull: %+v", r)
+	}
+}
+
+// Names git would otherwise escape reach the panel as they are on disk, and
+// every action takes them back.
+func TestUnusualFileNames(t *testing.T) {
+	gitAvail(t)
+	dir := t.TempDir()
+	gitCmd(t, dir, "init", "-b", "main")
+	// A user's own diff settings must not change what is parsed.
+	gitCmd(t, dir, "config", "diff.noprefix", "true")
+	names := []string{"café.txt", "a \"b\" -> c.txt", "日本/語.txt"}
+	for _, name := range names {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("x\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r := StagePaths(dir, names); !r.OK {
+		t.Fatalf("stage: %+v", r)
+	}
+	got := map[string]bool{}
+	for _, f := range LoadSnapshot(dir).Files {
+		got[f.Path] = f.Staged
+	}
+	for _, name := range names {
+		if !got[name] {
+			t.Fatalf("%q not staged: %v", name, got)
+		}
+	}
+	gitCmd(t, dir, "commit", "-m", "one")
+	if err := os.WriteFile(filepath.Join(dir, "café.txt"), []byte("y\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d := GetReviewDiff(dir, ReviewScope{Kind: "uncommitted"})
+	if !strings.Contains(d.Patch, "+++ b/café.txt") {
+		t.Fatalf("patch = %s", d.Patch)
 	}
 }

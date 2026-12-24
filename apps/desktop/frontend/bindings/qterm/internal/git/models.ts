@@ -118,6 +118,11 @@ export interface FileVersions {
     "original": string | null;
     "modified": string | null;
     "language": string;
+
+    /**
+     * Binary is set, with neither side read, when there is no text to compare.
+     */
+    "binary"?: boolean;
 }
 
 /**
@@ -207,6 +212,16 @@ export interface Snapshot {
      */
     "error"?: string;
     "upstream": string;
+
+    /**
+     * HasRemote says there is somewhere to push a branch without an upstream.
+     */
+    "hasRemote": boolean;
+
+    /**
+     * Head is the checked-out commit, "" before the first one.
+     */
+    "head": string;
     "inProgress": string;
     "stashCount": number;
     "files": File[] | null;

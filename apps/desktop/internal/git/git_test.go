@@ -267,3 +267,15 @@ func TestUnstageAllAndDiscardAll(t *testing.T) {
 		t.Fatal("expected clean after discard all")
 	}
 }
+
+func TestFileVersionsOfABinaryFile(t *testing.T) {
+	gitAvail(t)
+	dir := t.TempDir()
+	gitCmd(t, dir, "init", "-b", "main")
+	if err := os.WriteFile(filepath.Join(dir, "a.bin"), []byte("a\x00b"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if v := GetFileVersions(dir, "a.bin", false, "", "", ""); !v.Binary || v.Modified != nil {
+		t.Fatalf("got %+v", v)
+	}
+}

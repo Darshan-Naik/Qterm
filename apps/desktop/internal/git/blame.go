@@ -59,7 +59,7 @@ func GetBlame(cwd, path string) *Blame {
 		return nil
 	}
 	rel := relToRoot(root, cwd, path)
-	out, _, err := runRead(root, timeoutQuick, "blame", "--porcelain", "--", rel)
+	out, _, err := runRead(root, timeoutRead, "blame", "--porcelain", "--", rel)
 	if err != nil {
 		return nil
 	}
@@ -135,7 +135,7 @@ func GetFileHistory(cwd, path string, limit int) []FileHistoryEntry {
 	sep := "\x1f"
 	mark := "\x1e"
 	format := mark + strings.Join([]string{"%H", "%h", "%an", "%ae", "%at", "%s"}, sep)
-	out, _, err := runRead(root, timeoutQuick,
+	out, _, err := runRead(root, timeoutRead,
 		"log", "--follow", "-M", "-n"+strconv.Itoa(limit),
 		"--name-status", "--pretty=format:"+format, "--", rel,
 	)

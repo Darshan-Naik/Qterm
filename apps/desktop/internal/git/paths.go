@@ -41,10 +41,40 @@ func UnstagePaths(path string, files []string) Result {
 		return Result{Stderr: "no files", Cmd: "git restore --staged"}
 	}
 	return withRoot(path, func(root string) Result {
-		args := append([]string{"restore", "--staged", "--"}, files...)
-		out, errb, err := run(root, timeoutMutate, args...)
-		return resultFrom(err, out, errb, args...)
+		_, _, status := inspect(root)
+		return unstage(root, withRenameSources(files, status)...)
 	})
+}
+
+// unstage takes paths out of the index. Before the first commit there is
+// nothing to restore them from, so they are dropped from it instead.
+func unstage(root string, paths ...string) Result {
+	args := []string{"restore", "--staged", "--"}
+	if _, _, err := runRead(root, timeoutQuick, "rev-parse", "--verify", "--quiet", "HEAD"); err != nil {
+		args = []string{"rm", "--cached", "-r", "--quiet", "--"}
+	}
+	args = append(args, paths...)
+	out, errb, err := run(root, timeoutMutate, args...)
+	return resultFrom(err, out, errb, args...)
+}
+
+// withRenameSources adds where each staged rename came from. A rename is two
+// changes in the index, and undoing only the new name leaves the old one
+// staged as deleted.
+func withRenameSources(files []string, status []File) []string {
+	from := map[string]string{}
+	for _, f := range status {
+		if f.Code[0] == 'R' && f.OldPath != "" {
+			from[f.Path] = f.OldPath
+		}
+	}
+	out := append([]string{}, files...)
+	for _, f := range files {
+		if old := from[f]; old != "" {
+			out = append(out, old)
+		}
+	}
+	return out
 }
 
 // DiscardPaths drops the given files' changes the way Discard does for one:
@@ -79,6 +109,7 @@ func DiscardPaths(path string, files []string, staged bool) Result {
 			args := []string{"restore", "--worktree"}
 			if staged {
 				args = []string{"restore", "--staged", "--worktree", "--source=HEAD"}
+				tracked = withRenameSources(tracked, status)
 			}
 			args = append(append(args, "--"), tracked...)
 			out, errb, err := run(root, timeoutMutate, args...)
@@ -88,7 +119,7 @@ func DiscardPaths(path string, files []string, staged bool) Result {
 			}
 		}
 		if len(untracked) > 0 {
-			args := append([]string{"clean", "-f", "--"}, untracked...)
+			args := append([]string{"clean", "-fd", "--"}, untracked...)
 			out, errb, err := run(root, timeoutMutate, args...)
 			last = resultFrom(err, out, errb, args...)
 		}

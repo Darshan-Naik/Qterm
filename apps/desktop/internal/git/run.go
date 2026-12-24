@@ -3,6 +3,7 @@ package git
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -11,13 +12,30 @@ import (
 )
 
 const (
-	timeoutQuick   = 8 * time.Second
-	timeoutMutate  = 15 * time.Second
-	timeoutNetwork = 60 * time.Second
+	timeoutQuick = 8 * time.Second
+	// Reading history or a whole branch's diff takes a while in a big repo.
+	timeoutRead = 60 * time.Second
+	// Long enough for a checkout of a big repo and the hooks it runs: git
+	// stopped halfway leaves the files half switched.
+	timeoutMutate  = 5 * time.Minute
+	timeoutNetwork = 5 * time.Minute
 	// Commit and push run the repo's hooks (lint, tests), which can take minutes.
 	timeoutHooks = 10 * time.Minute
 	lockRetries  = 6
 )
+
+// readFlags make output the same whatever the user's git config says: paths
+// as they are rather than escaped, and patches with their a/ and b/ prefixes.
+// Reads also leave the index lock alone.
+var readFlags = []string{
+	"--no-optional-locks",
+	"-c", "core.quotePath=false",
+	"-c", "diff.noprefix=false",
+	"-c", "diff.mnemonicPrefix=false",
+}
+
+// stopGrace is how long git gets to clean up its lock files once told to stop.
+const stopGrace = 5 * time.Second
 
 var (
 	repoMu   sync.Mutex
@@ -55,7 +73,7 @@ func runRead(dir string, timeout time.Duration, args ...string) (stdout, stderr 
 func runLocked(dir string, timeout time.Duration, readOnly bool, env []string, args ...string) (stdout, stderr string, err error) {
 	gitArgs := args
 	if readOnly {
-		gitArgs = append([]string{"--no-optional-locks"}, args...)
+		gitArgs = append(append([]string{}, readFlags...), args...)
 	} else {
 		unlock := lockRepo(dir)
 		defer unlock()
@@ -76,13 +94,17 @@ func runOnce(dir string, timeout time.Duration, env []string, args ...string) (s
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
-	if len(env) > 0 {
-		cmd.Env = append(os.Environ(), env...)
-	}
+	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	cmd.WaitDelay = stopGrace
+	// Nobody can answer a prompt here: fail with the reason instead of waiting.
+	cmd.Env = append(append(os.Environ(), "GIT_TERMINAL_PROMPT=0"), env...)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = &errb
 	err = cmd.Run()
+	if ctx.Err() == context.DeadlineExceeded {
+		err = fmt.Errorf("git took longer than %s", timeout)
+	}
 	return out.String(), errb.String(), err
 }
 

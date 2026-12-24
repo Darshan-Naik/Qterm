@@ -6,13 +6,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
-	fullContextFlag     = "-U999999"
-	fullContextMaxChars = 2_000_000
+	fullContextFlag = "-U999999"
+	// Past this the patch is read again with a few lines of context instead.
+	fullContextMaxChars = 12 << 20
 	maxUntrackedFiles   = 200
 	maxUntrackedBytes   = 1_048_576
+	untrackedWorkers    = 8
 )
 
 type ReviewScope struct {
@@ -42,9 +45,11 @@ type FileVersions struct {
 	Original *string `json:"original"`
 	Modified *string `json:"modified"`
 	Language string  `json:"language"`
+	// Binary is set, with neither side read, when there is no text to compare.
+	Binary bool `json:"binary,omitempty"`
 }
 
-var commitHashRE = regexp.MustCompile(`^[0-9a-fA-F]{7,40}$`)
+var commitHashRE = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
 
 func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 	root, err := findRoot(path)
@@ -58,7 +63,7 @@ func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 		if !commitHashRE.MatchString(scope.Hash) {
 			return ReviewDiff{Error: "Not a commit."}
 		}
-		diff := diffWithContext(root, []string{"show", "--no-color", "--format=", "-M", "--diff-merges=first-parent", scope.Hash})
+		diff := diffWithContext(root, []string{"show", "--no-color", "--no-ext-diff", "--format=", "-M", "--diff-merges=first-parent", scope.Hash})
 		if diff == nil {
 			return ReviewDiff{Error: "That commit could not be read."}
 		}
@@ -67,7 +72,7 @@ func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 			Base: nil, Head: head, Commits: []ReviewCommit{},
 		}
 	case "uncommitted":
-		diff := diffWithContext(root, []string{"diff", "--no-color", "-M", "HEAD"})
+		diff := diffWithContext(root, []string{"diff", "--no-color", "--no-ext-diff", "-M", "HEAD"})
 		if diff == nil {
 			return ReviewDiff{Error: "The working tree could not be read."}
 		}
@@ -86,7 +91,7 @@ func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 		if err != nil || from == "" {
 			return ReviewDiff{Error: "This branch has no history in common with " + base}
 		}
-		diff := diffWithContext(root, []string{"diff", "--no-color", "-M", from})
+		diff := diffWithContext(root, []string{"diff", "--no-color", "--no-ext-diff", "-M", from})
 		if diff == nil {
 			return ReviewDiff{Error: "The changes could not be read."}
 		}
@@ -101,6 +106,19 @@ func GetReviewDiff(path string, scope ReviewScope) ReviewDiff {
 }
 
 func GetFileVersions(path, filePath string, staged bool, commit, oldPath, base string) FileVersions {
+	v := fileVersions(path, filePath, staged, commit, oldPath, base)
+	if isBinary(v.Original) || isBinary(v.Modified) {
+		return FileVersions{Language: v.Language, Binary: true}
+	}
+	return v
+}
+
+// isBinary goes by a NUL near the start, as git does.
+func isBinary(text *string) bool {
+	return text != nil && strings.IndexByte((*text)[:min(len(*text), 8000)], 0) >= 0
+}
+
+func fileVersions(path, filePath string, staged bool, commit, oldPath, base string) FileVersions {
 	lang := detectLanguage(filePath)
 	root, err := findRoot(path)
 	if err != nil || root == "" {
@@ -183,7 +201,7 @@ func diffWithContext(root string, args []string) *patchResult {
 	if len(fullArgs) > 0 {
 		fullArgs = append([]string{fullArgs[0], fullContextFlag}, fullArgs[1:]...)
 	}
-	out, _, err := runRead(root, timeoutQuick, fullArgs...)
+	out, _, err := runRead(root, timeoutRead, fullArgs...)
 	if err == nil && len(out) <= fullContextMaxChars {
 		return &patchResult{patch: out, fullContext: true}
 	}
@@ -191,7 +209,7 @@ func diffWithContext(root string, args []string) *patchResult {
 	if len(shortArgs) > 0 {
 		shortArgs = append([]string{shortArgs[0], "-U3"}, shortArgs[1:]...)
 	}
-	out, _, err = runRead(root, timeoutQuick, shortArgs...)
+	out, _, err = runRead(root, timeoutRead, shortArgs...)
 	if err != nil {
 		return nil
 	}
@@ -203,34 +221,39 @@ func untrackedPatch(root string, fullContext bool) string {
 	if err != nil {
 		return ""
 	}
-	paths := strings.Split(out, "\x00")
-	parts := make([]string, 0)
-	count := 0
+	paths := make([]string, 0)
+	for _, p := range strings.Split(out, "\x00") {
+		if p != "" && len(paths) < maxUntrackedFiles {
+			paths = append(paths, p)
+		}
+	}
 	ctx := "-U3"
 	if fullContext {
 		ctx = fullContextFlag
 	}
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		count++
-		if count > maxUntrackedFiles {
-			break
-		}
+	// Each file is a git of its own, so several run side by side.
+	parts := make([]string, len(paths))
+	slots := make(chan struct{}, untrackedWorkers)
+	var wg sync.WaitGroup
+	for i, p := range paths {
 		st, err := os.Stat(filepath.Join(root, p))
 		if err != nil || !st.Mode().IsRegular() || st.Size() > maxUntrackedBytes {
 			continue
 		}
-		diffOut, _, _ := runRead(root, timeoutQuick, "diff", "--no-color", "--no-index", ctx, "--", "/dev/null", p)
-		if diffOut == "" {
-			continue
-		}
-		if !strings.HasSuffix(diffOut, "\n") {
-			diffOut += "\n"
-		}
-		parts = append(parts, diffOut)
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			// Exits 1 when the sides differ, which they always do here.
+			part, _, _ := runRead(root, timeoutQuick, "diff", "--no-color", "--no-ext-diff", "--no-index", ctx, "--", "/dev/null", p)
+			if part != "" && !strings.HasSuffix(part, "\n") {
+				part += "\n"
+			}
+			parts[i] = part
+		}()
 	}
+	wg.Wait()
 	return strings.Join(parts, "")
 }
 
@@ -264,7 +287,7 @@ func currentBranch(root string) *string {
 }
 
 func resolveReviewBase(root, requested string) string {
-	if requested != "" && refExists(root, requested) {
+	if requested != "" && !strings.HasPrefix(requested, "-") && refExists(root, requested) {
 		return requested
 	}
 	out, _, err := runRead(root, timeoutQuick, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")

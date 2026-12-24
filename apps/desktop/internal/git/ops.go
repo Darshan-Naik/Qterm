@@ -66,21 +66,9 @@ func Push(path string) Result {
 	})
 }
 
-func Stage(path, file string) Result {
-	return withRoot(path, func(root string) Result {
-		args := []string{"add", "--", file}
-		out, errb, err := run(root, timeoutMutate, args...)
-		return resultFrom(err, out, errb, args...)
-	})
-}
+func Stage(path, file string) Result { return StagePaths(path, []string{file}) }
 
-func Unstage(path, file string) Result {
-	return withRoot(path, func(root string) Result {
-		args := []string{"restore", "--staged", "--", file}
-		out, errb, err := run(root, timeoutMutate, args...)
-		return resultFrom(err, out, errb, args...)
-	})
-}
+func Unstage(path, file string) Result { return UnstagePaths(path, []string{file}) }
 
 func StageAll(path string) Result {
 	return withRoot(path, func(root string) Result {
@@ -91,11 +79,7 @@ func StageAll(path string) Result {
 }
 
 func UnstageAll(path string) Result {
-	return withRoot(path, func(root string) Result {
-		args := []string{"restore", "--staged", "."}
-		out, errb, err := run(root, timeoutMutate, args...)
-		return resultFrom(err, out, errb, args...)
-	})
+	return withRoot(path, func(root string) Result { return unstage(root, ".") })
 }
 
 func Commit(path, message string) Result {
@@ -166,34 +150,7 @@ func DeleteBranch(path, name string, force bool) Result {
 // restores the working tree from the index, so the staged half survives; from
 // the Staged list it resets the file to HEAD. Untracked files are removed.
 func Discard(path, file string, staged bool) Result {
-	file = strings.TrimSpace(file)
-	if file == "" {
-		return Result{Stderr: "empty path", Cmd: "git restore"}
-	}
-	return withRoot(path, func(root string) Result {
-		st, _, files := inspect(root)
-		if !st.IsRepo {
-			return Result{Stderr: "not a git repository"}
-		}
-		untracked := false
-		for _, f := range files {
-			if f.Path == file && f.Code == "??" {
-				untracked = true
-				break
-			}
-		}
-		var args []string
-		switch {
-		case untracked:
-			args = []string{"clean", "-fd", "--", file}
-		case staged:
-			args = []string{"restore", "--staged", "--worktree", "--source=HEAD", "--", file}
-		default:
-			args = []string{"restore", "--worktree", "--", file}
-		}
-		out, errb, err := run(root, timeoutMutate, args...)
-		return resultFrom(err, out, errb, args...)
-	})
+	return DiscardPaths(path, []string{file}, staged)
 }
 
 // DiscardAll drops unstaged and untracked changes, keeping what is staged.
@@ -244,6 +201,12 @@ func stashOp(path, op, ref string) Result {
 		out, errb, err := run(root, timeoutMutate, args...)
 		return resultFrom(err, out, errb, args...)
 	})
+}
+
+// hasOrigin: a new branch is published to origin.
+func hasOrigin(root string) bool {
+	_, _, err := runRead(root, timeoutQuick, "remote", "get-url", "origin")
+	return err == nil
 }
 
 func needsUpstream(stderr string) bool {

@@ -29,7 +29,11 @@ type File struct {
 
 type Snapshot struct {
 	Status
-	Upstream   string `json:"upstream"`
+	Upstream string `json:"upstream"`
+	// HasRemote says there is somewhere to push a branch without an upstream.
+	HasRemote bool `json:"hasRemote"`
+	// Head is the checked-out commit, "" before the first one.
+	Head       string `json:"head"`
 	InProgress string `json:"inProgress"`
 	StashCount int    `json:"stashCount"`
 	Files      []File `json:"files"`
@@ -152,7 +156,7 @@ func inspect(path string) (Status, branchInfo, []File) {
 	st.Path = root
 
 	// -uall lists files inside new folders, so each can be diffed and staged.
-	out, errb, err := runRead(root, timeoutQuick, "status", "--porcelain", "-b", "-uall")
+	out, errb, err := runRead(root, timeoutQuick, "status", "--porcelain=v1", "-z", "-b", "-uall")
 	if err != nil {
 		st.Error = strings.TrimSpace(errb)
 		if st.Error == "" {

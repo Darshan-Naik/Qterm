@@ -30,7 +30,7 @@ func TestConflictCode(t *testing.T) {
 }
 
 func TestParseConflictFileLine(t *testing.T) {
-	f, ok := parseFileLine("UU conflicted.go")
+	f, ok := parseFileRecord("UU conflicted.go")
 	if !ok || !f.Conflicted || f.Staged {
 		t.Fatalf("got %+v", f)
 	}

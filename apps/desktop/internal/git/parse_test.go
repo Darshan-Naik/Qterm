@@ -26,7 +26,7 @@ func TestParseBranchLine(t *testing.T) {
 	}
 }
 
-func TestParseFileLine(t *testing.T) {
+func TestParseFileRecord(t *testing.T) {
 	cases := []struct {
 		in       string
 		path     string
@@ -40,11 +40,12 @@ func TestParseFileLine(t *testing.T) {
 		{"?? new.tsx", "new.tsx", "??", false, true},
 		{"A  added.go", "added.go", "A ", true, false},
 		{"D  gone.go", "gone.go", "D ", true, false},
-		{"R  old.go -> new.go", "new.go", "R ", true, false},
-		{`?? "file with spaces.txt"`, "file with spaces.txt", "??", false, true},
+		{"?? file with spaces.txt", "file with spaces.txt", "??", false, true},
+		{`?? a "b" -> c.txt`, `a "b" -> c.txt`, "??", false, true},
+		{"?? other-repo/", "other-repo", "??", false, true},
 	}
 	for _, c := range cases {
-		got, ok := parseFileLine(c.in)
+		got, ok := parseFileRecord(c.in)
 		if !ok {
 			t.Errorf("%q: parse failed", c.in)
 			continue
@@ -56,7 +57,7 @@ func TestParseFileLine(t *testing.T) {
 }
 
 func TestParseStatus(t *testing.T) {
-	out := "## main...origin/main [ahead 1, behind 2]\n M a.go\n?? b.ts\n"
+	out := "## main...origin/main [ahead 1, behind 2]\x00 M a.go\x00?? b.ts\x00"
 	br, files := parseStatus(out)
 	if br.Name != "main" || br.Ahead != 1 || br.Behind != 2 || br.Upstream != "origin/main" {
 		t.Fatalf("branch %+v", br)

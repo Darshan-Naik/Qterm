@@ -1,6 +1,7 @@
 package git
 
 import (
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -99,6 +100,10 @@ func loadSnapshotNow(path string) Snapshot {
 	}
 	if st.IsRepo {
 		snap.InProgress = inProgress(st.Path)
+		snap.HasRemote = br.Upstream != "" || hasOrigin(st.Path)
+		if head, _, err := runRead(st.Path, timeoutQuick, "rev-parse", "--verify", "--quiet", "HEAD"); err == nil {
+			snap.Head = strings.TrimSpace(head)
+		}
 		stashes := ListStashes(st.Path)
 		snap.StashCount = len(stashes)
 	}

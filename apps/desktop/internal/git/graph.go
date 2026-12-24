@@ -52,7 +52,7 @@ func GetGraph(cwd string, limit int) Graph {
 	sep := "\x1f"
 	eol := "\x1e"
 	format := strings.Join([]string{"%H", "%h", "%an", "%ae", "%at", "%P", "%D", "%s"}, sep) + eol
-	out, _, err := runRead(root, timeoutQuick,
+	out, _, err := runRead(root, timeoutRead,
 		"log",
 		"-n"+strconv.Itoa(limit+1),
 		"--date-order",

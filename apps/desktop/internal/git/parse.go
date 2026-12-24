@@ -12,20 +12,28 @@ type branchInfo struct {
 	Behind   int
 }
 
+// parseStatus reads `status --porcelain=v1 -z -b`: records end in NUL and
+// paths are written as they are, so no name needs unescaping. A rename's
+// record is followed by one with the path it came from.
 func parseStatus(out string) (branchInfo, []File) {
 	var br branchInfo
 	files := make([]File, 0)
-	for _, line := range strings.Split(out, "\n") {
-		if line == "" {
+	records := strings.Split(out, "\x00")
+	for i := 0; i < len(records); i++ {
+		record := records[i]
+		if strings.HasPrefix(record, "## ") {
+			br = parseBranchLine(record)
 			continue
 		}
-		if strings.HasPrefix(line, "## ") {
-			br = parseBranchLine(line)
+		f, ok := parseFileRecord(record)
+		if !ok {
 			continue
 		}
-		if f, ok := parseFileLine(line); ok {
-			files = append(files, f)
+		if (f.Code[0] == 'R' || f.Code[0] == 'C') && i+1 < len(records) {
+			i++
+			f.OldPath = records[i]
 		}
+		files = append(files, f)
 	}
 	return br, files
 }
@@ -67,30 +75,15 @@ func parseAheadBehind(s string) (ahead, behind int) {
 	return
 }
 
-func parseFileLine(line string) (File, bool) {
-	if len(line) < 2 {
+func parseFileRecord(record string) (File, bool) {
+	if len(record) < 4 || record[2] != ' ' {
 		return File{}, false
 	}
-	code := line[:2]
-	path := ""
-	if len(line) > 3 && line[2] == ' ' {
-		path = line[3:]
-	} else if len(line) > 2 {
-		path = strings.TrimSpace(line[2:])
-	}
-	if path == "" {
-		return File{}, false
-	}
-	oldPath := ""
-	if i := strings.LastIndex(path, " -> "); i >= 0 {
-		oldPath = unquoteGit(path[:i])
-		path = path[i+4:]
-	}
-	path = unquoteGit(path)
+	code := record[:2]
 	conflicted := isConflictCode(code)
 	return File{
-		OldPath:    oldPath,
-		Path:       path,
+		// A folder git won't look into (another repo) ends in a slash.
+		Path:       strings.TrimSuffix(record[3:], "/"),
 		Code:       code,
 		Staged:     !conflicted && code[0] != ' ' && code[0] != '?',
 		Unstaged:   conflicted || code[1] != ' ' || code == "??",
@@ -108,16 +101,6 @@ func isConflictCode(code string) bool {
 	}
 	// Both added / both deleted during a merge.
 	return x == y && (x == 'A' || x == 'D')
-}
-
-func unquoteGit(s string) string {
-	if len(s) < 2 || s[0] != '"' || s[len(s)-1] != '"' {
-		return s
-	}
-	inner := s[1 : len(s)-1]
-	inner = strings.ReplaceAll(inner, `\\`, `\`)
-	inner = strings.ReplaceAll(inner, `\"`, `"`)
-	return inner
 }
 
 func parseStashList(out string) []StashEntry {
