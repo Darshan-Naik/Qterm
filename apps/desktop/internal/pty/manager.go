@@ -27,9 +27,20 @@ type Session struct {
 	ptmx   *os.File
 	mu     sync.Mutex
 	closed bool
+	// drained closes once everything the program printed has been handed on,
+	// done once the exit handler has returned.
+	drained chan struct{}
+	done    chan struct{}
 	// gate tracks the user's unsent input and lines up prompts around it.
 	gate inputGate
 }
+
+// Done is closed when the session is over and its exit handler has run.
+func (s *Session) Done() <-chan struct{} { return s.done }
+
+// drainGrace is how long a finished session's last output may take to arrive.
+// A program it left in the background can hold the terminal open for good.
+const drainGrace = 500 * time.Millisecond
 
 type DataHandler func(sessionID string, data []byte)
 type ExitHandler func(sessionID string, code int)
@@ -177,11 +188,10 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		cmd.Env = append(cmd.Env, extra...)
 	}
 
-	ptmx, err := pty.Start(cmd)
+	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 24, Cols: 80})
 	if err != nil {
 		return nil, err
 	}
-	_ = pty.Setsize(ptmx, &pty.Winsize{Rows: 24, Cols: 80})
 
 	sess := &Session{
 		ID:        id,
@@ -192,6 +202,8 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		CreatedAt: created,
 		cmd:       cmd,
 		ptmx:      ptmx,
+		drained:   make(chan struct{}),
+		done:      make(chan struct{}),
 		gate:      newInputGate(),
 	}
 
@@ -206,7 +218,8 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 }
 
 func (m *Manager) readLoop(sess *Session) {
-	buf := make([]byte, 4096)
+	defer close(sess.drained)
+	buf := make([]byte, 32<<10)
 	for {
 		n, err := sess.ptmx.Read(buf)
 		if n > 0 && m.onData != nil {
@@ -221,6 +234,7 @@ func (m *Manager) readLoop(sess *Session) {
 }
 
 func (m *Manager) waitLoop(sess *Session) {
+	defer close(sess.done)
 	err := sess.cmd.Wait()
 	code := 0
 	if err != nil {
@@ -230,12 +244,21 @@ func (m *Manager) waitLoop(sess *Session) {
 			code = 1
 		}
 	}
+	// The program is gone, but its last lines may still be in the terminal:
+	// closing now would cut them off.
+	select {
+	case <-sess.drained:
+	case <-time.After(drainGrace):
+	}
 	sess.mu.Lock()
 	sess.closed = true
 	sess.mu.Unlock()
 	_ = sess.ptmx.Close()
 	m.mu.Lock()
-	delete(m.sessions, sess.ID)
+	// A session restarted under the same id has taken its place.
+	if m.sessions[sess.ID] == sess {
+		delete(m.sessions, sess.ID)
+	}
 	m.mu.Unlock()
 	if m.onExit != nil {
 		m.onExit(sess.ID, code)

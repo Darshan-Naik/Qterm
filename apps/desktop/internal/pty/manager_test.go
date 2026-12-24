@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -61,4 +62,40 @@ func TestCloseAllKillsChildProcesses(t *testing.T) {
 	}
 	_ = syscall.Kill(childPID, syscall.SIGKILL)
 	t.Fatalf("child process %d survived CloseAll()", childPID)
+}
+
+func TestLastOutputArrivesBeforeTheExit(t *testing.T) {
+	var mu sync.Mutex
+	var out strings.Builder
+	atExit := make(chan string, 1)
+	m := NewManager("/bin/sh", func(_ string, data []byte) {
+		mu.Lock()
+		defer mu.Unlock()
+		out.Write(data)
+	}, func(_ string, code int) {
+		mu.Lock()
+		defer mu.Unlock()
+		atExit <- strconv.Itoa(code) + ":" + out.String()
+	})
+	sess, err := m.Create(CreateOpts{Cwd: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Enough output that some is still in the terminal when the shell ends.
+	if err := m.Write(sess.ID, []byte("i=0; while [ $i -lt 3000 ]; do echo line $i; i=$((i+1)); done; echo the-very-end; exit 7\n")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-atExit:
+		if !strings.HasPrefix(got, "7:") || !strings.Contains(got, "\nthe-very-end\r") {
+			t.Fatalf("exit saw %q", got[max(0, len(got)-200):])
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("no exit")
+	}
+	select {
+	case <-sess.Done():
+	case <-time.After(time.Second):
+		t.Fatal("Done not closed after the exit handler")
+	}
 }

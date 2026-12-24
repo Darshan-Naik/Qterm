@@ -73,18 +73,10 @@ func (a *App) RestartSession(sessionID string) error {
 			})
 		}
 		_ = a.pty.Kill(sessionID)
-		deadline := time.Now().Add(2 * time.Second)
-		for time.Now().Before(deadline) {
-			cur, ok := a.pty.Get(sessionID)
-			if !ok || cur != oldSess {
-				break
-			}
-			time.Sleep(10 * time.Millisecond)
-		}
-		// Give waitLoop's synchronous onPtyExit callback a brief window to observe
-		// the parked Archived flag before we restore it.
-		if parked {
-			time.Sleep(25 * time.Millisecond)
+		// Its exit handler has to see the parked flag before it is restored.
+		select {
+		case <-oldSess.Done():
+		case <-time.After(2 * time.Second):
 		}
 	}
 

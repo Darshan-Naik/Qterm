@@ -1,7 +1,6 @@
 package ptyemit
 
 import (
-	"bytes"
 	"sync"
 	"time"
 )
@@ -18,17 +17,20 @@ type Handler func(sessionID string, data []byte)
 // base64 encode, and EventsEmit run once per frame instead of per OS read.
 type Coalescer struct {
 	mu      sync.Mutex
-	bufs    map[string]*bytes.Buffer
-	timers  map[string]*time.Timer
+	streams map[string]*stream
 	onFlush Handler
 }
 
+type stream struct {
+	// deliver is held from taking a frame to handing it on, so a timer's frame
+	// and an immediate one can't pass each other.
+	deliver sync.Mutex
+	buf     []byte
+	timer   *time.Timer
+}
+
 func New(onFlush Handler) *Coalescer {
-	return &Coalescer{
-		bufs:    make(map[string]*bytes.Buffer),
-		timers:  make(map[string]*time.Timer),
-		onFlush: onFlush,
-	}
+	return &Coalescer{streams: make(map[string]*stream), onFlush: onFlush}
 }
 
 func (c *Coalescer) Push(sessionID string, data []byte) {
@@ -36,7 +38,7 @@ func (c *Coalescer) Push(sessionID string, data []byte) {
 }
 
 // PushImmediate appends and flushes the session buffer now (terminal queries
-// that still need an emulator reply — e.g. CPR — must not sit in the 12ms window).
+// that still need an emulator reply, e.g. CPR, must not sit in the 12ms window).
 func (c *Coalescer) PushImmediate(sessionID string, data []byte) {
 	c.push(sessionID, data, true)
 }
@@ -46,72 +48,58 @@ func (c *Coalescer) push(sessionID string, data []byte, immediate bool) {
 		return
 	}
 	c.mu.Lock()
-	buf := c.bufs[sessionID]
-	if buf == nil {
-		buf = &bytes.Buffer{}
-		c.bufs[sessionID] = buf
+	s := c.streams[sessionID]
+	if s == nil {
+		s = &stream{}
+		c.streams[sessionID] = s
 	}
-	buf.Write(data)
-	flushNow := immediate || buf.Len() >= flushBytes
-	if flushNow {
-		if t := c.timers[sessionID]; t != nil {
-			t.Stop()
-			delete(c.timers, sessionID)
-		}
-		payload := buf.Bytes()
-		out := make([]byte, len(payload))
-		copy(out, payload)
-		buf.Reset()
-		c.mu.Unlock()
-		c.onFlush(sessionID, out)
-		return
-	}
-	if c.timers[sessionID] == nil {
-		id := sessionID
-		c.timers[id] = time.AfterFunc(flushInterval, func() {
-			c.flush(id)
-		})
+	s.buf = append(s.buf, data...)
+	flushNow := immediate || len(s.buf) >= flushBytes
+	if !flushNow && s.timer == nil {
+		s.timer = time.AfterFunc(flushInterval, func() { c.flush(sessionID, s) })
 	}
 	c.mu.Unlock()
+	if flushNow {
+		c.flush(sessionID, s)
+	}
 }
 
-func (c *Coalescer) flush(sessionID string) {
+func (c *Coalescer) flush(sessionID string, s *stream) {
+	s.deliver.Lock()
+	defer s.deliver.Unlock()
 	c.mu.Lock()
-	delete(c.timers, sessionID)
-	buf := c.bufs[sessionID]
-	if buf == nil || buf.Len() == 0 {
-		c.mu.Unlock()
-		return
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
 	}
-	payload := buf.Bytes()
-	out := make([]byte, len(payload))
-	copy(out, payload)
-	buf.Reset()
+	frame := s.buf
+	s.buf = nil
 	c.mu.Unlock()
-	c.onFlush(sessionID, out)
+	if len(frame) > 0 {
+		c.onFlush(sessionID, frame)
+	}
+}
+
+// Remove hands on what a finished session still has waiting and forgets it.
+func (c *Coalescer) Remove(sessionID string) {
+	c.mu.Lock()
+	s := c.streams[sessionID]
+	delete(c.streams, sessionID)
+	c.mu.Unlock()
+	if s != nil {
+		c.flush(sessionID, s)
+	}
 }
 
 // FlushAll drains every pending session (call on shutdown).
 func (c *Coalescer) FlushAll() {
 	c.mu.Lock()
-	ids := make([]string, 0, len(c.bufs))
-	for id, t := range c.timers {
-		t.Stop()
-		delete(c.timers, id)
-	}
-	for id, buf := range c.bufs {
-		if buf != nil && buf.Len() > 0 {
-			ids = append(ids, id)
-		}
-	}
-	pending := make(map[string][]byte, len(ids))
-	for _, id := range ids {
-		buf := c.bufs[id]
-		pending[id] = append([]byte(nil), buf.Bytes()...)
-		buf.Reset()
+	pending := make(map[string]*stream, len(c.streams))
+	for id, s := range c.streams {
+		pending[id] = s
 	}
 	c.mu.Unlock()
-	for id, data := range pending {
-		c.onFlush(id, data)
+	for id, s := range pending {
+		c.flush(id, s)
 	}
 }

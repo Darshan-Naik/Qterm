@@ -446,6 +446,10 @@ func (a *App) emitPtyData(sessionID string, data []byte) {
 }
 
 func (a *App) onPtyExit(sessionID string, code int) {
+	// Its last lines first, or they would arrive after the news that it ended.
+	if a.ptyOut != nil {
+		a.ptyOut.Remove(sessionID)
+	}
 	a.cancelConnectNudgeChecks(sessionID)
 	a.installerFinished(sessionID)
 	a.activity.Forget(sessionID)
