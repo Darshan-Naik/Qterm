@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { readDeviceList, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
 import { displayUrl, matchHistory } from "./address";
 import { recentHistory } from "./actions";
@@ -11,24 +12,11 @@ import type { BrowserHistoryEntry } from "./types";
 const REMOVED_HISTORY_KEY = "qterm.browser.removedHistory";
 
 function loadRemovedHistory(): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(REMOVED_HISTORY_KEY);
-    if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed)
-      ? new Set(parsed.filter((u): u is string => typeof u === "string"))
-      : new Set();
-  } catch {
-    return new Set();
-  }
+  return new Set(readDeviceList(REMOVED_HISTORY_KEY));
 }
 
 function saveRemovedHistory(urls: Set<string>) {
-  try {
-    window.localStorage.setItem(REMOVED_HISTORY_KEY, JSON.stringify([...urls].slice(-200)));
-  } catch {
-    /* ignore storage errors */
-  }
+  writeDeviceJSON(REMOVED_HISTORY_KEY, [...urls].slice(-200));
 }
 
 type BrowserAddressBarProps = {

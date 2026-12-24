@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -15,13 +16,7 @@ const MIN_WIDTH = 200;
 const MAX_WIDTH = 560;
 
 function readSavedWidth(): number {
-  try {
-    const raw = Number(window.localStorage.getItem(STORAGE_KEY));
-    if (Number.isFinite(raw) && raw >= MIN_WIDTH && raw <= MAX_WIDTH) return raw;
-  } catch {
-    /* ignore */
-  }
-  return TOOL_PANEL_DEFAULT_PX;
+  return readDeviceNumber(STORAGE_KEY, TOOL_PANEL_DEFAULT_PX, MIN_WIDTH, MAX_WIDTH);
 }
 
 function clampWidth(px: number): number {
@@ -66,11 +61,7 @@ export function ToolSidebar() {
       setWidth(pending.current);
     }
     endDragResize();
-    try {
-      window.localStorage.setItem(STORAGE_KEY, String(pending.current));
-    } catch {
-      /* ignore */
-    }
+    writeDevice(STORAGE_KEY, String(pending.current));
   }, []);
 
   const panelOpen = isToolsSidebarOpen(view);

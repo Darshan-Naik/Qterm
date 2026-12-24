@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChatOrb } from "@/features/orb";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -21,14 +22,7 @@ const MIN_WIDTH = 280;
 const MAX_WIDTH = 760;
 
 function readSavedWidth(): number {
-  try {
-    const raw = window.localStorage.getItem(WIDTH_KEY);
-    const n = raw ? Number.parseInt(raw, 10) : NaN;
-    if (Number.isFinite(n)) return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, n));
-  } catch {
-    // ignore storage errors
-  }
-  return DEFAULT_WIDTH;
+  return readDeviceNumber(WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH);
 }
 
 /**
@@ -118,11 +112,7 @@ export function ChatSidePanel({
         window.removeEventListener("pointerup", onUp);
         setResizing(false);
         endDragResize();
-        try {
-          window.localStorage.setItem(WIDTH_KEY, String(latest));
-        } catch {
-          // ignore storage errors
-        }
+        writeDevice(WIDTH_KEY, String(latest));
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);

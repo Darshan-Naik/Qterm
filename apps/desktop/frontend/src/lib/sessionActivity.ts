@@ -1,3 +1,4 @@
+import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
 import { uiStore } from "@/store/ui";
 
 /**
@@ -11,18 +12,10 @@ const SAVE_DELAY_MS = 2_000;
 let saveTimer = 0;
 
 export function loadSessionActivity(): Record<string, number> {
-  try {
-    const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-    if (!parsed || typeof parsed !== "object") return {};
-    const out: Record<string, number> = {};
-    for (const [id, at] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof at === "number" && Number.isFinite(at)) out[id] = at;
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  const saved = Object.entries(readDeviceRecord<unknown>(STORAGE_KEY));
+  return Object.fromEntries(
+    saved.filter((entry): entry is [string, number] => typeof entry[1] === "number" && Number.isFinite(entry[1]))
+  );
 }
 
 function save() {
@@ -36,11 +29,7 @@ function save() {
   for (const [id, at] of Object.entries(sessionActivityAt)) {
     if (alive.has(id)) kept[id] = at;
   }
-  try {
-    globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(kept));
-  } catch {
-    // Storage blocked: times still show for this run.
-  }
+  writeDeviceJSON(STORAGE_KEY, kept);
 }
 
 /** Write the times out shortly: after the store change that moved one. */

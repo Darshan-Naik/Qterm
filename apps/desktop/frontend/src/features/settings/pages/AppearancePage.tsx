@@ -10,6 +10,7 @@ import {
   uiStore,
   useUI,
 } from "@/store/ui";
+import { editorAutoSave } from "@/features/files/autoSavePref";
 import { ThemePicker } from "@/features/themes";
 import {
   BotBubbleVisible,
@@ -30,26 +31,6 @@ import { SidebarListSettings } from "../ui/SidebarListSettings";
 import { Input } from "@/components/ui/input";
 import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion";
 import { Switch } from "@/components/ui/switch";
-
-const EDITOR_AUTO_SAVE_KEY = "qterm.editorAutoSave";
-export const EDITOR_AUTO_SAVE_EVENT = "qterm:editor-autosave-changed";
-
-function readEditorAutoSave(): boolean {
-  try {
-    return window.localStorage.getItem(EDITOR_AUTO_SAVE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function writeEditorAutoSave(enabled: boolean) {
-  try {
-    window.localStorage.setItem(EDITOR_AUTO_SAVE_KEY, enabled ? "true" : "false");
-  } catch {
-    /* ignore */
-  }
-  window.dispatchEvent(new CustomEvent(EDITOR_AUTO_SAVE_EVENT, { detail: { enabled } }));
-}
 
 async function queryBotBubblesVisible(): Promise<{ visible: boolean; optedInCount: number }> {
   try {
@@ -79,7 +60,7 @@ export function AppearancePage() {
   const [botBubbles, setBotBubbles] = useState(false);
   const [botBubblesOptedIn, setBotBubblesOptedIn] = useState(0);
   const [busyBubbles, setBusyBubbles] = useState(false);
-  const [editorAutoSave, setEditorAutoSave] = useState(readEditorAutoSave);
+  const autoSave = editorAutoSave.useValue();
 
   const refreshBotBubbles = useCallback(async () => {
     const status = await queryBotBubblesVisible().catch(() => ({ visible: false, optedInCount: 0 }));
@@ -95,19 +76,6 @@ export function AppearancePage() {
     void GetOpenAtLogin().then((s) => setLogin(s)).catch(() => setLogin(null));
     void refreshBotBubbles();
   }, [refreshBotBubbles]);
-
-  useEffect(() => {
-    const syncAutoSave = () => setEditorAutoSave(readEditorAutoSave());
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === EDITOR_AUTO_SAVE_KEY) syncAutoSave();
-    };
-    window.addEventListener(EDITOR_AUTO_SAVE_EVENT, syncAutoSave);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(EDITOR_AUTO_SAVE_EVENT, syncAutoSave);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
 
   const handleToggleBotBubbles = async (next: boolean) => {
     setBusyBubbles(true);
@@ -220,11 +188,8 @@ export function AppearancePage() {
             description="Automatically save file edits after a short pause."
             control={
               <Switch
-                checked={editorAutoSave}
-                onCheckedChange={(on) => {
-                  setEditorAutoSave(on);
-                  writeEditorAutoSave(on);
-                }}
+                checked={autoSave}
+                onCheckedChange={editorAutoSave.set}
                 aria-label="Editor auto-save"
               />
             }

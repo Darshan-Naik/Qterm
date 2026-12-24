@@ -1,5 +1,6 @@
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
+import { writeDevice } from "@/lib/deviceStore";
 import { deleteSession } from "@/lib/panes";
 import { isUnbound } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
@@ -94,11 +95,7 @@ export function setTerminalDrawerHeight(px: number) {
     typeof window !== "undefined" ? window.innerHeight : undefined
   );
   uiStore.set({ terminalDrawerHeight: clamped });
-  try {
-    window.localStorage.setItem(TERMINAL_DRAWER_HEIGHT_KEY, String(clamped));
-  } catch {
-    // ignore storage errors
-  }
+  writeDevice(TERMINAL_DRAWER_HEIGHT_KEY, String(clamped));
 }
 
 /** Restore focus to a live pane in the main workspace when the drawer closes or empties. */

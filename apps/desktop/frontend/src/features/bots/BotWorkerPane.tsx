@@ -3,6 +3,7 @@ import { Maximize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { ChatPanel } from "@/features/chat";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -14,13 +15,7 @@ const MIN_WIDTH = 320;
 const MAX_WIDTH = 960;
 
 function readSavedWidth(): number {
-  try {
-    const n = Number.parseInt(window.localStorage.getItem(WIDTH_KEY) || "", 10);
-    if (Number.isFinite(n)) return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, n));
-  } catch {
-    // Per-device convenience only.
-  }
-  return DEFAULT_WIDTH;
+  return readDeviceNumber(WIDTH_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH);
 }
 
 /** A bot's worker, watched beside the bot's chat; resizable from its left edge. */
@@ -47,11 +42,7 @@ export function BotWorkerPane({ sessionId, onClose }: { sessionId: string; onClo
         window.removeEventListener("pointerup", onUp);
         setResizing(false);
         endDragResize();
-        try {
-          window.localStorage.setItem(WIDTH_KEY, String(latest));
-        } catch {
-          // Per-device convenience only.
-        }
+        writeDevice(WIDTH_KEY, String(latest));
       };
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);

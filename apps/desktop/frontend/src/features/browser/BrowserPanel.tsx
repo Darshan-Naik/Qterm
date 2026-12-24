@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { Network, Terminal, X } from "lucide-react";
 import { toast } from "sonner";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserAddNote,
@@ -57,24 +58,16 @@ const MAX_INSPECTOR_HEIGHT = 480;
 const DEFAULT_INSPECTOR_HEIGHT = 220;
 
 function loadInspectorHeight(): number {
-  try {
-    const raw = window.localStorage.getItem(INSPECTOR_HEIGHT_KEY);
-    const parsed = raw ? Number.parseInt(raw, 10) : Number.NaN;
-    if (Number.isFinite(parsed)) {
-      return Math.min(MAX_INSPECTOR_HEIGHT, Math.max(MIN_INSPECTOR_HEIGHT, parsed));
-    }
-  } catch {
-    // ignore
-  }
-  return DEFAULT_INSPECTOR_HEIGHT;
+  return readDeviceNumber(
+    INSPECTOR_HEIGHT_KEY,
+    DEFAULT_INSPECTOR_HEIGHT,
+    MIN_INSPECTOR_HEIGHT,
+    MAX_INSPECTOR_HEIGHT
+  );
 }
 
 function saveInspectorHeight(height: number) {
-  try {
-    window.localStorage.setItem(INSPECTOR_HEIGHT_KEY, String(Math.round(height)));
-  } catch {
-    // ignore
-  }
+  writeDevice(INSPECTOR_HEIGHT_KEY, String(Math.round(height)));
 }
 
 /** The built-in browser: tabs, toolbar, annotation studio, and the page laid over its body. */

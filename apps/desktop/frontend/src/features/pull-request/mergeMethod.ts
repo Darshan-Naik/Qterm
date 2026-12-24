@@ -1,3 +1,4 @@
+import { readDevice, writeDevice } from "../../lib/deviceStore.ts";
 import type { PRMergeMethod } from "./types.ts";
 
 export const MERGE_METHOD_KEY = "qterm.pr.mergeMethod";
@@ -23,17 +24,9 @@ export function pickMergeMethod(
 }
 
 export function readLastMergeMethod(): string | null {
-  try {
-    return localStorage.getItem(MERGE_METHOD_KEY);
-  } catch {
-    return null;
-  }
+  return readDevice(MERGE_METHOD_KEY);
 }
 
 export function rememberMergeMethod(method: PRMergeMethod) {
-  try {
-    localStorage.setItem(MERGE_METHOD_KEY, method);
-  } catch {
-    /* per-device convenience only */
-  }
+  writeDevice(MERGE_METHOD_KEY, method);
 }

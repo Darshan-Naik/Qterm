@@ -1,4 +1,5 @@
 import { createStore } from "qortex-store-react";
+import { readDeviceNumber } from "@/lib/deviceStore";
 import { createUseStore } from "./createUseStore";
 import type { SettingsPage, UIState } from "./types";
 import {
@@ -57,14 +58,7 @@ const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
 const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
 
 function loadTerminalDrawerHeight(): number {
-  try {
-    const raw = window.localStorage.getItem(TERMINAL_DRAWER_HEIGHT_KEY);
-    const n = Number(raw);
-    if (Number.isFinite(n) && n >= 140 && n <= 720) return Math.round(n);
-  } catch {
-    // ignore storage errors
-  }
-  return TERMINAL_DRAWER_DEFAULT_HEIGHT;
+  return Math.round(readDeviceNumber(TERMINAL_DRAWER_HEIGHT_KEY, TERMINAL_DRAWER_DEFAULT_HEIGHT, 140, 720));
 }
 
 export const uiStore = createStore<UIState>({

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { uiStore, useUI } from "@/store/ui";
 import { useBots, useGitStatus } from "@/queries";
@@ -25,14 +26,7 @@ import type { ChatMcpServer, InspectorSectionId, McpStatusResult } from "./types
 const COLLAPSE_KEY = "qterm.sessionInspector.collapsed";
 
 function loadCollapsed(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(COLLAPSE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, boolean>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readDeviceRecord<boolean>(COLLAPSE_KEY);
 }
 
 /** Focused-session details: env, context, usage, changes, connectors. */
@@ -75,11 +69,7 @@ export function SessionInspector() {
   const toggle = (id: InspectorSectionId) => {
     setCollapsed((prev) => {
       const next = { ...prev, [id]: !prev[id] };
-      try {
-        localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
+      writeDeviceJSON(COLLAPSE_KEY, next);
       return next;
     });
   };

@@ -15,6 +15,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import type { DiffFile } from "@/features/diff";
 import { closeEditorOverlay, openDiffViewer, openFileViewer } from "@/features/files/open";
 import { undockEditorOverlay } from "@/features/panels";
+import { readDeviceFlag, writeDevice } from "@/lib/deviceStore";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
@@ -64,19 +65,11 @@ const ICON_BUTTON = "size-7 text-muted-foreground";
 const SIDEBAR_OPEN_KEY = "qterm.reviewSidebarOpen";
 
 function loadSidebarOpen(): boolean {
-  try {
-    return window.localStorage.getItem(SIDEBAR_OPEN_KEY) !== "false";
-  } catch {
-    return true;
-  }
+  return readDeviceFlag(SIDEBAR_OPEN_KEY, true);
 }
 
 function saveSidebarOpen(open: boolean) {
-  try {
-    window.localStorage.setItem(SIDEBAR_OPEN_KEY, open ? "true" : "false");
-  } catch {
-    // Per-device convenience only.
-  }
+  writeDevice(SIDEBAR_OPEN_KEY, String(open));
 }
 
 export function ChangesReviewPanel({

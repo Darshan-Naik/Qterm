@@ -49,3 +49,15 @@ export function readDeviceNumber(key: string, fallback: number, min = -Infinity,
   const n = raw === null || raw.trim() === "" ? NaN : Number(raw);
   return Number.isFinite(n) && n >= min && n <= max ? n : fallback;
 }
+
+/** A saved list of ids or paths; anything else in it is dropped. */
+export function readDeviceList(key: string): string[] {
+  const saved = readDeviceJSON<unknown>(key, null);
+  return Array.isArray(saved) ? saved.filter((item): item is string => typeof item === "string") : [];
+}
+
+/** A saved map by id; empty when unset or not one. */
+export function readDeviceRecord<T>(key: string): Record<string, T> {
+  const saved = readDeviceJSON<unknown>(key, null);
+  return saved && typeof saved === "object" && !Array.isArray(saved) ? (saved as Record<string, T>) : {};
+}

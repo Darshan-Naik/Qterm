@@ -5,6 +5,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { DiffFileTree, NoteCount, type DiffFile } from "@/features/diff";
 import { getFileIcon, getFolderIcon } from "@/features/files/fileIcons";
 import { buildFileTree, compactTree, flattenTree } from "@/features/git/fileTree";
+import { readDevice, writeDevice } from "@/lib/deviceStore";
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 
@@ -14,19 +15,11 @@ const VIEW_MODE_KEY = "qterm.reviewFilesViewMode";
 const TREE_ROW_HEIGHT = 26;
 
 function loadViewMode(): ReviewSidebarMode {
-  try {
-    return window.localStorage.getItem(VIEW_MODE_KEY) === "tree" ? "tree" : "list";
-  } catch {
-    return "list";
-  }
+  return readDevice(VIEW_MODE_KEY) === "tree" ? "tree" : "list";
 }
 
 function saveViewMode(mode: ReviewSidebarMode) {
-  try {
-    window.localStorage.setItem(VIEW_MODE_KEY, mode);
-  } catch {
-    // Per-device convenience only.
-  }
+  writeDevice(VIEW_MODE_KEY, mode);
 }
 
 /** The review's file list with search and list/tree view toggle; Enter jumps to the first match. */

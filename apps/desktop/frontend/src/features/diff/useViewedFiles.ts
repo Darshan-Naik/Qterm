@@ -1,24 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { readDeviceRecord, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 
 /** path → signature of the file's diff when it was ticked. */
 type ViewedMap = Record<string, string>;
 
-function read(key: string): ViewedMap {
-  try {
-    const raw = window.localStorage.getItem(key);
-    const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === "object" ? (parsed as ViewedMap) : {};
-  } catch {
-    return {};
-  }
-}
-
-/** Files ticked as viewed in a review, per device (localStorage under key). */
+/** Files ticked as viewed in a review, per device. */
 export function useViewedFiles(key: string) {
-  const [viewed, setViewed] = useState<ViewedMap>(() => read(key));
+  const [viewed, setViewed] = useState<ViewedMap>(() => readDeviceRecord<string>(key));
 
   useEffect(() => {
-    setViewed(read(key));
+    setViewed(readDeviceRecord<string>(key));
   }, [key]);
 
   const setFileViewed = useCallback(
@@ -27,12 +18,8 @@ export function useViewedFiles(key: string) {
         const next = { ...current };
         if (signature === null) delete next[path];
         else next[path] = signature;
-        try {
-          if (Object.keys(next).length === 0) window.localStorage.removeItem(key);
-          else window.localStorage.setItem(key, JSON.stringify(next));
-        } catch {
-          // Storage unavailable: the ticks last for this window only.
-        }
+        if (Object.keys(next).length === 0) writeDevice(key, null);
+        else writeDeviceJSON(key, next);
         return next;
       });
     },

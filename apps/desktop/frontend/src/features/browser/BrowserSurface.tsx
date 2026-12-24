@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { uiStore, useUI } from "@/store/ui";
 import { BrowserPanel } from "./BrowserPanel";
 
@@ -8,13 +9,7 @@ const MIN_WIDTH = 300;
 const MAX_WIDTH = 1400;
 
 function readWidth(): number {
-  try {
-    const raw = Number(localStorage.getItem(STORAGE_KEY));
-    if (Number.isFinite(raw) && raw >= MIN_WIDTH && raw <= MAX_WIDTH) return raw;
-  } catch {
-    /* ignore */
-  }
-  return DEFAULT_WIDTH;
+  return readDeviceNumber(STORAGE_KEY, DEFAULT_WIDTH, MIN_WIDTH, MAX_WIDTH);
 }
 
 /** Docked browser column: tabs, toolbar and the live page. */
@@ -50,11 +45,7 @@ export function BrowserSurface() {
       if (frame) cancelAnimationFrame(frame);
       document.documentElement.classList.remove("drag-resize");
       setWidth(latestW);
-      try {
-        localStorage.setItem(STORAGE_KEY, String(latestW));
-      } catch {
-        /* ignore */
-      }
+      writeDevice(STORAGE_KEY, String(latestW));
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);

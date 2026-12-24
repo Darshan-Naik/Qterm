@@ -25,6 +25,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { readDeviceRecord, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { readMotionLevel } from "@/lib/motion";
 import { isWorkingAnim } from "@/lib/sessionAnim";
 import { cn } from "@/lib/utils";
@@ -114,38 +115,18 @@ export type TeamGraphProps = {
 };
 
 function readPersistedPositions(teamId: string): Record<string, Point> {
-  try {
-    const raw = localStorage.getItem(`${STORAGE_PREFIX}${teamId}`);
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object") return {};
-    const out: Record<string, Point> = {};
-    for (const [id, val] of Object.entries(parsed as Record<string, unknown>)) {
-      if (
-        val &&
-        typeof val === "object" &&
-        typeof (val as Point).x === "number" &&
-        typeof (val as Point).y === "number" &&
-        Number.isFinite((val as Point).x) &&
-        Number.isFinite((val as Point).y)
-      ) {
-        out[id] = { x: (val as Point).x, y: (val as Point).y };
-      }
-    }
-    return out;
-  } catch {
-    return {};
-  }
+  const saved = Object.entries(readDeviceRecord<Partial<Point> | null>(`${STORAGE_PREFIX}${teamId}`));
+  return Object.fromEntries(
+    saved.flatMap(([id, at]) =>
+      Number.isFinite(at?.x) && Number.isFinite(at?.y) ? [[id, { x: at!.x as number, y: at!.y as number }]] : []
+    )
+  );
 }
 
 function writePersistedPositions(teamId: string, positions: Record<string, Point>) {
-  try {
-    const key = `${STORAGE_PREFIX}${teamId}`;
-    if (Object.keys(positions).length === 0) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(positions));
-  } catch {
-    // Ignore storage quota or private-mode restrictions.
-  }
+  const key = `${STORAGE_PREFIX}${teamId}`;
+  if (Object.keys(positions).length === 0) writeDevice(key, null);
+  else writeDeviceJSON(key, positions);
 }
 
 function roleLabelOf(member: TeamCanvasMember, roles: TeamRoleOpt[]): string {

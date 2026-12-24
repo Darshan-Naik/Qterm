@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
 import { useUI } from "@/store/ui";
+import { readDeviceList, writeDeviceJSON } from "@/lib/deviceStore";
 import { FsReadDir } from "../../../wailsjs/go/main/App";
 import type { DirEntry } from "./types";
 import { parentOf } from "./treeModel";
@@ -16,21 +17,11 @@ const lastListing = new Map<string, Listing>();
 const expandedKey = (projectId: string) => `qterm.files.expanded.${projectId}`;
 
 function readExpanded(projectId: string): Set<string> {
-  try {
-    const raw = window.localStorage.getItem(expandedKey(projectId));
-    const parsed = raw ? JSON.parse(raw) : [];
-    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : []);
-  } catch {
-    return new Set();
-  }
+  return new Set(readDeviceList(expandedKey(projectId)));
 }
 
 function writeExpanded(projectId: string, expanded: Set<string>) {
-  try {
-    window.localStorage.setItem(expandedKey(projectId), JSON.stringify([...expanded]));
-  } catch {
-    /* storage off: expansion just isn't remembered */
-  }
+  writeDeviceJSON(expandedKey(projectId), [...expanded]);
 }
 
 const sameEntries = (a: DirEntry[] | undefined, b: DirEntry[]) =>

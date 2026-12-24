@@ -1,47 +1,27 @@
+import { readDevice, readDeviceList, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
+
 export type GitFilesViewMode = "flat" | "tree";
 
 const STORAGE_KEY = "qterm.gitFilesView";
 
 export function loadGitFilesViewMode(): GitFilesViewMode {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "tree" ? "tree" : "flat";
-  } catch {
-    return "flat";
-  }
+  return readDevice(STORAGE_KEY) === "tree" ? "tree" : "flat";
 }
 
 export function saveGitFilesViewMode(mode: GitFilesViewMode) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, mode);
-  } catch {
-    // Per-device convenience only.
-  }
+  writeDevice(STORAGE_KEY, mode);
 }
 
 const FOLDED_KEY = "qterm.gitFoldedSections";
 
 /** Whether a section of the changes list (by its label) is folded on this device. */
 export function loadGitSectionFolded(label: string): boolean {
-  try {
-    const raw = window.localStorage.getItem(FOLDED_KEY);
-    const labels = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(labels) && labels.includes(label);
-  } catch {
-    return false;
-  }
+  return readDeviceList(FOLDED_KEY).includes(label);
 }
 
 export function saveGitSectionFolded(label: string, folded: boolean) {
-  try {
-    const raw = window.localStorage.getItem(FOLDED_KEY);
-    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    const labels = Array.isArray(parsed) ? parsed.filter((l): l is string => typeof l === "string") : [];
-    const next = labels.filter((l) => l !== label);
-    if (folded) next.push(label);
-    window.localStorage.setItem(FOLDED_KEY, JSON.stringify(next));
-  } catch {
-    // Per-device convenience only.
-  }
+  const rest = readDeviceList(FOLDED_KEY).filter((l) => l !== label);
+  writeDeviceJSON(FOLDED_KEY, folded ? [...rest, label] : rest);
 }
 
 /** Which file is in which section, as one string: changes when a file is staged, unstaged, appears or goes. */

@@ -1,3 +1,5 @@
+import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
+
 /** Shared copy after connecting an agent CLI plugin. */
 
 export function connectSuccessToast(cliName: string) {
@@ -13,14 +15,7 @@ const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 type SnoozeMap = Record<string, number>;
 
 function readSnooze(): SnoozeMap {
-  try {
-    const raw = localStorage.getItem(SNOOZE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as SnoozeMap;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
+  return readDeviceRecord<number>(SNOOZE_KEY);
 }
 
 export function isCliNudgeSnoozed(cli: string): boolean {
@@ -30,9 +25,5 @@ export function isCliNudgeSnoozed(cli: string): boolean {
 
 export function snoozeCliNudge(cli: string) {
   const next = { ...readSnooze(), [cli]: Date.now() + SNOOZE_MS };
-  try {
-    localStorage.setItem(SNOOZE_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore quota */
-  }
+  writeDeviceJSON(SNOOZE_KEY, next);
 }

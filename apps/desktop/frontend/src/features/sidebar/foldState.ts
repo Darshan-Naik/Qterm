@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { readDeviceList, writeDeviceJSON } from "@/lib/deviceStore";
 
 /**
  * Folded sub-session parents and worktree groups in the left rail.
@@ -10,21 +11,11 @@ let folded: ReadonlySet<string> = load();
 const listeners = new Set<() => void>();
 
 function load(): ReadonlySet<string> {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    const ids = raw ? (JSON.parse(raw) as unknown) : [];
-    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
-  } catch {
-    return new Set();
-  }
+  return new Set(readDeviceList(STORAGE_KEY));
 }
 
 function save() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...folded]));
-  } catch {
-    // Storage full or blocked: the fold still applies for this run.
-  }
+  writeDeviceJSON(STORAGE_KEY, [...folded]);
 }
 
 function subscribe(fn: () => void) {

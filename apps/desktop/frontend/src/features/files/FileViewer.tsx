@@ -57,6 +57,7 @@ import { MarkdownPreview } from "./MarkdownPreview";
 import { SvgPreview } from "./SvgPreview";
 import { MediaViewer } from "./viewers/MediaViewer";
 import { TablePreview } from "./viewers/TablePreview";
+import { editorAutoSave } from "./autoSavePref";
 import { toggleLineBlame, useLineBlameEnabled } from "./fileBlamePref";
 import { blameHoverMarkdown } from "./blameHover";
 import { cachedCommitInfo, cachedCommitPR, ensureWebLinkOpener, loadBlameHover } from "./blameHoverCache";
@@ -122,24 +123,7 @@ function rememberRead(absPath: string, read: FileRead) {
 
 /** How often an open, unedited file checks for changes on disk. */
 const DISK_CHECK_MS = 4000;
-const AUTO_SAVE_KEY = "qterm.editorAutoSave";
 const AUTO_SAVE_DEBOUNCE_MS = 1000;
-
-function loadAutoSavePref(): boolean {
-  try {
-    return window.localStorage.getItem(AUTO_SAVE_KEY) === "true";
-  } catch {
-    return false;
-  }
-}
-
-function persistAutoSavePref(enabled: boolean) {
-  try {
-    window.localStorage.setItem(AUTO_SAVE_KEY, enabled ? "true" : "false");
-  } catch {
-    // Per-device convenience only.
-  }
-}
 
 function fileUrlFor(absPath: string): string {
   const encoded = absPath
@@ -187,7 +171,7 @@ export function FileViewer({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState(true);
-  const [autoSave, setAutoSave] = useState<boolean>(loadAutoSavePref);
+  const autoSave = editorAutoSave.useValue();
   const blameOn = useLineBlameEnabled();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [previewFindOpen, setPreviewFindOpen] = useState(false);
@@ -578,14 +562,6 @@ export function FileViewer({
     return () => window.clearTimeout(timer);
   }, [autoSave, dirty, value, result?.kind, absPath]);
 
-  const toggleAutoSave = () => {
-    setAutoSave((cur) => {
-      const next = !cur;
-      persistAutoSavePref(next);
-      return next;
-    });
-  };
-
   const onMount: OnMount = (editor) => {
     editorRef.current = editor;
     editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyS, () => {
@@ -762,7 +738,7 @@ export function FileViewer({
               <button
                 type="button"
                 aria-pressed={autoSave}
-                onClick={toggleAutoSave}
+                onClick={editorAutoSave.toggle}
                 className={cn(
                   "inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors",
                   autoSave

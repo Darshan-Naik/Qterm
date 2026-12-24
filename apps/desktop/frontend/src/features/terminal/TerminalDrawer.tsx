@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import {
   ContextMenu,
@@ -57,21 +58,13 @@ import { useUI, type SessionInfo } from "@/store/ui";
 import { TerminalView } from "./TerminalView";
 
 function loadSplitRatio(): number {
-  try {
-    const raw = window.localStorage.getItem(TERMINAL_DRAWER_SPLIT_RATIO_KEY);
-    if (raw) return clampTerminalDrawerSplitRatio(Number(raw));
-  } catch {
-    // ignore storage errors
-  }
-  return TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO;
+  return clampTerminalDrawerSplitRatio(
+    readDeviceNumber(TERMINAL_DRAWER_SPLIT_RATIO_KEY, TERMINAL_DRAWER_SPLIT_DEFAULT_RATIO)
+  );
 }
 
 function saveSplitRatio(ratio: number) {
-  try {
-    window.localStorage.setItem(TERMINAL_DRAWER_SPLIT_RATIO_KEY, String(ratio));
-  } catch {
-    // ignore storage errors
-  }
+  writeDevice(TERMINAL_DRAWER_SPLIT_RATIO_KEY, String(ratio));
 }
 
 export function TerminalDrawer() {

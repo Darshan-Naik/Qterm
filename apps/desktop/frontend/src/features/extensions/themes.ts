@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { readDevice, writeDevice } from "@/lib/deviceStore";
 import {
   contributedFonts,
   declarationsCss,
@@ -16,20 +17,7 @@ const FONTS_STYLE_ID = "qterm-ext-fonts";
 const SAVED_THEME_KEY = "qterm.extThemeId";
 
 function readSavedTheme(): string {
-  try {
-    return localStorage.getItem(SAVED_THEME_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-function writeSavedTheme(key: string | null) {
-  try {
-    if (key) localStorage.setItem(SAVED_THEME_KEY, key);
-    else localStorage.removeItem(SAVED_THEME_KEY);
-  } catch {
-    /* ignore */
-  }
+  return readDevice(SAVED_THEME_KEY) || "";
 }
 
 type ActiveTheme = ExtensionTheme & { key?: string; extensionId?: string };
@@ -158,7 +146,7 @@ function themeCss(theme: ActiveTheme): string {
 export function applyExtensionTheme(theme: ActiveTheme | null, keepSaved = false) {
   const root = document.documentElement;
   if (!theme) {
-    if (!keepSaved) writeSavedTheme(null);
+    if (!keepSaved) writeDevice(SAVED_THEME_KEY, null);
     document.getElementById(THEME_STYLE_ID)?.remove();
     applyThemeSheet(null);
     delete root.dataset.chatReplies;
@@ -178,7 +166,7 @@ export function applyExtensionTheme(theme: ActiveTheme | null, keepSaved = false
   const changed = activeThemeKey !== nextKey || activeThemeObj !== theme;
   activeThemeObj = theme;
   activeThemeKey = nextKey;
-  writeSavedTheme(nextKey);
+  writeDevice(SAVED_THEME_KEY, nextKey);
   if (changed) emitThemeChange();
 }
 
