@@ -829,7 +829,7 @@ html.vt-list::view-transition-old(root) {
 }
 
 /* Motion setting (Settings > Appearance), set as html[data-motion].
-   reduced: transitions and animations run short.
+   reduced: transitions run short, status animations slow down.
    off: state changes are instant. Orbs and bot faces read the same
    attribute: reduced slows them, off holds them still. */
 html[data-motion="reduced"] *,
@@ -837,6 +837,21 @@ html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
   transition-duration: 80ms !important;
   animation-duration: 0.8s !important;
+}
+/* What only opens or closes is quicker than in full, never slowed to 0.8s. */
+html[data-motion="reduced"]
+  :is(
+    .motion-dialog-overlay,
+    .motion-dialog-content,
+    .motion-popover,
+    .motion-menu,
+    .motion-tooltip,
+    .motion-crumb,
+    .animate-collapsible-down,
+    .animate-collapsible-up,
+    .sidebar-row-in
+  ) {
+  animation-duration: 80ms !important;
 }
 html[data-motion="off"] *,
 html[data-motion="off"] *::before,
