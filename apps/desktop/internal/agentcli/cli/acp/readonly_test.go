@@ -18,3 +18,20 @@ func TestReadOnlyChatRefusesEdits(t *testing.T) {
 		t.Fatalf("execute should still follow the mode, got %q", got)
 	}
 }
+
+func TestReadOnlyChatStaysInAskingMode(t *testing.T) {
+	c := &connection{
+		agent: Agent{Modes: map[string][]string{chat.ModeAsk: {"default"}, chat.ModeAuto: {"auto"}, chat.ModeAcceptEdits: {"accept-edits"}}},
+		opts:  core.ChatStartOptions{ReadOnly: true}, modeIDs: []string{"default", "auto", "accept-edits"},
+	}
+	for _, mode := range []string{chat.ModeAuto, chat.ModeAcceptEdits, chat.ModeFullAccess} {
+		if got := c.effectiveModeID(mode); got != "default" {
+			t.Errorf("%s runs in %q", mode, got)
+		}
+	}
+	// Its own auto mode is off, so the app reviews in its place.
+	c.permissionMode = chat.ModeAuto
+	if got := c.autoDecision(jsonValue{"kind": "execute", "rawInput": map[string]any{"command": "ls"}}); got != "allow" {
+		t.Errorf("ls: %q", got)
+	}
+}

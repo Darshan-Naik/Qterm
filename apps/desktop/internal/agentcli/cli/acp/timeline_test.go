@@ -135,3 +135,33 @@ func TestTimelineIncrementalTasks(t *testing.T) {
 		t.Fatalf("unexpected statuses: %+v", last.Steps)
 	}
 }
+
+func TestEditsShowTheirChange(t *testing.T) {
+	diff := func(path string, old any) map[string]any {
+		return map[string]any{"type": "diff", "path": path, "oldText": old, "newText": "b"}
+	}
+	cases := []struct {
+		name    string
+		content []any
+		tool    string
+		key     string
+	}{
+		{"one change", []any{diff("a", "a")}, "Edit", "old_string"},
+		{"new file", []any{diff("a", nil)}, "Write", "content"},
+		{"several changes", []any{diff("a", "x"), diff("a", "y")}, "Edit", "edits"},
+		{"several files", []any{diff("a", "x"), diff("b", "y")}, "Edit", "files"},
+	}
+	for _, c := range cases {
+		item := toToolItem(jsonValue{"kind": "edit", "content": c.content})
+		if input, _ := item.Input.(map[string]any); item.Name != c.tool || input[c.key] == nil || input["file_path"] != "a" {
+			t.Errorf("%s: %+v", c.name, item)
+		}
+	}
+	for status, want := range map[string]string{"completed": "", "failed": "no such file"} {
+		item := toToolItem(jsonValue{"kind": "edit", "status": status, "content": []any{
+			map[string]any{"type": "content", "content": map[string]any{"type": "text", "text": "no such file"}}}})
+		if item.Result != want {
+			t.Errorf("%s: result %q", status, item.Result)
+		}
+	}
+}

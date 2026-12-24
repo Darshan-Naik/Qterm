@@ -70,7 +70,7 @@ func touchedPaths(raw, input jsonValue) []string {
 // key or cloud credential read, destructive SQL.
 var riskyCommandREs = []*regexp.Regexp{
 	regexp.MustCompile(`\b(curl|wget)\b[^|;&]*\|\s*(sudo\s+)?(sh|bash|zsh|fish|python3?|node|perl|ruby)\b`),
-	regexp.MustCompile(`\bid_(rsa|ed25519|ecdsa|dsa)(\s|$|["'])`),
+	regexp.MustCompile(`\bid_(rsa|ed25519|ecdsa|dsa)([^\w.]|\.[^p]|$)`),
 	regexp.MustCompile(`\.aws/credentials|\.config/gcloud/|\.netrc\b`),
 	regexp.MustCompile(`(?i)\b(drop\s+(table|database|schema)|truncate\s+table)\b`),
 }
@@ -106,11 +106,11 @@ var (
 	assignmentRE = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
 	redirectRE   = regexp.MustCompile(`>>?\s*['"]?([^\s'";&|]+)`)
 	rawDiskRE    = regexp.MustCompile(`^/dev/(r?disk|sd|nvme)`)
-	recursiveRE  = regexp.MustCompile(`^-[a-zA-Z]*[rR]`)
+	recursiveRE  = regexp.MustCompile(`^(-[a-zA-Z]*[rR]|--recursive$)`)
 	forceCleanRE = regexp.MustCompile(`^-[a-zA-Z]*f`)
-	// `rm -rf` of anything but a path under the working folder.
+	// Anything but a path under the working folder.
 	broadTargetRE = regexp.MustCompile(`^(/|~|\$\{?HOME\}?|\.\.?/?(\*|\.\*)?$|\*$|\.\*$|\.\./)`)
-	tempTargetRE  = regexp.MustCompile(`^(/tmp/|/private/tmp/|/var/folders/|/private/var/folders/|\$\{?TMPDIR\}?/?)[^\s]`)
+	tempTargetRE  = regexp.MustCompile(`^(/tmp/|/private/tmp/|/var/folders/|/private/var/folders/|\$\{?TMPDIR\}?/?)[^\s*.]`)
 )
 
 func riskyCommand(command string) bool {
@@ -140,10 +140,11 @@ func riskyCommand(command string) bool {
 }
 
 func riskyTokens(tokens []string) bool {
-	// Past leading `VAR=value` assignments and wrappers.
-	at := 0
+	// Past leading `VAR=value` assignments, and wrappers with their flags.
+	at, wrapped := 0, false
 	for at < len(tokens) && (assignmentRE.MatchString(tokens[at]) || wrappers[tokens[at]] ||
-		(at > 0 && tokens[at-1] == "xargs" && strings.HasPrefix(tokens[at], "-"))) {
+		(wrapped && strings.HasPrefix(tokens[at], "-"))) {
+		wrapped = wrapped || wrappers[tokens[at]]
 		at++
 	}
 	if at == len(tokens) {
@@ -159,8 +160,9 @@ func riskyTokens(tokens []string) bool {
 	case program == "mv" || program == "cp" || program == "ln" || program == "tee" || program == "truncate":
 		return slices.ContainsFunc(operands, sensitive)
 	case program == "chmod" || program == "chown":
-		recursive := slices.ContainsFunc(flags, func(f string) bool { return strings.Contains(f, "R") })
-		return recursive && slices.ContainsFunc(operands, broadTargetRE.MatchString)
+		return slices.ContainsFunc(flags, recursiveRE.MatchString) && slices.ContainsFunc(operands, broadTarget)
+	case program == "find":
+		return slices.Contains(flags, "-delete") && slices.ContainsFunc(operands, broadTarget)
 	case program == "kill":
 		return slices.Contains(args, "-1")
 	case program == "git":
@@ -186,14 +188,13 @@ func splitArgs(args []string) (flags, operands []string) {
 	return flags, operands
 }
 
+func broadTarget(target string) bool {
+	return broadTargetRE.MatchString(target) && (!tempTargetRE.MatchString(target) || strings.Contains(target, ".."))
+}
+
 func riskyRemove(flags, targets []string) bool {
-	if slices.ContainsFunc(targets, sensitive) {
-		return true
-	}
-	recursive := slices.ContainsFunc(flags, func(f string) bool { return f == "--recursive" || recursiveRE.MatchString(f) })
-	return recursive && slices.ContainsFunc(targets, func(t string) bool {
-		return broadTargetRE.MatchString(t) && !tempTargetRE.MatchString(t)
-	})
+	return slices.ContainsFunc(targets, sensitive) ||
+		(slices.ContainsFunc(flags, recursiveRE.MatchString) && slices.ContainsFunc(targets, broadTarget))
 }
 
 func riskyGit(args []string) bool {
@@ -223,6 +224,8 @@ func riskyGit(args []string) bool {
 	// Throwing away uncommitted work; unstaging is fine.
 	case "checkout":
 		return has("--", ".", "-f", "--force") && !has("-b", "-B")
+	case "switch":
+		return has("-f", "--force", "--discard-changes")
 	case "restore":
 		return !has("--staged", "-S") || has("--worktree", "-W")
 	// `-d` refuses to drop unmerged work; these don't.

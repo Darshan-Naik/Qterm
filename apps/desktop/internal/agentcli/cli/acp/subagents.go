@@ -64,6 +64,7 @@ type childAgent struct {
 	idle     bool
 	reported bool
 	status   string
+	endedAt  time.Time
 }
 
 // relayedRE is `<conversation id>:<call id>`: a child's call relayed onto its
@@ -171,9 +172,13 @@ func (t *childTracker) adopt(launchID string, call jsonValue) {
 	// From here on the child streams under its own id; what it has done so
 	// far is replayed first. When it can't be watched, its end shows as the
 	// parent's turn ends.
-	_, _ = t.conn.rpc.request("session/load", map[string]any{
+	if _, err := t.conn.rpc.request("session/load", map[string]any{
 		"sessionId": child.id, "cwd": t.conn.opts.Cwd, "mcpServers": []any{},
-	})
+	}); err != nil {
+		t.mu.Lock()
+		child.idle = true
+		t.mu.Unlock()
+	}
 }
 
 func (t *childTracker) showLaunch(launchID string) {
@@ -206,7 +211,7 @@ func (t *childTracker) apply(sessionID string, update jsonValue) bool {
 	case "usage_update":
 		t.onChildUsage(child, update)
 		return true
-	case "available_commands_update":
+	case "available_commands_update", "current_mode_update", "config_option_update", "session_info_update":
 		return true
 	}
 	t.mu.Lock()
@@ -282,7 +287,7 @@ func (t *childTracker) finish(child *childAgent, status string) {
 		t.mu.Unlock()
 		return
 	}
-	child.status = status
+	child.status, child.endedAt = status, time.Now()
 	usage := child.usage()
 	t.mu.Unlock()
 	child.timeline.endTurn()
@@ -296,7 +301,11 @@ func (t *childTracker) finish(child *childAgent, status string) {
 }
 
 func (c *childAgent) usage() *chat.TaskUsage {
-	return &chat.TaskUsage{Tokens: c.tokens, ToolUses: c.toolUses, DurationMs: time.Since(c.startedAt).Milliseconds()}
+	until := c.endedAt
+	if until.IsZero() {
+		until = time.Now()
+	}
+	return &chat.TaskUsage{Tokens: c.tokens, ToolUses: c.toolUses, DurationMs: until.Sub(c.startedAt).Milliseconds()}
 }
 
 func (t *childTracker) sendTasks() {

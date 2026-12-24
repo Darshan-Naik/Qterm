@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,8 @@ const (
 	fakeAgentEnv = "QTERM_FAKE_ACP_AGENT"
 	parentID     = "11111111-1111-1111-1111-111111111111"
 	childID      = "22222222-2222-2222-2222-222222222222"
+	// A sub-agent the agent won't load.
+	unwatchableID = "33333333-3333-3333-3333-333333333333"
 )
 
 func TestMain(m *testing.M) {
@@ -107,11 +110,17 @@ func (a *fakeAgent) answer(msg jsonValue) {
 			jsonValue{"modelId": "small", "name": "Small"}, jsonValue{"modelId": "big", "name": "Big"},
 		}}
 	case "session/load":
-		if asString(params["sessionId"]) == childID {
+		switch asString(params["sessionId"]) {
+		case childID:
 			a.say(childID, "user_message_chunk", "look into it")
-		} else {
+		case unwatchableID:
+			a.send(jsonValue{"id": msg["id"], "error": jsonValue{"code": -1, "message": "can't load that"}})
+			return
+		default:
 			for i := range 12 {
 				a.say(parentID, "user_message_chunk", fmt.Sprintf("q%02d", i))
+				// A sub-agent's call, relayed: not a step of this conversation.
+				a.update(parentID, jsonValue{"sessionUpdate": "tool_call", "toolCallId": childID + ":x", "title": "ls", "status": "completed"})
 				a.say(parentID, "agent_message_chunk", fmt.Sprintf("a%02d", i))
 			}
 		}
@@ -145,20 +154,25 @@ func (a *fakeAgent) run(prompt string) {
 		// The same call relayed to the parent.
 		a.update(parentID, jsonValue{"sessionUpdate": "tool_call", "toolCallId": childID + ":c1", "title": "ls", "status": "in_progress"})
 		a.update(childID, jsonValue{"sessionUpdate": "tool_call_update", "toolCallId": "c1", "status": "completed"})
-		a.update(childID, jsonValue{"sessionUpdate": "tool_call", "toolCallId": "c2", "title": "send_message", "status": "completed", "rawInput": jsonValue{"Message": "All good."}})
+		picked := a.askLeave(childID, jsonValue{"toolCallId": "c2", "kind": "execute", "title": "git push", "rawInput": jsonValue{"command": "git push"}})
+		a.update(childID, jsonValue{"sessionUpdate": "tool_call_update", "toolCallId": "c2", "status": "completed"})
+		a.update(childID, jsonValue{"sessionUpdate": "tool_call", "toolCallId": "c3", "title": "send_message", "status": "completed", "rawInput": jsonValue{"Message": "All good: " + picked}})
 		a.update(childID, jsonValue{"sessionUpdate": "usage_update", "used": 1200, "size": 100000})
 		a.say(parentID, "agent_message_chunk", "done")
+	case "hand off":
+		a.update(parentID, jsonValue{"sessionUpdate": "tool_call", "toolCallId": "launch", "title": "invoke_subagent", "status": "completed"})
+		time.Sleep(200 * time.Millisecond)
 	case "slow":
 		time.Sleep(300 * time.Millisecond)
 	}
 }
 
 // fakeChildren finds the one sub-agent the stand-in starts.
-type fakeChildren struct{}
+type fakeChildren struct{ id string }
 
 func (fakeChildren) IsLaunch(call map[string]any) bool { return call["title"] == "invoke_subagent" }
-func (fakeChildren) FindChild(context.Context, string, map[string]any, func(string) bool) (Child, bool) {
-	return Child{SessionID: childID, Label: "Scout"}, true
+func (f fakeChildren) FindChild(context.Context, string, map[string]any, func(string) bool) (Child, bool) {
+	return Child{SessionID: f.id, Label: "Scout"}, true
 }
 func (fakeChildren) ReportOf(call map[string]any, _ string) (string, bool) {
 	return asString(asRecord(call["rawInput"])["Message"]), call["title"] == "send_message"
@@ -258,7 +272,7 @@ func eventually(t *testing.T, what string, ok func() bool) {
 }
 
 func TestHistoryComesBackInOrder(t *testing.T) {
-	items, err := fakeProvider(Agent{}).LoadChatHistory(t.TempDir(), parentID)
+	items, err := fakeProvider(Agent{Subagents: fakeChildren{childID}}).LoadChatHistory(t.TempDir(), parentID)
 	if err != nil || len(items) != 24 {
 		t.Fatalf("got %d items, %v", len(items), err)
 	}
@@ -284,13 +298,23 @@ func TestAutoModeAsksOnlyForWhatIsRisky(t *testing.T) {
 }
 
 func TestSubAgentsAreFollowed(t *testing.T) {
-	conn, host := startFake(t, Agent{Subagents: fakeChildren{}}, chat.ModeAsk)
+	conn, host := startFake(t, Agent{Subagents: fakeChildren{childID}}, chat.ModeAsk)
 	runPrompt(t, conn, host, "delegate")
+	var kinds []string
+	for _, it := range host.log.all() {
+		kinds = append(kinds, it.Kind)
+	}
+	if want := []string{"tool", "report", "task", "assistant"}; !slices.Equal(kinds, want) {
+		t.Fatalf("the timeline is %v", kinds)
+	}
+	if len(host.asked) != 1 || host.asked[0] != "Scout: Run: git push" {
+		t.Fatalf("asked about %v", host.asked)
+	}
 	launch, ok := host.find("launch")
 	if !ok || launch.Name != agentTool || launch.AgentID != childID || launch.Status != "done" || len(launch.Progress) == 0 {
 		t.Fatalf("the launch shows its child: %+v", launch)
 	}
-	if report, ok := host.find("report:" + childID); !ok || report.Text != "All good." {
+	if report, ok := host.find("report:" + childID); !ok || report.Text != "All good: no" {
 		t.Fatalf("the child's report: %+v", report)
 	}
 	if end, ok := host.find("task:" + childID); !ok || end.Status != childCompleted || end.Usage.Tokens != 1200 {
@@ -305,6 +329,14 @@ func TestSubAgentsAreFollowed(t *testing.T) {
 	log, err := conn.(core.ChatTasks).ReadTask(childID, "agent")
 	if err != nil || log.Kind != "agent" || len(log.Items) < 3 || log.Items[0].Text != "look into it" {
 		t.Fatalf("the child's own record: %+v %v", log, err)
+	}
+}
+
+func TestASubAgentThatCannotBeWatchedStillEnds(t *testing.T) {
+	conn, host := startFake(t, Agent{Subagents: fakeChildren{unwatchableID}}, chat.ModeAsk)
+	runPrompt(t, conn, host, "hand off")
+	if end, ok := host.find("task:" + unwatchableID); !ok || end.Status != childCompleted {
+		t.Fatalf("the child's end: %+v", end)
 	}
 }
 

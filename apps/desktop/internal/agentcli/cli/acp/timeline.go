@@ -304,7 +304,8 @@ func toToolItem(raw jsonValue) chat.Item {
 	return item
 }
 
-// editItem shows an edit as its change rather than its output.
+// editItem shows an edit as its change rather than its output, unless it
+// failed: then the output says why.
 func editItem(item chat.Item, content []jsonValue, path, title string) chat.Item {
 	var diffs []jsonValue
 	var paths []string
@@ -320,7 +321,10 @@ func editItem(item chat.Item, content []jsonValue, path, title string) chat.Item
 	if len(paths) > 0 {
 		path = paths[0]
 	}
-	item.Name, item.Summary, item.Result = "Edit", title, ""
+	item.Name, item.Summary = "Edit", title
+	if item.Status != "error" {
+		item.Result = ""
+	}
 	if len(paths) > 0 {
 		item.Summary = strings.Join(paths, ", ")
 	} else if path != "" {
