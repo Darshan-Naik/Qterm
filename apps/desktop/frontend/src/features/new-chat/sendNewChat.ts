@@ -1,6 +1,6 @@
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
-import { ChatSend, CreateBot } from "../../../wailsjs/go/main/App";
+import { ChatSend, CreateBot, SendFirstPrompt } from "../../../wailsjs/go/main/App";
 import { applyChatChoices, hasChatChoices, type ChatChoices } from "@/features/chat";
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import { expiresAtFor, openAutomationsManager, scheduleFromDraft } from "@/features/automations";
@@ -26,26 +26,36 @@ function modelAndEffort(choices: ChatChoices): ChatChoices {
   };
 }
 
-/** A chat session; it opens where the New tab was and gets the message. */
+/** A session; it opens where the New tab was and gets the message. */
 export async function startSession(opts: {
   projectId: string;
+  /** "" for the project's own folder. */
+  worktree: string;
   adapterId: string;
+  /** False for an agent with only a terminal interface. */
+  inChat: boolean;
   text: string;
   attachments: ComposerAttachment[];
   choices: ChatChoices;
+  /** What the agent's chats start with by themselves. */
+  startedWith: ChatChoices;
 }): Promise<boolean> {
   const info = await createAgentChat(opts.projectId, {
     adapterId: opts.adapterId,
-    view: "chat",
+    view: opts.inChat ? "chat" : "cli",
+    cwd: opts.worktree,
     replaceTabId: NEW_CHAT_TAB_ID,
   });
-  await applyChatChoices(info.id, opts.choices);
-  const prompt =
-    opts.text || (opts.attachments.length === 1 ? "See the attachment." : "See the attachments.");
-  const images = opts.attachments.map(({ mediaType, data }) => ({ mediaType, data }));
-  void ChatSend(info.id, prompt, images).catch((e) =>
-    toast.error(errorMessage(e, "Couldn't send the message"))
-  );
+  const failed = (e: unknown) => toast.error(errorMessage(e, "Couldn't send the message"));
+  if (opts.inChat) {
+    await applyChatChoices(info.id, opts.choices, opts.startedWith);
+    const prompt =
+      opts.text || (opts.attachments.length === 1 ? "See the attachment." : "See the attachments.");
+    const images = opts.attachments.map(({ mediaType, data }) => ({ mediaType, data }));
+    void ChatSend(info.id, prompt, images).catch(failed);
+  } else {
+    void SendFirstPrompt(info.id, opts.text).catch(failed);
+  }
   void revealSessionInSidebar(info.id);
   return true;
 }
@@ -56,6 +66,7 @@ export async function startSession(opts: {
  */
 export async function startTeam(opts: {
   projectId: string;
+  worktree: string;
   adapterId: string;
   brief: string;
   setup: TeamSetupState;
@@ -66,6 +77,8 @@ export async function startTeam(opts: {
     title: titleFromText(opts.brief) || "Untitled team",
     brief: opts.brief,
     projectId: opts.projectId,
+    cwd: opts.worktree,
+    adapterId: opts.adapterId,
     approvalMode: opts.setup.approvalMode,
     roleIds: opts.setup.roleIds,
     lead: { role: "lead", name: "", adapterId: opts.adapterId },

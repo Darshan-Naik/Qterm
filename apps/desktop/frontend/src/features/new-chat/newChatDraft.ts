@@ -1,11 +1,22 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
+import type { ChatChoices } from "@/features/chat";
 import { setUnsaved } from "@/lib/unsavedWork";
 import { DEFAULT_AUTOMATION_SETUP, type AutomationSetupState } from "./AutomationSetup";
 import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
+import type { NewChatKind } from "./newChatMemory";
 import { DEFAULT_TEAM_SETUP, type TeamSetupState } from "./TeamSetup";
 
-/** What is typed in the New tab but not sent yet. */
+/** What is set up in the New tab but not sent yet. */
 export type NewChatDraft = {
+  kind: NewChatKind;
+  /** Null follows the sidebar's project; "" is Home. */
+  projectId: string | null;
+  /** A linked worktree of that project to run in. "" is the project's own folder. */
+  worktree: string;
+  /** The agent picked per kind. None picked shows the default. */
+  agents: Partial<Record<NewChatKind, string>>;
+  /** Mode, model and effort per kind and agent (see choiceKey), once changed. */
+  choices: Record<string, ChatChoices>;
   text: string;
   attachments: ComposerAttachment[];
   team: TeamSetupState;
@@ -14,6 +25,11 @@ export type NewChatDraft = {
 };
 
 export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
+  kind: "session",
+  projectId: null,
+  worktree: "",
+  agents: {},
+  choices: {},
   text: "",
   attachments: [],
   team: DEFAULT_TEAM_SETUP,

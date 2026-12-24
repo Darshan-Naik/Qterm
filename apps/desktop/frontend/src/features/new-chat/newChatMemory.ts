@@ -1,58 +1,24 @@
-import { sanitizeChatChoices, type ChatChoices } from "../chat/chatChoices.ts";
+import type { ChatChoices } from "../chat/chatChoices.ts";
 
 /** What the New tab starts. */
 export type NewChatKind = "session" | "team" | "automation" | "bot";
-
-export const NEW_CHAT_KINDS: readonly NewChatKind[] = ["session", "team", "automation", "bot"];
-
-/** The New tab's last picks on this device. */
-export type NewChatMemory = {
-  kind: NewChatKind;
-  /** Empty means the sidebar's active project. */
-  projectId: string;
-  agents: Partial<Record<NewChatKind, string>>;
-  /** Mode, model and effort per kind and agent (see choiceKey). */
-  choices: Record<string, ChatChoices>;
-};
-
-export const EMPTY_NEW_CHAT_MEMORY: NewChatMemory = {
-  kind: "session",
-  projectId: "",
-  agents: {},
-  choices: {},
-};
-
-export function isNewChatKind(value: unknown): value is NewChatKind {
-  return typeof value === "string" && (NEW_CHAT_KINDS as readonly string[]).includes(value);
-}
 
 export function choiceKey(kind: NewChatKind, adapterId: string): string {
   return `${kind}:${adapterId}`;
 }
 
-/** Reads stored memory leniently: anything malformed is dropped, not thrown on. */
-export function sanitizeNewChatMemory(raw: unknown): NewChatMemory {
-  if (!raw || typeof raw !== "object") return EMPTY_NEW_CHAT_MEMORY;
-  const r = raw as Record<string, unknown>;
-  const agents: NewChatMemory["agents"] = {};
-  if (r.agents && typeof r.agents === "object") {
-    for (const [kind, id] of Object.entries(r.agents as Record<string, unknown>)) {
-      if (isNewChatKind(kind) && typeof id === "string" && id) agents[kind] = id;
-    }
-  }
-  const choices: NewChatMemory["choices"] = {};
-  if (r.choices && typeof r.choices === "object") {
-    for (const [key, value] of Object.entries(r.choices as Record<string, unknown>)) {
-      const clean = sanitizeChatChoices(value);
-      if (Object.keys(clean).length > 0) choices[key] = clean;
-    }
-  }
-  return {
-    kind: isNewChatKind(r.kind) ? r.kind : "session",
-    projectId: typeof r.projectId === "string" ? r.projectId : "",
-    agents,
-    choices,
-  };
+/** The agent last picked for a session on this device, from whatever is stored. "" for none. */
+export function storedSessionAgent(raw: unknown): string {
+  const agents = raw && typeof raw === "object" ? (raw as { agents?: { session?: unknown } }).agents : undefined;
+  return typeof agents?.session === "string" ? agents.session : "";
+}
+
+/**
+ * What the mode, model and effort pickers start on. An automation runs with
+ * nobody there to answer, so it starts on Full access.
+ */
+export function startingChoices(kind: NewChatKind, defaults: ChatChoices): ChatChoices {
+  return kind === "automation" ? { ...defaults, permissionMode: "full-access" } : defaults;
 }
 
 /** The greeting's question, one picked at random each time the tab opens. */

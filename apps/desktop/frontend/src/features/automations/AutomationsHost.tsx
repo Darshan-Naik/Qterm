@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { HOME_PROJECT_ID, isUnbound } from "@/lib/sessions";
 import { invalidateAutomations, useAutomations } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -51,12 +50,6 @@ export function AutomationsHost() {
     },
     [projects, sessions, focusedSessionId, activeScope]
   );
-
-  // Runs start and end on their own: every list and tab of them follows.
-  useEffect(() => {
-    const off = EventsOn("automations:changed", () => invalidateAutomations());
-    return () => off?.();
-  }, []);
 
   useEffect(() => {
     const onNew = (e: Event) => {

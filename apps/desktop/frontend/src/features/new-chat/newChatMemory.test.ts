@@ -2,30 +2,25 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   NEW_CHAT_QUESTIONS,
-  choiceKey,
   firstName,
   pickQuestion,
-  sanitizeNewChatMemory,
+  startingChoices,
+  storedSessionAgent,
   titleFromText,
 } from "./newChatMemory.ts";
 
-describe("new chat memory", () => {
-  it("drops malformed fields", () => {
-    const m = sanitizeNewChatMemory({
-      kind: "rocket",
-      projectId: 7,
-      agents: { session: "codex", nope: "x", team: "" },
-      choices: { [choiceKey("session", "codex")]: { model: "m", effort: 2 }, bad: null },
-    });
-    assert.equal(m.kind, "session");
-    assert.equal(m.projectId, "");
-    assert.deepEqual(m.agents, { session: "codex" });
-    assert.deepEqual(m.choices, { "session:codex": { model: "m" } });
-    assert.equal(sanitizeNewChatMemory("junk").kind, "session");
+describe("what the New tab starts on", () => {
+  it("reads the agent last picked for a session, whatever else is stored", () => {
+    assert.equal(storedSessionAgent({ kind: "bot", agents: { session: "codex", bot: "x" } }), "codex");
+    assert.equal(storedSessionAgent({ agents: { session: 7 } }), "");
+    assert.equal(storedSessionAgent("junk"), "");
+    assert.equal(storedSessionAgent(null), "");
   });
 
-  it("keeps a known kind", () => {
-    assert.equal(sanitizeNewChatMemory({ kind: "automation" }).kind, "automation");
+  it("starts from the agent's own choices, and an automation on Full access", () => {
+    const defaults = { model: "big", permissionMode: "plan" };
+    assert.deepEqual(startingChoices("session", defaults), defaults);
+    assert.deepEqual(startingChoices("automation", defaults), { model: "big", permissionMode: "full-access" });
   });
 });
 

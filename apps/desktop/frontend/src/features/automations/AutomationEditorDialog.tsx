@@ -84,9 +84,10 @@ export function AutomationEditorDialog({
     setChoices({
       model: editing?.chat?.model ?? "",
       effort: editing?.chat?.effort ?? "",
-      permissionMode: editing?.chat?.permissionMode ?? "",
+      // Nobody is there to answer a run, so one with a session of its own starts on Full access.
+      permissionMode: editing ? editing.chat?.permissionMode ?? "" : sessionId ? "" : "full-access",
     });
-  }, [open, editing]);
+  }, [open, editing, sessionId]);
 
   const finalSchedule = useMemo(() => scheduleFromDraft(schedule), [schedule]);
   const preview = useSchedulePreview(finalSchedule, open);
