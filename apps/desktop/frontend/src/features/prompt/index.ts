@@ -6,6 +6,7 @@ export {
   MCP_MENTION,
   mcpLabel,
   parseMcpToolName,
+  readCommandMention,
   readMcpMention,
   type Invocation,
   type InvocationKind,

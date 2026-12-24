@@ -29,7 +29,7 @@ func (h *e2eHost) Caller(id string) (control.Caller, bool) {
 func (h *e2eHost) ComputerUseEnabled() bool                { return false }
 func (h *e2eHost) ListExtensionAgentTools() []control.Tool { return nil }
 func (h *e2eHost) ListProjects(string) []control.ProjectView {
-	return []control.ProjectView{{ProjectID: "p1"}}
+	return []control.ProjectView{{ID: "p1"}}
 }
 func (h *e2eHost) SpawnSession(caller string, args map[string]any) (control.SessionView, error) {
 	h.mu.Lock()
@@ -53,7 +53,7 @@ func TestControlEndToEnd(t *testing.T) {
 	for _, n := range names {
 		seen[n]++
 	}
-	for _, need := range []string{"spawn_session", "browser_open", "read_problems", "app_extension_list", "write_terminal", "list_projects"} {
+	for _, need := range []string{"spawn_session", "browser_open", "read_problems", "app_extension_list", "write_terminal", "list_projects", "delete_project"} {
 		if seen[need] != 1 {
 			t.Fatalf("%s listed %d times in %v", need, seen[need], names)
 		}
@@ -83,14 +83,14 @@ func TestControlEndToEnd(t *testing.T) {
 		t.Fatalf("bot tool from a user session: %q", text)
 	}
 
-	// A bot's list leaves out the terminal tools.
+	// A bot can access both its bot tools and general terminal/project tools.
 	bot := startMCP(t, MCPConfig{SessionID: "bot-1", ControlSocket: srv.Path(), BridgeURL: "http://127.0.0.1:1"})
 	bot.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	botTools := map[string]bool{}
 	for _, n := range toolNames(t, bot.reply(1)) {
 		botTools[n] = true
 	}
-	if botTools["write_terminal"] || botTools["create_terminal"] || !botTools["bot_dispatch"] || !botTools["get_terminal_id"] {
+	if !botTools["write_terminal"] || !botTools["create_terminal"] || !botTools["delete_project"] || !botTools["bot_dispatch"] || !botTools["get_terminal_id"] || botTools["team_roster"] {
 		t.Fatalf("bot tools %v", botTools)
 	}
 

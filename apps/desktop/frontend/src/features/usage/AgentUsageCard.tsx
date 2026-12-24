@@ -1,4 +1,5 @@
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { formatTime } from "@/lib/formatTime";
 import { DailyChart } from "./DailyChart";
 import { LimitGauges } from "./LimitGauges";
 import { exactTokens, formatCompact, formatUsd, fullDate } from "./format";
@@ -38,6 +39,7 @@ export function AgentUsageCard({
             <span className="truncate text-sm font-semibold">{report.name || report.adapterId}</span>
             <span className="truncate text-[11px] text-muted-foreground">
               {sessions} session{sessions === 1 ? "" : "s"} · last active {fullDate(report.lastAt)}
+              {fetchedAt ? ` · updated ${formatTime(fetchedAt)}` : ""}
             </span>
           </div>
         </div>

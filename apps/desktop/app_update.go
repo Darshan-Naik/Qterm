@@ -4,14 +4,14 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"strings"
-	"sync"
-	"time"
 	"qterm/internal/appmode"
 	"qterm/internal/config"
 	"qterm/internal/procs"
 	"qterm/internal/relaunch"
 	"qterm/internal/update"
+	"strings"
+	"sync"
+	"time"
 )
 
 const (
@@ -269,8 +269,11 @@ func (a *App) applyUpdate(path string, after update.After) error {
 }
 
 // applyUpdateOnQuit lets a plain quit finish the job, so the next launch is
-// the new version. Not one the user put off.
+// the new version. Not one the user put off, and never over a dev build.
 func (a *App) applyUpdateOnQuit() {
+	if appmode.IsDev {
+		return
+	}
 	version, path, ok := a.readyAppUpdate()
 	if !ok || update.Normalize(version) == update.Normalize(a.skippedAppUpdate()) {
 		return
@@ -391,16 +394,24 @@ type BusyTerminal struct {
 	Commands []string `json:"commands"`
 }
 
-// UpdateRisk describes running terminal work that restarting to update would kill.
+// UpdateRisk describes running work that restarting to update would kill.
 type UpdateRisk struct {
-	SessionCount int            `json:"sessionCount"`
-	Busy         []BusyTerminal `json:"busy"`
+	SessionCount    int            `json:"sessionCount"`
+	Busy            []BusyTerminal `json:"busy"`
+	WorkingSessions []string       `json:"workingSessions,omitempty"`
 }
 
-// ListUpdateRisk reports live terminals and running child commands. Off the PTY path.
+// ListUpdateRisk reports live terminals, running child commands, and busy agent
+// sessions. Off the PTY path.
 func (a *App) ListUpdateRisk() UpdateRisk {
 	risk := UpdateRisk{Busy: []BusyTerminal{}}
-	if a == nil || a.pty == nil {
+	if a == nil {
+		return risk
+	}
+	if working := a.workingSessionNames(); len(working) > 0 {
+		risk.WorkingSessions = working
+	}
+	if a.pty == nil {
 		return risk
 	}
 	live := a.pty.List()

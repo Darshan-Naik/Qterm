@@ -63,7 +63,7 @@ func unsharedRecords(records []agentRecord, left []config.SessionMeta) []agentRe
 }
 
 // sessionDeleteSet is what deleting these sessions removes: each one, and a
-// live session's sub-sessions with it. Sessions a team or bot still runs are
+// live session's sub-sessions with it. Sessions an orchestrator or bot still runs are
 // never in it; a root that is one is refused.
 func (a *App) sessionDeleteSet(ids []string) ([]config.SessionMeta, error) {
 	cfg := a.store.Get()

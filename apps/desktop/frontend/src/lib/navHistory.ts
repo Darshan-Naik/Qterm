@@ -17,7 +17,7 @@ import {
 export type { NavSnapshot } from "./navHistoryCore";
 export { navSnapshotsEqual } from "./navHistoryCore";
 
-/** The session, team, automation or file a place shows is still open. */
+/** The session, orchestrator, automation or file a place shows is still open. */
 function isReachable(snap: NavSnapshot): boolean {
   const { sessions, splitTree, openFileTabs } = uiStore.get();
   const file = snap.editorOverlay?.kind === "file" ? fileTabId(snap.editorOverlay) : null;
@@ -92,7 +92,7 @@ async function applySnapshot(snap: NavSnapshot) {
 
     const sessionStillLive =
       !!snap.focusedSessionId && state.sessions.some((x) => x.id === snap.focusedSessionId);
-    // A team or automation tab is only reachable while it is still open.
+    // An orchestrator or automation tab is only reachable while it is still open.
     const openTab =
       !sessionStillLive && isWorkspaceTab(snap.focusedSessionId) && snap.focusedSessionId
         ? findLeafBySession(state.splitTree, snap.focusedSessionId)

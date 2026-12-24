@@ -223,7 +223,7 @@ export type ChatEvent = {
 };
 
 export type SessionManagerInfo = {
-  kind: "bot" | "team";
+  kind: "bot" | "orchestrator";
   ownerSessionId?: string;
   ownerName: string;
   readOnly: boolean;

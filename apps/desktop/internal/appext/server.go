@@ -3,6 +3,7 @@ package appext
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"io"
@@ -11,11 +12,18 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 )
 
 const extTokenCookieName = "qterm_ext_token"
+
+// tokenPathPrefix serves /t/<token>/ext/{id}/...: the token rides in the
+// path, so a stylesheet's relative url()s carry it to the fonts and images
+// they name. The app's own origin is cross-site to this server, so the
+// cookie can't be counted on there.
+const tokenPathPrefix = "/t/"
 
 // Server serves extension assets and the view SDK over localhost.
 type Server struct {
@@ -60,6 +68,7 @@ func (s *Server) Start() error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(SDKPath, s.handleSDK)
 	mux.HandleFunc("/ext/", s.handleExt)
+	mux.HandleFunc(tokenPathPrefix, s.handleTokenPath)
 	mux.HandleFunc(CatalogImagePrefix, s.handleCatalogImage)
 	go http.Serve(ln, mux) //nolint:errcheck
 	return nil
@@ -140,8 +149,33 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 			SameSite: http.SameSiteLaxMode,
 		})
 	}
-	// /ext/{id}/...
-	rest := strings.TrimPrefix(r.URL.Path, "/ext/")
+	s.serveExt(w, r, strings.TrimPrefix(r.URL.Path, "/ext/"))
+}
+
+// handleTokenPath serves /t/<token>/ext/{id}/... like /ext/{id}/... with the
+// token taken from the path.
+func (s *Server) handleTokenPath(w http.ResponseWriter, r *http.Request) {
+	s.cors(w)
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	tok, tail, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, tokenPathPrefix), "/")
+	if subtle.ConstantTimeCompare([]byte(tok), []byte(s.token)) != 1 {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	rest, ok := strings.CutPrefix(tail, "ext/")
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	s.serveExt(w, r, rest)
+}
+
+// serveExt serves {id}/{file} from an active extension's folder; rest is the
+// path after /ext/, and the caller has checked the token.
+func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 	parts := strings.SplitN(rest, "/", 2)
 	if len(parts) == 0 || parts[0] == "" {
 		http.NotFound(w, r)
@@ -189,6 +223,10 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Cache-Control", "no-store")
+	// On every file, not only pages: a worker takes its policy from its
+	// script's response. Read per request, so a grant or revoke holds from
+	// the next load.
+	w.Header().Set("Content-Security-Policy", pagePolicy(requestOrigin(r), ext.ID, s.registry.HasGrant(ext.ID, "network")))
 	if extLower == ".html" || extLower == ".htm" {
 		raw, err := os.ReadFile(abs)
 		if err != nil {
@@ -225,6 +263,46 @@ func (s *Server) handleCatalogImage(w http.ResponseWriter, r *http.Request) {
 	// Named by content sha, so it never changes.
 	w.Header().Set("Cache-Control", "private, max-age=86400")
 	_, _ = w.Write(data)
+}
+
+var hostPattern = regexp.MustCompile(`^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?$`)
+
+// requestOrigin is the origin the page was loaded from, or "" when the Host
+// header isn't a plain host[:port].
+func requestOrigin(r *http.Request) string {
+	if !hostPattern.MatchString(r.Host) {
+		return ""
+	}
+	return "http://" + r.Host
+}
+
+// pagePolicy is the Content-Security-Policy for an extension's pages: its own
+// folder, the SDK, data: and blob:, and https:/wss: only with the network
+// grant. Sources are scoped to /ext/{id}/ so a page can't read another
+// extension's files from the same origin. Pages post to the app through
+// postMessage, which no directive covers.
+func pagePolicy(origin, id string, network bool) string {
+	own := "'self'"
+	if origin != "" {
+		own = origin + "/ext/" + id + "/ " + origin + SDKPath
+	}
+	web, remote := "", ""
+	if network {
+		web, remote = " https:", " https: wss:"
+	}
+	return strings.Join([]string{
+		"default-src " + own + " data: blob:",
+		"script-src " + own + " 'unsafe-inline' 'unsafe-eval' blob:" + web,
+		"style-src " + own + " 'unsafe-inline'" + web,
+		"img-src " + own + " data: blob:" + remote,
+		"font-src " + own + " data:" + web,
+		"media-src " + own + " data: blob:" + remote,
+		"connect-src " + own + " data: blob:" + remote,
+		"worker-src " + own + " blob:",
+		"frame-src 'none'",
+		"form-action 'none'",
+		"base-uri 'none'",
+	}, "; ")
 }
 
 func injectHTMLBootStyle(html []byte, scheme string) []byte {

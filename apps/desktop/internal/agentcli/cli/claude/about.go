@@ -9,7 +9,7 @@ import (
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "Anthropic's coding agent CLI, with chat, resume and forking.",
+		Description:   "Anthropic Claude Code CLI with chat, resume, and session forking.",
 		Homepage:      "https://claude.com/claude-code",
 		Featured:      true,
 		Essential:     true,

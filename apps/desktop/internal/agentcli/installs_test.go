@@ -3,6 +3,7 @@ package agentcli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"qterm/internal/agentcli/core"
@@ -69,5 +70,26 @@ func TestMCPNeedsAManager(t *testing.T) {
 	caps, err := GetToolsCaps("codex")
 	if err != nil || len(caps.MCPScopes) != 2 {
 		t.Fatalf("%+v %v", caps, err)
+	}
+}
+
+// Released ids name saved sessions, defaults and switched-off providers.
+func TestAdapterIDs(t *testing.T) {
+	kept := map[string]bool{"claude": false, "codex": false, "gemini": false, "grok": false, "agy": false, "cursor": false, "plain": false}
+	for _, id := range strings.Fields(`opencode copilot pi kiro kimi droid goose cline qwen-code muse opencode2 fx devin
+		kilo aug hermes codebuddy omp mimo-code dsh qoder-cn aider amp crush continue mistral-vibe rovo qoder
+		minimax-code openclaude autohand codebuff command-code trae zcode openclaw`) {
+		kept[id] = true
+	}
+	seen := map[string]bool{}
+	for _, a := range All() {
+		optIn, known := kept[a.ID()]
+		if !known || seen[a.ID()] || IsOptIn(a.ID()) != optIn {
+			t.Errorf("%s: known %v, repeated %v, opt-in %v", a.ID(), known, seen[a.ID()], IsOptIn(a.ID()))
+		}
+		seen[a.ID()] = true
+	}
+	if len(seen) != len(kept) {
+		t.Errorf("%d agents of %d", len(seen), len(kept))
 	}
 }

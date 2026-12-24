@@ -139,6 +139,13 @@ func TestTurn(t *testing.T) {
 		return strings.Contains(string(b), `"value":"b"`) || strings.Contains(string(b), `"cancelled":true`)
 	})
 	waitFor(t, "the turn's end", func() bool { host.mu.Lock(); defer host.mu.Unlock(); return !host.working && host.used == 120 })
+	space, err := conn.(core.ChatContextReader).ReadContext()
+	if err != nil || space == nil || space.Used != 120 || space.Max != 1000 || len(space.Rows) != 2 {
+		t.Fatalf("what fills the conversation: %+v %v", space, err)
+	}
+	if ch := core.MidTurnChanges(conn); ch == nil || !ch.Model || !ch.Effort || !ch.PermissionMode {
+		t.Fatalf("all of it can change mid-turn: %+v", ch)
+	}
 	items := host.list()
 	if len(items) != 4 {
 		t.Fatalf("%+v", items)

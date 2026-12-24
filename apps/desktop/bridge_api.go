@@ -3,11 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
-	"strings"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/config"
 	"qterm/internal/notch"
+	"strings"
 )
 
 func (a *App) startAgentBridge() {
@@ -175,15 +175,27 @@ func (a *App) UpdateAgentTool(cliID, kind, toolID string) error {
 	return agentcli.UpdateTool(cliID, agentcli.ToolKind(kind), toolID)
 }
 
-// isProviderDisabled reports whether the user switched this provider off in Settings.
+// isProviderDisabled reports whether a provider is off: the user switched it
+// off in Settings, or it is an opt-in provider whose CLI isn't installed.
 func (a *App) isProviderDisabled(id string) bool {
 	if a == nil || a.store == nil || id == "" {
 		return false
 	}
-	return a.store.Get().DisabledProviders[id]
+	if a.store.Get().DisabledProviders[id] {
+		return true
+	}
+	return optInAbsent(id)
 }
 
-// DisabledProviders returns the map of provider ids disabled by the user.
+// optInAbsent is an opt-in provider whose CLI isn't on this machine: it
+// stays out of pickers until installed.
+func optInAbsent(id string) bool {
+	ad, ok := agentcli.Find(id)
+	return ok && agentcli.IsOptIn(id) && !ad.Installed()
+}
+
+// DisabledProviders returns the providers that are off: switched off by the
+// user, or opt-in providers not installed here.
 func (a *App) DisabledProviders() map[string]bool {
 	out := map[string]bool{}
 	if a == nil || a.store == nil {
@@ -192,6 +204,11 @@ func (a *App) DisabledProviders() map[string]bool {
 	for k, v := range a.store.Get().DisabledProviders {
 		if v {
 			out[k] = true
+		}
+	}
+	for _, ad := range agentcli.AgentAdapters() {
+		if agentcli.IsOptIn(ad.ID()) && !ad.Installed() {
+			out[ad.ID()] = true
 		}
 	}
 	return out
@@ -388,6 +405,17 @@ func (b *bridgeAPI) CreateProject(path, name string) (map[string]any, error) {
 
 func (b *bridgeAPI) RenameProject(id, name string) error {
 	return b.app.RenameProject(id, name)
+}
+
+func (b *bridgeAPI) DeleteProject(id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return fmt.Errorf("project id is required")
+	}
+	if _, ok := b.app.projects.Get(id); !ok {
+		return fmt.Errorf("project %q not found", id)
+	}
+	return b.app.RemoveProject(id)
 }
 
 func (b *bridgeAPI) ListProjects() ([]map[string]any, error) {

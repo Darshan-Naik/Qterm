@@ -25,8 +25,8 @@ type Response struct {
 }
 
 type DiagnosticsEvent struct {
-	ProjectID    string        `json:"projectId"`
-	LanguageID   string        `json:"languageId"`
-	URI          string        `json:"uri"`
-	Diagnostics  []interface{} `json:"diagnostics"`
+	ProjectID   string        `json:"projectId"`
+	LanguageID  string        `json:"languageId"`
+	URI         string        `json:"uri"`
+	Diagnostics []interface{} `json:"diagnostics"`
 }

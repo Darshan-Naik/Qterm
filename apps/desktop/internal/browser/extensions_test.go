@@ -20,7 +20,7 @@ func (fakeExtRuntime) Supported() bool { return true }
 func (fakeExtRuntime) Load(key, _ string, uniqueID string, _ time.Duration) (webkit.LoadedExtension, error) {
 	return webkit.LoadedExtension{ID: uniqueID, BaseURL: "webkit-extension://" + key + "/"}, nil
 }
-func (fakeExtRuntime) Unload(string)                                       {}
+func (fakeExtRuntime) Unload(string)                                        {}
 func (fakeExtRuntime) OpenPage(string, string, string, time.Duration) error { return nil }
 
 func TestParseStoreExtensionID(t *testing.T) {

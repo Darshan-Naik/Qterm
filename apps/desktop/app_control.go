@@ -9,7 +9,6 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/config"
 	"qterm/internal/control"
-	"qterm/internal/managed"
 	"qterm/internal/notch"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
@@ -25,7 +24,7 @@ func (h *controlHost) ListProjects(caller string) []control.ProjectView {
 	list := h.app.ListProjects()
 	out := make([]control.ProjectView, 0, len(list))
 	for _, p := range list {
-		out = append(out, control.ProjectView{ProjectID: p.ID, Name: p.Name, Path: p.Path, IsCallerProject: p.ID == own})
+		out = append(out, control.ProjectView{ID: p.ID, Name: p.Name, Path: p.Path, IsCallerProject: p.ID == own})
 	}
 	return out
 }
@@ -116,10 +115,22 @@ func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) erro
 	if strings.TrimSpace(prompt) == "" {
 		return control.Fail("Need a prompt.")
 	}
-	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
+	if err := h.needSession(sessionID); err != nil {
+		return err
+	}
+	if err := h.stillOnTeam(sessionID); err != nil {
 		return err
 	}
 	return h.app.submitPrompt(sessionID, prompt)
+}
+
+// stillOnTeam refuses a member that was released: its conversation is kept to
+// be read, and a message would start its agent again.
+func (h *controlHost) stillOnTeam(sessionID string) error {
+	if _, seat, ok := h.app.orchestratorSeat(sessionID); ok && seat.State == "dismissed" {
+		return control.Fail(fmt.Sprintf("%s has been released, so its session can only be read.", memberLabel(seat)))
+	}
+	return nil
 }
 
 func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error {
@@ -127,7 +138,7 @@ func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error 
 	if sessionID == callerSessionID {
 		return control.Fail("You cannot interrupt yourself.")
 	}
-	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
+	if err := h.needSession(sessionID); err != nil {
 		return err
 	}
 	return h.app.interruptAgent(sessionID)
@@ -135,30 +146,36 @@ func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error 
 
 func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 	sessionID = strings.TrimSpace(sessionID)
-	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
+	if err := h.needSession(sessionID); err != nil {
 		return err
 	}
 	if sessionID == callerSessionID {
 		return control.Fail("You cannot close yourself. Just finish your turn.")
 	}
-	cfg := h.app.store.Get()
-	meta, _ := sessionByID(cfg, sessionID)
-	if managed.IsBotSession(harnessStateOf(cfg), sessionID) {
-		return control.Fail(fmt.Sprintf("%q is a bot. Only the user can remove one.", meta.Name))
-	}
-	// One the user started is theirs to close.
-	if meta.ParentSessionID != callerSessionID && meta.CreatedBy != createdByAgent {
-		mgr := managed.Of(harnessStateOf(cfg), sessionID)
-		if mgr == nil || mgr.OwnerSessionID != callerSessionID {
-			return control.Fail("You can only close sessions an agent started.")
-		}
-	}
-	doomed := append(subSessionsOf(cfg, sessionID), sessionID)
-	if slices.Contains(doomed, callerSessionID) {
+	if slices.Contains(subSessionsOf(h.app.store.Get(), sessionID), callerSessionID) {
 		return control.Fail("You cannot close a session you are running under.")
 	}
-	for _, id := range doomed {
-		_ = h.app.killSessionUnchecked(id)
+	return h.app.closeForAgent(sessionID)
+}
+
+// closeForAgent closes a session at an agent's request, whoever it belongs to.
+// One that a bot or an orchestrator is built on isn't pulled from under it: a
+// bot's agent stops, a team member is released, and an orchestrator is
+// cancelled, each keeping its conversation.
+func (a *App) closeForAgent(sessionID string) error {
+	if _, ok := a.botForOwnSession(sessionID); ok {
+		_ = a.interruptAgent(sessionID)
+		a.closeACP(sessionID)
+		return nil
+	}
+	if o, seat, ok := a.orchestratorSeat(sessionID); ok {
+		if isLeadSeat(seat) {
+			return a.cancelOrchestrator(o.ID, "Closed by an agent.")
+		}
+		return a.releaseOrchestratorMember(o.ID, sessionID, "", "Closed by an agent.")
+	}
+	for _, id := range append(subSessionsOf(a.store.Get(), sessionID), sessionID) {
+		_ = a.killSessionUnchecked(id)
 	}
 	return nil
 }
@@ -189,11 +206,8 @@ func (h *controlHost) RenameSession(callerSessionID, sessionID, name string) err
 	if name == "" {
 		return control.Fail("Need a name.")
 	}
-	if err := h.ensureCallerMayDrive(callerSessionID, sessionID); err != nil {
+	if err := h.needSession(sessionID); err != nil {
 		return err
-	}
-	if managed.IsBotSession(harnessStateOf(h.app.store.Get()), sessionID) {
-		return control.Fail("A bot is renamed by editing the bot.")
 	}
 	if looksLikeAgentStatusTitle(name) {
 		return control.Fail(fmt.Sprintf("%q says what an agent is doing, not what the session is about.", name))
@@ -201,16 +215,19 @@ func (h *controlHost) RenameSession(callerSessionID, sessionID, name string) err
 	if !h.app.renameSession(sessionID, name, renameAgent) {
 		return control.Fail("Session not found.")
 	}
+	// A bot and its conversation go by one name.
+	if bot, ok := h.app.botForOwnSession(sessionID); ok {
+		if _, err := h.app.updateBotMeta(bot.ID, func(b *config.BotMeta) { b.Name = name }); err != nil {
+			return control.Fail(err.Error())
+		}
+		h.app.emit("bots:changed")
+	}
 	return nil
 }
 
-// NotifyUser puts something in front of the user, unless it isn't theirs to
-// hear or they are already looking.
+// NotifyUser puts something in front of the user, unless they are already
+// looking.
 func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool) (control.Delivery, error) {
-	c := h.caller(callerSessionID)
-	if c.Role == control.RoleMember && h.app.teamRunning(c.TeamID) {
-		return control.Delivery{OK: true, Reason: "You are on a team, so the user is not watching you directly. Tell your lead with team_report, or call team_request_gate if you cannot continue without a person."}, nil
-	}
 	if strings.TrimSpace(title) == "" {
 		title = h.app.sessionNotifyName(callerSessionID)
 	}
@@ -252,12 +269,17 @@ func controlStatus(s activity.State) control.SessionStatus {
 	}
 }
 
-func (h *controlHost) ensureCallerMayDrive(caller, target string) error {
+// needSession checks that a session exists: an agent may prompt, interrupt,
+// rename or close any.
+func (h *controlHost) needSession(target string) error {
 	if target == "" {
 		return control.Fail("Need a session id.")
 	}
 	if h.app.store == nil {
 		return control.Fail("Control plane is not ready.")
 	}
-	return mayDrive(h.app.store.Get(), h.caller(caller), target)
+	if _, ok := sessionByID(h.app.store.Get(), target); !ok {
+		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", target))
+	}
+	return nil
 }

@@ -22,6 +22,13 @@ describe("parseInvocations", () => {
     assert.deepEqual(found("use $figma:use"), [["skill", "figma:use", "$figma:use"]]);
   });
 
+  it("takes a skill named outright, known or not", () => {
+    assert.deepEqual(found("/skill:review or /skill:pdf."), [
+      ["skill", "review", "/skill:review"],
+      ["skill", "pdf", "/skill:pdf"],
+    ]);
+  });
+
   it("leaves paths, variables and unknown names as text", () => {
     assert.deepEqual(found("look in /tmp and /usr/bin with $HOME, a/review @src/app.ts"), []);
   });

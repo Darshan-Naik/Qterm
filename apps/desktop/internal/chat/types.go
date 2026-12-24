@@ -29,20 +29,20 @@ type FormField struct {
 
 // Item is one timeline entry. Id is stable while streaming updates replace it.
 type Item struct {
-	Kind       string            `json:"kind"` // user | assistant | thinking | tool | task | report | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
-	ID         string            `json:"id"`
-	Text       string            `json:"text,omitempty"`
-	Name       string            `json:"name,omitempty"`
-	Summary    string            `json:"summary,omitempty"`
-	Status     string            `json:"status,omitempty"` // running | done | error | pending | approved | denied
-	Result     string            `json:"result,omitempty"`
-	Language   string            `json:"language,omitempty"` // shell | mermaid | …
-	Code       string            `json:"code,omitempty"`
-	ImageCount int               `json:"imageCount,omitempty"`
+	Kind       string `json:"kind"` // user | assistant | thinking | tool | task | report | plan | permission | notice | error | shell | mermaid | recovery | form | nextstep
+	ID         string `json:"id"`
+	Text       string `json:"text,omitempty"`
+	Name       string `json:"name,omitempty"`
+	Summary    string `json:"summary,omitempty"`
+	Status     string `json:"status,omitempty"` // running | done | error | pending | approved | denied
+	Result     string `json:"result,omitempty"`
+	Language   string `json:"language,omitempty"` // shell | mermaid | …
+	Code       string `json:"code,omitempty"`
+	ImageCount int    `json:"imageCount,omitempty"`
 	// User items: a small data URL per attached image that has one, and
 	// the path of each one's full-size copy ("" where none was kept).
-	Thumbnails []string `json:"thumbnails,omitempty"`
-	Images     []string `json:"images,omitempty"`
+	Thumbnails []string          `json:"thumbnails,omitempty"`
+	Images     []string          `json:"images,omitempty"`
 	Answers    map[string]string `json:"answers,omitempty"`
 	DurationMs int64             `json:"durationMs,omitempty"`
 	Steps      []PlanStep        `json:"steps,omitempty"`
@@ -298,11 +298,11 @@ type Event struct {
 	SessionID string `json:"sessionId"`
 	// Seq is set on state, meta and working: one lower than what was already
 	// applied is out of date.
-	Seq       int64  `json:"seq,omitempty"`
-	State     *State `json:"state,omitempty"`
-	Item      *Item  `json:"item,omitempty"`
-	Working   *bool  `json:"working,omitempty"`
-	Error     string `json:"error,omitempty"`
+	Seq     int64  `json:"seq,omitempty"`
+	State   *State `json:"state,omitempty"`
+	Item    *Item  `json:"item,omitempty"`
+	Working *bool  `json:"working,omitempty"`
+	Error   string `json:"error,omitempty"`
 }
 
 // Permission modes (agent-agnostic labels).

@@ -19,17 +19,17 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
   return (
     <div className="flex max-h-[inherit] flex-col">
       <header className="flex shrink-0 items-center gap-2 border-b border-border/50 py-1.5 pl-3 pr-1.5">
-        <span className="text-[12.5px] font-medium">Usage</span>
+        <span className="text-[12.5px] font-medium">Live usage</span>
         {updatedAt ? (
-          <span className="text-[11px] text-muted-foreground">{formatTime(updatedAt)}</span>
+          <span className="text-[11px] text-muted-foreground">Updated {formatTime(updatedAt)}</span>
         ) : null}
         <Button
           size="icon"
           variant="ghost"
           className="ml-auto size-7 text-muted-foreground"
           disabled={syncing}
-          aria-label="Refresh usage"
-          title="Refresh"
+          aria-label="Refresh all usage"
+          title="Refresh all"
           onClick={() => void refreshUsage()}
         >
           {syncing ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
@@ -48,7 +48,7 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
         {reports.length === 0 ? (
           <p className="px-3 py-6 text-center text-[12px] text-muted-foreground">
-            {syncing ? "Checking usage…" : "No usage yet."}
+            {syncing ? "Checking usage…" : "No usage recorded yet."}
           </p>
         ) : (
           reports.map((r) => (
@@ -56,7 +56,7 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
               key={r.adapterId}
               report={r}
               syncing={syncingIds.includes(r.adapterId)}
-              onRefresh={() => void refreshUsage(r.adapterId)}
+              onRefresh={() => void refreshUsage({ adapterId: r.adapterId })}
             />
           ))
         )}
@@ -66,7 +66,7 @@ export function LiveUsagePanel({ reports, updatedAt, syncingIds, onHide, onOpenD
         onClick={onOpenDetails}
         className="flex shrink-0 cursor-pointer items-center justify-between border-t border-border/50 px-3 py-2 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
       >
-        Usage details
+        Open full usage
         <ArrowRight className="size-3.5" />
       </button>
     </div>

@@ -4,7 +4,7 @@ import "qterm/internal/agentcli/core"
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "Google's open-source agent CLI, with chat and session resume.",
+		Description:   "Google Gemini CLI with chat and session resume.",
 		Homepage:      "https://github.com/google-gemini/gemini-cli",
 		Featured:      true,
 		SignInCommand: "gemini",

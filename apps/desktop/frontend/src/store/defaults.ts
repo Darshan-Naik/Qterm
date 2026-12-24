@@ -65,14 +65,14 @@ export const UI_ZOOM_MAX = 150;
 export const UI_ZOOM_DEFAULT = 100;
 export const UI_ZOOM_STEP = 10;
 
+/** How much the notch shows. Matches config.DefaultNotchMode. */
+export type NotchMode = "always" | "notifications" | "off";
+export const DEFAULT_NOTCH_MODE: NotchMode = "always";
+
 /** Animation level, applied as `html[data-motion]`. Matches config.DefaultMotionLevel. */
 export type MotionLevel = "full" | "reduced" | "off";
 export const MOTION_LEVELS: MotionLevel[] = ["full", "reduced", "off"];
 export const DEFAULT_MOTION_LEVEL: MotionLevel = "full";
-
-/** How much the notch shows. Matches config.DefaultNotchMode. */
-export type NotchMode = "always" | "notifications" | "off";
-export const DEFAULT_NOTCH_MODE: NotchMode = "always";
 
 export function clampFontSize(n: number) {
   const v = Math.round(Number(n) || FONT_SIZE_DEFAULT);
@@ -89,6 +89,9 @@ export const NOTIFY_COMMAND_MIN_DEFAULT = 8;
 
 /** The chat box glows while the agent works (`DefaultComposerGlow` in Go). */
 export const COMPOSER_GLOW_DEFAULT = true;
+
+/** The title bar shows live provider limits (`DefaultShowLiveUsage` in Go). */
+export const SHOW_LIVE_USAGE_DEFAULT = true;
 export const NOTIFY_COMMAND_MIN_MIN = 3;
 export const NOTIFY_COMMAND_MIN_MAX = 120;
 

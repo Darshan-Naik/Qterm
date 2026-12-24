@@ -12,6 +12,7 @@ import {
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { fuzzyMatches } from "@/lib/fuzzy";
 import { keepKeysInField } from "@/lib/menuField";
+import { NextTurnLabel } from "./composer/NextTurnLabel";
 import type { ChatModelOption, ChatProviderModels } from "./types";
 
 const SECTION_LABEL =
@@ -153,6 +154,8 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   const label = hasAgent ? current?.label || currentModelId || agentName : "Select agent";
 
   const totalModels = groups.reduce((sum, g) => sum + g.models.length, 0);
+  // With no agent of its own there is nothing to pick but another agent.
+  const onlySwitches = !hasAgent && switchBlocked;
   const showSearch = totalModels > 5 || groups.length > 1;
 
   if (groups.length === 0) {
@@ -167,9 +170,15 @@ export const ChatModelPicker = memo(function ChatModelPicker({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger
-        disabled={disabled}
+        disabled={disabled || onlySwitches}
         aria-label="Model"
-        title={nextTurnOnly ? "Model (applies to the next turn)" : "Model"}
+        title={
+          onlySwitches
+            ? "Stop the agent to switch agents"
+            : nextTurnOnly
+              ? "Model (applies to next turn)"
+              : "Model"
+        }
         className={triggerClassName}
       >
         {adapterId ? <AgentIcon agent={adapterId} className="size-3.5 shrink-0" /> : null}
@@ -202,6 +211,8 @@ export const ChatModelPicker = memo(function ChatModelPicker({
           </>
         ) : null}
 
+        {nextTurnOnly && hasAgent ? <NextTurnLabel /> : null}
+
         <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {filteredGroups.length === 0 ? (
             <div className="px-2 py-3 text-center text-[11.5px] text-muted-foreground">
@@ -217,10 +228,6 @@ export const ChatModelPicker = memo(function ChatModelPicker({
                   {!group.isCurrent && (switchBlocked || hasConversation) ? (
                     <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
                       {switchBlocked ? "Stop to switch" : "Handoff"}
-                    </span>
-                  ) : group.isCurrent && nextTurnOnly ? (
-                    <span className="shrink-0 text-[9.5px] font-normal normal-case tracking-normal text-muted-foreground/75">
-                      Next turn
                     </span>
                   ) : null}
                 </DropdownMenuLabel>

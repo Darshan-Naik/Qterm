@@ -8,7 +8,7 @@ export function WorkspaceSection() {
         <SectionHeading
           kicker="Workspace"
           title="More than a shell"
-          body="The harness wraps agents with the surfaces you need to ship: teams, review, browser, and extensions, without dashboard clutter."
+          body="The harness wraps agents with the surfaces you need to ship: orchestrators, review, browser, and extensions, without dashboard clutter."
         />
         <div className="mx-auto mt-10 grid max-w-4xl gap-4 sm:grid-cols-3">
           {WORKSPACE_POINTS.map((point) => (

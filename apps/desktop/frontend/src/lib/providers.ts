@@ -92,7 +92,7 @@ export type AgentCLI = {
     resume?: boolean;
     fork?: boolean;
     history?: boolean;
-    /** Its chat gets the app's own tools, which bots and teams work through. */
+    /** Its chat gets the app's own tools, which bots and orchestrators work through. */
     appTools?: boolean;
   };
 };

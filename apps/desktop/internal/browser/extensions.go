@@ -87,9 +87,9 @@ type extManifest struct {
 	BrowserAction *struct {
 		DefaultPopup string `json:"default_popup"`
 	} `json:"browser_action"`
-	Theme       any      `json:"theme"`
-	App         any      `json:"app"`
-	Permissions []any    `json:"permissions"`
+	Theme       any   `json:"theme"`
+	App         any   `json:"app"`
+	Permissions []any `json:"permissions"`
 }
 
 // extRuntime abstracts WebKit's extension controller so unit tests don't need an AppKit loop.

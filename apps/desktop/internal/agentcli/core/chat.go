@@ -18,7 +18,7 @@ type Features struct {
 	Fork   bool `json:"fork,omitempty"`
 	// History: the app can delete the agent's own record of a session.
 	History bool `json:"history,omitempty"`
-	// AppTools: a chat gets the app's own tools, which bots and teams work
+	// AppTools: a chat gets the app's own tools, which bots and orchestrators work
 	// through.
 	AppTools bool `json:"appTools,omitempty"`
 }
@@ -284,6 +284,18 @@ type ChatContextReader interface {
 	ReadContext() (*chat.ContextBreakdown, error)
 }
 
+// ContextFill is the breakdown for an agent that says only how full its
+// conversation is, not with what; nil before it has said.
+func ContextFill(used, size int) *chat.ContextBreakdown {
+	if size <= 0 || used <= 0 {
+		return nil
+	}
+	return &chat.ContextBreakdown{Used: used, Max: size, Rows: chat.NonEmptyRows(
+		chat.ContextRow{Label: "Conversation so far", Tokens: used, Kind: "used"},
+		chat.ContextRow{Label: "Free space", Tokens: size - used, Kind: "free"},
+	)}
+}
+
 // ChatModel is one selectable model the agent offers.
 type ChatModel struct {
 	ID          string   `json:"id"`
@@ -334,7 +346,7 @@ func AdapterFeatures(a Adapter) Features {
 }
 
 // ToollessChat marks a ChatProvider whose agent can't be handed the app's
-// tools, so it can chat but not run a bot or sit on a team.
+// tools, so it can chat but not run a bot or sit on an orchestrator.
 type ToollessChat interface {
 	WithoutAppTools()
 }

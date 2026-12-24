@@ -10,9 +10,9 @@ import (
 // Agent configures one CLI that speaks the Agent Client Protocol.
 // Nothing here names a specific product; callers fill bin/args/modes.
 type Agent struct {
-	Bin string
-	Args    []string
-	Env     map[string]string
+	Bin  string
+	Args []string
+	Env  map[string]string
 	// FallbackPath is used when Bin is not on PATH.
 	FallbackPath func() string
 	// Find is set for an agent that is looked for some other way, instead of
@@ -30,6 +30,10 @@ type Agent struct {
 	// AutoApprove lets a call through in `auto` mode, where the agent has no
 	// native one, ahead of the app's own review (see autoReview).
 	AutoApprove func(toolCall map[string]any) bool
+	// AutoReview has the app review what AutoApprove leaves, in place of the
+	// missing native `auto` mode: routine calls go ahead, risky ones ask (see
+	// autoReview). Without it, everything that changes something asks.
+	AutoReview bool
 	// Subagents finds the sub-agents the agent runs as conversations of their
 	// own without saying so over the protocol. Nil when it has none to follow.
 	Subagents Subagents

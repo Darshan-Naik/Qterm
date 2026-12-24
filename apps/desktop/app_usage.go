@@ -13,8 +13,8 @@ import (
 // pushes it to every window as it changes.
 
 const (
-	eventUsageChanged = "usage:changed"
-	usageFile         = "usage-snapshot.json"
+	eventAgentUsageChanged = "agent-usage:changed"
+	usageFile              = "usage-snapshot.json"
 )
 
 var usageReader struct {
@@ -35,7 +35,7 @@ func (a *App) usage() *agentusage.Service {
 				defer a.windowMu.Unlock()
 				return !a.windowHidden
 			},
-			Emit: func(snap agentusage.Snapshot) { a.emit(eventUsageChanged, snap) },
+			Emit: func(snap agentusage.Snapshot) { a.emit(eventAgentUsageChanged, snap) },
 			File: file,
 		}, agentusage.NewMachine(func(key string) string { return agentcli.ShellEnv()(key) }))
 	})
@@ -80,19 +80,34 @@ func (a *App) usageAfterTurn(sessionID string) {
 	}
 }
 
-// AgentUsage is the last reading of every agent in use.
-func (a *App) AgentUsage() agentusage.Snapshot { return a.usage().State() }
-
-// RefreshAgentUsage asks one agent's provider now, or everyone's for "", and
-// returns the new reading.
-func (a *App) RefreshAgentUsage(adapterID string) agentusage.Snapshot {
-	return a.usage().Refresh(adapterID, true)
+// usageProvidersChanged drops the agents no longer in use and reads new ones.
+func (a *App) usageProvidersChanged() {
+	if !a.shuttingDown && a.ready {
+		go a.usage().AgentsChanged()
+	}
 }
 
-// SaveLiveUsageShown shows or hides the live usage in the title bar.
-func (a *App) SaveLiveUsageShown(shown bool) error {
+// AgentUsageSnapshot is the last reading of every agent in use.
+func (a *App) AgentUsageSnapshot() agentusage.Snapshot { return a.usage().State() }
+
+// ListAgentUsage is the last reading's reports.
+func (a *App) ListAgentUsage() []agentusage.Report { return a.usage().State().Reports }
+
+// SyncAgentUsage reads one agent again, or every one, and returns the new
+// reading. Progress is also pushed as agent-usage:changed.
+func (a *App) SyncAgentUsage(opts agentusage.RefreshOptions) agentusage.Snapshot {
+	return a.usage().Refresh(opts)
+}
+
+// SaveShowLiveUsage shows or hides the live usage in the title bar.
+func (a *App) SaveShowLiveUsage(on bool) error {
 	if a.store == nil {
 		return errAppNotReady()
 	}
-	return a.store.Update(func(cfg *config.AppConfig) { cfg.HideLiveUsage = !shown })
+	return a.store.Update(func(cfg *config.AppConfig) {
+		cfg.ShowLiveUsage = nil
+		if on != config.DefaultShowLiveUsage {
+			cfg.ShowLiveUsage = boolPtr(on)
+		}
+	})
 }

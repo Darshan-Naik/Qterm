@@ -77,12 +77,12 @@ type connection struct {
 	exitOnce       sync.Once
 	// Text that arrives in pieces, by item, and the items seen so far (an
 	// approval names the item it is about, not what that item does).
-	streamed      map[string]string
-	summaryPart   map[string]int
-	items         map[string]chat.Item
-	waiting       map[string]*gate
-	limits        map[string]any
-	mcpStatus     map[string]map[string]any
+	streamed    map[string]string
+	summaryPart map[string]int
+	items       map[string]chat.Item
+	waiting     map[string]*gate
+	limits      map[string]any
+	mcpStatus   map[string]map[string]any
 	// The last request's token counts, with the size of the window.
 	lastUsage     map[string]any
 	models        []core.ChatModel

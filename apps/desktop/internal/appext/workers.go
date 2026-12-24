@@ -58,7 +58,6 @@ type Workers struct {
 	nodeBin  string
 	script   string // path to extracted worker.mjs
 	onPost   func(extensionID, name string, payload any)
-	mu       sync.Mutex
 }
 
 // NewWorkers creates a worker manager. scriptDir receives the embedded worker.mjs.

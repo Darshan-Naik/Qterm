@@ -9,7 +9,7 @@ import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { NewChatTabTitle } from "@/features/new-chat/NewChatTabTitle";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { AutomationTabTitle } from "@/features/automations/AutomationTabTitle";
-import { TeamTabTitle } from "@/features/teams/TeamTabTitle";
+import { OrchestratorTabTitle } from "@/features/orchestrators/OrchestratorTabTitle";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 
 export const RENAME_SESSION_EVENT = "qterm:rename-session";
@@ -74,7 +74,7 @@ export function PaneTitle({
 
   if (isNewChatTab(sessionId)) return <NewChatTabTitle />;
   const workspaceTab = parseWorkspaceTab(sessionId);
-  if (workspaceTab?.kind === "team") return <TeamTabTitle teamId={workspaceTab.id} />;
+  if (workspaceTab?.kind === "orchestrator") return <OrchestratorTabTitle orchestratorId={workspaceTab.id} />;
   if (workspaceTab?.kind === "automation") return <AutomationTabTitle automationId={workspaceTab.id} />;
 
   if (editing) {

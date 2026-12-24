@@ -11,7 +11,7 @@ func TestParsePS(t *testing.T) {
 
 func TestGroupUsage(t *testing.T) {
 	procs := []usageProc{
-		{pid: 100, ppid: 1, cpu: 10, rss: 100},  // the app
+		{pid: 100, ppid: 1, cpu: 10, rss: 100},   // the app
 		{pid: 200, ppid: 100, cpu: 40, rss: 200}, // pty shell for s1
 		{pid: 201, ppid: 200, cpu: 40, rss: 300}, // agent under it
 		{pid: 300, ppid: 100, cpu: 20, rss: 50},  // chat agent (env says s2)

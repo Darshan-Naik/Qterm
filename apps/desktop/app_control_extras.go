@@ -136,7 +136,7 @@ func (h *controlHost) automationSession(caller, asked string) (mode, sessionID s
 	default:
 		return "", "", control.Fail(`"session" has to be "this" or "fresh".`)
 	}
-	if c := h.caller(caller); c.OnTeam() || c.Role == control.RoleWorker {
+	if c := h.caller(caller); c.OnOrchestrator() || c.Role == control.RoleWorker {
 		return "", "", control.Fail(`This session is run by someone else, so it cannot be scheduled. Use session "fresh".`)
 	}
 	return automations.SessionSame, caller, nil

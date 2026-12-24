@@ -7,7 +7,7 @@ import { MockReviewScene } from "./MockReviewScene";
 import { MockSceneTabs, PRODUCT_SCENES, type ProductSceneId } from "./MockSceneTabs";
 import { MockSidebar } from "./MockSidebar";
 import { MockSplit } from "./MockSplit";
-import { MockTeamScene } from "./MockTeamScene";
+import { MockOrchestratorScene } from "./MockOrchestratorScene";
 import { MockTopBar } from "./MockTopBar";
 
 export function ProductWindow() {
@@ -34,7 +34,7 @@ export function ProductWindow() {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (media.matches) return;
 
-    const order: ProductSceneId[] = ["chat", "review", "teams", "browser"];
+    const order: ProductSceneId[] = ["chat", "review", "orchestrators", "browser"];
     const id = window.setInterval(() => {
       setActiveTab((cur) => order[(order.indexOf(cur) + 1) % order.length]);
     }, 8500);
@@ -60,7 +60,7 @@ export function ProductWindow() {
           <MockSidebar agent={scene} />
           {activeTab === "chat" ? <MockSplit agent={scene} /> : null}
           {activeTab === "review" ? <MockReviewScene /> : null}
-          {activeTab === "teams" ? <MockTeamScene /> : null}
+          {activeTab === "orchestrators" ? <MockOrchestratorScene /> : null}
           {activeTab === "browser" ? <MockBrowserScene /> : null}
         </div>
         <MockBottomBar />

@@ -32,11 +32,11 @@ import (
 // never locked or modified.
 
 type externalBrowserSpec struct {
-	ID             string
-	Name           string
-	RelDir         string
-	KeychainSvc    string
-	KeychainAcct   string
+	ID           string
+	Name         string
+	RelDir       string
+	KeychainSvc  string
+	KeychainAcct string
 }
 
 var externalBrowsers = []externalBrowserSpec{

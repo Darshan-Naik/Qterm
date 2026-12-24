@@ -1,5 +1,5 @@
 import { toast } from "sonner";
-import { SaveLiveUsageShown } from "../../../wailsjs/go/main/App";
+import { SaveShowLiveUsage } from "../../../wailsjs/go/main/App";
 import { errorMessage } from "@/lib/errorMessage";
 import { uiStore } from "@/store/ui";
 
@@ -7,7 +7,7 @@ import { uiStore } from "@/store/ui";
 export async function setLiveUsageShown(shown: boolean): Promise<void> {
   uiStore.set({ showLiveUsage: shown });
   try {
-    await SaveLiveUsageShown(shown);
+    await SaveShowLiveUsage(shown);
   } catch (e) {
     uiStore.set({ showLiveUsage: !shown });
     toast.error(errorMessage(e, "Couldn't save that"));

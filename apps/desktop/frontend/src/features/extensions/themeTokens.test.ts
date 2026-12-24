@@ -122,9 +122,15 @@ describe("extensionAssetUrl", () => {
   it("encodes each part and adds the token", () => {
     assert.equal(
       extensionAssetUrl("http://127.0.0.1:9", "t k", "dusk", "/fonts/my font.woff2"),
-      "http://127.0.0.1:9/ext/dusk/fonts/my%20font.woff2?token=t%20k"
+      "http://127.0.0.1:9/t/t%20k/ext/dusk/fonts/my%20font.woff2"
     );
     assert.equal(extensionAssetUrl("http://h", "", "dusk", "a.css"), "http://h/ext/dusk/a.css");
     assert.equal(extensionAssetUrl("", "t", "dusk", "a.css"), "");
+  });
+
+  it("keeps the token when a stylesheet's relative url() resolves against it", () => {
+    const sheet = extensionAssetUrl("http://127.0.0.1:9", "abc", "dusk", "theme/dusk.css");
+    assert.equal(new URL("../fonts/a.woff2", sheet).href, "http://127.0.0.1:9/t/abc/ext/dusk/fonts/a.woff2");
+    assert.equal(new URL("img/bg.png?x=1", sheet).href, "http://127.0.0.1:9/t/abc/ext/dusk/theme/img/bg.png?x=1");
   });
 });

@@ -45,11 +45,17 @@ export function readMcpMention(raw: string): { server: string; label: string } |
   return tool ? { server: tool.server, label: mcpLabel(tool.server, tool.tool) } : null;
 }
 
+/** Reads `/name`, `$name` or `/skill:name`. The last names a skill outright. */
+export function readCommandMention(raw: string): { name: string; skill: boolean } {
+  const outright = /^\/skill:(.+)$/.exec(raw);
+  return outright ? { name: outright[1], skill: true } : { name: raw.slice(1), skill: false };
+}
+
 const trimPunctuation = (token: string) => token.replace(/[.,;:!?]+$/, "");
 
 /**
  * The names a draft calls. Only those the agent has: "/tmp" or "$HOME" in a
- * sentence is just text. A server written with its `mcp:` prefix always counts.
+ * sentence is just text. One written with its `mcp:` or `skill:` prefix always counts.
  */
 export function parseInvocations(text: string, names: PromptNames): Invocation[] {
   const out: Invocation[] = [];
@@ -73,13 +79,14 @@ export function parseInvocations(text: string, names: PromptNames): Invocation[]
       if (server) out.push({ ...at, kind: "mcp", label: server.name, description: server.description });
       continue;
     }
-    const command = names.commands.get(name);
-    if (!command) continue;
+    const written = readCommandMention(raw);
+    const command = names.commands.get(name) ?? names.commands.get(written.name.toLowerCase());
+    if (!command && !written.skill) continue;
     out.push({
       ...at,
-      kind: command.skill ? "skill" : "command",
-      label: command.name,
-      description: command.description,
+      kind: written.skill || command?.skill ? "skill" : "command",
+      label: command?.name ?? written.name,
+      description: command?.description,
     });
   }
   return out;

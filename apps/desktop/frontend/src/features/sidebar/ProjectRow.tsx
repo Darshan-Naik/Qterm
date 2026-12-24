@@ -45,11 +45,11 @@ import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/gi
 import { asWorktrees } from "@/features/git/types";
 import { AutomationRow, openNewAutomation, useSidebarAutomations } from "@/features/automations";
 import {
-  TeamRow,
-  collectTeamSessionIds,
-  openNewTeam,
-  useTeamsData,
-} from "@/features/teams";
+  OrchestratorRow,
+  collectOrchestratorSessionIds,
+  openNewOrchestrator,
+  useOrchestratorsData,
+} from "@/features/orchestrators";
 import { createAgentChat, createTerminal, isUnbound, setActiveScope } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { ExtensionRunsRow } from "./ExtensionRunsRow";
@@ -107,25 +107,28 @@ export function ProjectRow({
 }) {
   const allSessions = useUI((s) => s.sessions);
   const layoutKey = useUI((s) => collectSessionIds(s.splitTree).join("\0"));
-  const { teams, roles, clis: teamClis } = useTeamsData();
+  const { orchestrators, roles, clis: orchestratorClis } = useOrchestratorsData();
   const botOwnSessionIds = useBotOwnSessionIds();
   const sessionLocks = useSessionLocks();
 
-  const projectTeams = useMemo(
-    () => teams.filter((t) => (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
-    [teams, id, isHome]
+  const projectOrchestrators = useMemo(
+    () => orchestrators.filter((t) => (isHome ? isUnbound(t.projectId || "") : t.projectId === id)),
+    [orchestrators, id, isHome]
   );
-  const teamSessionIds = useMemo(() => collectTeamSessionIds(projectTeams), [projectTeams]);
+  const orchestratorSessionIds = useMemo(
+    () => collectOrchestratorSessionIds(projectOrchestrators),
+    [projectOrchestrators]
+  );
 
-  // Sidebar sessions exclude team sessions, bottom-panel terminals, and bot own chats.
+  // Sidebar sessions exclude orchestrator sessions, bottom-panel terminals, and bot own chats.
   const projectSessions = useMemo(
     () =>
       allSessions.filter((s) => {
-        if (teamSessionIds.has(s.id) || isPanelTerminal(s)) return false;
+        if (orchestratorSessionIds.has(s.id) || isPanelTerminal(s)) return false;
         if (isHome) return isUnbound(s.projectId) && !botOwnSessionIds.has(s.id);
         return s.projectId === id;
       }),
-    [allSessions, id, isHome, teamSessionIds, botOwnSessionIds]
+    [allSessions, id, isHome, orchestratorSessionIds, botOwnSessionIds]
   );
   // Extensions' background runs sit under one row per extension.
   const sessions = useMemo(() => projectSessions.filter((s) => !s.background), [projectSessions]);
@@ -167,16 +170,16 @@ export function ProjectRow({
     const only = new Set(conversationOnly.map((s) => s.id));
     return shownSessions.filter((s) => !only.has(s.id));
   }, [shownSessions, conversationOnly]);
-  const shownTeams = useMemo(() => {
-    // Archived teams live in the sidebar's archive, not the project.
-    const live = projectTeams.filter((t) => !t.archivedAt);
+  const shownOrchestrators = useMemo(() => {
+    // Archived orchestrators live in the sidebar's archive, not the project.
+    const live = projectOrchestrators.filter((t) => !t.archivedAt);
     if (!filtering || projectHit) return live;
     return live.filter(
       (t) =>
         textMatchesQuery(t.title, query) ||
         t.members.some((m) => textMatchesQuery(m.name || m.role, query))
     );
-  }, [filtering, projectHit, projectTeams, query]);
+  }, [filtering, projectHit, projectOrchestrators, query]);
 
   const automations = useSidebarAutomations();
   const shownAutomations = useMemo(
@@ -249,7 +252,7 @@ export function ProjectRow({
     filtering &&
     !projectHit &&
     shownSessions.length === 0 &&
-    shownTeams.length === 0 &&
+    shownOrchestrators.length === 0 &&
     shownAutomations.length === 0
   ) {
     return null;
@@ -275,9 +278,9 @@ export function ProjectRow({
   // What "Archive all" takes: the user's own sessions, not pinned ones.
   const archivable = sessions.filter((s) => !s.pinned && !s.botId && !s.background && !sessionLocks.has(s.id));
 
-  const totalPlainOrTeam =
+  const totalPlainOrOrchestrator =
     shownSessions.length +
-    shownTeams.length +
+    shownOrchestrators.length +
     shownAutomations.length +
     tree.worktrees.length +
     extensionRuns.length;
@@ -479,9 +482,9 @@ export function ProjectRow({
               <SquareTerminal className="size-3.5 opacity-70" />
               New terminal
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => openNewTeam(isHome ? "" : id)}>
+            <ContextMenuItem onClick={() => openNewOrchestrator(isHome ? "" : id)}>
               <Network className="size-3.5 opacity-70" />
-              New team…
+              New orchestrator…
             </ContextMenuItem>
             <ContextMenuItem onClick={() => openNewAutomation(isHome ? "" : id)}>
               <Clock className="size-3.5 opacity-70" />
@@ -604,13 +607,13 @@ export function ProjectRow({
         />
       )}
 
-      {showChildren && expanded && !isHome && totalPlainOrTeam === 0 ? (
+      {showChildren && expanded && !isHome && totalPlainOrOrchestrator === 0 ? (
         <div className="pl-4">
           <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
         </div>
       ) : null}
 
-      {showChildren && (expanded ? totalPlainOrTeam > 0 : extraSessions.length > 0) && (
+      {showChildren && (expanded ? totalPlainOrOrchestrator > 0 : extraSessions.length > 0) && (
         <Collapsible open={expanded}>
           <CollapsibleContent>
             <ProjectChildren
@@ -619,16 +622,16 @@ export function ProjectRow({
               tree={expanded ? tree : extraTree}
               openIds={openSessionIds}
               color={accent}
-              teams={
-                expanded && shownTeams.length + shownAutomations.length + extensionRuns.length > 0 ? (
+              orchestrators={
+                expanded && shownOrchestrators.length + shownAutomations.length + extensionRuns.length > 0 ? (
                   <div className="mt-0.5 min-w-0 space-y-0.5">
-                    {shownTeams.map((team) => (
-                      <TeamRow
-                        key={team.id}
-                        team={team}
+                    {shownOrchestrators.map((orchestrator) => (
+                      <OrchestratorRow
+                        key={orchestrator.id}
+                        orchestrator={orchestrator}
                         accent={accent}
                         roles={roles}
-                        clis={teamClis}
+                        clis={orchestratorClis}
                       />
                     ))}
                     {shownAutomations.map((automation) => (

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { setQueryData, useQuery } from "qortex-query-react";
-import { AgentUsage, RefreshAgentUsage } from "../../../wailsjs/go/main/App";
+import { AgentUsageSnapshot, SyncAgentUsage } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import type { AgentUsageReport } from "./types";
 
@@ -9,11 +9,18 @@ type UsageSnapshot = {
   /** Unix ms of the newest reading. */
   updatedAt?: number;
   syncing: boolean;
-  syncingIds: string[];
+  syncingAdapterIds: string[];
+};
+
+type RefreshOptions = {
+  /** One agent; every one in use without it. */
+  adapterId?: string;
+  /** False takes a recent answer as it is. */
+  fresh?: boolean;
 };
 
 const KEY = ["usage-snapshot"] as const;
-const EMPTY: UsageSnapshot = { reports: [], syncing: false, syncingIds: [] };
+const EMPTY: UsageSnapshot = { reports: [], syncing: false, syncingAdapterIds: [] };
 
 const toSnapshot = (raw: unknown): UsageSnapshot => ({ ...EMPTY, ...((raw as UsageSnapshot | null) ?? {}) });
 
@@ -24,14 +31,14 @@ let subscribed = false;
 function ensureSubscribed() {
   if (subscribed) return;
   subscribed = true;
-  EventsOn("usage:changed", (raw: unknown) => setQueryData<UsageSnapshot>(KEY, toSnapshot(raw)));
+  EventsOn("agent-usage:changed", (raw: unknown) => setQueryData<UsageSnapshot>(KEY, toSnapshot(raw)));
 }
 
 /** Every agent's token use and plan limits, as last read. */
 export function useLiveUsage(): UsageSnapshot {
   useEffect(ensureSubscribed, []);
   const { data } = useQuery(KEY, {
-    fetcher: async () => toSnapshot(await AgentUsage()),
+    fetcher: async () => toSnapshot(await AgentUsageSnapshot()),
     staleTime: 30_000,
     persist: true,
     refetchOnSubscribe: "always",
@@ -41,6 +48,6 @@ export function useLiveUsage(): UsageSnapshot {
 }
 
 /** Reads one agent's usage now, or everyone's. */
-export async function refreshUsage(adapterId = ""): Promise<void> {
-  setQueryData<UsageSnapshot>(KEY, toSnapshot(await RefreshAgentUsage(adapterId)));
+export async function refreshUsage({ adapterId = "", fresh = true }: RefreshOptions = {}): Promise<void> {
+  setQueryData<UsageSnapshot>(KEY, toSnapshot(await SyncAgentUsage({ adapterId, fresh })));
 }

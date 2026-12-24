@@ -1,44 +1,31 @@
 import { toast } from "sonner";
+import { confirm } from "@/lib/confirm";
 import { uiStore, type AppUpdateInfo } from "@/store/ui";
 import {
   ApplyAppUpdateAndRestart,
   CheckForAppUpdate,
   ConsumeAppUpdated,
+  ConsumePluginRefresh,
   ListUpdateRisk,
   SkipAppUpdate,
+  StartAppUpdateDownload,
 } from "../../../wailsjs/go/main/App";
-import { countAgentTasks, updateInstallWarning } from "./updateInstallWarning";
+import { countAgentTasks, restartUpdateLabel, updateInstallWarning } from "./updateInstallWarning";
 import { applyUpdateProgress, applyUpdateStatus, pluginRefreshToast, updatedToastCopy } from "./updateStatus";
-import { ConsumePluginRefresh } from "../../../wailsjs/go/main/App";
+import {
+  dismissAppUpdateToast,
+  resetUpdateToastDismissals,
+  showCheckErrorToast,
+  showCheckingUpdateToast,
+  showInstallErrorToast,
+  showUpToDateToast,
+  syncAppUpdateToast,
+} from "./updateToast";
 
 export type AppUpdateStatus = AppUpdateInfo;
 
-const TOAST_ID = "app-update";
-
-let dialogOpen = false;
-const dialogListeners = new Set<(open: boolean) => void>();
-
-function emitDialog() {
-  for (const listener of dialogListeners) listener(dialogOpen);
-}
-
-export function openUpdateDialog() {
-  dialogOpen = true;
-  emitDialog();
-}
-
-export function closeUpdateDialog() {
-  dialogOpen = false;
-  emitDialog();
-}
-
-export function subscribeUpdateDialog(listener: (open: boolean) => void): () => void {
-  dialogListeners.add(listener);
-  listener(dialogOpen);
-  return () => {
-    dialogListeners.delete(listener);
-  };
-}
+let userTriggeredDownload = false;
+let restartInFlight = false;
 
 function asStatus(raw: unknown): AppUpdateStatus | null {
   if (!raw || typeof raw !== "object") return null;
@@ -58,8 +45,31 @@ function asStatus(raw: unknown): AppUpdateStatus | null {
   };
 }
 
+function presentToast(status: AppUpdateStatus | null, opts?: { force?: boolean; showError?: boolean }): void {
+  syncAppUpdateToast(status, {
+    force: opts?.force,
+    showError: opts?.showError ?? userTriggeredDownload,
+    onRestart: () => {
+      void restartToUpdate();
+    },
+    onRetry: () => {
+      void startAppUpdateDownload();
+    },
+  });
+}
+
 export function rememberAppUpdate(status: AppUpdateStatus | null) {
   uiStore.set({ appUpdate: status });
+}
+
+export function handleIncomingAppUpdate(raw: unknown) {
+  const status = asStatus(raw);
+  if (!status) return;
+  const next = applyUpdateStatus(uiStore.get().appUpdate, status);
+  rememberAppUpdate(next);
+  if (next.available && !next.skipped && (next.state === "downloading" || next.state === "ready")) {
+    presentToast(next);
+  }
 }
 
 export function mergeUpdateProgress(raw: unknown) {
@@ -72,7 +82,45 @@ export function mergeUpdateProgress(raw: unknown) {
     total: Number(o.total || 0),
     error: String(o.error || ""),
   });
-  if (next) rememberAppUpdate(next);
+  if (!next) return;
+  rememberAppUpdate(next);
+  presentToast(next);
+  if (next.state === "ready" || next.state === "error") {
+    userTriggeredDownload = false;
+  }
+}
+
+export function showCurrentUpdateToast(): void {
+  const status = uiStore.get().appUpdate;
+  if (!status?.available) return;
+  presentToast(status, { force: true, showError: true });
+}
+
+export async function startAppUpdateDownload(): Promise<void> {
+  userTriggeredDownload = true;
+  resetUpdateToastDismissals();
+  const cur = uiStore.get().appUpdate;
+  if (cur?.available) {
+    if (cur.state === "ready") {
+      presentToast(cur, { force: true });
+      return;
+    }
+    presentToast({ ...cur, state: "downloading", error: "" }, { force: true });
+  }
+  try {
+    await StartAppUpdateDownload();
+  } catch (e: unknown) {
+    userTriggeredDownload = false;
+    const err = e as { message?: string };
+    const latest = uiStore.get().appUpdate;
+    if (latest) {
+      const failed = { ...latest, state: "error", error: String(err?.message || e || "Download failed.") };
+      rememberAppUpdate(failed);
+      presentToast(failed, { force: true, showError: true });
+    } else {
+      showCheckErrorToast(String(err?.message || e || "Try again in a bit."));
+    }
+  }
 }
 
 export async function remindLaterAppUpdate(status?: AppUpdateStatus | null): Promise<void> {
@@ -81,20 +129,26 @@ export async function remindLaterAppUpdate(status?: AppUpdateStatus | null): Pro
   if (version) {
     await skipAppUpdate(version);
   }
-  closeUpdateDialog();
-  toast.dismiss(TOAST_ID);
+  dismissAppUpdateToast();
 }
 
-/** What restarting now would kill, as restart-confirm copy. Null when nothing is running. */
+/** What restarting now would kill, as restart-confirm copy. Null when all sessions are idle. */
 export async function loadUpdateRiskWarning(): Promise<ReturnType<typeof updateInstallWarning>> {
   let busy: { name: string; commands: string[] }[] = [];
+  let workingSessions: string[] = [];
   try {
-    const risk = await ListUpdateRisk();
+    const risk = (await ListUpdateRisk()) as {
+      busy?: Array<{ name?: unknown; commands?: unknown }>;
+      workingSessions?: unknown;
+    } | null;
     if (Array.isArray(risk?.busy)) {
       busy = risk.busy.map((row) => ({
         name: String(row?.name || "Terminal"),
         commands: Array.isArray(row?.commands) ? row.commands.map(String) : [],
       }));
+    }
+    if (Array.isArray(risk?.workingSessions)) {
+      workingSessions = risk.workingSessions.map(String).filter(Boolean);
     }
   } catch {
     // Agent-hook activity still covers in-progress work.
@@ -102,6 +156,7 @@ export async function loadUpdateRiskWarning(): Promise<ReturnType<typeof updateI
   return updateInstallWarning({
     sessionCount: 0,
     busy,
+    workingSessions,
     agentTasks: countAgentTasks(uiStore.get().paneAnimations),
   });
 }
@@ -115,11 +170,35 @@ export async function applyReadyAppUpdate(): Promise<boolean> {
     return true;
   } catch (e: unknown) {
     const err = e as { message?: string };
-    toast.error("Could not install the update", {
-      id: TOAST_ID,
-      description: String(err?.message || e || "Try again in a bit."),
-    });
+    showInstallErrorToast(String(err?.message || e || "Try again in a bit."));
     return false;
+  }
+}
+
+/**
+ * Restart into a ready update. Restarts right away when all sessions are idle;
+ * shows a confirmation dialog first if any session or command is still running.
+ */
+export async function restartToUpdate(): Promise<boolean> {
+  const status = uiStore.get().appUpdate;
+  if (!status || status.state !== "ready") return false;
+  if (restartInFlight) return false;
+  restartInFlight = true;
+  try {
+    const warning = await loadUpdateRiskWarning();
+    if (warning) {
+      const confirmed = await confirm({
+        title: warning.title,
+        description: warning.description,
+        confirmLabel: restartUpdateLabel,
+        cancelLabel: "Cancel",
+        destructive: true,
+      });
+      if (!confirmed) return false;
+    }
+    return await applyReadyAppUpdate();
+  } finally {
+    restartInFlight = false;
   }
 }
 
@@ -134,25 +213,34 @@ export async function fetchAppUpdate(): Promise<AppUpdateStatus> {
 }
 
 export async function runManualUpdateCheck(): Promise<AppUpdateStatus | null> {
+  showCheckingUpdateToast();
   try {
     const status = await fetchAppUpdate();
     if (!status.available) {
-      toast.success("You're up to date", {
-        id: TOAST_ID,
-        description: status.currentVersion
-          ? `Qterm ${status.currentVersion} is the latest release.`
-          : "No newer release was found.",
-      });
+      showUpToDateToast(status.currentVersion);
       return status;
     }
-    openUpdateDialog();
+    userTriggeredDownload = true;
+    resetUpdateToastDismissals();
+    if (status.state === "ready") {
+      presentToast(status, { force: true });
+      return status;
+    }
+    presentToast({ ...status, state: "downloading", error: "" }, { force: true });
+    if (status.state !== "downloading") {
+      void StartAppUpdateDownload().catch((e: unknown) => {
+        const err = e as { message?: string };
+        const latest = uiStore.get().appUpdate;
+        if (!latest) return;
+        const failed = { ...latest, state: "error", error: String(err?.message || e || "Download failed.") };
+        rememberAppUpdate(failed);
+        presentToast(failed, { force: true, showError: true });
+      });
+    }
     return status;
   } catch (e: unknown) {
     const err = e as { message?: string };
-    toast.error("Could not check for updates", {
-      id: TOAST_ID,
-      description: String(err?.message || e || "Try again in a bit."),
-    });
+    showCheckErrorToast(String(err?.message || e || "Try again in a bit."));
     return null;
   }
 }

@@ -5,7 +5,7 @@ import { RenameSession } from "../../wailsjs/go/main/App";
 
 /**
  * Renames a session as the user typed it, everywhere it is shown. A name that
- * is refused (a team or bot owns the session) leaves the old one in place.
+ * is refused (an orchestrator or bot owns the session) leaves the old one in place.
  */
 export async function renameSession(sessionId: string, name: string): Promise<void> {
   const next = name.trim();

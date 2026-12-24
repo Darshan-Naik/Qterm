@@ -85,13 +85,14 @@ func TestHookWithTerminalIDIsAccepted(t *testing.T) {
 }
 
 type stubAPI struct {
-	splitID  string
-	splitDir string
-	wrote    string
-	wroteID  string
-	submit   bool
-	notified string
-	opened   string
+	splitID   string
+	splitDir  string
+	wrote     string
+	wroteID   string
+	submit    bool
+	notified  string
+	opened    string
+	deletedID string
 }
 
 func (s *stubAPI) CreateTerminal(string, string, string) (map[string]any, error) {
@@ -106,6 +107,10 @@ func (s *stubAPI) CreateProject(string, string) (map[string]any, error) {
 	return nil, nil
 }
 func (s *stubAPI) RenameProject(string, string) error { return nil }
+func (s *stubAPI) DeleteProject(id string) error {
+	s.deletedID = id
+	return nil
+}
 func (s *stubAPI) ListProjects() ([]map[string]any, error) {
 	return nil, nil
 }
@@ -181,5 +186,10 @@ func TestToolsSplitWriteNotify(t *testing.T) {
 	rr = post("/v1/tools/open-ide", map[string]any{"path": "/tmp/app"})
 	if rr.Code != http.StatusOK || !strings.HasPrefix(api.opened, "/tmp/app") {
 		t.Fatalf("open-ide %s %q", rr.Body.String(), api.opened)
+	}
+
+	rr = post("/v1/tools/projects/proj-1/delete", map[string]any{})
+	if rr.Code != http.StatusOK || api.deletedID != "proj-1" {
+		t.Fatalf("delete project %d %s got=%q", rr.Code, rr.Body.String(), api.deletedID)
 	}
 }

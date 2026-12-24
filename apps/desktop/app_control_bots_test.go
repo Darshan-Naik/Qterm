@@ -331,11 +331,11 @@ func TestCreateAndUpdateBotTools(t *testing.T) {
 		t.Fatalf("partial update_bot clobbered soul: %q", saved.Soul)
 	}
 
-	// Bots themselves cannot create or update bots.
+	// A bot can make another bot.
 	if _, err := control.RunTool(h, "create_bot", "bot-s1", map[string]any{
 		"name": "X", "purpose": "Y", "soul": "Z",
-	}); err == nil {
-		t.Fatal("expected bot to be refused create_bot")
+	}); err != nil {
+		t.Fatalf("expected bot to be allowed create_bot: %v", err)
 	}
 }
 

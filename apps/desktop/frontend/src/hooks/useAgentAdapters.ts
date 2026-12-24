@@ -16,7 +16,7 @@ export type AgentAdapter = {
   name: string;
   description?: string;
   chat: boolean;
-  /** Its chat gets the app's own tools, so it can run a bot or join a team. */
+  /** Its chat gets the app's own tools, so it can run a bot or join an orchestrator. */
   appTools: boolean;
   /** Its command-line tool is on this machine. */
   installed: boolean;

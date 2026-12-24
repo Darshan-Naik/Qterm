@@ -491,10 +491,10 @@ func (r resolver) resolveHomebrew(ctx context.Context, bin, real string, owner h
 	}
 	return resolved{
 		Installed: true, BinaryPath: bin, RealPath: real, Method: method,
-		Spec:      &spec{Command: displayCommand("brew", args), Exe: brew, Args: args, Lock: homebrewLock, Homebrew: true},
-		LatestKey: homebrewKey(kind, owner.Name),
-		Latest:    r.homebrewLatest(brew, owner.Name, owner.Cask),
-		Switch:    r.latestCask(brew, owner, m),
+		Spec:       &spec{Command: displayCommand("brew", args), Exe: brew, Args: args, Lock: homebrewLock, Homebrew: true},
+		LatestKey:  homebrewKey(kind, owner.Name),
+		Latest:     r.homebrewLatest(brew, owner.Name, owner.Cask),
+		Switch:     r.latestCask(brew, owner, m),
 		RefreshKey: "homebrew-update:" + brew,
 		Refresh: func(ctx context.Context) {
 			cfg := r.sys.Probe(ctx, brew, []string{"config"}, probeOpts{})

@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SCOPE, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { useSidebarAutomations } from "@/features/automations";
-import { useTeamsData } from "@/features/teams";
+import { useOrchestratorsData } from "@/features/orchestrators";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { projectBuckets } from "./projectBuckets";
 import { ProjectRow } from "./ProjectRow";
@@ -34,7 +34,7 @@ export function ProjectsSection() {
     () => sessions.filter((s) => !isPanelTerminal(s)),
     [sessions]
   );
-  const { teams } = useTeamsData();
+  const { orchestrators } = useOrchestratorsData();
   const automations = useSidebarAutomations();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
@@ -59,13 +59,13 @@ export function ProjectsSection() {
       return true;
     }
     if (automations.some((a) => isUnbound(a.projectId) && textMatchesQuery(a.name, query))) return true;
-    return teams.some(
+    return orchestrators.some(
       (t) =>
         isUnbound(t.projectId || "") &&
         (textMatchesQuery(t.title, query) ||
           t.members.some((m) => textMatchesQuery(m.name || m.role, query)))
     );
-  }, [query, sidebarSessions, teams, automations, botOwnSessionIds, contentIds]);
+  }, [query, sidebarSessions, orchestrators, automations, botOwnSessionIds, contentIds]);
 
   const buckets = useMemo(() => projectBuckets(projects, groups), [projects, groups]);
 
@@ -80,7 +80,7 @@ export function ProjectsSection() {
               (project) =>
                 projectMatchesSidebarQuery(project, sidebarSessions, query, contentIds) ||
                 automations.some((a) => a.projectId === project.id && textMatchesQuery(a.name, query)) ||
-                teams.some(
+                orchestrators.some(
                   (t) =>
                     t.projectId === project.id &&
                     (textMatchesQuery(t.title, query) ||
@@ -90,7 +90,7 @@ export function ProjectsSection() {
         return { ...bucket, projects: next };
       })
       .filter((bucket) => bucket.projects.length > 0);
-  }, [buckets, query, sidebarSessions, teams, automations, contentIds]);
+  }, [buckets, query, sidebarSessions, orchestrators, automations, contentIds]);
   const listedCount = listed.reduce((sum, bucket) => sum + bucket.projects.length, 0);
   useReportSidebarHit("projects", !query || homeMatchesQuery || listedCount > 0);
 

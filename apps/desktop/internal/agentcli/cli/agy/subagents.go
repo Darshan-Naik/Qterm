@@ -94,7 +94,7 @@ func readChildRecords(dir string, since time.Time) []childRecord {
 	for _, e := range entries {
 		id, isRecord := strings.CutSuffix(e.Name(), ".json")
 		info, err := e.Info()
-		if !isRecord || err != nil || info.ModTime().Before(since) {
+		if !isRecord || err != nil || fileBirth(info).Before(since) {
 			continue
 		}
 		raw, err := os.ReadFile(filepath.Join(dir, e.Name()))
@@ -112,7 +112,7 @@ func readChildRecords(dir string, since time.Time) []childRecord {
 		if rec.ConversationID != "" {
 			id = rec.ConversationID
 		}
-		out = append(out, childRecord{id: id, role: rec.Descriptor.Role, typeName: rec.Descriptor.TypeName, born: info.ModTime()})
+		out = append(out, childRecord{id: id, role: rec.Descriptor.Role, typeName: rec.Descriptor.TypeName, born: fileBirth(info)})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].born.Before(out[j].born) })
 	return out

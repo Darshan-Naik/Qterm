@@ -341,6 +341,25 @@ func TestActionRunsOnceAndDoesNotOpenTheList(t *testing.T) {
 	}
 }
 
+func TestOpeningAnApprovalKeepsItPending(t *testing.T) {
+	r := newRig(t, Always)
+	opened := make(chan string, 2)
+	n := approval("a", "s1")
+	n.Open = func() { opened <- "approval" }
+	r.Show(n)
+	r.Open(r.alert().ID)
+	if <-opened != "approval" || r.panel().shown.Alert != nil || len(r.panel().shown.Pending) != 1 {
+		t.Fatal("going to look at it is not an answer")
+	}
+	f := done("s1", nil)
+	f.Open = func() { opened <- "done" }
+	r.Show(f)
+	r.Open(r.alert().ID)
+	if <-opened != "done" || r.panel().shown.Alert != nil {
+		t.Fatal("a finished turn has been seen")
+	}
+}
+
 func TestDismissShrinksThenRemoves(t *testing.T) {
 	r := newRig(t, Always)
 	r.Show(approval("a", "s1"))

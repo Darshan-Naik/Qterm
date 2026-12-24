@@ -79,7 +79,7 @@ import {
   dispatchManageAutomations,
   dispatchNewAutomation,
   dispatchNewBot,
-  dispatchNewTeam,
+  dispatchNewOrchestrator,
 } from "@/lib/workspaceEvents";
 import { closeFocused, cycleTerminal, splitFocused } from "@/app/splitActions";
 import { switchSessionView } from "@/features/panes/PaneChrome";
@@ -105,9 +105,9 @@ import { NAV } from "@/features/settings/nav";
 import { archiveFocusedSession } from "@/lib/menuActions";
 import { toggleProjectTerminal } from "@/lib/terminalPanel";
 import { applyThemeChoice, useThemeChoices } from "@/features/themes";
-import { openTeamView } from "@/features/teams/openTeamView";
-import { useTeamsData } from "@/features/teams/useTeams";
-import { teamHasTab } from "@/lib/workspaceTabs";
+import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
+import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
+import { orchestratorHasTab } from "@/lib/workspaceTabs";
 import { useBots } from "@/queries";
 import {
   CopyLastCommandOutput,
@@ -145,7 +145,7 @@ export function usePaletteCommands(
   const activeScope = useUI((s) => s.activeScope);
   const extensions = useAppExtensions();
   const themes = useThemeChoices();
-  const { teams } = useTeamsData();
+  const { orchestrators } = useOrchestratorsData();
   const { data: botsData } = useBots();
   const bots = useMemo(() => ((botsData as BotSummary[]) || []).slice(), [botsData]);
 
@@ -218,7 +218,7 @@ export function usePaletteCommands(
         group: "Session",
         icon: SquarePen,
         hotkey: key("newChat"),
-        keywords: ["session", "team", "automation", "bot", "prompt", "start"],
+        keywords: ["session", "orchestrator", "automation", "bot", "prompt", "start"],
         pinned: true,
         run: () => openNewChat(),
       },
@@ -920,24 +920,24 @@ export function usePaletteCommands(
         },
       },
 
-      // ── Agents, Teams, Bots & Automations ─────────────────────────────────
+      // ── Agents, Orchestrators, Bots & Automations ─────────────────────────────────
       {
-        id: "new-team",
-        label: "New Team",
+        id: "new-orchestrator",
+        label: "New Orchestrator",
         group: "Agents",
         icon: Users,
         keywords: ["task", "multi-agent", "lead", "crew"],
-        run: () => dispatchNewTeam(resolveProjectId()),
+        run: () => dispatchNewOrchestrator(resolveProjectId()),
       },
-      ...teams.map<PaletteCommand>((team) => ({
-        id: `team-${team.id}`,
-        label: `Team · ${team.title}`,
+      ...orchestrators.map<PaletteCommand>((orchestrator) => ({
+        id: `orchestrator-${orchestrator.id}`,
+        label: `Orchestrator · ${orchestrator.title}`,
         group: "Agents",
         icon: Users,
-        detail: team.status,
-        keywords: ["team", "task", "lead", team.title],
-        available: teamHasTab(team),
-        run: () => openTeamView(team.id, team.projectId || ""),
+        detail: orchestrator.status,
+        keywords: ["orchestrator", "task", "lead", orchestrator.title],
+        available: orchestratorHasTab(orchestrator),
+        run: () => openOrchestratorView(orchestrator.id, orchestrator.projectId || ""),
       })),
       {
         id: "new-bot",
@@ -1067,7 +1067,7 @@ export function usePaletteCommands(
     snippets,
     themes,
     extensions,
-    teams,
+    orchestrators,
     bots,
     onPickWorktree,
   ]);

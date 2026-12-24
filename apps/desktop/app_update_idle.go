@@ -12,10 +12,10 @@ import (
 	"qterm/internal/automations"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/orchestrators"
 	"qterm/internal/procs"
 	"qterm/internal/relaunch"
 	"qterm/internal/sysidle"
-	"qterm/internal/teams"
 	"qterm/internal/update"
 )
 
@@ -116,9 +116,10 @@ func (a *App) installUpdateIfIdle() {
 }
 
 // mayInstallUnasked: the user allows it, hasn't put this version off, and it
-// hasn't been tried and failed, which would restart the app over and over.
+// hasn't been tried and failed, which would restart the app over and over. A
+// dev build stays the one being worked on.
 func (a *App) mayInstallUnasked(version string) bool {
-	if a.store == nil {
+	if a.store == nil || appmode.IsDev {
 		return false
 	}
 	cfg := a.store.Get()
@@ -141,9 +142,12 @@ func (a *App) workUnderWay() bool {
 			return true
 		}
 	}
+	if a.botMailPending() {
+		return true
+	}
 	// These would be cut short by the next launch.
-	for _, t := range cfg.Teams {
-		if t.Status == teams.StatusActive && t.ArchivedAt == 0 {
+	for _, t := range cfg.Orchestrators {
+		if t.Status == orchestrators.StatusActive && t.ArchivedAt == 0 {
 			return true
 		}
 	}

@@ -31,8 +31,8 @@ func newRoleHost() *roleHost {
 		"user-cli": {SessionID: "user-cli", ProjectID: "p1", Role: RoleSession, InChat: false},
 		"bot":      {SessionID: "bot", ProjectID: "home", Role: RoleBot, InChat: true, BotID: "b1"},
 		"worker":   {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, InChat: true, BotID: "b1", JobID: "j1"},
-		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, TeamID: "t1"},
-		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, TeamID: "t1"},
+		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, OrchestratorID: "t1"},
+		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, OrchestratorID: "t1"},
 	}}
 }
 
@@ -56,23 +56,24 @@ func TestVisible_ByRole(t *testing.T) {
 		{"user", "bot_follow_session", false},
 		{"worker", "bot_follow_session", false},
 		{"bot", "bot_follow_session", true},
-		{"bot", "bot_archive_jobs", true},
-		{"bot", "wait_session", false},
-		// A bot hands work out; it doesn't type into terminals or touch teams.
-		{"bot", "write_terminal", false},
-		{"bot", "create_terminal", false},
-		{"bot", "close_session", false},
-		{"bot", "move_session", false},
+		{"bot", "attach_bot_job", true},
+		// Bots can access general session, terminal, project, and extension tools,
+		// while team-only tools stay scoped to team members.
+		{"bot", "write_terminal", true},
+		{"bot", "create_terminal", true},
+		{"bot", "close_session", true},
+		{"bot", "delete_project", true},
+		{"bot", "move_session", true},
 		{"bot", "team_roster", false},
-		{"bot", "list_bots", false},
-		{"bot", "app_extension_install", false},
+		{"bot", "list_bots", true},
+		{"bot", "app_extension_install", true},
 		{"bot", "spawn_session", true},
 		{"bot", "send_prompt", true},
 		{"bot", "browser_open", true},
 		{"bot", "get_terminal_id", true},
-		// Team tools only on a team; lead-only ones only for the lead.
+		// Orchestrator tools only on a team; lead-only ones only for the lead.
 		{"user", "team_roster", false},
-		{"user", "send_team_prompt", false},
+		{"user", "send_orchestrator_prompt", false},
 		{"member", "team_roster", true},
 		{"member", "team_message", true},
 		{"member", "team_report", true},
@@ -80,21 +81,21 @@ func TestVisible_ByRole(t *testing.T) {
 		{"member", "team_dismiss", true},
 		{"member", "team_interrupt", true},
 		{"member", "team_update_plan", false},
-		{"member", "send_team_prompt", false},
+		{"member", "send_orchestrator_prompt", false},
 		{"lead", "team_hire", true},
 		{"lead", "team_dismiss", true},
 		{"lead", "team_interrupt", true},
 		{"lead", "team_update_plan", true},
 		{"lead", "team_report", true},
-		{"lead", "send_team_prompt", true},
+		{"lead", "send_orchestrator_prompt", true},
 		// Job tools only for workers.
 		{"user", "job_report", false},
 		{"lead", "job_ask", false},
 		{"worker", "job_report", true},
 		{"worker", "job_ask", true},
-		// Extensions are work for a session in a codebase, not a team member.
-		{"member", "app_extension_install", false},
-		{"lead", "ext_demo_tool", false},
+		// Extensions are available to any session including team members.
+		{"member", "app_extension_install", true},
+		{"lead", "ext_demo_tool", true},
 		{"user", "app_extension_install", true},
 		{"user", "ext_demo_tool", true},
 		// Ordinary tools.
@@ -110,9 +111,9 @@ func TestVisible_ByRole(t *testing.T) {
 		{"user-cli", "wrap_up", false},
 		{"bot", "update_plan", true},
 		{"bot", "wrap_up", true},
-		{"bot", "create_bot", false},
-		{"bot", "update_bot", false},
-		{"bot", "ask_bot", false},
+		{"bot", "create_bot", true},
+		{"bot", "update_bot", true},
+		{"bot", "ask_bot", true},
 		{"bot", "browser_click", true},
 		{"bot", "browser_type", true},
 		{"bot", "browser_press_key", true},
@@ -133,7 +134,7 @@ func TestVisible_ByRole(t *testing.T) {
 
 func TestVisible_ComputerNeedsOptIn(t *testing.T) {
 	for _, role := range []Role{RoleSession, RoleBot, RoleWorker, RoleLead, RoleMember} {
-		c := Caller{SessionID: "x", Role: role, TeamID: "t"}
+		c := Caller{SessionID: "x", Role: role, OrchestratorID: "t"}
 		if Visible(c, "computer_click", ToolOpts{}) {
 			t.Fatalf("%s sees computer tools while off", role)
 		}
@@ -147,12 +148,12 @@ func TestToolsForCaller_ByRole(t *testing.T) {
 	h := newRoleHost()
 	bot := names(ToolsForCaller(h.callers["bot"], ToolOpts{}))
 	for name := range bot {
-		if strings.HasPrefix(name, "team_") || name == "list_bots" || name == "close_session" {
+		if strings.HasPrefix(name, "team_") {
 			t.Fatalf("bot sees %s", name)
 		}
 	}
-	if !bot["bot_dispatch"] || !bot["browser_snapshot"] {
-		t.Fatal("bot misses its own tools")
+	if !bot["bot_dispatch"] || !bot["browser_snapshot"] || !bot["close_session"] {
+		t.Fatal("bot misses expected tools")
 	}
 	user := names(ToolsForCaller(h.callers["user"], ToolOpts{}))
 	for name := range user {
@@ -161,7 +162,7 @@ func TestToolsForCaller_ByRole(t *testing.T) {
 		}
 	}
 	member := names(ToolsForCaller(h.callers["member"], ToolOpts{}))
-	if !member["team_message"] || member["team_finish"] || member["app_extension_list"] {
+	if !member["team_message"] || member["team_finish"] || !member["app_extension_list"] {
 		t.Fatalf("member list wrong: %v", member)
 	}
 }
@@ -175,8 +176,8 @@ func TestRunTool_RefusesHiddenTools(t *testing.T) {
 	if _, err := RunTool(h, "team_finish", "member", nil); err == nil {
 		t.Fatal("member ran a lead-only tool")
 	}
-	if _, err := RunTool(h, "close_session", "bot", map[string]any{"sessionId": "s"}); err == nil {
-		t.Fatal("bot closed a session")
+	if _, err := RunTool(h, "team_roster", "bot", nil); err == nil {
+		t.Fatal("bot ran a team tool")
 	}
 	if _, err := RunTool(h, "computer_click", "user", nil); err == nil ||
 		!strings.Contains(err.Error(), "Computer use is off") {
@@ -196,8 +197,8 @@ func TestRunTool_RefusesHiddenTools(t *testing.T) {
 
 func TestAllowedNames(t *testing.T) {
 	h := newRoleHost()
-	got := AllowedNames(h.callers["bot"], []string{"get_terminal_id", "write_terminal", "list_projects"}, ToolOpts{})
-	if len(got) != 2 || got[0] != "get_terminal_id" || got[1] != "list_projects" {
+	got := AllowedNames(h.callers["bot"], []string{"get_terminal_id", "write_terminal", "list_projects", "team_roster"}, ToolOpts{})
+	if len(got) != 3 || got[0] != "get_terminal_id" || got[1] != "write_terminal" || got[2] != "list_projects" {
 		t.Fatalf("got %v", got)
 	}
 }

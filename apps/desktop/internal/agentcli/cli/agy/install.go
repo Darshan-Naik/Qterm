@@ -38,6 +38,7 @@ func (adapter) SnapshotRoots() []string {
 func (adapter) RelayPath() string {
 	return filepath.Join(pluginRoot(), "scripts", "relay.sh")
 }
+
 // canonicalTool maps Antigravity's snake_case tool names onto canonical names.
 var canonicalTool = map[string]string{
 	"read_file":       "Read",

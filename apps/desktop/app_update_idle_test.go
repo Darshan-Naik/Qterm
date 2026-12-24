@@ -6,9 +6,9 @@ import (
 
 	"qterm/internal/activity"
 	"qterm/internal/config"
+	"qterm/internal/orchestrators"
 	"qterm/internal/procs"
 	"qterm/internal/relaunch"
-	"qterm/internal/teams"
 )
 
 func TestShellsBusy(t *testing.T) {
@@ -45,13 +45,15 @@ func TestWorkUnderWayHoldsARestartOff(t *testing.T) {
 		t.Fatal("a question not answered would be lost")
 	}
 	a.activity.Forget("s")
-	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Teams = []config.TeamMeta{{ID: "t", Status: teams.StatusActive}} })
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t", Status: orchestrators.StatusActive}}
+	})
 	if !a.workUnderWay() {
-		t.Fatal("a live team would be cut short")
+		t.Fatal("a live orchestrator would be cut short")
 	}
-	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Teams[0].Status = teams.StatusDone })
+	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Orchestrators[0].Status = orchestrators.StatusDone })
 	if a.workUnderWay() {
-		t.Fatal("an ended team holds nothing up")
+		t.Fatal("an ended orchestrator holds nothing up")
 	}
 }
 

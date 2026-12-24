@@ -15,7 +15,7 @@ import (
 	"qterm/internal/sessionlaunch"
 )
 
-// Everything that reaches an agent without the user typing it (bots, teams,
+// Everything that reaches an agent without the user typing it (bots, orchestrators,
 // automations, control tools, hand-offs, quick entry) goes through
 // submitPrompt and interruptAgent. A chat-view session gets it in its chat;
 // a terminal session gets it typed into the PTY. These are internal paths:
@@ -170,7 +170,7 @@ func (a *App) interruptUnconnected(sessionID string) error {
 }
 
 // guardChatUser is the user's own chat input: refused only on sessions the
-// user may just read (bot workers, released team members). Live team
+// user may just read (bot workers, released team members). Live orchestrator
 // members take the user's messages and stops.
 func (a *App) guardChatUser(sessionID string) error {
 	if managed.IsReadOnly(a.harnessState(), sessionID) {

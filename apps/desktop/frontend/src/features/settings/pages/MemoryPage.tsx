@@ -18,6 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useAgentAdapters } from "@/hooks/useAgentAdapters";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { PageTitle } from "../ui/PageTitle";
@@ -30,7 +31,8 @@ type BotRow = { id: string; name: string };
 type CLI = { id: string; name: string };
 
 export function MemoryPage() {
-  const [agents, setAgents] = useState<AgentMemory[]>([]);
+  const [files, setFiles] = useState<AgentMemory[]>([]);
+  const inUse = useAgentAdapters();
   const [bots, setBots] = useState<BotRow[]>([]);
   const [clis, setClis] = useState<CLI[]>([]);
   const [editingAgent, setEditingAgent] = useState<AgentMemory | null>(null);
@@ -41,7 +43,7 @@ export function MemoryPage() {
 
   const refresh = useCallback(() => {
     void MemoryOverview()
-      .then((list) => setAgents(((list as AgentMemory[]) || []).slice()))
+      .then((list) => setFiles(((list as AgentMemory[]) || []).slice()))
       .catch(() => {});
     void ListBots()
       .then((list) => setBots(((list as BotRow[]) || []).slice()))
@@ -95,6 +97,8 @@ export function MemoryPage() {
     return undefined;
   }, [editingAgent, editingBot]);
 
+  // Only the agents a picker would offer.
+  const agents = files.filter((m) => inUse.some((a) => a.id === m.adapterId));
   const nameOf = (adapterId: string) =>
     clis.find((c) => c.id === adapterId)?.name || adapterId;
 

@@ -43,12 +43,12 @@ export function ConfirmHost() {
           ) : null}
         </DialogHeader>
         <div className="mt-5 flex justify-end gap-2.5">
-          <Button variant="ghost" onClick={() => questions.settle(false)}>
+          <Button variant="ghost" autoFocus={!!state.destructive} onClick={() => questions.settle(false)}>
             {state.cancelLabel ?? "Cancel"}
           </Button>
           <Button
             variant={state.destructive ? "destructive" : "default"}
-            autoFocus
+            autoFocus={!state.destructive}
             onClick={() => questions.settle(true)}
           >
             {state.confirmLabel ?? "Confirm"}

@@ -4,7 +4,7 @@ import { DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 export function NextTurnLabel() {
   return (
     <DropdownMenuLabel className="text-[10.5px] font-normal text-muted-foreground">
-      Applies to the next turn
+      Applies to next turn
     </DropdownMenuLabel>
   );
 }

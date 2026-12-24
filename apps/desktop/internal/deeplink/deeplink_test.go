@@ -27,17 +27,17 @@ func TestParsePanel(t *testing.T) {
 	}
 }
 
-func TestParseTeamAndAutomation(t *testing.T) {
-	a, ok := Parse("qterm://team/t1")
-	if !ok || a.Kind != "team" || a.Target != "t1" {
-		t.Fatalf("team %+v ok=%v", a, ok)
+func TestParseOrchestratorAndAutomation(t *testing.T) {
+	a, ok := Parse("qterm://orchestrator/t1")
+	if !ok || a.Kind != "orchestrator" || a.Target != "t1" {
+		t.Fatalf("orchestrator %+v ok=%v", a, ok)
 	}
 	a, ok = Parse("qterm://automation?id=a1")
 	if !ok || a.Kind != "automation" || a.Target != "a1" {
 		t.Fatalf("automation %+v ok=%v", a, ok)
 	}
-	if _, ok := Parse("qterm://team/"); ok {
-		t.Fatal("team without id must be refused")
+	if _, ok := Parse("qterm://orchestrator/"); ok {
+		t.Fatal("orchestrator without id must be refused")
 	}
 }
 

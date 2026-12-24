@@ -24,7 +24,7 @@ export default async function HomePage() {
         <FaqSection
           items={HOME_FAQ}
           title="Questions, answered"
-          body="Clear answers on Qterm 2.0, supported coding agents, native Go performance, teams, and code review on Mac."
+          body="Clear answers on Qterm 2.0, supported coding agents, native Go performance, orchestrators, and code review on Mac."
         />
         <DownloadSection />
       </main>

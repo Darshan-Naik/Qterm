@@ -6,7 +6,7 @@ import {
 } from "../../../../wailsjs/go/main/App";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
-import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { errorMessage } from "@/lib/errorMessage";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -48,7 +48,7 @@ function InstructionBox({
 
 export function InstructionsPage() {
   const [spec, setSpec] = useState<Instructions>({});
-  const agents = useAgentAdapters();
+  const { adapters: agents, defaultAdapterId } = useInstalledAdapters();
   const [picked, setPicked] = useState<string>("");
 
   const refresh = useCallback(() => {
@@ -83,7 +83,7 @@ export function InstructionsPage() {
     }
   };
 
-  const agent = agents.find((a) => a.id === picked) ?? agents[0];
+  const agent = agents.find((a) => a.id === picked) ?? agents.find((a) => a.id === defaultAdapterId);
   const agentId = agent?.id ?? "";
 
   return (
@@ -111,6 +111,7 @@ export function InstructionsPage() {
               align="end"
               providers={agents}
               value={agentId}
+              defaultId={defaultAdapterId}
               onChange={setPicked}
               renderExtra={(a) =>
                 spec.byAgent?.[a.id] ? <span className="text-[11px] text-muted-foreground">Written</span> : null

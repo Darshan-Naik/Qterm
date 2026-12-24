@@ -1,6 +1,6 @@
 import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
-import { InvocationChip, readMcpMention } from "@/features/prompt";
+import { InvocationChip, readCommandMention, readMcpMention } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatMessageAction } from "./ChatMessageAction";
 import { ChatSentImage } from "./ChatSentImage";
@@ -10,12 +10,17 @@ import type { ChatItem } from "./types";
 
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
 export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: ChatItem }) {
-  const { onRewind, onFork, onOpenFile, branchBlocked, disabled } = useChatTimeline();
+  const { onRewind, onFork, onOpenFile, branchBlocked, disabled, commands } = useChatTimeline();
   const [copied, setCopied] = useState(false);
   const text = item.text || "";
   const branchable = !disabled && !item.earlier && !!text.trim();
 
   const tokens = useMemo(() => tokenizeUserMessage(text), [text]);
+  // So a sent command or skill can say what it does.
+  const descriptions = useMemo(
+    () => new Map(commands?.map((c) => [c.name.replace(/^\//, "").toLowerCase(), c.description])),
+    [commands]
+  );
   const thumbnails = item.thumbnails ?? [];
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
@@ -79,7 +84,11 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
               return <InvocationChip key={i} kind="mcp" label={mention?.label ?? tok.value} inline />;
             }
             if (tok.kind === "command" || tok.kind === "skill") {
-              return <InvocationChip key={i} kind={tok.kind} label={tok.value.slice(1)} inline />;
+              const { name, skill } = readCommandMention(tok.value);
+              const description = descriptions.get(name.toLowerCase());
+              return (
+                <InvocationChip key={i} kind={skill ? "skill" : tok.kind} label={name} description={description} inline />
+              );
             }
             if (onOpenFile) {
               return (

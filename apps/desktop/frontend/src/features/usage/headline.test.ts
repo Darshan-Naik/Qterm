@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { headlineWindow, orderReports, primaryReport, usageTone } from "./headline.ts";
+import { hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline.ts";
 import type { AgentUsageReport, UsageWindow } from "./types.ts";
 
 const w = (label: string, usedPercent: number, kind?: UsageWindow["kind"], scoped = false): UsageWindow => ({
@@ -19,6 +19,7 @@ describe("headlineWindow", () => {
   it("shows a longer window once it is nearly spent and fuller", () => {
     assert.equal(pick(w("5h", 10, "session"), w("week", 85, "weekly")), "week");
     assert.equal(pick(w("5h", 95, "session"), w("week", 85, "weekly")), "5h");
+    assert.equal(pick(w("5h", 20, "session"), w("week", 100, "weekly")), "week");
   });
   it("shows spend beyond the plan only once the plan is used up", () => {
     assert.equal(pick(w("5h", 20, "session"), w("extra", 90, "extra")), "5h");
@@ -65,6 +66,9 @@ describe("title bar order", () => {
   it("shows another agent's plan when the one in front has none", () => {
     assert.equal(primaryReport(reports, "d")?.adapterId, "c");
     assert.equal(primaryReport([reports[0]], "a"), null);
+  });
+  it("leaves out an agent with nothing to say", () => {
+    assert.deepEqual([...reports, report("e", null)].filter(hasUsage).length, reports.length);
   });
   it("warns as a plan runs out", () => {
     assert.deepEqual([79, 80, 90].map(usageTone), ["ok", "warn", "danger"]);

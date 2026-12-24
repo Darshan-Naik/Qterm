@@ -21,7 +21,7 @@ func TestReadOnlyChatRefusesEdits(t *testing.T) {
 
 func TestReadOnlyChatStaysInAskingMode(t *testing.T) {
 	c := &connection{
-		agent: Agent{Modes: map[string][]string{chat.ModeAsk: {"default"}, chat.ModeAuto: {"auto"}, chat.ModeAcceptEdits: {"accept-edits"}}},
+		agent: Agent{AutoReview: true, Modes: map[string][]string{chat.ModeAsk: {"default"}, chat.ModeAuto: {"auto"}, chat.ModeAcceptEdits: {"accept-edits"}}},
 		opts:  core.ChatStartOptions{ReadOnly: true}, modeIDs: []string{"default", "auto", "accept-edits"},
 	}
 	for _, mode := range []string{chat.ModeAuto, chat.ModeAcceptEdits, chat.ModeFullAccess} {

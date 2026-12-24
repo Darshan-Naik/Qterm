@@ -70,7 +70,7 @@ func namedWindows(doc fields, known []namedWindow, listKeys ...string) *Limits {
 			read("Limit", "", w)
 		}
 	}
-	return limitsOf(windows, planNote(doc.text("plan")))
+	return limitsOf(windows, doc.text("plan"))
 }
 
 // scanOpenCode totals the replies it saves one per file.

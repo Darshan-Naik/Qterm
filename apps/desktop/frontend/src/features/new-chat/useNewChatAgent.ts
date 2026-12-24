@@ -7,7 +7,7 @@ import { choiceKey, startingChoices, storedSessionAgent, type NewChatKind } from
 
 const MEMORY_KEY = "qterm.newChat";
 
-const USE: Record<NewChatKind, AgentUse> = { session: "any", automation: "chat", team: "crew", bot: "crew" };
+const USE: Record<NewChatKind, AgentUse> = { session: "any", automation: "chat", orchestrator: "crew", bot: "crew" };
 
 /** Who the New tab's work goes to, and the mode, model and effort it starts on. */
 export function useNewChatAgent(draft: NewChatDraft, setDraft: (patch: Partial<NewChatDraft>) => void) {

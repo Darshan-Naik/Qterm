@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 import { motion, useAnimate } from "motion/react";
+import { SetFocusedSession } from "../../../wailsjs/go/main/App";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
@@ -19,15 +20,15 @@ import { TerminalView } from "@/features/terminal";
 import { ChatPanel } from "@/features/chat";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
-import { useUI } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
 
 // The New tab's box loads the first time it is opened.
 const NewChatPanel = lazy(() =>
   import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel }))
 );
-// Team and automation tabs load the first time one is shown.
-const TeamTab = lazy(() => import("@/features/teams/TeamTab").then((m) => ({ default: m.TeamTab })));
+// Orchestrator and automation tabs load the first time one is shown.
+const OrchestratorTab = lazy(() => import("@/features/orchestrators/OrchestratorTab").then((m) => ({ default: m.OrchestratorTab })));
 const AutomationTab = lazy(() =>
   import("@/features/automations/AutomationTab").then((m) => ({ default: m.AutomationTab }))
 );
@@ -67,6 +68,13 @@ export function PaneLeaf({
   }, [sessionId, chatView, animateBody, bodyScope]);
 
   const clear = useCallback(() => setEdge(null), []);
+
+  const focusThisTab = () => {
+    const cur = uiStore.get();
+    if (cur.focusedPaneId === paneId && cur.focusedSessionId === sessionId) return;
+    uiStore.set({ focusedPaneId: paneId, focusedSessionId: sessionId });
+    void SetFocusedSession(sessionId);
+  };
 
   useEffect(
     () =>
@@ -124,13 +132,16 @@ export function PaneLeaf({
             <NewChatPanel paneId={paneId} />
           </Suspense>
         ) : workspaceTab ? (
-          <Suspense fallback={<div className="size-full bg-panel" />}>
-            {workspaceTab.kind === "team" ? (
-              <TeamTab key={workspaceTab.id} teamId={workspaceTab.id} />
-            ) : (
-              <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} />
-            )}
-          </Suspense>
+          // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
+          <div className="size-full" onMouseDown={focusThisTab}>
+            <Suspense fallback={<div className="size-full bg-panel" />}>
+              {workspaceTab.kind === "orchestrator" ? (
+                <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
+              ) : (
+                <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
+              )}
+            </Suspense>
+          </div>
         ) : chatView ? (
           <ChatPanel sessionId={sessionId} paneId={paneId} />
         ) : (

@@ -7,7 +7,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: "What is Qterm 2.0?",
     answer:
-      "Qterm 2.0 is a fast native AI coding workspace and agent harness for Mac built with Go and Wails v3. It brings projects, git worktrees, chat and live terminals, standing bots, multi-agent teams, diff review, pull requests, a built-in browser, and extensions into one calm window.",
+      "Qterm 2.0 is a fast native AI coding workspace and agent harness for Mac built with Go and Wails v3. It brings projects, git worktrees, chat and live terminals, standing bots, multi-agent orchestrators, diff review, pull requests, a built-in browser, and extensions into one calm window.",
   },
   {
     question: "Which coding agents work with Qterm?",
@@ -20,9 +20,9 @@ export const HOME_FAQ: FaqItem[] = [
       "Shipping a single Go binary with macOS native WebKit keeps memory low and interactions sharp. Terminal PTY streams stay off React state, file indexing uses native FSEvents and in-process .gitignore filtering, and large diffs or scrollback stay smooth.",
   },
   {
-    question: "How do bots and multi-agent teams work?",
+    question: "How do bots and multi-agent orchestrators work?",
     answer:
-      "Create standing bots with custom souls, memory, and optional floating desktop bubbles, or spin up a team of specialized roles. The Mission Control canvas shows live message sparks between teammates and lets you drag to relay tasks directly.",
+      "Create standing bots with custom souls, memory, and optional floating desktop bubbles, or spin up an orchestrator with a team of specialized roles. The Mission Control canvas shows live message sparks between teammates and lets you drag to relay tasks directly.",
   },
   {
     question: "Can I review code, diffs, and GitHub pull requests inside Qterm?",
@@ -45,7 +45,7 @@ export const AGENT_TERMINAL_FAQ: FaqItem[] = [
   {
     question: "How is Qterm 2.0 different from a plain terminal?",
     answer:
-      "A plain terminal runs shells. Qterm keeps the shell first-class while adding chat with inline live shell cards, charts and Mermaid diagrams, mid-thread agent switching, teams and bots, code and diff review, pull requests, and a developer browser.",
+      "A plain terminal runs shells. Qterm keeps the shell first-class while adding chat with inline live shell cards, charts and Mermaid diagrams, mid-thread agent switching, orchestrators and bots, code and diff review, pull requests, and a developer browser.",
   },
   {
     question: "Can I run multiple agents in parallel without file conflicts?",

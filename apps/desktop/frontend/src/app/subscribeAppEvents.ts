@@ -8,7 +8,7 @@ import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { automationHasTab, teamHasTab } from "@/lib/workspaceTabs";
+import { automationHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -23,7 +23,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
-import { ListAutomations, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { ListAutomations, ListProjects, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -34,17 +34,24 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
+  // Focusing a tab, however it happens (click, keys, back/forward, a close),
+  // moves the active scope to its project. Orchestrator and automation tabs too.
   const offFocusScope = uiStore.subscribe((s, prev) => {
     if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (!session || isPanelTerminal(session) || session.botId) return;
-    const nextScope = scopeKey(session.projectId);
+    if (session && (isPanelTerminal(session) || session.botId)) return;
+    const projectId = tabProjectId(s.focusedSessionId, s.sessions, s.workspaceTabProjects);
+    if (projectId === undefined) return;
+    const nextScope = scopeKey(projectId);
     if (s.activeScope === nextScope) return;
     uiStore.set({
       activeScope: nextScope,
       ...panelUpdatesForScope(s, nextScope),
     });
     void SaveActiveScope(nextScope);
+    // A restart loads the active scope's layout: keep it the tree on screen,
+    // or a tab focused without a layout change would be missing from it.
+    if (s.splitTree) void SaveLayout(nextScope, s.splitTree as never);
   });
 
   const offs: Off[] = [
@@ -56,6 +63,11 @@ export function subscribeAppEvents(): () => void {
       uiStore.set({
         sessions: uiStore.get().sessions.map((s) => (s.id === id ? { ...s, name } : s)),
       });
+    }),
+
+    on("projects:changed", async () => {
+      const projects = await ListProjects();
+      uiStore.set({ projects: (projects || []).slice() });
     }),
 
     on("sessions:changed", async () => {
@@ -124,14 +136,14 @@ export function subscribeAppEvents(): () => void {
       openSettings("extensions");
     }),
 
-    on("deeplink:team", (payload?: { id?: string }) => {
+    on("deeplink:orchestrator", (payload?: { id?: string }) => {
       const id = String(payload?.id || "").trim();
       if (!id) return;
-      void Promise.all([import("@/features/teams/useTeams"), import("@/features/teams/openTeamView")]).then(
-        async ([{ refreshTeams, teamsSnapshot }, { openTeamView }]) => {
-          await refreshTeams();
-          const team = teamsSnapshot().teams.find((t) => t.id === id);
-          if (team && teamHasTab(team)) openTeamView(team.id, team.projectId || "");
+      void Promise.all([import("@/features/orchestrators/useOrchestrators"), import("@/features/orchestrators/openOrchestratorView")]).then(
+        async ([{ refreshOrchestrators, orchestratorsSnapshot }, { openOrchestratorView }]) => {
+          await refreshOrchestrators();
+          const orchestrator = orchestratorsSnapshot().orchestrators.find((t) => t.id === id);
+          if (orchestrator && orchestratorHasTab(orchestrator)) openOrchestratorView(orchestrator.id, orchestrator.projectId || "");
         }
       );
     }),

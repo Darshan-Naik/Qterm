@@ -6,7 +6,7 @@ export type CrumbSegment = {
 export type ContextCrumbInput = {
   session?: { name?: string; cwd?: string } | null;
   project?: { name?: string; path?: string } | null;
-  /** What the tab in front shows when it isn't a session: a team, an automation, New. */
+  /** What the tab in front shows when it isn't a session: an orchestrator, an automation, New. */
   tabTitle?: string;
   /** The project's sidebar group, when it has one. */
   group?: { name?: string } | null;

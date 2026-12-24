@@ -6,7 +6,7 @@ export type ProviderFilter = "all" | "installed" | "chat";
 export const PROVIDER_FILTERS: readonly { value: ProviderFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "installed", label: "Installed" },
-  { value: "chat", label: "With chat" },
+  { value: "chat", label: "Chat view" },
 ];
 
 type Options = {
@@ -42,6 +42,6 @@ export function providerAbilities(cli: AgentCLI): string[] {
     f.chat ? "Chat" : "Terminal only",
     f.resume && "Resume",
     f.fork && "Fork",
-    f.appTools && "Bots and teams",
+    f.appTools && "Bots and orchestrators",
   ].filter((x): x is string => Boolean(x));
 }

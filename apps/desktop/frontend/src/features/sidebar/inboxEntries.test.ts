@@ -7,7 +7,7 @@ import {
   entryBucket,
   entryHolds,
   nestSessions,
-  type InboxTeamLike,
+  type InboxOrchestratorLike,
 } from "./inboxEntries.ts";
 
 function s(id: string, extra: Partial<SessionInfo> = {}): SessionInfo {
@@ -27,19 +27,19 @@ test("sub-sessions nest under their parent; orphans stand alone", () => {
   assert.equal(roots[0].children[0].session.id, "b");
 });
 
-test("entries: teams first, then session trees with every id inside", () => {
-  const team: InboxTeamLike = {
+test("entries: orchestrators first, then session trees with every id inside", () => {
+  const orchestrator: InboxOrchestratorLike = {
     id: "t1",
     projectId: "p1",
     status: "active",
     leadSessionId: "lead",
     members: [{ sessionId: "m1" }],
   };
-  const archived: InboxTeamLike = { id: "t2", status: "archived", members: [] };
-  const entries = buildInboxEntries([s("a"), s("b", { parentSessionId: "a", pinned: true })], [team, archived]);
+  const archived: InboxOrchestratorLike = { id: "t2", status: "archived", members: [] };
+  const entries = buildInboxEntries([s("a"), s("b", { parentSessionId: "a", pinned: true })], [orchestrator, archived]);
   assert.deepEqual(
     entries.map((e) => e.key),
-    ["team:t1", "a"]
+    ["orchestrator:t1", "a"]
   );
   assert.deepEqual(entries[0].ids, ["lead", "m1"]);
   assert.deepEqual(entries[1].ids, ["a", "b"]);
@@ -54,9 +54,9 @@ test("an entry takes the loudest state inside it", () => {
   assert.equal(entryBucket(entry, { a: "task_complete", b: "action_required" }), "needs-you");
 });
 
-test("a team waiting at a gate needs you; a finished one is idle", () => {
-  const gated: InboxTeamLike = { id: "t", status: "active", members: [{ sessionId: "m" }], openGate: {} };
-  const done: InboxTeamLike = { id: "d", status: "done", members: [{ sessionId: "x" }] };
+test("an orchestrator waiting at a gate needs you; a finished one is idle", () => {
+  const gated: InboxOrchestratorLike = { id: "t", status: "active", members: [{ sessionId: "m" }], openGate: {} };
+  const done: InboxOrchestratorLike = { id: "d", status: "done", members: [{ sessionId: "x" }] };
   const [g, d] = buildInboxEntries([], [gated, done]);
   assert.equal(entryBucket(g, {}), "needs-you");
   assert.equal(entryBucket(d, { x: "action_required" }), "idle");
@@ -72,6 +72,22 @@ test("activity is the latest inside, falling back to start time", () => {
   assert.equal(entryActivity(entry, { b: 500 }, started), 500);
   assert.equal(entryHolds(entry, "b"), true);
   assert.equal(entryHolds(entry, null), false);
+});
+
+test("an automation is filed by its latest run and dated by it", () => {
+  const base = { projectId: "p1", enabled: true, createdAt: 42 };
+  const run = { id: "r", scheduledFor: 0, trigger: "schedule" };
+  const [running, waiting, idle] = buildInboxEntries(
+    [],
+    [],
+    [
+      { ...base, id: "a1", runs: [{ ...run, status: "running", startedAt: 200 }] },
+      { ...base, id: "a2", runs: [{ ...run, status: "waiting", startedAt: 5, endedAt: 9 }] },
+      { ...base, id: "a3", runs: [] },
+    ]
+  );
+  assert.deepEqual([running, waiting, idle].map((e) => entryBucket(e, {})), ["working", "needs-you", "idle"]);
+  assert.deepEqual([running, waiting, idle].map((e) => entryActivity(e, {}, new Map())), [200, 9, 42]);
 });
 
 test("automations and an extension's background runs are entries of their own", () => {

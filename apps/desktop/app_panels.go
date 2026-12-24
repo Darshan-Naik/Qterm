@@ -118,7 +118,7 @@ func (a *App) HandleDeepLink(raw string) bool {
 		a.emit("deeplink:project", map[string]any{"projectId": action.ProjectID})
 		_ = a.ShowNamedWindow(appwin.Main)
 		return true
-	case "team", "automation":
+	case "orchestrator", "automation":
 		if action.Target == "" {
 			return false
 		}
@@ -173,13 +173,14 @@ func (a *App) ensurePanelWindow(baseKind, windowKey string, params map[string]st
 			},
 		},
 		Mac: application.MacWindow{
-			TitleBar:   application.MacTitleBarHidden,
+			TitleBar:   macChromeTitleBar,
 			Appearance: application.NSAppearanceNameDarkAqua,
 		},
 	})
 	if err != nil {
 		return nil, err
 	}
+	a.bindWindowFullscreenEvents(w)
 	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if e != nil {
 			e.Cancel()

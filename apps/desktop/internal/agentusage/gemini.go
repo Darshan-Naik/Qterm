@@ -19,10 +19,8 @@ func geminiLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error
 		// The CLI renews it the next time it runs.
 		return nil, errBlocked
 	}
-	assist, err := m.ask(ctx, request{url: geminiAPI + "loadCodeAssist", token: token, body: `{"metadata":{"ideType":"IDE_UNSPECIFIED"}}`})
-	if err != nil {
-		return nil, err
-	}
+	// The project and the plan's name; the quota can be asked without them.
+	assist, _ := m.ask(ctx, request{url: geminiAPI + "loadCodeAssist", token: token, body: `{"metadata":{"ideType":"IDE_UNSPECIFIED"}}`})
 	project := assist.text("cloudaicompanionProject")
 	if project == "" {
 		project = assist.object("cloudaicompanionProject").text("id")

@@ -43,6 +43,11 @@ export function hasLimits(report: AgentUsageReport): boolean {
   return (report.limits?.windows?.length ?? 0) > 0;
 }
 
+/** Whether there is anything to say: an agent never used has an empty report. */
+export function hasUsage(report: AgentUsageReport): boolean {
+  return hasLimits(report) || report.totals.totalTokens > 0;
+}
+
 export function reportPercent(report: AgentUsageReport): number {
   return Math.round(headlineWindow(report.limits?.windows)?.usedPercent ?? 0);
 }

@@ -40,21 +40,21 @@ func activityApp(t *testing.T, edit func(cfg *config.AppConfig)) (*App, *badgePo
 	return trackActivity(a), p
 }
 
-func TestTeamMembersReportToTheirLeadNotTheUser(t *testing.T) {
+func TestOrchestratorMembersReportToTheirLeadNotTheUser(t *testing.T) {
 	a, p := activityApp(t, func(cfg *config.AppConfig) {
-		cfg.Teams = []config.TeamMeta{{ID: "t", LeadSessionID: "lead", Status: "active"}, {ID: "old", LeadSessionID: "past", Status: "done"}}
-		cfg.TeamMembers = []config.TeamMemberMeta{{TeamID: "t", SessionID: "member", Role: "builder"}}
+		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t", LeadSessionID: "lead", Status: "active"}, {ID: "old", LeadSessionID: "past", Status: "done"}}
+		cfg.OrchestratorMembers = []config.OrchestratorMemberMeta{{OrchestratorID: "t", SessionID: "member", Role: "builder"}}
 	})
 	finishTurn(a, "member")
 	block(a, "member")
 	finishTurn(a, "lead")
 	if len(p.posted) != 0 {
-		t.Fatalf("a live team's routine reached the user: %+v", p.posted)
+		t.Fatalf("a live orchestrator's routine reached the user: %+v", p.posted)
 	}
 	block(a, "lead")
 	finishTurn(a, "past")
 	if len(p.posted) != 2 {
-		t.Fatalf("the lead's question and an ended team's session should: %+v", p.posted)
+		t.Fatalf("the lead's question and an ended orchestrator's session should: %+v", p.posted)
 	}
 }
 

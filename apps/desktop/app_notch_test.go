@@ -102,6 +102,18 @@ func TestReplyReachesTheChatOrComesBack(t *testing.T) {
 	})
 }
 
+func TestWaitingAgentCanBeAnswered(t *testing.T) {
+	a, _, p := newNotchTestApp(t)
+	a.notifyKind(notify.KindNeedsInput, "s1", "needs input", "Which port?")
+	if al := p.shown.Alert; al == nil || al.Kind != notch.KindInput || al.Reply == nil {
+		t.Fatalf("an agent waiting on the user takes a reply: %+v", al)
+	}
+	a.notifyKind(notify.KindCommandDone, "s1", "command finished", "Ran for 20 seconds.")
+	if al := p.shown.Alert; al == nil || al.Reply != nil {
+		t.Fatalf("a finished command takes none: %+v", al)
+	}
+}
+
 func TestPlainTerminalCannotBeAnswered(t *testing.T) {
 	a, _, p := newNotchTestApp(t)
 	a.notifyKind(notify.KindTaskComplete, "term", "finished", "x")

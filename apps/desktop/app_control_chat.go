@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	maxPlanSteps    = 20
-	maxWrapActions  = 3
+	maxPlanSteps   = 20
+	maxWrapActions = 3
 )
 
 func parseControlPlanSteps(raw any) ([]chat.PlanStep, bool) {

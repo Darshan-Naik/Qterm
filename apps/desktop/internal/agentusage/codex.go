@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,7 +27,7 @@ const (
 // keychain, or due a renewal only the CLI can do. An API key has no plan to
 // report on; the last session's record stands in.
 func codexLimits(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error) {
-	login := m.readJSON(".codex", "auth.json")
+	login := readJSONFile(filepath.Join(m.dir("CODEX_HOME", ".codex"), "auth.json"))
 	tokens := login.object("tokens")
 	token := tokens.text("access_token")
 	if token == "" && login.text("OPENAI_API_KEY") != "" {
@@ -104,7 +106,7 @@ func (p codexPlan) limits() *Limits {
 		used, ok1 := p.cap.number("used")
 		limit, ok2 := p.cap.number("limit")
 		if unit := p.cap.text("unit"); ok1 && ok2 && (unit == "" || strings.HasPrefix(unit, "credit")) {
-			cap.Detail = fmt.Sprintf("%.0f of %.0f credits used", used, limit)
+			cap.Detail = fmt.Sprintf("%s of %s credits used", grouped(used), grouped(limit))
 		}
 		windows = append(windows, cap)
 	}
@@ -112,12 +114,21 @@ func (p codexPlan) limits() *Limits {
 	hasToo, _ := p.credits["hasCredits"].(bool)
 	unlimited, _ := p.credits["unlimited"].(bool)
 	if left, ok := p.credits.number("balance"); ok && (has || hasToo) && !unlimited && len(windows) > 0 && windows[len(windows)-1].Detail == "" {
-		windows[len(windows)-1].Detail = fmt.Sprintf("%.0f credits left", left)
+		windows[len(windows)-1].Detail = grouped(left) + " credits remaining"
 	}
 	if p.name == "unknown" {
 		p.name = ""
 	}
 	return limitsOf(windows, planNote(p.name))
+}
+
+// grouped writes a whole number with its thousands apart: 12,345.
+func grouped(n float64) string {
+	s := strconv.FormatFloat(math.Round(n), 'f', 0, 64)
+	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 type codexTotalTokenUsage struct {

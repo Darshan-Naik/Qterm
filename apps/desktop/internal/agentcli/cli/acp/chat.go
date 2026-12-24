@@ -605,14 +605,15 @@ func (c *connection) autoDecision(raw jsonValue) string {
 			return "allow"
 		}
 	case chat.ModeAuto:
-		// No auto mode of its own here: the app reviews in its place.
+		// Its own auto mode has already reviewed what it asks about.
 		if ownAuto {
 			return ""
 		}
-		if c.agent.AutoApprove != nil && c.agent.AutoApprove(raw) {
-			return "allow"
+		fine := kind == "edit" || looks
+		if c.agent.AutoApprove != nil {
+			fine = c.agent.AutoApprove(raw)
 		}
-		if autoReview(raw) {
+		if fine || (c.agent.AutoReview && autoReview(raw)) {
 			return "allow"
 		}
 	case chat.ModePlan:
@@ -1235,13 +1236,7 @@ func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
 	c.mu.Lock()
 	used, size := c.contextUsed, c.contextMax
 	c.mu.Unlock()
-	if size <= 0 {
-		return nil, nil
-	}
-	return &chat.ContextBreakdown{Used: used, Max: size, Rows: chat.NonEmptyRows(
-		chat.ContextRow{Label: "Conversation so far", Tokens: used, Kind: "used"},
-		chat.ContextRow{Label: "Free space", Tokens: size - used, Kind: "free"},
-	)}, nil
+	return core.ContextFill(used, size), nil
 }
 
 // ReadTask: its sub-agents are the only background work the app can see.

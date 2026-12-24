@@ -122,6 +122,13 @@ func ShellEnv() core.Env {
 // isAgentAdapter is false for the plain shell, which is never an agent.
 func isAgentAdapter(a core.Adapter) bool { return a.ID() != "plain" }
 
+// IsOptIn reports an agent the app keeps no hooks or plugin in. It is offered
+// only once its CLI is on this machine, so the long tail doesn't fill lists.
+func IsOptIn(id string) bool {
+	a, ok := Find(id)
+	return ok && isAgentAdapter(a) && a.RelayPath() == ""
+}
+
 // CLIInstallFor returns one adapter's install row, without its sign-in state.
 func CLIInstallFor(id string) (CLIInstall, bool) {
 	a, ok := Find(id)

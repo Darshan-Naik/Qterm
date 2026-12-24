@@ -5,7 +5,7 @@ import "sync"
 // FollowRegistry tracks which sessions each caller is watching.
 // Bot callers also persist FollowedSessionIDs via the Host.
 type FollowRegistry struct {
-	mu   sync.Mutex
+	mu       sync.Mutex
 	byCaller map[string]map[string]struct{}
 }
 

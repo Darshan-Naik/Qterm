@@ -187,6 +187,66 @@ func (h *controlHost) BotJobs(caller string, args map[string]any) (any, error) {
 	return map[string]any{"jobs": out}, nil
 }
 
+// AttachBotJob makes a session the bot started into a job of its own.
+func (h *controlHost) AttachBotJob(caller string, args map[string]any) (any, error) {
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), argString(args, "botId"))
+	if err != nil {
+		return nil, err
+	}
+	sid := argString(args, "sessionId")
+	if err := botMayAttach(cfg, bot, sid); err != nil {
+		return nil, err
+	}
+	meta, _ := sessionByID(cfg, sid)
+	job := h.app.attachBotJob(bot, meta, argString(args, "title"), argString(args, "brief"))
+	if h.app.follows != nil {
+		h.app.follows.Unfollow(caller, sid)
+	}
+	return h.jobViewWithProject(job), nil
+}
+
+// UpdateBotJob corrects the record of one of the bot's jobs.
+func (h *controlHost) UpdateBotJob(caller string, args map[string]any) (any, error) {
+	cfg := h.app.store.Get()
+	bot, err := callerBot(cfg, h.caller(caller), "")
+	if err != nil {
+		return nil, err
+	}
+	job, err := jobOfBot(cfg, bot, argString(args, "jobId"))
+	if err != nil {
+		return nil, err
+	}
+	status := argString(args, "status")
+	switch status {
+	case "", bots.JobRunning, bots.JobNeedsYou, bots.JobDone, bots.JobFailed:
+	case bots.JobCancelled:
+		if err := h.app.cancelBotJob(job.ID, "bot"); err != nil {
+			return nil, control.Fail(err.Error())
+		}
+	default:
+		return nil, control.Fail("Status must be running, needs-you, done, failed or cancelled.")
+	}
+	job, _ = h.app.updateBotJob(job.ID, func(j *config.BotJobMeta) {
+		if q, ok := args["question"].(string); ok {
+			j.Question = strings.TrimSpace(q)
+		}
+		if r, ok := args["result"].(string); ok {
+			j.Result = strings.TrimSpace(r)
+		}
+		if status == "" || status == bots.JobCancelled {
+			return
+		}
+		j.Status = status
+		if bots.LiveJob(status) {
+			j.EndedAt = 0
+		} else if j.Question = ""; j.EndedAt == 0 {
+			j.EndedAt = time.Now().UnixMilli()
+		}
+	})
+	return h.jobViewWithProject(job), nil
+}
+
 func (h *controlHost) BotMessageJob(caller string, args map[string]any) (any, error) {
 	bot, err := callerBot(h.app.store.Get(), h.caller(caller), "")
 	if err != nil {

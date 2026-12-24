@@ -297,5 +297,5 @@ func (a *App) ResolveAppExtensionUIAsk(requestID string, resultJSON string) {
 // UsageReport is the agents' plan usage (limits and resets), not machine load;
 // system.usage covers CPU and memory.
 func (c *appextCallbacks) UsageReport() (any, error) {
-	return c.app.AgentUsage().Reports, nil
+	return c.app.ListAgentUsage(), nil
 }

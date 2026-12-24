@@ -63,6 +63,9 @@ const (
 
 	// DefaultComposerGlow: the chat box glows while the agent works.
 	DefaultComposerGlow = true
+
+	// DefaultShowLiveUsage: the title bar shows live provider limits.
+	DefaultShowLiveUsage = true
 )
 
 // NormalizeMotionLevel maps unknown or empty values to the default.
@@ -364,8 +367,8 @@ type ArchivedBotJobMeta struct {
 	Session    *SessionMeta `json:"session,omitempty"`
 }
 
-// TeamMeta is one multi-agent team (lead + members).
-type TeamMeta struct {
+// OrchestratorMeta is one multi-agent orchestrator (lead + members).
+type OrchestratorMeta struct {
 	ID            string    `json:"id"`
 	Title         string    `json:"title"`
 	Brief         string    `json:"brief,omitempty"`
@@ -378,30 +381,30 @@ type TeamMeta struct {
 	CreatedAt     time.Time `json:"createdAt,omitempty"`
 	EndedAt       int64     `json:"endedAt,omitempty"`
 	Summary       string    `json:"summary,omitempty"`
-	// EndedReason says why a cancelled team stopped.
+	// EndedReason says why a cancelled orchestrator stopped.
 	EndedReason string `json:"endedReason,omitempty"`
-	// ArchivedAt moves the team off the live list (0 = not archived).
+	// ArchivedAt moves the orchestrator off the live list (0 = not archived).
 	ArchivedAt int64 `json:"archivedAt,omitempty"`
-	// Cwd is the worktree the team works in; empty is the project's own folder.
+	// Cwd is the worktree the orchestrator works in; empty is the project's own folder.
 	Cwd string `json:"cwd,omitempty"`
-	// The agent, model and effort the team's sessions start on.
+	// The agent, model and effort the orchestrator's sessions start on.
 	AdapterID string `json:"adapterId,omitempty"`
 	Model     string `json:"model,omitempty"`
 	Effort    string `json:"effort,omitempty"`
 }
 
-// TeamMemberMeta links a session to a team with a role and live state.
-type TeamMemberMeta struct {
-	TeamID    string `json:"teamId,omitempty"`
-	SessionID string `json:"sessionId"`
-	Role      string `json:"role"` // lead | planner | builder | …
-	RoleID    string `json:"roleId,omitempty"`
-	Name      string `json:"name,omitempty"`
-	Charter   string `json:"charter,omitempty"`
-	ReportsTo string `json:"reportsTo,omitempty"`
-	Writes    bool   `json:"writes,omitempty"`
-	AdapterID string `json:"adapterId,omitempty"`
-	State     string `json:"state,omitempty"` // active | waiting | done | dismissed | blocked
+// OrchestratorMemberMeta links a session to an orchestrator with a role and live state.
+type OrchestratorMemberMeta struct {
+	OrchestratorID string `json:"orchestratorId,omitempty"`
+	SessionID      string `json:"sessionId"`
+	Role           string `json:"role"` // lead | planner | builder | …
+	RoleID         string `json:"roleId,omitempty"`
+	Name           string `json:"name,omitempty"`
+	Charter        string `json:"charter,omitempty"`
+	ReportsTo      string `json:"reportsTo,omitempty"`
+	Writes         bool   `json:"writes,omitempty"`
+	AdapterID      string `json:"adapterId,omitempty"`
+	State          string `json:"state,omitempty"` // active | waiting | done | dismissed | blocked
 	// Skills the member's role required at hire, and those it was seen using.
 	SkillsRequired []string `json:"skillsRequired,omitempty"`
 	SkillsSeen     []string `json:"skillsSeen,omitempty"`
@@ -411,21 +414,21 @@ type TeamMemberMeta struct {
 	LegacyTaskID string `json:"taskId,omitempty"`
 }
 
-// TeamGateMeta is a human checkpoint while a gated team is waiting.
-type TeamGateMeta struct {
-	ID         string `json:"id"`
-	TeamID     string `json:"teamId"`
-	SessionID  string `json:"sessionId,omitempty"`
-	Checkpoint string `json:"checkpoint"`
-	Summary    string `json:"summary"`
-	At         int64  `json:"at"`
-	Decision   string `json:"decision,omitempty"` // approved | rejected
-	Note       string `json:"note,omitempty"`
-	DecidedAt  int64  `json:"decidedAt,omitempty"`
+// OrchestratorGateMeta is a human checkpoint while a gated orchestrator is waiting.
+type OrchestratorGateMeta struct {
+	ID             string `json:"id"`
+	OrchestratorID string `json:"orchestratorId"`
+	SessionID      string `json:"sessionId,omitempty"`
+	Checkpoint     string `json:"checkpoint"`
+	Summary        string `json:"summary"`
+	At             int64  `json:"at"`
+	Decision       string `json:"decision,omitempty"` // approved | rejected
+	Note           string `json:"note,omitempty"`
+	DecidedAt      int64  `json:"decidedAt,omitempty"`
 }
 
-// TeamRoleMeta is one entry in the global team roles library.
-type TeamRoleMeta struct {
+// OrchestratorRoleMeta is one entry in the global team roles library.
+type OrchestratorRoleMeta struct {
 	ID           string `json:"id"`
 	Name         string `json:"name"`
 	Label        string `json:"label"`
@@ -558,10 +561,11 @@ type AppConfig struct {
 	// ComposerGlow lights the chat box while the agent works. Nil means
 	// DefaultComposerGlow.
 	ComposerGlow *bool `json:"composerGlow,omitempty"`
+	// ShowLiveUsage shows live provider limits in the title bar. Nil means
+	// DefaultShowLiveUsage.
+	ShowLiveUsage *bool `json:"showLiveUsage,omitempty"`
 	// DefaultSessionView is "cli" or "chat" for new agent sessions. Empty = chat.
 	DefaultSessionView string `json:"defaultSessionView,omitempty"`
-	// HideLiveUsage leaves the live usage out of the title bar.
-	HideLiveUsage bool `json:"hideLiveUsage,omitempty"`
 	// Bots are standing agents; BotJobs are workers they dispatched.
 	Bots    []BotMeta    `json:"bots,omitempty"`
 	BotJobs []BotJobMeta `json:"botJobs,omitempty"`
@@ -573,17 +577,17 @@ type AppConfig struct {
 	// chat popover to. Zero means the default.
 	BotChatWidth  int `json:"botChatWidth,omitempty"`
 	BotChatHeight int `json:"botChatHeight,omitempty"`
-	// Teams / TeamMembers are multi-agent orchestration groups.
-	Teams       []TeamMeta       `json:"teams,omitempty"`
-	TeamMembers []TeamMemberMeta `json:"teamMembers,omitempty"`
-	// TeamGates are human approval checkpoints for gated teams.
-	TeamGates []TeamGateMeta `json:"teamGates,omitempty"`
-	// TeamRoles is the global roles library (seeded with built-ins on load).
-	TeamRoles []TeamRoleMeta `json:"teamRoles,omitempty"`
-	// TeamRolesOff are the roles the user leaves out of a project's teams, by
-	// project id: a new team there starts without them picked.
-	TeamRolesOff map[string][]string `json:"teamRolesOff,omitempty"`
-	// DefaultAdapterID is the preferred agent CLI id for new bots/teams when unset.
+	// Orchestrators / OrchestratorMembers are multi-agent orchestration groups.
+	Orchestrators       []OrchestratorMeta       `json:"orchestrators,omitempty"`
+	OrchestratorMembers []OrchestratorMemberMeta `json:"orchestratorMembers,omitempty"`
+	// OrchestratorGates are human approval checkpoints for gated orchestrators.
+	OrchestratorGates []OrchestratorGateMeta `json:"orchestratorGates,omitempty"`
+	// OrchestratorRoles is the global roles library (seeded with built-ins on load).
+	OrchestratorRoles []OrchestratorRoleMeta `json:"orchestratorRoles,omitempty"`
+	// OrchestratorRolesOff are the roles the user leaves out of a project's orchestrators, by
+	// project id: a new orchestrator there starts without them picked.
+	OrchestratorRolesOff map[string][]string `json:"orchestratorRolesOff,omitempty"`
+	// DefaultAdapterID is the preferred agent CLI id for new bots/orchestrators when unset.
 	DefaultAdapterID string `json:"defaultAdapterId,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
@@ -617,9 +621,9 @@ type AppConfig struct {
 	KeepAwakeLid bool `json:"keepAwakeLid,omitempty"`
 
 	// LegacyTasks accepts pre-rename "tasks" on load; cleared before save.
-	LegacyTasks []TeamMeta `json:"tasks,omitempty"`
+	LegacyTasks []OrchestratorMeta `json:"tasks,omitempty"`
 	// LegacyTaskMembers accepts pre-rename "taskMembers" on load; cleared before save.
-	LegacyTaskMembers []TeamMemberMeta `json:"taskMembers,omitempty"`
+	LegacyTaskMembers []OrchestratorMemberMeta `json:"taskMembers,omitempty"`
 }
 
 // AgentInstructions are standing notes for every agent and for one agent.
@@ -874,36 +878,36 @@ func (s *Store) Load() error {
 	if cfg.hasPriorUse() {
 		cfg.SetupComplete = true
 	}
-	normalizeTeams(&cfg)
+	normalizeOrchestrators(&cfg)
 	s.cfg = cfg
 	return nil
 }
 
-func normalizeTeams(cfg *AppConfig) {
-	if len(cfg.Teams) == 0 && len(cfg.LegacyTasks) > 0 {
-		cfg.Teams = append([]TeamMeta(nil), cfg.LegacyTasks...)
+func normalizeOrchestrators(cfg *AppConfig) {
+	if len(cfg.Orchestrators) == 0 && len(cfg.LegacyTasks) > 0 {
+		cfg.Orchestrators = append([]OrchestratorMeta(nil), cfg.LegacyTasks...)
 	}
-	if len(cfg.TeamMembers) == 0 && len(cfg.LegacyTaskMembers) > 0 {
-		cfg.TeamMembers = append([]TeamMemberMeta(nil), cfg.LegacyTaskMembers...)
+	if len(cfg.OrchestratorMembers) == 0 && len(cfg.LegacyTaskMembers) > 0 {
+		cfg.OrchestratorMembers = append([]OrchestratorMemberMeta(nil), cfg.LegacyTaskMembers...)
 	}
-	for i := range cfg.TeamMembers {
-		if cfg.TeamMembers[i].TeamID == "" && cfg.TeamMembers[i].LegacyTaskID != "" {
-			cfg.TeamMembers[i].TeamID = cfg.TeamMembers[i].LegacyTaskID
+	for i := range cfg.OrchestratorMembers {
+		if cfg.OrchestratorMembers[i].OrchestratorID == "" && cfg.OrchestratorMembers[i].LegacyTaskID != "" {
+			cfg.OrchestratorMembers[i].OrchestratorID = cfg.OrchestratorMembers[i].LegacyTaskID
 		}
-		cfg.TeamMembers[i].LegacyTaskID = ""
-		if cfg.TeamMembers[i].Role == "worker" {
-			cfg.TeamMembers[i].Role = "member"
+		cfg.OrchestratorMembers[i].LegacyTaskID = ""
+		if cfg.OrchestratorMembers[i].Role == "worker" {
+			cfg.OrchestratorMembers[i].Role = "member"
 		}
-		if cfg.TeamMembers[i].State == "" {
-			cfg.TeamMembers[i].State = "active"
+		if cfg.OrchestratorMembers[i].State == "" {
+			cfg.OrchestratorMembers[i].State = "active"
 		}
 	}
-	for i := range cfg.Teams {
-		if cfg.Teams[i].Status == "" {
-			cfg.Teams[i].Status = "active"
+	for i := range cfg.Orchestrators {
+		if cfg.Orchestrators[i].Status == "" {
+			cfg.Orchestrators[i].Status = "active"
 		}
-		if cfg.Teams[i].ApprovalMode == "" {
-			cfg.Teams[i].ApprovalMode = "autonomous"
+		if cfg.Orchestrators[i].ApprovalMode == "" {
+			cfg.Orchestrators[i].ApprovalMode = "autonomous"
 		}
 	}
 	cfg.LegacyTasks = nil
@@ -912,7 +916,7 @@ func normalizeTeams(cfg *AppConfig) {
 
 func (s *Store) SaveNow() error {
 	s.mu.Lock()
-	normalizeTeams(&s.cfg)
+	normalizeOrchestrators(&s.cfg)
 	data, err := json.MarshalIndent(s.cfg, "", "  ")
 	path := s.path
 	s.mu.Unlock()
@@ -978,9 +982,9 @@ func (s *Store) Get() AppConfig {
 	// These change in place while they are read (a job ends, a member is
 	// released), so a snapshot has its own copy.
 	cfg.Projects = slices.Clone(cfg.Projects)
-	cfg.Teams = slices.Clone(cfg.Teams)
-	cfg.TeamMembers = slices.Clone(cfg.TeamMembers)
-	cfg.TeamGates = slices.Clone(cfg.TeamGates)
+	cfg.Orchestrators = slices.Clone(cfg.Orchestrators)
+	cfg.OrchestratorMembers = slices.Clone(cfg.OrchestratorMembers)
+	cfg.OrchestratorGates = slices.Clone(cfg.OrchestratorGates)
 	cfg.Bots = slices.Clone(cfg.Bots)
 	for i := range cfg.Bots {
 		cfg.Bots[i].WorktreeIDs = slices.Clone(cfg.Bots[i].WorktreeIDs)

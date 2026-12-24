@@ -3,10 +3,9 @@ import { BarChart3 } from "lucide-react";
 import { useBarPlacement } from "@/components/bar-item";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
-import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
-import { hasLimits, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
+import { hasLimits, hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
 import { useLiveUsage } from "./liveUsage";
 import { hideLiveUsage } from "./liveUsagePref";
 import { LiveUsagePanel } from "./LiveUsagePanel";
@@ -29,16 +28,14 @@ function useCurrentAgent(): string {
 export function LiveUsagePill() {
   const [open, setOpen] = useState(false);
   const { side, align } = useBarPlacement();
-  const { reports, updatedAt, syncingIds } = useLiveUsage();
-  const { defaultAdapterId } = useInstalledAdapters();
-  const inFront = useCurrentAgent();
-  const currentId = inFront && inFront !== "plain" ? inFront : defaultAdapterId;
-  const ordered = useMemo(() => orderReports(reports, currentId), [reports, currentId]);
+  const { reports, updatedAt, syncingAdapterIds } = useLiveUsage();
+  const currentId = useCurrentAgent();
+  const ordered = useMemo(() => orderReports(reports.filter(hasUsage), currentId), [reports, currentId]);
   const primary = useMemo(() => primaryReport(reports, currentId), [reports, currentId]);
   const headline = headlineWindow(primary?.limits?.windows);
   const percent = Math.round(headline?.usedPercent ?? 0);
   const others = ordered.filter(hasLimits).length - 1;
-  const label = primary && headline ? `${primary.name}: ${headline.label}, ${percent}% used` : "Usage";
+  const label = primary && headline ? `${primary.name}: ${headline.label}, ${percent}% used` : "Live usage";
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -65,7 +62,7 @@ export function LiveUsagePill() {
         <LiveUsagePanel
           reports={ordered}
           updatedAt={updatedAt}
-          syncingIds={syncingIds}
+          syncingIds={syncingAdapterIds}
           onHide={() => {
             setOpen(false);
             hideLiveUsage();

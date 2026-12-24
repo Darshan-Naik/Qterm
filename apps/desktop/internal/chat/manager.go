@@ -129,34 +129,34 @@ func lastReplyLocked(c *chat) string {
 }
 
 type chat struct {
-	sessionID   string
-	items       []Item
-	index       map[string]int
-	working     bool
-	mode        string
-	model       string
-	effort      string
+	sessionID string
+	items     []Item
+	index     map[string]int
+	working   bool
+	mode      string
+	model     string
+	effort    string
 	// The user (or the app for them) picked it: from then on the agent's own
 	// report of what it runs doesn't replace it.
 	modelChosen  bool
 	effortChosen bool
-	suggestion  string
-	err         string
-	activity    string
-	turnStart   time.Time
-	lastPrompt  string
-	canRetry    bool
-	thinkID     string
-	toolID      string
-	permID      string
-	planID      string
-	contextUsed int
-	contextMax  int
-	nextStep    string
-	side        bool // true when this timeline is a side (lookup) chat
-	bgTasks     []BackgroundTask
-	approvals   []Approval
-	lastImages  []Image
+	suggestion   string
+	err          string
+	activity     string
+	turnStart    time.Time
+	lastPrompt   string
+	canRetry     bool
+	thinkID      string
+	toolID       string
+	permID       string
+	planID       string
+	contextUsed  int
+	contextMax   int
+	nextStep     string
+	side         bool // true when this timeline is a side (lookup) chat
+	bgTasks      []BackgroundTask
+	approvals    []Approval
+	lastImages   []Image
 	// Sent while the agent was busy: these go, in order, as turns end.
 	queue []queuedPrompt
 	// Set when the user stops a turn: the queue waits until they send again.
@@ -803,7 +803,6 @@ func (m *Manager) IsActive(sessionID string) bool {
 	_, ok := m.chats[sessionID]
 	return ok
 }
-
 
 // PermissionMode returns the current mode for a session.
 func (m *Manager) PermissionMode(sessionID string) string {

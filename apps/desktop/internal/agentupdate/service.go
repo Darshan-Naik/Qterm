@@ -75,9 +75,9 @@ type Snapshot struct {
 	// ChannelSwitch is set when the update replaces the installed package with
 	// the one for the chosen release channel.
 	ChannelSwitch *ChannelSwitch `json:"channelSwitch,omitempty"`
-	CheckedAt      int64  `json:"checkedAt,omitempty"`
-	Checking       bool   `json:"checking"`
-	Run            Run    `json:"run"`
+	CheckedAt     int64          `json:"checkedAt,omitempty"`
+	Checking      bool           `json:"checking"`
+	Run           Run            `json:"run"`
 }
 
 // ChannelSwitch is a move to another channel's package.

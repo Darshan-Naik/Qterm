@@ -25,7 +25,7 @@ import { goToProject } from "@/lib/goToProject";
 import { IS_MAC } from "@/lib/platform";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
 import { matchShortcut, metaFor, type ShortcutId } from "@/lib/shortcuts";
-import { dispatchNewTeam } from "@/lib/workspaceEvents";
+import { dispatchNewOrchestrator } from "@/lib/workspaceEvents";
 import { insertSnippet, matchSnippetChord } from "@/lib/snippets";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
 import { handleExtensionShortcut, isExtensionShortcut } from "@/features/extensions/extensionShortcuts";
@@ -147,9 +147,9 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   newTerminal: () => void createDefaultAgentChat(),
   newChat: () => openNewChat(),
-  newTeam: () => {
+  newOrchestrator: () => {
     const scope = currentScope();
-    dispatchNewTeam(scope === DEFAULT_SCOPE ? "" : scope);
+    dispatchNewOrchestrator(scope === DEFAULT_SCOPE ? "" : scope);
   },
   newProject: () => void addProjectFolder(),
   cyclePaneNext: () => cycleFocus(1),
@@ -323,7 +323,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
           return;
         }
         const id = uiStore.get().focusedSessionId;
-        // Team and automation tabs stay in the panes.
+        // Orchestrator and automation tabs stay in the panes.
         if (id && !isWorkspaceTab(id)) {
           await undockSession(id);
           return;

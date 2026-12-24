@@ -162,10 +162,10 @@ func ExternalScheme(raw string) bool {
 	}
 }
 
-// InScope reports whether a tab owned by tabProject may be used by a caller
-// working in callerProject. No project is the home scope.
-func InScope(tabProject, callerProject string) bool {
-	return normProject(tabProject) == normProject(callerProject)
+// SameProject reports whether two project ids name one project. No project is
+// Home.
+func SameProject(a, b string) bool {
+	return normProject(a) == normProject(b)
 }
 
 func normProject(id string) string {
@@ -173,18 +173,4 @@ func normProject(id string) string {
 		return project.HomeID
 	}
 	return id
-}
-
-// ScopedTab checks that tabID exists and belongs to callerProject, so an agent
-// can only drive tabs of the project it works in. The error reads the same
-// for a missing tab and someone else's, so tabs elsewhere stay invisible.
-func (m *Manager) ScopedTab(tabID, callerProject string) error {
-	if tabID == "" {
-		return fmt.Errorf("Need a tabId. Use browser_list_tabs to see the open ones.")
-	}
-	owner, ok := m.ProjectOf(tabID)
-	if !ok || !InScope(owner, callerProject) {
-		return errNoTab(tabID)
-	}
-	return nil
 }

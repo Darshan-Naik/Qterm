@@ -36,9 +36,9 @@ type Spec struct {
 	ResumeID     string
 	// Earlier is what was said before ResumeID's conversation, with other
 	// agents (a fork shares it with the session it was made from).
-	Earlier      []config.EarlierConversation
-	ExtensionID  string // the app extension that started it
-	Background   bool   // an extension's background run
+	Earlier     []config.EarlierConversation
+	ExtensionID string // the app extension that started it
+	Background  bool   // an extension's background run
 }
 
 // NormalizeView returns cli or chat.

@@ -191,11 +191,16 @@ func (a *App) PreviewNotch() {
 	if a.notch == nil {
 		return
 	}
-	n := notch.Notice{
-		Tag: "preview", Kind: notch.KindApproval, Title: "The agent needs your approval", Body: "Run npm test",
-		Actions: approvalActions(func(string) {}),
-		Force:   true, Transient: true,
+	n := a.noticeFor(announcement{
+		tag: "preview", kind: notch.KindApproval, sessionID: a.focusedSessionID, body: "Run pnpm test",
+	})
+	name := n.Name
+	if name == "" {
+		name = "The agent"
 	}
+	n.Title = name + " needs your approval"
+	n.Actions = approvalActions(func(string) {})
+	n.Force, n.Transient = true, true
 	a.notch.Show(n)
 }
 

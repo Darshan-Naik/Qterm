@@ -43,6 +43,10 @@ const LOOKS = {
   chip: "h-7 rounded-md px-2 text-[12.5px] text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
 };
 
+const DefaultTag = () => (
+  <span className="shrink-0 rounded bg-secondary px-1 text-[10px] text-muted-foreground">Default</span>
+);
+
 const DOT: Record<AgentStatusTone, string> = {
   ok: "bg-status-success",
   warn: "bg-status-waiting",
@@ -69,7 +73,8 @@ export function ProviderPicker({
   const listRef = useRef<HTMLDivElement>(null);
   const picked = providers.find((p) => p.id === value);
   const shown = useMemo(() => matchProviders(providers, query), [providers, query]);
-  const showUnset = unsetLabel !== undefined && !query.trim();
+  const typed = query.trim().toLowerCase();
+  const showUnset = unsetLabel !== undefined && unsetLabel.toLowerCase().includes(typed);
 
   return (
     <DropdownMenu onOpenChange={(open) => !open && setQuery("")}>
@@ -91,6 +96,7 @@ export function ProviderPicker({
         {picked?.status.tone === "warn" ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", DOT.warn)} title={picked.status.label} />
         ) : null}
+        {look === "field" && value && value === defaultId ? <DefaultTag /> : null}
         <ChevronDown className="ml-auto size-3 shrink-0 opacity-70" />
       </DropdownMenuTrigger>
 
@@ -135,11 +141,7 @@ export function ProviderPicker({
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{p.name}</span>
-                  {p.id === defaultId ? (
-                    <span className="shrink-0 rounded bg-secondary px-1 text-[10px] text-muted-foreground">
-                      Default
-                    </span>
-                  ) : null}
+                  {p.id === defaultId ? <DefaultTag /> : null}
                 </span>
                 <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", DOT[p.status.tone])} />
@@ -151,7 +153,9 @@ export function ProviderPicker({
             </DropdownMenuItem>
           ))}
           {shown.length === 0 && !showUnset ? (
-            <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">No matching agents</p>
+            <p className="px-2 py-3 text-center text-[12px] text-muted-foreground">
+              {providers.length === 0 ? "No agents installed" : "No matching agents"}
+            </p>
           ) : null}
         </div>
 
@@ -160,7 +164,7 @@ export function ProviderPicker({
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => openSettings("agent")} className="gap-2 text-muted-foreground">
               <Settings2 className="size-3.5 shrink-0" />
-              Manage providers
+              Manage providers…
             </DropdownMenuItem>
           </>
         ) : null}

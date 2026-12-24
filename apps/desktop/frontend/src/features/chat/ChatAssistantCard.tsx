@@ -10,15 +10,16 @@ import type { ChatItem } from "./types";
 export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { item: ChatItem }) {
   const thinking = item.kind === "thinking";
   const streaming = !!item.streaming || item.status === "running";
-  const [thoughtOpen, setThoughtOpen] = useState(streaming);
+  const [thoughtOpen, setThoughtOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   if (thinking) {
-    const show = streaming || thoughtOpen;
+    const show = thoughtOpen;
     return (
       <div className="py-0.5 text-[12.5px] text-muted-foreground">
         <button
           type="button"
+          aria-expanded={show}
           className="flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setThoughtOpen((v) => !v)}
         >
@@ -29,7 +30,12 @@ export const ChatAssistantCard = memo(function ChatAssistantCard({ item }: { ite
               className={cn("size-3.5 shrink-0 transition-transform", show && "rotate-90")}
             />
           )}
-          <span>{streaming ? "Thinking…" : "Thought"}</span>
+          <span>{streaming ? "Thinking..." : "Thought"}</span>
+          {streaming ? (
+            <ChevronRight
+              className={cn("size-3 shrink-0 transition-transform", show && "rotate-90")}
+            />
+          ) : null}
         </button>
         <Reveal open={show && !!item.text} className="pt-1">
           <p className="whitespace-pre-wrap break-words border-l border-border/60 pl-3 text-[12.5px] italic leading-relaxed text-muted-foreground/85">

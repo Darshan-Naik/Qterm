@@ -42,8 +42,8 @@ func TestFromPackage(t *testing.T) {
 				RegistryType: "npm",
 				Identifier:   "@modelcontextprotocol/server-filesystem",
 			},
-			ok:  true,
-			cmd: "npx",
+			ok:   true,
+			cmd:  "npx",
 			args: []string{"-y", "@modelcontextprotocol/server-filesystem"},
 		},
 		{
@@ -62,10 +62,10 @@ func TestFromPackage(t *testing.T) {
 					{Type: "named", Value: "ignored"},
 				},
 			},
-			ok:  true,
-			cmd: "npx",
+			ok:   true,
+			cmd:  "npx",
 			args: []string{"-y", "demo-mcp@1.2.3", "/tmp"},
-			req: []string{"API_KEY"},
+			req:  []string{"API_KEY"},
 		},
 		{
 			name: "pypi",
@@ -105,7 +105,9 @@ func TestFromPackage(t *testing.T) {
 			pkg: registryPackage{
 				RegistryType: "npm",
 				Identifier:   "x",
-				Transport:    &struct{ Type string `json:"type"` }{Type: "sse"},
+				Transport: &struct {
+					Type string `json:"type"`
+				}{Type: "sse"},
 			},
 			ok: false,
 		},

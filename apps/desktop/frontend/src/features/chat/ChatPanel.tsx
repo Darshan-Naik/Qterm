@@ -94,9 +94,12 @@ const openSideSessions = new Set<string>();
 export function ChatPanel({
   sessionId,
   paneId,
+  focusId,
 }: {
   sessionId: string;
   paneId?: string;
+  /** The tab a click focuses, when this chat sits inside another tab (an orchestrator's, an automation's). */
+  focusId?: string;
 }) {
   const {
     state,
@@ -164,14 +167,14 @@ export function ChatPanel({
         });
     };
     refreshManager();
-    // A job taken over, a member released or a team deleted changes who owns this session.
+    // A job taken over, a member released or an orchestrator deleted changes who owns this session.
     const offBots = EventsOn("bots:changed", refreshManager);
-    const offTeams = EventsOn("teams:changed", refreshManager);
+    const offOrchestrators = EventsOn("orchestrators:changed", refreshManager);
 
     return () => {
       cancelled = true;
       offBots?.();
-      offTeams?.();
+      offOrchestrators?.();
     };
   }, [sessionId]);
 
@@ -228,10 +231,11 @@ export function ChatPanel({
     dismissSessionComplete(sessionId);
     const st = uiStore.get();
     const targetPane = paneId ?? st.focusedPaneId;
-    if (st.focusedSessionId === sessionId && st.focusedPaneId === targetPane) return;
-    uiStore.set({ focusedPaneId: targetPane, focusedSessionId: sessionId });
-    void SetFocusedSession(sessionId);
-  }, [paneId, sessionId]);
+    const target = focusId ?? sessionId;
+    if (st.focusedSessionId === target && st.focusedPaneId === targetPane) return;
+    uiStore.set({ focusedPaneId: targetPane, focusedSessionId: target });
+    void SetFocusedSession(target);
+  }, [paneId, sessionId, focusId]);
 
   const readOnly = !!manager?.readOnly;
   // The open task as it runs now (live usage), until it leaves the list.
@@ -679,6 +683,7 @@ export function ChatPanel({
             botChat={!!ownBot}
             messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}
+            commands={commands}
             onPermission={handlePermission}
             onRecovery={handleRecovery}
             onForm={handleForm}

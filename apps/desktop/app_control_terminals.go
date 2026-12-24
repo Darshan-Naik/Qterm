@@ -31,9 +31,9 @@ func terminalArg(args map[string]any) string {
 	return argString(args, "id")
 }
 
-// scopedTerminal resolves a terminal the caller named: a session running a
-// shell, not an agent, and not the caller's own (interrupting or closing that
-// would stop the caller itself).
+// scopedTerminal resolves a pane the caller named, whether a shell or an agent
+// runs in it. Not the caller's own: interrupting or closing that would stop the
+// caller itself.
 func (h *controlHost) scopedTerminal(caller string, args map[string]any) (config.SessionMeta, error) {
 	id := terminalArg(args)
 	if id == "" {
@@ -42,9 +42,6 @@ func (h *controlHost) scopedTerminal(caller string, args map[string]any) (config
 	meta, ok := h.app.sessionMeta(id)
 	if !ok || meta.Archived {
 		return config.SessionMeta{}, control.Fail(fmt.Sprintf("No terminal %q. Use list_terminals to see what there is.", id))
-	}
-	if runsAgent(meta) {
-		return config.SessionMeta{}, control.Fail(fmt.Sprintf("%q runs an agent, not a shell. Use the session tools for it.", meta.Name))
 	}
 	if id == caller {
 		return config.SessionMeta{}, control.Fail("That is your own terminal.")
@@ -72,7 +69,10 @@ func (h *controlHost) terminalState(id string, into map[string]any) map[string]a
 func (h *controlHost) terminalView(meta config.SessionMeta) map[string]any {
 	projectID := normProjectID(meta.ProjectID)
 	view := map[string]any{
-		"terminalId": meta.ID, "name": meta.Name, "projectId": projectID, "cwd": meta.Cwd,
+		"id": meta.ID, "name": meta.Name, "projectId": projectID, "cwd": meta.Cwd,
+	}
+	if runsAgent(meta) {
+		view["agent"] = sessionAdapterID(meta.AdapterID, meta.AgentCLI)
 	}
 	if p, ok := h.projectMeta(projectID); ok {
 		view["projectName"] = p.Name
@@ -86,7 +86,7 @@ func (h *controlHost) terminalView(meta config.SessionMeta) map[string]any {
 func (h *controlHost) terminals(keep func(config.SessionMeta) bool) []config.SessionMeta {
 	var out []config.SessionMeta
 	for _, meta := range h.app.store.Get().Sessions {
-		if !meta.Archived && !runsAgent(meta) && keep(meta) {
+		if !meta.Archived && keep(meta) {
 			out = append(out, meta)
 		}
 	}
@@ -111,7 +111,7 @@ func (h *controlHost) ListTerminals(_ string, args map[string]any) (any, error) 
 func (h *controlHost) CreateTerminal(caller string, args map[string]any) (any, error) {
 	live := h.terminals(func(m config.SessionMeta) bool {
 		_, alive := h.app.pty.Get(m.ID)
-		return alive && m.CreatedBy == createdByAgent
+		return alive && m.CreatedBy == createdByAgent && !runsAgent(m)
 	})
 	if len(live) >= maxAgentTerminals {
 		return nil, control.Fail(fmt.Sprintf("%d terminals opened by agents are already running, which is the limit. Close some with close_terminal before opening more.", len(live)))
@@ -140,27 +140,32 @@ func (h *controlHost) CreateTerminal(caller string, args map[string]any) (any, e
 	return h.terminalView(meta), nil
 }
 
-// WriteTerminal types into a shell. An agent's prompt box is not one: another
-// session's agent is prompted, never typed at. Left without an id it is the
-// caller's own pane.
+// WriteTerminal types into a pane, the caller's own when none is named. A chat
+// has no prompt to type at, so what is written to one is a message.
 func (h *controlHost) WriteTerminal(caller string, args map[string]any) (any, error) {
 	id := terminalArg(args)
 	if id == "" {
 		id = caller
+	}
+	data := rawString(args, "data", "text", "input")
+	submit := argBool(args, "submit", false)
+	if data == "" && !submit {
+		return nil, control.Fail("Need text to type.")
 	}
 	if id != caller {
 		meta, err := h.scopedTerminal(caller, map[string]any{"terminalId": id})
 		if err != nil {
 			return nil, err
 		}
+		if h.app.isChatView(id) {
+			if err := h.SendPrompt(caller, id, data); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true, "terminalId": id}, nil
+		}
 		if _, alive := h.app.pty.Get(id); !alive {
 			return nil, control.Fail(fmt.Sprintf("Terminal %q is not running. Open a new one with create_terminal.", meta.Name))
 		}
-	}
-	data := rawString(args, "data", "text", "input")
-	submit := argBool(args, "submit", false)
-	if data == "" && !submit {
-		return nil, control.Fail("Need text to type.")
 	}
 	if submit && !strings.HasSuffix(data, "\r") && !strings.HasSuffix(data, "\n") {
 		data += "\r"
@@ -189,6 +194,9 @@ func (h *controlHost) ReadTerminalOutput(caller string, args map[string]any) (an
 			return nil, err
 		}
 	}
+	if h.app.isChatView(id) {
+		return h.ReadSessionOutput(caller, map[string]any{"sessionId": id, "maxChars": args["maxChars"]})
+	}
 	limit := terminalOutputDefault
 	if n, ok := argFloat(args, "maxChars"); ok && n > 0 {
 		limit = min(max(int(n), 200), terminalOutputMax)
@@ -208,6 +216,12 @@ func (h *controlHost) InterruptTerminal(caller string, args map[string]any) (any
 	meta, err := h.scopedTerminal(caller, args)
 	if err != nil {
 		return nil, err
+	}
+	if runsAgent(meta) {
+		if err := h.app.interruptAgent(meta.ID); err != nil {
+			return nil, control.Fail(err.Error())
+		}
+		return map[string]any{"ok": true, "terminalId": meta.ID}, nil
 	}
 	if _, alive := h.app.pty.Get(meta.ID); !alive {
 		return nil, control.Fail(fmt.Sprintf("Terminal %q is not running.", meta.Name))
@@ -235,6 +249,8 @@ func (h *controlHost) CloseTerminal(caller string, args map[string]any) (any, er
 	if err != nil {
 		return nil, err
 	}
-	_ = h.app.killSessionUnchecked(meta.ID)
+	if err := h.CloseSession(caller, meta.ID); err != nil {
+		return nil, err
+	}
 	return map[string]any{"ok": true, "closed": meta.ID}, nil
 }

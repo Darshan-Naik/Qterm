@@ -3,8 +3,23 @@ package main
 import (
 	"context"
 	"qterm/internal/appwin"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
+
+// macChromeTitleBar configures a transparent, full-size-content macOS titlebar
+// with the compact unified toolbar style (40pt height, traffic lights centered
+// at y=20pt to match --titlebar-height: 40px and ending at x=72pt).
+var macChromeTitleBar = application.MacTitleBar{
+	AppearsTransparent:   true,
+	Hide:                 false,
+	HideTitle:            true,
+	FullSizeContent:      true,
+	UseToolbar:           true,
+	HideToolbarSeparator: true,
+	ToolbarStyle:         application.MacToolbarStyleUnifiedCompact,
+}
 
 // attach wires the Wails v3 application and named-window registry.
 func (a *App) attach(app *application.App) {
@@ -33,6 +48,42 @@ func (a *App) emit(name string, data ...any) {
 		return
 	}
 	a.app.Event.Emit(name, data...)
+}
+
+// bindWindowFullscreenEvents pushes fullscreen transitions for a window to the
+// frontend so titlebar chrome collapses or restores --traffic-inset live.
+func (a *App) bindWindowFullscreenEvents(w application.Window) {
+	if a == nil || w == nil {
+		return
+	}
+	name := w.Name()
+	emit := func(fullscreen bool) {
+		a.emit("window:fullscreen", map[string]any{
+			"window":     name,
+			"fullscreen": fullscreen,
+		})
+	}
+	w.OnWindowEvent(events.Mac.WindowWillEnterFullScreen, func(_ *application.WindowEvent) {
+		emit(true)
+	})
+	w.OnWindowEvent(events.Mac.WindowDidEnterFullScreen, func(_ *application.WindowEvent) {
+		emit(true)
+	})
+	w.OnWindowEvent(events.Mac.WindowWillExitFullScreen, func(_ *application.WindowEvent) {
+		emit(false)
+	})
+	w.OnWindowEvent(events.Mac.WindowDidExitFullScreen, func(_ *application.WindowEvent) {
+		emit(false)
+	})
+	w.OnWindowEvent(events.Common.WindowFullscreen, func(_ *application.WindowEvent) {
+		emit(true)
+	})
+	w.OnWindowEvent(events.Common.WindowUnFullscreen, func(_ *application.WindowEvent) {
+		emit(false)
+	})
+	w.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {
+		emit(w.IsFullscreen())
+	})
 }
 
 func (a *App) mainWindow() (application.Window, bool) {

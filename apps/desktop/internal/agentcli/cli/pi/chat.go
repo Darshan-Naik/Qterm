@@ -96,6 +96,7 @@ type connection struct {
 	tools         map[string]chat.Item
 	compactID     string
 	contextWindow int
+	contextUsed   int
 	models        []model
 	waiting       map[chan struct{}]struct{}
 }
@@ -243,6 +244,9 @@ func (c *connection) onMessageEnd(msg map[string]any) {
 	}
 	c.mu.Lock()
 	window := c.contextWindow
+	if used > 0 {
+		c.contextUsed = used
+	}
 	c.mu.Unlock()
 	if used > 0 && window > 0 {
 		c.host.SetContext(used, window)
@@ -410,6 +414,20 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 
 // CanSteer implements core.ChatSteerer.
 func (c *connection) CanSteer() bool { return true }
+
+// MidTurnChanges implements core.ChatMidTurnChanger: Pi takes its model and
+// thinking level at any time.
+func (c *connection) MidTurnChanges() chat.MidTurnChanges {
+	return chat.MidTurnChanges{PermissionMode: true, Model: true, Effort: true}
+}
+
+// ReadContext: Pi says how full the conversation is, not with what.
+func (c *connection) ReadContext() (*chat.ContextBreakdown, error) {
+	c.mu.Lock()
+	used, size := c.contextUsed, c.contextWindow
+	c.mu.Unlock()
+	return core.ContextFill(used, size), nil
+}
 
 // AcceptsAttachment implements core.ChatAttachments.
 func (c *connection) AcceptsAttachment(mediaType string) bool {

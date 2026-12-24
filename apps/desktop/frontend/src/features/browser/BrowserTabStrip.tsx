@@ -60,8 +60,10 @@ export function BrowserTabStrip({
   return (
     <div
       className={cn(
-        "relative flex h-[35px] shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)]",
-        undocked ? "titlebar-drag" : "titlebar-no-drag"
+        "relative flex shrink-0 select-none items-stretch bg-rail shadow-[inset_0_-1px_0_var(--border)]",
+        undocked
+          ? "h-[var(--titlebar-height)] transition-[padding] duration-200 ease-out titlebar-drag"
+          : "h-[35px] titlebar-no-drag"
       )}
       style={undocked ? { paddingLeft: "var(--traffic-inset)" } : undefined}
       onDoubleClick={undocked ? handleTitlebarDoubleClick : undefined}

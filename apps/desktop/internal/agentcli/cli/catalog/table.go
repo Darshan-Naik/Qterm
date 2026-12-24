@@ -8,13 +8,13 @@ import (
 )
 
 // table lists the agents. A new one is one entry here, plus an icon in the
-// frontend's providerGlyphs (without one it gets a plain glyph).
+// frontend's agentMarks (without one it gets a plain glyph).
 var table = []Spec{
 	// ── Well-known agents ───────────────────────────────────────────────────
 	{
 		ID:          "opencode",
 		Name:        "OpenCode",
-		Description: "Open-source agent that works with many models.",
+		Description: "Open-source terminal coding agent with multi-model support and chat view.",
 		Homepage:    "https://opencode.ai",
 		Featured:    true,
 		Bins:        []string{"opencode"},
@@ -33,7 +33,7 @@ var table = []Spec{
 	{
 		ID:          "copilot",
 		Name:        "GitHub Copilot",
-		Description: "GitHub's agent CLI, on a Copilot plan.",
+		Description: "GitHub Copilot CLI agent with terminal and chat view.",
 		Homepage:    "https://github.com/features/copilot/cli",
 		Featured:    true,
 		Bins:        []string{"copilot"},
@@ -47,7 +47,7 @@ var table = []Spec{
 	{
 		ID:          "pi",
 		Name:        "Pi",
-		Description: "Lightweight agent that works with many models.",
+		Description: "Lightweight multi-provider coding agent with native chat view.",
 		Homepage:    "https://github.com/badlogic/pi-mono",
 		Featured:    true,
 		Bins:        []string{pi.Bin},
@@ -58,14 +58,13 @@ var table = []Spec{
 			Files:     []string{"~/.pi/agent/settings.json"},
 			JSONFiles: []string{"~/.pi/agent/auth.json"},
 			EnvKeys:   []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"},
-			Partial:   true,
 		},
 		Skills: skillsIn("~/.pi/agent/skills", ".pi/skills"),
 	},
 	{
 		ID:          "kiro",
 		Name:        "Kiro",
-		Description: "Spec-driven agent CLI from AWS.",
+		Description: "Spec-driven coding agent with terminal UI and chat view.",
 		Homepage:    "https://kiro.dev",
 		Featured:    true,
 		Bins:        []string{"kiro-cli"},
@@ -76,7 +75,6 @@ var table = []Spec{
 		Auth: core.AuthSpec{
 			Files:   []string{"~/.kiro/auth.json", "~/.kiro/credentials.json", "~/.kiro/settings/auth.json"},
 			EnvKeys: []string{"KIRO_API_KEY"},
-			Partial: true,
 		},
 		Skills: skillsIn("~/.kiro/skills", ".kiro/skills"),
 		MCP:    mcpIn(core.MCPShapeServers, "~/.kiro/settings/mcp.json", ".kiro/settings/mcp.json"),
@@ -84,7 +82,7 @@ var table = []Spec{
 	{
 		ID:          "kimi",
 		Name:        "Kimi",
-		Description: "Moonshot's Kimi Code agent CLI.",
+		Description: "Kimi Code CLI agent with terminal and chat view.",
 		Homepage:    "https://code.kimi.com",
 		Featured:    true,
 		Bins:        []string{"kimi", "kimi-code"},
@@ -100,7 +98,7 @@ var table = []Spec{
 	{
 		ID:          "droid",
 		Name:        "Droid",
-		Description: "Factory's agent CLI.",
+		Description: "Factory's Droid CLI agent with chat view.",
 		Homepage:    "https://factory.ai",
 		Featured:    true,
 		Bins:        []string{"droid"},
@@ -116,7 +114,7 @@ var table = []Spec{
 	{
 		ID:          "goose",
 		Name:        "Goose",
-		Description: "Block's open-source, extensible agent.",
+		Description: "Block's extensible open-source coding agent with chat view.",
 		Homepage:    "https://block.github.io/goose",
 		Featured:    true,
 		Bins:        []string{"goose"},
@@ -130,7 +128,7 @@ var table = []Spec{
 	{
 		ID:          "cline",
 		Name:        "Cline",
-		Description: "Autonomous open-source agent CLI.",
+		Description: "Autonomous coding agent CLI with local chat view.",
 		Homepage:    "https://cline.bot",
 		Featured:    true,
 		Bins:        []string{"cline"},
@@ -143,7 +141,7 @@ var table = []Spec{
 	{
 		ID:          "qwen-code",
 		Name:        "Qwen Code",
-		Description: "Alibaba's Qwen agent CLI.",
+		Description: "Qwen terminal coding agent with chat view.",
 		Homepage:    "https://github.com/QwenLM/qwen-code",
 		Featured:    true,
 		Bins:        []string{"qwen"},
@@ -158,7 +156,7 @@ var table = []Spec{
 	{
 		ID:          "muse",
 		Name:        "Muse Code",
-		Description: "Meta's terminal coding agent.",
+		Description: "Muse Code interactive terminal agent.",
 		Homepage:    "https://muse.meta.com",
 		Featured:    true,
 		Bins:        []string{"muse"},
@@ -172,7 +170,7 @@ var table = []Spec{
 	{
 		ID:          "opencode2",
 		Name:        "OpenCode 2",
-		Description: "The next generation of OpenCode.",
+		Description: "Next-generation OpenCode CLI with standalone terminal UI and chat view.",
 		Homepage:    "https://opencode.ai/v2/docs/",
 		Bins:        []string{"opencode2"},
 		Args:        []string{"--standalone"},
@@ -185,7 +183,7 @@ var table = []Spec{
 	{
 		ID:          "fx",
 		Name:        "fx",
-		Description: "Vercel's coding agent.",
+		Description: "Vercel fx coding agent with chat view.",
 		Homepage:    "https://vercel.com",
 		Bins:        []string{"fx"},
 		// The JSON viewer says a bare "39.0".
@@ -198,15 +196,15 @@ var table = []Spec{
 	{
 		ID:          "devin",
 		Name:        "Devin",
-		Description: "Cognition's agent CLI.",
+		Description: "Devin CLI coding agent with chat view.",
 		Homepage:    "https://devin.ai/cli",
 		Bins:        []string{"devin"},
 		ACP:         &ACP{Args: []string{"acp", "--process-model", "in-process"}},
 	},
 	{
 		ID:          "kilo",
-		Name:        "Kilo Code",
-		Description: "Open-source agent CLI from Kilo.",
+		Name:        "Kilocode",
+		Description: "Kilocode CLI coding agent with chat view.",
 		Homepage:    "https://kilocode.ai",
 		Bins:        []string{"kilo"},
 		Install:     "npm install -g @kilocode/cli",
@@ -216,7 +214,7 @@ var table = []Spec{
 	{
 		ID:          "aug",
 		Name:        "Auggie",
-		Description: "Augment Code's agent CLI.",
+		Description: "Augment Code's CLI agent with chat view.",
 		Homepage:    "https://augmentcode.com",
 		Bins:        []string{"auggie"},
 		Install:     "npm install -g @augmentcode/auggie",
@@ -227,7 +225,7 @@ var table = []Spec{
 	{
 		ID:          "hermes",
 		Name:        "Hermes",
-		Description: "Nous Research's agent CLI.",
+		Description: "Nous Research's Hermes CLI agent with chat view.",
 		Homepage:    "https://hermes-agent.nousresearch.com/docs/",
 		Bins:        []string{"hermes"},
 		Args:        []string{"--tui"},
@@ -236,7 +234,7 @@ var table = []Spec{
 	{
 		ID:          "codebuddy",
 		Name:        "CodeBuddy",
-		Description: "Tencent's agent CLI.",
+		Description: "CodeBuddy CLI coding agent with chat view.",
 		Homepage:    "https://www.codebuddy.ai/cli",
 		Bins:        []string{"codebuddy", "cbc"},
 		ACP:         &ACP{Args: []string{"--acp"}},
@@ -244,7 +242,7 @@ var table = []Spec{
 	{
 		ID:          "omp",
 		Name:        "OMP",
-		Description: "Oh My Pi, a terminal agent built on Pi.",
+		Description: "Oh My Pi terminal agent with chat view.",
 		Homepage:    "https://omp.sh",
 		Bins:        []string{"omp"},
 		ACP:         &ACP{Args: []string{"acp"}, Env: map[string]string{"PI_NO_PTY": "1"}},
@@ -252,7 +250,7 @@ var table = []Spec{
 	{
 		ID:          "mimo-code",
 		Name:        "MiMo Code",
-		Description: "Xiaomi's terminal agent.",
+		Description: "MiMo Code terminal agent with chat view.",
 		Homepage:    "https://mimo.xiaomi.com/coder",
 		Bins:        []string{"mimo"},
 		ACP:         &ACP{Args: []string{"acp"}, Env: map[string]string{"MIMOCODE_ENABLE_QUESTION_TOOL": "false"}},
@@ -260,7 +258,7 @@ var table = []Spec{
 	{
 		ID:          "dsh",
 		Name:        "DeepSeek Harness",
-		Description: "Coding agent for DeepSeek models.",
+		Description: "DeepSeek Harness coding agent with terminal UI and chat view.",
 		Homepage:    "https://deepseek-harness.github.io/deepseek-harness/",
 		Bins:        []string{"dsh-tui", "dst"},
 		Args:        []string{"."},
@@ -268,13 +266,12 @@ var table = []Spec{
 		Auth: core.AuthSpec{
 			Files:   []string{"~/.dsh/auth.json", "~/.dsh/config.json", "~/.dsh/credentials.json"},
 			EnvKeys: []string{"DEEPSEEK_API_KEY"},
-			Partial: true,
 		},
 	},
 	{
 		ID:          "qoder-cn",
 		Name:        "Qoder CLI China",
-		Description: "The China edition of Qoder.",
+		Description: "Qoder CLI China edition with chat view.",
 		Homepage:    "https://docs.qoder.cn/cli/overview",
 		Bins:        []string{"qoderclicn", "qodercn"},
 		ACP:         &ACP{Args: []string{"--acp"}},
@@ -284,7 +281,7 @@ var table = []Spec{
 	{
 		ID:          "aider",
 		Name:        "Aider",
-		Description: "Pair programming in the terminal, with git built in.",
+		Description: "AI pair programming in your terminal with git integration.",
 		Homepage:    "https://aider.chat",
 		Bins:        []string{"aider"},
 		Install:     "pipx install aider-chat",
@@ -292,7 +289,7 @@ var table = []Spec{
 	{
 		ID:          "amp",
 		Name:        "Amp",
-		Description: "Sourcegraph's coding agent.",
+		Description: "Sourcegraph's Amp coding agent CLI.",
 		Homepage:    "https://ampcode.com",
 		Bins:        []string{"amp"},
 		Install:     "npm install -g @sourcegraph/amp",
@@ -302,8 +299,8 @@ var table = []Spec{
 	},
 	{
 		ID:          "crush",
-		Name:        "Crush",
-		Description: "Charm's terminal coding agent.",
+		Name:        "Charm Crush",
+		Description: "Charm's terminal-native coding agent.",
 		Homepage:    "https://github.com/charmbracelet/crush",
 		Bins:        []string{"crush"},
 		Install:     "brew install charmbracelet/tap/crush",
@@ -311,7 +308,7 @@ var table = []Spec{
 	{
 		ID:          "continue",
 		Name:        "Continue",
-		Description: "Continue's coding agent CLI.",
+		Description: "Continue CLI coding agent.",
 		Homepage:    "https://continue.dev",
 		Bins:        []string{"cn"},
 		Install:     "npm install -g @continuedev/cli",
@@ -320,7 +317,7 @@ var table = []Spec{
 	{
 		ID:          "mistral-vibe",
 		Name:        "Mistral Vibe",
-		Description: "Mistral's coding agent.",
+		Description: "Mistral's interactive terminal coding agent.",
 		Homepage:    "https://mistral.ai",
 		Bins:        []string{"vibe", "mistral-vibe"},
 		Install:     "pipx install mistral-vibe",
@@ -328,7 +325,7 @@ var table = []Spec{
 	{
 		ID:          "rovo",
 		Name:        "Rovo Dev",
-		Description: "Atlassian's agent CLI.",
+		Description: "Atlassian's Rovo Dev CLI agent.",
 		Homepage:    "https://www.atlassian.com/software/rovo-dev",
 		Bins:        []string{"acli"},
 		Args:        []string{"rovodev", "run"},
@@ -337,22 +334,22 @@ var table = []Spec{
 	{
 		ID:          "qoder",
 		Name:        "Qoder CLI",
-		Description: "Qoder's terminal coding agent.",
+		Description: "Qoder interactive terminal coding agent.",
 		Homepage:    "https://docs.qoder.com/cli/overview",
 		Bins:        []string{"qodercli", "qoder"},
 	},
 	{
 		ID:          "minimax-code",
 		Name:        "MiniMax Code",
-		Description: "MiniMax's terminal coding agent.",
+		Description: "MiniMax terminal coding agent.",
 		Homepage:    "https://agent.minimax.io/download",
 		Bins:        []string{"mcode"},
-		Auth:        core.AuthSpec{EnvKeys: []string{"MINIMAX_API_KEY"}, Partial: true},
+		Auth:        core.AuthSpec{EnvKeys: []string{"MINIMAX_API_KEY"}},
 	},
 	{
 		ID:          "openclaude",
 		Name:        "OpenClaude",
-		Description: "Open-source agent that reads Claude Code's setup.",
+		Description: "Open-source Claude-compatible terminal coding agent.",
 		Homepage:    "https://openclaude.gitlawb.com/",
 		Bins:        []string{"openclaude"},
 		Skills:      skillsIn("~/.claude/skills", ".claude/skills"),
@@ -361,14 +358,14 @@ var table = []Spec{
 	{
 		ID:          "autohand",
 		Name:        "Autohand Code",
-		Description: "Autonomous coding CLI.",
+		Description: "Autohand autonomous coding CLI.",
 		Homepage:    "https://github.com/autohandai/code-cli",
 		Bins:        []string{"autohand"},
 	},
 	{
 		ID:          "codebuff",
 		Name:        "Codebuff",
-		Description: "Coding CLI that splits work between agents.",
+		Description: "Codebuff multi-agent coding CLI.",
 		Homepage:    "https://codebuff.com",
 		Bins:        []string{"codebuff"},
 		Install:     "npm install -g codebuff",
@@ -377,7 +374,7 @@ var table = []Spec{
 	{
 		ID:          "command-code",
 		Name:        "Command Code",
-		Description: "Terminal coding agent.",
+		Description: "Command Code terminal agent.",
 		Homepage:    "https://commandcode.ai/docs/quickstart",
 		Bins:        []string{"command-code"},
 		Args:        []string{"--trust"},
@@ -385,7 +382,7 @@ var table = []Spec{
 	{
 		ID:          "trae",
 		Name:        "Trae",
-		Description: "ByteDance's coding agent CLI.",
+		Description: "Trae CLI coding agent.",
 		Homepage:    "https://docs.trae.cn/cli_get-started-with-trae-cli",
 		Bins:        []string{"traecli"},
 	},
@@ -395,12 +392,12 @@ var table = []Spec{
 		Description: "Z.ai's terminal coding agent.",
 		Homepage:    "https://zcode.z.ai/en/docs",
 		Bins:        []string{"zcode"},
-		Auth:        core.AuthSpec{Files: []string{"~/.zcode/cli/config.json"}, EnvKeys: []string{"ZAI_API_KEY"}, Partial: true},
+		Auth:        core.AuthSpec{Files: []string{"~/.zcode/cli/config.json"}, EnvKeys: []string{"ZAI_API_KEY"}},
 	},
 	{
 		ID:          "openclaw",
 		Name:        "OpenClaw",
-		Description: "Open-source personal agent.",
+		Description: "OpenClaw terminal coding agent.",
 		Homepage:    "https://github.com/openclaw/openclaw",
 		Bins:        []string{"openclaw"},
 	},

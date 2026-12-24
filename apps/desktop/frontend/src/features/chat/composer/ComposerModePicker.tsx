@@ -44,7 +44,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="How much the agent may do without asking"
-        title={nextTurnOnly ? `${current.hint} (applies to the next turn)` : current.hint}
+        title={nextTurnOnly ? `${current.hint} (applies to next turn)` : current.hint}
         className={cn(
           "inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
           current.tone

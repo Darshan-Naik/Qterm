@@ -109,7 +109,7 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
     <div className="flex h-full min-h-0 w-full flex-col bg-background text-foreground">
       {kind !== "browser" ? (
         <header
-          className="flex h-9 shrink-0 items-center gap-2 border-b border-border/60 pr-2 titlebar-drag"
+          className="flex h-[var(--titlebar-height)] shrink-0 items-center gap-2 border-b border-border/60 pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
           style={{ paddingLeft: "var(--traffic-inset)" }}
           onDoubleClick={handleTitlebarDoubleClick}
         >

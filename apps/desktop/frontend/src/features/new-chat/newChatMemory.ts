@@ -1,7 +1,7 @@
 import type { ChatChoices } from "../chat/chatChoices.ts";
 
 /** What the New tab starts. */
-export type NewChatKind = "session" | "team" | "automation" | "bot";
+export type NewChatKind = "session" | "orchestrator" | "automation" | "bot";
 
 export function choiceKey(kind: NewChatKind, adapterId: string): string {
   return `${kind}:${adapterId}`;
@@ -43,7 +43,7 @@ export function firstName(fullName: string | null | undefined): string {
   return (fullName || "").trim().split(/\s+/)[0] ?? "";
 }
 
-/** A short name from the brief, for a team or automation left unnamed. */
+/** A short name from the brief, for an orchestrator or automation left unnamed. */
 export function titleFromText(text: string, max = 48): string {
   const line = text.trim().split(/\r?\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
   if (line.length <= max) return line;

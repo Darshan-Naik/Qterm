@@ -24,7 +24,7 @@ import { usePromptMenu } from "@/features/prompt";
 import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
-import { hireableRoles, rosterRoleIds, useTeamRolesOff, useTeamsData } from "@/features/teams";
+import { hireableRoles, rosterRoleIds, useOrchestratorRolesOff, useOrchestratorsData } from "@/features/orchestrators";
 import { errorMessage } from "@/lib/errorMessage";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -36,8 +36,8 @@ import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
 import { clearNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { titleFromText, type NewChatKind } from "./newChatMemory";
-import { createAutomation, createBot, startSession, startTeam } from "./sendNewChat";
-import { TeamSetup } from "./TeamSetup";
+import { createAutomation, createBot, startSession, startOrchestrator } from "./sendNewChat";
+import { OrchestratorSetup } from "./OrchestratorSetup";
 import { useNewChatAgent } from "./useNewChatAgent";
 import { useNewChatPlace } from "./useNewChatPlace";
 
@@ -51,7 +51,7 @@ const ICON_BUTTON_CLASS =
   "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
 /**
- * The New tab: a prompt box that starts a session, team, automation or bot
+ * The New tab: a prompt box that starts a session, orchestrator, automation or bot
  * in a picked project and agent. Nothing is made until it is sent; then what
  * it made takes this tab's place.
  */
@@ -77,12 +77,12 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   const inChat = Boolean(agent?.chat);
   const canAttach = kind === "session" && inChat;
   // An automation runs in the project itself, whichever checkouts it has.
-  const picksWorktree = kind === "session" || kind === "team";
+  const picksWorktree = kind === "session" || kind === "orchestrator";
 
   // ── Each kind's settings ──────────────────────────────────────────────
-  const { roles } = useTeamsData();
+  const { roles } = useOrchestratorsData();
   const hireable = useMemo(() => hireableRoles(roles), [roles]);
-  const roleIds = rosterRoleIds(draft.team.roster, hireable, useTeamRolesOff(projectId, kind === "team"));
+  const roleIds = rosterRoleIds(draft.orchestrator.roster, hireable, useOrchestratorRolesOff(projectId, kind === "orchestrator"));
   const schedule = useMemo(() => scheduleFromDraft(draft.automation.schedule), [draft.automation.schedule]);
   const preview = useSchedulePreview(schedule, kind === "automation");
 
@@ -134,7 +134,7 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
   const ready =
     kind === "session"
       ? Boolean(agent) && (text.length > 0 || (canAttach && attachments.length > 0))
-      : kind === "team"
+      : kind === "orchestrator"
         ? Boolean(agent) && text.length > 0 && hireable.length > 0
         : kind === "automation"
           ? Boolean(agent) && text.length > 0 && preview?.ok === true
@@ -157,8 +157,8 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
           choices,
           startedWith: defaults,
         });
-      } else if (kind === "team") {
-        await startTeam({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.team, choices });
+      } else if (kind === "orchestrator") {
+        await startOrchestrator({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
       } else if (kind === "automation") {
         await createAutomation({ projectId, adapterId, prompt: text, setup: draft.automation, choices });
       } else {
@@ -244,12 +244,12 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
                 </h1>
                 <span className="truncate text-[12px] text-muted-foreground">{look.blurb}</span>
               </div>
-              {kind === "team" ? (
-                <TeamSetup
+              {kind === "orchestrator" ? (
+                <OrchestratorSetup
                   roles={hireable}
                   roleIds={roleIds}
-                  value={draft.team}
-                  onChange={(patch) => setDraft({ team: { ...draft.team, ...patch } })}
+                  value={draft.orchestrator}
+                  onChange={(patch) => setDraft({ orchestrator: { ...draft.orchestrator, ...patch } })}
                 />
               ) : kind === "automation" ? (
                 <AutomationSetup
@@ -357,9 +357,9 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
                 </button>
               </WithTooltip>
             ) : null}
-            {kind === "bot" || kind === "team" ? (
+            {kind === "bot" || kind === "orchestrator" ? (
               <span
-                title={kind === "bot" ? "A bot always runs in Auto" : "A team always runs in Auto"}
+                title={kind === "bot" ? "A bot always runs in Auto" : "An orchestrator always runs in Auto"}
                 className={cn("inline-flex h-7 items-center gap-1.5 px-1.5 text-[12.5px] font-medium", AUTO.tone)}
               >
                 <AUTO.Icon className="size-3.5" />

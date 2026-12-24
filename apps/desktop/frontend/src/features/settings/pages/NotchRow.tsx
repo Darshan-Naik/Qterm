@@ -51,7 +51,7 @@ export function NotchRow() {
   return (
     <SettingRow
       title="Notch"
-      description="Agent status and alerts around the camera."
+      description="Agent alerts and status in the MacBook notch."
       control={
         <div className="flex items-center gap-2">
           {mode !== "off" ? (

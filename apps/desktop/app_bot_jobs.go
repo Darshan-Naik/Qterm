@@ -139,6 +139,23 @@ func (a *App) dispatchBotJob(in botJobInput) (config.BotJobMeta, error) {
 	return job, nil
 }
 
+// attachBotJob makes a session the bot started into one of its jobs.
+func (a *App) attachBotJob(bot config.BotMeta, meta config.SessionMeta, title, brief string) config.BotJobMeta {
+	if title == "" {
+		title = meta.Name
+	}
+	now := time.Now()
+	job := config.BotJobMeta{
+		ID: shortBotID(), BotID: bot.ID, Title: title, Brief: brief,
+		ProjectID: normProjectID(meta.ProjectID), Cwd: meta.Cwd, SessionID: meta.ID,
+		Status: bots.JobRunning, CreatedAt: now, StartedAt: now.UnixMilli(),
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.BotJobs = append(cfg.BotJobs, job) })
+	// It reports as a job from here on, not as a session the bot follows.
+	_ = a.RemoveBotFollowedSession(bot.ID, meta.ID)
+	return job
+}
+
 // sendToWorker hands a worker a message, as its next turn when it is on one.
 func (a *App) sendToWorker(sessionID, text string) error {
 	if a.chat == nil {

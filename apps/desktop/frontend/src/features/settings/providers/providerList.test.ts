@@ -31,6 +31,6 @@ it("says what an agent can do", () => {
   assert.deepEqual(providerAbilities({ id: "x", name: "X", features: { chat: true, resume: true, appTools: true } }), [
     "Chat",
     "Resume",
-    "Bots and teams",
+    "Bots and orchestrators",
   ]);
 });

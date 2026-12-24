@@ -704,10 +704,10 @@ func (h *sideChatHostBridge) SetWorking(working bool) {
 	}
 }
 
-func (h *sideChatHostBridge) SetMeta(core.ChatMeta)               {}
-func (h *sideChatHostBridge) SetCommands([]core.ChatCommand)      {}
-func (h *sideChatHostBridge) SetContext(int, int)                 {}
-func (h *sideChatHostBridge) SetSuggestion(string)                {}
+func (h *sideChatHostBridge) SetMeta(core.ChatMeta)                    {}
+func (h *sideChatHostBridge) SetCommands([]core.ChatCommand)           {}
+func (h *sideChatHostBridge) SetContext(int, int)                      {}
+func (h *sideChatHostBridge) SetSuggestion(string)                     {}
 func (h *sideChatHostBridge) SetBackgroundTasks([]chat.BackgroundTask) {}
 
 func (h *sideChatHostBridge) SetResumeID(id string) {

@@ -13,7 +13,7 @@ import (
 )
 
 // scopeConfig: a bot (bot-s) that started spawned-s and follows followed-s,
-// a worker job on worker-s, a team with lead-s and member-s, and two user
+// a worker job on worker-s, an orchestrator with lead-s and member-s, and two user
 // sessions, user-s (which started child-s) and other-s.
 func scopeConfig() config.AppConfig {
 	agent := func(id, project, parent string) config.SessionMeta {
@@ -37,10 +37,10 @@ func scopeConfig() config.AppConfig {
 			{ID: "j1", BotID: "b1", SessionID: "worker-s", Status: "running"},
 			{ID: "j2", BotID: "b2", SessionID: "", Status: "running"},
 		},
-		Teams: []config.TeamMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead-s"}},
-		TeamMembers: []config.TeamMemberMeta{
-			{TeamID: "t1", SessionID: "lead-s", Role: "lead"},
-			{TeamID: "t1", SessionID: "member-s", Role: "builder", State: "active"},
+		Orchestrators: []config.OrchestratorMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead-s"}},
+		OrchestratorMembers: []config.OrchestratorMemberMeta{
+			{OrchestratorID: "t1", SessionID: "lead-s", Role: "lead"},
+			{OrchestratorID: "t1", SessionID: "member-s", Role: "builder", State: "active"},
 		},
 	}
 }
@@ -75,40 +75,11 @@ func TestResolveCaller_Roles(t *testing.T) {
 	if c := mustCaller(t, cfg, "worker-s"); c.BotID != "b1" || c.JobID != "j1" {
 		t.Fatalf("worker caller %+v", c)
 	}
-	if c := mustCaller(t, cfg, "member-s"); c.TeamID != "t1" {
+	if c := mustCaller(t, cfg, "member-s"); c.OrchestratorID != "t1" {
 		t.Fatalf("member caller %+v", c)
 	}
 	if _, ok := resolveCaller(cfg, "ghost"); ok {
 		t.Fatal("unknown session resolved")
-	}
-}
-
-func TestMayDrive(t *testing.T) {
-	cfg := scopeConfig()
-	cases := []struct {
-		caller, target string
-		ok             bool
-	}{
-		{"user-s", "user-s", true},
-		{"user-s", "child-s", true},
-		{"user-s", "other-s", true},   // nobody manages it
-		{"user-s", "worker-s", false}, // the bot's worker
-		{"user-s", "member-s", false}, // the lead's member
-		{"user-s", "bot-s", true},     // a bot's own conversation is not managed
-		{"bot-s", "spawned-s", false}, // one it no longer follows
-		{"bot-s", "followed-s", true}, // the bot follows it
-		{"bot-s", "worker-s", true},   // the bot's worker
-		{"bot-s", "other-s", false},   // a user session it doesn't follow
-		{"bot-s", "member-s", false},
-		{"lead-s", "member-s", true},
-		{"member-s", "lead-s", true}, // the lead is not managed
-		{"user-s", "ghost", false},
-	}
-	for _, tc := range cases {
-		err := mayDrive(cfg, mustCaller(t, cfg, tc.caller), tc.target)
-		if (err == nil) != tc.ok {
-			t.Errorf("%s -> %s: err=%v, want ok=%v", tc.caller, tc.target, err, tc.ok)
-		}
 	}
 }
 

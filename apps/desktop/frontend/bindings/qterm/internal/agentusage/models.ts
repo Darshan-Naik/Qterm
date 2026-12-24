@@ -32,6 +32,22 @@ export interface ModelStat {
 }
 
 /**
+ * RefreshOptions narrows a refresh.
+ */
+export interface RefreshOptions {
+    /**
+     * AdapterID reads one agent; empty reads every one in use.
+     */
+    "adapterId"?: string;
+
+    /**
+     * Fresh is an explicit ask: token totals are counted again, and neither a
+     * read already under way nor a recent answer is enough.
+     */
+    "fresh"?: boolean;
+}
+
+/**
  * Report is one adapter's usage, tagged for the UI.
  */
 export interface Report {
@@ -61,7 +77,7 @@ export interface Snapshot {
      */
     "updatedAt"?: number;
     "syncing": boolean;
-    "syncingIds": string[] | null;
+    "syncingAdapterIds": string[] | null;
 }
 
 /**

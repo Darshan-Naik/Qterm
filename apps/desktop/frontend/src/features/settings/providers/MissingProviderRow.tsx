@@ -32,7 +32,7 @@ export function MissingProviderRow({ cli }: { cli: AgentCLI }) {
           title={homepage}
           onClick={() => BrowserOpenURL(homepage)}
         >
-          {installCommand ? "About" : "Get it"}
+          Guide
           <ExternalLink className="size-3" />
         </Button>
       ) : null}

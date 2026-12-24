@@ -80,7 +80,7 @@ async function waitForSession(id: string): Promise<boolean> {
 }
 
 /**
- * Puts a session made from the New tab (a team's lead, a bot) where the tab
+ * Puts a session made from the New tab (an orchestrator's lead, a bot) where the tab
  * was, once the session list has it.
  */
 export async function replaceNewChatTab(sessionId: string) {

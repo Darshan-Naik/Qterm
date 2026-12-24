@@ -15,7 +15,7 @@ import { AgentPage } from "./pages/AgentPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 import { SnippetsPage } from "./pages/SnippetsPage";
 import { MemoryPage } from "./pages/MemoryPage";
-import { TeamsPage } from "./pages/TeamsPage";
+import { OrchestratorsPage } from "./pages/OrchestratorsPage";
 import { InstructionsPage } from "./pages/InstructionsPage";
 import { PermissionsPage } from "./pages/PermissionsPage";
 import { AccountPage } from "./pages/AccountPage";
@@ -37,7 +37,7 @@ export function SettingsMode() {
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-col bg-panel text-foreground">
       <header
-        className="grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-3 titlebar-drag"
+        className="grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-3 transition-[padding] duration-200 ease-out titlebar-drag"
         style={{ paddingLeft: "var(--traffic-inset)" }}
         onDoubleClick={handleTitlebarDoubleClick}
       >
@@ -110,7 +110,7 @@ export function SettingsMode() {
               {page === "shortcuts" && <ShortcutsPage />}
               {page === "snippets" && <SnippetsPage />}
               {page === "agent" && <AgentPage />}
-              {page === "teams" && <TeamsPage />}
+              {page === "orchestrators" && <OrchestratorsPage />}
               {page === "instructions" && <InstructionsPage />}
               {page === "memory" && <MemoryPage />}
               {page === "extensions" && <ExtensionsPage />}

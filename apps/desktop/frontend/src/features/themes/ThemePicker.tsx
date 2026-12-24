@@ -6,7 +6,7 @@ export function ThemePicker() {
   const { current, builtin, extensions } = useThemeChoices();
   return (
     <NativeSelect
-      aria-label="Theme"
+      aria-label="Color theme"
       value={current}
       onChange={(e) => applyThemeChoice(e.target.value)}
       wrapperClassName="w-auto shrink-0"
@@ -17,7 +17,7 @@ export function ThemePicker() {
         </option>
       ))}
       {extensions.length > 0 ? (
-        <optgroup label="From extensions">
+        <optgroup label="Extensions">
           {extensions.map((t) => (
             <option key={t.key} value={t.key}>
               {t.label}

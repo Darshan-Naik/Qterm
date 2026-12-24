@@ -15,32 +15,32 @@ import (
 
 // Re-export core types used by the app / Wails bindings.
 type (
-	Adapter       = core.Adapter
-	CLIInfo       = core.CLIInfo
-	InstallCtx    = core.InstallCtx
-	InstallResult = core.InstallResult
-	Session       = core.Session
-	AgentSession  = core.Session // Wails / UI name
-	SessionQuery  = core.SessionQuery
-	ResumeSpec    = core.ResumeSpec
-	Intent        = core.Intent
-	ToolKind      = core.ToolKind
-	ToolItem      = core.ToolItem
-	ToolsCaps     = core.ToolsCaps
-	PluginUpdate  = core.PluginUpdate
-	PromptItems   = core.PromptItems
-	ChatCommand   = core.ChatCommand
-	Features      = core.Features
+	Adapter              = core.Adapter
+	CLIInfo              = core.CLIInfo
+	InstallCtx           = core.InstallCtx
+	InstallResult        = core.InstallResult
+	Session              = core.Session
+	AgentSession         = core.Session // Wails / UI name
+	SessionQuery         = core.SessionQuery
+	ResumeSpec           = core.ResumeSpec
+	Intent               = core.Intent
+	ToolKind             = core.ToolKind
+	ToolItem             = core.ToolItem
+	ToolsCaps            = core.ToolsCaps
+	PluginUpdate         = core.PluginUpdate
+	PromptItems          = core.PromptItems
+	ChatCommand          = core.ChatCommand
+	Features             = core.Features
 	ChatProvider         = core.ChatProvider
 	ChatForker           = core.ChatForker
 	ChatForkOptions      = core.ChatForkOptions
 	ChatConnection       = core.ChatConnection
-	ChatStartOptions = core.ChatStartOptions
-	ChatHost      = core.ChatHost
-	ChatMeta      = core.ChatMeta
-	ChatApproval  = core.ChatApproval
+	ChatStartOptions     = core.ChatStartOptions
+	ChatHost             = core.ChatHost
+	ChatMeta             = core.ChatMeta
+	ChatApproval         = core.ChatApproval
 	ChatApprovalResponse = core.ChatApprovalResponse
-	LaunchOptions = core.LaunchOptions
+	LaunchOptions        = core.LaunchOptions
 )
 
 const (

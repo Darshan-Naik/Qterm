@@ -27,7 +27,7 @@ const ReportCtx = createContext<(key: string, hit: boolean) => void>(() => {});
 const MatchCtx = createContext<boolean | null>(null);
 const ContentCtx = createContext<ContentMatches>({ ids: NO_CONTENT_MATCHES, pending: false });
 
-const MATCH_KEYS = ["unbound", "projects", "teams", "bots", "archive"] as const;
+const MATCH_KEYS = ["unbound", "projects", "orchestrators", "bots", "archive"] as const;
 
 /** Search text for the left rail. Matching state stays inside the sidebar. */
 export function SidebarFilterProvider({ children }: { children: ReactNode }) {

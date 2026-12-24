@@ -1,8 +1,13 @@
 import { useEffect } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { uiStore } from "@/store/ui";
-import { asStatus, mergeUpdateProgress, rememberAppUpdate, runManualUpdateCheck, showInstalledUpdateToast, showPluginRefreshFromLaunch, showPluginRefreshToast } from "./checkAppUpdate";
-import { applyUpdateStatus } from "./updateStatus";
+import {
+  handleIncomingAppUpdate,
+  mergeUpdateProgress,
+  runManualUpdateCheck,
+  showInstalledUpdateToast,
+  showPluginRefreshFromLaunch,
+  showPluginRefreshToast,
+} from "./checkAppUpdate";
 
 type Off = (() => void) | undefined;
 
@@ -14,9 +19,7 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 export function UpdateListener() {
   useEffect(() => {
     const offAvail = on("app:update-available", (raw) => {
-      const status = asStatus(raw);
-      if (!status) return;
-      rememberAppUpdate(applyUpdateStatus(uiStore.get().appUpdate, status));
+      handleIncomingAppUpdate(raw);
     });
     const offProg = on("app:update-progress", (raw) => {
       mergeUpdateProgress(raw);

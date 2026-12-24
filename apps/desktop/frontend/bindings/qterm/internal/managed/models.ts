@@ -6,7 +6,7 @@
  */
 export interface Manager {
     /**
-     * "bot" | "team"
+     * "bot" | "orchestrator"
      */
     "kind": string;
     "ownerSessionId"?: string;

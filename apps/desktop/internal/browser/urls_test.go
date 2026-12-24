@@ -62,30 +62,12 @@ func TestAllowedPage(t *testing.T) {
 	}
 }
 
-func TestInScope(t *testing.T) {
-	if !InScope("p1", "p1") || InScope("p1", "p2") || InScope("p1", "") {
+func TestSameProject(t *testing.T) {
+	if !SameProject("p1", "p1") || SameProject("p1", "p2") || SameProject("p1", "") {
 		t.Fatal("tabs belong to their project")
 	}
-	if !InScope("", "home") || !InScope(" ", "") {
+	if !SameProject("", "home") || !SameProject(" ", "") {
 		t.Fatal("no project is the home scope")
-	}
-}
-
-func TestScopedTab(t *testing.T) {
-	m, _ := newTestManager(t)
-	mine, _ := m.Open("p1", "a.com", true)
-	theirs, _ := m.Open("p2", "b.com", true)
-	if err := m.ScopedTab(mine.ID, "p1"); err != nil {
-		t.Fatal(err)
-	}
-	if err := m.ScopedTab(theirs.ID, "p1"); err == nil {
-		t.Fatal("another project's tab must be refused")
-	}
-	if err := m.ScopedTab("", "p1"); err == nil {
-		t.Fatal("tab id required")
-	}
-	if err := m.ScopedTab("nope", "p1"); err == nil {
-		t.Fatal("unknown tab")
 	}
 }
 

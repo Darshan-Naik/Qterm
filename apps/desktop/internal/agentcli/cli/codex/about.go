@@ -9,7 +9,7 @@ import (
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "OpenAI's coding agent CLI, with chat and session resume.",
+		Description:   "OpenAI Codex CLI with chat and session resume.",
 		Homepage:      "https://developers.openai.com/codex/cli",
 		Featured:      true,
 		Essential:     true,

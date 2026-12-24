@@ -1,4 +1,4 @@
-import { Copy, LogIn, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
+import { Copy, ExternalLink, LogIn, MoreHorizontal, RefreshCw, Unplug, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +18,7 @@ import type { AgentInstall } from "@/lib/agentInstalls";
 import type { AgentCLI } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { openSettings } from "@/store/ui";
+import { BrowserOpenURL } from "../../../../wailsjs/runtime/runtime";
 import { providerAbilities } from "./providerList";
 import type { ProviderActions } from "./useProviderActions";
 
@@ -146,6 +147,12 @@ export function ProviderCard({
                   <DropdownMenuItem onSelect={() => void runAgentSignIn(cli.id)}>
                     <LogIn className="size-3.5 opacity-70" />
                     Sign in again
+                  </DropdownMenuItem>
+                ) : null}
+                {cli.homepage ? (
+                  <DropdownMenuItem onSelect={() => BrowserOpenURL(cli.homepage ?? "")}>
+                    <ExternalLink className="size-3.5 opacity-70" />
+                    Open guide
                   </DropdownMenuItem>
                 ) : null}
                 {cli.path ? (

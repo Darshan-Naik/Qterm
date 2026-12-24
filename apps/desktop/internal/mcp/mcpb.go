@@ -31,10 +31,10 @@ type mcpbConfig struct {
 }
 
 type mcpbManifest struct {
-	Name        any                      `json:"name"`
-	DisplayName any                      `json:"display_name"`
-	Description any                      `json:"description"`
-	Version     any                      `json:"version"`
+	Name        any `json:"name"`
+	DisplayName any `json:"display_name"`
+	Description any `json:"description"`
+	Version     any `json:"version"`
 	Server      *struct {
 		MCPConfig *mcpbConfig `json:"mcp_config"`
 	} `json:"server"`

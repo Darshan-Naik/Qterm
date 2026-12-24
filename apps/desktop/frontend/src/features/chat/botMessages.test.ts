@@ -12,7 +12,7 @@ import {
   parseBotPeerMessage,
   parseBotSessionMessage,
   parseScheduledPrompt,
-  parseTeamMessage,
+  parseOrchestratorMessage,
   showsInBotPopover,
 } from "./botMessages.ts";
 
@@ -83,9 +83,9 @@ describe("botMessages parsers", () => {
       prompt: "Check CI status",
     });
 
-    const team =
+    const orchestrator =
       "[Team result · Builder · api middleware]\n\nImplemented rate limiting.\n\n(From a teammate, not the user.)";
-    assert.deepEqual(parseTeamMessage(team), {
+    assert.deepEqual(parseOrchestratorMessage(orchestrator), {
       kind: "result",
       from: "Builder · api middleware",
       body: "Implemented rate limiting.",
@@ -96,7 +96,7 @@ describe("botMessages parsers", () => {
     assert.equal(parseBotJobMessage("Please review PR 42"), null);
     assert.equal(parseBotPeerMessage("Hello bot"), null);
     assert.equal(parseScheduledPrompt("Run tests"), null);
-    assert.equal(parseTeamMessage("Ship it"), null);
+    assert.equal(parseOrchestratorMessage("Ship it"), null);
     assert.equal(isBotInternalMessage("Hello"), false);
   });
 });

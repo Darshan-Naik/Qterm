@@ -87,12 +87,12 @@ func TestLimitReaders(t *testing.T) {
 			host: "chatgpt.com",
 			reply: `{"plan_type":"plus","rate_limit":{"primary_window":{"used_percent":30,"limit_window_seconds":18000,"reset_at":1900000000},"secondary_window":{"used_percent":7,"limit_window_seconds":604800}},
 				"spend_control":{"individual_limit":{"remaining_percent":0}},"credits":{"has_credits":true,"balance":"12.7"}}`,
-			want: "5h limit 30 session; Weekly limit 7 weekly; Monthly credit limit 100 extra (13 credits left)",
+			want: "5h limit 30 session; Weekly limit 7 weekly; Monthly credit limit 100 extra (13 credits remaining)",
 		},
 		{
 			id: "cursor", files: map[string]string{".cursor/auth.json": `{"accessToken":"tok"}`}, host: "api2.cursor.sh",
 			reply: `{"billingCycleEnd":"1900000000000","planUsage":{"used":50,"limit":200,"autoPercentUsed":3,"apiPercentUsed":"60"}}`,
-			want:  "Overall 25 monthly; Auto 3 monthly*; API models 60 monthly*",
+			want:  "Overall 25 monthly; Auto / Cursor 3 monthly*; API models 60 monthly*",
 		},
 		{
 			id: "gemini", files: map[string]string{".gemini/oauth_creds.json": `{"access_token":"tok","expiry_date":4102444800000}`}, host: "cloudcode-pa.googleapis.com",
@@ -120,7 +120,7 @@ func TestLimitReaders(t *testing.T) {
 		{
 			id: "dsh", host: "api.deepseek.com",
 			reply: `{"is_available":true,"balance_infos":[{"currency":"USD","total_balance":"4.50"}]}`,
-			want:  "Account balance 0  ($4.50 left)",
+			want:  "Account balance 0  ($4.50 available)",
 		},
 		{
 			id: "minimax-code", host: "platform.minimax.io",
@@ -130,7 +130,7 @@ func TestLimitReaders(t *testing.T) {
 		{
 			id: "zcode", host: "api.z.ai",
 			reply: `{"data":{"limits":[{"type":"TOKENS_LIMIT","unit":3,"number":5,"percentage":11},{"type":"TOKENS_LIMIT","unit":6,"number":1,"percentage":2},{"type":"TIME_LIMIT","currentValue":5,"total":10}]}}`,
-			want:  "5h token limit 11 session; Weekly token limit 2 weekly; Monthly tool limit 50 monthly*",
+			want:  "5h token limit 11 session; 1w token limit 2 weekly; Monthly MCP limit 50 monthly*",
 		},
 	}
 	for _, c := range cases {
@@ -223,7 +223,7 @@ read ask; case "$ask" in *get_usage*) ;; *) exit 1;; esac
 		{"codex with an expired login", "codex", expired, codexServer + `echo '{"id":2,"result":{"rateLimits":{"planType":"pro",
 "primary":{"usedPercent":30,"windowDurationMins":300,"resetsAt":1900000000},"secondary":{"usedPercent":7,"windowDurationMins":10080},
 "individualLimit":{"limit":"2000","used":"1539.87","remainingPercent":23},"credits":{"hasCredits":true,"unlimited":false,"balance":"5"}}}}' | tr -d '\n'; echo; read never`,
-			"5h limit 30 session; Weekly limit 7 weekly; Monthly credit limit 77 extra (1540 of 2000 credits used)"},
+			"5h limit 30 session; Weekly limit 7 weekly; Monthly credit limit 77 extra (1,540 of 2,000 credits used)"},
 		{"codex signed out", "codex", nil, codexServer + `echo '{"id":2,"error":{"code":-32600,"message":"authentication required"}}'; read never`, "none"},
 		{"codex with an API key", "codex", map[string]string{".codex/auth.json": `{"OPENAI_API_KEY":"k"}`}, "exit 1", "none"},
 		{"claude with an expired login", "claude", expired, claudeSays(`"subtype":"success","response":{"subscription_type":"max","rate_limits_available":true,"rate_limits":{"five_hour":{"utilization":12},"model_scoped":[{"display_name":"Opus","utilization":4}]}}`),
@@ -248,6 +248,38 @@ read ask; case "$ask" in *get_usage*) ;; *) exit 1;; esac
 		if _, err := src.Limits(context.Background(), m, AdapterRef{ID: "codex", Path: script(t, broken)}); err == nil {
 			t.Errorf("%q said nothing about the plan", broken)
 		}
+	}
+}
+
+// Where a login can be, and the shapes it is kept in.
+func TestLoginsAreFound(t *testing.T) {
+	elsewhere := t.TempDir()
+	if err := os.WriteFile(filepath.Join(elsewhere, "auth.json"), []byte(`{"tokens":{"access_token":"tok"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(elsewhere, ".credentials.json"), []byte(`{"accessToken":"tok"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reply := func(r *http.Request) (int, string) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			return 401, ""
+		}
+		return 200, `{"five_hour":{"utilization":1},"rate_limit":{"primary_window":{"used_percent":1,"limit_window_seconds":18000}}}`
+	}
+	for _, id := range []string{"claude", "codex"} {
+		m := testMachine(t, nil, reply)
+		m.Getenv = func(k string) string {
+			return map[string]string{"CODEX_HOME": elsewhere, "CLAUDE_CONFIG_DIR": elsewhere}[k]
+		}
+		src, _ := sourceFor(sources, id)
+		if got, err := src.Limits(context.Background(), m, AdapterRef{ID: id}); err != nil || got == nil {
+			t.Errorf("%s in a folder of its own: %v", id, err)
+		}
+	}
+	m := testMachine(t, nil, reply)
+	m.Keychain = func(context.Context, string) string { return "tok" }
+	if got, err := claudeLimits(context.Background(), m, AdapterRef{}); err != nil || got == nil {
+		t.Errorf("a bare token in the keychain: %v", err)
 	}
 }
 

@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"strings"
-	"sync"
 	"sync/atomic"
 
 	"qterm/internal/agentcli"
@@ -23,6 +22,7 @@ type ControlAPI interface {
 	GetTerminal(id string) (map[string]any, error)
 	CreateProject(path, name string) (map[string]any, error)
 	RenameProject(id, name string) error
+	DeleteProject(id string) error
 	ListProjects() ([]map[string]any, error)
 	SetTheme(theme string) error
 	GetTheme() string
@@ -43,7 +43,6 @@ type Server struct {
 	onIntent func(core.Intent)
 	api      ControlAPI
 
-	mu   sync.Mutex
 	http *http.Server
 	seq  atomic.Uint64
 }
@@ -339,6 +338,12 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeHTTPJSON(w, map[string]any{"ok": true}, s.api.RenameProject(id, req.Name))
+	case strings.HasPrefix(path, "projects/") && strings.HasSuffix(path, "/delete") && r.Method == http.MethodPost:
+		id := strings.TrimSuffix(strings.TrimPrefix(path, "projects/"), "/delete")
+		writeHTTPJSON(w, map[string]any{"ok": true, "deleted": id}, s.api.DeleteProject(id))
+	case strings.HasPrefix(path, "projects/") && !strings.Contains(strings.TrimPrefix(path, "projects/"), "/") && r.Method == http.MethodDelete:
+		id := strings.TrimPrefix(path, "projects/")
+		writeHTTPJSON(w, map[string]any{"ok": true, "deleted": id}, s.api.DeleteProject(id))
 	case path == "theme" && r.Method == http.MethodGet:
 		writeHTTPJSON(w, map[string]any{"theme": s.api.GetTheme()}, nil)
 	case path == "theme" && r.Method == http.MethodPost:

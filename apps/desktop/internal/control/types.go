@@ -29,15 +29,15 @@ type SessionStatus struct {
 	// BackgroundCommands go on running after a turn ends.
 	BackgroundCommands int `json:"backgroundCommands,omitempty"`
 	// Failed: the last turn died on an error.
-	Failed bool `json:"failed,omitempty"`
-	LastEventAt   int64  `json:"lastEventAt,omitempty"`
+	Failed      bool  `json:"failed,omitempty"`
+	LastEventAt int64 `json:"lastEventAt,omitempty"`
 }
 
 // ProjectView is what list_projects returns about a project.
 type ProjectView struct {
-	ProjectID string `json:"projectId"`
-	Name      string `json:"name"`
-	Path      string `json:"path"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path"`
 	// IsCallerProject marks the one the asking session runs in.
 	IsCallerProject bool `json:"isCallerProject,omitempty"`
 }

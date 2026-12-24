@@ -28,7 +28,11 @@ func (a *App) ListProjects() []config.ProjectMeta {
 }
 
 func (a *App) AddProject(path, name string) (config.ProjectMeta, error) {
-	return a.projects.Add(path, name)
+	p, err := a.projects.Add(path, name)
+	if err == nil && a.app != nil {
+		a.emit("projects:changed")
+	}
+	return p, err
 }
 
 func (a *App) RemoveProject(id string) error {
@@ -44,11 +48,18 @@ func (a *App) RemoveProject(id string) error {
 		symbols.Invalidate(oldPath)
 	}
 	a.LspShutdown(id)
+	if a.app != nil {
+		a.emit("projects:changed")
+	}
 	return nil
 }
 
 func (a *App) RenameProject(id, name string) error {
-	return a.projects.Rename(id, name)
+	err := a.projects.Rename(id, name)
+	if err == nil && a.app != nil {
+		a.emit("projects:changed")
+	}
+	return err
 }
 
 func (a *App) PickFolder() (string, error) {

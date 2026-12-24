@@ -79,7 +79,7 @@ export function AgentPage() {
 
       {here.length > 0 ? (
         <div>
-          <SectionLabel>Installed</SectionLabel>
+          <SectionLabel>Detected</SectionLabel>
           <SettingCard>
             {here.map((cli) => (
               <ProviderCard
@@ -99,7 +99,7 @@ export function AgentPage() {
 
       {missing.length > 0 ? (
         <div>
-          <SectionLabel>Available to install</SectionLabel>
+          <SectionLabel>More agents</SectionLabel>
           <SettingCard>
             {missing.map((cli) => (
               <MissingProviderRow key={cli.id} cli={cli} />
@@ -110,7 +110,7 @@ export function AgentPage() {
 
       {here.length + missing.length === 0 ? (
         <p className="rounded-xl border border-dashed border-border/60 px-4 py-6 text-center text-[12.5px] text-muted-foreground">
-          {clis ? "No matching agents." : "Looking for agents…"}
+          {clis ? "No agents match." : "Looking for agents…"}
         </p>
       ) : null}
 

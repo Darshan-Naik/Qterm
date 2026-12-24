@@ -8,7 +8,7 @@ import { SidebarHeader } from "./SidebarHeader";
 import { SessionsSidebarBody } from "./SessionsSidebarBody";
 import { sidebarShellWidth } from "./sidebarLayout";
 
-/** Left sidebar: New / search / menu header + bots/projects/sessions/worktrees/teams hierarchy + docked archive. */
+/** Left sidebar: New / search / menu header + bots/projects/sessions/worktrees/orchestrators hierarchy + docked archive. */
 export function AppSidebar() {
   const open = useUI((s) => s.sidebarOpen);
   const width = useUI((s) => s.sidebarWidth);

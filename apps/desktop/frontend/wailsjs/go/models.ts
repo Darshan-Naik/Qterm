@@ -1388,13 +1388,13 @@ export namespace main {
 		}
 	}
 
-	export class TeamMemberInput {
+	export class OrchestratorMemberInput {
 	    role: string;
 	    name: string;
 	    adapterId: string;
 
 	    static createFrom(source: any = {}) {
-	        return new TeamMemberInput(source);
+	        return new OrchestratorMemberInput(source);
 	    }
 
 	    constructor(source: any = {}) {
@@ -1405,28 +1405,28 @@ export namespace main {
 	    }
 	}
 
-	export class CreateTeamInput {
+	export class CreateOrchestratorInput {
 	    title: string;
 	    projectId: string;
-	    lead: TeamMemberInput;
-	    members: TeamMemberInput[];
+	    lead: OrchestratorMemberInput;
+	    members: OrchestratorMemberInput[];
 
 	    static createFrom(source: any = {}) {
-	        return new CreateTeamInput(source);
+	        return new CreateOrchestratorInput(source);
 	    }
 
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.title = source["title"];
 	        this.projectId = source["projectId"];
-	        this.lead = source["lead"] ? new TeamMemberInput(source["lead"]) : source["lead"];
+	        this.lead = source["lead"] ? new OrchestratorMemberInput(source["lead"]) : source["lead"];
 	        this.members = Array.isArray(source["members"])
-	            ? source["members"].map((m: any) => new TeamMemberInput(m))
+	            ? source["members"].map((m: any) => new OrchestratorMemberInput(m))
 	            : source["members"];
 	    }
 	}
 
-	export class TeamDTO {
+	export class OrchestratorDTO {
 	    id: string;
 	    title: string;
 	    projectId?: string;
@@ -1435,7 +1435,7 @@ export namespace main {
 	    members: any[];
 
 	    static createFrom(source: any = {}) {
-	        return new TeamDTO(source);
+	        return new OrchestratorDTO(source);
 	    }
 
 	    constructor(source: any = {}) {

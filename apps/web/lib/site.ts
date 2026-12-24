@@ -72,8 +72,8 @@ export const FEATURES = [
     body: "Steer in rich chat with live shell cards, charts, Mermaid diagrams, and voice dictation. Switch models or agents mid-thread without losing context.",
   },
   {
-    title: "Live teams and floating bots",
-    visual: "teams" as const,
+    title: "Live orchestrators and floating bots",
+    visual: "orchestrators" as const,
     body: "Orchestrate multi-agent teams on a live Mission Control canvas with message sparks and drag-to-relay, or keep standing bots on your desktop.",
   },
   {
@@ -94,7 +94,7 @@ export const FEATURES = [
 ] as const;
 
 export const QUIET_POINTS = [
-  "One left rail for Home, projects, worktrees, bots, and teams",
+  "One left rail for Home, projects, worktrees, bots, and orchestrators",
   "Split panes, persistent file tabs, and a split bottom terminal drawer",
   "One right tools panel for files, git, pull requests, and session details",
   "Universal Cmd+F across editor, diff, chat, terminal, browser, and PRs",
@@ -102,7 +102,7 @@ export const QUIET_POINTS = [
 
 export const WORKSPACE_POINTS = [
   {
-    title: "Bots, teams, and schedules",
+    title: "Bots, orchestrators, and schedules",
     body: "Give standing bots a soul and memory, schedule recurring session prompts, or coordinate parallel team members with live message sparks.",
   },
   {

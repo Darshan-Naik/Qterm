@@ -61,7 +61,7 @@ export function AppearancePage() {
       <PageTitle>Appearance</PageTitle>
       <SectionLabel>Look</SectionLabel>
       <SettingCard>
-        <SettingRow title="Theme" description="Colors for the whole app." control={<ThemePicker />} />
+        <SettingRow title="Color theme" control={<ThemePicker />} />
       </SettingCard>
 
       <div className="mt-6">
@@ -122,8 +122,8 @@ export function AppearancePage() {
             onChange={editorAutoSave.set}
           />
           <SettingSwitchRow
-            title="Live usage"
-            description="Shows how much of your plan is used in the title bar."
+            title="Live usage in title bar"
+            description="Shows how close each agent is to its limits."
             checked={showLiveUsage}
             onChange={setLiveUsageShown}
           />

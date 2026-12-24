@@ -73,7 +73,7 @@ export interface Features {
     "history"?: boolean;
 
     /**
-     * AppTools: a chat gets the app's own tools, which bots and teams work
+     * AppTools: a chat gets the app's own tools, which bots and orchestrators work
      * through.
      */
     "appTools"?: boolean;

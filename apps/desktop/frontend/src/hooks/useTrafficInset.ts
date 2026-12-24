@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { WindowIsFullscreen } from "../../wailsjs/runtime/runtime";
+import { EventsOn, WindowIsFullscreen, WindowName } from "../../wailsjs/runtime/runtime";
+
+type WindowFullscreenPayload = {
+  window?: string;
+  fullscreen?: boolean;
+};
 
 /** True when macOS traffic lights are visible (windowed). False in fullscreen. */
 export function useTrafficLightsVisible() {
@@ -7,26 +12,59 @@ export function useTrafficLightsVisible() {
 
   useEffect(() => {
     let alive = true;
+    let myWindowName: string | null = null;
+    let receivedEvent = false;
+
+    const applyFullscreen = (fs: boolean) => {
+      if (alive) setVisible(!fs);
+    };
+
+    const off = EventsOn("window:fullscreen", (payload: WindowFullscreenPayload | boolean) => {
+      if (typeof payload === "boolean") {
+        receivedEvent = true;
+        applyFullscreen(payload);
+        return;
+      }
+      if (!payload || typeof payload.fullscreen !== "boolean") return;
+      if (payload.window) {
+        if (myWindowName === null) {
+          void WindowName()
+            .then((name) => {
+              if (!alive) return;
+              myWindowName = name || "";
+              if (!myWindowName || payload.window === myWindowName) {
+                receivedEvent = true;
+                applyFullscreen(Boolean(payload.fullscreen));
+              }
+            })
+            .catch(() => undefined);
+          return;
+        }
+        if (myWindowName && payload.window !== myWindowName) return;
+      }
+      receivedEvent = true;
+      applyFullscreen(payload.fullscreen);
+    });
 
     const sync = async () => {
       try {
-        const fs = await WindowIsFullscreen();
-        if (alive) setVisible(!fs);
+        const [name, fs] = await Promise.all([
+          WindowName().catch(() => ""),
+          WindowIsFullscreen(),
+        ]);
+        if (!alive) return;
+        myWindowName = name || "";
+        if (!receivedEvent) applyFullscreen(Boolean(fs));
       } catch {
-        if (alive) setVisible(true);
+        if (alive && !receivedEvent) setVisible(true);
       }
     };
 
     void sync();
-    window.addEventListener("resize", sync);
-    window.addEventListener("focus", sync);
-    // Rare fallback — fullscreen usually fires resize/focus already.
-    const id = window.setInterval(sync, 5000);
+
     return () => {
       alive = false;
-      window.removeEventListener("resize", sync);
-      window.removeEventListener("focus", sync);
-      window.clearInterval(id);
+      off?.();
     };
   }, []);
 
@@ -38,11 +76,7 @@ export function useTrafficInsetVar() {
   const lights = useTrafficLightsVisible();
 
   useEffect(() => {
-    const root = document.documentElement;
-    // Fixed values — avoid env(titlebar-area-*) which misaligns under TitleBarHidden.
-    root.style.setProperty("--titlebar-height", "40px");
-    root.style.setProperty("--traffic-inset", lights ? "80px" : "8px");
-    root.toggleAttribute("data-fullscreen", !lights);
+    document.documentElement.toggleAttribute("data-fullscreen", !lights);
   }, [lights]);
 
   return lights;

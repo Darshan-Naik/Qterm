@@ -33,8 +33,8 @@ func (adapter) Binaries() []string {
 func (a adapter) Available() (string, bool) {
 	return core.LookPath(a.Binaries())
 }
-func (adapter) Installed() bool { return true }
-func (adapter) RelayPath() string { return "" }
+func (adapter) Installed() bool                      { return true }
+func (adapter) RelayPath() string                    { return "" }
 func (adapter) MapHook(map[string]any) []core.Intent { return nil }
 
 func (adapter) Features() core.Features {

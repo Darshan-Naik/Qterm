@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	registryURL     = "https://registry.modelcontextprotocol.io/v0/servers"
-	directoryLimit  = 40
-	directoryFresh  = 5 * time.Minute
+	registryURL      = "https://registry.modelcontextprotocol.io/v0/servers"
+	directoryLimit   = 40
+	directoryFresh   = 5 * time.Minute
 	directoryTimeout = 15 * time.Second
 )
 
@@ -29,10 +29,12 @@ type registryInput struct {
 }
 
 type registryPackage struct {
-	RegistryType         string          `json:"registryType"`
-	Identifier           string          `json:"identifier"`
-	Version              string          `json:"version"`
-	Transport            *struct{ Type string `json:"type"` } `json:"transport"`
+	RegistryType string `json:"registryType"`
+	Identifier   string `json:"identifier"`
+	Version      string `json:"version"`
+	Transport    *struct {
+		Type string `json:"type"`
+	} `json:"transport"`
 	RuntimeArguments     []registryInput `json:"runtimeArguments"`
 	PackageArguments     []registryInput `json:"packageArguments"`
 	EnvironmentVariables []registryInput `json:"environmentVariables"`
@@ -45,10 +47,10 @@ type registryRemote struct {
 }
 
 type registryServer struct {
-	Name        string            `json:"name"`
-	Title       string            `json:"title"`
-	Description string            `json:"description"`
-	WebsiteURL  string            `json:"websiteUrl"`
+	Name        string `json:"name"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	WebsiteURL  string `json:"websiteUrl"`
 	Repository  *struct {
 		URL string `json:"url"`
 	} `json:"repository"`

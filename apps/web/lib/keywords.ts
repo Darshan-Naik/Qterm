@@ -27,7 +27,7 @@ export const SITE_KEYWORDS = [
   "git worktrees",
   "inline diff review",
   "pull requests",
-  "multi-agent teams",
+  "multi-agent orchestrators",
   "coding bots",
   "built-in developer browser",
   "MCP client",

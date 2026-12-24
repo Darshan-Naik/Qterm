@@ -14,9 +14,9 @@ import { vtKey } from "@/lib/viewTransition";
 import { automationTabId } from "@/lib/workspaceTabs";
 import { useUI } from "@/store/ui";
 import { automationActions } from "./automationActions";
-import { automationState, type AutomationState } from "./automationRows";
+import { automationHint, automationState, type AutomationState } from "./automationRows";
 import { editAutomation } from "./AutomationsHost";
-import { formatNextRun, formatRunTimestamp, scheduleLabel } from "./format";
+import { formatRunTimestamp, scheduleLabel } from "./format";
 import { openAutomationDetail } from "./openAutomationDetail";
 import type { Automation } from "./types";
 
@@ -80,7 +80,7 @@ export function AutomationRow({
               {children}
             </span>
             <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0">
-              {state === "scheduled" ? formatNextRun(automation.nextRunAt, now) : state}
+              {automationHint(automation, now)}
             </span>
           </button>
           <WithTooltip label="Archive">

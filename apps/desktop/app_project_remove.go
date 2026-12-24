@@ -8,16 +8,16 @@ import (
 )
 
 // removeProjectWork takes a project off the app with everything that only
-// means something in it: its teams, bot jobs, automations, browser tabs and
+// means something in it: its orchestrators, bot jobs, automations, browser tabs and
 // the agents and shells running there. remove drops the project itself.
 func (a *App) removeProjectWork(id string, remove func() error) error {
 	if a.store == nil {
 		return remove()
 	}
 	cfg := a.store.Get()
-	for _, t := range cfg.Teams {
+	for _, t := range cfg.Orchestrators {
 		if t.ProjectID == id {
-			_ = a.DeleteTeam(t.ID)
+			_ = a.DeleteOrchestrator(t.ID)
 		}
 	}
 	if err := remove(); err != nil {
@@ -25,8 +25,8 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		bots.RemoveProject(cfg, id)
-		cfg.TeamRolesOff = maps.Clone(cfg.TeamRolesOff)
-		delete(cfg.TeamRolesOff, id)
+		cfg.OrchestratorRolesOff = maps.Clone(cfg.OrchestratorRolesOff)
+		delete(cfg.OrchestratorRolesOff, id)
 	})
 	for _, s := range cfg.Sessions {
 		if s.ProjectID == id {

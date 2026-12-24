@@ -8,6 +8,8 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
+import { automationTabId } from "@/lib/workspaceTabs";
+import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { invalidateAutomations } from "@/queries";
 import type { Automation } from "./types";
 
@@ -25,6 +27,12 @@ async function attempt(run: () => Promise<unknown>, fallback: string): Promise<b
   }
 }
 
+/** Deletes without asking and closes its tab. Throws on failure. */
+export async function deleteAutomation(id: string): Promise<void> {
+  await DeleteAutomation(id);
+  void closeWorkspaceTab(automationTabId(id));
+}
+
 /** What can be done to an automation, the same from every list of them. */
 export const automationActions = {
   runNow: (a: Ref) => attempt(() => RunAutomationNow(a.id), "Could not start the run"),
@@ -38,6 +46,6 @@ export const automationActions = {
       confirmLabel: "Delete",
       destructive: true,
     });
-    return ok ? attempt(() => DeleteAutomation(a.id), "Could not delete automation") : false;
+    return ok ? attempt(() => deleteAutomation(a.id), "Could not delete automation") : false;
   },
 };

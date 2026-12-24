@@ -9,9 +9,9 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/notch"
 	"qterm/internal/notify"
+	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
-	"qterm/internal/teams"
 	"strings"
 	"time"
 )
@@ -166,7 +166,9 @@ func (a *App) notifyNews(n sessionNews) {
 		body:       n.body,
 		sessionID:  n.sessionID,
 		approvalID: n.approvalID,
-		reply:      n.kind == notify.KindTaskComplete,
+		// Waiting or done, words answer it. An approval wants a yes or no, and a
+		// finished command has nobody to read them.
+		reply: n.kind != notify.KindCommandDone && !n.approval,
 	})
 	if n.kind == notify.KindNeedsInput {
 		a.waitingMu.Lock()
@@ -333,7 +335,7 @@ const (
 // notifyRuleFor holds back the sessions somebody else answers for. A bot's
 // worker reports to its bot and a hired member to its lead, so a banner each
 // is noise nobody can act on. The lead has nobody above it: its questions
-// reach the user, its routine turn ends don't, and the team says when it is
+// reach the user, its routine turn ends don't, and the orchestrator says when it is
 // done. A scheduled run is announced by its automation.
 func (a *App) notifyRuleFor(sessionID string) notifyRule {
 	if _, _, worker := a.jobForSession(sessionID); worker {
@@ -343,21 +345,21 @@ func (a *App) notifyRuleFor(sessionID string) notifyRule {
 		return notifyEverything
 	}
 	cfg := a.store.Get()
-	live := func(teamID string) bool {
-		for _, t := range cfg.Teams {
-			if t.ID == teamID {
-				return !teamEnded(t.Status) && t.Status != teams.StatusArchived
+	live := func(orchestratorID string) bool {
+		for _, t := range cfg.Orchestrators {
+			if t.ID == orchestratorID {
+				return !orchestratorEnded(t.Status) && t.Status != orchestrators.StatusArchived
 			}
 		}
 		return false
 	}
-	for _, t := range cfg.Teams {
+	for _, t := range cfg.Orchestrators {
 		if t.LeadSessionID == sessionID && live(t.ID) {
 			return notifyBlocks
 		}
 	}
-	for _, m := range cfg.TeamMembers {
-		if m.SessionID == sessionID && live(m.TeamID) {
+	for _, m := range cfg.OrchestratorMembers {
+		if m.SessionID == sessionID && live(m.OrchestratorID) {
 			if isLeadSeat(m) {
 				return notifyBlocks
 			}

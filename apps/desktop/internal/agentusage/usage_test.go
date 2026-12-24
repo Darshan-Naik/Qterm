@@ -97,3 +97,58 @@ func TestScanAntigravityBrain(t *testing.T) {
 		t.Fatalf("expected non-zero agy cost estimate, got %#v", r.Totals.CostUSD)
 	}
 }
+
+func TestKindForMinutes(t *testing.T) {
+	for minutes, want := range map[float64]string{0: "", -5: "", 300: KindSession, 1440: KindDaily, 10080: KindWeekly, 43200: KindMonthly} {
+		if got := kindForMinutes(minutes); got != want {
+			t.Errorf("%v minutes = %q, want %q", minutes, got, want)
+		}
+	}
+}
+
+func TestClaudeKind(t *testing.T) {
+	cases := []struct {
+		label, kind string
+		scoped      bool
+	}{
+		{"Current session", KindSession, false},
+		{"Current week (all models)", KindWeekly, false},
+		{"Current week (Opus)", KindWeekly, true},
+		{"Current week", KindWeekly, false},
+		{"Extra usage", KindExtra, false},
+		{"Something else", "", false},
+	}
+	for _, c := range cases {
+		if kind, scoped := claudeKind(c.label); kind != c.kind || scoped != c.scoped {
+			t.Errorf("%q = %q, %v", c.label, kind, scoped)
+		}
+	}
+}
+
+func TestZCodeWindow(t *testing.T) {
+	cases := []struct {
+		row         fields
+		label, kind string
+		scoped      bool
+	}{
+		{fields{"type": "TOKENS_LIMIT", "unit": 3.0, "number": 5.0}, "5h token limit", KindSession, false},
+		{fields{"type": "tokens_limit", "unit": 6.0}, "Token limit", KindWeekly, false},
+		{fields{"type": "TOKENS_LIMIT", "unit": 9.0}, "Token limit", "", false},
+		{fields{"type": "TIME_LIMIT"}, "Monthly MCP limit", KindMonthly, true},
+		{fields{"type": "DAILY_CAP"}, "daily cap", "", false},
+		{fields{}, "Quota limit", "", false},
+	}
+	for _, c := range cases {
+		if label, kind, scoped := zcodeWindow(c.row); label != c.label || kind != c.kind || scoped != c.scoped {
+			t.Errorf("%v = %q %q %v", c.row, label, kind, scoped)
+		}
+	}
+}
+
+func TestGrouped(t *testing.T) {
+	for n, want := range map[float64]string{0: "0", 999: "999", 1000: "1,000", 1234567.4: "1,234,567", -1000: "-1,000", -100: "-100"} {
+		if got := grouped(n); got != want {
+			t.Errorf("%v = %q", n, got)
+		}
+	}
+}

@@ -24,7 +24,7 @@ func deepSeekLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, err
 			continue
 		}
 		currency := row.text("currency")
-		w := Window{Label: "Account balance", Detail: money(left, currency) + " left"}
+		w := Window{Label: "Account balance", Detail: money(left, currency) + " available"}
 		if len(rows) > 1 {
 			w.Label = "Balance (" + strings.ToUpper(currency) + ")"
 		}

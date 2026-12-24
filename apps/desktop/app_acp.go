@@ -16,8 +16,8 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/orchestrators"
 	"qterm/internal/sessionhandoff"
-	"qterm/internal/teams"
 )
 
 type acpSession struct {
@@ -264,6 +264,10 @@ func (a *App) buildChatModelsSnap(sessionID, adapterID string, liveModels []chat
 			continue
 		}
 		if !cli.Installed && !cli.Available && cli.ID != adapterID {
+			continue
+		}
+		// A chat can only move to an agent that has a chat view.
+		if !cli.Features.Chat && cli.ID != adapterID {
 			continue
 		}
 		var list []chat.ModelInfo
@@ -593,7 +597,7 @@ func (h *chatHostBridge) UpsertItem(item chat.Item) {
 		h.app.chat.UpsertItem(h.sessionID, item)
 	}
 	if item.Kind == "tool" && item.Name == "Skill" {
-		h.app.noteSkillUse(h.sessionID, teams.SkillFromToolInput(item.Input, item.Summary))
+		h.app.noteSkillUse(h.sessionID, orchestrators.SkillFromToolInput(item.Input, item.Summary))
 	}
 }
 

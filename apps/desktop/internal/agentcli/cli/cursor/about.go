@@ -4,7 +4,7 @@ import "qterm/internal/agentcli/core"
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "Cursor's agent CLI, with chat and session resume.",
+		Description:   "Cursor Agent CLI with chat and session resume.",
 		Homepage:      "https://cursor.com",
 		Featured:      true,
 		SignInCommand: "cursor-agent login",

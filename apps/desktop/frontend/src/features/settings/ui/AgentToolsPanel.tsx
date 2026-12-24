@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
-import { useAgentAdapters } from "@/hooks/useAgentAdapters";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { confirm } from "@/lib/confirm";
 import { errorMessage } from "@/lib/errorMessage";
 import { providerLabel } from "@/lib/providers";
@@ -63,7 +63,7 @@ export function AgentToolsPanel({
   onPick: (cliID: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
-  const providers = useAgentAdapters(open);
+  const { adapters: providers, defaultAdapterId } = useInstalledAdapters(open);
   const cliName = providers.find((p) => p.id === cliID)?.name ?? providerLabel(cliID);
   const [caps, setCaps] = useState<ToolsCaps | null>(null);
   const [tools, setTools] = useState<AgentToolItem[]>([]);
@@ -408,6 +408,7 @@ export function AgentToolsPanel({
                     className="font-normal"
                     providers={providers}
                     value={cliID}
+                    defaultId={defaultAdapterId}
                     onChange={onPick}
                     manage={false}
                   />

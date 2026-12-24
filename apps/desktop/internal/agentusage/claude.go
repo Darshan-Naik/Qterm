@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -89,20 +90,22 @@ func askClaude(ctx context.Context, m *Machine, bin string) (fields, error) {
 
 func claudeLogin(ctx context.Context, m *Machine) (token, plan string) {
 	read := func(doc fields) (string, string) {
-		if oauth := doc.object("claudeAiOauth"); oauth != nil {
-			return oauth.text("accessToken"), oauth.text("subscriptionType")
+		oauth := doc.object("claudeAiOauth")
+		if token := oauth.text("accessToken"); token != "" {
+			return token, oauth.text("subscriptionType")
 		}
-		return "", ""
+		return doc.text("accessToken"), ""
 	}
 	if raw := m.Keychain(ctx, "Claude Code-credentials"); raw != "" {
 		var doc fields
-		if json.Unmarshal([]byte(raw), &doc) == nil {
-			if token, plan = read(doc); token != "" {
-				return token, plan
-			}
+		if json.Unmarshal([]byte(raw), &doc) != nil {
+			return raw, "" // the bare token
+		}
+		if token, plan = read(doc); token != "" {
+			return token, plan
 		}
 	}
-	return read(m.readJSON(".claude", ".credentials.json"))
+	return read(readJSONFile(filepath.Join(m.dir("CLAUDE_CONFIG_DIR", ".claude"), ".credentials.json")))
 }
 
 func claudeWindows(doc fields) []Window {
@@ -112,7 +115,7 @@ func claudeWindows(doc fields) []Window {
 		if !ok {
 			return
 		}
-		out = append(out, Window{Label: label, UsedPercent: percent(used), ResetsAt: w.reset("resets_at"), Kind: kind, Scoped: scoped})
+		out = append(out, Window{Label: label, UsedPercent: percent(used), ResetsAt: claudeReset(w), Kind: kind, Scoped: scoped})
 	}
 	add("Current session", KindSession, false, doc.object("five_hour"))
 	add("Current week (all models)", KindWeekly, false, doc.object("seven_day"))
@@ -141,18 +144,20 @@ func claudeWindows(doc fields) []Window {
 	return append(out, w)
 }
 
-func money(amount float64, currency string) string {
-	switch strings.ToUpper(currency) {
-	case "", "USD":
-		return fmt.Sprintf("$%.2f", amount)
-	case "EUR":
-		return fmt.Sprintf("€%.2f", amount)
-	case "GBP":
-		return fmt.Sprintf("£%.2f", amount)
-	case "CNY":
-		return fmt.Sprintf("¥%.2f", amount)
+// claudeReset gives the day and the time, as the CLI's own report does.
+func claudeReset(w fields) string {
+	at := w.at("resets_at")
+	if at == 0 {
+		return ""
 	}
-	return fmt.Sprintf("%.2f %s", amount, strings.ToUpper(currency))
+	return time.UnixMilli(at).Format("Jan 2, 3:04 PM")
+}
+
+func money(amount float64, currency string) string {
+	if code := strings.ToUpper(currency); code != "" && code != "USD" {
+		return fmt.Sprintf("%.2f %s", amount, code)
+	}
+	return fmt.Sprintf("$%.2f", amount)
 }
 
 var (

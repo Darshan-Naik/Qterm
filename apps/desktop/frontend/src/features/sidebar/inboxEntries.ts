@@ -5,14 +5,14 @@ import { compareSessions, type SessionNode } from "./groupProjectSessions.ts";
 import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.ts";
 
 /**
- * What the status / recent lists show at their top level: a team (its lead
+ * What the status / recent lists show at their top level: an orchestrator (its lead
  * and members inside), an automation, one extension's background runs in a
  * project, or a session with its sub-sessions nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
  */
 
-export type InboxTeamLike = {
+export type InboxOrchestratorLike = {
   id: string;
   projectId?: string;
   status: string;
@@ -33,12 +33,12 @@ export type InboxAutomationLike = {
 type EntryBase = { key: string; ids: string[]; projectId: string; pinned: boolean };
 
 export type InboxEntry<
-  T extends InboxTeamLike = InboxTeamLike,
+  T extends InboxOrchestratorLike = InboxOrchestratorLike,
   A extends InboxAutomationLike = InboxAutomationLike,
 > = EntryBase &
   (
     | { kind: "session"; node: SessionNode }
-    | { kind: "team"; team: T }
+    | { kind: "orchestrator"; orchestrator: T }
     | { kind: "automation"; automation: A }
     | { kind: "extension"; extensionId: string; sessions: SessionInfo[] }
   );
@@ -68,20 +68,20 @@ function nodeIds(node: SessionNode, out: string[]): string[] {
   return out;
 }
 
-export function isTeamEnded(team: InboxTeamLike): boolean {
-  return team.status === "done" || team.status === "cancelled" || team.status === "archived";
+export function isOrchestratorEnded(orchestrator: InboxOrchestratorLike): boolean {
+  return orchestrator.status === "done" || orchestrator.status === "cancelled" || orchestrator.status === "archived";
 }
 
 export function buildInboxEntries<
-  T extends InboxTeamLike,
+  T extends InboxOrchestratorLike,
   A extends InboxAutomationLike = InboxAutomationLike,
->(sessions: readonly SessionInfo[], teams: readonly T[], automations: readonly A[] = []): InboxEntry<T, A>[] {
+>(sessions: readonly SessionInfo[], orchestrators: readonly T[], automations: readonly A[] = []): InboxEntry<T, A>[] {
   const out: InboxEntry<T, A>[] = [];
-  for (const team of teams) {
-    if (team.status === "archived") continue;
-    const ids = team.members.map((m) => m.sessionId);
-    if (team.leadSessionId && !ids.includes(team.leadSessionId)) ids.unshift(team.leadSessionId);
-    out.push({ kind: "team", key: `team:${team.id}`, team, ids, projectId: team.projectId || "", pinned: false });
+  for (const orchestrator of orchestrators) {
+    if (orchestrator.status === "archived") continue;
+    const ids = orchestrator.members.map((m) => m.sessionId);
+    if (orchestrator.leadSessionId && !ids.includes(orchestrator.leadSessionId)) ids.unshift(orchestrator.leadSessionId);
+    out.push({ kind: "orchestrator", key: `orchestrator:${orchestrator.id}`, orchestrator, ids, projectId: orchestrator.projectId || "", pinned: false });
   }
   for (const automation of automations) {
     out.push({
@@ -123,14 +123,14 @@ export function buildInboxEntries<
   return out;
 }
 
-/** The loudest state inside an entry. A finished team asks for nothing. */
+/** The loudest state inside an entry. A finished orchestrator asks for nothing. */
 export function entryBucket(
   entry: InboxEntry,
   anims: Readonly<Record<string, AnimateState | undefined>>
 ): InboxBucket {
-  if (entry.kind === "team") {
-    if (isTeamEnded(entry.team)) return "idle";
-    if (entry.team.openGate || entry.team.status === "awaiting-approval") return "needs-you";
+  if (entry.kind === "orchestrator") {
+    if (isOrchestratorEnded(entry.orchestrator)) return "idle";
+    if (entry.orchestrator.openGate || entry.orchestrator.status === "awaiting-approval") return "needs-you";
   }
   if (entry.kind === "automation") {
     const state = automationState(entry.automation);

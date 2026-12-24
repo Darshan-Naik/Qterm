@@ -56,7 +56,7 @@ export type SettingsPage =
   | "snippets"
   | "extensions"
   | "memory"
-  | "teams"
+  | "orchestrators"
   | "instructions"
   | "permissions"
   | "account"
@@ -214,6 +214,8 @@ export type UIState = {
   sessionStates: Record<string, SessionState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */
   sessionAgents: Record<string, string>;
+  /** Orchestrator or automation tab id → its project id ("" for Home), from the live lists. */
+  workspaceTabProjects: Record<string, string>;
   /** sessionId → latest attention notice (notify / needs-input) */
   sessionNotices: Record<string, string>;
   /** sessionId → ms timestamp when notice was last set (for jump-unread order) */
@@ -236,14 +238,14 @@ export type UIState = {
   confirmQuitWhileWorking: boolean;
   /** Show live agent activity in the menu bar. Default on. */
   menuBarIcon: boolean;
-  /** Live plan usage in the title bar. */
-  showLiveUsage: boolean;
   /** Bots with a floating face may show it. Default on. */
   botBubbles: boolean;
   /** Hide sidebar / top / bottom chrome without touching stored open flags. */
   zenMode: boolean;
   /** The chat box glows while the agent works. */
   composerGlow: boolean;
+  /** The title bar shows live provider limits. */
+  showLiveUsage: boolean;
   /** Usage modal open. */
   usageModalOpen: boolean;
   /** Enabled sidebar footer icons. Empty hides the footer. */

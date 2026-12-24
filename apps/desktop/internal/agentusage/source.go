@@ -3,6 +3,7 @@ package agentusage
 import (
 	"context"
 	"strings"
+	"time"
 )
 
 // Source reads one agent's usage. A new one is a file beside the others and
@@ -19,12 +20,16 @@ type Source struct {
 	Limits func(ctx context.Context, m *Machine, ref AdapterRef) (*Limits, error)
 	// Credentials are the files, under the home folder, a login rewrites.
 	Credentials []string
+	// Every spaces out reads nobody asked for, for a CLI slow to answer.
+	Every time.Duration
+	// Always gives it a report before there is anything to show in one.
+	Always bool
 }
 
 var sources = []Source{
-	{IDs: []string{"claude"}, Scan: scanClaude, Limits: claudeLimits, Credentials: []string{".claude/.credentials.json"}},
-	{IDs: []string{"codex"}, Scan: scanCodex, Limits: codexLimits, Credentials: []string{".codex/auth.json"}},
-	{IDs: []string{"agy", "antigravity"}, Scan: scanAntigravity, Limits: antigravityLimits},
+	{IDs: []string{"claude"}, Scan: scanClaude, Limits: claudeLimits, Credentials: []string{".claude/.credentials.json"}, Always: true},
+	{IDs: []string{"codex"}, Scan: scanCodex, Limits: codexLimits, Credentials: []string{".codex/auth.json"}, Always: true},
+	{IDs: []string{"agy", "antigravity"}, Scan: scanAntigravity, Limits: antigravityLimits, Every: 5 * time.Minute, Always: true},
 	{IDs: []string{"cursor"}, Limits: cursorLimits, Credentials: []string{".cursor/auth.json"}},
 	{IDs: []string{"gemini"}, Limits: geminiLimits, Credentials: []string{".gemini/oauth_creds.json"}},
 	{IDs: []string{"grok"}, Limits: grokLimits, Credentials: []string{".grok/auth.json"}},

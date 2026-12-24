@@ -9,17 +9,17 @@ import (
 	"qterm/internal/automations"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/sessionlaunch"
-	"qterm/internal/teams"
 )
 
-// newTestControl is the team harness with live shells: an agent session "me"
-// in p1, another in p2, a bot, and the team's.
+// newTestControl is the orchestrator harness with live shells: an agent session "me"
+// in p1, another in p2, a bot, and the orchestrator's.
 func newTestControl(t *testing.T) (*App, *controlHost, *map[string][]string) {
 	t.Helper()
-	a, h, delivered := newTestTeamHarness(t)
+	a, h, delivered := newTestOrchestratorHarness(t)
 	a.pty = ptymgr.NewManager("/bin/sh", nil, nil)
 	a.shells = osc133.NewTracker(nil)
 	t.Cleanup(a.pty.CloseAll)
@@ -43,33 +43,89 @@ func refusal(t *testing.T, h *controlHost, tool, caller string, args map[string]
 	}
 }
 
-func TestControlRefusesWhatIsNotTheCallers(t *testing.T) {
-	_, h, delivered := newTestControl(t)
+func TestControlReachesEverySession(t *testing.T) {
+	a, h, delivered := newTestControl(t)
+	for _, tc := range []struct {
+		tool, caller string
+		args         map[string]any
+	}{
+		{"send_prompt", "me", map[string]any{"sessionId": "builder-s", "prompt": "hi"}},
+		{"send_prompt", "bot-s", map[string]any{"sessionId": "other", "prompt": "hi"}},
+		{"write_terminal", "builder-s", map[string]any{"terminalId": "other", "text": "hello"}},
+		{"rename_session", "me", map[string]any{"sessionId": "bot-s", "name": "Eve"}},
+	} {
+		if _, err := control.RunTool(h, tc.tool, tc.caller, tc.args); err != nil {
+			t.Fatalf("%s by %s: %v", tc.tool, tc.caller, err)
+		}
+	}
+	if len((*delivered)["builder-s"]) != 1 || len((*delivered)["other"]) == 0 {
+		t.Fatalf("delivered %v", *delivered)
+	}
+	if b := a.ListBots()[0]; b.Name != "Eve" {
+		t.Fatalf("a bot and its conversation go by one name: %q", b.Name)
+	}
+
 	refusal(t, h, "send_prompt", "me", map[string]any{"sessionId": "me", "prompt": "hi"}, "to yourself")
 	refusal(t, h, "send_prompt", "me", map[string]any{"sessionId": "other", "prompt": " "}, "Need a prompt")
-	refusal(t, h, "send_prompt", "me", map[string]any{"sessionId": "builder-s", "prompt": "hi"}, "managed by")
 	refusal(t, h, "interrupt_session", "me", map[string]any{"sessionId": "me"}, "interrupt yourself")
-	refusal(t, h, "rename_session", "bot-s", map[string]any{"name": "Eve"}, "not available")
-	refusal(t, h, "rename_session", "me", map[string]any{"sessionId": "bot-s", "name": "Eve"}, "editing the bot")
 	refusal(t, h, "list_sessions", "me", map[string]any{"projectId": "nope"}, "No project")
-	refusal(t, h, "write_terminal", "me", map[string]any{"terminalId": "builder-s", "data": "x"}, "runs an agent")
-	refusal(t, h, "write_terminal", "me", map[string]any{"terminalId": "other", "data": "x"}, "runs an agent")
-	if len(*delivered) != 0 {
-		t.Fatalf("something got through: %v", *delivered)
+	a.updateSeat("t1", "builder-s", func(m *config.OrchestratorMemberMeta) { m.State = orchestrators.MemberDismissed })
+	refusal(t, h, "send_prompt", "me", map[string]any{"sessionId": "builder-s", "prompt": "hi"}, "released")
+}
+
+func TestCloseSessionKeepsWhatIsBuiltOnIt(t *testing.T) {
+	a, h, _ := newTestControl(t)
+	closing := func(id string) {
+		t.Helper()
+		if _, err := control.RunTool(h, "close_session", "me", map[string]any{"sessionId": id}); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
+	}
+	closing("other")
+	if _, ok := a.sessionMeta("other"); ok {
+		t.Fatal("still there")
+	}
+	closing("bot-s")
+	closing("builder-s")
+	closing("lead-s")
+	for _, id := range []string{"bot-s", "builder-s", "lead-s"} {
+		if _, ok := a.sessionMeta(id); !ok {
+			t.Fatalf("%s lost its conversation", id)
+		}
+	}
+	o := a.ListOrchestrators()[0]
+	seat, _ := seatBySession(a.orchestratorSeats("t1"), "builder-s")
+	if o.Status != orchestrators.StatusCancelled || seat.State != orchestrators.MemberDismissed {
+		t.Fatalf("status %q seat %q", o.Status, seat.State)
 	}
 }
 
-func TestNotifyUserFromATeamMember(t *testing.T) {
+func TestBotAttachesOnlyWhatItStarted(t *testing.T) {
 	a, h, _ := newTestControl(t)
-	out, err := control.RunTool(h, "notify_user", "builder-s", map[string]any{"message": "look"})
-	if d := out.(control.Delivery); err != nil || !d.OK || d.Delivered || !strings.Contains(d.Reason, "team_report") {
-		t.Fatalf("a member reports to its lead: %#v %v", out, err)
+	refusal(t, h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "other"}, "you started")
+	refusal(t, h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "builder-s"}, "already has an owner")
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		for i := range cfg.Sessions {
+			if cfg.Sessions[i].ID == "other" {
+				cfg.Sessions[i].CreatedBy = createdByAgent
+			}
+		}
+		cfg.Bots[0].FollowedSessionIDs = []string{"other"}
+	})
+	if _, err := control.RunTool(h, "attach_bot_job", "bot-s", map[string]any{"sessionId": "other"}); err != nil {
+		t.Fatal(err)
 	}
-	_ = a.store.Update(func(cfg *config.AppConfig) { cfg.Teams[0].Status = teams.StatusDone })
-	out, _ = control.RunTool(h, "notify_user", "builder-s", map[string]any{"message": "look"})
-	if d := out.(control.Delivery); strings.Contains(d.Reason, "team_report") {
-		t.Fatalf("a finished team has no lead to tell: %#v", d)
+	job := a.BotJobForSession("other")
+	if job == nil || job.BotID != "b1" || job.Title != "other" || len(a.ListBots()[0].FollowedSessionIDs) != 0 {
+		t.Fatalf("job %+v", job)
 	}
+	if _, err := control.RunTool(h, "update_bot_job", "bot-s", map[string]any{"jobId": job.ID, "status": "done", "result": "ok"}); err != nil {
+		t.Fatal(err)
+	}
+	if job = a.BotJobForSession("other"); job.Status != "done" || job.Result != "ok" || job.EndedAt == 0 {
+		t.Fatalf("job %+v", job)
+	}
+	refusal(t, h, "update_bot_job", "bot-s", map[string]any{"jobId": job.ID, "status": "lost"}, "Status must be")
 }
 
 func TestControlTerminals(t *testing.T) {
@@ -79,22 +135,27 @@ func TestControlTerminals(t *testing.T) {
 		t.Fatal(err)
 	}
 	view := out.(map[string]any)
-	id := view["terminalId"].(string)
+	id := view["id"].(string)
 	if view["projectId"] != "p1" || view["name"] != "echo ready" || view["running"] != true || view["createdBy"] != "agent" {
 		t.Fatalf("view %#v", view)
 	}
 	// Fed as its shell would report it.
 	a.shells.Feed(id, []byte("\x1b]133;C\x07"))
 	list, _ := control.RunTool(h, "list_terminals", "me", nil)
-	if rows := list.([]map[string]any); len(rows) != 1 || rows[0]["commandRunning"] != true {
+	rows := list.([]map[string]any)
+	i := slices.IndexFunc(rows, func(r map[string]any) bool { return r["id"] == id })
+	if i < 0 || rows[i]["commandRunning"] != true || rows[i]["agent"] != nil {
 		t.Fatalf("terminals %#v", rows)
+	}
+	if !slices.ContainsFunc(rows, func(r map[string]any) bool { return r["id"] == "other" && r["agent"] == "claude" }) {
+		t.Fatal("the panes agents run in are listed too")
 	}
 	a.shells.Feed(id, []byte("ready\r\n\x1b]133;D;3\x07"))
 	got, err := control.RunTool(h, "read_terminal_output", "me", map[string]any{"terminalId": id})
 	if m, _ := got.(map[string]any); err != nil || m["commandRunning"] != false || m["lastExitCode"] != 3 {
 		t.Fatalf("read %#v %v", got, err)
 	}
-	if rows, _ := control.RunTool(h, "list_terminals", "me", map[string]any{"projectId": "p2"}); len(rows.([]map[string]any)) != 0 {
+	if rows, _ := control.RunTool(h, "list_terminals", "me", map[string]any{"projectId": "p2"}); len(rows.([]map[string]any)) != 1 {
 		t.Fatal("another project's list")
 	}
 	if _, err := control.RunTool(h, "rename_terminal", "me", map[string]any{"terminalId": id, "name": "dev server"}); err != nil {
@@ -117,20 +178,20 @@ func TestControlTerminals(t *testing.T) {
 	refusal(t, h, "write_terminal", "me", map[string]any{"terminalId": id, "data": "ls"}, "No terminal")
 }
 
-func TestTeamsPausedAtLaunchResumeWhenSpokenTo(t *testing.T) {
+func TestOrchestratorsPausedAtLaunchResumeWhenSpokenTo(t *testing.T) {
 	a, _, _ := newTestControl(t)
-	a.startTeams()
-	if got := a.ListTeams()[0]; got.Status != teams.StatusPaused {
+	a.startOrchestrators()
+	if got := a.ListOrchestrators()[0]; got.Status != orchestrators.StatusPaused {
 		t.Fatalf("status %q", got.Status)
 	}
-	a.noteTeamUserMessage("builder-s", "carry on")
-	if got := a.ListTeams()[0]; got.Status != teams.StatusActive {
+	a.noteOrchestratorUserMessage("builder-s", "carry on")
+	if got := a.ListOrchestrators()[0]; got.Status != orchestrators.StatusActive {
 		t.Fatalf("status %q", got.Status)
 	}
-	a.updateSeat("t1", "builder-s", func(m *config.TeamMemberMeta) { m.State = teams.MemberBlocked })
+	a.updateSeat("t1", "builder-s", func(m *config.OrchestratorMemberMeta) { m.State = orchestrators.MemberBlocked })
 	a.noteMemberTurn("builder-s", true, false)
-	seat, _ := seatBySession(a.teamSeats("t1"), "builder-s")
-	if seat.State != teams.MemberActive {
+	seat, _ := seatBySession(a.orchestratorSeats("t1"), "builder-s")
+	if seat.State != orchestrators.MemberActive {
 		t.Fatalf("seat %q", seat.State)
 	}
 }

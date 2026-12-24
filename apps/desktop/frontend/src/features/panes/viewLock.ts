@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { SessionViewLocked } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
-// Bot and team sessions stay in chat. Cached per session so pane chrome reads a
+// Bot and orchestrator sessions stay in chat. Cached per session so pane chrome reads a
 // boolean; refreshed when ownership can change, never on the typing path.
 const locks = new Map<string, boolean>();
 const inflight = new Set<string>();
@@ -34,7 +34,7 @@ function ensureSubscribed() {
     for (const id of locks.keys()) fetchLock(id);
   };
   EventsOn("bots:changed", refreshAll);
-  EventsOn("teams:changed", refreshAll);
+  EventsOn("orchestrators:changed", refreshAll);
   EventsOn("sessions:changed", refreshAll);
 }
 

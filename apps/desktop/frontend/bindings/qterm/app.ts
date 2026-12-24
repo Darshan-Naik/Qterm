@@ -79,6 +79,9 @@ import * as memory$0 from "./internal/memory/models.js";
 import * as notch$0 from "./internal/notch/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as orchestrators$0 from "./internal/orchestrators/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as projectscripts$0 from "./internal/projectscripts/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -89,9 +92,6 @@ import * as symbols$0 from "./internal/symbols/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as sysperm$0 from "./internal/sysperm/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as teams$0 from "./internal/teams/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as update$0 from "./internal/update/models.js";
@@ -139,10 +139,10 @@ export function AgentCLIInstalls(fresh: boolean): $CancellablePromise<$models.Ag
 }
 
 /**
- * AgentUsage is the last reading of every agent in use.
+ * AgentUsageSnapshot is the last reading of every agent in use.
  */
-export function AgentUsage(): $CancellablePromise<agentusage$0.Snapshot> {
-    return $Call.ByID(1881089289);
+export function AgentUsageSnapshot(): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(1174687737);
 }
 
 /**
@@ -679,12 +679,12 @@ export function CancelBotJob(jobID: string): $CancellablePromise<void> {
 }
 
 /**
- * CancelTeam stops a team's work. Members are released; the lead is kept,
+ * CancelOrchestrator stops an orchestrator's work. Members are released; the lead is kept,
  * interrupted rather than closed, since it is the one session the user can
- * pick the team back up with.
+ * pick the orchestrator back up with.
  */
-export function CancelTeam(teamID: string): $CancellablePromise<void> {
-    return $Call.ByID(1533753546, teamID);
+export function CancelOrchestrator(orchestratorID: string): $CancellablePromise<void> {
+    return $Call.ByID(1049324259, orchestratorID);
 }
 
 /**
@@ -1029,7 +1029,8 @@ export function ChatStopTask(sessionID: string, taskID: string): $CancellablePro
  * ChatSwitchAdapter moves a chat session to another agent in place: same
  * session, same tab, the earlier timeline kept above. The old agent's chat
  * is closed, and the new one gets the conversation so far with the next
- * message. The same agent just switches model.
+ * message. The same agent just switches model. Another agent waits until the
+ * turn under way is stopped or done.
  */
 export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
     return $Call.ByID(974412010, sessionID, adapterID, model);
@@ -1191,6 +1192,15 @@ export function CreateBotFile(botID: string, name: string): $CancellablePromise<
 }
 
 /**
+ * CreateOrchestrator starts an orchestrator: a lead on the brief, free to hire from the
+ * roster. The lead's first turn says the work out loud, so it starts working
+ * rather than waiting at a prompt.
+ */
+export function CreateOrchestrator(input: $models.CreateOrchestratorInput): $CancellablePromise<$models.OrchestratorDTO> {
+    return $Call.ByID(827522825, input);
+}
+
+/**
  * CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
  * isolated from project sidebar sessions.
  */
@@ -1211,16 +1221,7 @@ export function CreateSession(projectID: string, name: string, cwd: string): $Ca
 }
 
 /**
- * CreateTeam starts a team: a lead on the brief, free to hire from the
- * roster. The lead's first turn says the work out loud, so it starts working
- * rather than waiting at a prompt.
- */
-export function CreateTeam(input: $models.CreateTeamInput): $CancellablePromise<$models.TeamDTO> {
-    return $Call.ByID(2861225068, input);
-}
-
-/**
- * DefaultAdapterID returns the preferred agent id for new sessions, bots and teams.
+ * DefaultAdapterID returns the preferred agent id for new sessions, bots and orchestrators.
  */
 export function DefaultAdapterID(): $CancellablePromise<string> {
     return $Call.ByID(3134395968);
@@ -1265,6 +1266,21 @@ export function DeleteBotFile(botID: string, relPath: string): $CancellablePromi
     return $Call.ByID(2611657349, botID, relPath);
 }
 
+/**
+ * DeleteOrchestrator removes an orchestrator and closes its sessions.
+ */
+export function DeleteOrchestrator(orchestratorID: string): $CancellablePromise<void> {
+    return $Call.ByID(1696451446, orchestratorID);
+}
+
+/**
+ * DeleteOrchestratorRole removes a custom role from the library. Built-in roles cannot
+ * be deleted.
+ */
+export function DeleteOrchestratorRole(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1592472414, id);
+}
+
 export function DeletePullRequestComment(path: string, $number: number, commentID: string, kind: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1537053267, path, $number, commentID, kind);
 }
@@ -1284,21 +1300,6 @@ export function DeleteSessionWithHistory(id: string): $CancellablePromise<string
  */
 export function DeleteSessionsWithHistory(ids: string[] | null): $CancellablePromise<string[] | null> {
     return $Call.ByID(283459049, ids);
-}
-
-/**
- * DeleteTeam removes a team and closes its sessions.
- */
-export function DeleteTeam(teamID: string): $CancellablePromise<void> {
-    return $Call.ByID(329728179, teamID);
-}
-
-/**
- * DeleteTeamRole removes a custom role from the library. Built-in roles cannot
- * be deleted.
- */
-export function DeleteTeamRole(id: string): $CancellablePromise<void> {
-    return $Call.ByID(4251728823, id);
 }
 
 /**
@@ -1329,7 +1330,8 @@ export function DisablePullRequestAutoMerge(path: string, $number: number): $Can
 }
 
 /**
- * DisabledProviders returns the map of provider ids disabled by the user.
+ * DisabledProviders returns the providers that are off: switched off by the
+ * user, or opt-in providers not installed here.
  */
 export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boolean } | null> {
     return $Call.ByID(751959541);
@@ -2018,6 +2020,13 @@ export function ListAgentToolsIn(cliID: string, projectPath: string): $Cancellab
 }
 
 /**
+ * ListAgentUsage is the last reading's reports.
+ */
+export function ListAgentUsage(): $CancellablePromise<agentusage$0.Report[] | null> {
+    return $Call.ByID(1821595325);
+}
+
+/**
  * ListAppExtensionCatalog is the extension catalog on GitHub.
  */
 export function ListAppExtensionCatalog(fresh: boolean): $CancellablePromise<appext$0.CatalogList> {
@@ -2094,6 +2103,27 @@ export function ListIDEs(): $CancellablePromise<$models.IDEInfo[] | null> {
     return $Call.ByID(2012294728);
 }
 
+/**
+ * ListOrchestratorMessages returns the coordination message log for an orchestrator.
+ */
+export function ListOrchestratorMessages(orchestratorID: string): $CancellablePromise<orchestrators$0.MessageRecord[] | null> {
+    return $Call.ByID(2221144565, orchestratorID);
+}
+
+/**
+ * ListOrchestratorRoles returns the seeded roles library including extended metadata.
+ */
+export function ListOrchestratorRoles(): $CancellablePromise<orchestrators$0.Role[] | null> {
+    return $Call.ByID(944593950);
+}
+
+/**
+ * ListOrchestrators returns orchestrators with nested members for the rail.
+ */
+export function ListOrchestrators(): $CancellablePromise<$models.OrchestratorDTO[] | null> {
+    return $Call.ByID(3250991458);
+}
+
 export function ListProjectColors(): $CancellablePromise<string[] | null> {
     return $Call.ByID(3149270930);
 }
@@ -2134,28 +2164,8 @@ export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null>
 }
 
 /**
- * ListTeamMessages returns the coordination message log for a team.
- */
-export function ListTeamMessages(teamID: string): $CancellablePromise<teams$0.MessageRecord[] | null> {
-    return $Call.ByID(3937740884, teamID);
-}
-
-/**
- * ListTeamRoles returns the seeded roles library including extended metadata.
- */
-export function ListTeamRoles(): $CancellablePromise<teams$0.Role[] | null> {
-    return $Call.ByID(2893273153);
-}
-
-/**
- * ListTeams returns teams with nested members for the rail.
- */
-export function ListTeams(): $CancellablePromise<$models.TeamDTO[] | null> {
-    return $Call.ByID(112641425);
-}
-
-/**
- * ListUpdateRisk reports live terminals and running child commands. Off the PTY path.
+ * ListUpdateRisk reports live terminals, running child commands, and busy agent
+ * sessions. Off the PTY path.
  */
 export function ListUpdateRisk(): $CancellablePromise<$models.UpdateRisk> {
     return $Call.ByID(59089387);
@@ -2328,10 +2338,17 @@ export function OpenPanelWindow(kind: string, params: { [_ in string]?: string }
 }
 
 /**
- * PauseTeam holds delivery: interrupts members and marks the team paused.
+ * OrchestratorRolesOff are the roles a project's new orchestrators start without.
  */
-export function PauseTeam(teamID: string): $CancellablePromise<void> {
-    return $Call.ByID(2216158284, teamID);
+export function OrchestratorRolesOff(projectID: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2761735447, projectID);
+}
+
+/**
+ * PauseOrchestrator holds delivery: interrupts members and marks the orchestrator paused.
+ */
+export function PauseOrchestrator(orchestratorID: string): $CancellablePromise<void> {
+    return $Call.ByID(2196780777, orchestratorID);
 }
 
 /**
@@ -2448,14 +2465,6 @@ export function Ready(): $CancellablePromise<boolean> {
     return $Call.ByID(3534976060);
 }
 
-/**
- * RefreshAgentUsage asks one agent's provider now, or everyone's for "", and
- * returns the new reading.
- */
-export function RefreshAgentUsage(adapterID: string): $CancellablePromise<agentusage$0.Snapshot> {
-    return $Call.ByID(2910294776, adapterID);
-}
-
 export function ReloadAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(1244096976, id);
 }
@@ -2565,17 +2574,17 @@ export function RequestDictationAccess(): $CancellablePromise<dictation$0.Status
 }
 
 /**
+ * RequestOrchestratorGate parks a gated orchestrator for human approval.
+ */
+export function RequestOrchestratorGate(orchestratorID: string, sessionID: string, checkpoint: string, summary: string): $CancellablePromise<config$0.OrchestratorGateMeta> {
+    return $Call.ByID(3965471169, orchestratorID, sessionID, checkpoint, summary);
+}
+
+/**
  * RequestSystemPermission prompts or opens System Settings for one grant.
  */
 export function RequestSystemPermission(id: string): $CancellablePromise<sysperm$0.Snapshot> {
     return $Call.ByID(3584174900, id);
-}
-
-/**
- * RequestTeamGate parks a gated team for human approval.
- */
-export function RequestTeamGate(teamID: string, sessionID: string, checkpoint: string, summary: string): $CancellablePromise<config$0.TeamGateMeta> {
-    return $Call.ByID(14869020, teamID, sessionID, checkpoint, summary);
 }
 
 export function RerunPullRequestChecks(path: string, $number: number, runID: string): $CancellablePromise<pullrequest$0.ActionResult> {
@@ -2583,10 +2592,10 @@ export function RerunPullRequestChecks(path: string, $number: number, runID: str
 }
 
 /**
- * ResetTeamRole restores a built-in role to its shipped text.
+ * ResetOrchestratorRole restores a built-in role to its shipped text.
  */
-export function ResetTeamRole(roleID: string): $CancellablePromise<config$0.TeamRoleMeta> {
-    return $Call.ByID(1198812909, roleID);
+export function ResetOrchestratorRole(roleID: string): $CancellablePromise<config$0.OrchestratorRoleMeta> {
+    return $Call.ByID(3737152544, roleID);
 }
 
 /**
@@ -2618,15 +2627,15 @@ export function ResolveHookIntent(intentID: string, approved: boolean): $Cancell
     return $Call.ByID(98063954, intentID, approved);
 }
 
-export function ResolvePullRequestThread(path: string, $number: number, threadID: string, resolved: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
-    return $Call.ByID(2040945049, path, $number, threadID, resolved);
+/**
+ * ResolveOrchestratorGate answers an open approval gate.
+ */
+export function ResolveOrchestratorGate(input: $models.ResolveOrchestratorGateDecision): $CancellablePromise<void> {
+    return $Call.ByID(315360156, input);
 }
 
-/**
- * ResolveTeamGate answers an open approval gate.
- */
-export function ResolveTeamGate(input: $models.ResolveTeamGateDecision): $CancellablePromise<void> {
-    return $Call.ByID(650369229, input);
+export function ResolvePullRequestThread(path: string, $number: number, threadID: string, resolved: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
+    return $Call.ByID(2040945049, path, $number, threadID, resolved);
 }
 
 /**
@@ -2657,10 +2666,10 @@ export function ResumeAgentSession(cli: string, sessionID: string, projectID: st
 }
 
 /**
- * ResumeTeam continues a paused team and nudges the lead.
+ * ResumeOrchestrator continues a paused orchestrator and nudges the lead.
  */
-export function ResumeTeam(teamID: string): $CancellablePromise<void> {
-    return $Call.ByID(3447912211, teamID);
+export function ResumeOrchestrator(orchestratorID: string): $CancellablePromise<void> {
+    return $Call.ByID(865176534, orchestratorID);
 }
 
 /**
@@ -2782,11 +2791,11 @@ export function SaveConfirmQuitWhileWorking(enabled: boolean): $CancellablePromi
 }
 
 /**
- * SaveCustomTeamRole updates or inserts a full teams.Role including icon,
+ * SaveCustomOrchestratorRole updates or inserts a full orchestrators.Role including icon,
  * required skills, and resource references.
  */
-export function SaveCustomTeamRole(role: teams$0.Role): $CancellablePromise<teams$0.Role> {
-    return $Call.ByID(1184842914, role);
+export function SaveCustomOrchestratorRole(role: orchestrators$0.Role): $CancellablePromise<orchestrators$0.Role> {
+    return $Call.ByID(2570203583, role);
 }
 
 /**
@@ -2827,13 +2836,6 @@ export function SaveLayout(key: string, layout: config$0.SplitNode): $Cancellabl
     return $Call.ByID(3376902806, key, layout);
 }
 
-/**
- * SaveLiveUsageShown shows or hides the live usage in the title bar.
- */
-export function SaveLiveUsageShown(shown: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2189008830, shown);
-}
-
 export function SaveMcpServer(cliID: string, name: string, scope: string, configJSON: string, previousJSON: string, projectPath: string): $CancellablePromise<void> {
     return $Call.ByID(2517791159, cliID, name, scope, configJSON, previousJSON, projectPath);
 }
@@ -2868,6 +2870,13 @@ export function SaveNotifyPrefs(agent: boolean, command: boolean, minSec: number
 }
 
 /**
+ * SaveOrchestratorRole updates or inserts one role (built-ins cannot be deleted).
+ */
+export function SaveOrchestratorRole(role: config$0.OrchestratorRoleMeta): $CancellablePromise<config$0.OrchestratorRoleMeta> {
+    return $Call.ByID(3645430120, role);
+}
+
+/**
  * SavePluginAutoUpdate stores the switches and runs a pass soon when one is on.
  */
 export function SavePluginAutoUpdate(settings: $models.PluginAutoUpdateSettings): $CancellablePromise<$models.PluginAutoUpdateSettings> {
@@ -2892,6 +2901,13 @@ export function SaveShell(shell: string): $CancellablePromise<void> {
     return $Call.ByID(2920745218, shell);
 }
 
+/**
+ * SaveShowLiveUsage shows or hides the live usage in the title bar.
+ */
+export function SaveShowLiveUsage(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(4138941930, on);
+}
+
 export function SaveSnippets(snippets: config$0.Snippet[] | null): $CancellablePromise<void> {
     return $Call.ByID(3135394354, snippets);
 }
@@ -2902,13 +2918,6 @@ export function SaveSnippets(snippets: config$0.Snippet[] | null): $CancellableP
  */
 export function SaveSystemHotkey(id: string, chord: config$0.KeyChord | null): $CancellablePromise<$models.SystemHotkey[] | null> {
     return $Call.ByID(1129787719, id, chord);
-}
-
-/**
- * SaveTeamRole updates or inserts one role (built-ins cannot be deleted).
- */
-export function SaveTeamRole(role: config$0.TeamRoleMeta): $CancellablePromise<config$0.TeamRoleMeta> {
-    return $Call.ByID(1397703925, role);
 }
 
 export function SaveTheme(theme: string): $CancellablePromise<void> {
@@ -2957,20 +2966,20 @@ export function SendFirstPrompt(sessionID: string, prompt: string): $Cancellable
 }
 
 /**
+ * SendOrchestratorMessage delivers a direct unframed user message to a team member, or
+ * a relay instruction asking that member to pass the message to relayToSessionID.
+ */
+export function SendOrchestratorMessage(orchestratorID: string, toSessionID: string, body: string, relayToSessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(3835185390, orchestratorID, toSessionID, body, relayToSessionID);
+}
+
+/**
  * SendPromptToSession is the user sending a prompt (a saved snippet, an
  * annotation brief) to an agent session: into its chat in the chat view,
  * typed into its terminal otherwise.
  */
 export function SendPromptToSession(sessionID: string, prompt: string): $CancellablePromise<void> {
     return $Call.ByID(4236450088, sessionID, prompt);
-}
-
-/**
- * SendTeamMessage delivers a direct unframed user message to a team member, or
- * a relay instruction asking that member to pass the message to relayToSessionID.
- */
-export function SendTeamMessage(teamID: string, toSessionID: string, body: string, relayToSessionID: string): $CancellablePromise<void> {
-    return $Call.ByID(2697323733, teamID, toSessionID, body, relayToSessionID);
 }
 
 /**
@@ -3123,6 +3132,30 @@ export function SetOpenLinksInApp(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(998888338, on);
 }
 
+/**
+ * SetOrchestratorApprovalMode switches autonomous vs gated for a live orchestrator.
+ */
+export function SetOrchestratorApprovalMode(orchestratorID: string, mode: string): $CancellablePromise<void> {
+    return $Call.ByID(4141566691, orchestratorID, mode);
+}
+
+/**
+ * SetOrchestratorArchived moves an orchestrator off the live list into Archived, or back. A
+ * orchestrator still at work is cancelled first: an archived orchestrator is a record.
+ */
+export function SetOrchestratorArchived(orchestratorID: string, archived: boolean): $CancellablePromise<void> {
+    return $Call.ByID(466471317, orchestratorID, archived);
+}
+
+/**
+ * SetOrchestratorMemberState updates a member's orchestration state. Releasing a
+ * member ("dismissed") ends its agent for good while its session and history
+ * stay readable (read-only) until the orchestrator is deleted.
+ */
+export function SetOrchestratorMemberState(orchestratorID: string, sessionID: string, state: string): $CancellablePromise<void> {
+    return $Call.ByID(2590029482, orchestratorID, sessionID, state);
+}
+
 export function SetProjectColor(id: string, color: string): $CancellablePromise<void> {
     return $Call.ByID(4100026303, id, color);
 }
@@ -3171,30 +3204,6 @@ export function SetSessionPinned(id: string, pinned: boolean): $CancellablePromi
  */
 export function SetSessionView(sessionID: string, view: string): $CancellablePromise<void> {
     return $Call.ByID(2016649592, sessionID, view);
-}
-
-/**
- * SetTeamApprovalMode switches autonomous vs gated for a live team.
- */
-export function SetTeamApprovalMode(teamID: string, mode: string): $CancellablePromise<void> {
-    return $Call.ByID(4143298510, teamID, mode);
-}
-
-/**
- * SetTeamArchived moves a team off the live list into Archived, or back. A
- * team still at work is cancelled first: an archived team is a record.
- */
-export function SetTeamArchived(teamID: string, archived: boolean): $CancellablePromise<void> {
-    return $Call.ByID(2465728612, teamID, archived);
-}
-
-/**
- * SetTeamMemberState updates a member's orchestration state. Releasing a
- * member ("dismissed") ends its agent for good while its session and history
- * stay readable (read-only) until the team is deleted.
- */
-export function SetTeamMemberState(teamID: string, sessionID: string, state: string): $CancellablePromise<void> {
-    return $Call.ByID(179647441, teamID, sessionID, state);
 }
 
 /**
@@ -3348,6 +3357,14 @@ export function SuggestGitWorktree(path: string): $CancellablePromise<git$0.Work
 }
 
 /**
+ * SyncAgentUsage reads one agent again, or every one, and returns the new
+ * reading. Progress is also pushed as agent-usage:changed.
+ */
+export function SyncAgentUsage(opts: agentusage$0.RefreshOptions): $CancellablePromise<agentusage$0.Snapshot> {
+    return $Call.ByID(350234678, opts);
+}
+
+/**
  * SyncBotOverlays shows the faces that should be on screen now and hides the
  * rest. An open chat is left alone: it can be opened from the bots list for a
  * bot with no face, and goes when its face is turned off.
@@ -3377,13 +3394,6 @@ export function TabsAfterRestart(): $CancellablePromise<string> {
  */
 export function TakeOverBotJob(jobID: string): $CancellablePromise<string> {
     return $Call.ByID(3479983856, jobID);
-}
-
-/**
- * TeamRolesOff are the roles a project's new teams start without.
- */
-export function TeamRolesOff(projectID: string): $CancellablePromise<string[] | null> {
-    return $Call.ByID(3526440818, projectID);
 }
 
 /**

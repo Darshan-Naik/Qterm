@@ -26,26 +26,26 @@ import (
 	"qterm/internal/fsx"
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
-	"qterm/internal/keepawake"
 	"qterm/internal/hooks"
+	"qterm/internal/keepawake"
 	"qterm/internal/localmedia"
 	"qterm/internal/lsp"
 	"qterm/internal/notch"
 	"qterm/internal/notch/panel"
 	"qterm/internal/notify"
+	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
 	"qterm/internal/project"
 	ptymgr "qterm/internal/pty"
-	"qterm/internal/relaunch"
 	"qterm/internal/ptyemit"
+	"qterm/internal/relaunch"
 	"qterm/internal/scrollback"
-	"qterm/internal/sessionlaunch"
 	"qterm/internal/sessionhandoff"
+	"qterm/internal/sessionlaunch"
 	"qterm/internal/shellint"
 	"qterm/internal/symbols"
 	"qterm/internal/sysperm"
-	"qterm/internal/teams"
 	"qterm/internal/termquery"
 	"sync"
 	"time"
@@ -80,106 +80,106 @@ type App struct {
 	acpMu            sync.Mutex
 	acpSessions      map[string]*acpSession
 	acpStarts        map[string]*acpStart // in-flight starts later callers wait on
-	media            localmedia.Server // pictures, video and sound shown in chats
+	media            localmedia.Server    // pictures, video and sound shown in chats
 	pendingOnce      sync.Once
 	pendingHandoffs  *sessionhandoff.PendingStore // hand-offs waiting for a chat's next message; use handoffsWaiting
 	sideMu           sync.Mutex
 	sideChats        map[string]*sideChatSession // parentSessionID → live side chat
 	sideStarts       map[string]*sideChatStart   // in-flight side chat starts
 	// chatProviderFor swaps the adapter → chat provider lookup (tests).
-	chatProviderFor func(adapterID string) (agentcli.ChatProvider, bool)
-	historyMu       sync.Mutex
-	historyLoads    map[string]chan struct{}
-	historyDone     map[string]bool
-	turnMu          sync.Mutex
-	turnEnds        map[string]turnEnd
-	turnWaiters     map[string][]chan turnEnd
-	followMu        sync.Mutex
-	followSent      map[string][]time.Time // session id → recent updates to its followers
-	botMailOnce     sync.Once
-	botMail         *bots.Mailroom
-	botMailDelay    time.Duration // overrides bots.MailDelay (tests)
-	botBudgetOnce   sync.Once
-	botBudgets      *bots.Budgets
-	botPeerMu       sync.Mutex
-	botPeerSent     map[string][]time.Time     // sender id → recent peer/ask_bot sends
-	botAskers       map[string]map[string]bool // bot id → session ids that called ask_bot
-	chatCtxMu        sync.Mutex
-	chatContext      map[string]chatContextSnap
-	planMu           sync.Mutex
-	sessionPlans     map[string][]chat.PlanStep
-	approvalMu       sync.Mutex
-	approvals        map[string]chan agentcli.ChatApprovalResponse
-	ready            bool
-	pluginRefreshMu  sync.Mutex
-	pluginRefresh    []string
-	upd              *appUpdateDL
-	updates          updateClock
-	opening          windowOpening
-	relaunchMu       sync.Mutex
-	relaunchTabs     chan json.RawMessage // waiting for the window's open tabs
-	relaunched       relaunch.Note        // what the last run left for this one
-	poster           notify.Poster
-	waitingMu        sync.Mutex
-	keepAwake        keepAwakeState
-	lastNeeds        map[string]time.Time
-	shells           *osc133.Tracker
-	oscNotes         *oscnotify.Tracker
-	windowMu            sync.Mutex
-	windowHidden        bool
-	hideAfterFullscreen bool
-	lsp                 *lsp.Manager
-	appext              *appext.Manager
-	browser             *browser.Manager
-	browserHist         *browser.History
-	browserExt          *browser.ExtensionManager
-	browserLogs         logNews
-	browserPerms        *browser.Permissions
-	automations         *automations.Service
-	accounts            *account.Store
-	teamMessagesMu      sync.Mutex
-	teamMessages        *teams.MessageStore
+	chatProviderFor        func(adapterID string) (agentcli.ChatProvider, bool)
+	historyMu              sync.Mutex
+	historyLoads           map[string]chan struct{}
+	historyDone            map[string]bool
+	turnMu                 sync.Mutex
+	turnEnds               map[string]turnEnd
+	turnWaiters            map[string][]chan turnEnd
+	followMu               sync.Mutex
+	followSent             map[string][]time.Time // session id → recent updates to its followers
+	botMailOnce            sync.Once
+	botMail                *bots.Mailroom
+	botMailDelay           time.Duration // overrides bots.MailDelay (tests)
+	botBudgetOnce          sync.Once
+	botBudgets             *bots.Budgets
+	botPeerMu              sync.Mutex
+	botPeerSent            map[string][]time.Time     // sender id → recent peer/ask_bot sends
+	botAskers              map[string]map[string]bool // bot id → session ids that called ask_bot
+	chatCtxMu              sync.Mutex
+	chatContext            map[string]chatContextSnap
+	planMu                 sync.Mutex
+	sessionPlans           map[string][]chat.PlanStep
+	approvalMu             sync.Mutex
+	approvals              map[string]chan agentcli.ChatApprovalResponse
+	ready                  bool
+	pluginRefreshMu        sync.Mutex
+	pluginRefresh          []string
+	upd                    *appUpdateDL
+	updates                updateClock
+	opening                windowOpening
+	relaunchMu             sync.Mutex
+	relaunchTabs           chan json.RawMessage // waiting for the window's open tabs
+	relaunched             relaunch.Note        // what the last run left for this one
+	poster                 notify.Poster
+	waitingMu              sync.Mutex
+	keepAwake              keepAwakeState
+	lastNeeds              map[string]time.Time
+	shells                 *osc133.Tracker
+	oscNotes               *oscnotify.Tracker
+	windowMu               sync.Mutex
+	windowHidden           bool
+	hideAfterFullscreen    bool
+	lsp                    *lsp.Manager
+	appext                 *appext.Manager
+	browser                *browser.Manager
+	browserHist            *browser.History
+	browserExt             *browser.ExtensionManager
+	browserLogs            logNews
+	browserPerms           *browser.Permissions
+	automations            *automations.Service
+	accounts               *account.Store
+	orchestratorMessagesMu sync.Mutex
+	orchestratorMessages   *orchestrators.MessageStore
 	// worktreeMadeAt is when a bot made each worktree (path -> time.Time).
 	worktreeMadeAt sync.Map
 	// botSweeping marks bots whose worktrees are being swept.
 	botSweeping sync.Map
 	// gateWaiters are team_request_gate calls held open for the user.
-	gateWaiters teamGateWaiters
-	// gateTimeout overrides teamGateTimeout (tests).
-	gateTimeout time.Duration
-	computer            *computeruse.Service
-	dictation           *dictation.Service
-	instrOnce           sync.Map // sessionID → struct{} once standing instructions injected
-	tray                *appTray
-	quitMu              sync.Mutex
-	quitConfirmed       bool
-	quitPromptOpen      bool
-	quitPrompter        func(working []string, onDecision func(confirm bool))
-	shutdownOnce        sync.Once
-	menuSetup           bool
-	botDragMu           sync.Mutex
-	botDrag             *botBubbleDrag
-	botResize           *botChatResize
-	botChatDismissMu    sync.Mutex
-	botChatDismissed    map[string]time.Time
-	botChatAnchors      map[string]BotOverlayChatAnchor
-	botPutAwayMu        sync.Mutex
-	botPutAway          map[string]bool
-	botMenuMu           sync.Mutex
-	botMenuBotID        string
-	botLiveNoteMu       sync.Mutex
-	botLiveNotes        map[string]BotOverlayNote
-	botFrontMu          sync.Mutex
-	botFrontWant        bool
-	botFrontTimer       *time.Timer
-	appInFront          bool
-	notch               *notch.Controller
-	notchDesk           *panel.Desk
-	notchSyncMu         sync.Mutex
-	notchFrontMu        sync.Mutex
-	notchFrontTimer     *time.Timer
-	themes              themeMenuState
-	hotkeysTaken        hotkeyTaken
+	gateWaiters orchestratorGateWaiters
+	// gateTimeout overrides orchestratorGateTimeout (tests).
+	gateTimeout      time.Duration
+	computer         *computeruse.Service
+	dictation        *dictation.Service
+	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
+	tray             *appTray
+	quitMu           sync.Mutex
+	quitConfirmed    bool
+	quitPromptOpen   bool
+	quitPrompter     func(working []string, onDecision func(confirm bool))
+	shutdownOnce     sync.Once
+	menuSetup        bool
+	botDragMu        sync.Mutex
+	botDrag          *botBubbleDrag
+	botResize        *botChatResize
+	botChatDismissMu sync.Mutex
+	botChatDismissed map[string]time.Time
+	botChatAnchors   map[string]BotOverlayChatAnchor
+	botPutAwayMu     sync.Mutex
+	botPutAway       map[string]bool
+	botMenuMu        sync.Mutex
+	botMenuBotID     string
+	botLiveNoteMu    sync.Mutex
+	botLiveNotes     map[string]BotOverlayNote
+	botFrontMu       sync.Mutex
+	botFrontWant     bool
+	botFrontTimer    *time.Timer
+	appInFront       bool
+	notch            *notch.Controller
+	notchDesk        *panel.Desk
+	notchSyncMu      sync.Mutex
+	notchFrontMu     sync.Mutex
+	notchFrontTimer  *time.Timer
+	themes           themeMenuState
+	hotkeysTaken     hotkeyTaken
 }
 
 func NewApp() *App {
@@ -247,7 +247,7 @@ func (a *App) startup() {
 	// Recreate terminals from last session
 	a.restoreSessions()
 	a.startBots()
-	a.startTeams()
+	a.startOrchestrators()
 	// Menu.Update no-ops while app.running is false, and Menu.Set then panics
 	// on a nil macosMenu. ServiceStartup runs before that flag flips, so wire
 	// the menu on ApplicationStarted (after the native loop is live).

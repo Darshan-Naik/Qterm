@@ -5,20 +5,20 @@ import { applyChatChoices, hasChatChoices, type ChatChoices } from "@/features/c
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import { expiresAtFor, openAutomationsManager, scheduleFromDraft } from "@/features/automations";
 import { resolveBotFace } from "@/features/bots/resolveBotFace";
-import { refreshTeams } from "@/features/teams";
+import { refreshOrchestrators } from "@/features/orchestrators";
 import { errorMessage } from "@/lib/errorMessage";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { revealSessionInSidebar } from "@/lib/revealSession";
 import { createAgentChat } from "@/lib/sessions";
-import { automationTabId, teamTabId } from "@/lib/workspaceTabs";
+import { automationTabId, orchestratorTabId } from "@/lib/workspaceTabs";
 import { invalidateAutomations, invalidateBots } from "@/queries";
 import type { AutomationSetupState } from "./AutomationSetup";
 import type { BotSetupState } from "./BotSetup";
 import { titleFromText } from "./newChatMemory";
 import { closeNewChat, NEW_CHAT_TAB_ID, replaceNewChatTab } from "./newChatTab";
-import type { TeamSetupState } from "./TeamSetup";
+import type { OrchestratorSetupState } from "./OrchestratorSetup";
 
-/** Model and effort only: what a team or bot takes (each runs its own mode). */
+/** Model and effort only: what an orchestrator or bot takes (each runs its own mode). */
 function modelAndEffort(choices: ChatChoices): ChatChoices {
   return {
     ...(choices.model ? { model: choices.model } : {}),
@@ -61,22 +61,22 @@ export async function startSession(opts: {
 }
 
 /**
- * A team: the lead starts from the brief and hires from the picked roles.
- * The team's tab takes the New tab's place.
+ * An orchestrator: the lead starts from the brief and hires from the picked roles.
+ * The orchestrator's tab takes the New tab's place.
  */
-export async function startTeam(opts: {
+export async function startOrchestrator(opts: {
   projectId: string;
   worktree: string;
   adapterId: string;
   brief: string;
   /** Empty for any role. */
   roleIds: string[];
-  setup: TeamSetupState;
+  setup: OrchestratorSetupState;
   choices: ChatChoices;
 }): Promise<boolean> {
   // By name, so fields a newer backend reads (model, effort) pass through.
-  const team = (await Call.ByName("main.App.CreateTeam", {
-    title: titleFromText(opts.brief) || "Untitled team",
+  const orchestrator = (await Call.ByName("main.App.CreateOrchestrator", {
+    title: titleFromText(opts.brief) || "Untitled orchestrator",
     brief: opts.brief,
     projectId: opts.projectId,
     cwd: opts.worktree,
@@ -88,13 +88,13 @@ export async function startTeam(opts: {
     members: [],
     ...modelAndEffort(opts.choices),
   })) as { id?: string; leadSessionId?: string } | null;
-  void refreshTeams();
-  if (team?.id) {
-    openWorkspaceTab(teamTabId(team.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
+  void refreshOrchestrators();
+  if (orchestrator?.id) {
+    openWorkspaceTab(orchestratorTabId(orchestrator.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
   } else {
     await closeNewChat();
   }
-  if (team?.leadSessionId) void revealSessionInSidebar(team.leadSessionId);
+  if (orchestrator?.leadSessionId) void revealSessionInSidebar(orchestrator.leadSessionId);
   return true;
 }
 

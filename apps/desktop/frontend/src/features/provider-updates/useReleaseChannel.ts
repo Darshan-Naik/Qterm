@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { toast } from "sonner";
+import { errorMessage } from "@/lib/errorMessage";
+import { SetProviderReleaseChannel } from "../../../wailsjs/go/main/App";
 import { isRunning } from "./providerUpdateModel";
-import { setProviderChannel } from "./providerUpdateActions";
 import { useProviderUpdates } from "./useProviderUpdates";
 
 /**
@@ -19,7 +21,12 @@ export function useReleaseChannel() {
     change: async (next: string) => {
       setSaving(true);
       try {
-        for (const p of providers) if (p.releaseChannel !== next) await setProviderChannel(p, next);
+        for (const p of providers) {
+          if (p.releaseChannel !== next) await SetProviderReleaseChannel(p.adapterId, next);
+        }
+        toast.success(`Agent CLIs now follow ${next} releases`);
+      } catch (e) {
+        toast.error(errorMessage(e, "Couldn't change the release channel"));
       } finally {
         setSaving(false);
       }

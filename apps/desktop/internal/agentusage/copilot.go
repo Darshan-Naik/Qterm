@@ -73,7 +73,7 @@ func copilotWindows(doc fields) *Limits {
 			windows = append(windows, Window{Label: q.label, UsedPercent: used, ResetsAt: resets, Kind: KindMonthly, Scoped: q.scoped})
 		}
 	}
-	note := planNote(doc.text("copilot_plan"))
+	note := doc.text("copilot_plan")
 	if doc.text("access_type_sku") == "free_limited_copilot" {
 		note = "Free plan"
 	}

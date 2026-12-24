@@ -480,14 +480,6 @@ func isStarted(run Run) bool {
 	return run.Status != StatusMissed && run.Status != StatusSkippedBusy
 }
 
-func truncate(s string, n int) string {
-	s = strings.TrimSpace(s)
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
-}
-
 func (s *Service) persistLocked() {
 	if s.host == nil {
 		return

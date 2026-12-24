@@ -4,6 +4,7 @@ import { ChatPanel } from "@/features/chat";
 import { projectAccent } from "@/lib/projectColors";
 import { providerLabel } from "@/lib/providers";
 import { focusSession, isUnbound } from "@/lib/sessions";
+import { automationTabId } from "@/lib/workspaceTabs";
 import { botOfAutomation } from "@/features/bots/schedules";
 import { useAutomations, useBots } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -14,7 +15,7 @@ import type { Automation } from "./types";
  * One automation's tab: its detail on the left and, beside it, the chat of
  * the run picked in its history.
  */
-export function AutomationTab({ automationId }: { automationId: string }) {
+export function AutomationTab({ automationId, paneId }: { automationId: string; paneId: string }) {
   const { data } = useAutomations();
   const { data: bots } = useBots();
   const automation = useMemo(
@@ -66,7 +67,7 @@ export function AutomationTab({ automationId }: { automationId: string }) {
           onSelectSession={setPicked}
         />
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col" data-keep-escape="">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {session ? (
           <>
             <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[11.5px]">
@@ -83,7 +84,12 @@ export function AutomationTab({ automationId }: { automationId: string }) {
             </div>
             <div className="min-h-0 flex-1">
               {session.view === "chat" ? (
-                <ChatPanel key={session.id} sessionId={session.id} paneId={`automation:${automation.id}`} />
+                <ChatPanel
+                  key={session.id}
+                  sessionId={session.id}
+                  paneId={paneId}
+                  focusId={automationTabId(automation.id)}
+                />
               ) : (
                 <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">
                   Runs in a terminal. Open it in a tab.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { automationActivity, automationState, rowAutomations } from "./automationRows.ts";
+import { automationActivity, automationHint, automationState } from "./automationRows.ts";
 import type { Automation, AutomationRun } from "./types.ts";
 
 const automation = (id: string, over: Partial<Automation> = {}): Automation => ({
@@ -27,28 +27,19 @@ const run = (over: Partial<AutomationRun>): AutomationRun => ({
   ...over,
 });
 
-describe("rowAutomations", () => {
-  it("leaves out what is archived or a listed session's own schedule", () => {
-    const list = [
-      automation("fresh", { sessionId: "s1" }),
-      automation("bound", { sessionMode: "same", sessionId: "s1" }),
-      automation("lost its session", { sessionMode: "same", sessionId: "gone" }),
-      automation("never ran", { sessionMode: "same" }),
-      automation("archived", { archivedAt: 9 }),
-    ];
-    assert.deepEqual(
-      rowAutomations(list, new Set(["s1"])).map((a) => a.id),
-      ["fresh", "lost its session", "never ran"]
-    );
-  });
-});
-
 describe("automation state", () => {
   it("is the latest run's while there is one going", () => {
     assert.equal(automationState(automation("a", { runs: [run({ status: "running" })] })), "running");
     assert.equal(automationState(automation("a", { enabled: false, runs: [run({ status: "waiting" })] })), "waiting");
     assert.equal(automationState(automation("a", { runs: [run({ status: "failed" })] })), "scheduled");
     assert.equal(automationState(automation("a", { enabled: false })), "paused");
+  });
+
+  it("says what a run is doing, else when the next one is", () => {
+    const now = 1_700_000_000_000;
+    assert.equal(automationHint(automation("a", { runs: [run({ status: "running" })] }), now), "Running");
+    assert.equal(automationHint(automation("a", { enabled: false }), now), "Paused");
+    assert.equal(automationHint(automation("a", { nextRunAt: now + 18 * 60_000 }), now), "in 18m");
   });
 
   it("is dated by its latest run", () => {

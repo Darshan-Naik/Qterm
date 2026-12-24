@@ -45,7 +45,7 @@ export function ProviderDefaults() {
       <SettingCard>
         <SettingRow
           title="New sessions open as"
-          description="Agents without a chat open in the terminal."
+          description="Agents without a chat view always open in the terminal."
           control={<Segmented label="New sessions open as" value={view} options={VIEWS} onChange={changeView} />}
         />
         {release ? (

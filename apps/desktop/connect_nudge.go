@@ -1,9 +1,9 @@
 package main
 
 import (
-	"time"
 	"qterm/internal/agentcli"
 	"qterm/internal/procs"
+	"time"
 )
 
 // Connect nudges cannot use agent hooks: hooks only exist after Connect, so an

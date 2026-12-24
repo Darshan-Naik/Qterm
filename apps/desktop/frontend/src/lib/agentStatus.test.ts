@@ -9,7 +9,7 @@ it("says an agent's state in a few words", () => {
   assert.deepEqual(agentStatus(true, { authStatus: "not-signed-in" }), { label: "Not signed in", tone: "warn" });
   assert.deepEqual(agentStatus(true, { authStatus: "connected" }), { label: "Signed in", tone: "ok" });
   assert.deepEqual(agentStatus(true, { authStatus: "connected", authDetail: "a@b.c" }), {
-    label: "a@b.c",
+    label: "Signed in · a@b.c",
     tone: "ok",
   });
 });

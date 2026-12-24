@@ -1,4 +1,4 @@
-export type ProductSceneId = "chat" | "review" | "teams" | "browser";
+export type ProductSceneId = "chat" | "review" | "orchestrators" | "browser";
 
 export const PRODUCT_SCENES: ReadonlyArray<{
   id: ProductSceneId;
@@ -19,9 +19,9 @@ export const PRODUCT_SCENES: ReadonlyArray<{
     caption: "Theme-synced syntax highlighting, inline git blame, and line-anchored review notes.",
   },
   {
-    id: "teams",
+    id: "orchestrators",
     label: "Team Canvas",
-    title: "Team: Ship API v2",
+    title: "Orchestrator: Ship API v2",
     caption: "Watch teammates coordinate with live message sparks and drag to relay tasks.",
   },
   {

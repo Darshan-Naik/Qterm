@@ -81,3 +81,19 @@ func TestSentImagesGetThumbnails(t *testing.T) {
 		t.Fatalf("one thumbnail for the image, none for the PDF: %+v", it)
 	}
 }
+
+func TestMidTurnChangesRideOnTheSnapshot(t *testing.T) {
+	m, _ := queueManager()
+	if m.Snapshot("s1").MidTurn != nil {
+		t.Fatal("absent until an agent is running")
+	}
+	m.SetSteers("s1", false, &MidTurnChanges{PermissionMode: true})
+	got := m.Snapshot("s1").MidTurn
+	if got == nil || !got.PermissionMode || got.Model || got.Effort {
+		t.Fatalf("snapshot carries what applies mid-turn: %+v", got)
+	}
+	m.SetSteers("s1", false, nil)
+	if m.Snapshot("s1").MidTurn != nil {
+		t.Fatal("cleared when the agent closes")
+	}
+}

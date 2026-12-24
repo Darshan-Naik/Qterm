@@ -88,9 +88,19 @@ func (m *Machine) path(parts ...string) string {
 	return filepath.Join(append([]string{m.Home}, parts...)...)
 }
 
+// dir is an agent's own folder: where the variable says, else under home.
+func (m *Machine) dir(variable, name string) string {
+	if set := m.env(variable); set != "" {
+		return set
+	}
+	return m.path(name)
+}
+
 // readJSON reads a JSON object under the user's home, nil when there is none.
-func (m *Machine) readJSON(parts ...string) fields {
-	b, err := os.ReadFile(m.path(parts...))
+func (m *Machine) readJSON(parts ...string) fields { return readJSONFile(m.path(parts...)) }
+
+func readJSONFile(path string) fields {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}

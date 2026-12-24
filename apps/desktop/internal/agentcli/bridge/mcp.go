@@ -32,7 +32,7 @@ type MCPConfig struct {
 //
 // What acts on the app's windows (panes, focus, theme) is answered over the
 // Qterm bridge HTTP API; every other tool (terminals, sessions, browser,
-// computer use, extensions, bots, teams, …) is
+// computer use, extensions, bots, orchestrators, …) is
 // forwarded to the app's control socket, which owns their names, schemas and
 // rules. Both are offered as one tool list, filtered by what the calling
 // session may use.
@@ -325,6 +325,13 @@ func mcpTools() []map[string]any {
 				"name": map[string]any{"type": "string"},
 			},
 		}),
+		tool("delete_project", "Remove a project from Qterm and stop its sessions (keeps files on disk).", map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"id":        map[string]any{"type": "string", "description": "Project id from list_projects"},
+				"projectId": map[string]any{"type": "string", "description": "Alias for id"},
+			},
+		}),
 		tool("set_theme", "Change Qterm theme (system|dark|light)", map[string]any{
 			"type":     "object",
 			"required": []any{"theme"},
@@ -383,6 +390,12 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 	case "rename_project":
 		id := argString(args, "id")
 		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/rename", map[string]any{"name": args["name"]}
+	case "delete_project":
+		id := argString(args, "id", "projectId")
+		if id == "" {
+			return "", fmt.Errorf("project id is required")
+		}
+		method, path, body = http.MethodPost, "/v1/tools/projects/"+id+"/delete", map[string]any{}
 	case "get_theme":
 		method, path = http.MethodGet, "/v1/tools/theme"
 	case "set_theme":

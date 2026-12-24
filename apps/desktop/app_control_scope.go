@@ -50,17 +50,17 @@ func resolveCaller(cfg config.AppConfig, sessionID string) (control.Caller, bool
 			return c, true
 		}
 	}
-	for _, t := range cfg.Teams {
+	for _, t := range cfg.Orchestrators {
 		if t.LeadSessionID == sessionID {
-			c.Role, c.TeamID = control.RoleLead, t.ID
+			c.Role, c.OrchestratorID = control.RoleLead, t.ID
 			return c, true
 		}
 	}
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID != sessionID {
 			continue
 		}
-		c.TeamID = m.TeamID
+		c.OrchestratorID = m.OrchestratorID
 		c.Role = control.RoleMember
 		if m.Role == managed.LeadRoleName {
 			c.Role = control.RoleLead
@@ -113,41 +113,13 @@ func sessionByID(cfg config.AppConfig, id string) (config.SessionMeta, bool) {
 	return config.SessionMeta{}, false
 }
 
-// mayDrive decides whether caller may prompt, interrupt, rename or close
-// target. A session someone else manages is that owner's alone.
-func mayDrive(cfg config.AppConfig, c control.Caller, targetID string) error {
-	target, ok := sessionByID(cfg, targetID)
-	if !ok {
-		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
-	}
-	if targetID == c.SessionID {
-		return nil
-	}
-	st := harnessStateOf(cfg)
-	if mgr := managed.Of(st, targetID); mgr != nil {
-		if mgr.OwnerSessionID == c.SessionID {
-			return nil
-		}
-		return control.Fail(fmt.Sprintf("You cannot steer %q: it is managed by %s. Ask them instead.", target.Name, mgr.OwnerName))
-	}
-	// A bot steers only the sessions it follows: ones it started, or ones it
-	// was pointed at. Anyone else may steer any session nobody manages.
-	if c.Role != control.RoleBot {
-		return nil
-	}
-	if b, ok := botByID(cfg, c.BotID); ok && slices.Contains(b.FollowedSessionIDs, targetID) {
-		return nil
-	}
-	return control.Fail(fmt.Sprintf("You cannot steer %q: you do not follow it. Follow it with bot_follow_session first, and only if the user asked you to look after it.", target.Name))
-}
-
 // harnessStateOf is App.harnessState over a config snapshot already read.
 func harnessStateOf(cfg config.AppConfig) managed.State {
 	st := managed.State{
-		Bots:        make([]managed.Bot, 0, len(cfg.Bots)),
-		BotJobs:     make([]managed.BotJob, 0, len(cfg.BotJobs)),
-		Teams:       make([]managed.Team, 0, len(cfg.Teams)),
-		TeamMembers: make([]managed.TeamMember, 0, len(cfg.TeamMembers)),
+		Bots:                make([]managed.Bot, 0, len(cfg.Bots)),
+		BotJobs:             make([]managed.BotJob, 0, len(cfg.BotJobs)),
+		Orchestrators:       make([]managed.Orchestrator, 0, len(cfg.Orchestrators)),
+		OrchestratorMembers: make([]managed.OrchestratorMember, 0, len(cfg.OrchestratorMembers)),
 	}
 	for _, b := range cfg.Bots {
 		st.Bots = append(st.Bots, managed.Bot{ID: b.ID, Name: b.Name, SessionID: b.SessionID})
@@ -157,12 +129,12 @@ func harnessStateOf(cfg config.AppConfig) managed.State {
 			st.BotJobs = append(st.BotJobs, managed.BotJob{BotID: j.BotID, SessionID: j.SessionID})
 		}
 	}
-	for _, t := range cfg.Teams {
-		st.Teams = append(st.Teams, managed.Team{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
+	for _, t := range cfg.Orchestrators {
+		st.Orchestrators = append(st.Orchestrators, managed.Orchestrator{ID: t.ID, Title: t.Title, LeadSessionID: t.LeadSessionID})
 	}
-	for _, m := range cfg.TeamMembers {
-		st.TeamMembers = append(st.TeamMembers, managed.TeamMember{
-			TeamID: m.TeamID, SessionID: m.SessionID, Role: m.Role, State: m.State,
+	for _, m := range cfg.OrchestratorMembers {
+		st.OrchestratorMembers = append(st.OrchestratorMembers, managed.OrchestratorMember{
+			OrchestratorID: m.OrchestratorID, SessionID: m.SessionID, Role: m.Role, State: m.State,
 		})
 	}
 	return st
@@ -185,7 +157,7 @@ func callerBot(cfg config.AppConfig, c control.Caller, requestedBotID string) (c
 }
 
 // followableSession is a session a bot may follow: an agent session of the
-// user's own. A bot's conversation, its workers and a team's members have
+// user's own. A bot's conversation, its workers and an orchestrator's members have
 // someone looking after them already.
 func followableSession(cfg config.AppConfig, id string) (config.SessionMeta, bool) {
 	meta, ok := sessionByID(cfg, id)
@@ -216,6 +188,23 @@ func botMayFollow(cfg config.AppConfig, b config.BotMeta, targetID string) error
 	}
 	if live >= botFollowLimit {
 		return control.Fail(fmt.Sprintf("You already follow %d sessions, which is the limit. Stop following some first.", live))
+	}
+	return nil
+}
+
+// botMayAttach decides whether bot b may make targetID one of its workers.
+// Attaching locks the session to the bot, so only one the bot started itself
+// qualifies, never one of the user's.
+func botMayAttach(cfg config.AppConfig, b config.BotMeta, targetID string) error {
+	target, ok := sessionByID(cfg, targetID)
+	if !ok {
+		return control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", targetID))
+	}
+	if _, free := followableSession(cfg, targetID); !free {
+		return control.Fail(fmt.Sprintf("You cannot attach %q: it already has an owner.", target.Name))
+	}
+	if target.CreatedBy != createdByAgent || !slices.Contains(b.FollowedSessionIDs, targetID) {
+		return control.Fail(fmt.Sprintf("You cannot attach %q: only a session you started can become your worker.", target.Name))
 	}
 	return nil
 }

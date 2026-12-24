@@ -24,15 +24,15 @@ type Worktree struct {
 }
 
 type WorktreeAddResult struct {
-	OK      bool     `json:"ok"`
-	Path    string   `json:"path"`
-	Branch  string   `json:"branch"`
-	Stdout  string   `json:"stdout"`
-	Stderr  string   `json:"stderr"`
-	Cmd     string   `json:"cmd"`
-	Copied  []string `json:"copied,omitempty"`
-	Linked  []string `json:"linked,omitempty"`
-	Setup   string   `json:"setupCommand,omitempty"`
+	OK     bool     `json:"ok"`
+	Path   string   `json:"path"`
+	Branch string   `json:"branch"`
+	Stdout string   `json:"stdout"`
+	Stderr string   `json:"stderr"`
+	Cmd    string   `json:"cmd"`
+	Copied []string `json:"copied,omitempty"`
+	Linked []string `json:"linked,omitempty"`
+	Setup  string   `json:"setupCommand,omitempty"`
 }
 
 type WorktreeAddOptions struct {
@@ -52,10 +52,10 @@ type WorktreeAddOptions struct {
 }
 
 type WorktreeSuggest struct {
-	Path                 string   `json:"path"`
-	Branch               string   `json:"branch"`
-	BaseBranch           string   `json:"baseBranch"`
-	UnavailableBranches  []string `json:"unavailableBranches"`
+	Path                string   `json:"path"`
+	Branch              string   `json:"branch"`
+	BaseBranch          string   `json:"baseBranch"`
+	UnavailableBranches []string `json:"unavailableBranches"`
 }
 
 var nonDirSafe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)

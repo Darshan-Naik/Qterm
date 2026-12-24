@@ -5,6 +5,7 @@ export type {
     DayStat,
     Limits,
     ModelStat,
+    RefreshOptions,
     Report,
     Snapshot,
     Totals,

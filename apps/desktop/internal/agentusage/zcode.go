@@ -3,6 +3,7 @@ package agentusage
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 const zcodeQuotaURL = "https://api.z.ai/api/monitor/usage/quota/limit"
@@ -46,7 +47,7 @@ func zcodeLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error)
 func zcodeWindow(row fields) (label, kind string, scoped bool) {
 	size, _ := row.number("number")
 	unit, _ := row.number("unit")
-	switch row.text("type") {
+	switch what := strings.ToUpper(row.text("type")); what {
 	case "TOKENS_LIMIT":
 		label = "Token limit"
 		switch {
@@ -57,16 +58,16 @@ func zcodeWindow(row fields) (label, kind string, scoped bool) {
 			}
 		case unit == 6:
 			kind = KindWeekly
-			if size == 1 {
-				label = "Weekly token limit"
-			} else if size > 1 {
-				label = fmt.Sprintf("%.0f-week token limit", size)
+			if size > 0 {
+				label = fmt.Sprintf("%.0fw token limit", size)
 			}
 		}
 	case "TIME_LIMIT":
-		label, kind, scoped = "Monthly tool limit", KindMonthly, true
+		label, kind, scoped = "Monthly MCP limit", KindMonthly, true
+	case "":
+		label = "Quota limit"
 	default:
-		label = "Quota"
+		label = strings.ToLower(strings.ReplaceAll(what, "_", " "))
 	}
 	if own := row.text("label", "name"); own != "" {
 		label = own

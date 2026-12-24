@@ -16,15 +16,15 @@ type stubAutoHost struct {
 	block chan struct{}
 }
 
-func (s *stubAutoHost) IsBusy(string) bool                                        { return false }
-func (s *stubAutoHost) OpenSession(string) bool                                   { return true }
-func (s *stubAutoHost) RetireSession(string)                                      {}
-func (s *stubAutoHost) StartSession(a automations.Automation) (string, error)     { return "s-new", nil }
-func (s *stubAutoHost) Deliver(string, string) error                              { return nil }
-func (s *stubAutoHost) Interrupt(string) error                                    { return nil }
-func (s *stubAutoHost) Persist([]automations.Automation)                          {}
-func (s *stubAutoHost) EmitChanged()                                              {}
-func (s *stubAutoHost) ApplyChoices(string, automations.ChatChoices)              {}
+func (s *stubAutoHost) IsBusy(string) bool                                    { return false }
+func (s *stubAutoHost) OpenSession(string) bool                               { return true }
+func (s *stubAutoHost) RetireSession(string)                                  {}
+func (s *stubAutoHost) StartSession(a automations.Automation) (string, error) { return "s-new", nil }
+func (s *stubAutoHost) Deliver(string, string) error                          { return nil }
+func (s *stubAutoHost) Interrupt(string) error                                { return nil }
+func (s *stubAutoHost) Persist([]automations.Automation)                      {}
+func (s *stubAutoHost) EmitChanged()                                          {}
+func (s *stubAutoHost) ApplyChoices(string, automations.ChatChoices)          {}
 func (s *stubAutoHost) WaitTurn(ctx context.Context, _ string, _ time.Time, _ time.Duration) (string, error) {
 	if s.block != nil {
 		select {
@@ -53,15 +53,15 @@ func TestAutomationsControlTools(t *testing.T) {
 			{ID: "lead-s", Name: "Lead", ProjectID: "p1", Kind: sessionlaunch.KindAgent},
 			{ID: "member-s", Name: "Builder", ProjectID: "p1", Kind: sessionlaunch.KindAgent},
 		}
-		cfg.Teams = []config.TeamMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead-s"}}
-		cfg.TeamMembers = []config.TeamMemberMeta{
-			{TeamID: "t1", SessionID: "lead-s", Role: managed.LeadRoleName, State: "active"},
-			{TeamID: "t1", SessionID: "member-s", Role: "builder", State: "active"},
+		cfg.Orchestrators = []config.OrchestratorMeta{{ID: "t1", Title: "Ship", LeadSessionID: "lead-s"}}
+		cfg.OrchestratorMembers = []config.OrchestratorMemberMeta{
+			{OrchestratorID: "t1", SessionID: "lead-s", Role: managed.LeadRoleName, State: "active"},
+			{OrchestratorID: "t1", SessionID: "member-s", Role: "builder", State: "active"},
 		}
 	})
 	ch := &controlHost{app: a}
 
-	// Team member cannot create a "same" session automation, must use "fresh".
+	// Orchestrator member cannot create a "same" session automation, must use "fresh".
 	if _, err := control.RunTool(ch, "automations_create", "member-s", map[string]any{
 		"name": "Bad", "prompt": "Check", "everyMinutes": float64(30), "session": "same",
 	}); err == nil {

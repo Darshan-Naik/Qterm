@@ -53,7 +53,7 @@ export const ComposerEffortPicker = memo(function ComposerEffortPicker({
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="Reasoning effort"
-        title={nextTurnOnly ? "Reasoning effort (applies to the next turn)" : "Reasoning effort"}
+        title={nextTurnOnly ? "Reasoning effort (applies to next turn)" : "Reasoning effort"}
         className={triggerClassName}
       >
         <span className="truncate">{label}</span>

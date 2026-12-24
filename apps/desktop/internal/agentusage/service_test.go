@@ -72,7 +72,8 @@ func TestRefreshKeepsTheLastAnswer(t *testing.T) {
 	}
 	for _, step := range steps {
 		f.set(step.limits, step.err)
-		snap := s.Refresh("", false)
+		s.askedAt["a"] = time.Time{}
+		snap := s.Refresh(RefreshOptions{})
 		if len(snap.Reports) != 1 || show(snap.Reports[0].Limits) != step.want || snap.Syncing {
 			t.Fatalf("%s: %+v", step.name, snap)
 		}
@@ -81,9 +82,39 @@ func TestRefreshKeepsTheLastAnswer(t *testing.T) {
 	if f.scans != 1 {
 		t.Fatalf("scanned %d times", f.scans)
 	}
-	s.Refresh("a", true)
+	s.Refresh(RefreshOptions{AdapterID: "a", Fresh: true})
 	if f.scans != 2 {
 		t.Fatalf("scanned %d times", f.scans)
+	}
+}
+
+func TestProvidersAreAskedNowAndThen(t *testing.T) {
+	f := &fakeAgent{limits: session(10)}
+	agents := []AdapterRef{{ID: "a"}}
+	s := testService(t, f, &agents)
+	s.sources[0].Every = 5 * time.Minute
+	s.Refresh(RefreshOptions{})
+	for age, want := range map[time.Duration]int{0: 0, 4 * time.Minute: 0, 6 * time.Minute: 1} {
+		s.askedAt["a"], f.asked = time.Now().Add(-age), 0
+		if snap := s.Refresh(RefreshOptions{}); f.asked != want || show(snap.Reports[0].Limits) != "Session 10 session" {
+			t.Errorf("%v later: asked %d times, %+v", age, f.asked, snap)
+		}
+	}
+	f.asked = 0
+	s.Refresh(RefreshOptions{AdapterID: "a", Fresh: true})
+	if f.asked != 1 {
+		t.Fatal("an explicit ask always goes through")
+	}
+}
+
+func TestAnAgentWithNothingToShow(t *testing.T) {
+	agents := []AdapterRef{{ID: "a"}}
+	for _, always := range []bool{false, true} {
+		s := testService(t, &fakeAgent{}, &agents)
+		s.sources = []Source{{IDs: []string{"a"}, Always: always}}
+		if got := s.Refresh(RefreshOptions{}); (len(got.Reports) == 1) != always {
+			t.Errorf("always %v: %+v", always, got.Reports)
+		}
 	}
 }
 
@@ -91,7 +122,7 @@ func TestReadingSurvivesARestart(t *testing.T) {
 	f := &fakeAgent{limits: session(42)}
 	agents := []AdapterRef{{ID: "a", Name: "Agent A"}}
 	s := testService(t, f, &agents)
-	s.Refresh("", false)
+	s.Refresh(RefreshOptions{})
 	s.Stop()
 	if _, err := os.Stat(s.host.File); err != nil {
 		t.Fatal(err)
@@ -107,7 +138,7 @@ func TestAgentsNoLongerInUseAreDropped(t *testing.T) {
 	f := &fakeAgent{limits: session(1)}
 	agents := []AdapterRef{{ID: "a"}}
 	s := testService(t, f, &agents)
-	s.Refresh("", false)
+	s.Refresh(RefreshOptions{})
 	agents = nil
 	s.AgentsChanged()
 	if got := s.State(); len(got.Reports) != 0 {
@@ -134,7 +165,7 @@ func TestRefreshesShareOneRead(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 5 {
 		wg.Add(1)
-		go func() { defer wg.Done(); s.Refresh("a", false) }()
+		go func() { defer wg.Done(); s.Refresh(RefreshOptions{AdapterID: "a"}) }()
 	}
 	<-started
 	if got := s.State(); !got.Syncing || got.SyncingIDs[0] != "a" {

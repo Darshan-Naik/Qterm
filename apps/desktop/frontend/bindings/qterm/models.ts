@@ -198,12 +198,12 @@ export interface ChatSendResult {
 }
 
 /**
- * CreateTeamInput creates a lead + optional members, each on a chosen agent.
+ * CreateOrchestratorInput creates a lead + optional members, each on a chosen agent.
  * The lead starts on the brief and hires from the roster (roleIds; empty =
- * every enabled role). Model and effort apply to the team's sessions on its
+ * every enabled role). Model and effort apply to the orchestrator's sessions on its
  * agent (adapterId, else the lead's).
  */
-export interface CreateTeamInput {
+export interface CreateOrchestratorInput {
     "title": string;
     "brief"?: string;
     "projectId": string;
@@ -216,14 +216,14 @@ export interface CreateTeamInput {
     "roleIds"?: string[] | null;
 
     /**
-     * RememberRoles keeps that pick for the project's next teams.
+     * RememberRoles keeps that pick for the project's next orchestrators.
      */
     "rememberRoles"?: boolean;
     "adapterId"?: string;
     "model"?: string;
     "effort"?: string;
-    "lead": TeamMemberInput;
-    "members": TeamMemberInput[] | null;
+    "lead": OrchestratorMemberInput;
+    "members": OrchestratorMemberInput[] | null;
 }
 
 /**
@@ -298,6 +298,56 @@ export interface NotchSettings {
 }
 
 /**
+ * OrchestratorDTO is an orchestrator plus its members and open gate for the rail.
+ */
+export interface OrchestratorDTO {
+    "id": string;
+    "title": string;
+    "brief"?: string;
+    "plan"?: string;
+    "summary"?: string;
+    "projectId"?: string;
+    "cwd"?: string;
+    "leadSessionId"?: string;
+    "status": string;
+    "approvalMode"?: string;
+    "roleIds"?: string[] | null;
+    "adapterId"?: string;
+    "model"?: string;
+    "effort"?: string;
+    "createdAt"?: number;
+    "endedAt"?: number;
+    "endedReason"?: string;
+    "archivedAt"?: number;
+    "members": config$0.OrchestratorMemberMeta[] | null;
+    "openGate"?: config$0.OrchestratorGateMeta | null;
+
+    /**
+     * MissingSkills lists members still owing a skill their role requires.
+     */
+    "missingSkills"?: OrchestratorMissingSkills[] | null;
+}
+
+/**
+ * OrchestratorMemberInput is one seat when creating an orchestrator.
+ */
+export interface OrchestratorMemberInput {
+    "role": string;
+    "roleId"?: string;
+    "name": string;
+    "adapterId": string;
+}
+
+/**
+ * OrchestratorMissingSkills is one member's outstanding required skills.
+ */
+export interface OrchestratorMissingSkills {
+    "sessionId": string;
+    "name": string;
+    "skills": string[] | null;
+}
+
+/**
  * PluginAutoUpdateSettings are the background switches for agent plugins.
  */
 export interface PluginAutoUpdateSettings {
@@ -357,9 +407,9 @@ export interface QuickEntrySubmitResult {
 }
 
 /**
- * ResolveTeamGateDecision is the Wails payload for approving or rejecting a gate.
+ * ResolveOrchestratorGateDecision is the Wails payload for approving or rejecting a gate.
  */
-export interface ResolveTeamGateDecision {
+export interface ResolveOrchestratorGateDecision {
     "gateId": string;
     "decision": string;
     "note"?: string;
@@ -406,61 +456,12 @@ export interface SystemHotkey {
 }
 
 /**
- * TeamDTO is a team plus its members and open gate for the rail.
- */
-export interface TeamDTO {
-    "id": string;
-    "title": string;
-    "brief"?: string;
-    "plan"?: string;
-    "summary"?: string;
-    "projectId"?: string;
-    "cwd"?: string;
-    "leadSessionId"?: string;
-    "status": string;
-    "approvalMode"?: string;
-    "roleIds"?: string[] | null;
-    "adapterId"?: string;
-    "model"?: string;
-    "effort"?: string;
-    "createdAt"?: number;
-    "endedAt"?: number;
-    "endedReason"?: string;
-    "archivedAt"?: number;
-    "members": config$0.TeamMemberMeta[] | null;
-    "openGate"?: config$0.TeamGateMeta | null;
-
-    /**
-     * MissingSkills lists members still owing a skill their role requires.
-     */
-    "missingSkills"?: TeamMissingSkills[] | null;
-}
-
-/**
- * TeamMemberInput is one seat when creating a team.
- */
-export interface TeamMemberInput {
-    "role": string;
-    "roleId"?: string;
-    "name": string;
-    "adapterId": string;
-}
-
-/**
- * TeamMissingSkills is one member's outstanding required skills.
- */
-export interface TeamMissingSkills {
-    "sessionId": string;
-    "name": string;
-    "skills": string[] | null;
-}
-
-/**
- * UpdateRisk describes running terminal work that restarting to update would kill.
+ * UpdateRisk describes running work that restarting to update would kill.
  */
 export interface UpdateRisk {
     "sessionCount": number;
     "busy": BusyTerminal[] | null;
+    "workingSessions"?: string[] | null;
 }
 
 /**

@@ -130,8 +130,8 @@ func (a *App) installerFinished(sessionID string) {
 func (a *App) agentInstallsChanged() {
 	list := agentcli.CLIInstalls(true)
 	a.emit(eventAgentInstallsChanged, list)
+	a.usageProvidersChanged()
 	go a.providerUpdates().Check("", false)
-	go a.usage().AgentsChanged()
 	installed := make(map[string]bool, len(list))
 	for _, it := range list {
 		installed[it.AdapterID] = it.Installed

@@ -4,7 +4,7 @@ import "qterm/internal/agentcli/core"
 
 func (adapter) About() core.About {
 	return core.About{
-		Description:   "xAI's coding agent CLI, with chat and session resume.",
+		Description:   "xAI Grok CLI with chat and session resume.",
 		Homepage:      "https://x.ai",
 		Featured:      true,
 		SignInCommand: "grok login",

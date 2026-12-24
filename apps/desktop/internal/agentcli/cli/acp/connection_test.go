@@ -287,7 +287,7 @@ func TestHistoryComesBackInOrder(t *testing.T) {
 }
 
 func TestAutoModeAsksOnlyForWhatIsRisky(t *testing.T) {
-	conn, host := startFake(t, Agent{}, chat.ModeAuto)
+	conn, host := startFake(t, Agent{AutoReview: true}, chat.ModeAuto)
 	runPrompt(t, conn, host, "commands")
 	if len(host.asked) != 1 || host.asked[0] != "Run: git push" {
 		t.Fatalf("asked about %v", host.asked)
@@ -354,5 +354,17 @@ func TestAModelPickedMidTurnWaitsForIt(t *testing.T) {
 	eventually(t, "the model to change after it", func() bool { return host.idle() && host.said() == "model=big" })
 	if ch := core.MidTurnChanges(conn); ch == nil || ch.Model || !ch.PermissionMode {
 		t.Fatalf("what it says it can change: %+v", ch)
+	}
+	steers := &connection{agent: Agent{Steers: true}, turnsOpen: 1}
+	if ch := steers.MidTurnChanges(); !ch.PermissionMode || !ch.Model || !ch.Effort || steers.waitsForTurnLocked() {
+		t.Fatalf("an agent that takes messages mid-turn takes these too: %+v", ch)
+	}
+}
+
+func TestRelayedCalls(t *testing.T) {
+	for id, want := range map[string]bool{childID + ":c1": true, parentID + ":c1": false, "c1": false} {
+		if isRelayedCall(id, parentID) != want {
+			t.Errorf("%s relayed = %v", id, !want)
+		}
 	}
 }

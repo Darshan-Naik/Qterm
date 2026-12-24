@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/agentupdate"
 	"qterm/internal/config"
 )
@@ -43,7 +44,7 @@ var providerUpdater struct {
 func (a *App) providerUpdates() *agentupdate.Service {
 	providerUpdater.once.Do(func() {
 		providerUpdater.svc = agentupdate.New(agentupdate.Host{
-			Adapters: agentcli.AgentAdapters,
+			Adapters: updatableAdapters,
 			Enabled:  func(id string) bool { return !a.isProviderDisabled(id) },
 			ChecksOn: func() bool { return a.store != nil && config.ProviderUpdateChecksEnabled(a.store.Get()) },
 			AutoOn:   func() bool { return a.store != nil && config.ProviderAutoUpdateEnabled(a.store.Get()) },
@@ -52,6 +53,20 @@ func (a *App) providerUpdates() *agentupdate.Service {
 		})
 	})
 	return providerUpdater.svc
+}
+
+// updatableAdapters are the agents whose CLI versions are tracked: opt-in
+// agents only once installed, so the long tail doesn't fill the list.
+func updatableAdapters() []core.Adapter {
+	all := agentcli.AgentAdapters()
+	out := make([]core.Adapter, 0, len(all))
+	for _, ad := range all {
+		if agentcli.IsOptIn(ad.ID()) && !ad.Installed() {
+			continue
+		}
+		out = append(out, ad)
+	}
+	return out
 }
 
 // startProviderUpdates begins the schedule, finishing provider updates a

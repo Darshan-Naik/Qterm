@@ -448,13 +448,19 @@ func (c *Controller) Act(alertID, actionID string) {
 	c.commitLocked()
 }
 
-// Open follows an alert to what it is about.
+// Open follows an alert to what it is about. An approval isn't answered by
+// that, so it stays in the open list.
 func (c *Controller) Open(alertID string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	e := c.retireLocked(alertID)
+	e := c.board.find(alertID)
 	if e == nil {
 		return
+	}
+	if !e.pending {
+		c.retireLocked(alertID)
+	} else if e == c.board.active {
+		c.board.shrink()
 	}
 	c.dealtWithLocked()
 	c.collapseLocked()

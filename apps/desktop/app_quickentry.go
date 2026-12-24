@@ -20,10 +20,10 @@ import (
 )
 
 const (
-	quickEntryWidth   = 640
-	quickEntryHeight  = 110
-	quickEntryMinH    = 64
-	quickEntryMaxH    = 520
+	quickEntryWidth  = 640
+	quickEntryHeight = 110
+	quickEntryMinH   = 64
+	quickEntryMaxH   = 520
 )
 
 func (a *App) toggleQuickEntry() {

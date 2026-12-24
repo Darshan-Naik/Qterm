@@ -34,7 +34,6 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 	if h.app.store == nil || h.app.projects == nil {
 		return nil, control.Fail("Control plane is not ready.")
 	}
-	c := h.caller(caller)
 	cfg := h.app.store.Get()
 	sid := argString(args, "sessionId")
 	if sid == "" {
@@ -44,11 +43,6 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 	meta, ok := sessionByID(cfg, sid)
 	if !ok || meta.Archived {
 		return nil, control.Fail(fmt.Sprintf("No session %q. Use list_sessions to see what there is.", sid))
-	}
-	if !isSelf {
-		if err := mayDrive(cfg, c, sid); err != nil {
-			return nil, err
-		}
 	}
 	targetID := argString(args, "projectId")
 	if targetID == "" {
@@ -102,9 +96,9 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 // movable refuses sessions whose place is fixed or whose conversation can't
 // be carried.
 func movable(cfg config.AppConfig, meta config.SessionMeta) error {
-	for _, m := range cfg.TeamMembers {
+	for _, m := range cfg.OrchestratorMembers {
 		if m.SessionID == meta.ID {
-			return control.Fail("That session is on a team, so where it works is fixed by its team.")
+			return control.Fail("That session is on a team, so where it works is fixed by its orchestrator.")
 		}
 	}
 	st := harnessStateOf(cfg)

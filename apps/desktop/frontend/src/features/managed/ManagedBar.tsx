@@ -42,11 +42,11 @@ export function ManagedBar({
     refresh();
     // Jobs end, get taken over or cleared while this bar is open.
     const offBots = EventsOn("bots:changed", refresh);
-    const offTeams = EventsOn("teams:changed", refresh);
+    const offOrchestrators = EventsOn("orchestrators:changed", refresh);
     return () => {
       cancelled = true;
       offBots?.();
-      offTeams?.();
+      offOrchestrators?.();
     };
   }, [sessionId, manager.kind]);
 

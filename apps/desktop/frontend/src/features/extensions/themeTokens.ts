@@ -92,13 +92,17 @@ export function terminalFontFor(
   return fallback;
 }
 
-/** Address of a file an extension ships, on the local asset server. */
+/**
+ * Address of a file an extension ships, on the local asset server. The token
+ * goes in the path, not the query, so relative url()s in a stylesheet served
+ * from here carry it too.
+ */
 export function extensionAssetUrl(base: string, token: string, extensionId: string, file: string): string {
   if (!base) return "";
-  const path = `${base}/ext/${encodeURIComponent(extensionId)}/${file
+  const prefix = token ? `${base}/t/${encodeURIComponent(token)}` : base;
+  return `${prefix}/ext/${encodeURIComponent(extensionId)}/${file
     .replace(/^\//, "")
     .split("/")
     .map(encodeURIComponent)
     .join("/")}`;
-  return token ? `${path}?token=${encodeURIComponent(token)}` : path;
 }

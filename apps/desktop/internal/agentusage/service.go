@@ -19,6 +19,8 @@ const (
 	watchLogins   = 30 * time.Second
 	saveAfter     = 2 * time.Second
 	refreshWithin = time.Minute
+	askEvery      = time.Minute // how often a provider is asked unprompted
+	emitAfter     = 60 * time.Millisecond
 )
 
 // Snapshot is the last reading of every agent, and which are being read.
@@ -26,7 +28,7 @@ type Snapshot struct {
 	Reports    []Report `json:"reports"`
 	UpdatedAt  int64    `json:"updatedAt,omitempty"` // unix milliseconds
 	Syncing    bool     `json:"syncing"`
-	SyncingIDs []string `json:"syncingIds"`
+	SyncingIDs []string `json:"syncingAdapterIds"`
 }
 
 // Host is what the service needs from the app.
@@ -55,11 +57,13 @@ type Service struct {
 	mu        sync.Mutex
 	reports   map[string]Report
 	scannedAt map[string]time.Time
+	askedAt   map[string]time.Time
 	updatedAt int64
 	syncing   map[string]int
 	inflight  map[string]*syncCall
 	turns     map[string]*time.Timer
 	saveTimer *time.Timer
+	emitTimer *time.Timer
 	stopped   bool
 }
 
@@ -73,7 +77,7 @@ func NewService(host Host, machine *Machine) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{
 		host: host, machine: machine, sources: sources, ctx: ctx, cancel: cancel,
-		reports: map[string]Report{}, scannedAt: map[string]time.Time{}, syncing: map[string]int{},
+		reports: map[string]Report{}, scannedAt: map[string]time.Time{}, askedAt: map[string]time.Time{}, syncing: map[string]int{},
 		inflight: map[string]*syncCall{}, turns: map[string]*time.Timer{},
 	}
 	s.load()
@@ -130,7 +134,7 @@ func (s *Service) background(id string, fresh bool) {
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		s.Refresh(id, fresh)
+		s.Refresh(RefreshOptions{AdapterID: id, Fresh: fresh})
 	}()
 }
 
@@ -163,6 +167,9 @@ func (s *Service) Stop() {
 	s.stopped = true
 	for _, t := range s.turns {
 		t.Stop()
+	}
+	if s.emitTimer != nil {
+		s.emitTimer.Stop()
 	}
 	unsaved := s.saveTimer != nil && s.saveTimer.Stop()
 	s.mu.Unlock()
@@ -205,19 +212,30 @@ func compareIDs(a, b string) int {
 	return 0
 }
 
+// emit passes the reading on. Agents starting and finishing together share
+// one push.
 func (s *Service) emit() {
 	s.mu.Lock()
-	snap, stopped := s.stateLocked(), s.stopped
-	s.mu.Unlock()
-	if !stopped && s.host.Emit != nil {
-		s.host.Emit(snap)
+	defer s.mu.Unlock()
+	if s.stopped || s.host.Emit == nil || s.emitTimer != nil {
+		return
 	}
+	s.emitTimer = time.AfterFunc(emitAfter, func() {
+		s.mu.Lock()
+		s.emitTimer = nil
+		snap, stopped := s.stateLocked(), s.stopped
+		s.mu.Unlock()
+		if !stopped {
+			s.host.Emit(snap)
+		}
+	})
 }
 
 // TurnEnded reads an agent again once what it just did is on record. Turns
 // ending close together share one read.
 func (s *Service) TurnEnded(id string) {
-	if _, ok := sourceFor(s.sources, id); !ok {
+	src, ok := sourceFor(s.sources, id)
+	if !ok {
 		return
 	}
 	s.mu.Lock()
@@ -232,6 +250,9 @@ func (s *Service) TurnEnded(id string) {
 		s.mu.Lock()
 		delete(s.turns, id)
 		delete(s.scannedAt, id)
+		if src.Every == 0 {
+			delete(s.askedAt, id)
+		}
 		s.mu.Unlock()
 		s.background(id, false)
 	})
@@ -273,6 +294,7 @@ func (s *Service) inUse() []AdapterRef {
 		if !slices.ContainsFunc(refs, func(r AdapterRef) bool { return r.ID == id }) {
 			delete(s.reports, id)
 			delete(s.scannedAt, id)
+			delete(s.askedAt, id)
 			dropped = true
 		}
 	}
@@ -286,19 +308,26 @@ func (s *Service) inUse() []AdapterRef {
 	return refs
 }
 
-// Refresh reads one agent, or all of them for "", side by side, and returns
-// the reading. fresh is an explicit ask: token totals are counted again and a
-// read already under way isn't enough.
-func (s *Service) Refresh(id string, fresh bool) Snapshot {
+// RefreshOptions narrows a refresh.
+type RefreshOptions struct {
+	// AdapterID reads one agent; empty reads every one in use.
+	AdapterID string `json:"adapterId,omitempty"`
+	// Fresh is an explicit ask: token totals are counted again, and neither a
+	// read already under way nor a recent answer is enough.
+	Fresh bool `json:"fresh,omitempty"`
+}
+
+// Refresh reads the agents side by side and returns the reading.
+func (s *Service) Refresh(opts RefreshOptions) Snapshot {
 	var wg sync.WaitGroup
 	for _, ref := range s.inUse() {
-		if id != "" && ref.ID != id {
+		if opts.AdapterID != "" && ref.ID != opts.AdapterID {
 			continue
 		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			s.sync(ref, fresh)
+			s.sync(ref, opts.Fresh)
 		}()
 	}
 	wg.Wait()
@@ -341,16 +370,21 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	s.mu.Lock()
 	report, known := s.reports[ref.ID]
 	due := !known || fresh || time.Since(s.scannedAt[ref.ID]) >= scanEvery
-	s.mu.Unlock()
 	last := report.Limits
+	live := func(l *Limits) bool { return l != nil && l.Source == sourceLive }
+	ask := src.Limits != nil && (fresh || !live(last) || time.Since(s.askedAt[ref.ID]) >= max(askEvery, src.Every))
+	s.mu.Unlock()
 
 	ctx, cancel := context.WithTimeout(s.ctx, refreshWithin)
 	defer cancel()
 	limits, err := (*Limits)(nil), error(nil)
+	if !ask && live(last) {
+		limits = last
+	}
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		if src.Limits != nil {
+		if ask {
 			limits, err = src.Limits(ctx, s.machine, ref)
 		}
 	}()
@@ -366,7 +400,6 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	if s.ctx.Err() != nil {
 		return
 	}
-	live := func(l *Limits) bool { return l != nil && l.Source == sourceLive }
 	switch {
 	case limits != nil:
 		report.Limits = limits
@@ -383,8 +416,11 @@ func (s *Service) read(ref AdapterRef, fresh bool) {
 	if scanned {
 		s.scannedAt[ref.ID] = now
 	}
+	if ask && err == nil {
+		s.askedAt[ref.ID] = now
+	}
 	s.updatedAt = now.UnixMilli()
-	if report.Limits == nil && report.Totals.TotalTokens == 0 {
+	if report.Limits == nil && report.Totals.TotalTokens == 0 && !src.Always {
 		delete(s.reports, ref.ID)
 	} else {
 		s.reports[ref.ID] = report

@@ -1,8 +1,8 @@
 package control
 
-// TerminalHost serves the terminal tools: sessions running a shell rather
-// than an agent, whether an agent or the user opened them. Reading the dev
-// server the user already has running is the most common reason to want them.
+// TerminalHost serves the terminal tools, for every pane in the app whoever
+// opened it. Reading the dev server the user already has running is the most
+// common reason to want them.
 type TerminalHost interface {
 	ListTerminals(callerSessionID string, args map[string]any) (any, error)
 	CreateTerminal(callerSessionID string, args map[string]any) (any, error)
@@ -26,7 +26,7 @@ func terminalIDProp(desc string) map[string]any {
 var terminalToolList = []terminalTool{
 	{Tool{
 		Name:        "list_terminals",
-		Description: "List the terminals across the app: shells and what runs in them (dev servers, scripts), whether you or the user opened them. Each says whether a command is running in it and how the last one ended.",
+		Description: "List the panes across the app: shells and what runs in them (dev servers, scripts), and the ones an agent runs in, whether you or the user opened them. Each says whether a command is running in it and how the last one ended.",
 		InputSchema: objectSchema(nil, map[string]any{
 			"projectId": map[string]any{"type": "string", "description": "Limit to one project. Omit for every project."},
 		}),
@@ -43,9 +43,9 @@ var terminalToolList = []terminalTool{
 	}, TerminalHost.CreateTerminal},
 	{Tool{
 		Name:        "write_terminal",
-		Description: "Type into a terminal, as if at its keyboard. Set submit to press Return after it. The call returns straight away: use read_terminal_output to see the result.",
-		InputSchema: objectSchema([]string{"terminalId"}, map[string]any{
-			"terminalId": terminalIDProp("Terminal id from list_terminals or create_terminal."),
+		Description: "Type into any terminal, as if at its keyboard. Set submit to press Return after it. To an agent in the chat view it is a message. Leave out terminalId for your own pane. The call returns straight away: use read_terminal_output to see the result.",
+		InputSchema: objectSchema(nil, map[string]any{
+			"terminalId": terminalIDProp("Terminal id from list_terminals or create_terminal. Defaults to your own."),
 			"data":       map[string]any{"type": "string", "description": "Text to type."},
 			"submit":     map[string]any{"type": "boolean", "description": "Press Return after the text."},
 		}),
@@ -60,7 +60,7 @@ var terminalToolList = []terminalTool{
 	}, TerminalHost.ReadTerminalOutput},
 	{Tool{
 		Name:        "interrupt_terminal",
-		Description: "Press Ctrl-C in a terminal: stops its foreground command. The terminal stays open.",
+		Description: "Press Ctrl-C in a terminal: stops its foreground command, or the turn of the agent in it. The terminal stays open.",
 		InputSchema: objectSchema([]string{"terminalId"}, map[string]any{
 			"terminalId": terminalIDProp("Terminal id from list_terminals."),
 		}),
@@ -75,7 +75,7 @@ var terminalToolList = []terminalTool{
 	}, TerminalHost.RenameTerminal},
 	{Tool{
 		Name:        "close_terminal",
-		Description: "Close a terminal, killing whatever runs in it. Use it to clean up terminals you opened.",
+		Description: "Close any other terminal or session pane, killing whatever runs in it. Use it to clean up terminals you opened.",
 		InputSchema: objectSchema([]string{"terminalId"}, map[string]any{
 			"terminalId": terminalIDProp("Terminal id from list_terminals."),
 		}),
