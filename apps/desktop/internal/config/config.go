@@ -48,6 +48,15 @@ const (
 	// DefaultKeepAwakeMode applies when the config has none.
 	DefaultKeepAwakeMode = KeepAwakeOff
 
+	// Notch modes. Always shows agents at work and opens on hover;
+	// notifications stays out of sight until something wants the user; off
+	// leaves everything to macOS notifications.
+	NotchAlways        = "always"
+	NotchNotifications = "notifications"
+	NotchOff           = "off"
+	// DefaultNotchMode applies when the config has none.
+	DefaultNotchMode = NotchAlways
+
 	// DefaultComposerGlow: the chat box glows while the agent works.
 	DefaultComposerGlow = true
 )
@@ -59,6 +68,16 @@ func NormalizeMotionLevel(level string) string {
 		return level
 	default:
 		return DefaultMotionLevel
+	}
+}
+
+// NormalizeNotchMode maps unknown or empty values to the default.
+func NormalizeNotchMode(mode string) string {
+	switch mode {
+	case NotchAlways, NotchNotifications, NotchOff:
+		return mode
+	default:
+		return DefaultNotchMode
 	}
 }
 
@@ -500,6 +519,8 @@ type AppConfig struct {
 	ConfirmQuitWhileWorking *bool `json:"confirmQuitWhileWorking,omitempty"`
 	// MenuBarIcon: nil means on. Show live agent activity in the menu bar.
 	MenuBarIcon *bool `json:"menuBarIcon,omitempty"`
+	// NotchMode is always | notifications | off. Empty means DefaultNotchMode.
+	NotchMode string `json:"notchMode,omitempty"`
 	// ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
 	ReleaseChannel string `json:"releaseChannel,omitempty"`
 	// AgentUpdates are the choices for keeping agent CLIs current.

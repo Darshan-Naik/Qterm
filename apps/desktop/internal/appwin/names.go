@@ -23,6 +23,9 @@ const (
 	// BotPicker is the keyboard-driven list of bots the bots shortcut opens.
 	BotPicker = "bot-picker"
 
+	// NotchPrefix + display id and a count → the status island on a display.
+	NotchPrefix = "notch:"
+
 	// BrowserPrefix names in-app browser tab webviews as browser:<tabID>.
 	BrowserPrefix = "browser:"
 
@@ -56,6 +59,25 @@ func BotChat(botID string) string {
 // BotNote returns the named-window id for the speech note beside a bot's face.
 func BotNote(botID string) string {
 	return BotNotePrefix + strings.TrimSpace(botID)
+}
+
+// Notch returns the named-window id for a notch panel.
+func Notch(id string) string {
+	return NotchPrefix + id
+}
+
+// IsOverlay reports whether name floats over other apps rather than being a
+// window the user works in.
+func IsOverlay(name string) bool {
+	if name == Prompt || name == BotMenu || name == BotPicker {
+		return true
+	}
+	for _, prefix := range []string{BotBubblePrefix, BotChatPrefix, BotNotePrefix, NotchPrefix} {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // ParseBotBubbleID extracts the bot id from a bubble window name.
