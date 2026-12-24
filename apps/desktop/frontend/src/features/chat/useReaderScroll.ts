@@ -80,6 +80,7 @@ export function useReaderScroll({
   const pendingRef = useRef<ReaderSpot | null>(null);
   const hiddenRef = useRef(false);
   const sizeRef = useRef({ w: 0, h: 0 });
+  const lastTopRef = useRef(0);
 
   const setFollow = useCallback((follow: boolean) => {
     followRef.current = follow;
@@ -172,7 +173,12 @@ export function useReaderScroll({
     if (!el || el.clientHeight === 0 || hiddenRef.current) return;
     // Still putting the reader back: this scroll is ours.
     if (pendingRef.current) return;
+    const movedUp = el.scrollTop < lastTopRef.current;
+    lastTopRef.current = el.scrollTop;
     const follow = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX;
+    // The page grew (a picture came in) between our scroll and this event: only
+    // the reader going up ends following, and the observer catches up.
+    if (!follow && followRef.current && !movedUp) return;
     if (follow !== followRef.current) {
       followRef.current = follow;
       setPinnedState(follow);
