@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CornerDownRight, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DictateButton } from "@/features/dictation";
 import type { TeamRoleOpt } from "./TeamEditorDialog";
 import type { TeamCanvasMember } from "./TeamNode";
 
@@ -32,6 +33,7 @@ export function TeamMessageComposer({
   const [relay, setRelay] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // Follow the selected member while it is still on the team.
   useEffect(() => {
@@ -107,12 +109,13 @@ export function TeamMessageComposer({
       </div>
       <div className="flex items-end gap-1.5">
         <textarea
+          ref={inputRef}
           rows={2}
           value={body}
           disabled={members.length === 0 || sending}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               void submit();
             }
@@ -120,6 +123,7 @@ export function TeamMessageComposer({
           placeholder={relay ? "What to pass on" : "Message the member"}
           className="max-h-[120px] min-h-[54px] flex-1 resize-none rounded-lg border border-input/90 bg-background/70 px-2.5 py-1.5 text-[12px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50"
         />
+        <DictateButton inputRef={inputRef} disabled={members.length === 0 || sending} className="size-8" />
         <Button
           type="submit"
           size="icon"
