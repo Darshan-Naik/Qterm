@@ -337,13 +337,19 @@ export function ChatTimeline({
               <ChatOrb size={18} />
               <span>Loading conversation…</span>
             </div>
-          ) : state.items.length === 0 && !state.error ? (
-            <ChatEmptyState
-              sessionId={sessionId}
-              adapterId={adapterId}
-              state={state}
-              models={models}
-            />
+          ) : !state.error && !state.working && state.items.every((it) => it.kind === "notice") ? (
+            <div className="flex min-h-full flex-col">
+              {state.items.length > 0 ? (
+                <div className="mx-auto w-full max-w-[1024px] space-y-3 px-6 pt-6">
+                  {state.items.map((item) => (
+                    <ChatItemView key={item.id} item={item} />
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex flex-1 items-center justify-center">
+                <ChatEmptyState sessionId={sessionId} adapterId={adapterId} state={state} models={models} />
+              </div>
+            </div>
           ) : (
             <div
               ref={listRef}
