@@ -11,6 +11,7 @@ export type {
 export { ChatModeChoice } from "./ChatModeChoice";
 export { ChatModelChoice } from "./ChatModelChoice";
 export { applyChatChoices } from "./applyChatChoices";
+export { useChatDefaults } from "./useChatDefaults";
 export { fetchAgentModels, useAgentModels, type AgentModels } from "./useAgentModels";
 export {
   chooseField,

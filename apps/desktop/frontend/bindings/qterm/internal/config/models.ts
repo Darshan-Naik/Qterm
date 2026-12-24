@@ -200,6 +200,12 @@ export interface AppConfig {
     "zenMode"?: boolean;
 
     /**
+     * ChatDefaults is the mode, model and effort last chosen for each agent, by
+     * adapter id: what its next chats start with.
+     */
+    "chatDefaults"?: { [_ in string]?: ChatChoices } | null;
+
+    /**
      * AutoCompactWindows is where each agent's next chats start: the size last
      * chosen for one, by adapter id.
      */

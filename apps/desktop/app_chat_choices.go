@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/sessionlaunch"
 )
 
 // What a chat runs with (mode, model, effort, when it summarises), kept on
@@ -35,6 +37,67 @@ func (a *App) rememberChatChoices(sessionID string) {
 	a.updateChatChoices(sessionID, func(c *config.ChatChoices) {
 		c.PermissionMode, c.Model, c.Effort = now.Mode, now.Model, now.Effort
 	})
+}
+
+// ChatDefaults is what each agent's next chats start with: what the user last
+// chose for one. Full access is left out, as it is over a restart.
+func (a *App) ChatDefaults() map[string]config.ChatChoices {
+	if a.store == nil {
+		return nil
+	}
+	return a.store.Get().ChatDefaults
+}
+
+// startingChoices is what a session the user starts begins with. One made for
+// a bot, a team, an automation or an extension is set up by whoever made it,
+// and one that carries a conversation on keeps to that.
+func (a *App) startingChoices(spec sessionlaunch.Spec) *config.ChatChoices {
+	if a.store == nil || spec.CreatedBy != "" || spec.BotID != "" || spec.ExtensionID != "" || spec.ResumeID != "" {
+		return nil
+	}
+	c, ok := a.store.Get().ChatDefaults[strings.TrimSpace(spec.AdapterID)]
+	if !ok {
+		return nil
+	}
+	return &c
+}
+
+// chooseForChat records what the user just picked in a chat: for the session,
+// and as the start of the agent's next chats.
+func (a *App) chooseForChat(sessionID string) {
+	a.rememberChatChoices(sessionID)
+	if a.store == nil || a.guardUserLifecycle(sessionID) != nil {
+		return
+	}
+	meta, ok := a.sessionMeta(sessionID)
+	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
+	if !ok || adapterID == "" || meta.CreatedBy != "" {
+		return
+	}
+	now := a.chat.Choices(sessionID)
+	was := a.store.Get().ChatDefaults[adapterID]
+	next := config.ChatChoices{PermissionMode: now.Mode, Model: now.Model, Effort: now.Effort}
+	switch now.Mode {
+	case chat.ModeFullAccess:
+		next.PermissionMode = was.PermissionMode
+	case chat.ModeAsk:
+		next.PermissionMode = ""
+	}
+	if next == was {
+		return
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		all := maps.Clone(cfg.ChatDefaults)
+		if all == nil {
+			all = map[string]config.ChatChoices{}
+		}
+		all[adapterID] = next
+		if next == (config.ChatChoices{}) {
+			delete(all, adapterID)
+		}
+		cfg.ChatDefaults = all
+	})
+	a.emit("chat-defaults:changed")
 }
 
 func (a *App) updateChatChoices(sessionID string, change func(*config.ChatChoices)) {

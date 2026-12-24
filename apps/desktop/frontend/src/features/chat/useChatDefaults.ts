@@ -1,0 +1,26 @@
+import { useEffect } from "react";
+import { invalidateQuery, useQuery } from "qortex-query-react";
+import { ChatDefaults } from "../../../wailsjs/go/main/App";
+import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { sanitizeChatChoices, type ChatChoices } from "./chatChoices";
+
+const CHAT_DEFAULTS_KEY = ["chat-defaults"];
+
+const NONE: ChatChoices = {};
+
+/** What each agent's next chats start with: the mode, model and effort last chosen for it. */
+export async function fetchChatDefaults(): Promise<Record<string, ChatChoices>> {
+  const all = (await ChatDefaults()) ?? {};
+  return Object.fromEntries(Object.entries(all).map(([id, choices]) => [id, sanitizeChatChoices(choices)]));
+}
+
+export function useChatDefaults(adapterId: string): ChatChoices {
+  useEffect(() => EventsOn("chat-defaults:changed", () => invalidateQuery(CHAT_DEFAULTS_KEY)), []);
+  const { data } = useQuery<Record<string, ChatChoices>>(CHAT_DEFAULTS_KEY, {
+    fetcher: fetchChatDefaults,
+    staleTime: 30_000,
+    persist: true,
+    refetchOnSubscribe: "always",
+  });
+  return data?.[adapterId] ?? NONE;
+}

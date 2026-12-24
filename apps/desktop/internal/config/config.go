@@ -549,6 +549,9 @@ type AppConfig struct {
 	BotsHotkeyDisabled bool `json:"botsHotkeyDisabled,omitempty"`
 	// ZenMode hides chrome (sidebar, top/bottom bars) for a focus layout.
 	ZenMode bool `json:"zenMode,omitempty"`
+	// ChatDefaults is the mode, model and effort last chosen for each agent, by
+	// adapter id: what its next chats start with.
+	ChatDefaults map[string]ChatChoices `json:"chatDefaults,omitempty"`
 	// AutoCompactWindows is where each agent's next chats start: the size last
 	// chosen for one, by adapter id.
 	AutoCompactWindows map[string]int `json:"autoCompactWindows,omitempty"`

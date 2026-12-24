@@ -5,6 +5,7 @@ import (
 
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/sessionlaunch"
 )
 
 func TestChatChoicesSurviveARestart(t *testing.T) {
@@ -112,5 +113,49 @@ func TestAReplacedAgentGoesQuiet(t *testing.T) {
 	}
 	if items := a.chat.Snapshot("c1").Items; len(items) != 0 {
 		t.Fatalf("nothing to report: %+v", items)
+	}
+}
+
+func TestNextChatStartsWithWhatWasLastChosen(t *testing.T) {
+	worker := chatSession("w1")
+	worker.CreatedBy = "bot"
+	a, _ := newChatTestApp(t, chatSession("c1"), worker)
+	meta, _ := a.sessionMeta("c1")
+	spec := sessionlaunch.Spec{AdapterID: meta.AdapterID, View: sessionlaunch.ViewChat}
+	if got := a.startingChoices(spec); got != nil {
+		t.Fatalf("nothing chosen yet: %+v", got)
+	}
+	for _, step := range []func() error{
+		func() error { _, err := a.ChatSetModel("c1", "big"); return err },
+		func() error { _, err := a.ChatSetPermissionMode("c1", chat.ModeAuto); return err },
+		func() error { _, err := a.ChatSetPermissionMode("c1", chat.ModeFullAccess); return err },
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := config.ChatChoices{Model: "big", PermissionMode: chat.ModeAuto}
+	if got := a.startingChoices(spec); got == nil || *got != want {
+		t.Fatalf("got %+v, want %+v (full access is never carried over)", got, want)
+	}
+	// What was picked before a chat started is for that chat alone.
+	a.applyChatChoices("c1", "small", "", "")
+	if got := a.startingChoices(spec); got == nil || *got != want {
+		t.Fatalf("one chat's choices became the default: %+v", got)
+	}
+	for name, other := range map[string]sessionlaunch.Spec{
+		"a bot's worker": {AdapterID: meta.AdapterID, CreatedBy: "bot"},
+		"a resumed chat": {AdapterID: meta.AdapterID, ResumeID: "r1"},
+		"another agent":  {AdapterID: "other"},
+	} {
+		if got := a.startingChoices(other); got != nil {
+			t.Errorf("%s starts with %+v", name, got)
+		}
+	}
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModeAsk); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.startingChoices(spec); got == nil || got.PermissionMode != "" {
+		t.Fatalf("asking again should be the start of the next chat: %+v", got)
 	}
 }

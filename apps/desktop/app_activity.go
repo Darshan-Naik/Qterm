@@ -212,19 +212,42 @@ func (a *App) noteCommandFinished(sessionID string) {
 	a.activity.Apply(sessionID, activity.Event{Kind: activity.SessionEnd})
 }
 
-// agentStartWait is how long a new terminal agent gets to come up.
-const agentStartWait = 20 * time.Second
+// agentStartWait is how long a new terminal agent gets to come up, and
+// quietAgentWait how long one that never says it is up is given instead.
+const (
+	agentStartWait = 20 * time.Second
+	quietAgentWait = 2500 * time.Millisecond
+)
 
 // submitPromptWhenUp delivers a prompt to an agent that may still be starting.
 // A terminal CLI needs a moment, and its first event is the only sure sign it
 // is up; a chat starts on send.
 func (a *App) submitPromptWhenUp(sessionID, prompt string) error {
 	if !a.isChatView(sessionID) {
-		ctx, cancel := context.WithTimeout(context.Background(), agentStartWait)
+		wait := quietAgentWait
+		if a.agentReports(sessionID) {
+			wait = agentStartWait
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), wait)
 		a.activity.Wait(ctx, sessionID, func(s activity.State) bool { return s.LastEventAt > 0 })
 		cancel()
 	}
 	return a.submitPrompt(sessionID, prompt)
+}
+
+// agentReports is whether the session's agent has the hooks that say what it does.
+func (a *App) agentReports(sessionID string) bool {
+	ad, ok := agentcli.Find(a.sessionAdapter(sessionID))
+	return ok && ad.RelayPath() != "" && ad.Installed()
+}
+
+// SendFirstPrompt sends a session the user just started its first message,
+// once its agent can take it.
+func (a *App) SendFirstPrompt(sessionID, prompt string) error {
+	if err := a.guardUserInput(sessionID); err != nil {
+		return err
+	}
+	return a.submitPromptWhenUp(sessionID, prompt)
 }
 
 // trayTimer coalesces tray rebuilds.

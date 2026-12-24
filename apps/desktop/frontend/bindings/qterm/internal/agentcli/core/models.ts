@@ -164,7 +164,7 @@ export interface ToolItem {
     "scope"?: string;
 
     /**
-     * qterm bridge — manage via Connect/Disconnect
+     * qterm bridge: manage via Connect/Disconnect
      */
     "system"?: boolean;
 

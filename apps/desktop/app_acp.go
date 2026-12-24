@@ -380,7 +380,7 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 	}
 	effort = strings.TrimSpace(effort)
 	st := a.chat.SetEffort(sessionID, effort)
-	a.rememberChatChoices(sessionID)
+	a.chooseForChat(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if err := conn.SetEffort(effort); err != nil {
 			return st, err

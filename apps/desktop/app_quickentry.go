@@ -304,7 +304,7 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 	// The box's choices are for this session only; the agent's defaults
 	// for new chats stay as they are.
 	if view == sessionlaunch.ViewChat && req.chat != nil {
-		a.applyQuickEntryChat(sess.ID, *req.chat)
+		a.applyChatChoices(sess.ID, req.chat.Model, req.chat.Effort, req.chat.PermissionMode)
 	}
 	a.HideQuickEntry()
 	a.revealWindow()
@@ -316,26 +316,9 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 			_ = a.chat.SendWith(id, prompt, chat.Delivery{Images: imgs})
 			return
 		}
-		_ = a.submitPrompt(id, prompt)
+		_ = a.submitPromptWhenUp(id, prompt)
 	}(sess.ID, text, images)
 	return QuickEntrySubmitResult{OK: true, SessionID: sess.ID}
-}
-
-// applyQuickEntryChat sets model, then effort (the model decides which
-// levels exist), then mode. Each is best effort: the session still starts.
-func (a *App) applyQuickEntryChat(sessionID string, c QuickEntryChat) {
-	if a.chat == nil {
-		return
-	}
-	if m := strings.TrimSpace(c.Model); m != "" {
-		_, _ = a.ChatSetModel(sessionID, m)
-	}
-	if e := strings.TrimSpace(c.Effort); e != "" {
-		_, _ = a.ChatSetEffort(sessionID, e)
-	}
-	if p := strings.TrimSpace(c.PermissionMode); p != "" {
-		_, _ = a.ChatSetPermissionMode(sessionID, p)
-	}
 }
 
 func writeQuickEntryImage(img chat.Image) (string, error) {

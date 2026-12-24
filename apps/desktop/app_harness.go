@@ -255,6 +255,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			view = sessionlaunch.ViewCLI
 		}
 	}
+	starting := a.startingChoices(spec)
 	sess, err := a.pty.Create(ptymgr.CreateOpts{
 		ID: spec.ID, Name: name, ProjectID: projectID, Cwd: cwd,
 	})
@@ -272,6 +273,9 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			EarlierConversations: spec.Earlier,
 			ExtensionID:          spec.ExtensionID, Background: spec.Background,
 			NameLocked: spec.NameFixed,
+		}
+		if view == sessionlaunch.ViewChat {
+			meta.Chat = starting
 		}
 		cfg.Sessions = append(cfg.Sessions, meta)
 	})
@@ -499,7 +503,7 @@ func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) 
 		}
 	}
 	st := a.chat.SetPermissionMode(sessionID, mode)
-	a.rememberChatChoices(sessionID)
+	a.chooseForChat(sessionID)
 	if a.chatRouted(sessionID) {
 		return st, nil
 	}
@@ -516,7 +520,7 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		return a.chat.Snapshot(sessionID), err
 	}
 	st := a.chat.SetModel(sessionID, model)
-	a.rememberChatChoices(sessionID)
+	a.chooseForChat(sessionID)
 	model = strings.TrimSpace(model)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {

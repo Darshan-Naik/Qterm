@@ -718,6 +718,14 @@ export function ChatContextBreakdown(sessionID: string): $CancellablePromise<cha
 }
 
 /**
+ * ChatDefaults is what each agent's next chats start with: what the user last
+ * chose for one. Full access is left out, as it is over a restart.
+ */
+export function ChatDefaults(): $CancellablePromise<{ [_ in string]?: config$0.ChatChoices } | null> {
+    return $Call.ByID(4275396197);
+}
+
+/**
  * ChatInterrupt stops the agent's turn at the user's request. What is
  * queued waits until the user sends again.
  */
@@ -2938,6 +2946,14 @@ export function SearchSessionConversations(query: string): $CancellablePromise<s
  */
 export function SeenSession(id: string): $CancellablePromise<void> {
     return $Call.ByID(508752966, id);
+}
+
+/**
+ * SendFirstPrompt sends a session the user just started its first message,
+ * once its agent can take it.
+ */
+export function SendFirstPrompt(sessionID: string, prompt: string): $CancellablePromise<void> {
+    return $Call.ByID(3107617889, sessionID, prompt);
 }
 
 /**
