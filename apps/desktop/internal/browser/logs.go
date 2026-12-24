@@ -2,6 +2,9 @@ package browser
 
 import (
 	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -10,6 +13,8 @@ const (
 	maxConsoleEntries = 300
 	maxNetworkEntries = 200
 	maxLogText        = 4000
+	maxHeaderValue    = 500
+	maxBodyText       = 256 << 10
 )
 
 // ConsoleEntry is one console line, uncaught error or failed load.
@@ -31,10 +36,99 @@ type NetworkEntry struct {
 	Size   int64   `json:"sizeBytes,omitempty"`
 	Ms     float64 `json:"ms,omitempty"`
 	At     int64   `json:"at"`
+	// Pending requests have not been answered yet.
+	Pending bool `json:"pending,omitempty"`
 }
 
-// Failed reports a request that got no response or an error status.
-func (e NetworkEntry) Failed() bool { return e.Status == 0 || e.Status >= 400 || e.Error != "" }
+// cancelledRequest is the error of a request the page itself gave up on.
+const cancelledRequest = "cancelled"
+
+// Failed reports a request that got no response or an error status. One still
+// waiting, or that the page gave up on, has not failed.
+func (e NetworkEntry) Failed() bool {
+	if e.Pending || e.Error == cancelledRequest {
+		return false
+	}
+	return e.Status == 0 || e.Status >= 400 || e.Error != ""
+}
+
+// NetworkDetail is one request in full. Credentials are blanked.
+type NetworkDetail struct {
+	NetworkEntry
+	RequestHeaders  map[string]string `json:"requestHeaders"`
+	ResponseHeaders map[string]string `json:"responseHeaders"`
+	PostData        string            `json:"postData,omitempty"`
+	Body            string            `json:"body,omitempty"`
+	// BodyNote says why there is no body.
+	BodyNote string `json:"bodyNote,omitempty"`
+}
+
+// secretHeader matches headers whose value would hand over a login if it
+// reached a transcript.
+var secretHeader = regexp.MustCompile(`(?i)^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token)$`)
+
+func blankSecrets(headers map[string]string) map[string]string {
+	out := make(map[string]string, len(headers))
+	for name, value := range headers {
+		if secretHeader.MatchString(name) {
+			value = "(hidden)"
+		}
+		out[name] = clip(value, maxHeaderValue)
+	}
+	return out
+}
+
+// noteRequest records a request, or what became of one already listed.
+func (l *tabLogs) noteRequest(e NetworkEntry) {
+	for i := len(l.network) - 1; i >= 0; i-- {
+		if l.network[i].ID == e.ID {
+			e.At = l.network[i].At
+			l.network[i] = e
+			return
+		}
+	}
+	l.network = appendCapped(l.network, e, maxNetworkEntries)
+}
+
+// dropPendingBefore marks what earlier pages were still waiting for as given
+// up on: nothing will report on it any more.
+func (l *tabLogs) dropPendingBefore(page string) {
+	if page == "" {
+		return
+	}
+	for i := range l.network {
+		if e := &l.network[i]; e.Pending && !strings.HasPrefix(e.ID, page+"-") {
+			e.Pending, e.Error = false, cancelledRequest
+		}
+	}
+}
+
+// NetworkDetail returns one request of a tab in full. Headers and bodies are
+// kept by the page that made it, so they go when it does.
+func (m *Manager) NetworkDetail(tabID, requestID string) (NetworkDetail, error) {
+	entries, err := m.Network(tabID, NetworkQuery{})
+	if err != nil {
+		return NetworkDetail{}, err
+	}
+	i := slices.IndexFunc(entries, func(e NetworkEntry) bool { return e.ID == requestID })
+	if i < 0 {
+		return NetworkDetail{}, fmt.Errorf("No request %q in this tab's network log. Use browser_network to list them.", requestID)
+	}
+	surface, err := m.surfaceFor(tabID)
+	if err != nil {
+		return NetworkDetail{}, err
+	}
+	out := NetworkDetail{BodyNote: "No longer held: the page has moved on since."}
+	body := script("return window.__qtermNet ? window.__qtermNet(p.id) : null;", map[string]string{"id": requestID})
+	if raw, err := surface.Eval(tabID, body, true, defaultEvalTimeout); err == nil && len(raw) > 0 && string(raw) != "null" {
+		out.BodyNote = ""
+		_ = json.Unmarshal(raw, &out)
+	}
+	out.NetworkEntry = entries[i]
+	out.PostData, out.Body = clip(out.PostData, maxBodyText), clip(out.Body, maxBodyText)
+	out.RequestHeaders, out.ResponseHeaders = blankSecrets(out.RequestHeaders), blankSecrets(out.ResponseHeaders)
+	return out, nil
+}
 
 // NetworkQuery filters what browser_network returns.
 type NetworkQuery struct {
@@ -49,6 +143,29 @@ type NetworkQuery struct {
 type tabLogs struct {
 	console []ConsoleEntry
 	network []NetworkEntry
+	// errors counts every error seen, also ones since dropped or cleared.
+	errors int
+}
+
+func (l *tabLogs) addConsole(e ConsoleEntry) {
+	if e.Level == "error" {
+		l.errors++
+	}
+	l.console = appendCapped(l.console, e, maxConsoleEntries)
+}
+
+// errorsSince returns the last errors logged after the count was seen.
+func (l *tabLogs) errorsSince(seen, limit int) []string {
+	left := min(l.errors-seen, limit)
+	var out []string
+	for i := len(l.console) - 1; i >= 0 && left > 0; i-- {
+		if l.console[i].Level == "error" {
+			out = append(out, l.console[i].Text)
+			left--
+		}
+	}
+	slices.Reverse(out)
+	return out
 }
 
 func appendCapped[T any](list []T, item T, max int) []T {
@@ -68,6 +185,9 @@ type pageMessage struct {
 	Source  string          `json:"source"`
 	Favicon string          `json:"favicon"`
 	Element json.RawMessage `json:"element"`
+	// Page names the document the message came from; its requests' ids start
+	// with it.
+	Page string `json:"page"`
 	NetworkEntry
 }
 
@@ -98,18 +218,18 @@ func (m *Manager) HandlePageMessage(tabID string, trusted bool, raw string) (Pag
 		if level == "" {
 			level = "log"
 		}
-		m.logsFor(tabID).console = appendCapped(m.logsFor(tabID).console, ConsoleEntry{
+		m.logsFor(tabID).addConsole(ConsoleEntry{
 			Level: level, Text: clip(msg.Text, maxLogText), Source: msg.Source, At: now,
-		}, maxConsoleEntries)
+		})
 		return PageEvent{Kind: "console"}, true
 	case "net":
 		e := msg.NetworkEntry
 		e.At = now
 		e.URL = clip(e.URL, 2000)
-		l := m.logsFor(tabID)
-		l.network = appendCapped(l.network, e, maxNetworkEntries)
+		m.logsFor(tabID).noteRequest(e)
 		return PageEvent{Kind: "network"}, true
 	case "meta":
+		m.logsFor(tabID).dropPendingBefore(msg.Page)
 		if tab.Favicon == msg.Favicon {
 			return PageEvent{}, false
 		}
@@ -140,10 +260,9 @@ func (m *Manager) AddConsole(tabID, level, text, source string) {
 	if _, ok := m.tabs[tabID]; !ok {
 		return
 	}
-	l := m.logsFor(tabID)
-	l.console = appendCapped(l.console, ConsoleEntry{
+	m.logsFor(tabID).addConsole(ConsoleEntry{
 		Level: level, Text: clip(text, maxLogText), Source: source, At: time.Now().UnixMilli(),
-	}, maxConsoleEntries)
+	})
 }
 
 // Console returns a tab's console, oldest first, emptying it when clear.
@@ -199,16 +318,6 @@ func (m *Manager) ClearLogs(tabID string) {
 	}
 }
 
-func (m *Manager) consoleErrorCount(tabID string) int {
-	n := 0
-	for _, e := range m.logsFor(tabID).console {
-		if e.Level == "error" {
-			n++
-		}
-	}
-	return n
-}
-
 func (m *Manager) logsFor(tabID string) *tabLogs {
 	l := m.logs[tabID]
 	if l == nil {
@@ -222,5 +331,5 @@ func clip(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	return s[:n]
+	return strings.ToValidUTF8(s[:n], "")
 }

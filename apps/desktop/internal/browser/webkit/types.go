@@ -51,6 +51,9 @@ type Handler interface {
 	// the page itself could have sent it.
 	Message(tabID string, trusted bool, raw string)
 	OpenWindow(tabID, url string)
+	// MediaRequest is a page (at origin, as WebKit knows it) asking for the
+	// camera or microphone; settle must be called once.
+	MediaRequest(tabID, origin string, camera, microphone bool, settle func(allow bool))
 	WindowClosed(tabID string)
 	LoadFailed(tabID, url, errText string)
 	AllowNavigation(tabID, url string, mainFrame bool) int

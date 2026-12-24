@@ -27,6 +27,7 @@ import { BrowserTabStrip } from "./BrowserTabStrip";
 import { BrowserToolbar } from "./BrowserToolbar";
 import { ConsolePanel } from "./ConsolePanel";
 import { NetworkPanel } from "./NetworkPanel";
+import { PermissionBar } from "./PermissionBar";
 import {
   PageSketchBar,
   PageSketchCanvas,
@@ -412,6 +413,7 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
           {active.error}
         </div>
       ) : null}
+      {active ? <PermissionBar tabId={active.id} /> : null}
       {active ? <PasswordOfferBar tabId={active.id} /> : null}
       {findOpen && active ? (
         <BrowserFindBar

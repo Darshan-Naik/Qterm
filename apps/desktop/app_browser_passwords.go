@@ -54,6 +54,9 @@ func (a *App) browserTabGone(tabID string) {
 	if p := a.browserPasswords(); p != nil {
 		p.Forget(tabID)
 	}
+	if a.browserPerms != nil {
+		a.browserPerms.Forget(tabID)
+	}
 }
 
 func errPasswordsNotReady() error { return errors.New("the browser isn't ready yet") }

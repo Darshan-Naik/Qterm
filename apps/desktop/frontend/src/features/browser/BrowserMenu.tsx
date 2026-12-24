@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import {
   AppWindow,
@@ -27,8 +26,12 @@ import {
   ZoomOut,
 } from "lucide-react";
 import {
+  BrowserClearSiteData,
   BrowserDevices,
+  BrowserHasPermissions,
+  BrowserOpenDevTools,
   BrowserOpenExternal,
+  BrowserResetPermissions,
   BrowserSetDevice,
   BrowserSetZoom,
 } from "../../../wailsjs/go/main/App";
@@ -52,6 +55,7 @@ import { dockTab, popOutTab, runTabCommand } from "./actions";
 import { openBrowserExtensionPage, useBrowserExtensions } from "./browserExtrasApi";
 import { ExtensionsDialog } from "./ExtensionsDialog";
 import { ImportBrowserDialog } from "./ImportBrowserDialog";
+import { siteOrigin } from "./sitePermissions";
 import { captureTabSnapshot } from "./snapshot";
 import type { BrowserDevice, BrowserTab } from "./types";
 
@@ -145,34 +149,36 @@ export function BrowserMenu({
     });
     if (!ok) return;
     try {
-      await Call.ByName("main.App.BrowserClearSiteData", tab.id);
+      await BrowserClearSiteData(tab.id);
       runTabCommand(tab.id, "hard-reload");
       toast.success("Site data cleared");
-    } catch {
-      runTabCommand(tab.id, "hard-reload");
-      toast.info("Reloaded without cache");
+    } catch (e) {
+      toast.error(errorText(e, "Couldn't clear site data"));
     }
   };
-  const resetSitePermissions = async () => {
-    if (!tab) return;
+  const origin = siteOrigin(tab?.url);
+  const [hasPermissions, setHasPermissions] = useState(false);
+  const checkPermissions = () => {
+    if (!origin) return setHasPermissions(false);
+    void BrowserHasPermissions(origin).then(setHasPermissions, () => setHasPermissions(false));
+  };
+  const resetSitePermissions = () => {
     setMenuOpen(false);
-    let origin = tab.url;
-    try {
-      origin = new URL(tab.url).origin;
-    } catch {
-      // Keep raw URL if origin cannot be parsed.
-    }
-    try {
-      await Call.ByName("main.App.BrowserResetPermissions", origin);
-      toast.success("Site permissions reset");
-    } catch (e) {
-      toast.error(errorText(e, "Couldn't reset site permissions"));
-    }
+    void BrowserResetPermissions(origin).then(
+      () => toast.success("Site permissions reset"),
+      (e) => toast.error(errorText(e, "Couldn't reset site permissions"))
+    );
   };
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          if (open) checkPermissions();
+          setMenuOpen(open);
+        }}
+      >
         <WithTooltip label="More browser actions">
           <DropdownMenuTrigger asChild>
             <Button
@@ -341,7 +347,7 @@ export function BrowserMenu({
             disabled={!live}
             onSelect={() => {
               if (!tab) return;
-              void Call.ByName("main.App.BrowserOpenDevTools", tab.id).catch((e) =>
+              void BrowserOpenDevTools(tab.id).catch((e) =>
                 toast.error(errorText(e, "Couldn't open developer tools"))
               );
             }}
@@ -356,13 +362,12 @@ export function BrowserMenu({
             <RefreshCcw className="size-3.5 opacity-70" />
             Reload without cache
           </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!live || !web}
-            onSelect={() => void resetSitePermissions()}
-          >
-            <ShieldOff className="size-3.5 opacity-70" />
-            Reset site permissions
-          </DropdownMenuItem>
+          {live && hasPermissions ? (
+            <DropdownMenuItem onSelect={resetSitePermissions}>
+              <ShieldOff className="size-3.5 opacity-70" />
+              Reset site permissions
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             disabled={!live || !web}
             onSelect={() => void clearSiteData()}

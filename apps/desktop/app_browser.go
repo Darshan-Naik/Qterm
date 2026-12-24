@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"qterm/internal/browser"
@@ -38,6 +37,7 @@ func (a *App) startBrowser() {
 	if webkit.Supported() {
 		webkit.SetHandler(browserEvents{app: a})
 		a.startBrowserPasswords()
+		a.startBrowserPermissions()
 		a.browser.SetSurface(&nativeSurface{app: a})
 		go a.browserExt.Init()
 	}
@@ -462,9 +462,21 @@ func (a *App) BrowserDeleteHistory(rawURL string) error {
 	return nil
 }
 
-// BrowserClearSiteData clears cookies, storage, and caches for origin (or host).
-func (a *App) BrowserClearSiteData(origin string) error {
-	host := extractBrowserHost(origin)
+// BrowserClearSiteData clears the cookies, storage and caches of the site a
+// tab is on.
+func (a *App) BrowserClearSiteData(tabID string) error {
+	m, err := a.browserManager()
+	if err != nil {
+		return err
+	}
+	tab, ok := m.Get(tabID)
+	if !ok {
+		return &browserError{msg: "Browser tab not found."}
+	}
+	host := extractBrowserHost(tab.URL)
+	if host == "" {
+		return &browserError{msg: "This page has no site data."}
+	}
 	var firstErr error
 	if webkit.Supported() {
 		if err := webkit.ClearSiteData(host, 10*time.Second); err != nil {
@@ -473,7 +485,7 @@ func (a *App) BrowserClearSiteData(origin string) error {
 	}
 	// Best-effort in-page storage clear on open tabs matching the host so live
 	// pages drop in-memory localStorage/sessionStorage/CacheStorage immediately.
-	if a.browser != nil && a.browser.HasSurface() {
+	if m.HasSurface() {
 		const clearJS = `
 			try { localStorage.clear(); } catch {}
 			try { sessionStorage.clear(); } catch {}
@@ -492,35 +504,14 @@ func (a *App) BrowserClearSiteData(origin string) error {
 			} catch {}
 			return true;
 		`
-		for _, tab := range a.browser.List(nil) {
-			if host != "" && !hostMatches(extractBrowserHost(tab.URL), host) {
+		for _, tab := range m.List(nil) {
+			if !hostMatches(extractBrowserHost(tab.URL), host) {
 				continue
 			}
 			_, _ = webkit.Eval(tab.ID, clearJS, true, 2*time.Second)
 		}
 	}
 	return firstErr
-}
-
-var (
-	browserPermsMu sync.Mutex
-	browserPerms   = map[string]map[string]string{}
-)
-
-// BrowserResetPermissions clears any stored site permissions for origin.
-func (a *App) BrowserResetPermissions(origin string) error {
-	key := normalizeBrowserOrigin(origin)
-	browserPermsMu.Lock()
-	if key == "" {
-		clear(browserPerms)
-	} else {
-		delete(browserPerms, key)
-		if host := extractBrowserHost(origin); host != "" {
-			delete(browserPerms, host)
-		}
-	}
-	browserPermsMu.Unlock()
-	return nil
 }
 
 // BrowserGetNetworkLog returns the captured fetch/XHR entries for a tab.
@@ -533,6 +524,15 @@ func (a *App) BrowserGetNetworkLog(tabID string) []browser.NetworkEntry {
 		return []browser.NetworkEntry{}
 	}
 	return entries
+}
+
+// BrowserGetNetworkRequest returns one request of a tab in full.
+func (a *App) BrowserGetNetworkRequest(tabID, requestID string) (browser.NetworkDetail, error) {
+	m, err := a.browserManager()
+	if err != nil {
+		return browser.NetworkDetail{}, err
+	}
+	return m.NetworkDetail(strings.TrimSpace(tabID), requestID)
 }
 
 // BrowserGetConsoleLog returns the captured console entries for a tab.
@@ -568,21 +568,6 @@ func extractBrowserHost(raw string) string {
 		return ""
 	}
 	return strings.ToLower(strings.TrimPrefix(u.Hostname(), "."))
-}
-
-func normalizeBrowserOrigin(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return ""
-	}
-	if !strings.Contains(raw, "://") {
-		return extractBrowserHost(raw)
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return extractBrowserHost(raw)
-	}
-	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 }
 
 func hostMatches(candidate, target string) bool {

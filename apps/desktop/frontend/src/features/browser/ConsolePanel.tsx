@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Call } from "@wailsio/runtime";
-import { ChevronDown, ChevronRight, Copy, RefreshCw, Search, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, ChevronRight, Copy, Search, Trash2 } from "lucide-react";
+import { BrowserClearLogs, BrowserGetConsoleLog } from "../../../wailsjs/go/main/App";
 import { cn } from "@/lib/utils";
 import { formatTime } from "@/lib/formatTime";
+import { copyText } from "./copyText";
+import { useTabLog } from "./useTabLog";
 
 export type BrowserConsoleEntry = {
   id: string;
@@ -19,7 +20,6 @@ type ConsolePanelProps = {
   tabId: string;
 };
 
-const POLL_MS = 1000;
 const MAX_ROWS = 400;
 
 function normalizeLevel(raw: unknown): string {
@@ -95,49 +95,16 @@ function shortSource(source: string): string {
   }
 }
 
+const loadConsole = (tabId: string) => BrowserGetConsoleLog(tabId).then(normalizeConsoleEntries);
+
 /** Tab console log inspector with level filters, search, and expandable message details. */
 export function ConsolePanel({ tabId }: ConsolePanelProps) {
-  const [entries, setEntries] = useState<BrowserConsoleEntry[]>([]);
+  const { entries, setEntries } = useTabLog(tabId, loadConsole);
   const [filter, setFilter] = useState("");
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const pinnedRef = useRef(true);
-
-  const fetchLog = useCallback(
-    async (manual = false) => {
-      if (manual) setRefreshing(true);
-      try {
-        const res = await Call.ByName("main.App.BrowserGetConsoleLog", tabId);
-        setEntries(normalizeConsoleEntries(res));
-      } catch {
-        // Keep previous entries if a poll fails transiently.
-      } finally {
-        if (manual) setRefreshing(false);
-      }
-    },
-    [tabId]
-  );
-
-  useEffect(() => {
-    setEntries([]);
-    setExpandedId(null);
-    let alive = true;
-    const poll = () => {
-      void Call.ByName("main.App.BrowserGetConsoleLog", tabId)
-        .then((res) => {
-          if (alive) setEntries(normalizeConsoleEntries(res));
-        })
-        .catch(() => {});
-    };
-    poll();
-    const timer = window.setInterval(poll, POLL_MS);
-    return () => {
-      alive = false;
-      window.clearInterval(timer);
-    };
-  }, [tabId]);
 
   const counts = useMemo(() => {
     let errors = 0;
@@ -173,18 +140,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
   const handleClear = async () => {
     setEntries([]);
     setExpandedId(null);
-    try {
-      await Call.ByName("main.App.BrowserClearLogs", tabId);
-    } catch {
-      // Already cleared locally.
-    }
-  };
-
-  const copyMessage = (text: string) => {
-    void navigator.clipboard.writeText(text).then(
-      () => toast.success("Log message copied"),
-      () => toast.error("Couldn't copy log message")
-    );
+    await BrowserClearLogs(tabId).catch(() => {});
   };
 
   return (
@@ -221,15 +177,6 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
           )}
         >
           Warns{counts.warns > 0 ? ` (${counts.warns})` : ""}
-        </button>
-        <button
-          type="button"
-          aria-label="Refresh console log"
-          title="Refresh"
-          onClick={() => void fetchLog(true)}
-          className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-        >
-          <RefreshCw className={cn("size-3", refreshing && "animate-spin")} />
         </button>
         <button
           type="button"
@@ -316,7 +263,7 @@ export function ConsolePanel({ tabId }: ConsolePanelProps) {
                         </pre>
                         <button
                           type="button"
-                          onClick={() => copyMessage(entry.text)}
+                          onClick={() => copyText(entry.text, "Log message")}
                           aria-label="Copy message"
                           title="Copy message"
                           className="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
