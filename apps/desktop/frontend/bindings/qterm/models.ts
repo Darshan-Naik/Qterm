@@ -263,6 +263,21 @@ export interface KeepAwakeStatus {
 }
 
 /**
+ * NotchSettings is what the settings page shows.
+ */
+export interface NotchSettings {
+    /**
+     * Available is false on a Mac whose connected screens have no notch.
+     */
+    "available": boolean;
+
+    /**
+     * Mode is always | notifications | off.
+     */
+    "mode": string;
+}
+
+/**
  * PluginAutoUpdateSettings are the background switches for agent plugins.
  */
 export interface PluginAutoUpdateSettings {

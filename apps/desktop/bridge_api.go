@@ -7,7 +7,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
 	"qterm/internal/config"
-	"qterm/internal/notify"
+	"qterm/internal/notch"
 )
 
 func (a *App) startAgentBridge() {
@@ -478,14 +478,10 @@ func (b *bridgeAPI) NotifyUser(title, body, sessionID string, focus bool) error 
 		body = "An agent needs you in Qterm."
 	}
 	b.app.noteAttention(sessionID, title, body)
-	if b.app.poster != nil {
-		b.app.poster.Post(notify.Note{
-			ID:        "mcp-" + sessionID,
-			Title:     title,
-			Body:      body,
-			SessionID: sessionID,
-		})
-	}
+	b.app.announce(announcement{
+		tag: "mcp-" + sessionID, kind: notch.KindInput,
+		title: title, body: body, sessionID: sessionID, reply: true,
+	})
 	if focus {
 		b.app.revealWindow()
 		if sessionID != "" && b.app.app != nil {

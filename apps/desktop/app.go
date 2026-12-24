@@ -27,6 +27,8 @@ import (
 	"qterm/internal/keepawake"
 	"qterm/internal/hooks"
 	"qterm/internal/lsp"
+	"qterm/internal/notch"
+	"qterm/internal/notch/panel"
 	"qterm/internal/notify"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
@@ -157,6 +159,12 @@ type App struct {
 	botFrontWant        bool
 	botFrontTimer       *time.Timer
 	appInFront          bool
+	notch               *notch.Controller
+	notchDesk           *panel.Desk
+	notchFeed           *notchFeed
+	notchSyncMu         sync.Mutex
+	notchFrontMu        sync.Mutex
+	notchFrontTimer     *time.Timer
 	themeMenuMu         sync.Mutex
 	themeMenuItems      map[string]*application.MenuItem
 }
@@ -192,6 +200,7 @@ func (a *App) startup() {
 		a.pty.SetIntegrationDir(intDir)
 	}
 	a.initNotify()
+	a.initNotch()
 	a.initShellTracker()
 	a.initGlobalHotkey()
 	a.initQuickEntryHotkey()
@@ -228,6 +237,7 @@ func (a *App) startup() {
 	// the menu on ApplicationStarted (after the native loop is live).
 	a.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(a.setupMenu)
+		a.startNotch()
 	})
 	a.ready = true
 	a.noteLaunchVersion()
@@ -289,6 +299,7 @@ func (a *App) shutdown() {
 		_ = keepawake.Set(false)
 		globhotkey.UnregisterAll()
 		a.destroyTray()
+		a.stopNotch()
 		a.closeSecondaryWindows()
 		a.closeAllSideChats()
 		a.closeAllACP()

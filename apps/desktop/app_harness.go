@@ -386,6 +386,17 @@ func (a *App) ChatSteer(sessionID, prompt string, images []chat.Image) (ChatSend
 }
 
 func (a *App) chatSendUser(sessionID, prompt string, images []chat.Image, steer bool) (ChatSendResult, error) {
+	res, err := a.sendUserMessage(sessionID, prompt, images, steer)
+	var shown *chat.DeliveryError
+	if errors.As(err, &shown) {
+		return res, nil
+	}
+	return res, err
+}
+
+// sendUserMessage is chatSendUser that also reports a failure the timeline
+// already shows, for a caller away from the chat.
+func (a *App) sendUserMessage(sessionID, prompt string, images []chat.Image, steer bool) (ChatSendResult, error) {
 	if a.chat == nil {
 		return ChatSendResult{}, fmt.Errorf("chat is not ready")
 	}
@@ -409,10 +420,6 @@ func (a *App) chatSendUser(sessionID, prompt string, images []chat.Image, steer 
 		}
 		a.noteBotPrompt(sessionID)
 		a.noteTeamUserMessage(sessionID, prompt)
-	}
-	var shown *chat.DeliveryError
-	if errors.As(err, &shown) {
-		return res, nil
 	}
 	return res, err
 }

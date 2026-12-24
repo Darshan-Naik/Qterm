@@ -265,19 +265,27 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": "action_required", "text": text},
 	})
 	a.noteBotApproval(sessionID, req.Title)
-	detail := strings.TrimSpace(req.Title)
-	// A plain permission can be answered on the banner; a plan, a question
-	// or a form needs the app.
-	answerable := ""
-	if req.Plan == nil && req.Form == nil && len(req.Questions) == 0 {
-		answerable = req.ID
-	}
-	a.notifyNote(notify.KindNeedsInput, sessionID, "needs your approval", titleOr(detail, "The agent needs your approval."), answerable)
+	a.announceApproval(sessionID, req)
 	a.wakeBotBubbleForSession(sessionID)
+	detail := strings.TrimSpace(req.Title)
 	if detail == "" {
 		detail = "Waiting for approval."
 	}
 	a.reportToFollowers(sessionID, bots.FollowNeedsInput, detail)
+}
+
+// announceApproval tells the user an agent is stopped on an approval.
+func (a *App) announceApproval(sessionID string, req chat.Approval) {
+	// A plain permission can be answered on the spot; a plan, a question or a
+	// form needs the app.
+	answerable := ""
+	if req.Plan == nil && req.Form == nil && len(req.Questions) == 0 {
+		answerable = req.ID
+	}
+	a.notifyNews(sessionNews{
+		kind: notify.KindNeedsInput, sessionID: sessionID, suffix: "needs your approval",
+		body: titleOr(req.Title, "The agent needs your approval."), approval: true, approvalID: answerable,
+	})
 }
 
 // approvalSettled drops an answered or aborted approval; the attention mark
@@ -285,7 +293,10 @@ func (a *App) approvalAdded(sessionID string, req chat.Approval) {
 func (a *App) approvalSettled(sessionID, approvalID string, answered bool) {
 	if a.chat != nil {
 		a.chat.RemoveApproval(sessionID, approvalID)
-		if len(a.chat.Approvals(sessionID)) > 0 {
+		if rest := a.chat.Approvals(sessionID); len(rest) > 0 {
+			// What was shown may be the one just answered: show the next.
+			a.clearApprovalBanner(sessionID)
+			a.announceApproval(sessionID, rest[0])
 			return
 		}
 	}
@@ -297,9 +308,15 @@ func (a *App) approvalSettled(sessionID, approvalID string, answered bool) {
 	if answered {
 		state = "thinking"
 	}
+	a.emitAnswered(sessionID, state)
+}
+
+// emitAnswered moves a session on from waiting on the user, wherever they
+// answered. Work alone doesn't clear that mark on a session they aren't in.
+func (a *App) emitAnswered(sessionID, state string) {
 	a.emit("hook:intent", agentcli.Intent{
-		ID: "approval-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
-		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": state},
+		ID: "answered-" + sessionID, HookID: a.sessionAdapter(sessionID), SessionID: sessionID,
+		Type: agentcli.IntentAnimate, Payload: map[string]any{"state": state, "answered": true},
 	})
 }
 

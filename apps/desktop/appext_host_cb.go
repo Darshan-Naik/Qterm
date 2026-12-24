@@ -12,7 +12,7 @@ import (
 	"qterm/internal/appext"
 	"qterm/internal/fsx"
 	"qterm/internal/git"
-	"qterm/internal/notify"
+	"qterm/internal/notch"
 )
 
 var appextAskSeq atomic.Int64
@@ -217,13 +217,10 @@ func (c *appextCallbacks) ShowNotification(title, body string) error {
 		title = "Extension"
 	}
 	c.app.noteAttention("", title, body)
-	if c.app.poster != nil {
-		c.app.poster.Post(notify.Note{
-			ID:    fmt.Sprintf("appext-%d", time.Now().UnixNano()),
-			Title: title,
-			Body:  body,
-		})
-	}
+	c.app.announce(announcement{
+		tag: fmt.Sprintf("appext-%d", time.Now().UnixNano()), kind: notch.KindInfo,
+		title: title, body: body,
+	})
 	return nil
 }
 

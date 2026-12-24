@@ -283,7 +283,7 @@ func (a *App) killSessionUnchecked(id string) error {
 func (a *App) SetFocusedSession(id string) {
 	a.focusedSessionID = id
 	if id != "" && a.appIsFront() {
-		a.clearSessionNotifications(id)
+		a.seenSessionNotifications(id)
 	}
 	a.refreshBadge()
 }
@@ -297,7 +297,7 @@ func (a *App) AckSessionAttention(id string) {
 	}
 	a.markWaiting(id, false)
 	a.clearAttentionText(id)
-	a.clearSessionNotifications(id)
+	a.seenSessionNotifications(id)
 }
 
 func (a *App) PromoteSession(id, projectID string) error {

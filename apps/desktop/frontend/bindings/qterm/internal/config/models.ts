@@ -250,6 +250,11 @@ export interface AppConfig {
     "menuBarIcon"?: boolean | null;
 
     /**
+     * NotchMode is always | notifications | off. Empty means DefaultNotchMode.
+     */
+    "notchMode"?: string;
+
+    /**
      * ReleaseChannel is "stable" (default) or "pre" for pre-release update checks.
      */
     "releaseChannel"?: string;

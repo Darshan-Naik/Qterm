@@ -65,8 +65,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		}
 		// Bot workers report back to their bot; user-visible sessions notify directly.
 		if _, _, isWorker := a.jobForSession(ev.SessionID); !isWorker {
-			body := summarizeChatReply(ev.Reply)
-			a.notifyKind(notify.KindTaskComplete, ev.SessionID, "finished", body)
+			a.announceTurnEnd(ev.SessionID, ev.Reply)
 			if strings.TrimSpace(ev.Reply) != "" {
 				a.wakeBotBubbleForSession(ev.SessionID)
 				a.noteBotTurnEnd(ev.SessionID, ev.Reply)
@@ -78,6 +77,21 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		a.finishJobTurn(ev.SessionID, ev.Reply)
 		a.reportToFollowers(ev.SessionID, bots.FollowFinished, ev.Reply)
 	}()
+}
+
+// announceTurnEnd tells the user an agent finished. A bot is someone who said
+// something, so its words are the news, and one woken by a report often has
+// nothing to add.
+func (a *App) announceTurnEnd(sessionID, reply string) {
+	suffix, body := "finished", summarizeChatReply(reply)
+	if _, isBot := a.botForOwnSession(sessionID); isBot {
+		line := botNoteLine(reply)
+		if bots.IsSilentReply(reply) || line == "" {
+			return
+		}
+		suffix, body = "", line
+	}
+	a.notifyKind(notify.KindTaskComplete, sessionID, suffix, body)
 }
 
 func summarizeChatReply(reply string) string {

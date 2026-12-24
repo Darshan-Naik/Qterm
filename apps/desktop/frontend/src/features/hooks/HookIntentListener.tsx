@@ -79,7 +79,9 @@ export function HookIntentListener() {
         }
         const current = uiStore.get().paneAnimations[sessionId];
         const focused = uiStore.get().focusedSessionId === sessionId;
-        const next = nextAnimateState(current, state, focused);
+        // Answered from the notch or a notification: it no longer waits, seen or not.
+        const answered = intent.payload?.answered === true;
+        const next = nextAnimateState(answered ? undefined : current, state, focused);
         if (!next) return;
         const map = { ...uiStore.get().paneAnimations, [sessionId]: next };
         // Only real agent work moves last-active; a launch or resume doesn't.

@@ -8,7 +8,7 @@ import (
 
 	"qterm/internal/automations"
 	"qterm/internal/config"
-	"qterm/internal/notify"
+	"qterm/internal/notch"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -72,11 +72,10 @@ func (h *automationHost) ApplyChoices(sessionID string, c automations.ChatChoice
 }
 
 func (h *automationHost) Notify(a automations.Automation, title, body string) {
-	if h.app.poster != nil {
-		h.app.poster.Post(notify.Note{
-			ID: "automation-" + a.ID, Title: title, Body: body, SessionID: a.SessionID,
-		})
-	}
+	h.app.announce(announcement{
+		tag: "automation-" + a.ID, kind: notch.KindDone,
+		title: title, body: body, sessionID: a.SessionID, reply: true,
+	})
 	// Clicking the notification focuses the session; a run never steals focus.
 }
 

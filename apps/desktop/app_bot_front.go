@@ -12,6 +12,7 @@ func (a *App) onMainFocusChange(focused bool) {
 	if a == nil {
 		return
 	}
+	a.syncNotchFront()
 	a.botFrontMu.Lock()
 	defer a.botFrontMu.Unlock()
 	a.botFrontWant = focused

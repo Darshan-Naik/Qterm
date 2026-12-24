@@ -9,7 +9,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/managed"
-	"qterm/internal/notify"
+	"qterm/internal/notch"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
 )
@@ -209,11 +209,10 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 		body = "An agent needs you in Qterm."
 	}
 	h.app.noteAttention(callerSessionID, title, body)
-	if h.app.poster != nil {
-		h.app.poster.Post(notify.Note{
-			ID: "control-" + callerSessionID, Title: title, Body: body, SessionID: callerSessionID,
-		})
-	}
+	h.app.announce(announcement{
+		tag: "control-" + callerSessionID, kind: notch.KindInput,
+		title: title, body: body, sessionID: callerSessionID, reply: true,
+	})
 	if focus {
 		h.app.revealWindow()
 		if h.app.app != nil {

@@ -67,6 +67,9 @@ import * as mcp$0 from "./internal/mcp/models.js";
 import * as memory$0 from "./internal/memory/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as notch$0 from "./internal/notch/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as projectscripts$0 from "./internal/projectscripts/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -1261,6 +1264,13 @@ export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boole
     return $Call.ByID(751959541);
 }
 
+/**
+ * DismissNotchAlert closes an alert.
+ */
+export function DismissNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(1723228019, alertID);
+}
+
 export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3694318128, path, $number, commentID, kind, body);
 }
@@ -1517,6 +1527,20 @@ export function GetGitStatus(path: string): $CancellablePromise<git$0.Status> {
 
 export function GetLayout(key: string): $CancellablePromise<config$0.SplitNode> {
     return $Call.ByID(3526113653, key);
+}
+
+/**
+ * GetNotchSettings reports the notch setting and whether there is a notch.
+ */
+export function GetNotchSettings(): $CancellablePromise<$models.NotchSettings> {
+    return $Call.ByID(1103275822);
+}
+
+/**
+ * GetNotchSnapshot is what a display's notch should be showing.
+ */
+export function GetNotchSnapshot(displayID: number): $CancellablePromise<notch$0.Snapshot | null> {
+    return $Call.ByID(355365123, displayID);
 }
 
 /**
@@ -2115,6 +2139,13 @@ export function MoveProjectToGroup(projectID: string, groupID: string): $Cancell
 }
 
 /**
+ * NewSessionFromNotch opens Quick Entry.
+ */
+export function NewSessionFromNotch(): $CancellablePromise<void> {
+    return $Call.ByID(3935596363);
+}
+
+/**
  * OpenAppExtensionPanel asks the main window UI to host a panel tab.
  */
 export function OpenAppExtensionPanel(extensionID: string, panelID: string): $CancellablePromise<void> {
@@ -2136,12 +2167,26 @@ export function OpenBotOverlayChat(botID: string): $CancellablePromise<void> {
     return $Call.ByID(903479948, botID);
 }
 
+/**
+ * OpenFromNotch brings Qterm forward, on a session when given one.
+ */
+export function OpenFromNotch(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(2315959389, sessionID);
+}
+
 export function OpenInFinder(path: string): $CancellablePromise<void> {
     return $Call.ByID(2568891526, path);
 }
 
 export function OpenInIDE(path: string): $CancellablePromise<void> {
     return $Call.ByID(3167701326, path);
+}
+
+/**
+ * OpenNotchAlert follows an alert to its session.
+ */
+export function OpenNotchAlert(alertID: string): $CancellablePromise<void> {
+    return $Call.ByID(4108714073, alertID);
 }
 
 /**
@@ -2197,6 +2242,13 @@ export function PluginAutoUpdate(): $CancellablePromise<$models.PluginAutoUpdate
  */
 export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $CancellablePromise<automations$0.SchedulePreview> {
     return $Call.ByID(2002295093, schedule);
+}
+
+/**
+ * PreviewNotch shows a sample approval in the notch, Qterm in front or not.
+ */
+export function PreviewNotch(): $CancellablePromise<void> {
+    return $Call.ByID(739583251);
 }
 
 /**
@@ -2339,6 +2391,13 @@ export function ReorderSessions(projectID: string, ids: string[] | null): $Cance
     return $Call.ByID(3638044125, projectID, ids);
 }
 
+/**
+ * ReplyFromNotch sends what was typed under an alert to its agent.
+ */
+export function ReplyFromNotch(alertID: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3951440983, alertID, text);
+}
+
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(2035078869, path, $number, threadID, body);
 }
@@ -2349,6 +2408,14 @@ export function ReplyPullRequestThread(path: string, $number: number, threadID: 
  */
 export function ReportAgentActivity(input: string[] | null, done: string[] | null, running: string[] | null): $CancellablePromise<void> {
     return $Call.ByID(1112925165, input, done, running);
+}
+
+/**
+ * ReportNotchSize says how much of its window the page draws on, so clicks
+ * beside it reach what is underneath.
+ */
+export function ReportNotchSize(displayID: number, size: notch$0.Size): $CancellablePromise<void> {
+    return $Call.ByID(3814382558, displayID, size);
 }
 
 /**
@@ -2492,6 +2559,13 @@ export function RunAutomationNow(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * RunNotchAction presses one of an alert's buttons.
+ */
+export function RunNotchAction(alertID: string, actionID: string): $CancellablePromise<void> {
+    return $Call.ByID(1291732550, alertID, actionID);
+}
+
+/**
  * RunProviderUpdate updates one provider's CLI and returns its state after.
  */
 export function RunProviderUpdate(adapterID: string): $CancellablePromise<$models.ProviderUpdate> {
@@ -2592,6 +2666,13 @@ export function SaveMenuBarIcon(enabled: boolean): $CancellablePromise<void> {
  */
 export function SaveMotionLevel(level: string): $CancellablePromise<void> {
     return $Call.ByID(3723655616, level);
+}
+
+/**
+ * SaveNotchMode sets how much the notch shows and applies it at once.
+ */
+export function SaveNotchMode(mode: string): $CancellablePromise<void> {
+    return $Call.ByID(3922578993, mode);
 }
 
 /**
@@ -2818,6 +2899,13 @@ export function SetKeepAwakeLid(on: boolean): $CancellablePromise<$models.KeepAw
  */
 export function SetKeepAwakeMode(mode: string): $CancellablePromise<$models.KeepAwakeStatus> {
     return $Call.ByID(2668072470, mode);
+}
+
+/**
+ * SetNotchReply follows the reply box: closed, held or typing.
+ */
+export function SetNotchReply(displayID: number, state: notch$0.ReplyState): $CancellablePromise<void> {
+    return $Call.ByID(3148225497, displayID, state);
 }
 
 /**

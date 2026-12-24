@@ -23,6 +23,7 @@ export type {
     CreateTeamInput,
     IDEInfo,
     KeepAwakeStatus,
+    NotchSettings,
     PluginAutoUpdateSettings,
     ProviderUpdate,
     ProviderUpdateSettings,
