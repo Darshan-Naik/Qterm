@@ -98,6 +98,11 @@ export interface ReplyBox {
     "adapterId": string;
 
     /**
+     * Folder is where its agent runs, which may be a worktree.
+     */
+    "folder": string;
+
+    /**
      * Draft is text that couldn't be delivered, put back in the box.
      */
     "draft"?: string;

@@ -1,5 +1,4 @@
 import {
-  useCallback,
   useDeferredValue,
   useMemo,
   useRef,
@@ -8,25 +7,19 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { useUI } from "@/store/ui";
 import { InvocationChips } from "./InvocationChips";
 import { PromptMenuList, type PromptMenuPlacement } from "./PromptMenuList";
 import { parseInvocations, removeInvocation, type Invocation, type NamedItem, type PromptNames } from "./invocations";
-import { mentionToken, replaceToken, slashToken, wrapIndex } from "./promptMatch";
+import { replaceToken, wrapIndex } from "./promptMatch";
 import { commandMenuItems, mentionMenuItems, type PromptCommand } from "./promptMenuItems";
-import { useProjectFiles } from "./useProjectFiles";
-import { usePromptItems } from "./usePromptItems";
+import type { PromptNamesFound } from "./promptSources";
+import type { PromptTyping } from "./usePromptTyping";
 
-type PromptMenuOptions = {
+/** What a box gives its menu, whoever loads what it offers. */
+export type PromptBox = {
   value: string;
   onChange: (value: string) => void;
   inputRef: RefObject<HTMLTextAreaElement | null>;
-  /** Whose files "@" offers. None: only servers. */
-  projectId?: string;
-  /** Where the agent will run. Default: the project's own folder. */
-  folder?: string;
-  /** Empty: the default agent. */
-  adapterId?: string;
   /** What the running chat offers. Absent: what the agent is known to have in that folder. */
   commands?: readonly (NamedItem & { argumentHint?: string })[];
   /** Commands the app carries out itself, ahead of the agent's. */
@@ -34,6 +27,12 @@ type PromptMenuOptions = {
   placement?: PromptMenuPlacement;
   /** Off: no menu and no chips (a box that isn't a prompt right now). */
   enabled?: boolean;
+};
+
+type PromptMenuParts = PromptBox & {
+  typing: PromptTyping;
+  listed: PromptNamesFound;
+  files: readonly string[];
 };
 
 export type PromptMenu = {
@@ -56,36 +55,28 @@ const byName = <T extends NamedItem>(items: readonly T[]) =>
   new Map(items.map((item) => [item.name.replace(/^\//, "").toLowerCase(), item]));
 
 /**
- * The menu every prompt box shares: "/" for the agent's commands, skills and
- * MCP servers, "@" for the project's files and those servers, and the chips
- * that show what a message calls. So a skill can be picked wherever the user
- * writes to an agent.
+ * The menu itself, given what it offers: "/" for the agent's commands, skills
+ * and MCP servers, "@" for the project's files and those servers, and the
+ * chips that show what a message calls. It needs nothing of the app around it;
+ * a box inside the app uses `usePromptMenu`, which loads the rest.
  */
-export function usePromptMenu({
+export function usePromptMenuParts({
   value,
   onChange,
   inputRef,
-  projectId,
-  folder,
-  adapterId = "",
   commands: given,
   appCommands = NO_COMMANDS,
   placement = "above",
   enabled = true,
-}: PromptMenuOptions): PromptMenu {
-  const [caret, setCaret] = useState(0);
+  typing,
+  listed,
+  files,
+}: PromptMenuParts): PromptMenu {
+  const { caret, setCaret, command: typedCommand, mention: typedMention } = typing;
   const [highlight, setHighlight] = useState(0);
   // Escape hides the menu for the text as it stands; typing brings it back.
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const keyboardMove = useRef(false);
-
-  const typedCommand = enabled ? slashToken(value, caret) : undefined;
-  const typedMention = enabled && typedCommand === undefined ? mentionToken(value, caret) : undefined;
-
-  const projectPath = useUI((s) => (projectId ? s.projects.find((p) => p.id === projectId)?.path || "" : ""));
-  const asking = typedCommand !== undefined || typedMention !== undefined;
-  const listed = usePromptItems(adapterId, folder ?? projectPath, enabled, asking);
-  const files = useProjectFiles(projectId, typedMention !== undefined);
   const fileQuery = useDeferredValue(typedMention);
 
   const commands = useMemo<readonly PromptCommand[]>(() => {
@@ -174,10 +165,10 @@ export function usePromptMenu({
     return true;
   };
 
-  const track = useCallback((input: HTMLTextAreaElement) => {
-    setCaret(input.selectionStart);
+  const track = (input: HTMLTextAreaElement) => {
+    typing.track(input);
     setHighlight(0);
-  }, []);
+  };
 
   const remove = (invocation: Invocation) => {
     const text = removeInvocation(value, invocation);

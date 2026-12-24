@@ -16,7 +16,7 @@ export type NotchBot = {
   waiting: number;
 };
 export type NotchAction = { id: string; label: string; tone: ActionTone };
-export type NotchReplyTo = { projectId: string; adapterId: string; draft?: string };
+export type NotchReplyTo = { projectId: string; adapterId: string; folder: string; draft?: string };
 export type NotchAlert = {
   id: string;
   kind: AlertKind;

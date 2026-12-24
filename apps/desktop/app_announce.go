@@ -109,5 +109,5 @@ func (a *App) replyTo(sessionID string) (func(text string) error, notch.ReplyBox
 		a.activity.Typed(sessionID)
 		a.removeSessionBanners(sessionID)
 		return nil
-	}, notch.ReplyBox{ProjectID: meta.ProjectID, AdapterID: adapter}
+	}, notch.ReplyBox{ProjectID: meta.ProjectID, AdapterID: adapter, Folder: meta.Cwd}
 }

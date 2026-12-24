@@ -91,6 +91,8 @@ type Action struct {
 type ReplyBox struct {
 	ProjectID string `json:"projectId"`
 	AdapterID string `json:"adapterId"`
+	// Folder is where its agent runs, which may be a worktree.
+	Folder string `json:"folder"`
 	// Draft is text that couldn't be delivered, put back in the box.
 	Draft string `json:"draft,omitempty"`
 }

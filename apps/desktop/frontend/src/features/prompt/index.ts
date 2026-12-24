@@ -1,5 +1,6 @@
 export { PromptField } from "./PromptField";
-export { usePromptMenu, type PromptMenu } from "./usePromptMenu";
+export { usePromptMenu } from "./usePromptMenu";
+export type { PromptMenu } from "./usePromptMenuParts";
 export { InvocationChip } from "./InvocationChip";
 export {
   MCP_MENTION,
