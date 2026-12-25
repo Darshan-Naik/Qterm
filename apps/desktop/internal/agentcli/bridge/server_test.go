@@ -269,3 +269,25 @@ func TestHookEventFromTheHeaderFillsTheGap(t *testing.T) {
 		})
 	}
 }
+
+func TestHookFromTheLastRunIsIgnored(t *testing.T) {
+	t.Setenv(core.EnvRun, "")
+	seen := 0
+	s, err := NewServer(t.TempDir(), func(core.Intent) { seen++ }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv(core.EnvRun) != s.run {
+		t.Fatal("agents started now don't inherit this run")
+	}
+	for run, want := range map[string]int{"the-last-one": 0, s.run: 1, "": 1} {
+		seen = 0
+		req := httptest.NewRequest(http.MethodPost, "/v1/hooks/claude", strings.NewReader(`{"hook_event_name":"SessionEnd","session_id":"c"}`))
+		req.Header.Set("X-Qterm-Terminal-Id", "t1")
+		req.Header.Set("X-Qterm-Run", run)
+		s.handleSourceHook(httptest.NewRecorder(), req)
+		if (seen > 0) != (want > 0) {
+			t.Errorf("run %q: %d events", run, seen)
+		}
+	}
+}

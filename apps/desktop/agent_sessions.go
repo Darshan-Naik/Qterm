@@ -68,7 +68,9 @@ func (a *App) lastAgentQtermSession() string {
 // syncPersistedAgent records which CLI conversation is live in a terminal so
 // app relaunch can resume it. Session-end clears the record (shell is back).
 func (a *App) syncPersistedAgent(qtermID, cli, cliSessionID, intentType string, payload map[string]any) {
-	if qtermID == "" {
+	// Quitting ends every agent, and each says so: the record is for the next
+	// launch. A chat keeps its own, through its connection.
+	if qtermID == "" || a.shuttingDown || a.chatRouted(qtermID) {
 		return
 	}
 	state := ""
@@ -77,6 +79,10 @@ func (a *App) syncPersistedAgent(qtermID, cli, cliSessionID, intentType string, 
 	}
 	if intentType == "animate" && state == "none" {
 		a.clearAgentBind(cliSessionID)
+		// One the agent ran inside its own session ends without ending it.
+		if meta, ok := a.sessionMeta(qtermID); ok && cliSessionID != "" && meta.AgentSessionID != "" && meta.AgentSessionID != cliSessionID {
+			return
+		}
 		a.persistSessionAgent(qtermID, "", "")
 		return
 	}

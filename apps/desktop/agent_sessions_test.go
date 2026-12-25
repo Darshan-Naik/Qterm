@@ -106,3 +106,42 @@ func TestPersistSessionAgent(t *testing.T) {
 		t.Fatalf("session_end should clear %+v", got)
 	}
 }
+
+// What a session is resumed by must outlive the agent that quit with the app.
+func TestAnAgentsEndKeepsWhatTheSessionIsResumedBy(t *testing.T) {
+	end := map[string]any{"state": "none"}
+	terminal := config.SessionMeta{ID: "t1", Name: "t1", AgentCLI: "claude", AgentSessionID: "conv-1"}
+	conversation := func(a *App, id string) string {
+		meta, _ := a.sessionMeta(id)
+		return meta.AgentSessionID
+	}
+	t.Run("a chat keeps its own", func(t *testing.T) {
+		c := chatSession("c1")
+		c.AgentSessionID = "conv-1"
+		a, _ := newChatTestApp(t, c)
+		a.syncPersistedAgent("c1", "claude", "conv-1", "animate", end)
+		a.syncPersistedAgent("c1", "claude", "conv-2", "animate", map[string]any{"state": "thinking"})
+		if got := conversation(a, "c1"); got != "conv-1" {
+			t.Fatalf("resumed by %q", got)
+		}
+	})
+	t.Run("quitting", func(t *testing.T) {
+		a, _ := newChatTestApp(t, terminal)
+		a.shuttingDown = true
+		a.syncPersistedAgent("t1", "claude", "conv-1", "animate", end)
+		if got := conversation(a, "t1"); got != "conv-1" {
+			t.Fatalf("resumed by %q", got)
+		}
+	})
+	t.Run("an agent run inside it", func(t *testing.T) {
+		a, _ := newChatTestApp(t, terminal)
+		a.syncPersistedAgent("t1", "claude", "other", "animate", end)
+		if got := conversation(a, "t1"); got != "conv-1" {
+			t.Fatalf("resumed by %q", got)
+		}
+		a.syncPersistedAgent("t1", "claude", "conv-1", "animate", end)
+		if got := conversation(a, "t1"); got != "" {
+			t.Fatalf("still resumed by %q", got)
+		}
+	})
+}

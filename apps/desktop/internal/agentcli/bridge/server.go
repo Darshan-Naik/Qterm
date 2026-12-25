@@ -7,11 +7,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
 
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
+
+	"github.com/google/uuid"
 )
 
 // ControlAPI is implemented by the app for MCP/HTTP tool calls.
@@ -42,6 +45,7 @@ type Server struct {
 	port     int
 	onIntent func(core.Intent)
 	api      ControlAPI
+	run      string // this run of the app, see core.EnvRun
 
 	http *http.Server
 	seq  atomic.Uint64
@@ -52,7 +56,13 @@ func NewServer(dataDir string, onIntent func(core.Intent), api ControlAPI) (*Ser
 	if err != nil {
 		return nil, err
 	}
+	run := uuid.NewString()
+	// Every agent started from here on inherits it.
+	if err := os.Setenv(core.EnvRun, run); err != nil {
+		return nil, err
+	}
 	return &Server{
+		run:      run,
 		dataDir:  dataDir,
 		token:    token,
 		port:     core.DefaultPort,
@@ -156,6 +166,13 @@ func (s *Server) handleSourceHook(w http.ResponseWriter, r *http.Request) {
 		qtermID = core.FirstString(raw, "qterm_terminal_id", "QTERM_SESSION_ID")
 	}
 	if qtermID == "" {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+		return
+	}
+	// An agent of the app's last run, still saying goodbye. The session it names
+	// has moved on, and its end would clear what that one is resumed by.
+	if run := strings.TrimSpace(r.Header.Get("X-Qterm-Run")); run != "" && run != s.run {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{}`))
 		return

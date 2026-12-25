@@ -14,7 +14,12 @@ const PluginName = "qterm"
 // After an app update, connected CLIs still on an older version are reinstalled
 // so their Qterm skills, hooks, and MCP match this build. Bump this when those
 // artifacts change, and update TestPluginVersionBumped with the new value.
-const Version = "1.4.4"
+const Version = "1.4.5"
+
+// EnvRun names the run of the app an agent was started in. What it inherits
+// tells a hook that comes late, from an agent the last run left, from this
+// one's.
+const EnvRun = "QTERM_RUN"
 
 // PluginVersion is the qterm plugin package version shipped with this app build.
 func PluginVersion() string { return Version }
@@ -59,7 +64,7 @@ if [[ -f "$BRIDGE" ]]; then
 fi
 BODY=$(cat)
 HDRS=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "X-Qterm-Hook: %s")
-HDRS+=(-H "X-Qterm-Terminal-Id: $QTERM_SESSION_ID")
+HDRS+=(-H "X-Qterm-Terminal-Id: $QTERM_SESSION_ID" -H "X-Qterm-Run: ${QTERM_RUN:-}")
 if [[ -n "${QTERM_PROJECT_ID:-}" ]]; then
   HDRS+=(-H "X-Qterm-Project-Id: $QTERM_PROJECT_ID")
 fi
