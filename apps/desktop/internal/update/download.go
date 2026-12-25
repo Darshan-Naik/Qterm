@@ -18,10 +18,15 @@ const (
 	StateReady       = "ready"
 	StateError       = "error"
 
-	downloadTimeout       = 10 * time.Minute
 	downloadHeaderTimeout = 30 * time.Second
 	downloadTLSTimeout    = 15 * time.Second
 )
+
+// downloadStall is how long a download may go without a byte before it is given
+// up and tried again. There is no limit on the whole: a slow line gets there.
+var downloadStall = 45 * time.Second
+
+var errStalled = errors.New("update download: timeout, nothing received")
 
 var (
 	downloadAttempts = 4
@@ -137,7 +142,7 @@ func downloadClient(forceHTTP1 bool) *http.Client {
 		tr.ForceAttemptHTTP2 = false
 		tr.TLSNextProto = map[string]func(authority string, c *tls.Conn) http.RoundTripper{}
 	}
-	return &http.Client{Timeout: downloadTimeout, Transport: tr}
+	return &http.Client{Transport: tr}
 }
 
 type downloadHTTPError struct{ status int }
@@ -208,14 +213,18 @@ func UserDownloadError(err error) string {
 }
 
 type countWriter struct {
-	n    int64
-	fn   func(int64)
-	last time.Time
+	n     int64
+	fn    func(int64)
+	heard func()
+	last  time.Time
 }
 
 func (w *countWriter) Write(p []byte) (int, error) {
 	n, err := len(p), error(nil)
 	w.n += int64(n)
+	if w.heard != nil {
+		w.heard()
+	}
 	if w.fn != nil {
 		now := time.Now()
 		if w.last.IsZero() || now.Sub(w.last) >= 200*time.Millisecond {
@@ -273,6 +282,8 @@ func Download(ctx context.Context, url, dest string, progress func(bytes, total 
 }
 
 func downloadOnce(ctx context.Context, url, dest string, progress func(bytes, total int64), forceHTTP1 bool) error {
+	ctx, giveUp := context.WithCancelCause(ctx)
+	defer giveUp(nil)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
@@ -301,7 +312,9 @@ func downloadOnce(ctx context.Context, url, dest string, progress func(bytes, to
 	if err != nil {
 		return err
 	}
-	cw := &countWriter{fn: func(n int64) {
+	stall := time.AfterFunc(downloadStall, func() { giveUp(errStalled) })
+	defer stall.Stop()
+	cw := &countWriter{heard: func() { stall.Reset(downloadStall) }, fn: func(n int64) {
 		if progress != nil {
 			progress(n, total)
 		}
@@ -310,6 +323,9 @@ func downloadOnce(ctx context.Context, url, dest string, progress func(bytes, to
 	closeErr := f.Close()
 	if copyErr != nil {
 		_ = os.Remove(part)
+		if errors.Is(context.Cause(ctx), errStalled) {
+			return errStalled
+		}
 		return copyErr
 	}
 	if closeErr != nil {

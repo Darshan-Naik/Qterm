@@ -7,9 +7,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestIsInstallerURL(t *testing.T) {
@@ -222,5 +224,33 @@ func TestDownloadCancel(t *testing.T) {
 	err := Download(ctx, srv.URL, dest, nil)
 	if err == nil {
 		t.Fatal("expected cancel")
+	}
+}
+
+func TestDownloadGivesUpOnAStalledConnection(t *testing.T) {
+	prevRetry, prevStall := downloadRetry, downloadStall
+	downloadRetry, downloadStall = 0, 60*time.Millisecond
+	t.Cleanup(func() { downloadRetry, downloadStall = prevRetry, prevStall })
+
+	body := []byte("dmg-bytes-here")
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		if hits.Add(1) == 1 {
+			_, _ = w.Write(body[:4])
+			w.(http.Flusher).Flush()
+			<-r.Context().Done() // open, and silent
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+
+	dest := filepath.Join(t.TempDir(), "x.dmg")
+	if err := Download(context.Background(), srv.URL, dest, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(dest); string(got) != string(body) || hits.Load() != 2 {
+		t.Fatalf("got %q after %d tries", got, hits.Load())
 	}
 }
