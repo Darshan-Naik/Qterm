@@ -251,6 +251,11 @@ func (a *App) finishJobTurn(ev chat.TurnEvent, more bool) {
 	// It stopped without job_report. Its last reply is the best account of what
 	// happened, so that is what the bot gets.
 	reply := strings.TrimSpace(ev.Reply)
+	if ev.Interrupted && reply == "" {
+		a.endJob(ev.SessionID, bots.JobFailed, "The worker was stopped before it reported anything.")
+		a.closeACP(ev.SessionID)
+		return
+	}
 	if reply == "" {
 		reply = "The worker finished without reporting anything. Use bot_message_job to ask it what it did."
 	}

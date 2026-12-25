@@ -271,3 +271,11 @@ func TestBotWorktreesHiddenAndSwept(t *testing.T) {
 		t.Fatalf("the uncommitted one should be in view, got %d", got)
 	}
 }
+
+func TestStoppedWorkerFailsItsJob(t *testing.T) {
+	a, _, _ := newTestBotHarness(t)
+	a.finishJobTurn(chat.TurnEvent{SessionID: "worker-s1", Interrupted: true}, false)
+	if j := a.BotJobForSession("worker-s1"); j.Status != bots.JobFailed {
+		t.Fatalf("job %+v", j)
+	}
+}

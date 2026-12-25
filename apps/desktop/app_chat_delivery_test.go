@@ -415,3 +415,25 @@ func TestChatSendWithoutAgentRefusesInsteadOfSticking(t *testing.T) {
 		t.Fatal("GetChatState should clear stale Working state on agent-less sessions")
 	}
 }
+
+// An agent in a chat runs the app's hooks as well, the first of them before its
+// connection is up.
+func TestHooksOfAStartingChatDontEndItsTurn(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	var ended []chat.TurnEvent
+	a.chat.SetTurnObserver(func(ev chat.TurnEvent) {
+		if !ev.Working {
+			ended = append(ended, ev)
+		}
+	})
+	a.chat.SetWorking("c1", true)
+	for _, state := range []string{"idle", "none", "thinking", "task_complete"} {
+		a.observeHarnessIntent("animate", "c1", map[string]any{"state": state})
+	}
+	if len(ended) > 0 {
+		t.Fatalf("a hook ended the turn: %+v", ended)
+	}
+	if !a.chat.Snapshot("c1").Working {
+		t.Fatal("no longer working")
+	}
+}

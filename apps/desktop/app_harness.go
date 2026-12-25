@@ -795,8 +795,10 @@ func (a *App) observeHarnessIntent(intentType, sessionID string, payload map[str
 	if sessionID == "" {
 		return
 	}
-	// A live chat connection streams its own timeline; hook cards would repeat it.
-	if _, live := a.acpConn(sessionID); live {
+	// A chat's own connection streams its timeline and says when a turn is over.
+	// Its agent runs the hooks too, and the first comes while it still starts:
+	// "idle" then read as the turn having been stopped.
+	if a.chatRouted(sessionID) {
 		return
 	}
 	if a.chat != nil {
