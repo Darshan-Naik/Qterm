@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { keepsFollowing } from "./followScroll";
 import type { ChatItem } from "./types";
+import { useReaderInput } from "./useReaderInput";
 
 /** Rows carry this with their timeline key, so a reader's spot can be found again. */
 export const ENTRY_ATTR = "data-chat-entry";
@@ -80,6 +81,7 @@ export function useReaderScroll({
   const hiddenRef = useRef(false);
   const sizeRef = useRef({ w: 0, h: 0 });
   const lastTopRef = useRef(0);
+  const byReader = useReaderInput(scrollRef);
 
   const setFollow = useCallback((follow: boolean) => {
     followRef.current = follow;
@@ -175,9 +177,16 @@ export function useReaderScroll({
     if (!el || el.clientHeight === 0 || hiddenRef.current) return;
     // Still putting the reader back: this scroll is ours.
     if (pendingRef.current) return;
-    const at = { top: el.scrollTop, before: lastTopRef.current, fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight };
-    lastTopRef.current = el.scrollTop;
+    const at = {
+      top: el.scrollTop,
+      before: lastTopRef.current,
+      fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight,
+      byReader: byReader(),
+    };
     const follow = keepsFollowing(at, followRef.current);
+    // The page moved itself and its size is as it was, so nothing else puts it back.
+    if (follow && at.fromBottom > 1 && !at.byReader) el.scrollTop = el.scrollHeight;
+    lastTopRef.current = el.scrollTop;
     if (follow !== followRef.current) {
       followRef.current = follow;
       setPinnedState(follow);
@@ -191,7 +200,7 @@ export function useReaderScroll({
     // Find mounts everything; the restore mounts back as far as it needs instead.
     const mounted = Number.isFinite(mountTailRef.current) ? mountTailRef.current : defaultMountTail;
     readerSpots.set(sessionRef.current, { ...entry, mountTail: mounted });
-  }, [scrollRef, defaultMountTail]);
+  }, [scrollRef, defaultMountTail, byReader]);
 
   return { pinnedToBottom, setFollow, handleScroll };
 }

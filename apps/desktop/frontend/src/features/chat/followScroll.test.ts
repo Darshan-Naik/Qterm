@@ -2,18 +2,29 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { keepsFollowing } from "./followScroll.ts";
 
+const move = (top: number, before: number, fromBottom: number, byReader = false) => ({ top, before, fromBottom, byReader });
+
 describe("following a chat", () => {
-  it("lets go at the smallest move up, inside the margin too", () => {
-    assert.equal(keepsFollowing({ top: 990, before: 1000, fromBottom: 10 }, true), false);
+  it("lets go at the reader's smallest move up", () => {
+    assert.equal(keepsFollowing(move(990, 1000, 10, true), true), false);
+  });
+  it("holds on when a line swapped for another nudges the page", () => {
+    assert.equal(keepsFollowing(move(798, 821, 23), true), true);
+  });
+  it("lets go when something jumps to an earlier message", () => {
+    assert.equal(keepsFollowing(move(200, 1000, 800), true), false);
   });
   it("holds on when the page grew under it", () => {
-    assert.equal(keepsFollowing({ top: 1000, before: 1000, fromBottom: 400 }, true), true);
+    assert.equal(keepsFollowing(move(1000, 1000, 400), true), true);
   });
   it("holds on when the page shrank and took the view with it", () => {
-    assert.equal(keepsFollowing({ top: 700, before: 1000, fromBottom: 0 }, true), true);
+    assert.equal(keepsFollowing(move(700, 1000, 0), true), true);
+  });
+  it("doesn't pull back a scroll still coasting up", () => {
+    assert.equal(keepsFollowing(move(970, 990, 30), false), false);
   });
   it("resumes near the bottom, and not before", () => {
-    assert.equal(keepsFollowing({ top: 900, before: 800, fromBottom: 100 }, false), false);
-    assert.equal(keepsFollowing({ top: 960, before: 900, fromBottom: 40 }, false), true);
+    assert.equal(keepsFollowing(move(900, 800, 100, true), false), false);
+    assert.equal(keepsFollowing(move(960, 900, 40, true), false), true);
   });
 });
