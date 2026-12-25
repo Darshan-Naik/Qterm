@@ -1,6 +1,7 @@
 package project
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -36,6 +37,28 @@ func TestReorder(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("order %v, want %v", got, want)
+		}
+	}
+}
+
+func TestAddingATrackedFolderReturnsItsProject(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewService(config.NewTestStore(filepath.Join(dir, "config.json")))
+	repo, link := filepath.Join(dir, "repo"), filepath.Join(dir, "link")
+	if err := os.Mkdir(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(repo, link); err != nil {
+		t.Fatal(err)
+	}
+	first, err := svc.Add(repo, "mine")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, spelling := range []string{repo, repo + "/", link} {
+		again, err := svc.Add(spelling, "other")
+		if err != nil || again.ID != first.ID || again.Name != "mine" {
+			t.Fatalf("%s: %+v, %v", spelling, again, err)
 		}
 	}
 }

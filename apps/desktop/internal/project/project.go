@@ -1,6 +1,7 @@
 package project
 
 import (
+	"os"
 	"path/filepath"
 	"time"
 
@@ -24,10 +25,17 @@ func (s *Service) List() []config.ProjectMeta {
 	return s.store.Get().Projects
 }
 
+// Add tracks a folder. One that is tracked already, by whatever spelling, is
+// returned as it is.
 func (s *Service) Add(path, name string) (config.ProjectMeta, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return config.ProjectMeta{}, err
+	}
+	for _, p := range s.store.Get().Projects {
+		if sameFolder(p.Path, abs) {
+			return p, nil
+		}
 	}
 	if name == "" {
 		name = filepath.Base(abs)
@@ -44,6 +52,19 @@ func (s *Service) Add(path, name string) (config.ProjectMeta, error) {
 		cfg.Projects = append(cfg.Projects, p)
 	})
 	return p, err
+}
+
+// sameFolder sees through links and, on a disk that ignores it, letter case.
+func sameFolder(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	first, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	second, err := os.Stat(b)
+	return err == nil && os.SameFile(first, second)
 }
 
 func (s *Service) Remove(id string) error {
