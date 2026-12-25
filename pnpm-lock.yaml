@@ -8,6 +8,9 @@ patchedDependencies:
   bot-avatars@0.2.2:
     hash: 6394a013f7e59889de781afdceda4cfa885b526241045a0a77c4ebeae689dae4
     path: patches/bot-avatars@0.2.2.patch
+  thinking-orbs@0.3.2:
+    hash: 13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815
+    path: patches/thinking-orbs@0.3.2.patch
 
 importers:
 
@@ -134,7 +137,7 @@ importers:
         version: 3.7.3
       thinking-orbs:
         specifier: ^0.3.2
-        version: 0.3.2(react@19.3.1)
+        version: 0.3.2(patch_hash=13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815)(react@19.3.1)
       voice-glow:
         specifier: 0.5.0
         version: 0.5.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -180,7 +183,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       thinking-orbs:
         specifier: ^0.3.2
-        version: 0.3.2(react@19.3.1)
+        version: 0.3.2(patch_hash=13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815)(react@19.3.1)
     devDependencies:
       '@tailwindcss/postcss':
         specifier: ^4.3.3
@@ -3738,7 +3741,7 @@ snapshots:
 
   tapable@2.3.6: {}
 
-  thinking-orbs@0.3.2(react@19.3.1):
+  thinking-orbs@0.3.2(patch_hash=13dd9c2204e9c70d9c51ba8974673194ddd740b07a97cec0aa2bacfc2f63d815)(react@19.3.1):
     dependencies:
       react: 19.3.1
 
