@@ -187,6 +187,13 @@ export function subscribeAppEvents(): () => void {
       void import("@/features/browser").then(({ openBrowserPanel }) => openBrowserPanel(projectId));
     }),
 
+    on("browser:agent-opened", (payload?: { projectId?: string; tabId?: string }) => {
+      const projectId = String(payload?.projectId || "").trim();
+      const tabId = String(payload?.tabId || "").trim();
+      if (!projectId || !tabId) return;
+      void import("@/features/browser").then(({ showAgentPage }) => showAgentPage(projectId, tabId));
+    }),
+
     on("appext:changed", () => {
       void refreshExtensions();
     }),
