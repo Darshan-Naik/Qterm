@@ -24,3 +24,7 @@ apps/web/tsconfig.tsbuildinfo
 .DS_Store
 # go build in apps/desktop
 apps/desktop/qterm
+
+# Native helpers, compiled from apps/desktop/native
+apps/desktop/build/native/qterm-computer-use
+apps/desktop/build/native/qterm-dictation
