@@ -16,6 +16,8 @@ import {
   trackSessionDragPoint,
   type DropEdge,
 } from "@/lib/sessionDrag";
+import { CrashNote } from "@/components/CrashNote";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TerminalView } from "@/features/terminal";
 import { ChatPanel } from "@/features/chat";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
@@ -127,26 +129,32 @@ export function PaneLeaf({
         <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
       ) : null}
       <div ref={bodyScope} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        {isNewChatTab(sessionId) ? (
-          <Suspense fallback={<div className="size-full bg-panel" />}>
-            <NewChatPanel paneId={paneId} />
-          </Suspense>
-        ) : workspaceTab ? (
-          // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
-          <div className="size-full" onMouseDown={focusThisTab}>
+        <ErrorBoundary
+          name="A tab"
+          resetKey={sessionId}
+          fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
+        >
+          {isNewChatTab(sessionId) ? (
             <Suspense fallback={<div className="size-full bg-panel" />}>
-              {workspaceTab.kind === "orchestrator" ? (
-                <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
-              ) : (
-                <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
-              )}
+              <NewChatPanel paneId={paneId} />
             </Suspense>
-          </div>
-        ) : chatView ? (
-          <ChatPanel sessionId={sessionId} paneId={paneId} />
-        ) : (
-          <TerminalView sessionId={sessionId} paneId={paneId} />
-        )}
+          ) : workspaceTab ? (
+            // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
+            <div className="size-full" onMouseDown={focusThisTab}>
+              <Suspense fallback={<div className="size-full bg-panel" />}>
+                {workspaceTab.kind === "orchestrator" ? (
+                  <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
+                ) : (
+                  <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
+                )}
+              </Suspense>
+            </div>
+          ) : chatView ? (
+            <ChatPanel sessionId={sessionId} paneId={paneId} />
+          ) : (
+            <TerminalView sessionId={sessionId} paneId={paneId} />
+          )}
+        </ErrorBoundary>
         {edge ? (
           <DropIndicator
             edge={edge}

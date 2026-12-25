@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { NotchOverlay } from "@/features/notch";
 import "./styles/globals.css";
 import "./features/notch/notch.css";
@@ -13,6 +14,8 @@ document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <NotchOverlay displayId={displayId} />
+    <ErrorBoundary name="The notch">
+      <NotchOverlay displayId={displayId} />
+    </ErrorBoundary>
   </StrictMode>
 );

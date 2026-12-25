@@ -1,5 +1,7 @@
 import { lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { CrashNote } from "@/components/CrashNote";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { BarsProvider } from "@/features/bars";
@@ -69,32 +71,40 @@ export function WorkspaceLayout() {
                     transition={{ duration: 0.14, ease: MOTION_EASE }}
                     className="absolute inset-0 z-20 flex min-h-0 min-w-0 bg-panel"
                   >
-                    <Suspense fallback={<div className="size-full bg-panel" />}>
-                      {overlay.kind === "file" ? (
-                        <FileViewerOverlay
-                          projectId={overlay.projectId}
-                          repoPath={overlay.repoPath}
-                          path={overlay.path}
-                          revealLine={overlay.revealLine}
-                          revealColumn={overlay.revealColumn}
-                          revealToken={overlay.revealToken}
-                        />
-                      ) : null}
-                      {overlay.kind === "diff" ? (
-                        <DiffViewerOverlay
-                          projectId={overlay.projectId}
-                          repoPath={overlay.repoPath}
-                          path={overlay.path}
-                          staged={overlay.staged}
-                          commit={overlay.commit}
-                          oldPath={overlay.oldPath}
-                          base={overlay.base}
-                        />
-                      ) : null}
-                      {overlay.kind === "review" ? (
-                        <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
-                      ) : null}
-                    </Suspense>
+                    <ErrorBoundary
+                      name="An editor"
+                      resetKey={`${overlay.kind}:${overlayKey(overlay)}`}
+                      fallback={(error, retry) => (
+                        <CrashNote title="This couldn't be shown" error={error} onRetry={retry} />
+                      )}
+                    >
+                      <Suspense fallback={<div className="size-full bg-panel" />}>
+                        {overlay.kind === "file" ? (
+                          <FileViewerOverlay
+                            projectId={overlay.projectId}
+                            repoPath={overlay.repoPath}
+                            path={overlay.path}
+                            revealLine={overlay.revealLine}
+                            revealColumn={overlay.revealColumn}
+                            revealToken={overlay.revealToken}
+                          />
+                        ) : null}
+                        {overlay.kind === "diff" ? (
+                          <DiffViewerOverlay
+                            projectId={overlay.projectId}
+                            repoPath={overlay.repoPath}
+                            path={overlay.path}
+                            staged={overlay.staged}
+                            commit={overlay.commit}
+                            oldPath={overlay.oldPath}
+                            base={overlay.base}
+                          />
+                        ) : null}
+                        {overlay.kind === "review" ? (
+                          <ChangesReviewPanel projectId={overlay.projectId} repoPath={overlay.repoPath} />
+                        ) : null}
+                      </Suspense>
+                    </ErrorBoundary>
                   </motion.div>
                 ) : null}
               </AnimatePresence>
@@ -106,7 +116,9 @@ export function WorkspaceLayout() {
             <BrowserSurface />
           </div>
           <div className={zenMode ? "hidden" : "contents"}>
-            <ToolSidebar />
+            <ErrorBoundary name="The tools panel">
+              <ToolSidebar />
+            </ErrorBoundary>
           </div>
         </div>
         {zenMode ? null : <WorkspaceBottomBar />}
