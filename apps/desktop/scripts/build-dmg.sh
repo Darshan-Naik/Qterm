@@ -125,7 +125,7 @@ hdiutil create \
   -volname "$APP_NAME" \
   -srcfolder "$STAGE" \
   -ov \
-  -format UDZO \
+  -format ULMO \
   "$DMG_DOWNLOAD"
 
 echo
