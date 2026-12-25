@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -191,5 +194,78 @@ func TestToolsSplitWriteNotify(t *testing.T) {
 	rr = post("/v1/tools/projects/proj-1/delete", map[string]any{})
 	if rr.Code != http.StatusOK || api.deletedID != "proj-1" {
 		t.Fatalf("delete project %d %s got=%q", rr.Code, rr.Body.String(), api.deletedID)
+	}
+}
+
+// The script agents run on every hook, for real: nothing in it may need more
+// than a bare Mac has.
+func TestRelayScriptNeedsOnlySystemTools(t *testing.T) {
+	type call struct {
+		path, auth string
+		body       map[string]any
+		event      string
+	}
+	calls := make(chan call, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		c := call{path: r.URL.Path, auth: r.Header.Get("Authorization"), event: r.Header.Get("X-Qterm-Event")}
+		_ = json.NewDecoder(r.Body).Decode(&c.body)
+		calls <- c
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	endpoint := core.EndpointPath(dir)
+	if err := os.MkdirAll(filepath.Dir(endpoint), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.MarshalIndent(map[string]any{"url": srv.URL, "token": "live-token"}, "", "  ")
+	if err := os.WriteFile(endpoint, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(dir, "relay.sh")
+	if err := os.WriteFile(script, []byte(core.RelayScriptBody(dir, "stale-token", "claude")), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := filepath.Join(dir, "bin")
+	if err := os.Mkdir(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range []string{"cat", "curl", "head", "sed"} {
+		at, err := exec.LookPath(tool)
+		if err != nil {
+			t.Skip(tool, "missing")
+		}
+		if err := os.Symlink(at, filepath.Join(bin, tool)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("/bin/bash", script, "agy", "PostToolUse")
+	cmd.Env = []string{"PATH=" + bin, "QTERM_SESSION_ID=s1"}
+	cmd.Stdin = strings.NewReader(`{"text":"it's \"quoted\" 100%"}`)
+	out, err := cmd.CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "{}" {
+		t.Fatalf("%v: %s", err, out)
+	}
+	got := <-calls
+	if got.path != "/v1/hooks/agy" || got.auth != "Bearer live-token" || got.event != "PostToolUse" || got.body["text"] != `it's "quoted" 100%` {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestHookEventFromTheHeaderFillsTheGap(t *testing.T) {
+	for name, c := range map[string]struct{ body, want string }{
+		"missing": {`{"session_id":"x"}`, "Stop"},
+		"present": {`{"session_id":"x","hook_event_name":"UserPromptSubmit"}`, "UserPromptSubmit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var raw map[string]any
+			if err := json.Unmarshal([]byte(c.body), &raw); err != nil {
+				t.Fatal(err)
+			}
+			fillEvent(raw, "Stop")
+			if raw["hook_event_name"] != c.want {
+				t.Fatalf("event = %v", raw["hook_event_name"])
+			}
+		})
 	}
 }

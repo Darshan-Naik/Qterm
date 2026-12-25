@@ -14,7 +14,7 @@ const PluginName = "qterm"
 // After an app update, connected CLIs still on an older version are reinstalled
 // so their Qterm skills, hooks, and MCP match this build. Bump this when those
 // artifacts change, and update TestPluginVersionBumped with the new value.
-const Version = "1.4.3"
+const Version = "1.4.4"
 
 // PluginVersion is the qterm plugin package version shipped with this app build.
 func PluginVersion() string { return Version }
@@ -30,7 +30,8 @@ func UserHomeDir() string {
 // the same global CLI hooks fire but no-op — cmux CMUX_SURFACE_ID pattern.
 //
 // Usage: relay.sh <source> [event]
-// Optional event is injected as hook_event_name when the CLI payload omits it.
+// The optional event goes along as a header: the bridge fills it in when the
+// CLI's payload leaves it out.
 func RelayScriptBody(dataDir, token, sourceDefault string) string {
 	if sourceDefault == "" {
 		sourceDefault = "unknown"
@@ -49,31 +50,21 @@ fi
 BRIDGE=%q
 TOKEN=%q
 BASE="http://127.0.0.1:%d"
+# Plain sed: nothing but what every Mac has, or the agent's status would hang on
+# the user having installed something.
+endpoint() { sed -n 's/.*"'"$1"'"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$BRIDGE" 2>/dev/null | head -n 1; }
 if [[ -f "$BRIDGE" ]]; then
-  BASE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["url"])' "$BRIDGE" 2>/dev/null || echo "$BASE")
-  TOKEN=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' "$BRIDGE" 2>/dev/null || echo "$TOKEN")
+  BASE_NOW=$(endpoint url); TOKEN_NOW=$(endpoint token)
+  BASE="${BASE_NOW:-$BASE}"; TOKEN="${TOKEN_NOW:-$TOKEN}"
 fi
 BODY=$(cat)
-if [[ -n "$EVENT" ]]; then
-  BODY=$(printf '%%s' "$BODY" | python3 -c '
-import json,sys
-event=sys.argv[1]
-raw=sys.stdin.read()
-try:
-  d=json.loads(raw) if raw.strip() else {}
-except Exception:
-  d={}
-if not isinstance(d, dict):
-  d={}
-if event and "hook_event_name" not in d and "hookEventName" not in d and "event" not in d:
-  d["hook_event_name"]=event
-print(json.dumps(d))
-' "$EVENT" 2>/dev/null || printf '%%s' "$BODY")
-fi
 HDRS=(-H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "X-Qterm-Hook: %s")
 HDRS+=(-H "X-Qterm-Terminal-Id: $QTERM_SESSION_ID")
 if [[ -n "${QTERM_PROJECT_ID:-}" ]]; then
   HDRS+=(-H "X-Qterm-Project-Id: $QTERM_PROJECT_ID")
+fi
+if [[ -n "$EVENT" ]]; then
+  HDRS+=(-H "X-Qterm-Event: $EVENT")
 fi
 curl -sS -m 3 -X POST "$BASE/v1/hooks/$SOURCE" "${HDRS[@]}" -d "$BODY" >/dev/null 2>&1 || true
 emit_ok

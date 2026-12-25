@@ -118,6 +118,16 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte(`{"ok":true,"service":"qterm-agent-bridge"}`))
 }
 
+// fillEvent names the event for an agent whose payload doesn't.
+func fillEvent(raw map[string]any, event string) {
+	if event = strings.TrimSpace(event); event == "" {
+		return
+	}
+	if core.FirstString(raw, "hook_event_name", "hookEventName", "event") == "" {
+		raw["hook_event_name"] = event
+	}
+}
+
 func (s *Server) handleSourceHook(w http.ResponseWriter, r *http.Request) {
 	source := strings.Trim(strings.TrimPrefix(r.URL.Path, "/v1/hooks/"), "/")
 	if source == "" || strings.Contains(source, "/") {
@@ -139,6 +149,7 @@ func (s *Server) handleSourceHook(w http.ResponseWriter, r *http.Request) {
 	if raw == nil {
 		raw = map[string]any{}
 	}
+	fillEvent(raw, r.Header.Get("X-Qterm-Event"))
 
 	qtermID := strings.TrimSpace(r.Header.Get("X-Qterm-Terminal-Id"))
 	if qtermID == "" {
