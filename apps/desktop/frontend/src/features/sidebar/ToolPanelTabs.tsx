@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -26,14 +26,11 @@ type OrderedTab = {
   disabled?: boolean;
 };
 
-/** Flat underline section tabs inside the right tools panel; collapses labels when space is tight. */
-export function ToolPanelTabs({
-  compact = false,
-  panelWidth,
-}: {
-  compact?: boolean;
-  panelWidth?: number;
-}) {
+/**
+ * Flat underline section tabs inside the right tools panel. Every name shows
+ * when they all fit, and they all drop to icons when they don't: never cut.
+ */
+export function ToolPanelTabs() {
   const view = useUI((s) => s.sidebarView);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const projectId = useUI((s) => resolveToolsProjectId(s));
@@ -115,13 +112,37 @@ export function ToolPanelTabs({
     return items.sort((a, b) => a.order - b.order);
   }, [extTabs, focusedSessionId, gitTooltip, isGit, projectId, view]);
 
-  const iconOnly = compact || (panelWidth != null && panelWidth < tabs.length * 68);
+  const navRef = useRef<HTMLElement>(null);
+  const namesRef = useRef<HTMLDivElement>(null);
+  const [iconOnly, setIconOnly] = useState(false);
+  // Measured, since how much room the names need depends on which tabs
+  // extensions add and what they are called.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const names = namesRef.current;
+    if (!nav || !names) return;
+    const fit = () => setIconOnly(names.offsetWidth > nav.clientWidth);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(nav);
+    observer.observe(names);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <nav
-      className="flex h-8 shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
+      ref={navRef}
+      className="relative flex h-8 shrink-0 items-stretch gap-0.5 overflow-hidden border-b border-border/60 px-1"
       aria-label="Tool sections"
     >
+      <div ref={namesRef} aria-hidden className="pointer-events-none invisible absolute left-0 flex gap-0.5 px-1">
+        {tabs.map((item) => (
+          <span key={item.id} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-[12px] font-medium">
+            <span className="size-3.5" />
+            {item.label}
+          </span>
+        ))}
+      </div>
       {tabs.map((item) => (
         <WithTooltip key={item.id} label={item.tooltip} side="bottom">
           <button
@@ -139,7 +160,7 @@ export function ToolPanelTabs({
             onClick={item.onClick}
           >
             {item.icon}
-            {!iconOnly ? <span className="min-w-0 truncate">{item.label}</span> : null}
+            {!iconOnly ? <span className="whitespace-nowrap">{item.label}</span> : null}
             {item.active ? (
               <motion.span
                 layoutId="tool-panel-tab-indicator"

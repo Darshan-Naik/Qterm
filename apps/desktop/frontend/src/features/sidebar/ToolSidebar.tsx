@@ -97,7 +97,7 @@ export function ToolSidebar() {
               data-tool-panel={view}
               aria-label="Tools"
             >
-              <ToolPanelTabs compact={width < 220} panelWidth={width} />
+              <ToolPanelTabs />
               <ExtensionSidebarBlocks side="right" placement="top" />
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 <ToolPanelHost />
