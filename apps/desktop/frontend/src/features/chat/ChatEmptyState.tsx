@@ -100,8 +100,8 @@ export function ChatEmptyState({
   const displayAgent = adapterId ? agentLabel(adapterId) : "";
 
   return (
-    <div className="flex h-full items-center justify-center px-6 py-10">
-      <div className="flex max-w-lg flex-col items-center gap-4 text-center">
+    <div className="flex size-full min-w-0 items-center justify-center px-6 py-10">
+      <div className="flex w-full min-w-0 max-w-lg flex-col items-center gap-4 text-center">
         {bot ? (
           <LiveBotFace bot={bot} size={48} />
         ) : (
@@ -110,7 +110,7 @@ export function ChatEmptyState({
           </div>
         )}
 
-        <div className="flex flex-col items-center gap-1.5">
+        <div className="flex w-full min-w-0 flex-col items-center gap-1.5">
           <h2 className="text-[15px] font-medium text-foreground">
             {bot ? `What should ${bot.name} take on?` : "What should the agent work on?"}
           </h2>
@@ -122,7 +122,7 @@ export function ChatEmptyState({
           ) : null}
 
           {!bot ? (
-            <div className="flex flex-col items-center gap-1">
+            <div className="flex w-full min-w-0 flex-col items-center gap-1">
               {project || branch ? (
                 <div className="flex flex-wrap items-center justify-center gap-2 text-[12px] text-foreground/85">
                   {project ? (

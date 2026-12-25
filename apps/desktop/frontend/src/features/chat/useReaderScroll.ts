@@ -155,6 +155,9 @@ export function useReaderScroll({
       sizeRef.current = { w: el.clientWidth, h: el.clientHeight };
       if (followRef.current) {
         el.scrollTop = el.scrollHeight;
+        // Content that shrank (an approval card gone) takes the view up with
+        // it. That isn't the reader moving.
+        lastTopRef.current = el.scrollTop;
       } else if (hiddenRef.current || resized) {
         const spot = readerSpots.get(sessionRef.current);
         if (spot) restore(spot);

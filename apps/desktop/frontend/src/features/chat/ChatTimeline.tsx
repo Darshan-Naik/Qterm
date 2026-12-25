@@ -346,7 +346,7 @@ export function ChatTimeline({
                   ))}
                 </div>
               ) : null}
-              <div className="flex flex-1 items-center justify-center">
+              <div className="flex min-w-0 flex-1 items-center">
                 <ChatEmptyState sessionId={sessionId} adapterId={adapterId} state={state} models={models} />
               </div>
             </div>
