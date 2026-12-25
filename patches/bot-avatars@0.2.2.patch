@@ -1,0 +1,50 @@
+diff --git a/dist/index.es.js b/dist/index.es.js
+index 301ff9a41b00dda119993a93300b9887cf5bbc3a..3909913918f4b130541786de766382a621457692 100644
+--- a/dist/index.es.js
++++ b/dist/index.es.js
+@@ -3033,14 +3033,28 @@ function ii(t, n, o) {
+   return [L(-l), L(l)];
+ }
+ const os = { x: NaN, y: NaN }, Gs = /* @__PURE__ */ new Set();
++// About 30 times a second, not on every display frame (120 on a ProMotion screen), with
++// everything that asked in a step drawn in the same frame.
++let slowWaiting = /* @__PURE__ */ new Set(), slowPending = !1;
++function slowFrame(t) {
++  slowWaiting.add(t), slowPending || (slowPending = !0, setTimeout(() => requestAnimationFrame((n) => {
++    slowPending = !1;
++    const o = slowWaiting;
++    slowWaiting = /* @__PURE__ */ new Set(), o.forEach((r) => r(n));
++  }), 1e3 / 30));
++  return t;
++}
++function cancelSlow(t) {
++  slowWaiting.delete(t);
++}
+ let Uo = 0, K0 = 0;
+ function Br(t) {
+   Uo = 0;
+   const n = K0 ? Math.min(0.1, (t - K0) / 1e3) : 0;
+-  K0 = t, Gs.forEach((o) => o(n)), Gs.size && (Uo = requestAnimationFrame(Br));
++  K0 = t, Gs.forEach((o) => o(n)), Gs.size && (Uo = slowFrame(Br));
+ }
+ function jr() {
+-  Uo || typeof document > "u" || document.hidden || (K0 = 0, Uo = requestAnimationFrame(Br));
++  Uo || typeof document > "u" || document.hidden || (K0 = 0, Uo = slowFrame(Br));
+ }
+ let er = !1;
+ function li() {
+@@ -3051,12 +3065,12 @@ function li() {
+   }), window.addEventListener("blur", () => {
+     os.x = NaN, os.y = NaN;
+   }), document.addEventListener("visibilitychange", () => {
+-    document.hidden ? (Uo && cancelAnimationFrame(Uo), Uo = 0) : Gs.size && jr();
++    document.hidden ? (Uo && cancelSlow(Uo), Uo = 0) : Gs.size && jr();
+   }));
+ }
+ function hi(t) {
+   return li(), Gs.add(t), jr(), () => {
+-    Gs.delete(t), !Gs.size && Uo && (cancelAnimationFrame(Uo), Uo = 0);
++    Gs.delete(t), !Gs.size && Uo && (cancelSlow(Uo), Uo = 0);
+   };
+ }
+ function ar(t) {

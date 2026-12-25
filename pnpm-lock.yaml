@@ -4,6 +4,11 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  bot-avatars@0.2.2:
+    hash: 6394a013f7e59889de781afdceda4cfa885b526241045a0a77c4ebeae689dae4
+    path: patches/bot-avatars@0.2.2.patch
+
 importers:
 
   .: {}
@@ -66,7 +71,7 @@ importers:
         version: 1.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       bot-avatars:
         specifier: 0.2.2
-        version: 0.2.2(react@19.3.1)
+        version: 0.2.2(patch_hash=6394a013f7e59889de781afdceda4cfa885b526241045a0a77c4ebeae689dae4)(react@19.3.1)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -3211,7 +3216,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  bot-avatars@0.2.2(react@19.3.1):
+  bot-avatars@0.2.2(patch_hash=6394a013f7e59889de781afdceda4cfa885b526241045a0a77c4ebeae689dae4)(react@19.3.1):
     dependencies:
       react: 19.3.1
 

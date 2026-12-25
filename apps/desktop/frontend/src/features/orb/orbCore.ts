@@ -2,6 +2,8 @@
 // agent is doing. Pure DOM, no React: `mountOrb` draws into an <svg> and
 // animates only while that svg is on screen.
 
+import { cancelSlowFrame, requestSlowFrame } from "../../lib/slowFrames.ts";
+
 /** One state per thing an agent does, and the looks each comes in, `default` first. */
 export const VARIANTS = {
   idle: ["default", "blink"],
@@ -720,17 +722,19 @@ export function mountOrb(
   // group) the loop is cancelled, so a long sidebar costs nothing for the orbs it isn't showing.
   // An orb picks up where it left off when it comes back. The observer reports at once, so it
   // starts out unseen.
-  let visible = false, wanted = false, raf = 0, dead = false;
+  let visible = false, wanted = false, moving = false, dead = false;
   function frame(now: number) {
     draw(tick(look, now, speed));
-    raf = requestAnimationFrame(frame);
+    if (moving) requestSlowFrame(frame);
   }
   const run = () => {
-    if (!raf && wanted && visible && !still && !dead) raf = requestAnimationFrame(frame);
+    if (moving || !wanted || !visible || still || dead) return;
+    moving = true;
+    requestSlowFrame(frame);
   };
   const stop = () => {
-    cancelAnimationFrame(raf);
-    raf = 0;
+    moving = false;
+    cancelSlowFrame(frame);
   };
   const io = new IntersectionObserver((es) => {
     visible = es[es.length - 1].isIntersecting;

@@ -1,0 +1,45 @@
+diff --git a/dist/index.es.js b/dist/index.es.js
+index 599fadc46778bb163cff5dc64ad8ab35efe1a960..7fcf87d67db84ead03bf68e3e800c122786891c3 100644
+--- a/dist/index.es.js
++++ b/dist/index.es.js
+@@ -622,6 +622,20 @@ function stepInner(now) {
+   }
+   raf = requestAnimationFrame(step);
+ }
++// About 30 times a second, not on every display frame (120 on a ProMotion screen), with
++// everything that asked in a step drawn in the same frame.
++let slowWaiting = /* @__PURE__ */ new Set(), slowPending = !1;
++function slowFrame(t) {
++  slowWaiting.add(t), slowPending || (slowPending = !0, setTimeout(() => requestAnimationFrame((n) => {
++    slowPending = !1;
++    const o = slowWaiting;
++    slowWaiting = /* @__PURE__ */ new Set(), o.forEach((r) => r(n));
++  }), 1e3 / 30));
++  return t;
++}
++function cancelSlow(t) {
++  slowWaiting.delete(t);
++}
+ function parseTint(color) {
+   if (!color) return void 0;
+   const hex = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+@@ -700,16 +714,16 @@ function ThinkingOrb({
+     let running = false;
+     const loop = () => {
+       frame(performance.now() / 1e3 * effSpeed);
+-      if (running) raf2 = requestAnimationFrame(loop);
++      if (running) raf2 = slowFrame(loop);
+     };
+     const start = () => {
+       if (running || paused) return;
+       running = true;
+-      raf2 = requestAnimationFrame(loop);
++      raf2 = slowFrame(loop);
+     };
+     const stop = () => {
+       running = false;
+-      cancelAnimationFrame(raf2);
++      cancelSlow(raf2);
+     };
+     frame(performance.now() / 1e3 * effSpeed);
+     let visible = true;

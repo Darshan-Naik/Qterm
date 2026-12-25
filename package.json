@@ -20,7 +20,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "patchedDependencies": {
+      "bot-avatars@0.2.2": "patches/bot-avatars@0.2.2.patch",
+      "thinking-orbs@0.3.2": "patches/thinking-orbs@0.3.2.patch"
+    }
   }
 }
-
