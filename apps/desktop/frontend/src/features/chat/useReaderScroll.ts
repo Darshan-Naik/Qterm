@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { keepsFollowing } from "./followScroll";
 import type { ChatItem } from "./types";
 
-// How close to the bottom counts as following along.
-const FOLLOW_THRESHOLD_PX = 56;
 /** Rows carry this with their timeline key, so a reader's spot can be found again. */
 export const ENTRY_ATTR = "data-chat-entry";
 
@@ -173,12 +172,9 @@ export function useReaderScroll({
     if (!el || el.clientHeight === 0 || hiddenRef.current) return;
     // Still putting the reader back: this scroll is ours.
     if (pendingRef.current) return;
-    const movedUp = el.scrollTop < lastTopRef.current;
+    const at = { top: el.scrollTop, before: lastTopRef.current, fromBottom: el.scrollHeight - el.scrollTop - el.clientHeight };
     lastTopRef.current = el.scrollTop;
-    const follow = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX;
-    // The page grew (a picture came in) between our scroll and this event: only
-    // the reader going up ends following, and the observer catches up.
-    if (!follow && followRef.current && !movedUp) return;
+    const follow = keepsFollowing(at, followRef.current);
     if (follow !== followRef.current) {
       followRef.current = follow;
       setPinnedState(follow);
@@ -187,11 +183,11 @@ export function useReaderScroll({
       readerSpots.delete(sessionRef.current);
       return;
     }
-    const at = firstVisibleEntry(el);
-    if (!at) return;
+    const entry = firstVisibleEntry(el);
+    if (!entry) return;
     // Find mounts everything; the restore mounts back as far as it needs instead.
     const mounted = Number.isFinite(mountTailRef.current) ? mountTailRef.current : defaultMountTail;
-    readerSpots.set(sessionRef.current, { ...at, mountTail: mounted });
+    readerSpots.set(sessionRef.current, { ...entry, mountTail: mounted });
   }, [scrollRef, defaultMountTail]);
 
   return { pinnedToBottom, setFollow, handleScroll };
