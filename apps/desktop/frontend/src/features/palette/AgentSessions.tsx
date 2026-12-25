@@ -4,6 +4,7 @@ import { Copy, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { SearchCommand } from "@/components/ui/search-command";
 import { uiStore, useUI, leaf, listLeaves, findLeafBySession, openTabInPane, type SessionInfo } from "@/store/ui";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
@@ -354,10 +355,9 @@ export function AgentSessions() {
         ) : (
           <>
           <DialogTitle className="sr-only">Resume agent session</DialogTitle>
-          <Command
+          <SearchCommand
             className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
             label="Agent sessions"
-            shouldFilter={false}
           >
             <div className="flex shrink-0 items-center gap-1 pr-2">
               <Command.Input
@@ -482,7 +482,7 @@ export function AgentSessions() {
                 </Command.Group>
               ))}
             </Command.List>
-          </Command>
+          </SearchCommand>
           </>
         )}
       </DialogContent>

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SearchCommand } from "@/components/ui/search-command";
 import { openAbsoluteFile } from "../open";
 import { UsageRow } from "./UsageRow";
 import { countFiles, filterUsages, type Usage } from "./usages";
@@ -40,7 +41,7 @@ export function UsagesPanel() {
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">{heading}</DialogTitle>
-        <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label={heading} shouldFilter={false}>
+        <SearchCommand className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label={heading}>
           <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Command.Input
@@ -80,7 +81,7 @@ export function UsagesPanel() {
               </div>
             ) : null}
           </Command.List>
-        </Command>
+        </SearchCommand>
       </DialogContent>
     </Dialog>
   );

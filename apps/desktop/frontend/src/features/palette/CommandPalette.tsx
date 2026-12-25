@@ -4,6 +4,7 @@ import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
+import { SearchCommand } from "@/components/ui/search-command";
 import { GitWorktreePicker } from "@/features/git";
 import { errorMessage } from "@/lib/errorMessage";
 import { fuzzyRank } from "@/lib/fuzzy";
@@ -62,10 +63,9 @@ function CommandPaletteDialog({
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <Command
+        <SearchCommand
           className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
           label="Command palette"
-          shouldFilter={false}
         >
           <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -113,7 +113,7 @@ function CommandPaletteDialog({
               })
             )}
           </Command.List>
-        </Command>
+        </SearchCommand>
       </DialogContent>
     </Dialog>
   );

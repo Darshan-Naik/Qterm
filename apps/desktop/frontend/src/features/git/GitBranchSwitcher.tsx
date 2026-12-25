@@ -3,6 +3,7 @@ import { Command } from "cmdk";
 import { Check, ChevronLeft, Cloud, Loader2, Plus, Trash2 } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { MatchText } from "@/components/ui/match-text";
+import { SearchCommand } from "@/components/ui/search-command";
 import { confirm } from "@/lib/confirm";
 import { fuzzySearch, TEXT_KEYS } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
@@ -123,7 +124,7 @@ export function GitBranchSwitcher({
         </WithTooltip>
         <span className="text-[13px] font-medium">Switch branch</span>
       </div>
-      <Command className="flex min-h-0 flex-1 flex-col" shouldFilter={false} loop>
+      <SearchCommand className="flex min-h-0 flex-1 flex-col" loop>
         <Command.Input
           ref={inputRef}
           value={q}
@@ -247,7 +248,7 @@ export function GitBranchSwitcher({
             </Command.Group>
           ) : null}
         </Command.List>
-      </Command>
+      </SearchCommand>
     </div>
   );
 }

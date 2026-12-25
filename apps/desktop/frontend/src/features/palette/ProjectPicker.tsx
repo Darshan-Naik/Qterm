@@ -4,6 +4,7 @@ import { Search, TerminalSquare } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { MatchText } from "@/components/ui/match-text";
+import { SearchCommand } from "@/components/ui/search-command";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
 import { goToProject } from "@/lib/goToProject";
@@ -153,10 +154,9 @@ export function ProjectPicker() {
         <DialogTitle className="sr-only">
           {isSessionMode ? "Switch session" : "Switch project"}
         </DialogTitle>
-        <Command
+        <SearchCommand
           className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover"
           label={isSessionMode ? "Switch session" : "Switch project"}
-          shouldFilter={false}
         >
           <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-3">
             <Search className="size-4 shrink-0 text-muted-foreground" />
@@ -243,7 +243,7 @@ export function ProjectPicker() {
               })
             )}
           </Command.List>
-        </Command>
+        </SearchCommand>
       </DialogContent>
     </Dialog>
   );

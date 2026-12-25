@@ -5,6 +5,7 @@ import { ProjectDot } from "@/components/project";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { MatchText } from "@/components/ui/match-text";
+import { SearchCommand } from "@/components/ui/search-command";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib/fuzzy";
@@ -537,7 +538,7 @@ export function QuickOpen() {
         aria-describedby={undefined}
       >
         <DialogTitle className="sr-only">Quick open</DialogTitle>
-        <Command className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Quick open" shouldFilter={false}>
+        <SearchCommand className="flex min-h-0 max-h-full flex-col overflow-hidden bg-popover" label="Quick open">
           <div className="flex shrink-0 items-center gap-2 pl-3.5 pr-2.5">
             <Search className="size-4 shrink-0 text-muted-foreground" />
             <Command.Input
@@ -580,7 +581,7 @@ export function QuickOpen() {
           ) : null}
           <div className="mx-3 h-px shrink-0 bg-secondary" />
           <Command.List className="min-h-0 flex-1 overflow-auto p-2">{list}</Command.List>
-        </Command>
+        </SearchCommand>
       </DialogContent>
     </Dialog>
   );
