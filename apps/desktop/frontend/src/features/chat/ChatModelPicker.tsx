@@ -162,7 +162,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
     return (
       <span className="inline-flex h-7 items-center gap-1.5 px-1.5 text-[12.5px] text-muted-foreground">
         {adapterId ? <AgentIcon agent={adapterId} className="size-3.5" /> : null}
-        <span className="max-w-[11rem] truncate">{label}</span>
+        <span className="min-w-0 max-w-[11rem] truncate">{label}</span>
       </span>
     );
   }
@@ -182,7 +182,7 @@ export const ChatModelPicker = memo(function ChatModelPicker({
         className={triggerClassName}
       >
         {adapterId ? <AgentIcon agent={adapterId} className="size-3.5 shrink-0" /> : null}
-        <span className="max-w-[11rem] truncate">{label}</span>
+        <span className="min-w-0 max-w-[11rem] truncate">{label}</span>
         <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent

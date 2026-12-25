@@ -138,7 +138,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
           <div className="flex-1" />
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
             onClick={() => openInTab(selected.sessionId)}
           >
             Open in tab

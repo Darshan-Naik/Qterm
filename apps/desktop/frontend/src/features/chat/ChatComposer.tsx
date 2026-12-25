@@ -48,9 +48,9 @@ const MAX_TEXTAREA_HEIGHT = 224;
 const BOX_RADIUS = 16;
 
 const PICKER_TRIGGER_CLASS =
-  "inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
+  "inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
 const ICON_BUTTON_CLASS =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
+  "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
 const NO_COMMANDS: ChatCommand[] = [];
 const NO_APP_COMMANDS: PromptCommand[] = [];
@@ -560,7 +560,7 @@ export function ChatComposer({
       />
 
       {/* Clicks on the controls shouldn't pull focus into the textarea. */}
-      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+      <div className="@container flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {canAttach ? (
           <WithTooltip label="Attach images or files" side="top">
             <button

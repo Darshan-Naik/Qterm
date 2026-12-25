@@ -46,12 +46,12 @@ export const ComposerModePicker = memo(function ComposerModePicker({
         aria-label="How much the agent may do without asking"
         title={nextTurnOnly ? `${current.hint} (applies to next turn)` : current.hint}
         className={cn(
-          "inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+          "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
           current.tone
         )}
       >
         <current.Icon className="size-3.5 shrink-0" />
-        <span className="max-w-[7.5rem] truncate">{current.label}</span>
+        <span className="max-w-[7.5rem] truncate @max-[28rem]:sr-only">{current.label}</span>
         <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-72">

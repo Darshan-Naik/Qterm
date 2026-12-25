@@ -150,7 +150,7 @@ function ArrivalPing({ ping, below }: { ping: NodePing | undefined; below?: bool
         >
           {messageKindLabel(ping.kind)}
         </span>
-        <span className="shrink-0 text-[10px] font-semibold text-foreground">
+        <span className="max-w-[10rem] shrink-0 truncate text-[10px] font-semibold text-foreground">
           {ping.fromLabel}
         </span>
         {ping.preview ? (
