@@ -52,7 +52,7 @@ export function WorkspaceTopBar() {
     <header
       data-region="titlebar"
       onContextMenu={onContextMenu}
-      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 border-b border-border/60 bg-titlebar pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
+      className="relative grid h-[var(--titlebar-height)] shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 select-none border-b border-border/60 bg-titlebar pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
       style={{ paddingLeft: "var(--traffic-inset)" }}
       onDoubleClick={handleTitlebarDoubleClick}
     >

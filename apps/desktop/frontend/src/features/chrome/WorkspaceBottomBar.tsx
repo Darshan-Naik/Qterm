@@ -16,7 +16,7 @@ export function WorkspaceBottomBar() {
       onContextMenu={bars.onContextMenu}
       className={cn(
         // Wider at the ends than the title bar: the window's rounded corners cut in here.
-        "flex h-8 shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-titlebar px-4 titlebar-no-drag [&_[data-bar-item]_button]:h-6",
+        "select-none flex h-8 shrink-0 items-center justify-between gap-2 border-t border-border/60 bg-titlebar px-4 titlebar-no-drag [&_[data-bar-item]_button]:h-6",
         // Somewhere to drop while it is empty: laid over the workspace, so
         // picking an item up doesn't resize every terminal.
         empty && "absolute inset-x-0 bottom-0 z-40"
