@@ -156,10 +156,26 @@ func (a *App) GitStashDrop(path, ref string) git.Result {
 	return git.StashDrop(path, ref)
 }
 
-// ListGitWorktrees returns a repo's worktrees for the UI, without the ones bots
-// made for their own jobs.
+// ListGitWorktrees returns a repo's worktrees for the UI: the app's own, and any
+// other with work of the user's in it. Not the ones bots made for their jobs.
 func (a *App) ListGitWorktrees(path string) []git.Worktree {
-	return visibleWorktrees(git.ListWorktrees(path), a.hiddenWorktrees())
+	trees := git.OwnWorktrees(git.ListWorktrees(path), a.sessionFolders())
+	return visibleWorktrees(trees, a.hiddenWorktrees())
+}
+
+// sessionFolders are the folders sessions run in, archived ones included.
+func (a *App) sessionFolders() []string {
+	if a.store == nil {
+		return nil
+	}
+	sessions := a.store.Get().Sessions
+	out := make([]string, 0, len(sessions))
+	for _, s := range sessions {
+		if s.Cwd != "" {
+			out = append(out, s.Cwd)
+		}
+	}
+	return out
 }
 
 func (a *App) ListGitBranchSet(path string) git.BranchSet {

@@ -2092,8 +2092,8 @@ export function ListGitStashes(path: string): $CancellablePromise<git$0.StashEnt
 }
 
 /**
- * ListGitWorktrees returns a repo's worktrees for the UI, without the ones bots
- * made for their own jobs.
+ * ListGitWorktrees returns a repo's worktrees for the UI: the app's own, and any
+ * other with work of the user's in it. Not the ones bots made for their jobs.
  */
 export function ListGitWorktrees(path: string): $CancellablePromise<git$0.Worktree[] | null> {
     return $Call.ByID(3456402935, path);
