@@ -12,12 +12,17 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"qterm/internal/fsx"
 	"regexp"
 	"strings"
 	"sync"
+	"time"
 )
 
-const extTokenCookieName = "qterm_ext_token"
+const (
+	extTokenCookieName = "qterm_ext_token"
+	maxExtHTMLBytes    = 16 * 1024 * 1024
+)
 
 // tokenPathPrefix serves /t/<token>/ext/{id}/...: the token rides in the
 // path, so a stylesheet's relative url()s carry it to the fonts and images
@@ -70,7 +75,11 @@ func (s *Server) Start() error {
 	mux.HandleFunc("/ext/", s.handleExt)
 	mux.HandleFunc(tokenPathPrefix, s.handleTokenPath)
 	mux.HandleFunc(CatalogImagePrefix, s.handleCatalogImage)
-	go http.Serve(ln, mux) //nolint:errcheck
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go srv.Serve(ln) //nolint:errcheck
 	return nil
 }
 
@@ -91,15 +100,19 @@ func (s *Server) Info() AssetInfo {
 	return AssetInfo{BaseURL: s.baseURL, Token: s.token}
 }
 
+func tokenEqual(a, b string) bool {
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+}
+
 func (s *Server) authorized(r *http.Request) bool {
 	auth := r.Header.Get("Authorization")
-	if strings.HasPrefix(auth, "Bearer ") && strings.TrimPrefix(auth, "Bearer ") == s.token {
+	if strings.HasPrefix(auth, "Bearer ") && tokenEqual(strings.TrimPrefix(auth, "Bearer "), s.token) {
 		return true
 	}
-	if r.URL.Query().Get("token") == s.token {
+	if tokenEqual(r.URL.Query().Get("token"), s.token) {
 		return true
 	}
-	if c, err := r.Cookie(extTokenCookieName); err == nil && c.Value == s.token {
+	if c, err := r.Cookie(extTokenCookieName); err == nil && tokenEqual(c.Value, s.token) {
 		return true
 	}
 	return false
@@ -140,7 +153,7 @@ func (s *Server) handleExt(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if r.URL.Query().Get("token") == s.token {
+	if tokenEqual(r.URL.Query().Get("token"), s.token) {
 		http.SetCookie(w, &http.Cookie{
 			Name:     extTokenCookieName,
 			Value:    s.token,
@@ -161,7 +174,7 @@ func (s *Server) handleTokenPath(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tok, tail, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, tokenPathPrefix), "/")
-	if subtle.ConstantTimeCompare([]byte(tok), []byte(s.token)) != 1 {
+	if !tokenEqual(tok, s.token) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -201,13 +214,12 @@ func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 		return
 	}
 	target := filepath.Join(ext.Dir, filepath.FromSlash(clean))
-	root, err := filepath.Abs(ext.Dir)
-	if err != nil {
+	if !fsx.IsInside(ext.Dir, target) {
 		http.NotFound(w, r)
 		return
 	}
 	abs, err := filepath.Abs(target)
-	if err != nil || !strings.HasPrefix(abs, root+string(os.PathSeparator)) && abs != root {
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -226,8 +238,19 @@ func (s *Server) serveExt(w http.ResponseWriter, r *http.Request, rest string) {
 	// On every file, not only pages: a worker takes its policy from its
 	// script's response. Read per request, so a grant or revoke holds from
 	// the next load.
-	w.Header().Set("Content-Security-Policy", pagePolicy(requestOrigin(r), ext.ID, s.registry.HasGrant(ext.ID, "network")))
+	origin := requestOrigin(r)
+	s.mu.Lock()
+	boundURL := s.baseURL
+	s.mu.Unlock()
+	if boundURL != "" && origin != "" && origin != boundURL {
+		origin = boundURL
+	}
+	w.Header().Set("Content-Security-Policy", pagePolicy(origin, ext.ID, s.registry.HasGrant(ext.ID, "network")))
 	if extLower == ".html" || extLower == ".htm" {
+		if st.Size() > maxExtHTMLBytes {
+			http.Error(w, "file too large", http.StatusRequestEntityTooLarge)
+			return
+		}
 		raw, err := os.ReadFile(abs)
 		if err != nil {
 			http.NotFound(w, r)
@@ -305,6 +328,17 @@ func pagePolicy(origin, id string, network bool) string {
 	}, "; ")
 }
 
+func asciiLower(b []byte) []byte {
+	out := make([]byte, len(b))
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		out[i] = c
+	}
+	return out
+}
+
 func injectHTMLBootStyle(html []byte, scheme string) []byte {
 	if scheme != "light" {
 		scheme = "dark"
@@ -313,7 +347,7 @@ func injectHTMLBootStyle(html []byte, scheme string) []byte {
 		"<style data-qterm-boot>:where(html){color-scheme:%s}:where(html,body){margin:0;background:transparent}</style>",
 		scheme,
 	))
-	lower := bytes.ToLower(html)
+	lower := asciiLower(html)
 
 	// Prefer inserting right after an opening <head...> tag (not <header>).
 	for searchFrom := 0; searchFrom < len(lower); {

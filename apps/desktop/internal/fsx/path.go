@@ -36,14 +36,62 @@ func IsInside(root, target string) bool {
 	}
 	r = filepath.Clean(r)
 	t = filepath.Clean(t)
-	if t == r {
+	if !lexicalInside(r, t) {
+		return false
+	}
+	realRoot, err := filepath.EvalSymlinks(r)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return true
+		}
+		return false
+	}
+	realTarget, ok := resolveWithSymlinks(t)
+	if !ok {
+		return false
+	}
+	return lexicalInside(filepath.Clean(realRoot), filepath.Clean(realTarget))
+}
+
+func lexicalInside(root, target string) bool {
+	if target == root {
 		return true
 	}
-	rel, err := filepath.Rel(r, t)
+	rel, err := filepath.Rel(root, target)
 	if err != nil {
 		return false
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
+}
+
+// resolveWithSymlinks resolves symlinks for target or, when target does not yet
+// exist, for its deepest existing ancestor joined with the remaining path tail.
+func resolveWithSymlinks(target string) (string, bool) {
+	if realPath, err := filepath.EvalSymlinks(target); err == nil {
+		return realPath, true
+	} else if !os.IsNotExist(err) {
+		return "", false
+	}
+	cur := target
+	var tail []string
+	for {
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return target, true
+		}
+		tail = append(tail, filepath.Base(cur))
+		cur = parent
+		if realParent, err := filepath.EvalSymlinks(cur); err == nil {
+			parts := make([]string, 0, len(tail)+1)
+			parts = append(parts, realParent)
+			for i := len(tail) - 1; i >= 0; i-- {
+				parts = append(parts, tail[i])
+			}
+			return filepath.Join(parts...), true
+		} else if !os.IsNotExist(err) {
+			return "", false
+		}
+	}
 }
 
 func CleanRel(rel string) string {

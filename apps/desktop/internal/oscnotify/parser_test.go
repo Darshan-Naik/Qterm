@@ -78,3 +78,19 @@ func TestSplitAcrossChunks(t *testing.T) {
 		t.Fatalf("forward=%q", forward)
 	}
 }
+
+func TestOversizedUnterminatedOSCForwardsIntact(t *testing.T) {
+	var p Parser
+	// Exceed maxHold (2048) without a terminator; all bytes must be forwarded without loss.
+	payload := append([]byte("head\x1b]9;"), bytes.Repeat([]byte("a"), 3000)...)
+	payload = append(payload, []byte("tail")...)
+	fwd1, ev1 := p.Feed(payload[:1500])
+	fwd2, ev2 := p.Feed(payload[1500:])
+	if len(ev1) != 0 || len(ev2) != 0 {
+		t.Fatalf("expected no notification events, got %v %v", ev1, ev2)
+	}
+	got := append(fwd1, fwd2...)
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("byte loss on oversized OSC: got %d bytes, want %d", len(got), len(payload))
+	}
+}

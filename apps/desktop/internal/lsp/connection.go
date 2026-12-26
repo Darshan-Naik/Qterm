@@ -516,8 +516,9 @@ func (c *Connection) readMessage() (rpcMessage, error) {
 			contentLength = n
 		}
 	}
-	if contentLength <= 0 {
-		return rpcMessage{}, fmt.Errorf("missing Content-Length")
+	const maxLSPMessageBytes = 64 << 20
+	if contentLength <= 0 || contentLength > maxLSPMessageBytes {
+		return rpcMessage{}, fmt.Errorf("invalid Content-Length: %d", contentLength)
 	}
 	body := make([]byte, contentLength)
 	if _, err := io.ReadFull(c.stdout, body); err != nil {

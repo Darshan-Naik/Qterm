@@ -160,8 +160,9 @@ func (a *App) resolveSessionForAgent(sessionID, cwd, explicitQtermID string) str
 	}
 
 	live := a.pty.List()
+	focusedID := a.focusedSession()
 	if cwd != "" {
-		if id := matchSessionByCwd(live, cwd, a.focusedSessionID); id != "" {
+		if id := matchSessionByCwd(live, cwd, focusedID); id != "" {
 			a.bindAgentSession(sessionID, id)
 			return id
 		}
@@ -176,10 +177,10 @@ func (a *App) resolveSessionForAgent(sessionID, cwd, explicitQtermID string) str
 		}
 	}
 
-	if a.focusedSessionID != "" {
-		if _, ok := a.pty.Get(a.focusedSessionID); ok {
-			a.bindAgentSession(sessionID, a.focusedSessionID)
-			return a.focusedSessionID
+	if focusedID != "" {
+		if _, ok := a.pty.Get(focusedID); ok {
+			a.bindAgentSession(sessionID, focusedID)
+			return focusedID
 		}
 	}
 
@@ -295,8 +296,8 @@ func (a *App) resolveCreateTerminalTarget(projectID, cwd string) (string, string
 			return inheritProjectFromSession(s)
 		}
 	}
-	if a.focusedSessionID != "" {
-		if s, ok := a.pty.Get(a.focusedSessionID); ok {
+	if focusedID := a.focusedSession(); focusedID != "" {
+		if s, ok := a.pty.Get(focusedID); ok {
 			return inheritProjectFromSession(s)
 		}
 	}

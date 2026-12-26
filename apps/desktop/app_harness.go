@@ -62,9 +62,51 @@ func (a *App) SessionViewLocked(sessionID string) bool {
 	return managed.ViewLocked(a.harnessState(), sessionID)
 }
 
-func (a *App) userMayType(sessionID string) bool {
+type managedCacheSnapshot struct {
+	store   *config.Store
+	version uint64
+	ids     map[string]struct{}
+}
+
+func (a *App) isManagedSessionFast(sessionID string) bool {
+	if a.store == nil {
+		return false
+	}
+	ver := a.store.Version()
+	if snap := a.managedCache.Load(); snap != nil && snap.store == a.store && snap.version == ver {
+		if len(snap.ids) == 0 {
+			return false
+		}
+		_, ok := snap.ids[sessionID]
+		return ok
+	}
 	st := a.harnessState()
-	if !managed.IsManaged(st, sessionID) {
+	// Re-read version after building state; only cache if unchanged.
+	verAfter := a.store.Version()
+	ids := make(map[string]struct{}, len(st.BotJobs)+len(st.OrchestratorMembers))
+	for _, j := range st.BotJobs {
+		if j.SessionID != "" {
+			ids[j.SessionID] = struct{}{}
+		}
+	}
+	for _, m := range st.OrchestratorMembers {
+		if m.SessionID != "" && managed.IsManaged(st, m.SessionID) {
+			ids[m.SessionID] = struct{}{}
+		}
+	}
+	if ver == verAfter {
+		a.managedCache.Store(&managedCacheSnapshot{
+			store:   a.store,
+			version: ver,
+			ids:     ids,
+		})
+	}
+	_, ok := ids[sessionID]
+	return ok
+}
+
+func (a *App) userMayType(sessionID string) bool {
+	if !a.isManagedSessionFast(sessionID) {
 		return true
 	}
 	return a.activity.State(sessionID).Blocked

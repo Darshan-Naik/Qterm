@@ -48,6 +48,7 @@ import (
 	"qterm/internal/sysperm"
 	"qterm/internal/termquery"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -69,7 +70,9 @@ type App struct {
 	chat             *chat.Manager
 	chatCatalog      *chat.Catalog
 	shuttingDown     bool
+	focusMu          sync.RWMutex
 	focusedSessionID string
+	managedCache     atomic.Pointer[managedCacheSnapshot]
 	agentMu          sync.Mutex
 	agentBind        map[string]string // CLI session id → Qterm session id (sticky)
 	agentLastQterm   string            // last Qterm pane that received agent activity

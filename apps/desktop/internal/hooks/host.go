@@ -8,11 +8,24 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+var hookIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+const (
+	maxPendingIntents = 256
+	hookOutputBufSize = 64
+	hookStopGrace     = 500 * time.Millisecond
+)
+
+func validHookID(id string) bool {
+	return id != "" && id != "." && id != ".." && len(id) <= 128 && hookIDPattern.MatchString(id)
+}
 
 type Permissions struct {
 	ReadOutput bool `json:"readOutput"`
@@ -60,10 +73,42 @@ type Host struct {
 }
 
 type runtime struct {
-	meta  InstalledHook
-	cmd   *exec.Cmd
-	stdin io.WriteCloser
-	enc   *json.Encoder
+	id       string
+	meta     InstalledHook // guarded by Host.mu
+	cmd      *exec.Cmd
+	writeMu  sync.Mutex
+	stdin    io.WriteCloser
+	enc      *json.Encoder
+	outputCh chan envelope
+	stopOut  chan struct{}
+	stopOnce sync.Once
+	done     chan struct{}
+}
+
+func (rt *runtime) encode(env envelope) error {
+	rt.writeMu.Lock()
+	defer rt.writeMu.Unlock()
+	if rt.enc == nil {
+		return io.ErrClosedPipe
+	}
+	return rt.enc.Encode(env)
+}
+
+func (rt *runtime) closeOutput() {
+	rt.stopOnce.Do(func() {
+		close(rt.stopOut)
+	})
+}
+
+func (rt *runtime) outputLoop() {
+	for {
+		select {
+		case <-rt.stopOut:
+			return
+		case env := <-rt.outputCh:
+			_ = rt.encode(env)
+		}
+	}
 }
 
 type envelope struct {
@@ -159,6 +204,9 @@ func (h *Host) InstallFromPath(src string) (InstalledHook, error) {
 	if m.ID == "" {
 		m.ID = uuid.NewString()
 	}
+	if !validHookID(m.ID) {
+		return InstalledHook{}, fmt.Errorf("invalid hook id %q", m.ID)
+	}
 	dest := filepath.Join(h.dir, m.ID)
 	if err := copyDir(src, dest); err != nil {
 		return InstalledHook{}, err
@@ -185,11 +233,17 @@ func (h *Host) InstallFromPath(src string) (InstalledHook, error) {
 }
 
 func (h *Host) Uninstall(id string) error {
+	if !validHookID(id) {
+		return fmt.Errorf("invalid hook id %q", id)
+	}
 	_ = h.Deactivate(id)
 	return os.RemoveAll(filepath.Join(h.dir, id))
 }
 
 func (h *Host) SetPermissions(id string, granted Permissions) error {
+	if !validHookID(id) {
+		return fmt.Errorf("invalid hook id %q", id)
+	}
 	ih, err := h.loadMeta(filepath.Join(h.dir, id))
 	if err != nil {
 		return err
@@ -207,6 +261,9 @@ func (h *Host) SetPermissions(id string, granted Permissions) error {
 }
 
 func (h *Host) SetEnabled(id string, enabled bool) error {
+	if !validHookID(id) {
+		return fmt.Errorf("invalid hook id %q", id)
+	}
 	ih, err := h.loadMeta(filepath.Join(h.dir, id))
 	if err != nil {
 		return err
@@ -220,6 +277,9 @@ func (h *Host) SetEnabled(id string, enabled bool) error {
 }
 
 func (h *Host) Activate(id string) error {
+	if !validHookID(id) {
+		return fmt.Errorf("invalid hook id %q", id)
+	}
 	ih, err := h.loadMeta(filepath.Join(h.dir, id))
 	if err != nil {
 		return err
@@ -244,17 +304,29 @@ func (h *Host) Activate(id string) error {
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		return err
 	}
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
 		return err
 	}
-	rt := &runtime{meta: ih, cmd: cmd, stdin: stdin, enc: json.NewEncoder(stdin)}
+	rt := &runtime{
+		id:       id,
+		meta:     ih,
+		cmd:      cmd,
+		stdin:    stdin,
+		enc:      json.NewEncoder(stdin),
+		outputCh: make(chan envelope, hookOutputBufSize),
+		stopOut:  make(chan struct{}),
+		done:     make(chan struct{}),
+	}
 	h.mu.Lock()
 	h.hooks[id] = rt
 	h.mu.Unlock()
 
+	go rt.outputLoop()
 	go h.readLoop(rt, stdout)
 	_ = h.send(rt, "onActivate", map[string]any{"hookId": id})
 	return nil
@@ -270,11 +342,24 @@ func (h *Host) Deactivate(id string) error {
 	if !ok {
 		return nil
 	}
+	rt.closeOutput()
 	_ = h.send(rt, "onDeactivate", map[string]any{})
-	_ = rt.stdin.Close()
-	if rt.cmd.Process != nil {
-		_ = rt.cmd.Process.Kill()
-		_, _ = rt.cmd.Process.Wait()
+	rt.writeMu.Lock()
+	if rt.stdin != nil {
+		_ = rt.stdin.Close()
+		rt.stdin = nil
+		rt.enc = nil
+	}
+	rt.writeMu.Unlock()
+	timer := time.NewTimer(hookStopGrace)
+	defer timer.Stop()
+	select {
+	case <-rt.done:
+	case <-timer.C:
+		if rt.cmd.Process != nil {
+			_ = rt.cmd.Process.Kill()
+		}
+		<-rt.done
 	}
 	return nil
 }
@@ -289,13 +374,13 @@ func (h *Host) ActivateAll() {
 
 func (h *Host) BroadcastOutput(sessionID string, data []byte) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
 	var targets []*runtime
 	for _, rt := range h.hooks {
 		if rt.meta.Granted.ReadOutput {
 			targets = append(targets, rt)
 		}
 	}
+	h.mu.RUnlock()
 	if len(targets) == 0 {
 		return
 	}
@@ -308,14 +393,22 @@ func (h *Host) BroadcastOutput(sessionID string, data []byte) {
 	}
 	env := envelope{Method: "onOutput", Params: params}
 	for _, rt := range targets {
-		_ = rt.enc.Encode(env)
+		select {
+		case rt.outputCh <- env:
+		default:
+			// Never block the PTY hot path on a stalled hook process.
+		}
 	}
 }
 
 func (h *Host) BroadcastExit(sessionID string, code int) {
 	h.mu.RLock()
-	defer h.mu.RUnlock()
+	targets := make([]*runtime, 0, len(h.hooks))
 	for _, rt := range h.hooks {
+		targets = append(targets, rt)
+	}
+	h.mu.RUnlock()
+	for _, rt := range targets {
 		_ = h.send(rt, "onExit", map[string]any{
 			"sessionId": sessionID,
 			"code":      code,
@@ -328,10 +421,20 @@ func (h *Host) send(rt *runtime, method string, params any) error {
 	if err != nil {
 		return err
 	}
-	return rt.enc.Encode(envelope{Method: method, Params: b})
+	return rt.encode(envelope{Method: method, Params: b})
 }
 
 func (h *Host) readLoop(rt *runtime, r io.Reader) {
+	defer func() {
+		rt.closeOutput()
+		_ = rt.cmd.Wait()
+		h.mu.Lock()
+		if h.hooks[rt.id] == rt {
+			delete(h.hooks, rt.id)
+		}
+		h.mu.Unlock()
+		close(rt.done)
+	}()
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for sc.Scan() {
@@ -355,20 +458,23 @@ func (h *Host) handleEmit(rt *runtime, params json.RawMessage) {
 	if err := json.Unmarshal(params, &p); err != nil {
 		return
 	}
+	h.mu.RLock()
+	meta := rt.meta
+	h.mu.RUnlock()
 	// permission gate
 	switch p.Type {
 	case "notify":
-		if !rt.meta.Granted.Notify {
+		if !meta.Granted.Notify {
 			return
 		}
 	case "animate":
-		if !rt.meta.Granted.Animate {
+		if !meta.Granted.Animate {
 			return
 		}
 	case "request_approval":
 		// always allowed to request; write happens only after approve
 	case "suggest":
-		if !rt.meta.Granted.Notify {
+		if !meta.Granted.Notify {
 			return
 		}
 	default:
@@ -376,15 +482,30 @@ func (h *Host) handleEmit(rt *runtime, params json.RawMessage) {
 	}
 	intent := Intent{
 		ID:        uuid.NewString(),
-		HookID:    rt.meta.Manifest.ID,
+		HookID:    meta.Manifest.ID,
 		SessionID: p.SessionID,
 		Type:      p.Type,
 		Payload:   p.Payload,
 		CreatedAt: time.Now(),
 	}
-	h.mu.Lock()
-	h.intents[intent.ID] = intent
-	h.mu.Unlock()
+	if p.Type == "request_approval" {
+		h.mu.Lock()
+		if len(h.intents) >= maxPendingIntents {
+			var oldestID string
+			var oldestAt time.Time
+			for id, cur := range h.intents {
+				if oldestID == "" || cur.CreatedAt.Before(oldestAt) {
+					oldestID = id
+					oldestAt = cur.CreatedAt
+				}
+			}
+			if oldestID != "" {
+				delete(h.intents, oldestID)
+			}
+		}
+		h.intents[intent.ID] = intent
+		h.mu.Unlock()
+	}
 	if h.onIntent != nil {
 		h.onIntent(intent)
 	}
@@ -397,6 +518,7 @@ func (h *Host) ResolveIntent(intentID string, approved bool) (map[string]any, er
 		delete(h.intents, intentID)
 	}
 	rt := h.hooks[intent.HookID]
+	writePty := rt != nil && rt.meta.Granted.WritePty
 	h.mu.Unlock()
 	if !ok {
 		return nil, fmt.Errorf("intent not found")
@@ -413,7 +535,7 @@ func (h *Host) ResolveIntent(intentID string, approved bool) (map[string]any, er
 		if cmd, ok := intent.Payload["command"].(string); ok {
 			result["command"] = cmd
 			result["sessionId"] = intent.SessionID
-			result["writePty"] = rt != nil && rt.meta.Granted.WritePty
+			result["writePty"] = writePty
 		}
 	}
 	return result, nil

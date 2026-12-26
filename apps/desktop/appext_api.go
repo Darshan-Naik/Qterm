@@ -291,7 +291,7 @@ func (c *appextCallbacks) OpenPullRequest(projectID string, number int) error {
 }
 
 func (c *appextCallbacks) FocusedSessionID() string {
-	return c.app.focusedSessionID
+	return c.app.focusedSession()
 }
 
 func (c *appextCallbacks) WriteSession(sessionID, text string) error {

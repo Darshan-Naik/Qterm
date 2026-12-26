@@ -239,7 +239,7 @@ func (h *controlHost) NotifyUser(callerSessionID, title, body string, focus bool
 		h.app.revealWindow()
 		h.app.emit("app:focus-session", callerSessionID)
 	}
-	if h.app.appIsFront() && h.app.focusedSessionID == callerSessionID {
+	if h.app.appIsFront() && h.app.focusedSession() == callerSessionID {
 		return control.Delivery{OK: true, Reason: "the user is already looking at this session"}, nil
 	}
 	h.app.announce(announcement{

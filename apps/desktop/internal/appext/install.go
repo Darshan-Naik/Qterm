@@ -129,6 +129,11 @@ func ClearStaging(dataDir string) {
 	}
 }
 
+const (
+	maxUnzipBytes = 100 * 1024 * 1024
+	maxUnzipFiles = 5000
+)
+
 func unzipSafe(archive, dest string) error {
 	r, err := zip.OpenReader(archive)
 	if err != nil {
@@ -136,11 +141,18 @@ func unzipSafe(archive, dest string) error {
 	}
 	defer r.Close()
 
+	if len(r.File) > maxUnzipFiles {
+		return fmt.Errorf("The extension's archive contains too many files.")
+	}
 	destAbs, err := filepath.Abs(dest)
 	if err != nil {
 		return err
 	}
+	var totalBytes int64
 	for _, f := range r.File {
+		if f.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("The extension's archive contains an unsupported symlink.")
+		}
 		name := filepath.Clean(f.Name)
 		if filepath.IsAbs(name) || name == ".." || strings.HasPrefix(name, ".."+string(os.PathSeparator)) {
 			return fmt.Errorf("The extension's archive holds a path outside itself.")
@@ -163,12 +175,17 @@ func unzipSafe(archive, dest string) error {
 		if err != nil {
 			return err
 		}
-		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, f.Mode())
+		perm := os.FileMode(0o644)
+		if f.Mode().Perm()&0o111 != 0 {
+			perm = 0o755
+		}
+		out, err := os.OpenFile(target, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, perm)
 		if err != nil {
 			rc.Close()
 			return err
 		}
-		_, copyErr := io.Copy(out, rc)
+		remaining := maxUnzipBytes - totalBytes
+		n, copyErr := io.Copy(out, io.LimitReader(rc, remaining+1))
 		closeErr := out.Close()
 		rc.Close()
 		if copyErr != nil {
@@ -176,6 +193,10 @@ func unzipSafe(archive, dest string) error {
 		}
 		if closeErr != nil {
 			return closeErr
+		}
+		totalBytes += n
+		if totalBytes > maxUnzipBytes {
+			return fmt.Errorf("The extension's extracted files exceed %d MB.", maxUnzipBytes/(1024*1024))
 		}
 	}
 	return nil

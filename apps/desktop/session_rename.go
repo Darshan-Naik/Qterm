@@ -307,7 +307,7 @@ func (a *App) renameSession(id, name string, mode renameMode) bool {
 		return false
 	}
 	if id == "" || id == "focused" || id == "current" || id == "." {
-		id = a.focusedSessionID
+		id = a.focusedSession()
 	}
 	if id == "" {
 		return false

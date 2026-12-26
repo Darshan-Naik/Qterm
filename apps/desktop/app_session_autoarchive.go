@@ -108,7 +108,7 @@ func (a *App) sweepIdleSessions(now time.Time) {
 		list = append(list, idleCandidate{
 			meta:   meta,
 			locked: managed.IsManaged(st, meta.ID) || managed.IsBotSession(st, meta.ID),
-			inUse:  open[meta.ID] || a.activity.Unfinished(meta.ID) || meta.ID == a.focusedSessionID,
+			inUse:  open[meta.ID] || a.activity.Unfinished(meta.ID) || meta.ID == a.focusedSession(),
 		})
 	}
 	for _, id := range idleSessions(list, now) {

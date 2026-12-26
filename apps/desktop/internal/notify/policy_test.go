@@ -84,10 +84,19 @@ func TestBadgeCountBackgroundKeepsFocusedWaiting(t *testing.T) {
 }
 
 func TestBounceDoesNotRunInline(t *testing.T) {
-	ran := false
-	bounce(func() { ran = true })
-	if ran {
-		t.Fatal("handler must not run on the //export stack")
+	gate := make(chan struct{})
+	done := make(chan struct{})
+	// If bounce ran fn inline on this goroutine, blocking on <-gate would deadlock
+	// before close(gate) is reached.
+	bounce(func() {
+		<-gate
+		close(done)
+	})
+	close(gate)
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("handler never ran")
 	}
 }
 

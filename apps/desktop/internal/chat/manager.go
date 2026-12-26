@@ -784,14 +784,21 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 	m.fireTurn(turn, fire)
 }
 
-// Clear removes a session's chat state.
+// Clear removes a session's chat state (including any side-chat state).
 func (m *Manager) Clear(sessionID string) {
+	sk := sideKey(sessionID)
 	m.mu.Lock()
 	if c, ok := m.chats[sessionID]; ok {
 		m.cancelAutoContinueLocked(c)
 	}
+	if sc, ok := m.chats[sk]; ok {
+		m.cancelAutoContinueLocked(sc)
+	}
 	delete(m.chats, sessionID)
 	delete(m.dirty, sessionID)
+	delete(m.chats, sk)
+	delete(m.dirty, sk)
+	delete(m.sideRoute, sessionID)
 	m.mu.Unlock()
 	m.emitEvent(Event{Type: "cleared", SessionID: sessionID})
 }

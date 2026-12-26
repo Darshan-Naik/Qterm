@@ -54,10 +54,11 @@ func (c *appextCallbacks) InterruptSession(sessionID string) error {
 }
 
 func (c *appextCallbacks) ActiveWorkspace() map[string]any {
+	focusedID := c.app.focusedSession()
 	out := map[string]any{
-		"focusedSessionId": c.app.focusedSessionID,
+		"focusedSessionId": focusedID,
 	}
-	if meta, ok := c.app.sessionMeta(c.app.focusedSessionID); ok {
+	if meta, ok := c.app.sessionMeta(focusedID); ok {
 		out["projectId"] = meta.ProjectID
 		out["cwd"] = meta.Cwd
 	}
@@ -154,7 +155,7 @@ func (c *appextCallbacks) ListTerminals() []map[string]any {
 
 func (c *appextCallbacks) CreateTerminal(name, cwd string) (map[string]any, error) {
 	projectID := ""
-	if meta, ok := c.app.sessionMeta(c.app.focusedSessionID); ok {
+	if meta, ok := c.app.sessionMeta(c.app.focusedSession()); ok {
 		projectID = meta.ProjectID
 		if cwd == "" {
 			cwd = meta.Cwd

@@ -24,6 +24,7 @@ type activeShellRun struct {
 	mu      sync.Mutex
 	pgid    int
 	stopped atomic.Bool
+	done    chan struct{}
 }
 
 var (
@@ -141,6 +142,7 @@ func (a *App) StartChatShellRun(sessionID, cwd, command string) (string, error) 
 		id:     runID,
 		cancel: cancel,
 		cmd:    cmd,
+		done:   make(chan struct{}),
 	}
 	if cmd.Process != nil {
 		run.pgid = cmd.Process.Pid
@@ -154,6 +156,11 @@ func (a *App) StartChatShellRun(sessionID, cwd, command string) (string, error) 
 	return runID, nil
 }
 
+const (
+	shellRunCoalesceWindow = 16 * time.Millisecond
+	shellRunCoalesceMax    = 32 * 1024
+)
+
 func (a *App) watchChatShellRun(run *activeShellRun, sessionID string, r *os.File) {
 	defer func() {
 		_ = r.Close()
@@ -163,16 +170,57 @@ func (a *App) watchChatShellRun(run *activeShellRun, sessionID string, r *os.Fil
 		shellRunsMu.Unlock()
 	}()
 
+	emitChunk := func(b []byte) {
+		if len(b) == 0 {
+			return
+		}
+		a.emitShellRun("chat:shell-output", map[string]any{
+			"runId":     run.id,
+			"sessionId": sessionID,
+			"chunk":     string(b),
+		})
+	}
+
+	var pending []byte
+	var pendingMu sync.Mutex
+	var flushTimer *time.Timer
+	flushPending := func() {
+		pendingMu.Lock()
+		if flushTimer != nil {
+			flushTimer.Stop()
+			flushTimer = nil
+		}
+		if len(pending) == 0 {
+			pendingMu.Unlock()
+			return
+		}
+		out := pending
+		pending = nil
+		pendingMu.Unlock()
+		emitChunk(out)
+	}
+
 	buf := make([]byte, 4096)
 	for {
 		n, err := r.Read(buf)
 		if n > 0 {
-			chunk := string(buf[:n])
-			a.emitShellRun("chat:shell-output", map[string]any{
-				"runId":     run.id,
-				"sessionId": sessionID,
-				"chunk":     chunk,
-			})
+			pendingMu.Lock()
+			pending = append(pending, buf[:n]...)
+			if len(pending) >= shellRunCoalesceMax {
+				if flushTimer != nil {
+					flushTimer.Stop()
+					flushTimer = nil
+				}
+				out := pending
+				pending = nil
+				pendingMu.Unlock()
+				emitChunk(out)
+			} else {
+				if flushTimer == nil {
+					flushTimer = time.AfterFunc(shellRunCoalesceWindow, flushPending)
+				}
+				pendingMu.Unlock()
+			}
 		}
 		if err != nil {
 			if !errors.Is(err, io.EOF) && !errors.Is(err, os.ErrClosed) {
@@ -181,8 +229,10 @@ func (a *App) watchChatShellRun(run *activeShellRun, sessionID string, r *os.Fil
 			break
 		}
 	}
+	flushPending()
 
 	err := run.cmd.Wait()
+	close(run.done)
 	stopped := run.stopped.Load()
 	code := 0
 	if err != nil {
@@ -224,10 +274,15 @@ func (a *App) StopChatShellRun(runID string) error {
 	if runtime.GOOS != "windows" && pgid > 0 {
 		// Signal the whole process group so subshells and child processes stop immediately.
 		_ = syscall.Kill(-pgid, syscall.SIGTERM)
-		go func(id int) {
-			time.Sleep(150 * time.Millisecond)
-			_ = syscall.Kill(-id, syscall.SIGKILL)
-		}(pgid)
+		go func(id int, done <-chan struct{}) {
+			timer := time.NewTimer(150 * time.Millisecond)
+			defer timer.Stop()
+			select {
+			case <-done:
+			case <-timer.C:
+				_ = syscall.Kill(-id, syscall.SIGKILL)
+			}
+		}(pgid, run.done)
 	}
 	run.cancel()
 	return nil

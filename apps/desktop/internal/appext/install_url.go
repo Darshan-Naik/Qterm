@@ -3,6 +3,7 @@ package appext
 import (
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,6 +16,28 @@ const (
 	maxURLInstallBytes = 40 * 1024 * 1024
 	urlInstallTimeout  = 60 * time.Second
 )
+
+func isDisallowedInstallHost(host string) bool {
+	h := strings.Trim(strings.ToLower(host), "[]")
+	if h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+	}
+	return false
+}
+
+func isZipMagic(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	var head [2]byte
+	n, err := io.ReadFull(f, head[:])
+	return err == nil && n == 2 && head[0] == 'P' && head[1] == 'K'
+}
 
 // InstallURLFor takes a GitHub repository page as its default branch's
 // archive and a branch page as that branch's; anything else must be the
@@ -54,6 +77,9 @@ func StageURL(dataDir, rawURL string) (*Staged, error) {
 	if scheme == "http" {
 		return nil, fmt.Errorf("Install links must use https.")
 	}
+	if isDisallowedInstallHost(u.Hostname()) {
+		return nil, fmt.Errorf("Install links cannot target local or private network addresses.")
+	}
 
 	staging, err := newStaging(dataDir)
 	if err != nil {
@@ -62,7 +88,21 @@ func StageURL(dataDir, rawURL string) (*Staged, error) {
 	staged := &Staged{staging: staging}
 	archive := filepath.Join(staging, "download.zip")
 
-	client := &http.Client{Timeout: urlInstallTimeout}
+	client := &http.Client{
+		Timeout: urlInstallTimeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return fmt.Errorf("Too many redirects.")
+			}
+			if !strings.EqualFold(req.URL.Scheme, "https") {
+				return fmt.Errorf("Install links must use https.")
+			}
+			if isDisallowedInstallHost(req.URL.Hostname()) {
+				return fmt.Errorf("Install links cannot redirect to local or private network addresses.")
+			}
+			return nil
+		},
+	}
 	req, err := http.NewRequest(http.MethodGet, u.String(), nil)
 	if err != nil {
 		_ = staged.Discard()
@@ -105,7 +145,7 @@ func StageURL(dataDir, rawURL string) (*Staged, error) {
 		return nil, fmt.Errorf("That extension is larger than %d MB.", maxURLInstallBytes/(1024*1024))
 	}
 	// Zip archives open with "PK"; anything else is a web page or an error.
-	if head, err := os.ReadFile(archive); err != nil || len(head) < 2 || head[0] != 'P' || head[1] != 'K' {
+	if !isZipMagic(archive) {
 		_ = staged.Discard()
 		return nil, fmt.Errorf("That link is not a zip archive.")
 	}

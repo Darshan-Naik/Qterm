@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
@@ -90,7 +92,10 @@ func (s *Server) Start() error {
 		return err
 	}
 
-	s.http = &http.Server{Handler: mux}
+	s.http = &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
 	go func() { _ = s.http.Serve(ln) }()
 	return nil
 }
@@ -115,7 +120,7 @@ func (s *Server) auth(next http.HandlerFunc) http.HandlerFunc {
 		if token == "" {
 			token = r.Header.Get("X-Qterm-Token")
 		}
-		if token != s.token {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(s.token)) != 1 {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
@@ -214,6 +219,7 @@ func (s *Server) handleTools(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "api unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	path := strings.TrimPrefix(r.URL.Path, "/v1/tools/")
 	switch {
 	case path == "terminals" && r.Method == http.MethodGet:

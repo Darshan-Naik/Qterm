@@ -11,11 +11,16 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/appmode"
 	"qterm/internal/control"
 )
+
+var mcpHTTPClient = &http.Client{Timeout: 30 * time.Second}
+
+const maxMCPResponseBytes = 8 << 20
 
 // MCPConfig is what the stdio MCP server needs to reach the app.
 type MCPConfig struct {
@@ -425,12 +430,12 @@ func callTool(base, token, terminalHint, name string, args map[string]any) (stri
 	if hint != "" && hint != "focused" {
 		req.Header.Set("X-Qterm-Terminal-Id", hint)
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := mcpHTTPClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("Qterm is not running or bridge unreachable: %w", err)
 	}
 	defer res.Body.Close()
-	out, _ := io.ReadAll(res.Body)
+	out, _ := io.ReadAll(io.LimitReader(res.Body, maxMCPResponseBytes))
 	if res.StatusCode >= 300 {
 		return "", fmt.Errorf("bridge error: %s", string(out))
 	}

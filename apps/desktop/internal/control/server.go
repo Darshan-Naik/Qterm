@@ -99,8 +99,8 @@ func (s *Server) serve(conn net.Conn) {
 	out := &connWriter{conn: conn}
 	r := bufio.NewReaderSize(conn, 64*1024)
 	for {
-		line, err := r.ReadBytes('\n')
-		if len(line) > maxLineBytes {
+		line, tooLong, err := readBoundedLine(r, maxLineBytes)
+		if tooLong {
 			return
 		}
 		if len(line) > 0 {
@@ -108,6 +108,20 @@ func (s *Server) serve(conn net.Conn) {
 		}
 		if err != nil {
 			return
+		}
+	}
+}
+
+func readBoundedLine(r *bufio.Reader, limit int) ([]byte, bool, error) {
+	var out []byte
+	for {
+		frag, isPrefix, err := r.ReadLine()
+		if len(out)+len(frag) > limit {
+			return nil, true, nil
+		}
+		out = append(out, frag...)
+		if !isPrefix || err != nil {
+			return out, false, err
 		}
 	}
 }

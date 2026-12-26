@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,16 +38,17 @@ type replyResult struct {
 
 // Worker is a Node child process speaking NDJSON.
 type Worker struct {
-	cmd      *exec.Cmd
-	stdin    *json.Encoder
-	ready    bool
-	stopping bool
-	Commands map[string]struct{}
-	Tools    map[string]struct{}
-	nextReq  int
-	pending  map[int]*PendingReply
-	mu       sync.Mutex
-	done     chan struct{}
+	cmd         *exec.Cmd
+	stdin       *json.Encoder
+	stdinCloser io.Closer
+	ready       bool
+	stopping    bool
+	Commands    map[string]struct{}
+	Tools       map[string]struct{}
+	nextReq     int
+	pending     map[int]*PendingReply
+	mu          sync.Mutex
+	done        chan struct{}
 }
 
 type hostCaller func(extensionID, method string, params any) (any, error)
@@ -97,19 +99,24 @@ func (w *Workers) rejectAll(worker *Worker, reason string) {
 
 // Stop stops one extension's worker.
 func (w *Workers) Stop(id string) {
-	ext := w.registry.Get(id)
-	if ext == nil || ext.Worker == nil {
+	worker := w.registry.TakeWorker(id)
+	if worker == nil {
 		return
 	}
-	worker := ext.Worker
 	worker.mu.Lock()
 	worker.stopping = true
 	worker.mu.Unlock()
-	ext.Worker = nil
 	w.rejectAll(worker, "The extension was stopped.")
 	_ = worker.write(map[string]any{"type": "stop"})
+	worker.closeStdin()
 	go func() {
-		time.Sleep(stopGrace)
+		timer := time.NewTimer(stopGrace)
+		defer timer.Stop()
+		select {
+		case <-worker.done:
+			return
+		case <-timer.C:
+		}
 		if worker.cmd != nil && worker.cmd.Process != nil {
 			_ = worker.cmd.Process.Kill()
 		}
@@ -130,6 +137,17 @@ func (worker *Worker) write(msg map[string]any) error {
 		return fmt.Errorf("worker stdin closed")
 	}
 	return worker.stdin.Encode(msg)
+}
+
+func (worker *Worker) closeStdin() {
+	worker.mu.Lock()
+	closer := worker.stdinCloser
+	worker.stdin = nil
+	worker.stdinCloser = nil
+	worker.mu.Unlock()
+	if closer != nil {
+		_ = closer.Close()
+	}
 }
 
 // Start launches the background script for an active extension.
@@ -160,27 +178,30 @@ func (w *Workers) Start(id string) {
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		w.registry.AppendLog(id, "error", err.Error())
 		w.registry.SetBackground(id, "failed")
 		return
 	}
 	cmd.Stderr = nil
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
 		w.registry.AppendLog(id, "error", err.Error())
 		w.registry.SetBackground(id, "failed")
 		return
 	}
 
 	worker := &Worker{
-		cmd:      cmd,
-		stdin:    json.NewEncoder(stdin),
-		Commands: map[string]struct{}{},
-		Tools:    map[string]struct{}{},
-		nextReq:  1,
-		pending:  map[int]*PendingReply{},
-		done:     make(chan struct{}),
+		cmd:         cmd,
+		stdin:       json.NewEncoder(stdin),
+		stdinCloser: stdin,
+		Commands:    map[string]struct{}{},
+		Tools:       map[string]struct{}{},
+		nextReq:     1,
+		pending:     map[int]*PendingReply{},
+		done:        make(chan struct{}),
 	}
-	ext.Worker = worker
+	w.registry.SetWorker(id, worker)
 	w.registry.SetBackground(id, "stopped")
 
 	readyTimer := time.AfterFunc(readyTimeout, func() {
@@ -203,16 +224,15 @@ func (w *Workers) Start(id string) {
 			if err := json.Unmarshal(line, &msg); err != nil {
 				continue
 			}
-			if w.registry.Get(id) == nil || w.registry.Get(id).Worker != worker {
+			if w.registry.WorkerOf(id) != worker {
 				continue
 			}
 			w.handleMessage(id, worker, msg, readyTimer)
 		}
 		readyTimer.Stop()
+		worker.closeStdin()
 		w.rejectAll(worker, "The extension's background script stopped.")
-		current := w.registry.Get(id)
-		if current != nil && current.Worker == worker {
-			current.Worker = nil
+		if w.registry.ClearWorkerIf(id, worker) {
 			worker.mu.Lock()
 			stopping := worker.stopping
 			worker.mu.Unlock()
@@ -326,11 +346,10 @@ func asInt(v any) (int, bool) {
 
 // Request asks the worker for a command/tool/request reply.
 func (w *Workers) Request(id string, msg map[string]any, timeout time.Duration) (any, error) {
-	ext := w.registry.Get(id)
-	if ext == nil || ext.Worker == nil {
+	worker := w.registry.WorkerOf(id)
+	if worker == nil {
 		return nil, fmt.Errorf("The extension is not running.")
 	}
-	worker := ext.Worker
 	worker.mu.Lock()
 	if !worker.ready {
 		worker.mu.Unlock()
@@ -372,9 +391,9 @@ func (w *Workers) Request(id string, msg map[string]any, timeout time.Duration) 
 
 // Emit sends an event to a running worker.
 func (w *Workers) Emit(id, name string, payload any) {
-	ext := w.registry.Get(id)
-	if ext == nil || ext.Worker == nil {
+	worker := w.registry.WorkerOf(id)
+	if worker == nil {
 		return
 	}
-	_ = ext.Worker.write(map[string]any{"type": "event", "name": name, "payload": payload})
+	_ = worker.write(map[string]any{"type": "event", "name": name, "payload": payload})
 }
