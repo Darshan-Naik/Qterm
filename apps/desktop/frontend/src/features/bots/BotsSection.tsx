@@ -4,7 +4,6 @@ import type { Automation } from "@/features/automations";
 import { ListPutAwayBots } from "@/features/bot-overlay";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
-import { cn } from "@/lib/utils";
 import { invalidateBots, useAutomations, useBotJobs, useBots } from "@/queries";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
 import { BotRow } from "./BotRow";
@@ -65,9 +64,9 @@ export function BotsSection() {
   useReportSidebarHit("bots", shown.length > 0);
 
   return (
-    <div className={cn("min-w-0", shown.length > 0 && "border-b border-border/60 pb-1")}>
+    <>
       {shown.length > 0 ? (
-        <>
+        <div className="min-w-0 border-b border-border/60 pb-1">
           <div className="select-none px-2 pb-0.5 pt-1 text-[8.5px] font-medium uppercase tracking-wider text-muted-foreground/45">
             Bots
           </div>
@@ -85,10 +84,10 @@ export function BotsSection() {
               />
             ))}
           </div>
-        </>
+        </div>
       ) : null}
 
       <BotEditorDialog target={editor} onClose={() => setEditor(null)} onSaved={invalidateBots} />
-    </div>
+    </>
   );
 }

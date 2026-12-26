@@ -74,10 +74,12 @@ import {
 import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from "./sidebarQuery";
 import { SessionRow } from "./SessionRow";
 import { ProjectChildren } from "./ProjectChildren";
+import { ProjectColorTick } from "./ProjectColorTick";
 import { ProjectGroupDialog } from "./ProjectGroupDialog";
 import { NewSessionWithSubmenu } from "./NewSessionWithSubmenu";
 import { useBotOwnSessionIds, useSessionLocks } from "./SessionLocks";
 import { SIDEBAR_PROJECT_STICKY_TOP, SIDEBAR_STICKY_SEAL } from "./sidebarLayout";
+import { PROJECT_ROW_RAIL_LEFT, TREE_LINE_CLASS } from "./treeGeometry";
 
 export function ProjectRow({
   id,
@@ -309,8 +311,12 @@ export function ProjectRow({
     </div>
   );
 
+  const showRail =
+    showChildren &&
+    ((expanded && totalPlainOrOrchestrator > 0) || (!expanded && peekSessions.length > 0));
+
   return (
-    <div className={cn("min-w-0", expanded && "pb-1")}>
+    <div className="relative min-w-0">
       <div
         className={cn(
           "sticky z-10 -mx-2 bg-sidebar px-2",
@@ -343,6 +349,16 @@ export function ProjectRow({
                     "pointer-events-none absolute inset-x-1 z-20 h-0.5 rounded-full bg-primary",
                     dropMark === "before" ? "-top-px" : "-bottom-px"
                   )}
+                />
+              ) : null}
+              {showRail ? (
+                <span
+                  aria-hidden
+                  className={cn("pointer-events-none absolute bottom-0 z-[1] w-px", TREE_LINE_CLASS)}
+                  style={{
+                    left: PROJECT_ROW_RAIL_LEFT,
+                    top: status || isHome ? "calc(50% + 9px)" : "calc(50% + 5px)",
+                  }}
                 />
               ) : null}
               <span
@@ -394,7 +410,7 @@ export function ProjectRow({
                     ) : isHome ? (
                       <Home className="size-4 text-muted-foreground" aria-hidden />
                     ) : (
-                      <span aria-hidden className="size-3 rounded-[4px]" style={{ backgroundColor: accent }} />
+                      <ProjectColorTick color={accent} />
                     )}
                   </span>
                   <ChevronRight
@@ -609,7 +625,7 @@ export function ProjectRow({
 
       {showChildren && expanded && !isHome && totalPlainOrOrchestrator === 0 ? (
         <div className="pl-4">
-          <div className="px-2.5 py-1 text-[11px] text-muted-foreground/70">No sessions yet</div>
+          <div className="px-2.5 py-0.5 text-[11px] text-muted-foreground/70">No sessions yet</div>
         </div>
       ) : null}
 
@@ -624,7 +640,7 @@ export function ProjectRow({
               color={accent}
               orchestrators={
                 expanded && shownOrchestrators.length + shownAutomations.length + extensionRuns.length > 0 ? (
-                  <div className="mt-0.5 min-w-0 space-y-0.5">
+                  <div className="min-w-0 space-y-0.5">
                     {shownOrchestrators.map((orchestrator) => (
                       <OrchestratorRow
                         key={orchestrator.id}
