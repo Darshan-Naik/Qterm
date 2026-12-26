@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, CalendarClock } from "lucide-react";
-import { ChatPanel } from "@/features/chat";
+import { ChatPanel } from "@/features/chat/ChatPanel";
 import { projectAccent } from "@/lib/projectColors";
 import { providerLabel } from "@/lib/providers";
 import { focusSession, isUnbound } from "@/lib/sessions";

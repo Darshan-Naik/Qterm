@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { CancelOrchestrator, PauseOrchestrator, ResumeOrchestrator, SetOrchestratorApprovalMode } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { ChatPanel } from "@/features/chat";
+import { ChatPanel } from "@/features/chat/ChatPanel";
 import { confirm } from "@/lib/confirm";
 import { projectAccent } from "@/lib/projectColors";
 import { focusSession } from "@/lib/sessions";
@@ -50,7 +50,6 @@ function orchestratorStatusLabel(status: string, hasGate: boolean): { text: stri
 /** Graph, coordination log and a member's live chat side by side, each pane hideable. */
 export function OrchestratorView({ orchestrator, paneId }: { orchestrator: OrchestratorItem; paneId: string }) {
   const { roles, clis } = useOrchestratorsData();
-  const paneAnimations = useUI((s) => s.paneAnimations);
   const accent = useUI((s) => {
     const p = s.projects.find((x) => x.id === orchestrator.projectId);
     return p ? projectAccent(p.color) : undefined;
@@ -62,6 +61,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     () => orchestrator.leadSessionId || members[0]?.sessionId || null
   );
+  const selectedAnim = useUI((s) => (selectedSessionId ? s.paneAnimations[selectedSessionId] : undefined));
 
   useEffect(() => {
     setSelectedSessionId((cur) =>
@@ -93,7 +93,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
 
   const selected = selectedSessionId ? members.find((m) => m.sessionId === selectedSessionId) : undefined;
   const selectedStatus = selected
-    ? resolveMemberNodeStatus(selected.state, paneAnimations[selected.sessionId])
+    ? resolveMemberNodeStatus(selected.state, selectedAnim)
     : null;
   const gated = orchestrator.approvalMode === "gated";
   const paused = orchestrator.status === "paused";

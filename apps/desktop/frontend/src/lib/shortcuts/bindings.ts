@@ -5,6 +5,11 @@ import type { KeyChord, KeybindingOverrides, ShortcutId } from "./types";
 /** Effective bindings = defaults with user overrides applied. Cached per overrides ref. */
 let cachedOverrides: KeybindingOverrides | undefined;
 let cachedBindings: Record<ShortcutId, KeyChord[]> | undefined;
+let cachedAllRequireMod = true;
+
+function chordRequiresModifier(c: KeyChord): boolean {
+  return Boolean(c.metaOrCtrl || c.ctrlOnly || c.alt);
+}
 
 export function resolveBindings(overrides: KeybindingOverrides = {}): Record<ShortcutId, KeyChord[]> {
   if (overrides === cachedOverrides && cachedBindings) return cachedBindings;
@@ -13,8 +18,20 @@ export function resolveBindings(overrides: KeybindingOverrides = {}): Record<Sho
     const chords = overrides[id];
     if (chords && chords.length > 0) out[id] = chords;
   }
+  let allRequireMod = true;
+  for (let i = 0; i < SHORTCUT_META.length; i++) {
+    const chords = out[SHORTCUT_META[i].id];
+    for (let j = 0; j < chords.length; j++) {
+      if (!chordRequiresModifier(chords[j])) {
+        allRequireMod = false;
+        break;
+      }
+    }
+    if (!allRequireMod) break;
+  }
   cachedOverrides = overrides;
   cachedBindings = out;
+  cachedAllRequireMod = allRequireMod;
   return out;
 }
 
@@ -38,9 +55,15 @@ export function matchShortcut(
   overrides: KeybindingOverrides = {}
 ): ShortcutId | null {
   const bindings = resolveBindings(overrides);
-  for (const meta of SHORTCUT_META) {
-    const chords = bindings[meta.id];
-    if (chords.some((c) => eventMatchesChord(e, c))) return meta.id;
+  if (cachedAllRequireMod && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    return null;
+  }
+  for (let i = 0; i < SHORTCUT_META.length; i++) {
+    const id = SHORTCUT_META[i].id;
+    const chords = bindings[id];
+    for (let j = 0; j < chords.length; j++) {
+      if (eventMatchesChord(e, chords[j])) return id;
+    }
   }
   return null;
 }

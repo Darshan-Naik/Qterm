@@ -43,10 +43,23 @@ function patchTab(tab: BrowserTab) {
     refreshBrowserTabs();
     return;
   }
-  // Selection is the list's business; keep the one we have.
+  const prev = tabs[i];
+  const updated: BrowserTab = { ...tab, focused: prev.focused };
   const next = tabs.slice();
-  next[i] = { ...tab, focused: tabs[i].focused };
-  publish(next);
+  next[i] = updated;
+  tabs = next;
+
+  const rebuildProject = (projectId: string) => {
+    const list = next.filter((t) => t.projectId === projectId);
+    if (list.length > 0) byProject.set(projectId, list);
+    else byProject.delete(projectId);
+  };
+
+  rebuildProject(updated.projectId);
+  if (prev.projectId !== updated.projectId) {
+    rebuildProject(prev.projectId);
+  }
+  for (const fn of listeners) fn();
 }
 
 function start() {

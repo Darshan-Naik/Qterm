@@ -1,44 +1,19 @@
-import { useRef } from "react";
+import { useDragResize } from "@/hooks/useDragResize";
 import { cn } from "@/lib/utils";
-import { beginDragResize, endDragResize } from "@/lib/dragResize";
+import { PROJECT_RAIL_MAX, PROJECT_RAIL_MIN } from "@/store/defaults";
 import { setProjectRailWidth, uiStore } from "@/store/ui";
 
 /** Right edge of the project rail; saved once on release. */
 export function ProjectRailResizeHandle() {
-  const start = useRef<{ x: number; width: number } | null>(null);
-  const raf = useRef(0);
-  const pending = useRef(0);
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    start.current = { x: e.clientX, width: uiStore.get().projectRailWidth };
-    pending.current = start.current.width;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    beginDragResize("col-resize");
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!start.current) return;
-    e.preventDefault();
-    const zoom = (uiStore.get().uiZoom || 100) / 100;
-    pending.current = start.current.width + Math.round((e.clientX - start.current.x) / zoom);
-    if (raf.current) return;
-    raf.current = requestAnimationFrame(() => {
-      raf.current = 0;
-      setProjectRailWidth(pending.current);
-    });
-  };
-
-  const endDrag = () => {
-    if (!start.current) return;
-    start.current = null;
-    if (raf.current) {
-      cancelAnimationFrame(raf.current);
-      raf.current = 0;
-    }
-    endDragResize();
-    setProjectRailWidth(pending.current, true);
-  };
+  const { onPointerDown } = useDragResize({
+    axis: "x",
+    direction: 1,
+    min: PROJECT_RAIL_MIN,
+    max: PROJECT_RAIL_MAX,
+    getValue: () => uiStore.get().projectRailWidth,
+    onChange: (px) => setProjectRailWidth(px),
+    onEnd: (px) => setProjectRailWidth(px, true),
+  });
 
   return (
     <div
@@ -50,9 +25,6 @@ export function ProjectRailResizeHandle() {
         "hover:bg-foreground/10 active:bg-foreground/15"
       )}
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={endDrag}
-      onPointerCancel={endDrag}
     />
   );
 }

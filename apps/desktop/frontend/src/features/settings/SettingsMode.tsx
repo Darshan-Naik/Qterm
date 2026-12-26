@@ -1,24 +1,31 @@
+import { lazy, Suspense, useMemo, useState } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { handleTitlebarDoubleClick } from "@/lib/window";
-import { UpdatesPage } from "@/features/updates";
 import { closeSettings, uiStore, useUI, type SettingsPage } from "@/store/ui";
-import { useMemo, useState } from "react";
 import { NAV } from "./nav";
 import { SettingsSidebar } from "./SettingsSidebar";
-import { ExtensionsPage } from "@/features/extensions";
-import { AppearancePage } from "./pages/AppearancePage";
-import { TerminalPage } from "./pages/TerminalPage";
-import { BrowserPage } from "./pages/BrowserPage";
-import { AgentPage } from "./pages/AgentPage";
-import { ShortcutsPage } from "./pages/ShortcutsPage";
-import { SnippetsPage } from "./pages/SnippetsPage";
-import { MemoryPage } from "./pages/MemoryPage";
-import { OrchestratorsPage } from "./pages/OrchestratorsPage";
-import { InstructionsPage } from "./pages/InstructionsPage";
-import { PermissionsPage } from "./pages/PermissionsPage";
-import { AccountPage } from "./pages/AccountPage";
+
+const UpdatesPage = lazy(() => import("@/features/updates").then((m) => ({ default: m.UpdatesPage })));
+const ExtensionsPage = lazy(() =>
+  import("@/features/extensions/ExtensionsPage").then((m) => ({ default: m.ExtensionsPage }))
+);
+const AppearancePage = lazy(() => import("./pages/AppearancePage").then((m) => ({ default: m.AppearancePage })));
+const TerminalPage = lazy(() => import("./pages/TerminalPage").then((m) => ({ default: m.TerminalPage })));
+const BrowserPage = lazy(() => import("./pages/BrowserPage").then((m) => ({ default: m.BrowserPage })));
+const AgentPage = lazy(() => import("./pages/AgentPage").then((m) => ({ default: m.AgentPage })));
+const ShortcutsPage = lazy(() => import("./pages/ShortcutsPage").then((m) => ({ default: m.ShortcutsPage })));
+const SnippetsPage = lazy(() => import("./pages/SnippetsPage").then((m) => ({ default: m.SnippetsPage })));
+const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })));
+const OrchestratorsPage = lazy(() =>
+  import("./pages/OrchestratorsPage").then((m) => ({ default: m.OrchestratorsPage }))
+);
+const InstructionsPage = lazy(() =>
+  import("./pages/InstructionsPage").then((m) => ({ default: m.InstructionsPage }))
+);
+const PermissionsPage = lazy(() => import("./pages/PermissionsPage").then((m) => ({ default: m.PermissionsPage })));
+const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ default: m.AccountPage })));
 
 export function SettingsMode() {
   const page = useUI((s) => s.settingsPage);
@@ -102,19 +109,21 @@ export function SettingsMode() {
                 wide ? "max-w-4xl" : "max-w-3xl"
               )}
             >
-              {page === "account" && <AccountPage />}
-              {page === "appearance" && <AppearancePage />}
-              {page === "permissions" && <PermissionsPage />}
-              {page === "terminal" && <TerminalPage />}
-              {page === "browser" && <BrowserPage />}
-              {page === "shortcuts" && <ShortcutsPage />}
-              {page === "snippets" && <SnippetsPage />}
-              {page === "agent" && <AgentPage />}
-              {page === "orchestrators" && <OrchestratorsPage />}
-              {page === "instructions" && <InstructionsPage />}
-              {page === "memory" && <MemoryPage />}
-              {page === "extensions" && <ExtensionsPage />}
-              {page === "updates" && <UpdatesPage />}
+              <Suspense fallback={null}>
+                {page === "account" && <AccountPage />}
+                {page === "appearance" && <AppearancePage />}
+                {page === "permissions" && <PermissionsPage />}
+                {page === "terminal" && <TerminalPage />}
+                {page === "browser" && <BrowserPage />}
+                {page === "shortcuts" && <ShortcutsPage />}
+                {page === "snippets" && <SnippetsPage />}
+                {page === "agent" && <AgentPage />}
+                {page === "orchestrators" && <OrchestratorsPage />}
+                {page === "instructions" && <InstructionsPage />}
+                {page === "memory" && <MemoryPage />}
+                {page === "extensions" && <ExtensionsPage />}
+                {page === "updates" && <UpdatesPage />}
+              </Suspense>
             </div>
           </ScrollArea>
         </div>

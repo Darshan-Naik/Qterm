@@ -56,11 +56,22 @@ export {
   sanitizeSidebarLayout,
 } from "./defaults";
 
-const TERMINAL_DRAWER_HEIGHT_KEY = "qterm.terminalDrawerHeight";
-const TERMINAL_DRAWER_DEFAULT_HEIGHT = 280;
+import {
+  TERMINAL_DRAWER_DEFAULT_HEIGHT,
+  TERMINAL_DRAWER_HEIGHT_KEY,
+  TERMINAL_DRAWER_MAX_HEIGHT,
+  TERMINAL_DRAWER_MIN_HEIGHT,
+} from "@/lib/terminalDrawerState";
 
 function loadTerminalDrawerHeight(): number {
-  return Math.round(readDeviceNumber(TERMINAL_DRAWER_HEIGHT_KEY, TERMINAL_DRAWER_DEFAULT_HEIGHT, 140, 720));
+  return Math.round(
+    readDeviceNumber(
+      TERMINAL_DRAWER_HEIGHT_KEY,
+      TERMINAL_DRAWER_DEFAULT_HEIGHT,
+      TERMINAL_DRAWER_MIN_HEIGHT,
+      TERMINAL_DRAWER_MAX_HEIGHT
+    )
+  );
 }
 
 export const uiStore = createStore<UIState>({

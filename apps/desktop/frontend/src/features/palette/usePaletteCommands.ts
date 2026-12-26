@@ -95,12 +95,10 @@ import {
 import { asStatus } from "@/features/git/types";
 import { runManualUpdateCheck } from "@/features/updates";
 import { focusedProjectId, insertSnippet, snippetsFor } from "@/lib/snippets";
-import {
-  executeExtensionCommand,
-  resolveExtensionIcon,
-  useAppExtensions,
-} from "@/features/extensions";
-import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
+import { executeExtensionCommand } from "@/features/extensions/commands";
+import { resolveExtensionIcon } from "@/features/extensions/icons";
+import { useAppExtensions } from "@/features/extensions/store";
+import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script/RunScriptPaletteHost";
 import { NAV } from "@/features/settings/nav";
 import { archiveFocusedSession } from "@/lib/menuActions";
 import { toggleProjectTerminal } from "@/lib/terminalPanel";

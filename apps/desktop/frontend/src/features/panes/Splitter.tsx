@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { viewportRect } from "@/lib/viewportRect";
 import { cn } from "@/lib/utils";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
@@ -18,12 +18,25 @@ export function Splitter({
   const pendingDelta = useRef(0);
   const raf = useRef(0);
 
+  useEffect(() => {
+    return () => {
+      if (raf.current) {
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
+      }
+      if (dragging.current) {
+        dragging.current = false;
+        endDragResize();
+      }
+    };
+  }, []);
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     dragging.current = true;
     start.current = direction === "horizontal" ? e.clientX : e.clientY;
     const parent = viewportRect(e.currentTarget.parentElement as HTMLElement);
-    parentSize.current = direction === "horizontal" ? parent.width : parent.height || 1;
+    parentSize.current = (direction === "horizontal" ? parent.width : parent.height) || 1;
     e.currentTarget.setPointerCapture(e.pointerId);
     beginDragResize(direction === "horizontal" ? "col-resize" : "row-resize");
   };

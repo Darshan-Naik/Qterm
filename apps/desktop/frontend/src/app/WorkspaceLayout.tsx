@@ -6,7 +6,7 @@ import { AppSidebar, ToolSidebar } from "@/features/sidebar";
 import { BrowserSurface } from "@/features/browser";
 import { BarsProvider } from "@/features/bars";
 import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chrome";
-import { RunScriptPaletteHost } from "@/features/run-script";
+import { RunScriptPaletteHost } from "@/features/run-script/RunScriptPaletteHost";
 import { SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
 import { AutomationsHost } from "@/features/automations";

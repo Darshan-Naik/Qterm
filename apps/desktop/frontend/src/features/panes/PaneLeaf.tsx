@@ -51,8 +51,7 @@ export function PaneLeaf({
   const prevKeyRef = useRef<string | null>(null);
   const [edge, setEdge] = useState<DropEdge | null>(null);
   const [dragArmed, setDragArmed] = useState(false);
-  const sessions = useUI((s) => s.sessions);
-  const chatView = sessions.find((x) => x.id === sessionId)?.view === "chat";
+  const chatView = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.view === "chat");
   const workspaceTab = parseWorkspaceTab(sessionId);
 
   // Subtle fade-lift on tab or view switch without unmounting warm terminals.

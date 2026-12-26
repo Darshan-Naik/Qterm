@@ -1,7 +1,7 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, type RefObject } from "react";
 import { getCachedHighlight, highlightCode, type HighlightLine } from "@/features/chat/codeHighlight";
 import { useActiveEditorTheme } from "@/features/extensions/themes";
-import { isRootDark, subscribeRootAttrs } from "@/lib/rootAttrs";
+import { useRootDark } from "@/lib/rootAttrs";
 
 const ITALIC = 1;
 const BOLD = 2;
@@ -24,8 +24,7 @@ function paint(code: HTMLElement, lines: HighlightLine[]) {
 
 /** Colours the code blocks of rendered markdown in place. content changes when it is drawn anew. */
 export function useCodeColors(ref: RefObject<HTMLElement | null>, content: unknown) {
-  const [dark, setDark] = useState(isRootDark);
-  useEffect(() => subscribeRootAttrs(() => setDark(isRootDark())), []);
+  const dark = useRootDark();
   const editor = useActiveEditorTheme();
 
   useEffect(() => {

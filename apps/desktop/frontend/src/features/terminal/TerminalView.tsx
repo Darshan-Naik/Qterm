@@ -40,6 +40,7 @@ import { shortcutLabelFor } from "@/lib/shortcuts";
 import { isTerminalDrawerPaneId } from "@/lib/terminalDrawerState";
 import { splitDrawerTerminal } from "@/lib/terminalPanel";
 import { cn } from "@/lib/utils";
+import { UI_ZOOM_DEFAULT } from "@/store/defaults";
 import { uiStore, useUI } from "@/store/ui";
 import { openTerminalLink } from "./openTerminalLink";
 import {
@@ -69,7 +70,7 @@ import { TerminalFindBar } from "./TerminalFindBar";
  * font size instead, which xterm measures correctly.
  */
 const scaledFontSize = (fontSize: number, uiZoom: number) =>
-  Math.round(fontSize * (uiZoom / 100) * 10) / 10;
+  Math.round(fontSize * (uiZoom / UI_ZOOM_DEFAULT) * 10) / 10;
 
 export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -77,7 +78,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   const uiZoom = useUI((s) => s.uiZoom);
   const keybindings = useUI((s) => s.keybindings);
   const termFontSize = scaledFontSize(fontSize, uiZoom);
-  const focusedPaneId = useUI((s) => s.focusedPaneId);
+  const isFocusedPane = useUI((s) => s.focusedPaneId === paneId);
   const findOpen = useUI((s) => s.terminalFindOpen && s.focusedSessionId === sessionId);
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -153,8 +154,8 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
   }, [termFontSize, sessionId]);
 
   useEffect(() => {
-    if (focusedPaneId === paneId && !findOpen) focusTerminal(sessionId);
-  }, [focusedPaneId, paneId, sessionId, findOpen]);
+    if (isFocusedPane && !findOpen) focusTerminal(sessionId);
+  }, [isFocusedPane, sessionId, findOpen]);
 
   const ensureFocus = () => {
     const cur = uiStore.get();

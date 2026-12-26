@@ -4,6 +4,7 @@
 import { toast } from "sonner";
 import { uiStore } from "@/store/store";
 import { confirm } from "@/lib/confirm";
+import { errorMessage as errorText } from "@/lib/errorMessage";
 import {
   FsCopy,
   FsCreateDir,
@@ -19,10 +20,6 @@ import { moveUnsaved } from "./unsaved";
 import { baseName, invalidName, isAncestorOf, joinPath, parentOf, remapPath } from "./treeModel";
 
 export type TreeClipboard = { projectId: string; mode: "copy" | "cut"; paths: string[] };
-
-function errorText(e: unknown, fallback: string): string {
-  return String((e as { message?: string })?.message || e || fallback);
-}
 
 async function run(call: () => Promise<MutateResult>, failure: string): Promise<string | null> {
   try {

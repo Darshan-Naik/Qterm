@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errorMessage";
 import type { BrowserHistoryEntry } from "./types";
 
 /** Short form for a tab title or a list row: host and path, no scheme. */
@@ -36,5 +37,5 @@ export function matchHistory(
 }
 
 export function errorText(e: unknown, fallback: string): string {
-  return String((e as { message?: string })?.message || e || fallback);
+  return errorMessage(e, fallback);
 }

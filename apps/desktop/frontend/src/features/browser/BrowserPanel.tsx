@@ -12,6 +12,7 @@ import {
   BrowserStopPick,
 } from "../../../wailsjs/go/main/App";
 import { registerFindHandler } from "@/lib/findController";
+import { useDragResize } from "@/hooks/useDragResize";
 import { projectAccent } from "@/lib/projectColors";
 import { isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
@@ -100,25 +101,23 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
     [inspectorTab, onToggleInspector]
   );
 
-  const startResizeInspector = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const startY = e.clientY;
-    const startHeight = inspectorHeight;
-    let latest = startHeight;
-    const onMove = (ev: PointerEvent) => {
+  const inspectorHeightRef = useRef(inspectorHeight);
+  inspectorHeightRef.current = inspectorHeight;
+  const { onPointerDown: startResizeInspector } = useDragResize({
+    axis: "y",
+    direction: -1,
+    min: MIN_INSPECTOR_HEIGHT,
+    max: () => {
       const panelHeight = panelRef.current?.getBoundingClientRect().height ?? 720;
-      const maxH = Math.min(MAX_INSPECTOR_HEIGHT, Math.max(MIN_INSPECTOR_HEIGHT, Math.floor(panelHeight * 0.65)));
-      latest = Math.min(maxH, Math.max(MIN_INSPECTOR_HEIGHT, startHeight + (startY - ev.clientY)));
-      setInspectorHeight(latest);
-    };
-    const onUp = () => {
-      saveInspectorHeight(latest);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  };
+      return Math.min(
+        MAX_INSPECTOR_HEIGHT,
+        Math.max(MIN_INSPECTOR_HEIGHT, Math.floor(panelHeight * 0.65))
+      );
+    },
+    getValue: () => inspectorHeightRef.current,
+    onChange: setInspectorHeight,
+    onEnd: saveInspectorHeight,
+  });
 
   // Sketch drawing state when annotating a tab.
   const svgRef = useRef<SVGSVGElement>(null);

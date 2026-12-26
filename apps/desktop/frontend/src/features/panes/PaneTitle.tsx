@@ -31,15 +31,17 @@ export function PaneTitle({
   italic?: boolean;
   onPromotePreview?: () => void;
 }) {
-  // Select sessions (not a prop-dependent slice) because qortex-store-react caches by store ref.
-  const sessions = useUI((s) => s.sessions);
-  const sessionAgents = useUI((s) => s.sessionAgents);
-  const activeSession = sessions.find((x) => x.id === sessionId);
-  const agent = sessionAgents[sessionId] || activeSession?.adapterId || activeSession?.agentCli || "";
-  const name = activeSession?.name || "Session";
+  const name = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.name || "Session");
+  const botId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.botId || "");
+  const agent = useUI((s) => {
+    const live = s.sessionAgents[sessionId];
+    if (live) return live;
+    const sess = s.sessions.find((x) => x.id === sessionId);
+    return sess?.adapterId || sess?.agentCli || "";
+  });
   const { data: bots } = useBots();
   // A bot's chat wears the bot's face, and is renamed by editing the bot.
-  const bot = activeSession?.botId ? bots?.find((b) => b.sessionId === sessionId) : undefined;
+  const bot = botId ? bots?.find((b) => b.sessionId === sessionId) : undefined;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);

@@ -223,7 +223,7 @@ export function ImportBrowserDialog({
               })}
               <li className="pt-1 text-[11.5px] text-muted-foreground">
                 macOS may ask to read your browser’s Keychain key for sign-ins and passwords. Choose Allow.
-                Google logins aren’t carried over — sign in to Google directly here.
+                Google logins aren’t carried over. Sign in to Google directly here.
               </li>
             </ul>
           ) : data.blocked ? (

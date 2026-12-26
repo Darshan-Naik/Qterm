@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
+import { errorMessage as errorText } from "@/lib/errorMessage";
 import { promotePreviewSession } from "@/lib/sessions";
 import { uiStore } from "@/store/ui";
 import {
@@ -13,9 +14,6 @@ import {
   ChatTakeQueued,
 } from "../../../../wailsjs/go/main/App";
 import type { ChatImage, ChatTakenMessage } from "../types";
-
-const errorText = (err: unknown, fallback: string) =>
-  String((err as { message?: string })?.message || err || fallback);
 
 /** Says which attachments the agent couldn't take. */
 function reportDropped(res: { droppedImages?: number; droppedPdfs?: number } | null | undefined) {

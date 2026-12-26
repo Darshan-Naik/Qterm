@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   FolderOpen,
@@ -120,26 +120,48 @@ export function ExtensionsDialog({ open, onOpenChange, onChanged }: ExtensionsDi
   const [externalList, setExternalList] = useState<ExternalExtension[] | null>(null);
   const [confirmRemoveKey, setConfirmRemoveKey] = useState<string | null>(null);
 
+  const profileReqRef = useRef(0);
+
   useEffect(() => {
     if (!open) {
+      profileReqRef.current += 1;
       setSelectedProfile(null);
       setExternalList(null);
       setConfirmRemoveKey(null);
       return;
     }
+    let cancelled = false;
     void refreshBrowserExtensions();
-    void browserExtensionsSupported().then(setSupported);
+    void browserExtensionsSupported()
+      .then((ok) => {
+        if (!cancelled) setSupported(ok);
+      })
+      .catch(() => {
+        if (!cancelled) setSupported(false);
+      });
     void listExternalBrowserProfiles()
-      .then((res) => setProfiles(res.profiles.filter((p) => p.extensionCount > 0)))
-      .catch(() => setProfiles([]));
+      .then((res) => {
+        if (!cancelled) setProfiles(res.profiles.filter((p) => p.extensionCount > 0));
+      })
+      .catch(() => {
+        if (!cancelled) setProfiles([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   const showProfileExtensions = (profile: ExternalBrowserProfile) => {
+    const reqId = ++profileReqRef.current;
     setSelectedProfile(profile);
     setExternalList(null);
     void listExternalExtensions(profile.browserId, profile.dir)
-      .then(setExternalList)
-      .catch(() => setExternalList([]));
+      .then((list) => {
+        if (profileReqRef.current === reqId) setExternalList(list);
+      })
+      .catch(() => {
+        if (profileReqRef.current === reqId) setExternalList([]);
+      });
   };
 
   const runInstall = async (
