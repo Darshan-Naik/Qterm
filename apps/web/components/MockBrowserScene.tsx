@@ -1,4 +1,4 @@
-/** Realistic mock of Qterm 2.0 built-in browser with visual annotations and Network inspector. */
+/** Realistic mock of Qterm 2.5 built-in browser with visual annotations and Network inspector. */
 export function MockBrowserScene() {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-1 bg-background sm:grid-cols-[1fr_250px]">

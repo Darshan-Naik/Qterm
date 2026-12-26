@@ -1,4 +1,4 @@
-/** Realistic mock of Qterm 2.0 Shiki file/diff view with inline blame and line review notes. */
+/** Realistic mock of Qterm 2.5 Shiki file/diff view with inline blame and line review notes. */
 export function MockReviewScene() {
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-background">

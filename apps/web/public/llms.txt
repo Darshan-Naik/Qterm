@@ -1,18 +1,27 @@
-# Qterm 2.0
+# Qterm 2.5
 
-> Qterm 2.0 is a fast native AI agent harness and coding workspace for Mac built with Go and Wails v3. Run Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok with chat and live terminals, multi-agent team graphs, standing bots, git worktrees, inline diff review, pull requests, a built-in developer browser, MCP servers, and extensions.
+> Qterm 2.5 is a fast native AI agent harness and coding workspace for Mac built with Go and Wails v3. Run 42 coding agents (26 in dual-mode chat and terminal plus 16 terminal-native CLIs) including Claude Code, Codex, Antigravity, OpenCode, GitHub Copilot, Gemini CLI, Cursor, Grok, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, and Aider.
+
+## Supported Providers (42)
+- Native integrations (Chat + Terminal): Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok
+- Featured Chat + Terminal (ACP / RPC): OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code
+- Additional Chat + Terminal (ACP): OpenCode 2, fx, Devin, Kilocode, Auggie, Hermes, CodeBuddy, OMP, MiMo Code, DeepSeek Harness, Qoder CLI China
+- Terminal-native CLIs: Muse Code, Aider, Amp, Charm Crush, Continue, Mistral Vibe, Rovo Dev, Qoder CLI, MiniMax Code, OpenClaude, Autohand Code, Codebuff, Command Code, Trae, ZCode, OpenClaw
 
 ## Highlights
 - Native Go + Wails v3 macOS app (no Electron bloat, low memory, instant launch)
-- Dual-mode Chat and live Terminal with mid-conversation agent switching and context handoff
-- Live Team Mission Control canvas with animated message sparks and drag-to-relay
-- Standing desktop bots with memory, floating bubbles, and scheduled session automations
-- Theme-synced Shiki code editor, right-click git blame and file history, and line-anchored diff review notes
-- Built-in developer browser with element annotations, sketch markup, Network and Console panels
-- Native macOS FSEvents indexing, Quick Open, voice dictation, Quick Entry screenshots, and extensions
+- Dual-mode Chat and live Terminal with mid-turn steering, /btw side chat, context handoff, and per-agent remembered mode/model/effort
+- MacBook notch companion with live status, notifications, and an inline reply box supporting slash commands, skills, MCP servers, and @file mentions
+- Live token usage meters, provider plan windows, skill and MCP chips, and one-click CLI installs and updates
+- Live Team Mission Control tabs with animated message sparks, drag-to-relay, and team voice dictation
+- Standing desktop bots with memory and floating bubbles, plus scheduled cron automation tabs under each project
+- Theme-synced Shiki code editor, built-in TypeScript LSP diagnostics, right-click git blame and file history, line-anchored diff review notes, and GitHub PR thread queues
+- Built-in developer browser beside chat with element annotations, sketch markup, Network and Console panels, and profile import
+- Unified extension themes, customizable global shortcuts, Quick Entry screenshots, native FSEvents indexing, and undocked native macOS windows
 
 ## Links
 - Home: https://qterm.darshannaik.com
+- Supported agents: https://qterm.darshannaik.com/#providers
 - Agent harness: https://qterm.darshannaik.com/agent-terminal
 - Contributors: https://qterm.darshannaik.com/contributors
 - Download: https://qterm.darshannaik.com/#download

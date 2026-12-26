@@ -46,7 +46,7 @@ export default async function OpengraphImage() {
               color: "#d4d4d8",
             }}
           >
-            Qterm 2.0 · Native Go + Wails for Mac
+            Qterm {SITE.version} · Native Go + Wails for Mac
           </div>
         </div>
 
@@ -55,15 +55,15 @@ export default async function OpengraphImage() {
             One calm Mac workspace for every coding agent.
           </div>
           <div style={{ fontSize: 26, color: "#a1a1aa", lineHeight: 1.4 }}>
-            Claude Code · Codex · Antigravity · Gemini · Cursor · Grok
+            42 coding agents · Claude Code · Codex · Antigravity · OpenCode · Copilot · +37 more
           </div>
         </div>
 
         <div style={{ display: "flex", gap: 28, fontSize: 20, color: "#71717a" }}>
-          <span>Chat + Terminal</span>
+          <span>Chat + Steering</span>
+          <span>MacBook Notch</span>
           <span>Live Team Canvas</span>
-          <span>Diff Review + PRs</span>
-          <span>Built-in Browser</span>
+          <span>LSP Diff + Browser</span>
         </div>
       </div>
     ),

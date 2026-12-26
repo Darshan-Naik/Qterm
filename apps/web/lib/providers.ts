@@ -1,0 +1,373 @@
+export type ProviderMode = "chat" | "terminal";
+export type ProviderTier = "native" | "featured" | "catalog";
+
+export type ProviderSpec = {
+  id: string;
+  name: string;
+  mode: ProviderMode;
+  tier: ProviderTier;
+  summary: string;
+  homepage: string;
+  icon?: string;
+};
+
+/**
+ * Full catalog of coding agents supported in Qterm, kept in sync with
+ * apps/desktop/internal/agentcli/cli/ and catalog/table.go.
+ */
+export const ALL_PROVIDERS: readonly ProviderSpec[] = [
+  // Deep native integrations (6)
+  {
+    id: "claude",
+    name: "Claude Code",
+    mode: "chat",
+    tier: "native",
+    summary: "Deep Anthropic CLI integration with chat, steering, skills, MCP, and live usage.",
+    homepage: "https://claude.ai/code",
+    icon: "/agents/claude.png",
+  },
+  {
+    id: "codex",
+    name: "Codex",
+    mode: "chat",
+    tier: "native",
+    summary: "OpenAI Codex CLI with native chat, live approvals, skills, MCP, and usage meters.",
+    homepage: "https://openai.com/codex",
+    icon: "/agents/codex.png",
+  },
+  {
+    id: "agy",
+    name: "Antigravity",
+    mode: "chat",
+    tier: "native",
+    summary: "Google Antigravity agent with dual-mode chat, terminal, skills, and MCP.",
+    homepage: "https://antigravity.google",
+    icon: "/agents/agy.png",
+  },
+  {
+    id: "gemini",
+    name: "Gemini CLI",
+    mode: "chat",
+    tier: "native",
+    summary: "Google Gemini CLI with native chat view, live tools, skills, and MCP servers.",
+    homepage: "https://github.com/google-gemini/gemini-cli",
+    icon: "/agents/gemini.png",
+  },
+  {
+    id: "cursor",
+    name: "Cursor",
+    mode: "chat",
+    tier: "native",
+    summary: "Cursor Agent CLI with native chat, terminal, model selection, and MCP.",
+    homepage: "https://cursor.com",
+    icon: "/agents/cursor.png",
+  },
+  {
+    id: "grok",
+    name: "Grok",
+    mode: "chat",
+    tier: "native",
+    summary: "xAI Grok CLI with native chat, live tool output, and terminal sessions.",
+    homepage: "https://x.ai",
+    icon: "/agents/grok.png",
+  },
+
+  // Featured catalog agents (10)
+  {
+    id: "opencode",
+    name: "OpenCode",
+    mode: "chat",
+    tier: "featured",
+    summary: "Open-source multi-model coding agent with ACP chat, skills, and MCP.",
+    homepage: "https://opencode.ai",
+  },
+  {
+    id: "copilot",
+    name: "GitHub Copilot",
+    mode: "chat",
+    tier: "featured",
+    summary: "GitHub Copilot CLI agent with ACP chat view, skills, and MCP servers.",
+    homepage: "https://github.com/features/copilot/cli",
+  },
+  {
+    id: "pi",
+    name: "Pi",
+    mode: "chat",
+    tier: "featured",
+    summary: "Lightweight multi-provider coding agent with native RPC chat view.",
+    homepage: "https://github.com/badlogic/pi-mono",
+  },
+  {
+    id: "kiro",
+    name: "Kiro",
+    mode: "chat",
+    tier: "featured",
+    summary: "Spec-driven coding agent with terminal UI, ACP chat, skills, and MCP.",
+    homepage: "https://kiro.dev",
+  },
+  {
+    id: "kimi",
+    name: "Kimi",
+    mode: "chat",
+    tier: "featured",
+    summary: "Kimi Code CLI agent with terminal, ACP chat view, skills, and MCP.",
+    homepage: "https://code.kimi.com",
+  },
+  {
+    id: "droid",
+    name: "Droid",
+    mode: "chat",
+    tier: "featured",
+    summary: "Factory Droid CLI agent with ACP chat view, skills, and MCP.",
+    homepage: "https://factory.ai",
+  },
+  {
+    id: "goose",
+    name: "Goose",
+    mode: "chat",
+    tier: "featured",
+    summary: "Block's extensible open-source coding agent with ACP chat and skills.",
+    homepage: "https://block.github.io/goose",
+  },
+  {
+    id: "cline",
+    name: "Cline",
+    mode: "chat",
+    tier: "featured",
+    summary: "Autonomous coding agent CLI with local ACP chat view and skills.",
+    homepage: "https://cline.bot",
+  },
+  {
+    id: "qwen-code",
+    name: "Qwen Code",
+    mode: "chat",
+    tier: "featured",
+    summary: "Qwen terminal coding agent with ACP chat view, skills, and MCP.",
+    homepage: "https://github.com/QwenLM/qwen-code",
+  },
+  {
+    id: "muse",
+    name: "Muse Code",
+    mode: "terminal",
+    tier: "featured",
+    summary: "Muse Code interactive terminal coding agent with skills support.",
+    homepage: "https://muse.meta.com",
+  },
+
+  // Additional Chat + Terminal (ACP) agents (11)
+  {
+    id: "opencode2",
+    name: "OpenCode 2",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Next-generation OpenCode CLI with standalone terminal UI and ACP chat.",
+    homepage: "https://opencode.ai/v2/docs/",
+  },
+  {
+    id: "fx",
+    name: "fx",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Vercel fx coding agent with ACP chat view, skills, and MCP.",
+    homepage: "https://vercel.com",
+  },
+  {
+    id: "devin",
+    name: "Devin",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Devin CLI coding agent with in-process ACP chat view.",
+    homepage: "https://devin.ai/cli",
+  },
+  {
+    id: "kilo",
+    name: "Kilocode",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Kilocode CLI coding agent with ACP chat view.",
+    homepage: "https://kilocode.ai",
+  },
+  {
+    id: "aug",
+    name: "Auggie",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Augment Code CLI agent with ACP chat view.",
+    homepage: "https://augmentcode.com",
+  },
+  {
+    id: "hermes",
+    name: "Hermes",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Nous Research Hermes CLI agent with terminal UI and ACP chat.",
+    homepage: "https://hermes-agent.nousresearch.com/docs/",
+  },
+  {
+    id: "codebuddy",
+    name: "CodeBuddy",
+    mode: "chat",
+    tier: "catalog",
+    summary: "CodeBuddy CLI coding agent with ACP chat view.",
+    homepage: "https://www.codebuddy.ai/cli",
+  },
+  {
+    id: "omp",
+    name: "OMP",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Oh My Pi terminal agent with ACP chat view.",
+    homepage: "https://omp.sh",
+  },
+  {
+    id: "mimo-code",
+    name: "MiMo Code",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Xiaomi MiMo Code terminal agent with ACP chat view.",
+    homepage: "https://mimo.xiaomi.com/coder",
+  },
+  {
+    id: "dsh",
+    name: "DeepSeek Harness",
+    mode: "chat",
+    tier: "catalog",
+    summary: "DeepSeek Harness coding agent with terminal UI and ACP chat view.",
+    homepage: "https://deepseek-harness.github.io/deepseek-harness/",
+  },
+  {
+    id: "qoder-cn",
+    name: "Qoder CLI China",
+    mode: "chat",
+    tier: "catalog",
+    summary: "Qoder CLI China edition with ACP chat view.",
+    homepage: "https://docs.qoder.cn/cli/overview",
+  },
+
+  // Terminal-only agents (15)
+  {
+    id: "aider",
+    name: "Aider",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "AI pair programming in your terminal with git integration.",
+    homepage: "https://aider.chat",
+  },
+  {
+    id: "amp",
+    name: "Amp",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Sourcegraph Amp coding agent CLI with skills and MCP.",
+    homepage: "https://ampcode.com",
+  },
+  {
+    id: "crush",
+    name: "Charm Crush",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Charm's terminal-native coding agent.",
+    homepage: "https://github.com/charmbracelet/crush",
+  },
+  {
+    id: "continue",
+    name: "Continue",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Continue CLI coding agent.",
+    homepage: "https://continue.dev",
+  },
+  {
+    id: "mistral-vibe",
+    name: "Mistral Vibe",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Mistral's interactive terminal coding agent.",
+    homepage: "https://mistral.ai",
+  },
+  {
+    id: "rovo",
+    name: "Rovo Dev",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Atlassian Rovo Dev CLI agent.",
+    homepage: "https://www.atlassian.com/software/rovo-dev",
+  },
+  {
+    id: "qoder",
+    name: "Qoder CLI",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Qoder interactive terminal coding agent.",
+    homepage: "https://docs.qoder.com/cli/overview",
+  },
+  {
+    id: "minimax-code",
+    name: "MiniMax Code",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "MiniMax terminal coding agent.",
+    homepage: "https://agent.minimax.io/download",
+  },
+  {
+    id: "openclaude",
+    name: "OpenClaude",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Open-source Claude-compatible terminal coding agent.",
+    homepage: "https://openclaude.gitlawb.com/",
+  },
+  {
+    id: "autohand",
+    name: "Autohand Code",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Autohand autonomous coding CLI.",
+    homepage: "https://github.com/autohandai/code-cli",
+  },
+  {
+    id: "codebuff",
+    name: "Codebuff",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Codebuff multi-agent coding CLI.",
+    homepage: "https://codebuff.com",
+  },
+  {
+    id: "command-code",
+    name: "Command Code",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Command Code terminal agent.",
+    homepage: "https://commandcode.ai/docs/quickstart",
+  },
+  {
+    id: "trae",
+    name: "Trae",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Trae CLI coding agent.",
+    homepage: "https://docs.trae.cn/cli_get-started-with-trae-cli",
+  },
+  {
+    id: "zcode",
+    name: "ZCode",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "Z.ai terminal coding agent.",
+    homepage: "https://zcode.z.ai/en/docs",
+  },
+  {
+    id: "openclaw",
+    name: "OpenClaw",
+    mode: "terminal",
+    tier: "catalog",
+    summary: "OpenClaw terminal coding agent.",
+    homepage: "https://github.com/openclaw/openclaw",
+  },
+] as const;
+
+export const PROVIDER_COUNT = ALL_PROVIDERS.length;
+export const CHAT_PROVIDER_COUNT = ALL_PROVIDERS.filter((p) => p.mode === "chat").length;
+export const TERMINAL_PROVIDER_COUNT = ALL_PROVIDERS.filter((p) => p.mode === "terminal").length;
+export const HERO_PROVIDERS = ALL_PROVIDERS.filter((p) => p.tier === "native" || p.id === "opencode" || p.id === "copilot" || p.id === "kiro" || p.id === "pi");

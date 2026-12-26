@@ -177,6 +177,15 @@ body {
 .feature-card:nth-child(6) {
   animation-delay: 0.4s;
 }
+.feature-card:nth-child(7) {
+  animation-delay: 0.47s;
+}
+.feature-card:nth-child(8) {
+  animation-delay: 0.54s;
+}
+.feature-card:nth-child(9) {
+  animation-delay: 0.61s;
+}
 
 @keyframes mock-spark-dash {
   to {

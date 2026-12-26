@@ -1,4 +1,4 @@
-/** Realistic mock of Qterm 2.0 Live Orchestrator Mission Control canvas with message sparks. */
+/** Realistic mock of Qterm 2.5 Live Orchestrator Mission Control canvas with message sparks. */
 export function MockOrchestratorScene() {
   return (
     <div className="grid min-w-0 flex-1 grid-cols-1 bg-background md:grid-cols-[1fr_210px]">
