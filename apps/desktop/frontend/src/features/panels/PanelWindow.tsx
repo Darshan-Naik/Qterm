@@ -1,19 +1,28 @@
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
-import { BrowserPanel } from "@/features/browser/BrowserPanel";
-import { DiffViewerOverlay } from "@/features/diff/DiffViewerOverlay";
-import { ChangesReviewPanel } from "@/features/review/ChangesReviewPanel";
-import { PaneLeaf } from "@/features/panes/PaneLeaf";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
 import { triggerAppFind } from "@/lib/findController";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 import { readPanelParams, type PanelWindowKind } from "./panelParams";
 import { clearUndockedFlag, redockPanel, sessionUndockKey, type UndockKind } from "./undock";
+
+const BrowserPanel = lazy(() =>
+  import("@/features/browser/BrowserPanel").then((m) => ({ default: m.BrowserPanel }))
+);
+const DiffViewerOverlay = lazy(() =>
+  import("@/features/diff/DiffViewerOverlay").then((m) => ({ default: m.DiffViewerOverlay }))
+);
+const ChangesReviewPanel = lazy(() =>
+  import("@/features/review/ChangesReviewPanel").then((m) => ({ default: m.ChangesReviewPanel }))
+);
+const PaneLeaf = lazy(() =>
+  import("@/features/panes/PaneLeaf").then((m) => ({ default: m.PaneLeaf }))
+);
 
 /** Secondary-window shell for undocked review / diff / browser / session. */
 export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt"> }) {
@@ -131,7 +140,9 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
         </header>
       ) : null}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        <PanelBody kind={kind} params={params} />
+        <Suspense fallback={null}>
+          <PanelBody kind={kind} params={params} />
+        </Suspense>
       </div>
     </div>
   );

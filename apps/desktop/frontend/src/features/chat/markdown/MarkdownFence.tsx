@@ -1,13 +1,16 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import type { Tokens } from "marked";
-import { ExtensionChatBlock } from "@/features/extensions";
-import { ChatChartCard } from "../ChatChartCard";
-import { ChatMermaidCard } from "../ChatMermaidCard";
+import { ExtensionChatBlock } from "@/features/extensions/ExtensionChatParts";
 import { ChatShellCard } from "../ChatShellCard";
 import { useChatTimeline } from "../chatTimelineContext";
 import { CodeBlock } from "./CodeBlock";
 import { fenceKind, fenceLanguage } from "./markdownTokens";
 import { useMarkdownCards } from "./markdownCards";
+
+const ChatChartCard = lazy(() => import("../ChatChartCard").then((m) => ({ default: m.ChatChartCard })));
+const ChatMermaidCard = lazy(() =>
+  import("../ChatMermaidCard").then((m) => ({ default: m.ChatMermaidCard }))
+);
 
 /** A fenced block: drawn by the card for its language in a reply, else shown as code. */
 export function MarkdownFence({ token, path }: { token: Tokens.Code; path: string }) {
@@ -40,9 +43,17 @@ export function MarkdownFence({ token, path }: { token: Tokens.Code; path: strin
         />
       );
     case "mermaid":
-      return <ChatMermaidCard item={{ kind: "mermaid", id, name: "Diagram", code: token.text }} />;
+      return (
+        <Suspense fallback={null}>
+          <ChatMermaidCard item={{ kind: "mermaid", id, name: "Diagram", code: token.text }} />
+        </Suspense>
+      );
     case "chart":
-      return <ChatChartCard name="Chart" code={token.text} />;
+      return (
+        <Suspense fallback={null}>
+          <ChatChartCard name="Chart" code={token.text} />
+        </Suspense>
+      );
     default:
       return <CodeBlock lang={(token.lang ?? "").trim().split(/\s+/)[0]} code={token.text} />;
   }

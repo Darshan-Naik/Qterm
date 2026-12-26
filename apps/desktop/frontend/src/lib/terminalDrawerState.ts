@@ -1,3 +1,4 @@
+import { DEFAULT_SCOPE } from "../store/defaults.ts";
 import type { SessionInfo, UIState } from "../store/types";
 
 export const TERMINAL_DRAWER_PANE_ID = "__terminal_drawer__";
@@ -31,7 +32,7 @@ export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): 
 }
 
 function isUnboundScope(scope: string): boolean {
-  return !scope || scope === "home" || scope === "quick" || scope === "_default" || scope === "__default__";
+  return !scope || scope === "home" || scope === "quick" || scope === DEFAULT_SCOPE || scope === "__default__";
 }
 
 export function drawerScopeKey(projectId: string | null | undefined): string {

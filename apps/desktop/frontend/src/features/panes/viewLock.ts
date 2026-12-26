@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
+import { uiStore } from "@/store/ui";
 import { SessionViewLocked } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 
@@ -31,7 +32,14 @@ function ensureSubscribed() {
   if (subscribed) return;
   subscribed = true;
   const refreshAll = () => {
-    for (const id of locks.keys()) fetchLock(id);
+    const liveIds = new Set(uiStore.get().sessions.map((s) => s.id));
+    for (const id of Array.from(locks.keys())) {
+      if (!liveIds.has(id)) {
+        locks.delete(id);
+        continue;
+      }
+      fetchLock(id);
+    }
   };
   EventsOn("bots:changed", refreshAll);
   EventsOn("orchestrators:changed", refreshAll);

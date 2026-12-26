@@ -310,16 +310,20 @@ export function DiffView({
 
   const wireNoteGutter = (pane: editor.ICodeEditor, side: ReviewNoteSide) => {
     const hover = pane.createDecorationsCollection();
+    let lastLine: number | null = null;
     const showAt = (lineNumber: number | null) => {
+      const next = onAddNoteRef.current ? lineNumber : null;
+      if (next === lastLine) return;
+      lastLine = next;
       hover.set(
-        lineNumber === null || !onAddNoteRef.current
+        next === null
           ? []
           : [
               {
                 range: {
-                  startLineNumber: lineNumber,
+                  startLineNumber: next,
                   startColumn: 1,
-                  endLineNumber: lineNumber,
+                  endLineNumber: next,
                   endColumn: 1,
                 },
                 options: { glyphMarginClassName: "qterm-diff-note-glyph" },

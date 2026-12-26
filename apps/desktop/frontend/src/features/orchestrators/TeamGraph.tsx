@@ -214,29 +214,52 @@ export function TeamGraph({
     return () => ro.disconnect();
   }, []);
 
-  // Trackpad pan & ctrl/meta pinch-zoom around cursor.
+  // Trackpad pan & ctrl/meta pinch-zoom around cursor (coalesced to one state update per frame).
   useEffect(() => {
     const el = paneRef.current;
     if (!el) return;
+    let rafId = 0;
+    let pendingDx = 0;
+    let pendingDy = 0;
+    let pendingZoom: { factor: number; cx: number; cy: number } | null = null;
+    const flush = () => {
+      rafId = 0;
+      const dx = pendingDx;
+      const dy = pendingDy;
+      const zoom = pendingZoom;
+      pendingDx = 0;
+      pendingDy = 0;
+      pendingZoom = null;
+      if (dx !== 0 || dy !== 0 || zoom) {
+        setView((v) => {
+          let next = dx !== 0 || dy !== 0 ? { ...v, x: v.x - dx, y: v.y - dy } : v;
+          if (zoom) next = zoomViewportAround(next, zoom.factor, zoom.cx, zoom.cy);
+          return next;
+        });
+      }
+    };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       setFollowing(false);
       if (event.ctrlKey || event.metaKey) {
         const rect = el.getBoundingClientRect();
         const factor = Math.exp(-event.deltaY * 0.01);
-        setView((v) =>
-          zoomViewportAround(v, factor, event.clientX - rect.left, event.clientY - rect.top)
-        );
+        const cx = event.clientX - rect.left;
+        const cy = event.clientY - rect.top;
+        pendingZoom = pendingZoom
+          ? { factor: pendingZoom.factor * factor, cx, cy }
+          : { factor, cx, cy };
       } else {
-        setView((v) => ({
-          ...v,
-          x: v.x - event.deltaX,
-          y: v.y - event.deltaY,
-        }));
+        pendingDx += event.deltaX;
+        pendingDy += event.deltaY;
       }
+      if (!rafId) rafId = requestAnimationFrame(flush);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const layout = useMemo(
@@ -563,15 +586,26 @@ export function TeamGraph({
     target.setPointerCapture(event.pointerId);
 
     let overId: string | null = null;
-    setCable({ fromId, at: toCanvas(event), overId: null });
+    let latestAt = toCanvas(event);
+    let rafId = 0;
+    setCable({ fromId, at: latestAt, overId: null });
 
     const onMove = (e: PointerEvent) => {
-      const at = toCanvas(e);
-      overId = hitTestNode(at, rects, { excludeIds: exclude, slop: HIT_SLOP });
-      setCable({ fromId, at, overId });
+      latestAt = toCanvas(e);
+      overId = hitTestNode(latestAt, rects, { excludeIds: exclude, slop: HIT_SLOP });
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          setCable({ fromId, at: latestAt, overId });
+        });
+      }
     };
 
     const onUp = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       target.removeEventListener("pointermove", onMove);
       target.removeEventListener("pointerup", onUp);
       target.removeEventListener("pointercancel", onUp);
@@ -635,6 +669,8 @@ export function TeamGraph({
     const start = { x: event.clientX, y: event.clientY };
     const k = viewRef.current.k;
     let moved = false;
+    let latestPos: Point | null = null;
+    let rafId = 0;
 
     const onMove = (e: PointerEvent) => {
       const dx = (e.clientX - start.x) / k;
@@ -645,14 +681,25 @@ export function TeamGraph({
         setDraggingId(id);
         setFollowing(false);
       }
-      moveNode(id, { x: Math.round(origin.x + dx), y: Math.round(origin.y + dy) });
+      latestPos = { x: Math.round(origin.x + dx), y: Math.round(origin.y + dy) };
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          if (latestPos) moveNode(id, latestPos);
+        });
+      }
     };
 
     const onUp = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       target.removeEventListener("pointermove", onMove);
       target.removeEventListener("pointerup", onUp);
       target.removeEventListener("pointercancel", onUp);
       if (!moved) return;
+      if (latestPos) moveNode(id, latestPos);
       suppressClickRef.current = true;
       setDraggingId(null);
       commitPositions();
@@ -670,15 +717,28 @@ export function TeamGraph({
     const target = event.currentTarget as HTMLElement;
     target.setPointerCapture(event.pointerId);
     setPanning(true);
+    let latestDx = 0;
+    let latestDy = 0;
+    let rafId = 0;
 
     const onMove = (e: PointerEvent) => {
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      if (Math.abs(dx) + Math.abs(dy) > 2) setFollowing(false);
-      setView({ ...origin, x: origin.x + dx, y: origin.y + dy });
+      latestDx = e.clientX - start.x;
+      latestDy = e.clientY - start.y;
+      if (Math.abs(latestDx) + Math.abs(latestDy) > 2) setFollowing(false);
+      if (!rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          setView({ ...origin, x: origin.x + latestDx, y: origin.y + latestDy });
+        });
+      }
     };
 
     const onUp = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        setView({ ...origin, x: origin.x + latestDx, y: origin.y + latestDy });
+      }
       setPanning(false);
       target.removeEventListener("pointermove", onMove);
       target.removeEventListener("pointerup", onUp);

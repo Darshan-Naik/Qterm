@@ -1,7 +1,8 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { UI_ZOOM_DEFAULT } from "@/store/defaults";
 import { clampSidebarWidth, persistUIPrefs, uiStore } from "@/store/ui";
 
 /** `offset`: px left of the sessions column (the project rail), not part of its width. */
@@ -9,6 +10,19 @@ export function SidebarResizeHandle({ disabled = false, offset = 0 }: { disabled
   const dragging = useRef(false);
   const pending = useRef(0);
   const raf = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (raf.current) {
+        cancelAnimationFrame(raf.current);
+        raf.current = 0;
+      }
+      if (dragging.current) {
+        dragging.current = false;
+        endDragResize();
+      }
+    };
+  }, []);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -21,7 +35,7 @@ export function SidebarResizeHandle({ disabled = false, offset = 0 }: { disabled
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragging.current) return;
     e.preventDefault();
-    const zoom = (uiStore.get().uiZoom || 100) / 100;
+    const zoom = (uiStore.get().uiZoom || UI_ZOOM_DEFAULT) / UI_ZOOM_DEFAULT;
     pending.current = clampSidebarWidth(Math.round(e.clientX / zoom) - offset);
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {

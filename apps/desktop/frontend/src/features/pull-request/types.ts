@@ -1,3 +1,5 @@
+import { errorMessage } from "@/lib/errorMessage";
+
 /** Shapes returned by the Go PR service (internal/pullrequest). */
 
 export type PRState = "open" | "draft" | "merged" | "closed";
@@ -166,7 +168,5 @@ export const CHECK_DOT: Record<PRChecks, string> = {
 
 /** A query's error as one line. */
 export function errorText(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  if (err && typeof err === "object" && "message" in err) return String((err as { message: unknown }).message);
-  return err ? String(err) : "";
+  return errorMessage(err, "");
 }

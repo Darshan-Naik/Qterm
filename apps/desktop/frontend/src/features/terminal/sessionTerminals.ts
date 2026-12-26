@@ -203,7 +203,12 @@ function ensurePtyWriters(entry: Entry, sessionId: string) {
 
 const entries = new Map<string, Entry>();
 type FindResultCb = (ev: { resultIndex: number; resultCount: number }) => void;
-const pendingFindListeners = new Map<string, Set<FindResultCb>>();
+interface PendingFindListener {
+  cb: FindResultCb;
+  sub?: { dispose(): void };
+}
+
+const pendingFindListeners = new Map<string, Set<PendingFindListener>>();
 const exitListeners = new Map<string, Set<(exited: boolean) => void>>();
 const scrollUpListeners = new Map<string, Set<(scrolledUp: boolean) => void>>();
 let listening = false;
@@ -467,8 +472,8 @@ export function getOrCreateTerminal(sessionId: string, opts: { fontSize: number 
   entries.set(sessionId, entry);
   const queued = pendingFindListeners.get(sessionId);
   if (queued) {
-    for (const cb of queued) {
-      entry.search.onDidChangeResults(cb);
+    for (const item of queued) {
+      item.sub = entry.search.onDidChangeResults(item.cb);
     }
     pendingFindListeners.delete(sessionId);
   }
@@ -860,10 +865,13 @@ export function onSessionFindResults(
     set = new Set();
     pendingFindListeners.set(sessionId, set);
   }
-  set.add(cb);
+  const item: PendingFindListener = { cb };
+  set.add(item);
   return () => {
+    item.sub?.dispose();
+    item.sub = undefined;
     const current = pendingFindListeners.get(sessionId);
-    current?.delete(cb);
+    current?.delete(item);
     if (current && current.size === 0) pendingFindListeners.delete(sessionId);
   };
 }

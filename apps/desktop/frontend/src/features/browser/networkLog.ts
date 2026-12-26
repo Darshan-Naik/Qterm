@@ -1,3 +1,4 @@
+import { formatBytes } from "../../lib/formatBytes.ts";
 import type { NetworkDetail, NetworkEntry } from "../../../bindings/qterm/internal/browser/models";
 
 export type { NetworkDetail, NetworkEntry };
@@ -41,9 +42,7 @@ export function matchesRequest(entry: NetworkEntry, needle: string): boolean {
 
 export function formatSize(bytes?: number): string {
   if (!bytes || bytes < 0) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return formatBytes(bytes, { kbUnit: "kB" });
 }
 
 export function formatDuration(ms?: number): string {

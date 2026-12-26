@@ -377,6 +377,14 @@ function handleIndexShortcut(e: KeyboardEvent): boolean {
   return true;
 }
 
+// Per-event memoization so capture-phase handleAppShortcut and xterm's
+// attachCustomKeyEventHandler never scan all shortcuts twice for one keydown.
+const shortcutDecisionCache = new WeakMap<KeyboardEvent, boolean>();
+
+function hasModifier(e: KeyboardEvent): boolean {
+  return e.metaKey || e.ctrlKey || e.altKey;
+}
+
 /**
  * Handle an app shortcut. Returns true if the event was consumed.
  * Safe to call from capture-phase window listeners and xterm custom key handlers.
@@ -385,90 +393,132 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
   if (e.isComposing) return false;
   // Settings rebinding UI owns the event.
   if (isKeybindingCapturing()) return false;
+  const state = uiStore.get();
   // First-run setup owns the keyboard until it finishes.
-  if (uiStore.get().appMode === "setup") return false;
+  if (state.appMode === "setup") return false;
 
-  const settings = uiStore.get().appMode === "settings";
+  const settings = state.appMode === "settings";
 
   if (e.key === "Escape") {
-    if (uiStore.get().terminalFindOpen) {
+    if (state.terminalFindOpen) {
       e.preventDefault();
       e.stopPropagation();
       uiStore.set({ terminalFindOpen: false });
-      const id = uiStore.get().focusedSessionId;
+      const id = state.focusedSessionId;
       if (id) {
         void import("@/features/terminal/sessionTerminals").then((m) => {
           m.clearSessionFind(id);
           m.focusTerminal(id);
         });
       }
+      shortcutDecisionCache.set(e, true);
       return true;
     }
     if (settings) {
-      if (escapeIsTaken(e)) return false;
+      if (escapeIsTaken(e)) {
+        shortcutDecisionCache.set(e, false);
+        return false;
+      }
       e.preventDefault();
       e.stopPropagation();
       closeSettings();
+      shortcutDecisionCache.set(e, true);
       return true;
     }
-    if (uiStore.get().editorOverlay) {
-      if (escapeIsTaken(e)) return false;
+    if (state.editorOverlay) {
+      if (escapeIsTaken(e)) {
+        shortcutDecisionCache.set(e, false);
+        return false;
+      }
       e.preventDefault();
       e.stopPropagation();
       void closeEditorOverlayGuarded();
+      shortcutDecisionCache.set(e, true);
       return true;
     }
+    shortcutDecisionCache.set(e, false);
     return false;
   }
 
-  const id = matchShortcut(e, uiStore.get().keybindings);
+  // Fast path: plain typing without modifiers skips index/extension/snippet scans.
+  const mod = hasModifier(e);
+  const id = matchShortcut(e, state.keybindings);
   if (id) {
-    if (settings && metaFor(id).whenSettings === "block") return false;
+    if (settings && metaFor(id).whenSettings === "block") {
+      shortcutDecisionCache.set(e, false);
+      return false;
+    }
     // Let Monaco handle ⌘/ (toggle line comment) while the code editor is focused.
     if (id === "openShortcuts" && (e.target as HTMLElement | null)?.closest(".monaco-editor")) {
+      shortcutDecisionCache.set(e, false);
       return false;
     }
     // Let ⌘K clear the terminal when xterm has focus; ⌘⇧P still opens Command Palette everywhere.
     if (isTerminalClearCmdK(e, id)) {
+      shortcutDecisionCache.set(e, false);
       return false;
     }
 
     e.preventDefault();
     e.stopPropagation();
     void HANDLERS[id]();
+    shortcutDecisionCache.set(e, true);
     return true;
   }
 
-  if (settings) return false;
-  if (handleIndexShortcut(e)) return true;
-  if (handleExtensionShortcut(e)) return true;
-  const snippet = matchSnippetChord(e, uiStore.get().snippets);
-  if (!snippet) return false;
+  if (settings || !mod) {
+    shortcutDecisionCache.set(e, false);
+    return false;
+  }
+  if (handleIndexShortcut(e)) {
+    shortcutDecisionCache.set(e, true);
+    return true;
+  }
+  if (handleExtensionShortcut(e)) {
+    shortcutDecisionCache.set(e, true);
+    return true;
+  }
+  const snippet = matchSnippetChord(e, state.snippets);
+  if (!snippet) {
+    shortcutDecisionCache.set(e, false);
+    return false;
+  }
   e.preventDefault();
   e.stopPropagation();
   void insertSnippet(snippet);
+  shortcutDecisionCache.set(e, true);
   return true;
 }
 
 /** True when this key should be owned by the app (not the PTY / xterm). */
 export function isAppShortcut(e: KeyboardEvent): boolean {
+  const cached = shortcutDecisionCache.get(e);
+  if (cached !== undefined) return cached;
   if (e.isComposing) return false;
   if (isKeybindingCapturing()) return true;
-  if (uiStore.get().appMode === "setup") return false;
+  const state = uiStore.get();
+  if (state.appMode === "setup") return false;
   if (
     e.key === "Escape" &&
-    (uiStore.get().appMode === "settings" ||
-      uiStore.get().terminalFindOpen ||
-      !!uiStore.get().editorOverlay)
+    (state.appMode === "settings" ||
+      state.terminalFindOpen ||
+      !!state.editorOverlay)
   ) {
+    shortcutDecisionCache.set(e, true);
     return true;
   }
-  const matched = matchShortcut(e, uiStore.get().keybindings);
-  if (matched && isTerminalClearCmdK(e, matched)) return false;
-  return (
+  const mod = hasModifier(e);
+  const matched = matchShortcut(e, state.keybindings);
+  if (matched && isTerminalClearCmdK(e, matched)) {
+    shortcutDecisionCache.set(e, false);
+    return false;
+  }
+  const owned =
     matched !== null ||
-    isIndexShortcutEvent(e) ||
-    (uiStore.get().appMode !== "settings" && isExtensionShortcut(e)) ||
-    matchSnippetChord(e, uiStore.get().snippets) !== null
-  );
+    (mod &&
+      (isIndexShortcutEvent(e) ||
+        (state.appMode !== "settings" && isExtensionShortcut(e)) ||
+        matchSnippetChord(e, state.snippets) !== null));
+  shortcutDecisionCache.set(e, owned);
+  return owned;
 }

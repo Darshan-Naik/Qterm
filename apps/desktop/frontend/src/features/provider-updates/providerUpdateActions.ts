@@ -1,5 +1,6 @@
 import { setQueryData } from "qortex-query-react";
 import { toast } from "sonner";
+import { errorMessage as errorText } from "@/lib/errorMessage";
 import {
   CheckProviderUpdates,
   RunAllProviderUpdates,
@@ -13,10 +14,6 @@ import type {
   ProviderUpdateSettings,
   ProviderUpdateState,
 } from "./types";
-
-function errorText(e: unknown, fallback: string): string {
-  return String((e as { message?: string })?.message || e || fallback);
-}
 
 function setProviders(list: ProviderUpdate[] | null | undefined) {
   if (!list) return;

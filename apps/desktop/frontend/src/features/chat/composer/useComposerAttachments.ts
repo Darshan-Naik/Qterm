@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { errorMessage } from "@/lib/errorMessage";
 import { ChatPickFiles, ChatReadAttachment } from "../../../../wailsjs/go/main/App";
 import { MAX_ATTACHMENTS, attachableType, mentionPath, sortFiles, type ComposerAttachment } from "./attachments";
 
@@ -18,7 +19,7 @@ function readFile(file: File, mediaType: string): Promise<ComposerAttachment> {
   });
 }
 
-const errorText = (err: unknown) => String((err as { message?: string })?.message || err || "Couldn't read that file");
+const errorText = (err: unknown) => errorMessage(err, "Couldn't read that file");
 
 /**
  * Images and PDFs going with the message, from the + button, a paste or a

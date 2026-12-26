@@ -62,6 +62,7 @@ import { toggleLineBlame, useLineBlameEnabled } from "./fileBlamePref";
 import { blameHoverMarkdown } from "./blameHover";
 import { cachedCommitInfo, cachedCommitPR, ensureWebLinkOpener, loadBlameHover } from "./blameHoverCache";
 import { FileHistoryDialog } from "./FileHistoryButton";
+import { formatBytes } from "@/lib/formatBytes";
 import { resolveFileGitTarget } from "./open";
 
 function asFileRead(raw: unknown): FileRead {
@@ -77,9 +78,7 @@ function asFileRead(raw: unknown): FileRead {
 }
 
 function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / 1024 / 1024).toFixed(2)} MB`;
+  return formatBytes(n, { mbDecimals: 2 });
 }
 
 const BLAME_UNITS: [number, string][] = [
@@ -508,10 +507,12 @@ export function FileViewer({
   };
 
   const save = async (opts?: { silentConflict?: boolean }) => {
+    const savePath = absPath;
     const content = editorRef.current?.getValue() ?? valueRef.current;
     const known = diskMtimeRef.current;
     if (known) {
-      const onDisk = await FsMtimeAbsolute(absPath).catch(() => 0);
+      const onDisk = await FsMtimeAbsolute(savePath).catch(() => 0);
+      if (shownPathRef.current !== savePath) return;
       if (onDisk && Math.round(onDisk) !== Math.round(known)) {
         if (opts?.silentConflict) {
           setSaveError("Changed on disk. Save again to overwrite it.");
@@ -523,7 +524,7 @@ export function FileViewer({
           confirmLabel: "Overwrite",
           destructive: true,
         });
-        if (!overwrite) return;
+        if (!overwrite || shownPathRef.current !== savePath) return;
       }
     }
     setSaving(true);
@@ -533,21 +534,28 @@ export function FileViewer({
         ? await FsWriteAbsolute(targetPath, content)
         : await FsWriteFile(projectId!, path, content);
       if (!raw?.ok) {
-        setSaveError(raw?.error || "Save failed");
+        if (shownPathRef.current === savePath) {
+          setSaveError(raw?.error || "Save failed");
+        }
         return;
       }
+      dropUnsaved(savePath);
+      if (shownPathRef.current !== savePath) return;
       setDirty(false);
-      dropUnsaved(absPath);
       setBlameRefresh((n) => n + 1);
       setResult((prev) => {
         const next = prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev;
-        if (next) rememberRead(absPath, next);
+        if (next) rememberRead(savePath, next);
         return next;
       });
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
+      if (shownPathRef.current === savePath) {
+        setSaveError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setSaving(false);
+      if (shownPathRef.current === savePath) {
+        setSaving(false);
+      }
     }
   };
   saveRef.current = save;

@@ -1,12 +1,19 @@
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MOTION_EASE } from "@/lib/motion";
 import { useUI } from "@/store/ui";
-import { FilesPanel } from "@/features/files/FilesPanel";
-import { GitPanel, gitToolkitScope, projectById } from "@/features/git";
-import { ExtensionFrame, useAppExtensions } from "@/features/extensions";
-import { SessionInspector } from "@/features/session-inspector";
+import { gitToolkitScope, projectById } from "@/features/git/gitScope";
+import { useAppExtensions } from "@/features/extensions/store";
 import { resolveToolsProjectId } from "./toolsToggle";
+
+const FilesPanel = lazy(() => import("@/features/files/FilesPanel").then((m) => ({ default: m.FilesPanel })));
+const GitPanel = lazy(() => import("@/features/git/GitPanel").then((m) => ({ default: m.GitPanel })));
+const ExtensionFrame = lazy(() =>
+  import("@/features/extensions/ExtensionFrame").then((m) => ({ default: m.ExtensionFrame }))
+);
+const SessionInspector = lazy(() =>
+  import("@/features/session-inspector/SessionInspector").then((m) => ({ default: m.SessionInspector }))
+);
 
 /** Right tool panel body: session inspector, files, git, or extension slot. */
 export function ToolPanelHost() {
@@ -97,7 +104,7 @@ export function ToolPanelHost() {
         transition={{ duration: 0.15, ease: MOTION_EASE }}
         className="flex h-full min-h-0 flex-1 flex-col overflow-hidden"
       >
-        {content}
+        <Suspense fallback={null}>{content}</Suspense>
       </motion.div>
     </AnimatePresence>
   );

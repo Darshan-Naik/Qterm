@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { useDragResize } from "@/hooks/useDragResize";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
+import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
 import {
   ContextMenu,
@@ -161,63 +163,77 @@ export function TerminalDrawer() {
     }
   }, [scope, scopeTerminals.length, open]);
 
-  // Top-edge resize drag.
-  const [resizing, setResizing] = useState(false);
-  const dragStartRef = useRef<{ y: number; h: number } | null>(null);
+  // Top-edge resize drag (rAF-throttled; persists only on drag end).
+  const heightRef = useRef(height);
+  heightRef.current = height;
+  const { onPointerDown: onResizePointerDown, resizing } = useDragResize({
+    axis: "y",
+    direction: -1,
+    min: 140,
+    max: () => (typeof window !== "undefined" ? Math.max(140, Math.round(window.innerHeight * 0.7)) : 720),
+    getValue: () => heightRef.current,
+    onChange: (nextH) => setTerminalDrawerHeight(nextH, false),
+    onEnd: (finalH) => setTerminalDrawerHeight(finalH, true),
+  });
 
-  const onResizePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragStartRef.current = { y: e.clientY, h: height };
-    setResizing(true);
-  };
-
-  const onResizePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const start = dragStartRef.current;
-    if (!start) return;
-    const delta = start.y - e.clientY;
-    setTerminalDrawerHeight(start.h + delta);
-  };
-
-  const onResizePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!dragStartRef.current) return;
-    dragStartRef.current = null;
-    setResizing(false);
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // ignore release errors
-    }
-  };
-
-  // Side-by-side split divider drag.
+  // Side-by-side split divider drag (rAF-throttled with cached container bounds).
   const [splitRatio, setSplitRatio] = useState<number>(loadSplitRatio);
   const [splitResizing, setSplitResizing] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const splitRatioRef = useRef(splitRatio);
   splitRatioRef.current = splitRatio;
+  const splitDragRef = useRef<{ left: number; width: number; raf: number; latest: number } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      const drag = splitDragRef.current;
+      if (drag) {
+        if (drag.raf) cancelAnimationFrame(drag.raf);
+        splitDragRef.current = null;
+        endDragResize();
+      }
+    };
+  }, []);
 
   const onSplitPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    const container = splitContainerRef.current;
+    const rect = container ? viewportRect(container) : null;
+    if (!rect || rect.width <= 0) return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    splitDragRef.current = {
+      left: rect.left,
+      width: rect.width,
+      raf: 0,
+      latest: splitRatioRef.current,
+    };
+    beginDragResize("col-resize");
     setSplitResizing(true);
   };
 
   const onSplitPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!splitResizing) return;
-    const container = splitContainerRef.current;
-    const rect = container ? viewportRect(container) : null;
-    if (!rect || rect.width <= 0) return;
-    const next = clampTerminalDrawerSplitRatio((e.clientX - rect.left) / rect.width);
-    setSplitRatio(next);
+    const drag = splitDragRef.current;
+    if (!drag) return;
+    drag.latest = clampTerminalDrawerSplitRatio((e.clientX - drag.left) / drag.width);
+    if (!drag.raf) {
+      drag.raf = requestAnimationFrame(() => {
+        if (!splitDragRef.current) return;
+        splitDragRef.current.raf = 0;
+        setSplitRatio(splitDragRef.current.latest);
+      });
+    }
   };
 
   const onSplitPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!splitResizing) return;
+    const drag = splitDragRef.current;
+    if (!drag) return;
+    if (drag.raf) cancelAnimationFrame(drag.raf);
+    splitDragRef.current = null;
+    endDragResize();
     setSplitResizing(false);
-    saveSplitRatio(splitRatioRef.current);
+    setSplitRatio(drag.latest);
+    saveSplitRatio(drag.latest);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -278,9 +294,6 @@ export function TerminalDrawer() {
         aria-orientation="horizontal"
         aria-label="Resize terminal panel"
         onPointerDown={onResizePointerDown}
-        onPointerMove={onResizePointerMove}
-        onPointerUp={onResizePointerUp}
-        onPointerCancel={onResizePointerUp}
         className="group/resize absolute -top-[3px] left-0 right-0 z-20 h-[6px] cursor-row-resize"
       >
         <div

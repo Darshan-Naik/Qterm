@@ -16,13 +16,15 @@ import { ArrowUp, MessagesSquare, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
-import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
+import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { usePromptMenu, type PromptCommand } from "@/features/prompt";
+import { errorMessage as errorText } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
 import { ChatModelPicker } from "./ChatModelPicker";
 import { ComposerAttachments } from "./composer/ComposerAttachments";
+import { ComposerDictationView } from "./composer/ComposerDictationView";
 import { ComposerEffortPicker } from "./composer/ComposerEffortPicker";
 import { ComposerGlow } from "./composer/ComposerGlow";
 import { ComposerModePicker } from "./composer/ComposerModePicker";
@@ -82,9 +84,6 @@ const fromTaken = (taken: ChatTakenMessage): ComposerAttachment[] =>
     mediaType: img.mediaType,
     data: img.data,
   }));
-
-const errorText = (err: unknown, fallback: string) =>
-  String((err as { message?: string })?.message || err || fallback);
 
 type ChatComposerProps = {
   sessionKey?: string;
@@ -200,7 +199,6 @@ export function ChatComposer({
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const dictating = useInlineDictation(areaRef);
-  const dictation = useDictation();
   const busy = working || waiting;
   const canQueue = queued !== undefined;
 
@@ -527,14 +525,7 @@ export function ChatComposer({
     >
       {menu.chips}
       <ComposerAttachments attachments={attachments} onRemove={remove} />
-      {dictating && dictation.phase !== "idle" ? (
-        <DictationView
-          phase={dictation.phase}
-          text={dictation.text}
-          before={text}
-          className="-ml-1.5 -mt-1"
-        />
-      ) : null}
+      {dictating ? <ComposerDictationView before={text} /> : null}
       <textarea
         ref={areaRef}
         value={text}

@@ -1,3 +1,5 @@
+import { DEFAULT_SCOPE } from "../../store/defaults.ts";
+
 export type FileGitTarget = {
   projectId: string;
   repoPath: string;
@@ -19,7 +21,7 @@ export function resolveFileGitTarget(
   projects: readonly ProjectRootLike[],
 ): FileGitTarget | null {
   const proj =
-    tab.projectId && tab.projectId !== "_default" && tab.projectId !== "_unbound"
+    tab.projectId && tab.projectId !== DEFAULT_SCOPE && tab.projectId !== "_unbound"
       ? projects.find((p) => p.id === tab.projectId)
       : undefined;
 

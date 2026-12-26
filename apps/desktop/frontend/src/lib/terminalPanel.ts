@@ -87,13 +87,15 @@ export function isTerminalPanelOpen(s: UIState): boolean {
   return s.terminalDrawerOpen;
 }
 
-export function setTerminalDrawerHeight(px: number) {
+export function setTerminalDrawerHeight(px: number, persist = true) {
   const clamped = clampTerminalDrawerHeight(
     px,
     typeof window !== "undefined" ? window.innerHeight : undefined
   );
   uiStore.set({ terminalDrawerHeight: clamped });
-  writeDevice(TERMINAL_DRAWER_HEIGHT_KEY, String(clamped));
+  if (persist) {
+    writeDevice(TERMINAL_DRAWER_HEIGHT_KEY, String(clamped));
+  }
 }
 
 /** Restore focus to a live pane in the main workspace when the drawer closes or empties. */

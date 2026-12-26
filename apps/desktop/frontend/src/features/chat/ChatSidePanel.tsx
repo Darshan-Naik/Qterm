@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChatOrb } from "@/features/orb";
+import { useDragResize } from "@/hooks/useDragResize";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
-import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
@@ -54,7 +54,6 @@ export function ChatSidePanel({
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
   const [width, setWidth] = useState(readSavedWidth);
-  const [resizing, setResizing] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const timelineRef = useRef<Timeline | null>(null);
 
@@ -95,30 +94,17 @@ export function ChatSidePanel({
     [sessionId, cwd, projectId, onOpenFile, onOpenDiff]
   );
 
-  const onResizeStart = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const startX = e.clientX;
-      const startWidth = width;
-      setResizing(true);
-      beginDragResize("col-resize");
-      let latest = startWidth;
-      const onMove = (ev: PointerEvent) => {
-        latest = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(startWidth + (startX - ev.clientX))));
-        setWidth(latest);
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        setResizing(false);
-        endDragResize();
-        writeDevice(WIDTH_KEY, String(latest));
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [width]
-  );
+  const widthRef = useRef(width);
+  widthRef.current = width;
+  const { onPointerDown: onResizeStart, resizing } = useDragResize({
+    axis: "x",
+    direction: -1,
+    min: MIN_WIDTH,
+    max: MAX_WIDTH,
+    getValue: () => widthRef.current,
+    onChange: setWidth,
+    onEnd: (latest) => writeDevice(WIDTH_KEY, String(latest)),
+  });
 
   if (!open) return null;
 

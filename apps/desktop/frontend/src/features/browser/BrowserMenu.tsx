@@ -103,10 +103,16 @@ export function BrowserMenu({
 
   useEffect(() => {
     if (devicesCache.length) return;
-    void BrowserDevices().then((list) => {
-      devicesCache = ((list as BrowserDevice[] | null) ?? []).slice();
-      setDevices(devicesCache);
-    });
+    let cancelled = false;
+    void BrowserDevices()
+      .then((list) => {
+        devicesCache = ((list as BrowserDevice[] | null) ?? []).slice();
+        if (!cancelled) setDevices(devicesCache);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const blank = !tab || tab.url === "about:blank";

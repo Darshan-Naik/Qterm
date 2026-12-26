@@ -47,11 +47,64 @@ const startingKeys = new Set<string>();
 const listeners = new Set<() => void>();
 
 // Buffers events that arrive between backend launch and RPC promise resolution.
+const MAX_EARLY_ENTRIES = 32;
+const MAX_CLEARED_RUN_IDS = 64;
 const earlyOutputs = new Map<string, string[]>();
 const earlyExits = new Map<string, ShellExitPayload>();
+const clearedRunIds = new Set<string>();
+const pendingOutputs = new Map<string, string>();
+let outputRaf = 0;
 
 let stampCounter = 0;
 let watching = false;
+
+function markRunCleared(runId: string) {
+  clearedRunIds.add(runId);
+  earlyOutputs.delete(runId);
+  earlyExits.delete(runId);
+  if (clearedRunIds.size > MAX_CLEARED_RUN_IDS) {
+    const oldest = clearedRunIds.values().next().value;
+    if (oldest !== undefined) clearedRunIds.delete(oldest);
+  }
+}
+
+function capMapSize<K, V>(map: Map<K, V>, max: number) {
+  while (map.size > max) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
+function flushPendingOutputs() {
+  outputRaf = 0;
+  if (pendingOutputs.size === 0) return;
+  let changed = false;
+  for (const [key, chunk] of pendingOutputs) {
+    const cur = runs.get(key);
+    if (!cur || !chunk) continue;
+    const next = appendOutput(cur.output, chunk, cur.truncated);
+    if (next.output !== cur.output || next.truncated !== cur.truncated) {
+      runs.set(key, { ...cur, ...next, stamp: ++stampCounter });
+      changed = true;
+    }
+  }
+  pendingOutputs.clear();
+  if (changed) notify();
+}
+
+function queueOutput(key: string, chunk: string) {
+  if (!chunk) return;
+  const prev = pendingOutputs.get(key);
+  pendingOutputs.set(key, prev ? prev + chunk : chunk);
+  if (typeof requestAnimationFrame === "function") {
+    if (!outputRaf) {
+      outputRaf = requestAnimationFrame(flushPendingOutputs);
+    }
+  } else {
+    flushPendingOutputs();
+  }
+}
 
 function notify() {
   for (const fn of listeners) fn();
@@ -155,6 +208,11 @@ function applyOutput(key: string, chunk: string) {
 }
 
 function applyExit(key: string, payload: ShellExitPayload) {
+  const queued = pendingOutputs.get(key);
+  if (queued) {
+    pendingOutputs.delete(key);
+    applyOutput(key, queued);
+  }
   const cur = runs.get(key);
   if (!cur) return;
   const code =
@@ -188,24 +246,26 @@ function ensureWatching() {
             : typeof payload.text === "string"
               ? payload.text
               : "";
-    if (!runId || !chunk) return;
+    if (!runId || !chunk || clearedRunIds.has(runId)) return;
     const key = runIdToKey.get(runId);
     if (!key) {
       const buf = earlyOutputs.get(runId) ?? [];
       buf.push(chunk);
       earlyOutputs.set(runId, buf);
+      capMapSize(earlyOutputs, MAX_EARLY_ENTRIES);
       return;
     }
-    applyOutput(key, chunk);
+    queueOutput(key, chunk);
   });
 
   EventsOn("chat:shell-exit", (raw: unknown) => {
     const payload = (raw && typeof raw === "object" ? raw : {}) as ShellExitPayload;
     const runId = String(payload.runId || payload.id || "");
-    if (!runId) return;
+    if (!runId || clearedRunIds.has(runId)) return;
     const key = runIdToKey.get(runId);
     if (!key) {
       earlyExits.set(runId, payload);
+      capMapSize(earlyExits, MAX_EARLY_ENTRIES);
       return;
     }
     applyExit(key, payload);
@@ -330,8 +390,10 @@ export async function stopChatRun(key: string): Promise<void> {
 export function clearChatRun(key: string): void {
   const cur = runs.get(key);
   if (!cur) return;
+  pendingOutputs.delete(key);
   if (cur.runId) {
     runIdToKey.delete(cur.runId);
+    markRunCleared(cur.runId);
     if (cur.running) {
       void Call.ByName("main.App.StopChatShellRun", cur.runId).catch(() => undefined);
     }

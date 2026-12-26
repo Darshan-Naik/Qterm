@@ -1,10 +1,10 @@
-import { useCallback, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { ChatPanel } from "@/features/chat";
+import { ChatPanel } from "@/features/chat/ChatPanel";
+import { useDragResize } from "@/hooks/useDragResize";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
-import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -23,32 +23,18 @@ export function BotWorkerPane({ sessionId, onClose }: { sessionId: string; onClo
   const name = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.name || "Worker");
   const known = useUI((s) => s.sessions.some((x) => x.id === sessionId));
   const [width, setWidth] = useState(readSavedWidth);
-  const [resizing, setResizing] = useState(false);
+  const widthRef = useRef(width);
+  widthRef.current = width;
 
-  const onResizeStart = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      const startX = e.clientX;
-      const startWidth = width;
-      let latest = startWidth;
-      setResizing(true);
-      beginDragResize("col-resize");
-      const onMove = (ev: PointerEvent) => {
-        latest = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(startWidth + (startX - ev.clientX))));
-        setWidth(latest);
-      };
-      const onUp = () => {
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        setResizing(false);
-        endDragResize();
-        writeDevice(WIDTH_KEY, String(latest));
-      };
-      window.addEventListener("pointermove", onMove);
-      window.addEventListener("pointerup", onUp);
-    },
-    [width]
-  );
+  const { onPointerDown: onResizeStart, resizing } = useDragResize({
+    axis: "x",
+    direction: -1,
+    min: MIN_WIDTH,
+    max: MAX_WIDTH,
+    getValue: () => widthRef.current,
+    onChange: setWidth,
+    onEnd: (latest) => writeDevice(WIDTH_KEY, String(latest)),
+  });
 
   return (
     <aside

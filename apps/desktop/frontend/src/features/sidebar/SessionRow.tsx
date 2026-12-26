@@ -162,14 +162,13 @@ export function SessionRow({
   /** Names the row's project in lists that span several. */
   projectLine?: ProjectLineInfo;
 }) {
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const previewSessionId = useUI((s) => s.previewSessionId);
-  const isPreview = previewSessionId === session.id;
+  const focused = useUI((s) => s.focusedSessionId === session.id);
+  const isPreview = useUI((s) => s.previewSessionId === session.id);
   const selected = useUI((s) => s.selectedSessionIds.includes(session.id));
   const openInTree = useUI((s) =>
     openInPaneProp != null ? openInPaneProp : collectSessionIds(s.splitTree).includes(session.id)
   );
-  const projects = useUI((s) => s.projects);
+  const project = useUI((s) => s.projects.find((p) => p.id === session.projectId));
   const anim = useUI((s) => s.paneAnimations[session.id] || "none");
   const agent = useUI(
     (s) => s.sessionAgents[session.id] || session.adapterId || session.agentCli || ""
@@ -178,7 +177,9 @@ export function SessionRow({
   const failed = useUI((s) => !!s.sessionStates[session.id]?.failed);
   const background = useUI((s) => backgroundDetail(s.sessionStates[session.id]));
   const activityAt = useUI((s) => s.sessionActivityAt[session.id] || 0);
-  const selectedCount = useUI((s) => s.selectedSessionIds.length);
+  const selectedCount = useUI((s) =>
+    s.selectedSessionIds.includes(session.id) ? s.selectedSessionIds.length : 0
+  );
   const lock = useSessionLock(session.id);
   const hasHistory = useHasAgentHistory(session);
   const { data: botsData } = useBots();
@@ -240,9 +241,7 @@ export function SessionRow({
   }, [lock, botsData, orchestrators, session.id, session.botId, session.createdBy]);
 
   const managed = backendManager !== undefined ? backendManager : inferredManager;
-  const focused = focusedSessionId === session.id;
   const pinned = !!session.pinned;
-  const project = projects.find((p) => p.id === session.projectId);
   const showWorktree = !!project && isSessionWorktree(session.cwd, project.path);
   const { data: gitData } = useGitStatus(showWorktree ? session.cwd : "");
   const git = gitData as { isRepo?: boolean; dirty?: boolean; branch?: string } | undefined;
@@ -442,7 +441,7 @@ export function SessionRow({
               }
               if (e.shiftKey) {
                 selectSession(session.id, {
-                  rangeTo: getSelectionAnchor() || focusedSessionId || session.id,
+                  rangeTo: getSelectionAnchor() || uiStore.get().focusedSessionId || session.id,
                 });
                 return;
               }
