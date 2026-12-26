@@ -11,10 +11,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/appmode"
 )
+
+var qtcliHTTPClient = &http.Client{Timeout: 30 * time.Second}
+
+const maxQtcliResponseBytes = 8 << 20
 
 // Run dispatches CLI subcommands. argv is os.Args[1:] (first is the command).
 // Returns a process exit code.
@@ -142,12 +147,12 @@ func (c *client) do(method, path string, body any) (string, error) {
 	if c.termID != "" {
 		req.Header.Set("X-Qterm-Terminal-Id", c.termID)
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := qtcliHTTPClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("Qterm is not running or bridge unreachable: %w", err)
 	}
 	defer res.Body.Close()
-	out, _ := io.ReadAll(res.Body)
+	out, _ := io.ReadAll(io.LimitReader(res.Body, maxQtcliResponseBytes))
 	if res.StatusCode >= 300 {
 		return "", fmt.Errorf("bridge error (%d): %s", res.StatusCode, strings.TrimSpace(string(out)))
 	}

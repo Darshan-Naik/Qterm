@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // JSON-RPC 2.0 over a CLI's stdio (one JSON object per line). Used by agents
@@ -34,17 +35,25 @@ type rpcHandlers struct {
 
 type jsonRPC struct {
 	mu      sync.Mutex
+	writeMu sync.Mutex
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	pending map[int]chan rpcResult
 	nextID  atomic.Int64
 	closed  atomic.Bool
+	done    chan struct{}
 	stderr  strings.Builder
 }
 
 type rpcResult struct {
 	value jsonValue
 	err   error
+}
+
+func notifyExit(fn func(string), msg string) {
+	if fn != nil {
+		go fn(msg)
+	}
 }
 
 func openJSONRPC(bin string, args []string, cwd string, env map[string]string, h rpcHandlers) *jsonRPC {
@@ -55,24 +64,27 @@ func openJSONRPC(bin string, args []string, cwd string, env map[string]string, h
 	cmd.Env = mergeEnv(os.Environ(), env)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
-		go h.onExit(err.Error())
-		r := &jsonRPC{pending: map[int]chan rpcResult{}}
+		notifyExit(h.onExit, err.Error())
+		r := &jsonRPC{pending: map[int]chan rpcResult{}, done: make(chan struct{})}
+		close(r.done)
 		r.closed.Store(true)
 		return r
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		_ = stdin.Close()
-		go h.onExit(err.Error())
-		r := &jsonRPC{pending: map[int]chan rpcResult{}}
+		notifyExit(h.onExit, err.Error())
+		r := &jsonRPC{pending: map[int]chan rpcResult{}, done: make(chan struct{})}
+		close(r.done)
 		r.closed.Store(true)
 		return r
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		_ = stdin.Close()
-		go h.onExit(err.Error())
-		r := &jsonRPC{pending: map[int]chan rpcResult{}}
+		notifyExit(h.onExit, err.Error())
+		r := &jsonRPC{pending: map[int]chan rpcResult{}, done: make(chan struct{})}
+		close(r.done)
 		r.closed.Store(true)
 		return r
 	}
@@ -80,16 +92,20 @@ func openJSONRPC(bin string, args []string, cwd string, env map[string]string, h
 		cmd:     cmd,
 		stdin:   stdin,
 		pending: map[int]chan rpcResult{},
+		done:    make(chan struct{}),
 	}
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		close(r.done)
 		r.closed.Store(true)
-		go h.onExit(err.Error())
+		notifyExit(h.onExit, err.Error())
 		return r
 	}
 	go r.readStdout(stdout, h)
 	go r.readStderr(stderr)
 	go func() {
 		_ = cmd.Wait()
+		close(r.done)
 		r.finish(h)
 	}()
 	return r
@@ -227,8 +243,11 @@ func (r *jsonRPC) write(msg any) error {
 	if err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
+	if r.closed.Load() || r.stdin == nil {
+		return fmt.Errorf("The agent stopped.")
+	}
 	_, err = r.stdin.Write(append(b, '\n'))
 	return err
 }
@@ -243,9 +262,22 @@ func (r *jsonRPC) close() {
 		delete(r.pending, id)
 	}
 	r.mu.Unlock()
-	_ = r.stdin.Close()
+	r.writeMu.Lock()
+	if r.stdin != nil {
+		_ = r.stdin.Close()
+	}
+	r.writeMu.Unlock()
 	if r.cmd != nil && r.cmd.Process != nil {
 		_ = r.cmd.Process.Signal(os.Interrupt)
+		go func() {
+			timer := time.NewTimer(2 * time.Second)
+			defer timer.Stop()
+			select {
+			case <-r.done:
+			case <-timer.C:
+				_ = r.cmd.Process.Kill()
+			}
+		}()
 	}
 }
 

@@ -43,6 +43,9 @@ func (p *Parser) Feed(chunk []byte) (forward []byte, events []Event) {
 		esc += i
 		if esc+1 >= len(data) {
 			p.hold(data[esc:])
+			if outStart == 0 && esc == 0 {
+				return nil, events
+			}
 			forward = append(forward, data[outStart:esc]...)
 			return forward, events
 		}
@@ -53,6 +56,13 @@ func (p *Parser) Feed(chunk []byte) (forward []byte, events []Event) {
 		rest := data[esc+2:]
 		term := findTerm(rest)
 		if term < 0 {
+			// If an unterminated OSC already exceeds maxHold (e.g. OSC 52
+			// clipboard or long OSC 8 hyperlink), forward it intact instead of
+			// truncating and losing its prefix.
+			if len(data)-esc > maxHold {
+				i = esc + 2
+				continue
+			}
 			p.hold(data[esc:])
 			forward = append(forward, data[outStart:esc]...)
 			return forward, events
@@ -66,6 +76,9 @@ func (p *Parser) Feed(chunk []byte) (forward []byte, events []Event) {
 			outStart = end
 		}
 		i = end
+	}
+	if outStart == 0 {
+		return data, events
 	}
 	if outStart < len(data) {
 		forward = append(forward, data[outStart:]...)

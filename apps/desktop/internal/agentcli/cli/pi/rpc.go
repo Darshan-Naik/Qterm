@@ -29,6 +29,7 @@ type rpc struct {
 	onExit  func(stderr string)
 
 	mu      sync.Mutex
+	writeMu sync.Mutex
 	pending map[string]chan map[string]any
 	seq     int
 	stopped bool
@@ -46,6 +47,7 @@ func openRPC(bin string, args []string, cwd, sessionID string, onEvent func(map[
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		_ = stdin.Close()
 		return nil, err
 	}
 	r := &rpc{
@@ -54,6 +56,7 @@ func openRPC(bin string, args []string, cwd, sessionID string, onEvent func(map[
 	}
 	cmd.Stderr = r
 	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
 		return nil, err
 	}
 	go func() {
@@ -158,18 +161,32 @@ func (r *rpc) send(msg map[string]any) error {
 		return err
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.stopped {
+	stopped := r.stopped
+	r.mu.Unlock()
+	if stopped {
 		return errStopped
 	}
+	r.writeMu.Lock()
+	defer r.writeMu.Unlock()
 	_, err = r.stdin.Write(append(b, '\n'))
 	return err
 }
 
 func (r *rpc) close() {
+	r.writeMu.Lock()
 	_ = r.stdin.Close()
+	r.writeMu.Unlock()
 	if r.cmd.Process != nil {
 		_ = r.cmd.Process.Signal(os.Interrupt)
+		go func() {
+			timer := time.NewTimer(2 * time.Second)
+			defer timer.Stop()
+			select {
+			case <-r.done:
+			case <-timer.C:
+				_ = r.cmd.Process.Kill()
+			}
+		}()
 	}
 }
 

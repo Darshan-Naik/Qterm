@@ -303,9 +303,9 @@ func (m *Manager) Kill(id string) error {
 }
 
 func (m *Manager) Rename(id, name string) bool {
-	m.mu.RLock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	sess, ok := m.sessions[id]
-	m.mu.RUnlock()
 	if !ok {
 		return false
 	}
@@ -314,13 +314,27 @@ func (m *Manager) Rename(id, name string) bool {
 }
 
 func (m *Manager) SetPinned(id string, pinned bool) bool {
-	m.mu.RLock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	sess, ok := m.sessions[id]
-	m.mu.RUnlock()
 	if !ok {
 		return false
 	}
 	sess.Pinned = pinned
+	return true
+}
+
+func (m *Manager) SetProject(id, projectID, cwd string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	sess, ok := m.sessions[id]
+	if !ok {
+		return false
+	}
+	sess.ProjectID = projectID
+	if cwd != "" {
+		sess.Cwd = cwd
+	}
 	return true
 }
 

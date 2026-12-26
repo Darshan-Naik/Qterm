@@ -152,7 +152,7 @@ func (a *App) notifyNews(n sessionNews) {
 		Kind:      n.kind,
 		SessionID: n.sessionID,
 		AppActive: a.appIsFront(),
-		FocusedID: a.focusedSessionID,
+		FocusedID: a.focusedSession(),
 		Enabled:   enabled,
 		LastSent:  last,
 		Now:       time.Now(),
@@ -317,7 +317,8 @@ func (a *App) refreshBadge() {
 	waiting := a.waitingSessions()
 	focused := false
 	for _, s := range waiting {
-		focused = focused || (a.focusedSessionID != "" && s.SessionID == a.focusedSessionID)
+		focusedID := a.focusedSession()
+		focused = focused || (focusedID != "" && s.SessionID == focusedID)
 	}
 	a.poster.SetBadge(notify.BadgeCount(len(waiting), focused, a.appIsFront()))
 }

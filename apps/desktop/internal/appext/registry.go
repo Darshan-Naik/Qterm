@@ -197,7 +197,6 @@ func (r *Registry) InfoOf(id string) *Info {
 }
 
 func (r *Registry) infoOf(rec Record) Info {
-	ext := r.Get(rec.ID)
 	info := Info{
 		ID:         rec.ID,
 		Enabled:    rec.Enabled,
@@ -208,6 +207,9 @@ func (r *Registry) infoOf(rec Record) Info {
 	}
 	info.AutoUpdate = rec.AutoUpdate == nil || *rec.AutoUpdate
 	info.Pending = []string{}
+
+	r.mu.RLock()
+	ext := r.loaded[rec.ID]
 	if ext != nil {
 		info.Error = ext.Error
 		info.Background = ext.Background
@@ -226,10 +228,56 @@ func (r *Registry) infoOf(rec Record) Info {
 			info.Pending = PendingGrants(ext.Manifest.Capabilities, rec.Granted)
 		}
 	}
+	r.mu.RUnlock()
+
 	if info.Name == "" {
 		info.Name = rec.ID
 	}
 	return info
+}
+
+// WorkerOf returns the current worker for id under the registry lock.
+func (r *Registry) WorkerOf(id string) *Worker {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if ext := r.loaded[id]; ext != nil {
+		return ext.Worker
+	}
+	return nil
+}
+
+// SetWorker attaches worker to a loaded extension under the registry lock.
+func (r *Registry) SetWorker(id string, w *Worker) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if ext := r.loaded[id]; ext != nil {
+		ext.Worker = w
+	}
+}
+
+// TakeWorker removes and returns the current worker for id under the registry lock.
+func (r *Registry) TakeWorker(id string) *Worker {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ext := r.loaded[id]
+	if ext == nil || ext.Worker == nil {
+		return nil
+	}
+	w := ext.Worker
+	ext.Worker = nil
+	return w
+}
+
+// ClearWorkerIf clears the worker for id only if it still matches w.
+func (r *Registry) ClearWorkerIf(id string, w *Worker) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ext := r.loaded[id]
+	if ext == nil || ext.Worker != w {
+		return false
+	}
+	ext.Worker = nil
+	return true
 }
 
 // SetBackground updates background status for a loaded extension.

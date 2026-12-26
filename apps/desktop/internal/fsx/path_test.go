@@ -20,6 +20,25 @@ func TestIsInside(t *testing.T) {
 	}
 }
 
+func TestIsInsideRejectsSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.txt")
+	if err := os.WriteFile(secret, []byte("top-secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(root, "escape")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+	if IsInside(root, filepath.Join(link, "secret.txt")) {
+		t.Fatal("expected existing symlink target outside root to be rejected")
+	}
+	if IsInside(root, filepath.Join(link, "new-file.txt")) {
+		t.Fatal("expected non-existent path through escaping symlink to be rejected")
+	}
+}
+
 func TestReadWriteRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "hello.txt"), []byte("hi"), 0o644); err != nil {

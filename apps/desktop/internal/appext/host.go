@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"qterm/internal/fsx"
 	"qterm/internal/keepawake"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -59,11 +61,12 @@ func (p hostParams) optStr(key string, max int) string {
 
 // Host dispatches extension host API calls with capability checks.
 type Host struct {
-	registry *Registry
-	dataDir  string
-	cb       HostCallbacks
-	workers  *Workers
-	onPost   func(extensionID, name string, payload any)
+	registry  *Registry
+	dataDir   string
+	cb        HostCallbacks
+	workers   *Workers
+	onPost    func(extensionID, name string, payload any)
+	methodMap map[string]hostMethod
 
 	storesMu    sync.Mutex
 	stores      map[string]map[string]any
@@ -72,7 +75,7 @@ type Host struct {
 
 // NewHost builds a host API dispatcher.
 func NewHost(registry *Registry, dataDir string, cb HostCallbacks, workers *Workers) *Host {
-	return &Host{
+	h := &Host{
 		registry:    registry,
 		dataDir:     dataDir,
 		cb:          cb,
@@ -80,6 +83,8 @@ func NewHost(registry *Registry, dataDir string, cb HostCallbacks, workers *Work
 		stores:      map[string]map[string]any{},
 		writeTimers: map[string]*time.Timer{},
 	}
+	h.methodMap = h.methods()
+	return h
 }
 
 // SetPostHandler receives views.post fan-out from workers (optional).
@@ -91,9 +96,8 @@ func (h *Host) storagePath(id string) string {
 	return filepath.Join(DataDir(h.dataDir), id+".json")
 }
 
-func (h *Host) storageOf(id string) map[string]any {
-	h.storesMu.Lock()
-	defer h.storesMu.Unlock()
+// storageOfLocked returns the storage map for id. Caller must hold h.storesMu.
+func (h *Host) storageOfLocked(id string) map[string]any {
 	if held, ok := h.stores[id]; ok {
 		return held
 	}
@@ -111,9 +115,7 @@ func (h *Host) storageOf(id string) map[string]any {
 	return data
 }
 
-func (h *Host) scheduleWrite(id string) {
-	h.storesMu.Lock()
-	defer h.storesMu.Unlock()
+func (h *Host) scheduleWriteLocked(id string) {
 	if t := h.writeTimers[id]; t != nil {
 		t.Stop()
 	}
@@ -126,20 +128,16 @@ func (h *Host) flushOne(id string) {
 	h.storesMu.Lock()
 	data := h.stores[id]
 	delete(h.writeTimers, id)
+	var raw []byte
+	var err error
+	if data != nil {
+		raw, err = json.Marshal(data)
+	}
 	h.storesMu.Unlock()
-	if data == nil {
+	if data == nil || err != nil {
 		return
 	}
-	_ = os.MkdirAll(DataDir(h.dataDir), 0o755)
-	tmp := h.storagePath(id) + ".tmp"
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return
-	}
-	if err := os.WriteFile(tmp, raw, 0o644); err != nil {
-		return
-	}
-	_ = os.Rename(tmp, h.storagePath(id))
+	_ = fsx.WriteFileAtomic(h.storagePath(id), raw, 0o644)
 }
 
 // FlushStorage writes pending storage files.
@@ -178,18 +176,19 @@ func (h *Host) declaredSettings(id string) []Setting {
 }
 
 func (h *Host) extensionSettings(id string) map[string]any {
-	stored, _ := h.storageOf(id)[SettingsStorageKey].(map[string]any)
-	if stored == nil {
-		stored = map[string]any{}
-	}
+	h.storesMu.Lock()
+	stored, _ := h.storageOfLocked(id)[SettingsStorageKey].(map[string]any)
 	out := map[string]any{}
 	for _, s := range h.declaredSettings(id) {
-		if v, ok := stored[s.Key]; ok {
-			out[s.Key] = v
-		} else {
-			out[s.Key] = s.Default
+		if stored != nil {
+			if v, ok := stored[s.Key]; ok {
+				out[s.Key] = v
+				continue
+			}
 		}
+		out[s.Key] = s.Default
 	}
+	h.storesMu.Unlock()
 	return out
 }
 
@@ -229,18 +228,18 @@ func (h *Host) setSetting(id, key string, value any) error {
 	if !fits {
 		return hostFail("That isn't a value %q can hold.", key)
 	}
-	data := h.storageOf(id)
+	h.storesMu.Lock()
+	data := h.storageOfLocked(id)
 	cur, _ := data[SettingsStorageKey].(map[string]any)
-	if cur == nil {
-		cur = map[string]any{}
-	}
 	next := map[string]any{}
 	for k, v := range cur {
 		next[k] = v
 	}
 	next[key] = value
 	data[SettingsStorageKey] = next
-	h.scheduleWrite(id)
+	h.scheduleWriteLocked(id)
+	h.storesMu.Unlock()
+
 	values := h.extensionSettings(id)
 	if h.workers != nil {
 		h.workers.Emit(id, "settings.changed", values)
@@ -303,21 +302,25 @@ func (h *Host) methods() map[string]hostMethod {
 			if key == SettingsStorageKey {
 				return nil, nil
 			}
-			v, ok := h.storageOf(id)[key]
+			h.storesMu.Lock()
+			v, ok := h.storageOfLocked(id)[key]
+			h.storesMu.Unlock()
 			if !ok {
 				return nil, nil
 			}
 			return v, nil
 		}},
 		"storage.all": {run: func(id string, _ hostParams) (any, error) {
-			data := h.storageOf(id)
-			out := map[string]any{}
+			h.storesMu.Lock()
+			data := h.storageOfLocked(id)
+			out := make(map[string]any, len(data))
 			for k, v := range data {
 				if k == SettingsStorageKey {
 					continue
 				}
 				out[k] = v
 			}
+			h.storesMu.Unlock()
 			return out, nil
 		}},
 		"storage.set": {run: func(id string, params hostParams) (any, error) {
@@ -328,7 +331,8 @@ func (h *Host) methods() map[string]hostMethod {
 			if key == SettingsStorageKey {
 				return nil, hostFail("That key is the app's own. Use settings.set.")
 			}
-			data := h.storageOf(id)
+			h.storesMu.Lock()
+			data := h.storageOfLocked(id)
 			before, had := data[key]
 			data[key] = params["value"]
 			raw, _ := json.Marshal(data)
@@ -338,9 +342,11 @@ func (h *Host) methods() map[string]hostMethod {
 				} else {
 					delete(data, key)
 				}
+				h.storesMu.Unlock()
 				return nil, hostFail("The extension's storage is full (5 MB).")
 			}
-			h.scheduleWrite(id)
+			h.scheduleWriteLocked(id)
+			h.storesMu.Unlock()
 			return map[string]any{"ok": true}, nil
 		}},
 		"storage.delete": {run: func(id string, params hostParams) (any, error) {
@@ -348,8 +354,10 @@ func (h *Host) methods() map[string]hostMethod {
 			if err != nil {
 				return nil, err
 			}
-			delete(h.storageOf(id), key)
-			h.scheduleWrite(id)
+			h.storesMu.Lock()
+			delete(h.storageOfLocked(id), key)
+			h.scheduleWriteLocked(id)
+			h.storesMu.Unlock()
 			return map[string]any{"ok": true}, nil
 		}},
 		"settings.all": {run: func(id string, _ hostParams) (any, error) {
@@ -899,11 +907,12 @@ func (h *Host) methods() map[string]hostMethod {
 			if err != nil {
 				return nil, err
 			}
-			content, _ := params["content"].(string)
-			if content == "" {
-				if s, err := params.str("content", 2_000_000); err == nil {
-					content = s
-				}
+			content, ok := params["content"].(string)
+			if !ok {
+				return nil, hostFail("%q must be a string.", "content")
+			}
+			if len(content) > 2_000_000 {
+				return nil, hostFail("That file is larger than 2 MB.")
 			}
 			if h.cb == nil {
 				return nil, hostFail("The app is not ready.")
@@ -1200,7 +1209,7 @@ func createRequestOf(extensionID string, params hostParams) (CreateSessionReques
 	if req.View != "" && req.View != "chat" && req.View != "cli" {
 		return req, hostFail("%q is %q or %q.", "view", "chat", "cli")
 	}
-	if req.PermissionMode != "" && !hasString(PermissionModes, req.PermissionMode) {
+	if req.PermissionMode != "" && !slices.Contains(PermissionModes, req.PermissionMode) {
 		return req, hostFail("%q is one of %s.", "permissionMode", strings.Join(PermissionModes, ", "))
 	}
 	choices := req.Model != "" || req.Effort != "" || req.PermissionMode != ""
@@ -1216,21 +1225,16 @@ func createRequestOf(extensionID string, params hostParams) (CreateSessionReques
 	return req, nil
 }
 
-func hasString(list []string, v string) bool {
-	for _, s := range list {
-		if s == v {
-			return true
-		}
-	}
-	return false
-}
-
 // CallHost runs a host method for an enabled extension.
 func (h *Host) CallHost(extensionID, method string, params any) (any, error) {
 	if h.registry.Active(extensionID) == nil {
 		return nil, hostFail("This extension is switched off.")
 	}
-	entry, ok := h.methods()[method]
+	methods := h.methodMap
+	if methods == nil {
+		methods = h.methods()
+	}
+	entry, ok := methods[method]
 	if !ok {
 		return nil, hostFail("The app has no %q.", method)
 	}

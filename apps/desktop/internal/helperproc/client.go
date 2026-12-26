@@ -38,6 +38,7 @@ type Client struct {
 	OnExit func()
 
 	mu      sync.Mutex
+	writeMu sync.Mutex
 	cmd     *exec.Cmd
 	stdin   io.WriteCloser
 	nextID  int
@@ -72,15 +73,19 @@ func (c *Client) Call(method string, params map[string]any) (map[string]any, err
 		c.pending = map[int]chan reply{}
 	}
 	c.pending[id] = ch
+	stdin := c.stdin
 	line, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
 	if err != nil {
 		delete(c.pending, id)
 		c.mu.Unlock()
 		return nil, err
 	}
-	line = append(line, '\n')
-	_, writeErr := c.stdin.Write(line)
 	c.mu.Unlock()
+
+	line = append(line, '\n')
+	c.writeMu.Lock()
+	_, writeErr := stdin.Write(line)
+	c.writeMu.Unlock()
 	if writeErr != nil {
 		c.Stop()
 		return nil, &Error{Code: "helper_exited", Message: c.name() + " stopped. Try again."}

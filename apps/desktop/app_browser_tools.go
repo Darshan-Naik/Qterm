@@ -108,7 +108,7 @@ func (h *controlHost) BrowserOpen(caller string, args map[string]any) (any, erro
 	if tab.InApp {
 		h.showAgent(caller, m, tab.ID)
 		// Beside the chat the user is reading, so they see what it does there.
-		if caller != "" && h.app.focusedSessionID == caller {
+		if caller != "" && h.app.focusedSession() == caller {
 			h.app.emit("browser:agent-opened", map[string]any{"projectId": projectID, "tabId": tab.ID})
 		}
 		tab, _ = m.WaitLoad(tab.ID, agentLoadTimeout)

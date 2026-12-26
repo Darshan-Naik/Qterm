@@ -26,13 +26,14 @@ type RunningFunc func(sessionID string, running bool)
 
 // Tracker keeps per-session OSC 133 state and last output.
 type Tracker struct {
-	mu    sync.Mutex
+	mu    sync.RWMutex
 	sess  map[string]*session
 	onEnd DoneFunc
 	onRun RunningFunc
 }
 
 type session struct {
+	mu      sync.Mutex
 	parser  Parser
 	running bool
 	started time.Time
@@ -49,16 +50,30 @@ func NewTracker(onEnd DoneFunc) *Tracker {
 // the first Feed.
 func (t *Tracker) OnRunning(fn RunningFunc) { t.onRun = fn }
 
-func (t *Tracker) Feed(sessionID string, chunk []byte) {
-	if sessionID == "" || len(chunk) == 0 {
-		return
+func (t *Tracker) getOrCreate(sessionID string) *session {
+	t.mu.RLock()
+	s := t.sess[sessionID]
+	t.mu.RUnlock()
+	if s != nil {
+		return s
 	}
 	t.mu.Lock()
-	s := t.sess[sessionID]
+	s = t.sess[sessionID]
 	if s == nil {
 		s = &session{}
 		t.sess[sessionID] = s
 	}
+	t.mu.Unlock()
+	return s
+}
+
+func (t *Tracker) Feed(sessionID string, chunk []byte) {
+	if sessionID == "" || len(chunk) == 0 {
+		return
+	}
+	s := t.getOrCreate(sessionID)
+
+	s.mu.Lock()
 	wasRunning := s.running
 	data, events := s.parser.Feed(chunk)
 	var done []Result
@@ -76,8 +91,12 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 			cursor = ev.End
 		case KindCommandEnd:
 			if s.running {
+				tail := s.out
+				if len(tail) > maxOutput {
+					tail = tail[len(tail)-maxOutput:]
+				}
 				res := Result{
-					Output:   ansitext.Plain(s.out),
+					Output:   ansitext.Plain(tail),
 					ExitCode: ev.ExitCode,
 					Duration: now.Sub(s.started),
 					EndedAt:  now,
@@ -96,38 +115,43 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 	if s.running && cursor < len(data) {
 		s.out = appendCapped(s.out, data[cursor:])
 	}
-	cb, running := t.onEnd, s.running
-	t.mu.Unlock()
+	running := s.running
+	s.mu.Unlock()
+
 	if t.onRun != nil && running != wasRunning {
 		t.onRun(sessionID, running)
 	}
-	if cb != nil {
+	if t.onEnd != nil {
 		for _, res := range done {
-			cb(sessionID, res)
+			t.onEnd(sessionID, res)
 		}
 	}
 }
 
+// appendCapped keeps at least the last maxOutput bytes using amortized 2x trim
+// so steady-state streaming stays O(chunk) instead of copying 256 KiB per write.
 func appendCapped(dst, add []byte) []byte {
-	need := len(dst) + len(add)
-	if need <= maxOutput {
-		return append(dst, add...)
+	if len(add) >= maxOutput {
+		return append(dst[:0], add[len(add)-maxOutput:]...)
 	}
-	cut := need - maxOutput
-	if cut >= len(dst) {
-		add = add[len(add)-(maxOutput):]
-		return append(dst[:0], add...)
+	dst = append(dst, add...)
+	if len(dst) > maxOutput*2 {
+		n := copy(dst, dst[len(dst)-maxOutput:])
+		dst = dst[:n]
 	}
-	n := copy(dst, dst[cut:])
-	dst = dst[:n]
-	return append(dst, add...)
+	return dst
 }
 
 func (t *Tracker) Last(sessionID string) (Result, bool) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mu.RLock()
 	s := t.sess[sessionID]
-	if s == nil || !s.hasLast {
+	t.mu.RUnlock()
+	if s == nil {
+		return Result{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hasLast {
 		return Result{}, false
 	}
 	return s.last, true
@@ -135,10 +159,15 @@ func (t *Tracker) Last(sessionID string) (Result, bool) {
 
 // Running reports whether a command is running in the session's shell.
 func (t *Tracker) Running(sessionID string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+	t.mu.RLock()
 	s := t.sess[sessionID]
-	return s != nil && s.running
+	t.mu.RUnlock()
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.running
 }
 
 func (t *Tracker) Remove(sessionID string) {

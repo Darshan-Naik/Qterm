@@ -7,8 +7,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"qterm/internal/ansitext"
+	"qterm/internal/fsx"
 )
 
 const defaultMaxBytes = 1 << 20 // 1 MiB per session
@@ -16,13 +18,17 @@ const defaultMaxBytes = 1 << 20 // 1 MiB per session
 // Store keeps an in-memory ring buffer of PTY output per session and
 // mirrors it to disk so history survives app relaunches.
 type Store struct {
-	mu      sync.Mutex
-	dir     string
-	max     int
-	bufs    map[string]*buffer
-	dirty   map[string]bool
-	saveCh  chan struct{}
-	stopped bool
+	mu       sync.Mutex
+	writeMu  sync.Mutex
+	dir      string
+	max      int
+	bufs     map[string]*buffer
+	dirty    map[string]bool
+	saveCh   chan struct{}
+	stopCh   chan struct{}
+	stopOnce sync.Once
+	wg       sync.WaitGroup
+	stopped  bool
 }
 
 // buffer is locked independently so one busy session cannot stall others.
@@ -42,8 +48,13 @@ func NewStore(dir string) (*Store, error) {
 		bufs:   make(map[string]*buffer),
 		dirty:  make(map[string]bool),
 		saveCh: make(chan struct{}, 1),
+		stopCh: make(chan struct{}),
 	}
-	go s.persistLoop()
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		s.persistLoop()
+	}()
 	return s, nil
 }
 
@@ -208,13 +219,25 @@ func stripANSI(in []byte) []byte {
 
 func snippetAround(plain []byte, idx, matchLen int) string {
 	const pad = 36
+	if idx > len(plain) {
+		idx = len(plain)
+	}
 	start := idx - pad
 	if start < 0 {
 		start = 0
 	}
+	for start < len(plain) && !utf8.RuneStart(plain[start]) {
+		start++
+	}
 	end := idx + matchLen + pad
 	if end > len(plain) {
 		end = len(plain)
+	}
+	for end > start && end < len(plain) && !utf8.RuneStart(plain[end]) {
+		end--
+	}
+	if start > end {
+		start = end
 	}
 	snip := string(plain[start:end])
 	snip = strings.Join(strings.Fields(snip), " ")
@@ -225,7 +248,11 @@ func snippetAround(plain []byte, idx, matchLen int) string {
 		snip = snip + "…"
 	}
 	if len(snip) > 120 {
-		snip = snip[:117] + "…"
+		cut := 117
+		for cut > 0 && !utf8.RuneStart(snip[cut]) {
+			cut--
+		}
+		snip = snip[:cut] + "…"
 	}
 	return snip
 }
@@ -251,6 +278,8 @@ func (s *Store) Load(id string) {
 }
 
 func (s *Store) Remove(id string) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	s.mu.Lock()
 	delete(s.bufs, id)
 	delete(s.dirty, id)
@@ -259,32 +288,59 @@ func (s *Store) Remove(id string) {
 }
 
 func (s *Store) Flush() {
+	type dirtyEntry struct {
+		id  string
+		buf *buffer
+	}
 	s.mu.Lock()
-	ids := make([]string, 0, len(s.dirty))
+	entries := make([]dirtyEntry, 0, len(s.dirty))
 	for id, d := range s.dirty {
 		if d {
-			ids = append(ids, id)
+			if b := s.bufs[id]; b != nil {
+				entries = append(entries, dirtyEntry{id: id, buf: b})
+			}
+			s.dirty[id] = false
 		}
-	}
-	snapshots := make(map[string][]byte, len(ids))
-	for _, id := range ids {
-		if b := s.bufs[id]; b != nil {
-			b.mu.Lock()
-			snapshots[id] = append([]byte(nil), b.data...)
-			b.mu.Unlock()
-		}
-		s.dirty[id] = false
 	}
 	s.mu.Unlock()
-	for id, data := range snapshots {
-		_ = os.WriteFile(s.path(id), data, 0o644)
+	if len(entries) == 0 {
+		return
+	}
+	type snap struct {
+		id   string
+		buf  *buffer
+		data []byte
+	}
+	snapshots := make([]snap, 0, len(entries))
+	for _, e := range entries {
+		e.buf.mu.Lock()
+		cp := append([]byte(nil), e.buf.data...)
+		e.buf.mu.Unlock()
+		snapshots = append(snapshots, snap{id: e.id, buf: e.buf, data: cp})
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	for _, sn := range snapshots {
+		s.mu.Lock()
+		stillAlive := s.bufs[sn.id] == sn.buf
+		s.mu.Unlock()
+		if !stillAlive {
+			continue
+		}
+		_ = fsx.WriteFileAtomic(s.path(sn.id), sn.data, 0o644)
 	}
 }
 
 func (s *Store) Close() {
-	s.mu.Lock()
-	s.stopped = true
-	s.mu.Unlock()
+	s.stopOnce.Do(func() {
+		s.mu.Lock()
+		s.stopped = true
+		s.mu.Unlock()
+		if s.stopCh != nil {
+			close(s.stopCh)
+		}
+		s.wg.Wait()
+	})
 	s.Flush()
 }
 
@@ -293,14 +349,16 @@ func (s *Store) persistLoop() {
 	defer ticker.Stop()
 	for {
 		select {
+		case <-s.stopCh:
+			return
 		case <-s.saveCh:
-			s.mu.Lock()
-			stopped := s.stopped
-			s.mu.Unlock()
-			if stopped {
+			timer := time.NewTimer(400 * time.Millisecond)
+			select {
+			case <-s.stopCh:
+				timer.Stop()
 				return
+			case <-timer.C:
 			}
-			time.Sleep(400 * time.Millisecond)
 			s.Flush()
 		case <-ticker.C:
 			s.mu.Lock()
@@ -380,25 +438,40 @@ func syncStart(data []byte) []byte {
 // stripColorOSC removes OSC 10/11/12 (and 110–112) color set/report sequences.
 // These often pollute scrollback after theme queries and replay as garbage.
 func stripColorOSC(in []byte) []byte {
-	if !bytes.Contains(in, []byte{0x1b, ']'}) {
+	first := bytes.Index(in, []byte{0x1b, ']'})
+	if first < 0 {
 		return in
 	}
-	out := make([]byte, 0, len(in))
-	i := 0
+	var out []byte
+	outStart := 0
+	i := first
 	for i < len(in) {
-		if in[i] == 0x1b && i+1 < len(in) && in[i+1] == ']' {
-			rest := in[i+2:]
-			ps, n := readOSCPs(rest)
-			if n >= 0 && isColorOSC(ps) {
-				termAt := findOSCTerm(rest[n:])
-				if termAt >= 0 {
-					i += 2 + n + termAt
-					continue
+		rel := bytes.Index(in[i:], []byte{0x1b, ']'})
+		if rel < 0 {
+			break
+		}
+		i += rel
+		rest := in[i+2:]
+		ps, n := readOSCPs(rest)
+		if n >= 0 && isColorOSC(ps) {
+			termAt := findOSCTerm(rest[n:])
+			if termAt >= 0 {
+				if out == nil {
+					out = make([]byte, 0, len(in))
 				}
+				out = append(out, in[outStart:i]...)
+				i += 2 + n + termAt
+				outStart = i
+				continue
 			}
 		}
-		out = append(out, in[i])
-		i++
+		i += 2
+	}
+	if out == nil {
+		return in
+	}
+	if outStart < len(in) {
+		out = append(out, in[outStart:]...)
 	}
 	return out
 }

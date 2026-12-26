@@ -317,6 +317,15 @@ func (a *App) WriteSessionBytes(id string, b64 string) error {
 }
 
 func (a *App) ResizeSession(id string, cols, rows int) error {
+	if cols <= 0 || rows <= 0 {
+		return nil
+	}
+	if cols > 0xffff {
+		cols = 0xffff
+	}
+	if rows > 0xffff {
+		rows = 0xffff
+	}
 	return a.pty.Resize(id, uint16(cols), uint16(rows))
 }
 
@@ -343,9 +352,19 @@ func (a *App) killSessionUnchecked(id string) error {
 	return nil
 }
 
+// focusedSession returns the currently focused terminal session id safely.
+func (a *App) focusedSession() string {
+	a.focusMu.RLock()
+	id := a.focusedSessionID
+	a.focusMu.RUnlock()
+	return id
+}
+
 // SetFocusedSession records which terminal the UI is focused on.
 func (a *App) SetFocusedSession(id string) {
+	a.focusMu.Lock()
 	a.focusedSessionID = id
+	a.focusMu.Unlock()
 	if id != "" && a.appIsFront() {
 		a.seenSessionNotifications(id)
 	}
@@ -360,17 +379,18 @@ func (a *App) PromoteSession(id, projectID string) error {
 	if !ok {
 		return os.ErrNotExist
 	}
-	sess.ProjectID = projectID
+	cwd := sess.Cwd
 	if projectID != project.HomeID {
 		if p, ok := a.projects.Get(projectID); ok {
-			sess.Cwd = p.Path
+			cwd = p.Path
 		}
 	}
+	a.pty.SetProject(id, projectID, cwd)
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {
 			if cfg.Sessions[i].ID == id {
 				cfg.Sessions[i].ProjectID = projectID
-				cfg.Sessions[i].Cwd = sess.Cwd
+				cfg.Sessions[i].Cwd = cwd
 			}
 		}
 	})

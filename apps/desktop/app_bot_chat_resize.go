@@ -2,6 +2,7 @@ package main
 
 import (
 	"strings"
+	"sync"
 	"time"
 
 	"qterm/internal/appwin"
@@ -17,6 +18,7 @@ const (
 )
 
 type botChatResize struct {
+	stepMu    sync.Mutex
 	botID     string
 	left      bool
 	originX   int
@@ -61,6 +63,8 @@ func (a *App) stepBotChatResize(r *botChatResize) {
 	if a == nil || a.windows == nil || r == nil {
 		return
 	}
+	r.stepMu.Lock()
+	defer r.stepMu.Unlock()
 	w, ok := a.windows.Get(appwin.BotChat(r.botID))
 	if !ok || w == nil {
 		return

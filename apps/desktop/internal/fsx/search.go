@@ -151,9 +151,11 @@ func streamRipgrep(ctx context.Context, rg, dir string, args []string, onMatch f
 
 func searchScan(projectPath, query string, opts SearchOptions) []SearchMatch {
 	allFiles := ListFiles(projectPath)
+	inc := compileGlobs(opts.Include)
+	exc := compileGlobs(opts.Exclude)
 	files := make([]string, 0, len(allFiles))
 	for _, rel := range allFiles {
-		if passesGlobs(rel, opts.Include, opts.Exclude) {
+		if passesCompiledGlobs(rel, inc, exc) {
 			files = append(files, rel)
 		}
 	}
@@ -228,17 +230,17 @@ func scanFile(projectPath, rel, needle string, caseSensitive bool, word *regexp.
 	}
 	var out []SearchMatch
 	for i, line := range strings.Split(string(buf), "\n") {
-		hay := line
-		if !caseSensitive {
-			hay = strings.ToLower(hay)
-		}
 		idx := -1
+		src := line
 		if word != nil {
 			if loc := word.FindStringIndex(line); loc != nil {
 				idx = loc[0]
 			}
 		} else {
-			idx = strings.Index(hay, needle)
+			if !caseSensitive {
+				src = strings.ToLower(line)
+			}
+			idx = strings.Index(src, needle)
 		}
 		if idx < 0 {
 			continue
@@ -246,7 +248,7 @@ func scanFile(projectPath, rel, needle string, caseSensitive bool, word *regexp.
 		out = append(out, SearchMatch{
 			Path:    rel,
 			Line:    i + 1,
-			Column:  utf8.RuneCountInString(line[:idx]) + 1,
+			Column:  utf8.RuneCountInString(src[:idx]) + 1,
 			Snippet: trimSnippet(line),
 		})
 		if len(out) >= maxPerFile {
@@ -264,11 +266,38 @@ func wordRegexp(needle string, caseSensitive bool) *regexp.Regexp {
 	return regexp.MustCompile(`(?i)` + pat)
 }
 
-func passesGlobs(rel string, include, exclude []string) bool {
+type compiledGlob struct {
+	re       *regexp.Regexp
+	baseOnly bool
+}
+
+func compileGlobs(patterns []string) []compiledGlob {
+	if len(patterns) == 0 {
+		return nil
+	}
+	out := make([]compiledGlob, 0, len(patterns))
+	for _, raw := range patterns {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		re, err := globToRegexp(p)
+		if err != nil {
+			continue
+		}
+		out = append(out, compiledGlob{
+			re:       re,
+			baseOnly: !strings.Contains(p, "/"),
+		})
+	}
+	return out
+}
+
+func passesCompiledGlobs(rel string, include, exclude []compiledGlob) bool {
 	if len(include) > 0 {
 		ok := false
 		for _, g := range include {
-			if matchGlob(rel, g) {
+			if g.match(rel) {
 				ok = true
 				break
 			}
@@ -278,11 +307,25 @@ func passesGlobs(rel string, include, exclude []string) bool {
 		}
 	}
 	for _, g := range exclude {
-		if matchGlob(rel, g) {
+		if g.match(rel) {
 			return false
 		}
 	}
 	return true
+}
+
+func (g compiledGlob) match(rel string) bool {
+	if g.re.MatchString(rel) {
+		return true
+	}
+	if g.baseOnly {
+		return g.re.MatchString(filepath.Base(rel))
+	}
+	return false
+}
+
+func passesGlobs(rel string, include, exclude []string) bool {
+	return passesCompiledGlobs(rel, compileGlobs(include), compileGlobs(exclude))
 }
 
 func matchGlob(rel, pattern string) bool {
@@ -290,7 +333,10 @@ func matchGlob(rel, pattern string) bool {
 	if pattern == "" {
 		return false
 	}
-	re := globToRegexp(pattern)
+	re, err := globToRegexp(pattern)
+	if err != nil {
+		return false
+	}
 	if re.MatchString(rel) {
 		return true
 	}
@@ -300,7 +346,7 @@ func matchGlob(rel, pattern string) bool {
 	return false
 }
 
-func globToRegexp(pattern string) *regexp.Regexp {
+func globToRegexp(pattern string) (*regexp.Regexp, error) {
 	var b strings.Builder
 	b.WriteByte('^')
 	for i := 0; i < len(pattern); i++ {
@@ -318,7 +364,7 @@ func globToRegexp(pattern string) *regexp.Regexp {
 			}
 		case '?':
 			b.WriteString("[^/]")
-		case '.', '+', '^', '$', '(', ')', '|', '{', '}':
+		case '.', '+', '^', '$', '(', ')', '|', '{', '}', '[', ']', '\\':
 			b.WriteByte('\\')
 			b.WriteByte(ch)
 		default:
@@ -326,13 +372,17 @@ func globToRegexp(pattern string) *regexp.Regexp {
 		}
 	}
 	b.WriteByte('$')
-	return regexp.MustCompile(b.String())
+	return regexp.Compile(b.String())
 }
 
 func trimSnippet(line string) string {
 	s := strings.TrimSpace(line)
 	if len(s) > snippetMax {
-		return s[:snippetMax-1] + "…"
+		cut := snippetMax - 1
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		return s[:cut] + "…"
 	}
 	return s
 }

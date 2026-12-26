@@ -35,19 +35,25 @@ func Process(in []byte, colors Colors) (forward, replies []byte, urgent bool) {
 	if len(in) == 0 {
 		return nil, nil, false
 	}
+	firstEsc := bytes.IndexByte(in, 0x1b)
+	if firstEsc < 0 {
+		return in, nil, false
+	}
 	if colors.Fg == "" {
 		colors = DefaultColors
 	}
-	forward = make([]byte, 0, len(in))
-	i := 0
+	outStart := 0
+	i := firstEsc
 	for i < len(in) {
-		if in[i] != 0x1b || i+1 >= len(in) {
-			forward = append(forward, in[i])
-			i++
-			continue
+		esc := bytes.IndexByte(in[i:], 0x1b)
+		if esc < 0 {
+			break
 		}
-		next := in[i+1]
-		switch next {
+		i += esc
+		if i+1 >= len(in) {
+			break
+		}
+		switch in[i+1] {
 		case '[':
 			n, reply, isUrgent, ok := handleCSI(in[i:])
 			if ok {
@@ -56,7 +62,12 @@ func Process(in []byte, colors Colors) (forward, replies []byte, urgent bool) {
 				}
 				if isUrgent {
 					urgent = true
-					forward = append(forward, in[i:i+n]...)
+				} else {
+					if forward == nil {
+						forward = make([]byte, 0, len(in)-n)
+					}
+					forward = append(forward, in[outStart:i]...)
+					outStart = i + n
 				}
 				i += n
 				continue
@@ -67,12 +78,22 @@ func Process(in []byte, colors Colors) (forward, replies []byte, urgent bool) {
 				if len(reply) > 0 {
 					replies = append(replies, reply...)
 				}
+				if forward == nil {
+					forward = make([]byte, 0, len(in)-n)
+				}
+				forward = append(forward, in[outStart:i]...)
+				outStart = i + n
 				i += n
 				continue
 			}
 		}
-		forward = append(forward, in[i])
 		i++
+	}
+	if forward == nil {
+		return in, replies, urgent
+	}
+	if outStart < len(in) {
+		forward = append(forward, in[outStart:]...)
 	}
 	return forward, replies, urgent
 }

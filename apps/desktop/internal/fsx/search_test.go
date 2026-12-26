@@ -50,3 +50,20 @@ func TestScanSearchIsLiteral(t *testing.T) {
 	dir := writeSearchFixture(t)
 	checkLiteralSearch(t, searchScan(dir, "llo (world", SearchOptions{}))
 }
+
+func TestScanSearchUnicodeAndSpecialGlobs(t *testing.T) {
+	dir := t.TempDir()
+	// U+0130 (İ) lowercases to two runes ('i' + U+0307) with different UTF-8 byte length.
+	body := "prefix \u0130stanbul needle suffix\n"
+	if err := os.WriteFile(filepath.Join(dir, "file[1].txt"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Globs with unescaped regex metacharacters like '[' or '\' must never panic.
+	hits := searchScan(dir, "NEEDLE", SearchOptions{
+		Include: []string{"*.txt", "file[1].txt"},
+		Exclude: []string{`bad\pattern[unclosed`},
+	})
+	if len(hits) != 1 || hits[0].Path != "file[1].txt" || hits[0].Line != 1 {
+		t.Fatalf("unexpected hits: %+v", hits)
+	}
+}

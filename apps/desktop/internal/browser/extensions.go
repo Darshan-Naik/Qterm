@@ -520,13 +520,25 @@ func ZipOfCRX(crx []byte) ([]byte, error) {
 	}
 }
 
+const (
+	maxBrowserExtZipBytes = 128 * 1024 * 1024
+	maxBrowserExtZipFiles = 5000
+)
+
 func extractZipSafe(zipBytes []byte, destDir string) error {
 	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
 	if err != nil {
 		return fmt.Errorf("Couldn't unpack the extension archive: %w", err)
 	}
+	if len(zr.File) > maxBrowserExtZipFiles {
+		return fmt.Errorf("Extension archive contains too many files")
+	}
 	cleanDest := filepath.Clean(destDir) + string(filepath.Separator)
+	var totalBytes int64
 	for _, f := range zr.File {
+		if f.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
 		name := strings.TrimPrefix(filepath.ToSlash(f.Name), "/")
 		if name == "" || strings.HasPrefix(name, "_metadata/") || name == "_metadata" {
 			continue
@@ -553,11 +565,20 @@ func extractZipSafe(zipBytes []byte, destDir string) error {
 			_ = rc.Close()
 			return err
 		}
-		_, copyErr := io.Copy(out, io.LimitReader(rc, 64*1024*1024))
+		remaining := maxBrowserExtZipBytes - totalBytes
+		perFile := int64(64 * 1024 * 1024)
+		if remaining < perFile {
+			perFile = remaining
+		}
+		n, copyErr := io.Copy(out, io.LimitReader(rc, perFile+1))
 		_ = out.Close()
 		_ = rc.Close()
 		if copyErr != nil {
 			return copyErr
+		}
+		totalBytes += n
+		if totalBytes > maxBrowserExtZipBytes {
+			return fmt.Errorf("Extension archive exceeds %d MB unpacked limit", maxBrowserExtZipBytes/(1024*1024))
 		}
 	}
 	return nil

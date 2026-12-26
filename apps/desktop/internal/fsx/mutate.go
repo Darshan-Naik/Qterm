@@ -228,6 +228,7 @@ func RevealAbsolute(rawPath string) MutateResult {
 	if err := cmd.Start(); err != nil {
 		return MutateResult{Error: err.Error()}
 	}
+	go func() { _ = cmd.Wait() }()
 	return MutateResult{OK: true, Path: abs}
 }
 
