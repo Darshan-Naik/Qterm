@@ -95,7 +95,7 @@ export function FeatureVisual({ kind }: { kind: FeatureVisualKind }) {
         </div>
         <div className="flex items-center justify-between px-1 font-sans text-[10px] text-amber-300/90">
           <span>Note · line 20</span>
-          <span className="text-muted-foreground">LSP · Blame · PRs</span>
+          <span className="text-muted-foreground">Blame · History · PRs</span>
         </div>
       </div>
     );

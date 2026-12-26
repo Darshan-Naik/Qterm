@@ -46,7 +46,7 @@ export default async function OpengraphImage() {
               color: "#d4d4d8",
             }}
           >
-            Qterm {SITE.version} · Native Go + Wails for Mac
+            Qterm {SITE.version} · Native AI Workspace for Mac
           </div>
         </div>
 
@@ -63,7 +63,7 @@ export default async function OpengraphImage() {
           <span>Chat + Steering</span>
           <span>MacBook Notch</span>
           <span>Live Team Canvas</span>
-          <span>LSP Diff + Browser</span>
+          <span>Diff Review + Browser</span>
         </div>
       </div>
     ),

@@ -78,7 +78,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "OpenCode",
     mode: "chat",
     tier: "featured",
-    summary: "Open-source multi-model coding agent with ACP chat, skills, and MCP.",
+    summary: "Open-source multi-model coding agent with chat view, skills, and MCP.",
     homepage: "https://opencode.ai",
   },
   {
@@ -86,7 +86,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "GitHub Copilot",
     mode: "chat",
     tier: "featured",
-    summary: "GitHub Copilot CLI agent with ACP chat view, skills, and MCP servers.",
+    summary: "GitHub Copilot CLI agent with chat view, skills, and MCP servers.",
     homepage: "https://github.com/features/copilot/cli",
   },
   {
@@ -94,7 +94,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Pi",
     mode: "chat",
     tier: "featured",
-    summary: "Lightweight multi-provider coding agent with native RPC chat view.",
+    summary: "Lightweight multi-provider coding agent with chat and terminal views.",
     homepage: "https://github.com/badlogic/pi-mono",
   },
   {
@@ -102,7 +102,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Kiro",
     mode: "chat",
     tier: "featured",
-    summary: "Spec-driven coding agent with terminal UI, ACP chat, skills, and MCP.",
+    summary: "Spec-driven coding agent with terminal UI, chat view, skills, and MCP.",
     homepage: "https://kiro.dev",
   },
   {
@@ -110,7 +110,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Kimi",
     mode: "chat",
     tier: "featured",
-    summary: "Kimi Code CLI agent with terminal, ACP chat view, skills, and MCP.",
+    summary: "Kimi Code CLI agent with terminal, chat view, skills, and MCP.",
     homepage: "https://code.kimi.com",
   },
   {
@@ -118,7 +118,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Droid",
     mode: "chat",
     tier: "featured",
-    summary: "Factory Droid CLI agent with ACP chat view, skills, and MCP.",
+    summary: "Factory Droid CLI agent with chat view, skills, and MCP.",
     homepage: "https://factory.ai",
   },
   {
@@ -126,7 +126,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Goose",
     mode: "chat",
     tier: "featured",
-    summary: "Block's extensible open-source coding agent with ACP chat and skills.",
+    summary: "Block's extensible open-source coding agent with chat view and skills.",
     homepage: "https://block.github.io/goose",
   },
   {
@@ -134,7 +134,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Cline",
     mode: "chat",
     tier: "featured",
-    summary: "Autonomous coding agent CLI with local ACP chat view and skills.",
+    summary: "Autonomous coding agent CLI with local chat view and skills.",
     homepage: "https://cline.bot",
   },
   {
@@ -142,7 +142,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Qwen Code",
     mode: "chat",
     tier: "featured",
-    summary: "Qwen terminal coding agent with ACP chat view, skills, and MCP.",
+    summary: "Qwen terminal coding agent with chat view, skills, and MCP.",
     homepage: "https://github.com/QwenLM/qwen-code",
   },
   {
@@ -154,13 +154,13 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     homepage: "https://muse.meta.com",
   },
 
-  // Additional Chat + Terminal (ACP) agents (11)
+  // Additional Chat + Terminal agents (11)
   {
     id: "opencode2",
     name: "OpenCode 2",
     mode: "chat",
     tier: "catalog",
-    summary: "Next-generation OpenCode CLI with standalone terminal UI and ACP chat.",
+    summary: "Next-generation OpenCode CLI with standalone terminal UI and chat view.",
     homepage: "https://opencode.ai/v2/docs/",
   },
   {
@@ -168,7 +168,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "fx",
     mode: "chat",
     tier: "catalog",
-    summary: "Vercel fx coding agent with ACP chat view, skills, and MCP.",
+    summary: "Vercel fx coding agent with chat view, skills, and MCP.",
     homepage: "https://vercel.com",
   },
   {
@@ -176,7 +176,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Devin",
     mode: "chat",
     tier: "catalog",
-    summary: "Devin CLI coding agent with in-process ACP chat view.",
+    summary: "Devin CLI coding agent with native chat and terminal views.",
     homepage: "https://devin.ai/cli",
   },
   {
@@ -184,7 +184,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Kilocode",
     mode: "chat",
     tier: "catalog",
-    summary: "Kilocode CLI coding agent with ACP chat view.",
+    summary: "Kilocode CLI coding agent with chat view.",
     homepage: "https://kilocode.ai",
   },
   {
@@ -192,7 +192,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Auggie",
     mode: "chat",
     tier: "catalog",
-    summary: "Augment Code CLI agent with ACP chat view.",
+    summary: "Augment Code CLI agent with chat view.",
     homepage: "https://augmentcode.com",
   },
   {
@@ -200,7 +200,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Hermes",
     mode: "chat",
     tier: "catalog",
-    summary: "Nous Research Hermes CLI agent with terminal UI and ACP chat.",
+    summary: "Nous Research Hermes CLI agent with terminal UI and chat view.",
     homepage: "https://hermes-agent.nousresearch.com/docs/",
   },
   {
@@ -208,7 +208,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "CodeBuddy",
     mode: "chat",
     tier: "catalog",
-    summary: "CodeBuddy CLI coding agent with ACP chat view.",
+    summary: "CodeBuddy CLI coding agent with chat view.",
     homepage: "https://www.codebuddy.ai/cli",
   },
   {
@@ -216,7 +216,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "OMP",
     mode: "chat",
     tier: "catalog",
-    summary: "Oh My Pi terminal agent with ACP chat view.",
+    summary: "Oh My Pi terminal agent with chat view.",
     homepage: "https://omp.sh",
   },
   {
@@ -224,7 +224,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "MiMo Code",
     mode: "chat",
     tier: "catalog",
-    summary: "Xiaomi MiMo Code terminal agent with ACP chat view.",
+    summary: "Xiaomi MiMo Code terminal agent with chat view.",
     homepage: "https://mimo.xiaomi.com/coder",
   },
   {
@@ -232,7 +232,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "DeepSeek Harness",
     mode: "chat",
     tier: "catalog",
-    summary: "DeepSeek Harness coding agent with terminal UI and ACP chat view.",
+    summary: "DeepSeek Harness coding agent with terminal UI and chat view.",
     homepage: "https://deepseek-harness.github.io/deepseek-harness/",
   },
   {
@@ -240,7 +240,7 @@ export const ALL_PROVIDERS: readonly ProviderSpec[] = [
     name: "Qoder CLI China",
     mode: "chat",
     tier: "catalog",
-    summary: "Qoder CLI China edition with ACP chat view.",
+    summary: "Qoder CLI China edition with chat view.",
     homepage: "https://docs.qoder.cn/cli/overview",
   },
 

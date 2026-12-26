@@ -1,9 +1,11 @@
 import { Hero } from "@/components/Hero";
 import { PerformanceStrip } from "@/components/PerformanceStrip";
 import { ProvidersSection } from "@/components/ProvidersSection";
+import { BotsTeamsSection } from "@/components/BotsTeamsSection";
+import { NotchSpotlightSection } from "@/components/NotchSpotlightSection";
 import { FeatureGrid } from "@/components/FeatureGrid";
-import { QuietList } from "@/components/QuietList";
-import { WorkspaceSection } from "@/components/WorkspaceSection";
+import { AgentFirstSection } from "@/components/AgentFirstSection";
+import { OpenSourceSection } from "@/components/OpenSourceSection";
 import { ContributorGlanceSection } from "@/components/ContributorGlanceSection";
 import { FaqSection } from "@/components/FaqSection";
 import { DownloadSection } from "@/components/DownloadSection";
@@ -20,14 +22,16 @@ export default async function HomePage() {
         <Hero />
         <PerformanceStrip />
         <ProvidersSection />
+        <BotsTeamsSection />
+        <NotchSpotlightSection />
         <FeatureGrid />
-        <QuietList />
-        <WorkspaceSection />
+        <AgentFirstSection />
+        <OpenSourceSection />
         <ContributorGlanceSection />
         <FaqSection
           items={HOME_FAQ}
           title="Questions, answered"
-          body={`Clear answers on Qterm ${SITE.version}, all 42 supported coding agents, MacBook notch replies, native Go performance, orchestrators, and code review on Mac.`}
+          body={`Clear answers on Qterm ${SITE.version}, all 42 supported coding agents, MacBook notch replies, speed, orchestrators, and code review on Mac.`}
         />
         <DownloadSection />
       </main>

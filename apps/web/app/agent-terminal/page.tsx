@@ -10,7 +10,7 @@ import { articleLd, breadcrumbLd, faqPageLd, pageMeta } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 
 const title = "Native AI Agent Harness for Mac";
-const description = `Qterm ${SITE.version} is a fast native agent harness for Mac built on Go and Wails v3. Run ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal plus ${TERMINAL_PROVIDER_COUNT} terminal CLIs) with MacBook notch replies, live team graphs, LSP diff review, and a built-in browser.`;
+const description = `Qterm ${SITE.version} is a fast, lightweight native agent workspace for Mac. Run ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal plus ${TERMINAL_PROVIDER_COUNT} terminal CLIs) with MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`;
 const path = "/agent-terminal";
 const crumbs = [
   { href: "/", label: "Qterm" },
@@ -36,9 +36,8 @@ export default function AgentTerminalPage() {
           An <strong className="font-medium text-foreground">agent harness</strong> is the native workspace
           around your coding agents: projects, isolated git worktrees, dual-mode chat and terminal, live usage
           tracking, inline code review, and quiet chrome. Qterm {SITE.version} brings {PROVIDER_COUNT} coding
-          agents together on Mac, from deep native integrations for Claude Code, Codex, Antigravity, Gemini
-          CLI, Cursor, and Grok to ACP chat providers like OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid,
-          Goose, Cline, and Qwen Code, plus terminal CLIs like Aider, Amp, and Muse Code.
+          agents together on Mac, from Claude Code, Codex, Antigravity, Gemini CLI, Cursor, and Grok to
+          OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, Aider, Amp, and Muse Code.
         </p>
         <p>
           Start a session from a unified New tab with dropped files or a fresh worktree. Steer an active turn
@@ -47,23 +46,23 @@ export default function AgentTerminalPage() {
           model, and effort you chose last.
         </p>
         <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
-          Built on Go and Wails v3, not Electron
+          Built to stay fast and quiet all day
         </h2>
         <p>
-          Qterm keeps hot paths off the UI thread. PTY streams write straight to xterm, macOS FSEvents and an
-          in-process .gitignore matcher keep file and symbol search instantaneous, and native multi-window
-          undocking lets you pull sessions, diffs, and browser tabs out without spinning up extra browser
-          runtimes.
+          Qterm launches immediately and keeps memory low even with multiple agents running in parallel.
+          Large build logs scroll smoothly without stutter, Quick Open and symbol search stay instant across
+          big repositories, and native multi-window undocking lets you pull sessions, diffs, and browser tabs
+          into their own Mac windows without slowing down.
         </p>
         <h2 className="pt-4 text-[22px] font-semibold tracking-tight text-foreground">
-          MacBook notch, orchestrators, LSP review, and browser in one flow
+          MacBook notch, orchestrators, code review, and browser in one flow
         </h2>
         <p>
           Follow live agent activity around the MacBook notch and reply inline with slash commands, skills,
           MCP servers, and @files from any app. Open multi-agent orchestrator teams and scheduled cron
-          automations as workspace tabs, review changes with Shiki highlighting, built-in TypeScript LSP
-          diagnostics, inline blame, and GitHub Pull Request queues, and inspect pages an agent opens right
-          beside its chat with visual annotations and Network and Console logs.
+          automations as workspace tabs, review changes with syntax highlighting, built-in code diagnostics,
+          inline blame, and GitHub Pull Request queues, and inspect pages an agent opens right beside its chat
+          with visual annotations and Network and Console logs.
         </p>
       </article>
       <PageCta />
@@ -78,7 +77,7 @@ export default function AgentTerminalPage() {
           {
             href: "/#features",
             label: "Features",
-            body: "Notch replies, steering, live usage, orchestrators, LSP review, browser, and themes.",
+            body: "Notch replies, steering, live usage, orchestrators, diff review, browser, and themes.",
           },
           {
             href: "/#download",

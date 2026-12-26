@@ -2,7 +2,7 @@ import { PERFORMANCE_PILLARS } from "@/lib/site";
 
 export function PerformanceStrip() {
   return (
-    <section aria-label="Architecture highlights" className="border-t border-white/6 py-14">
+    <section aria-label="Performance highlights" className="border-t border-white/6 py-14">
       <div className="mx-auto grid max-w-6xl gap-4 px-5 sm:grid-cols-3">
         {PERFORMANCE_PILLARS.map((pillar) => (
           <div

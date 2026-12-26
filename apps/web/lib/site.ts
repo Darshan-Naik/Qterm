@@ -4,9 +4,9 @@ export const SITE = {
   name: "Qterm",
   version: "2.5",
   tagline: "One calm Mac workspace for every coding agent.",
-  description: `Native Go and Wails speed without Electron bloat. Run ${PROVIDER_COUNT} coding agents including Claude Code, Codex, Antigravity, OpenCode, GitHub Copilot, Gemini, Cursor, and Grok with dual-mode chat, terminals, MacBook notch replies, live team graphs, LSP diff reviews, and a built-in browser.`,
+  description: `Use the subscriptions you already pay for with zero markup. Run ${PROVIDER_COUNT} coding agents in parallel across isolated git worktrees, dual-mode chat and terminals, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
   seoTitle: "Qterm 2.5: Fast Native AI Agent Workspace for Mac",
-  seoDescription: `Qterm 2.5 is a fast native agent harness for Mac built on Go and Wails v3. Run ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal) with steering, MacBook notch companion, live usage meters, team graphs, inline diff review, built-in browser, and extensions.`,
+  seoDescription: `Qterm 2.5 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
@@ -27,30 +27,29 @@ export function siteUrl() {
 
 export const NAV = [
   { href: "/#providers", label: "Agents" },
+  { href: "/#teams", label: "Teams & Bots" },
   { href: "/#features", label: "Features" },
-  { href: "/#workspace", label: "Workspace" },
   { href: "/agent-terminal", label: "Agent harness" },
   { href: "/contributors", label: "Contributors" },
-  { href: "/#download", label: "Download" },
 ] as const;
 
 export const SUPPORTED_AGENTS = ALL_PROVIDERS;
 
 export const PERFORMANCE_PILLARS = [
   {
-    eyebrow: "Native Go + Wails v3",
-    title: "Fast without Electron weight",
-    body: "System WebKit and a single Go backend keep memory low, launches crisp, and fans silent during long sessions.",
+    eyebrow: "Lightweight & Native",
+    title: "Fast launch, quiet fans",
+    body: "Low memory usage and instant startup keep your Mac cool and responsive even with multiple coding agents running all day.",
   },
   {
-    eyebrow: "FSEvents + In-Process Index",
-    title: "Instant files, symbols, and search",
-    body: "Native macOS file watching, parallel walks, and in-process .gitignore filtering make Quick Open feel immediate.",
+    eyebrow: "Instant Search",
+    title: "Immediate files, symbols, and search",
+    body: "Quick Open, live file tracking, and project-wide search stay instant across large repositories.",
   },
   {
-    eyebrow: "Zero-Lag PTY Path",
-    title: "Built for streaming output",
-    body: "Terminal output bypasses React state completely. Switch tabs, split drawers, and scroll huge logs without stutter.",
+    eyebrow: "Zero-Lag Output",
+    title: "Smooth under heavy logs",
+    body: "Switch tabs, split terminal drawers, and scroll massive build or test output without stutter.",
   },
 ] as const;
 
@@ -71,9 +70,9 @@ export const FEATURES = [
     body: "Open multi-agent orchestrator teams as workspace tabs with live message sparks, drag-to-relay, voice dictation to members, and standing desktop bots.",
   },
   {
-    title: "Editor, LSP, diff review, and PRs",
+    title: "Editor, diagnostics, diff review, and PRs",
     visual: "review" as const,
-    body: "Theme-synced syntax highlighting, built-in TypeScript LSP diagnostics, right-click blame and history, line-anchored diff notes, and GitHub PR queues.",
+    body: "Theme-synced syntax highlighting, built-in code diagnostics, right-click blame and history, line-anchored diff notes, and GitHub PR queues.",
   },
   {
     title: "Browser beside chat and annotations",
@@ -112,11 +111,11 @@ export const QUIET_POINTS = [
 export const WORKSPACE_POINTS = [
   {
     title: "42 agents, one calm workflow",
-    body: "Use native adapters, ACP chat providers, and terminal CLIs side by side. Each agent remembers its last mode, model, and effort while tracking live usage and updates.",
+    body: "Run chat-ready and terminal coding agents side by side. Each agent remembers its last mode, model, and effort while tracking live usage and updates.",
   },
   {
     title: "Review and preview in flow",
-    body: "Check built-in LSP diagnostics, attach inline notes to diff lines, queue GitHub PR review threads, and inspect the live page an agent opened right beside its chat.",
+    body: "Spot code diagnostics inline, attach notes directly to diff lines, queue GitHub PR review threads, and inspect the live page an agent opened right beside its chat.",
   },
   {
     title: "Notch, voice, and global shortcuts",

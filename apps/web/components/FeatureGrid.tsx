@@ -9,7 +9,7 @@ export function FeatureGrid() {
         <SectionHeading
           kicker={`What ships in ${SITE.version}`}
           title="Everything around the agent, kept calm"
-          body="Run 42 coding agents in parallel with chat steering, MacBook notch replies, live team graphs, LSP code review, automations, and a built-in browser in one native Mac app."
+          body="Run 42 coding agents in parallel with chat steering, MacBook notch replies, live team graphs, inline diff review, automations, and a built-in browser in one fast Mac app."
         />
         <div className="mt-10 grid gap-5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature) => (

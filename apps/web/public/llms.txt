@@ -1,23 +1,21 @@
 # Qterm 2.5
 
-> Qterm 2.5 is a fast native AI agent harness and coding workspace for Mac built with Go and Wails v3. Run 42 coding agents (26 in dual-mode chat and terminal plus 16 terminal-native CLIs) including Claude Code, Codex, Antigravity, OpenCode, GitHub Copilot, Gemini CLI, Cursor, Grok, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, and Aider.
+> Qterm 2.5 is a fast, lightweight native AI agent workspace for Mac. Run 42 coding agents (26 in dual-mode chat and terminal plus 16 terminal-native CLIs) including Claude Code, Codex, Antigravity, OpenCode, GitHub Copilot, Gemini CLI, Cursor, Grok, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, and Aider.
 
 ## Supported Providers (42)
-- Native integrations (Chat + Terminal): Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok
-- Featured Chat + Terminal (ACP / RPC): OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code
-- Additional Chat + Terminal (ACP): OpenCode 2, fx, Devin, Kilocode, Auggie, Hermes, CodeBuddy, OMP, MiMo Code, DeepSeek Harness, Qoder CLI China
-- Terminal-native CLIs: Muse Code, Aider, Amp, Charm Crush, Continue, Mistral Vibe, Rovo Dev, Qoder CLI, MiniMax Code, OpenClaude, Autohand Code, Codebuff, Command Code, Trae, ZCode, OpenClaw
+- Full Chat + Terminal (26): Claude Code, Codex, Antigravity, Gemini CLI, Cursor, Grok, OpenCode, GitHub Copilot, Pi, Kiro, Kimi, Droid, Goose, Cline, Qwen Code, OpenCode 2, fx, Devin, Kilocode, Auggie, Hermes, CodeBuddy, OMP, MiMo Code, DeepSeek Harness, Qoder CLI China
+- Terminal-native CLIs (16): Muse Code, Aider, Amp, Charm Crush, Continue, Mistral Vibe, Rovo Dev, Qoder CLI, MiniMax Code, OpenClaude, Autohand Code, Codebuff, Command Code, Trae, ZCode, OpenClaw
 
 ## Highlights
-- Native Go + Wails v3 macOS app (no Electron bloat, low memory, instant launch)
-- Dual-mode Chat and live Terminal with mid-turn steering, /btw side chat, context handoff, and per-agent remembered mode/model/effort
+- Fast, lightweight native macOS app with low memory usage and instant launch
+- Dual-mode Chat and live Terminal with mid-turn steering, /btw side chat, context handoff, and per-agent remembered mode, model, and effort
 - MacBook notch companion with live status, notifications, and an inline reply box supporting slash commands, skills, MCP servers, and @file mentions
 - Live token usage meters, provider plan windows, skill and MCP chips, and one-click CLI installs and updates
 - Live Team Mission Control tabs with animated message sparks, drag-to-relay, and team voice dictation
 - Standing desktop bots with memory and floating bubbles, plus scheduled cron automation tabs under each project
-- Theme-synced Shiki code editor, built-in TypeScript LSP diagnostics, right-click git blame and file history, line-anchored diff review notes, and GitHub PR thread queues
+- Theme-synced code editor with built-in diagnostics, right-click git blame and file history, line-anchored diff review notes, and GitHub PR thread queues
 - Built-in developer browser beside chat with element annotations, sketch markup, Network and Console panels, and profile import
-- Unified extension themes, customizable global shortcuts, Quick Entry screenshots, native FSEvents indexing, and undocked native macOS windows
+- Unified extension themes, customizable global shortcuts, Quick Entry screenshots, instant repo search, and undocked native macOS windows
 
 ## Links
 - Home: https://qterm.darshannaik.com
