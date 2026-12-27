@@ -251,7 +251,7 @@ func (a *App) CreateSession(projectID, name, cwd string) (SessionDTO, error) {
 // CreatePanelTerminal creates a shell dedicated to the bottom terminal panel,
 // isolated from project sidebar sessions.
 func (a *App) CreatePanelTerminal(projectID, name, cwd string) (SessionDTO, error) {
-	return a.createShellSession(projectID, name, cwd, "terminal-panel", false)
+	return a.createShellSession(projectID, name, cwd, createdByTerminalPanel, false)
 }
 
 func (a *App) createShellSession(projectID, name, cwd, createdBy string, nudge bool) (SessionDTO, error) {

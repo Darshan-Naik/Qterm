@@ -159,7 +159,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
 
 function renderItem(
   item: ChatItem,
-  { disabled, canRetry, retryItemId, onFix, onRunShell }: ChatTimelineActions,
+  { disabled, canRetry, retryItemId, onFix }: ChatTimelineActions,
   onPermission?: (itemId: string, approved: boolean) => void,
   onRecovery?: (itemId: string, action: string) => void,
   onForm?: (itemId: string, approved: boolean) => void
@@ -193,7 +193,7 @@ function renderItem(
         />
       );
     case "shell":
-      return <ChatShellCard item={item} disabled={disabled} onRun={onRunShell} />;
+      return <ChatShellCard item={item} disabled={disabled} />;
     case "mermaid":
       return <ChatMermaidCard item={item} />;
     case "recovery":

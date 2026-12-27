@@ -33,7 +33,16 @@ type Session struct {
 	done    chan struct{}
 	// gate tracks the user's unsent input and lines up prompts around it.
 	gate inputGate
+	// hidden and size are guarded by the manager's mu.
+	hidden bool
+	size   Size
 }
+
+// Size is a terminal's grid.
+type Size struct{ Cols, Rows uint16 }
+
+// DefaultSize is what a terminal starts with until a pane fits it.
+var DefaultSize = Size{Cols: 80, Rows: 24}
 
 // Done is closed when the session is over and its exit handler has run.
 func (s *Session) Done() <-chan struct{} { return s.done }
@@ -126,6 +135,13 @@ type CreateOpts struct {
 	Cwd       string
 	Pinned    bool
 	CreatedAt time.Time // zero → now
+	// Argv runs a program instead of the user's shell. It isn't told which
+	// session it is in: an agent it starts is not one of the app's.
+	Argv []string
+	// Hidden leaves it out of List until Reveal: it isn't one of the user's
+	// terminals.
+	Hidden bool
+	Size   Size // zero → DefaultSize
 }
 
 func (m *Manager) Create(opts CreateOpts) (*Session, error) {
@@ -156,23 +172,25 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 	extraEnv := m.extraEnv
 	m.mu.RUnlock()
 
-	cmd := exec.Command(shell)
-	args, extra := shellint.Wrap(shell, integDir, "")
-	if len(args) > 0 {
-		cmd = exec.Command(shell, args...)
+	argv := opts.Argv
+	var extra []string
+	if len(argv) == 0 {
+		args, shellEnv := shellint.Wrap(shell, integDir, "")
+		argv, extra = append([]string{shell}, args...), shellEnv
 	}
+	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = cwd
 	env := append(os.Environ(),
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
+		"TERM_PROGRAM=qterm",
+	)
+	if len(opts.Argv) == 0 {
 		// Identity injection — same pattern as Ghostty GHOSTTY_SESSION_ID / cmux CMUX_SURFACE_ID.
 		// Agents, hook relays, and MCP children inherit these; outside Qterm they are unset
 		// so global CLI plugins no-op.
-		"TERM_PROGRAM=qterm",
-		"QTERM=1",
-		"QTERM_SESSION_ID="+id,
-		"QTERM_PROJECT_ID="+opts.ProjectID,
-	)
+		env = append(env, "QTERM=1", "QTERM_SESSION_ID="+id, "QTERM_PROJECT_ID="+opts.ProjectID)
+	}
 	if pathPrefix != "" {
 		path := pathPrefix
 		if cur := os.Getenv("PATH"); cur != "" {
@@ -188,7 +206,11 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		cmd.Env = append(cmd.Env, extra...)
 	}
 
-	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: 24, Cols: 80})
+	size := opts.Size
+	if size == (Size{}) {
+		size = DefaultSize
+	}
+	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{Rows: size.Rows, Cols: size.Cols})
 	if err != nil {
 		return nil, err
 	}
@@ -205,6 +227,8 @@ func (m *Manager) Create(opts CreateOpts) (*Session, error) {
 		drained:   make(chan struct{}),
 		done:      make(chan struct{}),
 		gate:      newInputGate(),
+		hidden:    opts.Hidden,
+		size:      size,
 	}
 
 	m.mu.Lock()
@@ -277,9 +301,12 @@ func (m *Manager) Write(id string, data []byte) error {
 }
 
 func (m *Manager) Resize(id string, cols, rows uint16) error {
-	m.mu.RLock()
+	m.mu.Lock()
 	sess, ok := m.sessions[id]
-	m.mu.RUnlock()
+	if ok {
+		sess.size = Size{Cols: cols, Rows: rows}
+	}
+	m.mu.Unlock()
 	if !ok {
 		return io.ErrClosedPipe
 	}
@@ -345,14 +372,33 @@ func (m *Manager) Get(id string) (*Session, bool) {
 	return s, ok
 }
 
+// SizeOf is a session's grid, also once it has ended.
+func (m *Manager) SizeOf(sess *Session) Size {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return sess.size
+}
+
+// List is the user's terminals: all but the hidden ones.
 func (m *Manager) List() []*Session {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	out := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		out = append(out, s)
+		if !s.hidden {
+			out = append(out, s)
+		}
 	}
 	return out
+}
+
+// Reveal makes a hidden session one of the user's terminals.
+func (m *Manager) Reveal(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if s, ok := m.sessions[id]; ok {
+		s.hidden = false
+	}
 }
 
 // ShellPID returns the shell PID for a live session, or 0 if missing.

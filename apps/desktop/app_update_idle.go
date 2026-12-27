@@ -230,6 +230,9 @@ func (a *App) terminalsBusy() bool {
 	if a.pty == nil {
 		return false
 	}
+	if a.chatRunsGoing() {
+		return true
+	}
 	shells := make([]int, 0)
 	for _, s := range a.pty.List() {
 		if state := a.activity.State(s.ID); state.AgentUp {

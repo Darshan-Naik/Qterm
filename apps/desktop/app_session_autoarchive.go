@@ -102,7 +102,7 @@ func (a *App) sweepIdleSessions(now time.Time) {
 	open := layoutSessionIDs(cfg)
 	list := make([]idleCandidate, 0, len(cfg.Sessions))
 	for _, meta := range cfg.Sessions {
-		if meta.Archived || meta.CreatedBy == "terminal-panel" {
+		if meta.Archived || meta.CreatedBy == createdByTerminalPanel {
 			continue
 		}
 		list = append(list, idleCandidate{

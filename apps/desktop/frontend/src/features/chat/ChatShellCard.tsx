@@ -10,15 +10,15 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { WriteSession } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { openWebLink } from "@/features/browser/openLink";
-import { createPanelTerminalSession, showSessionBelow } from "@/lib/terminalPanel";
+import { errorMessage } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import {
   chatRunKey,
   clearChatRun,
   commandOfBlock,
+  showChatRun,
   startChatRun,
   stopChatRun,
   useChatRun,
@@ -58,22 +58,14 @@ function renderLinkifiedOutput(text: string): ReactNode[] {
   return parts;
 }
 
-function terminalNameFor(command: string): string {
-  const first = command.split("\n")[0]?.trim() || "Shell";
-  return first.length > 36 ? `${first.slice(0, 35)}…` : first;
-}
-
 export function ChatShellCard({
   item,
   disabled,
-  onRun,
 }: {
   item: ChatItem;
   disabled?: boolean;
-  onRun?: (command: string) => void | Promise<void>;
 }) {
-  const { sessionId, cwd, projectId } = useChatTimeline();
-  const [fallbackRunning, setFallbackRunning] = useState(false);
+  const { sessionId, cwd } = useChatTimeline();
   const [openingTerminal, setOpeningTerminal] = useState(false);
   const [copied, setCopied] = useState(false);
   const outputRef = useRef<HTMLPreElement>(null);
@@ -87,7 +79,7 @@ export function ChatShellCard({
   );
   const run = useChatRun(runKey);
 
-  const isRunning = Boolean(run?.running || fallbackRunning || item.status === "running");
+  const isRunning = Boolean(run?.running || item.status === "running");
   const hasRun = Boolean(run);
 
   // Keep streaming output pinned to the bottom unless the user scrolled up to read.
@@ -108,51 +100,25 @@ export function ChatShellCard({
   const runInline = async () => {
     if (!command || disabled || isRunning) return;
     stickToBottomRef.current = true;
-
-    const result = await startChatRun({
-      key: runKey,
-      sessionId,
-      cwd,
-      command,
-    });
-    if (result.ok) return;
-
-    if (result.unavailable && onRun) {
-      setFallbackRunning(true);
-      try {
-        await onRun(command);
-      } finally {
-        setFallbackRunning(false);
-      }
-      return;
-    }
-
-    toast.error(result.error || "Could not run command");
+    await startChatRun({ key: runKey, sessionId, cwd, command });
   };
 
+  // The block's own run, not a second one: it can be read whole and answered there.
   const openInTerminal = async () => {
     if (!command || disabled || openingTerminal) return;
     setOpeningTerminal(true);
     try {
-      const term = await createPanelTerminalSession(projectId, terminalNameFor(command), cwd);
-      await showSessionBelow(term);
-      await WriteSession(term.id, `${command}\r`);
-    } catch {
-      // Fallback for windows without a bottom terminal drawer (e.g. overlay).
-      if (onRun) {
-        try {
-          await onRun(command);
-        } catch (err) {
-          toast.error(
-            String((err as { message?: string })?.message || err || "Could not open in terminal")
-          );
-        }
-      } else {
-        toast.error("Could not open in terminal");
-      }
+      if (!run?.runId) await runInline();
+      await showChatRun(runKey);
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not open in terminal"));
     } finally {
       setOpeningTerminal(false);
     }
+  };
+
+  const stop = () => {
+    void stopChatRun(runKey).catch((err) => toast.error(errorMessage(err, "Could not stop the command")));
   };
 
   const statusBadge = (() => {
@@ -223,7 +189,7 @@ export function ChatShellCard({
             variant="ghost"
             className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
             disabled={disabled || !command || openingTerminal}
-            title="Run in terminal drawer"
+            title={hasRun ? "Show this run in a terminal" : "Run in a terminal"}
             onClick={() => void openInTerminal()}
           >
             {openingTerminal ? (
@@ -251,7 +217,7 @@ export function ChatShellCard({
               size="sm"
               variant="outline"
               className="h-7 gap-1 border-destructive/40 px-2 text-[11px] text-destructive hover:bg-destructive/10"
-              onClick={() => void stopChatRun(runKey)}
+              onClick={stop}
             >
               <Square className="size-2.5 fill-current" />
               Stop

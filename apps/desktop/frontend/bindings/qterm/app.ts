@@ -837,7 +837,9 @@ export function ChatRemoveQueued(sessionID: string, id: string): $CancellablePro
 
 /**
  * ChatRespondApproval answers a pending approval in full: an edited plan,
- * a tool server form's values, or a note sent back with a deny.
+ * a tool server form's values, or a note sent back with a deny. A session the
+ * user may only read is no exception: its agent is stopped on them, and
+ * nobody else can answer.
  */
 export function ChatRespondApproval(sessionID: string, approvalID: string, resp: chat$0.ApprovalResponse): $CancellablePromise<void> {
     return $Call.ByID(1375125491, sessionID, approvalID, resp);
@@ -1109,6 +1111,14 @@ export function CheckProviderUpdates(adapterID: string, fresh: boolean): $Cancel
  */
 export function ChooseAccountPhoto(): $CancellablePromise<account$0.Result> {
     return $Call.ByID(3779647793);
+}
+
+/**
+ * ClearChatShellRun ends a run and lets go of what it printed. A terminal the
+ * user opened stays theirs.
+ */
+export function ClearChatShellRun(runID: string): $CancellablePromise<void> {
+    return $Call.ByID(2534158143, runID);
 }
 
 /**
@@ -3283,6 +3293,14 @@ export function ShowBotPicker(): $CancellablePromise<void> {
 }
 
 /**
+ * ShowChatShellRun makes a run's terminal one of the bottom panel's, with all
+ * it has printed, to read it there or answer what it asks.
+ */
+export function ShowChatShellRun(runID: string): $CancellablePromise<$models.SessionDTO> {
+    return $Call.ByID(3383959121, runID);
+}
+
+/**
  * ShowNamedWindow shows and focuses a previously created named window.
  */
 export function ShowNamedWindow(name: string): $CancellablePromise<boolean> {
@@ -3321,9 +3339,8 @@ export function StartBotChatResize(botID: string, corner: string): $CancellableP
 }
 
 /**
- * StartChatShellRun executes a shell command for an inline chat shell card and
- * streams merged stdout/stderr chunks via "chat:shell-output" followed by a
- * terminal "chat:shell-exit" event.
+ * StartChatShellRun runs a shell block's command and returns the run's id. What
+ * it prints comes as "chat:shell-output" events, its end as "chat:shell-exit".
  */
 export function StartChatShellRun(sessionID: string, cwd: string, command: string): $CancellablePromise<string> {
     return $Call.ByID(2250134234, sessionID, cwd, command);
@@ -3344,8 +3361,7 @@ export function StopAllBotJobs(botID: string): $CancellablePromise<void> {
 }
 
 /**
- * StopChatShellRun cancels an active inline chat shell run and terminates its
- * process group.
+ * StopChatShellRun ends a run's command.
  */
 export function StopChatShellRun(runID: string): $CancellablePromise<void> {
     return $Call.ByID(3063022080, runID);

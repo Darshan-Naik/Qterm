@@ -1,170 +1,125 @@
 import { useSyncExternalStore } from "react";
-import { Call } from "@wailsio/runtime";
+import { Terminal } from "@xterm/xterm";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import {
+  ClearChatShellRun,
+  ShowChatShellRun,
+  StartChatShellRun,
+  StopChatShellRun,
+} from "../../../wailsjs/go/main/App";
+import { errorMessage } from "@/lib/errorMessage";
+import { showSessionBelow } from "@/lib/terminalPanel";
+import { readTerminalTail } from "./terminalTail";
 
-/** Transient live shell execution state for one runnable chat shell card. */
+// A shell block's command runs in a real terminal kept out of sight (see
+// app_shellrun.go). What it prints goes through a terminal here too, never
+// drawn, so progress bars and redrawn lines read as they would on screen.
+
+/** How the last run of one shell block is going. */
 export type ChatRun = {
-  key: string;
   runId: string | null;
-  command: string;
+  /** The end of what it has printed, as the terminal shows it. */
   output: string;
   truncated: boolean;
   running: boolean;
   exitCode: number | null;
   stopped: boolean;
   error?: string;
-  stamp: number;
 };
 
-export type StartChatRunResult =
-  | { ok: true; runId: string }
-  | { ok: false; unavailable: boolean; error: string };
+type OutputEvent = { runId: string; data: string; cols: number; rows: number };
+type ExitEvent = { runId: string; exitCode: number; stopped: boolean };
 
-type ShellOutputPayload = {
-  runId?: string;
-  id?: string;
-  data?: string;
-  chunk?: string;
-  output?: string;
-  text?: string;
-};
+/** One run's terminal. Kept by the run's id: its first output can come before we are told that id. */
+type Screen = { term: Terminal; timer: number; key: string | null; exit: ExitEvent | null };
 
-type ShellExitPayload = {
-  runId?: string;
-  id?: string;
-  exitCode?: number;
-  code?: number;
-  error?: string;
-  stopped?: boolean;
-};
-
-const MAX_LINES = 250;
-const MAX_CHARS = 48_000;
+const COLS = 120;
+const ROWS = 30;
+const SCROLLBACK = 1000;
+const READ_EVERY_MS = 120;
 
 const runs = new Map<string, ChatRun>();
-const runIdToKey = new Map<string, string>();
-const startingKeys = new Set<string>();
+const screens = new Map<string, Screen>();
+const starting = new Set<string>();
 const listeners = new Set<() => void>();
+let listening = false;
 
-// Buffers events that arrive between backend launch and RPC promise resolution.
-const MAX_EARLY_ENTRIES = 32;
-const MAX_CLEARED_RUN_IDS = 64;
-const earlyOutputs = new Map<string, string[]>();
-const earlyExits = new Map<string, ShellExitPayload>();
-const clearedRunIds = new Set<string>();
-const pendingOutputs = new Map<string, string>();
-let outputRaf = 0;
-
-let stampCounter = 0;
-let watching = false;
-
-function markRunCleared(runId: string) {
-  clearedRunIds.add(runId);
-  earlyOutputs.delete(runId);
-  earlyExits.delete(runId);
-  if (clearedRunIds.size > MAX_CLEARED_RUN_IDS) {
-    const oldest = clearedRunIds.values().next().value;
-    if (oldest !== undefined) clearedRunIds.delete(oldest);
-  }
-}
-
-function capMapSize<K, V>(map: Map<K, V>, max: number) {
-  while (map.size > max) {
-    const oldest = map.keys().next().value;
-    if (oldest === undefined) break;
-    map.delete(oldest);
-  }
-}
-
-function flushPendingOutputs() {
-  outputRaf = 0;
-  if (pendingOutputs.size === 0) return;
-  let changed = false;
-  for (const [key, chunk] of pendingOutputs) {
-    const cur = runs.get(key);
-    if (!cur || !chunk) continue;
-    const next = appendOutput(cur.output, chunk, cur.truncated);
-    if (next.output !== cur.output || next.truncated !== cur.truncated) {
-      runs.set(key, { ...cur, ...next, stamp: ++stampCounter });
-      changed = true;
-    }
-  }
-  pendingOutputs.clear();
-  if (changed) notify();
-}
-
-function queueOutput(key: string, chunk: string) {
-  if (!chunk) return;
-  const prev = pendingOutputs.get(key);
-  pendingOutputs.set(key, prev ? prev + chunk : chunk);
-  if (typeof requestAnimationFrame === "function") {
-    if (!outputRaf) {
-      outputRaf = requestAnimationFrame(flushPendingOutputs);
-    }
-  } else {
-    flushPendingOutputs();
-  }
-}
-
-function notify() {
-  for (const fn of listeners) fn();
-}
-
-function setRun(key: string, next: ChatRun) {
-  runs.set(key, next);
-  notify();
+function setRun(key: string, run: ChatRun | null) {
+  if (run) runs.set(key, run);
+  else runs.delete(key);
+  for (const listener of listeners) listener();
 }
 
 function patchRun(key: string, patch: Partial<ChatRun>) {
-  const cur = runs.get(key);
-  if (!cur) return;
-  runs.set(key, { ...cur, ...patch, stamp: ++stampCounter });
-  notify();
+  const run = runs.get(key);
+  if (run) setRun(key, { ...run, ...patch });
 }
 
-/** Strips common ANSI escape sequences so streaming output stays clean in plain text. */
-export function stripAnsi(input: string): string {
-  return input
-    .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
-    .replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "")
-    .replace(/\x1b[@-Z\\-_]/g, "");
+function screenOf(runId: string): Screen {
+  let screen = screens.get(runId);
+  if (!screen) {
+    const term = new Terminal({ cols: COLS, rows: ROWS, scrollback: SCROLLBACK, allowProposedApi: true });
+    screen = { term, timer: 0, key: null, exit: null };
+    screens.set(runId, screen);
+  }
+  return screen;
 }
 
-/** Appends a chunk to the capped output buffer, normalizing CRLF and carriage-return progress lines. */
-function appendOutput(
-  prev: string,
-  chunk: string,
-  alreadyTruncated: boolean
-): { output: string; truncated: boolean } {
-  const cleaned = stripAnsi(chunk).replace(/\r\n/g, "\n");
-  if (!cleaned) return { output: prev, truncated: alreadyTruncated };
+function dropScreen(runId: string) {
+  const screen = screens.get(runId);
+  if (!screen) return;
+  window.clearTimeout(screen.timer);
+  screen.term.dispose();
+  screens.delete(runId);
+}
 
-  // Handle single-\r progress updates by replacing the current trailing line segment.
-  let combined = prev;
-  const parts = cleaned.split("\r");
-  for (let i = 0; i < parts.length; i++) {
-    const seg = parts[i];
-    if (i > 0) {
-      const nl = combined.lastIndexOf("\n");
-      combined = nl >= 0 ? combined.slice(0, nl + 1) : "";
+function readScreen(screen: Screen) {
+  if (!screen.key) return;
+  const { text, truncated } = readTerminalTail(screen.term);
+  const run = runs.get(screen.key);
+  if (run && (run.output !== text || run.truncated !== truncated)) {
+    patchRun(screen.key, { output: text, truncated });
+  }
+}
+
+function finish(runId: string, screen: Screen) {
+  // Written to the terminal last, so all it printed is in by then.
+  screen.term.write("", () => {
+    readScreen(screen);
+    if (screen.key && screen.exit) {
+      patchRun(screen.key, { running: false, exitCode: screen.exit.exitCode, stopped: screen.exit.stopped });
     }
-    combined += seg;
-  }
-
-  let truncated = alreadyTruncated;
-  const lines = combined.split("\n");
-  if (lines.length > MAX_LINES) {
-    combined = lines.slice(-MAX_LINES).join("\n");
-    truncated = true;
-  }
-  if (combined.length > MAX_CHARS) {
-    combined = combined.slice(-MAX_CHARS);
-    truncated = true;
-  }
-  return { output: combined, truncated };
+    dropScreen(runId);
+  });
 }
 
-/** Strips leading `$ ` prompts from shell snippets before executing them. */
+function bytesOf(base64: string): Uint8Array {
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+
+function listen() {
+  if (listening) return;
+  listening = true;
+  EventsOn("chat:shell-output", (ev: OutputEvent) => {
+    // Every window hears of every run; this one draws only what it started.
+    if (!screens.has(ev.runId) && starting.size === 0) return;
+    const screen = screenOf(ev.runId);
+    if (screen.term.cols !== ev.cols || screen.term.rows !== ev.rows) screen.term.resize(ev.cols, ev.rows);
+    screen.term.write(bytesOf(ev.data));
+    screen.timer ||= window.setTimeout(() => {
+      screen.timer = 0;
+      readScreen(screen);
+    }, READ_EVERY_MS);
+  });
+  EventsOn("chat:shell-exit", (ev: ExitEvent) => {
+    if (!screens.has(ev.runId) && starting.size === 0) return;
+    const screen = screenOf(ev.runId);
+    screen.exit = ev;
+    if (screen.key) finish(ev.runId, screen);
+  });
+}
+
+/** Strips leading `$ ` prompts from shell snippets before running them. */
 export function commandOfBlock(text: string): string {
   return text
     .split("\n")
@@ -173,231 +128,80 @@ export function commandOfBlock(text: string): string {
     .trim();
 }
 
-/** Stable transient key per card/command within a session. */
+/** What a block's run is found by, for as long as the window lives. */
 export function chatRunKey(sessionId: string, cardId: string, command: string): string {
   const idPart = cardId || command;
   return sessionId ? `${sessionId}\0${idPart}` : idPart;
 }
 
-export function getChatRun(key: string): ChatRun | undefined {
-  return runs.get(key);
-}
-
-export function subscribeChatRuns(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
 export function useChatRun(key: string): ChatRun | undefined {
-  return useSyncExternalStore(
-    subscribeChatRuns,
-    () => runs.get(key),
-    () => undefined
-  );
+  return useSyncExternalStore(subscribe, () => runs.get(key));
 }
 
-function applyOutput(key: string, chunk: string) {
-  const cur = runs.get(key);
-  if (!cur || !chunk) return;
-  const next = appendOutput(cur.output, chunk, cur.truncated);
-  if (next.output !== cur.output || next.truncated !== cur.truncated) {
-    patchRun(key, next);
-  }
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
-function applyExit(key: string, payload: ShellExitPayload) {
-  const queued = pendingOutputs.get(key);
-  if (queued) {
-    pendingOutputs.delete(key);
-    applyOutput(key, queued);
-  }
-  const cur = runs.get(key);
-  if (!cur) return;
-  const code =
-    typeof payload.exitCode === "number"
-      ? payload.exitCode
-      : typeof payload.code === "number"
-        ? payload.code
-        : null;
-  patchRun(key, {
-    running: false,
-    exitCode: code,
-    stopped: cur.stopped || payload.stopped === true,
-    error: payload.error || cur.error,
-  });
-}
-
-function ensureWatching() {
-  if (watching) return;
-  watching = true;
-
-  EventsOn("chat:shell-output", (raw: unknown) => {
-    const payload = (raw && typeof raw === "object" ? raw : {}) as ShellOutputPayload;
-    const runId = String(payload.runId || payload.id || "");
-    const chunk =
-      typeof payload.data === "string"
-        ? payload.data
-        : typeof payload.chunk === "string"
-          ? payload.chunk
-          : typeof payload.output === "string"
-            ? payload.output
-            : typeof payload.text === "string"
-              ? payload.text
-              : "";
-    if (!runId || !chunk || clearedRunIds.has(runId)) return;
-    const key = runIdToKey.get(runId);
-    if (!key) {
-      const buf = earlyOutputs.get(runId) ?? [];
-      buf.push(chunk);
-      earlyOutputs.set(runId, buf);
-      capMapSize(earlyOutputs, MAX_EARLY_ENTRIES);
-      return;
-    }
-    queueOutput(key, chunk);
-  });
-
-  EventsOn("chat:shell-exit", (raw: unknown) => {
-    const payload = (raw && typeof raw === "object" ? raw : {}) as ShellExitPayload;
-    const runId = String(payload.runId || payload.id || "");
-    if (!runId || clearedRunIds.has(runId)) return;
-    const key = runIdToKey.get(runId);
-    if (!key) {
-      earlyExits.set(runId, payload);
-      capMapSize(earlyExits, MAX_EARLY_ENTRIES);
-      return;
-    }
-    applyExit(key, payload);
-    runIdToKey.delete(runId);
-  });
-}
-
-function isUnavailableError(err: unknown): boolean {
-  const msg = String((err as { message?: string })?.message || err || "").toLowerCase();
-  return (
-    msg.includes("not found") ||
-    msg.includes("unknown method") ||
-    msg.includes("no such method") ||
-    msg.includes("not registered") ||
-    msg.includes("method does not exist") ||
-    msg.includes("startchatshellrun")
-  );
-}
-
-/** Starts a transient live shell run via the backend, falling back cleanly if unavailable. */
+/** Runs a block's command in place of any earlier run of it. Its failure to start shows on the card. */
 export async function startChatRun(opts: {
   key: string;
   sessionId: string;
   cwd: string;
   command: string;
-}): Promise<StartChatRunResult> {
-  const { key, sessionId, cwd } = opts;
-  const command = commandOfBlock(opts.command);
-  if (!command) return { ok: false, unavailable: false, error: "Empty command" };
-
-  if (startingKeys.has(key) || runs.get(key)?.running) {
-    return { ok: true, runId: runs.get(key)?.runId || "" };
-  }
-
-  ensureWatching();
-  startingKeys.add(key);
-
-  // Stop any previous runId mapped to this card before replacing it.
-  const previous = runs.get(key);
-  if (previous?.runId) {
-    runIdToKey.delete(previous.runId);
-  }
-
-  setRun(key, {
-    key,
-    runId: null,
-    command,
-    output: "",
-    truncated: false,
-    running: true,
-    exitCode: null,
-    stopped: false,
-    stamp: ++stampCounter,
-  });
-
+}): Promise<void> {
+  const { key, sessionId, cwd, command } = opts;
+  if (!command || starting.has(key) || runs.get(key)?.running) return;
+  listen();
+  starting.add(key);
+  const earlier = runs.get(key)?.runId;
+  const fresh: ChatRun = {
+    runId: null, output: "", truncated: false, running: true, exitCode: null, stopped: false,
+  };
+  setRun(key, fresh);
   try {
-    const res = (await Call.ByName(
-      "main.App.StartChatShellRun",
-      sessionId,
-      cwd,
-      command
-    )) as string | { runId?: string; id?: string } | null | undefined;
-
-    const runId =
-      typeof res === "string"
-        ? res
-        : res && typeof res === "object"
-          ? String(res.runId || res.id || "")
-          : "";
-
-    if (!runId) {
-      runs.delete(key);
-      notify();
-      return { ok: false, unavailable: true, error: "StartChatShellRun returned no run ID" };
+    if (earlier) await ClearChatShellRun(earlier);
+    const runId = await StartChatShellRun(sessionId, cwd, command);
+    if (!runs.has(key)) {
+      // Cleared while it was starting.
+      dropScreen(runId);
+      await ClearChatShellRun(runId);
+      return;
     }
-
-    runIdToKey.set(runId, key);
+    const screen = screenOf(runId);
+    screen.key = key;
     patchRun(key, { runId });
-
-    // Flush any events that landed before the RPC promise resolved.
-    const buffered = earlyOutputs.get(runId);
-    if (buffered) {
-      earlyOutputs.delete(runId);
-      for (const chunk of buffered) applyOutput(key, chunk);
-    }
-    const bufferedExit = earlyExits.get(runId);
-    if (bufferedExit) {
-      earlyExits.delete(runId);
-      applyExit(key, bufferedExit);
-      runIdToKey.delete(runId);
-    }
-
-    return { ok: true, runId };
-  } catch (err) {
-    const unavailable = isUnavailableError(err);
-    const error = String((err as { message?: string })?.message || err || "Could not start command");
-    if (unavailable) {
-      runs.delete(key);
-      notify();
-    } else {
-      patchRun(key, { running: false, error });
-    }
-    return { ok: false, unavailable, error };
+    if (screen.exit) finish(runId, screen);
+    else readScreen(screen);
+  } catch (e) {
+    patchRun(key, { running: false, error: errorMessage(e, "Could not run command") });
   } finally {
-    startingKeys.delete(key);
+    starting.delete(key);
+    // What another window's runs printed while this one waited for its id.
+    if (starting.size === 0) for (const [id, screen] of screens) if (!screen.key) dropScreen(id);
   }
 }
 
-/** Stops an active transient shell run. */
+/** Ends a run's command. Its card says so once it has. */
 export async function stopChatRun(key: string): Promise<void> {
-  const cur = runs.get(key);
-  if (!cur?.runId || !cur.running) return;
-  patchRun(key, { stopped: true });
-  try {
-    await Call.ByName("main.App.StopChatShellRun", cur.runId);
-  } catch {
-    patchRun(key, { running: false, stopped: true });
-  }
+  const run = runs.get(key);
+  if (run?.runId && run.running) await StopChatShellRun(run.runId);
 }
 
-/** Clears a card's transient output (stopping it first if still running). */
+/** Forgets a block's run, ending it if it is still going. A terminal opened for it stays. */
 export function clearChatRun(key: string): void {
-  const cur = runs.get(key);
-  if (!cur) return;
-  pendingOutputs.delete(key);
-  if (cur.runId) {
-    runIdToKey.delete(cur.runId);
-    markRunCleared(cur.runId);
-    if (cur.running) {
-      void Call.ByName("main.App.StopChatShellRun", cur.runId).catch(() => undefined);
-    }
-  }
-  runs.delete(key);
-  notify();
+  const run = runs.get(key);
+  if (!run) return;
+  setRun(key, null);
+  if (!run.runId) return;
+  dropScreen(run.runId);
+  void ClearChatShellRun(run.runId).catch(() => undefined);
+}
+
+/** Opens a run's own terminal in the bottom panel: all it printed, and a place to answer it. */
+export async function showChatRun(key: string): Promise<void> {
+  const runId = runs.get(key)?.runId;
+  if (!runId) return;
+  const dto = await ShowChatShellRun(runId);
+  await showSessionBelow({ ...dto, view: "cli", kind: "terminal", createdAt: String(dto.createdAt) });
 }

@@ -113,6 +113,8 @@ type App struct {
 	chatContext            map[string]chatContextSnap
 	planMu                 sync.Mutex
 	sessionPlans           map[string][]chat.PlanStep
+	chatRunsMu             sync.RWMutex
+	chatRuns               map[string]*chatRun // commands run from a chat, by terminal id
 	approvalMu             sync.Mutex
 	approvals              map[string]chan agentcli.ChatApprovalResponse
 	ready                  bool
@@ -438,6 +440,9 @@ func (a *App) onPtyData(sessionID string, data []byte) {
 }
 
 func (a *App) emitPtyData(sessionID string, data []byte) {
+	if a.chatRunOutput(sessionID, data) {
+		return
+	}
 	if a.oscNotes != nil {
 		data = a.oscNotes.Feed(sessionID, data)
 	}
@@ -465,6 +470,9 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	// Its last lines first, or they would arrive after the news that it ended.
 	if a.ptyOut != nil {
 		a.ptyOut.Remove(sessionID)
+	}
+	if a.chatRunEnded(sessionID, code) {
+		return
 	}
 	a.cancelConnectNudgeChecks(sessionID)
 	a.installerFinished(sessionID)

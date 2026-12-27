@@ -14,7 +14,7 @@ const ChatMermaidCard = lazy(() =>
 
 /** A fenced block: drawn by the card for its language in a reply, else shown as code. */
 export function MarkdownFence({ token, path }: { token: Tokens.Code; path: string }) {
-  const { disabled, onRunShell, extensionBlocks } = useChatTimeline();
+  const { disabled, extensionBlocks } = useChatTimeline();
   const owner = useMarkdownCards();
   const languages = useMemo(() => new Set(extensionBlocks.map((b) => b.language.toLowerCase())), [extensionBlocks]);
   const lang = fenceLanguage(token);
@@ -39,7 +39,6 @@ export function MarkdownFence({ token, path }: { token: Tokens.Code; path: strin
         <ChatShellCard
           item={{ kind: "shell", id, name: "Shell", language: lang, code: token.text, status: "pending" }}
           disabled={disabled}
-          onRun={onRunShell}
         />
       );
     case "mermaid":
