@@ -20,7 +20,7 @@ func (adapter) Chat() core.ChatProvider {
 		Modes: map[string][]string{
 			chat.ModeAsk:         {"default"},
 			chat.ModeAcceptEdits: {"autoEdit", "auto_edit", "accept-edits"},
-			chat.ModeAuto:        {"autoEdit", "auto_edit", "auto"},
+			chat.ModeAuto:        {"auto"},
 			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {"yolo", "bypassPermissions"},
 		},

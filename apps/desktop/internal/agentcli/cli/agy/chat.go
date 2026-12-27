@@ -62,9 +62,6 @@ func (adapter) Chat() core.ChatProvider {
 			}
 			return false
 		},
-		// Some accounts get no `auto` mode from the CLI; without it, the rest
-		// gets the app's own review, which asks only for what's risky.
-		AutoReview: true,
 		UnsupportedVersion: func(version string) string {
 			installed := parseAgyVersion(version)
 			if installed == "" || !agyFallsShort(installed) {

@@ -287,7 +287,7 @@ func TestHistoryComesBackInOrder(t *testing.T) {
 }
 
 func TestAutoModeAsksOnlyForWhatIsRisky(t *testing.T) {
-	conn, host := startFake(t, Agent{AutoReview: true}, chat.ModeAuto)
+	conn, host := startFake(t, Agent{}, chat.ModeAuto)
 	runPrompt(t, conn, host, "commands")
 	if len(host.asked) != 1 || host.asked[0] != "Run: git push" {
 		t.Fatalf("asked about %v", host.asked)

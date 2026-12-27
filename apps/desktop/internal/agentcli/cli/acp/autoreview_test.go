@@ -112,27 +112,27 @@ func TestSensitivePaths(t *testing.T) {
 	}
 }
 
-func TestOnlyAnAgentThatOptsInIsReviewed(t *testing.T) {
+func TestAutoModeReviewsForAnAgentWithNoneOfItsOwn(t *testing.T) {
 	reads := func(raw map[string]any) bool { return IsReadOnlyKind(asString(raw["kind"])) }
 	command := func(line string) jsonValue {
 		return jsonValue{"kind": "execute", "rawInput": map[string]any{"command": line}}
 	}
 	cases := []struct {
-		mode   string
-		review bool
-		raw    jsonValue
-		want   string
+		mode    string
+		offered []string
+		raw     jsonValue
+		want    string
 	}{
-		{chat.ModeAuto, false, jsonValue{"kind": "read"}, "allow"},
-		{chat.ModeAuto, false, command("go test ./..."), ""},
-		{chat.ModeAuto, true, command("go test ./..."), "allow"},
-		{chat.ModeAuto, true, command("git push"), ""},
-		{chat.ModeAsk, true, command("go test ./..."), ""},
+		{chat.ModeAuto, nil, jsonValue{"kind": "read"}, "allow"},
+		{chat.ModeAuto, nil, command("go test ./..."), "allow"},
+		{chat.ModeAuto, nil, command("git push"), ""},
+		{chat.ModeAuto, []string{"auto"}, command("go test ./..."), ""},
+		{chat.ModeAsk, nil, command("go test ./..."), ""},
 	}
 	for _, c := range cases {
-		conn := &connection{permissionMode: c.mode, agent: Agent{AutoApprove: reads, AutoReview: c.review}}
+		conn := &connection{permissionMode: c.mode, agent: Agent{AutoApprove: reads, Modes: map[string][]string{chat.ModeAuto: {"auto"}}}, modeIDs: c.offered}
 		if got := conn.autoDecision(c.raw); got != c.want {
-			t.Errorf("%s, review %v, %v: %q", c.mode, c.review, c.raw, got)
+			t.Errorf("%s, offered %v, %v: %q", c.mode, c.offered, c.raw, got)
 		}
 	}
 }

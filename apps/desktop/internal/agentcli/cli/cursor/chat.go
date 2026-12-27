@@ -21,7 +21,6 @@ func (adapter) Chat() core.ChatProvider {
 		Modes: map[string][]string{
 			chat.ModeAsk:         {"agent"},
 			chat.ModeAcceptEdits: {"agent"},
-			chat.ModeAuto:        {"agent"},
 			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {"agent"},
 		},

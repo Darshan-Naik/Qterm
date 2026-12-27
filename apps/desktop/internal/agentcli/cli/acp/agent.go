@@ -19,6 +19,8 @@ type Agent struct {
 	// by Bin and FallbackPath.
 	Find func() (path string, ok bool)
 	// Modes maps app permission modes to the agent's own mode ids (best first).
+	// Auto lists only a mode that reviews calls itself: without one the app
+	// does (see autoReview).
 	Modes map[string][]string
 	// UnsupportedVersion returns why a version will not work, or "".
 	UnsupportedVersion func(version string) string
@@ -30,10 +32,6 @@ type Agent struct {
 	// AutoApprove lets a call through in `auto` mode, where the agent has no
 	// native one, ahead of the app's own review (see autoReview).
 	AutoApprove func(toolCall map[string]any) bool
-	// AutoReview has the app review what AutoApprove leaves, in place of the
-	// missing native `auto` mode: routine calls go ahead, risky ones ask (see
-	// autoReview). Without it, everything that changes something asks.
-	AutoReview bool
 	// Subagents finds the sub-agents the agent runs as conversations of their
 	// own without saying so over the protocol. Nil when it has none to follow.
 	Subagents Subagents

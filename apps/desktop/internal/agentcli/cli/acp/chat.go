@@ -613,7 +613,7 @@ func (c *connection) autoDecision(raw jsonValue) string {
 		if c.agent.AutoApprove != nil {
 			fine = c.agent.AutoApprove(raw)
 		}
-		if fine || (c.agent.AutoReview && autoReview(raw)) {
+		if fine || autoReview(raw) {
 			return "allow"
 		}
 	case chat.ModePlan:
