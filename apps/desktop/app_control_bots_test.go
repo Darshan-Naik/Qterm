@@ -50,6 +50,7 @@ func newTestBotHarness(t *testing.T) (*App, *controlHost, *deliveries) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	delivered := &deliveries{sent: map[string][]string{}}
 	a := &App{
 		store:        store,
