@@ -159,7 +159,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "update_plan",
-			Description: "Show your plan for this piece of work as a live checklist in the chat, and keep it updated. Call with items (short imperative steps, one in_progress and the rest pending) to set or replace the plan, or with advance: true to mark the current step completed and start the next.",
+			Description: "Show the user your plan for this piece of work as a checklist in the conversation, and keep it current. Use it for work with three or more distinct steps; skip it for a quick answer or a single change. Call it once with items to set the plan: short imperative steps, exactly one in_progress (the one you are starting) and the rest pending. Each time you finish a step, call it with advance: true, which marks the step in progress completed and starts the next. Send items again only when the plan itself changes. Finish the last step before your final reply, and do not repeat the plan in your reply: the user can already see it.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -184,7 +184,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "wrap_up",
-			Description: "End a turn that leaves the user with a decision by showing a next-step card with a recap, one question, and up to three quick-reply buttons. Skip when the work is simply done.",
+			Description: "End a turn that leaves the user with a decision: show a next-step box under your reply with the question and a button for each answer you expect. Call it at most once, as the last tool call of the turn, and only when something is genuinely pending: a choice between approaches, a go-ahead for the next phase, permission for something risky. Skip it when the work is simply done. recap is two or three plain sentences on what is now true and where things stand (what changed, what did not, what is unverified). ask is the one question. actions are one to three short button labels answering it, the one you recommend first; clicking a button sends its label back to you as the user's reply. Then write your closing message as usual: the box asks the question, so do not repeat it there.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"recap", "ask"},
