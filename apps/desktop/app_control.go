@@ -121,6 +121,9 @@ func (h *controlHost) SendPrompt(callerSessionID, sessionID, prompt string) erro
 	if err := h.stillOnTeam(sessionID); err != nil {
 		return err
 	}
+	if meta, ok := h.app.sessionMeta(sessionID); ok && delegatedBy(meta, callerSessionID) {
+		h.app.resumeTask(meta)
+	}
 	return h.app.submitPrompt(sessionID, prompt)
 }
 
@@ -141,7 +144,15 @@ func (h *controlHost) InterruptSession(callerSessionID, sessionID string) error 
 	if err := h.needSession(sessionID); err != nil {
 		return err
 	}
+	h.stopOwnTask(callerSessionID, sessionID)
 	return h.app.interruptAgent(sessionID)
+}
+
+// stopOwnTask: an agent ending a task it gave isn't told that it ended.
+func (h *controlHost) stopOwnTask(callerSessionID, sessionID string) {
+	if meta, ok := h.app.sessionMeta(sessionID); ok && delegatedBy(meta, callerSessionID) {
+		h.app.stopTask(meta)
+	}
 }
 
 func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
@@ -155,6 +166,7 @@ func (h *controlHost) CloseSession(callerSessionID, sessionID string) error {
 	if slices.Contains(subSessionsOf(h.app.store.Get(), sessionID), callerSessionID) {
 		return control.Fail("You cannot close a session you are running under.")
 	}
+	h.stopOwnTask(callerSessionID, sessionID)
 	return h.app.closeForAgent(sessionID)
 }
 

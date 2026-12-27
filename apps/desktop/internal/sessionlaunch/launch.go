@@ -39,6 +39,8 @@ type Spec struct {
 	Earlier     []config.EarlierConversation
 	ExtensionID string // the app extension that started it
 	Background  bool   // an extension's background run
+	// Delegated is the work another session gives it, if one does.
+	Delegated *config.DelegatedTask
 }
 
 // NormalizeView returns cli or chat.

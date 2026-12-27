@@ -72,6 +72,7 @@ func (a *App) archiveSession(meta config.SessionMeta) error {
 		return nil
 	}
 	id := meta.ID
+	a.taskClosed(id)
 	now := time.Now()
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {

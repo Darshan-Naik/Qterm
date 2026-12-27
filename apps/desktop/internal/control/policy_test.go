@@ -102,6 +102,15 @@ func TestVisible_ByRole(t *testing.T) {
 		{"lead", "ext_demo_tool", true},
 		{"user", "app_extension_install", true},
 		{"user", "ext_demo_tool", true},
+		// A team hands work out by hiring, and a bot has jobs for it.
+		{"user", "delegate_task", true},
+		{"user-cli", "delegate_task", true},
+		{"worker", "reassign_task", true},
+		{"bot", "delegate_task", false},
+		{"lead", "delegate_task", false},
+		{"member", "reassign_task", false},
+		{"lead", "list_agents", true},
+		{"bot", "list_agents", true},
 		// Ordinary tools.
 		{"user", "write_terminal", true},
 		{"user", "move_session", true},

@@ -23,6 +23,8 @@ type turnEnd struct {
 	at     time.Time
 	reply  string
 	closed bool
+	// stopped: it was interrupted, not finished.
+	stopped bool
 }
 
 func (a *App) onChatTurn(ev chat.TurnEvent) {
@@ -43,7 +45,7 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 	// One a usage limit stopped may only be waiting it out, so what waits on
 	// the turn hears once that is known.
 	limited := ev.Failure != nil && ev.Failure.Kind == chat.FailureLimit
-	end := turnEnd{at: time.Now(), reply: ev.Reply}
+	end := turnEnd{at: time.Now(), reply: ev.Reply, stopped: ev.Interrupted}
 	if !ev.Gone && !limited {
 		a.recordTurnEnd(ev.SessionID, end)
 	}
@@ -71,7 +73,8 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 		a.noteBotTurnEnd(ev.SessionID, ev.Reply)
 	}
 	// Asked now: what the user queued goes out as soon as this returns.
-	more := a.chat != nil && a.chat.HasQueued(ev.SessionID)
+	more := a.chat != nil && a.chat.HasQueued(ev.SessionID) || a.hasOpenTasks(ev.SessionID)
+	a.taskMaybeOver(ev.SessionID)
 	go func() {
 		if ev.Failure != nil {
 			waits := a.turnFailed(ev.SessionID, *ev.Failure, ev.Resumed)
@@ -142,10 +145,12 @@ func (a *App) recordTurnEnd(sessionID string, end turnEnd) {
 }
 
 // lastTurnReply is what the agent said in the session's last turn.
-func (a *App) lastTurnReply(sessionID string) string {
+func (a *App) lastTurnReply(sessionID string) string { return a.lastTurn(sessionID).reply }
+
+func (a *App) lastTurn(sessionID string) turnEnd {
 	a.turnMu.Lock()
 	defer a.turnMu.Unlock()
-	return a.turnEnds[sessionID].reply
+	return a.turnEnds[sessionID]
 }
 
 // waitTurnEnd waits for the session's first turn to end after since, and

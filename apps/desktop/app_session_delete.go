@@ -131,6 +131,7 @@ func (a *App) DeleteSessionsWithHistory(ids []string) ([]string, error) {
 	archived := false
 	for _, meta := range doomed {
 		records = append(records, sessionRecords(meta)...)
+		a.taskClosed(meta.ID)
 		// Meta first, so the pty's exit doesn't race it.
 		a.removeSessionMeta(meta.ID)
 		if meta.Archived {

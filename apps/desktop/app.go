@@ -112,6 +112,7 @@ type App struct {
 	agentHealthOnce        sync.Once
 	agentHealth            *agentpick.Health // use health()
 	failureHooks           []turnFailureHook
+	tasks                  taskTimers                   // delegated work whose turn has just ended
 	askLimitReset          func(adapterID string) int64 // overrides the usage service (tests)
 	botBudgetOnce          sync.Once
 	botBudgets             *bots.Budgets
@@ -267,6 +268,7 @@ func (a *App) startup() {
 
 	// Recreate terminals from last session
 	a.restoreSessions()
+	a.startDelegation()
 	a.startBots()
 	a.startOrchestrators()
 	// Menu.Update no-ops while app.running is false, and Menu.Set then panics

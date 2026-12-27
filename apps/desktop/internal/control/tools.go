@@ -20,6 +20,7 @@ func builtinTools() []Tool {
 		allTools = append(allTools, coreTools()...)
 		allTools = append(allTools, terminalTools()...)
 		allTools = append(allTools, scheduleTools()...)
+		allTools = append(allTools, delegationTools()...)
 		allTools = append(allTools, deepenTools()...)
 		allTools = append(allTools, computerTools()...)
 	})
@@ -59,7 +60,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "spawn_session",
-			Description: "Start a new agent session anywhere: in any project open in the app (see list_projects), or in any folder on disk by path, which is opened as a project if it is not one yet. Optionally give it a first prompt. It is either your sub-session (nested under you, closed when you are) or a top-level session of the project that outlives you; set subSession to choose. Make it a sub-session when it is a helper for your own work, and top-level when the user asks for a session of their own. The result carries a link: markdown that opens the session in the app. Put it in your reply wherever you name the session.",
+			Description: "Start a new agent session anywhere: in any project open in the app (see list_projects), or in any folder on disk by path, which is opened as a project if it is not one yet. Optionally give it a first prompt. It is either your sub-session (nested under you, closed when you are) or a top-level session of the project that outlives you; set subSession to choose. Make it a sub-session when it is a helper for your own work, and top-level when the user asks for a session of their own. Use it for a session the user asked for or will take over. For work you want the result of, use delegate_task instead: it reports back to you. The result carries a link: markdown that opens the session in the app. Put it in your reply wherever you name the session.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -396,7 +397,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "create_worktree",
-			Description: "Create a git worktree for a branch, so a parallel line of work has its own checkout instead of switching branches under a running session. An existing branch is checked out; a new one is made from the current HEAD, or from commitish. Shares what the project shares with its worktrees and runs its setup script. Start work in it with spawn_session and cwd, or take your own there with move_session.",
+			Description: "Create a git worktree for a branch, so a parallel line of work has its own checkout instead of switching branches under a running session. An existing branch is checked out; a new one is made from the current HEAD, or from commitish. Shares what the project shares with its worktrees and runs its setup script. Start work in it with spawn_session and cwd, or move your own work to a branch in one step with switch_to_worktree.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -525,6 +526,12 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 			return nil, err
 		}
 		return view, nil
+	case "list_agents":
+		return host.ListAgents(caller, args)
+	case "delegate_task":
+		return host.DelegateTask(caller, args)
+	case "reassign_task":
+		return host.ReassignTask(caller, args)
 	case "send_prompt":
 		sid, _ := args["sessionId"].(string)
 		prompt, _ := args["prompt"].(string)

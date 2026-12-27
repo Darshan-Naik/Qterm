@@ -94,10 +94,10 @@ func TestAWorkersJobWaitsWithIt(t *testing.T) {
 		cfg.Bots = []config.BotMeta{{ID: "b", SessionID: "bot-s"}}
 		cfg.BotJobs = []config.BotJobMeta{{ID: "j", BotID: "b", SessionID: "w1", Status: bots.JobRunning}}
 	})
+	a.askLimitReset = func(string) int64 { return 0 }
 	_ = a.sendToWorker("w1", "do it")
 	since := time.Now().Add(-time.Second)
 	runOut(a, "w1", &chat.UsageLimit{ResetsAt: time.Now().Add(-time.Hour).UnixMilli()})
-	a.askLimitReset = func(string) int64 { return 0 }
 	waitFor(t, "the job to fail", func() bool { return a.store.Get().BotJobs[0].Status == bots.JobFailed })
 	if _, err := a.waitTurnEnd("w1", since, time.Second); err != nil {
 		t.Fatalf("over, with no word of when: %v", err)

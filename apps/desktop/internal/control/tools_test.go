@@ -14,6 +14,15 @@ func (stubHost) Caller(id string) (Caller, bool) {
 	}
 	return Caller{SessionID: id, Role: RoleSession, InChat: true}, true
 }
+func (stubHost) ListAgents(string, map[string]any) (any, error) {
+	return []any{}, nil
+}
+func (stubHost) DelegateTask(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
+func (stubHost) ReassignTask(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) SwitchToWorktree(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }

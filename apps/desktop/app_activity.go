@@ -126,6 +126,9 @@ func (a *App) onActivityChange(c activity.Change) {
 	if c.Before.Busy() && !c.After.Busy() {
 		a.usageAfterTurn(c.After.SessionID)
 	}
+	if c.Before.Background() && !c.After.Background() {
+		a.taskMaybeOver(c.After.SessionID)
+	}
 	if c.Before.Blocked != c.After.Blocked {
 		a.noteBlockedChange(c.After.SessionID, c.After.Blocked)
 	}

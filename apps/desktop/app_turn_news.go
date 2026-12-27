@@ -6,9 +6,13 @@ import "qterm/internal/bots"
 // banner, the sidebar and the menu bar leave the same ones out.
 
 // turnIsNews reports whether a turn that ended with reply is something to tell
-// the user. A bot's worker reports to its bot, a bot may have nothing to say,
-// and a scheduled run says by itself when it matters.
+// the user. A bot's worker reports to its bot, delegated work to the session
+// that gave it, a bot may have nothing to say, and a scheduled run says by
+// itself when it matters.
 func (a *App) turnIsNews(sessionID, reply string) bool {
+	if _, open := a.openTask(sessionID); open {
+		return false
+	}
 	return !bots.QuietTurnEnd(a.sessionPart(sessionID), reply) &&
 		(a.schedules == nil || !a.schedules.QuietRunIn(sessionID))
 }

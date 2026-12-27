@@ -27,6 +27,7 @@ const overBudget = "You have done as much as a bot does itself in one turn. Hand
 // Every bot_ tool is one of them too.
 var handOverTools = map[string]bool{
 	"list_projects":       true,
+	"list_agents":         true,
 	"list_sessions":       true,
 	"list_worktrees":      true,
 	"suggest_worktree":    true,

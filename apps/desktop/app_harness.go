@@ -13,6 +13,7 @@ import (
 	"qterm/internal/chatimage"
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/delegation"
 	"qterm/internal/instructions"
 	"qterm/internal/managed"
 	"qterm/internal/project"
@@ -315,7 +316,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 			AgentCLI: adapterID, AgentSessionID: spec.ResumeID,
 			EarlierConversations: spec.Earlier,
 			ExtensionID:          spec.ExtensionID, Background: spec.Background,
-			NameLocked: spec.NameFixed,
+			NameLocked: spec.NameFixed, Delegated: spec.Delegated,
 		}
 		if view == sessionlaunch.ViewChat {
 			meta.Chat = starting
@@ -372,6 +373,10 @@ func (a *App) SetSessionView(sessionID, view string) error {
 	}
 	if sessionlaunch.NormalizeView(meta.View) == view {
 		return nil
+	}
+	if meta, open := a.openTask(sessionID); open && view == sessionlaunch.ViewCLI {
+		// A terminal has no way to say what came of it.
+		a.endTask(meta, delegation.Stopped, "The user took it over in a terminal.", "")
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Sessions {

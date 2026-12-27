@@ -8,6 +8,7 @@ import (
 
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/delegation"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
 )
@@ -42,8 +43,8 @@ func (h *controlHost) SpawnSession(callerSessionID string, args map[string]any) 
 			view = sessionlaunch.ViewChat
 		}
 	}
-	if n := agentSessionsIn(h.app.store.Get(), place.projectID); n >= control.MaxAgentSessions() {
-		return control.SessionView{}, control.Fail(fmt.Sprintf("%d agent-started sessions are already running there, which is the limit. Close some with close_session before starting more.", n))
+	if err := h.refuseIfCrowded(place.projectID); err != nil {
+		return control.SessionView{}, err
 	}
 
 	caller := h.caller(callerSessionID)
@@ -92,12 +93,13 @@ func isSubSession(caller control.Caller, args map[string]any, projectID string) 
 }
 
 // agentSessionsIn counts live sessions agents started in a project, whichever
-// of its worktrees they run in. Spawning needs no approval, so this is what
-// stands between a confused loop and a hundred running agents.
+// of its worktrees they run in. A delegated task that is over is only kept to be
+// read.
 func agentSessionsIn(cfg config.AppConfig, projectID string) int {
 	n := 0
 	for _, s := range cfg.Sessions {
-		if !s.Archived && s.CreatedBy == createdByAgent && runsAgent(s) && normProjectID(s.ProjectID) == normProjectID(projectID) {
+		over := s.Delegated != nil && s.Delegated.Status != delegation.Working
+		if !over && !s.Archived && s.CreatedBy == createdByAgent && runsAgent(s) && normProjectID(s.ProjectID) == normProjectID(projectID) {
 			n++
 		}
 	}

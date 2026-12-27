@@ -352,6 +352,7 @@ func (a *App) KillSession(id string) error {
 }
 
 func (a *App) killSessionUnchecked(id string) error {
+	a.taskClosed(id)
 	// Persist removal before kill so onPtyExit doesn't race incorrectly.
 	a.removeSessionMeta(id)
 	a.stopSession(id)

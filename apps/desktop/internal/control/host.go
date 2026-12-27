@@ -9,6 +9,9 @@ type Host interface {
 	ListProjects(callerSessionID string) []ProjectView
 	ListSessions(callerSessionID, projectID string) ([]SessionView, error)
 	SpawnSession(callerSessionID string, args map[string]any) (SessionView, error)
+	ListAgents(callerSessionID string, args map[string]any) (any, error)
+	DelegateTask(callerSessionID string, args map[string]any) (any, error)
+	ReassignTask(callerSessionID string, args map[string]any) (any, error)
 	SendPrompt(callerSessionID, sessionID, prompt string) error
 	InterruptSession(callerSessionID, sessionID string) error
 	CloseSession(callerSessionID, sessionID string) error

@@ -1,0 +1,122 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"qterm/internal/agentpick"
+	"qterm/internal/config"
+	"qterm/internal/control"
+	"qterm/internal/mdtext"
+)
+
+// Handing work to another agent. The deciding is in app_delegation.go and
+// app_agent_choice.go; these check what the caller may ask for.
+
+// taskTitleMax is how much of a task names it when nothing else does.
+const taskTitleMax = 60
+
+func (h *controlHost) ListAgents(caller string, _ map[string]any) (any, error) {
+	fits := h.app.canWorkUnattended
+	if h.caller(caller).OnOrchestrator() {
+		fits = h.app.canJoinTeam
+	}
+	return agentpick.Options(h.app.workAgents(fits), h.app.health()), nil
+}
+
+// pickFrom is the agent, model and effort a call names, checked.
+func (h *controlHost) pickFrom(args map[string]any, fallback agentpick.Pick) (agentpick.Pick, error) {
+	pick, err := agentpick.Resolve(agentpick.Pick{
+		AdapterID: argString(args, "agent"), Model: argString(args, "model"), Effort: argString(args, "effort"),
+	}, fallback, h.app.workAgents(h.app.canWorkUnattended))
+	if err != nil {
+		return agentpick.Pick{}, control.Fail(err.Error())
+	}
+	return pick, nil
+}
+
+func (h *controlHost) DelegateTask(caller string, args map[string]any) (any, error) {
+	task := argString(args, "task")
+	if task == "" {
+		return nil, control.Fail("Need a task: it is all the agent will know.")
+	}
+	from, ok := h.app.sessionMeta(caller)
+	if !ok {
+		return nil, control.Fail("Control plane is not ready.")
+	}
+	place, err := h.spawnPlace(from, map[string]any{"projectId": args["projectId"]})
+	if err != nil {
+		return nil, err
+	}
+	if err := h.refuseIfCrowded(place.projectID); err != nil {
+		return nil, err
+	}
+	pick, err := h.pickFrom(args, h.app.pickOf(from))
+	if err != nil {
+		return nil, err
+	}
+	if err := h.app.taskRefusal(from, pick.AdapterID); err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	branch := argString(args, "branch")
+	if branch != "" {
+		if place, err = h.app.checkoutOf(caller, place.projectID, branch); err != nil {
+			return nil, err
+		}
+	}
+	title := argString(args, "title")
+	if title == "" {
+		title = mdtext.Preview(task, taskTitleMax)
+	}
+	dto, err := h.app.delegateTask(taskInput{From: from, Task: task, Title: title, Pick: pick, Place: place})
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	out := map[string]any{
+		"ok": true, "taskId": dto.ID, "title": dto.Name, "link": sessionLink(dto.ID, dto.Name), "agent": pick.AdapterID,
+		"note": "Its result will arrive here as a message. Do not poll for it.",
+	}
+	if pick.Model != "" {
+		out["model"] = pick.Model
+	}
+	if branch != "" {
+		out["branch"], out["cwd"] = branch, dto.Cwd
+	}
+	return out, nil
+}
+
+func (h *controlHost) ReassignTask(caller string, args map[string]any) (any, error) {
+	meta, ok := h.app.sessionMeta(argString(args, "taskId"))
+	if !ok || !delegatedBy(meta, caller) {
+		return nil, control.Fail("That is not a task you delegated.")
+	}
+	if argString(args, "agent") == "" {
+		return nil, control.Fail("Name the agent to put on it, from list_agents.")
+	}
+	pick, err := h.pickFrom(args, agentpick.Pick{})
+	if err != nil {
+		return nil, err
+	}
+	// Before it is prompted: how its turn ends is looked at while it is open.
+	h.app.resumeTask(meta)
+	if err := h.app.reassignAgent(meta, pick, argString(args, "prompt")); err != nil {
+		h.app.updateSessionMeta(meta.ID, func(s *config.SessionMeta) { s.Delegated = meta.Delegated })
+		h.app.emit("sessions:changed")
+		return nil, control.Fail(err.Error())
+	}
+	return map[string]any{"ok": true, "taskId": meta.ID, "agent": pick.AdapterID}, nil
+}
+
+func delegatedBy(meta config.SessionMeta, sessionID string) bool {
+	return meta.Delegated != nil && meta.Delegated.By == strings.TrimSpace(sessionID)
+}
+
+// refuseIfCrowded: starting sessions needs no approval, so the only thing
+// between a confused loop and a hundred running agents is this.
+func (h *controlHost) refuseIfCrowded(projectID string) error {
+	n := agentSessionsIn(h.app.store.Get(), projectID)
+	if n < control.MaxAgentSessions() {
+		return nil
+	}
+	return control.Fail(fmt.Sprintf("%d agent-started sessions are already running there, which is the limit. Close some with close_session before starting more.", n))
+}
