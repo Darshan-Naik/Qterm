@@ -17,6 +17,7 @@ import (
 	"qterm/internal/chat"
 	"qterm/internal/git"
 	"qterm/internal/project"
+	"qterm/internal/prompttext"
 	"qterm/internal/sessionlaunch"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -425,7 +426,7 @@ func decodeQuickEntryImage(dataURL string) (chat.Image, error) {
 }
 
 func truncatePromptTitle(text string) string {
-	text = strings.Join(strings.Fields(text), " ")
+	text = strings.Join(strings.Fields(prompttext.Readable(text)), " ")
 	if text == "" {
 		return "Quick Entry"
 	}

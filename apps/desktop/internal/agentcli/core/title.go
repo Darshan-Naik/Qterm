@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"qterm/internal/prompttext"
 )
 
 const (
@@ -31,7 +33,7 @@ func promptFromRaw(raw map[string]any) string {
 // TitleFromPrompt derives a short sidebar label from the first user prompt
 // (Orca/cmux-style: deterministic, no model call).
 func TitleFromPrompt(prompt string) string {
-	prompt = strings.TrimSpace(prompt)
+	prompt = prompttext.Readable(prompt)
 	if prompt == "" {
 		return ""
 	}

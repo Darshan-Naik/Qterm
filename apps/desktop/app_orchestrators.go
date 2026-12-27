@@ -9,6 +9,7 @@ import (
 	"qterm/internal/managed"
 	"qterm/internal/orchestrators"
 	"qterm/internal/project"
+	"qterm/internal/prompttext"
 	"qterm/internal/sessionlaunch"
 
 	"github.com/google/uuid"
@@ -250,7 +251,7 @@ func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO
 
 // orchestratorTitleFromBrief names an orchestrator after the first line of its brief.
 func orchestratorTitleFromBrief(brief string) string {
-	line := strings.TrimSpace(strings.SplitN(brief, "\n", 2)[0])
+	line := strings.TrimSpace(strings.SplitN(prompttext.Readable(brief), "\n", 2)[0])
 	const max = 48
 	if r := []rune(line); len(r) > max {
 		line = strings.TrimSpace(string(r[:max-1])) + "…"

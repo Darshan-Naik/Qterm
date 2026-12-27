@@ -11,6 +11,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/fsx"
+	"qterm/internal/prompttext"
 )
 
 // Re-export core types used by the app / Wails bindings.
@@ -307,7 +308,16 @@ func ListSessions(dataDir string, q core.SessionQuery) []core.Session {
 	if len(out) > limit {
 		out = out[:limit]
 	}
-	return out
+	return readableTitles(out)
+}
+
+// readableTitles takes the ids out of titles that are a first message's words.
+func readableTitles(sessions []core.Session) []core.Session {
+	for i := range sessions {
+		sessions[i].Title = prompttext.Readable(sessions[i].Title)
+		sessions[i].Preview = prompttext.Readable(sessions[i].Preview)
+	}
+	return sessions
 }
 
 // DeleteHistory erases one conversation from the agent's own records.
@@ -360,7 +370,7 @@ func SearchConversations(ctx context.Context, query, cliID string, limit int) []
 	if limit = core.NormalizeLimit(limit); len(out) > limit {
 		out = out[:limit]
 	}
-	return out
+	return readableTitles(out)
 }
 
 // ConversationsWithAll finds one agent's conversations held in cwd whose
