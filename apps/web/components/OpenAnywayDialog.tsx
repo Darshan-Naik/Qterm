@@ -1,6 +1,7 @@
 import { DownloadDialog } from "./DownloadDialog";
 import { DialogActions } from "./DialogActions";
 import { GatekeeperGuide } from "./GatekeeperGuide";
+import { InstallCommand } from "./InstallCommand";
 
 export function OpenAnywayDialog({ onNext }: { onNext: () => void }) {
   return (
@@ -10,6 +11,7 @@ export function OpenAnywayDialog({ onNext }: { onNext: () => void }) {
         then Open Anyway.
       </p>
       <GatekeeperGuide />
+      <InstallCommand className="mt-4" label="Or skip all of that. Paste this in Terminal:" />
       <DialogActions>
         <button
           type="button"

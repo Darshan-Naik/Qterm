@@ -49,7 +49,19 @@ Qterm is built for Apple Silicon. Traffic lights, menus, and chrome that feel at
 
 ## Get started
 
-Download Qterm from [qterm](https://qterm.darshannaik.com), open the app, and create a terminal, or add a project folder and go. When a newer version is out, Qterm will offer an update in the app.
+On an Apple silicon Mac, run this in Terminal. It installs the latest Qterm and opens it:
+
+```sh
+curl -fsSL https://github.com/Darshan-Naik/Qterm/releases/latest/download/install.sh | bash
+```
+
+Or download it from [qterm](https://qterm.darshannaik.com). The build isn't signed by Apple, so macOS blocks a copy that came through a browser. Drag Qterm into Applications, then run this once before opening it:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Qterm.app
+```
+
+Create a terminal, or add a project folder and go. Newer versions download by themselves and install when you restart.
 
 ---
 

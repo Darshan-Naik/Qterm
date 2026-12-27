@@ -1,6 +1,7 @@
 import { SITE } from "@/lib/site";
 import { AgentStrip } from "./AgentStrip";
 import { GithubLink } from "./GithubLink";
+import { InstallCommand } from "./InstallCommand";
 import { MacDownloadActions } from "./MacDownloadActions";
 import { ProductWindow } from "./ProductWindow";
 
@@ -22,6 +23,7 @@ export async function Hero() {
           <MacDownloadActions />
           <GithubLink />
         </div>
+        <InstallCommand className="mt-6 max-w-2xl" />
         <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted-foreground/85">
           <span>Zero token markup</span>
           <span aria-hidden="true" className="text-white/25">·</span>

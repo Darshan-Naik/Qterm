@@ -38,7 +38,7 @@ export const HOME_FAQ: FaqItem[] = [
   {
     question: "Is Qterm free and open source for Mac?",
     answer:
-      "Yes. Qterm is free and open source for macOS on Apple Silicon. Download the latest DMG from GitHub Releases, open a folder, install or connect your agent CLIs, and start a session in seconds.",
+      "Yes. Qterm is free and open source for macOS on Apple Silicon. Install it with one Terminal command or download the latest DMG, open a folder, install or connect your agent CLIs, and start a session in seconds.",
   },
 ];
 

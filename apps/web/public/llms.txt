@@ -23,6 +23,7 @@
 - Agent harness: https://qterm.darshannaik.com/agent-terminal
 - Contributors: https://qterm.darshannaik.com/contributors
 - Download: https://qterm.darshannaik.com/#download
+- Install: curl -fsSL https://github.com/Darshan-Naik/Qterm/releases/latest/download/install.sh | bash
 - GitHub: https://github.com/Darshan-Naik/Qterm
 
 ## Optional

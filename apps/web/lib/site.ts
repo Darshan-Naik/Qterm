@@ -18,6 +18,9 @@ export const SITE = {
 
 export const MAC_ASSET = "Qterm-macos-arm64.dmg";
 
+/** Runs the repo's install.sh, which every release carries. */
+export const INSTALL_COMMAND = `curl -fsSL ${SITE.releases}/download/install.sh | bash`;
+
 export function siteUrl() {
   const explicit = process.env.NEXT_PUBLIC_SITE_URL;
   if (explicit) return explicit.replace(/\/$/, "");

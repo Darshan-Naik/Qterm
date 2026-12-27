@@ -1,5 +1,6 @@
 import { SITE } from "@/lib/site";
 import { GithubLink } from "./GithubLink";
+import { InstallCommand } from "./InstallCommand";
 import { MacDownloadActions } from "./MacDownloadActions";
 
 export async function DownloadSection() {
@@ -20,6 +21,7 @@ export async function DownloadSection() {
               <MacDownloadActions className="justify-center" />
               <GithubLink />
             </div>
+            <InstallCommand className="mt-8" />
           </div>
         </div>
       </div>
