@@ -21,6 +21,11 @@ export interface ChatServer {
      */
     "canToggle"?: boolean;
     "hasTools"?: boolean;
+
+    /**
+     * HasLogs: the agent keeps a log of its connection.
+     */
+    "hasLogs"?: boolean;
 }
 
 /**
@@ -144,4 +149,9 @@ export interface StatusResult {
     "servers": ServerStatus[] | null;
     "checkedAt": number | null;
     "error"?: string;
+
+    /**
+     * HasLogs: the agent keeps a log of each server's connection.
+     */
+    "hasLogs"?: boolean;
 }

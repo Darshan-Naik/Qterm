@@ -95,6 +95,18 @@ export interface InstallResult {
 }
 
 /**
+ * MCPLogLine is one line an agent logged about a tool server's connection.
+ */
+export interface MCPLogLine {
+    /**
+     * unix milliseconds; 0 when the line doesn't say
+     */
+    "at"?: number;
+    "text": string;
+    "error"?: boolean;
+}
+
+/**
  * MCPServer describes how to start or reach an MCP server.
  */
 export interface MCPServer {

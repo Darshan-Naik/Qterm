@@ -31,7 +31,7 @@ func (a *App) McpStatus(projectID, adapterID string, force bool) mcp.StatusResul
 	if bin == "" {
 		return mcp.StatusResult{Supported: false, Servers: []mcp.ServerStatus{}, CheckedAt: nil}
 	}
-	return mcp.ListStatus(adapterID, bin, cwd, force)
+	return withServerLogs(mcp.ListStatus(adapterID, bin, cwd, force), adapterID)
 }
 
 // ChatMcpServers returns live MCP servers for a chat session (nil when unsupported).
@@ -56,8 +56,9 @@ func (a *App) ChatMcpServers(sessionID string) any {
 	out := liveChatServers(rows)
 	_, canToggle := conn.(core.ChatMCPToggler)
 	_, hasTools := conn.(core.ChatMCPTools)
+	hasLogs := a.keepsServerLogs(sessionID)
 	for i := range out {
-		out[i].CanToggle, out[i].HasTools = canToggle, hasTools
+		out[i].CanToggle, out[i].HasTools, out[i].HasLogs = canToggle, hasTools, hasLogs
 	}
 	a.settleServerNotices(sessionID, out)
 	return out

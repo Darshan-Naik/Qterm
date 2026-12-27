@@ -27,6 +27,7 @@ export type {
     CreateOrchestratorInput,
     IDEInfo,
     KeepAwakeStatus,
+    McpServerLog,
     MenuTheme,
     MenuThemes,
     NotchSettings,

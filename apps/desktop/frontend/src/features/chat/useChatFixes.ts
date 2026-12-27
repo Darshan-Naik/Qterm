@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { toast } from "sonner";
-import { openSessionInspector } from "@/features/session-inspector";
+import { openMcpLog, openSessionInspector, signInToMcpServer } from "@/features/session-inspector";
 import { ChatMcpReconnect } from "@/features/session-inspector/api";
 import { errorMessage } from "@/lib/errorMessage";
 import { providerSignInCommand } from "@/lib/providers";
@@ -40,6 +40,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           return false;
         }
       };
+      const mcpServer = (server: string) => ({ sessionId, projectId, adapterId, server, label: fix.label || server });
       const reconnect = async (server?: string) => {
         if (!server) return false;
         try {
@@ -72,7 +73,7 @@ export function useChatFixes(sessionId: string, paneId?: string) {
         case "reconnect":
           return reconnect(fix.server);
         case "authenticate": {
-          if (fix.command) return inTerminal(fix.label ? `Sign in to ${fix.label}` : "Sign in", fix.command);
+          if (fix.command && fix.server) return signInToMcpServer(mcpServer(fix.server), paneId);
           const url = safeUrl(fix.url);
           if (url) {
             BrowserOpenURL(url);
@@ -86,7 +87,8 @@ export function useChatFixes(sessionId: string, paneId?: string) {
           return false;
         }
         case "logs":
-          openSessionInspector();
+          if (fix.server) openMcpLog(mcpServer(fix.server));
+          else openSessionInspector();
           return false;
         case "retry":
           try {

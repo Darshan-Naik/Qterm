@@ -13,6 +13,7 @@ import { ContextSection } from "./ContextSection";
 import { UsageSection } from "./UsageSection";
 import { ChangesSection } from "./ChangesSection";
 import { ConnectorsSection } from "./ConnectorsSection";
+import { MCP_SIGN_IN, type McpSignInResult } from "./mcpSignIn";
 import { useSessionChanges } from "./useSessionChanges";
 import { openPullRequest } from "@/features/pull-request";
 import { LiveBotFace, type BotRowData } from "@/features/bots";
@@ -136,6 +137,29 @@ export function SessionInspector() {
   useEffect(() => {
     refreshSessionMcp();
   }, [refreshSessionMcp]);
+
+  // Signed in to a server: main has asked the agent about them all again.
+  useEffect(() => {
+    const projectId = project?.id;
+    const adapter = session?.adapterId || session?.agentCli || "";
+    if (!projectId) return;
+    const off = EventsOn(MCP_SIGN_IN, (r: McpSignInResult) => {
+      if (!r?.ok || r.projectId !== projectId || r.adapterId !== adapter) return;
+      const seq = ++projectMcpSeq.current;
+      void McpStatus(projectId, adapter, false)
+        .then((res) => {
+          if (projectMcpSeq.current === seq) setProjectStatus(res);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (projectMcpSeq.current === seq) setMcpLoading(false);
+        });
+      refreshSessionMcp();
+    });
+    return () => {
+      off?.();
+    };
+  }, [project?.id, session?.adapterId, session?.agentCli, refreshSessionMcp]);
 
   useEffect(() => {
     refreshContext();
@@ -311,6 +335,9 @@ export function SessionInspector() {
       >
         <ConnectorsSection
           sessionId={session.view === "chat" ? session.id : null}
+          placeId={session.id}
+          projectId={project?.id || ""}
+          adapterId={session.adapterId || session.agentCli || ""}
           projectStatus={projectStatus}
           sessionServers={sessionServers}
           loading={mcpLoading}

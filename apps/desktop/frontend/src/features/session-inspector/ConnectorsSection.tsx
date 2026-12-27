@@ -5,9 +5,19 @@ import { cn } from "@/lib/utils";
 import type { ChatMcpServer, McpServerStatus, McpStatusResult } from "./types";
 import { ChatMcpReconnect, ChatMcpToggle } from "./api";
 import { ConnectorTools } from "./ConnectorTools";
+import { openMcpLog } from "./mcpLogTarget";
+import { signInToMcpServer } from "./mcpSignIn";
+
+const ROW_ACTION =
+  "text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50";
 
 type Props = {
+  /** The live chat, when the session is one. */
   sessionId: string | null;
+  /** The session shown, chat or terminal: where its agent runs. */
+  placeId: string;
+  projectId: string;
+  adapterId: string;
   projectStatus: McpStatusResult | null;
   sessionServers: ChatMcpServer[] | null;
   loading?: boolean;
@@ -30,6 +40,9 @@ function statusLabel(status: string): string {
 
 export function ConnectorsSection({
   sessionId,
+  placeId,
+  projectId,
+  adapterId,
   projectStatus,
   sessionServers,
   loading,
@@ -151,6 +164,10 @@ export function ConnectorsSection({
           // Only a server the running session reports can be switched or opened.
           const live = sessionId && s.live ? s.live : null;
           const liveName = live?.name || reconnectKey;
+          const server = { sessionId: placeId, projectId, adapterId, server: reconnectKey, label };
+          const down = !live?.disabled && (status === "failed" || status === "needs-auth" || status === "unknown");
+          const canSignIn = Boolean(s.authCommand) && !live?.disabled && status === "needs-auth";
+          const hasLogs = Boolean(projectStatus?.hasLogs || live?.hasLogs) && status !== "connected";
           const showTools = Boolean(live?.hasTools && status === "connected" && !live.disabled);
           return (
             <li
@@ -182,11 +199,21 @@ export function ConnectorsSection({
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  {sessionId && !live?.disabled && (status === "failed" || status === "needs-auth" || status === "unknown") ? (
+                  {hasLogs ? (
+                    <button type="button" className={ROW_ACTION} onClick={() => openMcpLog(server)}>
+                      Logs
+                    </button>
+                  ) : null}
+                  {canSignIn ? (
+                    <button type="button" className={ROW_ACTION} onClick={() => void signInToMcpServer(server)}>
+                      Sign in
+                    </button>
+                  ) : null}
+                  {sessionId && down && !canSignIn ? (
                     <button
                       type="button"
                       disabled={busy === reconnectKey}
-                      className="text-[11px] text-sidebar-foreground underline-offset-2 hover:underline disabled:opacity-50"
+                      className={ROW_ACTION}
                       onClick={() => void reconnect(reconnectKey)}
                     >
                       {busy === reconnectKey ? "…" : "Reconnect"}

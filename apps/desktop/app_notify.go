@@ -38,6 +38,7 @@ func (a *App) initNotify() {
 func (a *App) initShellTracker() {
 	a.shells = osc133.NewTracker(func(sessionID string, res osc133.Result) {
 		a.installerFinished(sessionID)
+		a.mcpSignInFinished(sessionID, res.ExitCode, false)
 		a.noteCommandFinished(sessionID)
 		a.maybeNotifyCommand(sessionID, res)
 	})

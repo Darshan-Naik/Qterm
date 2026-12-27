@@ -79,6 +79,8 @@ type StatusResult struct {
 	Servers   []ServerStatus `json:"servers"`
 	CheckedAt *int64         `json:"checkedAt"`
 	Error     string         `json:"error,omitempty"`
+	// HasLogs: the agent keeps a log of each server's connection.
+	HasLogs bool `json:"hasLogs,omitempty"`
 }
 
 // ChatServer is one MCP server attached to a live chat session.
@@ -92,6 +94,8 @@ type ChatServer struct {
 	// The session's agent can turn it off for the session, and list its tools.
 	CanToggle bool `json:"canToggle,omitempty"`
 	HasTools  bool `json:"hasTools,omitempty"`
+	// HasLogs: the agent keeps a log of its connection.
+	HasLogs bool `json:"hasLogs,omitempty"`
 }
 
 // ChatTool is one tool a live chat session's MCP server offers, and what

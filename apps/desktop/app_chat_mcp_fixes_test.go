@@ -30,15 +30,19 @@ func TestServerCallFixes(t *testing.T) {
 }
 
 func TestServersNotice(t *testing.T) {
-	one := serversNotice("servers:x", []mcp.ChatServer{{Name: "gh", Status: mcp.LiveFailed, Detail: "spawn ENOENT"}})
+	one := serversNotice("servers:x", []mcp.ChatServer{{Name: "gh", Status: mcp.LiveFailed, Detail: "spawn ENOENT"}}, false)
 	if one.Text != "The tool server gh didn't connect: spawn ENOENT" || len(one.Fixes) != 1 {
 		t.Fatalf("one: %+v", one)
+	}
+	logged := serversNotice("servers:x", []mcp.ChatServer{{Name: "gh", Status: mcp.LiveFailed}}, true)
+	if len(logged.Fixes) != 2 || logged.Fixes[1].Kind != "logs" || logged.Fixes[1].Server != "gh" {
+		t.Fatalf("logs: %+v", logged)
 	}
 	var many []mcp.ChatServer
 	for _, n := range []string{"a", "b", "c", "d", "e"} {
 		many = append(many, mcp.ChatServer{Name: n, Status: mcp.LiveFailed})
 	}
-	n := serversNotice("servers:x", many)
+	n := serversNotice("servers:x", many, true)
 	if !strings.HasPrefix(n.Text, "5 tool servers didn't connect: a, b") || len(n.Fixes) != serverFixesShown {
 		t.Fatalf("many: %+v", n)
 	}

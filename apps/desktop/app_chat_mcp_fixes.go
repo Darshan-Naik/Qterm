@@ -108,6 +108,9 @@ func (a *App) serverCallFixes(sessionID, wire string, server *mcp.ChatServer, li
 	if signedOut || server.Status == mcp.LiveFailed {
 		fixes = append(fixes, chat.Fix{Kind: "reconnect", Server: server.Name, Label: label})
 	}
+	if server.Status == mcp.LiveFailed && a.keepsServerLogs(sessionID) {
+		fixes = append(fixes, chat.Fix{Kind: "logs", Server: server.Name, Label: label})
+	}
 	return fixes
 }
 
@@ -120,13 +123,7 @@ func (a *App) authenticateFix(sessionID, server, label string) chat.Fix {
 	if !ok {
 		return fix
 	}
-	status := a.McpStatus(meta.ProjectID, sessionAdapterID(meta.AdapterID, meta.AgentCLI), false)
-	for _, s := range status.Servers {
-		if (s.AgentName == server || s.Name == server) && s.AuthCommand != "" {
-			fix.Command = s.AuthCommand
-			break
-		}
-	}
+	fix.Command = a.mcpLoginCommand(meta.ProjectID, sessionAdapterID(meta.AdapterID, meta.AgentCLI), server)
 	return fix
 }
 
@@ -157,7 +154,7 @@ func (a *App) watchServers(sessionID string, conn core.ChatConnection) {
 				continue
 			}
 			if failed := failedServers(servers); len(failed) > 0 {
-				a.chat.UpsertItem(sessionID, serversNotice(id, failed))
+				a.chat.UpsertItem(sessionID, serversNotice(id, failed, a.keepsServerLogs(sessionID)))
 			}
 			if !anyPending(servers) {
 				return
@@ -179,7 +176,7 @@ func (a *App) settleServerNotices(sessionID string, servers []mcp.ChatServer) {
 	failed := failedServers(servers)
 	for _, id := range ids {
 		if len(failed) > 0 {
-			a.chat.UpsertItem(sessionID, serversNotice(id, failed))
+			a.chat.UpsertItem(sessionID, serversNotice(id, failed, a.keepsServerLogs(sessionID)))
 		} else {
 			a.chat.RemoveItem(sessionID, id)
 		}
@@ -205,7 +202,7 @@ func anyPending(servers []mcp.ChatServer) bool {
 	return false
 }
 
-func serversNotice(id string, failed []mcp.ChatServer) chat.Item {
+func serversNotice(id string, failed []mcp.ChatServer, logs bool) chat.Item {
 	var text string
 	if len(failed) == 1 {
 		text = fmt.Sprintf("The tool server %s didn't connect.", serverLabel(failed[0]))
@@ -225,6 +222,11 @@ func serversNotice(id string, failed []mcp.ChatServer) chat.Item {
 			break
 		}
 		fixes = append(fixes, chat.Fix{Kind: "reconnect", Server: s.Name, Label: serverLabel(s)})
+	}
+	// One server's log is worth a button; several are a click away in the
+	// session's connector list.
+	if logs && len(failed) == 1 {
+		fixes = append(fixes, chat.Fix{Kind: "logs", Server: failed[0].Name, Label: serverLabel(failed[0])})
 	}
 	return chat.Item{Kind: "notice", ID: id, Tone: "error", Text: text, Fixes: fixes}
 }

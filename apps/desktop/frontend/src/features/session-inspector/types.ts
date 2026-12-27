@@ -39,6 +39,13 @@ export type McpStatusResult = {
   servers: McpServerStatus[];
   checkedAt: number | null;
   error?: string;
+  /** The agent keeps a log of each server's connection. */
+  hasLogs?: boolean;
+};
+
+export type McpServerLogResult = {
+  folder?: string;
+  lines: Array<{ at?: number; text: string; error?: boolean }> | null;
 };
 
 export type ChatMcpServer = {
@@ -50,6 +57,7 @@ export type ChatMcpServer = {
   disabled?: boolean;
   canToggle?: boolean;
   hasTools?: boolean;
+  hasLogs?: boolean;
 };
 
 export type ChatMcpReconnectResult = {

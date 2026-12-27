@@ -11,6 +11,7 @@ export type {
     ChatFileRewind,
     Features,
     InstallResult,
+    MCPLogLine,
     MCPServer,
     PluginUpdate,
     PromptItems,

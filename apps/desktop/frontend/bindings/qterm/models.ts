@@ -289,6 +289,17 @@ export interface KeepAwakeStatus {
 }
 
 /**
+ * McpServerLog is what an agent logged about a tool server's connection.
+ */
+export interface McpServerLog {
+    /**
+     * Folder is where the whole of it is, "" when there is nothing yet.
+     */
+    "folder"?: string;
+    "lines": core$0.MCPLogLine[] | null;
+}
+
+/**
  * MenuTheme is one entry of the Theme menu. A built-in theme's key is its id;
  * an extension's holds a colon, so the two never collide.
  */

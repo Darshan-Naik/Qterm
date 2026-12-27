@@ -4,6 +4,8 @@ import { UpdateListener } from "@/features/updates";
 import { HandoffTray } from "@/features/handoff";
 import { MissingAgentPrompt } from "@/features/agent-installs";
 import { AgentVersionPrompt } from "@/features/provider-updates/AgentVersionPrompt";
+import { McpSignInListener } from "@/features/session-inspector/McpSignInListener";
+import { useMcpLogTarget } from "@/features/session-inspector/mcpLogTarget";
 import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
@@ -38,6 +40,9 @@ const SnippetPalette = lazy(() =>
 const UsagesPanel = lazy(() =>
   import("@/features/files/navigation/UsagesPanel").then((m) => ({ default: m.UsagesPanel })),
 );
+const McpLogDialog = lazy(() =>
+  import("@/features/session-inspector/McpLogDialog").then((m) => ({ default: m.McpLogDialog })),
+);
 const AboutDialog = lazy(() =>
   import("@/features/about/AboutDialog").then((m) => ({ default: m.AboutDialog })),
 );
@@ -58,6 +63,7 @@ function LazyGlobalModals() {
   const snippetsOpen = useUI((s) => s.snippetsOpen);
   const aboutOpen = useUI((s) => s.aboutOpen);
   const usagesOpen = useUsagesPanelOpen();
+  const mcpLogOpen = useMcpLogTarget() !== null;
 
   return (
     <Suspense fallback={null}>
@@ -78,6 +84,9 @@ function LazyGlobalModals() {
       </MountOnFirstOpen>
       <MountOnFirstOpen open={usagesOpen}>
         <UsagesPanel />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={mcpLogOpen}>
+        <McpLogDialog />
       </MountOnFirstOpen>
       <MountOnFirstOpen open={aboutOpen}>
         <AboutDialog />
@@ -136,6 +145,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <UpdateListener />
         <MissingAgentPrompt />
         <AgentVersionPrompt />
+        <McpSignInListener />
         <PluginAutoUpdateListener />
         <ExtensionAskHost />
         <ConfirmHost />

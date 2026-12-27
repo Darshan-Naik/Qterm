@@ -478,6 +478,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 	}
 	a.cancelConnectNudgeChecks(sessionID)
 	a.installerFinished(sessionID)
+	a.mcpSignInFinished(sessionID, code, true)
 	a.activity.Forget(sessionID)
 	a.clearSessionNotifications(sessionID)
 	if a.shells != nil {

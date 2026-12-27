@@ -1,4 +1,6 @@
 export { SessionInspector } from "./SessionInspector";
+export { openMcpLog } from "./mcpLogTarget";
+export { signInToMcpServer } from "./mcpSignIn";
 export { openSessionInspector, closeSessionInspector } from "./open";
 export type {
   ChatMcpServer,

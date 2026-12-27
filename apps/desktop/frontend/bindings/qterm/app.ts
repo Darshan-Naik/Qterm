@@ -2258,6 +2258,14 @@ export function MarkPullRequestReady(path: string, $number: number): $Cancellabl
 }
 
 /**
+ * McpServerLog reads the latest of what the agent logged about one server,
+ * where the chat runs or else in the project.
+ */
+export function McpServerLog(sessionID: string, projectID: string, adapterID: string, server: string): $CancellablePromise<$models.McpServerLog> {
+    return $Call.ByID(1160638330, sessionID, projectID, adapterID, server);
+}
+
+/**
  * McpStatus runs a project-wide MCP health probe for an agent adapter.
  */
 export function McpStatus(projectID: string, adapterID: string, force: boolean): $CancellablePromise<mcp$0.StatusResult> {
@@ -3341,6 +3349,17 @@ export function ShowNamedWindow(name: string): $CancellablePromise<boolean> {
  */
 export function ShowQuickEntry(): $CancellablePromise<void> {
     return $Call.ByID(172222213);
+}
+
+/**
+ * SignInToMcpServer runs the agent's sign-in for one of its tool servers in a
+ * new visible terminal (it opens a browser) and returns its session id. Once
+ * that is done the server is connected again in the chat, when sessionID is
+ * one, and eventMcpSignIn says how it went. server is the agent's own name for
+ * it, label what the user knows it by.
+ */
+export function SignInToMcpServer(sessionID: string, projectID: string, adapterID: string, server: string, label: string): $CancellablePromise<string> {
+    return $Call.ByID(1570052461, sessionID, projectID, adapterID, server, label);
 }
 
 /**
