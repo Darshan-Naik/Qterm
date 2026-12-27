@@ -6,12 +6,14 @@ import { ChatOrb } from "@/features/orb";
 import { InvocationChip } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
+import { ChatFileRead } from "./ChatFileRead";
 import { ChatFixes } from "./ChatFixes";
 import { ChatSubAgentSteps } from "./ChatSubAgentSteps";
 import { ChatToolImages } from "./ChatToolImages";
 import { ChatToolInput } from "./ChatToolInput";
 import { useChatTimeline } from "./chatTimelineContext";
 import { diffStats, parseChatDiff } from "./chatDiff";
+import { parseReadResult } from "./readResult";
 import { filePathOf, inputEditStats, relativeTo } from "./toolInput";
 import { isShellTool, toolInvocation, toolLook } from "./toolLook";
 import type { ChatItem } from "./types";
@@ -51,6 +53,11 @@ export const ChatToolCard = memo(function ChatToolCard({
 
   // A change that went through says only that it did: the diff already shows it.
   const showResult = !!item.result && !(stats && item.status === "done");
+
+  const read = useMemo(
+    () => (open && item.name === "Read" && filePath && !isError ? parseReadResult(item.result ?? "") : null),
+    [open, item.name, item.result, filePath, isError]
+  );
 
   return (
     <div className="text-[13px]">
@@ -151,7 +158,9 @@ export const ChatToolCard = memo(function ChatToolCard({
               {item.summary}
             </p>
           ) : null}
-          {showResult ? (
+          {showResult && read && filePath ? (
+            <ChatFileRead path={filePath} read={read} />
+          ) : showResult ? (
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-[11px] text-muted-foreground">
               {item.result}
             </pre>

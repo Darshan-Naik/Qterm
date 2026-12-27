@@ -1,30 +1,12 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { useActiveEditorTheme } from "@/features/extensions/themes";
-import { getCachedHighlight, highlightCode, type HighlightLine } from "../codeHighlight";
-import { useIsDark } from "./useIsDark";
+import { HighlightedLine } from "../HighlightedLine";
+import { useHighlight } from "../useHighlight";
 
 /** A block of code, coloured once its language is loaded, with a copy button. */
 export const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false);
-  const dark = useIsDark();
-  const editor = useActiveEditorTheme();
-  const [tokens, setTokens] = useState<HighlightLine[] | null>(() =>
-    getCachedHighlight(code, lang, dark, editor)
-  );
-
-  useEffect(() => {
-    const cached = getCachedHighlight(code, lang, dark, editor);
-    setTokens(cached);
-    if (cached || !lang) return;
-    let cancelled = false;
-    void highlightCode(code, lang, dark, editor).then((result) => {
-      if (!cancelled && result) setTokens(result);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [code, lang, dark, editor]);
+  const tokens = useHighlight(code, lang);
 
   const copy = () => {
     void navigator.clipboard?.writeText(code).then(() => {
@@ -51,23 +33,7 @@ export const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string;
           <code>
             {tokens.map((line, lineIdx) => (
               <span key={lineIdx} className="block">
-                {line.length === 0 ? (
-                  "\n"
-                ) : (
-                  line.map((tok, tokIdx) => (
-                    <span
-                      key={tokIdx}
-                      style={{
-                        color: tok.color,
-                        fontStyle: tok.fontStyle && tok.fontStyle & 1 ? "italic" : undefined,
-                        fontWeight: tok.fontStyle && tok.fontStyle & 2 ? 600 : undefined,
-                        textDecoration: tok.fontStyle && tok.fontStyle & 4 ? "underline" : undefined,
-                      }}
-                    >
-                      {tok.content}
-                    </span>
-                  ))
-                )}
+                <HighlightedLine line={line} />
               </span>
             ))}
           </code>
