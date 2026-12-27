@@ -28,6 +28,7 @@ jobs:
       version: ${{ steps.resolve.outputs.version }}
       skip: ${{ steps.resolve.outputs.skip }}
       runner: ${{ steps.pick-runner.outputs.runner }}
+      self_hosted: ${{ steps.pick-runner.outputs.self_hosted }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -81,6 +82,7 @@ jobs:
         run: |
           set -euo pipefail
           RUNNER='["macos-15"]'
+          SELF_HOSTED='false'
           if [[ -n "${RUNNER_CHECK_TOKEN}" ]]; then
             ONLINE="$(
               GH_TOKEN="${RUNNER_CHECK_TOKEN}" gh api \
@@ -90,10 +92,12 @@ jobs:
             )"
             if [[ "${ONLINE:-0}" -gt 0 ]]; then
               RUNNER='["self-hosted","macOS","ARM64"]'
+              SELF_HOSTED='true'
             fi
           fi
           echo "Selected macOS runner: ${RUNNER}"
           echo "runner=${RUNNER}" >> "$GITHUB_OUTPUT"
+          echo "self_hosted=${SELF_HOSTED}" >> "$GITHUB_OUTPUT"
 
   build-macos:
     needs: meta
@@ -108,6 +112,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: apps/desktop/go.mod
+          cache: ${{ needs.meta.outputs.self_hosted != 'true' }}
           cache-dependency-path: apps/desktop/go.sum
 
       - name: Set up Node
@@ -121,6 +126,7 @@ jobs:
           corepack prepare pnpm@10.33.4 --activate
 
       - name: Cache pnpm store
+        if: needs.meta.outputs.self_hosted != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.local/share/pnpm/store
@@ -128,15 +134,12 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-pnpm-
 
-      - name: Cache Go build and Wails CLI
+      - name: Cache Wails CLI
+        if: needs.meta.outputs.self_hosted != 'true'
         uses: actions/cache@v4
         with:
-          path: |
-            ~/Library/Caches/go-build
-            ~/go/bin/wails3
-          key: ${{ runner.os }}-${{ runner.arch }}-wails-v3.1.0-${{ hashFiles('apps/desktop/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-wails-v3.1.0-
+          path: ~/go/bin/wails3
+          key: ${{ runner.os }}-${{ runner.arch }}-wails-v3.1.0
 
       - name: Install JS workspaces
         run: pnpm install --frozen-lockfile
