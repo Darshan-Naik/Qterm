@@ -9,6 +9,7 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/bots"
 	"qterm/internal/config"
+	"qterm/internal/notch"
 	"qterm/internal/project"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -24,12 +25,7 @@ var trayKeepAwakeModes = []struct{ mode, label string }{
 }
 
 // AgentActivityRow is one session entry shown in the menu-bar icon.
-type AgentActivityRow struct {
-	SessionID string `json:"sessionId"`
-	Name      string `json:"name"`
-	Project   string `json:"project,omitempty"`
-	Color     string `json:"color,omitempty"`
-}
+type AgentActivityRow = notch.Row
 
 // AgentActivity groups live sessions by urgency: blocked on user, finished, or running.
 type AgentActivity struct {
@@ -146,6 +142,24 @@ func (a *App) resolvedTrayActivity() AgentActivity {
 		}
 	}
 	return out
+}
+
+// userActivity is resolvedTrayActivity without what is a bot's own business.
+func (a *App) userActivity() AgentActivity {
+	botSessions, workers := map[string]bool{}, map[string]bool{}
+	for _, b := range a.ListBots() {
+		botSessions[b.SessionID] = true
+	}
+	for _, j := range a.ListBotJobs() {
+		workers[j.SessionID] = true
+	}
+	all := a.resolvedTrayActivity()
+	mine := notch.Activity{Waiting: all.Input, Running: all.Running, Done: all.Done}.ForUser(
+		func(id string) bool { return botSessions[id] },
+		func(id string) bool { return workers[id] },
+		a.waitsOnApproval,
+	)
+	return AgentActivity{Input: mine.Waiting, Done: mine.Done, Running: mine.Running}
 }
 
 func traySummary(act AgentActivity) string {
@@ -308,7 +322,7 @@ func (a *App) refreshTrayMenu() {
 	if a == nil || a.app == nil || a.tray == nil {
 		return
 	}
-	act := a.resolvedTrayActivity()
+	act := a.userActivity()
 	summary := traySummary(act)
 	tooltip := "Qterm"
 	if summary != "" {

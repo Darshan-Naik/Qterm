@@ -21,29 +21,8 @@ func (f notchFeed) Subscribe(changed func()) (stop func()) {
 
 // Activity implements notch.Feed.
 func (f notchFeed) Activity() notch.Activity {
-	a := f.app
-	act := a.resolvedTrayActivity()
-	botSessions, workers := map[string]bool{}, map[string]bool{}
-	for _, b := range a.ListBots() {
-		botSessions[b.SessionID] = true
-	}
-	for _, j := range a.ListBotJobs() {
-		workers[j.SessionID] = true
-	}
-	rows := func(in []AgentActivityRow) []notch.Row {
-		out := make([]notch.Row, 0, len(in))
-		for _, r := range in {
-			out = append(out, notch.Row{SessionID: r.SessionID, Name: r.Name, Project: r.Project, Color: r.Color})
-		}
-		return out
-	}
-	return notch.Activity{
-		Waiting: rows(act.Input), Running: rows(act.Running), Done: rows(act.Done),
-	}.ForUser(
-		func(id string) bool { return botSessions[id] },
-		func(id string) bool { return workers[id] },
-		a.waitsOnApproval,
-	)
+	act := f.app.userActivity()
+	return notch.Activity{Waiting: act.Input, Running: act.Running, Done: act.Done}
 }
 
 // refreshSessionNames has the menu bar and the notch show sessions and

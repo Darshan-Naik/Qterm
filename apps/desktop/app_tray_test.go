@@ -107,3 +107,22 @@ func TestSaveMenuBarIconPersistsSetting(t *testing.T) {
 		t.Fatal("menuBarIcon should be false after save")
 	}
 }
+
+func TestMenuLeavesOutWhatIsABotsOwn(t *testing.T) {
+	a, _, _ := newNotchTestApp(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Sessions = append(cfg.Sessions, config.SessionMeta{ID: "w2", Name: "Second worker", View: "chat", AdapterID: "claude"})
+		cfg.BotJobs = append(cfg.BotJobs, config.BotJobMeta{ID: "j2", BotID: "b1", SessionID: "w2", Status: "running"})
+	})
+	for _, id := range []string{"s1", "bot-s1", "w1", "w2"} {
+		a.chat.SetWorking(id, true)
+	}
+	a.approvalAdded("w2", chat.Approval{ID: "a1", Title: "Run make"})
+	got := a.userActivity()
+	if len(got.Running) != 1 || got.Running[0].SessionID != "s1" {
+		t.Fatalf("running: %+v", got.Running)
+	}
+	if len(got.Input) != 1 || got.Input[0].SessionID != "w2" {
+		t.Fatalf("a worker held at an approval is the user's to settle: %+v", got.Input)
+	}
+}
