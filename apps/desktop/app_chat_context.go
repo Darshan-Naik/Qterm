@@ -2,6 +2,8 @@ package main
 
 import (
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"qterm/internal/activity"
@@ -110,6 +112,37 @@ func (a *App) seatReadOnly(sessionID string) bool {
 	return ok && !a.seatWrites(seat)
 }
 
+// seatRole is the role a seat was hired into, as the library has it now.
+func (a *App) seatRole(seat config.OrchestratorMemberMeta) orchestrators.RoleSpec {
+	library := a.orchestratorRoleLibrary()
+	for _, id := range []string{seat.RoleID, seat.Role} {
+		if role, ok := orchestrators.FindRole(library, id); ok {
+			return role
+		}
+	}
+	return orchestrators.RoleSpec{Name: seat.Role, Label: seat.Role}
+}
+
+// seatReadDirs are the folders a seat's role is told to read first that lie
+// outside where it works, so opening them doesn't stop it to ask.
+func (a *App) seatReadDirs(sessionID, cwd string) []string {
+	_, seat, ok := a.orchestratorSeat(sessionID)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, r := range orchestrators.CleanStringList(a.seatRole(seat).Resources) {
+		dir := core.ExpandHome(r)
+		if !filepath.IsAbs(dir) {
+			dir = filepath.Join(cwd, dir)
+		}
+		if dir = filepath.Clean(dir); isDir(dir) && !sessionContainsPath(cwd, dir) && !slices.Contains(out, dir) {
+			out = append(out, dir)
+		}
+	}
+	return out
+}
+
 // chatCwd is where the session's agent runs. A bot runs in its own folder so
 // it can read its memory file.
 func (a *App) chatCwd(meta config.SessionMeta) string {
@@ -140,14 +173,7 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 	} else if job, bot, ok := a.jobForSession(meta.ID); ok {
 		parts = append(parts, bots.WorkerInstructions(bot.Name, bot.Soul, job.Title))
 	} else if orchestrator, seat, ok := a.orchestratorSeat(meta.ID); ok {
-		library := a.orchestratorRoleLibrary()
-		role, found := orchestrators.FindRole(library, seat.RoleID)
-		if !found {
-			role, found = orchestrators.FindRole(library, seat.Role)
-		}
-		if !found {
-			role = orchestrators.RoleSpec{Name: seat.Role, Label: seat.Role}
-		}
+		role := a.seatRole(seat)
 		// The obligations a seat was hired under don't move under it.
 		if len(seat.SkillsRequired) > 0 {
 			role.RequiredSkills = seat.SkillsRequired

@@ -62,6 +62,9 @@ type ChatStartOptions struct {
 	// without EditTools, Codex runs in a read-only sandbox, an ACP agent has
 	// every edit it asks to make refused. Shell commands still run.
 	ReadOnly bool
+	// ReadDirs are folders outside Cwd the agent may read without asking.
+	// Agents that can read anywhere already ignore them.
+	ReadDirs []string
 	// AutoCompactWindow is how many tokens the conversation may reach before
 	// the agent summarises it; 0 leaves it to the agent. Fixed once the agent
 	// is running, and ignored by one that can't set it.

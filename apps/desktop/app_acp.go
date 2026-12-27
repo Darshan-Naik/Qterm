@@ -178,6 +178,7 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	// A team role that doesn't write starts read-only, every time its agent
 	// (re)starts.
 	opts.ReadOnly = a.seatReadOnly(sessionID)
+	opts.ReadDirs = a.seatReadDirs(sessionID, cwd)
 	// A bot's own chat is where the user is, so a safety-check block becomes
 	// a question there rather than a dead end.
 	if _, isBot := a.botForOwnSession(sessionID); isBot {

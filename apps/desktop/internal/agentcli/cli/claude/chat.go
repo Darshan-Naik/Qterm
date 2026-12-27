@@ -165,6 +165,9 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	if resume {
 		args = append(args, "--resume="+opts.ResumeID)
 	}
+	for _, dir := range opts.ReadDirs {
+		args = append(args, "--add-dir="+dir)
+	}
 	if without := disallowedTools(opts); len(without) > 0 {
 		args = append(args, "--disallowedTools="+strings.Join(without, ","))
 	}
