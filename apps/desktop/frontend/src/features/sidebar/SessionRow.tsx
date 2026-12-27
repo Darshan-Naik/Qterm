@@ -120,16 +120,19 @@ function NextRunTail({
   now,
   title,
   hidden,
+  hideOnHover,
 }: {
   nextRunAt: number;
   now: number;
   title: string;
   hidden?: boolean;
+  hideOnHover?: boolean;
 }) {
   return (
     <span
       className={cn(
-        "flex min-w-5 shrink-0 items-center gap-1 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/60 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+        "flex min-w-5 shrink-0 items-center gap-1 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/60 transition-opacity duration-150 ease-out",
+        hideOnHover && "group-hover/row:hidden",
         hidden && "opacity-0"
       )}
       title={title}
@@ -434,6 +437,7 @@ export function SessionRow({
             onDragEnd={onDragEnd}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-2 px-3 py-1 text-left",
+              !managed && !editing && "group-hover/row:pr-9",
               NAV_ROW_FOCUS,
               canDrag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer"
             )}
@@ -549,6 +553,7 @@ export function SessionRow({
                     nextRunAt={session.limitResume.at}
                     now={sidebarNow}
                     hidden={rowActive}
+                    hideOnHover={!managed}
                     title={`Usage limit reached · continues ${formatTime(session.limitResume.at, sidebarNow)}`}
                   />
                 ) : schedule?.enabled && !live && !editing ? (
@@ -556,12 +561,14 @@ export function SessionRow({
                     nextRunAt={schedule.nextRunAt}
                     now={sidebarNow}
                     hidden={rowActive}
+                    hideOnHover={!managed}
                     title={`${schedule.name} · ${timingLabel(schedule.timing)} · next ${formatRunTimestamp(schedule.nextRunAt, sidebarNow)}`}
                   />
                 ) : age && !live && !editing ? (
                   <span
                     className={cn(
-                      "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity delay-150 duration-200 ease-out group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                      "min-w-5 shrink-0 text-right text-[10.5px] font-normal tabular-nums text-muted-foreground/40 transition-opacity duration-150 ease-out",
+                      !managed && "group-hover/row:hidden",
                       rowActive && "opacity-0"
                     )}
                     title={`Last active ${formatTime(lastActive, sidebarNow)}`}
@@ -574,7 +581,7 @@ export function SessionRow({
             </span>
           </div>
 
-          {managed ? null : (
+          {managed || editing ? null : (
             <WithTooltip label="Archive">
               <button
                 type="button"
@@ -585,7 +592,7 @@ export function SessionRow({
                   void archiveSession(session.id);
                 }}
                 aria-label="Archive session"
-                className="pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100"
+                className="pointer-events-none absolute right-3 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity duration-150 ease-out hover:text-foreground focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100"
               >
                 <Archive className="size-3" />
               </button>
