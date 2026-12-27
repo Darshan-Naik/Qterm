@@ -127,6 +127,7 @@ export function GitBranchSwitcher({
       <SearchCommand className="flex min-h-0 flex-1 flex-col" loop>
         <Command.Input
           ref={inputRef}
+          data-tool-search=""
           value={q}
           onValueChange={(next) => {
             setQ(sanitizeBranchInput(next));

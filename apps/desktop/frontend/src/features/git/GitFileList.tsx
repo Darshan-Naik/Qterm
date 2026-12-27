@@ -115,6 +115,7 @@ export function GitFileList({
             <Search className="size-3 shrink-0 text-muted-foreground" />
             <input
               autoFocus
+              data-tool-search=""
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={(e) => {
@@ -142,7 +143,7 @@ export function GitFileList({
         ) : (
           <>
             <span className="flex-1" />
-            <GitIconButton label="Filter changes" onClick={() => setFiltering(true)}>
+            <GitIconButton label="Filter changes" data-tool-search="" onClick={() => setFiltering(true)}>
               <Search className="size-3.5" />
             </GitIconButton>
           </>

@@ -53,8 +53,29 @@ function wantsSidebarSearch(): boolean {
   return !el.closest(OWN_FIND);
 }
 
+const TEXT_FIELD = 'input, textarea, [contenteditable="true"]';
+
 /**
- * ⌘F: the session search in the sidebar, unless a terminal, editor, dialog,
+ * The search of the right panel's view, while the user is working in it. A
+ * view marks its box, or the button that opens it, with data-tool-search.
+ */
+function focusToolSearch(): boolean {
+  if (uiStore.get().appMode !== "workspace") return false;
+  const el = engagedElement();
+  const search = el?.closest("[data-tool-panel]")?.querySelector<HTMLElement>("[data-tool-search]");
+  if (!el || !search) return false;
+  // Another field here, like the commit message, keeps the keyboard.
+  if (el !== search && el.matches(TEXT_FIELD)) return false;
+  if (search instanceof HTMLInputElement) {
+    search.focus();
+    search.select();
+  } else search.click();
+  return true;
+}
+
+/**
+ * ⌘F: the search of the right panel while that is being worked in, else the
+ * session search in the sidebar, unless a terminal, editor, dialog,
  * text field or session has focus; those keep their own find.
  */
 export function routeAppFind() {
@@ -62,6 +83,7 @@ export function routeAppFind() {
   // The menu accelerator and the key handler can both fire for one press.
   if (now - lastAt < DEDUPE_MS) return;
   lastAt = now;
+  if (focusToolSearch()) return;
   if (wantsSidebarSearch() && focusSidebarSearch()) return;
   if (!triggerAppFind({ dedupMs: 0 })) focusSidebarSearch();
 }

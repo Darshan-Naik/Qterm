@@ -9,6 +9,7 @@ export function GitIconButton({
   active,
   onClick,
   children,
+  "data-tool-search": toolSearch,
 }: {
   label: string;
   disabled?: boolean;
@@ -16,6 +17,8 @@ export function GitIconButton({
   active?: boolean;
   onClick: () => void;
   children: ReactNode;
+  /** Opens the view's search: ⌘F in the panel presses it. */
+  "data-tool-search"?: string;
 }) {
   return (
     <WithTooltip label={label}>
@@ -24,6 +27,7 @@ export function GitIconButton({
         disabled={disabled}
         aria-label={label}
         aria-pressed={active}
+        data-tool-search={toolSearch}
         className={cn(
           "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground",
           "hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",

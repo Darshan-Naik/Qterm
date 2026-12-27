@@ -182,6 +182,7 @@ export function FilesPanel({
             <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/70" />
             <input
               type="text"
+              data-tool-search=""
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
               onKeyDown={(e) => {
