@@ -485,9 +485,19 @@ func (c *connection) onExit(stderr string) {
 
 // ── Requests from the server ────────────────────────────────────────────────
 
+func (c *connection) isFullAccess() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return !c.opts.ReadOnly && c.permissionMode == chat.ModeFullAccess
+}
+
 func (c *connection) onRequest(id any, method string, params map[string]any) {
 	switch method {
 	case "item/commandExecution/requestApproval":
+		if c.isFullAccess() {
+			c.client().Respond(id, map[string]any{"decision": "acceptForSession"})
+			return
+		}
 		command := asString(params["command"])
 		title := "Run a command"
 		if command != "" {
@@ -509,6 +519,10 @@ func (c *connection) onRequest(id any, method string, params map[string]any) {
 		// A read-only chat's sandbox can't write; asking to is refused.
 		if c.opts.ReadOnly {
 			c.client().Respond(id, map[string]any{"decision": "decline"})
+			return
+		}
+		if c.isFullAccess() {
+			c.client().Respond(id, map[string]any{"decision": "acceptForSession"})
 			return
 		}
 		c.mu.Lock()
@@ -609,6 +623,10 @@ func (c *connection) askPermissions(id any, params map[string]any) {
 	if fs := asRecord(asked["fileSystem"]); len(fs) > 0 {
 		granted["fileSystem"] = fs
 		parts = append(parts, "access to more files")
+	}
+	if c.isFullAccess() {
+		c.client().Respond(id, map[string]any{"permissions": granted, "scope": "session"})
+		return
 	}
 	title := "Allow more access"
 	if len(parts) > 0 {

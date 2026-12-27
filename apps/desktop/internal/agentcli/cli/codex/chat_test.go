@@ -452,6 +452,26 @@ func TestFileChangeDiffAndDecline(t *testing.T) {
 	}
 }
 
+func TestFullAccessAutoApprovesRequests(t *testing.T) {
+	c, rpc, host := newTestConn(t, core.ChatStartOptions{Cwd: "/tmp/p", PermissionMode: chat.ModeFullAccess})
+	defer c.Close()
+
+	reply := play(t, c, "filechange.ndjson", rpc)[0]
+	if reply.id != "req-9" || reply.result["decision"] != "acceptForSession" {
+		t.Fatalf("fileChange reply: %+v", reply)
+	}
+	reply = play(t, c, "command.ndjson", rpc)[0]
+	if fmt.Sprint(reply.id) != "7" || reply.result["decision"] != "acceptForSession" {
+		t.Fatalf("command reply: %+v", reply)
+	}
+	host.mu.Lock()
+	asked := len(host.approvals)
+	host.mu.Unlock()
+	if asked != 0 {
+		t.Fatalf("expected 0 user approval prompts in full access, got %d", asked)
+	}
+}
+
 func TestPlanUpdates(t *testing.T) {
 	c, _, host := newTestConn(t, core.ChatStartOptions{Cwd: "/tmp/p"})
 	defer c.Close()
