@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CornerDownRight } from "lucide-react";
 import { ChatMarkdown } from "@/features/chat/ChatMarkdown";
 import { formatTime } from "@/lib/formatTime";
@@ -15,6 +15,8 @@ export type CoordinationTimelineProps = {
   members: TeamCanvasMember[];
   selectedSessionId: string | null;
   onSelectSession: (sessionId: string) => void;
+  /** The handle the pane is dragged by. */
+  grip?: ReactNode;
 };
 
 function memberLabel(member: TeamCanvasMember): string {
@@ -29,6 +31,7 @@ export function CoordinationTimeline({
   members,
   selectedSessionId,
   onSelectSession,
+  grip,
 }: CoordinationTimelineProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
@@ -93,6 +96,7 @@ export function CoordinationTimeline({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3">
         <div className="flex items-center gap-2">
+          {grip}
           <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
             Timeline
           </span>

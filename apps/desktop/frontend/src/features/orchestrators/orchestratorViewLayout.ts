@@ -1,21 +1,11 @@
 import { readDeviceRecord, writeDeviceJSON } from "@/lib/deviceStore";
-
-/** Which panes the orchestrator view shows and on which side the chat sits (per device). */
-export type OrchestratorViewLayout = {
-  graph: boolean;
-  log: boolean;
-  chat: boolean;
-  /** Chat on the left of the graph instead of the right. */
-  chatFirst: boolean;
-};
+import { readOrchestratorLayout, type OrchestratorViewLayout } from "./paneLayout";
 
 const KEY = "qterm:orchestrator-view-layout";
-const DEFAULT_LAYOUT: OrchestratorViewLayout = { graph: true, log: true, chat: true, chatFirst: false };
 
+/** The view's panes as they were left (per device). */
 export function loadOrchestratorViewLayout(): OrchestratorViewLayout {
-  const next = { ...DEFAULT_LAYOUT, ...readDeviceRecord<boolean>(KEY) };
-  // Never save the view into a blank page.
-  return next.graph || next.log || next.chat ? next : DEFAULT_LAYOUT;
+  return readOrchestratorLayout(readDeviceRecord<unknown>(KEY));
 }
 
 export function saveOrchestratorViewLayout(layout: OrchestratorViewLayout) {

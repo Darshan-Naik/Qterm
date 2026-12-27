@@ -31,7 +31,10 @@ import { OrchestratorMessageComposer } from "./OrchestratorMessageComposer";
 import { OrchestratorMissingSkillsStrip } from "./OrchestratorMissingSkillsStrip";
 import { OrchestratorViewPaneToggle } from "./OrchestratorViewPaneToggle";
 import { STATUS_COLOR, resolveMemberNodeStatus, type TeamCanvasMember } from "./TeamNode";
-import { loadOrchestratorViewLayout, saveOrchestratorViewLayout, type OrchestratorViewLayout } from "./orchestratorViewLayout";
+import { OrchestratorPaneGrip } from "./OrchestratorPaneGrip";
+import { OrchestratorPanes } from "./OrchestratorPanes";
+import { swapPanes, type OrchestratorViewLayout } from "./paneLayout";
+import { loadOrchestratorViewLayout, saveOrchestratorViewLayout } from "./orchestratorViewLayout";
 import { useOrchestratorMessages } from "./useOrchestratorMessages";
 import { refreshOrchestrators, orchestratorEnded, useOrchestratorsData, type OrchestratorItem } from "./useOrchestrators";
 
@@ -47,7 +50,7 @@ function orchestratorStatusLabel(status: string, hasGate: boolean): { text: stri
   return { text: "Active", tone: "text-sky-500" };
 }
 
-/** Graph, coordination log and a member's live chat side by side, each pane hideable. */
+/** Graph, coordination log and a member's live chat side by side: each hides, resizes and trades places. */
 export function OrchestratorView({ orchestrator, paneId }: { orchestrator: OrchestratorItem; paneId: string }) {
   const { roles, clis } = useOrchestratorsData();
   const accent = useUI((s) => {
@@ -78,6 +81,15 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
     });
   }, []);
 
+  // Picking someone brings their chat back when it was hidden.
+  const showMember = useCallback(
+    (sessionId: string | null) => {
+      setSelectedSessionId(sessionId);
+      if (sessionId && !layout.chat) patchLayout({ chat: true });
+    },
+    [layout.chat, patchLayout]
+  );
+
   const openInTab = useCallback((sessionId: string) => void focusSession(sessionId), []);
 
   const onCancel = async () => {
@@ -101,8 +113,8 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
   const status = orchestratorStatusLabel(orchestrator.status, Boolean(orchestrator.openGate));
   const missing = orchestrator.missingSkills || [];
 
-  const graphPane = layout.graph ? (
-    <div key="graph" className="min-h-0 min-w-0 flex-1">
+  const graphPane = (
+    <div className="relative min-h-0 flex-1">
       <TeamGraph
         orchestratorId={orchestrator.id}
         leadSessionId={orchestrator.leadSessionId}
@@ -112,40 +124,38 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
         roles={roles}
         clis={clis}
         selectedSessionId={selectedSessionId}
-        onSelectSession={setSelectedSessionId}
+        onSelectSession={showMember}
         onJumpToSession={openInTab}
         onSendRelay={(from, relay, body) => send(from, body, relay)}
       />
+      <OrchestratorPaneGrip pane="graph" className="absolute left-2.5 top-1 z-10" />
     </div>
-  ) : null;
+  );
 
-  const chatPane = layout.chat ? (
-    <div
-      key="chat"
-      className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col border-border/70",
-        layout.chatFirst ? "border-r" : layout.graph ? "border-l" : ""
-      )}
-    >
-      {selected && selectedStatus ? (
-        <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[11.5px]">
-          <span className="size-1.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[selectedStatus.tone] }} />
-          <span className="truncate font-medium text-foreground">{selected.name || selected.role}</span>
-          {selected.adapterId ? (
-            <span className="shrink-0 text-muted-foreground">{adapterLabel(clis, selected.adapterId)}</span>
-          ) : null}
-          <span className="text-muted-foreground/75">{selectedStatus.label}</span>
-          <div className="flex-1" />
-          <button
-            type="button"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-            onClick={() => openInTab(selected.sessionId)}
-          >
-            Open in tab
-            <ArrowUpRight className="size-3" />
-          </button>
-        </div>
-      ) : null}
+  const chatPane = (
+    <>
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border/60 px-3 text-[11.5px]">
+        <OrchestratorPaneGrip pane="chat" />
+        {selected && selectedStatus ? (
+          <>
+            <span className="size-1.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[selectedStatus.tone] }} />
+            <span className="truncate font-medium text-foreground">{selected.name || selected.role}</span>
+            {selected.adapterId ? (
+              <span className="shrink-0 text-muted-foreground">{adapterLabel(clis, selected.adapterId)}</span>
+            ) : null}
+            <span className="text-muted-foreground/75">{selectedStatus.label}</span>
+            <div className="flex-1" />
+            <button
+              type="button"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
+              onClick={() => openInTab(selected.sessionId)}
+            >
+              Open in tab
+              <ArrowUpRight className="size-3" />
+            </button>
+          </>
+        ) : null}
+      </div>
       <div className="min-h-0 flex-1">
         {selected ? (
           <ChatPanel
@@ -160,8 +170,29 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
           </div>
         )}
       </div>
-    </div>
-  ) : null;
+    </>
+  );
+
+  const logPane = (
+    <>
+      <CoordinationTimeline
+        messages={messages}
+        members={members}
+        selectedSessionId={selectedSessionId}
+        onSelectSession={showMember}
+        grip={<OrchestratorPaneGrip pane="log" />}
+      />
+      {active ? (
+        <OrchestratorMessageComposer
+          members={activeMembers}
+          roles={roles}
+          selectedSessionId={selectedSessionId}
+          onSelect={setSelectedSessionId}
+          onSend={send}
+        />
+      ) : null}
+    </>
+  );
 
   return (
     <div className="flex size-full min-h-0 flex-col bg-panel">
@@ -245,7 +276,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
             type="button"
             disabled={!layout.graph || !layout.chat}
             className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground disabled:opacity-40"
-            onClick={() => patchLayout({ chatFirst: !layout.chatFirst })}
+            onClick={() => patchLayout({ order: swapPanes(layout.order, "graph", "chat") })}
           >
             <ArrowLeftRight className="size-3.5" />
           </button>
@@ -263,30 +294,13 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
         </div>
       ) : null}
 
-      <OrchestratorMissingSkillsStrip missing={missing} onSelect={setSelectedSessionId} />
+      <OrchestratorMissingSkillsStrip missing={missing} onSelect={showMember} />
 
-      <div className="flex min-h-0 flex-1">
-        {layout.chatFirst ? [chatPane, graphPane] : [graphPane, chatPane]}
-        {layout.log ? (
-          <aside className="flex w-[22rem] shrink-0 flex-col border-l border-border/70">
-            <CoordinationTimeline
-              messages={messages}
-              members={members}
-              selectedSessionId={selectedSessionId}
-              onSelectSession={setSelectedSessionId}
-            />
-            {active ? (
-              <OrchestratorMessageComposer
-                members={activeMembers}
-                roles={roles}
-                selectedSessionId={selectedSessionId}
-                onSelect={setSelectedSessionId}
-                onSend={send}
-              />
-            ) : null}
-          </aside>
-        ) : null}
-      </div>
+      <OrchestratorPanes
+        layout={layout}
+        onLayout={patchLayout}
+        panes={{ graph: graphPane, chat: chatPane, log: logPane }}
+      />
     </div>
   );
 }
