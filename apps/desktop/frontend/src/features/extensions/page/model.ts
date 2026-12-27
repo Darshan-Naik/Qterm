@@ -76,7 +76,7 @@ function withToken(url: string, token: string, extra?: Record<string, string>): 
 }
 
 function installedShots(ext: ExtensionInfo, base: { url: string; token: string }): string[] {
-  if (!base.url || !ext.enabled) return [];
+  if (!base.url || !ext.enabled || ext.paused) return [];
   return (ext.screenshots ?? []).map((p) =>
     withToken(`${base.url}/ext/${encodeURIComponent(ext.id)}/${p.replace(/^\/+/, "")}`, base.token, {
       v: String(ext.rev || 0),
@@ -155,6 +155,7 @@ export function summarize(manifest: ExtensionManifest | null): string {
     n ? `${n} ${n === 1 ? one : many}` : null;
   return [
     count(c.themes?.length, "theme"),
+    count(c.iconThemes?.length, "file icon set"),
     count(c.styles?.length, "stylesheet"),
     c.fonts ? "fonts" : null,
     count(c.commands?.length, "command"),
@@ -181,6 +182,7 @@ export function kindOf(manifest: ExtensionManifest | null): string | null {
   const c = manifest?.contributes;
   if (!c) return null;
   if (c.themes?.length) return "Theme";
+  if (c.iconThemes?.length) return "File icons";
   if (c.tools?.length) return "Agent tools";
   if (c.sidebar?.length || c.panels?.length || c.windows?.length) return "Panels";
   if (c.titleBar?.length || c.bottomBar?.length) return "Toolbar";
@@ -196,6 +198,12 @@ export function kindOf(manifest: ExtensionManifest | null): string | null {
 /** Installed extensions only: one installed some other way opens nothing elsewhere. */
 export function extensionLink(id: string): string {
   return `qterm://extension/${encodeURIComponent(id)}`;
+}
+
+/** Whether it runs: its own switch, unless all of them are held off. */
+export function switchLabel(ext: ExtensionInfo): "On" | "Paused" | "Off" {
+  if (!ext.enabled) return "Off";
+  return ext.paused ? "Paused" : "On";
 }
 
 export function needsApproval(ext: ExtensionInfo): boolean {

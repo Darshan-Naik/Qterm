@@ -67,6 +67,18 @@ func (a *App) buildAppMenu() *application.Menu {
 	appMenu.Add("New Bot").OnClick(func(_ *application.Context) {
 		a.sendMenuCommand("new-bot")
 	})
+	if a.appext != nil {
+		appMenu.AddSeparator()
+		// Here because an extension's stylesheet can hide anything in the
+		// window, Settings included, but not this.
+		label, pause := "Turn Off All Extensions", !a.appext.Paused()
+		if !pause {
+			label = "Turn On Extensions"
+		}
+		appMenu.Add(label).OnClick(func(_ *application.Context) {
+			go a.SetAppExtensionsPaused(pause)
+		})
+	}
 	if runtime.GOOS == "darwin" && a.app != nil {
 		appMenu.AddSeparator()
 		appMenu.AddRole(application.Hide)

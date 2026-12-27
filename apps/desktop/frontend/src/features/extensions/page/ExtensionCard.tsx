@@ -3,7 +3,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { setExtensionEnabled } from "./actions";
 import { ExtensionCover } from "./ExtensionCover";
-import { kindOf, needsApproval, type ExtensionItem } from "./model";
+import { kindOf, needsApproval, switchLabel, type ExtensionItem } from "./model";
 
 type ExtensionCardProps = {
   item: ExtensionItem;
@@ -22,8 +22,8 @@ export function ExtensionCard({ item, busy, onOpen, onInstall }: ExtensionCardPr
       : installed.enabled && needsApproval(installed)
         ? { text: "Needs approval", tone: "waiting" }
         : installed.enabled
-          ? { text: "On", tone: "on" }
-          : { text: "Off", tone: "off" }
+          ? { text: switchLabel(installed), tone: installed.paused ? "off" : "on" }
+          : { text: switchLabel(installed), tone: "off" }
     : null;
 
   return (

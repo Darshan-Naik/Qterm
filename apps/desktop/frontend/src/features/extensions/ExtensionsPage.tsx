@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileArchive, FolderOpen, FolderSymlink, Link2, Plus, Puzzle, RefreshCw, Search } from "lucide-react";
+import { FileArchive, FolderOpen, FolderSymlink, Link2, Plus, Power, Puzzle, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ import {
   InstallAppExtensionFromCatalog,
   InstallAppExtensionFromFolder,
   InstallAppExtensionFromURL,
+  SetAppExtensionsPaused,
   UpdateAppExtension,
 } from "./api";
 import { reportInstall } from "./page/actions";
@@ -108,7 +110,19 @@ export function ExtensionsPage() {
   const grid = (list: ExtensionItem[]) => (
     <div className={GRID}>
       {list.map((item) => (
-        <ExtensionCard key={item.id} item={item} busy={busy} onOpen={(p) => setOpenId(p.id)} onInstall={installItem} />
+        // One bad manifest must not cost the page its other switches.
+        <ErrorBoundary
+          key={item.id}
+          name={`The ${item.name} card`}
+          resetKey={item.installed?.rev}
+          fallback={() => (
+            <p className="rounded-xl border border-border/60 p-3 text-[12px] text-muted-foreground">
+              {item.name} can't be shown
+            </p>
+          )}
+        >
+          <ExtensionCard item={item} busy={busy} onOpen={(p) => setOpenId(p.id)} onInstall={installItem} />
+        </ErrorBoundary>
       ))}
     </div>
   );
@@ -184,6 +198,16 @@ export function ExtensionsPage() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        {extensions.some((ext) => ext.paused) ? (
+          <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
+            <Power className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 text-[12.5px]">All extensions are off</span>
+            <Button size="sm" onClick={() => void SetAppExtensionsPaused(false)}>
+              Turn on
+            </Button>
+          </div>
+        ) : null}
 
         {showInstalled ? (
           <section>

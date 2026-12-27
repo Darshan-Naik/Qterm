@@ -26,6 +26,7 @@ import {
   fromCatalog,
   needsApproval,
   summarize,
+  switchLabel,
   type ExtensionItem,
 } from "./model";
 import { useQueryWhen } from "@/queries/useQueryWhen";
@@ -126,7 +127,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
   const asks = manifest
     ? [...manifest.capabilities.map(capabilityLabel), ...(manifest.main && !installed ? [BACKGROUND_LINE] : [])]
     : [];
-  const background = installed?.enabled ? BACKGROUND_LABEL[installed.background] ?? null : null;
+  const background = installed?.enabled && !installed.paused ? BACKGROUND_LABEL[installed.background] ?? null : null;
   const source = installed ? (SOURCE_LABEL[installed.source?.kind] ?? "Installed") : "In the catalog";
   const showLogs = installed !== null && logsFor === installed.id;
 
@@ -153,7 +154,7 @@ export function ExtensionDetails({ item, busy, onClose, onInstall }: ExtensionDe
                     aria-label={`${item.name} on`}
                     onCheckedChange={(on) => setExtensionEnabled(installed, on)}
                   />
-                  <span className="text-[12px] text-muted-foreground">{installed.enabled ? "On" : "Off"}</span>
+                  <span className="text-[12px] text-muted-foreground">{switchLabel(installed)}</span>
                   {fromCatalog(installed) ? (
                     <>
                       <Switch
