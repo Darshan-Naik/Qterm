@@ -16,7 +16,7 @@ const ICON_BUTTON =
 /** New, search folded to an icon until wanted, and the app menu. */
 export function SidebarHeader() {
   const raw = useSidebarQueryRaw();
-  const newChatActive = useUI((s) => s.focusedSessionId === NEW_CHAT_TAB_ID);
+  const newChatActive = useUI((s) => s.splitTree === null || s.focusedSessionId === NEW_CHAT_TAB_ID);
   const keybindings = useUI((s) => s.keybindings);
   const [searchOpen, setSearchOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);

@@ -31,8 +31,18 @@ function focusInput() {
   );
 }
 
-/** Opens the New tab in the focused pane, or switches to it if it is already open. */
+/**
+ * Opens the New tab in the focused pane, or switches to it if it is already
+ * open. With no tab open the workspace is showing it as it is.
+ */
 export function openNewChat() {
+  if (uiStore.get().splitTree) openNewChatTab();
+  else uiStore.set({ appMode: "workspace", editorOverlay: null });
+  focusInput();
+}
+
+/** The New tab as a tab of its own, even where the workspace already shows it. Returns its pane. */
+export function openNewChatTab(): string {
   const state = uiStore.get();
   let tree = state.splitTree;
   let paneId: string;
@@ -59,7 +69,7 @@ export function openNewChat() {
     focusedSessionId: NEW_CHAT_TAB_ID,
     editorOverlay: null,
   });
-  focusInput();
+  return paneId;
 }
 
 /** Closes the New tab wherever it is. */

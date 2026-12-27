@@ -36,6 +36,7 @@ import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
 import { clearNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { titleFromText, type NewChatKind } from "./newChatMemory";
+import { openNewChatTab } from "./newChatTab";
 import { createAutomation, createBot, startSession, startOrchestrator } from "./sendNewChat";
 import { OrchestratorSetup } from "./OrchestratorSetup";
 import { useNewChatAgent } from "./useNewChatAgent";
@@ -53,9 +54,10 @@ const ICON_BUTTON_CLASS =
 /**
  * The New tab: a prompt box that starts a session, orchestrator, automation or bot
  * in a picked project and agent. Nothing is made until it is sent; then what
- * it made takes this tab's place.
+ * it made takes this tab's place. The workspace shows it too while no tab is
+ * open, and then it has no pane.
  */
-export function NewChatPanel({ paneId }: { paneId: string }) {
+export function NewChatPanel({ paneId }: { paneId?: string }) {
   const [draft, setDraftState] = useState<NewChatDraft>(readNewChatDraft);
   const setDraft = useCallback((patch: Partial<NewChatDraft>) => {
     setDraftState((current) => {
@@ -176,7 +178,8 @@ export function NewChatPanel({ paneId }: { paneId: string }) {
     if (!missing || installing) return;
     setInstalling(true);
     try {
-      await runAgentInstaller(missing.id, paneId);
+      // The installer opens beside it, so without a tab it takes one.
+      await runAgentInstaller(missing.id, paneId ?? openNewChatTab());
     } finally {
       setInstalling(false);
     }
