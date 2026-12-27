@@ -47,6 +47,7 @@ func (a *App) readWindowOpening() {
 	if err != nil {
 		return
 	}
+	config.MigrateSaved(dir) // the note is written the way the last version did
 	a.opening.dir = dir
 	a.opening.place = appwin.LoadPlacement(dir)
 	a.relaunched = relaunch.Take(dir, time.Now())

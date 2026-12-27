@@ -14,6 +14,8 @@ import (
 	"qterm/internal/fsx"
 )
 
+const fileName = "config.json"
+
 type Store struct {
 	mu       sync.RWMutex
 	writeMu  sync.Mutex
@@ -90,7 +92,7 @@ func NewStore() (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	path := filepath.Join(base, "config.json")
+	path := filepath.Join(base, fileName)
 	s := &Store{
 		path:   path,
 		cfg:    DefaultConfig(),

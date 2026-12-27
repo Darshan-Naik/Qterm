@@ -90,6 +90,21 @@ func automationsAreSchedules(doc map[string]any, dir string) error {
 	return nil
 }
 
+// MigrateSaved brings what is in the data folder up to date. For the start of a
+// launch, before anything there is read.
+func MigrateSaved(dir string) {
+	path := filepath.Join(dir, fileName)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	if moved, _ := migrate(data, path, migrations); !bytes.Equal(moved, data) {
+		if err := fsx.WriteFileAtomic(path, moved, 0o644); err != nil {
+			println("config: migrated data not saved:", err.Error())
+		}
+	}
+}
+
 // migrate brings a saved config up to date. The file as it was is kept beside it
 // first. A step that fails leaves the data as the one before it did, and is
 // tried again next launch with those after it. left holds what this version

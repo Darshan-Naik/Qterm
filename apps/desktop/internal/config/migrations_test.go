@@ -102,6 +102,21 @@ func TestAutomationsBecomeSchedules(t *testing.T) {
 	}
 }
 
+func TestSavedDataIsMigratedBeforeItIsRead(t *testing.T) {
+	path, raw := savedBy26(t)
+	MigrateSaved(filepath.Dir(path))
+	if doc := readDoc(t, path); len(objects(doc["schedules"])) != 5 || doc["automations"] != nil {
+		t.Fatalf("saved %v", doc)
+	}
+	if n := len(open(t, path).Get().Schedules); n != 5 {
+		t.Fatalf("%d schedules", n)
+	}
+	if kept, _ := os.ReadFile(copyPath(path)); string(kept) != string(raw) {
+		t.Fatal("the copy was made over")
+	}
+	MigrateSaved(t.TempDir()) // a first launch has nothing there
+}
+
 func TestMigrationsRunOnce(t *testing.T) {
 	path, _ := savedBy26(t)
 	if err := open(t, path).SaveNow(); err != nil {
