@@ -126,13 +126,13 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 			s.EarlierConversations = earlier
 			// Those rewinds were of the old agent's record.
 			s.RewoundFrom = nil
-			if to.to != nil {
-				s.ProjectID, s.Cwd = to.to.projectID, to.to.cwd
-			}
 			return
 		}
 	}); err != nil {
 		return ChatModelsSnap{}, err
+	}
+	if to.to != nil {
+		a.rehomeSession(sessionID, *to.to)
 	}
 	if brief != "" {
 		_ = a.handoffsWaiting().Set(sessionID, sessionhandoff.Pending{FromAgent: from, Brief: brief})

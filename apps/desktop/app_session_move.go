@@ -10,6 +10,7 @@ import (
 
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/git"
@@ -209,6 +210,10 @@ func arrivalPrompt(target spawnPlace, moved bool, then string) string {
 // rehomeSession points a session's record at another project and folder.
 func (a *App) rehomeSession(sid string, target spawnPlace) {
 	a.updateSessionMeta(sid, func(s *config.SessionMeta) { s.ProjectID, s.Cwd = target.projectID, target.cwd })
+	if a.pty != nil && a.pty.SetProject(sid, target.projectID, target.cwd) && a.isChatView(sid) {
+		// The shell behind a chat goes along, for when it is opened in the terminal.
+		_ = a.WriteSessionInternal(sid, " cd "+core.ShellQuote(target.cwd)+"\r")
+	}
 	a.emit("sessions:changed")
 }
 

@@ -86,6 +86,11 @@ func TestSwitchToWorktreeTakesTheConversationAlong(t *testing.T) {
 		cfg.Projects = []config.ProjectMeta{{ID: "p1", Name: "Core", Path: repo}}
 	})
 	a.projects = project.NewService(a.store)
+	a.pty = ptymgr.NewManager("/bin/sh", nil, nil)
+	t.Cleanup(a.pty.CloseAll)
+	if _, err := a.pty.Create(ptymgr.CreateOpts{ID: "s1", Name: "s1", ProjectID: "p1", Cwd: repo}); err != nil {
+		t.Fatal(err)
+	}
 	h := &controlHost{app: a}
 	if err := os.WriteFile(filepath.Join(repo, "wip.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
@@ -121,6 +126,9 @@ func TestSwitchToWorktreeTakesTheConversationAlong(t *testing.T) {
 	m, _ := a.sessionMeta("s1")
 	if m.Cwd != wt || m.ProjectID != "p1" || prov.opts["s1"].Cwd != wt || prov.opts["s1"].ResumeID != "" || len(m.EarlierConversations) != 1 {
 		t.Fatalf("session %+v", m)
+	}
+	if list := a.ListSessions(); len(list) != 1 || list[0].Cwd != wt {
+		t.Fatalf("listed where it was: %+v", list)
 	}
 	waitFor(t, "it to be settled", func() bool { return !isMoving("s1") })
 	a.chat.SetWorking("s1", false)
