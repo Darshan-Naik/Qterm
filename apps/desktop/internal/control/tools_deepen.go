@@ -37,6 +37,18 @@ func deepenTools() []Tool {
 			},
 		},
 		{
+			Name:        "doodle_preview",
+			Description: "Show a doodle over the chat boxes on this Mac only, as everyone would see it once published. Read apps/doodles/README.md first. Call it again after changes. The user ends the preview with View > Hide Doodle.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"path"},
+				"properties": map[string]any{
+					"path":     map[string]any{"type": "string", "description": "Absolute path of its HTML file."},
+					"headline": map[string]any{"type": "string", "description": "Said in place of the New tab's greeting."},
+				},
+			},
+		},
+		{
 			Name:        "read_problems",
 			Description: "Read what the app's language servers say is wrong with code: errors and warnings with their file, line and message. Pass paths to have specific files checked as they are on disk; use this after editing to confirm a file is clean without a full build (up to 10 files; the first check of a language can take a while as its server starts). With no paths, returns the problems already known, which covers files open in the editor. Languages without a server are reported as not checked.",
 			InputSchema: map[string]any{
@@ -556,6 +568,9 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		return out, err, true
 	case "reopen_session":
 		out, err := host.ReopenSession(caller, args)
+		return out, err, true
+	case "doodle_preview":
+		out, err := host.DoodlePreview(caller, args)
 		return out, err, true
 	case "read_problems":
 		out, err := host.ReadProblems(caller, args)

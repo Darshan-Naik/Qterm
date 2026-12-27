@@ -20,6 +20,7 @@ import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
 import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
+import { Doodle } from "@/features/doodle";
 import { usePromptMenu } from "@/features/prompt";
 import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
@@ -275,7 +276,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
 
       {/* Sized like the chat's own box, so the first message lands without it moving. */}
       <div className="mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-1.5 px-4 pb-4 pt-1">
-        <div className="flex min-h-8 items-center gap-1 px-1">
+        {/* Over the doodle, which gets the pointer between the buttons. */}
+        <div className="pointer-events-none relative z-10 flex min-h-8 items-center gap-1 px-1 [&>*]:pointer-events-auto">
           {kind === "bot" ? (
             <span className="px-2 text-[12.5px] text-muted-foreground">Works across projects</span>
           ) : (
@@ -312,6 +314,10 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           />
         </div>
 
+        {/* On the box itself: takes back the column's gap. */}
+        <div className="-mb-1.5">
+          <Doodle />
+        </div>
         <div
           className={cn(
             "relative flex cursor-text flex-col gap-2 rounded-2xl border border-border/70 bg-composer px-4 pb-2.5 pt-3.5 transition-colors focus-within:border-border",

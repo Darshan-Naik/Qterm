@@ -32,6 +32,7 @@ func newRoleHost() *roleHost {
 		"bot":      {SessionID: "bot", ProjectID: "home", Role: RoleBot, InChat: true, BotID: "b1"},
 		"worker":   {SessionID: "worker", ProjectID: "p1", Role: RoleWorker, InChat: true, BotID: "b1", JobID: "j1"},
 		"lead":     {SessionID: "lead", ProjectID: "p1", Role: RoleLead, InChat: true, OrchestratorID: "t1"},
+		"here":     {SessionID: "here", ProjectID: "p2", Role: RoleSession, InAppRepo: true},
 		"member":   {SessionID: "member", ProjectID: "p1", Role: RoleMember, InChat: true, OrchestratorID: "t1"},
 	}}
 }
@@ -51,6 +52,9 @@ func TestVisible_ByRole(t *testing.T) {
 		tool   string
 		want   bool
 	}{
+		// Doodles are made in the app's own repo and mean nothing elsewhere.
+		{"here", "doodle_preview", true},
+		{"user", "doodle_preview", false},
 		// Bot tools only for bots.
 		{"user", "bot_dispatch", false},
 		{"user", "bot_follow_session", false},

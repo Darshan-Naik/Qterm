@@ -28,6 +28,9 @@ type Caller struct {
 	Role      Role
 	// InChat is true when the session renders in the chat view (not a CLI pane).
 	InChat bool
+	// InAppRepo is true when the session works in a checkout of this app's own
+	// repo, where its doodles are made.
+	InAppRepo bool
 	// BotID is the caller's own bot (RoleBot) or the bot it works for (RoleWorker).
 	BotID string
 	// JobID is the worker's job (RoleWorker).
@@ -46,6 +49,7 @@ const (
 	jobToolPrefix       = "job_"
 	teamToolPrefix      = "team_"
 	extensionToolPrefix = "ext_"
+	doodleToolPrefix    = "doodle_"
 )
 
 // botOnlyTools are bot tools without the bot_ prefix.
@@ -86,6 +90,9 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	}
 	if chatOnlyTools[name] {
 		return c.InChat
+	}
+	if strings.HasPrefix(name, doodleToolPrefix) {
+		return c.InAppRepo
 	}
 	if strings.HasPrefix(name, botToolPrefix) || botOnlyTools[name] {
 		return c.Role == RoleBot

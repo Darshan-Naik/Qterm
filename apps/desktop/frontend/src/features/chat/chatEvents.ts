@@ -8,6 +8,11 @@ export const emptyChatState = (sessionId: string): ChatState => ({
   working: false,
 });
 
+/** Nothing said or under way yet: at most the notices a chat opens on. */
+export function isChatUnstarted(state: ChatState): boolean {
+  return !state.error && !state.working && state.items.every((it) => it.kind === "notice");
+}
+
 /** Go's snapshot with the fields it leaves out when empty filled in. */
 export function mapChatState(
   sessionId: string,

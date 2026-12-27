@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
 import { DictateButton, useInlineDictation } from "@/features/dictation";
+import { Doodle, type DoodlePlace } from "@/features/doodle";
 import { usePromptMenu, type PromptCommand } from "@/features/prompt";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
@@ -120,6 +121,8 @@ type ChatComposerProps = {
   attachments?: boolean;
   /** Glow while the agent works and while dictating. */
   glow?: boolean;
+  /** How the occasion's doodle stands on the box. None: it doesn't. */
+  doodle?: DoodlePlace;
   sideOpen?: boolean;
   compact?: boolean;
   autoFocus?: boolean;
@@ -173,6 +176,7 @@ export function ChatComposer({
   backgroundWork = false,
   attachments: canAttach = false,
   glow = false,
+  doodle,
   sideOpen,
   compact = false,
   autoFocus = false,
@@ -692,6 +696,8 @@ export function ChatComposer({
           onRemove={removeQueued}
         />
       ) : null}
+
+      {doodle ? <Doodle place={doodle === "over" && queuedList.length > 0 ? "strip" : doodle} /> : null}
 
       {glow ? (
         <ComposerGlow busy={busy} waiting={waiting} dictating={dictating} radius={BOX_RADIUS}>

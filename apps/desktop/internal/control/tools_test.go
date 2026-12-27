@@ -98,6 +98,7 @@ func (stubHost) FindPastSessions(string, map[string]any) (any, error) { return [
 func (stubHost) ReopenSession(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
+func (stubHost) DoodlePreview(string, map[string]any) (any, error) { return "", nil }
 func (stubHost) ReadProblems(string, map[string]any) (any, error) {
 	return map[string]any{"files": []any{}}, nil
 }

@@ -227,6 +227,21 @@ export interface CreateOrchestratorInput {
 }
 
 /**
+ * DoodleMenu is what View offers to do with the doodle. The windows report it:
+ * whether one is hidden is kept on this device, by them.
+ */
+export enum DoodleMenu {
+    /**
+     * The Go zero value for the underlying type of the enum.
+     */
+    $zero = "",
+
+    DoodleMenuNone = "none",
+    DoodleMenuHide = "hide",
+    DoodleMenuShow = "show",
+};
+
+/**
  * IDEInfo is an installed editor from the Open in IDE catalog.
  */
 export interface IDEInfo {

@@ -33,6 +33,7 @@ import {
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotJobsPanel, BotWorkerPane, useBotWorkerPane } from "@/features/bots";
+import { doodlePlace, useDoodle } from "@/features/doodle";
 import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import {
@@ -49,6 +50,7 @@ import { useBots } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
+import { isChatUnstarted } from "./chatEvents";
 import { ChatPlanCard } from "./ChatPlanCard";
 import {
   ChatProviderHandoffDialog,
@@ -442,6 +444,18 @@ export function ChatPanel({
     [hasConversation, composerActions, availableProviders, activeAdapterId]
   );
 
+  const hasDoodle = useDoodle() !== null;
+  const doodle = doodlePlace({
+    started: !isChatUnstarted(state),
+    boxHasCompany:
+      !!dockedPlan ||
+      approvals.length > 0 ||
+      !!state.canUndoRewind ||
+      locked ||
+      !!ownBot ||
+      !!chatParts.timeline,
+  });
+
   const composerBlock = (
     <div className="mx-auto w-full max-w-5xl px-6 pb-5 pt-1">
       {dockedPlan ? (
@@ -483,6 +497,7 @@ export function ChatPanel({
         backgroundWork={!!state.backgroundTasks?.length}
         attachments
         glow
+        doodle={loaded ? doodle : undefined}
         toolbarActions={
           !readOnly ? <ExtensionComposerActions actions={chatParts.composerActions} /> : null
         }
@@ -681,6 +696,7 @@ export function ChatPanel({
             models={availableModels}
             hiddenItemId={dockedPlanId}
             botChat={!!ownBot}
+            underDoodle={hasDoodle && doodle === "over"}
             messageActions={chatParts.messageActions}
             extensionBlocks={chatParts.blocks}
             commands={commands}

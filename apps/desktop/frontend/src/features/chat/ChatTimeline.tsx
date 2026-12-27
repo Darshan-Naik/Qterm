@@ -6,6 +6,7 @@ import { openAbsoluteFile } from "@/features/files/open";
 import { ChatOrb } from "@/features/orb";
 import { openReview } from "@/features/review/openReview";
 import { formatElapsed } from "@/lib/formatTime";
+import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
 import { ChatEmptyState } from "./ChatEmptyState";
@@ -16,6 +17,7 @@ import { ChatStepGroup } from "./ChatStepGroup";
 import { ChatWorkingLine } from "./ChatWorkingLine";
 import { hideQuietBotTurns } from "./botMessages";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
+import { isChatUnstarted } from "./chatEvents";
 import { noticeTone } from "./chatItemTone";
 import {
   ChatTimelineContext,
@@ -51,6 +53,7 @@ export function ChatTimeline({
   models,
   hiddenItemId,
   botChat,
+  underDoodle = false,
   messageActions,
   extensionBlocks,
   commands,
@@ -74,6 +77,8 @@ export function ChatTimeline({
   hiddenItemId?: string | null;
   /** The bot's own conversation: quiet turns are hidden. */
   botChat?: boolean;
+  /** A doodle lies over the last lines: they scroll clear of it. */
+  underDoodle?: boolean;
   messageActions: Array<ExtensionMessageAction & { extensionId: string }>;
   extensionBlocks: ChatExtensionBlock[];
   commands?: ChatCommand[];
@@ -337,7 +342,7 @@ export function ChatTimeline({
               <ChatOrb size={18} />
               <span>Loading conversation…</span>
             </div>
-          ) : !state.error && !state.working && state.items.every((it) => it.kind === "notice") ? (
+          ) : isChatUnstarted(state) ? (
             <div className="flex min-h-full flex-col">
               {state.items.length > 0 ? (
                 <div className="mx-auto w-full max-w-[1024px] space-y-3 px-6 pt-6">
@@ -353,7 +358,10 @@ export function ChatTimeline({
           ) : (
             <div
               ref={listRef}
-              className="mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 py-6"
+              className={cn(
+                "mx-auto flex min-h-full w-full max-w-5xl flex-col gap-2 px-6 pt-6",
+                underDoodle ? "pb-14" : "pb-6"
+              )}
             >
               {hiddenCount > 0 ? (
                 <button
@@ -480,7 +488,12 @@ export function ChatTimeline({
         <ChatMinimap entries={minimapEntries} scrollRef={scrollRef} onJump={jumpToMessage} />
 
         {!pinnedToBottom && state.items.length > 0 ? (
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
+          <div
+            className={cn(
+              "pointer-events-none absolute inset-x-0 z-20 flex justify-center",
+              underDoodle ? "bottom-11" : "bottom-2"
+            )}
+          >
             <button
               type="button"
               onClick={jumpToBottom}

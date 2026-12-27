@@ -7,6 +7,7 @@ import (
 
 	"qterm/internal/config"
 	"qterm/internal/control"
+	"qterm/internal/doodles"
 	"qterm/internal/managed"
 	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
@@ -37,6 +38,7 @@ func resolveCaller(cfg config.AppConfig, sessionID string) (control.Caller, bool
 		ProjectID: normProjectID(meta.ProjectID),
 		Role:      control.RoleSession,
 		InChat:    sessionlaunch.NormalizeView(meta.View) == sessionlaunch.ViewChat,
+		InAppRepo: doodles.DirAbove(meta.Cwd) != "",
 	}
 	for _, b := range cfg.Bots {
 		if b.SessionID == sessionID {

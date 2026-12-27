@@ -9,6 +9,8 @@ This repo is a pnpm + Go monorepo:
 ```
 apps/desktop/   # Wails desktop app (Go + Vite frontend)
 apps/web/       # Marketing site (Next.js, Vercel)
+apps/extensions/ # The extension catalog, read live from main by the app
+apps/doodles/   # The doodles over the chat box, read live from main (see its README)
 ```
 
 ### Performance rules
@@ -52,6 +54,12 @@ apps/desktop/internal/notch/
 
 apps/desktop/internal/agentusage/
   # token totals and plan limits: one Source per agent (source.go), kept live by Service
+
+apps/desktop/internal/repofiles/
+  # files read live from this repo's main branch: the extension catalog, the doodles
+
+apps/desktop/internal/doodles/
+  # which doodle is out, by its dates, and its sandboxed page
 
 apps/desktop/internal/update/
   # GitHub Release check, background DMG download, restart to apply (idle or asked)

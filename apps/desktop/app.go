@@ -23,6 +23,7 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/dictation"
+	"qterm/internal/doodles"
 	"qterm/internal/fsx"
 	"qterm/internal/git"
 	"qterm/internal/globhotkey"
@@ -152,7 +153,9 @@ type App struct {
 	gateTimeout      time.Duration
 	computer         *computeruse.Service
 	dictation        *dictation.Service
-	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
+	doodles          *doodles.Service
+	doodleMenu       atomic.Value // DoodleMenu: what View offers to do with it
+	instrOnce        sync.Map     // sessionID → struct{} once standing instructions injected
 	tray             *appTray
 	quitMu           sync.Mutex
 	quitConfirmed    bool
@@ -243,6 +246,7 @@ func (a *App) startup() {
 		return st.Speech == "granted"
 	})
 	a.startAppExtensions()
+	a.startDoodles()
 	a.startKeepAwake()
 
 	a.loadBotPutAway()
@@ -335,6 +339,7 @@ func (a *App) shutdown() {
 		a.stopUsage()
 		a.stopComputerUse()
 		a.stopDictation()
+		a.stopDoodles()
 		a.stopHarness()
 		fsx.CloseWatchers()
 		if a.bridge != nil {

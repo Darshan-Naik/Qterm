@@ -6,6 +6,10 @@ export {
     App
 };
 
+export {
+    DoodleMenu
+} from "./models.js";
+
 export type {
     AgentCLIInstall,
     AgentPlanEntry,

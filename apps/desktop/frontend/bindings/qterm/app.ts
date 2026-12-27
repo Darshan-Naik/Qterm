@@ -52,6 +52,9 @@ import * as devtools$0 from "./internal/devtools/models.js";
 import * as dictation$0 from "./internal/dictation/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as doodles$0 from "./internal/doodles/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as fsx$0 from "./internal/fsx/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -1221,6 +1224,13 @@ export function CreateSession(projectID: string, name: string, cwd: string): $Ca
 }
 
 /**
+ * CurrentDoodle is the doodle over the chat boxes now, or null.
+ */
+export function CurrentDoodle(): $CancellablePromise<doodles$0.Doodle | null> {
+    return $Call.ByID(847488087);
+}
+
+/**
  * DefaultAdapterID returns the preferred agent id for new sessions, bots and orchestrators.
  */
 export function DefaultAdapterID(): $CancellablePromise<string> {
@@ -1344,6 +1354,13 @@ export function DismissNotchAlert(alertID: string): $CancellablePromise<void> {
     return $Call.ByID(1723228019, alertID);
 }
 
+/**
+ * DoodlePage is its page, for a sandboxed frame. "" once rev is no longer out.
+ */
+export function DoodlePage(rev: string, look: doodles$0.Look): $CancellablePromise<string> {
+    return $Call.ByID(997349015, rev, look);
+}
+
 export function EditPullRequestComment(path: string, $number: number, commentID: string, kind: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(3694318128, path, $number, commentID, kind, body);
 }
@@ -1377,6 +1394,13 @@ export function EndBotBubbleDrag(): $CancellablePromise<boolean> {
  */
 export function EndBotChatResize(): $CancellablePromise<void> {
     return $Call.ByID(701943809);
+}
+
+/**
+ * EndDoodlePreview puts away one an agent was trying.
+ */
+export function EndDoodlePreview(): $CancellablePromise<void> {
+    return $Call.ByID(1661495121);
 }
 
 /**
@@ -2546,6 +2570,13 @@ export function ReplyFromNotch(alertID: string, text: string): $CancellablePromi
 
 export function ReplyPullRequestThread(path: string, $number: number, threadID: string, body: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(2035078869, path, $number, threadID, body);
+}
+
+/**
+ * ReportDoodleMenu keeps the View menu on what there is to hide or show.
+ */
+export function ReportDoodleMenu(menu: $models.DoodleMenu): $CancellablePromise<void> {
+    return $Call.ByID(2044470733, menu);
 }
 
 /**

@@ -66,6 +66,8 @@ type Host interface {
 	ReopenSession(callerSessionID string, args map[string]any) (any, error)
 	ReadProblems(callerSessionID string, args map[string]any) (any, error)
 
+	DoodlePreview(callerSessionID string, args map[string]any) (any, error)
+
 	// Bot deepen
 	BotDispatch(callerSessionID string, args map[string]any) (any, error)
 	BotJobs(callerSessionID string, args map[string]any) (any, error)

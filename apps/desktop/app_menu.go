@@ -115,6 +115,11 @@ func (a *App) buildAppMenu() *application.Menu {
 		a.emit("app:open-usage")
 	})
 	a.fillThemeMenu(view.AddSubmenu("Theme"))
+	if label := a.doodleMenuLabel(); label != "" {
+		view.Add(label).OnClick(func(_ *application.Context) {
+			a.emit("app:toggle-doodle")
+		})
+	}
 	view.AddSeparator()
 	a.withMenuKey(view.Add("Toggle Zen Mode"), "toggleZenMode", "CmdOrCtrl+Option+z").OnClick(func(_ *application.Context) {
 		a.emit("app:toggle-zen")

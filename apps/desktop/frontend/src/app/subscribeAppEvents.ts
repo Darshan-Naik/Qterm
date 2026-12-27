@@ -1,6 +1,7 @@
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
 import { NAV } from "@/features/settings/nav";
+import { followDoodleMenu, toggleDoodle } from "@/features/doodle";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { releaseDraft } from "@/features/chat/composer/composerDrafts";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
@@ -56,6 +57,7 @@ export function subscribeAppEvents(): () => void {
 
   const offs: Off[] = [
     offFocusScope,
+    followDoodleMenu(),
     on("session:renamed", (payload?: { id?: string; name?: string }) => {
       const id = payload?.id;
       const name = String(payload?.name || "").trim();
@@ -212,6 +214,10 @@ export function subscribeAppEvents(): () => void {
 
     on("app:toggle-zen", () => {
       toggleZenMode();
+    }),
+
+    on("app:toggle-doodle", () => {
+      toggleDoodle();
     }),
 
     on("app:zoom", (direction?: string) => {
