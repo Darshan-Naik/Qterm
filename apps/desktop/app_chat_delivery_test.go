@@ -16,6 +16,7 @@ import (
 )
 
 type fakeConn struct {
+	effort      string
 	mu          sync.Mutex
 	sent        []string
 	interrupted int
@@ -37,7 +38,7 @@ func (c *fakeConn) SetPermissionMode(string) error            { return nil }
 func (c *fakeConn) ListModels() ([]core.ChatModel, error)     { return nil, nil }
 func (c *fakeConn) ListCommands() ([]core.ChatCommand, error) { return nil, nil }
 func (c *fakeConn) SetModel(string) error                     { return nil }
-func (c *fakeConn) SetEffort(string) error                    { return nil }
+func (c *fakeConn) SetEffort(effort string) error             { c.effort = effort; return nil }
 func (c *fakeConn) Close()                                    { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
 func (c *fakeConn) messages() []string {
 	c.mu.Lock()

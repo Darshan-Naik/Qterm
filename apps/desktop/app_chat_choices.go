@@ -39,6 +39,22 @@ func (a *App) rememberChatChoices(sessionID string) {
 	})
 }
 
+// dropEffortFor lets go of the effort chosen for a chat when the model it moves
+// to doesn't have that level: the agent would refuse it. Reports whether it did.
+func (a *App) dropEffortFor(sessionID, model string) bool {
+	effort := a.chat.Choices(sessionID).Effort
+	if effort == "" || model == "" || a.chatCatalog == nil {
+		return false
+	}
+	models := a.chatCatalog.KnownModels(a.sessionAdapter(sessionID))
+	i := slices.IndexFunc(models, func(m chat.ModelInfo) bool { return m.ID == model })
+	if i < 0 || slices.Contains(models[i].Efforts, effort) {
+		return false
+	}
+	a.chat.SetEffort(sessionID, "")
+	return true
+}
+
 // ChatDefaults is what each agent's next chats start with: what the user last
 // chose for one. Full access is left out, as it is over a restart.
 func (a *App) ChatDefaults() map[string]config.ChatChoices {

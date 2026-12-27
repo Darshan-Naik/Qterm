@@ -561,14 +561,18 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 	if err := a.guardUserInput(sessionID); err != nil {
 		return a.chat.Snapshot(sessionID), err
 	}
+	model = strings.TrimSpace(model)
+	effortGone := a.dropEffortFor(sessionID, model)
 	st := a.chat.SetModel(sessionID, model)
 	a.chooseForChat(sessionID)
-	model = strings.TrimSpace(model)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {
 			if err := conn.SetModel(model); err != nil {
 				return st, err
 			}
+		}
+		if effortGone {
+			_ = conn.SetEffort("")
 		}
 		return st, nil
 	}
@@ -592,13 +596,14 @@ func (a *App) applyChatChoices(sessionID, model, effort, mode string) {
 	if model == "" && effort == "" && mode == "" {
 		return
 	}
+	effortGone := effort == "" && a.dropEffortFor(sessionID, model)
 	a.chat.SyncMeta(sessionID, mode, model, effort)
 	a.rememberChatChoices(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {
 			_ = conn.SetModel(model)
 		}
-		if effort != "" {
+		if effort != "" || effortGone {
 			_ = conn.SetEffort(effort)
 		}
 		if mode != "" {

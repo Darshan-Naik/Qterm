@@ -39,6 +39,45 @@ func TestChatChoicesSurviveARestart(t *testing.T) {
 	}
 }
 
+func TestAnotherModelKeepsOnlyAnEffortItHas(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	a.chatCatalog = chat.NewCatalog("")
+	a.chatCatalog.RememberModels("fake", []chat.ModelInfo{
+		{ID: "big", Efforts: []string{"high", "max"}},
+		{ID: "mid", Efforts: []string{"low", "high"}},
+		{ID: "small"},
+	})
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	pick := func(model, effort string) config.ChatChoices {
+		t.Helper()
+		if _, err := a.ChatSetEffort("c1", effort); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := a.ChatSetModel("c1", model); err != nil {
+			t.Fatal(err)
+		}
+		return a.ChatDefaults()["fake"]
+	}
+	if got := pick("mid", "high"); got.Effort != "high" || got.Model != "mid" {
+		t.Fatalf("both models have it: %+v", got)
+	}
+	if got := pick("mid", "max"); got.Effort != "" || a.chat.Snapshot("c1").Effort != "" {
+		t.Fatalf("not one of its levels: %+v", got)
+	}
+	if got := prov.conn("c1").effort; got != "" {
+		t.Fatalf("the running agent goes back to the model's own: %q", got)
+	}
+	if got := pick("unheard-of", "max"); got.Effort != "max" {
+		t.Fatalf("a model nothing is known about: %+v", got)
+	}
+	a.applyChatChoices("c1", "small", "", "")
+	if got := a.chat.Choices("c1"); got.Effort != "" || got.Model != "small" {
+		t.Fatalf("set from outside: %+v", got)
+	}
+}
+
 func TestAgentReportsDontReplaceAChoice(t *testing.T) {
 	a, _ := newChatTestApp(t, chatSession("c1"))
 	a.chat.ReportMeta("c1", "", "default-model", "medium")
