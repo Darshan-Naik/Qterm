@@ -82,7 +82,14 @@ func (a *App) mayCarryOn(meta config.SessionMeta) bool {
 		return bots.LiveJob(job.Status)
 	}
 	if o, seat, ok := a.orchestratorSeat(meta.ID); ok {
-		return seat.State != "dismissed" && o.Status == orchestrators.StatusActive
+		if seat.State == orchestrators.MemberDismissed {
+			return false
+		}
+		// The user pausing it lets go of every wait, so one still there on a
+		// paused orchestrator is from before the app closed on it. The lead going
+		// on picks it up again.
+		return o.Status == orchestrators.StatusActive || o.Status == orchestrators.StatusAwaitingApproval ||
+			o.Status == orchestrators.StatusPaused && isLeadSeat(seat)
 	}
 	return true
 }
@@ -103,6 +110,9 @@ func (a *App) resumeAfterLimit(sessionID string) error {
 	// After a restart the conversation isn't here yet, and what to say depends
 	// on how it ended.
 	a.loadChatHistory(sessionID)
+	if o, seat, ok := a.orchestratorSeat(sessionID); ok && isLeadSeat(seat) {
+		a.unpauseOrchestrator(o, "Resumed: the lead's usage limit has reset.")
+	}
 	return a.chat.ResumeAfterLimit(sessionID)
 }
 

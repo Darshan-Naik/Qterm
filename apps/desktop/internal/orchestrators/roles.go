@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"qterm/internal/agentpick"
 )
 
 // RoleSpec is one seat in the team roles library.
@@ -20,9 +23,12 @@ type RoleSpec struct {
 	Icon           string   `json:"icon,omitempty"`
 	RequiredSkills []string `json:"requiredSkills,omitempty"`
 	Resources      []string `json:"resources,omitempty"`
-	Writes         bool     `json:"writes"`
-	BuiltIn        bool     `json:"builtIn,omitempty"`
-	Enabled        bool     `json:"enabled"`
+	// Agents are what it runs on: the first, then who takes over, in order, when
+	// that one can't go on. Empty leaves it to the lead.
+	Agents  []agentpick.Pick `json:"agents,omitempty"`
+	Writes  bool             `json:"writes"`
+	BuiltIn bool             `json:"builtIn,omitempty"`
+	Enabled bool             `json:"enabled"`
 }
 
 // Role aliases RoleSpec for callers referring to them as orchestrators.Role.
@@ -30,9 +36,16 @@ type Role = RoleSpec
 
 // RoleExtra holds optional extended metadata persisted alongside role definitions.
 type RoleExtra struct {
-	Icon           string   `json:"icon,omitempty"`
-	RequiredSkills []string `json:"requiredSkills,omitempty"`
-	Resources      []string `json:"resources,omitempty"`
+	Icon           string           `json:"icon,omitempty"`
+	RequiredSkills []string         `json:"requiredSkills,omitempty"`
+	Resources      []string         `json:"resources,omitempty"`
+	Agents         []agentpick.Pick `json:"agents,omitempty"`
+}
+
+// ExtraOf is what of a role is kept there; false when it has none of it.
+func ExtraOf(r RoleSpec) (RoleExtra, bool) {
+	ex := RoleExtra{Icon: r.Icon, RequiredSkills: r.RequiredSkills, Resources: r.Resources, Agents: r.Agents}
+	return ex, ex.Icon != "" || len(ex.RequiredSkills) > 0 || len(ex.Resources) > 0 || len(ex.Agents) > 0
 }
 
 // BuiltInRoles is the shipped palette. Leads may only hire from the library.
@@ -196,6 +209,26 @@ func EnabledRoles(library []RoleSpec) []RoleSpec {
 	return out
 }
 
+// Roster is which roles an orchestrator starts with: the lead, and of the enabled
+// ones those wanted (by id or name, empty for all) and not turned off.
+func Roster(library []RoleSpec, wanted, off []string) ([]string, error) {
+	wanted = CleanStringList(wanted)
+	ids, hireable := []string{}, 0
+	for _, r := range EnabledRoles(library) {
+		if r.Name != LeadRoleName {
+			if slices.Contains(off, r.ID) || len(wanted) > 0 && !slices.Contains(wanted, r.ID) && !slices.Contains(wanted, r.Name) {
+				continue
+			}
+			hireable++
+		}
+		ids = append(ids, r.ID)
+	}
+	if hireable == 0 {
+		return ids, fmt.Errorf("an orchestrator needs at least one role besides the lead")
+	}
+	return ids, nil
+}
+
 // FindRole looks up by id or name.
 func FindRole(library []RoleSpec, key string) (RoleSpec, bool) {
 	key = strings.TrimSpace(key)
@@ -285,7 +318,7 @@ const (
 	oldRoleExtrasFilename = "team-roles-extra.json"
 )
 
-// LoadRoleExtras loads optional extended role metadata (icon, skills, resources)
+// LoadRoleExtras loads optional extended role metadata (icon, skills, agents, …)
 // stored under dataDir.
 func LoadRoleExtras(dataDir string) map[string]RoleExtra {
 	out := map[string]RoleExtra{}
@@ -349,6 +382,9 @@ func ApplyRoleExtras(roles []RoleSpec, extras map[string]RoleExtra) []RoleSpec {
 		}
 		if len(out[i].Resources) == 0 && len(ex.Resources) > 0 {
 			out[i].Resources = append([]string(nil), ex.Resources...)
+		}
+		if len(out[i].Agents) == 0 {
+			out[i].Agents = slices.Clone(ex.Agents)
 		}
 	}
 	return out

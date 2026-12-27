@@ -9,6 +9,7 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/agentpick"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/config"
@@ -185,6 +186,7 @@ func (a *App) chatInstructions(meta config.SessionMeta) string {
 		}
 		if isLead {
 			in.Harness = a.orchestratorHarness(meta)
+			in.Agents = agentpick.Options(a.workAgents(a.canJoinTeam), a.health())
 		} else if boss, ok := seatBySession(a.orchestratorSeats(orchestrator.ID), seat.ReportsTo); ok {
 			in.ReportsTo = memberLabel(boss)
 		}

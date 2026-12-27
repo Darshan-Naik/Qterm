@@ -26,7 +26,7 @@ func delegationTools() []Tool {
 	return []Tool{
 		{
 			Name:        "list_agents",
-			Description: "List the agents on this machine you can give work to, with the models and effort levels each offers, and whether it can take work right now (problem says why not: usage limit reached, not signed in).",
+			Description: "List the agents on this machine you can give work to (delegate_task, team_hire), with the models and effort levels each offers, and whether it can take work right now (problem says why not: usage limit reached, not signed in).",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{

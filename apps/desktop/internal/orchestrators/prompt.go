@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"qterm/internal/agentpick"
 )
 
 const orchestratorMessageClosing = "(From a teammate, not the user.)"
@@ -29,6 +31,8 @@ type PromptInput struct {
 	ReportsTo string
 	// Roster is every role anyone on the team may hire.
 	Roster []RoleSpec
+	// Agents are what there is for the lead to put its team on.
+	Agents []agentpick.Option
 	// Harness is the lead's inventory of skills and docs (see Harness).
 	Harness string
 }
@@ -49,7 +53,7 @@ func Instructions(in PromptInput) string {
 	parts = append(parts, rosterSection(in.Roster, in.Role.ID))
 	task := "## This task\n\n" + orNone(in.Brief)
 	if in.Lead {
-		parts = append(parts, task, leadSection())
+		parts = append(parts, task, leadSection(), agentsSection(in.Agents))
 		parts = append(parts, strings.TrimSpace(in.Harness))
 	} else {
 		reports := strings.TrimSpace(in.ReportsTo)
@@ -112,6 +116,13 @@ func rosterSection(roster []RoleSpec, exclude string) string {
 		if r.Writes {
 			access = " (edits files)"
 		}
+		if len(r.Agents) > 0 {
+			ids := make([]string, len(r.Agents))
+			for i, a := range r.Agents {
+				ids[i] = a.AdapterID
+			}
+			access += " (runs on " + strings.Join(ids, ", then ") + ")"
+		}
 		line := "- `" + r.Name + "`" + access
 		if d := strings.TrimSpace(r.Description); d != "" {
 			line += ": " + d
@@ -135,6 +146,8 @@ The team can reach %d members in total, including you.
 
 Give each hire a charter specific enough to act on without asking you what you meant. Two members that would edit the same files should be one member.
 
+`+"`switch_to_worktree`"+` takes the whole team to a branch of its own. If the work should not land in this checkout directly, do that before you hire.
+
 Name a hire for the WORK, not for its role. The role is already shown beside the name, so "Builder · api middleware" reads as "Builder Builder api middleware". Call it "api middleware", "hooks ordering", "lint config".
 
 ## Finishing
@@ -142,9 +155,43 @@ Name a hire for the WORK, not for its role. The role is already shown beside the
 When the work is done, call `+"`team_finish`"+` with an honest summary: what was done, what was not, and anything the user needs to decide. Members you have not dismissed are released for you.`, MaxMembers, MinRoles)
 }
 
+// agentsSection is what a lead can put its team on. Only what there is and what
+// is wrong with it: which suits which work is for the model to judge.
+func agentsSection(agents []agentpick.Option) string {
+	if len(agents) == 0 {
+		return ""
+	}
+	lines := make([]string, len(agents))
+	for i, a := range agents {
+		line := "- `" + a.Agent + "` (" + a.Name + ")"
+		if a.Problem != "" {
+			line += ", can't work now: " + a.Problem
+		}
+		models := make([]string, len(a.Models))
+		for j, m := range a.Models {
+			models[j] = m.ID
+		}
+		if len(models) > 0 {
+			line += ": " + strings.Join(models, ", ")
+		}
+		lines[i] = line
+	}
+	return `## Which agents they run on
+
+A member runs on the same agent as you unless you say otherwise. ` + "`team_hire`" + ` takes an ` + "`agent`" + `, a ` + "`model`" + ` and an ` + "`effort`" + `, so give each piece of work to whatever is best at it: a stronger model for the hard part, a quicker one for the routine, and a different agent from the builder's to review. A role above that says what it runs on is the user's choice; leave the agent out for that one.
+
+` + strings.Join(lines, "\n") + `
+
+That was when you started; ` + "`list_agents`" + ` says how things stand now.
+
+## When a member can't go on
+
+An agent can reach its usage limit, turn out not to be signed in, or stop on an error. You are told, with what you can do about it. Deal with it yourself: ` + "`team_reassign`" + ` puts another agent on the member's work with its conversation kept, and a usage limit is waited out by itself if the work can wait. Only bring the user in for what nobody else can do, such as signing in when no other agent will serve.`
+}
+
 const sharedCheckout = `## You share this checkout
 
-Every member of this team works in the same working copy. Someone else may be editing while you are. Stay inside your charter, do not revert or tidy work you did not do, and if you need a file another member owns, ask them rather than editing it yourself.`
+Every member of this team works in the same working copy. Someone else may be editing while you are. Stay inside your charter, do not revert or tidy work you did not do, and if you need a file another member owns, ask them rather than editing it yourself. If your edits would get in someone's way regardless, ` + "`switch_to_worktree`" + ` gives you a checkout and branch of your own; your lead is told where.`
 
 func skillObligation(skills []string) string {
 	skills = CleanStringList(skills)

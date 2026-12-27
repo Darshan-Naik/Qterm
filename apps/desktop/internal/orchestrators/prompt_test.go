@@ -3,6 +3,8 @@ package orchestrators
 import (
 	"strings"
 	"testing"
+
+	"qterm/internal/agentpick"
 )
 
 func TestFormatOrchestratorMessage(t *testing.T) {
@@ -20,17 +22,23 @@ func TestFormatOrchestratorMessage(t *testing.T) {
 
 func TestInstructions(t *testing.T) {
 	leadSpec, _ := FindRole(BuiltInRoles(), LeadRoleName)
+	roster := BuiltInRoles()
+	roster[4].Agents = []agentpick.Pick{{AdapterID: "codex"}, {AdapterID: "claude", Model: "opus"}}
 	out := Instructions(PromptInput{
 		Role: leadSpec, OrchestratorTitle: "Ship v2", Brief: "Launch payments", Lead: true,
-		ApprovalMode: ApprovalGated, Roster: BuiltInRoles(), Harness: "## What this repository gives you\n\n- Docs: README.md",
+		ApprovalMode: ApprovalGated, Roster: roster, Harness: "## What this repository gives you\n\n- Docs: README.md",
+		Agents: []agentpick.Option{{Agent: "codex", Name: "Codex", Models: []agentpick.ModelOption{{ID: "big"}, {ID: "small"}}, Problem: "not signed in"}},
 	})
-	for _, want := range []string{"team_hire", "team_dismiss", "`builder` (edits files)", "`reviewer` (read-only)", "Launch payments", "at least 2 roles", "8 members", "The user outranks the team", "GATED", "Name a hire for the WORK", "README.md"} {
+	for _, want := range []string{"team_hire", "team_dismiss", "`builder` (edits files)", "`reviewer` (read-only) (runs on codex, then claude)", "- `codex` (Codex), can't work now: not signed in: big, small", "team_reassign", "switch_to_worktree", "Launch payments", "at least 2 roles", "8 members", "The user outranks the team", "GATED", "Name a hire for the WORK", "README.md"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("lead instructions missing %q", want)
 		}
 	}
 	if strings.Contains(out, "`lead`") {
 		t.Error("lead is not hireable")
+	}
+	if strings.Contains(out, "—") {
+		t.Error("no em dashes")
 	}
 
 	builderSpec, _ := FindRole(BuiltInRoles(), "builder")

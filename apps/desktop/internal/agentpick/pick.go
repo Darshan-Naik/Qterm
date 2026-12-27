@@ -94,10 +94,7 @@ func Resolve(asked, fallback Pick, agents []Agent) (Pick, error) {
 	if id == "" {
 		return Pick{}, fmt.Errorf("Name an agent. You can pick: %s.", installedIDs(agents))
 	}
-	var agent Agent
-	if i := slices.IndexFunc(agents, func(a Agent) bool { return a.ID == id }); i >= 0 {
-		agent = agents[i]
-	}
+	agent, _ := agentOf(id, agents)
 	out := Pick{AdapterID: id}
 	inherits := id == fallback.AdapterID
 	if inherits {

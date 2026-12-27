@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"qterm/internal/agentpick"
 )
 
 func TestSeedRoles_EmptyUsesBuiltIns(t *testing.T) {
@@ -93,6 +95,7 @@ func TestRoleExtrasPersistence(t *testing.T) {
 			Icon:           "shield",
 			RequiredSkills: CleanStringList([]string{" owasp ", "owasp", "", "audit"}),
 			Resources:      CleanStringList([]string{"docs/sec.md"}),
+			Agents:         []agentpick.Pick{{AdapterID: "codex", Model: "big"}, {AdapterID: "claude"}},
 		},
 	}
 	if err := SaveRoleExtras(dir, extras); err != nil {
@@ -106,8 +109,24 @@ func TestRoleExtrasPersistence(t *testing.T) {
 	if len(roles[0].RequiredSkills) != 2 || roles[0].RequiredSkills[0] != "owasp" || roles[0].RequiredSkills[1] != "audit" {
 		t.Fatalf("skills=%+v", roles[0].RequiredSkills)
 	}
+	if len(roles[0].Agents) != 2 || roles[0].Agents[0] != (agentpick.Pick{AdapterID: "codex", Model: "big"}) {
+		t.Fatalf("agents=%+v", roles[0].Agents)
+	}
 	if len(roles[0].Resources) != 1 || roles[0].Resources[0] != "docs/sec.md" {
 		t.Fatalf("resources=%+v", roles[0].Resources)
+	}
+}
+
+func TestRoster(t *testing.T) {
+	ids, err := Roster(nil, []string{"builder", "builtin-tester"}, []string{"builtin-tester"})
+	if err != nil || strings.Join(ids, " ") != "builtin-lead builtin-builder" {
+		t.Fatalf("%v %v", ids, err)
+	}
+	if ids, err := Roster(nil, nil, nil); err != nil || len(ids) != len(BuiltInRoles()) {
+		t.Fatalf("all of them: %v %v", ids, err)
+	}
+	if _, err := Roster(nil, []string{"nope"}, nil); err == nil {
+		t.Fatal("a lead with nobody to hire")
 	}
 }
 

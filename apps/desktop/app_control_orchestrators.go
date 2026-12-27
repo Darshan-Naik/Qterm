@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"qterm/internal/agentpick"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/managed"
@@ -372,7 +373,7 @@ func (h *controlHost) TeamHire(caller string, args map[string]any) (any, error) 
 	}
 	member, err := h.app.hireOrchestratorMember(teamHireInput{
 		OrchestratorID: t.ID, BySession: caller, Role: role, Title: title, Charter: charter,
-		ReportsTo: argString(args, "reportsTo"), AdapterID: argString(args, "adapterId"),
+		ReportsTo: argString(args, "reportsTo"), Agent: askedAgent(args),
 	})
 	if err != nil {
 		return nil, teamToolErr(err)
@@ -386,6 +387,56 @@ func (h *controlHost) TeamHire(caller string, args map[string]any) (any, error) 
 		"writes":         member.Writes,
 		"title":          member.Name,
 		"reportsTo":      member.ReportsTo,
+		"agent":          member.AdapterID,
 		"orchestratorId": t.ID,
 	}, nil
+}
+
+// askedAgent is the agent, model and effort a call names, unchecked. adapterId
+// is what the agent was called here before.
+func askedAgent(args map[string]any) agentpick.Pick {
+	asked := agentpick.Pick{AdapterID: argString(args, "agent"), Model: argString(args, "model"), Effort: argString(args, "effort")}
+	if asked.AdapterID == "" {
+		asked.AdapterID = argString(args, "adapterId")
+	}
+	return asked
+}
+
+// TeamReassign puts another agent on a member's work.
+func (h *controlHost) TeamReassign(caller string, args map[string]any) (any, error) {
+	t, me, err := h.callerOrchestratorAndSeat(caller, argString(args, "orchestratorId"))
+	if err != nil {
+		return nil, err
+	}
+	if me.State == "dismissed" {
+		return nil, control.Fail("You have been released from this team.")
+	}
+	target, ok := findOrchestratorMember(t, argString(args, "memberId"))
+	switch {
+	case !ok:
+		return nil, control.Fail("No such member on this team. Use team_roster to see who is.")
+	case target.SessionID == caller:
+		return nil, control.Fail("You cannot reassign yourself.")
+	case target.State == "dismissed":
+		return nil, control.Fail(fmt.Sprintf("%s has already been released.", memberLabel(target)))
+	case t.LeadSessionID != caller && target.ReportsTo != caller:
+		return nil, control.Fail(fmt.Sprintf("%s does not report to you. Ask the lead.", memberLabel(target)))
+	}
+	asked := askedAgent(args)
+	if asked.AdapterID == "" {
+		return nil, control.Fail("Name the agent to put on it, from list_agents.")
+	}
+	o, _ := h.app.orchestratorMeta(t.ID)
+	pick, err := h.app.pickForRole(o, h.app.seatRole(target), asked)
+	if err != nil {
+		return nil, teamToolErr(err)
+	}
+	if err := h.app.reassignMember(o, target, pick, argString(args, "prompt")); err != nil {
+		return nil, teamToolErr(err)
+	}
+	out := map[string]any{"ok": true, "orchestratorId": t.ID, "memberId": target.SessionID, "agent": pick.AdapterID}
+	if pick.Model != "" {
+		out["model"] = pick.Model
+	}
+	return out, nil
 }

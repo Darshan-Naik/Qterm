@@ -446,14 +446,26 @@ func deepenTools() []Tool {
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"role", "title", "charter"},
-				"properties": map[string]any{
+				"properties": agentProperties(map[string]any{
 					"orchestratorId": map[string]any{"type": "string"},
 					"role":           map[string]any{"type": "string", "description": "Role to hire, by name (e.g. builder). One of the roles in your instructions."},
 					"title":          map[string]any{"type": "string", "description": "Short name for the WORK, not the role (shown beside it already). Good: api middleware."},
 					"charter":        map[string]any{"type": "string", "description": "What they are hired to do, specific enough to start without asking you."},
 					"reportsTo":      map[string]any{"type": "string", "description": "Member id it reports to. Defaults to you."},
-					"adapterId":      map[string]any{"type": "string"},
-				},
+				}),
+			},
+		},
+		{
+			Name:        "team_reassign",
+			Description: "Put a different agent on a teammate's work, keeping its conversation and charter. Use it when its agent reached a usage limit, is not signed in, or keeps failing. You can do it for anyone who reports to you; the lead for anyone.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"memberId", "agent"},
+				"properties": agentProperties(map[string]any{
+					"orchestratorId": map[string]any{"type": "string"},
+					"memberId":       map[string]any{"type": "string", "description": "Member session id from team_roster."},
+					"prompt":         map[string]any{"type": "string", "description": "What to tell the new agent. Defaults to carrying on and finishing."},
+				}),
 			},
 		},
 		{
@@ -673,6 +685,9 @@ func runDeepenTool(host Host, tool, caller string, args map[string]any) (any, er
 		return out, err, true
 	case "team_hire":
 		out, err := host.TeamHire(caller, args)
+		return out, err, true
+	case "team_reassign":
+		out, err := host.TeamReassign(caller, args)
 		return out, err, true
 	case "app_extension_guide":
 		out, err := host.AppExtensionGuide(caller, args)

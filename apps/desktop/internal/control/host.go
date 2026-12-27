@@ -113,6 +113,7 @@ type Host interface {
 	TeamFinish(callerSessionID string, args map[string]any) (any, error)
 	TeamHire(callerSessionID string, args map[string]any) (any, error)
 
+	TeamReassign(callerSessionID string, args map[string]any) (any, error)
 	// App extensions
 	AppExtensionGuide(callerSessionID string, args map[string]any) (any, error)
 	AppExtensionList(callerSessionID string, args map[string]any) (any, error)

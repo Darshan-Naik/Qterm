@@ -199,6 +199,9 @@ func (stubHost) TeamFinish(string, map[string]any) (any, error) {
 func (stubHost) TeamHire(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
+func (stubHost) TeamReassign(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) AppExtensionGuide(string, map[string]any) (any, error) {
 	return map[string]any{"guide": ""}, nil
 }
@@ -316,6 +319,7 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"app_extension_list",
 		"list_mcp_status",
 		"chat_mcp_servers",
+		"team_reassign",
 		"reconnect_mcp",
 		"read_terminal_output",
 		"interrupt_terminal",

@@ -26,9 +26,7 @@ func (h *controlHost) ListAgents(caller string, _ map[string]any) (any, error) {
 
 // pickFrom is the agent, model and effort a call names, checked.
 func (h *controlHost) pickFrom(args map[string]any, fallback agentpick.Pick) (agentpick.Pick, error) {
-	pick, err := agentpick.Resolve(agentpick.Pick{
-		AdapterID: argString(args, "agent"), Model: argString(args, "model"), Effort: argString(args, "effort"),
-	}, fallback, h.app.workAgents(h.app.canWorkUnattended))
+	pick, err := agentpick.Resolve(askedAgent(args), fallback, h.app.workAgents(h.app.canWorkUnattended))
 	if err != nil {
 		return agentpick.Pick{}, control.Fail(err.Error())
 	}

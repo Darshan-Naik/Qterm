@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"qterm/internal/agentpick"
 	"qterm/internal/config"
 	"qterm/internal/managed"
 	"qterm/internal/orchestrators"
@@ -94,6 +95,10 @@ func (a *App) orchestratorDTO(t config.OrchestratorMeta, cfg config.AppConfig) O
 	}
 	for _, m := range cfg.OrchestratorMembers {
 		if m.OrchestratorID == t.ID {
+			// What it runs on now: it may have been given another agent since.
+			if s, ok := sessionByID(cfg, m.SessionID); ok {
+				m.AdapterID = sessionAdapterID(s.AdapterID, s.AgentCLI)
+			}
 			dto.Members = append(dto.Members, m)
 			if missing := orchestrators.MissingSkills(m.SkillsRequired, m.SkillsSeen); len(missing) > 0 {
 				dto.MissingSkills = append(dto.MissingSkills, OrchestratorMissingSkills{SessionID: m.SessionID, Name: memberLabel(m), Skills: missing})
@@ -145,40 +150,20 @@ func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO
 		approval = orchestrators.ApprovalAutonomous
 	}
 	library := a.orchestratorRoleLibrary()
-	enabled := orchestrators.EnabledRoles(library)
-	wanted := map[string]bool{}
-	for _, id := range input.RoleIDs {
-		if id = strings.TrimSpace(id); id != "" {
-			wanted[id] = true
-		}
-	}
-	roleIDs := []string{}
-	hireable := 0
-	for _, r := range enabled {
-		if r.Name != orchestrators.LeadRoleName && len(wanted) > 0 && !wanted[r.ID] && !wanted[r.Name] {
-			continue
-		}
-		roleIDs = append(roleIDs, r.ID)
-		if r.Name != orchestrators.LeadRoleName {
-			hireable++
-		}
-	}
-	if hireable == 0 && len(input.Members) == 0 {
-		return OrchestratorDTO{}, fmt.Errorf("an orchestrator needs at least one role besides the lead")
+	roleIDs, err := orchestrators.Roster(library, input.RoleIDs, nil)
+	if err != nil && len(input.Members) == 0 {
+		return OrchestratorDTO{}, err
 	}
 	if input.RememberRoles {
-		a.rememberOrchestratorRoles(projectID, enabled, roleIDs)
+		a.rememberOrchestratorRoles(projectID, orchestrators.EnabledRoles(library), roleIDs)
 	}
-	leadSpec, ok := orchestrators.FindRole(library, orchestrators.LeadRoleID)
-	if !ok {
-		leadSpec = orchestrators.RoleSpec{ID: orchestrators.LeadRoleID, Name: orchestrators.LeadRoleName, Label: "Lead"}
+	asked := strings.TrimSpace(input.Lead.AdapterID)
+	if asked == "" {
+		asked = strings.TrimSpace(input.AdapterID)
 	}
-
-	leadAdapter := strings.TrimSpace(input.Lead.AdapterID)
-	if leadAdapter == "" {
-		leadAdapter = strings.TrimSpace(input.AdapterID)
-	}
-	leadAdapter, err := a.crewAdapter(leadAdapter)
+	pick, err := a.leadPick(agentpick.Pick{
+		AdapterID: asked, Model: strings.TrimSpace(input.Model), Effort: strings.TrimSpace(input.Effort),
+	}, leadRole(library))
 	if err != nil {
 		return OrchestratorDTO{}, err
 	}
@@ -190,44 +175,23 @@ func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO
 	if leadName == "" {
 		leadName = title + " · lead"
 	}
-	orchestratorID := uuid.NewString()
-	if len(orchestratorID) > 8 {
-		orchestratorID = orchestratorID[:8]
-	}
 	lead, err := a.createAgentSessionWarm(sessionlaunch.Spec{
 		ProjectID: projectID,
 		Cwd:       cwd,
 		Name:      leadName,
 		NameFixed: true,
-		AdapterID: leadAdapter,
+		AdapterID: pick.AdapterID,
 		View:      sessionlaunch.ViewChat,
 	}, false)
 	if err != nil {
 		return OrchestratorDTO{}, err
 	}
-	now := time.Now().UnixMilli()
-	leadSeat := config.OrchestratorMemberMeta{
-		OrchestratorID: orchestratorID, SessionID: lead.ID, Role: managed.LeadRoleName,
-		RoleID: orchestrators.LeadRoleID, Name: leadName, Charter: brief, AdapterID: leadAdapter, State: "active",
-		Writes: leadSpec.Writes, SkillsRequired: orchestrators.CleanStringList(leadSpec.RequiredSkills), HiredAt: now,
-	}
-	orchestrator := config.OrchestratorMeta{
-		ID: orchestratorID, Title: title, Brief: brief,
-		ProjectID: projectID, Cwd: cwd, LeadSessionID: lead.ID,
-		Status: orchestrators.StatusActive, ApprovalMode: approval,
-		RoleIDs: roleIDs, CreatedAt: time.Now(),
-		AdapterID: leadAdapter, Model: strings.TrimSpace(input.Model), Effort: strings.TrimSpace(input.Effort),
-	}
-	// The orchestrator and the lead's seat are on record before its chat starts: the
-	// chat reads its role, prompt and read-only flag from them.
-	_ = a.store.Update(func(cfg *config.AppConfig) {
-		cfg.Orchestrators = append(cfg.Orchestrators, orchestrator)
-		cfg.OrchestratorMembers = append(cfg.OrchestratorMembers, leadSeat)
-	})
-	a.applyOrchestratorChoices(orchestrator, lead.ID, leadAdapter)
-	if brief != "" {
-		a.logOrchestrator(orchestratorID, orchestrators.MessageKindBrief, nil, &leadSeat, brief, nil)
-	}
+	orchestrator, leadSeat := a.seatLead(config.OrchestratorMeta{
+		Title: title, Brief: brief, ProjectID: projectID, Cwd: cwd,
+		ApprovalMode: approval, RoleIDs: roleIDs,
+		AdapterID: pick.AdapterID, Model: pick.Model, Effort: pick.Effort,
+	}, lead.ID, leadName)
+	a.applyChatChoices(lead.ID, pick.Model, pick.Effort, "")
 
 	// Seats picked up front start idle, waiting on the lead.
 	for _, seat := range input.Members {
@@ -249,6 +213,34 @@ func (a *App) CreateOrchestrator(input CreateOrchestratorInput) (OrchestratorDTO
 	return a.orchestratorDTO(orchestrator, a.store.Get()), nil
 }
 
+// leadRole is the lead's role, as the library has it.
+func leadRole(library []orchestrators.RoleSpec) orchestrators.RoleSpec {
+	role, _ := orchestrators.FindRole(library, orchestrators.LeadRoleID)
+	return role
+}
+
+// seatLead starts an orchestrator's record and puts a session in the lead's
+// place: from here on its chat starts with the lead's role, prompt and
+// read-only flag, and the team tools are its to use.
+func (a *App) seatLead(o config.OrchestratorMeta, sessionID, name string) (config.OrchestratorMeta, config.OrchestratorMemberMeta) {
+	role := leadRole(a.orchestratorRoleLibrary())
+	o.ID, o.LeadSessionID = uuid.NewString()[:8], sessionID
+	o.Status, o.CreatedAt = orchestrators.StatusActive, time.Now()
+	seat := config.OrchestratorMemberMeta{
+		OrchestratorID: o.ID, SessionID: sessionID, Role: managed.LeadRoleName, RoleID: orchestrators.LeadRoleID,
+		Name: name, Charter: o.Brief, AdapterID: o.AdapterID, State: orchestrators.MemberActive,
+		Writes: role.Writes, SkillsRequired: orchestrators.CleanStringList(role.RequiredSkills), HiredAt: o.CreatedAt.UnixMilli(),
+	}
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Orchestrators = append(cfg.Orchestrators, o)
+		cfg.OrchestratorMembers = append(cfg.OrchestratorMembers, seat)
+	})
+	if o.Brief != "" {
+		a.logOrchestrator(o.ID, orchestrators.MessageKindBrief, nil, &seat, o.Brief, nil)
+	}
+	return o, seat
+}
+
 // orchestratorTitleFromBrief names an orchestrator after the first line of its brief.
 func orchestratorTitleFromBrief(brief string) string {
 	line := strings.TrimSpace(strings.SplitN(prompttext.Readable(brief), "\n", 2)[0])
@@ -262,14 +254,6 @@ func orchestratorTitleFromBrief(brief string) string {
 // addOrchestratorSeat creates a member picked when the orchestrator was made.
 func (a *App) addOrchestratorSeat(orchestrator config.OrchestratorMeta, leadID string, lead config.OrchestratorMemberMeta, seat OrchestratorMemberInput) {
 	library := a.orchestratorRoleLibrary()
-	adapter := strings.TrimSpace(seat.AdapterID)
-	if adapter == "" {
-		adapter = orchestrator.AdapterID
-	}
-	adapter, err := a.crewAdapter(adapter)
-	if err != nil {
-		return
-	}
 	roleKey := strings.TrimSpace(seat.RoleID)
 	if roleKey == "" {
 		roleKey = strings.TrimSpace(seat.Role)
@@ -281,12 +265,16 @@ func (a *App) addOrchestratorSeat(orchestrator config.OrchestratorMeta, leadID s
 		}
 		spec = orchestrators.RoleSpec{Name: roleKey, Label: roleKey}
 	}
+	pick, err := a.pickForRole(orchestrator, spec, agentpick.Pick{AdapterID: strings.TrimSpace(seat.AdapterID)})
+	if err != nil {
+		return
+	}
 	name := strings.TrimSpace(seat.Name)
 	if name == "" {
 		name = orchestrator.Title + " · " + strings.ToLower(spec.Label)
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
-		ProjectID: orchestrator.ProjectID, Cwd: orchestrator.Cwd, Name: name, NameFixed: true, AdapterID: adapter,
+		ProjectID: orchestrator.ProjectID, Cwd: orchestrator.Cwd, Name: name, NameFixed: true, AdapterID: pick.AdapterID,
 		View: sessionlaunch.ViewChat, ParentID: leadID, CreatedBy: "orchestrator",
 	})
 	if err != nil {
@@ -294,13 +282,13 @@ func (a *App) addOrchestratorSeat(orchestrator config.OrchestratorMeta, leadID s
 	}
 	member := config.OrchestratorMemberMeta{
 		OrchestratorID: orchestrator.ID, SessionID: sess.ID, Role: spec.Name, RoleID: spec.ID,
-		Name: name, ReportsTo: leadID, Writes: spec.Writes, AdapterID: adapter, State: "active",
+		Name: name, ReportsTo: leadID, Writes: spec.Writes, AdapterID: pick.AdapterID, State: "active",
 		SkillsRequired: orchestrators.CleanStringList(spec.RequiredSkills), HiredAt: time.Now().UnixMilli(),
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.OrchestratorMembers = append(cfg.OrchestratorMembers, member)
 	})
-	a.applyOrchestratorChoices(orchestrator, sess.ID, adapter)
+	a.applyChatChoices(sess.ID, pick.Model, pick.Effort, "")
 	a.logOrchestrator(orchestrator.ID, orchestrators.MessageKindHire, &lead, &member, "Hired as "+spec.Label+".", nil)
 	a.warmChat(sess.ID)
 }
@@ -325,7 +313,7 @@ func (a *App) SetOrchestratorMemberState(orchestratorID, sessionID, state string
 		}
 		return a.releaseOrchestratorMember(orchestratorID, sessionID, "", "")
 	}
-	a.updateSeat(orchestratorID, sessionID, func(m *config.OrchestratorMemberMeta) { m.State = state })
+	a.setSeatState(orchestratorID, sessionID, state)
 	if a.app != nil {
 		a.emit("orchestrators:changed")
 	}
@@ -812,6 +800,7 @@ func (a *App) SaveOrchestratorRole(role config.OrchestratorRoleMeta) (config.Orc
 			spec.Icon = ex.Icon
 			spec.RequiredSkills = ex.RequiredSkills
 			spec.Resources = ex.Resources
+			spec.Agents = ex.Agents
 		}
 	}
 	saved, err := a.SaveCustomOrchestratorRole(spec)
@@ -822,7 +811,7 @@ func (a *App) SaveOrchestratorRole(role config.OrchestratorRoleMeta) (config.Orc
 }
 
 // SaveCustomOrchestratorRole updates or inserts a full orchestrators.Role including icon,
-// required skills, and resource references.
+// required skills, resource references and the agents it runs on.
 func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators.Role, error) {
 	if a.store == nil {
 		return orchestrators.Role{}, fmt.Errorf("store is not ready")
@@ -848,6 +837,7 @@ func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators
 	role.Icon = strings.TrimSpace(role.Icon)
 	role.RequiredSkills = orchestrators.CleanStringList(role.RequiredSkills)
 	role.Resources = orchestrators.CleanStringList(role.Resources)
+	role.Agents = agentpick.Clean(role.Agents)
 	if role.ID == orchestrators.LeadRoleID || role.Name == orchestrators.LeadRoleName {
 		role.Enabled = true
 		role.BuiltIn = true
@@ -863,7 +853,7 @@ func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators
 				lib[i] = orchestrators.RoleSpec{
 					ID: role.ID, Name: role.Name, Label: role.Label,
 					Description: role.Description, SystemPrompt: role.SystemPrompt,
-					Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources,
+					Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources, Agents: role.Agents,
 					Writes: role.Writes, BuiltIn: prev.BuiltIn || role.BuiltIn, Enabled: role.Enabled,
 				}
 				if lib[i].ID == orchestrators.LeadRoleID {
@@ -880,7 +870,7 @@ func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators
 			spec := orchestrators.RoleSpec{
 				ID: role.ID, Name: role.Name, Label: role.Label,
 				Description: role.Description, SystemPrompt: role.SystemPrompt,
-				Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources,
+				Icon: role.Icon, RequiredSkills: role.RequiredSkills, Resources: role.Resources, Agents: role.Agents,
 				Writes: role.Writes, BuiltIn: false, Enabled: role.Enabled,
 			}
 			lib = append(lib, spec)
@@ -889,12 +879,8 @@ func (a *App) SaveCustomOrchestratorRole(role orchestrators.Role) (orchestrators
 		cfg.OrchestratorRoles = roleSpecsToMeta(lib)
 	})
 	extras := orchestrators.LoadRoleExtras(a.store.DataDir())
-	if saved.Icon != "" || len(saved.RequiredSkills) > 0 || len(saved.Resources) > 0 {
-		extras[saved.ID] = orchestrators.RoleExtra{
-			Icon:           saved.Icon,
-			RequiredSkills: saved.RequiredSkills,
-			Resources:      saved.Resources,
-		}
+	if ex, kept := orchestrators.ExtraOf(saved); kept {
+		extras[saved.ID] = ex
 	} else {
 		delete(extras, saved.ID)
 	}

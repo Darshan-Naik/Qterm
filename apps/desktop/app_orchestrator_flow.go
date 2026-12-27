@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"qterm/internal/agentpick"
 	"qterm/internal/config"
 	"qterm/internal/managed"
 	"qterm/internal/orchestrators"
@@ -44,12 +45,13 @@ func (a *App) noteMemberTurn(sessionID string, working, failed bool) {
 	if next == seat.State {
 		return
 	}
-	a.updateSeat(t.ID, sessionID, func(m *config.OrchestratorMemberMeta) { m.State = next })
+	a.setSeatState(t.ID, sessionID, next)
 	a.emit("orchestrators:changed")
 }
 
 // startOrchestrators pauses the orchestrators whose agents went down with the last run.
 func (a *App) startOrchestrators() {
+	a.onTurnFailure(a.memberFailed)
 	var paused []string
 	_ = a.store.Update(func(cfg *config.AppConfig) { paused = orchestrators.PauseAtLaunch(cfg) })
 	for _, id := range paused {
@@ -125,6 +127,10 @@ func (a *App) updateSeat(orchestratorID, sessionID string, fn func(m *config.Orc
 	})
 }
 
+func (a *App) setSeatState(orchestratorID, sessionID, state string) {
+	a.updateSeat(orchestratorID, sessionID, func(m *config.OrchestratorMemberMeta) { m.State = state })
+}
+
 func (a *App) updateOrchestrator(orchestratorID string, fn func(t *config.OrchestratorMeta)) {
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Orchestrators {
@@ -158,16 +164,10 @@ func (a *App) tellMember(orchestratorID, sessionID, text string) {
 	_ = a.submitPrompt(sessionID, text)
 }
 
-// applyOrchestratorChoices starts a member's chat on the team's model and effort,
-// for this session only. They only mean something under the orchestrator's agent.
-func (a *App) applyOrchestratorChoices(t config.OrchestratorMeta, sessionID, adapterID string) {
-	if a.chat == nil || (t.Model == "" && t.Effort == "") {
-		return
-	}
-	if t.AdapterID != "" && adapterID != t.AdapterID {
-		return
-	}
-	a.chat.SyncMeta(sessionID, "", t.Model, t.Effort)
+// tellSeat puts a message on the team's record and in front of its recipient.
+func (a *App) tellSeat(orchestratorID, kind string, from *config.OrchestratorMemberMeta, to config.OrchestratorMemberMeta, body string) {
+	a.logOrchestrator(orchestratorID, kind, from, &to, body, nil)
+	a.tellMember(orchestratorID, to.SessionID, orchestrators.FormatOrchestratorMessage(kind, from.Role, from.Name, body, nil))
 }
 
 // seatWrites reports whether a seat may edit files: the flag it was hired
@@ -195,7 +195,8 @@ type teamHireInput struct {
 	Title          string
 	Charter        string
 	ReportsTo      string
-	AdapterID      string
+	// Agent is what whoever hires asked for, if anything.
+	Agent agentpick.Pick
 }
 
 // hireOrchestratorMember adds a seat to an orchestrator and starts it on its charter. Any
@@ -256,6 +257,14 @@ func (a *App) hireOrchestratorMember(in teamHireInput) (config.OrchestratorMembe
 		reportsTo = m
 	}
 
+	pick, err := a.pickForRole(t, *spec, in.Agent)
+	if err != nil {
+		return config.OrchestratorMemberMeta{}, orchestratorFail(err.Error())
+	}
+	if _, err := a.crewAdapter(pick.AdapterID); err != nil {
+		return config.OrchestratorMemberMeta{}, err
+	}
+
 	if orchestratorEnded(t.Status) {
 		was := "closed"
 		if t.Status == orchestrators.StatusCancelled {
@@ -273,20 +282,12 @@ func (a *App) hireOrchestratorMember(in teamHireInput) (config.OrchestratorMembe
 	if title == "" {
 		title = spec.Label
 	}
-	adapterID := strings.TrimSpace(in.AdapterID)
-	if adapterID == "" {
-		adapterID = t.AdapterID
-	}
-	adapterID, err := a.crewAdapter(adapterID)
-	if err != nil {
-		return config.OrchestratorMemberMeta{}, err
-	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: t.ProjectID,
 		Cwd:       t.Cwd,
 		Name:      title,
 		NameFixed: true,
-		AdapterID: adapterID,
+		AdapterID: pick.AdapterID,
 		View:      sessionlaunch.ViewChat,
 		ParentID:  t.LeadSessionID,
 		CreatedBy: "orchestrator",
@@ -299,19 +300,19 @@ func (a *App) hireOrchestratorMember(in teamHireInput) (config.OrchestratorMembe
 	member := config.OrchestratorMemberMeta{
 		OrchestratorID: t.ID, SessionID: sess.ID, Role: spec.Name, RoleID: spec.ID,
 		Name: title, Charter: charter, ReportsTo: reportsTo.SessionID,
-		Writes: spec.Writes, AdapterID: adapterID, State: "active",
+		Writes: spec.Writes, AdapterID: pick.AdapterID, State: "active",
 		SkillsRequired: orchestrators.CleanStringList(spec.RequiredSkills),
 		HiredAt:        time.Now().UnixMilli(),
 	}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.OrchestratorMembers = append(cfg.OrchestratorMembers, member)
 	})
-	a.applyOrchestratorChoices(t, sess.ID, adapterID)
+	a.applyChatChoices(sess.ID, pick.Model, pick.Effort, "")
 	var from *config.OrchestratorMemberMeta
 	if hirer.SessionID != "" {
 		from = &hirer
 	}
-	a.logOrchestrator(t.ID, orchestrators.MessageKindHire, from, &member, "Hired as "+spec.Label+". "+charter, nil)
+	a.logOrchestrator(t.ID, orchestrators.MessageKindHire, from, &member, fmt.Sprintf("Hired as %s on %s. %s", spec.Label, agentName(pick.AdapterID), charter), nil)
 
 	// Anyone can hire, so the lead is told when someone else does; otherwise
 	// it plans against an orchestrator it no longer knows the shape of.
@@ -324,8 +325,7 @@ func (a *App) hireOrchestratorMember(in teamHireInput) (config.OrchestratorMembe
 			}
 		}
 		body := fmt.Sprintf("I hired %s (%s): %s\n\nThey report to %s. The team is now %d members.", title, spec.Name, charter, memberLabel(reportsTo), live)
-		a.logOrchestrator(t.ID, orchestrators.MessageKindNote, &hirer, &lead, body, nil)
-		a.tellMember(t.ID, lead.SessionID, orchestrators.FormatOrchestratorMessage("note", hirer.Role, hirer.Name, body, nil))
+		a.tellSeat(t.ID, orchestrators.MessageKindNote, &hirer, lead, body)
 	}
 
 	fromRole, fromName := orchestrators.LeadRoleName, t.Title+" · lead"
@@ -365,7 +365,7 @@ func (a *App) interruptOrchestratorMember(orchestratorID, memberID, bySession, r
 	by, _ := seatBySession(seats, bySession)
 	_ = a.interruptAgent(target.SessionID)
 	if target.State == "blocked" {
-		a.updateSeat(orchestratorID, target.SessionID, func(m *config.OrchestratorMemberMeta) { m.State = "active" })
+		a.setSeatState(orchestratorID, target.SessionID, orchestrators.MemberActive)
 	}
 	body := "Stopped you mid-turn. " + reason
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindNote, &by, &target, body, nil)
@@ -409,9 +409,7 @@ func (a *App) releaseOrchestratorMember(orchestratorID, memberID, bySession, rea
 	// The lead's picture of the team has to stay true when someone else
 	// changes it.
 	if lead, ok := leadSeat(seats); ok && hasBy && by.SessionID != lead.SessionID {
-		body := "I released " + memberLabel(target) + "." + suffix
-		a.logOrchestrator(orchestratorID, orchestrators.MessageKindNote, &by, &lead, body, nil)
-		a.tellMember(orchestratorID, lead.SessionID, orchestrators.FormatOrchestratorMessage("note", by.Role, by.Name, body, nil))
+		a.tellSeat(orchestratorID, orchestrators.MessageKindNote, &by, lead, "I released "+memberLabel(target)+"."+suffix)
 	}
 	if a.app != nil {
 		a.emit("orchestrators:changed")
@@ -514,7 +512,7 @@ func (a *App) cancelOrchestrator(orchestratorID, reason string) error {
 	if lead, ok := leadSeat(a.orchestratorSeats(orchestratorID)); ok {
 		_ = a.interruptAgent(lead.SessionID)
 		if lead.State == "blocked" {
-			a.updateSeat(orchestratorID, lead.SessionID, func(m *config.OrchestratorMemberMeta) { m.State = "active" })
+			a.setSeatState(orchestratorID, lead.SessionID, orchestrators.MemberActive)
 		}
 	}
 	a.updateOrchestrator(orchestratorID, func(tm *config.OrchestratorMeta) {
@@ -649,11 +647,18 @@ func (a *App) noteOrchestratorUserMessage(sessionID, body string) {
 	}
 	a.logOrchestrator(t.ID, orchestrators.MessageKindUser, nil, &seat, body, nil)
 	// Speaking to a paused orchestrator picks it up again.
-	if t.Status == orchestrators.StatusPaused {
-		a.updateOrchestrator(t.ID, func(tm *config.OrchestratorMeta) { tm.Status = orchestrators.StatusActive })
-		a.logOrchestrator(t.ID, orchestrators.MessageKindNote, nil, nil, "Resumed by the user.", nil)
-		a.emit("orchestrators:changed")
+	a.unpauseOrchestrator(t, "Resumed by the user.")
+}
+
+// unpauseOrchestrator has a paused orchestrator read as running again: someone on
+// it went on.
+func (a *App) unpauseOrchestrator(t config.OrchestratorMeta, note string) {
+	if t.Status != orchestrators.StatusPaused {
+		return
 	}
+	a.updateOrchestrator(t.ID, func(tm *config.OrchestratorMeta) { tm.Status = orchestrators.StatusActive })
+	a.logOrchestrator(t.ID, orchestrators.MessageKindNote, nil, nil, note, nil)
+	a.emit("orchestrators:changed")
 }
 
 // ── skills ──────────────────────────────────────────────────────────────────

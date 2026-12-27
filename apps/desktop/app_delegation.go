@@ -306,9 +306,22 @@ func (a *App) reassignAgent(meta config.SessionMeta, pick agentpick.Pick, then s
 	if !a.isChatView(meta.ID) {
 		return fmt.Errorf("Only a session in the chat view can be given another agent.")
 	}
+	waiting, err := a.swapAgent(meta, pick)
+	if err != nil {
+		return err
+	}
+	if then = strings.TrimSpace(then); then == "" {
+		then = "You are taking this work over from the agent above, which had to stop. Check what state the files are in, then carry on and finish it."
+	}
+	return a.submitPrompt(meta.ID, strings.Join(append([]string{then}, waiting...), "\n\n"))
+}
+
+// swapAgent is the move itself. It returns what was sent while the old agent
+// couldn't work.
+func (a *App) swapAgent(meta config.SessionMeta, pick agentpick.Pick) ([]string, error) {
 	// The turn it is on ends without being the end of the work.
 	if _, busy := pendingMoves.LoadOrStore(meta.ID, struct{}{}); busy {
-		return fmt.Errorf("That session is being moved. Try again in a moment.")
+		return nil, fmt.Errorf("That session is being moved. Try again in a moment.")
 	}
 	defer pendingMoves.Delete(meta.ID)
 	// What was sent while it couldn't work goes to the new one, after this.
@@ -323,12 +336,9 @@ func (a *App) reassignAgent(meta config.SessionMeta, pick agentpick.Pick, then s
 	if pick.AdapterID == sessionAdapterID(meta.AdapterID, meta.AgentCLI) {
 		a.applyChatChoices(meta.ID, pick.Model, pick.Effort, "")
 	} else if _, err := a.moveChatToAgent(meta.ID, agentMove{adapterID: pick.AdapterID, model: pick.Model, effort: pick.Effort}); err != nil {
-		return err
+		return nil, err
 	}
-	if then = strings.TrimSpace(then); then == "" {
-		then = "You are taking this work over from the agent above, which had to stop. Check what state the files are in, then carry on and finish it."
-	}
-	return a.submitPrompt(meta.ID, strings.Join(append([]string{then}, waiting...), "\n\n"))
+	return waiting, nil
 }
 
 // ── Lifecycle ──

@@ -84,10 +84,13 @@ func (a *App) limitResetAt(adapterID string) int64 {
 
 // resumesByItself reports whether a session waits out a usage limit without
 // being told to: every one if the user said so, and always one nobody is
-// sitting at, which an agent, a bot or a schedule started.
+// sitting at, which an agent, a bot or a schedule started, or a team's lead.
 func (a *App) resumesByItself(meta config.SessionMeta) bool {
 	switch meta.CreatedBy {
 	case createdByAgent, createdBySchedule, "bot", "orchestrator":
+		return true
+	}
+	if _, _, onTeam := a.orchestratorSeat(meta.ID); onTeam {
 		return true
 	}
 	return a.store.Get().ResumeAfterLimit
