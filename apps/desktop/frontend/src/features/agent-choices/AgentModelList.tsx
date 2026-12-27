@@ -79,13 +79,14 @@ export function AgentModelList({
 
   const pick = (row: ModelRow | undefined) => {
     if (!row || isBlocked(row)) return;
+    // Picked again, it is what the user wants: there was only the effort left to choose.
+    if (isPicked(row)) return onDone();
     const moves = row.adapterId !== value?.adapterId;
     onChange(pickRow(value, row), moves ? "agent" : "model");
     // With levels to choose from, they are now along the bottom; unless moving
     // to another agent asks something first.
     if (!row.model?.efforts?.length || (moves && switchNote)) {
-      onDone();
-      return;
+      return onDone();
     }
     setShownId(row.adapterId);
     setQuery("");

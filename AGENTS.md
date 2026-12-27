@@ -52,6 +52,13 @@ apps/desktop/app_checkouts.go, frontend/src/lib/checkout.ts
   # What works on files takes a checkout id, never a bare path, and follows
   # checkoutInFront (the focused session's or file's, else the one picked in the sidebar).
 
+apps/desktop/frontend/src/features/prompt/
+  # Every box that takes a prompt is PromptInput (PromptField in a form) with usePromptMenu:
+  # never a textarea. Outside it a prompt is one plain string, tags and all (references.ts,
+  # features/review/noteText.ts). Show one with PromptText, name one with readablePrompt
+  # (Go: internal/prompttext). A new thing to tag is an item in promptMenuItems.ts, a kind in
+  # tokens.ts and a chip in TokenChip.tsx. Agent, model and effort are picked with AgentModelPicker.
+
 apps/desktop/internal/activity/
   # What every session's agent is doing (working, blocked, done, background
   # work). Ask it or subscribe; never work it out from the pty, chat or window.
