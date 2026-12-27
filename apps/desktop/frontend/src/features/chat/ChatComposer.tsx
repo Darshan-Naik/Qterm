@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { ArrowUp, MessagesSquare, Plus, RotateCcw, Square } from "lucide-react";
+import { ArrowUp, MessagesSquare, Plus, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
@@ -109,7 +109,6 @@ type ChatComposerProps = {
   working?: boolean;
   /** Paused on an approval: the turn is the user's. */
   waiting?: boolean;
-  canRetry?: boolean;
   suggestion?: string;
   activity?: string;
   commands?: ChatCommand[];
@@ -160,7 +159,6 @@ type ChatComposerProps = {
   /** Sends the answer the agent recommends to its question: ⌘⏎ with nothing written. */
   onSendRecommended?: () => void;
   onInterrupt?: () => void;
-  onRetry?: () => void;
   onSendQueuedNow?: (id: string) => void;
   onRemoveQueued?: (id: string) => void;
   onTakeQueued?: (id: string) => Promise<ChatTakenMessage | null>;
@@ -176,7 +174,6 @@ export function ChatComposer({
   modeLocked = false,
   working = false,
   waiting = false,
-  canRetry,
   suggestion,
   commands = NO_COMMANDS,
   userHistory = NO_HISTORY,
@@ -212,7 +209,6 @@ export function ChatComposer({
   onSend,
   onSendRecommended,
   onInterrupt,
-  onRetry,
   onSendQueuedNow,
   onRemoveQueued,
   onTakeQueued,
@@ -695,20 +691,6 @@ export function ChatComposer({
               className={cn(ICON_BUTTON_CLASS, sideOpen && "bg-accent/70 text-foreground")}
             >
               <MessagesSquare className="size-3.5" />
-            </button>
-          </WithTooltip>
-        ) : null}
-
-        {canRetry && onRetry && !busy ? (
-          <WithTooltip label="Retry last turn" side="top">
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label="Retry last turn"
-              onClick={() => onRetry()}
-              className={ICON_BUTTON_CLASS}
-            >
-              <RotateCcw className="size-3.5" />
             </button>
           </WithTooltip>
         ) : null}

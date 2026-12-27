@@ -15,7 +15,6 @@ import {
   ChatRespondForm,
   ChatRespondPermission,
   ChatRespondRecovery,
-  ChatRetry,
   ChatRewindPreview,
   ChatRewindToWithFiles,
   ChatRunShell,
@@ -325,12 +324,6 @@ export function ChatPanel({
     [sessionId]
   );
 
-  const handleRetry = useCallback(() => {
-    void ChatRetry(sessionId).catch((e) =>
-      toast.error(String((e as { message?: string })?.message || e || "Could not retry"))
-    );
-  }, [sessionId]);
-
   const handleRunShell = useCallback(
     (command: string) =>
       ChatRunShell(sessionId, command).catch((e) => {
@@ -502,7 +495,6 @@ export function ChatPanel({
             <ExtensionComposerActions sessionId={sessionId} getText={() => composerRef.current?.getText() ?? ""} />
           ) : null
         }
-        canRetry={state.canRetry}
         suggestion={state.suggestion}
         activity={state.activity}
         commands={commands}
@@ -555,7 +547,6 @@ export function ChatPanel({
             toast.error(String((e as { message?: string })?.message || e || "Could not interrupt"))
           );
         }}
-        onRetry={handleRetry}
       />
     </div>
   );
