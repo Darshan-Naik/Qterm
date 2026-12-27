@@ -745,29 +745,36 @@ func (h *chatHostBridge) RequestApproval(req core.ChatApproval, abort <-chan str
 	if h.retired.Load() {
 		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
 	}
+	return h.app.askInChat(h.sessionID, req, abort)
+}
+
+// askInChat puts something to the user in a session's chat and waits for the
+// answer: what its agent asks, or a step the app wants their word on whatever
+// the agent runs under. An error is no answer: the session closed, or abort.
+func (a *App) askInChat(sessionID string, req chat.Approval, abort <-chan struct{}) (chat.ApprovalResponse, error) {
 	id := strings.TrimSpace(req.ID)
 	if id == "" {
 		id = "approval"
 	}
 	req.ID = id
-	key := h.sessionID + "\x00" + id
+	key := sessionID + "\x00" + id
 	ch := make(chan core.ChatApprovalResponse, 1)
-	h.app.approvalMu.Lock()
-	if h.app.approvals == nil {
-		h.app.approvals = map[string]chan core.ChatApprovalResponse{}
+	a.approvalMu.Lock()
+	if a.approvals == nil {
+		a.approvals = map[string]chan core.ChatApprovalResponse{}
 	}
-	h.app.approvals[key] = ch
-	h.app.approvalMu.Unlock()
+	a.approvals[key] = ch
+	a.approvalMu.Unlock()
 
-	h.app.approvalAdded(h.sessionID, req)
+	a.approvalAdded(sessionID, req)
 	answered := false
-	defer func() { h.app.approvalSettled(h.sessionID, id, answered) }()
+	defer func() { a.approvalSettled(sessionID, id, answered) }()
 
 	select {
 	case <-abort:
-		h.app.approvalMu.Lock()
-		delete(h.app.approvals, key)
-		h.app.approvalMu.Unlock()
+		a.approvalMu.Lock()
+		delete(a.approvals, key)
+		a.approvalMu.Unlock()
 		return core.ChatApprovalResponse{}, fmt.Errorf("cancelled")
 	case resp, ok := <-ch:
 		if !ok {

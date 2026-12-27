@@ -530,6 +530,8 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.ListAgents(caller, args)
 	case "delegate_task":
 		return host.DelegateTask(caller, args)
+	case "become_orchestrator":
+		return host.BecomeOrchestrator(caller, args)
 	case "reassign_task":
 		return host.ReassignTask(caller, args)
 	case "send_prompt":

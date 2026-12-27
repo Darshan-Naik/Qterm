@@ -22,6 +22,10 @@ var delegateTools = map[string]bool{
 	"reassign_task": true,
 }
 
+// becomeOrchestrator is only for a chat of the user's own: a team runs in the
+// chat view, and a session on a team or a bot's answers to someone already.
+const becomeOrchestrator = "become_orchestrator"
+
 func delegationTools() []Tool {
 	return []Tool{
 		{
@@ -41,6 +45,19 @@ func delegationTools() []Tool {
 					"branch":    map[string]any{"type": "string", "description": "Give it a git worktree of its own on this branch (made if needed), so its edits stay apart from yours. Omit to work in the same checkout, which is fine for reading and reviewing."},
 					"projectId": map[string]any{"type": "string", "description": "Project to work in (see list_projects). Defaults to your own."},
 				}),
+			},
+		},
+		{
+			Name:        becomeOrchestrator,
+			Description: "Turn this session into an orchestrator: you become the lead of a team you hire, keeping this conversation, and stop doing the work yourself. Use it when the user asks for a team, or when what they asked for is several substantial pieces that need coordinating as they go. For one or two pieces of work you want back, delegate_task is simpler. It takes effect when this turn ends, so end your turn straight after; you are then prompted to start hiring. The user may be asked first.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"title", "brief"},
+				"properties": map[string]any{
+					"title": map[string]any{"type": "string", "description": "What the work is, in a few words."},
+					"brief": map[string]any{"type": "string", "description": "The goal and what is known so far, for the team: they cannot see this conversation, so it has to stand on its own."},
+					"gated": map[string]any{"type": "boolean", "description": "True to have the team stop for the user's approval before anything irreversible. Defaults to false."},
+				},
 			},
 		},
 		{

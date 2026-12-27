@@ -4,10 +4,14 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"qterm/internal/agentpick"
+	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/mdtext"
+	"qterm/internal/orchestrators"
 )
 
 // Handing work to another agent. The deciding is in app_delegation.go and
@@ -103,6 +107,46 @@ func (h *controlHost) ReassignTask(caller string, args map[string]any) (any, err
 		return nil, control.Fail(err.Error())
 	}
 	return map[string]any{"ok": true, "taskId": meta.ID, "agent": pick.AdapterID}, nil
+}
+
+// BecomeOrchestrator turns the caller into the lead of a team of its own.
+func (h *controlHost) BecomeOrchestrator(caller string, args map[string]any) (any, error) {
+	title, brief := argString(args, "title"), argString(args, "brief")
+	if title == "" || brief == "" {
+		return nil, control.Fail("Need a title and a brief: your team can't see this conversation.")
+	}
+	meta, ok := h.app.sessionMeta(caller)
+	if !ok {
+		return nil, control.Fail("Control plane is not ready.")
+	}
+	if err := h.app.promotionRefusal(meta); err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	// A team acts without asking. A session that has to ask before each step can't
+	// give itself that; the user can.
+	if !agentpick.ActsAlone(h.app.modeOf(caller)) {
+		resp, err := h.app.askInChat(caller, chat.Approval{
+			ID: "become-orchestrator:" + uuid.NewString()[:8], ToolName: "become_orchestrator",
+			Title:  "Turn this session into an orchestrator: " + title,
+			Reason: "It will hire a team that works without asking at each step.",
+			Input:  map[string]any{"brief": brief},
+		}, nil)
+		if err != nil || resp.Decision != "allow" {
+			return nil, control.Fail("The user said no. Carry on in this session, or ask them how they want it done.")
+		}
+	}
+	approval := orchestrators.ApprovalAutonomous
+	if gated, _ := args["gated"].(bool); gated {
+		approval = orchestrators.ApprovalGated
+	}
+	o, err := h.app.promoteToOrchestrator(promoteInput{SessionID: caller, Title: title, Brief: brief, Approval: approval})
+	if err != nil {
+		return nil, control.Fail(err.Error())
+	}
+	return map[string]any{
+		"ok": true, "orchestratorId": o.ID, "orchestrator": o.Title,
+		"note": "End your turn now. You will be started again as the lead and prompted to hire your team.",
+	}, nil
 }
 
 func delegatedBy(meta config.SessionMeta, sessionID string) bool {

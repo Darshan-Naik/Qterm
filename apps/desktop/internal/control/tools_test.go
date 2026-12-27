@@ -17,6 +17,9 @@ func (stubHost) Caller(id string) (Caller, bool) {
 func (stubHost) ListAgents(string, map[string]any) (any, error) {
 	return []any{}, nil
 }
+func (stubHost) BecomeOrchestrator(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) DelegateTask(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
@@ -196,10 +199,10 @@ func (stubHost) TeamRequestGate(string, map[string]any) (any, error) {
 func (stubHost) TeamFinish(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) TeamHire(string, map[string]any) (any, error) {
+func (stubHost) TeamReassign(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
-func (stubHost) TeamReassign(string, map[string]any) (any, error) {
+func (stubHost) TeamHire(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }
 func (stubHost) AppExtensionGuide(string, map[string]any) (any, error) {
@@ -316,10 +319,10 @@ func TestToolsForCaller_IncludesExpand(t *testing.T) {
 		"team_request_gate",
 		"team_finish",
 		"team_hire",
+		"team_reassign",
 		"app_extension_list",
 		"list_mcp_status",
 		"chat_mcp_servers",
-		"team_reassign",
 		"reconnect_mcp",
 		"read_terminal_output",
 		"interrupt_terminal",

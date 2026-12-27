@@ -11,6 +11,7 @@ type Host interface {
 	SpawnSession(callerSessionID string, args map[string]any) (SessionView, error)
 	ListAgents(callerSessionID string, args map[string]any) (any, error)
 	DelegateTask(callerSessionID string, args map[string]any) (any, error)
+	BecomeOrchestrator(callerSessionID string, args map[string]any) (any, error)
 	ReassignTask(callerSessionID string, args map[string]any) (any, error)
 	SendPrompt(callerSessionID, sessionID, prompt string) error
 	InterruptSession(callerSessionID, sessionID string) error
@@ -112,8 +113,8 @@ type Host interface {
 	TeamRequestGate(callerSessionID string, args map[string]any) (any, error)
 	TeamFinish(callerSessionID string, args map[string]any) (any, error)
 	TeamHire(callerSessionID string, args map[string]any) (any, error)
-
 	TeamReassign(callerSessionID string, args map[string]any) (any, error)
+
 	// App extensions
 	AppExtensionGuide(callerSessionID string, args map[string]any) (any, error)
 	AppExtensionList(callerSessionID string, args map[string]any) (any, error)

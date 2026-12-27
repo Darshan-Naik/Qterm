@@ -110,6 +110,14 @@ func TestVisible_ByRole(t *testing.T) {
 		{"lead", "delegate_task", false},
 		{"member", "reassign_task", false},
 		{"lead", "list_agents", true},
+		{"member", "team_reassign", true},
+		{"user", "team_reassign", false},
+		// Only a chat of the user's own can become a lead.
+		{"user", "become_orchestrator", true},
+		{"user-cli", "become_orchestrator", false},
+		{"worker", "become_orchestrator", false},
+		{"bot", "become_orchestrator", false},
+		{"lead", "become_orchestrator", false},
 		{"bot", "list_agents", true},
 		// Ordinary tools.
 		{"user", "write_terminal", true},

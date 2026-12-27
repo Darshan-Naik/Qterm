@@ -100,6 +100,9 @@ func Visible(c Caller, name string, opts ToolOpts) bool {
 	if strings.HasPrefix(name, jobToolPrefix) {
 		return c.Role == RoleWorker
 	}
+	if name == becomeOrchestrator {
+		return c.Role == RoleSession && c.InChat
+	}
 	if delegateTools[name] {
 		return !c.OnOrchestrator() && c.Role != RoleBot
 	}
