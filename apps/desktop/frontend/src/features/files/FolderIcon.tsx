@@ -9,6 +9,6 @@ export function FolderIcon({ path, open, className }: { path: string; open: bool
   const scheme = useIconScheme();
   const src = pack && folderIconUrl(pack, path, open, scheme);
   if (src) return <img src={src} alt="" draggable={false} className={cn("size-3.5 shrink-0 object-contain", className)} />;
-  const { Icon, className: color } = getFolderIcon(open);
+  const { Icon, className: color } = getFolderIcon(open, path);
   return <Icon className={cn("size-3.5 shrink-0", color, className)} />;
 }
