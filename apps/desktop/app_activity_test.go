@@ -108,6 +108,7 @@ func TestAgentThatDiedIsNotWorking(t *testing.T) {
 func hook(a *App, event string, raw map[string]any) {
 	for _, in := range core.ParseHook(core.ParseInput{Source: "claude", Event: event, SessionID: "s", Raw: raw}) {
 		a.noteAgentEvent(in)
+		a.observeHarnessIntent(in.Type, "s", in.Payload)
 	}
 }
 
@@ -227,6 +228,7 @@ func TestStopKeyIsLeftToAnAgentThatReportsItsStops(t *testing.T) {
 	a, _ := activityApp(t, func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{{ID: "s", AgentCLI: "claude"}}
 	})
+	since := time.Now()
 	hook(a, "UserPromptSubmit", nil)
 	a.noteStopKey("s", []byte{0x1b})
 	if !a.activity.State("s").Working {
@@ -235,5 +237,9 @@ func TestStopKeyIsLeftToAnAgentThatReportsItsStops(t *testing.T) {
 	hook(a, "Interrupt", nil)
 	if s := a.activity.State("s"); s.Working || s.Unread {
 		t.Fatalf("stopped: %+v", s)
+	}
+	// A scheduled run that waits on this turn has to hear of it.
+	if _, err := a.waitTurnEnd("s", since, time.Second); err != nil {
+		t.Fatalf("a stopped turn never ended: %v", err)
 	}
 }
