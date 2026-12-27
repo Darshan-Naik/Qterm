@@ -1,5 +1,7 @@
 package core
 
+import "qterm/internal/chat"
+
 // HistoryDeleter is an adapter that can erase one conversation from the
 // agent's own records, so it can't be found or resumed from the agent's side
 // once the app has deleted it. Adapters without it keep their history.
@@ -12,6 +14,13 @@ type HistoryDeleter interface {
 // can read (for searching what was said). "" means none on disk yet.
 type TranscriptLocator interface {
 	TranscriptPath(cwd, sessionID string) string
+}
+
+// RecordReader is a chat provider that can read a conversation from the files
+// its agent keeps, without starting the agent: what can be asked for many
+// conversations at once. Nothing on disk is nil and no error.
+type RecordReader interface {
+	ReadChatRecord(cwd, resumeID string) ([]chat.Item, error)
 }
 
 // AsHistoryDeleter returns the delete surface when the adapter has one.

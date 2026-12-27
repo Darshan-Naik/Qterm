@@ -105,6 +105,11 @@ func (chatProvider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 	return items, nil
 }
 
+// ReadChatRecord is the same: the transcript is all there is to read.
+func (p chatProvider) ReadChatRecord(cwd, resumeID string) ([]chat.Item, error) {
+	return p.LoadChatHistory(cwd, resumeID)
+}
+
 func transcriptItems(entries []transcriptEntry) []chat.Item {
 	items := []chat.Item{}
 	index := map[string]int{}

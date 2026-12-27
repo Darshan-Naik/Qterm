@@ -32,6 +32,7 @@ type (
 	ChatCommand          = core.ChatCommand
 	Features             = core.Features
 	ChatProvider         = core.ChatProvider
+	RecordReader         = core.RecordReader
 	ChatForker           = core.ChatForker
 	ChatForkOptions      = core.ChatForkOptions
 	ChatConnection       = core.ChatConnection

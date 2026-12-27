@@ -29,7 +29,12 @@ func (provider) LoadChatHistory(cwd, resumeID string) ([]chat.Item, error) {
 			return items, nil
 		}
 	}
-	path := findRollout(resumeID)
+	return provider{}.ReadChatRecord(cwd, resumeID)
+}
+
+// ReadChatRecord reads the rollout file, without a server.
+func (provider) ReadChatRecord(_, resumeID string) ([]chat.Item, error) {
+	path := findRollout(strings.TrimSpace(resumeID))
 	if path == "" {
 		return nil, nil
 	}

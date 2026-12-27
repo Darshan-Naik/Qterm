@@ -10,6 +10,7 @@ import (
 
 	"qterm/internal/agentcli"
 	"qterm/internal/fsx"
+	"qterm/internal/sessionsearch"
 )
 
 // minConversationQuery: shorter than this and nearly every conversation
@@ -51,9 +52,21 @@ func cachedTranscriptPath(cli, cwd, id string) string {
 	return path
 }
 
+// SearchSessions finds the user's sessions (live and archived) by name, by
+// what they asked and by what the agent said, best first.
+func (a *App) SearchSessions(query string) []sessionsearch.Hit {
+	sessions := a.talkSessions()
+	in := make([]sessionsearch.Session, len(sessions))
+	for i, meta := range sessions {
+		in[i] = sessionsearch.Session{ID: meta.ID, Name: meta.Name, At: lastWorkedIn(meta)}
+	}
+	return a.sessionIndex().Search(query, in)
+}
+
 // SearchSessionConversations returns the ids of the app's sessions (live
-// and archived) whose conversation mentions query. Conversations the app
-// holds no session for are the history palette's to find.
+// and archived) whose record mentions query anywhere, tool output included.
+// The index answers for the talk; only the records of the rest are read.
+// Conversations the app holds no session for are the history palette's to find.
 func (a *App) SearchSessionConversations(query string) []string {
 	query = strings.TrimSpace(query)
 	if a.store == nil || utf8.RuneCountInString(query) < minConversationQuery {
@@ -68,9 +81,14 @@ func (a *App) SearchSessionConversations(query string) []string {
 	conversationSearchMu.Unlock()
 	defer cancel()
 
+	out := []string{}
 	owners := map[string][]string{}
 	files := make([]string, 0, 32)
 	for _, meta := range a.store.Get().Sessions {
+		if a.sessionIndex().Says(talkDoc(meta), query) {
+			out = append(out, meta.ID)
+			continue
+		}
 		for _, rec := range sessionRecords(meta) {
 			if ctx.Err() != nil {
 				return []string{}
@@ -89,7 +107,6 @@ func (a *App) SearchSessionConversations(query string) []string {
 	if ctx.Err() != nil {
 		return []string{}
 	}
-	out := make([]string, 0, len(hits))
 	seen := map[string]bool{}
 	for _, path := range files {
 		if !hits[path] {

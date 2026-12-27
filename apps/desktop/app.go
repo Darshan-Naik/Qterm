@@ -99,6 +99,7 @@ type App struct {
 	historyMu              sync.Mutex
 	historyLoads           map[string]chan struct{}
 	historyDone            map[string]bool
+	talk                   talkIndex // what was said in every session, for searching
 	turnMu                 sync.Mutex
 	turnEnds               map[string]turnEnd
 	turnWaiters            map[string][]chan turnEnd
@@ -281,6 +282,7 @@ func (a *App) startup() {
 	a.emit("app:ready")
 	go a.prewarmWorkspace()
 	go a.runIdleSweep()
+	a.startTalkIndex()
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,
@@ -342,6 +344,7 @@ func (a *App) shutdown() {
 		if a.ptyOut != nil {
 			a.ptyOut.FlushAll()
 		}
+		a.stopTalkIndex()
 		a.activity.Close()
 		a.stopSchedules()
 		a.stopProviderUpdates()
@@ -518,6 +521,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 func (a *App) removeSessionMeta(sessionID string) {
 	a.clearAgentBindsForQterm(sessionID)
 	a.handoffsWaiting().Clear(sessionID)
+	defer a.sessionIndex().Forget(sessionID)
 	if a.scrollback != nil {
 		a.scrollback.Remove(sessionID)
 	}

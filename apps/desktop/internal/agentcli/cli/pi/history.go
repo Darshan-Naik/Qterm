@@ -43,6 +43,11 @@ func (provider) LoadChatHistory(_, resumeID string) ([]chat.Item, error) {
 	return h.items, sc.Err()
 }
 
+// ReadChatRecord is the same: the file is all there is to read.
+func (p provider) ReadChatRecord(cwd, resumeID string) ([]chat.Item, error) {
+	return p.LoadChatHistory(cwd, resumeID)
+}
+
 type history struct {
 	items []chat.Item
 	tools map[string]int // tool call id → index in items

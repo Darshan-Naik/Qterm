@@ -2,6 +2,7 @@ package orchestrators
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -217,6 +218,12 @@ func FormatOrchestratorMessage(kind, fromRole, fromName, body string, artifacts 
 	b.WriteString("\n\n" + orchestratorMessageClosing)
 	return b.String()
 }
+
+var memberMarkerRE = regexp.MustCompile(`^\[Team [a-z-]+ · .+\]\n`)
+
+// IsOrchestratorMessage reports whether a message came from a teammate rather
+// than the user.
+func IsOrchestratorMessage(text string) bool { return memberMarkerRE.MatchString(text) }
 
 // FormatOrchestratorCharter builds the initial framed prompt sent to a hired teammate.
 func FormatOrchestratorCharter(title, charter, leadName string) string {

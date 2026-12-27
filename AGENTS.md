@@ -60,6 +60,11 @@ apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.
 
+apps/desktop/internal/sessionsearch/
+  # What was said in every session, prompts and replies only, for the search
+  # across sessions and the sidebar's. app_session_index.go keeps it in step.
+  # Never log what is in it.
+
 apps/desktop/internal/agentusage/
   # token totals and plan limits: one Source per agent (source.go), kept live by Service
 

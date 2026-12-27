@@ -97,6 +97,11 @@ func (a *App) readConversation(meta config.SessionMeta) []chat.Item {
 		a.keepEarlierConversations(meta, recs[:len(recs)-1])
 	}
 
+	return joinRecords(recs, parts)
+}
+
+// joinRecords is one conversation out of what each agent has of it.
+func joinRecords(recs []config.EarlierConversation, parts [][]chat.Item) []chat.Item {
 	joined := make([]chat.Part, len(recs))
 	for i, rec := range recs {
 		key := rec.ResumeID

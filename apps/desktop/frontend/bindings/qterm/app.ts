@@ -91,6 +91,9 @@ import * as pullrequest$0 from "./internal/pullrequest/models.js";
 import * as schedules$0 from "./internal/schedules/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as sessionsearch$0 from "./internal/sessionsearch/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as symbols$0 from "./internal/symbols/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -2593,6 +2596,14 @@ export function Ready(): $CancellablePromise<boolean> {
     return $Call.ByID(3534976060);
 }
 
+/**
+ * RefreshSessionSearch brings the index up to date, and returns once it is.
+ * What it finds on the way is announced as it goes.
+ */
+export function RefreshSessionSearch(): $CancellablePromise<void> {
+    return $Call.ByID(1866055172);
+}
+
 export function ReloadAppExtension(id: string): $CancellablePromise<void> {
     return $Call.ByID(1244096976, id);
 }
@@ -3086,11 +3097,20 @@ export function SearchScrollback(query: string, sessionIDs: string[] | null): $C
 
 /**
  * SearchSessionConversations returns the ids of the app's sessions (live
- * and archived) whose conversation mentions query. Conversations the app
- * holds no session for are the history palette's to find.
+ * and archived) whose record mentions query anywhere, tool output included.
+ * The index answers for the talk; only the records of the rest are read.
+ * Conversations the app holds no session for are the history palette's to find.
  */
 export function SearchSessionConversations(query: string): $CancellablePromise<string[] | null> {
     return $Call.ByID(3857634653, query);
+}
+
+/**
+ * SearchSessions finds the user's sessions (live and archived) by name, by
+ * what they asked and by what the agent said, best first.
+ */
+export function SearchSessions(query: string): $CancellablePromise<sessionsearch$0.Hit[] | null> {
+    return $Call.ByID(4288389104, query);
 }
 
 /**

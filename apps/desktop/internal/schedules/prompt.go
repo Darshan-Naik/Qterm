@@ -2,8 +2,15 @@ package schedules
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
+
+var scheduledMarkerRE = regexp.MustCompile(`^\[Scheduled run · .+\]\n`)
+
+// IsScheduledPrompt reports whether a message was sent on a schedule rather
+// than typed.
+func IsScheduledPrompt(text string) bool { return scheduledMarkerRE.MatchString(text) }
 
 // FormatScheduledPrompt wraps a prompt so scheduled runs are recognizable.
 func FormatScheduledPrompt(name, prompt, notify string) string {
