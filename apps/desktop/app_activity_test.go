@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -143,6 +144,7 @@ func TestBackgroundCommandShowsThroughLaterTurns(t *testing.T) {
 // A terminal's agent stopped on a permission prompt is mid-turn: a run that
 // waits on it isn't done, and neither is one the user then stops left waiting.
 func TestQuestionInATerminalDoesNotEndTheTurn(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // no hooks that report stops
 	a, _ := activityApp(t, func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Fix", AdapterID: "claude"}}
 	})
@@ -172,5 +174,66 @@ func TestQuestionInATerminalDoesNotEndTheTurn(t *testing.T) {
 	a.noteStopKey("s", []byte{0x1b})
 	if _, err := a.waitTurnEnd("s", since, time.Second); err != nil {
 		t.Fatalf("a turn stopped at its question never ended: %v", err)
+	}
+}
+
+func TestAFinishedTurnNobodyReadIsRemindedOfOnceQuietly(t *testing.T) {
+	a, p := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Builder", AgentCLI: "claude"}}
+	})
+	idle := map[string]any{"notification_type": "idle_prompt"}
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "Stop", nil)
+	hook(a, "Notification", idle)
+	if len(p.posted) != 2 {
+		t.Fatalf("posted %+v", p.posted)
+	}
+	done, reminder := p.posted[0], p.posted[1]
+	if done.Silent || !reminder.Silent || reminder.ID != done.ID || reminder.Title != "Builder finished, unread" {
+		t.Fatalf("done %+v, reminder %+v", done, reminder)
+	}
+	// Looked at since: nothing to remind of.
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "Stop", nil)
+	a.SeenSession("s")
+	hook(a, "Notification", idle)
+	if len(p.posted) != 3 {
+		t.Fatalf("reminded of a turn already read: %+v", p.posted[3:])
+	}
+}
+
+func TestABlockedAgentSaysWhy(t *testing.T) {
+	a, p := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Builder", AgentCLI: "claude"}}
+	})
+	hook(a, "UserPromptSubmit", nil)
+	hook(a, "PermissionRequest", map[string]any{"tool_name": "Bash"})
+	hook(a, "Notification", map[string]any{"notification_type": "permission_prompt"})
+	if len(p.posted) != 1 || p.posted[0].Title != "Builder needs your approval" || p.posted[0].Body == "" {
+		t.Fatalf("posted %+v", p.posted)
+	}
+}
+
+func TestStopKeyIsLeftToAnAgentThatReportsItsStops(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".claude", "plugins", "qterm", "hooks")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "hooks.json"), []byte(`{"hooks":{"Interrupt":[]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", AgentCLI: "claude"}}
+	})
+	hook(a, "UserPromptSubmit", nil)
+	a.noteStopKey("s", []byte{0x1b})
+	if !a.activity.State("s").Working {
+		t.Fatal("Escape may only have closed a menu")
+	}
+	hook(a, "Interrupt", nil)
+	if s := a.activity.State("s"); s.Working || s.Unread {
+		t.Fatalf("stopped: %+v", s)
 	}
 }

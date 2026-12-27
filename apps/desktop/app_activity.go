@@ -85,7 +85,24 @@ func (a *App) noteAgentEvent(intent agentcli.Intent) {
 	if ev.Kind == activity.TurnEnd || ev.Kind == activity.TurnReminder {
 		ev.Quiet = a.quietTurn(intent.SessionID)
 	}
+	unread := a.activity.State(intent.SessionID).Unread
 	a.activity.Apply(intent.SessionID, ev)
+	if ev.Kind == activity.TurnReminder && !ev.Quiet && unread && a.activity.State(intent.SessionID).Unread {
+		a.remindUnread(intent.SessionID)
+	}
+}
+
+// remindUnread says once more, without a sound, that a turn ended which nobody
+// has looked at. It takes the place of what was said when it did. A bot's
+// reply was the news itself, and isn't said twice.
+func (a *App) remindUnread(sessionID string) {
+	if _, isBot := a.botForOwnSession(sessionID); isBot {
+		return
+	}
+	a.notifyNews(sessionNews{
+		kind: notify.KindTaskComplete, sessionID: sessionID, suffix: "finished, unread",
+		body: "The agent finished its turn a while ago and is waiting for you to look.", silent: true,
+	})
 }
 
 // onActivityChange passes a session's new state to everything that shows or
@@ -145,7 +162,7 @@ func (a *App) announceActivity(c activity.Change) {
 	id := c.After.SessionID
 	switch {
 	case !c.Before.Blocked && c.After.Blocked && !a.chatRouted(id):
-		a.notifyKind(notify.KindNeedsInput, id, "needs input", titleOr(c.After.Notice, "An agent is waiting in this terminal."))
+		a.notifyKind(notify.KindNeedsInput, id, c.After.Ask.Headline(), titleOr(c.After.Notice, "An agent is waiting in this terminal."))
 	case c.Before.Unread || !c.After.Unread:
 	case c.After.Failed:
 		a.notifyNews(sessionNews{

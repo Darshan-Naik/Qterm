@@ -61,7 +61,10 @@ static UNUserNotificationCenter *qtermNotificationCenter(void) {
 - (void)userNotificationCenter:(UNUserNotificationCenter *)center
        willPresentNotification:(UNNotification *)notification
          withCompletionHandler:(void (^)(UNNotificationPresentationOptions))completionHandler {
-	UNNotificationPresentationOptions opts = UNNotificationPresentationOptionSound | UNNotificationPresentationOptionList | UNNotificationPresentationOptionBadge;
+	UNNotificationPresentationOptions opts = UNNotificationPresentationOptionList | UNNotificationPresentationOptionBadge;
+	if (notification.request.content.sound != nil) {
+		opts |= UNNotificationPresentationOptionSound;
+	}
 	if (@available(macOS 11.0, *)) {
 		opts |= UNNotificationPresentationOptionBanner;
 	}
@@ -226,7 +229,7 @@ void QtermSetDockBadge(int count) {
 	});
 }
 
-void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId) {
+void QtermNotifyPost(const char *ident, const char *title, const char *body, const char *sessionId, const char *approvalId, int silent) {
 	QtermNotifyInit();
 	if (ident == NULL || title == NULL) {
 		return;
@@ -241,7 +244,7 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 	if (body != NULL) {
 		content.body = [NSString stringWithUTF8String:body];
 	}
-	content.sound = [UNNotificationSound defaultSound];
+	content.sound = silent ? nil : [UNNotificationSound defaultSound];
 	content.categoryIdentifier = QtermNotifyCategory;
 	content.badge = @(qtermBadgeCount);
 	if (sessionId != NULL && sessionId[0] != 0) {
@@ -254,7 +257,7 @@ void QtermNotifyPost(const char *ident, const char *title, const char *body, con
 		}
 	}
 	if (@available(macOS 12.0, *)) {
-		content.interruptionLevel = UNNotificationInterruptionLevelTimeSensitive;
+		content.interruptionLevel = silent ? UNNotificationInterruptionLevelActive : UNNotificationInterruptionLevelTimeSensitive;
 	}
 	UNNotificationRequest *req = [UNNotificationRequest requestWithIdentifier:nid content:content trigger:nil];
 	[c addNotificationRequest:req withCompletionHandler:^(NSError *error) {

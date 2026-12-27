@@ -8,6 +8,8 @@ type Note struct {
 	SessionID string
 	// An approval the banner can answer with Allow and Deny.
 	ApprovalID string
+	// Silent posts it without a sound.
+	Silent bool
 }
 
 // ActivateHandler is called when the user clicks a notification.

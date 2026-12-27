@@ -104,6 +104,8 @@ type sessionNews struct {
 	// approvalID is set when a plain allow or deny answers it.
 	approvalID string
 	failed     bool
+	// silent: a reminder, not news.
+	silent bool
 }
 
 // alertKind is how the notch shows it.
@@ -166,6 +168,7 @@ func (a *App) notifyNews(n sessionNews) {
 		body:       n.body,
 		sessionID:  n.sessionID,
 		approvalID: n.approvalID,
+		silent:     n.silent,
 		// Waiting or done, words answer it. An approval wants a yes or no, and a
 		// finished command has nobody to read them.
 		reply: n.kind != notify.KindCommandDone && !n.approval,

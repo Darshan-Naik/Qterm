@@ -23,6 +23,8 @@ type announcement struct {
 	approvalID string
 	// reply: the agent can be answered in words.
 	reply bool
+	// silent: shown without a sound.
+	silent bool
 }
 
 func (a *App) announce(n announcement) {
@@ -35,7 +37,7 @@ func (a *App) announce(n announcement) {
 	}
 	if a.poster != nil {
 		a.poster.Post(notify.Note{
-			ID: n.tag, Title: n.title, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID,
+			ID: n.tag, Title: n.title, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID, Silent: n.silent,
 		})
 	}
 }
