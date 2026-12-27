@@ -101,6 +101,8 @@ export const uiStore = createStore<UIState>({
   terminalDrawerSplitId: null,
   terminalDrawerTabsByScope: {},
   agentSessionsOpen: false,
+  sessionSearchOpen: false,
+  chatJump: null,
   snippetsOpen: false,
   aboutOpen: false,
   appMode: "workspace",
@@ -171,6 +173,7 @@ export function openSettings(page: SettingsPage = "appearance") {
     projectPickerOpen: false,
     terminalFindOpen: false,
     agentSessionsOpen: false,
+    sessionSearchOpen: false,
     snippetsOpen: false,
   });
 }
@@ -182,9 +185,22 @@ export function openProjectPicker(initialQuery = "") {
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
+    sessionSearchOpen: false,
     snippetsOpen: false,
     terminalFindOpen: false,
   });
+}
+
+export function toggleSessionSearch() {
+  uiStore.set((s) => ({
+    sessionSearchOpen: !s.sessionSearchOpen,
+    projectPickerOpen: false,
+    paletteOpen: false,
+    quickOpen: false,
+    agentSessionsOpen: false,
+    snippetsOpen: false,
+    terminalFindOpen: false,
+  }));
 }
 
 export function closeSettings() {

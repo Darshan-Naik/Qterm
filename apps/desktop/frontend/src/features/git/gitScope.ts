@@ -91,6 +91,7 @@ export async function openGitToolkitAt(
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
+    sessionSearchOpen: false,
     terminalFindOpen: false,
   });
   return next;

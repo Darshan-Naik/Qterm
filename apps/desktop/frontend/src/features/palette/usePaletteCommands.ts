@@ -42,6 +42,7 @@ import {
   SquareStack,
   SquareTerminal,
   Terminal,
+  TextSearch,
   Trash2,
   Users,
   X,
@@ -51,6 +52,7 @@ import {
 import { toast } from "sonner";
 import {
   openProjectPicker,
+  toggleSessionSearch,
   openSettings,
   persistUIPrefs,
   toggleZenMode,
@@ -207,6 +209,16 @@ export function usePaletteCommands(
         available: sessions.length > 0,
         pinned: true,
         run: () => openProjectPicker("#"),
+      },
+      {
+        id: "search-sessions",
+        label: "Search in Sessions",
+        group: "Session",
+        icon: TextSearch,
+        hotkey: key("searchSessions"),
+        keywords: ["find", "conversation", "prompt", "reply", "said", "history"],
+        pinned: true,
+        run: toggleSessionSearch,
       },
       {
         id: "new-chat",

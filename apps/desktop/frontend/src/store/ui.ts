@@ -1,5 +1,6 @@
 export type {
   AnimateState,
+  ChatJump,
   SessionState,
   AppMode,
   FilesPanelState,
@@ -66,6 +67,7 @@ export {
   closeSettings,
   openAbout,
   openProjectPicker,
+  toggleSessionSearch,
   openSettings,
   uiStore,
   useUI,

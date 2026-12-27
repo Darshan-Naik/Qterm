@@ -53,6 +53,7 @@ const CLOSED_OVERLAYS = {
   quickOpen: false,
   agentSessionsOpen: false,
   snippetsOpen: false,
+  sessionSearchOpen: false,
   terminalFindOpen: false,
 } as const;
 

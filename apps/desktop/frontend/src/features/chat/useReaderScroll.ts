@@ -29,7 +29,7 @@ function firstVisibleEntry(scroller: HTMLElement): { anchor: string; offset: num
   return anchor ? { anchor, offset: row.getBoundingClientRect().top - top } : null;
 }
 
-function findEntry(scroller: HTMLElement, anchor: string): HTMLElement | null {
+export function findEntry(scroller: HTMLElement, anchor: string): HTMLElement | null {
   return scroller.querySelector<HTMLElement>(`[${ENTRY_ATTR}="${CSS.escape(anchor)}"]`);
 }
 

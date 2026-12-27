@@ -4,6 +4,7 @@ export type ShortcutId =
   | "quickOpen"
   | "projectPicker"
   | "sessionPicker"
+  | "searchSessions"
   | "openShortcuts"
   | "toggleTerminal"
   | "agentSessions"

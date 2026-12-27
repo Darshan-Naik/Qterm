@@ -11,6 +11,7 @@ export function ExclusiveMenuDismiss() {
         (s.quickOpen && !prev.quickOpen) ||
         (s.aboutOpen && !prev.aboutOpen) ||
         (s.agentSessionsOpen && !prev.agentSessionsOpen) ||
+        (s.sessionSearchOpen && !prev.sessionSearchOpen) ||
         (s.pendingIntent && !prev.pendingIntent)
       ) {
         dismissExclusiveMenus();

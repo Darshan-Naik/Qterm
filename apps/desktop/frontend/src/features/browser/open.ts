@@ -8,6 +8,7 @@ export function openBrowserPanel(projectId: string) {
     paletteOpen: false,
     quickOpen: false,
     agentSessionsOpen: false,
+    sessionSearchOpen: false,
     terminalFindOpen: false,
   });
 }

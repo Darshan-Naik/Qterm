@@ -280,6 +280,7 @@ export function subscribeAppEvents(): () => void {
             quickOpen: false,
             agentSessionsOpen: false,
             snippetsOpen: false,
+            sessionSearchOpen: false,
             terminalFindOpen: false,
           });
           break;
@@ -292,6 +293,7 @@ export function subscribeAppEvents(): () => void {
             paletteOpen: false,
             quickOpen: false,
             snippetsOpen: false,
+            sessionSearchOpen: false,
             terminalFindOpen: false,
           });
           break;

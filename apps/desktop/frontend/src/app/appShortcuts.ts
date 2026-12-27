@@ -37,6 +37,7 @@ import {
   openSettings,
   persistUIPrefs,
   setUiZoom,
+  toggleSessionSearch,
   toggleZenMode,
   UI_ZOOM_DEFAULT,
   uiStore,
@@ -76,7 +77,7 @@ function escapeIsTaken(e: KeyboardEvent): boolean {
 
 function isTerminalClearCmdK(e: KeyboardEvent, id: ShortcutId): boolean {
   return (
-    id === "commandPalette" &&
+    (id === "commandPalette" || id === "searchSessions") &&
     e.metaKey &&
     !e.ctrlKey &&
     !e.shiftKey &&
@@ -93,6 +94,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       quickOpen: false,
       agentSessionsOpen: false,
       snippetsOpen: false,
+      sessionSearchOpen: false,
       terminalFindOpen: false,
     });
   },
@@ -103,11 +105,13 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       projectPickerOpen: false,
       agentSessionsOpen: false,
       snippetsOpen: false,
+      sessionSearchOpen: false,
       terminalFindOpen: false,
     });
   },
   projectPicker: () => openProjectPicker(""),
   sessionPicker: () => openProjectPicker("#"),
+  searchSessions: toggleSessionSearch,
   openShortcuts: () => {
     const st = uiStore.get();
     if (st.appMode === "settings" && st.settingsPage === "shortcuts") {
@@ -127,6 +131,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       paletteOpen: false,
       quickOpen: false,
       snippetsOpen: false,
+      sessionSearchOpen: false,
       terminalFindOpen: false,
     });
   },
@@ -186,6 +191,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   snippetPalette: () => {
     uiStore.set({
       snippetsOpen: true,
+      sessionSearchOpen: false,
       paletteOpen: false,
       quickOpen: false,
       agentSessionsOpen: false,
@@ -435,7 +441,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       shortcutDecisionCache.set(e, false);
       return false;
     }
-    // Let ⌘K clear the terminal when xterm has focus; ⌘⇧P still opens Command Palette everywhere.
+    // ⌘K clears the terminal while it has focus, whichever of the two it opens elsewhere.
     if (isTerminalClearCmdK(e, id)) {
       shortcutDecisionCache.set(e, false);
       return false;

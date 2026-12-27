@@ -35,6 +35,9 @@ const ProjectPicker = lazy(() =>
 const AgentSessions = lazy(() =>
   import("@/features/palette/AgentSessions").then((m) => ({ default: m.AgentSessions })),
 );
+const SessionSearch = lazy(() =>
+  import("@/features/palette/SessionSearch").then((m) => ({ default: m.SessionSearch })),
+);
 const SnippetPalette = lazy(() =>
   import("@/features/palette/SnippetPalette").then((m) => ({ default: m.SnippetPalette })),
 );
@@ -61,6 +64,7 @@ function LazyGlobalModals() {
   const quickOpen = useUI((s) => s.quickOpen);
   const projectPickerOpen = useUI((s) => s.projectPickerOpen);
   const agentSessionsOpen = useUI((s) => s.agentSessionsOpen);
+  const sessionSearchOpen = useUI((s) => s.sessionSearchOpen);
   const snippetsOpen = useUI((s) => s.snippetsOpen);
   const aboutOpen = useUI((s) => s.aboutOpen);
   const usagesOpen = useUsagesPanelOpen();
@@ -79,6 +83,9 @@ function LazyGlobalModals() {
       </MountOnFirstOpen>
       <MountOnFirstOpen open={agentSessionsOpen}>
         <AgentSessions />
+      </MountOnFirstOpen>
+      <MountOnFirstOpen open={sessionSearchOpen}>
+        <SessionSearch />
       </MountOnFirstOpen>
       <MountOnFirstOpen open={snippetsOpen}>
         <SnippetPalette />

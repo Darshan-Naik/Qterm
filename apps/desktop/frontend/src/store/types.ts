@@ -144,6 +144,9 @@ export type HookIntent = {
   payload: Record<string, unknown>;
 };
 
+/** Words to find in a session's conversation, and the text around them in the message meant. */
+export type ChatJump = { sessionId: string; text: string; near: string };
+
 export type UIState = {
   /** False until config is read so first-run setup can replace the workspace without a flash. */
   uiReady: boolean;
@@ -183,6 +186,10 @@ export type UIState = {
   terminalDrawerTabsByScope: Record<string, string[]>;
   /** ⌘⇧A agent session history palette */
   agentSessionsOpen: boolean;
+  /** Search in what was said in every session */
+  sessionSearchOpen: boolean;
+  /** What that search found in a chat, for the chat to show once it is open. */
+  chatJump: ChatJump | null;
   /** ⌘⇧S snippet picker */
   snippetsOpen: boolean;
   /** App menu → About */

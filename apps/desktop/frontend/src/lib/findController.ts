@@ -74,6 +74,7 @@ export function triggerAppFind(opts?: { dedupMs?: number }): boolean {
       quickOpen: false,
       agentSessionsOpen: false,
       snippetsOpen: false,
+      sessionSearchOpen: false,
     });
     return true;
   }

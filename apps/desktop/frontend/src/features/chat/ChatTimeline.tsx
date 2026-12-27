@@ -29,6 +29,7 @@ import { buildTimeline, type Timeline } from "./timeline";
 import { withoutBookkeeping } from "./turnCalls";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
+import { useChatJump } from "./useChatJump";
 import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
 import type { ChatBackgroundTask, ChatCommand, ChatItem, ChatModelOption, ChatState } from "./types";
 
@@ -150,6 +151,8 @@ export function ChatTimeline({
     entriesVersion: entries,
     listShown,
   });
+
+  useChatJump({ sessionId, items, ready, whole: hiddenCount === 0, scrollRef, search: find.search, setFollow });
 
   // A message just sent is followed to the bottom; one that was already there
   // (history loading, a session shown again) leaves the reader's place alone.

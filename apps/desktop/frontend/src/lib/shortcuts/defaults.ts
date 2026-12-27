@@ -29,6 +29,13 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
+    id: "searchSessions",
+    label: "Search in sessions",
+    description: 'Names, prompts and replies, or "an exact phrase"',
+    group: "General",
+    whenSettings: "block",
+  },
+  {
     id: "openShortcuts",
     label: "Keyboard shortcuts",
     description: "View and customize keyboard shortcuts",
@@ -424,6 +431,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   quickOpen: [mod("p")],
   projectPicker: [mod("o")],
   sessionPicker: [modShift("o", { alt: true, codes: ["KeyO"] })],
+  searchSessions: [mod("k", { alt: true, codes: ["KeyK"] })],
   openShortcuts: [mod("/", { codes: ["Slash"] })],
   toggleTerminal: [mod("j")],
   agentSessions: [modShift("a")],
