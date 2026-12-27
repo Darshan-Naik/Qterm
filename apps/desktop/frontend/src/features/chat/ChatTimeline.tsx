@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
+import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { openAbsoluteFile } from "@/features/files/open";
@@ -336,6 +337,7 @@ export function ChatTimeline({
     ]
   );
 
+  const stopTask = useCallback((task: ChatBackgroundTask) => ChatStopTask(sessionId, task.id), [sessionId]);
   const closeFind = useCallback(() => uiStore.set({ terminalFindOpen: false }), []);
   const backgroundTasks = state.backgroundTasks || [];
 
@@ -422,7 +424,7 @@ export function ChatTimeline({
                 <ChatNextStepCard item={nextStep} shortcut onPick={onPickNextStep} onDismiss={onDismissNextStep} />
               ) : null}
 
-              <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} />
+              <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} onStop={readOnly ? undefined : stopTask} />
 
               {state.working ? (
                 <ChatWorkingLine
