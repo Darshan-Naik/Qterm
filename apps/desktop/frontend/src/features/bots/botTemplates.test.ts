@@ -30,6 +30,8 @@ describe("BOT_TEMPLATES", () => {
       "ci-watcher",
       "test-writer",
       "session-manager",
+      "calendar-keeper",
+      "day-summary",
     ]) {
       assert.ok(ids.has(required), `missing expected template ${required}`);
     }
