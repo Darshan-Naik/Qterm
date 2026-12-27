@@ -1,7 +1,8 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowRight, Bot, Copy, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/segmented";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CommentPullRequest, ReviewPullRequest } from "../../../wailsjs/go/main/App";
@@ -13,6 +14,11 @@ import { PRStateIcon } from "./PRStateIcon";
 import { PRThread } from "./PRThread";
 import { usePRThreadQueue } from "./threadQueue";
 import { STATE_LABEL, STATE_TONE, type PRAct, type PullRequestCheck, type PullRequestComment, type PullRequestDetail } from "./types";
+
+const THREAD_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "unresolved", label: "Unresolved" },
+] as const;
 
 const REVIEW_VERB: Record<string, { verb: string; tone?: string }> = {
   approved: { verb: "approved", tone: "text-status-success" },
@@ -55,6 +61,10 @@ export function PRConversation({
   const [comment, setComment] = usePRDraft(path, pr.number, "comment");
   const { queuedIds } = usePRThreadQueue();
   const unresolved = pr.threads.filter((t) => !t.resolved).length;
+  // Nothing to narrow down when every thread is on one side.
+  const canFilter = unresolved > 0 && unresolved < pr.threads.length;
+  const [threadFilter, setThreadFilter] = useState<"all" | "unresolved">("all");
+  const threads = canFilter && threadFilter === "unresolved" ? pr.threads.filter((t) => !t.resolved) : pr.threads;
   const queuedCount = pr.threads.filter((t) => queuedIds.has(t.id)).length;
 
   // Reviews read as comments in one time-ordered stream with the discussion.
@@ -157,17 +167,27 @@ export function PRConversation({
         <Section
           title={`Review threads${unresolved ? ` · ${unresolved} open` : ""}${queuedCount ? ` · ${queuedCount} queued` : ""}`}
           action={
-            unresolved > 0 && live ? (
-              <WithTooltip label="Send unresolved comments to the focused agent">
-                <Button size="sm" variant="outline" className="h-6 text-[11px]" disabled={busy} onClick={() => onBrief("review")}>
-                  <Bot className="size-3.5" />
-                  Address review comments
-                </Button>
-              </WithTooltip>
-            ) : null
+            <>
+              {canFilter ? (
+                <Segmented
+                  label="Show review threads"
+                  options={THREAD_FILTERS}
+                  value={threadFilter}
+                  onChange={setThreadFilter}
+                />
+              ) : null}
+              {unresolved > 0 && live ? (
+                <WithTooltip label="Send unresolved comments to the focused agent">
+                  <Button size="sm" variant="outline" className="h-6 text-[11px]" disabled={busy} onClick={() => onBrief("review")}>
+                    <Bot className="size-3.5" />
+                    Address review comments
+                  </Button>
+                </WithTooltip>
+              ) : null}
+            </>
           }
         >
-          {pr.threads.map((t) => (
+          {threads.map((t) => (
             <PRThread key={t.id} path={path} number={pr.number} thread={t} act={act} onShowFile={onShowFile} />
           ))}
         </Section>
