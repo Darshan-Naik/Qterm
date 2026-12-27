@@ -548,11 +548,26 @@ export interface BotMeta {
     "showBubble"?: boolean | null;
     "bubbleX"?: number | null;
     "bubbleY"?: number | null;
+
+    /**
+     * BubbleDisplay is the display its face was last put on, and BubblePlaces
+     * where it was left on each one, by display id.
+     */
+    "bubbleDisplay"?: string;
+    "bubblePlaces"?: { [_ in string]?: BubblePlace } | null;
     "worktreeIds"?: string[] | null;
     "followedSessionIds"?: string[] | null;
     "lastPromptAt"?: number;
     "expression"?: BotExpression | null;
     "createdAt": string;
+}
+
+/**
+ * BubblePlace is where a bot's face was left on a display.
+ */
+export interface BubblePlace {
+    "x": number;
+    "y": number;
 }
 
 /**

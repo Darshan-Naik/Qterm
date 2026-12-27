@@ -147,24 +147,11 @@ func (a *App) workAreaForPoint(x, y int) application.Rect {
 	if a == nil || a.app == nil {
 		return screenWorkArea(nil)
 	}
-	screens := a.app.Screen.GetAll()
-	if len(screens) == 0 {
-		return screenWorkArea(nil)
+	screens := a.screens()
+	if s := screenAt(screens, x, y); s != nil {
+		return screenWorkArea(s)
 	}
-	primary := screens[0]
-	for _, s := range screens {
-		if s.IsPrimary {
-			primary = s
-		}
-		b := s.Bounds
-		if b.Width <= 0 || b.Height <= 0 {
-			b = application.Rect{X: s.X, Y: s.Y, Width: s.Size.Width, Height: s.Size.Height}
-		}
-		if x >= b.X && x < b.X+b.Width && y >= b.Y && y < b.Y+b.Height {
-			return screenWorkArea(s)
-		}
-	}
-	return screenWorkArea(primary)
+	return screenWorkArea(primaryScreen(screens))
 }
 
 func clampToRect(area application.Rect, width, height, x, y int) (int, int) {
@@ -189,30 +176,8 @@ func clampToRect(area application.Rect, width, height, x, y int) (int, int) {
 	return x, y
 }
 
-func (a *App) defaultBubblePos(index int) (x, y int) {
-	area := a.workAreaForPoint(0, 0)
-	if a != nil && a.app != nil {
-		for _, s := range a.app.Screen.GetAll() {
-			if s.IsPrimary {
-				area = screenWorkArea(s)
-				break
-			}
-		}
-	}
-	x = area.X + area.Width - botBubbleSize - botScreenEdge
-	y = area.Y + (area.Height*4)/10 - botBubbleSize/2 + index*botBubbleSize
-	return clampToRect(area, botBubbleSize, botBubbleSize, x, y)
-}
-
-func (a *App) resolveBubblePos(b config.BotMeta, index int) (x, y int) {
-	if b.BubbleX != nil && b.BubbleY != nil {
-		return *b.BubbleX, *b.BubbleY
-	}
-	return a.defaultBubblePos(index)
-}
-
 func (a *App) snapshotBot(b config.BotMeta, index int) BotOverlaySnapshot {
-	x, y := a.resolveBubblePos(b, index)
+	x, y := placeBubble(b, index, a.screens())
 	live, needs, waiting := a.botJobStats(b.ID)
 	color := strings.TrimSpace(b.Color)
 	if color == "" {
@@ -310,6 +275,7 @@ func (a *App) SaveBotBubblePosition(botID string, x, y int) error {
 	if botID == "" {
 		return fmt.Errorf("bot not found")
 	}
+	screens := a.screens()
 	found := false
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		for i := range cfg.Bots {
@@ -317,9 +283,7 @@ func (a *App) SaveBotBubblePosition(botID string, x, y int) error {
 				continue
 			}
 			found = true
-			bx, by := x, y
-			cfg.Bots[i].BubbleX = &bx
-			cfg.Bots[i].BubbleY = &by
+			rememberBubble(&cfg.Bots[i], x, y, screens)
 			return
 		}
 	})
@@ -649,7 +613,7 @@ func (a *App) SyncBotOverlays() error {
 	if a == nil || a.windows == nil || a.app == nil {
 		return nil
 	}
-	show := a.botBubblesOn() && !a.mainInFront()
+	show := a.botBubblesOn() && !a.workInFront()
 	for _, b := range a.ListBots() {
 		if !show || !botWantsBubble(b) || a.isBotPutAway(b.ID) {
 			a.HideBotBubble(b.ID)

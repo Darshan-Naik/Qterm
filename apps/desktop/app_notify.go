@@ -30,7 +30,7 @@ func (a *App) initNotify() {
 	})
 	a.poster.SetOnActiveChange(func() {
 		a.refreshBadge()
-		a.syncNotchFront()
+		a.onFocusChange()
 	})
 	a.poster.RequestAuth()
 }

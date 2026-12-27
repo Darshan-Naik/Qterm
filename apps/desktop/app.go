@@ -179,8 +179,8 @@ type App struct {
 	botLiveNoteMu    sync.Mutex
 	botLiveNotes     map[string]BotOverlayNote
 	botFrontMu       sync.Mutex
-	botFrontWant     bool
 	botFrontTimer    *time.Timer
+	botScreensTimer  *time.Timer
 	appInFront       bool
 	notch            *notch.Controller
 	notchDesk        *panel.Desk
@@ -264,6 +264,7 @@ func (a *App) startup() {
 	a.app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(_ *application.ApplicationEvent) {
 		application.InvokeAsync(a.setupMenu)
 		a.startNotch()
+		a.followScreens()
 	})
 	a.ready = true
 	a.noteLaunchVersion()

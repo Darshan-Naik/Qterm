@@ -466,6 +466,7 @@ func cloneConfig(cfg AppConfig) AppConfig {
 			b.ShowBubble = cloneBoolPtr(b.ShowBubble)
 			b.BubbleX = cloneIntPtr(b.BubbleX)
 			b.BubbleY = cloneIntPtr(b.BubbleY)
+			b.BubblePlaces = maps.Clone(b.BubblePlaces)
 			b.WorktreeIDs = slices.Clone(b.WorktreeIDs)
 			b.FollowedSessionIDs = slices.Clone(b.FollowedSessionIDs)
 			if b.Expression != nil {

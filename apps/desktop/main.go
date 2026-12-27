@@ -139,13 +139,13 @@ func main() {
 		host.markMainVisible()
 		// rc files may have been edited elsewhere; folder environments catch up.
 		shellenv.RefreshOnFocus()
-		host.onMainFocusChange(true)
+		host.onFocusChange()
 		host.usageOnFocus()
 	})
 	mainWindow.OnWindowEvent(events.Common.WindowLostFocus, func(_ *application.WindowEvent) {
 		host.refreshBadge()
 		host.updates.noteUse()
-		host.onMainFocusChange(false)
+		host.onFocusChange()
 	})
 
 	mainWindow.OnWindowEvent(events.Common.WindowRuntimeReady, func(_ *application.WindowEvent) {

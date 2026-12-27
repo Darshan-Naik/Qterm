@@ -6,7 +6,7 @@ import (
 
 // Each bot chooses whether it has a floating face; one switch over all of them
 // turns the faces off together. The switch is saved rather than read off the
-// screen: the faces step aside while the main window is in front, which is
+// screen: the faces step aside while one of the app's windows is in front, which is
 // where the switch is used from.
 
 // botBubblesOn reports whether bots' faces may show at all.
@@ -16,7 +16,7 @@ func (a *App) botBubblesOn() bool {
 
 // revealBotBubble shows a bot's face unless faces are off or stepping aside.
 func (a *App) revealBotBubble(botID string) {
-	if a.botBubblesOn() && !a.mainInFront() {
+	if a.botBubblesOn() && !a.workInFront() {
 		_ = a.ShowBotBubble(botID)
 	}
 }

@@ -16,7 +16,7 @@ func TestBotBubblesSwitchIsSavedAndBringsFacesBack(t *testing.T) {
 	if !a.botBubblesOn() {
 		t.Fatal("bubbles should be on until turned off")
 	}
-	// The faces are off screen while the main window is in front; the switch
+	// The faces are off screen while the app is in front; the switch
 	// must not read that as off.
 	a.appInFront = true
 	if on, err := a.ToggleBotBubbles(); err != nil || on {

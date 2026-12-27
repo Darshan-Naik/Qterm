@@ -308,22 +308,32 @@ type SessionMeta struct {
 
 // BotMeta is a standing agent with a role (see internal/bots).
 type BotMeta struct {
-	ID                 string         `json:"id"`
-	Name               string         `json:"name"`
-	Purpose            string         `json:"purpose"`
-	Soul               string         `json:"soul"`
-	AdapterID          string         `json:"adapterId"`
-	Icon               string         `json:"icon,omitempty"`
-	Color              string         `json:"color"`
-	SessionID          string         `json:"sessionId"`
-	ShowBubble         *bool          `json:"showBubble,omitempty"`
-	BubbleX            *int           `json:"bubbleX,omitempty"`
-	BubbleY            *int           `json:"bubbleY,omitempty"`
-	WorktreeIDs        []string       `json:"worktreeIds,omitempty"`
-	FollowedSessionIDs []string       `json:"followedSessionIds,omitempty"`
-	LastPromptAt       int64          `json:"lastPromptAt,omitempty"`
-	Expression         *BotExpression `json:"expression,omitempty"`
-	CreatedAt          time.Time      `json:"createdAt"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Purpose    string `json:"purpose"`
+	Soul       string `json:"soul"`
+	AdapterID  string `json:"adapterId"`
+	Icon       string `json:"icon,omitempty"`
+	Color      string `json:"color"`
+	SessionID  string `json:"sessionId"`
+	ShowBubble *bool  `json:"showBubble,omitempty"`
+	BubbleX    *int   `json:"bubbleX,omitempty"`
+	BubbleY    *int   `json:"bubbleY,omitempty"`
+	// BubbleDisplay is the display its face was last put on, and BubblePlaces
+	// where it was left on each one, by display id.
+	BubbleDisplay      string                 `json:"bubbleDisplay,omitempty"`
+	BubblePlaces       map[string]BubblePlace `json:"bubblePlaces,omitempty"`
+	WorktreeIDs        []string               `json:"worktreeIds,omitempty"`
+	FollowedSessionIDs []string               `json:"followedSessionIds,omitempty"`
+	LastPromptAt       int64                  `json:"lastPromptAt,omitempty"`
+	Expression         *BotExpression         `json:"expression,omitempty"`
+	CreatedAt          time.Time              `json:"createdAt"`
+}
+
+// BubblePlace is where a bot's face was left on a display.
+type BubblePlace struct {
+	X int `json:"x"`
+	Y int `json:"y"`
 }
 
 // BotExpression is a temporary face a bot puts on.

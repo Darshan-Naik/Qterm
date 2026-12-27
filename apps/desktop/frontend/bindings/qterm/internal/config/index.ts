@@ -16,6 +16,7 @@ export type {
     BotExpression,
     BotJobMeta,
     BotMeta,
+    BubblePlace,
     ChatChoices,
     EarlierConversation,
     KeyChord,
