@@ -563,15 +563,14 @@ func (a *App) ChatAnswerApproval(sessionID, approvalID, decision string, answers
 }
 
 // ChatRespondApproval answers a pending approval in full: an edited plan,
-// a tool server form's values, or a note sent back with a deny.
+// a tool server form's values, or a note sent back with a deny. A session the
+// user may only read is no exception: its agent is stopped on them, and
+// nobody else can answer.
 func (a *App) ChatRespondApproval(sessionID, approvalID string, resp chat.ApprovalResponse) error {
 	sessionID = strings.TrimSpace(sessionID)
 	approvalID = strings.TrimSpace(approvalID)
 	if sessionID == "" || approvalID == "" {
 		return fmt.Errorf("Need a session and an approval id.")
-	}
-	if err := a.guardChatUser(sessionID); err != nil {
-		return err
 	}
 	key := sessionID + "\x00" + approvalID
 	a.approvalMu.Lock()

@@ -290,6 +290,26 @@ func TestRespondApprovalCarriesPlanValuesAndMessage(t *testing.T) {
 	}
 }
 
+func TestUserAnswersWhatABotsWorkerIsStoppedOn(t *testing.T) {
+	a, _, _ := newTestBotHarness(t)
+	if err := a.guardChatUser("worker-s1"); err == nil {
+		t.Fatal("a worker is the bot's: the user can't message it")
+	}
+	host := &chatHostBridge{app: a, sessionID: "worker-s1"}
+	done := make(chan core.ChatApprovalResponse, 1)
+	go func() {
+		resp, _ := host.RequestApproval(core.ChatApproval{ID: "run", ToolName: "Bash"}, make(chan struct{}))
+		done <- resp
+	}()
+	waitFor(t, "the worker's approval", func() bool { return len(a.chat.Approvals("worker-s1")) == 1 })
+	if err := a.ChatRespondApproval("worker-s1", "run", chat.ApprovalResponse{Decision: "allow"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-done; got.Decision != "allow" {
+		t.Fatalf("response: %+v", got)
+	}
+}
+
 func TestHistoryLoadsOnceAheadOfLiveItems(t *testing.T) {
 	meta := chatSession("c1")
 	meta.AgentSessionID = "agent-123"

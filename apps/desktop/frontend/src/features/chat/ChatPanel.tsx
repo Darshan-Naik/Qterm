@@ -276,12 +276,13 @@ export function ChatPanel({
     [sessionId, dismissSideApproval]
   );
 
+  // Answerable on a session the user only watches as well: its agent is
+  // stopped on them, and nobody else can say.
   const approvalBanners = approvals.map((approval) => (
     <ChatApprovalBanner
       key={approval.id}
       approval={approval}
       sessionId={sessionId}
-      disabled={readOnly}
       onRespond={(resp) => answerApproval(approval.id, resp)}
     />
   ));
