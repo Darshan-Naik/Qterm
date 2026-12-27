@@ -36,7 +36,7 @@ import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
 import { NewChatProjectPicker } from "./NewChatProjectPicker";
 import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
-import { clearNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
+import { clearNewChatDraft, onNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { titleFromText, type NewChatKind } from "./newChatMemory";
 import { openNewChatTab } from "./newChatTab";
 import { createAutomation, createBot, startSession, startOrchestrator } from "./sendNewChat";
@@ -68,6 +68,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       return next;
     });
   }, []);
+  useEffect(() => onNewChatDraft(setDraftState), []);
   const [sending, setSending] = useState(false);
   const [installing, setInstalling] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -292,7 +293,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 branch={branch}
                 worktrees={picksWorktree ? worktrees : NO_WORKTREES}
                 value={worktree}
-                onPick={(path) => setDraft({ worktree: path })}
+                onPick={(path) => setDraft({ projectId, worktree: path })}
               />
             </>
           )}

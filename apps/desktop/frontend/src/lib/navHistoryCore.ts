@@ -13,6 +13,8 @@ export type NavSnapshot = {
   focusedSessionId: string | null;
   focusedPaneId: string | null;
   activeScope: string;
+  /** The worktree picked in it, when no session says where it is. */
+  activeCheckout?: string | null;
   sidebarView: SidebarView;
   editorOverlay: EditorOverlayState | null;
   gitPanel: GitPanelTarget | null;
@@ -29,6 +31,7 @@ export function navSnapshotsEqual(a: NavSnapshot, b: NavSnapshot): boolean {
     a.focusedSessionId === b.focusedSessionId &&
     a.focusedPaneId === b.focusedPaneId &&
     a.activeScope === b.activeScope &&
+    (a.activeCheckout ?? null) === (b.activeCheckout ?? null) &&
     a.sidebarView === b.sidebarView &&
     a.appMode === b.appMode &&
     a.settingsPage === b.settingsPage &&

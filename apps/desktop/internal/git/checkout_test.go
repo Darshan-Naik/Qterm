@@ -64,3 +64,18 @@ func TestCheckoutOf(t *testing.T) {
 		}
 	}
 }
+
+func TestHasWorktrees(t *testing.T) {
+	root, wt := worktreeRepo(t)
+	if !HasWorktrees(root) || !HasWorktrees(wt) {
+		t.Fatal("its worktree went unseen")
+	}
+	bare := t.TempDir()
+	if HasWorktrees(bare) {
+		t.Fatal("a plain folder has none")
+	}
+	gitCmd(t, bare, "init", "-b", "main")
+	if HasWorktrees(bare) {
+		t.Fatal("a new repository has none")
+	}
+}

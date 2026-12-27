@@ -24,6 +24,7 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
+import { sessionCheckout } from "@/lib/checkout";
 import { ListAutomations, ListProjects, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
@@ -43,6 +44,9 @@ export function subscribeAppEvents(): () => void {
     if (session && (isPanelTerminal(session) || session.botId)) return;
     const projectId = tabProjectId(s.focusedSessionId, s.sessions, s.workspaceTabProjects);
     if (projectId === undefined) return;
+    // The New tab opens on, and the panels stay on, the worktree just worked in.
+    const activeCheckout = session?.worktree ? sessionCheckout(session) : null;
+    if (s.activeCheckout !== activeCheckout) uiStore.set({ activeCheckout });
     const nextScope = scopeKey(projectId);
     if (s.activeScope === nextScope) return;
     uiStore.set({

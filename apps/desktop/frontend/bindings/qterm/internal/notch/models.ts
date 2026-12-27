@@ -94,6 +94,9 @@ export enum Mode {
  * ReplyBox is what an alert's reply box needs to know about its session.
  */
 export interface ReplyBox {
+    /**
+     * ProjectID is whose files it offers: a project's, or one of its worktrees'.
+     */
     "projectId": string;
     "adapterId": string;
 

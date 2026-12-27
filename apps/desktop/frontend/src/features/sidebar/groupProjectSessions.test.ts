@@ -34,6 +34,25 @@ describe("groupProjectSessions", () => {
     assert.equal(tree.worktrees.length, 0);
   });
 
+  it("keeps a session deeper in a worktree with that worktree, and says what is one", () => {
+    const tree = groupProjectSessions(
+      [
+        s({ id: "deep", name: "deep", cwd: "/repo/.worktree/feat/apps/web", worktree: "/repo/.worktree/feat" }),
+        s({ id: "nested", name: "nested", cwd: "/repo/vendor/lib" }),
+      ],
+      "/repo",
+      [{ path: "/repo/.worktree/feat", branch: "feat" }, { path: "/repo/.worktree/idle", branch: "idle" }]
+    );
+    assert.deepEqual(
+      tree.worktrees.map((w) => [w.label, w.linked, w.roots.length]),
+      [
+        ["feat", true, 1],
+        ["idle", true, 0],
+        ["lib", false, 1],
+      ]
+    );
+  });
+
   it("groups worktree sessions under their cwd", () => {
     const tree = groupProjectSessions(
       [

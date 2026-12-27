@@ -16,6 +16,7 @@ import {
   ListGitWorktrees,
   GetConfig,
   ListIDEs,
+  ProjectWorktrees,
 } from "../../wailsjs/go/main/App";
 
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
@@ -114,6 +115,17 @@ export function useGitWorktrees(path: string | undefined, enabled: boolean) {
     persist: false,
   });
   return res;
+}
+
+/** Every project's worktrees by project id, for pickers across projects. */
+export function useProjectWorktrees(enabled: boolean) {
+  return useQueryWhen(["project-worktrees"], {
+    fetcher: () => ProjectWorktrees(),
+    enabled,
+    staleTime: 2_000,
+    persist: true,
+    refetchOnSubscribe: "always",
+  });
 }
 
 export function invalidateGit(path: string) {

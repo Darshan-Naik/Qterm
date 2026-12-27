@@ -2460,6 +2460,14 @@ export function ProjectScripts(projectID: string, dir: string): $CancellableProm
     return $Call.ByID(2128543250, projectID, dir);
 }
 
+/**
+ * ProjectWorktrees is every project's worktrees a user can go to, by project
+ * id. Projects with none are left out, and git isn't run for them.
+ */
+export function ProjectWorktrees(): $CancellablePromise<{ [_ in string]?: git$0.Worktree[] | null } | null> {
+    return $Call.ByID(1001354860);
+}
+
 export function PromoteSession(id: string, projectID: string): $CancellablePromise<void> {
     return $Call.ByID(945429837, id, projectID);
 }

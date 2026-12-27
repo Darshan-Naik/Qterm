@@ -78,3 +78,18 @@ func resolveIn(dir, path string) string {
 	}
 	return filepath.Clean(path)
 }
+
+// HasWorktrees reports whether the repository path is in has linked worktrees,
+// without running git.
+func HasWorktrees(path string) bool {
+	root, err := findRoot(path)
+	if err != nil {
+		return false
+	}
+	common := commonDir(root)
+	if common == "" {
+		return false
+	}
+	linked, _ := os.ReadDir(filepath.Join(common, "worktrees"))
+	return len(linked) > 0
+}

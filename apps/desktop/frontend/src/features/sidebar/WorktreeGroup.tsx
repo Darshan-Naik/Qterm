@@ -12,9 +12,11 @@ import {
 import { WithTooltip } from "@/components/ui/tooltip";
 import { GitDirtyDot } from "@/features/git";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
+import { checkoutId, checkoutInFront } from "@/lib/checkout";
 import { confirm } from "@/lib/confirm";
+import { goToWorktree, pickWorktree } from "@/lib/goToProject";
 import { removeWorktree as deleteWorktree } from "@/lib/removeWorktree";
-import { createAgentChat, createTerminal } from "@/lib/sessions";
+import { createAgentChat, createTerminal, setActiveScope } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -59,6 +61,7 @@ export function WorktreeGroup({
   const folded = useIsFolded(foldKey);
   const ids = useMemo(() => collectNodeIds(worktree.roots), [worktree.roots]);
   const status = useUI((s) => rollupStatus(s.paneAnimations, ids));
+  const active = useUI((s) => !!projectId && worktree.linked && checkoutInFront(s) === checkoutId(projectId, worktree.cwd));
   const line = treeLineColor(color);
   const spine = worktreeSpine(index, count);
   const hasSessions = worktree.roots.length > 0;
@@ -100,9 +103,15 @@ export function WorktreeGroup({
         }}
       >
         <ContextMenuTrigger asChild>
-          <div className="group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors hover:bg-muted/40">
+          <div
+            className={cn(
+              "group/wt relative flex h-8 w-full min-w-0 items-center rounded-md transition-colors",
+              active ? "bg-muted/40" : "hover:bg-muted/40"
+            )}
+          >
             <button
               type="button"
+              aria-current={active || undefined}
               aria-expanded={hasSessions ? !folded : undefined}
               aria-label={
                 hasSessions ? (folded ? `Expand ${label}` : `Collapse ${label}`) : label
@@ -110,7 +119,10 @@ export function WorktreeGroup({
               className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 pl-2 pr-1 text-left"
               onClick={() => {
                 if (hasSessions) toggleFolded(foldKey);
-                else if (projectId) void createAgentChat(projectId, { cwd: worktree.cwd });
+                if (!projectId) return;
+                if (!worktree.linked) void setActiveScope(projectId);
+                else if (hasSessions) void pickWorktree(projectId, worktree.cwd);
+                else void goToWorktree(projectId, worktree.cwd);
               }}
             >
               <span className="relative flex size-[18px] shrink-0 items-center justify-center">
@@ -140,7 +152,12 @@ export function WorktreeGroup({
                 label={status ? `${worktree.cwd} · ${ROLLUP_LABEL[status]}` : worktree.cwd}
                 side="right"
               >
-                <span className="min-w-0 flex-1 truncate text-[13.5px] leading-tight text-foreground/80 group-hover/wt:text-foreground">
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-[13.5px] leading-tight group-hover/wt:text-foreground",
+                    active ? "font-medium text-foreground" : "text-foreground/80"
+                  )}
+                >
                   {label}
                 </span>
               </WithTooltip>

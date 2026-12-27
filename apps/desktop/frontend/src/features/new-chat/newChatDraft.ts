@@ -9,7 +9,7 @@ import { DEFAULT_ORCHESTRATOR_SETUP, type OrchestratorSetupState } from "./Orche
 /** What is set up in the New tab but not sent yet. */
 export type NewChatDraft = {
   kind: NewChatKind;
-  /** Null follows the sidebar's project; "" is Home. */
+  /** Null follows the sidebar's project and worktree; "" is Home. */
   projectId: string | null;
   /** A linked worktree of that project to run in. "" is the project's own folder. */
   worktree: string;
@@ -50,6 +50,23 @@ export function readNewChatDraft(): NewChatDraft {
 export function writeNewChatDraft(next: NewChatDraft): void {
   draft = next;
   setUnsaved("new-chat", next.text.trim() !== "" || next.attachments.length > 0);
+}
+
+const followers = new Set<(next: NewChatDraft) => void>();
+
+/** Hears when the draft is changed from outside the panel. */
+export function onNewChatDraft(cb: (next: NewChatDraft) => void): () => void {
+  followers.add(cb);
+  return () => {
+    followers.delete(cb);
+  };
+}
+
+/** Back to where the sidebar is, whatever was picked in the tab before. */
+export function followSidebarPlace(): void {
+  if (draft.projectId === null) return;
+  writeNewChatDraft({ ...draft, projectId: null, worktree: "" });
+  for (const cb of followers) cb(draft);
 }
 
 export function clearNewChatDraft(): void {

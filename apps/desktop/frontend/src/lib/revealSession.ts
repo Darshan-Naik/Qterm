@@ -32,7 +32,7 @@ export async function revealSessionInSidebar(sessionId: string): Promise<void> {
   const session = uiStore.get().sessions.find((s) => s.id === sessionId);
   if (session) {
     unfoldProject(session.projectId);
-    if (session.cwd) unfold(worktreeFoldKey(session.cwd));
+    if (session.cwd) unfold(worktreeFoldKey(session.worktree || session.cwd));
     if (session.parentSessionId) unfold(session.parentSessionId);
   }
   window.dispatchEvent(new CustomEvent(REVEAL_SESSION_EVENT, { detail: { sessionId } }));

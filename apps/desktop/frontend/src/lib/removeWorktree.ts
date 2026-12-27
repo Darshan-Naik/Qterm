@@ -1,5 +1,7 @@
 import { confirm } from "@/lib/confirm";
+import { splitCheckoutId } from "@/lib/checkout";
 import { invalidateGit } from "@/queries";
+import { uiStore } from "@/store/ui";
 import { RemoveWorktree } from "../../wailsjs/go/main/App";
 
 /**
@@ -22,6 +24,8 @@ export async function removeWorktree(repoPath: string, worktreePath: string, lab
     if (res.ok) {
       invalidateGit(repoPath);
       invalidateGit(worktreePath);
+      const picked = uiStore.get().activeCheckout;
+      if (picked && splitCheckoutId(picked).worktree === worktreePath) uiStore.set({ activeCheckout: null });
       return "";
     }
     if (res.dirty && !choice.force) {

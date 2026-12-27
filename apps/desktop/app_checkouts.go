@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"qterm/internal/git"
 	"qterm/internal/project"
@@ -89,4 +90,41 @@ func (a *App) sessionWorktree(projectID, cwd string) string {
 		return ""
 	}
 	return root
+}
+
+// maxWorktreeReads is how many repositories are asked for their worktrees at once.
+const maxWorktreeReads = 4
+
+// ProjectWorktrees is every project's worktrees a user can go to, by project
+// id. Projects with none are left out, and git isn't run for them.
+func (a *App) ProjectWorktrees() map[string][]git.Worktree {
+	out := map[string][]git.Worktree{}
+	if a.projects == nil {
+		return out
+	}
+	var mu sync.Mutex
+	var reads sync.WaitGroup
+	slots := make(chan struct{}, maxWorktreeReads)
+	for _, p := range a.projects.List() {
+		if p.ID == project.HomeID || p.Path == "" || !git.HasWorktrees(p.Path) {
+			continue
+		}
+		reads.Go(func() {
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			var own []git.Worktree
+			for _, wt := range a.ListGitWorktrees(p.Path) {
+				if !wt.Main && !wt.Bare && !wt.Prunable && wt.Path != p.Path {
+					own = append(own, wt)
+				}
+			}
+			if len(own) > 0 {
+				mu.Lock()
+				out[p.ID] = own
+				mu.Unlock()
+			}
+		})
+	}
+	reads.Wait()
+	return out
 }

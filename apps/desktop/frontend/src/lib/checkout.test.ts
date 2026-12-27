@@ -66,6 +66,10 @@ describe("checkoutInFront", () => {
     const s = { ...state, focusedSessionId: "feat" };
     assert.equal(projectCheckout(s, "p"), FEAT);
     assert.equal(projectCheckout(s, "q"), "q");
+    // Picked in p's list while a session of q is still in front.
+    const other = { ...state, sessions: [session("q1", "q", "/w/other")], focusedSessionId: "q1", activeCheckout: FEAT };
+    assert.equal(projectCheckout(other, "p"), FEAT);
+    assert.equal(checkoutInFront(other), "q");
   });
 });
 

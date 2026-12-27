@@ -55,10 +55,10 @@ export function checkoutInFront(s: Places): string | null {
   return s.projects.some((p) => p.id === session.projectId) ? sessionCheckout(session) : null;
 }
 
-/** The checkout in front when it is one of this project's, else the project's own. */
+/** The checkout in front, or picked, when it is one of this project's, else the project's own. */
 export function projectCheckout(s: Places, projectId: string): string {
-  const front = checkoutInFront(s) ?? pickedCheckout(s);
-  return front && splitCheckoutId(front).projectId === projectId ? front : projectId;
+  const isOurs = (id: string | null) => !!id && splitCheckoutId(id).projectId === projectId;
+  return [checkoutInFront(s), pickedCheckout(s)].find(isOurs) ?? projectId;
 }
 
 /** Where a new shell in a project starts: the checkout in front, when it is one of the project's. */

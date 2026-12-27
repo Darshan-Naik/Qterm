@@ -39,6 +39,7 @@ export function snapshotFromState(s: UIState): NavSnapshot {
     focusedSessionId: s.focusedSessionId,
     focusedPaneId: s.focusedPaneId,
     activeScope: s.activeScope,
+    activeCheckout: s.focusedSessionId ? null : s.activeCheckout,
     sidebarView: s.sidebarView,
     editorOverlay: s.editorOverlay,
     gitPanel: s.gitPanel,
@@ -120,6 +121,7 @@ async function applySnapshot(snap: NavSnapshot) {
     // Restore view / panel / mode after session focus (focusSession only touches focus + tree).
     const mode = snap.appMode === "setup" ? uiStore.get().appMode : snap.appMode;
     uiStore.set({
+      ...(snap.focusedSessionId ? null : { activeCheckout: snap.activeCheckout ?? null }),
       sidebarView: snap.sidebarView,
       editorOverlay: snap.editorOverlay,
       gitPanel: snap.gitPanel,

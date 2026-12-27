@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { asWorktrees, type GitWorktree } from "@/features/git/types";
-import { isUnbound } from "@/lib/sessions";
+import { pickedCheckout, splitCheckoutId } from "@/lib/checkout";
 import { useGitStatus, useGitWorktrees } from "@/queries";
 import { useUI, type ProjectInfo } from "@/store/ui";
 import type { NewChatDraft } from "./newChatDraft";
@@ -19,13 +19,15 @@ export type NewChatPlace = {
   branch: string;
 };
 
-/** Where the New tab's work will run: the picked project while it exists, else the sidebar's. */
+/** Where the New tab's work will run: the place picked in it while that exists, else the sidebar's. */
 export function useNewChatPlace(draft: NewChatDraft): NewChatPlace {
   const projects = useUI((s) => s.projects);
-  const activeScope = useUI((s) => s.activeScope);
+  const picked = useUI(pickedCheckout);
   const known = (id: string) => projects.some((p) => p.id === id);
-  const followed = !isUnbound(activeScope) && known(activeScope) ? activeScope : "";
-  const projectId = draft.projectId !== null && (draft.projectId === "" || known(draft.projectId)) ? draft.projectId : followed;
+  const sidebar = splitCheckoutId(picked ?? "");
+  const own = draft.projectId !== null && (draft.projectId === "" || known(draft.projectId));
+  const projectId = own && draft.projectId !== null ? draft.projectId : sidebar.projectId;
+  const wanted = own ? draft.worktree : sidebar.worktree;
   const project = projects.find((p) => p.id === projectId);
 
   const { data: listed } = useGitWorktrees(project?.path, !!project);
@@ -33,7 +35,8 @@ export function useNewChatPlace(draft: NewChatDraft): NewChatPlace {
     () => asWorktrees(listed).filter((w) => !w.main && !w.bare && !w.prunable),
     [listed]
   );
-  const worktree = worktrees.some((w) => w.path === draft.worktree) ? draft.worktree : "";
+  // Taken at its word until the list is in.
+  const worktree = !listed || worktrees.some((w) => w.path === wanted) ? wanted : "";
   const folder = worktree || project?.path || "";
   const { data: git } = useGitStatus(folder || undefined);
   return { projects, projectId, project, worktrees, worktree, folder, branch: git?.branch || "" };

@@ -10,6 +10,8 @@ export type WorktreeBucket = {
   cwd: string;
   /** Short label for the rail (folder basename). */
   label: string;
+  /** A worktree of the project, not just another folder a session works in. */
+  linked: boolean;
   roots: SessionNode[];
 };
 
@@ -111,20 +113,23 @@ export function groupProjectSessions(
   const roots: SessionNode[] = [];
   const buckets = new Map<string, SessionNode[]>();
   const branchHints = new Map<string, string>();
+  const linked = new Set<string>();
   if (extraWorktrees) {
     for (const wt of extraWorktrees) {
       const cwd = normalizePath(wt.path);
       if (!isWorktreeCwd(cwd, projectPath)) continue;
       if (!buckets.has(cwd)) buckets.set(cwd, []);
+      linked.add(cwd);
       if (wt.branch) branchHints.set(cwd, wt.branch);
     }
   }
   for (const node of top) {
-    const cwd = normalizePath(node.session.cwd);
+    const cwd = normalizePath(node.session.worktree || node.session.cwd);
     if (isWorktreeCwd(cwd, projectPath)) {
       const list = buckets.get(cwd) || [];
       list.push(node);
       buckets.set(cwd, list);
+      if (node.session.worktree) linked.add(cwd);
     } else {
       roots.push(node);
     }
@@ -135,7 +140,7 @@ export function groupProjectSessions(
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([cwd, list]) => {
       sortNodes(list);
-      return { cwd, label: branchHints.get(cwd) || basename(cwd), roots: list };
+      return { cwd, label: branchHints.get(cwd) || basename(cwd), linked: linked.has(cwd), roots: list };
     });
 
   return { roots, worktrees };

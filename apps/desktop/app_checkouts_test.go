@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"qterm/internal/config"
 	"qterm/internal/fsx"
 	"qterm/internal/project"
 )
@@ -99,5 +100,16 @@ func TestSessionWorktree(t *testing.T) {
 		if got := a.sessionWorktree("p", cwd); got != want {
 			t.Errorf("%q: got %q, want %q", cwd, got, want)
 		}
+	}
+}
+
+func TestProjectWorktrees(t *testing.T) {
+	a, _, wt := worktreeApp(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Projects = append(cfg.Projects, config.ProjectMeta{ID: "plain", Path: t.TempDir()})
+	})
+	got := a.ProjectWorktrees()
+	if len(got) != 1 || len(got["p"]) != 1 || realPath(got["p"][0].Path) != realPath(wt) || got["p"][0].Branch != "feat" {
+		t.Fatalf("got %+v", got)
 	}
 }

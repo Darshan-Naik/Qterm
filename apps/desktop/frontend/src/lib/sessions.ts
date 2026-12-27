@@ -74,6 +74,8 @@ export function promotePreviewSession(sessionId?: string) {
 export async function setActiveScope(scope: string) {
   const next = scopeKey(scope);
   const state = uiStore.get();
+  // Going to a project is going to its own checkout; pickWorktree says otherwise.
+  if (state.activeCheckout) uiStore.set({ activeCheckout: null });
   if (state.activeScope === next) return;
   uiStore.set({
     activeScope: next,

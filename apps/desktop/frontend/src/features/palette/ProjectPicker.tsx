@@ -1,24 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Command } from "cmdk";
-import { Search, TerminalSquare } from "lucide-react";
+import { GitBranch, Search, TerminalSquare } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { MatchText } from "@/components/ui/match-text";
 import { SearchCommand } from "@/components/ui/search-command";
+import { asWorktrees } from "@/features/git/types";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
-import { fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
-import { goToProject } from "@/lib/goToProject";
+import { checkoutId, checkoutInFront, pickedCheckout } from "@/lib/checkout";
+import { basename, fuzzySearch, type FuzzyKey } from "@/lib/fuzzy";
+import { goToProject, goToWorktree } from "@/lib/goToProject";
+import { projectAccent } from "@/lib/projectColors";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { cn } from "@/lib/utils";
+import { useProjectWorktrees } from "@/queries";
 import { uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
 const MAX_RESULTS = 50;
 const ACTIVE_PROJECT_BOOST = 0.02;
 
-const PROJECT_KEYS: readonly FuzzyKey<ProjectInfo>[] = [
-  { text: (p) => p.name },
-  { text: (p) => p.path, weight: 0.6 },
+/** A project, or one of its worktrees. */
+type PlaceEntry = {
+  /** lib/checkout. */
+  id: string;
+  project: ProjectInfo;
+  worktree?: { path: string; name: string };
+};
+
+const PLACE_KEYS: readonly FuzzyKey<PlaceEntry>[] = [
+  { text: (e) => e.worktree?.name ?? e.project.name },
+  { text: (e) => e.worktree?.path ?? e.project.path, weight: 0.6 },
+  { text: (e) => (e.worktree ? e.project.name : ""), weight: 0.5 },
 ];
 
 type SessionEntry = {
@@ -35,7 +48,7 @@ const itemClass =
   "flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-[13px] aria-selected:bg-accent";
 
 /**
- * ⌘O: switch between projects by name or path; prefix `#` (or open via session
+ * ⌘O: switch between projects and their worktrees by name or path; prefix `#` (or open via session
  * picker) to search sessions across all projects with an active-project boost.
  */
 export function ProjectPicker() {
@@ -78,10 +91,25 @@ export function ProjectPicker() {
     return map;
   }, [projects]);
 
-  const projectHits = useMemo(() => {
+  const { data: worktrees } = useProjectWorktrees(open);
+  const places = useMemo<PlaceEntry[]>(
+    () =>
+      projects.flatMap((project) => [
+        { id: project.id, project },
+        ...asWorktrees(worktrees?.[project.id]).map((w) => ({
+          id: checkoutId(project.id, w.path),
+          project,
+          worktree: { path: w.path, name: w.branch && w.branch !== "HEAD" ? w.branch : basename(w.path) },
+        })),
+      ]),
+    [projects, worktrees],
+  );
+  const front = useUI((s) => checkoutInFront(s) ?? pickedCheckout(s));
+
+  const placeHits = useMemo(() => {
     if (isSessionMode) return [];
-    return fuzzySearch(q, projects, { keys: PROJECT_KEYS, limit: MAX_RESULTS });
-  }, [isSessionMode, q, projects]);
+    return fuzzySearch(q, places, { keys: PLACE_KEYS, limit: MAX_RESULTS });
+  }, [isSessionMode, q, places]);
 
   const sessionEntries = useMemo<SessionEntry[]>(
     () =>
@@ -120,9 +148,9 @@ export function ProjectPicker() {
 
   const close = () => uiStore.set({ projectPickerOpen: false });
 
-  const selectProject = (project: ProjectInfo) => {
+  const selectPlace = ({ project, worktree }: PlaceEntry) => {
     close();
-    void goToProject(project.id);
+    void (worktree ? goToWorktree(project.id, worktree.path) : goToProject(project.id));
   };
 
   const selectSession = (entry: SessionEntry) => {
@@ -130,8 +158,8 @@ export function ProjectPicker() {
     void focusSession(entry.session.id);
   };
 
-  const total = isSessionMode ? sessionEntries.length : projects.length;
-  const visible = isSessionMode ? sessionHits.length : projectHits.length;
+  const total = isSessionMode ? sessionEntries.length : places.length;
+  const visible = isSessionMode ? sessionHits.length : placeHits.length;
   const status = `${visible}${total > visible ? `/${total}` : ""}`;
 
   return (
@@ -167,7 +195,7 @@ export function ProjectPicker() {
               placeholder={
                 isSessionMode
                   ? "Search sessions across all projects…"
-                  : "Switch project by name or path, or # for sessions"
+                  : "Switch project or worktree, or # for sessions"
               }
               className="h-11 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground"
             />
@@ -214,29 +242,45 @@ export function ProjectPicker() {
                   );
                 })
               )
-            ) : projectHits.length === 0 ? (
+            ) : placeHits.length === 0 ? (
               <div className="px-2 py-6 text-center text-[13px] text-muted-foreground">
                 {projects.length === 0 ? "No projects yet" : "No matching projects"}
               </div>
             ) : (
-              projectHits.map(({ item: project, indexes }) => {
-                const current = project.id === activeProjectId;
+              placeHits.map(({ item: place, indexes }) => {
+                const { project, worktree } = place;
+                const current = place.id === front;
                 return (
                   <Command.Item
-                    key={project.id}
-                    value={`project:${project.id}`}
-                    onSelect={() => selectProject(project)}
+                    key={place.id}
+                    value={`project:${place.id}`}
+                    onSelect={() => selectPlace(place)}
                     className={itemClass}
                   >
-                    <ProjectDot color={project.color} className="size-2.5" />
+                    {worktree ? (
+                      <GitBranch
+                        aria-hidden
+                        className="size-3.5 shrink-0"
+                        style={{ color: projectAccent(project.color) }}
+                      />
+                    ) : (
+                      <span className="flex size-3.5 shrink-0 items-center justify-center">
+                        <ProjectDot color={project.color} className="size-2.5" />
+                      </span>
+                    )}
                     <span className={cn("truncate", current && "font-medium")}>
-                      <MatchText text={project.name} indexes={indexes[0]} />
+                      <MatchText text={worktree?.name ?? project.name} indexes={indexes[0]} />
                     </span>
+                    {worktree ? (
+                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                        <MatchText text={project.name} indexes={indexes[2]} />
+                      </span>
+                    ) : null}
                     {current ? (
                       <span className="shrink-0 text-[10px] text-muted-foreground">current</span>
                     ) : null}
                     <span className="ml-auto truncate pl-3 text-[11px] text-muted-foreground">
-                      <MatchText text={project.path} indexes={indexes[1]} />
+                      <MatchText text={worktree?.path ?? project.path} indexes={indexes[1]} />
                     </span>
                   </Command.Item>
                 );
