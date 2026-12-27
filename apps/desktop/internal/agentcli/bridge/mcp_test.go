@@ -191,7 +191,7 @@ func TestServeMCP_ForwardsToControlSocket(t *testing.T) {
 
 	p := startMCP(t, MCPConfig{SessionID: "sess-1", ControlSocket: sock, BridgeURL: "http://127.0.0.1:1"})
 	p.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2025-06-18"}})
-	if res, _ := p.reply(1)["result"].(map[string]any); res["protocolVersion"] != "2025-06-18" {
+	if res, _ := p.reply(1)["result"].(map[string]any); res["protocolVersion"] != "2025-06-18" || res["instructions"] != mcpInstructions {
 		t.Fatalf("initialize %v", res)
 	}
 

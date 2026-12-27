@@ -22,6 +22,15 @@ var mcpHTTPClient = &http.Client{Timeout: 30 * time.Second}
 
 const maxMCPResponseBytes = 8 << 20
 
+// mcpInstructions is what an agent is told of the app before it looks for a
+// tool: its CLI may list tools by name only until one is searched for, and
+// nobody searches for what they don't know is there.
+const mcpInstructions = `You are running inside Qterm, a desktop app for working with coding agents. These tools drive the app; the user sees what they do.
+
+- Later, or again and again ("every morning", "in an hour", "check this until it is done"): create_schedule. It can schedule anything you could be asked to do, here, in another session or in a fresh one, and keeps going when this session ends. Never a sleep, a loop or a cron job of your own.
+
+A session may have only some of these.`
+
 // MCPConfig is what the stdio MCP server needs to reach the app.
 type MCPConfig struct {
 	// BridgeURL and Token reach the HTTP bridge that serves the terminal tools.
@@ -143,11 +152,15 @@ func (s *mcpServer) handle(line []byte) {
 		if v, ok := params["protocolVersion"].(string); ok && v != "" {
 			version = v
 		}
-		s.result(id, map[string]any{
+		res := map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "qterm", "version": core.PluginVersion()},
-		})
+		}
+		if s.ctl != nil {
+			res["instructions"] = mcpInstructions
+		}
+		s.result(id, res)
 	case "notifications/initialized", "initialized":
 		// no-op
 	case "tools/list", "tools/call":
