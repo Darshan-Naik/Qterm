@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_SCHEDULE_DRAFT,
-  commitDraftField,
+  commitDraft,
   draftFromSchedule,
   expiresAtFor,
   parseCronPreset,
@@ -21,6 +21,8 @@ describe("automation schedule drafts", () => {
   it("round-trips a schedule through a draft", () => {
     for (const s of [
       { kind: "interval", everyMinutes: 45 },
+      { kind: "interval", everyMinutes: 180 },
+      { kind: "interval", everyMinutes: 20160 },
       { kind: "cron", expr: "15 8 * * *" },
       { kind: "cron", expr: "0 9 * * 1-5" },
       { kind: "cron", expr: "0 12 * * 5" },
@@ -29,12 +31,19 @@ describe("automation schedule drafts", () => {
       assert.deepEqual(scheduleFromDraft(draftFromSchedule(s)), s);
     }
     assert.deepEqual(draftFromSchedule(null), DEFAULT_SCHEDULE_DRAFT);
+    const hours = draftFromSchedule({ kind: "interval", everyMinutes: 180 });
+    assert.deepEqual([hours.every, hours.unit], ["3", "hours"]);
   });
 
   it("clamps numbers as they are used", () => {
-    const draft = { ...DEFAULT_SCHEDULE_DRAFT, preset: "daily" as const, hour: "30", minute: "x" };
-    assert.deepEqual(scheduleFromDraft(draft), { kind: "cron", expr: "0 23 * * *" });
-    assert.equal(commitDraftField({ ...DEFAULT_SCHEDULE_DRAFT, everyMinutes: "0" }, "everyMinutes").everyMinutes, "1");
+    const draft = { ...DEFAULT_SCHEDULE_DRAFT, preset: "daily" as const, time: "" };
+    assert.deepEqual(scheduleFromDraft(draft), { kind: "cron", expr: "0 9 * * *" });
+    assert.equal(commitDraft({ ...DEFAULT_SCHEDULE_DRAFT, every: "0" }).every, "1");
+    assert.equal(commitDraft({ ...DEFAULT_SCHEDULE_DRAFT, every: "99999", unit: "hours" }).every, "8760");
+    assert.deepEqual(scheduleFromDraft({ ...DEFAULT_SCHEDULE_DRAFT, every: "", unit: "hours" }), {
+      kind: "interval",
+      everyMinutes: 60,
+    });
   });
 
   it("works out when an automation stops", () => {

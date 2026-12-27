@@ -82,10 +82,29 @@ func TestNextRunCronLeapDay(t *testing.T) {
 }
 
 func TestPreviewBadCron(t *testing.T) {
-	for _, bad := range []string{"bad", "0 25 * * *", "0 9 * * 8", "*/0 * * * *", "5-2 * * * *"} {
+	for _, bad := range []string{"bad", "0 25 * * *", "0 9 * * 8", "*/0 * * * *", "5-2 * * * *", "0 9 * * MOO", "0 9 * MON *", "JAN 9 * * *", "0 9 * * FRI-MON"} {
 		p := PreviewSchedule(Schedule{Kind: "cron", Expr: bad})
 		if p.OK {
 			t.Errorf("expected failure for %q", bad)
+		}
+	}
+}
+
+func TestNextRunCronNames(t *testing.T) {
+	from := time.Date(2026, 1, 1, 10, 0, 0, 0, time.Local) // a Thursday
+	for _, c := range []struct {
+		expr string
+		want time.Time
+	}{
+		{"0 9 * * MON-FRI", time.Date(2026, 1, 2, 9, 0, 0, 0, time.Local)},
+		{"0 9 * * mon,Wed", time.Date(2026, 1, 5, 9, 0, 0, 0, time.Local)},
+		{"0 9 * * SAT-SUN", time.Date(2026, 1, 3, 9, 0, 0, 0, time.Local)},
+		{"0 9 1 JUL *", time.Date(2026, 7, 1, 9, 0, 0, 0, time.Local)},
+		{"0 9 1 FEB-DEC/3 *", time.Date(2026, 2, 1, 9, 0, 0, 0, time.Local)},
+	} {
+		next, err := NextRunAfter(Schedule{Kind: "cron", Expr: c.expr}, from)
+		if err != nil || !next.Equal(c.want) {
+			t.Errorf("%s: got %v %v, want %v", c.expr, next, err, c.want)
 		}
 	}
 }

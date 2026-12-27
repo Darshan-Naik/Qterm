@@ -2,6 +2,7 @@ package automations
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,30 +38,31 @@ func PreviewSchedule(schedule Schedule) SchedulePreview {
 
 // nextCron supports five-field cron (minute hour dom month dow) in local time.
 // Fields support: number, *, */step, ranges (a-b), stepped ranges (a-b/step),
-// lists (1,2,3), and day-of-week 7 as Sunday. When both dom and dow are
+// lists (1,2,3), names for months and days (JAN, MON-FRI), and day-of-week 7
+// as Sunday. When both dom and dow are
 // restricted (neither is *), matching either satisfies standard cron semantics.
 func nextCron(expr string, from time.Time) (time.Time, error) {
 	fields := strings.Fields(strings.TrimSpace(expr))
 	if len(fields) != 5 {
 		return time.Time{}, fmt.Errorf("A cron schedule needs five fields: minute, hour, day of month, month, day of week.")
 	}
-	minuteF, _, err := parseField(fields[0], 0, 59, false)
+	minuteF, _, err := parseField(fields[0], 0, 59, nil)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("Bad minute in cron: %w", err)
 	}
-	hourF, _, err := parseField(fields[1], 0, 23, false)
+	hourF, _, err := parseField(fields[1], 0, 23, nil)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("Bad hour in cron: %w", err)
 	}
-	domF, domWild, err := parseField(fields[2], 1, 31, false)
+	domF, domWild, err := parseField(fields[2], 1, 31, nil)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("Bad day of month in cron: %w", err)
 	}
-	monthF, _, err := parseField(fields[3], 1, 12, false)
+	monthF, _, err := parseField(fields[3], 1, 12, monthNames)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("Bad month in cron: %w", err)
 	}
-	dowF, dowWild, err := parseField(fields[4], 0, 6, true)
+	dowF, dowWild, err := parseField(fields[4], 0, 6, dayNames)
 	if err != nil {
 		return time.Time{}, fmt.Errorf("Bad day of week in cron: %w", err)
 	}
@@ -98,7 +100,21 @@ func nextCron(expr string, from time.Time) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%q never comes around.", expr)
 }
 
-func parseField(field string, min, max int, allowSevenAsZero bool) (map[int]bool, bool, error) {
+var (
+	monthNames = []string{"JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"}
+	dayNames   = []string{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}
+)
+
+// fieldValue reads one value of a cron field: a number, or one of the field's
+// names, the first of which is min.
+func fieldValue(text string, min int, names []string) (int, error) {
+	if i := slices.Index(names, strings.ToUpper(text)); i >= 0 {
+		return min + i, nil
+	}
+	return strconv.Atoi(text)
+}
+
+func parseField(field string, min, max int, names []string) (map[int]bool, bool, error) {
 	field = strings.TrimSpace(field)
 	if field == "" {
 		return nil, false, fmt.Errorf("empty field")
@@ -106,11 +122,13 @@ func parseField(field string, min, max int, allowSevenAsZero bool) (map[int]bool
 	wildcard := field == "*"
 	out := map[int]bool{}
 	rawMax := max
-	if allowSevenAsZero {
+	// A week may also end on Sunday, as 7.
+	weekdays := max == 6
+	if weekdays {
 		rawMax = 7
 	}
 	addVal := func(v int) {
-		if allowSevenAsZero && v == 7 {
+		if weekdays && v == 7 {
 			v = 0
 		}
 		out[v] = true
@@ -146,8 +164,11 @@ func parseField(field string, min, max int, allowSevenAsZero bool) (map[int]bool
 			if len(ends) != 2 {
 				return nil, false, fmt.Errorf("bad range %q", part)
 			}
-			a, err1 := strconv.Atoi(ends[0])
-			b, err2 := strconv.Atoi(ends[1])
+			a, err1 := fieldValue(ends[0], min, names)
+			b, err2 := fieldValue(ends[1], min, names)
+			if weekdays && b == 0 && a > 0 {
+				b = 7 // FRI-SUN
+			}
 			if err1 != nil || err2 != nil || a < min || b > rawMax || a > b {
 				return nil, false, fmt.Errorf("bad range %q", part)
 			}
@@ -159,7 +180,7 @@ func parseField(field string, min, max int, allowSevenAsZero bool) (map[int]bool
 		if strings.Contains(part, "/") {
 			return nil, false, fmt.Errorf("bad step %q", part)
 		}
-		n, err := strconv.Atoi(base)
+		n, err := fieldValue(base, min, names)
 		if err != nil || n < min || n > rawMax {
 			return nil, false, fmt.Errorf("bad value %q", part)
 		}

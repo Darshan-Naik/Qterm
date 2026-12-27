@@ -1,3 +1,6 @@
+import { clock12 } from "./clock.ts";
+import { cronInWords } from "./cronWords.ts";
+import { WEEKDAYS, parseCronPreset } from "./schedule.ts";
 import type { Automation, AutomationRun } from "./types";
 
 export function formatNextRun(nextRunAt: number, now = Date.now()): string {
@@ -16,11 +19,7 @@ export function formatNextRun(nextRunAt: number, now = Date.now()): string {
 export function formatClock12(ms: number): string {
   if (!ms) return "";
   const d = new Date(ms);
-  const h24 = d.getHours();
-  const suffix = h24 >= 12 ? "PM" : "AM";
-  const h12 = h24 % 12 || 12;
-  const mins = String(d.getMinutes()).padStart(2, "0");
-  return `${h12}:${mins} ${suffix}`;
+  return clock12(d.getHours(), d.getMinutes());
 }
 
 export function formatRunTimestamp(ms: number, now = Date.now()): string {
@@ -73,16 +72,23 @@ export function isAutomationRunning(item: Pick<Automation, "runs">): boolean {
   return latest?.status === "running" || latest?.status === "waiting";
 }
 
-export function scheduleLabel(schedule: {
-  kind: string;
-  everyMinutes?: number;
-  expr?: string;
-}): string {
+type ScheduleLike = { kind: string; everyMinutes?: number; expr?: string };
+
+/** A schedule in a word or two, for a row: "Daily 9:00 AM", "Every 2 hours". */
+export function scheduleLabel(schedule: ScheduleLike): string {
   if (schedule.kind === "interval") {
     const m = schedule.everyMinutes || 0;
     if (m === 60) return "Every hour";
     if (m === 1440) return "Every day";
+    if (m > 0 && m % 1440 === 0) return `Every ${m / 1440} days`;
+    if (m > 0 && m % 60 === 0) return `Every ${m / 60} hours`;
     return `Every ${m}m`;
   }
-  return schedule.expr ? `Cron ${schedule.expr}` : "Custom";
+  if (!schedule.expr) return "Custom";
+  const preset = parseCronPreset(schedule.expr);
+  if (!preset) return cronInWords(schedule.expr) ?? `Cron ${schedule.expr}`;
+  const at = clock12(preset.hour, preset.minute);
+  if (preset.preset === "daily") return `Daily ${at}`;
+  if (preset.preset === "weekdays") return `Weekdays ${at}`;
+  return `${WEEKDAYS[preset.weekday ?? 0].slice(0, 3)} ${at}`;
 }

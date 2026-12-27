@@ -50,6 +50,13 @@ describe("automations format helpers", () => {
       false
     );
     assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 60 }), "Every hour");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9 * * 1-5" }), "Cron 0 9 * * 1-5");
+    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 45 }), "Every 45m");
+    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 120 }), "Every 2 hours");
+    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 2880 }), "Every 2 days");
+    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9 * * *" }), "Daily 9:00 AM");
+    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9 * * 1-5" }), "Weekdays 9:00 AM");
+    assert.equal(scheduleLabel({ kind: "cron", expr: "30 15 * * 1" }), "Mon 3:30 PM");
+    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9,17 * * *" }), "At 9:00 AM and 5:00 PM, every day");
+    assert.equal(scheduleLabel({ kind: "cron", expr: "nonsense" }), "Cron nonsense");
   });
 });

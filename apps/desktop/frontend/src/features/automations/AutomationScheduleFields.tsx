@@ -1,7 +1,8 @@
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
-import { SCHEDULE_PRESETS, WEEKDAYS, commitDraftField, type ScheduleDraft } from "./schedule";
+import { cronInWords } from "./cronWords";
+import { SCHEDULE_PRESETS, WEEKDAYS, commitDraft, type IntervalUnit, type ScheduleDraft } from "./schedule";
 import type { SchedulePreview } from "./useSchedulePreview";
 
 type AutomationScheduleFieldsProps = {
@@ -14,7 +15,8 @@ type AutomationScheduleFieldsProps = {
 /** Preset pills plus the fields each preset needs, and the next-run line. */
 export function AutomationScheduleFields({ draft, onChange, preview, className }: AutomationScheduleFieldsProps) {
   const set = (patch: Partial<ScheduleDraft>) => onChange({ ...draft, ...patch });
-  const commit = (field: "everyMinutes" | "hour" | "minute") => onChange(commitDraftField(draft, field));
+  const commit = () => onChange(commitDraft(draft));
+  const words = draft.preset === "cron" && preview?.ok ? cronInWords(draft.cronExpr) : null;
   const timed = draft.preset === "daily" || draft.preset === "weekdays" || draft.preset === "weekly";
 
   return (
@@ -40,13 +42,21 @@ export function AutomationScheduleFields({ draft, onChange, preview, className }
         <div className="flex items-center gap-2.5">
           <Input
             inputMode="numeric"
-            value={draft.everyMinutes}
-            onChange={(e) => set({ everyMinutes: e.target.value })}
-            onBlur={() => commit("everyMinutes")}
-            className="w-24"
-            aria-label="Interval minutes"
+            value={draft.every}
+            onChange={(e) => set({ every: e.target.value })}
+            onBlur={commit}
+            className="w-20"
+            aria-label="Interval"
           />
-          <span className="text-[13px] text-muted-foreground">minutes</span>
+          <NativeSelect
+            value={draft.unit}
+            onChange={(e) => set({ unit: e.target.value as IntervalUnit })}
+            wrapperClassName="w-32"
+            aria-label="Interval unit"
+          >
+            <option value="minutes">minutes</option>
+            <option value="hours">hours</option>
+          </NativeSelect>
         </div>
       ) : null}
       {timed ? (
@@ -55,7 +65,7 @@ export function AutomationScheduleFields({ draft, onChange, preview, className }
             <NativeSelect
               value={String(draft.weekday)}
               onChange={(e) => set({ weekday: Number(e.target.value) })}
-              className="w-36"
+              wrapperClassName="w-36"
               aria-label="Day of week"
             >
               {WEEKDAYS.map((day, index) => (
@@ -65,22 +75,14 @@ export function AutomationScheduleFields({ draft, onChange, preview, className }
               ))}
             </NativeSelect>
           ) : null}
+          <span className="text-muted-foreground">at</span>
           <Input
-            inputMode="numeric"
-            value={draft.hour}
-            onChange={(e) => set({ hour: e.target.value })}
-            onBlur={() => commit("hour")}
-            className="w-20"
-            aria-label="Hour"
-          />
-          <span className="text-muted-foreground">:</span>
-          <Input
-            inputMode="numeric"
-            value={draft.minute}
-            onChange={(e) => set({ minute: e.target.value })}
-            onBlur={() => commit("minute")}
-            className="w-20"
-            aria-label="Minute"
+            type="time"
+            value={draft.time}
+            onChange={(e) => set({ time: e.target.value })}
+            onBlur={commit}
+            className="w-32"
+            aria-label="Time"
           />
         </div>
       ) : null}
@@ -95,7 +97,7 @@ export function AutomationScheduleFields({ draft, onChange, preview, className }
       ) : null}
       {preview ? (
         <p className={cn("text-[12px]", preview.ok ? "text-muted-foreground" : "text-destructive")}>
-          {preview.text}
+          {words ? `${words}. ${preview.text}` : preview.text}
         </p>
       ) : null}
     </div>
