@@ -92,7 +92,8 @@ export function ScheduleEditorDialog({
       // Nobody is there to answer a run, so one with a session of its own starts on Full access.
       permissionMode: editing ? editing.chat?.permissionMode ?? "" : sessionId ? "" : "full-access",
     });
-  }, [open, editing, sessionId]);
+    // Read once per open: the list refreshing mid-edit must not reset the form.
+  }, [open, editing?.id, sessionId]);
 
   const finalTiming = useMemo(() => timingFromDraft(timing), [timing]);
   // A one-off that is over can still be renamed, say, at the time it had.
