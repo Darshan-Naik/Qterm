@@ -26,7 +26,9 @@ export function ToolPanelHost() {
   const gitProjectId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
   const gitPath = useUI((s) => (gitProjectId ? gitFolder(s, gitProjectId, s.focusedSessionId) : ""));
   const gitWorktree = useUI((s) => (gitProjectId ? splitCheckoutId(projectCheckout(s, gitProjectId)).worktree : ""));
-  const filesProjectId = filesPanelProjectId || fallbackProjectId;
+  // At Home there is nothing to browse, whatever was open before.
+  const atHome = !!focusedSessionId && !fallbackProjectId;
+  const filesProjectId = atHome ? null : filesPanelProjectId || fallbackProjectId;
   const filesCheckout = useUI((s) => (filesProjectId ? projectCheckout(s, filesProjectId) : null));
   const extensions = useAppExtensions();
 
@@ -78,6 +80,7 @@ export function ToolPanelHost() {
           projectId: project.id,
           projectPath: project.path,
           projectName: project.name,
+          cwd: gitPath,
           sessionId: focusedSessionId,
         }}
         fill

@@ -44,6 +44,11 @@ apps/desktop/internal/agentcli/
   api.go         # app/bridge facade — ListCLIs, Install, ListSessions, Resume
   bridge/        # HTTP hook server + stdio MCP
 
+apps/desktop/app_checkouts.go, frontend/src/lib/checkout.ts
+  # A project's files are in its own folder or one of its worktrees: a checkout.
+  # What works on files takes a checkout id, never a bare path, and follows
+  # checkoutInFront (the focused session's, else the one picked in the sidebar).
+
 apps/desktop/internal/activity/
   # What every session's agent is doing (working, blocked, done, background
   # work). Ask it or subscribe; never work it out from the pty, chat or window.
