@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="view.css" />
+<script src="/__sdk.js"></script>
+<h1>Notes <button id="clear" style="float: right">Clear</button></h1>
+<ul id="list"></ul>
+<p id="empty" class="muted">Nothing saved yet. Hover a reply and use “Save to notes”.</p>
+<script>
+  const draw = (notes) => {
+    document.getElementById('empty').hidden = notes.length > 0;
+    const list = document.getElementById('list');
+    list.replaceChildren(
+      ...notes.map((note) => {
+        const item = document.createElement('li');
+        item.textContent = note.text;
+        return item;
+      }),
+    );
+  };
+  document.getElementById('clear').onclick = () => qterm.worker.request('notes.clear').then(draw);
+  // Posted by the background script with qterm.views.post(...).
+  qterm.events.on('notes.changed', draw);
+  qterm.ready.then(() => qterm.worker.request('notes.list')).then(draw);
+</script>

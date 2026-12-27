@@ -458,7 +458,7 @@ func deepenTools() []Tool {
 		},
 		{
 			Name:        "app_extension_guide",
-			Description: "How to build a Qterm app extension: manifest, capabilities, contributions, pages, background script, host API, events and a starter. Read it before writing one.",
+			Description: "How to build a Qterm app extension: manifest, capabilities, contributions, pages, background script, host API, events, and a starter to copy (starterDir). Read it first whenever the user wants to add to or restyle Qterm itself: a theme, a stylesheet, a title-bar button, a sidebar view, a workspace tab, a window, a chat block or action, file icons, a bot face, a tool for agents.",
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{

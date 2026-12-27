@@ -376,7 +376,14 @@ func severityLabel(sev int) string {
 func (h *controlHost) AppExtensionGuide(caller string, args map[string]any) (any, error) {
 	_ = caller
 	_ = args
-	return map[string]any{"guide": appext.Guide}, nil
+	out := map[string]any{"guide": appext.Guide}
+	if h.app.appext != nil {
+		out["methods"] = h.app.appext.Host().Methods()
+	}
+	if dir, err := appext.WriteStarter(h.app.store.DataDir()); err == nil {
+		out["starterDir"] = dir
+	}
+	return out, nil
 }
 
 func appextSummary(info appext.Info) map[string]any {

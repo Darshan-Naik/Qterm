@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="view.css" />
+<script src="/__sdk.js"></script>
+<div id="box" style="border-left: 3px solid var(--primary); padding: 6px 10px; white-space: pre-wrap"></div>
+<script>
+  // context.params = { source, language, sessionId }: the text inside the
+  // fenced block. It arrives again whenever it changes.
+  const draw = (context) => {
+    document.getElementById('box').textContent = context.params.source;
+    qterm.resize();
+  };
+  qterm.onContext(draw);
+  qterm.ready.then(draw);
+</script>

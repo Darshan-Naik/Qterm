@@ -60,6 +60,12 @@ apps/desktop/internal/notch/
 apps/desktop/internal/agentusage/
   # token totals and plan limits: one Source per agent (source.go), kept live by Service
 
+apps/desktop/internal/appext/
+  # app extensions: manifest, install, background scripts, host API (host*.go).
+  # guide.md is what agents build from: a change to the API changes it too.
+  # An extension already out there must keep working: add names, don't rename.
+  # Drawn by features/extensions; only the main window takes their ui.* calls
+
 apps/desktop/internal/repofiles/
   # files read live from this repo's main branch: the extension catalog, the doodles
 

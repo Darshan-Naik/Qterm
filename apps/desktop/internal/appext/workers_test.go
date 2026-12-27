@@ -27,7 +27,6 @@ func startScript(t *testing.T, manifest, script string) *Manager {
 		t.Fatal(err)
 	}
 	m.loadLocked("script")
-	m.workers.Start("script")
 	t.Cleanup(m.workers.StopAll)
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		if info := m.registry.InfoOf("script"); info != nil && info.Background == "running" {
@@ -78,6 +77,9 @@ func TestRequestWaitsForAScriptStillStarting(t *testing.T) {
 			await new Promise((r) => setTimeout(r, 300));
 			q.commands.register('ping', () => 'pong');
 		};`)
+	first := m.registry.WorkerOf("script")
+	m.workers.Stop("script")
+	<-first.done
 	states := make(chan string, 16)
 	m.OnChanged = func(list []Info) { states <- list[0].Background }
 	m.workers.Start("script")

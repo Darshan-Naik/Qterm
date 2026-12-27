@@ -293,9 +293,7 @@ func (m *Manager) SetEnabled(id string, enabled bool) {
 		if m.workers != nil {
 			m.workers.Stop(id)
 		}
-		if ext := m.registry.Get(id); ext != nil {
-			ext.Background = "none"
-		}
+		m.registry.SetBackground(id, "none")
 		if m.cb != nil {
 			m.cb.CloseExtensionWindows(id)
 		}

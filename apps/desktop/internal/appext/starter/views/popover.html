@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="view.css" />
+<script src="/__sdk.js"></script>
+<h1>Starter</h1>
+<p id="summary" class="muted">Counting…</p>
+<button id="board">Open board</button>
+<script>
+  const refresh = async () => {
+    const sessions = await qterm.sessions.list();
+    const working = sessions.filter((s) => s.state === 'running').length;
+    document.getElementById('summary').textContent = `${sessions.length} sessions · ${working} working`;
+  };
+  document.getElementById('board').onclick = () => qterm.ui.openPanel({ panel: 'board' });
+  qterm.events.on('session.status', refresh);
+  qterm.ready.then(refresh);
+</script>

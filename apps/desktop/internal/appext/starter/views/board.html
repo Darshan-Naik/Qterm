@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="view.css" />
+<script src="/__sdk.js"></script>
+<h1>Sessions</h1>
+<ul id="list"></ul>
+<script>
+  const draw = async () => {
+    const [projects, sessions] = await Promise.all([qterm.projects.list(), qterm.sessions.list()]);
+    const nameOf = Object.fromEntries(projects.map((p) => [p.id, p.name]));
+    document.getElementById('list').replaceChildren(
+      ...sessions.map((session) => {
+        const item = document.createElement('li');
+        item.textContent = `${session.name}  ·  ${nameOf[session.projectId] ?? ''}  ·  ${session.state}`;
+        item.style.cursor = 'pointer';
+        item.onclick = () => qterm.ui.revealSession({ sessionId: session.id });
+        return item;
+      }),
+    );
+  };
+  for (const name of ['session.status', 'session.created', 'session.removed', 'session.renamed']) {
+    qterm.events.on(name, draw);
+  }
+  qterm.ready.then(draw);
+</script>

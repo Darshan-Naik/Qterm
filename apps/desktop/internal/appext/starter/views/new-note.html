@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="view.css" />
+<script src="/__sdk.js"></script>
+<textarea id="text" rows="4" placeholder="Write a note" style="width: 100%; border: 1px solid var(--border); border-radius: 6px; background: transparent; padding: 6px 8px; resize: none"></textarea>
+<div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px">
+  <button id="cancel">Cancel</button>
+  <button id="save">Save</button>
+</div>
+<script>
+  // A dialog's page closes itself, with whatever the caller is waiting for.
+  document.getElementById('cancel').onclick = () => qterm.ui.closeDialog({ result: null });
+  document.getElementById('save').onclick = () =>
+    qterm.ui.closeDialog({ result: { text: document.getElementById('text').value.trim() } });
+  qterm.ready.then(() => {
+    document.getElementById('text').focus();
+    qterm.autoResize();
+  });
+</script>

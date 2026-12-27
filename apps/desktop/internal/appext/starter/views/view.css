@@ -1,0 +1,17 @@
+/* Shared by this extension's pages. The SDK sets the app's tokens on :root, so
+   var(--foreground), var(--muted-foreground), var(--border), var(--primary),
+   var(--card), var(--radius) all follow the app's theme. */
+body { padding: 10px 12px; }
+h1 { margin: 0 0 8px; font-size: 12px; font-weight: 600; }
+p { margin: 0 0 8px; color: var(--muted-foreground); }
+button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+button:hover { background: var(--accent); }
+ul { margin: 0; padding: 0; list-style: none; }
+li { border-bottom: 1px solid var(--border); padding: 6px 0; white-space: pre-wrap; }
+.muted { color: var(--muted-foreground); }

@@ -1,0 +1,65 @@
+{
+  "manifestVersion": 1,
+  "id": "starter",
+  "name": "Starter",
+  "version": "0.1.0",
+  "description": "A starting point: a theme, a stylesheet, a title-bar button, a sidebar tab, a tab, a chat block and a tool for agents.",
+  "author": "You",
+  "main": "main.mjs",
+  "capabilities": ["workspace:read", "notifications", "agent:tools"],
+  "contributes": {
+    "themes": [
+      {
+        "id": "dusk",
+        "label": "Dusk",
+        "base": "dark",
+        "colors": {
+          "background": "oklch(0.17 0.03 285)",
+          "panel": "oklch(0.19 0.03 285)",
+          "sidebar": "oklch(0.16 0.03 285)",
+          "rail": "oklch(0.15 0.03 285)",
+          "titlebar": "oklch(0.16 0.03 285)",
+          "primary": "oklch(0.74 0.16 320)",
+          "ring": "oklch(0.74 0.16 320)",
+          "border": "oklch(0.30 0.04 285)"
+        },
+        "terminal": { "background": "#15121f", "cursor": "#e58be0" }
+      }
+    ],
+    "styles": [{ "file": "style.css", "windows": ["app", "panel"] }],
+    "commands": [
+      { "id": "open-board", "title": "Starter: Open board", "icon": "layout-dashboard", "open": "panel:board" },
+      { "id": "count-sessions", "title": "Starter: Count sessions", "icon": "hash", "keybinding": "Mod+Alt+9" },
+      { "id": "sessions-menu", "title": "Starter: Menu" }
+    ],
+    "titleBar": [
+      { "id": "status", "title": "Starter", "icon": "sparkles", "entry": "views/popover.html", "width": 280, "height": 140 }
+    ],
+    "bottomBar": [
+      { "id": "sessions", "title": "Count sessions", "icon": "activity", "command": "sessions-menu", "align": "left" }
+    ],
+    "sidebar": [
+      { "id": "notes", "title": "Notes", "icon": "notebook-pen", "entry": "views/notes.html", "side": "right", "placement": "tab" },
+      { "id": "glance", "title": "Starter", "entry": "views/popover.html", "side": "left", "placement": "bottom", "height": 110 }
+    ],
+    "panels": [{ "id": "board", "title": "Board", "icon": "layout-dashboard", "entry": "views/board.html" }],
+    "windows": [{ "id": "hud", "title": "Starter HUD", "entry": "views/popover.html", "width": 320, "height": 180 }],
+    "dialogs": [{ "id": "new-note", "title": "New note", "entry": "views/new-note.html", "width": 420 }],
+    "chat": {
+      "blocks": [{ "language": "callout", "entry": "views/callout.html", "height": 80 }],
+      "composerActions": [{ "id": "shout", "title": "Count what I typed", "icon": "ruler", "command": "count-text" }],
+      "messageActions": [{ "id": "note", "title": "Save to notes", "icon": "bookmark-plus", "command": "save-note", "on": "assistant" }]
+    },
+    "tools": [
+      {
+        "name": "save_note",
+        "description": "Save a short note to the Starter extension's Notes tab, where the user can read it.",
+        "inputSchema": {
+          "type": "object",
+          "properties": { "text": { "type": "string", "description": "The note." } },
+          "required": ["text"]
+        }
+      }
+    ]
+  }
+}
