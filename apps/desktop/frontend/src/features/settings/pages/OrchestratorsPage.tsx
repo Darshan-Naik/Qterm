@@ -38,10 +38,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { confirm } from "@/lib/confirm";
+import { providerLabel } from "@/lib/providers";
 import { cn } from "@/lib/utils";
+import type { AgentPick } from "@/features/agent-choices";
+import { useInstalledAdapters } from "@/hooks/useInstalledAdapters";
 import { PageTitle } from "../ui/PageTitle";
 import { SettingCard } from "../ui/SettingCard";
 import { SectionLabel } from "../ui/SectionLabel";
+import { RoleAgentsField } from "./RoleAgentsField";
 
 type Role = {
   id: string;
@@ -53,6 +57,7 @@ type Role = {
   writes: boolean;
   requiredSkills?: string[];
   resources?: string[];
+  agents?: AgentPick[];
   builtIn?: boolean;
   enabled: boolean;
 };
@@ -150,6 +155,7 @@ export function OrchestratorsPage() {
   const [skillsText, setSkillsText] = useState("");
   const [resourcesText, setResourcesText] = useState("");
   const [busy, setBusy] = useState(false);
+  const { adapters: agents } = useInstalledAdapters(true, "crew");
 
   const refresh = useCallback(() => {
     void ListOrchestratorRoles()
@@ -325,6 +331,11 @@ export function OrchestratorsPage() {
                           Custom
                         </span>
                       ) : null}
+                      {role.agents?.length ? (
+                        <span className="text-[10px] text-muted-foreground">
+                          {role.agents.map((a) => providerLabel(a.adapterId)).join(", then ")}
+                        </span>
+                      ) : null}
                       {skillCount > 0 ? (
                         <span className="text-[10px] text-muted-foreground">
                           {skillCount} skill{skillCount === 1 ? "" : "s"}
@@ -456,6 +467,13 @@ export function OrchestratorsPage() {
                   })}
                 </div>
               </div>
+
+              <RoleAgentsField
+                value={draft.agents ?? []}
+                agents={agents}
+                isLead={draft.name === "lead"}
+                onChange={(next) => setDraft({ ...draft, agents: next })}
+              />
 
               <label className="block space-y-1">
                 <span className="text-[11px] text-muted-foreground">When to hire</span>

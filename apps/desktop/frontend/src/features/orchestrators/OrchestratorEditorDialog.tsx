@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
+import { AgentModelPicker, useModelPicker, type AgentPick } from "@/features/agent-choices";
 import { hireableRoles } from "./orchestratorApproval";
 import { DEFAULT_ROSTER, rosterRoleIds, type OrchestratorRoster } from "./orchestratorRoster";
 import { OrchestratorRosterField } from "./OrchestratorRosterField";
@@ -53,10 +53,10 @@ export function OrchestratorEditorDialog({
   const [brief, setBrief] = useState("");
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState(initialProjectId);
-  // The whole team's, unless a role has its own.
-  const [picked, setPicked] = useState<{ adapterId: string; model?: string; effort?: string } | null>(null);
-  const agent = picked ?? { adapterId: defaultAdapterId };
-  const { adapterId } = agent;
+  // The lead's, and its team's unless a role or the lead says otherwise. None
+  // follows what the lead's role is set to run on, else the default agent.
+  const [picked, setPicked] = useState<AgentPick | null>(null);
+  const adapterId = picked?.adapterId ?? "";
   const modelPicker = useModelPicker();
   const [worktree, setWorktree] = useState("");
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
@@ -97,8 +97,8 @@ export function OrchestratorEditorDialog({
         roleIds,
         rememberRoles: roster.remember,
         adapterId,
-        model: agent.model ?? "",
-        effort: agent.effort ?? "",
+        model: picked?.model ?? "",
+        effort: picked?.effort ?? "",
         lead: { role: "lead", name: "", adapterId },
         members: [],
       });
@@ -143,7 +143,7 @@ export function OrchestratorEditorDialog({
               onChange={setBrief}
               onSubmit={() => void submit()}
               projectId={isUnbound(projectId) ? undefined : projectId}
-              adapterId={adapterId}
+              adapterId={adapterId || defaultAdapterId}
               onPickModel={modelPicker.show}
               placeholder="What should the team get done?"
             />
@@ -181,8 +181,9 @@ export function OrchestratorEditorDialog({
                 align="start"
                 className="w-full"
                 agents={adapters}
-                value={agent}
+                value={picked}
                 withDefault
+                onClear={() => setPicked(null)}
                 onChange={setPicked}
               />
             </div>
