@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateListener } from "@/features/updates";
 import { HandoffTray } from "@/features/handoff";
 import { MissingAgentPrompt } from "@/features/agent-installs";
+import { AgentVersionPrompt } from "@/features/provider-updates/AgentVersionPrompt";
 import { PluginAutoUpdateListener } from "@/features/plugin-updates";
 import { ConnectNudgeListener, HookIntentListener } from "@/features/hooks";
 import { ConfirmHost } from "@/lib/confirm";
@@ -134,6 +135,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <ConnectNudgeListener />
         <UpdateListener />
         <MissingAgentPrompt />
+        <AgentVersionPrompt />
         <PluginAutoUpdateListener />
         <ExtensionAskHost />
         <ConfirmHost />

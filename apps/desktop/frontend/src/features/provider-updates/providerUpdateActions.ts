@@ -48,11 +48,15 @@ export async function checkProviders(
   }
 }
 
-export async function runProviderUpdate(adapterId: string) {
+/** Updates one provider and returns its state after; nothing when it couldn't be asked. */
+export async function runProviderUpdate(
+  adapterId: string,
+): Promise<ProviderUpdate | undefined> {
   try {
-    await RunProviderUpdate(adapterId);
+    return (await RunProviderUpdate(adapterId)) as unknown as ProviderUpdate;
   } catch (e) {
     toast.error(errorText(e, "Couldn't update the agent"));
+    return undefined;
   }
 }
 

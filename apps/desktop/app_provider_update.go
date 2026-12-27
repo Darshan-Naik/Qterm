@@ -146,7 +146,11 @@ func (a *App) CheckProviderUpdates(adapterID string, fresh bool) []ProviderUpdat
 
 // RunProviderUpdate updates one provider's CLI and returns its state after.
 func (a *App) RunProviderUpdate(adapterID string) ProviderUpdate {
-	return a.providerUpdates().Update(adapterID)
+	after := a.providerUpdates().Update(adapterID)
+	// A newer CLI may take hooks it was connected without. Others wait for the
+	// next launch.
+	go a.upgradeOutdatedAgentCLIs()
+	return after
 }
 
 // RunAllProviderUpdates updates every enabled provider that is behind.
