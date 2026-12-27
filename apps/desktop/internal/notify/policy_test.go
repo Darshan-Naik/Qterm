@@ -19,10 +19,10 @@ func TestShouldNeedsInputWhenBackground(t *testing.T) {
 	}) {
 		t.Fatal("background app should notify even if that pane was last focused")
 	}
-	if !Should(Decision{
+	if Should(Decision{
 		Kind: KindNeedsInput, SessionID: "a", AppActive: true, FocusedID: "b", Enabled: true,
 	}) {
-		t.Fatal("another pane focused should notify")
+		t.Fatal("active app should not post macOS notification even for another pane")
 	}
 }
 

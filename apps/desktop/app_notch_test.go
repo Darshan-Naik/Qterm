@@ -68,8 +68,8 @@ func TestAnnouncementsGoToOnePlace(t *testing.T) {
 	a.notch.SetInFront(true)
 	poster.active = true
 	a.notifyKind(notify.KindTaskComplete, "s1", "finished", "All done.")
-	if len(poster.posted) != 1 {
-		t.Fatal("with the app in front it is a macOS notification")
+	if len(poster.posted) != 0 {
+		t.Fatal("with the app active in front no macOS notification should post")
 	}
 }
 

@@ -37,7 +37,7 @@ func (a *App) announce(n announcement) {
 		}
 		return
 	}
-	if a.poster != nil {
+	if a.poster != nil && !a.appIsFront() {
 		a.poster.Post(notify.Note{
 			ID: n.tag, Title: n.title, From: n.from, Body: n.body, SessionID: n.sessionID, ApprovalID: n.approvalID, Silent: n.silent,
 		})

@@ -31,13 +31,13 @@ type Decision struct {
 
 // Should reports whether to post a user notification.
 //
-// Never banner the pane the user is already looking at in a focused app.
+// Never banner while the app is active in front.
 // Needs-input may repeat after RepeatNeedsInputAfter if they walked away again.
 func Should(d Decision) bool {
 	if !d.Enabled || d.SessionID == "" {
 		return false
 	}
-	if d.AppActive && d.FocusedID == d.SessionID {
+	if d.AppActive {
 		return false
 	}
 	switch d.Kind {

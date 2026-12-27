@@ -33,7 +33,9 @@ func (a *App) initNotch() {
 	a.notch = notch.New(notch.Options{
 		Desk: a.notchDesk,
 		Fallback: func(n notch.Notice) {
-			a.poster.Post(notify.Note{ID: "reply-" + n.SessionID, Title: n.Title, Body: n.Body, SessionID: n.SessionID})
+			if a.poster != nil && !a.appIsFront() {
+				a.poster.Post(notify.Note{ID: "reply-" + n.SessionID, Title: n.Title, Body: n.Body, SessionID: n.SessionID})
+			}
 		},
 	})
 }

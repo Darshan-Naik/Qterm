@@ -134,10 +134,10 @@ func TestFocusedVisibleSessionSuppressesNotification(t *testing.T) {
 		t.Fatalf("expected 0 notifications for focused session, got %d", len(p.posted))
 	}
 
-	// Unfocused session while app is front -> still posts.
+	// Unfocused session while app is front -> also suppressed while app is active.
 	finishTurn(a, "s2")
-	if len(p.posted) != 1 {
-		t.Fatalf("expected 1 notification for unfocused session, got %d", len(p.posted))
+	if len(p.posted) != 0 {
+		t.Fatalf("expected 0 notifications while app is active, got %d", len(p.posted))
 	}
 }
 
