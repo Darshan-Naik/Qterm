@@ -54,13 +54,6 @@ function errMessage(e: unknown, fallback: string) {
 }
 
 export async function archiveSession(sessionId: string) {
-  const name = uiStore.get().sessions.find((s) => s.id === sessionId)?.name || "Session";
-  const ok = await confirm({
-    title: "Archive session?",
-    description: `“${name}” will leave the live list. You can restore it later from Archived.`,
-    confirmLabel: "Archive",
-  });
-  if (!ok) return;
   try {
     await closeSessionPanes(sessionId);
     await ArchiveSession(sessionId);
@@ -69,7 +62,9 @@ export async function archiveSession(sessionId: string) {
       handoffSourceId: uiStore.get().handoffSourceId === sessionId ? null : uiStore.get().handoffSourceId,
     });
     await refreshArchivedSessions();
-    toast.message("Session archived");
+    toast.message("Session archived", {
+      action: { label: "Undo", onClick: () => void unarchiveSession(sessionId) },
+    });
   } catch (e) {
     toast.error(errMessage(e, "Could not archive session"));
   }
@@ -183,12 +178,6 @@ export async function requestArchiveSessions(sessions: readonly SessionInfo[], s
 export async function archiveSelectedSessions() {
   const ids = uiStore.get().selectedSessionIds.slice();
   if (ids.length === 0) return;
-  const ok = await confirm({
-    title: `Archive ${ids.length} sessions?`,
-    description: "Selected sessions will leave the live list. You can restore them later from Archived.",
-    confirmLabel: "Archive",
-  });
-  if (!ok) return;
   for (const id of ids) {
     try {
       await closeSessionPanes(id);
