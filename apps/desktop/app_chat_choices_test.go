@@ -66,7 +66,7 @@ func TestAnotherModelKeepsOnlyAnEffortItHas(t *testing.T) {
 	if got := pick("mid", "max"); got.Effort != "" || a.chat.Snapshot("c1").Effort != "" {
 		t.Fatalf("not one of its levels: %+v", got)
 	}
-	if got := prov.conn("c1").effort; got != "" {
+	if got := prov.conn("c1").lastEffort(); got != "" {
 		t.Fatalf("the running agent goes back to the model's own: %q", got)
 	}
 	if got := pick("unheard-of", "max"); got.Effort != "max" {
