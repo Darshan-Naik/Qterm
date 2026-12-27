@@ -18,7 +18,7 @@ permissions:
 
 concurrency:
   group: release-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
 
 jobs:
   meta:
@@ -27,6 +27,7 @@ jobs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
       skip: ${{ steps.resolve.outputs.skip }}
+      runner: ${{ steps.pick-runner.outputs.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -72,10 +73,32 @@ jobs:
             echo "Releasing $TAG"
           fi
 
+      - name: Pick macOS runner
+        id: pick-runner
+        if: steps.resolve.outputs.skip != 'true'
+        env:
+          RUNNER_CHECK_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN }}
+        run: |
+          set -euo pipefail
+          RUNNER='["macos-15"]'
+          if [[ -n "${RUNNER_CHECK_TOKEN}" ]]; then
+            ONLINE="$(
+              GH_TOKEN="${RUNNER_CHECK_TOKEN}" gh api \
+                "/repos/${GITHUB_REPOSITORY}/actions/runners?per_page=100" \
+                --jq '[.runners[] | select(.status == "online" and (.labels | map(.name) | index("self-hosted") and index("macOS") and index("ARM64")))] | length' \
+                2>/dev/null || echo "0"
+            )"
+            if [[ "${ONLINE:-0}" -gt 0 ]]; then
+              RUNNER='["self-hosted","macOS","ARM64"]'
+            fi
+          fi
+          echo "Selected macOS runner: ${RUNNER}"
+          echo "runner=${RUNNER}" >> "$GITHUB_OUTPUT"
+
   build-macos:
     needs: meta
     if: needs.meta.outputs.skip != 'true'
-    runs-on: macos-15
+    runs-on: ${{ fromJSON(needs.meta.outputs.runner) }}
     timeout-minutes: 45
     steps:
       - name: Checkout
@@ -101,17 +124,30 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.local/share/pnpm/store
-          key: ${{ runner.os }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
-            ${{ runner.os }}-pnpm-
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-
+
+      - name: Cache Go build and Wails CLI
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/go-build
+            ~/go/bin/wails3
+          key: ${{ runner.os }}-${{ runner.arch }}-wails-v3.1.0-${{ hashFiles('apps/desktop/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-wails-v3.1.0-
 
       - name: Install JS workspaces
         run: pnpm install --frozen-lockfile
 
       - name: Install Wails
         run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          GOBIN="$(go env GOPATH)/bin"
+          echo "$GOBIN" >> "$GITHUB_PATH"
+          if [[ ! -x "$GOBIN/wails3" ]]; then
+            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          fi
 
       - name: Build DMG
         working-directory: apps/desktop
