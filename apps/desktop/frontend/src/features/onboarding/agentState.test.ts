@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { onboardingAgentState } from "./agentState.ts";
+import { onboardingAgentState, setupAgentPick, sortSetupAgents } from "./agentState.ts";
 
 test("an agent is on, waits to be connected, or has to be got first", () => {
   const known = { installed: true, authStatus: "connected" };
@@ -17,4 +17,17 @@ test("signed out is said wherever it stands", () => {
   const out = { installed: true, authStatus: "not-signed-in" };
   assert.equal(onboardingAgentState({ integrated: true, installed: true }, out).state, "signed-out");
   assert.equal(onboardingAgentState({ integrated: true, available: true }, out).detail, "Not signed in");
+});
+
+test("the agent to start with is one that works", () => {
+  const agent = (id: string, here = true, signedIn = false) => ({ id, here, signedIn });
+  const list = [agent("missing", false), agent("out"), agent("in", true, true), agent("also", true, true)];
+  assert.deepEqual(sortSetupAgents(list).map((a) => a.id), ["in", "also", "out", "missing"]);
+  assert.equal(setupAgentPick(list, "", "out"), "in");
+  assert.equal(setupAgentPick(list, "", "also"), "also");
+  assert.equal(setupAgentPick(list, "out", "also"), "out");
+  // One that isn't here can't be started with, picked or not.
+  assert.equal(setupAgentPick(list, "missing", ""), "in");
+  assert.equal(setupAgentPick([agent("out")], "", ""), "out");
+  assert.equal(setupAgentPick([agent("missing", false)], "missing", ""), "");
 });

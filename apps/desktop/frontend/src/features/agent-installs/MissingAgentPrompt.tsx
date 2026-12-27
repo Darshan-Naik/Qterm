@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { toast } from "sonner";
 import { adapterDisplayLabel, type AgentCLI } from "@/lib/providers";
+import { useUI } from "@/store/ui";
 import { AgentCLIInstalls, DefaultAdapterID, ListAgentCLIs } from "../../../wailsjs/go/main/App";
 import { findInstall, type AgentInstall } from "./useAgentInstalls";
 import { runAgentInstaller } from "./runAgentInstaller";
@@ -12,8 +13,10 @@ let prompted = false;
 
 /** Once per launch: offers to install the default agent when its CLI is missing. */
 export function MissingAgentPrompt() {
+  // Setup offers the install itself.
+  const settingUp = useUI((s) => s.appMode === "setup");
   useEffect(() => {
-    if (prompted) return;
+    if (prompted || settingUp) return;
     const timer = window.setTimeout(() => {
       if (prompted) return;
       prompted = true;
@@ -33,7 +36,7 @@ export function MissingAgentPrompt() {
       })().catch(() => undefined);
     }, PROMPT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [settingUp]);
 
   return null;
 }

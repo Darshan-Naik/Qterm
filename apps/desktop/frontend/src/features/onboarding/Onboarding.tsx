@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { completeSetup } from "./completeSetup";
 import { OnboardingAgents } from "./OnboardingAgents";
@@ -10,6 +10,8 @@ import { nextSetupStep, prevSetupStep, type SetupStep } from "./steps";
 
 export function Onboarding() {
   const [step, setStep] = useState<SetupStep>("welcome");
+  // The agent to start with. "" until the agents step has shown one.
+  const agentRef = useRef("");
 
   const finish = useCallback(() => {
     void completeSetup();
@@ -18,7 +20,7 @@ export function Onboarding() {
   const goNext = useCallback(() => {
     const next = nextSetupStep(step);
     if (next) setStep(next);
-    else void completeSetup();
+    else void completeSetup(agentRef.current);
   }, [step]);
 
   const goBack = useCallback(() => {
@@ -29,6 +31,8 @@ export function Onboarding() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // An installer or sign-in running here may be asking for either key.
+      if ((e.target as HTMLElement | null)?.closest?.("[data-setup-terminal]")) return;
       if (e.key === "Escape") {
         if (step === "welcome") return;
         e.preventDefault();
@@ -59,7 +63,7 @@ export function Onboarding() {
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto px-6 pb-10">
         <div className="w-full max-w-[420px]">
           {step === "theme" ? <OnboardingTheme /> : null}
-          {step === "agents" ? <OnboardingAgents /> : null}
+          {step === "agents" ? <OnboardingAgents picked={agentRef} /> : null}
           {step === "ready" ? <OnboardingReady /> : null}
           <OnboardingNav
             step={step}
