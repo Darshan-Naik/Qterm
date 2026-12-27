@@ -7,9 +7,9 @@ export type FaqItem = {
 
 export const HOME_FAQ: FaqItem[] = [
   {
-    question: "What is Qterm 2.5?",
+    question: "What is Qterm 2.6?",
     answer:
-      "Qterm 2.5 is a fast native AI coding workspace for Mac. It brings 42 coding agents, projects, git worktrees, dual-mode chat and terminals, MacBook notch replies, standing bots, multi-agent orchestrators, code diagnostics, diff review, pull requests, a built-in browser, and extensions into one calm window.",
+      "Qterm 2.6 is a fast native AI coding workspace for Mac. It brings 42 coding agents, projects, git worktrees, dual-mode chat and terminals, MacBook notch replies, standing bots, multi-agent orchestrators, code diagnostics, diff review, pull requests, a built-in browser, and extensions into one calm window.",
   },
   {
     question: "Which coding agents work with Qterm?",
@@ -49,7 +49,7 @@ export const AGENT_TERMINAL_FAQ: FaqItem[] = [
       "An agent harness wraps coding agents with the workspace around them: projects, isolated worktrees, chat and terminal dual-mode, steering and side chat, live usage meters, diff review, built-in browser, MCP servers, and calm chrome. Qterm is that native workspace on Mac.",
   },
   {
-    question: "How is Qterm 2.5 different from a plain terminal?",
+    question: "How is Qterm 2.6 different from a plain terminal?",
     answer: `A plain terminal runs shells. Qterm keeps the shell first-class while connecting ${PROVIDER_COUNT} coding agents with chat steering, /btw side chat, inline live shell cards, charts and Mermaid diagrams, MacBook notch replies, orchestrators and bots, code diagnostics, diff review, pull requests, and a browser beside chat.`,
   },
   {

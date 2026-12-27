@@ -2,11 +2,11 @@ import { ALL_PROVIDERS, CHAT_PROVIDER_COUNT, PROVIDER_COUNT } from "./providers"
 
 export const SITE = {
   name: "Qterm",
-  version: "2.5",
+  version: "2.6",
   tagline: "One calm Mac workspace for every coding agent.",
   description: `Use the subscriptions you already pay for with zero markup. Run ${PROVIDER_COUNT} coding agents in parallel across isolated git worktrees, dual-mode chat and terminals, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
-  seoTitle: "Qterm 2.5: Fast Native AI Agent Workspace for Mac",
-  seoDescription: `Qterm 2.5 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
+  seoTitle: "Qterm 2.6: Fast Native AI Agent Workspace for Mac",
+  seoDescription: `Qterm 2.6 is a fast, lightweight native AI agent workspace for Mac. Use your existing subscriptions with zero markup across ${PROVIDER_COUNT} coding agents (${CHAT_PROVIDER_COUNT} in chat and terminal), isolated git worktrees, MacBook notch replies, live team graphs, inline diff review, and a built-in browser.`,
   github: "https://github.com/Darshan-Naik/Qterm",
   sponsors: "https://github.com/sponsors/Darshan-Naik",
   repo: "Darshan-Naik/Qterm",
