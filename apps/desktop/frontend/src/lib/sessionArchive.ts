@@ -62,9 +62,6 @@ export async function archiveSession(sessionId: string) {
       handoffSourceId: uiStore.get().handoffSourceId === sessionId ? null : uiStore.get().handoffSourceId,
     });
     await refreshArchivedSessions();
-    toast.message("Session archived", {
-      action: { label: "Undo", onClick: () => void unarchiveSession(sessionId) },
-    });
   } catch (e) {
     toast.error(errMessage(e, "Could not archive session"));
   }
@@ -172,7 +169,6 @@ export async function requestArchiveSessions(sessions: readonly SessionInfo[], s
     handoffSourceId: done.has(st.handoffSourceId || "") ? null : st.handoffSourceId,
   });
   await refreshArchivedSessions();
-  toast.message(`${done.size} ${done.size === 1 ? "session" : "sessions"} archived`);
 }
 
 export async function archiveSelectedSessions() {
@@ -196,7 +192,6 @@ export async function archiveSelectedSessions() {
       : uiStore.get().handoffSourceId,
   });
   await refreshArchivedSessions();
-  toast.message(`${ids.length} sessions archived`);
 }
 
 export async function forkSession(sessionId: string) {

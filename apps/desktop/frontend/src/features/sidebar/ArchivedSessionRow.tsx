@@ -34,26 +34,41 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
       }}
     >
       <ContextMenuTrigger asChild>
-        <div className="group/arch relative flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => void unarchiveSession(session.id)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              void unarchiveSession(session.id);
+            }
+          }}
+          className="group/arch relative flex cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:pr-14 hover:text-foreground"
+        >
           <AgentIcon agent={agent} className="size-3 shrink-0 opacity-70" />
           <span className="min-w-0 flex-1 truncate" title={session.name}>
             {session.name}
           </span>
           {age ? (
             <span
-              className="shrink-0 text-[10px] tabular-nums text-muted-foreground/40 transition-opacity group-hover/arch:opacity-0 group-focus-within/arch:opacity-0"
+              className="shrink-0 text-[10px] tabular-nums text-muted-foreground/40 group-hover/arch:hidden"
               title={`Last active ${formatTime(at, now)}`}
             >
               {age}
             </span>
           ) : null}
-          <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/arch:opacity-100 group-focus-within/arch:opacity-100">
+          <div className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/arch:pointer-events-auto group-hover/arch:opacity-100">
             <WithTooltip label="Restore">
               <button
                 type="button"
+                tabIndex={-1}
                 className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
                 aria-label="Restore session"
-                onClick={() => void unarchiveSession(session.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void unarchiveSession(session.id);
+                }}
               >
                 <RotateCcw className="size-3" />
               </button>
@@ -61,9 +76,13 @@ export function ArchivedSessionRow({ session }: { session: SessionInfo }) {
             <WithTooltip label="Delete forever">
               <button
                 type="button"
+                tabIndex={-1}
                 className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-destructive"
                 aria-label="Delete session forever"
-                onClick={() => void deleteArchivedSession(session.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void deleteArchivedSession(session.id);
+                }}
               >
                 <Trash2 className="size-3" />
               </button>

@@ -23,15 +23,15 @@ export function ArchivedOrchestratorRow({ orchestrator }: { orchestrator: Orches
       .catch(fail("Could not delete orchestrator"));
   };
   return (
-    <div className="group/arch relative flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+    <div className="group/arch relative flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground hover:pr-14">
       <Network className="size-3 shrink-0 opacity-70" />
       <span className="min-w-0 flex-1 truncate" title={orchestrator.title}>
         {orchestrator.title}
       </span>
-      <span className="shrink-0 text-[10px] text-muted-foreground/40 transition-opacity group-hover/arch:opacity-0 group-focus-within/arch:opacity-0">
+      <span className="shrink-0 text-[10px] text-muted-foreground/40 group-hover/arch:hidden">
         Orchestrator
       </span>
-      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity group-hover/arch:opacity-100 group-focus-within/arch:opacity-100">
+      <div className="pointer-events-none absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/arch:pointer-events-auto group-hover/arch:opacity-100">
         <WithTooltip label="Restore">
           <button
             type="button"
