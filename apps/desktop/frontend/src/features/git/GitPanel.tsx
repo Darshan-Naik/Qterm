@@ -110,19 +110,18 @@ export function GitPanel({
   const snapQuery = useGitSnapshot(path, open);
   useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path, pollMs: SNAPSHOT_POLL_MS });
   const linked = scope === "worktree";
-  const branchQuery = useGitBranchSet(path, open && view === "branches" && !linked);
+  const PlaceIcon = linked ? FolderTree : GitBranchIcon;
+  const branchQuery = useGitBranchSet(path, open && view === "branches");
   const stashQuery = useGitStashes(path, open && view === "stashes");
-  const worktreeQuery = useGitWorktrees(path, open && view === "worktrees");
+  // The repository's, asked from the project's folder: a worktree can be
+  // removed from inside itself.
+  const repoFolder = rootPath || path;
+  const worktreeQuery = useGitWorktrees(repoFolder, open && view === "worktrees");
   const snap = asSnapshot(snapQuery.data);
 
   useEffect(() => {
-    if (!open) return;
-    if (linked && (requestedView === "branches" || requestedView === "worktrees" || requestedView === "graph")) {
-      setView("main");
-    } else {
-      setView(requestedView);
-    }
-  }, [open, requestedView, linked]);
+    if (open) setView(requestedView);
+  }, [open, requestedView]);
 
   // The pull request follows the branch, whoever switched it: this panel, or
   // the agent in its terminal.
@@ -214,7 +213,7 @@ export function GitPanel({
     );
   }
 
-  if (view === "branches" && !linked) {
+  if (view === "branches") {
     const set = branchQuery.data;
     const branchError = branchQuery.error ? String(branchQuery.error) : undefined;
     return (
@@ -306,7 +305,7 @@ export function GitPanel({
     );
   }
 
-  if (view === "worktrees" && !linked) {
+  if (view === "worktrees") {
     const worktrees = asWorktrees(worktreeQuery.data);
     return (
       <>
@@ -323,19 +322,19 @@ export function GitPanel({
           setBusy(`worktree-remove:${wtPath}`);
           setError(null);
           const label = worktrees.find((w) => w.path === wtPath)?.branch || wtPath;
-          const failed = await removeWorktree(path, wtPath, label);
+          const failed = await removeWorktree(repoFolder, wtPath, label);
           if (failed) setError({ ok: false, stdout: "", stderr: failed, cmd: "" });
           else if (failed === "") void worktreeQuery.refetch();
           setBusy(null);
         }}
-        onPrune={() => void run("prune", () => GitPruneWorktrees(path))}
+        onPrune={() => void run("prune", () => GitPruneWorktrees(repoFolder))}
       />
       {resolvedProjectId ? (
         <CreateWorktreeDialog
           open={createWtOpen}
           onOpenChange={setCreateWtOpen}
           projectId={resolvedProjectId}
-          path={rootPath || path}
+          path={repoFolder}
         />
       ) : null}
       </>
@@ -356,42 +355,29 @@ export function GitPanel({
       <div className="relative z-20 flex min-w-0 shrink-0 items-start gap-1 border-b border-sidebar-border/80 bg-sidebar px-2 py-1.5">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1.5 py-0.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            {linked ? (
-              <>
+            <DropdownMenu open={branchMenuOpen} onOpenChange={setBranchMenuOpen}>
+              <DropdownMenuTrigger
+                aria-label="Switch branch"
+                title={snap?.branch || "HEAD"}
+                className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
+              >
                 {loading ? (
                   <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
                 ) : (
-                  <FolderTree className="size-3.5 shrink-0 text-muted-foreground" />
+                  <PlaceIcon className="size-3.5 shrink-0 text-muted-foreground" />
                 )}
-                <span className="min-w-0 truncate text-[13px] font-medium">
-                  {snap?.branch || "HEAD"}
-                </span>
-              </>
-            ) : (
-              <DropdownMenu open={branchMenuOpen} onOpenChange={setBranchMenuOpen}>
-                <DropdownMenuTrigger
-                  aria-label="Switch branch"
-                  title={snap?.branch || "HEAD"}
-                  className="-ml-1 inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-md px-1.5 text-[13px] font-medium text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
-                >
-                  {loading ? (
-                    <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
-                  ) : (
-                    <GitBranchIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
-                  <ChevronDown className="size-3 shrink-0 opacity-60" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col">
-                  <BranchPickerMenu
-                    path={path}
-                    open={branchMenuOpen}
-                    onClose={() => setBranchMenuOpen(false)}
-                    onAfterCheckout={() => void snapQuery.refetch()}
-                  />
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+                <span className="min-w-0 truncate">{snap?.branch || "HEAD"}</span>
+                <ChevronDown className="size-3 shrink-0 opacity-60" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="flex max-h-80 w-72 flex-col">
+                <BranchPickerMenu
+                  path={path}
+                  open={branchMenuOpen}
+                  onClose={() => setBranchMenuOpen(false)}
+                  onAfterCheckout={() => void snapQuery.refetch()}
+                />
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <p className="flex min-w-0 items-center gap-1.5 pl-5 text-[11px] text-muted-foreground">
             <ProjectDot color={projectColor} />
@@ -408,7 +394,6 @@ export function GitPanel({
           onPush={() => void push()}
         />
         <GitOverflowMenu
-          scope={scope}
           branch={snap?.branch || ""}
           dirty={dirty}
           stashCount={snap?.stashCount ?? 0}
@@ -556,7 +541,7 @@ export function GitPanel({
           open={createWtOpen}
           onOpenChange={setCreateWtOpen}
           projectId={resolvedProjectId}
-          path={rootPath || path}
+          path={repoFolder}
         />
       ) : null}
     </div>
