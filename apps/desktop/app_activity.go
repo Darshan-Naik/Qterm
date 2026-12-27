@@ -201,6 +201,8 @@ func (a *App) noteInterrupted(sessionID string) {
 	if a.chat != nil {
 		a.chat.AgentGone(sessionID)
 	}
+	// Nothing else will say this turn is over, and a scheduled run waits on it.
+	a.recordTurnEnd(sessionID, turnEnd{at: time.Now()})
 }
 
 // noteCommandFinished: the shell is back at its prompt, so an agent that ran

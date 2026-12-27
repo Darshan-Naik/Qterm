@@ -601,8 +601,8 @@ func (m *Manager) ObserveAgent(sessionID, intentType string, payload map[string]
 		}
 		m.scheduleFlush()
 	case "action_required":
-		c.working = false
-		c.canRetry = c.lastPrompt != ""
+		// Stopped on the user, the turn is still under way: whoever waits for its
+		// end goes on waiting.
 		m.finishThinkingLocked(c)
 		if tool != "" {
 			m.upsertToolLocked(c, tool, summary, "pending")

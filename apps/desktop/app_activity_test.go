@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"qterm/internal/activity"
 	"qterm/internal/agentcli/core"
@@ -136,5 +137,40 @@ func TestBackgroundCommandShowsThroughLaterTurns(t *testing.T) {
 	hook(a, "Stop", left(0))
 	if s := a.activity.State("s"); s.Commands != 0 || s.AtWork() {
 		t.Fatalf("it ended: %+v", s)
+	}
+}
+
+// A terminal's agent stopped on a permission prompt is mid-turn: a run that
+// waits on it isn't done, and neither is one the user then stops left waiting.
+func TestQuestionInATerminalDoesNotEndTheTurn(t *testing.T) {
+	a, _ := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", Name: "Fix", AdapterID: "claude"}}
+	})
+	step := func(kind activity.Kind, state string) {
+		a.activity.Apply("s", activity.Event{Kind: kind})
+		a.observeHarnessIntent("animate", "s", map[string]any{"state": state})
+	}
+	ended := func() bool {
+		a.turnMu.Lock()
+		defer a.turnMu.Unlock()
+		return !a.turnEnds["s"].at.IsZero()
+	}
+	step(activity.Prompt, "thinking")
+	step(activity.Blocked, "action_required")
+	if ended() || !a.chat.Snapshot("s").Working {
+		t.Fatal("a question ended the turn")
+	}
+	step(activity.ToolEnd, "thinking")
+	step(activity.TurnEnd, "task_complete")
+	if !ended() {
+		t.Fatal("the turn's own end was missed")
+	}
+
+	since := time.Now()
+	step(activity.Prompt, "thinking")
+	step(activity.Blocked, "action_required")
+	a.noteStopKey("s", []byte{0x1b})
+	if _, err := a.waitTurnEnd("s", since, time.Second); err != nil {
+		t.Fatalf("a turn stopped at its question never ended: %v", err)
 	}
 }
