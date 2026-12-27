@@ -59,8 +59,8 @@ export default function AgentTerminalPage() {
         </h2>
         <p>
           Follow live agent activity around the MacBook notch and reply inline with slash commands, skills,
-          MCP servers, and @files from any app. Open multi-agent orchestrator teams and scheduled cron
-          automations as workspace tabs, review changes with syntax highlighting, built-in code diagnostics,
+          MCP servers, and @files from any app. Open multi-agent orchestrator teams and
+          schedules as workspace tabs, review changes with syntax highlighting, built-in code diagnostics,
           inline blame, and GitHub Pull Request queues, and inspect pages an agent opens right beside its chat
           with visual annotations and Network and Console logs.
         </p>

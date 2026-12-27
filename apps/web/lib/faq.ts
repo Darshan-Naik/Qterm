@@ -26,9 +26,9 @@ export const HOME_FAQ: FaqItem[] = [
       "Qterm is designed as a lightweight native Mac app from the ground up. Memory stays low, launches are immediate, repository file and symbol search stays instant, and heavy terminal output or large diffs scroll smoothly without lag.",
   },
   {
-    question: "How do bots, orchestrators, and automations work?",
+    question: "How do bots, orchestrators, and schedules work?",
     answer:
-      "Open multi-agent orchestrator teams and scheduled cron automations as workspace tabs alongside sessions and files. Watch live message sparks on the Mission Control canvas, drag to relay tasks, dictate to teammates, or keep standing bots with memory and floating desktop bubbles.",
+      "Open multi-agent orchestrator teams and schedules as workspace tabs alongside sessions and files. Watch live message sparks on the Mission Control canvas, drag to relay tasks, dictate to teammates, or keep standing bots with memory and floating desktop bubbles.",
   },
   {
     question: "Can I review code, diffs, and GitHub pull requests inside Qterm?",

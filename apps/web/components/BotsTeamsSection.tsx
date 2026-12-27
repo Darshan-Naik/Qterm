@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { SectionHeading } from "./SectionHeading";
 
-type ModeId = "teams" | "bots" | "automations";
+type ModeId = "teams" | "bots" | "schedules";
 
 const MODES: ReadonlyArray<{
   id: ModeId;
@@ -22,8 +22,8 @@ const MODES: ReadonlyArray<{
     body: "Give always-on teammates a custom soul, persistent memory, and optional floating bubbles. They track tasks in one queue and ping you only when they need a decision.",
   },
   {
-    id: "automations",
-    title: "Scheduled cron automations",
+    id: "schedules",
+    title: "Schedules",
     body: "Run recurring prompts on a schedule as first-class tabs under each project for nightly triage, dependency checks, or morning PR digests.",
   },
 ];
@@ -90,7 +90,7 @@ export function BotsTeamsSection() {
                     ? "Orchestrator: Checkout v2"
                     : active === "bots"
                       ? "Standing Bot: Scout"
-                      : "Automations: acme-web"}
+                      : "Schedules: acme-web"}
                 </span>
               </div>
               <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-emerald-300/90">
@@ -233,7 +233,7 @@ export function BotsTeamsSection() {
               </div>
             ) : null}
 
-            {active === "automations" ? (
+            {active === "schedules" ? (
               <div className="flex flex-1 flex-col justify-between p-5">
                 <div className="space-y-2.5">
                   {[
@@ -279,7 +279,7 @@ export function BotsTeamsSection() {
                   ))}
                 </div>
                 <p className="mt-4 text-[11.5px] text-muted-foreground">
-                  Every automation lives right under its project in the sidebar, opens as a workspace tab, and keeps its full run history.
+                  Every schedule lives right under its project in the sidebar, opens as a workspace tab, and keeps its full run history.
                 </p>
               </div>
             ) : null}

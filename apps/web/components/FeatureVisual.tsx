@@ -8,7 +8,7 @@ export type FeatureVisualKind =
   | "browser"
   | "notch"
   | "usage"
-  | "automations"
+  | "schedules"
   | "windows";
 
 export function FeatureVisual({ kind }: { kind: FeatureVisualKind }) {
@@ -161,7 +161,7 @@ export function FeatureVisual({ kind }: { kind: FeatureVisualKind }) {
     );
   }
 
-  if (kind === "automations") {
+  if (kind === "schedules") {
     return (
       <div className="flex h-[96px] flex-col justify-center gap-1.5 rounded-xl border border-white/8 bg-background/70 px-3 py-2">
         <div className="flex items-center justify-between rounded-md border border-white/8 bg-white/[0.03] px-2 py-1 text-[10px]">

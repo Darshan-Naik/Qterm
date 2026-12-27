@@ -41,7 +41,7 @@ export const SITE_KEYWORDS = [
   "pull requests",
   "multi-agent orchestrators",
   "coding bots",
-  "scheduled agent automations",
+  "scheduled agent runs",
   "built-in developer browser",
   "MCP client",
   "voice dictation coding",

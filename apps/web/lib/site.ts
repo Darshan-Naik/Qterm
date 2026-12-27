@@ -93,8 +93,8 @@ export const FEATURES = [
     body: "Monitor live token totals, context meters, and provider plan windows across agents. Attach skills and MCP servers right in the composer with one-click CLI installs and updates.",
   },
   {
-    title: "Scheduled automations and scripts",
-    visual: "automations" as const,
+    title: "Schedules and scripts",
+    visual: "schedules" as const,
     body: "Run recurring prompts on cron schedules as first-class tabs under each project, inspect background extension runs, and trigger project scripts from the command palette.",
   },
   {
@@ -105,7 +105,7 @@ export const FEATURES = [
 ] as const;
 
 export const QUIET_POINTS = [
-  "One left rail for Home, projects, worktrees, automations, bots, and orchestrators",
+  "One left rail for Home, projects, worktrees, schedules, bots, and orchestrators",
   "Split panes, persistent pinned tabs, and a split bottom terminal drawer",
   "MacBook notch companion with live status and inline reply box from any desktop space",
   "Customizable global shortcuts and universal Cmd+F across editor, diff, chat, terminal, browser, and PRs",

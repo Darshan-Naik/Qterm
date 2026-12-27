@@ -78,7 +78,7 @@ export function softwareApplicationLd(): JsonLd {
       "MacBook notch live status and inline reply box with slash commands, skills, MCP servers, and file mentions",
       "Live token usage meters, provider plan windows, and one-click agent CLI installation and updates",
       "Live Orchestrator Mission Control tabs with message sparks, drag-to-relay, and team voice dictation",
-      "Standing desktop bots, scheduled cron automation tabs, and background extension runs",
+      "Standing desktop bots, schedule tabs, and background extension runs",
       "Theme-synced syntax-highlighted editor with built-in code diagnostics, right-click git blame, and file history",
       "Inline line-anchored diff review notes and GitHub Pull Request thread queues",
       "Built-in developer browser beside chat with element annotations, sketch markup, Network, and Console panels",

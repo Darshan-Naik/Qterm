@@ -12,7 +12,7 @@
 - MacBook notch companion with live status, notifications, and an inline reply box supporting slash commands, skills, MCP servers, and @file mentions
 - Live token usage meters, provider plan windows, skill and MCP chips, and one-click CLI installs and updates
 - Live Team Mission Control tabs with animated message sparks, drag-to-relay, and team voice dictation
-- Standing desktop bots with memory and floating bubbles, plus scheduled cron automation tabs under each project
+- Standing desktop bots with memory and floating bubbles, plus schedule tabs under each project
 - Theme-synced code editor with built-in diagnostics, right-click git blame and file history, line-anchored diff review notes, and GitHub PR thread queues
 - Built-in developer browser beside chat with element annotations, sketch markup, Network and Console panels, and profile import
 - Unified extension themes, customizable global shortcuts, Quick Entry screenshots, instant repo search, and undocked native macOS windows
