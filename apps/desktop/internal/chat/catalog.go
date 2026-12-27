@@ -17,6 +17,8 @@ type ModelInfo struct {
 	Label       string   `json:"label"`
 	Description string   `json:"description,omitempty"`
 	Efforts     []string `json:"efforts,omitempty"`
+	// DefaultEffort is what it runs at with none chosen, once that is known.
+	DefaultEffort string `json:"defaultEffort,omitempty"`
 }
 
 // CommandInfo describes one slash command offered by an agent adapter.
@@ -41,6 +43,10 @@ type Catalog struct {
 	commands map[string][]CommandInfo
 	timer    *time.Timer
 	dirty    bool
+	// efforts are default efforts reported for a model not listed yet: an
+	// agent can say what it runs at before it lists its models. By adapter and
+	// model.
+	efforts map[[2]string]string
 }
 
 // NewCatalog loads any saved chat catalog from dataDir (safe if absent or unreadable).
@@ -48,6 +54,7 @@ func NewCatalog(dataDir string) *Catalog {
 	c := &Catalog{
 		models:   make(map[string][]ModelInfo),
 		commands: make(map[string][]CommandInfo),
+		efforts:  make(map[[2]string]string),
 	}
 	if strings.TrimSpace(dataDir) != "" {
 		c.path = filepath.Join(dataDir, "chat-catalog.json")
@@ -85,16 +92,58 @@ func (c *Catalog) KnownModels(adapterID string) []ModelInfo {
 	return DefaultModelsForAdapter(id)
 }
 
-// RememberModels replaces the cached live models for an adapter and schedules an atomic save.
-func (c *Catalog) RememberModels(adapterID string, models []ModelInfo) {
+// RememberModels replaces the cached live models for an adapter and schedules
+// an atomic save. Most agents list their models without saying what effort each
+// defaults to, so what was learnt of that stays. It returns the list as kept.
+func (c *Catalog) RememberModels(adapterID string, models []ModelInfo) []ModelInfo {
 	id := normalizeAdapterKey(adapterID)
 	if id == "" || len(models) == 0 {
-		return
+		return models
 	}
 	c.mu.Lock()
-	c.models[id] = cloneModels(models)
+	defer c.mu.Unlock()
+	learnt := make(map[string]string, len(models))
+	for _, m := range c.models[id] {
+		learnt[m.ID] = m.DefaultEffort
+	}
+	kept := cloneModels(models)
+	for i, m := range kept {
+		early := [2]string{id, m.ID}
+		if effort := c.efforts[early]; effort != "" {
+			learnt[m.ID] = effort
+			delete(c.efforts, early)
+		}
+		if m.DefaultEffort == "" {
+			kept[i].DefaultEffort = learnt[m.ID]
+		}
+	}
+	c.models[id] = kept
 	c.scheduleSaveLocked()
-	c.mu.Unlock()
+	return cloneModels(kept)
+}
+
+// RememberDefaultEffort records the effort a model ran at with none chosen. It
+// reports whether that is news.
+func (c *Catalog) RememberDefaultEffort(adapterID, model, effort string) bool {
+	id := normalizeAdapterKey(adapterID)
+	if id == "" || model == "" || effort == "" {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, m := range c.models[id] {
+		if m.ID != model {
+			continue
+		}
+		if m.DefaultEffort == effort {
+			return false
+		}
+		c.models[id][i].DefaultEffort = effort
+		c.scheduleSaveLocked()
+		return true
+	}
+	c.efforts[[2]string{id, model}] = effort
+	return false
 }
 
 // KnownCommands returns remembered slash commands for (adapterID, cwd).

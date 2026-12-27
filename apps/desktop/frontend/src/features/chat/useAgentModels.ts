@@ -16,6 +16,7 @@ export async function fetchAgentModels(): Promise<AgentModels> {
       label: m.label,
       description: m.description || undefined,
       efforts: m.efforts ?? undefined,
+      defaultEffort: m.defaultEffort || undefined,
     }));
   }
   return out;

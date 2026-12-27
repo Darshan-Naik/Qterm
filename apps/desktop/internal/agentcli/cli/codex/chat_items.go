@@ -335,7 +335,10 @@ func toModel(raw any) (core.ChatModel, bool) {
 			efforts = append(efforts, e)
 		}
 	}
-	return core.ChatModel{ID: id, Label: label, Description: asString(model["description"]), Efforts: efforts}, true
+	return core.ChatModel{
+		ID: id, Label: label, Description: asString(model["description"]), Efforts: efforts,
+		DefaultEffort: asString(model["defaultReasoningEffort"]),
+	}, true
 }
 
 // ── Errors ──────────────────────────────────────────────────────────────────

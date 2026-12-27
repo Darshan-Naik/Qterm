@@ -632,6 +632,7 @@ export function ChatComposer({
           <ComposerEffortPicker
             effort={effort}
             efforts={efforts}
+            defaultEffort={activeModel?.defaultEffort}
             disabled={disabled}
             nextTurnOnly={busy && midTurn?.effort === false}
             triggerClassName={PICKER_TRIGGER_CLASS}

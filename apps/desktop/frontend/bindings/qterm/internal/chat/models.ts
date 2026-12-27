@@ -305,6 +305,11 @@ export interface ModelInfo {
     "label": string;
     "description"?: string;
     "efforts"?: string[] | null;
+
+    /**
+     * DefaultEffort is what it runs at with none chosen, once that is known.
+     */
+    "defaultEffort"?: string;
 }
 
 /**

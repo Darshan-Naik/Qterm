@@ -240,6 +240,8 @@ export type ChatModelOption = {
   label: string;
   description?: string;
   efforts?: string[];
+  /** What it runs at with no effort chosen, once that is known. */
+  defaultEffort?: string;
 };
 
 export type ChatProviderModels = {

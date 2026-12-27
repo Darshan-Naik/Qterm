@@ -9,7 +9,7 @@ export type ChatChoices = {
 };
 
 /** The bits of a model a choice depends on. */
-export type ChatChoiceModel = { id: string; efforts?: string[] };
+export type ChatChoiceModel = { id: string; efforts?: string[]; defaultEffort?: string };
 
 const KEYS = ["permissionMode", "model", "effort"] as const;
 

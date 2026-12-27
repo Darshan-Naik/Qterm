@@ -482,6 +482,18 @@ func (m *Manager) Choices(sessionID string) Choices {
 	return out
 }
 
+// OwnEffort is the model a chat runs and the effort the agent runs it at by
+// itself; effort is "" when the user chose one, or the agent hasn't said.
+func (m *Manager) OwnEffort(sessionID string) (model, effort string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := m.get(sessionID)
+	if c.effortChosen {
+		return c.model, ""
+	}
+	return c.model, c.effort
+}
+
 // ReportMeta takes in what the agent says it is running with. Its mode is
 // always the one in force; its model and effort only fill in what nobody
 // chose.

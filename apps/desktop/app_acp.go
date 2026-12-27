@@ -211,24 +211,42 @@ func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) 
 	}
 }
 
+// keepModels records the models an agent lists, and returns them with what is
+// known of each besides.
+func (a *App) keepModels(adapterID string, list []core.ChatModel) []chat.ModelInfo {
+	out := make([]chat.ModelInfo, 0, len(list))
+	for _, m := range list {
+		out = append(out, chat.ModelInfo{
+			ID:            m.ID,
+			Label:         m.Label,
+			Description:   m.Description,
+			Efforts:       append([]string(nil), m.Efforts...),
+			DefaultEffort: m.DefaultEffort,
+		})
+	}
+	if a.chatCatalog == nil {
+		return out
+	}
+	return a.chatCatalog.RememberModels(adapterID, out)
+}
+
+// learnDefaultEffort keeps the effort an agent says it runs its model at with
+// none chosen, so a chat not started yet can name it.
+func (a *App) learnDefaultEffort(sessionID, reported string) {
+	if reported == "" || a.chatCatalog == nil {
+		return
+	}
+	if model, effort := a.chat.OwnEffort(sessionID); effort == reported {
+		a.chatCatalog.RememberDefaultEffort(a.sessionAdapter(sessionID), model, effort)
+	}
+}
+
 func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
 	if conn == nil {
 		return
 	}
 	if list, err := conn.ListModels(); err == nil && len(list) > 0 {
-		mapped := make([]chat.ModelInfo, 0, len(list))
-		for _, m := range list {
-			mapped = append(mapped, chat.ModelInfo{
-				ID:          m.ID,
-				Label:       m.Label,
-				Description: m.Description,
-				Efforts:     append([]string(nil), m.Efforts...),
-			})
-		}
-		if a.chatCatalog != nil {
-			a.chatCatalog.RememberModels(adapterID, mapped)
-		}
-		a.emit("chat:models", a.buildChatModelsSnap(sessionID, adapterID, mapped))
+		a.emit("chat:models", a.buildChatModelsSnap(sessionID, adapterID, a.keepModels(adapterID, list)))
 	}
 	if cmds, err := conn.ListCommands(); err == nil && len(cmds) > 0 {
 		if a.chatCatalog != nil {
@@ -343,18 +361,7 @@ func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
 	var liveModels []chat.ModelInfo
 	if conn, ok := a.acpConn(sessionID); ok {
 		if list, err := conn.ListModels(); err == nil && len(list) > 0 {
-			liveModels = make([]chat.ModelInfo, 0, len(list))
-			for _, m := range list {
-				liveModels = append(liveModels, chat.ModelInfo{
-					ID:          m.ID,
-					Label:       m.Label,
-					Description: m.Description,
-					Efforts:     append([]string(nil), m.Efforts...),
-				})
-			}
-			if a.chatCatalog != nil {
-				a.chatCatalog.RememberModels(adapterID, liveModels)
-			}
+			liveModels = a.keepModels(adapterID, list)
 		}
 	} else if sessionID != "" && a.chatRouted(sessionID) {
 		// Warm the connection in the background so real models arrive promptly.
@@ -614,6 +621,7 @@ func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
 		return
 	}
 	h.app.chat.ReportMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
+	h.app.learnDefaultEffort(h.sessionID, meta.EffortInUse)
 	if meta.Model != "" || meta.EffortInUse != "" {
 		h.app.acpMu.Lock()
 		s := h.app.acpSessions[h.sessionID]

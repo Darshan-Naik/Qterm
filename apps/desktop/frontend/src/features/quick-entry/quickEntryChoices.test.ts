@@ -53,6 +53,14 @@ describe("model and effort list", () => {
     );
   });
 
+  it("marks what the model runs at when nothing is chosen", () => {
+    const models = [{ id: "big", label: "Big", efforts: ["low", "high"], defaultEffort: "high" }];
+    const checked = (choices: { effort?: string }) =>
+      modelEffortOptions(models, choices, String).filter((o) => o.checked).map((o) => o.id);
+    assert.deepEqual(checked({}), ["model:big", "effort:high"]);
+    assert.deepEqual(checked({ effort: "low" }), ["model:big", "effort:low"]);
+  });
+
   it("drops an effort the new model lacks", () => {
     assert.deepEqual(pickModelEffort(MODELS, { model: "big", effort: "high" }, "model:small"), {
       model: "small",

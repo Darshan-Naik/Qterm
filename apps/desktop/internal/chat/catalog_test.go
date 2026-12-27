@@ -37,3 +37,34 @@ func TestCatalogRemembersAndReloads(t *testing.T) {
 		t.Fatalf("unexpected reloaded commands: %+v", cmds)
 	}
 }
+
+func TestCatalogLearnsDefaultEfforts(t *testing.T) {
+	dir := t.TempDir()
+	cat := NewCatalog(dir)
+	effortOf := func(c *Catalog, id string) string {
+		for _, m := range c.KnownModels("claude") {
+			if m.ID == id {
+				return m.DefaultEffort
+			}
+		}
+		return "not listed"
+	}
+	// The agent says what it runs at before it has listed its models.
+	cat.RememberDefaultEffort("claude", "big", "high")
+	list := []ModelInfo{{ID: "big"}, {ID: "small"}, {ID: "told", DefaultEffort: "low"}}
+	if kept := cat.RememberModels("claude", list); kept[0].DefaultEffort != "high" || list[0].DefaultEffort != "" {
+		t.Fatalf("kept %+v, given %+v", kept, list)
+	}
+	if !cat.RememberDefaultEffort("claude", "small", "medium") || cat.RememberDefaultEffort("claude", "small", "medium") {
+		t.Fatal("news once")
+	}
+	// Listed again without them, and after a restart.
+	cat.RememberModels("claude", list)
+	cat.Flush()
+	again := NewCatalog(dir)
+	for id, want := range map[string]string{"big": "high", "small": "medium", "told": "low"} {
+		if got := effortOf(again, id); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}

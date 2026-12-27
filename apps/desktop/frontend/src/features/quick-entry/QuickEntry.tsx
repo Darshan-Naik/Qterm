@@ -354,8 +354,9 @@ export function QuickEntry() {
 
   const chip =
     "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-[12.5px] hover:bg-secondary/60";
+  const effort = picked.effort || model?.defaultEffort;
   const modelLabel = model
-    ? `${model.label}${picked.effort ? ` · ${effortLabel(picked.effort)}` : ""}`
+    ? `${model.label}${effort ? ` · ${effortLabel(effort)}` : ""}`
     : "Default model";
 
   return (

@@ -305,6 +305,8 @@ type ChatModel struct {
 	Label       string   `json:"label"`
 	Description string   `json:"description,omitempty"`
 	Efforts     []string `json:"efforts,omitempty"`
+	// DefaultEffort is what it runs at with none chosen, when the agent says.
+	DefaultEffort string `json:"defaultEffort,omitempty"`
 }
 
 // Launcher builds a shell command to type into a new agent PTY (cli view).

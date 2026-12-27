@@ -53,6 +53,7 @@ export function modelEffortOptions(
   effortLabel: (level: string) => string
 ): QuickEntryOption[] {
   const model = resolveChoiceModel(models, choices);
+  const effort = choices.effort || model?.defaultEffort;
   return [
     ...models.map((m) => ({
       id: `${MODEL_PREFIX}${m.id}`,
@@ -63,7 +64,7 @@ export function modelEffortOptions(
     ...(model?.efforts ?? []).map((level) => ({
       id: `${EFFORT_PREFIX}${level}`,
       label: effortLabel(level),
-      checked: level === choices.effort,
+      checked: level === effort,
       section: "effort",
     })),
   ];

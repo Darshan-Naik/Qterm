@@ -40,6 +40,7 @@ export function ChatModelChoice({ adapterId, value, onChange, disabled }: ChatMo
         <ComposerEffortPicker
           effort={value.effort}
           efforts={efforts}
+          defaultEffort={current?.defaultEffort}
           disabled={disabled}
           triggerClassName={TRIGGER_CLASS}
           onChange={(effort) => onChange(chooseField(value, "effort", effort))}
