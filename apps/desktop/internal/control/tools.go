@@ -125,7 +125,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "switch_to_worktree",
-			Description: "Move your own session onto a branch of its own, in its own git worktree, keeping this conversation. Use it whenever your work should not touch the checkout you are in: someone else is working there, the change is risky or long, or the user wants it on a separate branch. It makes the worktree (or goes to the one that has the branch already) and restarts you there when this turn ends, prompted to continue, so call it last and end your turn. Uncommitted changes stay behind in the old checkout; the result says so when there are any.",
+			Description: "Move your own session onto a branch of its own, in its own git worktree, keeping this conversation. Use it whenever your work should not touch the checkout you are in: someone else is working there, the change is risky or long, or the user wants it on a separate branch. It makes the worktree (or goes to the one that has the branch already) and restarts you there when this turn ends, prompted to continue, so call it last and end your turn. Uncommitted changes stay behind in the old checkout; the result says so when there are any. If you lead an orchestrator, your whole team moves with you.",
 			InputSchema: map[string]any{
 				"type":     "object",
 				"required": []any{"branch"},

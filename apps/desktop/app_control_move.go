@@ -38,10 +38,10 @@ func (h *controlHost) MoveSession(caller string, args map[string]any) (any, erro
 		}
 		return nil, control.Fail(fmt.Sprintf("%s already in %s.", who, target.cwd))
 	}
-	if err := h.mayMove(meta); err != nil {
+	if err := h.mayMove(caller, meta); err != nil {
 		return nil, err
 	}
-	waiting, err := h.app.moveSessionTo(meta, target, argString(args, "prompt"))
+	waiting, err := h.app.moveWithTeam(caller, meta, target, argString(args, "prompt"))
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (h *controlHost) SwitchToWorktree(caller string, args map[string]any) (any,
 	if !ok {
 		return nil, control.Fail("Control plane is not ready.")
 	}
-	if err := h.mayMove(meta); err != nil {
+	if err := h.mayMove(caller, meta); err != nil {
 		return nil, err
 	}
 	target, err := h.app.checkoutOf(caller, meta.ProjectID, branch)
@@ -77,7 +77,7 @@ func (h *controlHost) SwitchToWorktree(caller string, args map[string]any) (any,
 		return nil, control.Fail(fmt.Sprintf("You are already on %q.", branch))
 	}
 	leftBehind := git.Probe(meta.Cwd).Dirty
-	if _, err := h.app.moveSessionTo(meta, target, argString(args, "prompt")); err != nil {
+	if _, err := h.app.moveWithTeam(caller, meta, target, argString(args, "prompt")); err != nil {
 		return nil, err
 	}
 	out := map[string]any{
@@ -94,10 +94,14 @@ func endTurnToMove(target spawnPlace) string {
 	return fmt.Sprintf("End your turn now. You will be restarted in %s on this conversation and prompted to continue.", target.cwd)
 }
 
-// mayMove refuses a session whose place isn't the asking agent's to change.
-func (h *controlHost) mayMove(meta config.SessionMeta) error {
-	if _, _, ok := h.app.orchestratorSeat(meta.ID); ok {
-		return control.Fail("That session is on a team, so where it works is fixed by its orchestrator.")
+// mayMove refuses a session whose place isn't the asking agent's to change: a
+// team member's is its own and its lead's.
+func (h *controlHost) mayMove(caller string, meta config.SessionMeta) error {
+	if err := h.stillOnTeam(meta.ID); err != nil {
+		return err
+	}
+	if m := h.app.SessionManager(meta.ID); m != nil && m.Kind == "orchestrator" && meta.ID != caller && m.OwnerSessionID != caller {
+		return control.Fail(fmt.Sprintf("%q is on a team, so where it works is up to it and its lead. Ask %s.", meta.Name, m.OwnerName))
 	}
 	return h.app.moveRefusal(meta)
 }

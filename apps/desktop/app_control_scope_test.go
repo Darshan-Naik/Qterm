@@ -148,28 +148,38 @@ func TestMayMove(t *testing.T) {
 		m.AgentCLI, m.AgentSessionID = "codex", "conv-1"
 		return m
 	}
-	for _, bad := range []string{"member-s", "lead-s", "worker-s", "bot-s"} {
-		if err := h.mayMove(withConversation(bad)); err == nil {
+	for _, bad := range []string{"member-s", "worker-s", "bot-s"} {
+		if err := h.mayMove("user-s", withConversation(bad)); err == nil {
 			t.Errorf("%s should not move", bad)
 		}
 	}
+	// A team member's place is its own and its lead's; a lead is the user's.
+	for by, whom := range map[string]string{"member-s": "member-s", "lead-s": "member-s", "user-s": "lead-s"} {
+		if err := h.mayMove(by, withConversation(whom)); err != nil {
+			t.Errorf("%s moving %s: %v", by, whom, err)
+		}
+	}
+	a.setSeatState("t1", "member-s", "dismissed")
+	if err := h.mayMove("lead-s", withConversation("member-s")); err == nil {
+		t.Error("a released member only stays to be read")
+	}
 	plain, _ := a.sessionMeta("user-s")
-	if err := h.mayMove(plain); err == nil || !strings.Contains(err.Error(), "no conversation") {
+	if err := h.mayMove("user-s", plain); err == nil || !strings.Contains(err.Error(), "no conversation") {
 		t.Fatalf("no conversation yet: %v", err)
 	}
 	term, _ := a.sessionMeta("term-s")
-	if err := h.mayMove(term); err == nil {
+	if err := h.mayMove("user-s", term); err == nil {
 		t.Fatal("a terminal moved")
 	}
 	// One whose agent can't resume elsewhere starts over there with a hand-off.
 	chat := withConversation("user-s")
 	chat.View, chat.AgentCLI = sessionlaunch.ViewChat, "grok"
-	if err := h.mayMove(chat); err != nil {
+	if err := h.mayMove("user-s", chat); err != nil {
 		t.Fatalf("a chat: %v", err)
 	}
 	pendingMoves.Store("user-s", struct{}{})
 	t.Cleanup(func() { pendingMoves.Delete("user-s") })
-	if err := h.mayMove(chat); err == nil {
+	if err := h.mayMove("user-s", chat); err == nil {
 		t.Fatal("already on its way")
 	}
 }
