@@ -33,13 +33,15 @@ type Tracker struct {
 }
 
 type session struct {
-	mu      sync.Mutex
-	parser  Parser
-	running bool
-	started time.Time
-	out     []byte
-	last    Result
-	hasLast bool
+	mu          sync.Mutex
+	parser      Parser
+	running     bool
+	started     time.Time
+	out         []byte
+	last        Result
+	hasLast     bool
+	sawPrompt   bool // OSC 133;A, the shell is waiting at a prompt
+	everCommand bool // OSC 133;C, a command has been started
 }
 
 func NewTracker(onEnd DoneFunc) *Tracker {
@@ -84,8 +86,12 @@ func (t *Tracker) Feed(sessionID string, chunk []byte) {
 			s.out = appendCapped(s.out, data[cursor:ev.Start])
 		}
 		switch ev.Kind {
+		case KindPromptStart:
+			s.sawPrompt = true
+			cursor = ev.End
 		case KindOutputStart:
 			s.running = true
+			s.everCommand = true
 			s.started = now
 			s.out = s.out[:0]
 			cursor = ev.End
@@ -155,6 +161,20 @@ func (t *Tracker) Last(sessionID string) (Result, bool) {
 		return Result{}, false
 	}
 	return s.last, true
+}
+
+// AtOpeningPrompt reports that the shell has drawn a prompt and no command
+// has been started. A new session sits here, prompt and all.
+func (t *Tracker) AtOpeningPrompt(sessionID string) bool {
+	t.mu.RLock()
+	s := t.sess[sessionID]
+	t.mu.RUnlock()
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.sawPrompt && !s.everCommand
 }
 
 // Running reports whether a command is running in the session's shell.

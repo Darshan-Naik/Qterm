@@ -26,6 +26,22 @@ func TestTrackerLastOutput(t *testing.T) {
 	}
 }
 
+func TestAtOpeningPromptUntilACommand(t *testing.T) {
+	tr := NewTracker(nil)
+	if tr.AtOpeningPrompt("s") {
+		t.Fatal("no shell yet")
+	}
+	// The first prompt announces itself with D, then A. D is not a command.
+	tr.Feed("s", []byte("\x1b]133;D;0\x07\x1b]133;A\x07➜  q-term git:(main) "))
+	if !tr.AtOpeningPrompt("s") {
+		t.Fatal("a new session is waiting at its first prompt")
+	}
+	tr.Feed("s", []byte("\x1b]133;C\x07ls\r\n"))
+	if tr.AtOpeningPrompt("s") || !tr.Running("s") {
+		t.Fatal("a command has started")
+	}
+}
+
 func TestTrackerIgnoresOutputWithoutC(t *testing.T) {
 	tr := NewTracker(nil)
 	tr.Feed("s", []byte("noise\x1b]133;D;1\x07"))

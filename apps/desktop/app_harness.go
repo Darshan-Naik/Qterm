@@ -827,7 +827,7 @@ func (a *App) briefFor(sessionID string, opts sessionhandoff.Options) string {
 		})
 	}
 	if len(items) == 0 {
-		if text := a.terminalTail(sessionID, handoffTerminalChars); text != "" {
+		if text := a.terminalTail(sessionID, handoffTerminalChars); a.terminalWorthHanding(sessionID, text) {
 			items = []sessionhandoff.Item{{Kind: "user", Text: "(from the terminal)"}, {Kind: "assistant", Text: text}}
 		}
 	}
@@ -849,6 +849,41 @@ func (a *App) terminalTail(sessionID string, limit int) string {
 		raw = raw[len(raw)-limit:]
 	}
 	return strings.TrimSpace(strings.ToValidUTF8(ansitext.Plain(raw), ""))
+}
+
+// terminalWorthHanding reports whether a terminal with no chat yet is a
+// conversation to hand over. The shell's opening prompt is not: a new session
+// shows that before anyone has typed.
+func (a *App) terminalWorthHanding(sessionID, text string) bool {
+	if strings.TrimSpace(text) == "" {
+		return false
+	}
+	if a.shells != nil {
+		if _, ran := a.shells.Last(sessionID); ran || a.shells.Running(sessionID) {
+			return true
+		}
+		if a.shells.AtOpeningPrompt(sessionID) {
+			return false
+		}
+	}
+	return !openingPromptOnly(text)
+}
+
+// openingPromptOnly is a transcript of a single line, which is the prompt
+// before any command. A command leaves the line it was typed on and the next
+// prompt, so at least two.
+func openingPromptOnly(text string) bool {
+	n := 0
+	for _, line := range strings.Split(text, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		n++
+		if n > 1 {
+			return false
+		}
+	}
+	return n == 1
 }
 
 // DefaultAdapterID returns the preferred agent id for new sessions, bots and orchestrators.

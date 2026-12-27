@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -9,6 +10,8 @@ import (
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
 	"qterm/internal/config"
+	"qterm/internal/osc133"
+	"qterm/internal/scrollback"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 )
@@ -260,6 +263,75 @@ func TestChatSwitchAdapterRefusesAnAgentWithoutChat(t *testing.T) {
 	}
 	if meta, _ := a.sessionMeta("c1"); meta.AdapterID != "fake" {
 		t.Fatalf("unchanged: %+v", meta)
+	}
+}
+
+func TestChatSwitchAdapterSilentOnOpeningPrompt(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "fake":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+	sb, err := scrollback.NewStore(filepath.Join(t.TempDir(), "scrollback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sb.Close)
+	a.scrollback = sb
+	a.shells = osc133.NewTracker(nil)
+	// A new terminal: the prompt mark, then one prompt line. Nothing was run.
+	a.shells.Feed("c1", []byte("\x1b]133;D;0\x07\x1b]133;A\x07"))
+	sb.Append("c1", []byte("Last login: Sat Dec 27\r\n➜  q-term git:(main) "))
+
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", "fast-model", ""); err != nil {
+		t.Fatal(err)
+	}
+	st := a.chat.Snapshot("c1")
+	if len(st.Items) != 0 {
+		t.Fatalf("the opening prompt is not a handoff: %+v", st.Items)
+	}
+	if a.ConversationBrief("c1") != "" {
+		t.Fatal("nothing to tell the next agent")
+	}
+}
+
+func TestChatSwitchAdapterHandsOverTerminalWork(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		switch id {
+		case "fake":
+			return prov, true
+		case "fake2":
+			return other, true
+		}
+		return nil, false
+	}
+	sb, err := scrollback.NewStore(filepath.Join(t.TempDir(), "scrollback"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sb.Close)
+	a.scrollback = sb
+	a.shells = osc133.NewTracker(nil)
+	a.shells.Feed("c1", []byte("\x1b]133;C\x07"))
+	sb.Append("c1", []byte("➜  q-term git:(main) ls\r\nloader.go\r\n➜  q-term git:(main) "))
+	if !strings.Contains(a.ConversationBrief("c1"), "loader.go") {
+		t.Fatal("the brief keeps the terminal")
+	}
+
+	if _, err := a.ChatSwitchAdapter("c1", "fake2", "fast-model", ""); err != nil {
+		t.Fatal(err)
+	}
+	st := a.chat.Snapshot("c1")
+	if len(st.Items) != 1 || st.Items[0].Handoff == nil {
+		t.Fatalf("work in the terminal is handed over: %+v", st.Items)
 	}
 }
 
