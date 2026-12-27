@@ -38,6 +38,7 @@ import { BotJobsPanel, BotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
+import { rememberSessionAgent } from "@/features/new-chat";
 import { useSessionViewLocked } from "@/features/panes/viewLock";
 import {
   ExtensionChatTimeline,
@@ -529,6 +530,7 @@ export function ChatPanel({
           void ChatSetBoosts(sessionId, boosts).catch((e) => toast.error(errorMessage(e, "Could not change that")));
         }}
         onPickAgent={(pick) => {
+          rememberSessionAgent(pick.adapterId);
           void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").catch((e) =>
             toast.error(errorMessage(e, "Could not switch agents"))
           );

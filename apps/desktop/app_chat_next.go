@@ -68,8 +68,8 @@ func (a *App) keepNextChoice(sessionID string, next chat.NextAgent) chat.State {
 func (a *App) keepNext(sessionID string, next chat.NextAgent) chat.State {
 	a.fitNext(&next)
 	mode := next.Chosen.Mode
-	if mode == chat.ModeFullAccess {
-		mode = "" // turned on each time, never brought back
+	if mode == chat.ModeAsk {
+		mode = ""
 	}
 	a.updateSessionMeta(sessionID, func(s *config.SessionMeta) {
 		s.NextAgent = &config.NextAgent{

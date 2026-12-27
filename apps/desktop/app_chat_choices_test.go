@@ -34,8 +34,8 @@ func TestChatChoicesSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.chat.Clear("c1")
-	if mode := a.chat.PermissionMode("c1"); mode != chat.ModeAsk {
-		t.Fatalf("full access must be turned on again each time, got %q", mode)
+	if mode := a.chat.PermissionMode("c1"); mode != chat.ModeFullAccess {
+		t.Fatalf("full access should survive a restart, got %q", mode)
 	}
 }
 
@@ -174,9 +174,9 @@ func TestNextChatStartsWithWhatWasLastChosen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := config.ChatChoices{Model: "big", PermissionMode: chat.ModeAuto}
+	want := config.ChatChoices{Model: "big", PermissionMode: chat.ModeFullAccess}
 	if got := a.startingChoices(spec); got == nil || *got != want {
-		t.Fatalf("got %+v, want %+v (full access is never carried over)", got, want)
+		t.Fatalf("got %+v, want %+v (last permission mode should be remembered)", got, want)
 	}
 	// What was picked before a chat started is for that chat alone.
 	a.applyChatChoices("c1", "small", "", "")

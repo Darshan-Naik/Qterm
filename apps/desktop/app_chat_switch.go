@@ -183,7 +183,11 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 		Sending:   to.sending,
 	})
 	a.fitMode(sessionID)
-	a.rememberChatChoices(sessionID)
+	if to.owned {
+		a.rememberChatChoices(sessionID)
+	} else {
+		a.chooseForChat(sessionID)
+	}
 	if a.app != nil {
 		a.emit("sessions:changed")
 	}

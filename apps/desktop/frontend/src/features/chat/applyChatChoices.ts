@@ -4,6 +4,7 @@ import {
   ChatSetPermissionMode,
 } from "../../../wailsjs/go/main/App";
 import type { ChatChoices } from "./chatChoices";
+import { invalidateChatDefaults } from "./useChatDefaults";
 
 /**
  * Applies choices made before a chat started to its new session, where they
@@ -17,9 +18,18 @@ export async function applyChatChoices(
   startedWith: ChatChoices = {}
 ): Promise<void> {
   const changed = (key: keyof ChatChoices) => (choices[key] ?? "") !== (startedWith[key] ?? "");
-  if (changed("model")) await ChatSetModel(sessionId, choices.model ?? "").catch(() => undefined);
-  if (changed("effort")) await ChatSetEffort(sessionId, choices.effort ?? "").catch(() => undefined);
+  let updated = false;
+  if (changed("model")) {
+    await ChatSetModel(sessionId, choices.model ?? "").catch(() => undefined);
+    updated = true;
+  }
+  if (changed("effort")) {
+    await ChatSetEffort(sessionId, choices.effort ?? "").catch(() => undefined);
+    updated = true;
+  }
   if (changed("permissionMode")) {
     await ChatSetPermissionMode(sessionId, choices.permissionMode ?? "").catch(() => undefined);
+    updated = true;
   }
+  if (updated) invalidateChatDefaults();
 }

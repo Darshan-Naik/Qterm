@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import type { AgentPick } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat";
 import { useAllChatDefaults } from "@/features/chat/useChatDefaults";
@@ -10,13 +10,34 @@ import { choiceKey, startingChoices, storedSessionAgent, type NewChatKind } from
 const NO_CHOICES: ChatChoices = {};
 const MEMORY_KEY = "qterm.newChat";
 
+let lastSessionAgent = storedSessionAgent(readDeviceJSON<unknown>(MEMORY_KEY, null));
+const agentListeners = new Set<() => void>();
+
+/** Remembers the agent last picked for a user session so the next New tab starts on it. */
+export function rememberSessionAgent(adapterId: string) {
+  const id = adapterId.trim();
+  if (!id || id === lastSessionAgent) return;
+  lastSessionAgent = id;
+  writeDeviceJSON(MEMORY_KEY, { agents: { session: id } });
+  for (const fn of agentListeners) fn();
+}
+
+function subscribeSessionAgent(fn: () => void) {
+  agentListeners.add(fn);
+  return () => agentListeners.delete(fn);
+}
+
+function getSessionAgent() {
+  return lastSessionAgent;
+}
+
 const USE: Record<NewChatKind, AgentUse> = { session: "any", schedule: "chat", orchestrator: "crew", bot: "crew" };
 
 /** Who the New tab's work goes to, and the mode, model and effort it starts on. */
 export function useNewChatAgent(draft: NewChatDraft, setDraft: (patch: Partial<NewChatDraft>) => void) {
   const { kind } = draft;
   const { adapters: options, defaultAdapterId } = useInstalledAdapters(true, USE[kind]);
-  const [lastForSession] = useState(() => storedSessionAgent(readDeviceJSON<unknown>(MEMORY_KEY, null)));
+  const lastForSession = useSyncExternalStore(subscribeSessionAgent, getSessionAgent, getSessionAgent);
 
   // The pick for this kind, else the default agent if installed, else any installed one.
   const chosenId = draft.agents[kind] ?? (kind === "session" ? lastForSession : "");
@@ -50,7 +71,7 @@ export function useNewChatAgent(draft: NewChatDraft, setDraft: (patch: Partial<N
         },
       },
     });
-    if (kind === "session") writeDeviceJSON(MEMORY_KEY, { agents: { session: id } });
+    if (kind === "session") rememberSessionAgent(id);
   }, [kind, setDraft]);
   /** The same until something of it changes: the picker beside the box is memoised. */
   const picked = useMemo<AgentPick | null>(

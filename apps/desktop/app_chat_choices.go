@@ -25,15 +25,13 @@ func (a *App) initialChatChoices(sessionID string) chat.Choices {
 	return out
 }
 
-// rememberChatChoices records what is chosen for a session's chat now. Full
-// access is never carried over a restart: it has to be turned on each time,
-// deliberately.
+// rememberChatChoices records what is chosen for a session's chat now.
 func (a *App) rememberChatChoices(sessionID string) {
 	if a.chat == nil {
 		return
 	}
 	now := a.chat.Choices(sessionID)
-	if now.Mode == chat.ModeFullAccess || now.Mode == chat.ModeAsk {
+	if now.Mode == chat.ModeAsk {
 		now.Mode = ""
 	}
 	a.updateChatChoices(sessionID, func(c *config.ChatChoices) {
@@ -42,7 +40,7 @@ func (a *App) rememberChatChoices(sessionID string) {
 }
 
 // ChatDefaults is what each agent's next chats start with: what the user last
-// chose for one. Full access is left out, as it is over a restart.
+// chose for one.
 func (a *App) ChatDefaults() map[string]config.ChatChoices {
 	if a.store == nil {
 		return nil
@@ -75,15 +73,13 @@ func (a *App) chooseForChat(sessionID string) {
 	})
 }
 
-// setDefaultMode: full access is turned on each time, never where a chat starts.
+// setDefaultMode records the permission mode for an agent's next chats.
 func setDefaultMode(c *config.ChatChoices, mode string) {
-	switch mode {
-	case chat.ModeFullAccess:
-	case chat.ModeAsk:
+	if mode == chat.ModeAsk {
 		c.PermissionMode = ""
-	default:
-		c.PermissionMode = mode
+		return
 	}
+	c.PermissionMode = mode
 }
 
 // startNextChatsWith changes what an agent's next chats start with, after a pick
