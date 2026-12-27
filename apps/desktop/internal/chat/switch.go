@@ -11,6 +11,8 @@ type AgentSwitch struct {
 	To Handoff
 	// Model is the id the new agent starts on ("" for its default).
 	Model string
+	// Effort is the one it starts at ("" for its default).
+	Effort string
 	// HandsOver: the conversation so far goes to the new agent, so a divider
 	// marks where it took over.
 	HandsOver bool
@@ -38,8 +40,8 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	c.canUndoRewind = false
 	c.model = strings.TrimSpace(sw.Model)
 	c.modelChosen = c.model != ""
-	c.effort = ""
-	c.effortChosen = false
+	c.effort = strings.TrimSpace(sw.Effort)
+	c.effortChosen = c.effort != ""
 	c.turnStart = time.Time{}
 	m.cancelAutoContinueLocked(c)
 	m.finishThinkingLocked(c)

@@ -129,6 +129,7 @@ func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (
 	a.chat.SwitchAgent(sessionID, chat.AgentSwitch{
 		To:        chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID), Model: toModel},
 		Model:     model,
+		Effort:    a.savedEffort(meta, adapterID, model),
 		HandsOver: brief != "",
 	})
 	a.rememberChatChoices(sessionID)
@@ -141,6 +142,27 @@ func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (
 	}
 	a.warmChat(sessionID)
 	return snap, nil
+}
+
+// savedEffort is the effort the user last chose for an agent, where the model
+// it is about to run has it. A session somebody else set up starts without.
+func (a *App) savedEffort(meta config.SessionMeta, adapterID, model string) string {
+	if a.store == nil || meta.CreatedBy != "" || meta.BotID != "" || meta.ExtensionID != "" {
+		return ""
+	}
+	effort := a.store.Get().ChatDefaults[adapterID].Effort
+	if effort == "" || a.chatCatalog == nil {
+		return effort
+	}
+	models := a.chatCatalog.KnownModels(adapterID)
+	at := slices.IndexFunc(models, func(m chat.ModelInfo) bool { return m.ID == model })
+	if model == "" && len(models) > 0 {
+		at = 0 // its default comes first
+	}
+	if at >= 0 && !slices.Contains(models[at].Efforts, effort) {
+		return ""
+	}
+	return effort
 }
 
 // agentName is the agent's display name, or its id when unknown.

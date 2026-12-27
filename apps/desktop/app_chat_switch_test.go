@@ -6,6 +6,7 @@ import (
 
 	"qterm/internal/agentcli/core"
 	"qterm/internal/chat"
+	"qterm/internal/config"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
 )
@@ -252,5 +253,47 @@ func TestChatSendDropsAttachmentsAPTYCantTake(t *testing.T) {
 	})
 	if len(kept) != 0 || res.DroppedImages != 1 || res.DroppedPDFs != 1 {
 		t.Fatalf("no chat connection takes no attachments: kept=%v res=%+v", kept, res)
+	}
+}
+
+func TestSwitchingAgentPicksUpItsSavedEffort(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"), chatSession("c2"))
+	other := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
+	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {
+		if id == "fake2" {
+			return other, true
+		}
+		return prov, true
+	}
+	a.chatCatalog = chat.NewCatalog("")
+	a.chatCatalog.RememberModels("fake2", []chat.ModelInfo{{ID: "big", Efforts: []string{"low", "high"}}, {ID: "small", Efforts: []string{"low"}}})
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.ChatDefaults = map[string]config.ChatChoices{"fake2": {Effort: "high"}}
+	})
+	for id, tc := range map[string]struct{ model, effort string }{"c1": {"big", "high"}, "c2": {"small", ""}} {
+		if _, err := a.ChatSwitchAdapter(id, "fake2", tc.model); err != nil {
+			t.Fatal(err)
+		}
+		if got := a.chat.Choices(id).Effort; got != tc.effort {
+			t.Errorf("on %s: effort %q, want %q", tc.model, got, tc.effort)
+		}
+		if meta, _ := a.sessionMeta(id); meta.Chat == nil || meta.Chat.Effort != tc.effort {
+			t.Errorf("on %s: kept %+v", tc.model, meta.Chat)
+		}
+	}
+}
+
+func TestAnEffortNobodyChoseIsLearntForItsModel(t *testing.T) {
+	a, _ := newChatTestApp(t, chatSession("c1"))
+	a.chatCatalog = chat.NewCatalog("")
+	a.chatCatalog.RememberModels("fake", []chat.ModelInfo{{ID: "big"}, {ID: "small"}})
+	host := &chatHostBridge{app: a, sessionID: "c1"}
+	host.SetMeta(core.ChatMeta{Model: "big", EffortInUse: "medium"})
+	a.chat.SetModel("c1", "small")
+	a.chat.SetEffort("c1", "high")
+	host.SetMeta(core.ChatMeta{EffortInUse: "high"})
+	got := a.chatCatalog.KnownModels("fake")
+	if got[0].DefaultEffort != "medium" || got[1].DefaultEffort != "" {
+		t.Fatalf("learnt %+v", got)
 	}
 }
