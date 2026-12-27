@@ -42,6 +42,7 @@ func TestAutomationsControlTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	host := &stubAutoHost{block: make(chan struct{})}
 	a := &App{
 		store:       store,

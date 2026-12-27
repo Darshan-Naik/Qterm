@@ -14,6 +14,7 @@ func TestOrchestratorPauseResumeAndGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Orchestrators = []config.OrchestratorMeta{{
@@ -65,6 +66,7 @@ func TestOrchestratorRolesLibrary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	roles := a.ListOrchestratorRoles()
 	if len(roles) < 6 {
@@ -95,6 +97,7 @@ func TestAutonomousGateAutoApproves(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Orchestrators = []config.OrchestratorMeta{{

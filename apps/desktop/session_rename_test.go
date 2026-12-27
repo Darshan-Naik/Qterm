@@ -15,6 +15,7 @@ func TestManualRenameBlocksAutoSync(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
@@ -57,6 +58,7 @@ func TestApplyFirstPromptTitleOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
@@ -105,6 +107,7 @@ func TestAgentRenameOverridesUserLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
@@ -174,6 +177,7 @@ func TestSlashRenameOverridesUserLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
@@ -207,6 +211,7 @@ func TestBareRenamePicksUpTranscriptCustomTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),
@@ -250,6 +255,7 @@ func TestChatPromptAndAgentTitleFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/zsh", nil, nil),

@@ -12,6 +12,7 @@ func TestBotBubblesSwitchIsSavedAndBringsFacesBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	if !a.botBubblesOn() {
 		t.Fatal("bubbles should be on until turned off")

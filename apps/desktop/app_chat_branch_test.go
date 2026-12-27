@@ -99,6 +99,7 @@ func newBranchTestApp(t *testing.T, sessions ...config.SessionMeta) (*App, *fake
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	prov := newFakeForkProvider()
 	a := &App{store: store}
 	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {

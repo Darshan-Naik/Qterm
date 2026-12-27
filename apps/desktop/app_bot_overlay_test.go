@@ -42,6 +42,7 @@ func TestBotJobStatsAndShowBubble(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = []config.BotMeta{{
 			ID: "b1", Name: "Scout", SessionID: "bot", Color: "#5B8DEF", CreatedAt: time.Now(),
@@ -102,6 +103,7 @@ func TestBotPutAwayAndWake(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	on := true
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = []config.BotMeta{{

@@ -89,6 +89,7 @@ func TestPersistSessionAgent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = []config.SessionMeta{{ID: "t1", Name: "One"}}

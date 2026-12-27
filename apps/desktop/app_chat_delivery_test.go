@@ -90,6 +90,7 @@ func newChatTestApp(t *testing.T, sessions ...config.SessionMeta) (*App, *fakePr
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	prov := &fakeProvider{conns: map[string]*fakeConn{}, opts: map[string]core.ChatStartOptions{}}
 	a := &App{store: store}
 	a.chatProviderFor = func(id string) (core.ChatProvider, bool) {

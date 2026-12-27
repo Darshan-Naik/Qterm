@@ -16,6 +16,7 @@ func TestGuardUserInput_BotWorker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.Bots = []config.BotMeta{{ID: "b1", Name: "Scout", SessionID: "bot"}}
@@ -38,6 +39,7 @@ func TestWriteSession_RespectsManagedLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{
 		store: store,
 		pty:   ptymgr.NewManager("/bin/sh", nil, nil),

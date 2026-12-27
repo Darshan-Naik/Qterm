@@ -18,6 +18,7 @@ func TestNoteLaunchVersionAnnouncesUpgrade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	if err := store.Update(func(cfg *config.AppConfig) {
 		cfg.LastLaunchedAppVersion = "1.6.1"
 	}); err != nil {
@@ -49,6 +50,7 @@ func TestNoteLaunchVersionFirstRunSilent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.Close)
 	a := &App{store: store}
 	a.noteLaunchVersion()
 	if a.consumeAppUpdated() {
