@@ -1,4 +1,4 @@
-import { restorableWorkspaceTabs } from "@/lib/sessions";
+import { firstSessionIn, restorableWorkspaceTabs } from "@/lib/sessions";
 import { restoredTabs, tabsToKeep, type RestartTabs } from "@/lib/restartTabs";
 import { uiStore } from "@/store/ui";
 import { KeepTabsForRestart, SetFocusedSession, TabsAfterRestart } from "../../wailsjs/go/main/App";
@@ -26,6 +26,6 @@ export async function restoreTabsAfterRestart(): Promise<void> {
   for (const id of await restorableWorkspaceTabs(tree)) live.add(id);
   const tabs = restoredTabs(raw, live);
   if (!tabs) return;
-  uiStore.set(tabs);
+  uiStore.set({ ...tabs, lastSessionId: firstSessionIn(tabs.splitTree ?? null) });
   if (tabs.focusedSessionId) void SetFocusedSession(tabs.focusedSessionId);
 }

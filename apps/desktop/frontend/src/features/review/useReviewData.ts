@@ -18,14 +18,21 @@ const POLL_MS = 5_000;
 
 /**
  * The review for a scope from the query cache: it opens on the last answer
- * and refreshes behind it. A commit can't change, so it is read once.
+ * and refreshes behind it. A commit can't change, so it is read once. Out of
+ * sight (`shown` false) it stops following the files, and catches up when back.
  */
-export function useReviewData(path: string, scope: GitReviewScopeInput, enabled = true) {
+export function useReviewData(path: string, scope: GitReviewScopeInput, enabled = true, shown = true) {
   const q = useGitReview(path, scope, enabled);
   const { refetch } = q;
   const live = enabled && scope.kind !== "commit";
 
-  useLiveFolder(path, () => void refetch(), { enabled: live && !!path, pollMs: POLL_MS });
+  useLiveFolder(path, () => void refetch(), { enabled: live && shown && !!path, pollMs: POLL_MS });
+  const wasShown = useRef(shown);
+  useEffect(() => {
+    if (shown && !wasShown.current && live) void refetch();
+    wasShown.current = shown;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only coming back into sight asks
+  }, [shown]);
 
   const raw = q.data;
   const patch = raw?.ok ? raw.patch || "" : null;

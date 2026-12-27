@@ -14,6 +14,7 @@ import {
 import { projectAccent } from "@/lib/projectColors";
 import { createAgentChat, focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { workingSessionId } from "@/lib/workingSession";
 import { useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
 
 export type AgentTarget = "new" | string;
@@ -60,7 +61,7 @@ export function findProjectIdForPath(projects: readonly ProjectInfo[], repoPath?
  */
 export function useAgentTarget(initialProjectId: string) {
   const sessions = useUI((s) => s.sessions);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const focusedSessionId = useUI(workingSessionId);
 
   const [targetProjectId, setTargetProjectIdState] = useState(initialProjectId);
   const [target, setTargetState] = useState<AgentTarget>("new");

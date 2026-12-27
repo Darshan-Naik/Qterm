@@ -1,14 +1,14 @@
 import type {
   AppMode,
   BrowserPanelState,
-  EditorOverlayState,
   FilesPanelState,
   GitPanelTarget,
   SettingsPage,
   SidebarView,
+  TabReveal,
 } from "../store/types.ts";
 
-/** Navigable workspace location: session focus, tool view, and overlays. */
+/** Navigable workspace location: the tab in front, where in it, and the tool view. */
 export type NavSnapshot = {
   focusedSessionId: string | null;
   focusedPaneId: string | null;
@@ -16,7 +16,8 @@ export type NavSnapshot = {
   /** The worktree picked in it, when no session says where it is. */
   activeCheckout?: string | null;
   sidebarView: SidebarView;
-  editorOverlay: EditorOverlayState | null;
+  /** The place in the file in front it was opened at: following a definition within a file is a step too. */
+  reveal: TabReveal | null;
   gitPanel: GitPanelTarget | null;
   filesPanel: FilesPanelState | null;
   browserPanel: BrowserPanelState | null;
@@ -35,7 +36,7 @@ export function navSnapshotsEqual(a: NavSnapshot, b: NavSnapshot): boolean {
     a.sidebarView === b.sidebarView &&
     a.appMode === b.appMode &&
     a.settingsPage === b.settingsPage &&
-    stableStringify(a.editorOverlay) === stableStringify(b.editorOverlay) &&
+    stableStringify(a.reveal) === stableStringify(b.reveal) &&
     stableStringify(a.gitPanel) === stableStringify(b.gitPanel) &&
     stableStringify(a.filesPanel) === stableStringify(b.filesPanel) &&
     stableStringify(a.browserPanel) === stableStringify(b.browserPanel)

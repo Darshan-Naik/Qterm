@@ -1,8 +1,17 @@
 import { confirm } from "@/lib/confirm";
+import { resolveFileTabAbsPath } from "@/features/files/open";
+import { confirmDiscardUnsaved } from "@/features/files/unsaved";
 import { splitCheckoutId } from "@/lib/checkout";
+import { detachTab } from "@/lib/panes";
+import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
 import { invalidateGit } from "@/queries";
-import { uiStore } from "@/store/ui";
+import { collectSessionIds, uiStore } from "@/store/ui";
 import { RemoveWorktree } from "../../wailsjs/go/main/App";
+
+/** Open files, diffs, reviews and pull requests of a worktree. */
+function tabsIn(worktree: string): string[] {
+  return collectSessionIds(uiStore.get().splitTree).filter((id) => parsePanelTab(id)?.repoPath === worktree);
+}
 
 /**
  * Delete a worktree, asking again before anything the user would lose: work
@@ -13,6 +22,9 @@ import { RemoveWorktree } from "../../wailsjs/go/main/App";
  * wrong.
  */
 export async function removeWorktree(repoPath: string, worktreePath: string, label: string): Promise<string | null> {
+  // Files of its open in tabs may hold edits that aren't saved.
+  const tabs = tabsIn(worktreePath);
+  if (!(await confirmDiscardUnsaved(tabs.flatMap((id) => parseFileTab(id) ?? []).map(resolveFileTabAbsPath)))) return null;
   const choice = { force: false, skipCleanup: false };
   for (;;) {
     let res: Awaited<ReturnType<typeof RemoveWorktree>>;
@@ -26,6 +38,7 @@ export async function removeWorktree(repoPath: string, worktreePath: string, lab
       invalidateGit(worktreePath);
       const picked = uiStore.get().activeCheckout;
       if (picked && splitCheckoutId(picked).worktree === worktreePath) uiStore.set({ activeCheckout: null });
+      void detachTab(...tabsIn(worktreePath));
       return "";
     }
     if (res.dirty && !choice.force) {

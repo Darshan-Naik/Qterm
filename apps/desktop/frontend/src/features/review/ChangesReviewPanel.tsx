@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import {
+  AppWindow,
   ArrowRight,
   ChevronsDownUp,
   ChevronsUpDown,
   Loader2,
   PanelLeft,
-  PanelLeftClose,
   RefreshCw,
-  X,
 } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import type { DiffFile } from "@/features/diff";
-import { closeEditorOverlay, openDiffViewer, openFileViewer } from "@/features/files/open";
-import { undockEditorOverlay } from "@/features/panels";
+import { openDiffViewer, openFileViewer } from "@/features/files/open";
 import { readDeviceFlag, writeDevice } from "@/lib/deviceStore";
+import { registerFindHandler } from "@/lib/findController";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
@@ -73,11 +72,18 @@ function saveSidebarOpen(open: boolean) {
 export function ChangesReviewPanel({
   projectId,
   repoPath,
-  undocked = false,
+  shown = true,
+  isFront,
+  onOpenWindow,
 }: {
   projectId: string;
   repoPath?: string;
-  undocked?: boolean;
+  /** False while another tab is in front of it: it stays as it was, without following changes. */
+  shown?: boolean;
+  /** Whether ⌘F is for this review: other tabs may be open beside it. */
+  isFront?: () => boolean;
+  /** Moves it to a window of its own; absent where it already is. */
+  onOpenWindow?: () => void;
 }) {
   const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
   const path = repoPath || project?.path || "";
@@ -86,6 +92,7 @@ export function ChangesReviewPanel({
   const [commitHash, setCommitHash] = useState("");
   const [activePath, setActivePath] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(loadSidebarOpen);
+  const pillId = useId();
   const [mountLimit, setMountLimit] = useState(REVIEW_MOUNT_BATCH);
   const listRef = useRef<HTMLDivElement | null>(null);
   const notesScopeKey = path || projectId;
@@ -104,6 +111,23 @@ export function ChangesReviewPanel({
   const onEditNote = useCallback((id: string, text: string) => updateReviewNote(notesScopeKey, id, text), [notesScopeKey]);
   const onRemoveNote = useCallback((id: string) => removeReviewNote(notesScopeKey, id), [notesScopeKey]);
 
+  // ⌘F looks for a file: what is on the page is only part of the diff.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const isFrontRef = useRef(isFront);
+  isFrontRef.current = isFront;
+  useEffect(
+    () =>
+      registerFindHandler(
+        "editor",
+        () => {
+          setSidebarOpen(true);
+          requestAnimationFrame(() => searchRef.current?.select());
+        },
+        () => isFrontRef.current?.() ?? true
+      ),
+    []
+  );
+
   const toggleSidebar = () => {
     setSidebarOpen((cur) => {
       const next = !cur;
@@ -121,9 +145,9 @@ export function ChangesReviewPanel({
           : { kind },
     [kind, base, commitHash]
   );
-  const review = useReviewData(path, scope);
+  const review = useReviewData(path, scope, true, shown);
   // The commit picker lists the branch's commits from the branch review.
-  const branch = useReviewData(path, { kind: "all", base: base || undefined }, kind === "commit");
+  const branch = useReviewData(path, { kind: "all", base: base || undefined }, kind === "commit", shown);
   const data = review.data;
   const files = data?.files ?? null;
   const scopeId = kind === "commit" ? `commit:${commitHash}` : kind === "all" ? `all:${base}` : "uncommitted";
@@ -235,7 +259,7 @@ export function ChangesReviewPanel({
             >
               {kind === k ? (
                 <motion.span
-                  layoutId="review-scope-pill"
+                  layoutId={`review-scope-${pillId}`}
                   aria-hidden
                   transition={MOTION_SPRING_PILL}
                   className="pointer-events-none absolute inset-0 rounded bg-accent"
@@ -294,33 +318,19 @@ export function ChangesReviewPanel({
             <RefreshCw className={cn("size-3.5", review.fetching && files && "animate-spin")} />
           </Button>
         </WithTooltip>
-        {!undocked ? (
-          <>
-            <WithTooltip label="Open in window">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className={ICON_BUTTON}
-                aria-label="Open review in window"
-                onClick={() => void undockEditorOverlay()}
-              >
-                <PanelLeftClose className="size-3.5" />
-              </Button>
-            </WithTooltip>
-            <WithTooltip label="Close (Esc)">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className={ICON_BUTTON}
-                aria-label="Close review"
-                onClick={() => closeEditorOverlay()}
-              >
-                <X className="size-3.5" />
-              </Button>
-            </WithTooltip>
-          </>
+        {onOpenWindow ? (
+          <WithTooltip label="Open in window">
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className={ICON_BUTTON}
+              aria-label="Open review in window"
+              onClick={onOpenWindow}
+            >
+              <AppWindow className="size-3.5" />
+            </Button>
+          </WithTooltip>
         ) : null}
       </div>
 
@@ -337,6 +347,7 @@ export function ChangesReviewPanel({
             isViewed={isViewed}
             noteCounts={noteCounts}
             onJump={jumpTo}
+            searchRef={searchRef}
           />
         ) : null}
         <div

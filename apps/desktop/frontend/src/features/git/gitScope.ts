@@ -4,6 +4,7 @@ import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { openChangesReview } from "@/features/files/open";
 import { gitFolder } from "@/lib/checkout";
 import { currentScope, isUnbound } from "@/lib/sessions";
+import { workingSessionId } from "@/lib/workingSession";
 import { invalidateGit } from "@/queries";
 import { uiStore, type GitPanelTarget, type GitPanelView, type ProjectInfo } from "@/store/ui";
 import {
@@ -81,7 +82,6 @@ export async function openGitToolkitAt(
     projectId: target.projectId,
     paneId: target.paneId,
     view: target.view,
-    openPullRequests: target.openPullRequests,
   };
   rememberToolsView("git");
   uiStore.set({
@@ -135,7 +135,7 @@ export function openReviewInFront() {
 }
 
 export function runGitInTerminal(cmd: string) {
-  const id = uiStore.get().focusedSessionId;
+  const id = workingSessionId(uiStore.get());
   if (!id) {
     toast.error("No terminal to run in");
     return;

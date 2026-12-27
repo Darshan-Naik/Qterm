@@ -37,7 +37,7 @@ function focusInput() {
  */
 export function openNewChat() {
   if (uiStore.get().splitTree) openNewChatTab();
-  else uiStore.set({ appMode: "workspace", editorOverlay: null });
+  else uiStore.set({ appMode: "workspace" });
   focusInput();
 }
 
@@ -67,7 +67,6 @@ export function openNewChatTab(): string {
     splitTree: tree,
     focusedPaneId: paneId,
     focusedSessionId: NEW_CHAT_TAB_ID,
-    editorOverlay: null,
   });
   return paneId;
 }
@@ -107,7 +106,7 @@ export async function replaceNewChatTab(sessionId: string) {
   let tree = openTabInPane(state.splitTree, pane.id, sessionId, NEW_CHAT_TAB_ID);
   // Already open in that pane: the tab only had to go.
   if (findLeafBySession(tree, NEW_CHAT_TAB_ID)) tree = removeTabFromPane(tree, pane.id, NEW_CHAT_TAB_ID) ?? tree;
-  uiStore.set({ splitTree: tree, focusedPaneId: pane.id, focusedSessionId: sessionId, editorOverlay: null });
+  uiStore.set({ splitTree: tree, focusedPaneId: pane.id, focusedSessionId: sessionId });
   void SetFocusedSession(sessionId);
   void SaveLayout(currentScope(), tree as never);
 }

@@ -8,7 +8,7 @@ type Props = {
   meta?: ReactNode;
 };
 
-/** One pull request in the Changes section; opens it in the PR panel. */
+/** One pull request in the Changes section; opens it in a tab. */
 export function PullRequestRow({ pr, onOpen, meta }: Props) {
   return (
     <button

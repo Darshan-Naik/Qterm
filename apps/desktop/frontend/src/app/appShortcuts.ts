@@ -42,11 +42,12 @@ import {
   uiStore,
 } from "@/store/ui";
 import { closeFocused, cycleFocus, cycleTerminal, splitFocused } from "@/app/splitActions";
-import { fileTabId, promoteFileTab } from "@/features/files/open";
-import { closeEditorOverlayGuarded } from "@/features/files/unsaved";
+import { promotePanelTab } from "@/features/files/open";
 import { openNewChat } from "@/features/new-chat/newChatTab";
 import { errorMessage } from "@/lib/errorMessage";
 import { listedSessions } from "@/lib/listedSession";
+import { isPanelTab } from "@/lib/panelTabs";
+import { workingSessionId } from "@/lib/workingSession";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
 import { isDarkTheme } from "@/store/theme";
@@ -162,12 +163,10 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   splitDown: () => void splitFocused("vertical"),
   closePane: () => void closeFocused(),
   keepTabOpen: () => {
-    const { editorOverlay, focusedSessionId } = uiStore.get();
-    if (editorOverlay?.kind === "file") {
-      promoteFileTab(fileTabId(editorOverlay));
-      return;
-    }
-    if (focusedSessionId) promotePreviewSession(focusedSessionId);
+    const { focusedSessionId } = uiStore.get();
+    if (!focusedSessionId) return;
+    if (isPanelTab(focusedSessionId)) promotePanelTab(focusedSessionId);
+    else promotePreviewSession(focusedSessionId);
   },
   newPlainTerminal: () => {
     const scope = currentScope();
@@ -228,7 +227,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   sessionInspector: () => {
-    if (!uiStore.get().focusedSessionId) {
+    if (!workingSessionId(uiStore.get())) {
       toast.message("Focus a session first");
       return;
     }
@@ -238,13 +237,14 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/features/git").then((m) => m.openReviewInFront());
   },
   pullRequests: () => {
-    void import("@/features/git").then(async ({ openGitToolkitAt, resolveGitTarget }) => {
+    void import("@/features/git").then(async ({ resolveGitTarget }) => {
       const target = resolveGitTarget("main");
       if (!target) {
         toast.message("Add or select a project first");
         return;
       }
-      await openGitToolkitAt({ ...target, openPullRequests: true }, uiStore.get().focusedSessionId);
+      const { openPullRequests } = await import("@/features/pull-request/openPullRequest");
+      openPullRequests(target.projectId);
     });
   },
   toggleChat: () => {
@@ -306,23 +306,22 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   },
   undockPanel: () => {
     void import("@/features/panels").then(
-      async ({ undockBrowserPanel, undockEditorOverlay, undockSession }) => {
-        const overlay = uiStore.get().editorOverlay;
-        if (overlay?.kind === "review" || overlay?.kind === "diff") {
-          await undockEditorOverlay();
+      async ({ undockBrowserPanel, undockSession, undockTab }) => {
+        const front = uiStore.get().focusedSessionId;
+        if (front && isPanelTab(front)) {
+          await undockTab(front);
           return;
         }
         if (uiStore.get().browserPanel) {
           await undockBrowserPanel();
           return;
         }
-        const id = uiStore.get().focusedSessionId;
         // Orchestrator and automation tabs stay in the panes.
-        if (id && !isWorkspaceTab(id)) {
-          await undockSession(id);
+        if (front && !isWorkspaceTab(front)) {
+          await undockSession(front);
           return;
         }
-        toast.message("Open a review, diff, browser, or session first");
+        toast.message("Open a file, diff, browser, or session first");
       },
     );
   },
@@ -419,17 +418,6 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       shortcutDecisionCache.set(e, true);
       return true;
     }
-    if (state.editorOverlay) {
-      if (escapeIsTaken(e)) {
-        shortcutDecisionCache.set(e, false);
-        return false;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      void closeEditorOverlayGuarded();
-      shortcutDecisionCache.set(e, true);
-      return true;
-    }
     shortcutDecisionCache.set(e, false);
     return false;
   }
@@ -494,9 +482,7 @@ export function isAppShortcut(e: KeyboardEvent): boolean {
   if (state.appMode === "setup") return false;
   if (
     e.key === "Escape" &&
-    (state.appMode === "settings" ||
-      state.terminalFindOpen ||
-      !!state.editorOverlay)
+    (state.appMode === "settings" || state.terminalFindOpen)
   ) {
     shortcutDecisionCache.set(e, true);
     return true;

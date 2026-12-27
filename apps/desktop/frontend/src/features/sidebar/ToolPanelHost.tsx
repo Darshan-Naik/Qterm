@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MOTION_EASE } from "@/lib/motion";
 import { gitFolder, projectCheckout, splitCheckoutId } from "@/lib/checkout";
+import { workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
 import { projectById } from "@/features/git/gitScope";
 import { ExtensionBoundary } from "@/features/extensions/ExtensionBoundary";
@@ -23,6 +24,7 @@ export function ToolPanelHost() {
   const gitPanelProjectId = useUI((s) => s.gitPanel?.projectId ?? null);
   const filesPanelProjectId = useUI((s) => s.filesPanel?.projectId ?? null);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const workingId = useUI(workingSessionId);
   const fallbackProjectId = useUI((s) => resolveToolsProjectId(s));
   const gitProjectId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
   const gitPath = useUI((s) => (gitProjectId ? gitFolder(s, gitProjectId, s.focusedSessionId) : ""));
@@ -87,7 +89,7 @@ export function ToolPanelHost() {
               projectPath: project.path,
               projectName: project.name,
               cwd: gitPath,
-              sessionId: focusedSessionId,
+              sessionId: workingId,
             }}
           />
         </ExtensionBoundary>

@@ -1,7 +1,11 @@
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { confirm } from "@/lib/confirm";
+import { resolveFileTabAbsPath } from "@/features/files/open";
+import { confirmDiscardUnsaved, hasUnsaved } from "@/features/files/unsaved";
 import { disposeSession } from "@/features/terminal";
+import { parseFileTab, parsePanelTab } from "@/lib/panelTabs";
+import { removeAllUnpinnedTabsInTree } from "@/store/splits";
 import {
   collectSessionIds,
   listLeaves,
@@ -16,8 +20,37 @@ import {
 } from "@/store/ui";
 import { KillSession, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
 
-function pinnedSessionSet(): Set<string> {
-  return new Set(uiStore.get().sessions.filter((s) => s.pinned).map((s) => s.id));
+function pinnedTabs(): Set<string> {
+  const { sessions, tabStates } = uiStore.get();
+  return new Set([
+    ...sessions.filter((s) => s.pinned).map((s) => s.id),
+    ...Object.keys(tabStates).filter((id) => tabStates[id].pinned),
+  ]);
+}
+
+type TreeChange = (tree: SplitNode) => SplitNode | null;
+
+/**
+ * Takes tabs out of the panes, asking first when one holds unsaved edits.
+ * False when the user kept them, and then nothing closes.
+ */
+async function closeTabs(change: TreeChange, preferredPaneId?: string | null): Promise<boolean> {
+  const { splitTree } = uiStore.get();
+  if (!splitTree) return true;
+  const kept = new Set(collectSessionIds(change(splitTree)));
+  const files = collectSessionIds(splitTree)
+    .filter((id) => !kept.has(id))
+    .flatMap((id) => parseFileTab(id) ?? [])
+    .map(resolveFileTabAbsPath);
+  // Only waited for when there is something to ask, so a plain close is immediate.
+  if (files.some(hasUnsaved) && !(await confirmDiscardUnsaved(files))) return false;
+  // The panes may have changed while it was asked.
+  const tree = uiStore.get().splitTree;
+  if (!tree) return true;
+  const next = change(tree);
+  applyTreeUpdate(next, preferredPaneId);
+  await persistLayout(currentScope(), next);
+  return true;
 }
 
 function applyTreeUpdate(next: SplitNode | null, preferredPaneId?: string | null) {
@@ -42,71 +75,66 @@ function applyTreeUpdate(next: SplitNode | null, preferredPaneId?: string | null
 
 /** Close a single tab in a pane (collapses the pane only if it was the last tab). */
 export async function closeTab(paneId: string, sessionId: string) {
-  const { splitTree } = uiStore.get();
-  if (!splitTree) return;
-  const next = removeTabFromPane(splitTree, paneId, sessionId);
-  applyTreeUpdate(next, paneId);
-  await persistLayout(currentScope(), next);
+  await closeTabs((tree) => removeTabFromPane(tree, paneId, sessionId), paneId);
 }
 
 /** Close every unpinned tab in a pane except `sessionId`. */
 export async function closeOtherTabs(paneId: string, sessionId: string) {
-  const { splitTree } = uiStore.get();
-  if (!splitTree) return;
-  const next = removeOtherTabsInPane(splitTree, paneId, sessionId, pinnedSessionSet());
-  applyTreeUpdate(next, paneId);
-  await persistLayout(currentScope(), next);
+  await closeTabs((tree) => removeOtherTabsInPane(tree, paneId, sessionId, pinnedTabs()), paneId);
 }
 
 /** Close every unpinned tab to the right of `sessionId` in a pane. */
 export async function closeTabsToRight(paneId: string, sessionId: string) {
-  const { splitTree } = uiStore.get();
-  if (!splitTree) return;
-  const next = removeTabsToRightInPane(splitTree, paneId, sessionId, pinnedSessionSet());
-  applyTreeUpdate(next, paneId);
-  await persistLayout(currentScope(), next);
+  await closeTabs((tree) => removeTabsToRightInPane(tree, paneId, sessionId, pinnedTabs()), paneId);
 }
 
 /** Close all unpinned tabs in a pane (collapses the pane when none remain). */
 export async function closeAllTabsInPane(paneId: string) {
-  const { splitTree } = uiStore.get();
-  if (!splitTree) return;
-  const next = removeUnpinnedTabsInPane(splitTree, paneId, pinnedSessionSet());
-  applyTreeUpdate(next, paneId);
-  await persistLayout(currentScope(), next);
+  await closeTabs((tree) => removeUnpinnedTabsInPane(tree, paneId, pinnedTabs()), paneId);
+}
+
+/** Close all unpinned tabs in every pane. */
+export async function closeAllTabs() {
+  await closeTabs((tree) => removeAllUnpinnedTabsInTree(tree, pinnedTabs()));
 }
 
 /** Close an entire pane in the UI only — sessions, PTYs, and history stay. */
 export async function closePane(paneId: string) {
-  const { splitTree } = uiStore.get();
-  if (!splitTree) return;
-  const next = removePane(splitTree, paneId);
-  applyTreeUpdate(next);
-  await persistLayout(currentScope(), next);
+  await closeTabs((tree) => removePane(tree, paneId));
 }
 
 /** Close every tab showing this session in the current layout (UI only). */
 export async function closeSessionPanes(sessionId: string) {
+  if (!collectSessionIds(uiStore.get().splitTree).includes(sessionId)) return;
+  await closeTabs((tree) => removeSessionFromTree(tree, sessionId));
+}
+
+const without = (tree: SplitNode, ids: readonly string[]): SplitNode | null =>
+  ids.reduce<SplitNode | null>((left, id) => left && removeSessionFromTree(left, id), tree);
+
+/** Takes tabs out of the panes without asking: their file is gone, or they moved to a window. */
+export async function detachTab(...tabIds: string[]) {
   const { splitTree } = uiStore.get();
   if (!splitTree) return;
-  if (!collectSessionIds(splitTree).includes(sessionId)) return;
-  const next = removeSessionFromTree(splitTree, sessionId);
+  const open = new Set(collectSessionIds(splitTree));
+  const ids = tabIds.filter((id) => open.has(id));
+  if (!ids.length) return;
+  const next = without(splitTree, ids);
   applyTreeUpdate(next);
   await persistLayout(currentScope(), next);
 }
 
-/** Close every tab showing a session that belongs to this project (PTY kept). */
-export async function closeProjectPanes(projectId: string) {
+/** The open tabs that belong to a project: its sessions, files, diffs, reviews and pull requests. */
+function projectTabs(projectId: string): string[] {
   const { splitTree, sessions } = uiStore.get();
-  if (!splitTree) return;
-  const ids = sessions.filter((s) => s.projectId === projectId).map((s) => s.id);
-  if (!ids.length) return;
-  let next: SplitNode | null = splitTree;
-  for (const id of ids) {
-    if (next) next = removeSessionFromTree(next, id);
-  }
-  applyTreeUpdate(next);
-  await persistLayout(currentScope(), next);
+  const own = new Set(sessions.filter((s) => s.projectId === projectId).map((s) => s.id));
+  return collectSessionIds(splitTree).filter((id) => own.has(id) || parsePanelTab(id)?.projectId === projectId);
+}
+
+/** Close every tab that belongs to this project (PTYs kept). False when the user kept unsaved edits. */
+export async function closeProjectPanes(projectId: string): Promise<boolean> {
+  const ids = projectTabs(projectId);
+  return ids.length === 0 || closeTabs((tree) => without(tree, ids));
 }
 
 /** Ask to delete every session in a project (or Home), then kill PTYs / erase history. */

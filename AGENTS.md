@@ -34,6 +34,9 @@ apps/desktop/frontend/src/
   features/      # sidebar, panes, settings, terminal, palette, hooks
   store/         # types, store, prefs, theme, splits (+ ui barrel)
   lib/           # shared domain logic (sessions, panes, utils)
+                 # Files, diffs, reviews and pull requests are tabs of the pane tree:
+                 # panelTabs.ts (the tab's id says all it shows), openWorkspaceTab.ts.
+                 # With one in front, the session being worked with is workingSession.ts.
   components/ui/ # shadcn primitives
   hooks/         # shared React hooks
 
@@ -47,7 +50,7 @@ apps/desktop/internal/agentcli/
 apps/desktop/app_checkouts.go, frontend/src/lib/checkout.ts
   # A project's files are in its own folder or one of its worktrees: a checkout.
   # What works on files takes a checkout id, never a bare path, and follows
-  # checkoutInFront (the focused session's, else the one picked in the sidebar).
+  # checkoutInFront (the focused session's or file's, else the one picked in the sidebar).
 
 apps/desktop/internal/activity/
   # What every session's agent is doing (working, blocked, done, background

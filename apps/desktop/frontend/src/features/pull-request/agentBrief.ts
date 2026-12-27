@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import type { AgentTarget } from "@/components/agent/AgentTargetPicker";
 import { createAgentChat, focusSession, isUnbound } from "@/lib/sessions";
+import { workingSessionId } from "@/lib/workingSession";
 import { uiStore } from "@/store/ui";
 import { DeliverPRBrief, PullRequestBrief } from "../../../wailsjs/go/main/App";
 
@@ -25,7 +26,7 @@ export async function resolveBriefTarget(
     sessionId = created.id;
     sessionName = created.name;
   } else {
-    const chosenId = sessionId || uiStore.get().focusedSessionId || "";
+    const chosenId = sessionId || workingSessionId(uiStore.get()) || "";
     if (!chosenId) {
       toast.error("Focus an agent session first.");
       return null;

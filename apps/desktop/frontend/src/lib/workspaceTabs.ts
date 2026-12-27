@@ -1,3 +1,5 @@
+import { isPanelTab, parsePanelTab } from "./panelTabs.ts";
+
 // An orchestrator's or an automation's view opens as a tab in the pane tree, beside
 // session tabs, under an id no session can have. Pure helpers only, so the
 // tab ids and the restore rules can be tested without the store.
@@ -31,8 +33,9 @@ export function parseWorkspaceTab(tabId: string | null | undefined): WorkspaceTa
   return null;
 }
 
+/** A tab that isn't a session: an orchestrator, an automation, or one of lib/panelTabs. */
 export function isWorkspaceTab(tabId: string | null | undefined): boolean {
-  return parseWorkspaceTab(tabId) !== null;
+  return parseWorkspaceTab(tabId) !== null || isPanelTab(tabId);
 }
 
 type OrchestratorLike = { id: string; archivedAt?: number; status?: string };
@@ -109,12 +112,14 @@ export function withTabProjects<T extends ProjectOwned>(
   return next ?? (prev as Record<string, string>);
 }
 
-/** The project a tab belongs to: a session's, or an orchestrator or automation tab's. Undefined: not known. */
+/** The project a tab belongs to: a session's, or another tab's own. Undefined: not known, or none. */
 export function tabProjectId(
   tabId: string,
   sessions: readonly ProjectOwned[],
   tabProjects: Readonly<Record<string, string>>
 ): string | undefined {
+  const panel = parsePanelTab(tabId);
+  if (panel) return panel.projectId || undefined;
   if (isWorkspaceTab(tabId)) return tabProjects[tabId];
   const session = sessions.find((s) => s.id === tabId);
   return session ? session.projectId || "" : undefined;

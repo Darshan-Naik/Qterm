@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { useTabTitle } from "@/features/chrome/useTabTitle";
 import { useUI } from "@/store/ui";
 import { ExtensionBoundary } from "./ExtensionBoundary";
 import { ExtensionFrame } from "./ExtensionFrame";
@@ -17,21 +18,19 @@ export function ExtensionPanelHost() {
   const { tabs, active } = useExtensionPanelTabs();
   const extensions = useActiveExtensions();
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const overlay = useUI((s) => s.editorOverlay);
-  const sessionName = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.name);
+  const tabTitle = useTabTitle(focusedSessionId);
+  const sessionName = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.name) || tabTitle;
 
   const enabled = useMemo(() => new Set(extensions.map((e) => e.id)), [extensions]);
   useEffect(() => keepExtensionPanels(enabled), [enabled]);
 
   // Not on mount: a panel opened from a session keeps the front.
-  const seen = useRef({ focusedSessionId, overlay });
+  const seen = useRef(focusedSessionId);
   useEffect(() => {
-    const prev = seen.current;
-    seen.current = { focusedSessionId, overlay };
-    if (prev.focusedSessionId !== focusedSessionId || (overlay && prev.overlay !== overlay)) {
-      setOpenExtensionPanel(null);
-    }
-  }, [focusedSessionId, overlay]);
+    if (seen.current === focusedSessionId) return;
+    seen.current = focusedSessionId;
+    setOpenExtensionPanel(null);
+  }, [focusedSessionId]);
 
   if (tabs.length === 0) return null;
   return (

@@ -17,6 +17,7 @@ import {
 import { projectAccent } from "@/lib/projectColors";
 import { createAgentChat, focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { workingSessionId } from "@/lib/workingSession";
 import { useUI, type SessionInfo } from "@/store/ui";
 import { errorText } from "./address";
 import {
@@ -64,7 +65,7 @@ export function AnnotationTray({
 }: AnnotationTrayProps) {
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const focusedSessionId = useUI(workingSessionId);
 
   const [expanded, setExpanded] = useState(false);
   const [targetProjectId, setTargetProjectId] = useState(projectId);

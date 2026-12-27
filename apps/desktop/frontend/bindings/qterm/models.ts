@@ -251,6 +251,14 @@ export enum DoodleMenu {
 };
 
 /**
+ * HandedText is what TakeHandedText found.
+ */
+export interface HandedText {
+    "found": boolean;
+    "text": string;
+}
+
+/**
  * IDEInfo is an installed editor from the Open in IDE catalog.
  */
 export interface IDEInfo {

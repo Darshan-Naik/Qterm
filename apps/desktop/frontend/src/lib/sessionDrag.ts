@@ -21,6 +21,7 @@ import {
 } from "../../wailsjs/go/main/App";
 import { errorMessage } from "@/lib/errorMessage";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { isWorkspaceTab, tabProjectId } from "@/lib/workspaceTabs";
 import { compareSessions, moveSessionId } from "@/features/sidebar/groupProjectSessions";
 
 export const SESSION_DRAG_MIME = "application/x-qterm-session";
@@ -243,17 +244,24 @@ async function persist(scope: string, tree: SplitNode | null) {
   await SaveLayout(scope, (tree || { type: "" }) as any);
 }
 
+/** The scope a dragged tab belongs to, or null when it is gone. A file in no project stays where it is. */
+function dragScope(tabId: string): string | null {
+  const { sessions, workspaceTabProjects, activeScope } = uiStore.get();
+  const projectId = tabProjectId(tabId, sessions, workspaceTabProjects);
+  if (projectId !== undefined) return scopeKey(projectId);
+  return isWorkspaceTab(tabId) ? activeScope : null;
+}
+
 export async function dropSessionOnOpenWorkspace(sessionId: string) {
   const state = uiStore.get();
-  const session = state.sessions.find((s) => s.id === sessionId);
-  if (!session) return;
+  const scope = dragScope(sessionId);
+  if (scope === null) return;
 
   // Persist current project layout before switching away.
   if (state.splitTree && state.activeScope) {
     await persist(state.activeScope, state.splitTree);
   }
 
-  const scope = scopeKey(session.projectId);
   const n = leaf(sessionId);
   uiStore.set({
     activeScope: scope,
@@ -267,7 +275,7 @@ export async function dropSessionOnOpenWorkspace(sessionId: string) {
 }
 
 /**
- * Drop a session onto a pane:
+ * Drop a session, or any other tab, onto a pane:
  * - center, both agent sessions: merges the dragged conversation into the
  *   pane's session (a hand-off the target agent reads)
  * - center otherwise: opens/moves it as a permanent tab in that pane
@@ -279,10 +287,10 @@ export async function dropSessionOnPane(
   edge: DropEdge
 ) {
   const state = uiStore.get();
-  const session = state.sessions.find((s) => s.id === sessionId);
-  if (!session) return;
+  const scope = dragScope(sessionId);
+  if (scope === null) return;
 
-  const layoutScope = state.activeScope || scopeKey(session.projectId);
+  const layoutScope = state.activeScope || scope;
   const nextPreview = state.previewSessionId === sessionId ? null : state.previewSessionId;
 
   let tree = state.splitTree;
@@ -322,7 +330,8 @@ export async function dropSessionOnPane(
     return;
   }
 
-  if (leafTabs(target).length === 1 && target.sessionId === sessionId && listLeaves(tree).length === 1) {
+  // The only tab of the pane it was dropped on has nothing to split from.
+  if (leafTabs(target).length === 1 && target.sessionId === sessionId) {
     uiStore.set({
       previewSessionId: nextPreview,
       focusedPaneId: targetPaneId,

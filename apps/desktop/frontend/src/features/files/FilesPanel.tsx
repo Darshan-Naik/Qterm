@@ -26,6 +26,7 @@ import {
 import { WithTooltip } from "@/components/ui/tooltip";
 import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
 import { createPathIndex } from "@/lib/fuzzy";
+import { parseFileTab } from "@/lib/panelTabs";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
 import { asSnapshot, asStatus } from "@/features/git/types";
@@ -50,10 +51,10 @@ export function FilesPanel({
   const { projectId, worktree } = splitCheckoutId(checkout);
   const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
   const folder = useUI((s) => checkoutFolder(checkout, s.projects));
-  // The file open in the editor, when it belongs to this checkout.
+  // The file in front, when it belongs to this checkout.
   const openPath = useUI((s) => {
-    const o = s.editorOverlay;
-    return o?.kind === "file" && o.projectId === projectId && (o.repoPath || "") === worktree ? o.path : null;
+    const file = parseFileTab(s.focusedSessionId);
+    return file && file.projectId === projectId && (file.repoPath || "") === worktree ? file.path : null;
   });
   const treeRef = useRef<FileTreeHandle>(null);
   const [search, updateSearch] = useFilesSearch(checkout);

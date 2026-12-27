@@ -9,7 +9,6 @@ export type {
   WriteResult,
 } from "./types";
 export {
-  closeEditorOverlay,
   closeFilesPanel,
   openAbsoluteFile,
   openChangesReview,
@@ -19,7 +18,6 @@ export {
 } from "./open";
 export { FilesPanel } from "./FilesPanel";
 export { FilesSearchResults } from "./FilesSearchResults";
-export { FileViewerOverlay } from "./FileViewerOverlay";
 export { FileTree } from "./FileTree";
 export { importDroppedFiles } from "./importDropped";
 export { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";

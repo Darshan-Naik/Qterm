@@ -105,7 +105,8 @@ export default function App() {
     windowKind === "review" ||
     windowKind === "diff" ||
     windowKind === "browser" ||
-    windowKind === "session"
+    windowKind === "session" ||
+    windowKind === "tab"
   ) {
     return (
       <BaseProviders>

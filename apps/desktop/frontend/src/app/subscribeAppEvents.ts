@@ -9,11 +9,15 @@ import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorV
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
+import { openPullRequest } from "@/features/pull-request/openPullRequest";
+import { openTabFromWindow } from "@/features/panels/moveTab";
+import { pruneTabStates } from "@/lib/panelTabs";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { automationHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
+  collectSessionIds,
   openAbout,
   openSettings,
   setUiZoom,
@@ -25,8 +29,8 @@ import {
   listLeaves,
   leaf,
 } from "@/store/ui";
-import { sessionCheckout } from "@/lib/checkout";
-import { ListAutomations, ListProjects, ListSessions, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { sessionCheckout, tabCheckout } from "@/lib/checkout";
+import { ListAutomations, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -46,7 +50,8 @@ export function subscribeAppEvents(): () => void {
     const projectId = tabProjectId(s.focusedSessionId, s.sessions, s.workspaceTabProjects);
     if (projectId === undefined) return;
     // The New tab opens on, and the panels stay on, the worktree just worked in.
-    const activeCheckout = session?.worktree ? sessionCheckout(session) : null;
+    const checkout = session ? sessionCheckout(session) : tabCheckout(s.focusedSessionId, s);
+    const activeCheckout = checkout && checkout !== projectId ? checkout : null;
     if (s.activeCheckout !== activeCheckout) uiStore.set({ activeCheckout });
     const nextScope = scopeKey(projectId);
     if (s.activeScope === nextScope) return;
@@ -60,8 +65,21 @@ export function subscribeAppEvents(): () => void {
     if (s.splitTree) void SaveLayout(nextScope, s.splitTree as never);
   });
 
+  // What was known of a closed tab goes with it, however it closed.
+  const offTabStates = uiStore.subscribe((s, prev) => {
+    if (s.splitTree === prev.splitTree) return;
+    const tabStates = pruneTabStates(s.tabStates, new Set(collectSessionIds(s.splitTree)));
+    if (tabStates !== s.tabStates) uiStore.set({ tabStates });
+  });
+  void OpenPanelWindows()
+    .then((keys) => {
+      if (keys?.length) uiStore.set({ undockedPanels: Object.fromEntries(keys.map((key) => [key, true])) });
+    })
+    .catch(() => undefined);
+
   const offs: Off[] = [
     offFocusScope,
+    offTabStates,
     followDoodleMenu(),
     on("session:renamed", (payload?: { id?: string; name?: string }) => {
       const id = payload?.id;
@@ -170,6 +188,15 @@ export function subscribeAppEvents(): () => void {
       const id = String(payload?.projectId || "").trim();
       if (!id) return;
       void import("@/lib/sessions").then(({ setActiveScope }) => setActiveScope(id));
+    }),
+
+    on("workspace:open-tab", (payload?: { tab?: string; line?: number; column?: number }) => {
+      if (payload?.tab) void openTabFromWindow(payload.tab, payload.line || 0, payload.column || 0);
+    }),
+
+    // An extension asked for it; the app checked that it exists.
+    on("pr:open", (payload?: { projectId?: string; number?: number }) => {
+      if (payload?.projectId && payload.number) openPullRequest(payload.projectId, payload.number);
     }),
 
     on("panel:closed", (payload?: { kind?: string }) => {

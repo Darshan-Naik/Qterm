@@ -49,6 +49,7 @@ import (
 	"qterm/internal/sysperm"
 	"qterm/internal/termquery"
 	"qterm/internal/update"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -74,6 +75,7 @@ type App struct {
 	shuttingDown     bool
 	focusMu          sync.RWMutex
 	focusedSessionID string
+	panelTabs        panelTabs // tabs moving between windows
 	managedCache     atomic.Pointer[managedCacheSnapshot]
 	agentMu          sync.Mutex
 	agentBind        map[string]string // CLI session id → Qterm session id (sticky)
@@ -542,10 +544,20 @@ func (a *App) removeSessionMeta(sessionID string) {
 
 func pruneSessionFromLayout(node config.SplitNode, sessionID string) (config.SplitNode, bool) {
 	if node.Type == "leaf" {
-		if node.SessionID == sessionID {
+		at := slices.Index(node.Tabs, sessionID)
+		if at < 0 && node.SessionID != sessionID {
+			return node, false
+		}
+		// The pane's other tabs stay: a file or another session beside it.
+		tabs := slices.DeleteFunc(slices.Clone(node.Tabs), func(id string) bool { return id == sessionID })
+		if len(tabs) == 0 && (node.SessionID == sessionID || node.SessionID == "") {
 			return config.SplitNode{}, true
 		}
-		return node, false
+		node.Tabs = tabs
+		if node.SessionID == sessionID {
+			node.SessionID = tabs[min(max(at, 0), len(tabs)-1)]
+		}
+		return node, true
 	}
 	if node.Type != "split" || len(node.Children) != 2 {
 		return node, false

@@ -1,16 +1,17 @@
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Columns2, FileSymlink, PanelLeftClose, Rows2, X } from "lucide-react";
+import { AppWindow, Columns2, FileSymlink, Rows2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { diffScopeLabel } from "@/lib/panelTabs";
 import { useUI } from "@/store/ui";
-import { closeEditorOverlay, openFileViewer } from "@/features/files/open";
-import { undockEditorOverlay } from "@/features/panels";
+import { openFileViewer } from "@/features/files/open";
 import { addReviewNote, useReviewNotes } from "@/features/review/reviewNotes";
 import { ReviewNotesTray } from "@/features/review/ReviewNotesTray";
 // Monaco is heavy; it loads the first time a diff is opened.
 const DiffView = lazy(() => import("./DiffView").then((m) => ({ default: m.DiffView })));
 
-export function DiffViewerOverlay({
+/** A file's diff: in a tab, or in a window of its own. */
+export function DiffPanel({
   projectId,
   repoPath,
   path,
@@ -18,7 +19,8 @@ export function DiffViewerOverlay({
   commit,
   oldPath,
   base,
-  undocked = false,
+  isFront,
+  onOpenWindow,
 }: {
   projectId: string;
   repoPath?: string;
@@ -27,7 +29,10 @@ export function DiffViewerOverlay({
   commit?: string;
   oldPath?: string;
   base?: string;
-  undocked?: boolean;
+  /** Whether ⌘F is for this diff: other tabs may be open beside it. */
+  isFront?: () => boolean;
+  /** Moves it to a window of its own; absent where it already is. */
+  onOpenWindow?: () => void;
 }) {
   const storeProjectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
   const effectivePath = repoPath || storeProjectPath;
@@ -41,23 +46,13 @@ export function DiffViewerOverlay({
     () => typeof window === "undefined" || window.innerWidth >= 900,
   );
   const name = path.split("/").pop() || path;
-  const scopeLabel = commit
-    ? `Commit ${commit.slice(0, 7)}`
-    : base === "HEAD"
-      ? "Uncommitted"
-      : base
-        ? `vs ${base.replace(/^origin\//, "")}`
-        : staged
-          ? "Staged"
-          : "Working tree";
-
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
       <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3 py-2">
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{name}</p>
           <p className="truncate text-[11px] text-muted-foreground">
-            {scopeLabel}
+            {diffScopeLabel({ staged, commit, base })}
             {" · "}
             {path}
           </p>
@@ -92,31 +87,19 @@ export function DiffViewerOverlay({
             <span>{sideBySide ? "Inline" : "Split"}</span>
           </Button>
         </WithTooltip>
-        {!undocked ? (
-          <>
+        {onOpenWindow ? (
+          <WithTooltip label="Open in window">
             <Button
               type="button"
               size="icon"
               variant="ghost"
-              className="size-7"
-              title="Open in window"
+              className="size-7 text-muted-foreground"
               aria-label="Open diff in window"
-              onClick={() => void undockEditorOverlay()}
+              onClick={onOpenWindow}
             >
-              <PanelLeftClose className="size-3.5" />
+              <AppWindow className="size-3.5" />
             </Button>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="size-7"
-              title="Close (Esc)"
-              aria-label="Close diff viewer"
-              onClick={() => closeEditorOverlay()}
-            >
-              <X className="size-3.5" />
-            </Button>
-          </>
+          </WithTooltip>
         ) : null}
       </div>
       <div className="min-h-0 flex-1">
@@ -133,6 +116,7 @@ export function DiffViewerOverlay({
               base={base}
               sideBySide={sideBySide}
               notedRanges={notedRanges}
+              isFront={isFront}
               onAddNote={(note) => {
                 addReviewNote(notesScopeKey, {
                   path,

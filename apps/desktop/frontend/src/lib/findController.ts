@@ -1,4 +1,5 @@
 import { TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalDrawerState";
+import { isPanelTab } from "@/lib/panelTabs";
 import { findFirstLeaf, uiStore } from "@/store/ui";
 import { FindHandlerRegistry, type FindSurface } from "./findControllerCore";
 
@@ -8,7 +9,7 @@ const registry = new FindHandlerRegistry();
 
 /**
  * Register a surface-specific Cmd+F handler (e.g. Monaco editor, diff viewer,
- * markdown preview, browser panel, or pull request dialog). Returns an
+ * markdown preview, browser panel, or pull request). Returns an
  * unregister cleanup.
  */
 export function registerFindHandler(
@@ -21,8 +22,8 @@ export function registerFindHandler(
 
 /**
  * Open (or refocus) find on the currently active surface:
- * 1. Open searchable modal (e.g. Pull Request dialog)
- * 2. Active editor / diff / review overlay (Monaco or preview)
+ * 1. Open searchable modal
+ * 2. The file, diff, review or pull request tab in front
  * 3. Built-in browser when focused
  * 4. Focused session (chat timeline, main terminal, or bottom terminal drawer)
  * 5. Open browser panel fallback when no session is focused
@@ -37,8 +38,8 @@ export function triggerAppFind(opts?: { dedupMs?: number }): boolean {
   const cur = uiStore.get();
   if (cur.appMode !== "workspace") return false;
 
-  // 2. Editor, diff, or changes review overlay.
-  if (cur.editorOverlay && registry.trySurface("editor")) return true;
+  // 2. The file, diff, review or pull request in front.
+  if (isPanelTab(cur.focusedSessionId)) return registry.trySurface("editor", true);
 
   // 3. Built-in browser when the user is interacting with it.
   if (registry.trySurface("browser", true)) return true;
@@ -77,7 +78,7 @@ export function triggerAppFind(opts?: { dedupMs?: number }): boolean {
     return true;
   }
 
-  // 5. Fallback: if a browser panel or undocked editor is open without a session.
+  // 5. Fallback: if a browser panel or a diff in its own window is open without a session.
   if (registry.trySurface("editor")) return true;
   if (registry.trySurface("browser")) return true;
   return false;

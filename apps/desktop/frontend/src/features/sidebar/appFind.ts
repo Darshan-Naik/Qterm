@@ -1,4 +1,5 @@
 import { triggerAppFind } from "@/lib/findController";
+import { isPanelTab } from "@/lib/panelTabs";
 import { uiStore } from "@/store/ui";
 import { focusSidebarSearch } from "./sidebarSearchFocus";
 
@@ -45,11 +46,13 @@ function engagedElement(): Element | null {
 
 function wantsSidebarSearch(): boolean {
   const s = uiStore.get();
-  if (s.appMode !== "workspace" || s.editorOverlay) return false;
+  if (s.appMode !== "workspace") return false;
   if (document.querySelector('[role="dialog"]')) return false;
   const el = engagedElement();
+  if (el?.closest("[data-sidebar-root], [data-new-chat]")) return true;
+  // The file, diff or pull request in front is what is being read, however it got there.
+  if (isPanelTab(s.focusedSessionId)) return false;
   if (!el) return true;
-  if (el.closest("[data-sidebar-root], [data-new-chat]")) return true;
   return !el.closest(OWN_FIND);
 }
 

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { selectActiveProjectId } from "@/lib/activeProject";
+import { workingSession, workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
 import { useActiveExtensions, useBarRuntime } from "./store";
 import type {
@@ -60,8 +61,8 @@ export function useExtensionBarItems(bar: "titleBar" | "bottomBar"): ExtensionBa
 
 /** What an extension page opened from a bar is told about where the user is. */
 export function useBarContext(): Record<string, unknown> {
-  const sessionId = useUI((s) => s.focusedSessionId);
-  const cwd = useUI((s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.cwd);
+  const sessionId = useUI(workingSessionId);
+  const cwd = useUI((s) => workingSession(s)?.cwd);
   const projectId = useUI((s) => selectActiveProjectId(s) ?? undefined);
   const projectPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path);
   return useMemo(

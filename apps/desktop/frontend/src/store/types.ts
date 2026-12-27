@@ -256,11 +256,11 @@ export type UIState = {
   filesPanel: FilesPanelState | null;
   /** Project for the dedicated browser surface (independent of the right tools panel). */
   browserPanel: BrowserPanelState | null;
-  /** File / diff / review overlay covering the split grid. */
-  editorOverlay: EditorOverlayState | null;
-  /** Open file tabs shown alongside session tabs in the pane tab bar. */
-  openFileTabs: OpenFileTab[];
-  /** Named panel windows currently undocked (review/diff/browser/session). */
+  /** Tab id → what is known of an open file, diff, review or pull request tab beyond its id. */
+  tabStates: Record<string, TabState>;
+  /** The session that was last in front: still the one worked with while a file or diff is. */
+  lastSessionId: string | null;
+  /** Panel windows on screen, by key (browser, session:<id>, tab:<id>…). */
   undockedPanels: Record<string, boolean>;
   /** Multi-selected live session ids (sidebar). */
   selectedSessionIds: string[];
@@ -271,40 +271,17 @@ export type FilesPanelState = { projectId: string };
 
 export type BrowserPanelState = { projectId: string };
 
-export type OpenFileTab = {
-  id: string;
-  projectId: string | null;
-  repoPath?: string;
-  path: string;
+/** Where a file was asked to open; a new token asks for the same place again. */
+export type TabReveal = { line: number; column?: number; token?: number };
+
+export type TabState = {
+  /** Only being looked at: the next one opened that way takes its place. */
   preview?: boolean;
   pinned?: boolean;
+  /** Holds edits that aren't saved. */
   dirty?: boolean;
-  revealLine?: number;
-  revealColumn?: number;
-  revealToken?: number;
+  reveal?: TabReveal;
 };
-
-export type EditorOverlayState =
-  | {
-      kind: "file";
-      projectId: string | null;
-      repoPath?: string;
-      path: string;
-      revealLine?: number;
-      revealColumn?: number;
-      revealToken?: number;
-    }
-  | {
-      kind: "diff";
-      projectId: string;
-      repoPath?: string;
-      path: string;
-      staged: boolean;
-      commit?: string;
-      oldPath?: string;
-      base?: string;
-    }
-  | { kind: "review"; projectId: string; repoPath?: string };
 
 export type GitPanelView = "main" | "branches" | "stashes" | "worktrees" | "graph";
 
@@ -313,6 +290,4 @@ export type GitPanelTarget = {
   /** Title-bar pane id, or a list host (`project:`, `open-project:`, `session:`, `open-session:`). */
   paneId: string | null;
   view: GitPanelView;
-  /** When true, open the pull request panel once the toolkit mounts. */
-  openPullRequests?: boolean;
 };

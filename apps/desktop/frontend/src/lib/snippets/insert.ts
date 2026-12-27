@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { SendPromptToSession, WriteSession } from "../../../wailsjs/go/main/App";
+import { workingSessionId } from "@/lib/workingSession";
 import { uiStore } from "@/store/store";
 import { agentInsertText, expandSnippetBody, snippetTarget, snippetWriteText } from "./expand";
 import { focusedProjectId } from "./focus";
@@ -34,7 +35,8 @@ export async function insertSnippet(snippet: Snippet): Promise<boolean> {
     return false;
   }
   if (snippet.newTerminal) return runInNewTerminal(snippet);
-  const { focusedSessionId, sessions } = uiStore.get();
+  const { sessions } = uiStore.get();
+  const focusedSessionId = workingSessionId(uiStore.get());
   if (!focusedSessionId) {
     toast.error("Focus a session first");
     return false;

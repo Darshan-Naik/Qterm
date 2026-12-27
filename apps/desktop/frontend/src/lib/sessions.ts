@@ -28,6 +28,8 @@ import {
 import { randomTerminalName } from "@/lib/terminalNames";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
+import { isPanelTab, livePanelTabs } from "@/lib/panelTabs";
+import { IN_PANEL_WINDOW, showSessionInMainWindow } from "@/lib/panelWindow";
 import { isWorkspaceTab, liveWorkspaceTabIds } from "@/lib/workspaceTabs";
 
 export { DEFAULT_SCOPE };
@@ -103,6 +105,7 @@ export async function loadScopeLayout(scope: string) {
       previewSessionId: null,
       focusedPaneId: first?.id ?? null,
       focusedSessionId: focused,
+      lastSessionId: firstSessionIn(pruned),
     });
     if (focused) void SetFocusedSession(focused);
     return;
@@ -112,16 +115,25 @@ export async function loadScopeLayout(scope: string) {
   uiStore.set({ splitTree: null, previewSessionId: null, focusedPaneId: null, focusedSessionId: null });
 }
 
-/** Orchestrator and automation tabs a restored layout keeps: those whose orchestrator or automation is still live. */
+/** The session a restored layout's files and diffs go with, until one has been in front. */
+export function firstSessionIn(tree: SplitNode | null): string | null {
+  const live = new Set(uiStore.get().sessions.map((s) => s.id));
+  return collectSessionIds(tree).find((id) => live.has(id)) ?? null;
+}
+
+/** The tabs that aren't sessions a restored layout keeps: those whose orchestrator, automation or project is still there. */
 export async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
-  const open = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
-  if (!open.length) return [];
+  const tabs = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
+  const projects = uiStore.get().projects.map((p) => p.id);
+  const panels = livePanelTabs(tabs, new Set([...projects, HOME_PROJECT_ID, DEFAULT_SCOPE]));
+  const listed = tabs.filter((id) => !isPanelTab(id));
+  if (!listed.length) return panels;
   try {
     const [orchestrators, automations] = await Promise.all([ListOrchestrators(), ListAutomations()]);
-    return liveWorkspaceTabIds(orchestrators || [], automations || []);
+    return [...panels, ...liveWorkspaceTabIds(orchestrators || [], automations || [])];
   } catch {
     // Can't tell: keep them, and a gone one says so in its tab.
-    return open;
+    return [...panels, ...listed];
   }
 }
 
@@ -138,6 +150,11 @@ async function showCreatedSession(info: SessionInfo, replaceTabId?: string) {
   // Backend sorts by start time; append until sessions:changed refreshes.
   const state = uiStore.get();
   const sessions = [...state.sessions.filter((s) => s.id !== info.id), info];
+  if (IN_PANEL_WINDOW) {
+    uiStore.set({ sessions });
+    showSessionInMainWindow(info.id);
+    return info;
+  }
   const layoutScope = currentScope();
 
   let tree = state.splitTree;
@@ -164,7 +181,6 @@ async function showCreatedSession(info: SessionInfo, replaceTabId?: string) {
     splitTree: tree,
     focusedPaneId: shown?.id ?? paneId ?? null,
     focusedSessionId: info.id,
-    editorOverlay: null,
   });
   if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(info.id);
@@ -255,6 +271,10 @@ export async function focusSession(
   sessionId: string,
   opts?: { mode?: "preview" | "pinned" }
 ) {
+  if (IN_PANEL_WINDOW) {
+    showSessionInMainWindow(sessionId);
+    return;
+  }
   const mode = opts?.mode ?? "pinned";
   const state = uiStore.get();
   const session = state.sessions.find((s) => s.id === sessionId);
@@ -288,8 +308,7 @@ export async function focusSession(
         previewSessionId: nextPreview,
         focusedPaneId: existing.id,
         focusedSessionId: sessionId,
-        editorOverlay: null,
-      });
+          });
       if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
       if (nextTree !== state.splitTree) {
@@ -328,8 +347,7 @@ export async function focusSession(
         previewSessionId: mode === "preview" ? sessionId : state.previewSessionId,
         focusedPaneId: shown?.id ?? targetId,
         focusedSessionId: sessionId,
-        editorOverlay: null,
-      });
+          });
       if (scopeChanged) void SaveActiveScope(nextScope);
       void SetFocusedSession(sessionId);
       void SaveLayout(layoutScope, next as any);
@@ -345,7 +363,6 @@ export async function focusSession(
     previewSessionId: mode === "preview" ? sessionId : null,
     focusedPaneId: n.id,
     focusedSessionId: sessionId,
-    editorOverlay: null,
   });
   if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(sessionId);

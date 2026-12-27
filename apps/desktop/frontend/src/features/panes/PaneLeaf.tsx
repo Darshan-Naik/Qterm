@@ -21,9 +21,12 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { TerminalView } from "@/features/terminal";
 import { ChatPanel } from "@/features/chat";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { isPanelTab } from "@/lib/panelTabs";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
 import { uiStore, useUI } from "@/store/ui";
 import { PaneChrome } from "./PaneChrome";
+import { PanelTabBody } from "./PanelTabBody";
+import { useKeptTabs } from "./useKeptTabs";
 
 // The New tab's box loads the first time it is opened.
 const NewChatPanel = lazy(() =>
@@ -53,6 +56,7 @@ export function PaneLeaf({
   const [dragArmed, setDragArmed] = useState(false);
   const chatView = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.view === "chat");
   const workspaceTab = parseWorkspaceTab(sessionId);
+  const keptTabs = useKeptTabs(tabs ?? [], sessionId);
 
   // Subtle fade-lift on tab or view switch without unmounting warm terminals.
   useEffect(() => {
@@ -128,32 +132,54 @@ export function PaneLeaf({
         <PaneChrome paneId={paneId} sessionId={sessionId} tabs={tabs || [sessionId]} />
       ) : null}
       <div ref={bodyScope} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <ErrorBoundary
-          name="A tab"
-          resetKey={sessionId}
-          fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
-        >
-          {isNewChatTab(sessionId) ? (
-            <Suspense fallback={<div className="size-full bg-panel" />}>
-              <NewChatPanel paneId={paneId} />
-            </Suspense>
-          ) : workspaceTab ? (
-            // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
-            <div className="size-full" onMouseDown={focusThisTab}>
+        {/* Not display:none, which would measure every row of theirs as empty and lose the scroll. */}
+        {keptTabs.map((id) => (
+          <div
+            key={id}
+            className={cn("absolute inset-0", id !== sessionId && "invisible")}
+            onMouseDown={focusThisTab}
+          >
+            <ErrorBoundary
+              name="A tab"
+              resetKey={id}
+              fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
+            >
+              <PanelTabBody tabId={id} shown={id === sessionId} />
+            </ErrorBoundary>
+          </div>
+        ))}
+        {keptTabs.includes(sessionId) ? null : (
+          <ErrorBoundary
+            name="A tab"
+            resetKey={sessionId}
+            fallback={(error, retry) => <CrashNote title="This tab couldn't be shown" error={error} onRetry={retry} />}
+          >
+            {isNewChatTab(sessionId) ? (
               <Suspense fallback={<div className="size-full bg-panel" />}>
-                {workspaceTab.kind === "orchestrator" ? (
-                  <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
-                ) : (
-                  <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
-                )}
+                <NewChatPanel paneId={paneId} />
               </Suspense>
-            </div>
-          ) : chatView ? (
-            <ChatPanel sessionId={sessionId} paneId={paneId} />
-          ) : (
-            <TerminalView sessionId={sessionId} paneId={paneId} />
-          )}
-        </ErrorBoundary>
+            ) : isPanelTab(sessionId) ? (
+              <div className="size-full" onMouseDown={focusThisTab}>
+                <PanelTabBody key={sessionId} tabId={sessionId} undocked={undocked} />
+              </div>
+            ) : workspaceTab ? (
+              // A click anywhere in it focuses the tab, so ⌘W and the scope follow it.
+              <div className="size-full" onMouseDown={focusThisTab}>
+                <Suspense fallback={<div className="size-full bg-panel" />}>
+                  {workspaceTab.kind === "orchestrator" ? (
+                    <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
+                  ) : (
+                    <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
+                  )}
+                </Suspense>
+              </div>
+            ) : chatView ? (
+              <ChatPanel sessionId={sessionId} paneId={paneId} />
+            ) : (
+              <TerminalView sessionId={sessionId} paneId={paneId} />
+            )}
+          </ErrorBoundary>
+        )}
         {edge ? (
           <DropIndicator
             edge={edge}

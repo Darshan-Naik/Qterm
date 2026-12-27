@@ -56,7 +56,9 @@ export {
   sanitizeSidebarLayout,
 } from "./defaults";
 
+import { isPanelTab } from "@/lib/panelTabs";
 import {
+  isPanelTerminal,
   TERMINAL_DRAWER_DEFAULT_HEIGHT,
   TERMINAL_DRAWER_HEIGHT_KEY,
   TERMINAL_DRAWER_MAX_HEIGHT,
@@ -141,13 +143,22 @@ export const uiStore = createStore<UIState>({
   gitPanel: null,
   filesPanel: null,
   browserPanel: null,
-  editorOverlay: null,
-  openFileTabs: [],
+  tabStates: {},
+  lastSessionId: null,
   undockedPanels: {},
   selectedSessionIds: [],
 });
 
 export const useUI = createUseStore(uiStore);
+
+// Noted as it happens, however it does: a click, a key, back and forward.
+uiStore.subscribe((s, prev) => {
+  const id = s.focusedSessionId;
+  if (!id || id === prev.focusedSessionId || id === s.lastSessionId || isPanelTab(id)) return;
+  // The bottom panel's shells aren't what a file or a diff was opened from.
+  if (isPanelTerminal(s.sessions.find((x) => x.id === id))) return;
+  uiStore.set({ lastSessionId: id });
+});
 
 /** Settings lies over the workspace: panels, tabs and open files stay as they were. */
 export function openSettings(page: SettingsPage = "appearance") {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { motion } from "motion/react";
 import { Loader2 } from "lucide-react";
@@ -17,6 +17,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
   const [debounced, setDebounced] = useState("");
   const [state, setState] = useState<"open" | "closed">("open");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const pillId = useId();
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebounced(query.trim()), 300);
@@ -66,7 +67,7 @@ export function PRList({ path, onOpen }: { path: string; onOpen: (number: number
             >
               {state === s ? (
                 <motion.span
-                  layoutId="pr-state-pill"
+                  layoutId={`pr-state-${pillId}`}
                   aria-hidden
                   transition={MOTION_SPRING_PILL}
                   className="pointer-events-none absolute inset-0 rounded-sm bg-accent"

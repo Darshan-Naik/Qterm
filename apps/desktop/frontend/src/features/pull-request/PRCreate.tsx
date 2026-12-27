@@ -18,12 +18,9 @@ import type { ActionResult } from "./types";
 export function PRCreate({
   path,
   onCreated,
-  onHandedOff,
 }: {
   path: string;
   onCreated: () => void;
-  /** The agent was asked to open it instead. */
-  onHandedOff: () => void;
 }) {
   const repoProjectId = useUI((s) => findProjectIdForPath(s.projects, path));
   const agentTarget = useAgentTarget(repoProjectId);
@@ -97,7 +94,6 @@ export function PRCreate({
         createPullRequestBrief({ cwd: path, branch: d.branch, base, draft, ...written }),
       );
       toast.success(`Sent to ${destination.name}`);
-      onHandedOff();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

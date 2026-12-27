@@ -8,7 +8,7 @@ function snap(partial: Partial<NavSnapshot>): NavSnapshot {
     focusedPaneId: null,
     activeScope: "_default",
     sidebarView: "sessions",
-    editorOverlay: null,
+    reveal: null,
     gitPanel: null,
     filesPanel: null,
     browserPanel: null,
@@ -33,11 +33,9 @@ describe("navSnapshotsEqual", () => {
     assert.equal(navSnapshotsEqual(a, c), false);
   });
 
-  it("detects panel overlay changes", () => {
-    const a = snap({ editorOverlay: null });
-    const b = snap({
-      editorOverlay: { kind: "file", projectId: "p1", path: "README.md" },
-    });
+  it("detects another place in the same file", () => {
+    const a = snap({ reveal: null });
+    const b = snap({ reveal: { line: 12, token: 1 } });
     assert.equal(navSnapshotsEqual(a, b), false);
   });
 });

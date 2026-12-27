@@ -1,6 +1,7 @@
 import { uiStore } from "@/store/ui";
 import { dropPathsInTerminal } from "@/features/terminal/dropPaths";
 import { isSessionDragActive } from "@/lib/sessionDrag";
+import { workingSessionId } from "@/lib/workingSession";
 import { importDroppedFiles } from "@/features/files";
 import { OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime/runtime";
 
@@ -28,7 +29,7 @@ export function subscribeFileDrop(): () => void {
 
     let sessionId = sessionIdAtPoint(x, y);
     if (!sessionId) {
-      sessionId = String(uiStore.get().focusedSessionId || "").trim();
+      sessionId = String(workingSessionId(uiStore.get()) || "").trim();
     }
     if (!sessionId) return;
 

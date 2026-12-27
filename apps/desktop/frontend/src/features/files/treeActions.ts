@@ -4,7 +4,7 @@
 import { toast } from "sonner";
 import { uiStore } from "@/store/store";
 import { confirm } from "@/lib/confirm";
-import { checkoutFolder, checkoutId } from "@/lib/checkout";
+import { checkoutFolder } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import {
   FsCopy,
@@ -14,10 +14,14 @@ import {
   FsImportExternal,
   FsRename,
   FsReveal,
+  SaveLayout,
 } from "../../../wailsjs/go/main/App";
 import type { DirEntry, MutateResult } from "./types";
-import { fileTabId } from "./open";
-import { moveUnsaved } from "./unsaved";
+import { detachTab } from "@/lib/panes";
+import { panelTabId, parseFileTab, replaceTabId, type FileTab } from "@/lib/panelTabs";
+import { collectSessionIds, findLeafBySession, removeSessionFromTree } from "@/store/splits";
+import { resolveFileTabAbsPath } from "./open";
+import { dropUnsaved, moveUnsaved } from "./unsaved";
 import { baseName, invalidName, isAncestorOf, joinPath, parentOf, remapPath } from "./treeModel";
 
 export type TreeClipboard = { checkout: string; mode: "copy" | "cut"; paths: string[] };
@@ -35,57 +39,47 @@ async function run(call: () => Promise<MutateResult>, failure: string): Promise<
 
 const rootOf = (checkout: string) => checkoutFolder(checkout, uiStore.get().projects);
 
-/** Whether an open file is one of this checkout's. */
-const isIn = (file: { projectId: string | null; repoPath?: string }, checkout: string) =>
-  !!file.projectId && checkoutId(file.projectId, file.repoPath) === checkout;
-
-/** Keep open file tabs and the active editor (and unsaved edits) on a file that moved. */
-function followOpenFile(checkout: string, from: string, to: string) {
-  const root = rootOf(checkout);
-  if (root) moveUnsaved(`${root}/${from}`, `${root}/${to}`);
-  const cur = uiStore.get();
-  let tabsChanged = false;
-  const nextTabs = cur.openFileTabs.map((t) => {
-    if (!isIn(t, checkout)) return t;
-    const next = remapPath(t.path, from, to);
-    if (next === t.path) return t;
-    tabsChanged = true;
-    return { ...t, path: next, id: fileTabId({ projectId: t.projectId, repoPath: t.repoPath, path: next }) };
+/** Every open file tab, with where its file is on disk. */
+function openFiles(): { id: string; tab: FileTab; abs: string }[] {
+  return collectSessionIds(uiStore.get().splitTree).flatMap((id) => {
+    const tab = parseFileTab(id);
+    return tab ? [{ id, tab, abs: resolveFileTabAbsPath(tab) }] : [];
   });
-  let nextOverlay = cur.editorOverlay;
-  if (nextOverlay?.kind === "file" && isIn(nextOverlay, checkout)) {
-    const next = remapPath(nextOverlay.path, from, to);
-    if (next !== nextOverlay.path) nextOverlay = { ...nextOverlay, path: next };
-  }
-  if (tabsChanged || nextOverlay !== cur.editorOverlay) {
-    uiStore.set({
-      ...(tabsChanged ? { openFileTabs: nextTabs } : {}),
-      ...(nextOverlay !== cur.editorOverlay ? { editorOverlay: nextOverlay } : {}),
-    });
-  }
 }
 
-/** Close open file tabs and editor when the file they show was deleted. */
-function closeIfDeleted(checkout: string, path: string) {
+/** Keep open file tabs (and unsaved edits) on a file, or the files of a folder, that moved. */
+function followOpenFile(checkout: string, from: string, to: string) {
+  const root = rootOf(checkout);
+  if (!root) return;
+  moveUnsaved(`${root}/${from}`, `${root}/${to}`);
   const cur = uiStore.get();
-  const nextTabs = cur.openFileTabs.filter(
-    (t) => !(isIn(t, checkout) && isAncestorOf(path, t.path)),
-  );
-  const tabsChanged = nextTabs.length !== cur.openFileTabs.length;
-  let nextOverlay = cur.editorOverlay;
-  if (
-    nextOverlay?.kind === "file" &&
-    isIn(nextOverlay, checkout) &&
-    isAncestorOf(path, nextOverlay.path)
-  ) {
-    nextOverlay = null;
+  let tree = cur.splitTree;
+  if (!tree) return;
+  const tabStates = { ...cur.tabStates };
+  let focused = cur.focusedSessionId;
+  for (const { id, tab, abs } of openFiles()) {
+    const next = remapPath(abs, `${root}/${from}`, `${root}/${to}`);
+    if (next === abs || !next.startsWith(`${root}/`)) continue;
+    const moved = { ...tab, path: tab.path.startsWith("/") ? next : next.slice(abs.length - tab.path.length) };
+    const nextId = panelTabId(moved);
+    // It took the place of a file that was open too.
+    if (findLeafBySession(tree, nextId)) tree = removeSessionFromTree(tree, nextId) ?? tree;
+    tree = replaceTabId(tree, id, nextId);
+    if (tabStates[id]) tabStates[nextId] = tabStates[id];
+    delete tabStates[id];
+    if (focused === id) focused = nextId;
   }
-  if (tabsChanged || nextOverlay !== cur.editorOverlay) {
-    uiStore.set({
-      ...(tabsChanged ? { openFileTabs: nextTabs } : {}),
-      ...(nextOverlay !== cur.editorOverlay ? { editorOverlay: nextOverlay } : {}),
-    });
-  }
+  if (tree === cur.splitTree) return;
+  uiStore.set({ splitTree: tree, tabStates, focusedSessionId: focused });
+  void SaveLayout(cur.activeScope, tree as never);
+}
+
+/** Close the tabs of files that were deleted. */
+function closeIfDeleted(checkout: string, path: string) {
+  const gone = `${rootOf(checkout)}/${path}`;
+  const ids = openFiles().filter(({ abs }) => isAncestorOf(gone, abs));
+  for (const { abs } of ids) dropUnsaved(abs);
+  void detachTab(...ids.map(({ id }) => id));
 }
 
 export async function createEntry(

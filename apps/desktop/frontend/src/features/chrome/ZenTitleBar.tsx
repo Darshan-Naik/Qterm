@@ -4,6 +4,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { handleTitlebarDoubleClick } from "@/lib/window";
 import { shortcutLabelFor } from "@/lib/shortcuts";
 import { setZenMode, useUI } from "@/store/ui";
+import { useTabTitle } from "./useTabTitle";
 
 /** Minimal drag region while zen mode hides the full chrome. */
 export function ZenTitleBar() {
@@ -11,7 +12,8 @@ export function ZenTitleBar() {
   const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const session = sessions.find((s) => s.id === focusedSessionId);
-  const title = session?.name || "";
+  const tabTitle = useTabTitle(focusedSessionId);
+  const title = session?.name || tabTitle;
   const exitLabel = `Exit zen (${shortcutLabelFor("toggleZenMode", keybindings)})`;
 
   return (

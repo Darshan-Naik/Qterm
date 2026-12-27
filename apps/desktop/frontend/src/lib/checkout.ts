@@ -1,6 +1,8 @@
 import { ownerOf } from "../features/terminal/filePathLinks.ts";
 import type { ProjectInfo, SessionInfo, UIState } from "../store/types.ts";
+import { parsePanelTab } from "./panelTabs.ts";
 import { isUnboundScope } from "./terminalDrawerState.ts";
+import { workingSessionId } from "./workingSession.ts";
 
 // A checkout is one of the folders a project's files are in: its own, or one
 // of its worktrees. Its id is the project's for its own folder and
@@ -9,7 +11,10 @@ import { isUnboundScope } from "./terminalDrawerState.ts";
 // and a selector can hand one out without a new object each time.
 
 type Projects = readonly Pick<ProjectInfo, "id" | "path">[];
-type Places = Pick<UIState, "sessions" | "projects" | "activeScope" | "focusedSessionId" | "activeCheckout">;
+type Places = Pick<
+  UIState,
+  "sessions" | "projects" | "activeScope" | "focusedSessionId" | "lastSessionId" | "activeCheckout"
+>;
 
 /** Where linked worktrees made by the app live, in the main checkout. */
 const WORKTREE_DIR = ".worktree/";
@@ -39,17 +44,34 @@ export function sessionCheckout(session: Pick<SessionInfo, "projectId" | "worktr
 }
 
 /** The checkout picked in the sidebar: the active project's own, unless a worktree of it was. */
-export function pickedCheckout(s: Omit<Places, "sessions" | "focusedSessionId">): string | null {
+export function pickedCheckout(s: Omit<Places, "sessions" | "focusedSessionId" | "lastSessionId">): string | null {
   if (isUnboundScope(s.activeScope) || !s.projects.some((p) => p.id === s.activeScope)) return null;
   const picked = s.activeCheckout;
   return picked && splitCheckoutId(picked).projectId === s.activeScope ? picked : s.activeScope;
 }
 
 /**
+ * The checkout a file, diff, review or pull request tab is in; null for a
+ * session's tab, or a file in no project. The folder a tab says can also be a
+ * repository kept inside the project, which is in the checkout around it.
+ */
+export function tabCheckout(tabId: string | null, s: Places): string | null {
+  const tab = parsePanelTab(tabId);
+  if (!tab?.projectId || !s.projects.some((p) => p.id === tab.projectId)) return null;
+  const folder = trimSlash(tab.repoPath);
+  if (!folder) return tab.projectId;
+  const around = checkoutOfFile(`${folder}/.`, s)?.checkout;
+  return around && splitCheckoutId(around).projectId === tab.projectId ? around : checkoutId(tab.projectId, folder);
+}
+
+/**
  * The checkout in front, which everything that works on files follows: the one
- * the focused session works in, else the one picked in the sidebar. Null at Home.
+ * the focused session works in, or a file or diff in front is in, else the one
+ * picked in the sidebar. Null at Home.
  */
 export function checkoutInFront(s: Places): string | null {
+  const tab = tabCheckout(s.focusedSessionId, s);
+  if (tab) return tab;
   const session = s.sessions.find((x) => x.id === s.focusedSessionId);
   if (!session) return pickedCheckout(s);
   return s.projects.some((p) => p.id === session.projectId) ? sessionCheckout(session) : null;
@@ -68,12 +90,16 @@ export function shellFolder(s: Places, projectId: string): string {
 
 /**
  * The folder git works in for a project: the worktree in front, or the folder
- * of a session that is in some other repository kept inside the project.
+ * of a session (or a diff) that is in some other repository kept inside the
+ * project. A file in no project leaves it where the session before it was.
  */
 export function gitFolder(s: Places, projectId: string, sessionId: string | null): string {
   const own = trimSlash(s.projects.find((p) => p.id === projectId)?.path);
   if (!own) return "";
-  const session = s.sessions.find((x) => x.id === sessionId);
+  const tab = parsePanelTab(sessionId);
+  if (tab?.projectId === projectId) return trimSlash(tab.repoPath) || own;
+  const working = tab ? workingSessionId({ ...s, focusedSessionId: sessionId }) : sessionId;
+  const session = s.sessions.find((x) => x.id === working);
   if (session?.projectId === projectId) return session.worktree || trimSlash(session.cwd) || own;
   const picked = session ? null : pickedCheckout(s);
   return picked && splitCheckoutId(picked).projectId === projectId ? checkoutFolder(picked, s.projects) : own;

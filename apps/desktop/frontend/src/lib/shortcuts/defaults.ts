@@ -172,7 +172,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "keepTabOpen",
     label: "Keep tab open",
-    description: "Keep the active preview session or file tab open",
+    description: "Keep the tab in front open when it is only a preview",
     group: "Terminal",
     whenSettings: "block",
   },
@@ -305,14 +305,14 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "changesReview",
     label: "Review changes",
-    description: "Open the changes review overlay",
+    description: "Review the active project's changes",
     group: "Project",
     whenSettings: "block",
   },
   {
     id: "pullRequests",
     label: "Pull requests",
-    description: "Open the pull request panel for the active project",
+    description: "Open the active project's pull requests",
     group: "Project",
     whenSettings: "block",
   },
@@ -402,7 +402,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "undockPanel",
     label: "Open panel in window",
-    description: "Undock the current review, diff, browser, or focused session",
+    description: "Move the file, diff, review, pull request, browser or session in front to its own window",
     group: "View",
     whenSettings: "block",
   },

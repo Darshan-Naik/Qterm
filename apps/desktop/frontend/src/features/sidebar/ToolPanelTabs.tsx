@@ -5,6 +5,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { gitFolder } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
+import { workingSessionId } from "@/lib/workingSession";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
 import {
@@ -33,7 +34,7 @@ type OrderedTab = {
  */
 export function ToolPanelTabs() {
   const view = useUI((s) => s.sidebarView);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const sessionId = useUI(workingSessionId);
   const projectId = useUI((s) => resolveToolsProjectId(s));
   const gitPath = useUI((s) => {
     const pid = resolveToolsProjectId(s);
@@ -80,11 +81,11 @@ export function ToolPanelTabs() {
         id: "session",
         order: APP_TAB_ORDER.session,
         label: "Session",
-        tooltip: focusedSessionId ? "Session inspector" : "Focus a session to inspect it",
+        tooltip: sessionId ? "Session inspector" : "Focus a session to inspect it",
         active: view === "session",
         onClick: () => selectToolsSection("session"),
         icon: <SquareStack className="size-3.5 shrink-0" />,
-        disabled: !focusedSessionId && view !== "session",
+        disabled: !sessionId && view !== "session",
       },
       ...extTabs.map((slot) => {
         const key = `ext:${slot.extension.id}:${slot.view.id}`;
@@ -108,7 +109,7 @@ export function ToolPanelTabs() {
       }),
     ];
     return items.sort((a, b) => a.order - b.order);
-  }, [extTabs, focusedSessionId, gitTooltip, isGit, projectId, view]);
+  }, [extTabs, sessionId, gitTooltip, isGit, projectId, view]);
 
   const navRef = useRef<HTMLElement>(null);
   const namesRef = useRef<HTMLDivElement>(null);

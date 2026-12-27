@@ -1,6 +1,6 @@
 /** Parse `?window=` secondary-window query params. */
 
-export type PanelWindowKind = "review" | "diff" | "browser" | "session" | "prompt";
+export type PanelWindowKind = "review" | "diff" | "browser" | "session" | "tab" | "prompt";
 
 export function readWindowKind(): PanelWindowKind | null {
   if (typeof window === "undefined") return null;
@@ -10,6 +10,7 @@ export function readWindowKind(): PanelWindowKind | null {
     kind === "diff" ||
     kind === "browser" ||
     kind === "session" ||
+    kind === "tab" ||
     kind === "prompt"
   ) {
     return kind;

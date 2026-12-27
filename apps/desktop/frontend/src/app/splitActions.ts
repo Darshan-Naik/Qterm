@@ -7,7 +7,6 @@ import { randomTerminalName } from "@/lib/terminalNames";
 import { closePane, closeTab } from "@/lib/panes";
 import { closeTerminalDrawerTab, TERMINAL_DRAWER_PANE_ID } from "@/lib/terminalPanel";
 import { projectsInOrder, sessionsInOrder, stepThrough } from "@/features/sidebar/projectBuckets";
-import { closeEditorOverlay, closeFileTab, fileTabId } from "@/features/files/open";
 import { findLeafBySession, leaf, listLeaves, splitPane, uiStore } from "@/store/ui";
 import { CreateSession, SaveLayout } from "../../wailsjs/go/main/App";
 
@@ -83,22 +82,13 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
     splitTree: next,
     focusedPaneId: shown?.id ?? null,
     focusedSessionId: sess.id,
-    editorOverlay: null,
   });
   await SaveLayout(scope, next as any);
   toast.message(direction === "horizontal" ? "Split right" : "Split down");
 }
 
 export async function closeFocused() {
-  const { editorOverlay, focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
-  if (editorOverlay?.kind === "file") {
-    await closeFileTab(fileTabId(editorOverlay));
-    return;
-  }
-  if (editorOverlay?.kind === "diff" || editorOverlay?.kind === "review") {
-    closeEditorOverlay();
-    return;
-  }
+  const { focusedPaneId, focusedSessionId, splitTree } = uiStore.get();
   if (focusedPaneId === TERMINAL_DRAWER_PANE_ID && focusedSessionId) {
     closeTerminalDrawerTab(focusedSessionId);
     return;

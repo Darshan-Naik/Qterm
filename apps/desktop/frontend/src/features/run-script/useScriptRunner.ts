@@ -14,7 +14,7 @@ export function useScriptRunner(open: boolean) {
   const dir = useUI((s) => {
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
     if (session && session.projectId === projectId && session.cwd) return session.cwd;
-    return projectId ? gitFolder(s, projectId, null) : "";
+    return projectId ? gitFolder(s, projectId, session ? null : s.focusedSessionId) : "";
   });
   const { data, isLoading, refetch } = useProjectScripts(projectId ?? "", dir, open);
   const busy = useBusyTerminals(open);

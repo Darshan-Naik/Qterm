@@ -10,7 +10,10 @@ const (
 	Diff    = "diff"
 	Browser = "browser"
 	Session = "session"
-	Prompt  = "prompt"
+	// Tab is a workspace tab in a window of its own: a file, a diff, a review
+	// or a pull request. One window each, as tab:<tab id>.
+	Tab    = "tab"
+	Prompt = "prompt"
 
 	// BotBubblePrefix + bot id → floating face window.
 	BotBubblePrefix = "bot-bubble:"
@@ -34,12 +37,12 @@ const (
 )
 
 // PanelKinds are undockable workspace surfaces (not Main / Prompt).
-var PanelKinds = []string{Review, Diff, Browser, Session}
+var PanelKinds = []string{Review, Diff, Browser, Session, Tab}
 
 // IsPanel reports whether name is an undockable panel window.
 func IsPanel(name string) bool {
 	switch name {
-	case Review, Diff, Browser, Session:
+	case Review, Diff, Browser, Session, Tab:
 		return true
 	default:
 		return false

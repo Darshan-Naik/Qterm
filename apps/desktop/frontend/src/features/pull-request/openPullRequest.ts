@@ -1,66 +1,32 @@
-import { useSyncExternalStore } from "react";
-import { openGitToolkitAt, resolveGitTarget } from "@/features/git/gitScope";
-import { uiStore } from "@/store/ui";
-import { EventsOn } from "../../../wailsjs/runtime/runtime";
+import { gitWorkingPath } from "@/features/git/gitScope";
+import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
+import { panelTabId, parsePanelTab, type PullRequestTab } from "@/lib/panelTabs";
+import { collectSessionIds, uiStore } from "@/store/ui";
 
-/** A PR someone asked to see; the panel picks it up when it opens. */
-export type PullRequestRequest = { projectId: string; number: number; token: number };
-
-let requested: PullRequestRequest | null = null;
-const listeners = new Set<() => void>();
-
-function set(next: PullRequestRequest | null) {
-  requested = next;
-  for (const l of listeners) l();
-}
-
-export function useRequestedPullRequest(): PullRequestRequest | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => requested
-  );
-}
-
-export function clearRequestedPullRequest(token: number) {
-  if (requested?.token === token) set(null);
-}
-
-/**
- * Shows one PR in the app's PR panel. With a session, the panel reads that
- * session's checkout (its worktree, when it has one).
- */
-export async function openPullRequest(projectId: string, number: number, sessionId?: string) {
-  set({ projectId, number, token: Date.now() });
-  if (sessionId) {
-    await openGitToolkitAt(
-      { projectId, paneId: `session:${sessionId}`, view: "main", openPullRequests: true },
-      sessionId
+/** Opens a pull request's tab, or the checkout's own when it has no number. */
+export function openPullRequestTab(target: Omit<PullRequestTab, "kind">) {
+  const tab: PullRequestTab = { kind: "pull-request", ...target };
+  // The same pull request read from another checkout is the same tab.
+  const open = collectSessionIds(uiStore.get().splitTree).find((id) => {
+    const other = parsePanelTab(id);
+    return (
+      !!target.number &&
+      other?.kind === "pull-request" &&
+      other.projectId === target.projectId &&
+      other.number === target.number
     );
-    return;
-  }
-  const target = resolveGitTarget();
-  const own = target && target.projectId === projectId;
-  await openGitToolkitAt(
-    {
-      projectId,
-      paneId: own ? target.paneId : `project:${projectId}`,
-      view: "main",
-      openPullRequests: true,
-    },
-    own ? uiStore.get().focusedSessionId : null
-  );
+  });
+  openWorkspaceTab(open ?? panelTabId(tab), target.projectId);
 }
 
-let listening = false;
+/** Shows one of a project's pull requests, read from the session's worktree when it has one, else from the checkout in front. */
+export function openPullRequest(projectId: string, number: number, sessionId?: string) {
+  const repoPath = gitWorkingPath(projectId, sessionId ?? uiStore.get().focusedSessionId);
+  if (repoPath) openPullRequestTab({ projectId, repoPath, number });
+}
 
-/** Extensions ask main to open a PR; main checks it and emits `pr:open`. */
-export function listenForPullRequestOpens() {
-  if (listening) return;
-  listening = true;
-  EventsOn("pr:open", (payload: { projectId?: string; number?: number }) => {
-    if (payload?.projectId && payload.number) void openPullRequest(payload.projectId, payload.number);
-  });
+/** Shows a checkout's pull requests: the branch's own, every other one, and the form for a new one. */
+export function openPullRequests(projectId: string, repoPath?: string) {
+  const path = repoPath || gitWorkingPath(projectId, uiStore.get().focusedSessionId);
+  if (path) openPullRequestTab({ projectId, repoPath: path });
 }

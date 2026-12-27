@@ -8,7 +8,7 @@ import {
 import { selectActiveProjectId } from "@/lib/activeProject";
 import { archiveSession } from "@/lib/sessionArchive";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { closeSessionPanes, requestDeleteSession } from "@/lib/panes";
+import { closeProjectPanes, closeSessionPanes, requestDeleteSession } from "@/lib/panes";
 import { confirm } from "@/lib/confirm";
 import { requestSessionRename } from "@/features/panes/PaneTitle";
 import { listLeaves, removeSessionFromTree, uiStore } from "@/store/ui";
@@ -21,8 +21,10 @@ import {
   SaveLayout,
 } from "../../wailsjs/go/main/App";
 
+/** The session in front; none while another kind of tab is. */
 function focusedSessionId() {
-  return uiStore.get().focusedSessionId;
+  const { focusedSessionId: id, sessions } = uiStore.get();
+  return sessions.some((s) => s.id === id) ? id : null;
 }
 
 function activeProject() {
@@ -138,6 +140,8 @@ export async function removeProjectById(id: string) {
     destructive: true,
   });
   if (!ok) return;
+  // Its files may hold edits that aren't saved.
+  if (!(await closeProjectPanes(id))) return;
 
   await RemoveProject(id);
   const nextState = uiStore.get();

@@ -4,4 +4,4 @@ export { DiffRow } from "./DiffRow";
 export { useDiffHighlight } from "./useDiffHighlight";
 export { DiffFileTree } from "./DiffFileTree";
 export { NoteCount } from "./NoteCount";
-export { DiffViewerOverlay } from "./DiffViewerOverlay";
+export { DiffPanel } from "./DiffPanel";

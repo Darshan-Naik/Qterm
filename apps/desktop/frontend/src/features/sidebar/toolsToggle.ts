@@ -1,4 +1,5 @@
 import { isUnbound } from "@/lib/sessions";
+import { workingSessionId } from "@/lib/workingSession";
 import { uiStore, type SidebarView } from "@/store/ui";
 import { openFilesPanel } from "@/features/files";
 import { openGitToolkitAt, projectById } from "@/features/git";
@@ -42,7 +43,7 @@ export function openToolsSidebar(view: SidebarView = getLastToolsView()) {
   rememberToolsView(next);
 
   if (next === "session") {
-    if (!uiStore.get().focusedSessionId) {
+    if (!workingSessionId(uiStore.get())) {
       uiStore.set({
         sidebarView: "session",
         gitPanel: null,

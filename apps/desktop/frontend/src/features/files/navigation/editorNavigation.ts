@@ -8,7 +8,7 @@ import { NavFollowLazy, NavSnippets } from "../../../../wailsjs/go/main/App";
 import { fileUriToPath, normalizeLocations, toLspPosition, toMonacoRange } from "../lspConvert";
 import { askServer, isTsJs, serverIsLive } from "../lspClient";
 import { openAbsoluteFile } from "../open";
-import { takeUnsaved } from "../unsaved";
+import { unsavedText } from "../unsaved";
 import { attachDefinitionLink } from "./definitionLink";
 import { importsOf } from "./fileUsages";
 import { resolveOnDisk, type EditorFile } from "./resolveOnDisk";
@@ -173,7 +173,7 @@ async function goToDefinition(editor: Editor, file: EditorFile, at: monaco.IPosi
   }
   let to = { absPath, line: range.startLineNumber, column: range.startColumn };
   if (file.checkout !== null && isTsJs(model)) {
-    const unsaved = absPath === file.absPath ? model.getValue() : (takeUnsaved(absPath) ?? null);
+    const unsaved = absPath === file.absPath ? model.getValue() : (unsavedText(absPath) ?? null);
     const lazy = await NavFollowLazy(
       file.checkout,
       { path: absPath, line: to.line, column: to.column },

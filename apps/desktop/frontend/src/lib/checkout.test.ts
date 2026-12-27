@@ -9,7 +9,9 @@ import {
   gitFolder,
   projectCheckout,
   splitCheckoutId,
+  tabCheckout,
 } from "./checkout.ts";
+import { panelTabId } from "./panelTabs.ts";
 
 const session = (id: string, projectId: string, cwd: string, worktree?: string) =>
   ({ id, name: id, projectId, cwd, worktree }) as SessionInfo;
@@ -29,6 +31,7 @@ const state = {
   activeScope: "p",
   activeCheckout: null as string | null,
   focusedSessionId: null as string | null,
+  lastSessionId: null as string | null,
 };
 const FEAT = "p:/w/repo/.worktree/feat";
 
@@ -101,5 +104,36 @@ describe("checkoutOfFile", () => {
       path: "a.ts",
     });
     assert.deepEqual(checkoutOfFile("/w/repo/.worktree/notes.md", state), { checkout: "p", path: ".worktree/notes.md" });
+  });
+});
+
+describe("a file or a diff in front", () => {
+  const file = (repoPath?: string) => panelTabId({ kind: "file", projectId: "p", repoPath, path: "a.ts" });
+  const loose = panelTabId({ kind: "file", projectId: null, path: "/tmp/a.ts" });
+  const nested = panelTabId({ kind: "diff", projectId: "p", repoPath: "/w/repo/vendor/lib", path: "a.ts", staged: false });
+
+  it("is in the checkout its tab says", () => {
+    assert.equal(tabCheckout(file(), state), "p");
+    assert.equal(tabCheckout(file("/w/repo/.worktree/feat"), state), FEAT);
+    assert.equal(tabCheckout(file("/gone/tree"), state), "p:/gone/tree");
+    assert.equal(tabCheckout(nested, state), "p");
+    assert.equal(tabCheckout(loose, state), null);
+    assert.equal(tabCheckout("main", state), null);
+  });
+
+  it("is what everything follows, and where git works", () => {
+    const s = { ...state, focusedSessionId: file("/w/repo/.worktree/feat"), lastSessionId: "main" };
+    assert.equal(checkoutInFront(s), FEAT);
+    assert.equal(gitFolder(s, "p", s.focusedSessionId), "/w/repo/.worktree/feat");
+    assert.equal(gitFolder(s, "p", nested), "/w/repo/vendor/lib");
+    const own = { ...state, focusedSessionId: file(), lastSessionId: "feat" };
+    assert.equal(checkoutInFront(own), "p");
+    assert.equal(gitFolder(own, "p", own.focusedSessionId), "/w/repo");
+  });
+
+  it("leaves things where they were when it is in no project", () => {
+    const s = { ...state, focusedSessionId: loose, lastSessionId: "feat", activeCheckout: FEAT };
+    assert.equal(checkoutInFront(s), FEAT);
+    assert.equal(gitFolder(s, "p", loose), "/w/repo/.worktree/feat");
   });
 });

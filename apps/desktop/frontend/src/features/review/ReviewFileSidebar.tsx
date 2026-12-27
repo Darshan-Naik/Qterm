@@ -1,4 +1,4 @@
-import { memo, useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, CircleCheck, List, ListTree, Search, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -32,6 +32,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
   noteCounts,
   noteNoun,
   onJump,
+  searchRef,
   className,
 }: {
   files: DiffFile[];
@@ -43,6 +44,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
   /** What is counted, when it isn't notes. */
   noteNoun?: string;
   onJump: (path: string) => void;
+  searchRef?: RefObject<HTMLInputElement | null>;
   className?: string;
 }) {
   const [query, setQuery] = useState("");
@@ -85,6 +87,7 @@ export const ReviewFileSidebar = memo(function ReviewFileSidebar({
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-secondary/70 px-2">
           <Search className="size-3 shrink-0 text-muted-foreground" />
           <input
+            ref={searchRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

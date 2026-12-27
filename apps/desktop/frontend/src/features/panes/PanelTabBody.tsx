@@ -1,0 +1,77 @@
+import { lazy, Suspense } from "react";
+import { FilePanel } from "@/features/files/FilePanel";
+import { undockTab } from "@/features/panels/moveTab";
+import { parsePanelTab, type PanelTab } from "@/lib/panelTabs";
+import { uiStore, useUI } from "@/store/ui";
+
+// Each loads the first time one is shown, so the workspace paints without them.
+const DiffPanel = lazy(() => import("@/features/diff/DiffPanel").then((m) => ({ default: m.DiffPanel })));
+const ChangesReviewPanel = lazy(() =>
+  import("@/features/review/ChangesReviewPanel").then((m) => ({ default: m.ChangesReviewPanel }))
+);
+const PullRequestPanel = lazy(() =>
+  import("@/features/pull-request/PullRequestPanel").then((m) => ({ default: m.PullRequestPanel }))
+);
+
+/**
+ * What a file, diff, review or pull request tab shows, in a pane or in a
+ * window of its own. `shown` is false while another tab of its pane is in front.
+ */
+export function PanelTabBody({
+  tabId,
+  shown = true,
+  undocked = false,
+}: {
+  tabId: string;
+  shown?: boolean;
+  undocked?: boolean;
+}) {
+  const tab = parsePanelTab(tabId);
+  const projectGone = useUI(
+    (s) => !!tab?.projectId && s.uiReady && !tab.repoPath && !s.projects.some((p) => p.id === tab.projectId)
+  );
+  if (!tab || (projectGone && tab.kind !== "file")) {
+    return (
+      <div className="flex size-full items-center justify-center bg-panel text-[12.5px] text-muted-foreground">
+        This project is gone.
+      </div>
+    );
+  }
+  return (
+    <Suspense fallback={<div className="size-full bg-panel" />}>
+      <Panel tabId={tabId} tab={tab} shown={shown} undocked={undocked} />
+    </Suspense>
+  );
+}
+
+function Panel({ tabId, tab, shown, undocked }: { tabId: string; tab: PanelTab; shown: boolean; undocked: boolean }) {
+  const isFront = () => uiStore.get().focusedSessionId === tabId;
+  const onOpenWindow = undocked ? undefined : () => void undockTab(tabId);
+  switch (tab.kind) {
+    case "file":
+      return <FilePanel tabId={tabId} tab={tab} />;
+    case "diff":
+      return <DiffPanel {...tab} isFront={isFront} onOpenWindow={onOpenWindow} />;
+    case "review":
+      return (
+        <ChangesReviewPanel
+          projectId={tab.projectId}
+          repoPath={tab.repoPath}
+          shown={shown}
+          isFront={isFront}
+          onOpenWindow={onOpenWindow}
+        />
+      );
+    case "pull-request":
+      return (
+        <PullRequestPanel
+          projectId={tab.projectId}
+          path={tab.repoPath}
+          number={tab.number}
+          shown={shown}
+          isFront={isFront}
+          onOpenWindow={onOpenWindow}
+        />
+      );
+  }
+}

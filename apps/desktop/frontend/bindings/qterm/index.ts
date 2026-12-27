@@ -25,6 +25,7 @@ export type {
     ChatRewindResult,
     ChatSendResult,
     CreateOrchestratorInput,
+    HandedText,
     IDEInfo,
     KeepAwakeStatus,
     McpServerLog,

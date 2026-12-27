@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useRootDark } from "@/lib/rootAttrs";
+import { workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
 import { DEFAULT_SCOPE } from "@/store/defaults";
 import { AppExtensionsWindowReady } from "../../../wailsjs/go/main/App";
@@ -19,7 +20,7 @@ export function useExtensionWindowEvents() {
   const extensionTheme = useActiveExtensionThemeKey();
   const dark = useRootDark();
   const scope = useUI((s) => s.activeScope);
-  const sessionId = useUI((s) => s.focusedSessionId);
+  const sessionId = useUI(workingSessionId);
   const extensions = useActiveExtensions();
   const uiReady = useUI((s) => s.uiReady);
   const extensionsReady = useExtensionsReady();

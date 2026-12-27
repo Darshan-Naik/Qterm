@@ -115,6 +115,7 @@ export function DiffView({
   sideBySide = true,
   onAddNote,
   notedRanges,
+  isFront,
 }: {
   projectPath: string;
   path: string;
@@ -125,6 +126,8 @@ export function DiffView({
   sideBySide?: boolean;
   onAddNote?: (note: DiffNoteDraftInput) => void;
   notedRanges?: readonly DiffNotedRange[];
+  /** Whether ⌘F is for this diff: others may be open beside it. */
+  isFront?: () => boolean;
 }) {
   const monacoTheme = useMonacoTheme();
   const prefFontSize = useUI((s) => s.fontSize);
@@ -140,6 +143,8 @@ export function DiffView({
   const [mounted, setMounted] = useState(false);
   const [draft, setDraft] = useState<NoteDraft | null>(null);
 
+  const isFrontRef = useRef(isFront);
+  isFrontRef.current = isFront;
   const onAddNoteRef = useRef(onAddNote);
   onAddNoteRef.current = onAddNote;
 
@@ -271,7 +276,7 @@ export function DiffView({
       target.focus();
       void target.getAction("actions.find")?.run();
       return true;
-    });
+    }, () => isFrontRef.current?.() ?? true);
   }, []);
 
   // A commit can't change; anything else follows the working tree.

@@ -47,7 +47,7 @@ import {
   GetGitBlame,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
-import { dropUnsaved, setActiveEditor, stashUnsaved, takeUnsaved } from "./unsaved";
+import { dropUnsaved, hasUnsaved, registerEditor, setEditorDirty, stashUnsaved, takeUnsaved, unsavedText } from "./unsaved";
 import type { FileRead } from "./types";
 import { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
 import { keepView, restoreView, takeReveal } from "./editorViewState";
@@ -141,6 +141,7 @@ export function FileViewer({
   revealColumn,
   revealToken,
   onDirtyChange,
+  isFront,
 }: {
   projectId: string | null;
   repoPath?: string;
@@ -149,6 +150,8 @@ export function FileViewer({
   revealColumn?: number;
   revealToken?: number;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Whether ⌘F is for this file: others may be open beside it. */
+  isFront: () => boolean;
 }) {
   const monacoTheme = useMonacoTheme();
   const prefFontSize = useUI((s) => s.fontSize);
@@ -215,19 +218,25 @@ export function FileViewer({
   const isHtml = /\.html?$/i.test(path);
   valueRef.current = value;
 
+  const currentText = () => editorRef.current?.getValue() ?? valueRef.current;
+
+  // Leaving the file keeps its unsaved edits for when it is shown again. Left
+  // before it was read, the ones kept from last time are still all there is.
+  const readRef = useRef(false);
+  useEffect(() => {
+    const unregister = registerEditor(absPath, currentText);
+    return () => {
+      if (dirtyRef.current) stashUnsaved(absPath, currentText());
+      else if (readRef.current) dropUnsaved(absPath);
+      unregister();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- currentText reads refs
+  }, [absPath]);
+
   useEffect(() => {
     onDirtyChange?.(dirty);
-    setActiveEditor({ path: absPath, dirty });
+    setEditorDirty(absPath, dirty);
   }, [dirty, onDirtyChange, absPath]);
-
-  // Leaving the file keeps its unsaved edits for when it is opened again.
-  useEffect(() => {
-    return () => {
-      setActiveEditor(null);
-      if (dirtyRef.current) stashUnsaved(absPath, editorRef.current?.getValue() ?? valueRef.current);
-      else dropUnsaved(absPath);
-    };
-  }, [absPath]);
 
   // Agents edit files while they are open: reload a clean buffer when the
   // file changes on disk. A dirty buffer is left alone; Save asks first.
@@ -254,6 +263,7 @@ export function FileViewer({
 
   useEffect(() => {
     let alive = true;
+    readRef.current = false;
     setDirty(false);
     setSaveError(null);
     setDiagCount(0);
@@ -272,6 +282,7 @@ export function FileViewer({
         if (!alive) return;
         const next = asFileRead(raw);
         rememberRead(absPath, next);
+        readRef.current = next.kind === "text";
         const disk = next.kind === "text" ? next.content || "" : "";
         if (cached) {
           if (dirtyRef.current) return;
@@ -310,6 +321,8 @@ export function FileViewer({
   }, [previewShown, previewFindOpen]);
 
   // Register Cmd+F for this file view (Monaco find widget or preview find bar).
+  const isFrontRef = useRef(isFront);
+  isFrontRef.current = isFront;
   useEffect(() => {
     return registerFindHandler("editor", () => {
       if (editorShown && editorRef.current) {
@@ -323,7 +336,7 @@ export function FileViewer({
         return true;
       }
       return false;
-    });
+    }, () => isFrontRef.current());
   }, [editorShown, previewShown]);
 
   useEffect(() => {
@@ -512,7 +525,7 @@ export function FileViewer({
 
   const save = async (opts?: { silentConflict?: boolean }) => {
     const savePath = absPath;
-    const content = editorRef.current?.getValue() ?? valueRef.current;
+    const content = currentText();
     const known = diskMtimeRef.current;
     if (known) {
       const onDisk = await FsMtimeAbsolute(savePath).catch(() => 0);
@@ -543,9 +556,12 @@ export function FileViewer({
         }
         return;
       }
-      dropUnsaved(savePath);
+      // What was typed while it was being written is still unsaved.
+      if (unsavedText(savePath) === content) dropUnsaved(savePath);
       if (shownPathRef.current !== savePath) return;
-      setDirty(false);
+      if (currentText() === content) setDirty(false);
+      // Its tab may be behind another by now, with no editor to say so.
+      if (!hasUnsaved(savePath)) onDirtyChange?.(false);
       setBlameRefresh((n) => n + 1);
       setResult((prev) => {
         const next = prev ? { ...prev, content, size: raw.size, mtimeMs: raw.mtimeMs } : prev;
@@ -576,8 +592,15 @@ export function FileViewer({
 
   const onMount: OnMount = (editor) => {
     editorRef.current = editor;
-    editor.addCommand(KeyMod.CtrlCmd | KeyCode.KeyS, () => {
-      void saveRef.current();
+    // An action, not a command: a command's keys reach whichever editor was made
+    // last, which with files side by side is another file.
+    editor.addAction({
+      id: "qterm.save",
+      label: "Save",
+      keybindings: [KeyMod.CtrlCmd | KeyCode.KeyS],
+      run: () => {
+        void saveRef.current();
+      },
     });
     editor.addAction({
       id: "qterm.toggleBlame",

@@ -43,7 +43,7 @@ export function SessionPullRequestMark({ session }: { session: SessionInfo }) {
   const show = (number: number) => {
     window.clearTimeout(timer.current);
     setOpen(false);
-    void openPullRequest(session.projectId, number, session.id);
+    openPullRequest(session.projectId, number, session.id);
   };
   // The list is drawn elsewhere, but its events still bubble to the row.
   const stop = (e: SyntheticEvent) => e.stopPropagation();

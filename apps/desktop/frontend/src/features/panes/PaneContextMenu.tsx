@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/context-menu";
 import { HandoffContextSubmenu } from "@/features/handoff";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
+import { parsePanelTab } from "@/lib/panelTabs";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { undockSession } from "@/features/panels";
 import { restartTerminal } from "@/features/terminal/sessionTerminals";
@@ -35,6 +36,7 @@ import { toggleSessionPin } from "@/lib/sessionPin";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { CopyLastCommandOutput } from "../../../wailsjs/go/main/App";
+import { PanelTabMenu } from "./PanelTabMenu";
 import { requestSessionRename } from "./PaneTitle";
 import { TabCloseItems } from "./TabCloseItems";
 import { switchSessionView } from "./switchSessionView";
@@ -70,6 +72,22 @@ export function PaneContextMenu({
     if (open) dismissExclusiveMenus();
     onOpenChange?.(open);
   };
+
+  const panelTab = parsePanelTab(sessionId);
+  if (panelTab) {
+    return (
+      <PanelTabMenu
+        tabId={sessionId}
+        tab={panelTab}
+        paneId={paneId}
+        tabIndex={tabIndex}
+        tabCount={tabCount}
+        onOpenChange={handleOpenChange}
+      >
+        {children}
+      </PanelTabMenu>
+    );
+  }
 
   // The New tab and orchestrator or automation tabs aren't sessions: they only close.
   if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) {

@@ -1371,6 +1371,15 @@ export function DisabledProviders(): $CancellablePromise<{ [_ in string]?: boole
 }
 
 /**
+ * DiscardPanelWindow really closes a tab's window. Closing it by hand only
+ * hides it, so its page can hand back what it holds; the page asks for this
+ * once it has.
+ */
+export function DiscardPanelWindow(kind: string): $CancellablePromise<void> {
+    return $Call.ByID(2390819449, kind);
+}
+
+/**
  * DismissAppUpdated is the window having said that the app was updated.
  */
 export function DismissAppUpdated(): $CancellablePromise<update$0.State> {
@@ -1868,6 +1877,13 @@ export function GitUnstageAll(path: string): $CancellablePromise<git$0.Result> {
 
 export function GitUnstagePaths(path: string, files: string[] | null): $CancellablePromise<git$0.Result> {
     return $Call.ByID(4082545558, path, files);
+}
+
+/**
+ * HandOverText keeps a tab's unsaved text for the window it is moving to.
+ */
+export function HandOverText(tabID: string, text: string): $CancellablePromise<void> {
+    return $Call.ByID(3502000937, tabID, text);
 }
 
 /**
@@ -2410,11 +2426,27 @@ export function OpenNotchAlert(alertID: string): $CancellablePromise<void> {
 
 /**
  * OpenPanelWindow creates (if needed) and focuses an undocked panel window.
- * kind is review | diff | browser | session | session:<sessionID>.
+ * kind is review | diff | browser | session | session:<sessionID> | tab:<tabID>.
  * params become URL query keys.
  */
 export function OpenPanelWindow(kind: string, params: { [_ in string]?: string } | null): $CancellablePromise<void> {
     return $Call.ByID(3614562593, kind, params);
+}
+
+/**
+ * OpenPanelWindows are the keys of the panel windows on screen.
+ */
+export function OpenPanelWindows(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(2050563094);
+}
+
+/**
+ * OpenTabInMain opens a tab in the main window's panes: one another window
+ * asked for, or one coming back from a window of its own. A line of 0 leaves
+ * the place in it alone.
+ */
+export function OpenTabInMain(tabID: string, line: number, column: number): $CancellablePromise<void> {
+    return $Call.ByID(1105294374, tabID, line, column);
 }
 
 /**
@@ -3516,6 +3548,13 @@ export function SystemHotkeys(): $CancellablePromise<$models.SystemHotkey[] | nu
  */
 export function TabsAfterRestart(): $CancellablePromise<string> {
     return $Call.ByID(1188574640);
+}
+
+/**
+ * TakeHandedText gives a tab's text to the window it moved to, once.
+ */
+export function TakeHandedText(tabID: string): $CancellablePromise<$models.HandedText> {
+    return $Call.ByID(4248780985, tabID);
 }
 
 /**

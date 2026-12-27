@@ -10,6 +10,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { providerLabel } from "@/lib/providers";
 import { cn } from "@/lib/utils";
 import { currentScope, isUnbound } from "@/lib/sessions";
+import { workingSessionId } from "@/lib/workingSession";
 import { useUI } from "@/store/ui";
 import {
   InstallMcpExtension,
@@ -90,7 +91,7 @@ export function AgentToolsPanel({
   const [updatingMarketplaces, setUpdatingMarketplaces] = useState(false);
   const projects = useUI((s) => s.projects);
   const sessions = useUI((s) => s.sessions);
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const focusedSessionId = useUI(workingSessionId);
 
   const projectId = useMemo(() => {
     const scope = currentScope();

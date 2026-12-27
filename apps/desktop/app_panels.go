@@ -21,32 +21,36 @@ const (
 
 // parsePanelKey parses an undocked panel window key.
 // Supports singleton kinds ("review", "diff", "browser", "session") as well as
-// per-session keys ("session:<sessionID>") so multiple sessions can be undocked
-// into separate floating windows at once.
+// per-session and per-tab keys ("session:<sessionID>", "tab:<tabID>") so several
+// can sit in windows of their own at once. sessionID is only for a session's.
 func parsePanelKey(raw string) (baseKind, windowKey, sessionID string, ok bool) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", "", "", false
 	}
 	if prefix, rest, found := strings.Cut(raw, ":"); found {
-		if strings.ToLower(strings.TrimSpace(prefix)) == appwin.Session {
-			sid := strings.TrimSpace(rest)
-			if sid == "" {
-				return "", "", "", false
-			}
-			return appwin.Session, appwin.Session + ":" + sid, sid, true
+		id := strings.TrimSpace(rest)
+		if id == "" {
+			return "", "", "", false
+		}
+		switch strings.ToLower(strings.TrimSpace(prefix)) {
+		case appwin.Session:
+			return appwin.Session, appwin.Session + ":" + id, id, true
+		case appwin.Tab:
+			return appwin.Tab, appwin.Tab + ":" + id, "", true
 		}
 		return "", "", "", false
 	}
 	lower := strings.ToLower(raw)
-	if !appwin.IsPanel(lower) {
+	// A tab's window is always for one tab.
+	if !appwin.IsPanel(lower) || lower == appwin.Tab {
 		return "", "", "", false
 	}
 	return lower, lower, "", true
 }
 
 // OpenPanelWindow creates (if needed) and focuses an undocked panel window.
-// kind is review | diff | browser | session | session:<sessionID>.
+// kind is review | diff | browser | session | session:<sessionID> | tab:<tabID>.
 // params become URL query keys.
 func (a *App) OpenPanelWindow(kind string, params map[string]string) error {
 	if a == nil || a.windows == nil || a.app == nil {
@@ -149,12 +153,17 @@ func (a *App) HandleDeepLink(raw string) bool {
 
 func (a *App) ensurePanelWindow(baseKind, windowKey string, params map[string]string) (application.Window, error) {
 	if w, ok := a.windows.Get(windowKey); ok && w != nil {
+		// A tab's window on screen already shows its tab, and may hold edits.
+		if baseKind == appwin.Tab && w.IsVisible() {
+			return w, nil
+		}
 		// Refresh URL query so the secondary window can re-read target params.
 		if u := panelURL(baseKind, params); u != "" {
 			w.SetURL(u)
 		}
 		return w, nil
 	}
+	a.panelTabs.release(windowKey, false)
 	title := a.panelWindowTitle(baseKind, params)
 	u := panelURL(baseKind, params)
 	w, err := a.windows.Ensure(application.WebviewWindowOptions{
@@ -169,7 +178,7 @@ func (a *App) ensurePanelWindow(baseKind, windowKey string, params map[string]st
 		Hidden:           true,
 		KeyBindings: map[string]func(window application.Window){
 			"CmdOrCtrl+f": func(_ application.Window) {
-				a.emit("app:find", baseKind)
+				a.emit("app:find", windowKey)
 			},
 		},
 		Mac: application.MacWindow{
@@ -181,7 +190,12 @@ func (a *App) ensurePanelWindow(baseKind, windowKey string, params map[string]st
 		return nil, err
 	}
 	a.bindWindowFullscreenEvents(w)
-	w.OnWindowEvent(events.Common.WindowClosing, func(e *application.WindowEvent) {
+	// A hook, not a listener: those race the one that destroys the window, and
+	// a tab's page has to outlive its window to hand back unsaved edits.
+	w.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
+		if a.panelTabs.released(windowKey) {
+			return
+		}
 		if e != nil {
 			e.Cancel()
 		}
@@ -198,6 +212,9 @@ func (a *App) panelWindowTitle(baseKind string, params map[string]string) string
 				return strings.TrimSpace(meta.Name)
 			}
 		}
+	}
+	if title := strings.TrimSpace(params["title"]); baseKind == appwin.Tab && title != "" {
+		return title
 	}
 	return panelTitle(baseKind)
 }

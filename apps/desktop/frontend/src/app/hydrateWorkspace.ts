@@ -107,7 +107,11 @@ export async function hydrateWorkspace() {
     return;
   }
 
-  // No live sessions — empty main pane; sidebar owns projects/sessions.
+  // No live sessions, but a file, a pull request or an orchestrator may be open.
+  await loadScopeLayout(scope);
+  if (uiStore.get().splitTree) return;
+
+  // Empty main pane; sidebar owns projects/sessions.
   uiStore.set({
     splitTree: null,
     focusedPaneId: null,

@@ -4,6 +4,7 @@ import { useBarPlacement } from "@/components/bar-item";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
+import { workingSession } from "@/lib/workingSession";
 import { uiStore, useUI } from "@/store/ui";
 import { hasLimits, hasUsage, headlineWindow, orderReports, primaryReport, usageTone } from "./headline";
 import { useLiveUsage } from "./liveUsage";
@@ -15,7 +16,7 @@ import { USAGE_TEXT } from "./UsageWindowRow";
 /** The agent of the session in front, "" for a plain terminal. */
 function useCurrentAgent(): string {
   return useUI((s) => {
-    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
+    const session = workingSession(s);
     return session?.adapterId || session?.agentCli || "";
   });
 }

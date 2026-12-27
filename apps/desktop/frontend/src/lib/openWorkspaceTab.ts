@@ -1,8 +1,10 @@
 import { SaveActiveScope, SaveLayout, SetFocusedSession } from "../../wailsjs/go/main/App";
+import { setOpenExtensionPanel } from "@/features/extensions/runtimeStore";
 import { closeSessionPanes } from "@/lib/panes";
 import { panelUpdatesForScope, scopeKey } from "@/lib/sessions";
 import {
   activateTabInPane,
+  collectSessionIds,
   findFirstLeaf,
   findLeafBySession,
   leaf,
@@ -11,20 +13,45 @@ import {
   removeSessionFromTree,
   uiStore,
   type SplitNode,
+  type TabReveal,
+  type TabState,
 } from "@/store/ui";
+import { panelTabTitle, parsePanelTab, previewTabOf } from "./panelTabs";
+import { IN_PANEL_WINDOW, openTabInMainWindow, showTabWindow, tabWindowKey } from "./panelWindow";
+
+export type OpenTabOptions = {
+  /** The tab whose place it takes (the New tab). */
+  replaceTabId?: string;
+  /** Open it only to be looked at: it takes the place of the last one opened that way. */
+  preview?: boolean;
+  /** Where in a file to go. */
+  reveal?: TabReveal;
+};
 
 /**
- * Opens an orchestrator's or automation's tab in its project's workspace, or brings
- * its tab to the front when one is already open anywhere in the panes. With
- * `replaceTabId` (the New tab), it takes that tab's place.
+ * Opens a tab that isn't a session (an orchestrator, an automation, a file, a
+ * diff, a review, a pull request) in its project's workspace, or brings it to
+ * the front when it is already open anywhere in the panes. A null project
+ * leaves the active one as it is. A tab in a window of its own is shown there.
  */
-export function openWorkspaceTab(tabId: string, projectId: string, opts?: { replaceTabId?: string }) {
+export function openWorkspaceTab(tabId: string, projectId: string | null, opts: OpenTabOptions = {}) {
+  if (IN_PANEL_WINDOW) {
+    openTabInMainWindow(tabId, opts.reveal);
+    return;
+  }
   const state = uiStore.get();
-  const nextScope = scopeKey(projectId);
+  const panel = parsePanelTab(tabId);
+  if (panel && state.undockedPanels[tabWindowKey(tabId)]) {
+    void showTabWindow(tabId, panelTabTitle(panel), opts.reveal);
+    return;
+  }
+  const nextScope = projectId === null ? state.activeScope : scopeKey(projectId);
   const scopeChanged = nextScope !== state.activeScope;
   const tree = state.splitTree;
   const existing = findLeafBySession(tree, tabId);
-  const replaceTabId = opts?.replaceTabId;
+  const previewed =
+    opts.preview && panel && !existing ? previewTabOf(panel.kind, collectSessionIds(tree), state.tabStates) : null;
+  const replaceTabId = opts.replaceTabId ?? previewed ?? undefined;
   const replacing = replaceTabId ? findLeafBySession(tree, replaceTabId) : null;
   let next: SplitNode;
   let paneId: string;
@@ -49,17 +76,42 @@ export function openWorkspaceTab(tabId: string, projectId: string, opts?: { repl
   const tabProjects = state.workspaceTabProjects;
   uiStore.set({
     ...(scopeChanged ? { activeScope: nextScope, ...panelUpdatesForScope(state, nextScope) } : {}),
-    ...(tabId in tabProjects ? {} : { workspaceTabProjects: { ...tabProjects, [tabId]: projectId } }),
+    ...(panel
+      ? { tabStates: openedStates(state.tabStates, tabId, !!existing, previewed, opts) }
+      : tabId in tabProjects
+        ? {}
+        : { workspaceTabProjects: { ...tabProjects, [tabId]: projectId ?? "" } }),
     appMode: state.appMode === "settings" ? "workspace" : state.appMode,
     splitTree: next,
     focusedPaneId: paneId,
     focusedSessionId: tabId,
-    editorOverlay: null,
   });
+  // An extension's panel lies over the panes, and leaves when the focus moves;
+  // this tab may have had it already.
+  setOpenExtensionPanel(null);
   if (scopeChanged) void SaveActiveScope(nextScope);
   void SetFocusedSession(tabId);
   // Saved under the scope a restart loads, so the tab comes back with it.
   if (next !== tree || scopeChanged) void SaveLayout(nextScope, next as never);
+}
+
+function openedStates(
+  states: Record<string, TabState>,
+  tabId: string,
+  wasOpen: boolean,
+  replaced: string | null,
+  opts: OpenTabOptions
+): Record<string, TabState> {
+  const before = states[tabId];
+  const next = { ...states };
+  if (replaced) delete next[replaced];
+  next[tabId] = {
+    ...before,
+    // Opened to stay, a tab only being looked at stays; never the other way.
+    preview: opts.preview ? (wasOpen ? before?.preview : true) : false,
+    reveal: opts.reveal ?? before?.reveal,
+  };
+  return next;
 }
 
 /** Closes the view only: the orchestrator or automation itself stays. */

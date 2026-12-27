@@ -1,22 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo } from "react";
-import { X } from "lucide-react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { GetConfig, ListProjects, ListSessions } from "../../../wailsjs/go/main/App";
-import { ProjectDot } from "@/components/project";
-import { Button } from "@/components/ui/button";
 import { useTrafficInsetVar } from "@/hooks/useTrafficInset";
-import { triggerAppFind } from "@/lib/findController";
-import { handleTitlebarDoubleClick } from "@/lib/window";
-import { isThemeMode, uiStore, useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
+import { uiStore, useUI } from "@/store/ui";
+import { PanelWindowHeader } from "./PanelWindowHeader";
 import { readPanelParams, type PanelWindowKind } from "./panelParams";
+import { TabWindow } from "./TabWindow";
 import { clearUndockedFlag, redockPanel, sessionUndockKey, type UndockKind } from "./undock";
+import { usePanelFind } from "./usePanelFind";
+import { usePanelHydration } from "./usePanelHydration";
 
 const BrowserPanel = lazy(() =>
   import("@/features/browser/BrowserPanel").then((m) => ({ default: m.BrowserPanel }))
 );
-const DiffViewerOverlay = lazy(() =>
-  import("@/features/diff/DiffViewerOverlay").then((m) => ({ default: m.DiffViewerOverlay }))
-);
+const DiffPanel = lazy(() => import("@/features/diff/DiffPanel").then((m) => ({ default: m.DiffPanel })));
 const ChangesReviewPanel = lazy(() =>
   import("@/features/review/ChangesReviewPanel").then((m) => ({ default: m.ChangesReviewPanel }))
 );
@@ -24,8 +20,12 @@ const PaneLeaf = lazy(() =>
   import("@/features/panes/PaneLeaf").then((m) => ({ default: m.PaneLeaf }))
 );
 
-/** Secondary-window shell for undocked review / diff / browser / session. */
+/** Secondary-window shell for a session, the browser, or a linked review or diff on its own. */
 export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt"> }) {
+  return kind === "tab" ? <TabWindow /> : <PanelWindowShell kind={kind} />;
+}
+
+function PanelWindowShell({ kind }: { kind: Exclude<PanelWindowKind, "prompt" | "tab"> }) {
   useTrafficInsetVar();
   const params = useMemo(() => readPanelParams(), []);
   const sessions = useUI((s) => s.sessions);
@@ -35,37 +35,8 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
   const panelKey: UndockKind =
     kind === "session" && params.sessionId ? sessionUndockKey(params.sessionId) : kind;
 
-  // Read-only hydration: never call persistUIPrefs() from a secondary window.
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      try {
-        const [cfg, projs, sess] = await Promise.all([GetConfig(), ListProjects(), ListSessions()]);
-        if (!alive) return;
-        const nextTheme = (cfg as { theme?: string } | null)?.theme;
-        uiStore.set({
-          ...(nextTheme && isThemeMode(nextTheme) ? { theme: nextTheme } : {}),
-          projects: ((projs as ProjectInfo[]) || []).slice(),
-          sessions: ((sess as SessionInfo[]) || []).slice(),
-          uiReady: true,
-        });
-      } catch {
-        /* ignore */
-      }
-    };
-    void load();
-    const offSessions = EventsOn("sessions:changed", () => {
-      void ListSessions()
-        .then((sess) => {
-          if (alive) uiStore.set({ sessions: ((sess as SessionInfo[]) || []).slice() });
-        })
-        .catch(() => undefined);
-    });
-    return () => {
-      alive = false;
-      offSessions?.();
-    };
-  }, []);
+  usePanelHydration();
+  usePanelFind(panelKey);
 
   useEffect(() => {
     if (kind === "browser" && params.projectId) {
@@ -84,23 +55,7 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
         clearUndockedFlag(panelKey);
       }
     });
-    const offFind = EventsOn("app:find", (target?: string) => {
-      if (target && target !== panelKey && target !== kind) return;
-      triggerAppFind();
-    });
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        e.stopPropagation();
-        triggerAppFind();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, { capture: true });
-    return () => {
-      off?.();
-      offFind?.();
-      window.removeEventListener("keydown", onKeyDown, { capture: true });
-    };
+    return () => off?.();
   }, [kind, panelKey, params.projectId, params.sessionId]);
 
   const title = useMemo(() => {
@@ -117,27 +72,7 @@ export function PanelWindow({ kind }: { kind: Exclude<PanelWindowKind, "prompt">
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-background text-foreground">
       {kind !== "browser" ? (
-        <header
-          className="flex h-[var(--titlebar-height)] shrink-0 items-center gap-2 border-b border-border/60 pr-2 transition-[padding] duration-200 ease-out titlebar-drag"
-          style={{ paddingLeft: "var(--traffic-inset)" }}
-          onDoubleClick={handleTitlebarDoubleClick}
-        >
-          <div className="flex min-w-0 flex-1 select-none items-center gap-1.5 text-[12px] font-medium text-foreground/90">
-            {project ? <ProjectDot color={project.color} /> : null}
-            <span className="truncate">{title}</span>
-          </div>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="size-7 text-muted-foreground titlebar-no-drag"
-            title="Close window"
-            aria-label="Close window"
-            onClick={() => void redockPanel(panelKey)}
-          >
-            <X className="size-3.5" />
-          </Button>
-        </header>
+        <PanelWindowHeader title={title} color={project?.color} onClose={() => void redockPanel(panelKey)} />
       ) : null}
       <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
         <Suspense fallback={null}>
@@ -152,7 +87,7 @@ function PanelBody({
   kind,
   params,
 }: {
-  kind: Exclude<PanelWindowKind, "prompt">;
+  kind: Exclude<PanelWindowKind, "prompt" | "tab">;
   params: Record<string, string>;
 }) {
   if (kind === "review") {
@@ -163,7 +98,6 @@ function PanelBody({
       <ChangesReviewPanel
         projectId={params.projectId}
         repoPath={params.repoPath || undefined}
-        undocked
       />
     );
   }
@@ -173,7 +107,7 @@ function PanelBody({
       return <Empty message="No diff selected." />;
     }
     return (
-      <DiffViewerOverlay
+      <DiffPanel
         projectId={params.projectId}
         repoPath={params.repoPath || undefined}
         path={params.path}
@@ -181,7 +115,6 @@ function PanelBody({
         commit={params.commit}
         oldPath={params.oldPath}
         base={params.base}
-        undocked
       />
     );
   }

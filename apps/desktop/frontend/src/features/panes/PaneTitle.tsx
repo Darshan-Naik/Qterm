@@ -10,7 +10,9 @@ import { NewChatTabTitle } from "@/features/new-chat/NewChatTabTitle";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
 import { AutomationTabTitle } from "@/features/automations/AutomationTabTitle";
 import { OrchestratorTabTitle } from "@/features/orchestrators/OrchestratorTabTitle";
+import { parsePanelTab } from "@/lib/panelTabs";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
+import { PanelTabTitle } from "./PanelTabTitle";
 
 export const RENAME_SESSION_EVENT = "qterm:rename-session";
 
@@ -78,6 +80,8 @@ export function PaneTitle({
   const workspaceTab = parseWorkspaceTab(sessionId);
   if (workspaceTab?.kind === "orchestrator") return <OrchestratorTabTitle orchestratorId={workspaceTab.id} />;
   if (workspaceTab?.kind === "automation") return <AutomationTabTitle automationId={workspaceTab.id} />;
+  const panelTab = parsePanelTab(sessionId);
+  if (panelTab) return <PanelTabTitle tabId={sessionId} tab={panelTab} />;
 
   if (editing) {
     return (

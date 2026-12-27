@@ -2,7 +2,6 @@ export type {
   AnimateState,
   SessionState,
   AppMode,
-  EditorOverlayState,
   FilesPanelState,
   GitPanelTarget,
   GitPanelView,
@@ -14,6 +13,8 @@ export type {
   SplitLeaf,
   SplitNode,
   ThemeMode,
+  TabReveal,
+  TabState,
   UIState,
   SidebarFooterId,
   SidebarGroupBy,
@@ -23,15 +24,6 @@ export type {
 } from "./types";
 
 export { THEME_MODES, isThemeMode } from "./types";
-
-export {
-  closeEditorOverlay,
-  closeFilesPanel,
-  openChangesReview,
-  openDiffViewer,
-  openFileViewer,
-  openFilesPanel,
-} from "@/features/files/open";
 
 export {
   DEFAULT_SCOPE,

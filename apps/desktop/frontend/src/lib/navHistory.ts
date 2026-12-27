@@ -1,6 +1,5 @@
 import { SetFocusedSession } from "../../wailsjs/go/main/App";
 import { focusSession, setActiveScope } from "@/lib/sessions";
-import { fileTabId } from "@/features/files/open";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import {
   activateTabInPane,
@@ -17,11 +16,9 @@ import {
 export type { NavSnapshot } from "./navHistoryCore";
 export { navSnapshotsEqual } from "./navHistoryCore";
 
-/** The session, orchestrator, automation or file a place shows is still open. */
+/** The session a place shows is still there, or its tab still open. */
 function isReachable(snap: NavSnapshot): boolean {
-  const { sessions, splitTree, openFileTabs } = uiStore.get();
-  const file = snap.editorOverlay?.kind === "file" ? fileTabId(snap.editorOverlay) : null;
-  if (file && !openFileTabs.some((tab) => tab.id === file)) return false;
+  const { sessions, splitTree } = uiStore.get();
   const id = snap.focusedSessionId;
   if (!id) return true;
   if (isWorkspaceTab(id)) return !!findLeafBySession(splitTree, id);
@@ -41,7 +38,7 @@ export function snapshotFromState(s: UIState): NavSnapshot {
     activeScope: s.activeScope,
     activeCheckout: s.focusedSessionId ? null : s.activeCheckout,
     sidebarView: s.sidebarView,
-    editorOverlay: s.editorOverlay,
+    reveal: (s.focusedSessionId && s.tabStates[s.focusedSessionId]?.reveal) || null,
     gitPanel: s.gitPanel,
     filesPanel: s.filesPanel,
     browserPanel: s.browserPanel,
@@ -93,7 +90,7 @@ async function applySnapshot(snap: NavSnapshot) {
 
     const sessionStillLive =
       !!snap.focusedSessionId && state.sessions.some((x) => x.id === snap.focusedSessionId);
-    // An orchestrator or automation tab is only reachable while it is still open.
+    // A tab that isn't a session is only reachable while it is still open.
     const openTab =
       !sessionStillLive && isWorkspaceTab(snap.focusedSessionId) && snap.focusedSessionId
         ? findLeafBySession(state.splitTree, snap.focusedSessionId)
@@ -104,6 +101,14 @@ async function applySnapshot(snap: NavSnapshot) {
         splitTree: activateTabInPane(state.splitTree, openTab.id, snap.focusedSessionId),
         focusedPaneId: openTab.id,
         focusedSessionId: snap.focusedSessionId,
+        ...(snap.reveal
+          ? {
+              tabStates: {
+                ...state.tabStates,
+                [snap.focusedSessionId]: { ...state.tabStates[snap.focusedSessionId], reveal: snap.reveal },
+              },
+            }
+          : {}),
       });
     } else if (sessionStillLive && snap.focusedSessionId) {
       const inTree =
@@ -123,7 +128,6 @@ async function applySnapshot(snap: NavSnapshot) {
     uiStore.set({
       ...(snap.focusedSessionId ? null : { activeCheckout: snap.activeCheckout ?? null }),
       sidebarView: snap.sidebarView,
-      editorOverlay: snap.editorOverlay,
       gitPanel: snap.gitPanel,
       filesPanel: snap.filesPanel,
       browserPanel: snap.browserPanel,
@@ -158,7 +162,7 @@ export function startNavHistory(): () => void {
   recordFromStore();
   listening = true;
   unsub = uiStore.subscribe((s, prev) => {
-    if (s.sessions !== prev.sessions || s.splitTree !== prev.splitTree || s.openFileTabs !== prev.openFileTabs) {
+    if (s.sessions !== prev.sessions || s.splitTree !== prev.splitTree) {
       stack.notify();
     }
     if (applying) return;

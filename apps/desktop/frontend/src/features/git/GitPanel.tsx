@@ -40,7 +40,7 @@ import {
   GitUnstageAll,
   GitUnstagePaths,
 } from "../../../wailsjs/go/main/App";
-import { branchChanged, PullRequestPanel } from "@/features/pull-request";
+import { branchChanged, openPullRequests } from "@/features/pull-request";
 import { openFileViewer } from "@/features/files";
 import { BranchPickerMenu } from "./BranchPickerMenu";
 import { GitActionRow } from "./GitActionRow";
@@ -93,19 +93,9 @@ export function GitPanel({
   const [view, setView] = useState<GitPanelView>(requestedView);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<GitResult | null>(null);
-  const [prOpen, setPrOpen] = useState(false);
   const [branchMenuOpen, setBranchMenuOpen] = useState(false);
   const [createWtOpen, setCreateWtOpen] = useState(false);
   const projectColor = useUI((s) => s.projects.find((p) => p.id === resolvedProjectId)?.color);
-  const wantPullRequests = useUI((s) => !!s.gitPanel?.openPullRequests);
-  useEffect(() => {
-    if (!open || !wantPullRequests) return;
-    setPrOpen(true);
-    const panel = uiStore.get().gitPanel;
-    if (panel?.openPullRequests) {
-      uiStore.set({ gitPanel: { ...panel, openPullRequests: false } });
-    }
-  }, [open, wantPullRequests]);
 
   const snapQuery = useGitSnapshot(path, open);
   useLiveFolder(path, () => void snapQuery.refetch(), { enabled: open && !!path, pollMs: SNAPSHOT_POLL_MS });
@@ -405,7 +395,7 @@ export function GitPanel({
           onOpenStashes={() => setView("stashes")}
           onOpenWorktrees={() => setView("worktrees")}
           onOpenGraph={() => setView("graph")}
-          onOpenPullRequests={() => setPrOpen(true)}
+          onOpenPullRequests={() => openPullRequests(resolvedProjectId, path)}
         />
       </div>
 
@@ -530,12 +520,6 @@ export function GitPanel({
 
       <ReviewNotesTray scopeKey={path} projectId={projectId || resolvedProjectId} />
 
-      <PullRequestPanel
-        open={prOpen}
-        onOpenChange={setPrOpen}
-        path={path}
-        projectName={projectName}
-      />
       {resolvedProjectId ? (
         <CreateWorktreeDialog
           open={createWtOpen}

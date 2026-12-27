@@ -16,10 +16,9 @@ import { toggleSessionPin } from "@/lib/sessionPin";
 import { currentScope, promotePreviewSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { activateTabInPane, findFirstLeaf, uiStore, useUI } from "@/store/ui";
-import { FileTabsStrip } from "@/features/files/FileTabsStrip";
-import { fileTabId } from "@/features/files/open";
+import { promotePanelTab, togglePanelTabPin } from "@/features/files/open";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
-import { isWorkspaceTab } from "@/lib/workspaceTabs";
+import { isPanelTab } from "@/lib/panelTabs";
 import { PaneContextMenu } from "./PaneContextMenu";
 import { PaneTitle } from "./PaneTitle";
 import { useTabColors } from "./useTabColors";
@@ -45,18 +44,17 @@ export function PaneChrome({
   const split = splitTree?.type === "split";
   const focused = focusedPaneId === paneId;
   const paneActive = focused || !split;
-  const showFileTabs =
+  const showExtensionTabs =
     paneActive || (!focusedPaneId && findFirstLeaf(splitTree)?.id === paneId);
 
   // A tab brought forward from elsewhere may sit past the edge of a full strip.
   const stripRef = useRef<HTMLDivElement>(null);
-  const shownFileId = useUI((s) => (showFileTabs && s.editorOverlay?.kind === "file" ? fileTabId(s.editorOverlay) : null));
   useEffect(() => {
-    const tab = [...(stripRef.current?.querySelectorAll<HTMLElement>("[data-pane-tab],[data-file-tab]") ?? [])].find(
-      (el) => (shownFileId ? el.dataset.fileTab === shownFileId : el.dataset.paneTab === sessionId)
+    const tab = [...(stripRef.current?.querySelectorAll<HTMLElement>("[data-pane-tab]") ?? [])].find(
+      (el) => el.dataset.paneTab === sessionId
     );
     tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [sessionId, shownFileId, tabs.length]);
+  }, [sessionId, tabs.length]);
 
   const selectTab = (tabId: string, promoteIfPreview: boolean) => {
     const cur = uiStore.get();
@@ -93,7 +91,11 @@ export function PaneChrome({
     beginSessionDrag(tabId);
   };
 
-  const pinnedIds = new Set(sessions.filter((s) => s.pinned).map((s) => s.id));
+  const tabStates = useUI((s) => s.tabStates);
+  const pinnedIds = new Set([
+    ...sessions.filter((s) => s.pinned).map((s) => s.id),
+    ...rawTabs.filter((id) => tabStates[id]?.pinned),
+  ]);
   const orderedTabs = [
     ...rawTabs.filter((id) => pinnedIds.has(id)),
     ...rawTabs.filter((id) => !pinnedIds.has(id)),
@@ -112,7 +114,7 @@ export function PaneChrome({
           const isActiveTab = tabId === sessionId;
           const isPreview = previewSessionId === tabId;
           const menuOpen = openMenuTabId === tabId;
-          const tabSession = sessions.find((x) => x.id === tabId);
+          const pinned = pinnedIds.has(tabId);
           const accentColor = tabColors.get(tabId);
 
           const inactiveTopAccent = accentColor
@@ -137,7 +139,7 @@ export function PaneChrome({
             >
               <div
                 data-pane-tab={tabId}
-                draggable={!isNewChatTab(tabId) && !isWorkspaceTab(tabId)}
+                draggable={!isNewChatTab(tabId)}
                 onDragStart={onTabDragStart(tabId)}
                 onDragEnd={() => finishSessionDragFromPoint(tabId)}
                 className={cn(
@@ -162,6 +164,7 @@ export function PaneChrome({
                     selectTab(tabId, true);
                   }
                 }}
+                onDoubleClick={isPanelTab(tabId) ? () => promotePanelTab(tabId) : undefined}
               >
                 {isActiveTab ? (
                   <motion.span
@@ -187,13 +190,14 @@ export function PaneChrome({
                   onPromotePreview={() => promotePreviewSession(tabId)}
                 />
 
-                {tabSession?.pinned ? (
+                {pinned ? (
                   <WithTooltip label="Unpin tab" side="bottom">
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void toggleSessionPin(tabId);
+                        if (isPanelTab(tabId)) togglePanelTabPin(tabId);
+                        else void toggleSessionPin(tabId);
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       aria-label="Unpin tab"
@@ -222,8 +226,7 @@ export function PaneChrome({
             </PaneContextMenu>
           );
         })}
-        {showFileTabs ? <FileTabsStrip hasPrecedingTabs={orderedTabs.length > 0} /> : null}
-        {showFileTabs ? <ExtensionPanelTabs hasPrecedingTabs /> : null}
+        {showExtensionTabs ? <ExtensionPanelTabs hasPrecedingTabs /> : null}
       </div>
     </div>
   );

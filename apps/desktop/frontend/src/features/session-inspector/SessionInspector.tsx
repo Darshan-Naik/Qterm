@@ -16,6 +16,7 @@ import { ConnectorsSection } from "./ConnectorsSection";
 import { MCP_SIGN_IN, type McpSignInResult } from "./mcpSignIn";
 import { useSessionChanges } from "./useSessionChanges";
 import { openPullRequest } from "@/features/pull-request";
+import { workingSessionId } from "@/lib/workingSession";
 import { LiveBotFace, type BotRowData } from "@/features/bots";
 import { BotFilesSection } from "./BotFilesSection";
 import { BotJobsSection } from "./BotJobsSection";
@@ -34,7 +35,7 @@ function loadCollapsed(): Record<string, boolean> {
 
 /** Focused-session details: env, context, usage, changes, connectors. */
 export function SessionInspector() {
-  const focusedSessionId = useUI((s) => s.focusedSessionId);
+  const focusedSessionId = useUI(workingSessionId);
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);
 
@@ -304,7 +305,7 @@ export function SessionInspector() {
             stats={changes.stats}
             uncommitted={changes.uncommitted}
             onOpenPR={(number) => {
-              if (project?.id) void openPullRequest(project.id, number, session.id);
+              if (project?.id) openPullRequest(project.id, number, session.id);
             }}
             onOpenReview={() => {
               if (project?.id) openChangesReview(project.id, repoPath);
