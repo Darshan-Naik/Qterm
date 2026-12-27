@@ -59,6 +59,7 @@ export async function hydrateWorkspace() {
       typeof cfg.notifyCommandMinSec === "number" ? cfg.notifyCommandMinSec : 0,
     ),
     confirmQuitWhileWorking: cfg.confirmQuitWhileWorking !== false,
+    resumeAfterLimit: !!cfg.resumeAfterLimit,
     menuBarIcon: cfg.menuBarIcon !== false,
     botBubbles: cfg.botBubbles !== false,
     zenMode: !!cfg.zenMode,

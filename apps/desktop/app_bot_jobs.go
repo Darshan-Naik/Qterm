@@ -162,7 +162,7 @@ func (a *App) sendToWorker(sessionID, text string) error {
 		return errors.New("chat is not ready")
 	}
 	a.loadChatHistory(sessionID)
-	_, err := a.chat.SubmitUser(sessionID, text, nil)
+	_, err := a.chat.SubmitApp(sessionID, text, false)
 	return err
 }
 
@@ -246,6 +246,11 @@ func (a *App) finishJobTurn(ev chat.TurnEvent, more bool) {
 		return
 	}
 	if more {
+		return
+	}
+	if ev.Failure != nil {
+		a.endJob(ev.SessionID, bots.JobFailed, "The worker's agent stopped on an error. "+ev.Failure.Text)
+		a.closeACP(ev.SessionID)
 		return
 	}
 	// It stopped without job_report. Its last reply is the best account of what

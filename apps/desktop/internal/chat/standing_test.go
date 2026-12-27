@@ -38,7 +38,7 @@ func TestHeldAndQueued(t *testing.T) {
 	m := NewManager(nil, func(string, string, Delivery) error { return nil })
 	_, _ = m.SubmitUser("s", "one", nil)
 	queued, _ := m.SubmitUser("s", "two", nil)
-	if !queued || !m.HasQueued("s") || !m.WillContinue("s") {
+	if !queued || !m.HasQueued("s") {
 		t.Fatal("the second should wait")
 	}
 	m.HoldQueue("s")

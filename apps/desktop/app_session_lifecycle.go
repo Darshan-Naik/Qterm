@@ -31,6 +31,8 @@ func (a *App) metaDTO(meta config.SessionMeta) SessionDTO {
 		SortOrder:       meta.SortOrder,
 		ExtensionID:     meta.ExtensionID,
 		Background:      meta.Background,
+		Delegated:       meta.Delegated,
+		LimitResume:     meta.LimitResume,
 	}
 }
 

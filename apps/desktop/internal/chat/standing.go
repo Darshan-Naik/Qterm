@@ -26,13 +26,13 @@ func (m *Manager) IsHeld(sessionID string) bool {
 	return ok && c.queueHeld
 }
 
-// WillContinue reports whether it carries on without anyone asking: messages
-// in its queue, or a turn waiting for a usage limit to reset.
-func (m *Manager) WillContinue(sessionID string) bool {
+// WaitsForLimit reports whether it carries on by itself once its agent's usage
+// limit resets.
+func (m *Manager) WaitsForLimit(sessionID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.chats[sessionID]
-	return ok && (len(c.queue) > 0 || c.autoContinue != nil)
+	return ok && c.wait != nil
 }
 
 // SendIfFree sends the agent a message when nothing else has it: ErrBusy, and

@@ -12,6 +12,7 @@ import (
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/bridge"
+	"qterm/internal/agentpick"
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
@@ -108,6 +109,10 @@ type App struct {
 	botMailOnce            sync.Once
 	botMail                *bots.Mailroom
 	botMailDelay           time.Duration // overrides bots.MailDelay (tests)
+	agentHealthOnce        sync.Once
+	agentHealth            *agentpick.Health // use health()
+	failureHooks           []turnFailureHook
+	askLimitReset          func(adapterID string) int64 // overrides the usage service (tests)
 	botBudgetOnce          sync.Once
 	botBudgets             *bots.Budgets
 	botPeerMu              sync.Mutex
@@ -283,6 +288,7 @@ func (a *App) startup() {
 	go a.prewarmWorkspace()
 	go a.runIdleSweep()
 	a.startTalkIndex()
+	go a.runLimitClock()
 }
 
 // prewarmWorkspace populates file indexes, FSEvents watchers, git status,

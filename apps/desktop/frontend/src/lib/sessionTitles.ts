@@ -1,5 +1,5 @@
 import { randomTerminalName } from "@/lib/terminalNames";
-import type { SessionInfo } from "@/store/types";
+import type { DelegatedTask, LimitResume, SessionInfo } from "@/store/types";
 import { SetSessionName } from "../../wailsjs/go/main/App";
 
 /** Shell OSC titles: user@host or user@host:path — not Qterm session labels. */
@@ -25,6 +25,8 @@ type SessionInput = {
   sortOrder?: number;
   extensionId?: string;
   background?: boolean;
+  delegated?: Omit<DelegatedTask, "status"> & { status: string } | null;
+  limitResume?: LimitResume | null;
 };
 
 /** Map backend sessions (already start-time sorted). Fix shell OSC titles only. */
@@ -59,6 +61,8 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       sortOrder: s.sortOrder || undefined,
       extensionId: s.extensionId || undefined,
       background: s.background || undefined,
+      delegated: (s.delegated as DelegatedTask | null) || undefined,
+      limitResume: s.limitResume || undefined,
     };
   });
 }

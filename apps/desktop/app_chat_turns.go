@@ -40,14 +40,23 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 	stopped := ev.Interrupted || ev.Gone
 	// Asked first: a scheduled run is over once its turn end is on record.
 	news := a.turnIsNews(ev.SessionID, ev.Reply)
-	if !ev.Gone {
-		a.recordTurnEnd(ev.SessionID, turnEnd{at: time.Now(), reply: ev.Reply})
+	// One a usage limit stopped may only be waiting it out, so what waits on
+	// the turn hears once that is known.
+	limited := ev.Failure != nil && ev.Failure.Kind == chat.FailureLimit
+	end := turnEnd{at: time.Now(), reply: ev.Reply}
+	if !ev.Gone && !limited {
+		a.recordTurnEnd(ev.SessionID, end)
 	}
 	if chatted {
 		// A terminal's agent reports its own turns, through its hooks.
 		kind := activity.TurnEnd
-		if stopped {
+		switch {
+		case stopped:
 			kind = activity.Interrupted
+		case ev.Failure != nil:
+			kind = activity.TurnFailed
+		default:
+			a.turnWentThrough(ev)
 		}
 		a.activity.Apply(ev.SessionID, activity.Event{Kind: kind, Quiet: !news})
 	}
@@ -64,6 +73,13 @@ func (a *App) onChatTurn(ev chat.TurnEvent) {
 	// Asked now: what the user queued goes out as soon as this returns.
 	more := a.chat != nil && a.chat.HasQueued(ev.SessionID)
 	go func() {
+		if ev.Failure != nil {
+			waits := a.turnFailed(ev.SessionID, *ev.Failure, ev.Resumed)
+			if limited && !waits {
+				a.recordTurnEnd(ev.SessionID, end)
+			}
+			more = more || waits
+		}
 		a.finishJobTurn(ev, more)
 		// One with more already waiting goes straight on.
 		if !more && !stopped {
@@ -166,18 +182,25 @@ func (a *App) waitTurnEndCtx(ctx context.Context, sessionID string, since time.T
 
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
-	select {
-	case end := <-ch:
-		if end.closed {
-			return "", errSessionClosed
+	for {
+		select {
+		case end := <-ch:
+			if end.closed {
+				return "", errSessionClosed
+			}
+			return end.reply, nil
+		case <-ctx.Done():
+			removeWaiter()
+			return "", ctx.Err()
+		case <-timer.C:
+			// Waiting for a usage limit to reset, it is still the same run.
+			if meta, ok := a.sessionMeta(sessionID); ok && meta.LimitResume != nil {
+				timer.Reset(timeout)
+				continue
+			}
+			removeWaiter()
+			return "", errors.New("The run took too long.")
 		}
-		return end.reply, nil
-	case <-ctx.Done():
-		removeWaiter()
-		return "", ctx.Err()
-	case <-timer.C:
-		removeWaiter()
-		return "", errors.New("The run took too long.")
 	}
 }
 

@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 
 	"qterm/internal/agentcli/core"
@@ -61,11 +60,7 @@ func (a *App) ChatSendQueuedNow(sessionID, id string) error {
 		return err
 	}
 	_, err := a.chat.SendQueuedNow(sessionID, id)
-	var shown *chat.DeliveryError
-	if errors.As(err, &shown) {
-		return nil
-	}
-	return err
+	return shownInChat(err)
 }
 
 // ChatRemoveQueued drops a queued message unsent.

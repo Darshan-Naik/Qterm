@@ -794,10 +794,16 @@ func (h *chatHostBridge) Closed(errMsg string) {
 		if strings.Contains(errMsg, acp.ErrSignIn) {
 			fix.Kind = "sign-in"
 		}
-		h.app.chat.UpsertItem(h.sessionID, chat.Item{
+		notice := chat.Item{
 			Kind: "notice", ID: "closed:" + uuid.NewString()[:8], Tone: "error",
 			Text: "The agent's connection ended unexpectedly.\n" + errMsg, Fixes: []chat.Fix{fix},
-		})
+		}
+		h.app.chat.UpsertItem(h.sessionID, notice)
+		if turn, _ := h.app.chat.Activity(h.sessionID); !turn.Working {
+			// Outside a turn, the notice is the whole of it.
+			h.app.chat.NoteFailure(h.sessionID)
+			go h.app.turnFailed(h.sessionID, chat.FailureOf(notice), false)
+		}
 		h.app.chat.HoldQueue(h.sessionID)
 		// Before the turn is marked over: a worker cut off mid-job hasn't
 		// finished it.

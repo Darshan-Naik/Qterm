@@ -100,6 +100,12 @@ export interface Window {
     "label": string;
     "usedPercent": number;
     "resetsAt"?: string;
+
+    /**
+     * ResetsAtMs is the same as a moment (unix milliseconds), where the
+     * provider gives one.
+     */
+    "resetsAtMs"?: number;
     "detail"?: string;
 
     /**

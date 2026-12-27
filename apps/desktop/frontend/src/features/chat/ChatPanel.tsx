@@ -61,6 +61,7 @@ import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTaskPane } from "./ChatTaskPane";
 import { ChatTimeline } from "./ChatTimeline";
 import { useComposerActions } from "./composer/useComposerActions";
+import { LimitResumeBar } from "./LimitResumeBar";
 import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
 import { useNextStep } from "./useNextStep";
@@ -484,6 +485,7 @@ export function ChatPanel({
         />
       ) : null}
       {approvalBanners}
+      <LimitResumeBar sessionId={sessionId} />
       {state.canUndoRewind && !locked ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
           <span>Conversation rewound.</span>
@@ -735,6 +737,7 @@ export function ChatPanel({
               />
             ) : null}
             {approvalBanners}
+            <LimitResumeBar sessionId={sessionId} readOnly />
             <ManagedBar manager={manager!} sessionId={sessionId} />
           </div>
         ) : locked && !readOnly ? (

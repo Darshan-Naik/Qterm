@@ -45,8 +45,8 @@ func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, stee
 	m.mu.Lock()
 	c := m.get(sessionID)
 	// Sending is the user taking the conversation up again.
-	c.queueHeld = false
-	m.cancelAutoContinueLocked(c)
+	c.queueHeld, c.outOfPlan = false, false
+	m.cancelWaitLocked(c)
 	c.suggestion = ""
 	if steer && c.canSteerLocked() {
 		m.mu.Unlock()
@@ -62,6 +62,43 @@ func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, stee
 	m.emitMeta(sessionID, st)
 	m.drainQueue(sessionID)
 	return true, nil
+}
+
+// SubmitApp is a message the app or another agent sends. To a session waiting
+// for its usage limit it would only fail, so there it goes once the limit has
+// reset; otherwise it is as if the user had sent it.
+func (m *Manager) SubmitApp(sessionID, prompt string, steer bool) (bool, error) {
+	prompt = strings.TrimSpace(prompt)
+	m.mu.Lock()
+	c := m.get(sessionID)
+	if prompt == "" || !c.waitsForLimitLocked() {
+		m.mu.Unlock()
+		return m.SubmitUserSteer(sessionID, prompt, nil, steer)
+	}
+	c.queue = append(c.queue, queuedPrompt{id: shortID(), text: prompt})
+	st := m.metaLocked(c)
+	m.mu.Unlock()
+	m.emitMeta(sessionID, st)
+	return true, nil
+}
+
+// TakeQueue takes everything waiting to go to the agent off the queue.
+func (m *Manager) TakeQueue(sessionID string) []string {
+	m.mu.Lock()
+	c, ok := m.chats[sessionID]
+	if !ok || len(c.queue) == 0 {
+		m.mu.Unlock()
+		return nil
+	}
+	texts := make([]string, len(c.queue))
+	for i, q := range c.queue {
+		texts[i] = q.text
+	}
+	c.queue = nil
+	st := m.metaLocked(c)
+	m.mu.Unlock()
+	m.emitMeta(sessionID, st)
+	return texts
 }
 
 // HoldQueue keeps queued messages waiting: the user stopped the turn, so
@@ -82,7 +119,8 @@ func (m *Manager) SendQueuedNow(sessionID, id string) (bool, error) {
 		m.mu.Unlock()
 		return false, nil
 	}
-	c.queueHeld = false
+	c.queueHeld, c.outOfPlan = false, false
+	m.cancelWaitLocked(c)
 	now := c.working
 	st := m.metaLocked(c)
 	m.mu.Unlock()
@@ -134,7 +172,7 @@ func (c *chat) takeQueuedLocked(id string) (queuedPrompt, bool) {
 func (m *Manager) drainQueue(sessionID string) {
 	m.mu.Lock()
 	c, ok := m.chats[sessionID]
-	if !ok || c.side || c.queueHeld || c.working || c.draining || len(c.approvals) > 0 || len(c.queue) == 0 {
+	if !ok || c.side || c.queueHeld || c.outOfPlan || c.working || c.draining || len(c.approvals) > 0 || len(c.queue) == 0 {
 		m.mu.Unlock()
 		return
 	}

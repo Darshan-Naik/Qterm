@@ -320,6 +320,12 @@ export interface AppConfig {
     "confirmQuitWhileWorking"?: boolean | null;
 
     /**
+     * ResumeAfterLimit carries every chat on by itself when the usage limit that
+     * stopped it resets. Off, only what agents, bots and schedules started does.
+     */
+    "resumeAfterLimit"?: boolean;
+
+    /**
      * MenuBarIcon: nil means on. Show live agent activity in the menu bar.
      */
     "menuBarIcon"?: boolean | null;
@@ -538,6 +544,29 @@ export interface ChatChoices {
 }
 
 /**
+ * DelegatedTask is work one session handed another, kept on the one that does it
+ * so what became of it can be shown wherever it was asked for.
+ */
+export interface DelegatedTask {
+    /**
+     * By is the session that gave it, and is told what comes of it.
+     */
+    "by": string;
+
+    /**
+     * Status is working | done | failed | stopped.
+     */
+    "status": string;
+    "startedAt": number;
+    "endedAt"?: number;
+
+    /**
+     * Summary is how its result opens, or what went wrong.
+     */
+    "summary"?: string;
+}
+
+/**
  * EarlierConversation is a conversation a session held with another agent
  * before it was switched to the one it has now. The record stays with the
  * agent that wrote it.
@@ -578,6 +607,21 @@ export type KeybindingOverrides = { [_ in string]?: KeyChord[] | null } | null;
  * keyed by project id or "home"
  */
 export type LayoutStore = { [_ in string]?: SplitNode } | null;
+
+/**
+ * LimitResume is when a usage limit resets.
+ */
+export interface LimitResume {
+    /**
+     * At is in epoch milliseconds.
+     */
+    "at": number;
+
+    /**
+     * ItemID is the notice in the chat that said so.
+     */
+    "itemId"?: string;
+}
 
 /**
  * OrchestratorGateMeta is a human checkpoint while a gated orchestrator is waiting.
@@ -927,6 +971,18 @@ export interface SessionMeta {
      * sessions, and are archived once their turn is done.
      */
     "background"?: boolean;
+
+    /**
+     * Delegated is the work another session gave this one. Unset on any other
+     * sub-session.
+     */
+    "delegated"?: DelegatedTask | null;
+
+    /**
+     * LimitResume is set while a chat's agent waits for its usage limit to
+     * reset: the app carries the turn on then, unless the user does first.
+     */
+    "limitResume"?: LimitResume | null;
 }
 
 /**

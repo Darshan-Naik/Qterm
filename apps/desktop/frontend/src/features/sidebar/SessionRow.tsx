@@ -544,7 +544,14 @@ export function SessionRow({
                 ) : null}
                 <SessionPullRequestMark session={session} />
                 {/* The orb already says the session is live, so its time would only repeat it. */}
-                {schedule?.enabled && !live && !editing ? (
+                {session.limitResume && !live && !editing ? (
+                  <NextRunTail
+                    nextRunAt={session.limitResume.at}
+                    now={sidebarNow}
+                    hidden={rowActive}
+                    title={`Usage limit reached · continues ${formatTime(session.limitResume.at, sidebarNow)}`}
+                  />
+                ) : schedule?.enabled && !live && !editing ? (
                   <NextRunTail
                     nextRunAt={schedule.nextRunAt}
                     now={sidebarNow}

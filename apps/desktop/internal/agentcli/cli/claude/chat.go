@@ -788,7 +788,8 @@ func (c *connection) onExit(detail string) {
 		if !c.live.Load() {
 			return
 		}
-		c.host.SetWorking(false)
+		// Closed first: it says why the turn under way is over.
+		defer c.host.SetWorking(false)
 		msg := ""
 		if !c.closing.Load() {
 			stderr := strings.TrimSpace(c.stderr.String())

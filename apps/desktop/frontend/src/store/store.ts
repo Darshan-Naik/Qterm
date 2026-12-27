@@ -130,6 +130,7 @@ export const uiStore = createStore<UIState>({
   notifyCommand: true,
   notifyCommandMinSec: NOTIFY_COMMAND_MIN_DEFAULT,
   confirmQuitWhileWorking: true,
+  resumeAfterLimit: false,
   menuBarIcon: true,
   botBubbles: true,
   zenMode: false,

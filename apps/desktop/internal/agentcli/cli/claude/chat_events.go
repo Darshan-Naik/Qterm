@@ -513,7 +513,8 @@ func (c *connection) handleUser(msg jsonObj) {
 
 func (c *connection) handleResult(msg jsonObj) {
 	c.endStreams()
-	c.setWorkingLocked(false)
+	// Last: what went wrong belongs to the turn it ended.
+	defer c.setWorkingLocked(false)
 	c.streamed = map[string]bool{}
 	c.turn++
 	go c.refreshContext()

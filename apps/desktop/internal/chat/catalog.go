@@ -92,6 +92,14 @@ func (c *Catalog) KnownModels(adapterID string) []ModelInfo {
 	return DefaultModelsForAdapter(id)
 }
 
+// HasRun reports whether an agent has listed its models itself. Until it has
+// run here, KnownModels is only a likely list.
+func (c *Catalog) HasRun(adapterID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.models[normalizeAdapterKey(adapterID)]) > 0
+}
+
 // RememberModels replaces the cached live models for an adapter and schedules
 // an atomic save. Most agents list their models without saying what effort each
 // defaults to, so what was learnt of that stays. It returns the list as kept.

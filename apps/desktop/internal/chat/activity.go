@@ -8,8 +8,8 @@ type Activity struct {
 	// Agents and Commands are the background work the agent lists as running;
 	// Commands holds everything that isn't a sub-agent.
 	Agents, Commands int
-	// Queued: it will carry on without anyone asking (messages waiting, or a
-	// turn waiting for a usage limit to reset).
+	// Queued: messages wait in memory, and would be lost with the app. (A turn
+	// waiting for a usage limit is kept.)
 	Queued bool
 	// Tool is the newest tool call still running.
 	Tool string
@@ -30,7 +30,7 @@ func (m *Manager) Activity(sessionID string) (a Activity, ok bool) {
 	a = Activity{
 		Working:   c.working,
 		Approvals: len(c.approvals),
-		Queued:    len(c.queue) > 0 || c.draining || c.autoContinue != nil,
+		Queued:    len(c.queue) > 0 || c.draining,
 	}
 	for _, t := range c.bgTasks {
 		if t.Kind == "agent" {

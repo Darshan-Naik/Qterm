@@ -23,11 +23,11 @@ export const ChatNotice = memo(function ChatNotice({
   onFix?: (fix: ChatFix) => Promise<boolean>;
 }) {
   const tone = noticeTone(item);
-  // A limit that hasn't reset yet can be waited out by the app; one that has
-  // is just tried again.
+  // A limit that hasn't reset yet can be waited out by the app, or tried again:
+  // it may be gone already, with credits bought or the plan changed.
   const waitOut = !!item.limit && !!canRetry && item.limit.resetsAt > Date.now();
   // An error with no fixes of its own can still be retried while it's the latest failure.
-  const fixes = waitOut ? [] : item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
+  const fixes = waitOut ? RETRY_ONLY : item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
 
   if (item.handoff) {
     const { agentId, agentName, model } = item.handoff;
@@ -75,10 +75,12 @@ export const ChatNotice = memo(function ChatNotice({
       />
       <div className="min-w-0 flex-1">
         <p className="whitespace-pre-wrap break-words text-foreground/90">{item.text}</p>
-        {onFix && fixes.length ? (
-          <ChatFixes fixes={fixes} onFix={onFix} canRetry={canRetry} disabled={disabled} className="pt-2" />
+        {waitOut || (onFix && fixes.length) ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-2 empty:hidden">
+            {waitOut ? <ChatLimitSwitch item={item} /> : null}
+            {onFix ? <ChatFixes fixes={fixes} onFix={onFix} canRetry={canRetry} disabled={disabled} /> : null}
+          </div>
         ) : null}
-        {waitOut ? <ChatLimitSwitch item={item} /> : null}
       </div>
     </div>
   );

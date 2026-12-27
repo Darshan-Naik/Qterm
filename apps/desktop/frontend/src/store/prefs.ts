@@ -10,6 +10,7 @@ import {
   SaveKeybindings,
   SaveMenuBarIcon,
   SaveNotifyPrefs,
+  SaveResumeAfterLimit,
   SaveUIPrefs,
 } from "../../wailsjs/go/main/App";
 import {
@@ -229,7 +230,7 @@ export async function saveNotifyPrefs(agent: boolean, command: boolean, minSec: 
   await SaveNotifyPrefs(agent, command, next);
 }
 
-type SwitchPref = "composerGlow" | "menuBarIcon" | "confirmQuitWhileWorking" | "botBubbles";
+type SwitchPref = "composerGlow" | "menuBarIcon" | "confirmQuitWhileWorking" | "resumeAfterLimit" | "botBubbles";
 
 /** Saves an on/off choice that shows at once, and goes back if it can't be saved. */
 const switchPref = (key: SwitchPref, save: (on: boolean) => Promise<unknown>) => async (on: boolean) => {
@@ -245,4 +246,5 @@ const switchPref = (key: SwitchPref, save: (on: boolean) => Promise<unknown>) =>
 export const saveComposerGlow = switchPref("composerGlow", SaveComposerGlow);
 export const saveMenuBarIcon = switchPref("menuBarIcon", SaveMenuBarIcon);
 export const saveConfirmQuitWhileWorking = switchPref("confirmQuitWhileWorking", SaveConfirmQuitWhileWorking);
+export const saveResumeAfterLimit = switchPref("resumeAfterLimit", SaveResumeAfterLimit);
 export const saveBotBubbles = switchPref("botBubbles", SaveBotBubbles);

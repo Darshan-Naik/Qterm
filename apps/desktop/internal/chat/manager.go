@@ -40,6 +40,7 @@ type Manager struct {
 	seq int64
 	// Told as the agent begins each tool call on a main timeline.
 	onStep func(sessionID, tool string)
+	limits LimitKeeper
 }
 
 // TurnEvent is a main-timeline turn starting or ending.
@@ -54,6 +55,10 @@ type TurnEvent struct {
 	Gone bool
 	// Failed is why the message that started the turn never reached the agent.
 	Failed string
+	// Failure is why the turn didn't finish; nil when it did, or was stopped.
+	Failure *Failure
+	// Resumed: the turn carried on one a usage limit had stopped.
+	Resumed bool
 }
 
 // DeliveryError is a send the timeline already shows as failed (a recovery
@@ -91,16 +96,28 @@ func (m *Manager) isProviderBackedLocked(sessionID string) bool {
 // turnChangeLocked returns the event to fire (outside the lock) when the
 // main timeline's working flag flipped.
 func (m *Manager) turnChangeLocked(c *chat, was bool) (TurnEvent, bool) {
-	if c.side || c.working == was || m.onTurn == nil {
+	if c.side || c.working == was {
 		return TurnEvent{}, false
 	}
 	ev := TurnEvent{SessionID: c.sessionID, Working: c.working}
-	if !c.working {
+	if c.working {
+		c.outOfPlan = false
+	} else {
 		ev.Reply = lastReplyLocked(c)
 		ev.Interrupted = c.stopping
+		ev.Resumed = c.resumed
+		if !c.stopping {
+			ev.Failure = c.failure
+		}
+		c.failedLast = ev.Failure != nil
+		c.outOfPlan = c.failedLast && ev.Failure.Kind == FailureLimit
+		if !c.failedLast && !c.stopping {
+			c.resumed = false
+		}
 	}
+	c.failure = nil
 	c.stopping = false
-	return ev, true
+	return ev, m.onTurn != nil
 }
 
 func (m *Manager) fireTurn(ev TurnEvent, ok bool) {
@@ -172,8 +189,17 @@ type chat struct {
 	stopping bool
 	// Messages steered into the turn under way, oldest first, until it ends.
 	steering []steeredPrompt
-	// A turn to carry on when a usage limit resets.
-	autoContinue *autoContinue
+	// Set while it waits for a usage limit to reset.
+	wait *LimitWait
+	// Why the turn under way won't make it, as far as is known.
+	failure *Failure
+	// The last turn that ended was one that failed…
+	failedLast bool
+	// …on a usage limit: what is queued would only fail too.
+	outOfPlan bool
+	// Carried on after a limit, and not yet through a whole turn since: hitting
+	// the next limit has it wait again.
+	resumed bool
 	// Fixes found for failed tool server calls, by item id. A nil entry is
 	// a call already being looked at.
 	toolFixes map[string][]Fix
@@ -227,6 +253,9 @@ func (m *Manager) get(sessionID string) *chat {
 			c.mode = NormalizePermissionMode(start.Mode)
 			c.model, c.modelChosen = start.Model, start.Model != ""
 			c.effort, c.effortChosen = start.Effort, start.Effort != ""
+		}
+		if m.limits.Load != nil {
+			c.wait = m.limits.Load(sessionID)
 		}
 		m.chats[sessionID] = c
 	}
@@ -297,7 +326,7 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	item := withPreviews(Item{Kind: "user", Text: prompt, ImageCount: len(d.Images), UUID: d.UUID}, d.Images)
 	m.mu.Lock()
 	c := m.get(sessionID)
-	if d.ifFree && (c.busyLocked() || c.autoContinue != nil) {
+	if d.ifFree && (c.busyLocked() || c.wait != nil) {
 		m.mu.Unlock()
 		return ErrBusy
 	}
@@ -375,15 +404,7 @@ func (m *Manager) steer(sessionID string, item Item, d Delivery) error {
 // Retry has the agent try again after a stop or error: the last message
 // once more when nothing came of it, otherwise a nudge to carry on.
 func (m *Manager) Retry(sessionID string) error {
-	m.mu.Lock()
-	c := m.get(sessionID)
-	prompt, images, ok := retryPromptLocked(c)
-	if !ok {
-		m.mu.Unlock()
-		return errf("Nothing to retry.")
-	}
-	m.mu.Unlock()
-	return m.SendWith(sessionID, prompt, Delivery{Images: images})
+	return m.tryAgain(sessionID, false)
 }
 
 // SetPermissionMode updates the session mode and notifies the UI.
@@ -663,6 +684,8 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 		c = m.get(sessionID)
 	}
 	item, look := m.serverCallFixesLocked(c, item)
+	_, shown := c.index[item.ID]
+	m.noteFailureLocked(c, item, !shown)
 	if i, ok := c.index[item.ID]; ok {
 		c.items[i] = item
 	} else {
@@ -801,12 +824,6 @@ func (m *Manager) MarkInterrupted(sessionID string) {
 func (m *Manager) Clear(sessionID string) {
 	sk := sideKey(sessionID)
 	m.mu.Lock()
-	if c, ok := m.chats[sessionID]; ok {
-		m.cancelAutoContinueLocked(c)
-	}
-	if sc, ok := m.chats[sk]; ok {
-		m.cancelAutoContinueLocked(sc)
-	}
 	delete(m.chats, sessionID)
 	delete(m.dirty, sessionID)
 	delete(m.chats, sk)

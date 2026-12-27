@@ -466,7 +466,8 @@ func (c *connection) onExit(stderr string) {
 	if !started {
 		return
 	}
-	c.host.SetWorking(false)
+	// Closed first: it says why the turn under way is over.
+	defer c.host.SetWorking(false)
 	if closing {
 		c.host.Closed("")
 		return

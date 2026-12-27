@@ -203,5 +203,12 @@ export async function showChatRun(key: string): Promise<void> {
   const runId = runs.get(key)?.runId;
   if (!runId) return;
   const dto = await ShowChatShellRun(runId);
-  await showSessionBelow({ ...dto, view: "cli", kind: "terminal", createdAt: String(dto.createdAt) });
+  await showSessionBelow({
+    ...dto,
+    view: "cli",
+    kind: "terminal",
+    createdAt: String(dto.createdAt),
+    delegated: undefined,
+    limitResume: undefined,
+  });
 }

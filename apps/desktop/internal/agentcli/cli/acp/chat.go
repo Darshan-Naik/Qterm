@@ -936,7 +936,8 @@ func (c *connection) onExit(stderr string) {
 	c.mu.Unlock()
 	c.stop()
 	c.abortWaiting()
-	c.host.SetWorking(false)
+	// Closed first: it says why the turn under way is over.
+	defer c.host.SetWorking(false)
 	msg := ""
 	if !closing {
 		msg = strings.TrimSpace(stderr)

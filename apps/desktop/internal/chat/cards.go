@@ -223,7 +223,7 @@ func (m *Manager) upsertPlanLocked(c *chat, steps []PlanStep) {
 	m.markDirty(c.sessionID, it)
 }
 
-func (m *Manager) upsertRecoveryLocked(c *chat, title, detail string) {
+func (m *Manager) upsertRecoveryLocked(c *chat, title, detail string) Item {
 	id := "recover-" + shortID()
 	it := Item{
 		Kind:    "recovery",
@@ -236,6 +236,7 @@ func (m *Manager) upsertRecoveryLocked(c *chat, title, detail string) {
 	c.index[id] = len(c.items)
 	c.items = append(c.items, it)
 	m.markDirty(c.sessionID, it)
+	return it
 }
 
 func (m *Manager) upsertNextStepLocked(c *chat, summary string) {

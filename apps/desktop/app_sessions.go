@@ -200,6 +200,10 @@ type SessionDTO struct {
 	Background      bool      `json:"background,omitempty"`
 	// Worktree is the worktree it works in, empty in the project's own checkout.
 	Worktree string `json:"worktree,omitempty"`
+	// Delegated is the work another session gave it, and how that stands.
+	Delegated *config.DelegatedTask `json:"delegated,omitempty"`
+	// LimitResume is set while its agent waits for a usage limit to reset.
+	LimitResume *config.LimitResume `json:"limitResume,omitempty"`
 }
 
 func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
@@ -220,6 +224,7 @@ func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 		dto.SortOrder = meta.SortOrder
 		dto.ExtensionID = meta.ExtensionID
 		dto.Background = meta.Background
+		dto.Delegated, dto.LimitResume = meta.Delegated, meta.LimitResume
 		if dto.AgentCLI == "" {
 			dto.AgentCLI = meta.AgentCLI
 		}

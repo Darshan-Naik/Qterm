@@ -178,7 +178,8 @@ func (m *Manager) failTurn(sessionID, userID, msg string) {
 		// One card says what failed and offers retry; no banner or extra row.
 		c.err = ""
 	}
-	m.upsertRecoveryLocked(c, "Couldn't send", msg)
+	it := m.upsertRecoveryLocked(c, "Couldn't send", msg)
+	c.failure = mergeFailure(c.failure, FailureOf(it))
 	turn, fire := m.turnChangeLocked(c, was)
 	turn.Failed = msg
 	emitID := sessionID

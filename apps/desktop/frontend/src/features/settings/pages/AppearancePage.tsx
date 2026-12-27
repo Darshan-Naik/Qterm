@@ -5,6 +5,7 @@ import {
   saveBotBubbles,
   saveComposerGlow,
   saveConfirmQuitWhileWorking,
+  saveResumeAfterLimit,
   saveMenuBarIcon,
   setUiZoom,
   UI_ZOOM_MAX,
@@ -35,6 +36,7 @@ export function AppearancePage() {
   const menuBarIcon = useUI((s) => s.menuBarIcon);
   const showLiveUsage = useUI((s) => s.showLiveUsage);
   const confirmQuitWhileWorking = useUI((s) => s.confirmQuitWhileWorking);
+  const resumeAfterLimit = useUI((s) => s.resumeAfterLimit);
   const [zoomDraft, setZoomDraft] = useState(String(uiZoom));
   const [login, setLogin] = useState<{ supported: boolean; enabled: boolean } | null>(null);
   const autoSave = editorAutoSave.useValue();
@@ -142,6 +144,12 @@ export function AppearancePage() {
             description="Asks while an agent is working or waiting on you."
             checked={confirmQuitWhileWorking}
             onChange={saveConfirmQuitWhileWorking}
+          />
+          <SettingSwitchRow
+            title="Continue after usage limits"
+            description="Chats a limit stopped carry on when it resets."
+            checked={resumeAfterLimit}
+            onChange={saveResumeAfterLimit}
           />
         </SettingCard>
       </div>

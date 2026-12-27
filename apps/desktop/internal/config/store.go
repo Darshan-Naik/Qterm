@@ -411,6 +411,14 @@ func cloneSessionMeta(s SessionMeta) SessionMeta {
 		c := *s.Chat
 		s.Chat = &c
 	}
+	if s.Delegated != nil {
+		d := *s.Delegated
+		s.Delegated = &d
+	}
+	if s.LimitResume != nil {
+		l := *s.LimitResume
+		s.LimitResume = &l
+	}
 	return s
 }
 

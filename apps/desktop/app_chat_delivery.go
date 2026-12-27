@@ -53,7 +53,8 @@ func (a *App) chatRouted(sessionID string) bool {
 	return ok
 }
 
-// submitPrompt delivers a prompt to the agent in a session.
+// submitPrompt delivers a prompt to the agent in a session. One waiting for its
+// usage limit gets it once that has reset.
 func (a *App) submitPrompt(sessionID, prompt string) error {
 	prompt = strings.TrimSpace(prompt)
 	if sessionID == "" || prompt == "" {
@@ -63,7 +64,7 @@ func (a *App) submitPrompt(sessionID, prompt string) error {
 		a.loadChatHistory(sessionID)
 		// Adds the message to the timeline, then deliverChatPrompt sends it.
 		// While the agent is busy it waits its turn behind what is queued.
-		_, err := a.chat.SubmitUser(sessionID, prompt, nil)
+		_, err := a.chat.SubmitApp(sessionID, prompt, false)
 		return err
 	}
 	return a.typePrompt(sessionID, prompt)
@@ -93,6 +94,11 @@ func (a *App) SendPromptToSession(sessionID, prompt string) error {
 	if err := a.guardUserInput(sessionID); err != nil {
 		return err
 	}
+	if a.chat != nil && a.isChatView(sessionID) {
+		a.loadChatHistory(sessionID)
+		_, err := a.chat.SubmitUser(sessionID, prompt, nil)
+		return err
+	}
 	return a.submitPrompt(sessionID, prompt)
 }
 
@@ -113,8 +119,12 @@ func (a *App) deliverChatPrompt(sessionID, prompt string, d chat.Delivery) error
 	return a.typePrompt(sessionID, a.withStandingInstructions(sessionID, prompt))
 }
 
-// interruptAgent stops the agent's current turn.
+// interruptAgent stops the agent's current turn. One waiting for a usage limit
+// is stopped by not carrying on.
 func (a *App) interruptAgent(sessionID string) error {
+	if a.chat != nil && a.isChatView(sessionID) {
+		_ = a.chat.SetAutoContinue(sessionID, "", false)
+	}
 	_, err := a.haltAgent(sessionID)
 	return err
 }

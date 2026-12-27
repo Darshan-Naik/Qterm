@@ -488,6 +488,16 @@ export interface SessionDTO {
      * Worktree is the worktree it works in, empty in the project's own checkout.
      */
     "worktree"?: string;
+
+    /**
+     * Delegated is the work another session gave it, and how that stands.
+     */
+    "delegated"?: config$0.DelegatedTask | null;
+
+    /**
+     * LimitResume is set while its agent waits for a usage limit to reset.
+     */
+    "limitResume"?: config$0.LimitResume | null;
 }
 
 /**

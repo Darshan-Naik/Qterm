@@ -304,6 +304,33 @@ type SessionMeta struct {
 	// Background runs sit under their extension, not with the user's
 	// sessions, and are archived once their turn is done.
 	Background bool `json:"background,omitempty"`
+	// Delegated is the work another session gave this one. Unset on any other
+	// sub-session.
+	Delegated *DelegatedTask `json:"delegated,omitempty"`
+	// LimitResume is set while a chat's agent waits for its usage limit to
+	// reset: the app carries the turn on then, unless the user does first.
+	LimitResume *LimitResume `json:"limitResume,omitempty"`
+}
+
+// DelegatedTask is work one session handed another, kept on the one that does it
+// so what became of it can be shown wherever it was asked for.
+type DelegatedTask struct {
+	// By is the session that gave it, and is told what comes of it.
+	By string `json:"by"`
+	// Status is working | done | failed | stopped.
+	Status    string `json:"status"`
+	StartedAt int64  `json:"startedAt"`
+	EndedAt   int64  `json:"endedAt,omitempty"`
+	// Summary is how its result opens, or what went wrong.
+	Summary string `json:"summary,omitempty"`
+}
+
+// LimitResume is when a usage limit resets.
+type LimitResume struct {
+	// At is in epoch milliseconds.
+	At int64 `json:"at"`
+	// ItemID is the notice in the chat that said so.
+	ItemID string `json:"itemId,omitempty"`
 }
 
 // BotMeta is a standing agent with a role (see internal/bots).
@@ -611,6 +638,9 @@ type AppConfig struct {
 	OpenLinksInApp *bool `json:"openLinksInApp,omitempty"`
 	// ConfirmQuitWhileWorking: nil means on. Ask before quitting when agents are mid-turn.
 	ConfirmQuitWhileWorking *bool `json:"confirmQuitWhileWorking,omitempty"`
+	// ResumeAfterLimit carries every chat on by itself when the usage limit that
+	// stopped it resets. Off, only what agents, bots and schedules started does.
+	ResumeAfterLimit bool `json:"resumeAfterLimit,omitempty"`
 	// MenuBarIcon: nil means on. Show live agent activity in the menu bar.
 	MenuBarIcon *bool `json:"menuBarIcon,omitempty"`
 	// NotchMode is always | notifications | off. Empty means DefaultNotchMode.

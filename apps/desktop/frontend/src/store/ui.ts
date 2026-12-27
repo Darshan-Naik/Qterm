@@ -86,6 +86,7 @@ export {
   saveBotBubbles,
   saveComposerGlow,
   saveConfirmQuitWhileWorking,
+  saveResumeAfterLimit,
   saveMenuBarIcon,
   saveNotifyPrefs,
   setKeybinding,

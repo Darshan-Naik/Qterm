@@ -32,6 +32,7 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	c.canRetry = false
 	c.lastPrompt = ""
 	c.lastImages = nil
+	c.failure, c.failedLast, c.outOfPlan, c.resumed = nil, false, false, false
 	c.suggestion = ""
 	c.nextStep = ""
 	c.contextUsed, c.contextMax = 0, 0
@@ -43,7 +44,7 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	c.effort = strings.TrimSpace(sw.Effort)
 	c.effortChosen = c.effort != ""
 	c.turnStart = time.Time{}
-	m.cancelAutoContinueLocked(c)
+	m.cancelWaitLocked(c)
 	m.finishThinkingLocked(c)
 	m.finishRunningToolsLocked(c)
 	c.steering = nil

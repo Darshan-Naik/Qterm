@@ -358,7 +358,8 @@ func (c *connection) abortWaiting() {
 
 func (c *connection) onExit(stderr string) {
 	c.abortWaiting()
-	c.setWorking(false)
+	// Closed first: it says why the turn under way is over.
+	defer c.setWorking(false)
 	c.mu.Lock()
 	closing := c.closing
 	c.mu.Unlock()
@@ -402,11 +403,11 @@ func (c *connection) Send(text string, images []core.ChatImage, interruptCurrent
 	}
 	go func() {
 		if _, err := c.rpc.request(kind, msg); err != nil {
-			if kind == "prompt" {
-				c.setWorking(false)
-			}
 			if err != errStopped {
 				c.notice("error", "Couldn’t send that to the agent.\n"+err.Error())
+			}
+			if kind == "prompt" {
+				c.setWorking(false)
 			}
 		}
 	}()

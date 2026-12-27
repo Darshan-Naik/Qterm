@@ -880,6 +880,14 @@ export function ChatRespondRecovery(sessionID: string, itemID: string, action: s
 }
 
 /**
+ * ChatResumeNow has a session waiting for a usage limit try again now: credits
+ * were bought, or the plan changed.
+ */
+export function ChatResumeNow(sessionID: string): $CancellablePromise<void> {
+    return $Call.ByID(1684609696, sessionID);
+}
+
+/**
  * ChatRetract stops the agent and, when it hadn't got anywhere with the
  * user's last message, takes that message back so it can be reworded. Nil
  * when there was nothing to take back.
@@ -3050,6 +3058,14 @@ export function SaveProviderUpdateSettings(settings: $models.ProviderUpdateSetti
  */
 export function SaveReleaseChannel(channel: string): $CancellablePromise<void> {
     return $Call.ByID(1089726684, channel);
+}
+
+/**
+ * SaveResumeAfterLimit sets whether every chat a usage limit stopped carries on
+ * when it resets.
+ */
+export function SaveResumeAfterLimit(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(783512982, on);
 }
 
 export function SaveShell(shell: string): $CancellablePromise<void> {

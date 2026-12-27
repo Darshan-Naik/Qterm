@@ -143,6 +143,7 @@ func (a *App) startHarness() {
 	)
 	a.chat.SetProviderCheck(a.chatRouted)
 	a.chat.SetInitialChoices(a.initialChatChoices)
+	a.chat.SetLimitKeeper(a.limitKeeper())
 	a.chat.SetTurnObserver(a.onChatTurn)
 	a.chat.SetStepObserver(a.onChatStep)
 	a.chat.SetServerCallObserver(a.diagnoseServerCall)
@@ -447,11 +448,16 @@ func (a *App) ChatSteer(sessionID, prompt string, images []chat.Image) (ChatSend
 
 func (a *App) chatSendUser(sessionID, prompt string, images []chat.Image, steer bool) (ChatSendResult, error) {
 	res, err := a.sendUserMessage(sessionID, prompt, images, steer)
+	return res, shownInChat(err)
+}
+
+// shownInChat drops an error the timeline already shows as a failed send.
+func shownInChat(err error) error {
 	var shown *chat.DeliveryError
 	if errors.As(err, &shown) {
-		return res, nil
+		return nil
 	}
-	return res, err
+	return err
 }
 
 // sendUserMessage is chatSendUser that also reports a failure the timeline
@@ -507,12 +513,7 @@ func (a *App) ChatRetry(sessionID string) error {
 	if err := a.guardChatUser(sessionID); err != nil {
 		return err
 	}
-	err := a.chat.Retry(sessionID)
-	var shown *chat.DeliveryError
-	if errors.As(err, &shown) {
-		return nil
-	}
-	return err
+	return shownInChat(a.chat.Retry(sessionID))
 }
 
 // ChatSetAutoContinue has a turn the usage limit stopped carry on by itself

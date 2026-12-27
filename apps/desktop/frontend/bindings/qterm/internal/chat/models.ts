@@ -480,7 +480,7 @@ export interface UsageLimit {
     "resetsAt": number;
 
     /**
-     * The turn carries on by itself when it resets (while the app is open).
+     * The turn carries on by itself when it resets.
      */
     "autoContinue": boolean;
 }

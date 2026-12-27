@@ -113,7 +113,24 @@ export type SessionInfo = {
   extensionId?: string;
   /** An extension's background run: listed under the extension, not with the user's sessions. */
   background?: boolean;
+  /** Work another session gave this one, and how that stands. */
+  delegated?: DelegatedTask;
+  /** Set while its agent waits for a usage limit to reset; the app carries it on then. */
+  limitResume?: LimitResume;
 };
+
+export type DelegatedTask = {
+  /** The session that gave it, and is told what comes of it. */
+  by: string;
+  status: "working" | "done" | "failed" | "stopped";
+  startedAt: number;
+  endedAt?: number;
+  /** How its result opens, or what went wrong. */
+  summary?: string;
+};
+
+/** When the limit resets (epoch ms), and the notice in the chat that said so. */
+export type LimitResume = { at: number; itemId?: string };
 
 export type ProjectInfo = {
   id: string;
@@ -233,6 +250,8 @@ export type UIState = {
   notifyCommandMinSec: number;
   /** Confirm before quitting while agents are working. Default on. */
   confirmQuitWhileWorking: boolean;
+  /** Carry every chat on when the usage limit that stopped it resets. Default off. */
+  resumeAfterLimit: boolean;
   /** Show live agent activity in the menu bar. Default on. */
   menuBarIcon: boolean;
   /** Bots with a floating face may show it. Default on. */

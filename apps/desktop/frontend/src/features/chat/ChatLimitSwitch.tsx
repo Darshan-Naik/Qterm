@@ -11,7 +11,7 @@ export const ChatLimitSwitch = memo(function ChatLimitSwitch({ item }: { item: C
   const { sessionId, disabled } = useChatTimeline();
   const on = !!item.limit?.autoContinue;
   return (
-    <label className="flex items-center gap-2 pt-2 text-[12px] text-foreground/90">
+    <label className="flex items-center gap-2 text-[12px] text-foreground/90">
       <Switch
         checked={on}
         disabled={disabled}
@@ -22,10 +22,7 @@ export const ChatLimitSwitch = memo(function ChatLimitSwitch({ item }: { item: C
         }}
         aria-label="Continue automatically when the limit resets"
       />
-      <span>
-        Continue automatically when the limit resets
-        {on ? <span className="text-muted-foreground"> while the app stays open</span> : null}
-      </span>
+      <span>Continue automatically when the limit resets</span>
     </label>
   );
 });
