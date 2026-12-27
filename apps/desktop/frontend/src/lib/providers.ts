@@ -94,6 +94,8 @@ export type AgentCLI = {
     history?: boolean;
     /** Its chat gets the app's own tools, which bots and orchestrators work through. */
     appTools?: boolean;
+    /** Takes the user's standing instructions in a terminal too. */
+    terminalInstructions?: boolean;
   };
 };
 

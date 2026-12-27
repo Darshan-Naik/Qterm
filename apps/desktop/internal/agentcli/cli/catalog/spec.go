@@ -28,6 +28,9 @@ type Spec struct {
 	FallbackPath string
 	// Args start its terminal interface; none for a bare command.
 	Args []string
+	// InstructionsFlag adds text to its system prompt from the command line;
+	// empty when it has none.
+	InstructionsFlag string
 	// Install is the shell command that installs it, empty when the vendor
 	// has only a download page.
 	Install string

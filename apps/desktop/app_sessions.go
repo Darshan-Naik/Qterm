@@ -134,11 +134,11 @@ func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
 	if qtermID == "" || cli == "" || sessionID == "" {
 		return
 	}
-	spec, err := agentcli.Resume(cli, sessionID)
-	if err != nil || strings.TrimSpace(spec.Command) == "" {
+	cmd, err := a.agentResumeCommand(cli, sessionID)
+	if err != nil {
 		return
 	}
-	cmd := a.guardMissingCLI(cli, strings.TrimSpace(spec.Command))
+	cmd = a.guardMissingCLI(cli, cmd)
 	if !strings.HasSuffix(cmd, "\n") {
 		cmd += "\n"
 	}

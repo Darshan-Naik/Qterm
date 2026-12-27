@@ -330,7 +330,7 @@ func (a *App) createAgentSessionWarm(spec sessionlaunch.Spec, warm bool) (Sessio
 		if spec.ResumeID != "" {
 			a.bindAgentSession(spec.ResumeID, sess.ID)
 		}
-		if cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
+		if cmd, err := a.agentLaunchCommand(adapterID, agentcli.LaunchOptions{
 			SessionID: sess.ID, Cwd: cwd, ResumeID: spec.ResumeID, ExtraArgs: spec.ExtraArgs,
 		}); err == nil && strings.TrimSpace(cmd) != "" {
 			cmd = a.guardMissingCLI(adapterID, cmd)

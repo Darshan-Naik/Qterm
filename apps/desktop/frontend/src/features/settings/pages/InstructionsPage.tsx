@@ -132,6 +132,13 @@ export function InstructionsPage() {
               }}
             />
           </SettingCard>
+          {agent && !agent.terminalInstructions ? (
+            <p className="mt-2 px-1 text-[12px] text-muted-foreground">
+              {agent.chat
+                ? `${agent.name} takes instructions in chats, not in terminal sessions.`
+                : `${agent.name} can’t take instructions from here.`}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

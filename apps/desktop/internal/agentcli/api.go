@@ -132,11 +132,7 @@ func LaunchCommand(id string, opts core.LaunchOptions) (string, error) {
 // launch command of its own: its CLI binary, plus any extra arguments.
 func defaultLaunchCommand(a core.Adapter, opts core.LaunchOptions) (string, error) {
 	if opts.ResumeID != "" {
-		spec, err := a.Resume(opts.ResumeID)
-		if err != nil {
-			return "", err
-		}
-		return spec.Command, nil
+		return resumeCommand(a, opts)
 	}
 	bins := a.Binaries()
 	if len(bins) == 0 {
@@ -146,10 +142,34 @@ func defaultLaunchCommand(a core.Adapter, opts core.LaunchOptions) (string, erro
 	if path, ok := a.Available(); ok {
 		cmd = core.ShellQuote(path)
 	}
+	// Ahead of the extra arguments, so what they say wins.
+	cmd += core.InstructionArgs(a, opts.DataDir, opts.Instructions)
 	if extra := strings.TrimSpace(opts.ExtraArgs); extra != "" {
 		cmd += " " + extra
 	}
 	return cmd, nil
+}
+
+// ResumeCommand is the shell command that continues opts.ResumeID in a
+// terminal, with the user's standing instructions where the CLI takes them.
+func ResumeCommand(id string, opts core.LaunchOptions) (string, error) {
+	a, ok := Find(id)
+	if !ok {
+		return "", fmt.Errorf("unknown agent CLI %q", id)
+	}
+	return resumeCommand(a, opts)
+}
+
+func resumeCommand(a core.Adapter, opts core.LaunchOptions) (string, error) {
+	spec, err := a.Resume(opts.ResumeID)
+	if err != nil {
+		return "", err
+	}
+	cmd := strings.TrimSpace(spec.Command)
+	if cmd == "" {
+		return "", fmt.Errorf("%s has no resume command", a.Name())
+	}
+	return cmd + core.InstructionArgs(a, opts.DataDir, opts.Instructions), nil
 }
 
 // GuardMissingCLI wraps a typed launch command so a missing agent CLI offers

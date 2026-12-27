@@ -85,10 +85,20 @@ func (a adapter) LaunchCommand(opts core.LaunchOptions) (string, error) {
 	for _, arg := range a.spec.Args {
 		words = append(words, core.ShellQuote(arg))
 	}
+	cmd := strings.Join(words, " ") + core.InstructionArgs(a, opts.DataDir, opts.Instructions)
 	if extra := strings.TrimSpace(opts.ExtraArgs); extra != "" {
-		words = append(words, extra)
+		cmd += " " + extra
 	}
-	return strings.Join(words, " "), nil
+	return cmd, nil
+}
+
+// InstructionOption implements core.InstructionTaker, for the ones with a flag
+// for it.
+func (a adapter) InstructionOption(text string) (string, string) {
+	if a.spec.InstructionsFlag == "" {
+		return "", ""
+	}
+	return a.spec.InstructionsFlag + " ", text
 }
 
 func (a adapter) CLIInstallCommand() string { return a.spec.Install }

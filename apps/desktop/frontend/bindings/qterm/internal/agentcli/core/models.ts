@@ -77,6 +77,12 @@ export interface Features {
      * through.
      */
     "appTools"?: boolean;
+
+    /**
+     * TerminalInstructions: it takes the user's standing instructions when it
+     * starts in a terminal, not only in a chat.
+     */
+    "terminalInstructions"?: boolean;
 }
 
 /**

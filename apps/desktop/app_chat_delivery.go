@@ -245,6 +245,20 @@ func (a *App) stopCLIInPTY(sessionID string) {
 	}
 }
 
+// agentLaunchCommand is what is typed to start an agent in a terminal, with
+// the user's standing instructions for it.
+func (a *App) agentLaunchCommand(adapterID string, opts agentcli.LaunchOptions) (string, error) {
+	opts.Instructions, opts.DataDir = a.ResolveAgentInstructions(adapterID), a.store.DataDir()
+	return agentcli.LaunchCommand(adapterID, opts)
+}
+
+// agentResumeCommand is the same for continuing a conversation.
+func (a *App) agentResumeCommand(adapterID, resumeID string) (string, error) {
+	return agentcli.ResumeCommand(adapterID, agentcli.LaunchOptions{
+		ResumeID: resumeID, Instructions: a.ResolveAgentInstructions(adapterID), DataDir: a.store.DataDir(),
+	})
+}
+
 // launchCLIInPTY types the agent CLI's command into the PTY, continuing the
 // session's agent conversation when there is one.
 func (a *App) launchCLIInPTY(sessionID string) {
@@ -256,13 +270,11 @@ func (a *App) launchCLIInPTY(sessionID string) {
 	if adapterID == "" {
 		return
 	}
-	cmd, err := agentcli.LaunchCommand(adapterID, agentcli.LaunchOptions{
+	cmd, err := a.agentLaunchCommand(adapterID, agentcli.LaunchOptions{
 		SessionID: sessionID, Cwd: meta.Cwd, ResumeID: meta.AgentSessionID, ExtraArgs: meta.ExtraArgs,
 	})
 	if (err != nil || strings.TrimSpace(cmd) == "") && meta.AgentSessionID != "" {
-		if spec, rerr := agentcli.Resume(adapterID, meta.AgentSessionID); rerr == nil {
-			cmd = spec.Command
-		}
+		cmd, _ = a.agentResumeCommand(adapterID, meta.AgentSessionID)
 	}
 	cmd = strings.TrimSpace(cmd)
 	if cmd == "" {

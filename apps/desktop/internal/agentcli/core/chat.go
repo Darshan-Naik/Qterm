@@ -21,6 +21,9 @@ type Features struct {
 	// AppTools: a chat gets the app's own tools, which bots and orchestrators work
 	// through.
 	AppTools bool `json:"appTools,omitempty"`
+	// TerminalInstructions: it takes the user's standing instructions when it
+	// starts in a terminal, not only in a chat.
+	TerminalInstructions bool `json:"terminalInstructions,omitempty"`
 }
 
 // Featured is implemented by adapters that advertise capability flags.
@@ -315,6 +318,10 @@ type LaunchOptions struct {
 	Cwd       string
 	ResumeID  string
 	ExtraArgs string
+	// Instructions are the user's standing ones; DataDir is where the app
+	// keeps the file they are handed over in.
+	Instructions string
+	DataDir      string
 }
 
 // AsChatter returns the chat provider when the adapter supports it.
@@ -342,6 +349,7 @@ func AdapterFeatures(a Adapter) Features {
 	}
 	_, toolless := provider.(ToollessChat)
 	features.AppTools = features.Chat && !toolless
+	features.TerminalInstructions = TakesInstructions(a)
 	return features
 }
 

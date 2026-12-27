@@ -346,6 +346,11 @@ func ensureQtermPermissions() error {
 	return core.SaveUserJSON(path, root)
 }
 
+// InstructionOption implements core.InstructionTaker.
+func (adapter) InstructionOption(text string) (string, string) {
+	return "--append-system-prompt ", text
+}
+
 // CLIInstallCommand installs Claude Code with its native installer.
 func (adapter) CLIInstallCommand() string {
 	return "sh -c 'curl -fsSL https://claude.ai/install.sh | bash'"

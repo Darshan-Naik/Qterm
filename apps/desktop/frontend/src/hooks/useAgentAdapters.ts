@@ -19,6 +19,8 @@ export type AgentAdapter = {
   chat: boolean;
   /** Its chat gets the app's own tools, so it can run a bot or join an orchestrator. */
   appTools: boolean;
+  /** Takes the user's standing instructions in a terminal too, not only in a chat. */
+  terminalInstructions: boolean;
   /** Its command-line tool is on this machine. */
   installed: boolean;
   /** What installs it, when the install check says. */
@@ -55,6 +57,7 @@ function describe(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter 
     description: cli.description,
     chat: Boolean(cli.features?.chat),
     appTools: Boolean(cli.features?.appTools),
+    terminalInstructions: Boolean(cli.features?.terminalInstructions),
     installed,
     installCommand: install?.command || cli.installCommand,
     status: agentStatus(installed, install),

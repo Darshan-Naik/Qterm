@@ -195,7 +195,7 @@ func (c *appextCallbacks) ResetSession(sessionID string) error {
 	})
 	if meta.View != sessionlaunch.ViewChat {
 		adapter := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
-		if cmd, err := agentcli.LaunchCommand(adapter, agentcli.LaunchOptions{
+		if cmd, err := a.agentLaunchCommand(adapter, agentcli.LaunchOptions{
 			SessionID: sessionID, Cwd: meta.Cwd, ExtraArgs: meta.ExtraArgs,
 		}); err == nil && strings.TrimSpace(cmd) != "" {
 			_ = a.WriteSessionInternal(sessionID, cmd+"\r")

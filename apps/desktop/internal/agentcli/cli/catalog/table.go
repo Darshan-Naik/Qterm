@@ -54,6 +54,8 @@ var table = []Spec{
 		Install:     "npm install -g @mariozechner/pi-coding-agent",
 		Npm:         "@mariozechner/pi-coding-agent",
 		Chat:        pi.NewChat,
+
+		InstructionsFlag: "--append-system-prompt",
 		Auth: core.AuthSpec{
 			Files:     []string{"~/.pi/agent/settings.json"},
 			JSONFiles: []string{"~/.pi/agent/auth.json"},

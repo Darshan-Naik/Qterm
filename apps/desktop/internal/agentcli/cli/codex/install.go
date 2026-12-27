@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -393,6 +394,13 @@ func stripQtermFromUserHooksJSON(path string) error {
 		delete(root, "description")
 	}
 	return core.SaveUserJSON(path, root)
+}
+
+// InstructionOption implements core.InstructionTaker. The CLI reads the value
+// as TOML; a JSON string is one, and carries the line breaks.
+func (adapter) InstructionOption(text string) (string, string) {
+	quoted, _ := json.Marshal(text)
+	return "-c developer_instructions=", string(quoted)
 }
 
 // CLIInstallCommand installs the Codex CLI from npm.
