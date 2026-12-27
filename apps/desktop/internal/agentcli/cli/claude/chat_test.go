@@ -646,13 +646,17 @@ func TestListModels(t *testing.T) {
 			jsonObj{"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)", "supportsEffort": true, "supportedEffortLevels": []any{"low", "high"}},
 			jsonObj{"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5", "supportsEffort": true, "supportedEffortLevels": []any{"low", "high"}},
 			jsonObj{"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5"},
+			jsonObj{"value": "sonnet", "resolvedModel": "claude-sonnet-5-5", "displayName": "Sonnet 5.5", "supportsEffort": true, "supportsAutoMode": true, "supportsFastMode": true, "supportedEffortLevels": []any{"high", "xhigh"}},
 		},
 		"commands": []any{jsonObj{"name": "compact", "description": "Compact", "argumentHint": ""}},
 	})
 	models, _ := h.c.ListModels()
-	if len(models) != 2 || models[0].ID != "default" || models[0].Label != "Opus 5.5" || len(models[0].Efforts) != 2 ||
+	if len(models) != 3 || models[0].ID != "default" || models[0].Label != "Opus 5.5" || len(models[0].Efforts) != 2 ||
 		models[1].ID != "haiku" || len(models[1].Efforts) != 0 {
 		t.Fatalf("models = %+v", models)
+	}
+	if m := models[2]; !m.Ultracode || m.NoAuto || len(m.Speeds) != 1 || !models[1].NoAuto || models[1].Ultracode || models[1].Speeds != nil {
+		t.Fatalf("what each can do: %+v", models)
 	}
 	cmds, _ := h.c.ListCommands()
 	if len(cmds) != 1 || cmds[0].Name != "compact" {
@@ -728,5 +732,35 @@ func TestTranscriptPath(t *testing.T) {
 	}
 	if transcriptPath("/x", "../etc") != "" || transcriptPath("/x", "missing") != "" {
 		t.Fatal("bad ids resolved")
+	}
+}
+
+func TestBoosts(t *testing.T) {
+	args := strings.Join(chatArgs(core.ChatStartOptions{AutoCompactWindow: 200, Boosts: chat.Boosts{Speed: "fast", Ultracode: true}}, false, false), " ")
+	if !strings.Contains(args, `--settings={"autoCompactWindow":200,"fastMode":true,"ultracode":true}`) {
+		t.Fatalf("started with %s", args)
+	}
+	h := newHarness(t)
+	if err := h.c.SetBoosts(chat.Boosts{Speed: "fast", Ultracode: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.c.SetEffort("high"); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	settings := rec(rec(h.written[len(h.written)-1]["request"])["settings"])
+	h.mu.Unlock()
+	if settings["effortLevel"] != "high" || settings["ultracode"] != true {
+		t.Fatalf("a new level turns ultracode off unless it is said with it: %+v", settings)
+	}
+	for want, result := range map[string]jsonObj{
+		"":            {"fast_mode_state": "on"},
+		"paused":      {"fast_mode_state": "cooldown"},
+		"paid plan":   {"fast_mode_state": "off", "fast_mode_disabled_reason": "free"},
+		"isn’t avail": {"fast_mode_state": "off", "fast_mode_disabled_reason": "something new"},
+	} {
+		if got := whyNotFast(result); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%v: %q", result, got)
+		}
 	}
 }

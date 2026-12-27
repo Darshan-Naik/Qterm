@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Call } from "@wailsio/runtime";
 import { ArrowUp, Camera, ChevronDown, Loader2, X } from "lucide-react";
-import { matchProviders, SEARCH_FROM } from "@/components/agent/matchProviders";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
+import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat/chatChoices";
-import { effortLabel } from "@/features/chat/composer/effortLabel";
-import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
-import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
+import { MODE_LOOKS, modeOptions } from "@/features/chat/composer/modeLooks";
+import { useAgentModels } from "@/features/chat/useAgentModels";
 import { fetchChatDefaults } from "@/features/chat/useChatDefaults";
-import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { toAgentAdapter, type AgentAdapter } from "@/hooks/useAgentAdapters";
 import { useUnsavedWork } from "@/hooks/useUnsavedWork";
 import {
   DictateButton,
@@ -20,8 +19,8 @@ import {
 } from "@/features/dictation";
 import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
 import { checkoutId } from "@/lib/checkout";
-import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
-import { agentStatus } from "@/lib/agentStatus";
+import { fetchAgentInstalls } from "@/lib/agentInstalls";
+import { modeInForce } from "@/lib/permissionModes";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
 import { readDevice, readDeviceJSON, writeDevice, writeDeviceJSON } from "@/lib/deviceStore";
 import { cn } from "@/lib/utils";
@@ -38,8 +37,6 @@ import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { QuickEntryOptions } from "./QuickEntryOptions";
 import {
   currentWorktree,
-  modelEffortOptions,
-  pickModelEffort,
   pickPlace,
   placeOptions,
   resolveQuickEntryAgent,
@@ -51,8 +48,7 @@ import {
 } from "./quickEntryChoices";
 
 type Project = { id: string; name: string; path: string; color?: string };
-type Agent = { id: string; name: string; chat: boolean; installed: boolean; hint?: string };
-type Picker = "project" | "agent" | "model" | "mode";
+type Picker = "project" | "mode";
 type SubmitResult = { ok?: boolean; error?: string; sessionId?: string };
 
 function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; error?: string } {
@@ -95,13 +91,13 @@ export function QuickEntry() {
   // Only means anything in the project it was picked for, so it is kept with it.
   const [worktreePath, setWorktreePath] = useState(() => readDevice(LAST_WORKTREE_KEY) ?? "");
   const [worktrees, setWorktrees] = useState<Worktrees>(null);
-  const [agents, setAgents] = useState<Agent[]>([]);
+  const [agents, setAgents] = useState<AgentAdapter[]>([]);
   const [agentId, setAgentId] = useState<string | null>(null);
-  const [models, setModels] = useState<AgentModels>({});
   const [chatView, setChatView] = useState(true);
   // Where each agent's chats start, and what was picked here instead, for this box only.
   const [defaults, setDefaults] = useState<Record<string, ChatChoices>>({});
   const [choices, setChoices] = useState<Record<string, ChatChoices>>({});
+  const [boosts, setBoosts] = useState<Record<string, ChatBoosts>>({});
   const [text, setText] = useState("");
   const [screenshot, setScreenshot] = useState<string | null>(null);
   const [capturing, setCapturing] = useState(false);
@@ -110,9 +106,13 @@ export function QuickEntry() {
   const [picker, setPicker] = useState<Picker | null>(null);
   useUnsavedWork("quick-entry", text.trim() !== "" || screenshot !== null);
   const [pickerIdx, setPickerIdx] = useState(0);
-  const [agentQuery, setAgentQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
   const { inputRef, elementRef } = usePromptInput();
+  // Where the agent and model picker opens: under the box, which grows.
+  const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
+  const modelPicker = useModelPicker(inputRef);
+  const { setSearch: setModelSearch } = modelPicker.control;
+  const known = useAgentModels();
 
   const refresh = useCallback(async () => {
     // On its own: git is asked about every project, and the box needn't wait.
@@ -120,12 +120,11 @@ export function QuickEntry() {
       .then((known) => setWorktrees((known ?? {}) as NonNullable<Worktrees>))
       .catch(() => setWorktrees((known) => known ?? {}));
     try {
-      const [list, clis, cfg, installs, known, fallback, starts] = await Promise.all([
+      const [list, clis, cfg, installs, fallback, starts] = await Promise.all([
         ListProjects(),
         ListAgentCLIs(),
         GetConfig(),
         fetchAgentInstalls(),
-        fetchAgentModels().catch(() => ({}) as AgentModels),
         DefaultAdapterID().catch(() => ""),
         fetchChatDefaults().catch(() => ({})),
       ]);
@@ -142,21 +141,10 @@ export function QuickEntry() {
       const disabled =
         ((cfg as { disabledProviders?: Record<string, boolean | undefined> | null } | null)
           ?.disabledProviders ?? {}) as Record<string, boolean | undefined>;
-      const offered: Agent[] = agentsInUse(clis as AgentCLI[] | null, disabled as Record<string, boolean>).map(
-        (c) => {
-          const installed = isAgentInstalled(installs, c);
-          const status = agentStatus(installed, installs?.find((i) => i.adapterId === c.id));
-          return {
-            id: c.id,
-            name: c.name || c.id,
-            chat: Boolean(c.features?.chat),
-            installed,
-            hint: status.tone === "warn" ? status.label : undefined,
-          };
-        }
+      const offered = agentsInUse(clis as AgentCLI[] | null, disabled as Record<string, boolean>).map((c) =>
+        toAgentAdapter(c, installs)
       );
       setAgents(offered);
-      setModels(known);
       setChatView(String(cfg?.defaultSessionView ?? "").toLowerCase() !== "cli");
       setDefaults(starts);
       setAgentId((current) =>
@@ -178,13 +166,14 @@ export function QuickEntry() {
     const off = EventsOn("quick-entry:shown", () => {
       setError(null);
       setPicker(null);
+      setModelSearch(null);
       void refresh();
       requestAnimationFrame(() => inputRef.current?.focus());
     });
     return () => {
       off?.();
     };
-  }, [refresh]);
+  }, [refresh, setModelSearch]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -219,20 +208,24 @@ export function QuickEntry() {
     adapterId: agentId ?? undefined,
     // The window hugs the box, so a floating list would be cut off.
     placement: "inline",
+    onPickModel: modelPicker.show,
   });
   const dictating = useInlineDictation(elementRef);
   const dictation = useDictation();
   useDictationEscape();
   const notInstalled = agent ? !agent.installed : false;
   // Mode, model and effort only mean something for a session that opens as a chat.
-  const inChat = Boolean(agent?.chat && chatView);
+  const inTerminal = useCallback((id: string) => !(chatView && agents.find((a) => a.id === id)?.chat), [agents, chatView]);
+  const inChat = !!agent && !inTerminal(agent.id);
   const picked: ChatChoices = (agentId && (choices[agentId] ?? defaults[agentId])) || {};
-  const agentModels = useMemo(() => (agentId && models[agentId]) || [], [agentId, models]);
+  const agentModels = (agentId && known[agentId]) || [];
   const model = picked.model ? agentModels.find((m) => m.id === picked.model) : agentModels[0];
-  const mode = (MODE_ORDER as readonly string[]).includes(picked.permissionMode ?? "")
-    ? (picked.permissionMode as ModeId)
-    : "ask";
+  const mode = modeInForce(picked.permissionMode, agent?.permissionModes, model);
   const modeLook = MODE_LOOKS[mode];
+  const agentPick = useMemo<AgentPick | null>(
+    () => (agentId ? { adapterId: agentId, model: picked.model, effort: picked.effort } : null),
+    [agentId, picked.model, picked.effort]
+  );
 
   const choose = (next: ChatChoices) => {
     if (agentId) setChoices((current) => ({ ...current, [agentId]: next }));
@@ -242,26 +235,18 @@ export function QuickEntry() {
     switch (picker) {
       case "project":
         return placeOptions(projects, worktrees, { projectId, worktree: worktreePath });
-      case "agent":
-        return matchProviders(agents, agentQuery).map((a) => ({
-          id: a.id,
-          label: a.name,
-          hint: a.hint,
-          checked: a.id === agentId,
-        }));
       case "mode":
-        return MODE_ORDER.map((id) => ({
+        return modeOptions(agent?.permissionModes, model).map(({ id, label, hint, disabled }) => ({
           id,
-          label: MODE_LOOKS[id].label,
-          hint: MODE_LOOKS[id].hint,
+          label,
+          hint,
+          disabled,
           checked: id === mode,
         }));
-      case "model":
-        return modelEffortOptions(agentModels, picked, effortLabel);
       default:
         return [];
     }
-  }, [picker, projects, projectId, worktrees, worktreePath, agents, agentQuery, agentId, mode, agentModels, picked]);
+  }, [picker, projects, projectId, worktrees, worktreePath, agent, mode, model]);
 
   const openPicker = (next: Picker) => {
     if (picker === next) {
@@ -269,7 +254,7 @@ export function QuickEntry() {
       return;
     }
     setPicker(next);
-    setAgentQuery("");
+    setModelSearch(null);
     // Starts on the current pick; the list is rebuilt for the new picker on render.
     setPickerIdx(-1);
   };
@@ -288,22 +273,9 @@ export function QuickEntry() {
         setWorktreePath(place.worktree);
         break;
       }
-      case "agent":
-        setAgentId(id);
-        break;
       case "mode":
         choose({ ...picked, permissionMode: id });
         break;
-      case "model": {
-        choose(pickModelEffort(agentModels, picked, id));
-        // A model with effort levels keeps the list open to pick one.
-        const next = agentModels.find((m) => `model:${m.id}` === id);
-        if (next?.efforts?.length) {
-          inputRef.current?.focus();
-          return;
-        }
-        break;
-      }
     }
     setPicker(null);
     inputRef.current?.focus();
@@ -344,6 +316,7 @@ export function QuickEntry() {
         imageDataUrl: screenshot ?? "",
         adapterId: agentId ?? "",
         chat: inChat && agentId && choices[agentId] ? picked : null,
+        boosts: (inChat && agentId && boosts[agentId]) || {},
       })) as SubmitResult | null;
       if (!result?.ok) {
         setError(result?.error || "Could not start session");
@@ -363,11 +336,6 @@ export function QuickEntry() {
 
   const chip =
     "inline-flex min-w-0 items-center gap-1 truncate rounded-md px-2 py-1 text-[12.5px] hover:bg-secondary/60";
-  const effort = picked.effort || model?.defaultEffort;
-  const modelLabel = model
-    ? `${model.label}${effort ? ` · ${effortLabel(effort)}` : ""}`
-    : "Default model";
-
   return (
     <div
       className="flex min-h-full items-start justify-center bg-transparent p-0 text-foreground"
@@ -386,7 +354,7 @@ export function QuickEntry() {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             const chosen = options[pickerIdx];
-            if (chosen) pick(chosen.id);
+            if (chosen && !chosen.disabled) pick(chosen.id);
             return;
           }
         }
@@ -420,19 +388,6 @@ export function QuickEntry() {
             ) : null}
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
-          {agents.length ? (
-            <button
-              type="button"
-              className={cn(chip, "max-w-[35%] text-muted-foreground hover:text-foreground")}
-              onClick={() => openPicker("agent")}
-              aria-expanded={picker === "agent"}
-              aria-label="Agent"
-            >
-              {agent ? <AgentIcon agent={agent.id} className="size-3.5" /> : null}
-              <span className="truncate">{agent?.name || "Pick an agent"}</span>
-              <ChevronDown className="size-3.5 shrink-0" />
-            </button>
-          ) : null}
           <button
             type="button"
             className="ml-auto inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -448,24 +403,7 @@ export function QuickEntry() {
             label={picker}
             options={options}
             activeIdx={pickerIdx}
-            empty={
-              picker === "project"
-                ? "Add a project in Qterm first."
-                : picker === "agent"
-                  ? "No matching agents."
-                  : undefined
-            }
-            search={
-              picker === "agent" && agents.length >= SEARCH_FROM
-                ? {
-                    value: agentQuery,
-                    onChange: (query) => {
-                      setAgentQuery(query);
-                      setPickerIdx(0);
-                    },
-                  }
-                : undefined
-            }
+            empty={picker === "project" ? "Add a project in Qterm first." : undefined}
             onHover={setPickerIdx}
             onPick={pick}
           />
@@ -547,17 +485,23 @@ export function QuickEntry() {
               )}
               Screenshot
             </Button>
-            {inChat && agentModels.length ? (
-              <button
-                type="button"
-                className={cn(chip, "h-7 max-w-[40%] text-[12px] text-muted-foreground hover:text-foreground")}
-                onClick={() => openPicker("model")}
-                aria-expanded={picker === "model"}
-                aria-label="Model and effort"
-              >
-                <span className="truncate">{modelLabel}</span>
-                <ChevronDown className="size-3 shrink-0" />
-              </button>
+            {agents.length ? (
+              <AgentModelPicker
+                control={modelPicker.control}
+                inlineIn={pickerHost}
+                agents={agents}
+                value={agentPick}
+                emptyLabel="Pick an agent"
+                inTerminal={inTerminal}
+                onChange={({ adapterId: id, model, effort }) => {
+                  setAgentId(id);
+                  setChoices((current) => ({ ...current, [id]: { ...(current[id] ?? defaults[id]), model, effort } }));
+                }}
+                boosts={agentId ? boosts[agentId] : undefined}
+                onBoosts={(next) => {
+                  if (agentId) setBoosts((current) => ({ ...current, [agentId]: next }));
+                }}
+              />
             ) : null}
             <div className="ml-auto flex items-center gap-1">
               {inChat ? (
@@ -587,6 +531,7 @@ export function QuickEntry() {
             </div>
           </div>
         </div>
+        <div ref={setPickerHost} />
       </div>
     </div>
   );

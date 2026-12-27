@@ -28,6 +28,11 @@ export interface CLIInfo {
     "features"?: Features;
 
     /**
+     * PermissionModes are the ones a chat of its can be in; absent for all.
+     */
+    "permissionModes"?: string[] | null;
+
+    /**
      * Integrated: Qterm keeps hooks or a plugin in this CLI, which can be
      * reconnected or removed. The rest need no setup.
      */

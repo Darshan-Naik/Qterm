@@ -27,6 +27,8 @@ export function mapChatState(
     permissionMode: raw.permissionMode,
     model: raw.model,
     effort: raw.effort,
+    boosts: raw.boosts,
+    nextAgent: raw.nextAgent || undefined,
     suggestion: raw.suggestion,
     error: raw.error,
     canRetry: !!raw.canRetry,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState , type ReactNode } from "react";
 import { ArrowDown } from "lucide-react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ChatOrb } from "@/features/orb";
@@ -65,6 +65,7 @@ export function ChatTimeline({
   onFork,
   onOpenTask,
   onOpenStarted,
+  upNext,
 }: {
   sessionId: string;
   paneId?: string;
@@ -93,6 +94,8 @@ export function ChatTimeline({
   onFork?: (item: ChatItem) => void;
   onOpenTask?: (task: ChatBackgroundTask) => void;
   onOpenStarted?: (sessionId: string) => void;
+  /** Said under everything there is: who the next message goes to. */
+  upNext?: ReactNode;
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
@@ -402,6 +405,8 @@ export function ChatTimeline({
               ) : null}
 
               <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} onStop={readOnly ? undefined : stopTask} />
+
+              {upNext}
 
               {state.working ? (
                 <ChatWorkingLine

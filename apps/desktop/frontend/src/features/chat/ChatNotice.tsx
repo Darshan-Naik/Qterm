@@ -1,10 +1,10 @@
 import { memo } from "react";
 import { AlertTriangle, Info, XCircle } from "lucide-react";
-import { AgentIcon } from "@/features/sidebar/AgentIcon";
 import { cn } from "@/lib/utils";
 import { ChatDivider } from "./ChatDivider";
 import { ChatFixes } from "./ChatFixes";
 import { ChatLimitSwitch } from "./ChatLimitSwitch";
+import { HandoffDivider } from "./HandoffDivider";
 import { noticeTone } from "./chatItemTone";
 import type { ChatFix, ChatItem } from "./types";
 
@@ -29,18 +29,7 @@ export const ChatNotice = memo(function ChatNotice({
   // An error with no fixes of its own can still be retried while it's the latest failure.
   const fixes = waitOut ? RETRY_ONLY : item.fixes?.length ? item.fixes : tone === "error" ? RETRY_ONLY : [];
 
-  if (item.handoff) {
-    const { agentId, agentName, model } = item.handoff;
-    return (
-      <ChatDivider>
-        <AgentIcon agent={agentId} className="size-3.5 shrink-0" />
-        <span>
-          Handed off to <span className="font-medium text-foreground">{agentName}</span>
-          {model ? <span className="text-muted-foreground"> · {model}</span> : null}
-        </span>
-      </ChatDivider>
-    );
-  }
+  if (item.handoff) return <HandoffDivider {...item.handoff} />;
   if (item.summarised) return <ChatDivider>{item.text}</ChatDivider>;
 
   if (tone === "info") {

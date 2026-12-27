@@ -19,6 +19,12 @@ type ModelInfo struct {
 	Efforts     []string `json:"efforts,omitempty"`
 	// DefaultEffort is what it runs at with none chosen, once that is known.
 	DefaultEffort string `json:"defaultEffort,omitempty"`
+	// Speeds are faster ways it can answer; none where there is only the one.
+	Speeds []ModelSpeed `json:"speeds,omitempty"`
+	// Ultracode: it can run in ultracode (see Boosts).
+	Ultracode bool `json:"ultracode,omitempty"`
+	// NoAuto: it can't run in the auto permission mode, though its agent has one.
+	NoAuto bool `json:"noAuto,omitempty"`
 }
 
 // CommandInfo describes one slash command offered by an agent adapter.
@@ -250,6 +256,9 @@ func cloneModels(in []ModelInfo) []ModelInfo {
 	for i, m := range in {
 		if len(m.Efforts) > 0 {
 			m.Efforts = append([]string(nil), m.Efforts...)
+		}
+		if len(m.Speeds) > 0 {
+			m.Speeds = append([]ModelSpeed(nil), m.Speeds...)
 		}
 		out[i] = m
 	}

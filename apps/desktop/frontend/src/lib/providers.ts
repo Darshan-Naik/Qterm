@@ -87,6 +87,8 @@ export type AgentCLI = {
   essential?: boolean;
   signInCommand?: string;
   installCommand?: string;
+  /** The permission modes its chats can be in. Absent for all. */
+  permissionModes?: string[] | null;
   features?: {
     chat?: boolean;
     resume?: boolean;

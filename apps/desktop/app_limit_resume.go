@@ -61,7 +61,9 @@ func (a *App) limitsDue(now time.Time) []string {
 	cfg := a.store.Get()
 	var due []string
 	for _, s := range cfg.Sessions {
-		if s.LimitResume == nil || s.Archived || now.Before(time.UnixMilli(s.LimitResume.At).Add(limitSlack)) {
+		// Not while another agent is picked to take over: that is up to the user's
+		// next message, and picking this one again lets it carry on.
+		if s.LimitResume == nil || s.NextAgent != nil || s.Archived || now.Before(time.UnixMilli(s.LimitResume.At).Add(limitSlack)) {
 			continue
 		}
 		if !a.mayCarryOn(s) {

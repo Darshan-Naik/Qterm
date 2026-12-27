@@ -186,7 +186,8 @@ func (m *Manager) markAutoContinueLocked(c *chat, itemID string, on bool) {
 
 // waitsForLimitLocked: anything sent to the agent now would only fail.
 func (c *chat) waitsForLimitLocked() bool {
-	return c.wait != nil && time.Now().UnixMilli() < c.wait.At
+	// The limit of the agent it has is no reason for the next one to wait.
+	return c.next == nil && c.wait != nil && time.Now().UnixMilli() < c.wait.At
 }
 
 // retryPromptLocked is what a retry sends: the last message once more when

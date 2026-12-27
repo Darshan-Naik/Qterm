@@ -17,6 +17,9 @@ export async function fetchAgentModels(): Promise<AgentModels> {
       description: m.description || undefined,
       efforts: m.efforts ?? undefined,
       defaultEffort: m.defaultEffort || undefined,
+      speeds: m.speeds ?? undefined,
+      ultracode: m.ultracode || undefined,
+      noAuto: m.noAuto || undefined,
     }));
   }
   return out;

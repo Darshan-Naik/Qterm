@@ -27,6 +27,7 @@ type acpSession struct {
 	adapter  string
 	cwd      string
 	resumeID string
+	boosts   chat.Boosts // last told to it; under acpMu
 }
 
 // ChatProviderModels groups the known models for one agent provider in the model picker.
@@ -166,15 +167,17 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 		AutoCompactWindow: a.autoCompactWindow(sessionID, adapterID),
 	}
 	if a.chat != nil {
-		chosen := a.chat.Choices(sessionID)
-		opts.PermissionMode, opts.Model, opts.Effort = chosen.Mode, chosen.Model, chosen.Effort
-	}
-	// Bots, their workers and team members run unattended.
-	if a.runsUnattended(sessionID) {
-		opts.PermissionMode = chat.ModeAuto
-		if a.chat != nil {
+		// Bots, their workers and team members run unattended.
+		if a.runsUnattended(sessionID) {
 			a.chat.SyncMeta(sessionID, chat.ModeAuto, "", "")
 		}
+		if a.chatCatalog != nil && a.chatCatalog.HasRun(adapterID) {
+			a.chat.CarryEffort(sessionID, a.levelsOf(adapterID, a.chat.Model(sessionID)))
+		}
+		a.fitMode(sessionID)
+		now := a.chat.InForce(sessionID)
+		opts.PermissionMode, opts.Model, opts.Effort = now.Mode, now.Model, now.Effort
+		opts.Boosts = a.boostsInForce(sessionID)
 	}
 	// A team role that doesn't write starts read-only, every time its agent
 	// (re)starts.
@@ -195,7 +198,7 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 		}
 		return nil, nil, err
 	}
-	return conn, &acpSession{conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil
+	return conn, &acpSession{conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID, boosts: opts.Boosts}, nil
 }
 
 // applyChoicesMadeWhileStarting: the pickers are usable while the agent comes
@@ -204,14 +207,14 @@ func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) 
 	if a.chat == nil {
 		return
 	}
-	now := a.chat.Choices(sessionID)
+	now := a.chat.InForce(sessionID)
 	// Model first: the effort levels on offer belong to it.
 	if now.Model != "" && now.Model != sess.started.Model {
-		_ = sess.conn.SetModel(now.Model)
-	}
-	if now.Effort != sess.started.Effort {
+		_ = a.moveToModel(sessionID, sess.conn, now.Model, false)
+	} else if now.Effort != sess.started.Effort {
 		_ = sess.conn.SetEffort(now.Effort)
 	}
+	_ = a.applyBoosts(sessionID, false)
 	if now.Mode != sess.started.PermissionMode {
 		_ = sess.conn.SetPermissionMode(now.Mode)
 	}
@@ -220,20 +223,10 @@ func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) 
 // keepModels records the models an agent lists, and returns them with what is
 // known of each besides.
 func (a *App) keepModels(adapterID string, list []core.ChatModel) []chat.ModelInfo {
-	out := make([]chat.ModelInfo, 0, len(list))
-	for _, m := range list {
-		out = append(out, chat.ModelInfo{
-			ID:            m.ID,
-			Label:         m.Label,
-			Description:   m.Description,
-			Efforts:       append([]string(nil), m.Efforts...),
-			DefaultEffort: m.DefaultEffort,
-		})
-	}
 	if a.chatCatalog == nil {
-		return out
+		return list
 	}
-	return a.chatCatalog.RememberModels(adapterID, out)
+	return a.chatCatalog.RememberModels(adapterID, list)
 }
 
 // learnDefaultEffort keeps the effort an agent says it runs its model at with
@@ -251,8 +244,8 @@ func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatCon
 	if conn == nil {
 		return
 	}
-	if list, err := conn.ListModels(); err == nil && len(list) > 0 {
-		a.emit("chat:models", a.buildChatModelsSnap(sessionID, adapterID, a.keepModels(adapterID, list)))
+	if list, err := conn.ListModels(); err == nil {
+		a.modelsListed(sessionID, adapterID, conn, list)
 	}
 	if cmds, err := conn.ListCommands(); err == nil && len(cmds) > 0 {
 		if a.chatCatalog != nil {
@@ -363,11 +356,17 @@ func (a *App) ChatSessionModels(sessionID string) ChatModelsSnap {
 	if adapterID == "" {
 		adapterID = a.defaultAdapterID()
 	}
+	own := adapterID
+	if next := a.answering(sessionID); next != "" {
+		adapterID = next
+	}
 
 	var liveModels []chat.ModelInfo
 	if conn, ok := a.acpConn(sessionID); ok {
 		if list, err := conn.ListModels(); err == nil && len(list) > 0 {
-			liveModels = a.keepModels(adapterID, list)
+			if list = a.keepModels(own, list); own == adapterID {
+				liveModels = list
+			}
 		}
 	} else if sessionID != "" && a.chatRouted(sessionID) {
 		// Warm the connection in the background so real models arrive promptly.
@@ -396,6 +395,10 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 		return a.chat.Snapshot(sessionID), err
 	}
 	effort = strings.TrimSpace(effort)
+	if next := a.chat.Next(sessionID); next != nil {
+		next.Chosen.Effort, next.EffortSet = effort, true
+		return a.keepNextChoice(sessionID, *next), nil
+	}
 	st := a.chat.SetEffort(sessionID, effort)
 	a.chooseForChat(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {

@@ -35,8 +35,24 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// optionsFor is a stand-in's settings with one of its models on: each has effort
+// levels of its own, and it says only those.
+func optionsFor(model string) []any {
+	levels, usual := []any{jsonValue{"value": "low"}, jsonValue{"value": "high"}}, "low"
+	if model == "deep" {
+		levels, usual = append(levels, jsonValue{"value": "max"}), "high"
+	}
+	return []any{
+		jsonValue{"id": "model", "category": "model", "currentValue": model, "options": []any{
+			jsonValue{"value": "quick", "name": "Quick"}, jsonValue{"value": "deep", "name": "Deep"},
+		}},
+		jsonValue{"id": "effort", "category": "thought_level", "currentValue": usual, "options": levels},
+	}
+}
+
 type fakeAgent struct {
 	mu      sync.Mutex
+	opened  int
 	answers map[string]chan jsonValue
 	asked   int
 }
@@ -109,6 +125,18 @@ func (a *fakeAgent) answer(msg jsonValue) {
 		result["models"] = jsonValue{"currentModelId": "small", "availableModels": []any{
 			jsonValue{"modelId": "small", "name": "Small"}, jsonValue{"modelId": "big", "name": "Big"},
 		}}
+		if os.Getenv("FAKE_OPTIONS") != "" {
+			a.mu.Lock()
+			if a.opened++; a.opened > 1 {
+				result["sessionId"] = childID // one opened to look around in
+			}
+			a.mu.Unlock()
+			result["configOptions"] = optionsFor("quick")
+		}
+	case "session/set_config_option":
+		if asString(params["configId"]) == "model" {
+			result["configOptions"] = optionsFor(asString(params["value"]))
+		}
 	case "session/load":
 		switch asString(params["sessionId"]) {
 		case childID:

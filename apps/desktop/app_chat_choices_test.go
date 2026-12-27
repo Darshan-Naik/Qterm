@@ -39,7 +39,7 @@ func TestChatChoicesSurviveARestart(t *testing.T) {
 	}
 }
 
-func TestAnotherModelKeepsOnlyAnEffortItHas(t *testing.T) {
+func TestAnotherModelCarriesTheEffortOver(t *testing.T) {
 	a, prov := newChatTestApp(t, chatSession("c1"))
 	a.chatCatalog = chat.NewCatalog("")
 	a.chatCatalog.RememberModels("fake", []chat.ModelInfo{
@@ -63,18 +63,19 @@ func TestAnotherModelKeepsOnlyAnEffortItHas(t *testing.T) {
 	if got := pick("mid", "high"); got.Effort != "high" || got.Model != "mid" {
 		t.Fatalf("both models have it: %+v", got)
 	}
-	if got := pick("mid", "max"); got.Effort != "" || a.chat.Snapshot("c1").Effort != "" {
-		t.Fatalf("not one of its levels: %+v", got)
+	if got := pick("mid", "max"); got.Effort != "high" || a.chat.Snapshot("c1").Effort != "high" {
+		t.Fatalf("the nearest it has: %+v", got)
 	}
-	if got := prov.conn("c1").lastEffort(); got != "" {
-		t.Fatalf("the running agent goes back to the model's own: %q", got)
-	}
-	if got := pick("unheard-of", "max"); got.Effort != "max" {
-		t.Fatalf("a model nothing is known about: %+v", got)
+	if got := prov.conn("c1").lastEffort(); got != "high" {
+		t.Fatalf("the running agent is told: %q", got)
 	}
 	a.applyChatChoices("c1", "small", "", "")
-	if got := a.chat.Choices("c1"); got.Effort != "" || got.Model != "small" {
-		t.Fatalf("set from outside: %+v", got)
+	if got := a.chat.InForce("c1"); got.Effort != "" || got.Model != "small" || prov.conn("c1").lastEffort() != "" {
+		t.Fatalf("one with no levels: %+v", got)
+	}
+	a.applyChatChoices("c1", "big", "", "")
+	if got := a.chat.InForce("c1"); got.Effort != "high" {
+		t.Fatalf("back to it on one that has some: %+v", got)
 	}
 }
 
@@ -87,7 +88,7 @@ func TestAgentReportsDontReplaceAChoice(t *testing.T) {
 	if st := a.chat.Snapshot("c1"); st.Model != "default-model" || st.Effort != "medium" {
 		t.Fatalf("shown as in use: %+v", st)
 	}
-	a.chat.SetModel("c1", "big")
+	a.chat.SetModel("c1", "big", nil)
 	a.chat.ReportMeta("c1", "", "fallback", "")
 	if st := a.chat.Snapshot("c1"); st.Model != "big" {
 		t.Fatalf("the user's choice stays: %q", st.Model)

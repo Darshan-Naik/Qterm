@@ -332,6 +332,10 @@ func TestPolicies(t *testing.T) {
 		if p.approval != want[0] || p.sandbox != want[1] {
 			t.Errorf("%s: %+v", mode, p)
 		}
+		// Always said: left out, some accounts have everything approved for them.
+		if want := map[bool]string{true: "auto_review", false: "user"}[mode == chat.ModeAuto]; p.reviewer != want {
+			t.Errorf("%s: reviewed by %q", mode, p.reviewer)
+		}
 	}
 	if policyFor(chat.ModeFullAccess).sandboxPolicy["type"] != "dangerFullAccess" {
 		t.Error("full access sandbox policy")
@@ -745,5 +749,42 @@ func TestReadContextFromTheLastRequest(t *testing.T) {
 	}
 	if none, _ := (&connection{}).ReadContext(); none != nil {
 		t.Fatalf("nothing said yet: %+v", none)
+	}
+}
+
+func TestAFasterTierIsTurnedOffOutright(t *testing.T) {
+	c, rpc, _ := newTestConn(t, core.ChatStartOptions{Cwd: "/tmp/p"})
+	defer c.Close()
+	turn := func(n int, text string) map[string]any {
+		t.Helper()
+		c.Send(text, nil, false)
+		var params map[string]any
+		deadline := time.Now().Add(2 * time.Second)
+		for params == nil && time.Now().Before(deadline) {
+			if call, _ := rpc.call("turn/start"); asString(asRecord(append(asArray(call.params["input"]), nil)[0])["text"]) == text {
+				params = call.params
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		id := fmt.Sprintf("turn-%d", n)
+		c.onNotification("turn/started", map[string]any{"turn": map[string]any{"id": id}})
+		c.onNotification("turn/completed", map[string]any{"turn": map[string]any{"id": id, "status": "completed"}})
+		return params
+	}
+	if p := turn(1, "one"); p["serviceTier"] != nil || p["approvalsReviewer"] != "user" {
+		t.Fatalf("first: %+v", p)
+	}
+	_ = c.SetBoosts(chat.Boosts{Speed: "fast"})
+	if p := turn(2, "two"); p["serviceTier"] != "fast" {
+		t.Fatalf("fast: %+v", p)
+	}
+	_ = c.SetBoosts(chat.Boosts{})
+	if p := turn(3, "three"); p["serviceTier"] != standardTier {
+		t.Fatalf("a tier holds for the turns after it: %+v", p)
+	}
+	m, _ := toModel(map[string]any{"id": "m", "serviceTiers": []any{map[string]any{"id": "default"}, map[string]any{"id": "fast", "name": "Fast"}}})
+	old, _ := toModel(map[string]any{"id": "m", "additionalSpeedTiers": []any{"fast"}})
+	if len(m.Speeds) != 1 || len(old.Speeds) != 1 || m.Speeds[0] != old.Speeds[0] {
+		t.Fatalf("speeds: %+v %+v", m.Speeds, old.Speeds)
 	}
 }

@@ -3,6 +3,7 @@ package acp
 import (
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"regexp"
@@ -31,7 +32,11 @@ func (p *provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (co
 	if p.agent.Subagents != nil {
 		c.children = newChildTracker(p.agent.Subagents, c)
 	}
-	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, sessionEnv(p.agent.Env, opts.SessionID), rpcHandlers{
+	env := sessionEnv(p.agent.Env, opts.SessionID)
+	if p.agent.EnvFor != nil {
+		maps.Copy(env, p.agent.EnvFor(opts.Cwd))
+	}
+	c.rpc = openJSONRPC(bin, p.agent.Args, opts.Cwd, env, rpcHandlers{
 		onNotification: c.onNotification,
 		onRequest:      c.onRequest,
 		onExit:         c.onExit,
@@ -117,6 +122,7 @@ type connection struct {
 	children *childTracker // nil when the agent's sub-agents can't be followed
 	done     chan struct{}
 	doneOnce sync.Once
+	learn    sync.Once
 	chain    chan struct{} // one prompt at a time, where the agent can't steer
 
 	// Everything below is conversation state, touched by the reader, by turns
@@ -129,8 +135,10 @@ type connection struct {
 	promptCaps      jsonValue
 	modeIDs         []string
 	currentModeID   string
+	openedInMode    string
 	models          []core.ChatModel
 	configOptions   []jsonValue
+	effortsOf       map[string]modelEfforts // the models whose levels are known
 	commands        []core.ChatCommand
 	contextUsed     int
 	contextMax      int
@@ -360,6 +368,7 @@ func (c *connection) readSessionState(opened jsonValue) {
 			c.currentModeID = v
 		}
 	}
+	c.openedInMode = c.currentModeID
 	meta := c.configMetaLocked()
 	c.mu.Unlock()
 	if meta.Model == "" {
@@ -385,7 +394,11 @@ func (c *connection) reportMeta(meta core.ChatMeta) {
 // configOption finds one of the agent's settings by what it is for. Callers
 // hold c.mu, as for everything that reads what the agent offers.
 func (c *connection) configOption(category string) jsonValue {
-	for _, opt := range c.configOptions {
+	return optionOf(c.configOptions, category)
+}
+
+func optionOf(options []jsonValue, category string) jsonValue {
+	for _, opt := range options {
 		if asString(opt["category"]) == category || asString(opt["id"]) == category {
 			return opt
 		}
@@ -422,6 +435,8 @@ func (c *connection) offeredModes() []string {
 }
 
 func normalise(id string) string {
+	// Some name a mode by a link to what it means, its name after the '#'.
+	id = id[strings.LastIndexByte(id, '#')+1:]
 	var b strings.Builder
 	for _, r := range strings.ToLower(id) {
 		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
@@ -462,14 +477,20 @@ func (c *connection) effectiveModeID(mode string) string {
 			return id
 		}
 	}
-	return c.modeIDFor(chat.ModeAsk)
+	if id := c.modeIDFor(chat.ModeAsk); id != "" {
+		return id
+	}
+	// Its modes are something else. Back to the one it opened in, out of any it
+	// was put in since (a plan).
+	return c.openedInMode
 }
 
 func (c *connection) appModeFor(modeID string) string {
 	if c.effectiveModeID(c.permissionMode) == modeID {
 		return c.permissionMode
 	}
-	for mode := range c.agent.Modes {
+	// In order, so an id that stands for two is always the same one.
+	for _, mode := range chat.ModeOrder {
 		if c.modeIDFor(mode) == modeID {
 			return mode
 		}
@@ -478,12 +499,16 @@ func (c *connection) appModeFor(modeID string) string {
 }
 
 func (c *connection) setConfig(option jsonValue, value string) error {
-	_, err := c.rpc.request("session/set_config_option", map[string]any{
+	now, err := c.rpc.request("session/set_config_option", map[string]any{
 		"sessionId": c.session(),
 		"configId":  asString(option["id"]),
 		"value":     value,
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	c.takeOptions(now["configOptions"])
+	return nil
 }
 
 // applyMode puts the agent in the mode standing for the app's, or the
@@ -893,9 +918,9 @@ func (c *connection) onNotification(method string, params jsonValue) {
 			c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
 		}
 	case "config_option_update":
-		if arr, ok := update["configOptions"].([]any); ok {
+		if _, ok := update["configOptions"].([]any); ok {
+			c.takeOptions(update["configOptions"])
 			c.mu.Lock()
-			c.configOptions = mapRecords(arr)
 			meta := c.configMetaLocked()
 			c.mu.Unlock()
 			c.reportMeta(meta)
@@ -1193,38 +1218,6 @@ func (c *connection) SetPermissionMode(mode string) error {
 	}
 	c.host.SetMeta(core.ChatMeta{PermissionMode: mode})
 	return nil
-}
-
-func (c *connection) ListModels() ([]core.ChatModel, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	efforts := []string{}
-	for _, choice := range optionChoices(c.configOption("thought_level")) {
-		if v := asString(choice["value"]); v != "" {
-			efforts = append(efforts, v)
-		}
-	}
-	out := []core.ChatModel{}
-	opt := c.configOption("model")
-	if opt == nil {
-		for _, m := range c.models {
-			m.Efforts = efforts
-			out = append(out, m)
-		}
-		return out, nil
-	}
-	for _, choice := range optionChoices(opt) {
-		id := asString(choice["value"])
-		if id == "" {
-			continue
-		}
-		label := asString(choice["name"])
-		if label == "" {
-			label = id
-		}
-		out = append(out, core.ChatModel{ID: id, Label: label, Description: asString(choice["description"]), Efforts: efforts})
-	}
-	return out, nil
 }
 
 func (c *connection) ListCommands() ([]core.ChatCommand, error) {

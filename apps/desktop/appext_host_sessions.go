@@ -43,7 +43,7 @@ func (a *App) agentChoices() []appext.AgentInfo {
 			if view == sessionlaunch.ViewChat {
 				info.DefaultView = sessionlaunch.ViewChat
 			}
-			info.PermissionModes = appext.PermissionModes
+			info.PermissionModes = chat.AgentModes(a.agentModes(cli.ID))
 			var models []chat.ModelInfo
 			if a.chatCatalog != nil {
 				models = a.chatCatalog.KnownModels(cli.ID)

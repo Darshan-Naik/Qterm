@@ -41,7 +41,8 @@ func (m *Manager) SetSteers(sessionID string, steers bool, midTurn *MidTurnChang
 // canSteerLocked: a message can join the turn under way without stopping
 // it. Not while a question is open: that is for the user to answer first.
 func (c *chat) canSteerLocked() bool {
-	return c.working && !c.side && c.steers && len(c.approvals) == 0
+	// Nor when the message is for the agent that takes over.
+	return c.next == nil && c.working && !c.side && c.steers && len(c.approvals) == 0
 }
 
 // settleSteeredLocked takes the pending mark off steered messages: the agent

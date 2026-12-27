@@ -1,6 +1,10 @@
 package chat
 
-import "strings"
+import (
+	"errors"
+	"slices"
+	"strings"
+)
 
 // Messages the user sends while the agent is busy wait here, in order, and
 // go out as turns end. The queue is part of the state snapshot so a panel
@@ -25,7 +29,7 @@ func (c *chat) queuedView() []QueuedMessage {
 
 // busyLocked reports whether a new message has to wait its turn.
 func (c *chat) busyLocked() bool {
-	return c.working || c.draining || len(c.approvals) > 0 || len(c.queue) > 0
+	return c.working || c.draining || c.handingOver || len(c.approvals) > 0 || len(c.queue) > 0
 }
 
 // SubmitUser is a message the user sent: it goes straight out when the agent
@@ -54,7 +58,13 @@ func (m *Manager) SubmitUserSteer(sessionID, prompt string, images []Image, stee
 	}
 	if !c.busyLocked() {
 		m.mu.Unlock()
-		return false, m.SendWith(sessionID, prompt, Delivery{Images: images})
+		err := m.SendWith(sessionID, prompt, Delivery{Images: images})
+		if !errors.Is(err, ErrBusy) {
+			return false, err
+		}
+		// Another message got in first and is handing the chat over: this one goes
+		// after it.
+		m.mu.Lock()
 	}
 	c.queue = append(c.queue, queuedPrompt{id: shortID(), text: prompt, images: images})
 	st := m.metaLocked(c)
@@ -114,6 +124,11 @@ func (m *Manager) HoldQueue(sessionID string) {
 func (m *Manager) SendQueuedNow(sessionID, id string) (bool, error) {
 	m.mu.Lock()
 	c := m.get(sessionID)
+	// For the agent that takes over, which can't before this one is done.
+	if c.next != nil && (c.working || len(c.approvals) > 0) {
+		m.mu.Unlock()
+		return true, nil
+	}
 	q, ok := c.takeQueuedLocked(id)
 	if !ok {
 		m.mu.Unlock()
@@ -172,7 +187,7 @@ func (c *chat) takeQueuedLocked(id string) (queuedPrompt, bool) {
 func (m *Manager) drainQueue(sessionID string) {
 	m.mu.Lock()
 	c, ok := m.chats[sessionID]
-	if !ok || c.side || c.queueHeld || c.outOfPlan || c.working || c.draining || len(c.approvals) > 0 || len(c.queue) == 0 {
+	if !ok || c.side || c.queueHeld || c.outOfPlan || c.working || c.draining || c.handingOver || len(c.approvals) > 0 || len(c.queue) == 0 {
 		m.mu.Unlock()
 		return
 	}
@@ -186,6 +201,9 @@ func (m *Manager) drainQueue(sessionID string) {
 		err := m.SendWith(sessionID, next.text, Delivery{Images: next.images})
 		m.mu.Lock()
 		c.draining = false
+		if errors.Is(err, ErrBusy) {
+			c.queue, err = slices.Insert(c.queue, 0, next), nil
+		}
 		// A send that failed shows as a recovery card; the rest wait for
 		// the user rather than failing one after another.
 		if err != nil {

@@ -185,7 +185,6 @@ func (a *App) moveChat(sid string, target spawnPlace, then string) {
 		_, err := a.moveChatToAgent(sid, agentMove{
 			adapterID: sessionAdapterID(meta.AdapterID, meta.AgentCLI),
 			model:     a.chat.Choices(sid).Model,
-			effort:    a.chat.Choices(sid).Effort,
 			to:        &target,
 		})
 		moved = err == nil

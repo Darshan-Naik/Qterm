@@ -11,7 +11,6 @@ import { Paperclip, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   ChatInterrupt,
-  ChatPermissionModes,
   ChatRespondApproval,
   ChatRespondForm,
   ChatRespondPermission,
@@ -22,7 +21,10 @@ import {
   ChatRunShell,
   ChatSetEffort,
   ChatSetModel,
+  ChatSetBoosts,
+  ChatSetHandoffBrief,
   ChatSetPermissionMode,
+  ChatSwitchAdapter,
   ChatSideClose,
   ChatSideInterrupt,
   ChatSideRespondApproval,
@@ -57,14 +59,17 @@ import { isChatUnstarted } from "./chatEvents";
 import { ChatPlanCard } from "./ChatPlanCard";
 import {
   ChatProviderHandoffDialog,
-  type PendingProviderSwitch,
+  type PendingHandoff,
 } from "./ChatProviderHandoffDialog";
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTaskPane } from "./ChatTaskPane";
 import { ChatTimeline } from "./ChatTimeline";
 import { DelegatesBar, StartedSessionPane } from "./delegation";
 import type { ChatInsert } from "./composer/addNotesToChat";
+import { errorMessage } from "@/lib/errorMessage";
+import { providerLabel } from "@/lib/providers";
 import { useChatAgents } from "./composer/useChatAgents";
+import { HandoffDivider } from "./HandoffDivider";
 import { useComposerActions } from "./composer/useComposerActions";
 import { LimitResumeBar } from "./LimitResumeBar";
 import { findDockedPlan } from "./planSteps";
@@ -75,29 +80,8 @@ import type {
   ChatApprovalResponse,
   ChatBackgroundTask,
   ChatItem,
-  ChatModeOption,
   SessionManagerInfo,
 } from "./types";
-
-const FALLBACK_MODES: ChatModeOption[] = [
-  { id: "ask", label: "Ask first", hint: "Asks before editing files or running commands" },
-  {
-    id: "accept-edits",
-    label: "Auto-edit",
-    hint: "Edits files without asking; still asks before commands and background work",
-  },
-  {
-    id: "auto",
-    label: "Auto",
-    hint: "The agent's own safety check decides each action and asks only when unsure",
-  },
-  {
-    id: "full-access",
-    label: "Full access",
-    hint: "Never asks: edits, commands, and background work all run unprompted",
-  },
-  { id: "plan", label: "Plan only", hint: "Reads and plans; changes nothing" },
-];
 
 /** Sessions whose side chat drawer is currently open (survives tab switches until closed). */
 const openSideSessions = new Set<string>();
@@ -129,9 +113,8 @@ export function ChatPanel({
     (s) => s.sessions.find((x) => x.id === sessionId)?.adapterId || s.sessionAgents[sessionId] || ""
   );
   const [manager, setManager] = useState<SessionManagerInfo | null>(null);
-  const [modes, setModes] = useState<ChatModeOption[]>(FALLBACK_MODES);
   const [sideOpen, setSideOpen] = useState(() => openSideSessions.has(sessionId));
-  const [pendingSwitch, setPendingSwitch] = useState<PendingProviderSwitch | null>(null);
+  const [handoff, setHandoff] = useState<PendingHandoff | null>(null);
   // The background task whose work is open beside the chat.
   const [openTask, setOpenTask] = useState<ChatBackgroundTask | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -155,7 +138,11 @@ export function ChatPanel({
     },
     [sessionId]
   );
-  const canBranch = !!modelsSnap?.supportsFork;
+  // The composer is set up with whoever answers the next message; the rest is the
+  // agent's the chat has.
+  const answeringId = modelsSnap?.adapterId || sessionAdapterId;
+  const ownAdapterId = state.nextAgent ? sessionAdapterId : answeringId;
+  const canBranch = !!modelsSnap?.providers?.find((p) => p.adapterId === ownAdapterId)?.supportsFork;
 
   const openSide = useCallback(() => {
     openSideSessions.add(sessionId);
@@ -173,7 +160,7 @@ export function ChatPanel({
     let cancelled = false;
     setManager(null);
     setSideOpen(openSideSessions.has(sessionId));
-    setPendingSwitch(null);
+    setHandoff(null);
     setOpenTask(null);
 
     const refreshManager = () => {
@@ -235,19 +222,6 @@ export function ChatPanel({
     window.addEventListener("qterm:chat-insert", onInsert);
     return () => window.removeEventListener("qterm:chat-insert", onInsert);
   }, [sessionId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    void ChatPermissionModes()
-      .then((modeList) => {
-        if (cancelled) return;
-        if (Array.isArray(modeList) && modeList.length) setModes(modeList as ChatModeOption[]);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const focusPane = useCallback(() => {
     dismissSessionComplete(sessionId);
@@ -447,13 +421,12 @@ export function ChatPanel({
     else openSide();
   }, [sideOpen, closeSide, openSide]);
 
-  const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
-  const agents = useChatAgents(activeAdapterId, locked);
+  const agents = useChatAgents(ownAdapterId, locked);
   // Any chat of the user's own can lead a team, if its agent can.
   const ownedByOther = useSessionViewLocked(sessionId);
-  const canOrchestrate = !ownedByOther && !!agents.find((a) => a.id === activeAdapterId)?.appTools;
+  const canOrchestrate = !ownedByOther && !!agents.find((a) => a.id === answeringId)?.appTools;
   const handleOrchestrate = useCallback(
     (goal: string) => {
       void PromoteToOrchestrator(sessionId, goal).catch((e) =>
@@ -464,29 +437,9 @@ export function ChatPanel({
   );
   const userHistory = useMemo(() => typedMessages(state.items), [state.items]);
 
-  const hasConversation = useMemo(
-    () => state.items.some((it) => it.kind === "user" || it.kind === "assistant"),
-    [state.items]
-  );
-
-  const handleRequestSwitchProvider = useCallback(
-    (adapterId: string, modelId: string) => {
-      if (!hasConversation) {
-        void composerActions.switchAgent(adapterId, modelId).catch(() => undefined);
-        return;
-      }
-      const targetProvider = availableProviders.find((p) => p.adapterId === adapterId);
-      const targetModel = targetProvider?.models?.find((m) => m.id === modelId);
-      setPendingSwitch({
-        fromAdapterId: activeAdapterId,
-        toAdapterId: adapterId,
-        toProviderName: targetProvider?.name || adapterId,
-        modelId,
-        modelLabel: targetModel?.label || modelId,
-      });
-    },
-    [hasConversation, composerActions, availableProviders, activeAdapterId]
-  );
+  const nextAgent = state.nextAgent;
+  const nextName = nextAgent && (availableProviders.find((p) => p.adapterId === nextAgent)?.name || providerLabel(nextAgent));
+  const nextModel = availableModels.find((m) => m.id === state.model)?.label || state.model;
 
   const hasDoodle = useDoodle() !== null;
   const doodle = doodlePlace({
@@ -512,7 +465,7 @@ export function ChatPanel({
         />
       ) : null}
       {approvalBanners}
-      <LimitResumeBar sessionId={sessionId} />
+      {nextAgent ? null : <LimitResumeBar sessionId={sessionId} />}
       <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
       {state.canUndoRewind && !locked ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
@@ -532,7 +485,7 @@ export function ChatPanel({
         composerRef={composerRef}
         sessionKey={sessionId}
         projectId={sessionProjectId}
-        adapterId={activeAdapterId}
+        adapterId={answeringId}
         disabled={readOnly}
         modeLocked={locked}
         working={state.working}
@@ -557,7 +510,7 @@ export function ChatPanel({
         permissionMode={state.permissionMode}
         model={state.model || modelsSnap?.currentModel}
         effort={state.effort || modelsSnap?.currentEffort}
-        modes={modes}
+        boosts={state.boosts}
         models={availableModels}
         agents={agents}
         contextUsed={state.contextUsed}
@@ -580,8 +533,14 @@ export function ChatPanel({
             )
           );
         }}
-        hasConversation={hasConversation}
-        onSwitchProvider={handleRequestSwitchProvider}
+        onBoosts={(boosts) => {
+          void ChatSetBoosts(sessionId, boosts).catch((e) => toast.error(errorMessage(e, "Could not change that")));
+        }}
+        onPickAgent={(pick) => {
+          void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").catch((e) =>
+            toast.error(errorMessage(e, "Could not switch agents"))
+          );
+        }}
         onToggleSide={canBranch ? handleToggleSide : undefined}
         onSideChat={canBranch ? handleAskSide : undefined}
         onOrchestrate={canOrchestrate ? handleOrchestrate : undefined}
@@ -731,8 +690,29 @@ export function ChatPanel({
             state={state}
             loaded={loaded}
             readOnly={readOnly}
-            adapterId={activeAdapterId}
+            adapterId={ownAdapterId}
             models={availableModels}
+            upNext={
+              nextAgent ? (
+                <HandoffDivider
+                  pending
+                  agentId={nextAgent}
+                  agentName={nextName || nextAgent}
+                  model={nextModel}
+                  onEdit={
+                    readOnly
+                      ? undefined
+                      : () =>
+                          setHandoff({
+                            fromAdapterId: ownAdapterId,
+                            toAdapterId: nextAgent,
+                            toProviderName: nextName || nextAgent,
+                            modelLabel: nextModel || "",
+                          })
+                  }
+                />
+              ) : null
+            }
             hiddenItemId={dockedPlanId}
             botChat={!!ownBot}
             underDoodle={hasDoodle && doodle === "over"}
@@ -816,13 +796,14 @@ export function ChatPanel({
 
       <ChatProviderHandoffDialog
         sessionId={sessionId}
-        target={pendingSwitch}
-        onCancel={() => setPendingSwitch(null)}
-        onConfirm={async (brief) => {
-          if (!pendingSwitch) return;
-          const next = pendingSwitch;
-          await composerActions.switchAgent(next.toAdapterId, next.modelId, brief);
-          setPendingSwitch(null);
+        target={nextAgent ? handoff : null}
+        onClose={() => setHandoff(null)}
+        onSave={async (brief) => {
+          await ChatSetHandoffBrief(sessionId, brief).catch((e) => {
+            toast.error(errorMessage(e, "Could not save the hand-off"));
+            throw e;
+          });
+          setHandoff(null);
         }}
       />
     </div>

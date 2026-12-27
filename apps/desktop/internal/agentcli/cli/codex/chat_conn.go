@@ -69,6 +69,7 @@ type connection struct {
 	permissionMode string
 	model          string
 	effort         string
+	tier           string // how fast it answers; "" leaves it to the account
 	started        bool
 	closing        bool
 	startStderr    string
@@ -118,6 +119,7 @@ func newConnection(opts core.ChatStartOptions, host core.ChatHost) *connection {
 		permissionMode: chat.NormalizePermissionMode(mode),
 		model:          opts.Model,
 		effort:         opts.Effort,
+		tier:           opts.Boosts.Speed,
 		streamed:       map[string]string{},
 		summaryPart:    map[string]int{},
 		items:          map[string]chat.Item{},
@@ -798,16 +800,20 @@ func (c *connection) startTurn(input []any) {
 	c.mu.Lock()
 	p := policyForOpts(c.permissionMode, c.opts.ReadOnly)
 	params := map[string]any{
-		"threadId":       c.threadID,
-		"input":          input,
-		"approvalPolicy": p.approval,
-		"sandboxPolicy":  p.sandboxPolicy,
+		"threadId":          c.threadID,
+		"input":             input,
+		"approvalPolicy":    p.approval,
+		"approvalsReviewer": p.reviewer,
+		"sandboxPolicy":     p.sandboxPolicy,
 	}
 	if c.model != "" {
 		params["model"] = c.model
 	}
 	if c.effort != "" {
 		params["effort"] = c.effort
+	}
+	if c.tier != "" {
+		params["serviceTier"] = c.tier
 	}
 	rpc := c.rpc
 	c.mu.Unlock()
@@ -957,6 +963,17 @@ func (c *connection) SetEffort(effort string) error {
 	c.mu.Lock()
 	c.effort = effort
 	c.mu.Unlock()
+	return nil
+}
+
+// SetBoosts: its one boost is a faster tier.
+func (c *connection) SetBoosts(boosts chat.Boosts) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if boosts.Speed == "" && c.tier != "" {
+		boosts.Speed = standardTier
+	}
+	c.tier = boosts.Speed
 	return nil
 }
 

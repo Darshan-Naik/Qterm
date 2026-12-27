@@ -99,7 +99,7 @@ func (a *App) taskRefusal(from config.SessionMeta, adapterID string) error {
 	if problem := a.agentProblem(adapterID); problem != "" {
 		return fmt.Errorf("%s can't take work right now: %s. Pick another agent (list_agents).", agentName(adapterID), problem)
 	}
-	return nil
+	return a.exceedsMode(adapterID, a.workMode(from, adapterID))
 }
 
 func (a *App) taskDepth(meta config.SessionMeta) int {
@@ -319,6 +319,9 @@ func (a *App) reassignAgent(meta config.SessionMeta, pick agentpick.Pick, then s
 // swapAgent is the move itself. It returns what was sent while the old agent
 // couldn't work.
 func (a *App) swapAgent(meta config.SessionMeta, pick agentpick.Pick) ([]string, error) {
+	if err := a.exceedsMode(pick.AdapterID, a.modeOf(meta.ID)); err != nil {
+		return nil, err
+	}
 	// The turn it is on ends without being the end of the work.
 	if _, busy := pendingMoves.LoadOrStore(meta.ID, struct{}{}); busy {
 		return nil, fmt.Errorf("That session is being moved. Try again in a moment.")
@@ -334,8 +337,9 @@ func (a *App) swapAgent(meta config.SessionMeta, pick agentpick.Pick) ([]string,
 	}
 	pick = a.withUsual(pick)
 	if pick.AdapterID == sessionAdapterID(meta.AdapterID, meta.AgentCLI) {
+		a.dropNext(meta.ID)
 		a.applyChatChoices(meta.ID, pick.Model, pick.Effort, "")
-	} else if _, err := a.moveChatToAgent(meta.ID, agentMove{adapterID: pick.AdapterID, model: pick.Model, effort: pick.Effort}); err != nil {
+	} else if _, err := a.moveChatToAgent(meta.ID, agentMove{adapterID: pick.AdapterID, model: pick.Model, effort: pick.Effort, owned: true}); err != nil {
 		return nil, err
 	}
 	return waiting, nil

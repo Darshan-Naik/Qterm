@@ -11,11 +11,21 @@ type AgentSwitch struct {
 	To Handoff
 	// Model is the id the new agent starts on ("" for its default).
 	Model string
-	// Effort is the one it starts at ("" for its default).
+	// Effort is the level wanted ("" for its default), and Levels what its model
+	// has, nil when unknown: it starts at the nearest of them.
 	Effort string
+	Levels []string
+	// Boosts stay on only where the agent is the same one.
+	Boosts Boosts
 	// HandsOver: the conversation so far goes to the new agent, so a divider
 	// marks where it took over.
 	HandsOver bool
+	// Mode is how much it may do; "" keeps the chat's.
+	Mode string
+	// KeepNext: only moved elsewhere, it still goes to whoever was picked next.
+	KeepNext bool
+	// Sending: a message is on its way out behind this, so the queue waits.
+	Sending bool
 }
 
 // SwitchAgent moves the session's timeline to another agent: what was said
@@ -41,8 +51,14 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	c.canUndoRewind = false
 	c.model = strings.TrimSpace(sw.Model)
 	c.modelChosen = c.model != ""
-	c.effort = strings.TrimSpace(sw.Effort)
-	c.effortChosen = c.effort != ""
+	c.carryEffortLocked(strings.TrimSpace(sw.Effort), sw.Levels)
+	c.boosts = sw.Boosts
+	if sw.Mode != "" {
+		c.mode, c.heldMode = NormalizePermissionMode(sw.Mode), ""
+	}
+	if !sw.KeepNext {
+		c.next = nil
+	}
 	c.turnStart = time.Time{}
 	m.cancelWaitLocked(c)
 	m.finishThinkingLocked(c)
@@ -68,6 +84,8 @@ func (m *Manager) SwitchAgent(sessionID string, sw AgentSwitch) State {
 	m.emitState(sessionID, st)
 	m.fireTurn(turn, fire)
 	// What the user queued goes to the new agent.
-	m.drainQueue(sessionID)
+	if !sw.Sending {
+		m.drainQueue(sessionID)
+	}
 	return st
 }

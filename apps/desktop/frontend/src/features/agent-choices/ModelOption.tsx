@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 
 type ModelOptionProps = {
   label: string;
+  /** On hover; under the name as well when `described`. */
   description?: string;
+  described?: boolean;
   /** Whose it is, where several agents' are listed together. */
   agentId?: string;
   selected: boolean;
@@ -18,6 +20,7 @@ type ModelOptionProps = {
 export function ModelOption({
   label,
   description,
+  described = false,
   agentId,
   selected,
   highlighted = false,
@@ -30,6 +33,7 @@ export function ModelOption({
       type="button"
       role="option"
       aria-selected={selected}
+      title={description}
       data-highlighted={highlighted}
       disabled={disabled}
       onMouseMove={onHover}
@@ -44,7 +48,7 @@ export function ModelOption({
       {agentId ? <AgentIcon agent={agentId} className="mt-0.5 size-3.5 shrink-0" /> : null}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-xs font-medium">{label}</span>
-        {description ? <span className="truncate text-[11px] text-muted-foreground">{description}</span> : null}
+        {described && description ? <span className="truncate text-[11px] text-muted-foreground">{description}</span> : null}
       </span>
       {selected ? <Check className="mt-0.5 size-3.5 shrink-0 text-primary" /> : null}
     </button>

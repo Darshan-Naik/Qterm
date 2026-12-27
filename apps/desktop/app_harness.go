@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
+	"qterm/internal/agentcli/core"
 	"qterm/internal/ansitext"
 	"qterm/internal/chat"
 	"qterm/internal/chatimage"
@@ -144,6 +145,7 @@ func (a *App) startHarness() {
 	)
 	a.chat.SetProviderCheck(a.chatRouted)
 	a.chat.SetInitialChoices(a.initialChatChoices)
+	a.chat.SetNextAgents(a.savedNext, a.handOverTo)
 	a.chat.SetLimitKeeper(a.limitKeeper())
 	a.chat.SetTurnObserver(a.onChatTurn)
 	a.chat.SetStepObserver(a.onChatStep)
@@ -541,8 +543,14 @@ func (a *App) ChatSetPermissionMode(sessionID, mode string) (chat.State, error) 
 	if err := a.guardUserInput(sessionID); err != nil {
 		return a.chat.Snapshot(sessionID), err
 	}
+	if next := a.chat.Next(sessionID); next != nil {
+		next.Chosen.Mode = chat.NormalizePermissionMode(mode)
+		a.startNextChatsWith(sessionID, next.AdapterID, func(c *config.ChatChoices) { setDefaultMode(c, next.Chosen.Mode) })
+		return a.keepNext(sessionID, *next), nil
+	}
 	was := a.chat.PermissionMode(sessionID)
-	mode = chat.NormalizePermissionMode(mode)
+	adapterID := a.sessionAdapter(sessionID)
+	mode = chat.ModeInForce(mode, a.agentModes(adapterID), a.knownModel(adapterID, a.chat.Model(sessionID)))
 	if conn, ok := a.acpConn(sessionID); ok {
 		// Not every mode is available to every account or model: it stays on
 		// the one that is actually in force.
@@ -568,19 +576,17 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		return a.chat.Snapshot(sessionID), err
 	}
 	model = strings.TrimSpace(model)
-	effortGone := a.dropEffortFor(sessionID, model)
-	st := a.chat.SetModel(sessionID, model)
+	if next := a.chat.Next(sessionID); next != nil {
+		next.Chosen.Model = model
+		return a.keepNextChoice(sessionID, *next), nil
+	}
+	levels := a.levelsOf(a.sessionAdapter(sessionID), model)
+	st := a.chat.SetModel(sessionID, model, levels)
 	a.chooseForChat(sessionID)
+	mode, modeChanged := a.fitMode(sessionID)
+	st.PermissionMode = mode
 	if conn, ok := a.acpConn(sessionID); ok {
-		if model != "" {
-			if err := conn.SetModel(model); err != nil {
-				return st, err
-			}
-		}
-		if effortGone {
-			_ = conn.SetEffort("")
-		}
-		return st, nil
+		return st, a.moveToModel(sessionID, conn, model, modeChanged)
 	}
 	if meta, ok := a.sessionMeta(sessionID); ok && meta.View == sessionlaunch.ViewChat && a.adapterSupportsChat(sessionID) {
 		return st, nil
@@ -589,6 +595,29 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		_ = a.deliverChatControl(sessionID, "/model "+model)
 	}
 	return st, nil
+}
+
+// moveToModel puts a running agent on a model, at the effort and with the boosts
+// now in force: some agents put those back to the new model's own. modeChanged is
+// whether its mode is another for it.
+func (a *App) moveToModel(sessionID string, conn core.ChatConnection, model string, modeChanged bool) error {
+	now := a.chat.InForce(sessionID)
+	// Out of a mode the new model doesn't have before it is on it, and into one
+	// only it has after.
+	leaving := modeChanged && a.chat.Choices(sessionID).Mode != now.Mode
+	if leaving {
+		_ = conn.SetPermissionMode(now.Mode)
+	}
+	if model != "" {
+		if err := conn.SetModel(model); err != nil {
+			return err
+		}
+	}
+	if modeChanged && !leaving {
+		_ = conn.SetPermissionMode(now.Mode)
+	}
+	_ = conn.SetEffort(now.Effort)
+	return a.applyBoosts(sessionID, true)
 }
 
 // applyChatChoices puts a model, effort and mode on a chat-view session for
@@ -602,18 +631,24 @@ func (a *App) applyChatChoices(sessionID, model, effort, mode string) {
 	if model == "" && effort == "" && mode == "" {
 		return
 	}
-	effortGone := effort == "" && a.dropEffortFor(sessionID, model)
 	a.chat.SyncMeta(sessionID, mode, model, effort)
+	adapterID := a.sessionAdapter(sessionID)
+	// Named for a model only guessed at, the level is the agent's to turn down.
+	if model != "" && (effort == "" || a.chatCatalog == nil || a.chatCatalog.HasRun(adapterID)) {
+		a.chat.CarryEffort(sessionID, a.levelsOf(adapterID, model))
+	}
+	inForce, changed := a.fitMode(sessionID)
 	a.rememberChatChoices(sessionID)
 	if conn, ok := a.acpConn(sessionID); ok {
 		if model != "" {
-			_ = conn.SetModel(model)
+			_ = a.moveToModel(sessionID, conn, model, changed || mode != "")
+			return
 		}
-		if effort != "" || effortGone {
+		if effort != "" {
 			_ = conn.SetEffort(effort)
 		}
-		if mode != "" {
-			_ = conn.SetPermissionMode(chat.NormalizePermissionMode(mode))
+		if changed || mode != "" {
+			_ = conn.SetPermissionMode(inForce)
 		}
 	}
 }
@@ -633,11 +668,6 @@ func (a *App) ChatRespondPermission(sessionID, itemID string, approved bool) err
 		return a.WriteSessionInternal(sessionID, "y\r")
 	}
 	return a.WriteSessionInternal(sessionID, "n\r")
-}
-
-// ChatPermissionModes returns picker options for the chat toolbar.
-func (a *App) ChatPermissionModes() []chat.PermissionModeOption {
-	return chat.DefaultPermissionModes()
 }
 
 // ChatModels returns picker options for the default agent (kept for compatibility;
@@ -770,6 +800,11 @@ func (a *App) ConversationBrief(sessionID string) string {
 // ChatSwitchBrief is the hand-off a chat's next agent would start with, for
 // the user to go over first.
 func (a *App) ChatSwitchBrief(sessionID, adapterID string) string {
+	if a.chat != nil {
+		if next := a.chat.Next(sessionID); next != nil && next.AdapterID == adapterID && next.Brief != "" {
+			return next.Brief
+		}
+	}
 	return a.briefFor(sessionID, sessionhandoff.Options{
 		Limit: sessionhandoff.MaxInlineChars, CanLookUp: a.hasControlTools(adapterID),
 	})

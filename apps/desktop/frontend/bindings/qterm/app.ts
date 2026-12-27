@@ -807,13 +807,6 @@ export function ChatModels(): $CancellablePromise<chat$0.ModelOption[] | null> {
 }
 
 /**
- * ChatPermissionModes returns picker options for the chat toolbar.
- */
-export function ChatPermissionModes(): $CancellablePromise<chat$0.PermissionModeOption[] | null> {
-    return $Call.ByID(2890318140);
-}
-
-/**
  * ChatPickFiles asks for files to go with a chat message. Empty when the
  * user cancels.
  */
@@ -989,10 +982,25 @@ export function ChatSetAutoContinue(sessionID: string, itemID: string, on: boole
 }
 
 /**
+ * ChatSetBoosts turns faster answers or ultracode on or off, for this chat only.
+ */
+export function ChatSetBoosts(sessionID: string, boosts: chat$0.Boosts): $CancellablePromise<chat$0.State> {
+    return $Call.ByID(2891766305, sessionID, boosts);
+}
+
+/**
  * ChatSetEffort updates reasoning effort for a chat session.
  */
 export function ChatSetEffort(sessionID: string, effort: string): $CancellablePromise<chat$0.State> {
     return $Call.ByID(3482441683, sessionID, effort);
+}
+
+/**
+ * ChatSetHandoffBrief sets what the agent picked next is told of the conversation,
+ * in the user's words; "" has the app write it.
+ */
+export function ChatSetHandoffBrief(sessionID: string, brief: string): $CancellablePromise<void> {
+    return $Call.ByID(1789990851, sessionID, brief);
 }
 
 /**
@@ -1055,22 +1063,16 @@ export function ChatStopTask(sessionID: string, taskID: string): $CancellablePro
 }
 
 /**
- * ChatSwitchAdapter moves a chat session to another agent in place: same
- * session, same tab, the earlier timeline kept above. The old agent's chat
- * is closed, and the new one gets the conversation so far with the next
- * message. The same agent just switches model. Another agent waits until the
- * turn under way is stopped or done.
+ * ChatSwitchAdapter picks who answers a chat's next message, in place: same
+ * session, same tab. Another agent is only set up, and gets the conversation so
+ * far with that message; until then the chat stays with the one it has, and
+ * picking that one again undoes it. With nothing said yet it moves at once.
+ * 
+ * effort is the level picked along with the model; "" keeps the chat to the one
+ * it was at, or the nearest the new model has.
  */
-export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string): $CancellablePromise<$models.ChatModelsSnap> {
-    return $Call.ByID(974412010, sessionID, adapterID, model);
-}
-
-/**
- * ChatSwitchAdapterWithBrief moves a chat session to another agent using an
- * explicit context hand-off brief reviewed or edited by the user.
- */
-export function ChatSwitchAdapterWithBrief(sessionID: string, adapterID: string, model: string, customBrief: string): $CancellablePromise<$models.ChatModelsSnap> {
-    return $Call.ByID(3932531414, sessionID, adapterID, model, customBrief);
+export function ChatSwitchAdapter(sessionID: string, adapterID: string, model: string, effort: string): $CancellablePromise<$models.ChatModelsSnap> {
+    return $Call.ByID(974412010, sessionID, adapterID, model, effort);
 }
 
 /**

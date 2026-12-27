@@ -264,13 +264,18 @@ type State struct {
 	PermissionMode string `json:"permissionMode,omitempty"`
 	Model          string `json:"model,omitempty"`
 	Effort         string `json:"effort,omitempty"`
-	Suggestion     string `json:"suggestion,omitempty"`
-	Error          string `json:"error,omitempty"`
-	CanRetry       bool   `json:"canRetry,omitempty"`
-	Activity       string `json:"activity,omitempty"` // thinking | tool_use | editing | …
-	ContextUsed    int    `json:"contextUsed,omitempty"`
-	ContextMax     int    `json:"contextMax,omitempty"`
-	NextStep       string `json:"nextStep,omitempty"`
+	// Boosts is what the user turned on, whether or not the model has it.
+	Boosts Boosts `json:"boosts,omitzero"`
+	// NextAgent is another agent picked to answer the next message: the mode,
+	// model, effort and boosts here are then that one's.
+	NextAgent   string `json:"nextAgent,omitempty"`
+	Suggestion  string `json:"suggestion,omitempty"`
+	Error       string `json:"error,omitempty"`
+	CanRetry    bool   `json:"canRetry,omitempty"`
+	Activity    string `json:"activity,omitempty"` // thinking | tool_use | editing | …
+	ContextUsed int    `json:"contextUsed,omitempty"`
+	ContextMax  int    `json:"contextMax,omitempty"`
+	NextStep    string `json:"nextStep,omitempty"`
 	// Pending approvals live in the snapshot so a remounted panel shows them.
 	Approvals       []Approval       `json:"approvals,omitempty"`
 	BackgroundTasks []BackgroundTask `json:"backgroundTasks,omitempty"`
@@ -318,24 +323,6 @@ const (
 type ModelOption struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
-}
-
-// PermissionModeOption is one entry in the permission mode picker.
-type PermissionModeOption struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Hint  string `json:"hint,omitempty"`
-}
-
-// DefaultPermissionModes returns the calm mode list for the chat toolbar.
-func DefaultPermissionModes() []PermissionModeOption {
-	return []PermissionModeOption{
-		{ID: ModeAsk, Label: "Ask first", Hint: "Asks before editing files or running commands"},
-		{ID: ModeAcceptEdits, Label: "Auto-edit", Hint: "Edits files without asking; still asks before commands and background work"},
-		{ID: ModeAuto, Label: "Auto", Hint: "The agent's own safety check decides each action and asks only when unsure"},
-		{ID: ModeFullAccess, Label: "Full access", Hint: "Never asks: edits, commands, and background work all run unprompted"},
-		{ID: ModePlan, Label: "Plan only", Hint: "Reads and plans; changes nothing"},
-	}
 }
 
 // DefaultModels returns a short first-pass model list (CLI tokens, calm labels).

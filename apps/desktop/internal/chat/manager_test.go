@@ -56,7 +56,7 @@ func TestSendRetryAndPermissionMode(t *testing.T) {
 	if st.PermissionMode != ModePlan {
 		t.Fatalf("mode: %q", st.PermissionMode)
 	}
-	st = m.SetModel("s1", "sonnet")
+	st = m.SetModel("s1", "sonnet", nil)
 	if st.Model != "sonnet" {
 		t.Fatalf("model: %q", st.Model)
 	}

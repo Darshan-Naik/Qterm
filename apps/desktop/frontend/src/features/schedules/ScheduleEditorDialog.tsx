@@ -292,7 +292,12 @@ export function ScheduleEditorDialog({
                       setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
                     }}
                   />
-                  <ChatModeChoice value={choices} onChange={setChoices} unsetLabel="Session default" />
+                  <ChatModeChoice
+                    agent={adapters.find((a) => a.id === agentId)}
+                    value={choices}
+                    onChange={setChoices}
+                    unsetLabel="Session default"
+                  />
                 </div>
               </div>
             ) : null}

@@ -1,4 +1,5 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
+import type { ChatBoosts } from "@/features/agent-choices";
 import type { ChatChoices } from "@/features/chat";
 import { setUnsaved } from "@/lib/unsavedWork";
 import { DEFAULT_SCHEDULE_SETUP, type ScheduleSetupState } from "./ScheduleSetup";
@@ -17,6 +18,8 @@ export type NewChatDraft = {
   agents: Partial<Record<NewChatKind, string>>;
   /** Mode, model and effort per kind and agent (see choiceKey), once changed. */
   choices: Record<string, ChatChoices>;
+  /** Faster answers or ultracode, by agent: they go with the chat this starts, and no further. */
+  boosts: Record<string, ChatBoosts>;
   text: string;
   attachments: ComposerAttachment[];
   orchestrator: OrchestratorSetupState;
@@ -30,6 +33,7 @@ export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
   worktree: "",
   agents: {},
   choices: {},
+  boosts: {},
   text: "",
   attachments: [],
   orchestrator: DEFAULT_ORCHESTRATOR_SETUP,

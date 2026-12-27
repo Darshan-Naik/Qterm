@@ -1,3 +1,4 @@
+import type { ChatBoosts, ModelSpeed } from "@/features/agent-choices";
 export type ChatPlanStep = {
   id: string;
   content: string;
@@ -180,6 +181,13 @@ export type ChatState = {
   permissionMode?: string;
   model?: string;
   effort?: string;
+  /** What the user turned on, whether or not the model has it. */
+  boosts?: ChatBoosts;
+  /**
+   * Another agent, picked to answer the next message: the mode, model, effort
+   * and boosts here are then that one's.
+   */
+  nextAgent?: string;
   suggestion?: string;
   error?: string;
   canRetry?: boolean;
@@ -229,12 +237,6 @@ export type SessionManagerInfo = {
   readOnly: boolean;
 };
 
-export type ChatModeOption = {
-  id: string;
-  label: string;
-  hint?: string;
-};
-
 export type ChatModelOption = {
   id: string;
   label: string;
@@ -242,6 +244,11 @@ export type ChatModelOption = {
   efforts?: string[];
   /** What it runs at with no effort chosen, once that is known. */
   defaultEffort?: string;
+  /** Faster ways it can answer, beside its standard speed. */
+  speeds?: ModelSpeed[];
+  ultracode?: boolean;
+  /** It can't run in the auto mode, though its agent has one. */
+  noAuto?: boolean;
 };
 
 export type ChatProviderModels = {

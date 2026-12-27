@@ -38,6 +38,10 @@ func NewChat() core.ChatProvider { return provider{} }
 // WithoutAppTools implements core.ToollessChat: Pi takes no MCP servers.
 func (provider) WithoutAppTools() {}
 
+// PermissionModes: it has no approvals. Whatever it is told, it runs without
+// asking.
+func (provider) PermissionModes() []string { return []string{chat.ModeFullAccess} }
+
 func (provider) StartChat(opts core.ChatStartOptions, host core.ChatHost) (core.ChatConnection, error) {
 	bin, ok := core.LookPath([]string{Bin})
 	if !ok {

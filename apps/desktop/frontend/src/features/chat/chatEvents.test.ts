@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyChatEvent, applyLoadedState, emptyChatState, upsertChatItem } from "./chatEvents.ts";
+import { mapChatState, applyChatEvent, applyLoadedState, emptyChatState, upsertChatItem } from "./chatEvents.ts";
 import type { ChatEvent, ChatItem, ChatState } from "./types.ts";
 
 const item = (id: string, text = id): ChatItem => ({ kind: "assistant", id, text });
@@ -38,4 +38,10 @@ test("the opening snapshot goes under what streamed while it was read", () => {
   });
   assert.deepEqual(loaded.items.map((i) => i.text), ["a", "newer"]);
   assert.equal(loaded.working, true);
+});
+
+test("keeps what is set up for the next message", () => {
+  const st = mapChatState("s", { nextAgent: "codex", boosts: { speed: "fast" }, model: "m" });
+  assert.deepEqual([st.nextAgent, st.boosts, st.model], ["codex", { speed: "fast" }, "m"]);
+  assert.equal(mapChatState("s", {}).nextAgent, undefined);
 });

@@ -94,7 +94,7 @@ export function ChatEmptyState({
   const currentModel =
     models.find((m) => m.id === state.model) ?? (state.model ? null : models[0]);
   const modelName = currentModel?.label || state.model || "Default model";
-  const effort = state.effort;
+  const effort = currentModel && !currentModel.efforts?.length ? undefined : state.effort;
   const mode = MODE_META[state.permissionMode || "ask"] || MODE_META.ask;
   const displayPath = toDisplayPath(cwd);
   const displayAgent = adapterId ? agentLabel(adapterId) : "";

@@ -16,11 +16,13 @@ import (
 
 // initialChatChoices is what a session's chat starts out with.
 func (a *App) initialChatChoices(sessionID string) chat.Choices {
-	meta, ok := a.sessionMeta(sessionID)
-	if !ok || meta.Chat == nil {
-		return chat.Choices{}
+	var out chat.Choices
+	meta, _ := a.sessionMeta(sessionID)
+	if c := meta.Chat; c != nil {
+		out.Mode, out.Model, out.Effort = c.PermissionMode, c.Model, c.Effort
 	}
-	return chat.Choices{Mode: meta.Chat.PermissionMode, Model: meta.Chat.Model, Effort: meta.Chat.Effort}
+	out.Boosts = boostsFrom(meta.Boosts)
+	return out
 }
 
 // rememberChatChoices records what is chosen for a session's chat now. Full
@@ -37,22 +39,6 @@ func (a *App) rememberChatChoices(sessionID string) {
 	a.updateChatChoices(sessionID, func(c *config.ChatChoices) {
 		c.PermissionMode, c.Model, c.Effort = now.Mode, now.Model, now.Effort
 	})
-}
-
-// dropEffortFor lets go of the effort chosen for a chat when the model it moves
-// to doesn't have that level: the agent would refuse it. Reports whether it did.
-func (a *App) dropEffortFor(sessionID, model string) bool {
-	effort := a.chat.Choices(sessionID).Effort
-	if effort == "" || model == "" || a.chatCatalog == nil {
-		return false
-	}
-	models := a.chatCatalog.KnownModels(a.sessionAdapter(sessionID))
-	i := slices.IndexFunc(models, func(m chat.ModelInfo) bool { return m.ID == model })
-	if i < 0 || slices.Contains(models[i].Efforts, effort) {
-		return false
-	}
-	a.chat.SetEffort(sessionID, "")
-	return true
 }
 
 // ChatDefaults is what each agent's next chats start with: what the user last
@@ -82,23 +68,34 @@ func (a *App) startingChoices(spec sessionlaunch.Spec) *config.ChatChoices {
 // and as the start of the agent's next chats.
 func (a *App) chooseForChat(sessionID string) {
 	a.rememberChatChoices(sessionID)
-	if a.store == nil || a.guardUserLifecycle(sessionID) != nil {
-		return
-	}
-	meta, ok := a.sessionMeta(sessionID)
-	adapterID := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
-	if !ok || adapterID == "" || meta.CreatedBy != "" {
-		return
-	}
 	now := a.chat.Choices(sessionID)
-	was := a.store.Get().ChatDefaults[adapterID]
-	next := config.ChatChoices{PermissionMode: now.Mode, Model: now.Model, Effort: now.Effort}
-	switch now.Mode {
+	a.startNextChatsWith(sessionID, a.sessionAdapter(sessionID), func(next *config.ChatChoices) {
+		next.Model, next.Effort = now.Model, now.Effort
+		setDefaultMode(next, now.Mode)
+	})
+}
+
+// setDefaultMode: full access is turned on each time, never where a chat starts.
+func setDefaultMode(c *config.ChatChoices, mode string) {
+	switch mode {
 	case chat.ModeFullAccess:
-		next.PermissionMode = was.PermissionMode
 	case chat.ModeAsk:
-		next.PermissionMode = ""
+		c.PermissionMode = ""
+	default:
+		c.PermissionMode = mode
 	}
+}
+
+// startNextChatsWith changes what an agent's next chats start with, after a pick
+// in one of the user's own. In one set up by anybody else it stays with that.
+func (a *App) startNextChatsWith(sessionID, adapterID string, change func(*config.ChatChoices)) {
+	meta, ok := a.sessionMeta(sessionID)
+	if a.store == nil || !ok || adapterID == "" || meta.CreatedBy != "" || a.guardUserLifecycle(sessionID) != nil {
+		return
+	}
+	was := a.store.Get().ChatDefaults[adapterID]
+	next := was
+	change(&next)
 	if next == was {
 		return
 	}

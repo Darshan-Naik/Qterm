@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"qterm/internal/chat"
 	"regexp"
 
 	"qterm/internal/agentcli/cli/pi"
@@ -22,8 +23,10 @@ var table = []Spec{
 		Npm:         "opencode-ai",
 		SignIn:      "opencode auth login",
 		ACP: &ACP{
-			Args: []string{"acp"},
-			Env:  map[string]string{"OPENCODE_CLIENT": "acp", "OPENCODE_ENABLE_QUESTION_TOOL": "false"},
+			Args:   []string{"acp"},
+			Env:    map[string]string{"OPENCODE_CLIENT": "acp", "OPENCODE_ENABLE_QUESTION_TOOL": "false"},
+			EnvFor: opencodeAsks,
+			Modes:  map[string][]string{chat.ModeAsk: {"build"}},
 		},
 		Auth:   openCodeAuth,
 		Memory: "~/.config/opencode/AGENTS.md",
@@ -89,7 +92,13 @@ var table = []Spec{
 		Featured:    true,
 		Bins:        []string{"kimi", "kimi-code"},
 		Install:     "curl -LsSf https://code.kimi.com/install.sh | bash",
-		ACP:         &ACP{Args: []string{"acp"}, Env: map[string]string{"KIMI_CODE_NO_AUTO_UPDATE": "1"}},
+		ACP: &ACP{
+			Args: []string{"acp"},
+			Env:  map[string]string{"KIMI_CODE_NO_AUTO_UPDATE": "1"},
+			// The other way round from most: its yolo still asks about what is
+			// risky, its auto about nothing.
+			Modes: map[string][]string{chat.ModeAuto: {"yolo"}, chat.ModeFullAccess: {"auto"}},
+		},
 		Auth: core.AuthSpec{
 			JSONDirs: []string{"~/.kimi-code/credentials", "~/.kimi/credentials"},
 			EnvKeys:  []string{"KIMI_API_KEY"},
@@ -108,6 +117,13 @@ var table = []Spec{
 		ACP: &ACP{
 			Args: []string{"exec", "--output-format", "acp"},
 			Env:  map[string]string{"DROID_DISABLE_AUTO_UPDATE": "true", "FACTORY_DROID_AUTO_UPDATE_ENABLED": "false"},
+			Modes: map[string][]string{
+				chat.ModeAsk:         {"normal"},
+				chat.ModeAcceptEdits: {"auto-low"},
+				chat.ModeAuto:        {"auto-low"},
+				chat.ModePlan:        {"spec"},
+				chat.ModeFullAccess:  {"auto-high"},
+			},
 		},
 		Auth:   core.AuthSpec{EnvKeys: []string{"FACTORY_API_KEY"}, Partial: true},
 		Skills: skillsIn("~/.factory/skills", ".factory/skills"),
@@ -124,8 +140,17 @@ var table = []Spec{
 		Version: regexp.MustCompile(`^(goose )?v?\d`),
 		Install: "brew install block-goose-cli",
 		SignIn:  "goose configure",
-		ACP:     &ACP{Args: []string{"acp"}},
-		Skills:  skillsIn("~/.config/goose/skills", ".goose/skills"),
+		ACP: &ACP{
+			Args: []string{"acp"},
+			// It opens in auto, which never asks.
+			Modes: map[string][]string{
+				chat.ModeAsk:         {"approve"},
+				chat.ModeAcceptEdits: {"approve"},
+				chat.ModeAuto:        {"smart_approve"},
+				chat.ModeFullAccess:  {"auto"},
+			},
+		},
+		Skills: skillsIn("~/.config/goose/skills", ".goose/skills"),
 	},
 	{
 		ID:          "cline",
@@ -137,8 +162,12 @@ var table = []Spec{
 		Install:     "npm install -g cline",
 		Npm:         "cline",
 		SignIn:      "cline auth",
-		ACP:         &ACP{Args: []string{"--acp"}, Env: map[string]string{"CLINE_SESSION_BACKEND_MODE": "local"}},
-		Skills:      skillsIn("~/.cline/skills", ".cline/skills"),
+		ACP: &ACP{
+			Args:  []string{"--acp"},
+			Env:   map[string]string{"CLINE_SESSION_BACKEND_MODE": "local"},
+			Modes: map[string][]string{chat.ModeAsk: {"act"}},
+		},
+		Skills: skillsIn("~/.cline/skills", ".cline/skills"),
 	},
 	{
 		ID:          "qwen-code",
@@ -149,7 +178,7 @@ var table = []Spec{
 		Bins:        []string{"qwen"},
 		Install:     "npm install -g @qwen-code/qwen-code",
 		Npm:         "@qwen-code/qwen-code",
-		ACP:         &ACP{Args: []string{"--acp"}},
+		ACP:         &ACP{Args: []string{"--acp"}, Modes: map[string][]string{chat.ModeAuto: {"auto"}}},
 		Auth:        core.AuthSpec{Files: []string{"~/.qwen/oauth_creds.json"}, EnvKeys: []string{"DASHSCOPE_API_KEY"}, Partial: true},
 		Memory:      "~/.qwen/QWEN.md",
 		Skills:      skillsIn("~/.qwen/skills", ".qwen/skills"),
@@ -177,7 +206,7 @@ var table = []Spec{
 		Bins:        []string{"opencode2"},
 		Args:        []string{"--standalone"},
 		SignIn:      "opencode2 auth login",
-		ACP:         &ACP{Args: []string{"acp"}},
+		ACP:         &ACP{Args: []string{"acp"}, EnvFor: opencodeAsks, Modes: map[string][]string{chat.ModeAsk: {"build"}}},
 		Auth:        openCodeAuth,
 		Skills:      skillsIn("~/.config/opencode/skills", ".opencode/skills"),
 		MCP:         mcpIn(core.MCPShapeTyped, "~/.config/opencode/opencode.json", "opencode.json"),
@@ -211,7 +240,18 @@ var table = []Spec{
 		Bins:        []string{"kilo"},
 		Install:     "npm install -g @kilocode/cli",
 		Npm:         "@kilocode/cli",
-		ACP:         &ACP{Args: []string{"acp"}, Env: map[string]string{"KILO_ENABLE_QUESTION_TOOL": "false"}},
+		ACP: &ACP{
+			Args: []string{"acp"},
+			Env:  map[string]string{"KILO_ENABLE_QUESTION_TOOL": "false"},
+			EnvFor: askFirst(opencodeFamily{
+				contentVar: "KILO_CONFIG_CONTENT",
+				files:      []string{"kilo.json", "kilo.jsonc", "opencode.json", "opencode.jsonc"},
+				globalDir:  "kilo",
+				projectDir: ".kilo",
+			}),
+			// Its ask is an agent that only answers questions.
+			Modes: map[string][]string{chat.ModeAsk: {"code", "build"}},
+		},
 	},
 	{
 		ID:          "aug",
@@ -276,7 +316,7 @@ var table = []Spec{
 		Description: "Qoder CLI China edition with chat view.",
 		Homepage:    "https://docs.qoder.cn/cli/overview",
 		Bins:        []string{"qoderclicn", "qodercn"},
-		ACP:         &ACP{Args: []string{"--acp"}},
+		ACP:         &ACP{Args: []string{"--acp"}, Modes: map[string][]string{chat.ModeAuto: {"auto"}}},
 	},
 
 	// ── Terminal only ───────────────────────────────────────────────────────

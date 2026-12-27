@@ -17,6 +17,8 @@ import (
 
 type fakeConn struct {
 	effort      string
+	modes       []string
+	boosts      []chat.Boosts
 	mu          sync.Mutex
 	sent        []string
 	interrupted int
@@ -34,7 +36,18 @@ func (c *fakeConn) Interrupt() error {
 	c.mu.Unlock()
 	return nil
 }
-func (c *fakeConn) SetPermissionMode(string) error            { return nil }
+func (c *fakeConn) SetPermissionMode(mode string) error {
+	c.mu.Lock()
+	c.modes = append(c.modes, mode)
+	c.mu.Unlock()
+	return nil
+}
+func (c *fakeConn) SetBoosts(boosts chat.Boosts) error {
+	c.mu.Lock()
+	c.boosts = append(c.boosts, boosts)
+	c.mu.Unlock()
+	return nil
+}
 func (c *fakeConn) ListModels() ([]core.ChatModel, error)     { return nil, nil }
 func (c *fakeConn) ListCommands() ([]core.ChatCommand, error) { return nil, nil }
 func (c *fakeConn) SetModel(string) error                     { return nil }
@@ -44,6 +57,19 @@ func (c *fakeConn) SetEffort(effort string) error {
 	c.effort = effort
 	c.mu.Unlock()
 	return nil
+}
+func (c *fakeConn) toldBoosts() []chat.Boosts {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]chat.Boosts(nil), c.boosts...)
+}
+func (c *fakeConn) lastMode() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.modes) == 0 {
+		return ""
+	}
+	return c.modes[len(c.modes)-1]
 }
 func (c *fakeConn) lastEffort() string {
 	c.mu.Lock()
@@ -65,7 +91,10 @@ type fakeProvider struct {
 	opts      map[string]core.ChatStartOptions
 	history   []chat.Item
 	beforeRet func()
+	modes     []string // the ones it can be held to; nil for all
 }
+
+func (p *fakeProvider) PermissionModes() []string { return p.modes }
 
 func (p *fakeProvider) StartChat(opts core.ChatStartOptions, _ core.ChatHost) (core.ChatConnection, error) {
 	p.starts.Add(1)
@@ -112,6 +141,7 @@ func newChatTestApp(t *testing.T, sessions ...config.SessionMeta) (*App, *fakePr
 	a.chat = chat.NewManager(nil, a.deliverChatPrompt)
 	a.chat.SetProviderCheck(a.chatRouted)
 	a.chat.SetInitialChoices(a.initialChatChoices)
+	a.chat.SetNextAgents(a.savedNext, a.handOverTo)
 	a.chat.SetTurnObserver(a.onChatTurn)
 	_ = store.Update(func(cfg *config.AppConfig) {
 		cfg.Sessions = append(cfg.Sessions, sessions...)

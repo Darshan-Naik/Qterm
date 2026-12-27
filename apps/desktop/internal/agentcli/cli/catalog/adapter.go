@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 
@@ -147,10 +148,14 @@ func (a adapter) Features() core.Features {
 // defaultModes are the names agents give the app's permission modes, best
 // first. One with no match runs in the agent's asking mode, and the app
 // answers its requests to suit.
+//
+// Only names that mean the same wherever they are used: an agent whose modes mean
+// something else says so in its own entry. "auto" is not among them. For some it
+// is a careful review, for others no questions at all; unless its entry says
+// which, the app does the reviewing.
 var defaultModes = map[string][]string{
-	chat.ModeAsk:         {"default", "ask", "prompt", "manual"},
+	chat.ModeAsk:         {"default", "ask", "prompt", "manual", "normal"},
 	chat.ModeAcceptEdits: {"accept-edits", "acceptEdits", "auto-edit", "edit"},
-	chat.ModeAuto:        {"auto", "autonomous"},
 	chat.ModePlan:        {"plan", "architect", "read-only"},
 	chat.ModeFullAccess:  {"bypassPermissions", "full-access", "yolo", "dangerously-skip-permissions"},
 }
@@ -166,11 +171,14 @@ func (a adapter) Chat() core.ChatProvider {
 	if a.spec.ACP.Bin != "" {
 		bins = []string{a.spec.ACP.Bin}
 	}
+	modes := maps.Clone(defaultModes)
+	maps.Copy(modes, a.spec.ACP.Modes)
 	return acp.NewChat(acp.Agent{
-		Args:  a.spec.ACP.Args,
-		Env:   a.spec.ACP.Env,
-		Find:  func() (string, bool) { return a.find(bins) },
-		Modes: defaultModes,
+		Args:   a.spec.ACP.Args,
+		Env:    a.spec.ACP.Env,
+		EnvFor: a.spec.ACP.EnvFor,
+		Find:   func() (string, bool) { return a.find(bins) },
+		Modes:  modes,
 		AutoApprove: func(call map[string]any) bool {
 			kind, _ := call["kind"].(string)
 			return acp.IsReadOnlyKind(kind)

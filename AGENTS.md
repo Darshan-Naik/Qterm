@@ -58,6 +58,14 @@ apps/desktop/frontend/src/features/prompt/
   # features/review/noteText.ts). Show one with PromptText, name one with readablePrompt
   # (Go: internal/prompttext). A new thing to tag is an item in promptMenuItems.ts, a kind in
   # tokens.ts and a chip in TokenChip.tsx. Agent, model and effort are picked with AgentModelPicker.
+  # What a model or agent can do comes from it, never from a fixed list: effort levels, speeds and
+  # ultracode are on chat.ModelInfo, and the modes are the agent's (core.ChatModes) less what the
+  # model rules out (internal/chat/modes.go, lib/permissionModes.ts). A mode that can't be had falls
+  # to the next one down, never up. The same mode name means different things to different agents
+  # ("auto" is a review for one, no questions at all for another): map each in its catalog entry from
+  # its own docs, never by its name. An effort carries to the nearest level (NearestEffort).
+  # Picking another agent for a chat only sets it up (app_chat_next.go): the chat stays with the one
+  # it has until a message goes out, and picking that one again undoes it.
 
 apps/desktop/internal/activity/
   # What every session's agent is doing (working, blocked, done, background

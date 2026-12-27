@@ -108,12 +108,15 @@ func handshake(rpc rpcClient) error {
 //
 //   ask          read-only sandbox; anything that changes things asks first
 //   accept-edits writes inside the project go ahead; reaching outside asks
-//   auto         the same pair: Codex has no separate classifier to defer to
+//   auto         the same pair, its requests answered by Codex's own reviewer
 //   plan         read-only and never asks, so it can look but not touch
 //   full-access  no sandbox, no questions
 
 type policy struct {
-	approval      string
+	approval string
+	// reviewer is who answers when it asks. Always said: left out, some accounts
+	// have their requests approved by Codex's own reviewer, whatever the mode.
+	reviewer      string
 	sandbox       string
 	sandboxPolicy map[string]any
 }
@@ -132,16 +135,25 @@ func workspaceWritePolicy() map[string]any {
 	}
 }
 
+const (
+	userReviews = "user"
+	autoReviews = "auto_review"
+)
+
 func policyFor(mode string) policy {
-	switch chat.NormalizePermissionMode(mode) {
+	switch mode = chat.NormalizePermissionMode(mode); mode {
 	case chat.ModeAcceptEdits, chat.ModeAuto:
-		return policy{approval: "on-request", sandbox: "workspace-write", sandboxPolicy: workspaceWritePolicy()}
+		reviewer := userReviews
+		if mode == chat.ModeAuto {
+			reviewer = autoReviews
+		}
+		return policy{approval: "on-request", reviewer: reviewer, sandbox: "workspace-write", sandboxPolicy: workspaceWritePolicy()}
 	case chat.ModePlan:
-		return policy{approval: "never", sandbox: "read-only", sandboxPolicy: readOnlyPolicy()}
+		return policy{approval: "never", reviewer: userReviews, sandbox: "read-only", sandboxPolicy: readOnlyPolicy()}
 	case chat.ModeFullAccess:
-		return policy{approval: "never", sandbox: "danger-full-access", sandboxPolicy: map[string]any{"type": "dangerFullAccess"}}
+		return policy{approval: "never", reviewer: userReviews, sandbox: "danger-full-access", sandboxPolicy: map[string]any{"type": "dangerFullAccess"}}
 	default:
-		return policy{approval: "on-request", sandbox: "read-only", sandboxPolicy: readOnlyPolicy()}
+		return policy{approval: "on-request", reviewer: userReviews, sandbox: "read-only", sandboxPolicy: readOnlyPolicy()}
 	}
 }
 
@@ -207,9 +219,10 @@ func policyForOpts(mode string, readOnly bool) policy {
 func threadParams(opts core.ChatStartOptions) map[string]any {
 	p := policyForOpts(opts.PermissionMode, opts.ReadOnly)
 	params := map[string]any{
-		"cwd":            opts.Cwd,
-		"approvalPolicy": p.approval,
-		"sandbox":        p.sandbox,
+		"cwd":               opts.Cwd,
+		"approvalPolicy":    p.approval,
+		"approvalsReviewer": p.reviewer,
+		"sandbox":           p.sandbox,
 	}
 	if opts.ResumeID != "" {
 		params["threadId"] = opts.ResumeID

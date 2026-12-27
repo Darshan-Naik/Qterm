@@ -16,10 +16,10 @@ func (adapter) Chat() core.ChatProvider {
 	return acp.NewChat(acp.Agent{
 		Bin:  "grok",
 		Args: []string{"agent", "stdio"},
+		// None reviews calls itself, so in auto the app does.
 		Modes: map[string][]string{
 			chat.ModeAsk:         {"default", "ask"},
 			chat.ModeAcceptEdits: {"accept-edits", "acceptEdits", "auto-edit"},
-			chat.ModeAuto:        {"auto"},
 			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {"full-access", "bypassPermissions", "yolo"},
 		},

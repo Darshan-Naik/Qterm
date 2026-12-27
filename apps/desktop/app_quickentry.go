@@ -28,7 +28,8 @@ const (
 	quickEntryWidth  = 640
 	quickEntryHeight = 110
 	quickEntryMinH   = 64
-	quickEntryMaxH   = 520
+	// Tall enough for a long prompt with the agent picker open under it.
+	quickEntryMaxH = 720
 )
 
 func (a *App) toggleQuickEntry() {
@@ -232,6 +233,7 @@ type QuickEntryInput struct {
 	ImageDataURL string          `json:"imageDataUrl,omitempty"`
 	AdapterID    string          `json:"adapterId,omitempty"`
 	Chat         *QuickEntryChat `json:"chat,omitempty"`
+	Boosts       chat.Boosts     `json:"boosts,omitzero"`
 }
 
 // SubmitQuickEntry creates an agent session in the project and delivers the prompt.
@@ -242,7 +244,7 @@ func (a *App) SubmitQuickEntry(projectID, text string) QuickEntrySubmitResult {
 // SubmitQuickEntryWith starts a session with the agent, mode, model and
 // effort picked in the box. An empty agent means the default one.
 func (a *App) SubmitQuickEntryWith(in QuickEntryInput) QuickEntrySubmitResult {
-	req := quickEntryRequest{projectID: in.ProjectID, worktree: strings.TrimSpace(in.Worktree), text: in.Text, adapterID: in.AdapterID, chat: in.Chat}
+	req := quickEntryRequest{projectID: in.ProjectID, worktree: strings.TrimSpace(in.Worktree), text: in.Text, adapterID: in.AdapterID, chat: in.Chat, boosts: in.Boosts}
 	if strings.TrimSpace(in.ImageDataURL) != "" {
 		img, err := decodeQuickEntryImage(in.ImageDataURL)
 		if err != nil {
@@ -278,6 +280,7 @@ type quickEntryRequest struct {
 	images    []chat.Image
 	adapterID string
 	chat      *QuickEntryChat
+	boosts    chat.Boosts
 }
 
 // quickEntryAdapter checks a picked agent: empty means the default; the
@@ -356,6 +359,10 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 	// for new chats stay as they are.
 	if view == sessionlaunch.ViewChat && req.chat != nil {
 		a.applyChatChoices(sess.ID, req.chat.Model, req.chat.Effort, req.chat.PermissionMode)
+	}
+	if view == sessionlaunch.ViewChat && req.boosts != (chat.Boosts{}) {
+		a.setBoosts(sess.ID, req.boosts)
+		_ = a.applyBoosts(sess.ID, false)
 	}
 	a.HideQuickEntry()
 	a.revealWindow()

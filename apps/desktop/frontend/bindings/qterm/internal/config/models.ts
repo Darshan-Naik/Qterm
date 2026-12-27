@@ -528,6 +528,14 @@ export interface BubblePlace {
 }
 
 /**
+ * ChatBoosts is what a chat spends more on (see chat.Boosts).
+ */
+export interface ChatBoosts {
+    "speed"?: string;
+    "ultracode"?: boolean;
+}
+
+/**
  * ChatChoices is a chat's mode, model and effort, kept so a restart carries
  * on with them.
  */
@@ -621,6 +629,23 @@ export interface LimitResume {
      * ItemID is the notice in the chat that said so.
      */
     "itemId"?: string;
+}
+
+/**
+ * NextAgent is an agent a chat goes to next, and what it was set up with.
+ */
+export interface NextAgent {
+    "adapterId": string;
+    "permissionMode"?: string;
+    "model"?: string;
+    "effort"?: string;
+    "effortSet"?: boolean;
+    "boosts"?: ChatBoosts | null;
+
+    /**
+     * Brief is the hand-off, where the user wrote it themselves.
+     */
+    "brief"?: string;
 }
 
 /**
@@ -983,6 +1008,16 @@ export interface SessionMeta {
      * reset: the app carries the turn on then, unless the user does first.
      */
     "limitResume"?: LimitResume | null;
+
+    /**
+     * Boosts is faster answers or ultracode, turned on for this chat alone.
+     */
+    "boosts"?: ChatBoosts | null;
+
+    /**
+     * NextAgent was picked to take the chat over with the next message.
+     */
+    "nextAgent"?: NextAgent | null;
 }
 
 /**

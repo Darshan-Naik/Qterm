@@ -62,7 +62,7 @@ func (a *App) agentProblem(adapterID string) string {
 func (a *App) pickOf(meta config.SessionMeta) agentpick.Pick {
 	pick := agentpick.Pick{AdapterID: sessionAdapterID(meta.AdapterID, meta.AgentCLI)}
 	if a.chat != nil && a.isChatView(meta.ID) {
-		now := a.chat.Choices(meta.ID)
+		now := a.chat.InForce(meta.ID)
 		pick.Model, pick.Effort = now.Model, now.Effort
 	}
 	return pick

@@ -61,6 +61,11 @@ type ACP struct {
 	Bin  string
 	Args []string
 	Env  map[string]string
+	// EnvFor is more of it, that depends on the folder it is started in.
+	EnvFor func(cwd string) map[string]string
+	// Modes are the agent's names for permission modes where they differ from
+	// defaultModes.
+	Modes map[string][]string
 }
 
 func skillsIn(global string, project ...string) core.SkillStore {

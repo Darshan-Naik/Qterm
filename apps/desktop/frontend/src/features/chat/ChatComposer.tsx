@@ -15,7 +15,7 @@ import { ArrowUp, MessagesSquare, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
-import { AgentModelPicker, useModelPicker, type AgentPick, type PickedPart } from "@/features/agent-choices";
+import { AgentModelPicker, useModelPicker, type AgentPick, type ChatBoosts, type PickedPart } from "@/features/agent-choices";
 import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { Doodle, type DoodlePlace } from "@/features/doodle";
 import {
@@ -47,7 +47,6 @@ import type {
   ChatCommand,
   ChatImage,
   ChatMidTurnChanges,
-  ChatModeOption,
   ChatModelOption,
   ChatQueuedMessage,
   ChatTakenMessage,
@@ -118,7 +117,7 @@ type ChatComposerProps = {
   permissionMode?: string;
   model?: string;
   effort?: string;
-  modes?: ChatModeOption[];
+  boosts?: ChatBoosts;
   models?: ChatModelOption[];
   /** The agents it can run on: its own, and those it can be moved to. */
   agents?: readonly AgentAdapter[];
@@ -148,9 +147,9 @@ type ChatComposerProps = {
   onPermissionMode?: (mode: string) => void;
   onModel?: (model: string) => void;
   onEffort?: (effort: string) => void;
-  /** True when the session already has messages (provider switches go through handoff). */
-  hasConversation?: boolean;
-  onSwitchProvider?: (adapterId: string, modelId: string) => void;
+  onBoosts?: (boosts: ChatBoosts) => void;
+  /** Another agent picked to answer the next message, or the chat's own again. */
+  onPickAgent?: (pick: AgentPick) => void;
   onToggleSide?: () => void;
   /** Ask a side question (/btw) — works even while the main agent is busy. */
   onSideChat?: (question: string) => void;
@@ -184,7 +183,7 @@ export function ChatComposer({
   permissionMode,
   model,
   effort,
-  modes,
+  boosts,
   models = [],
   agents = NO_AGENTS,
   contextUsed,
@@ -205,8 +204,8 @@ export function ChatComposer({
   onPermissionMode,
   onModel,
   onEffort,
-  hasConversation,
-  onSwitchProvider,
+  onBoosts,
+  onPickAgent,
   onToggleSide,
   onSideChat,
   onOrchestrate,
@@ -555,16 +554,19 @@ export function ChatComposer({
   // ── Toolbar ────────────────────────────────────────────────────────────
   const pickAgent = useCallback(
     (next: AgentPick, part: PickedPart) => {
-      if (part === "agent") onSwitchProvider?.(next.adapterId, next.model ?? "");
+      if (part === "agent") onPickAgent?.(next);
       else if (part === "effort") onEffort?.(next.effort ?? "");
       else onModel?.(next.model ?? "");
     },
-    [onSwitchProvider, onEffort, onModel]
+    [onPickAgent, onEffort, onModel]
   );
   const picked = useMemo<AgentPick | null>(
     () => (adapterId && adapterId !== "plain" ? { adapterId, model, effort } : null),
     [adapterId, model, effort]
   );
+
+  const agentModes = agents.find((a) => a.id === adapterId)?.permissionModes;
+  const currentModel = models.find((m) => m.id === model);
 
   const showStop = busy && !!onInterrupt && !canSend;
   const sendDisabled = !canSend || (busy && !canQueue && !isLocalCommand);
@@ -645,7 +647,8 @@ export function ChatComposer({
         {!compact && !modeLocked && onPermissionMode ? (
           <ComposerModePicker
             mode={permissionMode}
-            modes={modes}
+            agentModes={agentModes}
+            model={currentModel}
             disabled={disabled}
             nextTurnOnly={busy && midTurn?.permissionMode === false}
             onChange={onPermissionMode}
@@ -674,7 +677,8 @@ export function ChatComposer({
             disabled={disabled}
             onChange={pickAgent}
             switchBlocked={busy ? "Stop the agent to switch to another" : undefined}
-            switchNote={hasConversation ? "Picking one hands the conversation over" : undefined}
+            boosts={boosts}
+            onBoosts={onBoosts}
             note={
               busy && (midTurn?.model === false || midTurn?.effort === false) ? "Applies to next turn" : undefined
             }

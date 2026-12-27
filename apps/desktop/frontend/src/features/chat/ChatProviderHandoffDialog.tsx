@@ -11,34 +11,33 @@ import {
 } from "@/components/ui/dialog";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 
-export type PendingProviderSwitch = {
+export type PendingHandoff = {
   fromAdapterId: string;
   toAdapterId: string;
   toProviderName: string;
-  modelId: string;
   modelLabel: string;
 };
 
 type ChatProviderHandoffDialogProps = {
   sessionId: string;
-  target: PendingProviderSwitch | null;
-  onCancel: () => void;
-  onConfirm: (brief: string) => Promise<void>;
+  target: PendingHandoff | null;
+  onClose: () => void;
+  /** "" has the app write it. */
+  onSave: (brief: string) => Promise<void>;
 };
 
 /**
- * Mid-conversation provider switch dialog: loads the structured conversation
- * hand-off brief so the user can review or refine what carries over to the
- * next provider before switching.
+ * What the agent picked next will be told of the conversation, to read or put in
+ * the user's own words before the message that hands it over.
  */
 export function ChatProviderHandoffDialog({
   sessionId,
   target,
-  onCancel,
-  onConfirm,
+  onClose,
+  onSave,
 }: ChatProviderHandoffDialogProps) {
   const [brief, setBrief] = useState("");
-  // As it was written for the user; sent back only when they changed it.
+  // As it was; saved only when they changed it.
   const [written, setWritten] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -81,9 +80,10 @@ export function ChatProviderHandoffDialog({
 
   const handleConfirm = async () => {
     if (submitting) return;
+    if (brief.trim() === written) return onClose();
     setSubmitting(true);
     try {
-      await onConfirm(brief.trim() === written ? "" : brief);
+      await onSave(brief);
     } catch {
       // Toast already surfaced by caller.
     } finally {
@@ -95,7 +95,7 @@ export function ChatProviderHandoffDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !submitting) onCancel();
+        if (!open && !submitting) onClose();
       }}
     >
       <DialogContent className="max-w-[30rem] p-4" showClose>
@@ -117,20 +117,20 @@ export function ChatProviderHandoffDialog({
             ) : null}
           </DialogTitle>
           <DialogDescription className="text-[12px]">
-            Hand off this session’s context to {toName} to continue in the same chat.
+            Goes to {toName} with your next message.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            <span>Context handoff brief</span>
+            <span>Hand-off</span>
             <span className="normal-case font-normal text-muted-foreground/80">Editable</span>
           </div>
 
           {loading ? (
             <div className="flex h-44 items-center justify-center gap-2 rounded-md border border-border/60 bg-muted/20 text-[12px] text-muted-foreground">
               <Loader2 className="size-3.5 animate-spin" />
-              Preparing context handoff…
+              Preparing the hand-off…
             </div>
           ) : (
             <textarea
@@ -145,7 +145,7 @@ export function ChatProviderHandoffDialog({
           {error ? <p className="text-[11.5px] text-destructive">{error}</p> : null}
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={onCancel}>
+            <Button type="button" variant="ghost" size="sm" disabled={submitting} onClick={onClose}>
               Cancel
             </Button>
             <Button
@@ -155,7 +155,7 @@ export function ChatProviderHandoffDialog({
               onClick={() => void handleConfirm()}
             >
               {submitting ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : null}
-              Hand off &amp; switch
+              Save
             </Button>
           </div>
         </div>

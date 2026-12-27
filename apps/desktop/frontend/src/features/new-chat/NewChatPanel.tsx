@@ -2,7 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useState,
+  useRef, useState,
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
@@ -11,7 +11,7 @@ import { motion } from "motion/react";
 import { ArrowUp, Download, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
+import { AgentModelPicker, useModelPicker, type ChatBoosts } from "@/features/agent-choices";
 import { ChatModeChoice } from "@/features/chat";
 import { runAgentInstaller } from "@/features/agent-installs";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
@@ -74,6 +74,12 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   const { projects, projectId, project, worktrees, worktree, folder, branch } = useNewChatPlace(draft);
   const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft);
   const missing = agent && !agent.installed ? agent : undefined;
+  const boostsRef = useRef({ agentId: "", boosts: draft.boosts });
+  boostsRef.current = { agentId: agent?.id ?? "", boosts: draft.boosts };
+  const setBoosts = useCallback(
+    (next: ChatBoosts) => setDraft({ boosts: { ...boostsRef.current.boosts, [boostsRef.current.agentId]: next } }),
+    [setDraft]
+  );
   // Some agents only have a terminal interface: their session opens in one.
   const inChat = Boolean(agent?.chat);
   const canAttach = kind === "session" && inChat;
@@ -179,6 +185,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           attachments: canAttach ? attachments : [],
           choices,
           startedWith: defaults,
+          boosts: draft.boosts[adapterId],
         });
       } else if (kind === "orchestrator") {
         await startOrchestrator({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
@@ -379,7 +386,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 {AUTO.label}
               </span>
             ) : inChat ? (
-              <ChatModeChoice value={choices} onChange={setChoices} />
+              <ChatModeChoice agent={agent} value={choices} onChange={setChoices} />
             ) : null}
             <div className="flex-1" />
             {agent ? (
@@ -388,6 +395,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                 agents={options}
                 value={picked}
                 onChange={pick}
+                boosts={kind === "session" ? draft.boosts[agent.id] : undefined}
+                onBoosts={kind === "session" && inChat ? setBoosts : undefined}
               />
             ) : null}
             <DictateButton inputRef={elementRef} className="ml-1" />

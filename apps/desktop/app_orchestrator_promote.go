@@ -45,6 +45,8 @@ func (a *App) promotionRefusal(meta config.SessionMeta) error {
 // promoteToOrchestrator makes a session the lead of a team of its own. The error
 // is for whoever asked.
 func (a *App) promoteToOrchestrator(in promoteInput) (config.OrchestratorMeta, error) {
+	// It leads on the agent the user picked for it, if one is.
+	a.settleAgent(in.SessionID)
 	meta, ok := a.sessionMeta(in.SessionID)
 	if !ok {
 		return config.OrchestratorMeta{}, fmt.Errorf("That session no longer exists.")

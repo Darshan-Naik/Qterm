@@ -48,7 +48,7 @@ func TestResetTimelineHandlesEmptyAndUndoFlag(t *testing.T) {
 		mu.Unlock()
 	}, nil)
 
-	m.SetModel("s1", "opus")
+	m.SetModel("s1", "opus", nil)
 	m.SetPermissionMode("s1", ModeAcceptEdits)
 	m.MergeHistory("s1", []Item{{Kind: "user", ID: "u1", Text: "one"}})
 

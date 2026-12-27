@@ -23,11 +23,11 @@ describe("model picker rows", () => {
     assert.deepEqual(searchRows("zzzz", all, "claude"), []);
   });
 
-  it("keeps the effort only where the model has it", () => {
-    const before = { adapterId: "claude", model: "opus", effort: "high" };
-    assert.deepEqual(pickRow(before, claude[0]), before);
-    assert.deepEqual(pickRow(before, claude[1]), { adapterId: "claude", model: "sonnet" });
-    assert.deepEqual(pickRow(before, codex[0]), { adapterId: "codex", model: "gpt-5.4" });
-    assert.deepEqual(pickRow(null, rowsOf("pi", "Pi", [], false)[0]), { adapterId: "pi" });
+  it("carries the effort to the nearest level the model has", () => {
+    assert.deepEqual(pickRow(claude[0], "high"), { adapterId: "claude", model: "opus", effort: "high" });
+    assert.deepEqual(pickRow(claude[1], "high"), { adapterId: "claude", model: "sonnet", effort: "low" });
+    assert.deepEqual(pickRow(codex[0], "high"), { adapterId: "codex", model: "gpt-5.4" });
+    assert.deepEqual(pickRow(claude[0], undefined), { adapterId: "claude", model: "opus" });
+    assert.deepEqual(pickRow(rowsOf("pi", "Pi", [], false)[0], "high"), { adapterId: "pi" });
   });
 });

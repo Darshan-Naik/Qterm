@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,25 +12,21 @@ import (
 	"qterm/internal/sessionhandoff"
 )
 
-// ChatSwitchAdapter moves a chat session to another agent in place: same
-// session, same tab, the earlier timeline kept above. The old agent's chat
-// is closed, and the new one gets the conversation so far with the next
-// message. The same agent just switches model. Another agent waits until the
-// turn under way is stopped or done.
-func (a *App) ChatSwitchAdapter(sessionID, adapterID, model string) (ChatModelsSnap, error) {
-	return a.chatSwitchAdapter(sessionID, adapterID, model, "")
+// ChatSwitchAdapter picks who answers a chat's next message, in place: same
+// session, same tab. Another agent is only set up, and gets the conversation so
+// far with that message; until then the chat stays with the one it has, and
+// picking that one again undoes it. With nothing said yet it moves at once.
+//
+// effort is the level picked along with the model; "" keeps the chat to the one
+// it was at, or the nearest the new model has.
+func (a *App) ChatSwitchAdapter(sessionID, adapterID, model, effort string) (ChatModelsSnap, error) {
+	return a.chatSwitchAdapter(sessionID, agentMove{adapterID: adapterID, model: model, effort: effort})
 }
 
-// ChatSwitchAdapterWithBrief moves a chat session to another agent using an
-// explicit context hand-off brief reviewed or edited by the user.
-func (a *App) ChatSwitchAdapterWithBrief(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
-	return a.chatSwitchAdapter(sessionID, adapterID, model, customBrief)
-}
-
-func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
+func (a *App) chatSwitchAdapter(sessionID string, to agentMove) (ChatModelsSnap, error) {
 	sessionID = strings.TrimSpace(sessionID)
-	adapterID = strings.TrimSpace(adapterID)
-	model = strings.TrimSpace(model)
+	to.adapterID, to.model, to.effort = strings.TrimSpace(to.adapterID), strings.TrimSpace(to.model), strings.TrimSpace(to.effort)
+	adapterID := to.adapterID
 	if a.chat == nil {
 		return ChatModelsSnap{}, fmt.Errorf("chat is not ready")
 	}
@@ -39,7 +36,7 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	}
 	current := sessionAdapterID(meta.AdapterID, meta.AgentCLI)
 	if adapterID == "" || adapterID == current {
-		if _, err := a.ChatSetModel(sessionID, model); err != nil {
+		if err := a.keepAgent(sessionID, to); err != nil {
 			return ChatModelsSnap{}, err
 		}
 		return a.buildChatModelsSnap(sessionID, current, nil), nil
@@ -59,15 +56,30 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	if a.chat.IsUnsettled(sessionID) {
 		return ChatModelsSnap{}, fmt.Errorf("The agent is still working. Stop it first.")
 	}
-	return a.moveChatToAgent(sessionID, agentMove{adapterID: adapterID, model: model, brief: customBrief})
+	a.loadChatHistory(sessionID)
+	// Nothing was said yet, so there is nothing to hand over.
+	if !a.chat.HasUserMessage(sessionID) {
+		return a.moveChatToAgent(sessionID, to)
+	}
+	a.pickNext(sessionID, to)
+	return a.buildChatModelsSnap(sessionID, adapterID, nil), nil
 }
 
 // agentMove is a chat going over to another agent.
 type agentMove struct {
 	adapterID string
 	model     string
-	// effort left empty is the one the user last chose for that agent.
+	// effort left empty keeps to the one in force, else to the one the user last
+	// chose for that agent.
 	effort string
+	// owned: whoever set the session up moves it, not the user, and says itself
+	// how hard it thinks.
+	owned bool
+	// mode is how much it may do; empty keeps the chat's.
+	mode   string
+	boosts chat.Boosts
+	// sending: a message is on its way out behind this.
+	sending bool
 	// brief is the hand-off to give it; empty writes one.
 	brief string
 	// to has it start over in another folder. The agent may then be the one it
@@ -126,6 +138,12 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 			s.EarlierConversations = earlier
 			// Those rewinds were of the old agent's record.
 			s.RewoundFrom = nil
+			if adapterID != current {
+				s.Boosts = savedBoosts(to.boosts) // those on were the old one's
+			}
+			if to.to == nil {
+				s.NextAgent = nil
+			}
 			return
 		}
 	}); err != nil {
@@ -143,16 +161,28 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	a.chatCtxMu.Lock()
 	delete(a.chatContext, sessionID)
 	a.chatCtxMu.Unlock()
-	effort := to.effort
+	effort, boosts := to.effort, to.boosts
+	if effort == "" && !to.owned {
+		effort = cmp.Or(a.chat.Choices(sessionID).Effort, a.chat.Snapshot(sessionID).Effort)
+	}
 	if effort == "" {
-		effort = a.savedEffort(meta, adapterID, model)
+		effort = a.savedEffort(meta, adapterID)
+	}
+	if adapterID == current {
+		boosts = a.chat.Boosts(sessionID)
 	}
 	a.chat.SwitchAgent(sessionID, chat.AgentSwitch{
 		To:        chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID), Model: toModel},
 		Model:     model,
 		Effort:    effort,
+		Levels:    a.levelsOf(adapterID, model),
+		Boosts:    boosts,
 		HandsOver: brief != "",
+		Mode:      to.mode,
+		KeepNext:  to.to != nil,
+		Sending:   to.sending,
 	})
+	a.fitMode(sessionID)
 	a.rememberChatChoices(sessionID)
 	if a.app != nil {
 		a.emit("sessions:changed")
@@ -165,25 +195,13 @@ func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, e
 	return snap, nil
 }
 
-// savedEffort is the effort the user last chose for an agent, where the model
-// it is about to run has it. A session somebody else set up starts without.
-func (a *App) savedEffort(meta config.SessionMeta, adapterID, model string) string {
+// savedEffort is the effort the user last chose for an agent. A session somebody
+// else set up starts without.
+func (a *App) savedEffort(meta config.SessionMeta, adapterID string) string {
 	if a.store == nil || meta.CreatedBy != "" || meta.BotID != "" || meta.ExtensionID != "" {
 		return ""
 	}
-	effort := a.store.Get().ChatDefaults[adapterID].Effort
-	if effort == "" || a.chatCatalog == nil {
-		return effort
-	}
-	models := a.chatCatalog.KnownModels(adapterID)
-	at := slices.IndexFunc(models, func(m chat.ModelInfo) bool { return m.ID == model })
-	if model == "" && len(models) > 0 {
-		at = 0 // its default comes first
-	}
-	if at >= 0 && !slices.Contains(models[at].Efforts, effort) {
-		return ""
-	}
-	return effort
+	return a.store.Get().ChatDefaults[adapterID].Effort
 }
 
 // agentName is the agent's display name, or its id when unknown.

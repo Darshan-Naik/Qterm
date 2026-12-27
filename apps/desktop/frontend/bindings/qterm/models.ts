@@ -483,6 +483,7 @@ export interface QuickEntryInput {
     "imageDataUrl"?: string;
     "adapterId"?: string;
     "chat"?: QuickEntryChat | null;
+    "boosts"?: chat$0.Boosts;
 }
 
 /**

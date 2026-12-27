@@ -46,6 +46,8 @@ type CLIInfo struct {
 	ExpectedVersion string   `json:"expectedVersion,omitempty"` // app's current qterm plugin version
 	Outdated        bool     `json:"outdated,omitempty"`        // installed but version != expected
 	Features        Features `json:"features,omitempty"`
+	// PermissionModes are the ones a chat of its can be in; absent for all.
+	PermissionModes []string `json:"permissionModes,omitempty"`
 	// Integrated: Qterm keeps hooks or a plugin in this CLI, which can be
 	// reconnected or removed. The rest need no setup.
 	Integrated     bool   `json:"integrated,omitempty"`
@@ -69,6 +71,9 @@ func InfoOf(a Adapter) CLIInfo {
 	}
 	info.Path, info.Available = a.Available()
 	_, info.Features.History = AsHistoryDeleter(a)
+	if provider, ok := AsChatter(a); ok {
+		info.PermissionModes = ProviderModes(provider)
+	}
 	return info
 }
 

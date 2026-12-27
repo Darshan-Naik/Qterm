@@ -2,19 +2,12 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   currentWorktree,
-  modelEffortOptions,
-  pickModelEffort,
   pickPlace,
   placeOptions,
   resolveQuickEntryAgent,
   resolveQuickEntryProject,
   storedAgent,
 } from "./quickEntryChoices.ts";
-
-const MODELS = [
-  { id: "big", label: "Big", efforts: ["low", "high"] },
-  { id: "small", label: "Small", efforts: ["low"] },
-];
 
 describe("what the box remembers", () => {
   it("is the agent, whatever else is stored", () => {
@@ -66,39 +59,5 @@ describe("projects and their worktrees", () => {
     assert.equal(currentWorktree(known, place), null);
     assert.equal(currentWorktree(null, place)?.path, "/w/removed");
     assert.equal(placeOptions(projects, known, place)[0]!.checked, true);
-  });
-});
-
-describe("model and effort list", () => {
-  it("lists models then the chosen model's levels", () => {
-    const options = modelEffortOptions(MODELS, { model: "big", effort: "high" }, (l) => l.toUpperCase());
-    assert.deepEqual(
-      options.map((o) => [o.id, o.label, Boolean(o.checked)]),
-      [
-        ["model:big", "Big", true],
-        ["model:small", "Small", false],
-        ["effort:low", "LOW", false],
-        ["effort:high", "HIGH", true],
-      ]
-    );
-  });
-
-  it("marks what the model runs at when nothing is chosen", () => {
-    const models = [{ id: "big", label: "Big", efforts: ["low", "high"], defaultEffort: "high" }];
-    const checked = (choices: { effort?: string }) =>
-      modelEffortOptions(models, choices, String).filter((o) => o.checked).map((o) => o.id);
-    assert.deepEqual(checked({}), ["model:big", "effort:high"]);
-    assert.deepEqual(checked({ effort: "low" }), ["model:big", "effort:low"]);
-  });
-
-  it("drops an effort the new model lacks", () => {
-    assert.deepEqual(pickModelEffort(MODELS, { model: "big", effort: "high" }, "model:small"), {
-      model: "small",
-    });
-    assert.deepEqual(pickModelEffort(MODELS, { model: "big" }, "effort:low"), {
-      model: "big",
-      effort: "low",
-    });
-    assert.deepEqual(pickModelEffort(MODELS, { model: "big" }, "nope"), { model: "big" });
   });
 });

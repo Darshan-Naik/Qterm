@@ -310,6 +310,28 @@ type SessionMeta struct {
 	// LimitResume is set while a chat's agent waits for its usage limit to
 	// reset: the app carries the turn on then, unless the user does first.
 	LimitResume *LimitResume `json:"limitResume,omitempty"`
+	// Boosts is faster answers or ultracode, turned on for this chat alone.
+	Boosts *ChatBoosts `json:"boosts,omitempty"`
+	// NextAgent was picked to take the chat over with the next message.
+	NextAgent *NextAgent `json:"nextAgent,omitempty"`
+}
+
+// NextAgent is an agent a chat goes to next, and what it was set up with.
+type NextAgent struct {
+	AdapterID      string      `json:"adapterId"`
+	PermissionMode string      `json:"permissionMode,omitempty"`
+	Model          string      `json:"model,omitempty"`
+	Effort         string      `json:"effort,omitempty"`
+	EffortSet      bool        `json:"effortSet,omitempty"`
+	Boosts         *ChatBoosts `json:"boosts,omitempty"`
+	// Brief is the hand-off, where the user wrote it themselves.
+	Brief string `json:"brief,omitempty"`
+}
+
+// ChatBoosts is what a chat spends more on (see chat.Boosts).
+type ChatBoosts struct {
+	Speed     string `json:"speed,omitempty"`
+	Ultracode bool   `json:"ultracode,omitempty"`
 }
 
 // DelegatedTask is work one session handed another, kept on the one that does it

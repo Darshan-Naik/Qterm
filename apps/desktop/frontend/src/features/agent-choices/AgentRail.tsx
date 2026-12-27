@@ -11,18 +11,20 @@ type AgentRailProps = {
   /** The one picked. */
   pickedId?: string;
   onShow: (id: string) => void;
-  onManage: () => void;
+  /** Absent in a window with no Settings to open. */
+  onManage?: () => void;
 };
 
 /** The agents down the side of the picker. */
 export function AgentRail({ agents, shownId, pickedId, onShow, onManage }: AgentRailProps) {
   return (
-    <div className="flex w-11 shrink-0 flex-col items-center border-r border-border/60 bg-muted/20 pb-1.5">
+    // Scrolls without a bar, which would be as wide as the icons.
+    <div className="flex w-10 shrink-0 flex-col items-center border-r border-border/60 bg-muted/20 pb-1.5">
       <div
         role="tablist"
         aria-label="Agents"
         aria-orientation="vertical"
-        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto py-1.5"
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-x-hidden overflow-y-auto py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {agents.map((agent) => (
           <WithTooltip
@@ -45,7 +47,7 @@ export function AgentRail({ agents, shownId, pickedId, onShow, onManage }: Agent
               {agent.id === pickedId ? (
                 <span
                   aria-hidden
-                  className="absolute -left-1.5 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
+                  className="absolute -left-1 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary"
                 />
               ) : null}
               {agent.status.tone === "warn" ? (
@@ -55,7 +57,7 @@ export function AgentRail({ agents, shownId, pickedId, onShow, onManage }: Agent
           </WithTooltip>
         ))}
       </div>
-      <ManageAgentsButton side="left" className="size-8" onManage={onManage} />
+      {onManage ? <ManageAgentsButton side="left" className="size-8" onManage={onManage} /> : null}
     </div>
   );
 }

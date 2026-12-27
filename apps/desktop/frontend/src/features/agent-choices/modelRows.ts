@@ -1,3 +1,4 @@
+import { nearestEffort } from "../../lib/effort.ts";
 import { fuzzyRank, type FuzzyKey } from "../../lib/fuzzy.ts";
 
 /** An agent, on one of its models or on the one it runs by default. */
@@ -9,7 +10,18 @@ export type PickerModel = {
   description?: string;
   efforts?: string[];
   defaultEffort?: string;
+  /** Faster ways it can answer, beside its standard speed. */
+  speeds?: ModelSpeed[];
+  /** It can run in ultracode. */
+  ultracode?: boolean;
+  /** It can't run in the auto mode, though its agent has one. */
+  noAuto?: boolean;
 };
+
+export type ModelSpeed = { id: string; label: string };
+
+/** What a chat can spend more on, each off until the user turns it on for that chat. */
+export type ChatBoosts = { speed?: string; ultracode?: boolean };
 
 /** One row of the picker: a model of an agent, or null for whichever it runs by default. */
 export type ModelRow = { adapterId: string; agentName: string; model: PickerModel | null };
@@ -38,14 +50,14 @@ export function searchRows(query: string, rows: readonly ModelRow[], shownId: st
 }
 
 /**
- * What picking a row makes of the pick before it. An effort level the new
- * model doesn't have would be refused, so it goes.
+ * What picking a row makes of the pick: the effort in force carries over to it,
+ * as the nearest level its model has.
  */
-export function pickRow(before: AgentPick | null, { adapterId, model }: ModelRow): AgentPick {
-  const effort = before?.adapterId === adapterId && before.effort && model?.efforts?.includes(before.effort);
+export function pickRow({ adapterId, model }: ModelRow, wanted: string | undefined): AgentPick {
+  const effort = wanted && model ? nearestEffort(wanted, model.efforts) : undefined;
   return {
     adapterId,
     ...(model?.id ? { model: model.id } : {}),
-    ...(effort ? { effort: before.effort } : {}),
+    ...(effort ? { effort } : {}),
   };
 }

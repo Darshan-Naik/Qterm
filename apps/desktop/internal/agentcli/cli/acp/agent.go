@@ -13,6 +13,8 @@ type Agent struct {
 	Bin  string
 	Args []string
 	Env  map[string]string
+	// EnvFor is more of it, that depends on the folder it is started in.
+	EnvFor func(cwd string) map[string]string
 	// FallbackPath is used when Bin is not on PATH.
 	FallbackPath func() string
 	// Find is set for an agent that is looked for some other way, instead of
@@ -37,6 +39,10 @@ type Agent struct {
 	Subagents Subagents
 	// Steers means a mid-turn prompt joins the turn in progress.
 	Steers bool
+	// EffortsPerModel: its models each have effort levels of their own, though
+	// it says only those of the one in force. It is asked for each (see
+	// learnEfforts).
+	EffortsPerModel bool
 	// HiddenCommands are slash commands not offered in the chat view.
 	HiddenCommands []string
 }
@@ -61,7 +67,6 @@ func NewChat(agent Agent) core.ChatProvider {
 		agent.Modes = map[string][]string{
 			chat.ModeAsk:         {"ask", "default"},
 			chat.ModeAcceptEdits: {"accept-edits", "acceptEdits"},
-			chat.ModeAuto:        {"auto"},
 			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {"full-access", "bypassPermissions"},
 		}

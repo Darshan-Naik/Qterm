@@ -4,19 +4,16 @@ export { useChatSession } from "./useChatSession";
 export type {
   ChatItem,
   ChatState,
-  ChatModeOption,
   ChatModelOption,
   SessionManagerInfo,
 } from "./types";
 export { ChatModeChoice } from "./ChatModeChoice";
 export { applyChatChoices } from "./applyChatChoices";
 export { useChatDefaults } from "./useChatDefaults";
-export { fetchAgentModels, useAgentModels, type AgentModels } from "./useAgentModels";
+export { useAgentModels, type AgentModels } from "./useAgentModels";
 export {
   chooseField,
-  chooseModel,
   hasChatChoices,
-  resolveChoiceModel,
   sanitizeChatChoices,
   type ChatChoices,
 } from "./chatChoices";

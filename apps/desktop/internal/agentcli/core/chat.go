@@ -50,7 +50,9 @@ type ChatStartOptions struct {
 	PermissionMode string
 	Model          string
 	Effort         string
-	Instructions   string
+	// Boosts are only what the model it starts on has.
+	Boosts       chat.Boosts
+	Instructions string
 	// NewInstructions: they changed since the conversation being continued
 	// began. An agent only told them at its start is told again.
 	NewInstructions bool
@@ -142,6 +144,20 @@ func SetChatCompacting(host ChatHost, on bool) {
 	}
 }
 
+// ChatModelsHost is an optional ChatHost surface for an agent that learns more
+// of what can be picked as it goes: one that only says what the model in force
+// can do has now moved to another.
+type ChatModelsHost interface {
+	SetModels(models []ChatModel)
+}
+
+// SetChatModels tells the host what can be picked now, when it asks.
+func SetChatModels(host ChatHost, models []ChatModel) {
+	if h, ok := host.(ChatModelsHost); ok && h != nil {
+		h.SetModels(models)
+	}
+}
+
 // ChatMeta is soft session state pushed from the agent.
 type ChatMeta struct {
 	PermissionMode string
@@ -174,6 +190,34 @@ type ChatConnection interface {
 	SetModel(model string) error
 	SetEffort(effort string) error
 	Close()
+}
+
+// ChatBooster is an optional ChatConnection surface for an agent some model of
+// which has boosts. It takes all that is on, and only what the model in force has.
+type ChatBooster interface {
+	SetBoosts(boosts chat.Boosts) error
+}
+
+// SetChatBoosts turns boosts on and off where the agent has any.
+func SetChatBoosts(c ChatConnection, boosts chat.Boosts) error {
+	if b, ok := c.(ChatBooster); ok && b != nil {
+		return b.SetBoosts(boosts)
+	}
+	return nil
+}
+
+// ChatModes is an optional ChatProvider surface naming the permission modes the
+// agent can be held to. One without it can be held to them all.
+type ChatModes interface {
+	PermissionModes() []string
+}
+
+// ProviderModes is the modes a provider says it can be held to; nil for all.
+func ProviderModes(p ChatProvider) []string {
+	if m, ok := p.(ChatModes); ok && m != nil {
+		return m.PermissionModes()
+	}
+	return nil
 }
 
 // ChatForker is a ChatProvider that can copy a conversation into a new one
@@ -306,14 +350,7 @@ func ContextFill(used, size int) *chat.ContextBreakdown {
 }
 
 // ChatModel is one selectable model the agent offers.
-type ChatModel struct {
-	ID          string   `json:"id"`
-	Label       string   `json:"label"`
-	Description string   `json:"description,omitempty"`
-	Efforts     []string `json:"efforts,omitempty"`
-	// DefaultEffort is what it runs at with none chosen, when the agent says.
-	DefaultEffort string `json:"defaultEffort,omitempty"`
-}
+type ChatModel = chat.ModelInfo
 
 // Launcher builds a shell command to type into a new agent PTY (cli view).
 type Launcher interface {

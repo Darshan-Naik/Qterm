@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"cmp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -33,6 +35,8 @@ type Manager struct {
 	providerBacked func(sessionID string) bool
 	onTurn         func(TurnEvent)
 	initial        func(sessionID string) Choices
+	loadNext       func(sessionID string) *NextAgent
+	handOver       func(sessionID string, next NextAgent)
 	// Told once about each tool server call that failed on a main timeline.
 	onServerCallFailed func(sessionID string, item Item)
 	// Numbers what is said about each chat's state, so the UI can tell a
@@ -157,23 +161,32 @@ type chat struct {
 	// report of what it runs doesn't replace it.
 	modelChosen  bool
 	effortChosen bool
-	suggestion   string
-	err          string
-	activity     string
-	turnStart    time.Time
-	lastPrompt   string
-	canRetry     bool
-	thinkID      string
-	toolID       string
-	permID       string
-	planID       string
-	contextUsed  int
-	contextMax   int
-	nextStep     string
-	side         bool // true when this timeline is a side (lookup) chat
-	bgTasks      []BackgroundTask
-	approvals    []Approval
-	lastImages   []Image
+	// What was chosen where the agent or model can't do it, gone back to once
+	// there is one that can: the mode, and the level in force before a model
+	// with none (or one whose levels aren't known yet).
+	heldMode   string
+	heldEffort string
+	boosts     Boosts
+	// next takes over with the next message; handingOver while it is doing so.
+	next        *NextAgent
+	handingOver bool
+	suggestion  string
+	err         string
+	activity    string
+	turnStart   time.Time
+	lastPrompt  string
+	canRetry    bool
+	thinkID     string
+	toolID      string
+	permID      string
+	planID      string
+	contextUsed int
+	contextMax  int
+	nextStep    string
+	side        bool // true when this timeline is a side (lookup) chat
+	bgTasks     []BackgroundTask
+	approvals   []Approval
+	lastImages  []Image
 	// Sent while the agent was busy: these go, in order, as turns end.
 	queue []queuedPrompt
 	// Set when the user stops a turn: the queue waits until they send again.
@@ -253,9 +266,13 @@ func (m *Manager) get(sessionID string) *chat {
 			c.mode = NormalizePermissionMode(start.Mode)
 			c.model, c.modelChosen = start.Model, start.Model != ""
 			c.effort, c.effortChosen = start.Effort, start.Effort != ""
+			c.boosts = start.Boosts
 		}
 		if m.limits.Load != nil {
 			c.wait = m.limits.Load(sessionID)
+		}
+		if m.loadNext != nil {
+			c.next = m.loadNext(sessionID)
 		}
 		m.chats[sessionID] = c
 	}
@@ -274,13 +291,14 @@ func (m *Manager) snapshotLocked(c *chat) State {
 // touch, and cheap to send however long the conversation is.
 func (m *Manager) metaLocked(c *chat) State {
 	m.seq++
-	return State{
+	st := State{
 		SessionID:       c.sessionID,
 		Seq:             m.seq,
 		Working:         c.working,
 		PermissionMode:  c.mode,
 		Model:           c.model,
 		Effort:          c.effort,
+		Boosts:          c.boosts,
 		Suggestion:      c.suggestion,
 		Error:           c.err,
 		CanRetry:        c.canRetry && c.lastPrompt != "",
@@ -295,6 +313,13 @@ func (m *Manager) metaLocked(c *chat) State {
 		Steers:          c.steers,
 		MidTurn:         c.midTurn,
 	}
+	// The choices shown are those of whoever answers the next message.
+	if n := c.next; n != nil {
+		st.NextAgent = n.AdapterID
+		st.PermissionMode, st.Model, st.Effort, st.Boosts = n.Now.Mode, n.Now.Model, n.Now.Effort, n.Chosen.Boosts
+		st.Steers, st.MidTurn = false, nil
+	}
+	return st
 }
 
 func sideKey(sessionID string) string {
@@ -326,13 +351,16 @@ func (m *Manager) SendWith(sessionID, prompt string, d Delivery) error {
 	item := withPreviews(Item{Kind: "user", Text: prompt, ImageCount: len(d.Images), UUID: d.UUID}, d.Images)
 	m.mu.Lock()
 	c := m.get(sessionID)
-	if d.ifFree && (c.busyLocked() || c.wait != nil) {
+	if c.handingOver || (d.ifFree && (c.busyLocked() || c.wait != nil)) {
 		m.mu.Unlock()
 		return ErrBusy
 	}
 	if d.Now && c.canSteerLocked() {
 		m.mu.Unlock()
 		return m.steer(sessionID, item, d)
+	}
+	if c.next != nil {
+		m.handOverLocked(c)
 	}
 	was := c.working
 	id := shortID()
@@ -412,7 +440,7 @@ func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 	mode = NormalizePermissionMode(mode)
 	m.mu.Lock()
 	c := m.get(sessionID)
-	c.mode = mode
+	c.mode, c.heldMode = mode, ""
 	notice := Item{
 		Kind: "notice",
 		ID:   "mode-" + shortID(),
@@ -428,17 +456,22 @@ func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 	return st
 }
 
-// SetModel updates the session model and notifies the UI.
-func (m *Manager) SetModel(sessionID, model string) State {
+// SetModel updates the session model and notifies the UI. The effort in force
+// carries over, as the nearest of the levels the new one has (nil when they
+// aren't known).
+func (m *Manager) SetModel(sessionID, model string, levels []string) State {
 	model = strings.TrimSpace(model)
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.model = model
 	c.modelChosen = model != ""
-	// The agent names the new model's own effort on its next turn.
-	if !c.effortChosen {
-		c.effort = ""
+	wanted := cmp.Or(c.effort, c.heldEffort)
+	if levels == nil && !c.effortChosen {
+		// Only what the last model ran at: no reason to ask it of one nothing is
+		// known of.
+		wanted = c.heldEffort
 	}
+	c.carryEffortLocked(wanted, levels)
 	label := model
 	if label == "" {
 		label = "Default"
@@ -463,7 +496,7 @@ func (m *Manager) SetEffort(sessionID, effort string) State {
 	effort = strings.TrimSpace(effort)
 	m.mu.Lock()
 	c := m.get(sessionID)
-	c.effort = effort
+	c.effort, c.heldEffort = effort, ""
 	c.effortChosen = effort != ""
 	st := m.metaLocked(c)
 	m.mu.Unlock()
@@ -471,12 +504,73 @@ func (m *Manager) SetEffort(sessionID, effort string) State {
 	return st
 }
 
-// Choices is the mode, model and effort a chat runs with. Empty model and
-// effort are the agent's own.
+// carryEffortLocked keeps to the level wanted, as the nearest there is. Nil
+// levels aren't known, so it is left to the agent to take it or not.
+func (c *chat) carryEffortLocked(wanted string, levels []string) {
+	c.effort, c.heldEffort = "", ""
+	switch {
+	case wanted == "" || levels == nil:
+		c.effort = wanted
+	default:
+		c.effort = NearestEffort(wanted, levels)
+	}
+	if c.effortChosen = c.effort != ""; !c.effortChosen {
+		c.heldEffort = wanted
+	}
+}
+
+// CarryEffort holds the effort chosen for a chat to the levels its model has. It
+// returns the one now in force, and whether that is another.
+func (m *Manager) CarryEffort(sessionID string, levels []string) (effort string, changed bool) {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	wanted, was := c.heldEffort, ""
+	if c.effortChosen {
+		wanted, was = c.effort, c.effort
+	}
+	if wanted == "" || levels == nil || slices.Contains(levels, was) {
+		m.mu.Unlock()
+		return was, false
+	}
+	c.carryEffortLocked(wanted, levels)
+	effort = c.effort
+	st := m.metaLocked(c)
+	m.mu.Unlock()
+	if effort == was {
+		return effort, false
+	}
+	m.emitMeta(sessionID, st)
+	return effort, true
+}
+
+// FitMode holds a chat to a mode its agent and model have (see ModeInForce). It
+// returns the one now in force, and whether that is another.
+func (m *Manager) FitMode(sessionID string, own []string, model *ModelInfo) (mode string, changed bool) {
+	m.mu.Lock()
+	c := m.get(sessionID)
+	wanted := cmp.Or(c.heldMode, c.mode)
+	mode = ModeInForce(wanted, own, model)
+	c.heldMode = ""
+	if mode != wanted {
+		c.heldMode = wanted
+	}
+	changed = mode != c.mode
+	c.mode = mode
+	st := m.metaLocked(c)
+	m.mu.Unlock()
+	if changed {
+		m.emitMeta(sessionID, st)
+	}
+	return mode, changed
+}
+
+// Choices is the mode, model and effort a chat runs with, and what is turned on
+// for it. Empty model and effort are the agent's own.
 type Choices struct {
 	Mode   string
 	Model  string
 	Effort string
+	Boosts Boosts
 }
 
 // SetInitialChoices is asked what a chat starts out with when it is first
@@ -488,12 +582,23 @@ func (m *Manager) SetInitialChoices(fn func(sessionID string) Choices) {
 }
 
 // Choices is what has been chosen for a session, leaving out what the agent
-// only reported.
+// only reported. What its agent or model can't do is in it all the same: InForce
+// is what it runs with.
 func (m *Manager) Choices(sessionID string) Choices {
+	out := m.InForce(sessionID)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c := m.get(sessionID)
-	out := Choices{Mode: c.mode}
+	out.Mode, out.Effort = cmp.Or(c.heldMode, out.Mode), cmp.Or(c.heldEffort, out.Effort)
+	return out
+}
+
+// InForce is Choices, held to what the session's agent and model can do.
+func (m *Manager) InForce(sessionID string) Choices {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	c := m.get(sessionID)
+	out := Choices{Mode: c.mode, Boosts: c.boosts}
 	if c.modelChosen {
 		out.Model = c.model
 	}
@@ -522,7 +627,10 @@ func (m *Manager) ReportMeta(sessionID, mode, model, effort string) {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	if strings.TrimSpace(mode) != "" {
-		c.mode = NormalizePermissionMode(mode)
+		// A mode of its own choosing (out of a plan, say) is what holds now.
+		if mode = NormalizePermissionMode(mode); mode != c.mode {
+			c.mode, c.heldMode = mode, ""
+		}
 	}
 	if model = strings.TrimSpace(model); model != "" && !c.modelChosen {
 		c.model = model
@@ -541,14 +649,14 @@ func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
 	m.mu.Lock()
 	c := m.get(sessionID)
 	if strings.TrimSpace(mode) != "" {
-		c.mode = NormalizePermissionMode(mode)
+		c.mode, c.heldMode = NormalizePermissionMode(mode), ""
 	}
 	if strings.TrimSpace(model) != "" {
 		c.model = strings.TrimSpace(model)
 		c.modelChosen = true
 	}
 	if strings.TrimSpace(effort) != "" {
-		c.effort = strings.TrimSpace(effort)
+		c.effort, c.heldEffort = strings.TrimSpace(effort), ""
 		c.effortChosen = true
 	}
 	st := m.metaLocked(c)

@@ -573,7 +573,7 @@ func (a *App) startSideChat(
 
 	var chosen chat.Choices
 	if a.chat != nil {
-		chosen = a.chat.Choices(parentID)
+		chosen = a.chat.InForce(parentID)
 	}
 	instructions := sideChatPrompt
 	if userInstr := strings.TrimSpace(a.ResolveAgentInstructions(adapterID)); userInstr != "" {

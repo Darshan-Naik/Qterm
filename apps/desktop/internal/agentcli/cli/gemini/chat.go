@@ -17,10 +17,10 @@ func (adapter) Chat() core.ChatProvider {
 		Bin:  "gemini",
 		Args: []string{"--acp"},
 		// Mode ids are matched against what the agent offers, best first.
+		// None reviews calls itself, so in auto the app does.
 		Modes: map[string][]string{
 			chat.ModeAsk:         {"default"},
 			chat.ModeAcceptEdits: {"autoEdit", "auto_edit", "accept-edits"},
-			chat.ModeAuto:        {"auto"},
 			chat.ModePlan:        {"plan"},
 			chat.ModeFullAccess:  {"yolo", "bypassPermissions"},
 		},

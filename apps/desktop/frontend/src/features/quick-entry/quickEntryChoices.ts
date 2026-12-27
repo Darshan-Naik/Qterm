@@ -1,11 +1,3 @@
-import {
-  chooseField,
-  chooseModel,
-  resolveChoiceModel,
-  type ChatChoiceModel,
-  type ChatChoices,
-} from "../chat/chatChoices.ts";
-
 /** The agent last sent to from the box on this device, from whatever is stored. "" for none. */
 export function storedAgent(raw: unknown): string {
   const agent = raw && typeof raw === "object" ? (raw as { agent?: unknown }).agent : undefined;
@@ -32,7 +24,7 @@ export function resolveQuickEntryAgent(
   return offered[0] ?? null;
 }
 
-/** One row in a picker list. A change of section draws a divider. */
+/** One row in a picker list. */
 export type QuickEntryOption = {
   id: string;
   label: string;
@@ -40,7 +32,8 @@ export type QuickEntryOption = {
   /** A project's colour, for its dot. */
   color?: string;
   checked?: boolean;
-  section?: string;
+  /** Can't be picked now; the hint says why. */
+  disabled?: boolean;
   /** Belongs to the row above it: a project's worktree. */
   nested?: boolean;
 };
@@ -92,44 +85,4 @@ export function placeOptions(
 export function pickPlace(optionId: string): QuickEntryPlace {
   const [projectId = "", worktree = ""] = optionId.split("\n");
   return { projectId, worktree };
-}
-
-const MODEL_PREFIX = "model:";
-const EFFORT_PREFIX = "effort:";
-
-/** Model and effort as one list: the models, then the chosen model's levels. */
-export function modelEffortOptions(
-  models: readonly (ChatChoiceModel & { label: string })[],
-  choices: ChatChoices,
-  effortLabel: (level: string) => string
-): QuickEntryOption[] {
-  const model = resolveChoiceModel(models, choices);
-  const effort = choices.effort || model?.defaultEffort;
-  return [
-    ...models.map((m) => ({
-      id: `${MODEL_PREFIX}${m.id}`,
-      label: m.label,
-      checked: m.id === model?.id,
-      section: "model",
-    })),
-    ...(model?.efforts ?? []).map((level) => ({
-      id: `${EFFORT_PREFIX}${level}`,
-      label: effortLabel(level),
-      checked: level === effort,
-      section: "effort",
-    })),
-  ];
-}
-
-/** Applies a pick from `modelEffortOptions`; unknown ids change nothing. */
-export function pickModelEffort(
-  models: readonly ChatChoiceModel[],
-  choices: ChatChoices,
-  optionId: string
-): ChatChoices {
-  if (optionId.startsWith(EFFORT_PREFIX)) {
-    return chooseField(choices, "effort", optionId.slice(EFFORT_PREFIX.length));
-  }
-  const model = models.find((m) => `${MODEL_PREFIX}${m.id}` === optionId);
-  return model ? chooseModel(choices, model) : choices;
 }

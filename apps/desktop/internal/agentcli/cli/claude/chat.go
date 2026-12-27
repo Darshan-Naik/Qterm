@@ -173,8 +173,19 @@ func chatArgs(opts core.ChatStartOptions, resume bool, withMCP bool) []string {
 	}
 	// Read only when the agent starts. Wins over what the user saved with
 	// /autocompact.
+	settings := map[string]any{}
 	if opts.AutoCompactWindow > 0 {
-		args = append(args, fmt.Sprintf(`--settings={"autoCompactWindow":%d}`, opts.AutoCompactWindow))
+		settings["autoCompactWindow"] = opts.AutoCompactWindow
+	}
+	if opts.Boosts.Speed == fastSpeed {
+		settings["fastMode"] = true
+	}
+	if opts.Boosts.Ultracode {
+		settings["ultracode"] = true
+	}
+	if len(settings) > 0 {
+		raw, _ := json.Marshal(settings)
+		args = append(args, "--settings="+string(raw))
 	}
 	// MCP servers go in the handshake rather than on the command line, where
 	// their env (tokens) would be readable by other processes.
@@ -403,6 +414,8 @@ type connection struct {
 	// the timers and approvals it starts.
 	mu        sync.Mutex
 	tools     *toolTracker
+	boosts    chat.Boosts
+	slowSaid  bool // that a turn wasn't fast after all
 	sessionID string
 	working   bool
 	lastLine  time.Time
@@ -445,6 +458,7 @@ func newConnection(opts core.ChatStartOptions, host core.ChatHost) *connection {
 	c := &connection{
 		host:          host,
 		opts:          opts,
+		boosts:        opts.Boosts,
 		run:           uuid.NewString()[:8],
 		pending:       map[string]chan controlResult{},
 		done:          make(chan struct{}),
@@ -943,6 +957,8 @@ func (c *connection) ListModels() ([]core.ChatModel, error) {
 			}
 		}
 	}
+	// Older versions don't say which models have auto mode.
+	saysAuto := slices.ContainsFunc(models, func(m jsonObj) bool { return isTrue(m["supportsAutoMode"]) })
 	out := make([]core.ChatModel, 0, len(models))
 	for _, m := range models {
 		if namesake != nil && str(m["value"]) == str(namesake["value"]) {
@@ -965,6 +981,10 @@ func (c *connection) ListModels() ([]core.ChatModel, error) {
 		}
 		out = append(out, core.ChatModel{
 			ID: str(m["value"]), Label: label, Description: str(m["description"]), Efforts: efforts,
+			Speeds: speedsOf(m), NoAuto: saysAuto && !isTrue(m["supportsAutoMode"]),
+			// Not said in the list. The models that take it are the ones with this
+			// level, which is what it ran at when it was a level itself.
+			Ultracode: slices.Contains(efforts, "xhigh"),
 		})
 	}
 	return out, nil
@@ -999,9 +1019,12 @@ func (c *connection) SetEffort(effort string) error {
 	if effort != "" {
 		level = effort
 	}
-	if _, err := c.request("apply_flag_settings", map[string]any{
-		"settings": map[string]any{"effortLevel": level},
-	}, controlTimeout); err != nil {
+	settings := map[string]any{"effortLevel": level}
+	// A new level turns ultracode off unless it is said along with it.
+	if c.boostsOn().Ultracode {
+		settings["ultracode"] = true
+	}
+	if _, err := c.request("apply_flag_settings", map[string]any{"settings": settings}, controlTimeout); err != nil {
 		return err
 	}
 	if effort != "" {

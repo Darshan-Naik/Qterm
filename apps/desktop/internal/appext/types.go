@@ -1,5 +1,7 @@
 package appext
 
+import "qterm/internal/chat"
+
 // Capability strings an extension may request. Storage, own UI, and own
 // commands need no grant.
 var Capabilities = []string{
@@ -499,8 +501,9 @@ type AgentModel struct {
 	Efforts     []string `json:"efforts"`
 }
 
-// PermissionModes are the modes sessions.create takes, in the order shown.
-var PermissionModes = []string{"ask", "accept-edits", "plan", "auto", "full-access"}
+// PermissionModes are the modes sessions.create takes, in the order shown. An
+// agent may have only some of them: agents.list says which.
+var PermissionModes = chat.ModeOrder
 
 // ProjectInfo is a project summary for host API callers.
 type ProjectInfo struct {

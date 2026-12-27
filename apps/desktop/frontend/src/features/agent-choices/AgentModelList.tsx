@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Search } from "lucide-react";
+import { nearestEffort } from "@/lib/effort";
 import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { AgentRail } from "./AgentRail";
-import { EffortBar } from "./EffortBar";
+import { BoostsRow } from "./BoostsRow";
+import { EffortColumn } from "./EffortColumn";
 import { ManageAgentsButton } from "./ManageAgentsButton";
 import { ModelOption } from "./ModelOption";
 import type { AgentModelPickerProps } from "./AgentModelPicker";
@@ -10,20 +12,28 @@ import { pickRow, rowsOf, searchRows, type ModelRow, type PickerModel } from "./
 
 type AgentModelListProps = Pick<
   AgentModelPickerProps,
-  "agents" | "value" | "switchBlocked" | "switchNote" | "note" | "emptyLabel" | "onChange" | "onClear"
+  "agents" | "value" | "boosts" | "onBoosts" | "switchBlocked" | "note" | "emptyLabel" | "onChange" | "onClear" | "inTerminal"
 > & {
   modelsOf: (adapterId: string) => readonly PickerModel[];
   modelInForce: (adapterId: string) => PickerModel | null;
   withDefault: boolean;
+  /** The level in force; unset where its model has none. */
+  effort?: string;
+  /** What was in force before a model with none. */
+  heldEffort?: string;
+  /** What an agent's new chats start at. */
+  usualEffort: (adapterId: string) => string | undefined;
   initialQuery: string;
+  /** Not in a window that has no Settings to open. */
+  canManage: boolean;
   onDone: () => void;
 };
 
 const keyOf = (row: ModelRow) => `${row.adapterId}:${row.model?.id ?? ""}`;
 
-/** An agent with only a terminal interface has no models to pick here. */
-const describe = (row: ModelRow, agent: AgentAdapter | undefined) =>
-  row.model ? row.model.description : agent && !agent.chat ? "Opens in a terminal" : undefined;
+/** One that opens in a terminal has no models to pick here. */
+const describe = (row: ModelRow, agent: AgentAdapter | undefined, inTerminal: boolean) =>
+  row.model ? row.model.description : inTerminal || (agent && !agent.chat) ? "Opens in a terminal" : undefined;
 
 /** What the picker opens. Mounted with it, so it starts afresh each time. */
 export function AgentModelList({
@@ -32,13 +42,19 @@ export function AgentModelList({
   modelsOf,
   modelInForce,
   withDefault,
+  effort: effortInForce,
+  heldEffort,
+  usualEffort,
+  boosts,
+  onBoosts,
   switchBlocked,
-  switchNote,
   note,
   emptyLabel,
   onChange,
   onClear,
+  inTerminal,
   initialQuery,
+  canManage,
   onDone,
 }: AgentModelListProps) {
   const [shownId, setShownId] = useState(value?.adapterId ?? agents[0]?.id ?? "");
@@ -66,7 +82,11 @@ export function AgentModelList({
   // Opens on the model in force, or the best match of what it opened with.
   const [highlight, setHighlight] = useState(() => (initialQuery ? 0 : Math.max(0, rows.findIndex(isPicked))));
   const active = Math.min(highlight, rows.length - 1);
+  // The level chosen for an agent that isn't picked yet.
+  const [nextEffort, setNextEffort] = useState<string>();
   const listRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const levelsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     listRef.current?.querySelector('[data-highlighted="true"]')?.scrollIntoView({ block: "nearest" });
   }, [active]);
@@ -77,17 +97,18 @@ export function AgentModelList({
   };
   const isBlocked = (row: ModelRow) => !!switchBlocked && row.adapterId !== value?.adapterId;
 
+  // The level a pick carries on at, where its model has it.
+  const wantedFor = (adapterId: string) =>
+    (adapterId === value?.adapterId ? undefined : nextEffort) ?? effortInForce ?? heldEffort ?? usualEffort(adapterId);
+
   const pick = (row: ModelRow | undefined) => {
     if (!row || isBlocked(row)) return;
     // Picked again, it is what the user wants: there was only the effort left to choose.
     if (isPicked(row)) return onDone();
     const moves = row.adapterId !== value?.adapterId;
-    onChange(pickRow(value, row), moves ? "agent" : "model");
-    // With levels to choose from, they are now along the bottom; unless moving
-    // to another agent asks something first.
-    if (!row.model?.efforts?.length || (moves && switchNote)) {
-      return onDone();
-    }
+    onChange(pickRow(row, wantedFor(row.adapterId)), moves ? "agent" : "model");
+    // Stays open for the level, unless that was chosen first or there is none.
+    if (!row.model?.efforts?.length || (moves && nextEffort)) return onDone();
     setShownId(row.adapterId);
     setQuery("");
     const own = everyRow.filter((r) => r.adapterId === row.adapterId);
@@ -96,7 +117,14 @@ export function AgentModelList({
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if (event.key === "ArrowRight" && event.target === searchRef.current && searchRef.current.selectionStart === query.length) {
+      const levels = levelsRef.current;
+      const level =
+        levels?.querySelector<HTMLElement>('[aria-checked="true"]') ?? levels?.querySelector<HTMLElement>('[role="radio"]');
+      if (!level) return;
+      event.preventDefault();
+      level.focus();
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
       setHighlight((active + step + rows.length) % Math.max(1, rows.length));
@@ -107,8 +135,23 @@ export function AgentModelList({
   };
 
   const current = value && mine && (value.model || !withDefault) ? modelInForce(shownId) : null;
+  // Of the model it would run on. One that isn't listed has its agent's levels,
+  // and one left to the agent has none to pick yet.
+  const leftOpen = withDefault && !current;
+  const effortModel = leftOpen ? null : (modelInForce(shownId) ?? modelsOf(shownId)[0]);
+  const efforts = effortModel?.efforts ?? [];
+  const wanted = wantedFor(shownId);
+  const effort = (wanted && nearestEffort(wanted, efforts)) || effortModel?.defaultEffort;
+  const pickEffort = (level: string) => {
+    if (!mine || !value) {
+      setNextEffort(level);
+      return;
+    }
+    onChange({ ...value, model: value.model ?? current?.id, effort: level }, "effort");
+    onDone();
+  };
   return (
-    <div className="flex h-80 flex-col" onKeyDown={onKeyDown}>
+    <div className="flex h-[21.5rem] flex-col" onKeyDown={onKeyDown}>
       {note ? (
         <div className="border-b border-border/60 px-3 py-1.5 text-[10.5px] text-muted-foreground">{note}</div>
       ) : null}
@@ -121,26 +164,29 @@ export function AgentModelList({
             pickedId={value?.adapterId}
             onShow={(id) => {
               setShownId(id);
-              look("");
+              setQuery("");
+              const own = everyRow.filter((row) => row.adapterId === id);
+              setHighlight(Math.max(0, own.findIndex((row) => row.model && row.model.id === modelInForce(id)?.id)));
             }}
-            onManage={onDone}
+            onManage={canManage ? onDone : undefined}
           />
         )}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="flex items-center gap-2 border-b border-border/60 px-2.5 py-1.5">
             <Search className="size-3.5 shrink-0 text-muted-foreground" />
             <input
+              ref={searchRef}
               autoFocus
               value={query}
               onChange={(event) => look(event.target.value)}
-              placeholder={soleAgent && shown ? `Search ${shown.name} models` : "Search every agent's models"}
+              placeholder={soleAgent ? "Search models" : "Search all models"}
               aria-label="Search models"
               className="h-6 min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
             />
-            {soleAgent ? <ManageAgentsButton side="top" className="size-6" onManage={onDone} /> : null}
+            {soleAgent && canManage ? <ManageAgentsButton side="top" className="size-6" onManage={onDone} /> : null}
           </div>
-          {!searching && !mine && value && (switchBlocked || switchNote) ? (
-            <div className="px-3 pt-2 text-[11px] text-muted-foreground">{switchBlocked ?? switchNote}</div>
+          {!searching && !mine && value && switchBlocked ? (
+            <div className="px-3 pt-2 text-[11px] text-muted-foreground">{switchBlocked}</div>
           ) : null}
           <div ref={listRef} role="listbox" aria-label="Models" className="min-h-0 flex-1 overflow-y-auto p-1">
             {onClear && !searching ? (
@@ -161,7 +207,9 @@ export function AgentModelList({
                   key={keyOf(row)}
                   agentId={searching && !soleAgent ? row.adapterId : undefined}
                   label={row.model?.label ?? (searching ? `${row.agentName} default model` : "Default model")}
-                  description={describe(row, agents.find((a) => a.id === row.adapterId))}
+                  description={describe(row, agents.find((a) => a.id === row.adapterId), !!inTerminal?.(row.adapterId))}
+                  // Two of a name are told apart by what they say of themselves.
+                  described={!row.model || rows.some((r) => r !== row && r.model?.label === row.model?.label)}
                   selected={isPicked(row)}
                   highlighted={index === active}
                   disabled={isBlocked(row)}
@@ -172,18 +220,19 @@ export function AgentModelList({
             )}
           </div>
         </div>
-      </div>
-      {value && current?.efforts?.length ? (
-        <EffortBar
-          efforts={current.efforts}
-          value={value.effort}
-          defaultEffort={current.defaultEffort}
-          onPick={(effort) => {
-            const { effort: _before, ...rest } = value;
-            onChange({ ...rest, model: value.model ?? current.id, ...(effort ? { effort } : {}) }, "effort");
-            onDone();
-          }}
+        <EffortColumn
+          listRef={levelsRef}
+          efforts={efforts}
+          value={effort}
+          defaultEffort={effortModel?.defaultEffort}
+          empty={effortModel ? "No effort levels" : "Default"}
+          disabled={!!switchBlocked && !mine}
+          onPick={pickEffort}
+          onLeave={() => searchRef.current?.focus()}
         />
+      </div>
+      {mine && onBoosts && modelsOf(shownId).some((m) => m.speeds?.length || m.ultracode) ? (
+        <BoostsRow model={current} boosts={boosts ?? {}} onChange={onBoosts} />
       ) : null}
     </div>
   );

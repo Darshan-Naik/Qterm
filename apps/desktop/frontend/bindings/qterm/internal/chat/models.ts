@@ -79,6 +79,23 @@ export interface BackgroundTask {
 }
 
 /**
+ * Boosts is what a chat can spend more on, each off until the user turns it on
+ * for that chat. Never a default for new ones, never carried to another agent:
+ * both cost more than they show.
+ */
+export interface Boosts {
+    /**
+     * Speed is a ModelSpeed id; "" is the standard speed.
+     */
+    "speed"?: string;
+
+    /**
+     * Ultracode has the agent split work over agents of its own at every turn.
+     */
+    "ultracode"?: boolean;
+}
+
+/**
  * ContextBreakdown is what is taking up the conversation's space. Agents
  * that report only totals leave Rows empty.
  */
@@ -310,6 +327,21 @@ export interface ModelInfo {
      * DefaultEffort is what it runs at with none chosen, once that is known.
      */
     "defaultEffort"?: string;
+
+    /**
+     * Speeds are faster ways it can answer; none where there is only the one.
+     */
+    "speeds"?: ModelSpeed[] | null;
+
+    /**
+     * Ultracode: it can run in ultracode (see Boosts).
+     */
+    "ultracode"?: boolean;
+
+    /**
+     * NoAuto: it can't run in the auto permission mode, though its agent has one.
+     */
+    "noAuto"?: boolean;
 }
 
 /**
@@ -321,12 +353,11 @@ export interface ModelOption {
 }
 
 /**
- * PermissionModeOption is one entry in the permission mode picker.
+ * ModelSpeed is a faster way a model can answer, beside its standard speed.
  */
-export interface PermissionModeOption {
+export interface ModelSpeed {
     "id": string;
     "label": string;
-    "hint"?: string;
 }
 
 /**
@@ -403,6 +434,17 @@ export interface State {
     "permissionMode"?: string;
     "model"?: string;
     "effort"?: string;
+
+    /**
+     * Boosts is what the user turned on, whether or not the model has it.
+     */
+    "boosts"?: Boosts;
+
+    /**
+     * NextAgent is another agent picked to answer the next message: the mode,
+     * model, effort and boosts here are then that one's.
+     */
+    "nextAgent"?: string;
     "suggestion"?: string;
     "error"?: string;
     "canRetry"?: boolean;

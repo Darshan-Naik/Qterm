@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { agentModes, modelAllowsMode, type ModeId, type ModeModel } from "@/lib/permissionModes";
 import { NotebookPen, ShieldAlert, ShieldCheck, ShieldOff, Sparkles } from "lucide-react";
 
 export type ModeLook = {
@@ -7,10 +8,6 @@ export type ModeLook = {
   Icon: ComponentType<{ className?: string }>;
   tone: string;
 };
-
-export const MODE_ORDER = ["ask", "accept-edits", "auto", "full-access", "plan"] as const;
-
-export type ModeId = (typeof MODE_ORDER)[number];
 
 // Status tokens, so themes carry through.
 export const MODE_LOOKS: Record<ModeId, ModeLook> = {
@@ -28,7 +25,7 @@ export const MODE_LOOKS: Record<ModeId, ModeLook> = {
   },
   auto: {
     label: "Auto",
-    hint: "The agent's own safety check decides each action and asks only when unsure",
+    hint: "Goes ahead with routine actions; asks about risky ones",
     Icon: Sparkles,
     tone: "text-[color:var(--color-status-success)]",
   },
@@ -45,3 +42,16 @@ export const MODE_LOOKS: Record<ModeId, ModeLook> = {
     tone: "text-primary",
   },
 };
+
+export type ModeOption = ModeLook & { id: ModeId; disabled: boolean };
+
+/**
+ * The modes to offer: the ones the agent has, with what the model rules out
+ * greyed rather than gone, saying so.
+ */
+export function modeOptions(own: readonly string[] | undefined, model: ModeModel): ModeOption[] {
+  return agentModes(own).map((id) => {
+    const disabled = !modelAllowsMode(id, model);
+    return { id, ...MODE_LOOKS[id], disabled, ...(disabled ? { hint: "Not on this model" } : {}) };
+  });
+}

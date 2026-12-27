@@ -177,16 +177,12 @@ func listed[T any](list []T, name func(T) string) string {
 
 // ── How much it may do ──
 
-var modeRank = map[string]int{
-	chat.ModePlan: 0, chat.ModeAsk: 1, chat.ModeAcceptEdits: 2, chat.ModeAuto: 3, chat.ModeFullAccess: 4,
-}
-
 // NoMoreThan is mode, held to limit. Work passed on never gets more leave than
 // whoever passed it on has: or a session made to ask first could get round it
 // by asking another.
 func NoMoreThan(mode, limit string) string {
 	mode, limit = chat.NormalizePermissionMode(mode), chat.NormalizePermissionMode(limit)
-	if modeRank[mode] <= modeRank[limit] {
+	if chat.ModeRank(mode) <= chat.ModeRank(limit) {
 		return mode
 	}
 	return limit
@@ -195,5 +191,5 @@ func NoMoreThan(mode, limit string) string {
 // ActsAlone reports a mode in which the agent already acts without the user
 // saying yes to each step.
 func ActsAlone(mode string) bool {
-	return modeRank[chat.NormalizePermissionMode(mode)] >= modeRank[chat.ModeAuto]
+	return chat.ModeRank(mode) >= chat.ModeRank(chat.ModeAuto)
 }

@@ -524,6 +524,13 @@ func (c *connection) handleResult(msg jsonObj) {
 	failureShown := c.failureShown
 	c.failureShown = false
 	uuid := str(msg["uuid"])
+	// Turned on, but the agent answered at standard speed. Said once.
+	if c.boosts.Speed != "" && !c.slowSaid && !isTrue(msg["is_error"]) {
+		if why := whyNotFast(msg); why != "" {
+			c.slowSaid = true
+			c.host.UpsertItem(chat.Item{Kind: "notice", ID: "fast:" + uuid, Tone: "info", Text: why})
+		}
+	}
 	reason := str(msg["terminal_reason"])
 	subtype := str(msg["subtype"])
 	switch {

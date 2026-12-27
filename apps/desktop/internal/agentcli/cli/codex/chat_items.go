@@ -319,6 +319,34 @@ func planStatus(steps []chat.PlanStep) string {
 	}
 }
 
+// standardTier is the one that is no faster, said outright: a turn's tier holds
+// for the ones after it, so leaving it out wouldn't turn a faster one off.
+const standardTier = "default"
+
+// speedsOf is a model's faster tiers: named, or in older versions only ids.
+func speedsOf(model map[string]any) []chat.ModelSpeed {
+	var out []chat.ModelSpeed
+	add := func(id, label string) {
+		if id == "" || id == standardTier {
+			return
+		}
+		if label == "" {
+			label = strings.ToUpper(id[:1]) + id[1:]
+		}
+		out = append(out, chat.ModelSpeed{ID: id, Label: label})
+	}
+	if tiers := asArray(model["serviceTiers"]); len(tiers) > 0 {
+		for _, tier := range tiers {
+			add(asString(asRecord(tier)["id"]), asString(asRecord(tier)["name"]))
+		}
+		return out
+	}
+	for _, id := range asArray(model["additionalSpeedTiers"]) {
+		add(asString(id), "")
+	}
+	return out
+}
+
 func toModel(raw any) (core.ChatModel, bool) {
 	model := asRecord(raw)
 	id := asString(model["id"])
@@ -337,7 +365,7 @@ func toModel(raw any) (core.ChatModel, bool) {
 	}
 	return core.ChatModel{
 		ID: id, Label: label, Description: asString(model["description"]), Efforts: efforts,
-		DefaultEffort: asString(model["defaultReasoningEffort"]),
+		DefaultEffort: asString(model["defaultReasoningEffort"]), Speeds: speedsOf(model),
 	}, true
 }
 

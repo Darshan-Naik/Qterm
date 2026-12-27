@@ -7,13 +7,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import type { ChatModeOption } from "../types";
-import { MODE_LOOKS, MODE_ORDER } from "./modeLooks";
+import type { ModeModel } from "@/lib/permissionModes";
+import { MODE_LOOKS, modeOptions } from "./modeLooks";
 import { NextTurnLabel } from "./NextTurnLabel";
 
 type ComposerModePickerProps = {
   mode?: string;
-  modes?: ChatModeOption[];
+  /** The modes the agent has; absent for all. */
+  agentModes?: readonly string[];
+  /** The model it runs on, which may rule some out. */
+  model?: ModeModel;
   disabled?: boolean;
   /** Mid-turn, and the agent only takes this up on its next one. */
   nextTurnOnly?: boolean;
@@ -25,22 +28,16 @@ type ComposerModePickerProps = {
 /** How much the agent may do without asking. */
 export const ComposerModePicker = memo(function ComposerModePicker({
   mode,
-  modes,
+  agentModes,
+  model,
   disabled,
   nextTurnOnly,
   unsetLabel,
   onChange,
 }: ComposerModePickerProps) {
-  const options = useMemo(() => {
-    const byId = new Map((modes || []).map((m) => [m.id, m]));
-    return MODE_ORDER.map((id) => ({
-      id,
-      ...MODE_LOOKS[id],
-      label: byId.get(id)?.label || MODE_LOOKS[id].label,
-      hint: byId.get(id)?.hint || MODE_LOOKS[id].hint,
-    }));
-  }, [modes]);
-  const current = options.find((o) => o.id === (mode || "ask")) || options[0];
+  const options = useMemo(() => modeOptions(agentModes, model), [agentModes, model]);
+  const currentId = options.find((o) => o.id === (mode || "ask"))?.id ?? options[0].id;
+  const current = { id: currentId, ...MODE_LOOKS[currentId] };
   const unset = !mode && unsetLabel !== undefined;
 
   return (
@@ -70,6 +67,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
         {options.map((option) => (
           <DropdownMenuItem
             key={option.id}
+            disabled={option.disabled}
             onClick={() => onChange(option.id)}
             className="items-start gap-2 py-1.5"
           >

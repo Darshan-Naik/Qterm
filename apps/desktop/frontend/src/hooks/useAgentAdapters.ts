@@ -21,6 +21,8 @@ export type AgentAdapter = {
   appTools: boolean;
   /** Takes the user's standing instructions in a terminal too, not only in a chat. */
   terminalInstructions: boolean;
+  /** The permission modes its chats can be in. Absent for all. */
+  permissionModes?: readonly string[];
   /** Its command-line tool is on this machine. */
   installed: boolean;
   /** What installs it, when the install check says. */
@@ -48,7 +50,7 @@ function bindRefresh() {
   EventsOn("providers:changed", invalidateAgentCLIs);
 }
 
-function describe(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter {
+export function toAgentAdapter(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter {
   const install = installs?.find((i) => i.adapterId === cli.id);
   const installed = isAgentInstalled(installs, cli);
   return {
@@ -58,6 +60,7 @@ function describe(cli: AgentCLI, installs: AgentInstall[] | null): AgentAdapter 
     chat: Boolean(cli.features?.chat),
     appTools: Boolean(cli.features?.appTools),
     terminalInstructions: Boolean(cli.features?.terminalInstructions),
+    permissionModes: cli.permissionModes ?? undefined,
     installed,
     installCommand: install?.command || cli.installCommand,
     status: agentStatus(installed, install),
@@ -99,7 +102,7 @@ export function useAgentCatalog(enabled = true) {
 export function useAgentAdapters(enabled = true): AgentAdapter[] {
   const { clis, disabled, installs } = useAgentCatalog(enabled);
   return useMemo(
-    () => agentsInUse(clis, disabled).map((c) => describe(c, installs)),
+    () => agentsInUse(clis, disabled).map((c) => toAgentAdapter(c, installs)),
     [clis, disabled, installs]
   );
 }

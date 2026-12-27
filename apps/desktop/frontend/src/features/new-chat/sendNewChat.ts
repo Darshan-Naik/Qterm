@@ -1,6 +1,7 @@
 import { Call } from "@wailsio/runtime";
 import { toast } from "sonner";
-import { ChatSend, CreateBot, SendFirstPrompt } from "../../../wailsjs/go/main/App";
+import { ChatSend, ChatSetBoosts, CreateBot, SendFirstPrompt } from "../../../wailsjs/go/main/App";
+import type { ChatBoosts } from "@/features/agent-choices";
 import { applyChatChoices, hasChatChoices, type ChatChoices } from "@/features/chat";
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import { expiresAtFor, openSchedulesManager, timingFromDraft } from "@/features/schedules";
@@ -39,6 +40,7 @@ export async function startSession(opts: {
   choices: ChatChoices;
   /** What the agent's chats start with by themselves. */
   startedWith: ChatChoices;
+  boosts?: ChatBoosts;
 }): Promise<boolean> {
   const info = await createAgentChat(opts.projectId, {
     adapterId: opts.adapterId,
@@ -49,6 +51,7 @@ export async function startSession(opts: {
   const failed = (e: unknown) => toast.error(errorMessage(e, "Couldn't send the message"));
   if (opts.inChat) {
     await applyChatChoices(info.id, opts.choices, opts.startedWith);
+    if (opts.boosts) await ChatSetBoosts(info.id, opts.boosts).catch(() => undefined);
     const prompt =
       opts.text || (opts.attachments.length === 1 ? "See the attachment." : "See the attachments.");
     const images = opts.attachments.map(({ mediaType, data }) => ({ mediaType, data }));

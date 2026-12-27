@@ -48,7 +48,8 @@ export const StartedSessionCard = memo(function StartedSessionCard({
   const field = (key: string) => (typeof input[key] === "string" ? (input[key] as string) : "");
   const title = shown?.name || field("title") || field("name") || "New session";
   const agent = shown?.adapterId || field("agent") || field("adapterId");
-  const modelId = chat?.model || field("model");
+  // While another agent is set up to take over, the model shown is that one's.
+  const modelId = (chat?.nextAgent ? "" : chat?.model) || field("model");
   const model = models[agent]?.find((m) => m.id === modelId)?.label ?? modelId;
   const line = look?.live ? latestDoing(chat?.items) : session?.delegated?.summary;
   const label = starting

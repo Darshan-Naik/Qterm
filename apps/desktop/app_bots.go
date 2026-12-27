@@ -172,7 +172,7 @@ func (a *App) applyBotIdentity(before, after config.BotMeta) {
 	if before.AdapterID != after.AdapterID {
 		// Another agent can't continue this one's conversation: it starts its
 		// own, with a hand-off of this one.
-		if _, err := a.moveChatToAgent(after.SessionID, agentMove{adapterID: after.AdapterID}); err != nil {
+		if _, err := a.moveChatToAgent(after.SessionID, agentMove{adapterID: after.AdapterID, owned: true}); err != nil {
 			println("bot agent change:", err.Error())
 		}
 		return

@@ -85,9 +85,11 @@ func (adapter) Chat() core.ChatProvider {
 		IsQuestion: func(toolCallID string) bool {
 			return strings.HasPrefix(toolCallID, "interaction_")
 		},
-		Steers:         true,
-		Subagents:      subagents{},
-		HiddenCommands: []string{"logout"},
+		Steers: true,
+		// It says only the levels of the model in force.
+		EffortsPerModel: true,
+		Subagents:       subagents{},
+		HiddenCommands:  []string{"logout"},
 	})
 }
 
