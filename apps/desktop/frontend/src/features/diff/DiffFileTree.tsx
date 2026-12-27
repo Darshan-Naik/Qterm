@@ -14,6 +14,7 @@ export function DiffFileTree({
   onJump,
   isViewed,
   noteCounts,
+  noteNoun,
   className,
 }: {
   files: DiffFile[];
@@ -23,6 +24,8 @@ export function DiffFileTree({
   isViewed?: (file: DiffFile) => boolean;
   /** Notes waiting on each file, by path. */
   noteCounts?: ReadonlyMap<string, number>;
+  /** What is counted, when it isn't notes. */
+  noteNoun?: string;
   className?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -73,7 +76,7 @@ export function DiffFileTree({
                 >
                   {name}
                 </span>
-                <NoteCount count={noteCounts?.get(file.path) ?? 0} />
+                <NoteCount count={noteCounts?.get(file.path) ?? 0} noun={noteNoun} />
                 {viewed ? <CircleCheck className="size-3 shrink-0 text-primary" aria-label="Viewed" /> : null}
                 {file.additions > 0 ? (
                   <span className="shrink-0 text-[10.5px] tabular-nums text-emerald-500">

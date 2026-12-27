@@ -33,6 +33,53 @@ function queued<T>(job: () => Promise<T>): Promise<T> {
 // shown twice, is coloured once.
 const done = new WeakMap<readonly DiffLine[], Map<string, Map<number, string>>>();
 
+/** The colours a theme gives diff rows, by its own name for them. */
+export function useDiffTheme(): string {
+  const appTheme = useUI((s) => s.theme);
+  const extKey = useActiveExtensionThemeKey();
+  // A reload can change a theme's editor colours under the same key.
+  const editor = useActiveEditorTheme();
+  return `${appTheme}|${extKey ?? ""}|${editor ? editorThemeName(editor) : ""}`;
+}
+
+/** Rows already coloured in this theme. */
+export function coloursOf(lines: readonly DiffLine[], theme: string): Map<number, string> | undefined {
+  return done.get(lines)?.get(theme);
+}
+
+/**
+ * Colours one file's diff rows in the app's current theme and remembers them.
+ * Null when it isn't worth it, or `wanted` turned false while it waited its turn.
+ */
+export function colourRows(
+  path: string,
+  lines: readonly DiffLine[],
+  theme: string,
+  wanted: () => boolean
+): Promise<Map<number, string> | null> {
+  const language = languageOf(path);
+  if (lines.length === 0 || language === "plaintext" || diffChars(lines) > MAX_HIGHLIGHT_CHARS) {
+    return Promise.resolve(null);
+  }
+  const { oldSide, newSide } = diffSides(lines);
+  return queued(async () => {
+    const ready = coloursOf(lines, theme);
+    if (ready || !wanted()) return ready ?? null;
+    // Token colours come from the editor theme, which is global: make sure
+    // it is the app's even if no editor has been opened yet.
+    const { syncMonacoTheme } = await loadMonaco();
+    syncMonacoTheme();
+    const oldRows = await colorize(oldSide.map((i) => lines[i].text), language);
+    const newRows = await colorize(newSide.map((i) => lines[i].text), language);
+    if (!oldRows || !newRows) return null;
+    const html = mergeSides(lines, oldSide, newSide, oldRows, newRows);
+    const byTheme = done.get(lines) ?? new Map<string, Map<number, string>>();
+    byTheme.set(theme, html);
+    done.set(lines, byTheme);
+    return html;
+  });
+}
+
 type Highlight = { lines: readonly DiffLine[]; theme: string; html: Map<number, string> };
 
 /**
@@ -44,43 +91,22 @@ export function useDiffHighlight(
   lines: readonly DiffLine[],
   opts: { enabled: boolean; binary?: boolean }
 ): Map<number, string> | null {
-  const appTheme = useUI((s) => s.theme);
-  const extKey = useActiveExtensionThemeKey();
-  // A reload can change a theme's editor colours under the same key.
-  const editor = useActiveEditorTheme();
-  const theme = `${appTheme}|${extKey ?? ""}|${editor ? editorThemeName(editor) : ""}`;
+  const theme = useDiffTheme();
   const [highlight, setHighlight] = useState<Highlight | null>(null);
   const { enabled, binary } = opts;
 
   useEffect(() => {
     if (!enabled || binary || lines.length === 0) return;
-    const ready = done.get(lines)?.get(theme);
+    const ready = coloursOf(lines, theme);
     if (ready) {
       setHighlight({ lines, theme, html: ready });
       return;
     }
-    const language = languageOf(path);
-    if (language === "plaintext" || diffChars(lines) > MAX_HIGHLIGHT_CHARS) return;
-    const { oldSide, newSide } = diffSides(lines);
-
+    // Folded, scrolled past or replaced while it waited its turn.
     let alive = true;
-    void queued(async () => {
-      // Folded, scrolled past or replaced while it waited its turn.
-      if (!alive) return null;
-      // Token colours come from the editor theme, which is global: make sure
-      // it is the app's even if no editor has been opened yet.
-      const { syncMonacoTheme } = await loadMonaco();
-      syncMonacoTheme();
-      const oldRows = await colorize(oldSide.map((i) => lines[i].text), language);
-      const newRows = await colorize(newSide.map((i) => lines[i].text), language);
-      return oldRows && newRows ? mergeSides(lines, oldSide, newSide, oldRows, newRows) : null;
-    })
+    void colourRows(path, lines, theme, () => alive)
       .then((html) => {
-        if (!html) return;
-        const byTheme = done.get(lines) ?? new Map<string, Map<number, string>>();
-        byTheme.set(theme, html);
-        done.set(lines, byTheme);
-        if (alive) setHighlight({ lines, theme, html });
+        if (html && alive) setHighlight({ lines, theme, html });
       })
       .catch(() => undefined);
     return () => {

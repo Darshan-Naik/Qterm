@@ -21,7 +21,6 @@ import { MOTION_SPRING_PILL } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { GitReviewScopeInput } from "@/queries";
 import { useUI } from "@/store/ui";
-import { diffSignature } from "@/features/diff/diffSignature";
 import {
   initialReviewScope,
   onReviewScopeRequest,
@@ -43,12 +42,10 @@ import {
   type ReviewNoteInput,
 } from "./reviewNotes";
 import { useReviewData } from "./useReviewData";
-import { useViewedFiles } from "@/features/diff/useViewedFiles";
+import { useDiffFolds } from "@/features/diff/useDiffFolds";
 
 /** Cap heavy file mounts; grow on scroll so the first paint stays light. */
 const REVIEW_MOUNT_BATCH = 12;
-/** Files with more changed lines than this start folded. */
-const LARGE_FILE_CHANGES = 800;
 
 const SCOPES: [ReviewScopeKind, string][] = [
   ["uncommitted", "Uncommitted"],
@@ -87,7 +84,6 @@ export function ChangesReviewPanel({
   const [kind, setKind] = useState<ReviewScopeKind>(() => initialReviewScope(path));
   const [base, setBase] = useState("");
   const [commitHash, setCommitHash] = useState("");
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
   const [activePath, setActivePath] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(loadSidebarOpen);
   const [mountLimit, setMountLimit] = useState(REVIEW_MOUNT_BATCH);
@@ -130,6 +126,9 @@ export function ChangesReviewPanel({
   const branch = useReviewData(path, { kind: "all", base: base || undefined }, kind === "commit");
   const data = review.data;
   const files = data?.files ?? null;
+  const scopeId = kind === "commit" ? `commit:${commitHash}` : kind === "all" ? `all:${base}` : "uncommitted";
+  const { isViewed, isExpanded, toggleExpanded, toggleViewed, expand, setAllExpanded, reset, viewedCount, anyExpanded } =
+    useDiffFolds(files, `qterm.reviewViewed.${projectId}:${path}:${scopeId}`);
 
   // Said back to the agent with each note, so it knows which change is meant.
   const context =
@@ -147,10 +146,10 @@ export function ChangesReviewPanel({
 
   useEffect(() => {
     setMountLimit(REVIEW_MOUNT_BATCH);
-    setFolded({});
+    reset();
     setActivePath(null);
     listRef.current?.scrollTo({ top: 0 });
-  }, [kind, base, commitHash, path]);
+  }, [kind, base, commitHash, path, reset]);
 
   useEffect(
     () =>
@@ -164,47 +163,6 @@ export function ChangesReviewPanel({
     setKind(next);
     rememberReviewScope(path, next);
   };
-
-  const scopeId = kind === "commit" ? `commit:${commitHash}` : kind === "all" ? `all:${base}` : "uncommitted";
-  const { viewed, setFileViewed } = useViewedFiles(`qterm.reviewViewed.${projectId}:${path}:${scopeId}`);
-
-  const isViewed = useCallback((file: DiffFile) => viewed[file.path] === diffSignature(file), [viewed]);
-
-  // Folded when the user folded it, else when it's ticked, else when it's big.
-  const isExpanded = useCallback(
-    (file: DiffFile) => {
-      const choice = folded[file.path];
-      if (choice !== undefined) return !choice;
-      if (isViewed(file)) return false;
-      return file.additions + file.deletions <= LARGE_FILE_CHANGES;
-    },
-    [folded, isViewed]
-  );
-
-  const byPath = useMemo(() => new Map((files ?? []).map((f) => [f.path, f])), [files]);
-  // Row callbacks read the latest state through a ref so they stay stable
-  // and folding one file doesn't re-render the others.
-  const latest = useRef({ byPath, isExpanded, isViewed });
-  latest.current = { byPath, isExpanded, isViewed };
-
-  const onToggleExpanded = useCallback((p: string) => {
-    const { byPath: map, isExpanded: expanded } = latest.current;
-    const file = map.get(p);
-    if (file) setFolded((cur) => ({ ...cur, [p]: expanded(file) }));
-  }, []);
-
-  const onToggleViewed = useCallback(
-    (p: string) => {
-      const { byPath: map, isViewed: seen } = latest.current;
-      const file = map.get(p);
-      if (!file) return;
-      const next = !seen(file);
-      setFileViewed(p, next ? diffSignature(file) : null);
-      // Ticking folds the file; unticking opens it back up.
-      setFolded((cur) => ({ ...cur, [p]: next }));
-    },
-    [setFileViewed]
-  );
 
   const onOpenFile = useCallback(
     (p: string) => openFileViewer({ projectId, repoPath: path, path: p }),
@@ -227,7 +185,7 @@ export function ChangesReviewPanel({
 
   const jumpTo = (p: string) => {
     setActivePath(p);
-    setFolded((cur) => ({ ...cur, [p]: false }));
+    expand(p);
     const idx = files?.findIndex((f) => f.path === p) ?? -1;
     if (idx >= mountLimit) setMountLimit(idx + REVIEW_MOUNT_BATCH);
     requestAnimationFrame(() => {
@@ -245,11 +203,6 @@ export function ChangesReviewPanel({
     return { additions, deletions };
   }, [files]);
 
-  const viewedCount = files?.filter(isViewed).length ?? 0;
-  const anyExpanded = files?.some(isExpanded) ?? false;
-  const setAllExpanded = (expanded: boolean) => {
-    if (files) setFolded(Object.fromEntries(files.map((f) => [f.path, !expanded])));
-  };
   const showSpinner = !files && !review.error && (kind !== "commit" || !!commitHash);
 
   return (
@@ -421,8 +374,8 @@ export function ChangesReviewPanel({
                   expanded={isExpanded(file)}
                   viewed={isViewed(file)}
                   notes={notesByFile.get(file.path)}
-                  onToggleExpanded={onToggleExpanded}
-                  onToggleViewed={onToggleViewed}
+                  onToggleExpanded={toggleExpanded}
+                  onToggleViewed={toggleViewed}
                   onOpenFile={onOpenFile}
                   onOpenDiff={onOpenDiff}
                   onAddNote={onAddNote}

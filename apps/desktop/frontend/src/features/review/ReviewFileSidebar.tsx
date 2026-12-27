@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { memo, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, CircleCheck, List, ListTree, Search, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
@@ -24,13 +24,15 @@ function saveViewMode(mode: ReviewSidebarMode) {
 }
 
 /** The review's file list with search and list/tree view toggle; Enter jumps to the first match. */
-export function ReviewFileSidebar({
+export const ReviewFileSidebar = memo(function ReviewFileSidebar({
   files,
   activePath,
   viewedCount,
   isViewed,
   noteCounts,
+  noteNoun,
   onJump,
+  className,
 }: {
   files: DiffFile[];
   activePath: string | null;
@@ -38,7 +40,10 @@ export function ReviewFileSidebar({
   isViewed: (file: DiffFile) => boolean;
   /** Notes waiting on each file, by path. */
   noteCounts?: ReadonlyMap<string, number>;
+  /** What is counted, when it isn't notes. */
+  noteNoun?: string;
   onJump: (path: string) => void;
+  className?: string;
 }) {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<ReviewSidebarMode>(loadViewMode);
@@ -75,7 +80,7 @@ export function ReviewFileSidebar({
   };
 
   return (
-    <div className="flex w-56 shrink-0 flex-col border-r border-border/60">
+    <div className={cn("flex w-56 shrink-0 flex-col border-r border-border/60", className)}>
       <div className="flex items-center gap-1 px-2 pb-1 pt-2">
         <div className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-secondary/70 px-2">
           <Search className="size-3 shrink-0 text-muted-foreground" />
@@ -131,6 +136,7 @@ export function ReviewFileSidebar({
           onJump={onJump}
           isViewed={isViewed}
           noteCounts={noteCounts}
+          noteNoun={noteNoun}
           className="flex-1"
         />
       ) : (
@@ -214,7 +220,7 @@ export function ReviewFileSidebar({
                     >
                       {node.name}
                     </span>
-                    <NoteCount count={noteCounts?.get(file.path) ?? 0} />
+                    <NoteCount count={noteCounts?.get(file.path) ?? 0} noun={noteNoun} />
                     {viewed ? (
                       <CircleCheck
                         className="size-3 shrink-0 text-primary"
@@ -240,4 +246,4 @@ export function ReviewFileSidebar({
       )}
     </div>
   );
-}
+});

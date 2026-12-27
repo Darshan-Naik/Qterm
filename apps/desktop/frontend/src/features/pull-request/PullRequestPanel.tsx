@@ -22,7 +22,7 @@ import {
 import { PRCheckLog } from "./PRCheckLog";
 import { PRConversation } from "./PRConversation";
 import { PRCreate } from "./PRCreate";
-import { PRFiles } from "./PRFiles";
+import { PRFiles, type PRFileFocus } from "./PRFiles";
 import { PRList } from "./PRList";
 import { PRStateIcon } from "./PRStateIcon";
 import {
@@ -67,7 +67,7 @@ export function PullRequestPanel({
   const [tab, setTab] = useState<Tab>("conversation");
   // A PR picked by number; null follows the checked-out branch's PR.
   const [picked, setPicked] = useState<number | null>(null);
-  const [file, setFile] = useState<string | null>(null);
+  const [file, setFile] = useState<PRFileFocus | null>(null);
   const [logCheck, setLogCheck] = useState<PullRequestCheck | null>(null);
   const [writes, setWrites] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -304,7 +304,17 @@ export function PullRequestPanel({
         </Centered>
       );
   } else if (tab === "files") {
-    body = <PRFiles path={path} pr={pr} act={act} selected={file} onSelect={setFile} />;
+    body = (
+      <PRFiles
+        key={pr.number}
+        path={path}
+        pr={pr}
+        busy={writes > 0}
+        act={act}
+        focus={file}
+        showAll={findOpen}
+      />
+    );
   } else {
     body = (
       <PRConversation
@@ -313,7 +323,7 @@ export function PullRequestPanel({
         busy={writes > 0}
         act={act}
         onShowFile={(f) => {
-          setFile(f);
+          setFile({ path: f, token: Date.now() });
           setTab("files");
         }}
         onShowLog={setLogCheck}
@@ -394,6 +404,7 @@ export function PullRequestPanel({
                 aria-selected={tab === id}
                 onClick={() => {
                   setLogCheck(null);
+                  setFile(null);
                   setTab(id);
                 }}
                 className={cn(
@@ -448,8 +459,10 @@ export function PullRequestPanel({
               <div
                 ref={bodyRef}
                 className={cn(
-                  "min-h-0 flex-1 px-4 py-3",
-                  tab === "list" || (tab === "files" && pr) ? "flex flex-col overflow-hidden" : "overflow-auto"
+                  "min-h-0 flex-1",
+                  tab === "files" && pr ? "flex flex-col overflow-hidden" : "px-4 py-3",
+                  tab === "list" && "flex flex-col overflow-hidden",
+                  tab !== "list" && !(tab === "files" && pr) && "overflow-auto"
                 )}
               >
                 {body}

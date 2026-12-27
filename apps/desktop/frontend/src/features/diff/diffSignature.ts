@@ -1,8 +1,20 @@
 import type { DiffFile } from "./parseDiff";
 
 // A fingerprint of one file's diff. A file stays "viewed" only while its diff
-// is the one that was looked at: change it and the tick clears.
+// is the one that was looked at: change it and the tick clears. A file object
+// never changes, so its fingerprint is worked out once.
+const known = new WeakMap<DiffFile, string>();
+
 export function diffSignature(file: DiffFile): string {
+  let signature = known.get(file);
+  if (signature === undefined) {
+    signature = fingerprint(file);
+    known.set(file, signature);
+  }
+  return signature;
+}
+
+function fingerprint(file: DiffFile): string {
   let hash = 2166136261;
   for (const line of file.lines) {
     const text = `${line.kind[0]}${line.text}\n`;

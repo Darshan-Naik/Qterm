@@ -1,192 +1,347 @@
-import { useMemo, useRef } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowLeft, ChevronLeft, ChevronRight, MessageSquare } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { WithTooltip } from "@/components/ui/tooltip";
-import { diffSignature } from "@/features/diff/diffSignature";
-import { useViewedFiles } from "@/features/diff/useViewedFiles";
-import { ViewedButton } from "@/features/diff/ViewedButton";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
+import { Loader2 } from "lucide-react";
+import type { DiffFile } from "@/features/diff";
+import { useDiffFolds } from "@/features/diff/useDiffFolds";
+import { useDiffHighlights } from "@/features/diff/useDiffHighlights";
+import { ReviewFileSidebar } from "@/features/review/ReviewFileSidebar";
+import { createDeviceFlag } from "@/lib/deviceFlag";
 import { cn } from "@/lib/utils";
-import { PRFileDiff } from "./PRFileDiff";
+import { CommentPullRequestLine } from "../../../wailsjs/go/main/App";
+import { buildDiffRows, fileAtRow } from "./diffRows";
+import { anchorOf, placeThreads } from "./diffThreads";
+import { PRDiffFileHeader, type PRFileThreads } from "./PRDiffFileHeader";
+import { PRDiffLine } from "./PRDiffLine";
+import { PRFilesToolbar } from "./PRFilesToolbar";
+import { PRLineComment, type PRLineAnchor } from "./PRLineComment";
+import { PRThread } from "./PRThread";
 import { usePullRequestDiff } from "./queries";
 import { usePRThreadQueue } from "./threadQueue";
-import type { PRAct, PullRequestDetail } from "./types";
+import { errorText, type PRAct, type PullRequestDetail, type PullRequestThread } from "./types";
 
-const PR_FILE_ROW_HEIGHT = 30;
+const HEADER_HEIGHT = 34;
+const LINE_HEIGHT = 18;
+const THREAD_HEIGHT = 140;
+/** Find searches what is on the page, so everything is put there while it's open, up to a sane size. */
+const SHOW_ALL_MAX_ROWS = 15_000;
 
-/** The changed files; one opens as its diff with threads in place. */
+const fileListShown = createDeviceFlag("qterm.prFileListOpen", true);
+
+type Placed = { after: Map<number, PullRequestThread[]>; unplaced: PullRequestThread[] };
+type Draft = PRLineAnchor & { file: string };
+
+/** A file to go to; asking for the same one again needs a new token. */
+export type PRFileFocus = { path: string; token: number };
+
+/**
+ * Every file a pull request changes, in one scroll, with its conversations at
+ * their lines. The rows of all files share one virtual list, so a huge pull
+ * request opens and scrolls like a small one.
+ */
 export function PRFiles({
   path,
   pr,
+  busy,
   act,
-  selected,
-  onSelect,
+  focus,
+  showAll = false,
 }: {
   path: string;
   pr: PullRequestDetail;
+  busy: boolean;
   act: PRAct;
-  selected: string | null;
-  onSelect: (file: string | null) => void;
+  focus: PRFileFocus | null;
+  /** Put every row on the page, for find. */
+  showAll?: boolean;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const { queuedIds } = usePRThreadQueue();
+  const { files: byPath, error } = usePullRequestDiff(path, pr.number, pr.headOid);
+  const files = useMemo(() => (byPath ? [...byPath.values()] : null), [byPath]);
   // A tick is for the diff that was looked at, as in the changes review.
-  const { files: diffs } = usePullRequestDiff(path, pr.number, pr.headOid);
-  const { viewed, setFileViewed } = useViewedFiles(`qterm.prViewed.${pr.url}`);
-  const isViewed = (file: string) => {
-    const diff = diffs?.get(file);
-    return !!diff && viewed[file] === diffSignature(diff);
-  };
-  const toggleViewed = (file: string) => {
-    const diff = diffs?.get(file);
-    if (diff) setFileViewed(file, isViewed(file) ? null : diffSignature(diff));
-  };
+  const folds = useDiffFolds(files, `qterm.prViewed.${pr.url}`);
+  const { isExpanded, isViewed, expand } = folds;
+  const listOpen = fileListShown.useValue();
+  const { queuedIds } = usePRThreadQueue();
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
-  const threadCounts = useMemo(() => {
-    const map = new Map<string, { total: number; open: number; queued: number }>();
+  const placed = useMemo(() => {
+    const out = new Map<string, Placed>();
+    const threads = new Map<string, PullRequestThread[]>();
+    for (const t of pr.threads) threads.set(t.path, [...(threads.get(t.path) ?? []), t]);
+    for (const [file, own] of threads) out.set(file, placeThreads(byPath?.get(file)?.lines ?? [], own));
+    return out;
+  }, [pr.threads, byPath]);
+
+  const { counts, openCounts } = useMemo(() => {
+    const counts = new Map<string, PRFileThreads>();
+    const openCounts = new Map<string, number>();
     for (const t of pr.threads) {
-      const cur = map.get(t.path) ?? { total: 0, open: 0, queued: 0 };
+      const cur = counts.get(t.path) ?? { total: 0, open: 0, queued: 0 };
       cur.total++;
       if (!t.resolved) cur.open++;
       if (queuedIds.has(t.id)) cur.queued++;
-      map.set(t.path, cur);
+      counts.set(t.path, cur);
+      if (cur.open) openCounts.set(t.path, cur.open);
     }
-    return map;
+    return { counts, openCounts };
   }, [pr.threads, queuedIds]);
 
-  const virtualizer = useVirtualizer({
-    count: selected ? 0 : pr.files.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => PR_FILE_ROW_HEIGHT,
-    overscan: 20,
-  });
+  const { rows, starts } = useMemo(
+    () => buildDiffRows(files ?? [], isExpanded, (file) => !!placed.get(file)?.unplaced.length),
+    [files, isExpanded, placed]
+  );
 
-  const index = selected ? pr.files.findIndex((f) => f.path === selected) : -1;
-  const step = (delta: number) => {
-    const next = pr.files[index + delta];
-    if (next) onSelect(next.path);
+  const draftOpen = useCallback(
+    (file: DiffFile, line: number) => {
+      if (draft?.file !== file.path) return false;
+      const at = anchorOf(file.lines[line]);
+      return at?.line === draft.line && at.side === draft.side;
+    },
+    [draft]
+  );
+
+  const threadsAt = (row: number): PullRequestThread[] | undefined => {
+    const r = rows[row];
+    return r?.kind === "line" ? placed.get(files![r.file].path)?.after.get(r.line) : undefined;
   };
 
-  if (selected) {
-    const counts = threadCounts.get(selected);
-    const open = counts?.open ?? 0;
-    const queued = counts?.queued ?? 0;
-    return (
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-2"
-        onKeyDown={(e) => {
-          if ((e.target as HTMLElement).closest("textarea,input")) return;
-          if (e.key === "[") step(-1);
-          if (e.key === "]") step(1);
-        }}
-      >
-        <div className="flex shrink-0 items-center gap-1 -mx-4 -mt-3 border-b border-border/60 bg-background px-3 py-1.5">
-          <WithTooltip label="All files">
-            <Button size="icon" variant="ghost" className="size-7" aria-label="All files" onClick={() => onSelect(null)}>
-              <ArrowLeft className="size-3.5" />
-            </Button>
-          </WithTooltip>
-          <span className="min-w-0 flex-1 truncate font-mono text-[11.5px]" title={selected}>
-            {selected}
-          </span>
-          {queued > 0 ? (
-            <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
-              {queued} queued
-            </span>
-          ) : null}
-          {open > 0 ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-[10.5px] text-status-waiting">
-              <MessageSquare className="size-3" />
-              {open}
-            </span>
-          ) : null}
-          <ViewedButton viewed={isViewed(selected)} onToggle={() => toggleViewed(selected)} />
-          <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground">
-            {index + 1}/{pr.files.length}
-          </span>
-          <WithTooltip label="Previous file ([)">
-            <Button size="icon" variant="ghost" className="size-7" aria-label="Previous file" disabled={index <= 0} onClick={() => step(-1)}>
-              <ChevronLeft className="size-3.5" />
-            </Button>
-          </WithTooltip>
-          <WithTooltip label="Next file (])">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-7"
-              aria-label="Next file"
-              disabled={index < 0 || index >= pr.files.length - 1}
-              onClick={() => step(1)}
-            >
-              <ChevronRight className="size-3.5" />
-            </Button>
-          </WithTooltip>
-        </div>
-        <PRFileDiff path={path} pr={pr} filePath={selected} act={act} />
+  // Conversations and a comment being written stay on the page once seen: a
+  // half-typed edit or an opened thread would go with a row scrolled away.
+  const seen = useRef(new Set<string>());
+  const keptRows = useMemo(() => {
+    const out: number[] = [];
+    rows.forEach((row, i) => {
+      if (row.kind === "file" || row.kind === "note") return;
+      const file = files![row.file];
+      const kept =
+        row.kind === "moved" || placed.get(file.path)?.after.has(row.line) || draftOpen(file, row.line);
+      if (kept) out.push(i);
+    });
+    return out;
+  }, [rows, files, placed, draftOpen]);
+
+  const everyRow = showAll && rows.length <= SHOW_ALL_MAX_ROWS;
+  const rangeExtractor = useCallback(
+    (range: Range) => {
+      if (everyRow) return rows.map((_, i) => i);
+      const wanted = new Set(defaultRangeExtractor(range));
+      const top = fileAtRow(starts, range.startIndex);
+      if (top >= 0) wanted.add(starts[top]);
+      for (const i of keptRows) {
+        const key = rows[i].key;
+        if (wanted.has(i)) seen.current.add(key);
+        else if (seen.current.has(key)) wanted.add(i);
+      }
+      return [...wanted].sort((a, b) => a - b);
+    },
+    [everyRow, rows, starts, keptRows]
+  );
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    getItemKey: (i) => rows[i].key,
+    estimateSize: (i) => {
+      if (rows[i].kind === "file") return HEADER_HEIGHT;
+      if (rows[i].kind === "moved") return THREAD_HEIGHT;
+      return LINE_HEIGHT + (threadsAt(i)?.length ?? 0) * THREAD_HEIGHT;
+    },
+    overscan: 24,
+    rangeExtractor,
+  });
+
+  const items = virtualizer.getVirtualItems();
+  const firstRow = virtualizer.range?.startIndex ?? 0;
+  const topFile = fileAtRow(starts, firstRow);
+  const lastFile = fileAtRow(starts, virtualizer.range?.endIndex ?? 0);
+  const inView = useMemo(
+    () => (files && topFile >= 0 ? files.slice(topFile, lastFile + 1).filter(isExpanded) : []),
+    [files, topFile, lastFile, isExpanded]
+  );
+  const coloursFor = useDiffHighlights(inView);
+  const activePath = files?.[topFile]?.path ?? null;
+
+  // A jump waits for the file it opens to have its rows.
+  const [jump, setJump] = useState<PRFileFocus | null>(null);
+  const jumpTo = useCallback(
+    (file: string) => {
+      expand(file);
+      setJump({ path: file, token: Date.now() });
+    },
+    [expand]
+  );
+  const loaded = files !== null;
+  useEffect(() => {
+    if (focus && loaded) jumpTo(focus.path);
+  }, [focus, loaded, jumpTo]);
+  useEffect(() => {
+    if (!jump || !files) return;
+    const at = files.findIndex((f) => f.path === jump.path);
+    if (at >= 0) virtualizer.scrollToIndex(starts[at], { align: "start" });
+    // The rows are read, not followed: only asking moves the view.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
+
+  // Folding the file being read would leave the view somewhere further down.
+  const stayAt = (file: string) => {
+    if (file === activePath) setJump({ path: file, token: Date.now() });
+  };
+
+  const step = (delta: number) => {
+    const next = files?.[topFile + delta];
+    if (next) jumpTo(next.path);
+  };
+
+  if (!files) {
+    return error ? (
+      <p className="selectable px-4 py-6 text-center text-[11.5px] text-destructive">{errorText(error)}</p>
+    ) : (
+      <div className="flex items-center justify-center gap-2 py-8 text-xs text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" />
+        Loading diff
       </div>
     );
   }
-
-  if (pr.files.length === 0) {
+  if (files.length === 0) {
     return <p className="py-8 text-center text-xs text-muted-foreground">No files changed.</p>;
   }
 
-  const viewedCount = pr.files.filter((f) => isViewed(f.path)).length;
+  const canComment = pr.state === "open" || pr.state === "draft";
+  const threadBlock = (t: PullRequestThread) => (
+    <div key={t.id} className="max-w-3xl px-3 py-1.5 font-sans">
+      <PRThread path={path} number={pr.number} thread={t} act={act} inline />
+    </div>
+  );
+  const fileList = (onJump: (file: string) => void, className?: string) => (
+    <ReviewFileSidebar
+      files={files}
+      activePath={activePath}
+      viewedCount={folds.viewedCount}
+      isViewed={isViewed}
+      noteCounts={openCounts}
+      noteNoun="open conversation"
+      onJump={onJump}
+      className={className}
+    />
+  );
 
+  const renderRow = (index: number) => {
+    const row = rows[index];
+    const file = files[row.file];
+    if (row.kind === "file") {
+      return (
+        <PRDiffFileHeader
+          file={file}
+          threads={counts.get(file.path)}
+          expanded={isExpanded(file)}
+          viewed={isViewed(file)}
+          onToggleExpanded={(p) => {
+            folds.toggleExpanded(p);
+            stayAt(p);
+          }}
+          onToggleViewed={(p) => {
+            folds.toggleViewed(p);
+            stayAt(p);
+          }}
+        />
+      );
+    }
+    if (row.kind === "note") return <p className="px-3 py-3 text-xs text-muted-foreground">{row.text}</p>;
+    if (row.kind === "moved") {
+      return (
+        <div className="border-b border-border/40 bg-muted/30 py-1">
+          <div className="px-3 pt-1 text-[10.5px] text-muted-foreground">On lines that have since changed</div>
+          {placed.get(file.path)?.unplaced.map(threadBlock)}
+        </div>
+      );
+    }
+    const line = file.lines[row.line];
+    const anchor = canComment ? anchorOf(line) : null;
+    const threads = threadsAt(index);
+    const writing = anchor && draftOpen(file, row.line);
+    return (
+      <PRDiffLine
+        line={line}
+        html={coloursFor(file)?.get(row.line)}
+        commentOn={anchor?.line ?? null}
+        onComment={() => anchor && setDraft({ file: file.path, ...anchor })}
+      >
+        {threads || writing ? (
+          <>
+            {threads?.map(threadBlock)}
+            {writing ? (
+              <PRLineComment
+                path={path}
+                number={pr.number}
+                file={file.path}
+                anchor={anchor}
+                onClose={() => setDraft(null)}
+                onSubmit={(body) =>
+                  act("Comment posted", () =>
+                    CommentPullRequestLine(
+                      path,
+                      pr.number,
+                      { commitId: pr.headOid, path: file.path, line: anchor.line, side: anchor.side },
+                      body
+                    )
+                  )
+                }
+              />
+            ) : null}
+          </>
+        ) : null}
+      </PRDiffLine>
+    );
+  };
+
+  const topRow = topFile >= 0 ? starts[topFile] : -1;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {viewedCount > 0 ? (
-        <p className="shrink-0 px-2 pb-1 text-[11px] text-muted-foreground">
-          {viewedCount} of {pr.files.length} viewed
-        </p>
-      ) : null}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
-          {virtualizer.getVirtualItems().map((vItem) => {
-            const f = pr.files[vItem.index];
-            if (!f) return null;
-            const counts = threadCounts.get(f.path);
-            const total = counts?.total ?? 0;
-            const open = counts?.open ?? 0;
-            const queued = counts?.queued ?? 0;
-            return (
-              <div
-                key={f.path}
-                className="absolute left-0 top-0 flex w-full items-center gap-1"
-                style={{ transform: `translateY(${vItem.start}px)`, height: PR_FILE_ROW_HEIGHT }}
-              >
-                <button
-                  type="button"
-                  onClick={() => onSelect(f.path)}
-                  className="flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[12px] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+    <div
+      className="@container flex min-h-0 flex-1 flex-col"
+      onKeyDown={(e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest("textarea,input")) return;
+        if (e.key === "[") step(-1);
+        if (e.key === "]") step(1);
+      }}
+    >
+      <PRFilesToolbar
+        path={path}
+        pr={pr}
+        busy={busy}
+        act={act}
+        fileCount={files.length}
+        viewedCount={folds.viewedCount}
+        anyExpanded={folds.anyExpanded}
+        sidebarOpen={listOpen}
+        onToggleSidebar={fileListShown.toggle}
+        onExpandAll={folds.setAllExpanded}
+        fileList={(close) =>
+          fileList((file) => {
+            close();
+            jumpTo(file);
+          }, "min-h-0 w-full flex-1 border-r-0")
+        }
+      />
+      <div className="flex min-h-0 flex-1">
+        {listOpen ? fileList(jumpTo, "hidden @2xl:flex") : null}
+        <div ref={scrollRef} tabIndex={-1} className="selectable min-h-0 min-w-0 flex-1 overflow-y-auto outline-none">
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {items.map((item) => {
+              // The file being read keeps its bar at the top.
+              const pinned = item.index === topRow;
+              return (
+                <div
+                  key={item.key}
+                  data-index={item.index}
+                  ref={virtualizer.measureElement}
+                  className={cn("left-0 top-0 w-full", pinned ? "sticky z-10" : "absolute")}
+                  style={pinned ? undefined : { transform: `translateY(${item.start}px)` }}
                 >
-                  <span className={cn("min-w-0 flex-1 truncate font-mono", isViewed(f.path) && "text-muted-foreground")} title={f.path}>
-                    {f.path}
-                  </span>
-                  {queued > 0 ? (
-                    <span className="rounded-full bg-primary/15 px-1.5 py-px text-[10px] font-medium text-primary">
-                      {queued} queued
-                    </span>
-                  ) : null}
-                  {total > 0 ? (
-                    <span
-                      className={
-                        open > 0
-                          ? "inline-flex items-center gap-1 text-[10.5px] text-status-waiting"
-                          : "inline-flex items-center gap-1 text-[10.5px] text-muted-foreground"
-                      }
-                    >
-                      <MessageSquare className="size-3" />
-                      {open || total}
-                    </span>
-                  ) : null}
-                  <span className="tabular-nums text-status-success">+{f.additions}</span>
-                  <span className="tabular-nums text-status-error">−{f.deletions}</span>
-                </button>
-                <ViewedButton viewed={isViewed(f.path)} onToggle={() => toggleViewed(f.path)} />
-              </div>
-            );
-          })}
+                  {renderRow(item.index)}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

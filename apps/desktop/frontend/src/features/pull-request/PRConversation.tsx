@@ -1,15 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, Bot, Copy, Send } from "lucide-react";
+import { ArrowRight, Bot, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { CommentPullRequest, ReviewPullRequest } from "../../../wailsjs/go/main/App";
-import { usePRDraft } from "./drafts";
-import { PRComment, TEXTAREA_CLASS } from "./PRComment";
+import { PRComment } from "./PRComment";
 import { PRMarkdown } from "./PRMarkdown";
 import { PRMergeBox } from "./PRMergeBox";
+import { PRReviewBox } from "./PRReviewBox";
 import { PRStateIcon } from "./PRStateIcon";
 import { PRThread } from "./PRThread";
 import { usePRThreadQueue } from "./threadQueue";
@@ -58,7 +57,6 @@ export function PRConversation({
   onShowLog: (check: PullRequestCheck) => void;
   onBrief: (kind: "checks" | "review") => void;
 }) {
-  const [comment, setComment] = usePRDraft(path, pr.number, "comment");
   const { queuedIds } = usePRThreadQueue();
   const unresolved = pr.threads.filter((t) => !t.resolved).length;
   // Nothing to narrow down when every thread is on one side.
@@ -95,17 +93,6 @@ export function PRConversation({
     }
     return items.sort((a, b) => a.at.localeCompare(b.at));
   }, [pr.comments, pr.reviews]);
-
-  const send = async (verdict: "comment" | "approve" | "request-changes") => {
-    const body = comment.trim();
-    const ok =
-      verdict === "comment"
-        ? await act("Comment posted", () => CommentPullRequest(path, pr.number, body))
-        : await act(verdict === "approve" ? "Approved" : "Changes requested", () =>
-            ReviewPullRequest(path, pr.number, verdict, body)
-          );
-    if (ok) setComment("");
-  };
 
   const live = pr.state === "open" || pr.state === "draft";
 
@@ -212,40 +199,7 @@ export function PRConversation({
       ) : null}
 
       {live ? (
-        <div className="flex flex-col gap-2 border-t border-border/60 pt-3">
-          <textarea
-            value={comment}
-            rows={3}
-            placeholder="Leave a comment"
-            onChange={(e) => setComment(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && comment.trim()) void send("comment");
-            }}
-            className={TEXTAREA_CLASS}
-          />
-          <div className="flex flex-wrap gap-1.5">
-            <WithTooltip label="⌘↵">
-              <Button size="sm" disabled={busy || !comment.trim()} onClick={() => void send("comment")}>
-                <Send className="size-3.5" />
-                Comment
-              </Button>
-            </WithTooltip>
-            {!pr.viewerIsAuthor ? (
-              <>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => void send("approve")}>
-                  Approve
-                </Button>
-                <WithTooltip label={comment.trim() ? "" : "Write what to change first"}>
-                  <span>
-                    <Button size="sm" variant="ghost" disabled={busy || !comment.trim()} onClick={() => void send("request-changes")}>
-                      Request changes
-                    </Button>
-                  </span>
-                </WithTooltip>
-              </>
-            ) : null}
-          </div>
-        </div>
+        <PRReviewBox path={path} pr={pr} busy={busy} act={act} className="border-t border-border/60 pt-3" />
       ) : null}
     </div>
   );
