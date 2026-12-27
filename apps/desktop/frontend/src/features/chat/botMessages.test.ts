@@ -14,9 +14,24 @@ import {
   parseScheduledPrompt,
   parseOrchestratorMessage,
   showsInBotPopover,
+  typedMessages,
 } from "./botMessages.ts";
 
 describe("botMessages parsers", () => {
+  it("typedMessages leaves out what others sent in the user's place", () => {
+    const user = (id: string, text: string): ChatItem => ({ kind: "user", id, text });
+    assert.deepEqual(
+      typedMessages([
+        user("1", " fix it "),
+        user("2", "[Job done · Review PR 42 · Core · id job-1]\n\nAll tests pass."),
+        { kind: "assistant", id: "3", text: "Done" },
+        user("4", ""),
+        user("5", "one\ntwo"),
+      ]),
+      ["fix it", "one\ntwo"]
+    );
+  });
+
   it("parses worker job reports and strips closing", () => {
     const raw =
       "[Job done · Review PR 42 · Core · id job-1]\n\nAll tests pass.\n\n(From your worker, not the user.)";

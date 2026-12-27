@@ -50,6 +50,7 @@ import { useBots } from "@/queries";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatApprovalBanner } from "./ChatApprovalBanner";
 import { ChatComposer, type ChatComposerHandle } from "./ChatComposer";
+import { typedMessages } from "./botMessages";
 import { isChatUnstarted } from "./chatEvents";
 import { ChatPlanCard } from "./ChatPlanCard";
 import {
@@ -431,13 +432,7 @@ export function ChatPanel({
   const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
-  const userHistory = useMemo(
-    () =>
-      state.items
-        .filter((it) => it.kind === "user" && it.text?.trim())
-        .map((it) => it.text!.trim()),
-    [state.items]
-  );
+  const userHistory = useMemo(() => typedMessages(state.items), [state.items]);
 
   const hasConversation = useMemo(
     () => state.items.some((it) => it.kind === "user" || it.kind === "assistant"),

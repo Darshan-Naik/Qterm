@@ -30,6 +30,29 @@ export function escapeAction(s: ComposerKeyState): EscapeAction {
   return s.canSend ? "interrupt" : "retract";
 }
 
+export type RecallState = {
+  key: string;
+  text: string;
+  selectionStart: number;
+  selectionEnd: number;
+  /** An earlier message is in the box, not one being written. */
+  recalling: boolean;
+};
+
+/**
+ * Up and Down go through earlier messages the way a shell does. In a message
+ * of several lines they move the caret as usual until it is on the first or
+ * the last one. Up starts only from the very beginning of the box.
+ */
+export function recallAction(s: RecallState): "older" | "newer" | "none" {
+  if (s.key === "ArrowUp") {
+    const starts = s.selectionStart === 0 && s.selectionEnd === 0;
+    return (s.recalling && !s.text.slice(0, s.selectionStart).includes("\n")) || starts ? "older" : "none";
+  }
+  if (s.key === "ArrowDown" && s.recalling) return s.text.slice(s.selectionEnd).includes("\n") ? "none" : "newer";
+  return "none";
+}
+
 export type TabAction = "suggest" | "queue" | "none";
 
 /**

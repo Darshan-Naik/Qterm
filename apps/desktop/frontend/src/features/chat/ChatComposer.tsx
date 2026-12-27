@@ -32,7 +32,7 @@ import { ComposerModePicker } from "./composer/ComposerModePicker";
 import { ComposerQueue } from "./composer/ComposerQueue";
 import { appendText, type ComposerAttachment } from "./composer/attachments";
 import { readDraft, writeDraft } from "./composer/composerDrafts";
-import { enterAction, escapeAction, tabAction } from "./composer/composerKeys";
+import { enterAction, escapeAction, recallAction, tabAction } from "./composer/composerKeys";
 import { useComposerAttachments } from "./composer/useComposerAttachments";
 import type {
   ChatCommand,
@@ -205,6 +205,7 @@ export function ChatComposer({
   const [recallIdx, setRecallIdx] = useState(-1);
   const savedDraftRef = useRef("");
   const areaRef = useRef<HTMLTextAreaElement>(null);
+  const fitRef = useRef(() => {});
   const dictating = useInlineDictation(areaRef);
   const busy = working || waiting;
   const canQueue = queued !== undefined;
@@ -319,9 +320,27 @@ export function ChatComposer({
   useLayoutEffect(() => {
     const el = areaRef.current;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
+    const fit = () => {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
+    };
+    fitRef.current = fit;
+    fit();
   }, [text, compact]);
+
+  // The same text wraps differently when the panel changes width.
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      fitRef.current();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // ── Sending ────────────────────────────────────────────────────────────
   const trimmedText = text.trim();
@@ -435,36 +454,22 @@ export function ChatComposer({
       return;
     }
 
-    // Up on the first line, Down on the last: move through earlier messages.
-    if (
-      !e.metaKey &&
-      !e.ctrlKey &&
-      !e.altKey &&
-      !e.shiftKey &&
-      userHistory.length > 0 &&
-      (e.key === "ArrowUp" || e.key === "ArrowDown")
-    ) {
-      const el = e.currentTarget;
-      const atStart = el.selectionStart === 0 && el.selectionEnd === 0;
-      const atEnd = el.selectionStart === text.length && el.selectionEnd === text.length;
-      if (e.key === "ArrowUp" && (atStart || recallIdx >= 0) && !text.includes("\n")) {
-        const nextIdx = recallIdx < 0 ? userHistory.length - 1 : Math.max(0, recallIdx - 1);
-        if (recallIdx < 0) savedDraftRef.current = text;
-        if (nextIdx !== recallIdx) {
-          e.preventDefault();
-          setRecallIdx(nextIdx);
-          setText(userHistory[nextIdx] || "");
-          return;
-        }
-      } else if (e.key === "ArrowDown" && recallIdx >= 0 && atEnd) {
+    if (userHistory.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+      const { selectionStart, selectionEnd } = e.currentTarget;
+      const step = recallAction({ key: e.key, text, selectionStart, selectionEnd, recalling: recallIdx >= 0 });
+      if (step === "older" && recallIdx !== 0) {
         e.preventDefault();
-        if (recallIdx + 1 >= userHistory.length) {
-          setRecallIdx(-1);
-          setText(savedDraftRef.current);
-        } else {
-          setRecallIdx(recallIdx + 1);
-          setText(userHistory[recallIdx + 1] || "");
-        }
+        if (recallIdx < 0) savedDraftRef.current = text;
+        const at = recallIdx < 0 ? userHistory.length - 1 : recallIdx - 1;
+        setRecallIdx(at);
+        setText(userHistory[at] ?? "");
+        return;
+      }
+      if (step === "newer") {
+        e.preventDefault();
+        const at = recallIdx + 1 < userHistory.length ? recallIdx + 1 : -1;
+        setRecallIdx(at);
+        setText(at < 0 ? savedDraftRef.current : userHistory[at]);
         return;
       }
     }

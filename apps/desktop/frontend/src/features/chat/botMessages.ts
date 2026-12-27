@@ -160,6 +160,26 @@ export function isBotInternalMessage(text: string): boolean {
   );
 }
 
+/** What the user wrote themselves, oldest first: not what the app or another agent sent in their place. */
+export function typedMessages(items: ChatItem[]): string[] {
+  const out: string[] = [];
+  for (const it of items) {
+    if (it.kind !== "user") continue;
+    let text = typedText.get(it);
+    if (text === undefined) typedText.set(it, (text = readTyped(it.text ?? "")));
+    if (text) out.push(text);
+  }
+  return out;
+}
+
+// Asked again with every change to the conversation; a message never changes.
+const typedText = new WeakMap<ChatItem, string>();
+
+function readTyped(text: string): string {
+  const sent = parseScheduledPrompt(text) || parseOrchestratorMessage(text) || isBotInternalMessage(text);
+  return sent ? "" : text.trim();
+}
+
 /** A bot's reply that is treated as silence: an update that needed nothing from the user. */
 export function isBotSilentReply(text: string | null | undefined): boolean {
   return ["", "\u2014", "\u2013", "-", "."].includes((text ?? "").trim());
