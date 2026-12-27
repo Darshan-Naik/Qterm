@@ -1,13 +1,16 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Maximize2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { ChatPanel } from "@/features/chat/ChatPanel";
 import { useDragResize } from "@/hooks/useDragResize";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
-import { focusSession } from "@/lib/sessions";
+import { projectAccent } from "@/lib/projectColors";
+import { focusSession, isUnbound } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
+import { useBotJobs } from "@/queries";
 import { useUI } from "@/store/ui";
+import { botJobLook, type BotJobData } from "./jobs";
 
 const WIDTH_KEY = "qterm.botWorkerPaneWidth";
 const DEFAULT_WIDTH = 460;
@@ -22,6 +25,15 @@ function readSavedWidth(): number {
 export function BotWorkerPane({ sessionId, onClose }: { sessionId: string; onClose: () => void }) {
   const name = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.name || "Worker");
   const known = useUI((s) => s.sessions.some((x) => x.id === sessionId));
+  const { data: jobsData } = useBotJobs();
+  const job = useMemo(
+    () => ((jobsData as BotJobData[] | undefined) ?? []).find((j) => j.sessionId === sessionId),
+    [jobsData, sessionId]
+  );
+  const project = useUI((s) =>
+    job && !isUnbound(job.projectId ?? "") ? s.projects.find((p) => p.id === job.projectId) : undefined
+  );
+  const look = job ? botJobLook(job) : null;
   const [width, setWidth] = useState(readSavedWidth);
   const widthRef = useRef(width);
   widthRef.current = width;
@@ -51,8 +63,30 @@ export function BotWorkerPane({ sessionId, onClose }: { sessionId: string; onClo
           resizing && "bg-primary/60"
         )}
       />
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border/60 pl-4 pr-2">
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{name}</span>
+      <div className="flex shrink-0 items-start gap-1 border-b border-border/60 py-1.5 pl-4 pr-2">
+        <div className="min-w-0 flex-1 py-0.5">
+          <div className="truncate text-[12.5px] font-medium" title={job?.title || name}>
+            {job?.title || name}
+          </div>
+          {look ? (
+            <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span className="shrink-0 font-medium" style={look.color ? { color: look.color } : undefined}>
+                {look.label}
+              </span>
+              {project ? (
+                <>
+                  <span aria-hidden>·</span>
+                  <span
+                    aria-hidden
+                    className="size-2 shrink-0 rounded-[3px]"
+                    style={{ backgroundColor: projectAccent(project.color) }}
+                  />
+                  <span className="truncate">{project.name}</span>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <WithTooltip label="Open in tab">
           <Button
             type="button"
