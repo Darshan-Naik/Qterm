@@ -30,6 +30,7 @@ export function ArchivedSessionsSection() {
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const [open, setOpen] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const groups = useMemo(() => {
     const byProject = new Map<string, ArchiveGroup>();
@@ -108,35 +109,61 @@ export function ArchivedSessionsSection() {
         </div>
         <CollapsibleContent>
           <div className="max-h-[38vh] overflow-y-auto pb-1">
-            {groups.map((group) => (
-              <div key={group.key || "home"} className="pt-1">
-                <div className="group/archgrp flex h-6 items-center gap-1.5 px-2 text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80">
-                  <span
-                    aria-hidden
-                    className="size-2 shrink-0 rounded-[3px]"
-                    style={{ backgroundColor: group.color || "var(--muted-foreground)", opacity: group.color ? 1 : 0.4 }}
-                  />
-                  <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                  <span className="tabular-nums text-muted-foreground/60 group-hover/archgrp:hidden">
-                    {size(group)}
-                  </span>
-                  <ArchiveDeleteAllMenu
-                    items={group}
-                    scope={group.name}
-                    className="hidden group-hover/archgrp:flex data-[state=open]:flex"
-                  />
-                </div>
-                {group.sessions.map((session) => (
-                  <ArchivedSessionRow key={session.id} session={session} />
-                ))}
-                {group.orchestrators.map((orchestrator) => (
-                  <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
-                ))}
-                {group.schedules.map((schedule) => (
-                  <ArchivedScheduleRow key={schedule.id} schedule={schedule} />
-                ))}
-              </div>
-            ))}
+            {groups.map((group) => {
+              const groupKey = group.key || "home";
+              const groupOpen = !!query || !collapsedGroups[groupKey];
+              const toggleGroup = () =>
+                setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !prev[groupKey] }));
+              return (
+                <Collapsible
+                  key={groupKey}
+                  open={groupOpen}
+                  onOpenChange={(next) => setCollapsedGroups((prev) => ({ ...prev, [groupKey]: !next }))}
+                  className="pt-1"
+                >
+                  <div className="group/archgrp flex h-6 items-center gap-0.5 pr-1">
+                    <button
+                      type="button"
+                      aria-expanded={groupOpen}
+                      onClick={toggleGroup}
+                      className="flex h-6 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-[10.5px] font-medium uppercase tracking-wider text-muted-foreground/80 transition-colors hover:bg-sidebar-accent/45 hover:text-sidebar-foreground"
+                    >
+                      <ChevronRight
+                        className={cn("size-3 shrink-0 transition-transform", groupOpen && "rotate-90")}
+                      />
+                      <span
+                        aria-hidden
+                        className="size-2 shrink-0 rounded-[3px]"
+                        style={{
+                          backgroundColor: group.color || "var(--muted-foreground)",
+                          opacity: group.color ? 1 : 0.4,
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                      <span className="tabular-nums text-muted-foreground/60 group-hover/archgrp:hidden">
+                        {size(group)}
+                      </span>
+                    </button>
+                    <ArchiveDeleteAllMenu
+                      items={group}
+                      scope={group.name}
+                      className="hidden group-hover/archgrp:flex data-[state=open]:flex"
+                    />
+                  </div>
+                  <CollapsibleContent>
+                    {group.sessions.map((session) => (
+                      <ArchivedSessionRow key={session.id} session={session} />
+                    ))}
+                    {group.orchestrators.map((orchestrator) => (
+                      <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
+                    ))}
+                    {group.schedules.map((schedule) => (
+                      <ArchivedScheduleRow key={schedule.id} schedule={schedule} />
+                    ))}
+                  </CollapsibleContent>
+                </Collapsible>
+              );
+            })}
           </div>
         </CollapsibleContent>
       </Collapsible>
