@@ -1,6 +1,6 @@
-import { DEFAULT_BINDINGS, SHORTCUT_META, metaFor } from "./defaults";
-import { chordsOverlap, eventMatchesChord, formatChords } from "./chords";
-import type { KeyChord, KeybindingOverrides, ShortcutId } from "./types";
+import { DEFAULT_BINDINGS, SHORTCUT_META, metaFor } from "./defaults.ts";
+import { chordsOverlap, eventMatchesChord, formatChords } from "./chords.ts";
+import type { KeyChord, KeybindingOverrides, ShortcutId } from "./types.ts";
 
 /** Effective bindings = defaults with user overrides applied. Cached per overrides ref. */
 let cachedOverrides: KeybindingOverrides | undefined;
@@ -14,9 +14,20 @@ function chordRequiresModifier(c: KeyChord): boolean {
 export function resolveBindings(overrides: KeybindingOverrides = {}): Record<ShortcutId, KeyChord[]> {
   if (overrides === cachedOverrides && cachedBindings) return cachedBindings;
   const out = { ...DEFAULT_BINDINGS };
+  const chosen: KeyChord[] = [];
   for (const id of Object.keys(overrides) as ShortcutId[]) {
     const chords = overrides[id];
-    if (chords && chords.length > 0) out[id] = chords;
+    if (!chords?.length) continue;
+    out[id] = chords;
+    chosen.push(...chords);
+  }
+  // A key the user gave to a command stays its own when a later version makes
+  // it another's default.
+  if (chosen.length > 0) {
+    for (const { id } of SHORTCUT_META) {
+      if (overrides[id]?.length || !out[id].some((c) => chosen.some((own) => chordsOverlap(c, own)))) continue;
+      out[id] = out[id].filter((c) => !chosen.some((own) => chordsOverlap(c, own)));
+    }
   }
   let allRequireMod = true;
   for (let i = 0; i < SHORTCUT_META.length; i++) {
@@ -36,9 +47,7 @@ export function resolveBindings(overrides: KeybindingOverrides = {}): Record<Sho
 }
 
 export function effectiveChords(id: ShortcutId, overrides: KeybindingOverrides = {}): KeyChord[] {
-  const custom = overrides[id];
-  if (custom && custom.length > 0) return custom;
-  return DEFAULT_BINDINGS[id];
+  return resolveBindings(overrides)[id];
 }
 
 export function isCustomized(id: ShortcutId, overrides: KeybindingOverrides = {}): boolean {

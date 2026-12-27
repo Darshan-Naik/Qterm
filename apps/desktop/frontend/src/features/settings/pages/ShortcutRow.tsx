@@ -22,10 +22,8 @@ export function ShortcutRow({
   label: string;
   description?: string;
 }) {
-  const customChords = useUI((s) => s.keybindings[id]);
-  const singleMap = customChords ? { [id]: customChords } : {};
-  const customized = isCustomized(id, singleMap);
-  const chords = effectiveChords(id, singleMap);
+  const customized = useUI((s) => isCustomized(id, s.keybindings));
+  const chords = useUI((s) => effectiveChords(id, s.keybindings));
   const [conflict, setConflict] = useState<string | null>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const { recording, start } = useChordRecorder(rowRef, (e) => {
