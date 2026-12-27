@@ -125,16 +125,20 @@ export const AgentModelPicker = memo(function AgentModelPicker({
   const [heldEffort, setHeldEffort] = useState<string>();
   const effortInForce = model && !model.efforts?.length ? undefined : effort;
 
-  const inlineTriggerRef = useRef<HTMLButtonElement>(null);
-  // A click anywhere else closes it, as it does a popover.
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // A click anywhere outside closes the picker, even when a host control stops click propagation.
   useEffect(() => {
-    if (!open || !inlineIn) return;
+    if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!inlineIn.contains(target) && !inlineTriggerRef.current?.contains(target)) setSearch(null);
+      const target = event.target as Node | null;
+      if (!target) return;
+      const panel = inlineIn ?? contentRef.current;
+      if (panel?.contains(target) || triggerRef.current?.contains(target)) return;
+      setSearch(null);
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [open, inlineIn, setSearch]);
   const backToText = () => control?.inputRef?.current?.focus();
 
@@ -204,7 +208,7 @@ export const AgentModelPicker = memo(function AgentModelPicker({
   if (inlineIn !== undefined) {
     return (
       <>
-        <button ref={inlineTriggerRef} aria-expanded={open} onClick={() => setSearch(open ? null : "")} {...trigger} />
+        <button ref={triggerRef} aria-expanded={open} onClick={() => setSearch(open ? null : "")} {...trigger} />
         {inlineIn && list
           ? createPortal(
               <div
@@ -235,8 +239,9 @@ export const AgentModelPicker = memo(function AgentModelPicker({
       // In a dialog, which would otherwise keep the wheel from its list.
       modal={look === "field"}
     >
-      <PopoverTrigger {...trigger} />
+      <PopoverTrigger ref={triggerRef} {...trigger} />
       <PopoverContent
+        ref={contentRef}
         align={align}
         side={side}
         aria-label="Agent, model and effort"

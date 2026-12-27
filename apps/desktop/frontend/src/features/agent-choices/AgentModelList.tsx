@@ -103,16 +103,10 @@ export function AgentModelList({
 
   const pick = (row: ModelRow | undefined) => {
     if (!row || isBlocked(row)) return;
-    // Picked again, it is what the user wants: there was only the effort left to choose.
     if (isPicked(row)) return onDone();
     const moves = row.adapterId !== value?.adapterId;
     onChange(pickRow(row, wantedFor(row.adapterId)), moves ? "agent" : "model");
-    // Stays open for the level, unless that was chosen first or there is none.
-    if (!row.model?.efforts?.length || (moves && nextEffort)) return onDone();
-    setShownId(row.adapterId);
-    setQuery("");
-    const own = everyRow.filter((r) => r.adapterId === row.adapterId);
-    setHighlight(Math.max(0, own.findIndex((r) => keyOf(r) === keyOf(row))));
+    onDone();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
