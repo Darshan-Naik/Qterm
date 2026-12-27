@@ -33,6 +33,7 @@ import type { SessionManagerInfo } from "@/features/chat/types";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { triggerAppFind } from "@/lib/findController";
 import { TerminalShortcuts } from "@/lib/menuShortcuts";
+import { isLayoutSliding, onLayoutSlideEnd } from "@/lib/layoutSlide";
 import { dismissSessionComplete } from "@/lib/sessionAnim";
 import { isSessionDrag } from "@/lib/sessionDrag";
 import { formatDroppedPaths } from "@/lib/shellQuote";
@@ -126,19 +127,30 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     const entry = attachTerminal(sessionId, host, { fontSize: termFontSize });
 
     let resizeTimer = 0;
-    const ro = new ResizeObserver(() => {
+    const fit = () => {
       entry.fit.fit();
       // Fit immediately for crisp local layout; debounce PTY resize IPC.
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
         void ResizeSession(sessionId, entry.term.cols, entry.term.rows);
       }, 80);
+    };
+    // A panel sliding beside it would reflow the buffer at every width on the way.
+    let waiting = false;
+    const ro = new ResizeObserver(() => {
+      waiting = isLayoutSliding();
+      if (!waiting) fit();
     });
     ro.observe(host);
+    const offSlide = onLayoutSlideEnd(() => {
+      if (waiting) fit();
+      waiting = false;
+    });
 
     return () => {
       window.clearTimeout(resizeTimer);
       ro.disconnect();
+      offSlide();
       detachTerminal(sessionId, host);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

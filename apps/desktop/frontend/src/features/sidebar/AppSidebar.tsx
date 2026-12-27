@@ -1,3 +1,5 @@
+import type { TransitionEvent } from "react";
+import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { useUI } from "@/store/ui";
 import { ArchivedSessionsSection } from "./ArchivedSessionsSection";
 import { ProjectRail } from "./ProjectRail";
@@ -15,6 +17,11 @@ export function AppSidebar() {
   const railWidth = useUI((s) => s.projectRailWidth);
   const rail = layout === "project" ? railWidth : 0;
   const shellWidth = sidebarShellWidth(width) + rail;
+  const slide = useLayoutSlide();
+  // What transitions inside it bubbles up here too.
+  const onOwnWidth = (then: () => void) => (e: TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === "width") then();
+  };
 
   return (
     <div
@@ -22,6 +29,9 @@ export function AppSidebar() {
       style={{ width: open ? shellWidth : 0, borderRightWidth: open ? undefined : 0 }}
       aria-hidden={!open}
       inert={!open || undefined}
+      onTransitionRun={onOwnWidth(slide.start)}
+      onTransitionEnd={onOwnWidth(slide.end)}
+      onTransitionCancel={onOwnWidth(slide.end)}
     >
       <div className="relative flex h-full min-w-0" style={{ width: shellWidth }}>
         <SidebarFilterProvider>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useDragResize } from "@/hooks/useDragResize";
+import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,7 @@ export function ToolSidebar() {
   });
 
   const panelOpen = isToolsSidebarOpen(view);
+  const slide = useLayoutSlide();
 
   return (
     <AnimatePresence initial={false}>
@@ -50,6 +52,8 @@ export function ToolSidebar() {
           animate={{ width: "auto", opacity: 1 }}
           exit={{ width: 0, opacity: 0 }}
           transition={{ duration: 0.2, ease: MOTION_EASE }}
+          onAnimationStart={slide.start}
+          onAnimationComplete={slide.end}
           className="flex h-full shrink-0 overflow-hidden"
         >
           <div className="relative flex h-full shrink-0">

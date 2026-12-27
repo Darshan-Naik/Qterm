@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useDragResize } from "@/hooks/useDragResize";
+import { useLayoutSlide } from "@/hooks/useLayoutSlide";
 import { readDeviceNumber, writeDevice } from "@/lib/deviceStore";
 import { beginDragResize, endDragResize } from "@/lib/dragResize";
 import { MOTION_EASE, MOTION_SPRING_PILL } from "@/lib/motion";
@@ -163,6 +164,7 @@ export function TerminalDrawer() {
     }
   }, [scope, scopeTerminals.length, open]);
 
+  const slide = useLayoutSlide();
   // Top-edge resize drag (rAF-throttled; persists only on drag end).
   const heightRef = useRef(height);
   heightRef.current = height;
@@ -281,6 +283,8 @@ export function TerminalDrawer() {
           animate={{ height, opacity: 1 }}
           exit={{ height: 0, opacity: 0 }}
           transition={resizing ? { duration: 0 } : { duration: 0.2, ease: MOTION_EASE }}
+          onAnimationStart={resizing ? undefined : slide.start}
+          onAnimationComplete={slide.end}
           className="shrink-0 overflow-hidden"
         >
           <section
