@@ -228,8 +228,9 @@ func FormatOrchestratorCharter(title, charter, leadName string) string {
 }
 
 // RelayInstruction builds an unframed user instruction asking one team member
-// to pass a message along to another teammate via team_message.
-func RelayInstruction(targetName, targetRole, body string) string {
+// to pass a message along to another teammate via team_message. The target's id
+// is what team_message takes; two members can go by one name.
+func RelayInstruction(targetID, targetName, targetRole, body string) string {
 	name := cleanHeader(targetName)
 	role := cleanHeader(targetRole)
 	label := name
@@ -243,5 +244,5 @@ func RelayInstruction(targetName, targetRole, body string) string {
 	if label == "" {
 		label = "your teammate"
 	}
-	return "Pass this to " + label + " with `team_message`, in your own words where that helps, and carry on with your work:\n\n" + strings.TrimSpace(body)
+	return "Pass this to " + label + " with `team_message` (memberId: " + strings.TrimSpace(targetID) + "), in your own words where that helps, and carry on with your work:\n\n" + strings.TrimSpace(body)
 }

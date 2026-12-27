@@ -769,7 +769,7 @@ func (a *App) SendOrchestratorMessage(orchestratorID, toSessionID, body, relayTo
 		if relayTarget.State == "dismissed" {
 			return fmt.Errorf("%s has already been released", relayTarget.Name)
 		}
-		prompt = orchestrators.RelayInstruction(relayTarget.Name, relayTarget.Role, body)
+		prompt = orchestrators.RelayInstruction(relayTarget.SessionID, relayTarget.Name, relayTarget.Role, body)
 		kind = orchestrators.MessageKindRelay
 	}
 

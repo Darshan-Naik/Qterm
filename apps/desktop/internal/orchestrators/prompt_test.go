@@ -51,8 +51,8 @@ func TestInstructions(t *testing.T) {
 }
 
 func TestRelayInstruction(t *testing.T) {
-	out := RelayInstruction("e2e suite", "tester", "Please re-run the payment tests.")
-	if !strings.Contains(out, "e2e suite (tester)") || !strings.Contains(out, "team_message") || !strings.HasSuffix(out, "Please re-run the payment tests.") {
+	out := RelayInstruction("s-42", "e2e suite", "tester", "Please re-run the payment tests.")
+	if !strings.Contains(out, "e2e suite (tester)") || !strings.Contains(out, "`team_message` (memberId: s-42)") || !strings.HasSuffix(out, "Please re-run the payment tests.") {
 		t.Fatalf("unexpected RelayInstruction: %q", out)
 	}
 	if strings.HasPrefix(out, "[Team ") {

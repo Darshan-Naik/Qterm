@@ -3,6 +3,7 @@ package orchestrators
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -123,5 +124,29 @@ func TestRoleExtrasFromBeforeTheRename(t *testing.T) {
 	}
 	if got := LoadRoleExtras(dir); len(got) != 1 || got["r2"].Icon != "eye" {
 		t.Fatalf("the saved ones win: %+v", got)
+	}
+}
+
+func TestSeedRoles_UneditedBuiltInsFollowTheApp(t *testing.T) {
+	const oldPrompt = `You are the tester. Verify the work does what was asked. Do not fix it.
+
+Run the repo's own test and typecheck commands. Report what you ran, what passed, and what failed with the actual output.`
+	const oldDescription = "Runs tests and typecheck; reports what passed. Cannot edit."
+	stored := []RoleSpec{
+		{ID: "builtin-tester", Name: "tester", Description: oldDescription, SystemPrompt: oldPrompt, BuiltIn: true},
+		{ID: "builtin-builder", Name: "builder", Description: "Mine", SystemPrompt: "Build it my way.", BuiltIn: true, Enabled: true},
+	}
+	got := SeedRoles(stored)
+	shipped, _ := FindRole(nil, "builtin-tester")
+	if got[0].SystemPrompt != shipped.SystemPrompt || got[0].Description != shipped.Description || got[0].Enabled {
+		t.Fatalf("an unedited role keeps its switch and takes the new text: %+v", got[0])
+	}
+	if got[1].SystemPrompt != "Build it my way." {
+		t.Fatalf("an edited one is the user's: %+v", got[1])
+	}
+	for _, r := range BuiltInRoles() {
+		if strings.Contains(r.Description+r.SystemPrompt, "—") {
+			t.Errorf("%s has an em dash", r.ID)
+		}
 	}
 }
