@@ -32,9 +32,11 @@ func TestParseOrchestratorAndSchedule(t *testing.T) {
 	if !ok || a.Kind != "orchestrator" || a.Target != "t1" {
 		t.Fatalf("orchestrator %+v ok=%v", a, ok)
 	}
-	a, ok = Parse("qterm://automation?id=a1")
-	if !ok || a.Kind != "schedule" || a.Target != "a1" {
-		t.Fatalf("schedule %+v ok=%v", a, ok)
+	for _, link := range []string{"qterm://schedule/a1", "qterm://automation?id=a1"} {
+		a, ok = Parse(link)
+		if !ok || a.Kind != "schedule" || a.Target != "a1" {
+			t.Fatalf("%s %+v ok=%v", link, a, ok)
+		}
 	}
 	if _, ok := Parse("qterm://orchestrator/"); ok {
 		t.Fatal("orchestrator without id must be refused")

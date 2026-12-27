@@ -1,0 +1,232 @@
+package config
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+
+	"qterm/internal/fsx"
+)
+
+// Bringing what an older version saved up to date, before anything reads it.
+//
+// A list of steps in the order they shipped. The config carries how many it has
+// been through (dataVersion), so an install however old runs only the ones it is
+// missing, once each. Add to the end; never edit, reorder or remove one that
+// shipped: someone may still update from before it.
+
+type migration struct {
+	// For the log.
+	name string
+	// run changes the document in place. It sees data as it was when the step
+	// was written, so it takes nothing about its shape for granted and uses none
+	// of the app's types or helpers, which move on. dir is the app's data
+	// folder, for what is saved beside the config.
+	run func(doc map[string]any, dir string) error
+}
+
+var migrations = []migration{
+	{name: "automations are schedules", run: automationsAreSchedules},
+}
+
+func automationsAreSchedules(doc map[string]any, dir string) error {
+	old, ok := doc["automations"].([]any)
+	if !ok && doc["automations"] != nil {
+		return errors.New("automations is not a list")
+	}
+	list, _ := doc["schedules"].([]any)
+	known := map[any]bool{}
+	for _, s := range objects(list) {
+		known[s["id"]] = true
+	}
+	for _, a := range objects(old) {
+		if known[a["id"]] {
+			continue
+		}
+		renameKey(a, "schedule", "timing")
+		list = append(list, a)
+	}
+	delete(doc, "automations")
+	if len(list) > 0 {
+		doc["schedules"] = list
+	}
+
+	sessions := objects(doc["sessions"])
+	for _, job := range objects(doc["archivedBotJobs"]) {
+		if s, ok := job["session"].(map[string]any); ok {
+			sessions = append(sessions, s)
+		}
+	}
+	for _, s := range sessions {
+		if s["createdBy"] == "automation" {
+			s["createdBy"] = "schedule"
+		}
+	}
+	if keys, ok := doc["keybindings"].(map[string]any); ok {
+		renameKey(keys, "newAutomation", "newSchedule")
+	}
+
+	const oldTab, newTab = "qterm-automation:", "qterm-schedule:"
+	if doc["layouts"] != nil {
+		doc["layouts"] = mapStrings(doc["layouts"], func(s string) string {
+			if id, ok := strings.CutPrefix(s, oldTab); ok {
+				return newTab + id
+			}
+			return s
+		})
+	}
+	// The tabs carried over the restart that installed this very update. Not
+	// worth failing for: without them the window starts on its saved layout.
+	note := filepath.Join(dir, "relaunch.json")
+	if data, err := os.ReadFile(note); err == nil && bytes.Contains(data, []byte(`"`+oldTab)) {
+		_ = fsx.WriteFileAtomic(note, bytes.ReplaceAll(data, []byte(`"`+oldTab), []byte(`"`+newTab)), 0o600)
+	}
+	return nil
+}
+
+// migrate brings a saved config up to date. The file as it was is kept beside it
+// first. A step that fails leaves the data as the one before it did, and is
+// tried again next launch with those after it. left holds what this version
+// can't read of the result: the old keys of a failed step, or a newer app's.
+func migrate(data []byte, path string, steps []migration) (out []byte, left map[string]json.RawMessage) {
+	doc, err := decodeDoc(data)
+	if err != nil {
+		return data, nil // Load says what is wrong with it.
+	}
+	version := savedVersion(doc)
+	if version < len(steps) {
+		if err := fsx.WriteFileAtomic(copyPath(path), data, 0o600); err != nil {
+			println("config: no copy kept before the migrations:", err.Error())
+		}
+		for ; version < len(steps); version++ {
+			next, err := decodeDoc(data)
+			if err == nil {
+				err = runStep(steps[version], next, filepath.Dir(path))
+			}
+			if err == nil {
+				next["dataVersion"] = version + 1
+				var moved []byte
+				if moved, err = json.Marshal(next); err == nil {
+					data, doc = moved, next
+				}
+			}
+			if err != nil {
+				println("config: migration failed:", steps[version].name+":", err.Error())
+				break
+			}
+		}
+	}
+	if version != len(steps) {
+		left = unreadKeys(data)
+	}
+	return data, left
+}
+
+func runStep(m migration, doc map[string]any, dir string) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%v", r)
+		}
+	}()
+	return m.run(doc, dir)
+}
+
+func copyPath(path string) string {
+	return strings.TrimSuffix(path, ".json") + ".before-migration.json"
+}
+
+func savedVersion(doc map[string]any) int {
+	n, ok := doc["dataVersion"].(json.Number)
+	if !ok {
+		return 0
+	}
+	v, err := n.Int64()
+	if err != nil || v < 0 {
+		return 0
+	}
+	return int(v)
+}
+
+// decodeDoc keeps numbers as written.
+func decodeDoc(data []byte) (map[string]any, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var doc map[string]any
+	if err := dec.Decode(&doc); err != nil {
+		return nil, err
+	}
+	if doc == nil {
+		return nil, errors.New("not an object")
+	}
+	return doc, nil
+}
+
+// unreadKeys are the top-level keys AppConfig has no field for.
+func unreadKeys(data []byte) map[string]json.RawMessage {
+	var all map[string]json.RawMessage
+	if json.Unmarshal(data, &all) != nil {
+		return nil
+	}
+	t := reflect.TypeFor[AppConfig]()
+	for i := range t.NumField() {
+		name, _, _ := strings.Cut(t.Field(i).Tag.Get("json"), ",")
+		delete(all, name)
+	}
+	return all
+}
+
+// withLeft puts what couldn't be read back into what is saved.
+func withLeft(data []byte, left map[string]json.RawMessage) ([]byte, error) {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		return nil, err
+	}
+	maps.Copy(all, left)
+	return json.MarshalIndent(all, "", "  ")
+}
+
+func objects(list any) []map[string]any {
+	items, _ := list.([]any)
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		if o, ok := item.(map[string]any); ok {
+			out = append(out, o)
+		}
+	}
+	return out
+}
+
+// renameKey moves a value to its new name, unless something is there already.
+func renameKey(o map[string]any, from, to string) {
+	v, ok := o[from]
+	if !ok {
+		return
+	}
+	if _, taken := o[to]; !taken {
+		o[to] = v
+	}
+	delete(o, from)
+}
+
+// mapStrings changes every string in a value, keys excepted.
+func mapStrings(v any, change func(string) string) any {
+	switch v := v.(type) {
+	case string:
+		return change(v)
+	case []any:
+		for i := range v {
+			v[i] = mapStrings(v[i], change)
+		}
+	case map[string]any:
+		for k := range v {
+			v[k] = mapStrings(v[k], change)
+		}
+	}
+	return v
+}

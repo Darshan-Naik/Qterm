@@ -29,7 +29,7 @@ describe("workspace tab ids", () => {
     assert.equal(parseWorkspaceTab("qterm-orchestrator:"), null);
     assert.equal(parseWorkspaceTab(""), null);
     assert.equal(parseWorkspaceTab(null), null);
-    assert.equal(isWorkspaceTab("qterm-automation:  "), false);
+    assert.equal(isWorkspaceTab("qterm-schedule:  "), false);
     assert.equal(isWorkspaceTab(orchestratorTabId("t1")), true);
   });
 });

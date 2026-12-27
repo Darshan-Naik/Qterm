@@ -10,7 +10,7 @@ export type WorkspaceTab = { kind: WorkspaceTabKind; id: string };
 
 const PREFIX: Record<WorkspaceTabKind, string> = {
   orchestrator: "qterm-orchestrator:",
-  schedule: "qterm-automation:",
+  schedule: "qterm-schedule:",
 };
 
 export function workspaceTabId(kind: WorkspaceTabKind, id: string): string {

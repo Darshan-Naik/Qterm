@@ -1,0 +1,251 @@
+{
+  "projects": [
+    {
+      "id": "p1",
+      "name": "acme-web",
+      "path": "/tmp/acme-web",
+      "addedAt": "0001-01-01T00:00:00Z"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "mine",
+      "name": "Work",
+      "projectId": "p1",
+      "cwd": "",
+      "pinned": false,
+      "createdAt": "0001-01-01T00:00:00Z",
+      "kind": "agent",
+      "view": "chat",
+      "adapterId": "claude",
+      "archivedAt": "0001-01-01T00:00:00Z"
+    },
+    {
+      "id": "run-1",
+      "name": "Nightly triage",
+      "projectId": "p1",
+      "cwd": "",
+      "pinned": false,
+      "createdAt": "0001-01-01T00:00:00Z",
+      "kind": "agent",
+      "view": "chat",
+      "adapterId": "claude",
+      "createdBy": "automation",
+      "archivedAt": "0001-01-01T00:00:00Z"
+    },
+    {
+      "id": "bot-s",
+      "name": "Scout",
+      "projectId": "",
+      "cwd": "",
+      "pinned": false,
+      "createdAt": "0001-01-01T00:00:00Z",
+      "kind": "agent",
+      "view": "chat",
+      "adapterId": "claude",
+      "botId": "b1",
+      "archivedAt": "0001-01-01T00:00:00Z"
+    }
+  ],
+  "layouts": {
+    "p1": {
+      "type": "split",
+      "id": "s0",
+      "direction": "horizontal",
+      "children": [
+        {
+          "type": "leaf",
+          "id": "l1",
+          "sessionId": "qterm-automation:4ebcf942-f090-4f98-9b53-85c349ae5fb8",
+          "tabs": [
+            "mine",
+            "qterm-automation:4ebcf942-f090-4f98-9b53-85c349ae5fb8"
+          ]
+        },
+        {
+          "type": "leaf",
+          "id": "l2",
+          "sessionId": "mine",
+          "tabs": [
+            "mine"
+          ]
+        }
+      ]
+    }
+  },
+  "activeScope": "p1",
+  "theme": "system",
+  "shell": "",
+  "fontSize": 12,
+  "sidebarOpen": true,
+  "sidebarWidth": 240,
+  "uiZoom": 100,
+  "sidebarFooter": null,
+  "keybindings": {
+    "newAutomation": [
+      {
+        "key": "j",
+        "metaOrCtrl": true,
+        "shift": true
+      }
+    ],
+    "newChat": [
+      {
+        "key": "n",
+        "metaOrCtrl": true
+      }
+    ]
+  },
+  "bots": [
+    {
+      "id": "b1",
+      "name": "Scout",
+      "purpose": "",
+      "soul": "",
+      "adapterId": "claude",
+      "color": "#22aa88",
+      "sessionId": "bot-s",
+      "createdAt": "0001-01-01T00:00:00Z"
+    }
+  ],
+  "archivedBotJobs": [
+    {
+      "id": "",
+      "botId": "",
+      "title": "",
+      "brief": "",
+      "projectId": "",
+      "status": "",
+      "createdAt": "0001-01-01T00:00:00Z",
+      "archivedAt": 0,
+      "session": {
+        "id": "w1",
+        "name": "PR 42",
+        "projectId": "",
+        "cwd": "",
+        "pinned": false,
+        "createdAt": "0001-01-01T00:00:00Z",
+        "createdBy": "bot",
+        "archivedAt": "0001-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "automations": [
+    {
+      "id": "1d6ac69f-8603-415b-988d-1a64b542cbdc",
+      "projectId": "p1",
+      "name": "Every half hour",
+      "prompt": "Say \"\u003chi\u003e\" \u0026 stop",
+      "schedule": {
+        "kind": "interval",
+        "everyMinutes": 30
+      },
+      "sessionMode": "same",
+      "sessionId": "mine",
+      "notify": "on-alert",
+      "enabled": true,
+      "nextRunAt": 1798367924983,
+      "expiresAt": 4102444800000,
+      "createdAt": 1798366124983,
+      "createdBy": "agent",
+      "runs": []
+    },
+    {
+      "id": "4ebcf942-f090-4f98-9b53-85c349ae5fb8",
+      "projectId": "p1",
+      "name": "Nightly triage",
+      "prompt": "Triage",
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 9 * * 1-5"
+      },
+      "adapterId": "claude",
+      "sessionMode": "fresh",
+      "sessionId": "run-1",
+      "notify": "always",
+      "enabled": true,
+      "nextRunAt": 1798428600000,
+      "lastRunAt": 1798366124983,
+      "expiresAt": null,
+      "createdAt": 1798366124983,
+      "runs": [
+        {
+          "id": "r2",
+          "scheduledFor": 1798366124983,
+          "startedAt": 1798366124983,
+          "endedAt": 1798366129983,
+          "status": "completed",
+          "trigger": "scheduled",
+          "sessionId": "run-1",
+          "summary": "2 PRs ready"
+        },
+        {
+          "id": "r1",
+          "scheduledFor": 1798279724983,
+          "startedAt": 1798279724983,
+          "endedAt": 1798279724983,
+          "status": "missed",
+          "trigger": "scheduled"
+        }
+      ],
+      "runCount": 41,
+      "chat": {
+        "model": "big",
+        "permissionMode": "full-access"
+      }
+    },
+    {
+      "id": "ff6fe209-298d-426d-a7cd-e01f29c7448a",
+      "projectId": "home",
+      "name": "Scout digest",
+      "prompt": "Digest",
+      "schedule": {
+        "kind": "cron",
+        "expr": "0 18 * * *"
+      },
+      "sessionMode": "same",
+      "sessionId": "bot-s",
+      "notify": "on-alert",
+      "enabled": true,
+      "nextRunAt": 1798374600000,
+      "expiresAt": null,
+      "createdAt": 1798366124983,
+      "runs": []
+    },
+    {
+      "id": "939cff84-a8cb-4735-81e0-6c7ab9072d90",
+      "projectId": "p1",
+      "name": "Paused",
+      "prompt": "Later",
+      "schedule": {
+        "kind": "interval",
+        "everyMinutes": 120
+      },
+      "sessionMode": "fresh",
+      "notify": "on-alert",
+      "enabled": false,
+      "nextRunAt": 1798373324983,
+      "expiresAt": null,
+      "createdAt": 1798366124983,
+      "runs": []
+    },
+    {
+      "id": "81264e16-b04f-4341-b7f2-6b1473d16584",
+      "projectId": "p1",
+      "name": "Put away",
+      "prompt": "Old",
+      "schedule": {
+        "kind": "interval",
+        "everyMinutes": 60
+      },
+      "sessionMode": "fresh",
+      "notify": "on-alert",
+      "enabled": false,
+      "nextRunAt": 1798369724983,
+      "expiresAt": null,
+      "createdAt": 1798366124983,
+      "runs": [],
+      "archivedAt": 1798366124983
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import (
 )
 
 // createdBySchedule marks sessions a schedule started for its own runs.
-const createdBySchedule = "automation"
+const createdBySchedule = "schedule"
 
 type scheduleHost struct{ app *App }
 

@@ -52,7 +52,7 @@ export type ShortcutId =
   | "keepAwake"
   | "scriptRunner"
   | "browserPanel"
-  | "newAutomation"
+  | "newSchedule"
   | "toggleZenMode"
   | "openUsage"
   | "toggleBotBubbles"

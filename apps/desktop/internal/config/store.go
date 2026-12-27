@@ -27,6 +27,9 @@ type Store struct {
 	stopped  bool
 	// onUpdate runs after every Update, outside the lock.
 	onUpdate func()
+	// left is what this version can't read of the file, saved back as it was
+	// (see migrate).
+	left map[string]json.RawMessage
 }
 
 // Version returns a monotonically increasing revision incremented on Load and Update.
@@ -51,6 +54,7 @@ func DefaultConfig() AppConfig {
 		CollapsedProjects: map[string]bool{},
 		AgentCLIs:         map[string]string{},
 		DisabledProviders: map[string]bool{},
+		DataVersion:       len(migrations),
 	}
 }
 
@@ -132,6 +136,7 @@ func (s *Store) Load() error {
 		}
 		return err
 	}
+	data, left := migrate(data, s.path, migrations)
 	var cfg AppConfig
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return err
@@ -200,7 +205,7 @@ func (s *Store) Load() error {
 		cfg.SetupComplete = true
 	}
 	normalizeOrchestrators(&cfg)
-	s.cfg = cfg
+	s.cfg, s.left = cfg, left
 	s.version.Add(1)
 	return nil
 }
@@ -243,8 +248,11 @@ func (s *Store) SaveNow() error {
 	s.mu.Lock()
 	normalizeOrchestrators(&s.cfg)
 	data, err := json.MarshalIndent(s.cfg, "", "  ")
-	path := s.path
+	path, left := s.path, s.left
 	s.mu.Unlock()
+	if err == nil && len(left) > 0 {
+		data, err = withLeft(data, left)
+	}
 	if err != nil {
 		return err
 	}

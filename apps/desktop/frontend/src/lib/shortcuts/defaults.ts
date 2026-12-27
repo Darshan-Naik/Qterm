@@ -345,7 +345,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
     whenSettings: "block",
   },
   {
-    id: "newAutomation",
+    id: "newSchedule",
     label: "New schedule",
     description: "Create a scheduled prompt for the active project",
     group: "Agents",
@@ -481,7 +481,7 @@ export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
   keepAwake: [modShift("k")],
   scriptRunner: [modShift(";", { codes: ["Semicolon"] })],
   browserPanel: [modShift("b")],
-  newAutomation: [modShift("m")],
+  newSchedule: [modShift("m")],
   toggleZenMode: [mod("z", { alt: true, codes: ["KeyZ"] })],
   openUsage: [mod("u", { alt: true, codes: ["KeyU"] })],
   toggleBotBubbles: [mod("o", { alt: true, codes: ["KeyO"] })],

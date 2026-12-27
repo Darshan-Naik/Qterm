@@ -486,6 +486,9 @@ type KeyChord struct {
 type KeybindingOverrides map[string][]KeyChord
 
 type AppConfig struct {
+	// DataVersion is how many of the migrations this config has been through.
+	DataVersion int `json:"dataVersion,omitempty"`
+
 	Projects []ProjectMeta  `json:"projects"`
 	Groups   []ProjectGroup `json:"groups,omitempty"`
 	// ActiveGroupID is the last focused project group (optional).
@@ -598,7 +601,7 @@ type AppConfig struct {
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
 	// Schedules are prompts the app sends to agent sessions at set times.
-	Schedules []ScheduleMeta `json:"automations,omitempty"`
+	Schedules []ScheduleMeta `json:"schedules,omitempty"`
 	// AgentInstructions are standing notes added to new agent sessions.
 	AgentInstructions *AgentInstructions `json:"agentInstructions,omitempty"`
 	// ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
@@ -644,7 +647,7 @@ type ScheduleMeta struct {
 	ProjectID   string            `json:"projectId"`
 	Name        string            `json:"name"`
 	Prompt      string            `json:"prompt"`
-	Timing      ScheduleTiming    `json:"schedule"`
+	Timing      ScheduleTiming    `json:"timing"`
 	AdapterID   string            `json:"adapterId,omitempty"`
 	SessionMode string            `json:"sessionMode"`
 	SessionID   string            `json:"sessionId,omitempty"`

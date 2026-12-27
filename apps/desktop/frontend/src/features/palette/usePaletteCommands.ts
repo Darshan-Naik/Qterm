@@ -943,7 +943,7 @@ export function usePaletteCommands(
         label: "New Schedule",
         group: "Agents",
         icon: Clock,
-        hotkey: key("newAutomation"),
+        hotkey: key("newSchedule"),
         keywords: ["schedule", "cron", "recurring", "prompt"],
         run: () => dispatchNewSchedule(resolveProjectId() || undefined),
       },

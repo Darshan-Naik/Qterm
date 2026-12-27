@@ -41,6 +41,10 @@ export interface AgentUpdates {
 }
 
 export interface AppConfig {
+    /**
+     * DataVersion is how many of the migrations this config has been through.
+     */
+    "dataVersion"?: number;
     "projects": ProjectMeta[] | null;
     "groups"?: ProjectGroup[] | null;
 
@@ -292,7 +296,7 @@ export interface AppConfig {
     /**
      * Schedules are prompts the app sends to agent sessions at set times.
      */
-    "automations"?: ScheduleMeta[] | null;
+    "schedules"?: ScheduleMeta[] | null;
 
     /**
      * AgentInstructions are standing notes added to new agent sessions.
@@ -762,7 +766,7 @@ export interface ScheduleMeta {
     "projectId": string;
     "name": string;
     "prompt": string;
-    "schedule": ScheduleTiming;
+    "timing": ScheduleTiming;
     "adapterId"?: string;
     "sessionMode": string;
     "sessionId"?: string;

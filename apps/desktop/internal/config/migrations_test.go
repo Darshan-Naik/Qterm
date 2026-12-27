@@ -1,0 +1,192 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// savedBy26 is a config as 2.6.0 wrote it, with every kind of automation in it.
+func savedBy26(t *testing.T) (path string, raw []byte) {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/config-2.6.0.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path, raw
+}
+
+func open(t *testing.T, path string) *Store {
+	t.Helper()
+	s := NewTestStore(path)
+	t.Cleanup(s.Close)
+	if err := s.Load(); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func readDoc(t *testing.T, path string) map[string]any {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := decodeDoc(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func TestAutomationsBecomeSchedules(t *testing.T) {
+	path, raw := savedBy26(t)
+	note := filepath.Join(filepath.Dir(path), "relaunch.json")
+	if err := os.WriteFile(note, []byte(`{"tabs":{"splitTree":{"sessionId":"qterm-automation:a1"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, path)
+	cfg := s.Get()
+
+	if len(cfg.Schedules) != 5 || cfg.DataVersion != len(migrations) {
+		t.Fatalf("%d schedules, version %d", len(cfg.Schedules), cfg.DataVersion)
+	}
+	nightly := cfg.Schedules[1]
+	if nightly.Timing.Expr != "0 9 * * 1-5" || nightly.RunCount != 41 || len(nightly.Runs) != 2 || nightly.Chat.Model != "big" {
+		t.Fatalf("nightly %+v", nightly)
+	}
+	if cfg.Schedules[0].Timing.EveryMinutes != 30 || *cfg.Schedules[0].ExpiresAt != 4102444800000 || cfg.Schedules[4].ArchivedAt == 0 {
+		t.Fatalf("schedules %+v", cfg.Schedules)
+	}
+	if cfg.Sessions[1].CreatedBy != "schedule" || cfg.Sessions[0].CreatedBy != "" {
+		t.Fatalf("sessions %+v", cfg.Sessions)
+	}
+	if tab := "qterm-schedule:" + nightly.ID; cfg.Layouts["p1"].Children[0].SessionID != tab || cfg.Layouts["p1"].Children[0].Tabs[1] != tab {
+		t.Fatalf("layout %+v", cfg.Layouts["p1"])
+	}
+	if cfg.Keybindings["newSchedule"][0].Key != "j" || len(cfg.Keybindings) != 2 {
+		t.Fatalf("keys %+v", cfg.Keybindings)
+	}
+	if kept, _ := os.ReadFile(note); !strings.Contains(string(kept), `"qterm-schedule:a1"`) {
+		t.Fatalf("relaunch note %s", kept)
+	}
+	if kept, _ := os.ReadFile(copyPath(path)); string(kept) != string(raw) {
+		t.Fatal("the file as it was isn't kept beside it")
+	}
+
+	// Nothing but the names changed in what is saved.
+	if err := s.SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	renamed := strings.NewReplacer(
+		`"automations":`, `"schedules":`, `"schedule":`, `"timing":`, `"createdBy": "automation"`, `"createdBy": "schedule"`,
+		"qterm-automation:", "qterm-schedule:", "newAutomation", "newSchedule",
+	).Replace(string(raw))
+	want, err := decodeDoc([]byte(renamed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := readDoc(t, path)
+	for key := range want {
+		if !reflect.DeepEqual(got[key], want[key]) {
+			t.Errorf("%s: got %v want %v", key, got[key], want[key])
+		}
+	}
+}
+
+func TestMigrationsRunOnce(t *testing.T) {
+	path, _ := savedBy26(t)
+	if err := open(t, path).SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(copyPath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(open(t, path).Get().Schedules); n != 5 {
+		t.Fatalf("%d schedules the second time", n)
+	}
+	if _, err := os.Stat(copyPath(path)); err == nil {
+		t.Fatal("nothing was due, but a copy was made")
+	}
+}
+
+func TestSchedulesAlreadyThereWin(t *testing.T) {
+	doc := map[string]any{
+		"schedules":   []any{map[string]any{"id": "a", "name": "new"}},
+		"automations": []any{map[string]any{"id": "a", "name": "old"}, map[string]any{"id": "b", "schedule": "x"}},
+	}
+	if err := automationsAreSchedules(doc, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	got := objects(doc["schedules"])
+	if len(got) != 2 || got[0]["name"] != "new" || got[1]["timing"] != "x" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestAFailedStepLosesNothing(t *testing.T) {
+	path, raw := savedBy26(t)
+	for _, broken := range []func(doc map[string]any, dir string) error{
+		func(doc map[string]any, _ string) error { delete(doc, "automations"); return errors.New("no") },
+		func(doc map[string]any, _ string) error { delete(doc, "automations"); panic("no") },
+	} {
+		data, left := migrate(raw, path, []migration{{name: "broken", run: broken}})
+		if string(data) != string(raw) || left["automations"] == nil || len(left) != 1 {
+			t.Fatalf("left %v", left)
+		}
+	}
+
+	// Saved as it was, and picked up by the version that gets it right.
+	shipped := migrations
+	migrations = []migration{{name: "broken", run: func(map[string]any, string) error { return errors.New("no") }}}
+	s := NewTestStore(path)
+	err := s.Load()
+	_ = s.Update(func(cfg *AppConfig) { cfg.Theme = "dark" })
+	s.Close()
+	migrations = shipped
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc := readDoc(t, path); len(objects(doc["automations"])) != 5 || doc["theme"] != "dark" || doc["dataVersion"] != nil {
+		t.Fatalf("saved %v", doc)
+	}
+	if cfg := open(t, path).Get(); len(cfg.Schedules) != 5 || cfg.Theme != "dark" {
+		t.Fatalf("%d schedules after", len(cfg.Schedules))
+	}
+}
+
+func TestANewerConfigKeepsItsVersionAndKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"dataVersion": 99, "theme": "dark", "fromLater": {"a": 1}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := open(t, path).SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	doc := readDoc(t, path)
+	if doc["dataVersion"] != json.Number("99") || doc["fromLater"] == nil || doc["theme"] != "dark" {
+		t.Fatalf("saved %v", doc)
+	}
+}
+
+func TestAFirstLaunchHasNothingToMigrate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	s := open(t, path)
+	if err := s.SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	if doc := readDoc(t, path); doc["dataVersion"] == nil {
+		t.Fatal("saved without a version")
+	}
+	if _, err := os.Stat(copyPath(path)); err == nil {
+		t.Fatal("a copy of nothing")
+	}
+}

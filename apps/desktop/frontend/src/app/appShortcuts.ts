@@ -278,7 +278,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
       openBrowserPanel(browserProjectOf(uiStore.get()));
     });
   },
-  newAutomation: () => {
+  newSchedule: () => {
     window.dispatchEvent(new CustomEvent("qterm:new-schedule"));
   },
   toggleZenMode: () => {

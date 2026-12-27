@@ -117,5 +117,6 @@ GitHub Release notes and the in-app Updates UI come from the same changelog body
 - **Scalability** — new screens/features get their own folder; don’t grow monolith files.
 - Match existing naming, `@/` imports, and Wails path depth from the feature folder.
 - Stay on task — no drive-by refactors or unsolicited docs.
+- **Saved data moves by migration.** Renaming or reshaping anything saved is a new step at the end of `migrations` (`internal/config/migrations.go`), in the same commit. Each runs once, in order, at launch. Never edit, reorder or remove one that shipped, and don't read old names anywhere else.
 - **Defaults live once** — app defaults are named constants in `store/defaults.ts` (TS) and `internal/config` (Go). Callers use clamp helpers / `currentScope()` — never re-literal `12`, `240`, `100`, or `"_default"`.
 - **No em dashes in user-facing copy.** Do not use the em dash character (U+2014, `—`) in the marketing site, README product text, titles, or UI strings. Use a period, comma, or colon instead.
