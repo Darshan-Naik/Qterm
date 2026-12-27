@@ -86,5 +86,8 @@ func (adapter) ReportsStops() bool {
 // HooksOutdated implements core.HookChecker: the CLI was updated since, and
 // now knows events it was connected without.
 func (a adapter) HooksOutdated() bool {
+	if _, err := os.Stat(hooksFile()); err != nil {
+		return false
+	}
 	return !a.ReportsStops() && knowsNewerHooks()
 }
