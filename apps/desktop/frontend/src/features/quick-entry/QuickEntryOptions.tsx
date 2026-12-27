@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check, GitBranch } from "lucide-react";
 import { ProjectDot } from "@/components/project";
 import { cn } from "@/lib/utils";
 import type { QuickEntryOption } from "./quickEntryChoices";
@@ -48,6 +48,7 @@ export function QuickEntryOptions({ label, options, activeIdx, empty, search, on
             onMouseEnter={() => onHover(idx)}
             onClick={() => onPick(option.id)}
           >
+            {option.nested ? <GitBranch className="ml-4 size-3 shrink-0 opacity-60" /> : null}
             {option.color ? <ProjectDot color={option.color} className="size-2" /> : null}
             <span className="truncate">{option.label}</span>
             {option.hint ? (

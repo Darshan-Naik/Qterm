@@ -426,6 +426,12 @@ export interface QuickEntryChat {
  */
 export interface QuickEntryInput {
     "projectId": string;
+
+    /**
+     * Worktree is a linked worktree of the project to run in, by its path; ""
+     * is the project's own folder.
+     */
+    "worktree"?: string;
     "text": string;
     "imageDataUrl"?: string;
     "adapterId"?: string;

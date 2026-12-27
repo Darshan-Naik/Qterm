@@ -2525,6 +2525,14 @@ export function PutAwayBotBubble(botID: string, putAway: boolean): $CancellableP
     return $Call.ByID(1928313307, botID, putAway);
 }
 
+/**
+ * QuickEntryWorktrees is each project's linked worktrees, by project id.
+ * Projects without any are left out.
+ */
+export function QuickEntryWorktrees(): $CancellablePromise<{ [_ in string]?: git$0.Worktree[] | null } | null> {
+    return $Call.ByID(481520306);
+}
+
 export function ReactPullRequestComment(path: string, $number: number, commentID: string, content: string, on: boolean): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1220175761, path, $number, commentID, content, on);
 }

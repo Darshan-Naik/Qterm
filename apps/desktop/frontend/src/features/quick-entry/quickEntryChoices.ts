@@ -41,7 +41,58 @@ export type QuickEntryOption = {
   color?: string;
   checked?: boolean;
   section?: string;
+  /** Belongs to the row above it: a project's worktree. */
+  nested?: boolean;
 };
+
+export type QuickEntryWorktree = { path: string; branch: string };
+
+/** Each project's linked worktrees; null until they have been read. */
+export type QuickEntryWorktrees = Record<string, QuickEntryWorktree[]> | null;
+
+/** Where the session will run: "" for `worktree` is the project's own folder. */
+export type QuickEntryPlace = { projectId: string | null; worktree: string };
+
+export function worktreeLabel(w: QuickEntryWorktree): string {
+  return w.branch || w.path.split("/").pop() || w.path;
+}
+
+/**
+ * The worktree picked, while the project still has it. Before the list is in
+ * it is taken at its word: sending to the project's own folder instead would
+ * be the wrong checkout.
+ */
+export function currentWorktree(known: QuickEntryWorktrees, place: QuickEntryPlace): QuickEntryWorktree | null {
+  if (!place.worktree || !place.projectId) return null;
+  if (!known) return { path: place.worktree, branch: "" };
+  return known[place.projectId]?.find((w) => w.path === place.worktree) ?? null;
+}
+
+const placeId = (projectId: string, worktree: string) => (worktree ? `${projectId}\n${worktree}` : projectId);
+
+/** Projects, each followed by its worktrees. */
+export function placeOptions(
+  projects: readonly { id: string; name: string; color?: string }[],
+  known: QuickEntryWorktrees,
+  place: QuickEntryPlace
+): QuickEntryOption[] {
+  const worktree = currentWorktree(known, place)?.path ?? "";
+  return projects.flatMap((p) => [
+    { id: p.id, label: p.name, color: p.color, checked: p.id === place.projectId && !worktree },
+    ...(known?.[p.id] ?? []).map((w) => ({
+      id: placeId(p.id, w.path),
+      label: worktreeLabel(w),
+      nested: true,
+      checked: p.id === place.projectId && w.path === worktree,
+    })),
+  ]);
+}
+
+/** Reads a pick from `placeOptions`. */
+export function pickPlace(optionId: string): QuickEntryPlace {
+  const [projectId = "", worktree = ""] = optionId.split("\n");
+  return { projectId, worktree };
+}
 
 const MODEL_PREFIX = "model:";
 const EFFORT_PREFIX = "effort:";

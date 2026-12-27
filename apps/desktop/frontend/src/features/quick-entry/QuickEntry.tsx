@@ -19,6 +19,7 @@ import {
   useInlineDictation,
 } from "@/features/dictation";
 import { usePromptMenu } from "@/features/prompt";
+import { checkoutId } from "@/lib/checkout";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
 import { agentStatus } from "@/lib/agentStatus";
 import { agentsInUse, type AgentCLI } from "@/lib/providers";
@@ -30,17 +31,23 @@ import {
   HideQuickEntry,
   ListAgentCLIs,
   ListProjects,
+  QuickEntryWorktrees,
   ResizeQuickEntry,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { QuickEntryOptions } from "./QuickEntryOptions";
 import {
+  currentWorktree,
   modelEffortOptions,
   pickModelEffort,
+  pickPlace,
+  placeOptions,
   resolveQuickEntryAgent,
   resolveQuickEntryProject,
   storedAgent,
+  worktreeLabel,
   type QuickEntryOption,
+  type QuickEntryWorktrees as Worktrees,
 } from "./quickEntryChoices";
 
 type Project = { id: string; name: string; path: string; color?: string };
@@ -77,6 +84,7 @@ function normalizeScreenshotResult(raw: unknown): { dataUrl: string | null; erro
 }
 
 const LAST_PROJECT_KEY = "qterm.quickEntryProject";
+const LAST_WORKTREE_KEY = "qterm.quickEntryWorktree";
 const MEMORY_KEY = "qterm.quickEntry";
 
 /** Floating prompt box. No PTY / session React state — submit goes straight to Go. */
@@ -84,6 +92,9 @@ export function QuickEntry() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
+  // Only means anything in the project it was picked for, so it is kept with it.
+  const [worktreePath, setWorktreePath] = useState(() => readDevice(LAST_WORKTREE_KEY) ?? "");
+  const [worktrees, setWorktrees] = useState<Worktrees>(null);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [agentId, setAgentId] = useState<string | null>(null);
   const [models, setModels] = useState<AgentModels>({});
@@ -104,6 +115,10 @@ export function QuickEntry() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const refresh = useCallback(async () => {
+    // On its own: git is asked about every project, and the box needn't wait.
+    void QuickEntryWorktrees()
+      .then((known) => setWorktrees((known ?? {}) as NonNullable<Worktrees>))
+      .catch(() => setWorktrees((known) => known ?? {}));
     try {
       const [list, clis, cfg, installs, known, fallback, starts] = await Promise.all([
         ListProjects(),
@@ -200,13 +215,14 @@ export function QuickEntry() {
   }, []);
 
   const project = projects.find((p) => p.id === projectId);
+  const worktree = currentWorktree(worktrees, { projectId, worktree: worktreePath });
   const agent = agents.find((a) => a.id === agentId);
   const menu = usePromptMenu({
     value: text,
     onChange: setText,
     inputRef,
-    checkout: projectId ?? undefined,
-    folder: project?.path,
+    checkout: projectId ? checkoutId(projectId, worktree?.path) : undefined,
+    folder: worktree?.path || project?.path,
     adapterId: agentId ?? undefined,
     // The window hugs the box, so a floating list would be cut off.
     placement: "inline",
@@ -232,12 +248,7 @@ export function QuickEntry() {
   const options: QuickEntryOption[] = useMemo(() => {
     switch (picker) {
       case "project":
-        return projects.map((p) => ({
-          id: p.id,
-          label: p.name,
-          color: p.color,
-          checked: p.id === projectId,
-        }));
+        return placeOptions(projects, worktrees, { projectId, worktree: worktreePath });
       case "agent":
         return matchProviders(agents, agentQuery).map((a) => ({
           id: a.id,
@@ -257,7 +268,7 @@ export function QuickEntry() {
       default:
         return [];
     }
-  }, [picker, projects, projectId, agents, agentQuery, agentId, mode, agentModels, picked]);
+  }, [picker, projects, projectId, worktrees, worktreePath, agents, agentQuery, agentId, mode, agentModels, picked]);
 
   const openPicker = (next: Picker) => {
     if (picker === next) {
@@ -278,9 +289,12 @@ export function QuickEntry() {
 
   const pick = (id: string) => {
     switch (picker) {
-      case "project":
-        setProjectId(id);
+      case "project": {
+        const place = pickPlace(id);
+        setProjectId(place.projectId);
+        setWorktreePath(place.worktree);
         break;
+      }
       case "agent":
         setAgentId(id);
         break;
@@ -332,6 +346,7 @@ export function QuickEntry() {
     try {
       const result = (await Call.ByName("main.App.SubmitQuickEntryWith", {
         projectId,
+        worktree: worktree?.path ?? "",
         text,
         imageDataUrl: screenshot ?? "",
         adapterId: agentId ?? "",
@@ -342,6 +357,7 @@ export function QuickEntry() {
         return;
       }
       writeDevice(LAST_PROJECT_KEY, projectId);
+      writeDevice(LAST_WORKTREE_KEY, worktree?.path || null);
       if (agentId) writeDeviceJSON(MEMORY_KEY, { agent: agentId });
       setText("");
       setScreenshot(null);
@@ -406,6 +422,9 @@ export function QuickEntry() {
           >
             {project ? <ProjectDot color={project.color} className="mr-0.5 size-2" /> : null}
             <span className="truncate">{project?.name || "Pick a project"}</span>
+            {project && worktree ? (
+              <span className="min-w-0 truncate font-normal text-muted-foreground">{worktreeLabel(worktree)}</span>
+            ) : null}
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
           {agents.length ? (

@@ -7,12 +7,16 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"qterm/internal/agentcli"
 	"qterm/internal/appwin"
 	"qterm/internal/chat"
+	"qterm/internal/git"
+	"qterm/internal/project"
 	"qterm/internal/sessionlaunch"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -172,6 +176,43 @@ func (a *App) CaptureQuickEntryScreenshot() (string, error) {
 	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(data), nil
 }
 
+// QuickEntryWorktrees is each project's linked worktrees, by project id.
+// Projects without any are left out.
+func (a *App) QuickEntryWorktrees() map[string][]git.Worktree {
+	out := map[string][]git.Worktree{}
+	var (
+		mu    sync.Mutex
+		wg    sync.WaitGroup
+		slots = make(chan struct{}, 4)
+	)
+	for _, p := range a.projects.List() {
+		if p.ID == project.HomeID || p.Path == "" {
+			continue
+		}
+		wg.Go(func() {
+			slots <- struct{}{}
+			trees := a.linkedWorktrees(p.Path)
+			<-slots
+			if len(trees) == 0 {
+				return
+			}
+			mu.Lock()
+			out[p.ID] = trees
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return out
+}
+
+// linkedWorktrees are the checkouts of a project a session can run in besides
+// its own folder.
+func (a *App) linkedWorktrees(path string) []git.Worktree {
+	return slices.DeleteFunc(a.ListGitWorktrees(path), func(w git.Worktree) bool {
+		return w.Main || w.Bare || w.Prunable
+	})
+}
+
 // QuickEntryChat is the mode, model and effort picked in the box for one
 // session. Empty fields keep the agent's defaults.
 type QuickEntryChat struct {
@@ -182,7 +223,10 @@ type QuickEntryChat struct {
 
 // QuickEntryInput is a Quick Entry submission with the box's choices.
 type QuickEntryInput struct {
-	ProjectID    string          `json:"projectId"`
+	ProjectID string `json:"projectId"`
+	// Worktree is a linked worktree of the project to run in, by its path; ""
+	// is the project's own folder.
+	Worktree     string          `json:"worktree,omitempty"`
 	Text         string          `json:"text"`
 	ImageDataURL string          `json:"imageDataUrl,omitempty"`
 	AdapterID    string          `json:"adapterId,omitempty"`
@@ -197,7 +241,7 @@ func (a *App) SubmitQuickEntry(projectID, text string) QuickEntrySubmitResult {
 // SubmitQuickEntryWith starts a session with the agent, mode, model and
 // effort picked in the box. An empty agent means the default one.
 func (a *App) SubmitQuickEntryWith(in QuickEntryInput) QuickEntrySubmitResult {
-	req := quickEntryRequest{projectID: in.ProjectID, text: in.Text, adapterID: in.AdapterID, chat: in.Chat}
+	req := quickEntryRequest{projectID: in.ProjectID, worktree: strings.TrimSpace(in.Worktree), text: in.Text, adapterID: in.AdapterID, chat: in.Chat}
 	if strings.TrimSpace(in.ImageDataURL) != "" {
 		img, err := decodeQuickEntryImage(in.ImageDataURL)
 		if err != nil {
@@ -228,6 +272,7 @@ func (a *App) SubmitQuickEntryWithImage(projectID, text, imageDataURL string) er
 
 type quickEntryRequest struct {
 	projectID string
+	worktree  string
 	text      string
 	images    []chat.Image
 	adapterID string
@@ -269,8 +314,12 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 	if text == "" && len(images) > 0 {
 		text = "Look at this screenshot."
 	}
-	if _, ok := a.projects.Get(projectID); !ok {
+	proj, ok := a.projects.Get(projectID)
+	if !ok {
 		return QuickEntrySubmitResult{OK: false, Error: "That project is no longer in the app."}
+	}
+	if req.worktree != "" && !slices.ContainsFunc(a.linkedWorktrees(proj.Path), func(w git.Worktree) bool { return w.Path == req.worktree }) {
+		return QuickEntrySubmitResult{OK: false, Error: "That worktree is gone. Pick another."}
 	}
 	adapter, err := a.quickEntryAdapter(req.adapterID)
 	if err != nil {
@@ -294,6 +343,7 @@ func (a *App) submitQuickEntry(req quickEntryRequest) QuickEntrySubmitResult {
 	}
 	sess, err := a.createAgentSession(sessionlaunch.Spec{
 		ProjectID: projectID,
+		Cwd:       req.worktree,
 		AdapterID: adapter,
 		View:      view,
 		Name:      truncatePromptTitle(text),

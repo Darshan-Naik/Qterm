@@ -3,9 +3,12 @@ package main
 import (
 	"encoding/base64"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"qterm/internal/chat"
+	"qterm/internal/config"
+	"qterm/internal/project"
 )
 
 func TestWriteQuickEntryImage(t *testing.T) {
@@ -41,5 +44,23 @@ func TestQuickEntryAdapterRefusesPlainTerminal(t *testing.T) {
 	a := &App{}
 	if _, err := a.quickEntryAdapter("plain"); err == nil {
 		t.Fatal("plain terminal should be refused")
+	}
+}
+
+func TestQuickEntryOffersAProjectsWorktrees(t *testing.T) {
+	repo := gitRepo(t)
+	tree := filepath.Join(repo, ".worktree", "fix")
+	runGit(t, repo, "worktree", "add", "-q", "-b", "fix", tree)
+	a, _ := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Projects = []config.ProjectMeta{{ID: "p", Name: "App", Path: repo}, {ID: "plain", Name: "Notes", Path: t.TempDir()}}
+	})
+	a.projects = project.NewService(a.store)
+	got := a.QuickEntryWorktrees()
+	if len(got) != 1 || len(got["p"]) != 1 || got["p"][0].Branch != "fix" {
+		t.Fatalf("got %+v", got)
+	}
+	res := a.SubmitQuickEntryWith(QuickEntryInput{ProjectID: "p", Worktree: filepath.Join(repo, "gone"), Text: "hi"})
+	if res.OK || res.Error != "That worktree is gone. Pick another." {
+		t.Fatalf("sent to a worktree that isn't there: %+v", res)
 	}
 }

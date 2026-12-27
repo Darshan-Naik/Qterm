@@ -1,8 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  currentWorktree,
   modelEffortOptions,
   pickModelEffort,
+  pickPlace,
+  placeOptions,
   resolveQuickEntryAgent,
   resolveQuickEntryProject,
   storedAgent,
@@ -36,6 +39,33 @@ describe("resolveQuickEntryAgent", () => {
     assert.equal(resolveQuickEntryAgent(["a", "b"], "gone", "b"), "b");
     assert.equal(resolveQuickEntryAgent(["a", "b"], undefined, "gone"), "a");
     assert.equal(resolveQuickEntryAgent([], "a", "a"), null);
+  });
+});
+
+describe("projects and their worktrees", () => {
+  const projects = [{ id: "p", name: "App" }, { id: "q", name: "Site" }];
+  const known = { p: [{ path: "/w/app/.worktree/fix", branch: "fix/login" }, { path: "/w/loose", branch: "" }] };
+
+  it("nests worktrees under their project, and a pick names both", () => {
+    const options = placeOptions(projects, known, { projectId: "p", worktree: "/w/loose" });
+    assert.deepEqual(
+      options.map((o) => [o.label, Boolean(o.nested), Boolean(o.checked)]),
+      [
+        ["App", false, false],
+        ["fix/login", true, false],
+        ["loose", true, true],
+        ["Site", false, false],
+      ]
+    );
+    assert.deepEqual(pickPlace(options[1]!.id), { projectId: "p", worktree: "/w/app/.worktree/fix" });
+    assert.deepEqual(pickPlace(options[3]!.id), { projectId: "q", worktree: "" });
+  });
+
+  it("goes back to the project's folder once a worktree is gone", () => {
+    const place = { projectId: "p", worktree: "/w/removed" };
+    assert.equal(currentWorktree(known, place), null);
+    assert.equal(currentWorktree(null, place)?.path, "/w/removed");
+    assert.equal(placeOptions(projects, known, place)[0]!.checked, true);
   });
 });
 
