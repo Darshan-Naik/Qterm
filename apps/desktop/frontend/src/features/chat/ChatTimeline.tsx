@@ -3,7 +3,6 @@ import { ArrowDown } from "lucide-react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
-import { openAbsoluteFile } from "@/features/files/open";
 import { ChatOrb } from "@/features/orb";
 import { openReview } from "@/features/review/openReview";
 import { cn } from "@/lib/utils";
@@ -26,11 +25,7 @@ import {
   type ChatExtensionBlock,
   type ChatTimelineActions,
 } from "./chatTimelineContext";
-import {
-  closingReplyPreview,
-  computeTurnSummaries,
-  splitPathAndLine,
-} from "./markdownHelpers";
+import { closingReplyPreview, computeTurnSummaries } from "./markdownHelpers";
 import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
 import { withoutBookkeeping } from "./turnCalls";
@@ -266,21 +261,7 @@ export function ChatTimeline({
   const blocksKey = JSON.stringify(extensionBlocks);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const stableBlocks = useMemo(() => extensionBlocks, [blocksKey]);
-  const onOpenFile = useCallback(
-    (rawPath: string) => {
-      const { path: cleanPath, line } = splitPathAndLine(rawPath);
-      if (line !== undefined) {
-        const abs =
-          cleanPath.startsWith("/") || !cwd
-            ? cleanPath
-            : `${cwd.replace(/\/+$/, "")}/${cleanPath.replace(/^\.\//, "")}`;
-        openAbsoluteFile(abs, line);
-        return;
-      }
-      openChatFile(cwd, cleanPath);
-    },
-    [cwd]
-  );
+  const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   const onOpenDiff = useCallback((path: string) => openChatDiff(projectId, cwd, path), [projectId, cwd]);
   const openTurnChanges = useCallback(
     (firstFile: string) => {

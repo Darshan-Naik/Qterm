@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 
 	"qterm/internal/fsx"
@@ -176,6 +177,37 @@ func (a *App) FsReveal(projectID, path string) fsx.MutateResult {
 
 func (a *App) FsResolveExisting(cwd string, paths []string) []string {
 	return fsx.ResolveExisting(cwd, paths)
+}
+
+// ResolveMentionedFiles is where the files an agent named in a reply are, "" for
+// what isn't one: as written from its folder, else the one file of the project
+// whose path ends that way.
+func (a *App) ResolveMentionedFiles(cwd string, paths []string) []string {
+	return fsx.ResolveMentioned(cwd, func() string { return a.projectRootOf(cwd) }, paths)
+}
+
+// projectRootOf is the checkout a folder is in: a worktree, or the project
+// itself. "" outside them all. Home is not a project to look through.
+func (a *App) projectRootOf(dir string) string {
+	if dir = strings.TrimSpace(dir); dir == "" || a.projects == nil {
+		return ""
+	}
+	dir = filepath.Clean(dir)
+	id, root, inProject := a.findProjectByPath(dir)
+	inProject = inProject && id != project.HomeID
+	// A worktree may be inside the project's folder or anywhere else.
+	for at := dir; at != filepath.Clean(root) || !inProject; at = filepath.Dir(at) {
+		if st, err := os.Stat(filepath.Join(at, ".git")); err == nil && st.Mode().IsRegular() {
+			return at
+		}
+		if at == filepath.Dir(at) {
+			break
+		}
+	}
+	if inProject {
+		return root
+	}
+	return ""
 }
 
 func (a *App) ListProjectSymbols(projectID string) []symbols.Symbol {

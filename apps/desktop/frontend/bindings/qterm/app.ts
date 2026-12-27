@@ -2678,6 +2678,15 @@ export function ResolveHookIntent(intentID: string, approved: boolean): $Cancell
 }
 
 /**
+ * ResolveMentionedFiles is where the files an agent named in a reply are, "" for
+ * what isn't one: as written from its folder, else the one file of the project
+ * whose path ends that way.
+ */
+export function ResolveMentionedFiles(cwd: string, paths: string[] | null): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3036167773, cwd, paths);
+}
+
+/**
  * ResolveOrchestratorGate answers an open approval gate.
  */
 export function ResolveOrchestratorGate(input: $models.ResolveOrchestratorGateDecision): $CancellablePromise<void> {

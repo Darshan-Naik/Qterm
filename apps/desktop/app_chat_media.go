@@ -20,7 +20,7 @@ func (a *App) ChatMediaFiles(sessionID string, paths []string) []localmedia.File
 		cwd = a.chatCwd(meta)
 	}
 	out := make([]localmedia.File, len(paths))
-	for i, abs := range fsx.ResolveExisting(cwd, paths) {
+	for i, abs := range fsx.ResolveMentioned(cwd, func() string { return a.projectRootOf(cwd) }, paths) {
 		if file, ok := a.media.Grant(abs); ok {
 			out[i] = file
 		}
