@@ -105,6 +105,14 @@ func TestLimitReaders(t *testing.T) {
 			want:  "Credit usage 40 monthly; Monthly budget 10 monthly",
 		},
 		{
+			id: "grok", files: map[string]string{".grok/auth.json": `{
+				"https://auth.x.ai::old":{"key":"stale","user_id":"old","expires_at":"2020-01-01T00:00:00Z"},
+				"https://auth.x.ai::acc":{"key":"tok","user_id":"user-1","expires_at":"2030-01-01T00:00:00Z"}}`},
+			host:  "cli-chat-proxy.grok.com",
+			reply: `{"config":{"creditUsagePercent":40,"monthlyLimit":{"val":10},"used":{"val":1}}}`,
+			want:  "Credit usage 40 monthly; Monthly budget 10 monthly",
+		},
+		{
 			id: "kimi", files: map[string]string{
 				".kimi-code/config.toml": `token_name = "b"`, ".kimi-code/credentials/a.json": `{"access_token":"other"}`, ".kimi-code/credentials/b.json": `{"access_token":"tok"}`,
 			}, host: "api.kimi.com",

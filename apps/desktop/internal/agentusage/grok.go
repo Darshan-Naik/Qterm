@@ -1,17 +1,19 @@
 package agentusage
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 const grokBillingURL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 
 func grokLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) {
-	auth := m.readJSON(".grok", "auth.json")
-	token := auth.text("accessToken", "access_token", "token")
+	token, user := grokLogin(m.readJSON(".grok", "auth.json"))
 	if token == "" {
 		return nil, nil
 	}
 	headers := map[string]string{"X-XAI-Token-Auth": "xai-grok-cli"}
-	if user := auth.text("userId", "user_id"); user != "" {
+	if user != "" {
 		headers["x-userid"] = user
 	}
 	doc, err := m.ask(ctx, request{url: grokBillingURL, token: token, headers: headers})
@@ -35,4 +37,34 @@ func grokLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) 
 		windows = append(windows, Window{Label: "Monthly budget", UsedPercent: percent(used / limit * 100), Kind: KindMonthly}.resets(resets))
 	}
 	return limitsOf(windows, ""), nil
+}
+
+// grokLogin reads the bearer token. Older files keep it at the top. The CLI
+// now stores one object per account, with the token in key.
+func grokLogin(auth fields) (token, user string) {
+	if auth == nil {
+		return "", ""
+	}
+	if token = auth.text("accessToken", "access_token", "token", "key"); token != "" {
+		return token, auth.text("userId", "user_id")
+	}
+	var latest time.Time
+	var found bool
+	for _, v := range auth {
+		raw, ok := v.(map[string]any)
+		if !ok {
+			continue
+		}
+		account := fields(raw)
+		next := account.text("key", "accessToken", "access_token", "token")
+		if next == "" {
+			continue
+		}
+		when, _ := time.Parse(time.RFC3339Nano, account.text("expires_at"))
+		if found && !when.After(latest) {
+			continue
+		}
+		token, user, latest, found = next, account.text("userId", "user_id"), when, true
+	}
+	return token, user
 }
