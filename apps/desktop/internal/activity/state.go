@@ -58,6 +58,8 @@ type State struct {
 	Commands int `json:"commands"`
 	// Notice is what it asked, when it said.
 	Notice string `json:"notice,omitempty"`
+	// Ask is why it is blocked, when its hooks said.
+	Ask Ask `json:"ask,omitempty"`
 	// Since is when the session entered its bucket, in epoch ms.
 	Since int64 `json:"since"`
 	// LastEventAt is when its agent last reported anything, in epoch ms.

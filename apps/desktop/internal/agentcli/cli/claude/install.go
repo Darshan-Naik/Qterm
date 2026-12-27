@@ -96,22 +96,9 @@ func install(ctx core.InstallCtx) (core.InstallResult, error) {
 		return core.InstallResult{CLI: "claude"}, err
 	}
 
-	events := []string{
-		"SessionStart", "SessionEnd", "UserPromptSubmit", "Stop", "StopFailure",
-		"Notification", "PermissionRequest", "PreToolUse", "PostToolUse", "Elicitation",
-		// A call that failed or was refused sends one of these in place of PostToolUse.
-		"PostToolUseFailure", "PermissionDenied",
-		"SubagentStart", "SubagentStop", "PreCompact", "PostCompact",
-	}
-	hooks := core.NestedCommandHooks(events, "bash", []any{
-		"${CLAUDE_PLUGIN_ROOT}/hooks/relay.sh", "claude",
-	}, map[string]any{
-		"timeout":       5,
-		"statusMessage": "Qterm",
-	})
-	if err := core.WriteConfigJSON(filepath.Join(root, "hooks", "hooks.json"), map[string]any{
+	if err := core.WriteConfigJSON(hooksFile(), map[string]any{
 		"description": "Qterm agent bridge (" + core.HookMarker + ")",
-		"hooks":       hooks,
+		"hooks":       pluginHooks(),
 	}); err != nil {
 		return core.InstallResult{CLI: "claude"}, err
 	}

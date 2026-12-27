@@ -242,7 +242,21 @@ func PluginSnapshotsStale(id string) bool {
 	if !ok {
 		return false
 	}
+	if h, ok := a.(core.HookChecker); ok && a.Installed() && h.HooksOutdated() {
+		return true
+	}
 	return !core.SnapshotsCurrent(l.PluginRoot(), core.PublishRoots(l.SnapshotRoots()))
+}
+
+// ReportsStops: the agent's hooks say when the user stopped a turn, so nobody
+// has to guess it from the keys they pressed.
+func ReportsStops(id string) bool {
+	a, ok := Find(id)
+	if !ok {
+		return false
+	}
+	r, ok := a.(core.StopReporter)
+	return ok && r.ReportsStops()
 }
 
 // RefreshInstalledRelays rewrites hook relays for every connected CLI.

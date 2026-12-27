@@ -29,6 +29,7 @@ func (adapter) CLIMaintenance() core.Maintenance {
 		},
 		NpmPackage:    "@anthropic-ai/claude-code",
 		MiseTool:      "claude",
+		MinVersion:    claudeWanted,
 		AutoUpdateOff: claudeAutoUpdateOff,
 		Native: &core.NativeUpdate{
 			Args:     []string{"update"},

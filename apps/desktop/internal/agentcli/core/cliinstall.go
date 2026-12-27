@@ -28,3 +28,15 @@ func CLIPresent(a Adapter) bool {
 type HookRegistrar interface {
 	EnsureHooks() error
 }
+
+// HookChecker is implemented by adapters whose hooks depend on the CLI's
+// version: HooksOutdated reports that connecting it again would add some.
+type HookChecker interface {
+	HooksOutdated() bool
+}
+
+// StopReporter is implemented by adapters whose hooks can say that the user
+// stopped a turn.
+type StopReporter interface {
+	ReportsStops() bool
+}

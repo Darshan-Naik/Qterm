@@ -24,6 +24,7 @@ var lifecycleKinds = map[string]activity.Kind{
 	"post_tool":          activity.ToolEnd,
 	"after_tool":         activity.ToolEnd,
 	"post_invocation":    activity.ToolEnd,
+	"post_tool_batch":    activity.ToolsEnd,
 	"subagent_start":     activity.AgentStart,
 	"subagent_stop":      activity.AgentEnd,
 	"pre_compact":        activity.CompactStart,
@@ -37,7 +38,16 @@ func lifecycleEvent(in ParseInput, state string) *activity.Event {
 	ev := activity.Event{Kind: lifecycleKinds[name], Doing: doingOf(state)}
 	switch name {
 	case "notification":
-		ev.Kind = notificationKind(FirstString(in.Raw, "notification_type", "notificationType"))
+		nType := FirstString(in.Raw, "notification_type", "notificationType")
+		ev.Kind, ev.Ask = notificationKind(nType), notificationAsk(nType)
+	case "permission":
+		ev.Ask = activity.AskApproval
+		if isRequestUserInputTool(in.Raw) {
+			// Some CLIs ask leave for the tool that asks the question.
+			ev.Ask = activity.AskQuestion
+		}
+	case "elicitation", "request_user_input":
+		ev.Ask = activity.AskQuestion
 	case "stop", "after_agent":
 		ev.Kind = stopKind(FirstString(in.Raw, "status", "stop_reason", "reason"))
 	}
@@ -50,7 +60,7 @@ func lifecycleEvent(in ParseInput, state string) *activity.Event {
 			(startsInBackground(in.Raw) || startsInBackground(toolInput(in.Raw)))
 		if state == string(activity.StatusActionRequired) {
 			// The tool is the question.
-			ev.Kind = activity.Blocked
+			ev.Kind, ev.Ask = activity.Blocked, activity.AskQuestion
 		}
 	case activity.TurnEnd, activity.Interrupted:
 		ev.Tasks = tasksLeft(in.Raw)
@@ -84,6 +94,25 @@ func notificationKind(nType string) activity.Kind {
 		return activity.Answered
 	case "idle_prompt", "idle":
 		return activity.TurnReminder
+	}
+	return ""
+}
+
+// notificationAsk is why a notification that needs the user was sent.
+func notificationAsk(nType string) activity.Ask {
+	switch compactHookName(nType) {
+	case "permission_prompt", "tool_permission", "toolpermission":
+		return activity.AskApproval
+	case "elicitation_dialog", "request_user_input":
+		return activity.AskQuestion
+	case "elicitation_url_dialog":
+		return activity.AskLink
+	case "quota_auto_resume_stale":
+		return activity.AskResume
+	case "quota_auto_resume_disabled":
+		return activity.AskRestart
+	case "agent_needs_input":
+		return activity.AskInput
 	}
 	return ""
 }

@@ -82,7 +82,7 @@ func (a *App) noteAgentEvent(intent agentcli.Intent) {
 	if ev.IsWork() {
 		a.noteAgentActivity(intent.SessionID)
 	}
-	if ev.Kind == activity.TurnEnd {
+	if ev.Kind == activity.TurnEnd || ev.Kind == activity.TurnReminder {
 		ev.Quiet = a.quietTurn(intent.SessionID)
 	}
 	a.activity.Apply(intent.SessionID, ev)
@@ -184,14 +184,26 @@ func (a *App) AckSessionAttention(id string) {
 	a.seenSessionNotifications(id)
 }
 
-// noteStopKey watches the user's own typing for the keys that stop a turn. An
-// agent stopped that way sends no event. One that carried on (the key only
+// noteStopKey watches the user's own typing for the keys that stop a turn, for
+// an agent that sends no event when stopped that way. One that carried on (the key only
 // closed a menu) counts as working again at its next one.
 func (a *App) noteStopKey(sessionID string, data []byte) {
 	if len(data) != 1 || (data[0] != 0x1b && data[0] != 0x03) {
 		return
 	}
+	if !a.activity.State(sessionID).Busy() || agentcli.ReportsStops(a.sessionAgentInTerminal(sessionID)) {
+		return
+	}
 	a.noteInterrupted(sessionID)
+}
+
+// sessionAgentInTerminal is the agent its hooks last named there, which the
+// user may have started by hand, else the one the session was made for.
+func (a *App) sessionAgentInTerminal(sessionID string) string {
+	if cli := a.sessionAgentCLI(sessionID); cli != "" {
+		return cli
+	}
+	return a.sessionAdapter(sessionID)
 }
 
 // noteInterrupted: a turn running in a terminal was stopped.

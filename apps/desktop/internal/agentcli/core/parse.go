@@ -373,8 +373,10 @@ func normalizeEvent(event string) string {
 		return "user_prompt"
 	case "stopfailure":
 		return "stop_failure"
-	case "stopcancelled":
+	case "stopcancelled", "interrupt":
 		return "stop_cancelled"
+	case "posttoolbatch":
+		return "post_tool_batch"
 	case "permissionrequest":
 		return "permission"
 	case "subagentstart":

@@ -47,6 +47,17 @@ func TestTerminalEvents(t *testing.T) {
 		{"a tool finishing does, and the turn goes on", []Event{
 			{Kind: Prompt}, {Kind: ToolStart, ToolID: "1"}, {Kind: Blocked}, {Kind: ToolEnd, ToolID: "1"},
 		}, State{Status: StatusThinking, Working: true}},
+		{"why it stopped is what it says", []Event{{Kind: Prompt}, {Kind: Blocked, Ask: AskLink}},
+			State{Status: StatusActionRequired, Blocked: true, Ask: AskLink, Notice: "The agent is waiting on a browser step."}},
+		{"a second notice about a question adds nothing", []Event{
+			{Kind: Prompt}, {Kind: Blocked, Ask: AskQuestion}, {Kind: Blocked, Ask: AskApproval},
+		}, State{Status: StatusActionRequired, Blocked: true, Ask: AskQuestion, Notice: "The agent is waiting for your answer."}},
+		{"a batch over ends every call", []Event{
+			{Kind: Prompt}, {Kind: ToolStart, Tool: "Read", ToolID: "1"}, {Kind: ToolStart, Tool: "Bash", ToolID: "2"}, {Kind: ToolsEnd},
+		}, State{Status: StatusThinking, Working: true}},
+		{"a call reported late does not restart a stopped turn", []Event{
+			{Kind: Prompt}, {Kind: Interrupted}, {Kind: ToolStart, Tool: "Read", ToolID: "1"},
+		}, State{Status: StatusIdle}},
 		{"a turn ends", []Event{{Kind: Prompt}, {Kind: TurnEnd}}, State{Status: StatusTaskComplete, Unread: true}},
 		{"a quiet turn ends", []Event{{Kind: Prompt}, {Kind: TurnEnd, Quiet: true}}, State{Status: StatusIdle}},
 		{"a turn ends with agents out", []Event{

@@ -98,7 +98,7 @@ func (t *Tracker) Apply(sessionID string, ev Event) {
 		ev.Tasks = &Tasks{Total: chat.Agents + chat.Commands, Agents: chat.Agents, Shells: chat.Commands}
 	}
 	// A turn's end that arrives once the next is under way is old news.
-	if late := isChat && ev.Kind == TurnEnd && chat.Working; !late {
+	if late := isChat && (ev.Kind == TurnEnd || ev.Kind == Interrupted) && chat.Working; !late {
 		e.apply(ev)
 	}
 	t.publishLocked(sessionID, e)
@@ -412,7 +412,7 @@ func (t *Tracker) look(sessionID string, e *entry) State {
 	s.Tool = tool
 	s.Agents, s.Commands = e.agents.size(), e.commands
 	if s.NeedsUser() {
-		s.Notice = e.notice
+		s.Notice, s.Ask = e.notice, e.ask
 	}
 	s.Status = statusOf(s, doing, up)
 	return s

@@ -25,7 +25,7 @@ func TestWriteQtermSkillMentionsNewTools(t *testing.T) {
 }
 
 func TestPluginVersionBumped(t *testing.T) {
-	if PluginVersion() != "1.4.5" {
+	if PluginVersion() != "1.4.6" {
 		t.Fatalf("version %s", PluginVersion())
 	}
 }

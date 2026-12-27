@@ -19,6 +19,7 @@ type entry struct {
 	unread    bool
 	failed    bool
 	notice    string
+	ask       Ask
 	doing     Status
 
 	// Agents run tools in parallel and hooks can arrive out of order, so calls
@@ -82,7 +83,21 @@ func (e *entry) resume(at time.Time) {
 	}
 }
 
-func (e *entry) unblock() { e.blocked, e.flagged, e.notice = false, false, "" }
+func (e *entry) unblock() { e.blocked, e.flagged, e.notice, e.ask = false, false, "", "" }
+
+// block: the agent is stopped on the user. Some say so twice over, first with
+// the question itself and then with a notice that something is up: the first
+// said what it is.
+func (e *entry) block(ev Event) {
+	if e.blocked && e.ask != "" && ev.Ask != "" {
+		return
+	}
+	e.up, e.blocked = true, true
+	e.notice, e.ask = ev.Notice, ev.Ask
+	if e.notice == "" {
+		e.notice = ev.Ask.notice()
+	}
+}
 
 func (e *entry) apply(ev Event) {
 	e.lastEvent = ev.At
@@ -113,6 +128,9 @@ func (e *entry) apply(ev Event) {
 		e.toolStart(ev)
 	case ToolEnd:
 		e.toolEnd(ev)
+	case ToolsEnd:
+		// Ends already matched are kept: a start may still be on its way.
+		e.open = nil
 	case AgentStart:
 		e.up = true
 		if !e.turn && e.unread {
@@ -133,7 +151,7 @@ func (e *entry) apply(ev Event) {
 		}
 		e.compacting, e.compactingAlone = false, false
 	case Blocked:
-		e.up, e.blocked, e.notice = true, true, ev.Notice
+		e.block(ev)
 	case Attention:
 		e.flagged, e.notice = true, ev.Notice
 	case Answered:
@@ -171,6 +189,9 @@ func (e *entry) toolStart(ev Event) {
 		if !e.turn {
 			return // a helper at work after the turn it belongs to ended
 		}
+	}
+	if !e.stoppedAt.IsZero() && ev.At.Before(e.stoppedAt.Add(straggler)) {
+		return // reported as the turn was being stopped, and got here after
 	}
 	e.moving()
 	e.turn, e.stoppedAt = true, time.Time{}

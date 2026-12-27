@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -14,7 +15,7 @@ const PluginName = "qterm"
 // After an app update, connected CLIs still on an older version are reinstalled
 // so their Qterm skills, hooks, and MCP match this build. Bump this when those
 // artifacts change, and update TestPluginVersionBumped with the new value.
-const Version = "1.4.5"
+const Version = "1.4.6"
 
 // EnvRun names the run of the app an agent was started in. What it inherits
 // tells a hook that comes late, from an agent the last run left, from this
@@ -33,6 +34,12 @@ func UserHomeDir() string {
 // RelayScriptBody is the shared hook relay used by plugins and the legacy shared script.
 // It only posts when QTERM_SESSION_ID is set (injected into Qterm PTYs). Outside Qterm
 // the same global CLI hooks fire but no-op — cmux CMUX_SURFACE_ID pattern.
+//
+// The agent waits for the script, before and after every tool it runs, so the
+// post itself goes on in the background, in a process group of its own that
+// outlives the hook. Only a session's end is posted before returning: nothing
+// started then is sure to live. The body goes over a pipe, as a tool's output
+// can be more than an argument may hold.
 //
 // Usage: relay.sh <source> [event]
 // The optional event goes along as a header: the bridge fills it in when the
@@ -71,7 +78,13 @@ fi
 if [[ -n "$EVENT" ]]; then
   HDRS+=(-H "X-Qterm-Event: $EVENT")
 fi
-curl -sS -m 3 -X POST "$BASE/v1/hooks/$SOURCE" "${HDRS[@]}" -d "$BODY" >/dev/null 2>&1 || true
+post() {
+  printf '%%s' "$BODY" | curl -sS -m 3 -X POST "$BASE/v1/hooks/$SOURCE" "${HDRS[@]}" --data-binary @- >/dev/null 2>&1 || true
+}
+case "$EVENT$BODY" in
+  *SessionEnd*|*sessionEnd*|*session_end*) post ;;
+  *) set -m; post </dev/null >/dev/null 2>&1 & ;;
+esac
 emit_ok
 exit 0
 `, HookMarker, sourceDefault, EndpointPath(dataDir), token, DefaultPort, HookMarker)
@@ -157,6 +170,22 @@ func QtermMCPServer(mcpCommand, dataDir, token string) map[string]any {
 			"QTERM_BRIDGE_TOKEN": token,
 			"QTERM_DATA_DIR":     dataDir,
 		},
+	}
+}
+
+// AsyncHooks has the agent go on without waiting for its hooks, for a CLI that
+// can: every event in hooks but those named, whose order or arrival counts on
+// being waited for.
+func AsyncHooks(hooks map[string]any, waitFor ...string) {
+	for event, groups := range hooks {
+		if slices.Contains(waitFor, event) {
+			continue
+		}
+		for _, group := range groups.([]any) {
+			for _, hook := range group.(map[string]any)["hooks"].([]any) {
+				hook.(map[string]any)["async"] = true
+			}
+		}
 	}
 }
 

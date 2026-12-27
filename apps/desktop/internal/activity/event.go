@@ -29,6 +29,9 @@ const (
 	// covers a call that failed or was refused: either way it is over.
 	ToolStart Kind = "tool_start"
 	ToolEnd   Kind = "tool_end"
+	// ToolsEnd: every call the agent made at once is over, whatever order their
+	// own ends came in.
+	ToolsEnd Kind = "tools_end"
 	// AgentStart and AgentEnd are a sub-agent's, paired on Event.AgentID.
 	AgentStart Kind = "agent_start"
 	AgentEnd   Kind = "agent_end"
@@ -82,6 +85,8 @@ type Event struct {
 	Quiet bool
 	// Notice is what to tell the user about a block or an attention mark.
 	Notice string
+	// Ask is why it is blocked, for one that says no more than that.
+	Ask Ask
 }
 
 // IsWork reports whether the event is the conversation moving: a prompt, the
