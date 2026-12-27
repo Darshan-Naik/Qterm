@@ -3,6 +3,7 @@ package pullrequest
 import (
 	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -136,6 +137,63 @@ func (s *Service) ListPRs(cwd, query, state string, force bool) List {
 	return v.(List)
 }
 
+// maxIncluded bounds how many old PRs one list looks up by number.
+const maxIncluded = 20
+
+// WithOpen adds the PRs numbered in include that l lacks and that are still
+// open. Each is looked up once per TTL, however often the list is read.
+func (s *Service) WithOpen(cwd string, l List, include []int) List {
+	have := map[int]bool{}
+	for _, pr := range l.PRs {
+		have[pr.Number] = true
+	}
+	var missing []int
+	for _, n := range include {
+		if n > 0 && !have[n] && len(missing) < maxIncluded {
+			have[n] = true
+			missing = append(missing, n)
+		}
+	}
+	if len(missing) == 0 {
+		return l
+	}
+	found := make([]*ListItem, len(missing))
+	var wg sync.WaitGroup
+	for i, n := range missing {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			found[i] = s.cache.do("one|"+strconv.Itoa(n)+"|"+cwd, ttlLookup, false, func() (any, bool) {
+				it := s.viewOne(cwd, strconv.Itoa(n))
+				return it, it != nil
+			}).(*ListItem)
+		}()
+	}
+	wg.Wait()
+	// Not onto l's own slice: that one is kept.
+	l.PRs = slices.Clone(l.PRs)
+	for _, it := range found {
+		if it != nil && (it.State == "open" || it.State == "draft") {
+			l.PRs = append(l.PRs, *it)
+		}
+	}
+	return l
+}
+
+// viewOne reads one PR as a list shows it, or nil.
+func (s *Service) viewOne(cwd, number string) *ListItem {
+	r := s.gh(cwd, "pr", "view", number, "--json", listFields+",statusCheckRollup")
+	if r.Code != 0 {
+		return nil
+	}
+	var raw ghListItem
+	if json.Unmarshal([]byte(r.Stdout), &raw) != nil || raw.Number <= 0 {
+		return nil
+	}
+	it := toListItem(raw)
+	return &it
+}
+
 func (s *Service) listNow(cwd, text, state string) List {
 	limit := 20
 	if text != "" {
@@ -163,15 +221,7 @@ func (s *Service) listNow(cwd, text, state string) List {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r := s.gh(cwd, "pr", "view", m[1], "--json", listFields+",statusCheckRollup")
-			if r.Code != 0 {
-				return
-			}
-			var raw ghListItem
-			if json.Unmarshal([]byte(r.Stdout), &raw) == nil && raw.Number > 0 {
-				it := toListItem(raw)
-				exact = &it
-			}
+			exact = s.viewOne(cwd, m[1])
 		}()
 	}
 	fields := listFields
