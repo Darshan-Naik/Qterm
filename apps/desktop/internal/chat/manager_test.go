@@ -263,13 +263,14 @@ func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
 	// and switching model again still replaces the earlier model notice.
 	m.SetPermissionMode("s1", ModePlan)
 	m.SetPermissionMode("s1", ModeAuto)
-	m.SetModel("s1", "gemini-helium", nil)
+	m.SetModelNamed("s1", "opus-5.6", "Opus 5.6", []string{"low", "high"})
+	m.SetEffort("s1", "high")
 	st := m.Snapshot("s1")
 
 	if len(st.Items) != 2 {
 		t.Fatalf("expected 2 choice notices, got %d: %+v", len(st.Items), st.Items)
 	}
-	if st.Items[0].Text != "Model: gemini-helium" || st.Items[1].Text != "Permission mode: auto" {
+	if st.Items[0].Text != "Model changed to Opus 5.6 high" || st.Items[1].Text != "Permission changed to auto" {
 		t.Fatalf("unexpected choice notices: %+v", st.Items)
 	}
 	firstModelID, firstModeID := st.Items[0].ID, st.Items[1].ID
@@ -279,8 +280,9 @@ func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
 	if err := m.Send("s1", "hello"); err != nil {
 		t.Fatal(err)
 	}
-	m.SetModel("s1", "sonnet", nil)
-	m.SetModel("s1", "opus", nil)
+	m.SetModelNamed("s1", "sonnet", "Sonnet", []string{"low", "medium"})
+	m.SetModelNamed("s1", "opus", "Opus", []string{"low", "high", "xhigh"})
+	m.SetEffort("s1", "xhigh")
 	m.SetPermissionMode("s1", ModeAcceptEdits)
 	m.SetPermissionMode("s1", ModeFullAccess)
 	st = m.Snapshot("s1")
@@ -294,10 +296,22 @@ func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
 			modeNotices = append(modeNotices, it)
 		}
 	}
-	if len(modelNotices) != 2 || modelNotices[0].ID != firstModelID || modelNotices[0].Text != "Model: gemini-helium" || modelNotices[1].Text != "Model: opus" {
+	if len(modelNotices) != 2 || modelNotices[0].ID != firstModelID || modelNotices[0].Text != "Model changed to Opus 5.6 high" || modelNotices[1].Text != "Model changed to Opus extra high" {
 		t.Fatalf("unexpected model notices: %+v", modelNotices)
 	}
-	if len(modeNotices) != 2 || modeNotices[0].ID != firstModeID || modeNotices[0].Text != "Permission mode: auto" || modeNotices[1].Text != "Permission mode: full access" {
+	if len(modeNotices) != 2 || modeNotices[0].ID != firstModeID || modeNotices[0].Text != "Permission changed to auto" || modeNotices[1].Text != "Permission changed to full access" {
 		t.Fatalf("unexpected mode notices: %+v", modeNotices)
+	}
+
+	// Changing effort alone after a prompt posts its own concise notice.
+	if err := m.Send("s1", "next"); err != nil {
+		t.Fatal(err)
+	}
+	m.SetEffort("s1", "low")
+	m.SetEffort("s1", "high")
+	st = m.Snapshot("s1")
+	last := st.Items[len(st.Items)-1]
+	if last.Text != "Effort changed to high" {
+		t.Fatalf("expected effort notice, got %+v", last)
 	}
 }

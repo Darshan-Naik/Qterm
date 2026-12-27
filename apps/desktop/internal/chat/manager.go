@@ -154,9 +154,10 @@ type chat struct {
 	items     []Item
 	index     map[string]int
 	working   bool
-	mode      string
-	model     string
-	effort    string
+	mode       string
+	model      string
+	modelLabel string
+	effort     string
 	// The user (or the app for them) picked it: from then on the agent's own
 	// report of what it runs doesn't replace it.
 	modelChosen  bool
@@ -436,29 +437,43 @@ func (m *Manager) Retry(sessionID string) error {
 }
 
 const (
-	modeNoticePrefix  = "mode-"
-	modelNoticePrefix = "model-"
+	modeNoticePrefix   = "mode-"
+	modelNoticePrefix  = "model-"
+	effortNoticePrefix = "effort-"
 )
 
 func isChoiceNotice(it Item) bool {
-	return it.Kind == "notice" && (strings.HasPrefix(it.ID, modelNoticePrefix) || strings.HasPrefix(it.ID, modeNoticePrefix))
+	return it.Kind == "notice" && (strings.HasPrefix(it.ID, modelNoticePrefix) ||
+		strings.HasPrefix(it.ID, modeNoticePrefix) ||
+		strings.HasPrefix(it.ID, effortNoticePrefix))
 }
 
-// putChoiceNoticeLocked records a mode or model change on the timeline.
-// Switching again before anything else lands on the timeline replaces the
-// earlier notice of that kind instead of stacking another.
-func (m *Manager) putChoiceNoticeLocked(c *chat, prefix, text string) {
+// trailingChoiceNoticeIndex returns the index of a trailing choice notice with
+// prefix (ignoring other choice notices after it), or -1 when none is at the
+// end of the timeline.
+func trailingChoiceNoticeIndex(c *chat, prefix string) int {
 	for i := len(c.items) - 1; i >= 0; i-- {
 		it := c.items[i]
 		if !isChoiceNotice(it) {
 			break
 		}
 		if strings.HasPrefix(it.ID, prefix) {
-			it.Text = text
-			c.items[i] = it
-			m.markDirty(c.sessionID, it)
-			return
+			return i
 		}
+	}
+	return -1
+}
+
+// putChoiceNoticeLocked records a mode, model or effort change on the timeline.
+// Switching again before anything else lands on the timeline replaces the
+// earlier notice of that kind instead of stacking another.
+func (m *Manager) putChoiceNoticeLocked(c *chat, prefix, text string) {
+	if i := trailingChoiceNoticeIndex(c, prefix); i >= 0 {
+		it := c.items[i]
+		it.Text = text
+		c.items[i] = it
+		m.markDirty(c.sessionID, it)
+		return
 	}
 	notice := Item{
 		Kind: "notice",
@@ -488,10 +503,17 @@ func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 // carries over, as the nearest of the levels the new one has (nil when they
 // aren't known).
 func (m *Manager) SetModel(sessionID, model string, levels []string) State {
+	return m.SetModelNamed(sessionID, model, "", levels)
+}
+
+// SetModelNamed is SetModel with the display label for the timeline notice.
+func (m *Manager) SetModelNamed(sessionID, model, label string, levels []string) State {
 	model = strings.TrimSpace(model)
+	label = strings.TrimSpace(label)
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.model = model
+	c.modelLabel = cmp.Or(label, model)
 	c.modelChosen = model != ""
 	wanted := cmp.Or(c.effort, c.heldEffort)
 	if levels == nil && !c.effortChosen {
@@ -500,11 +522,22 @@ func (m *Manager) SetModel(sessionID, model string, levels []string) State {
 		wanted = c.heldEffort
 	}
 	c.carryEffortLocked(wanted, levels)
-	label := model
-	if label == "" {
-		label = "Default"
+	// A trailing effort notice is folded into the model notice (which names both).
+	if i := trailingChoiceNoticeIndex(c, effortNoticePrefix); i >= 0 {
+		it := c.items[i]
+		delete(c.index, it.ID)
+		c.items = slices.Delete(c.items, i, i+1)
+		for j := i; j < len(c.items); j++ {
+			c.index[c.items[j].ID] = j
+		}
+		m.putChoiceNoticeLocked(c, modelNoticePrefix, modelNotice(c.modelLabel, c.effort))
+		st := m.snapshotLocked(c)
+		m.mu.Unlock()
+		m.emitState(sessionID, st)
+		m.scheduleFlush()
+		return st
 	}
-	m.putChoiceNoticeLocked(c, modelNoticePrefix, "Model: "+label)
+	m.putChoiceNoticeLocked(c, modelNoticePrefix, modelNotice(c.modelLabel, c.effort))
 	st := m.metaLocked(c)
 	m.mu.Unlock()
 	m.emitMeta(sessionID, st)
@@ -519,9 +552,17 @@ func (m *Manager) SetEffort(sessionID, effort string) State {
 	c := m.get(sessionID)
 	c.effort, c.heldEffort = effort, ""
 	c.effortChosen = effort != ""
+	// If the model was just switched before any prompt, update that notice in
+	// place so it shows "Model changed to <model> <effort>" as one line.
+	if trailingChoiceNoticeIndex(c, modelNoticePrefix) >= 0 {
+		m.putChoiceNoticeLocked(c, modelNoticePrefix, modelNotice(cmp.Or(c.modelLabel, c.model), c.effort))
+	} else {
+		m.putChoiceNoticeLocked(c, effortNoticePrefix, effortNotice(c.effort))
+	}
 	st := m.metaLocked(c)
 	m.mu.Unlock()
 	m.emitMeta(sessionID, st)
+	m.scheduleFlush()
 	return st
 }
 
@@ -671,6 +712,10 @@ func (m *Manager) SyncMeta(sessionID, mode, model, effort string) State {
 	c := m.get(sessionID)
 	if strings.TrimSpace(mode) != "" {
 		c.mode, c.heldMode = NormalizePermissionMode(mode), ""
+		if trailingChoiceNoticeIndex(c, modeNoticePrefix) >= 0 {
+			m.putChoiceNoticeLocked(c, modeNoticePrefix, permissionNotice(c.mode))
+			m.scheduleFlush()
+		}
 	}
 	if strings.TrimSpace(model) != "" {
 		c.model = strings.TrimSpace(model)

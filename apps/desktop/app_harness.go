@@ -580,8 +580,9 @@ func (a *App) ChatSetModel(sessionID, model string) (chat.State, error) {
 		next.Chosen.Model = model
 		return a.keepNextChoice(sessionID, *next), nil
 	}
-	levels := a.levelsOf(a.sessionAdapter(sessionID), model)
-	st := a.chat.SetModel(sessionID, model, levels)
+	adapterID := a.sessionAdapter(sessionID)
+	levels := a.levelsOf(adapterID, model)
+	st := a.chat.SetModelNamed(sessionID, model, a.modelLabel(adapterID, model), levels)
 	a.chooseForChat(sessionID)
 	mode, _ := a.fitMode(sessionID)
 	st.PermissionMode = mode

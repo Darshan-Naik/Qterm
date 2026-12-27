@@ -269,16 +269,48 @@ func (m *Manager) upsertNextStepLocked(c *chat, summary string) {
 func permissionNotice(mode string) string {
 	switch mode {
 	case ModeAcceptEdits:
-		return "Permission mode: accept edits"
+		return "Permission changed to auto-edit"
 	case ModePlan:
-		return "Permission mode: plan"
+		return "Permission changed to plan only"
 	case ModeAuto:
-		return "Permission mode: auto"
+		return "Permission changed to auto"
 	case ModeFullAccess:
-		return "Permission mode: full access"
+		return "Permission changed to full access"
 	default:
-		return "Permission mode: ask"
+		return "Permission changed to ask first"
 	}
+}
+
+func effortDisplayName(effort string) string {
+	switch strings.ToLower(strings.TrimSpace(effort)) {
+	case "xhigh":
+		return "extra high"
+	default:
+		return strings.ToLower(strings.TrimSpace(effort))
+	}
+}
+
+func modelNotice(label, effort string) string {
+	name := strings.TrimSpace(label)
+	if name == "" {
+		name = "default"
+	}
+	eff := effortDisplayName(effort)
+	if eff != "" {
+		lower := strings.ToLower(name)
+		if !strings.HasSuffix(lower, " "+eff) && !strings.Contains(lower, "("+eff+")") {
+			name += " " + eff
+		}
+	}
+	return "Model changed to " + name
+}
+
+func effortNotice(effort string) string {
+	eff := effortDisplayName(effort)
+	if eff == "" {
+		eff = "default"
+	}
+	return "Effort changed to " + eff
 }
 
 func displayToolName(name string) string {
