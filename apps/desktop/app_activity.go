@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
+	"regexp"
 	"sync"
 	"time"
 
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/core"
+	"qterm/internal/ansitext"
 	"qterm/internal/bots"
 	"qterm/internal/chat"
 	"qterm/internal/notify"
@@ -250,22 +253,79 @@ func (a *App) noteCommandFinished(sessionID string) {
 const (
 	agentStartWait = 20 * time.Second
 	quietAgentWait = 2500 * time.Millisecond
+
+	// promptConfirmWait is how long a typed prompt gets to start a turn before
+	// Return is pressed again, promptPresses times at most.
+	promptConfirmWait = 2500 * time.Millisecond
+	promptPresses     = 3
+	// trustWait is how long a prompt is kept for the user to answer an agent's
+	// question about the folder first.
+	trustWait     = 15 * time.Minute
+	trustLookBack = 6000
 )
 
 // submitPromptWhenUp delivers a prompt to an agent that may still be starting.
 // A terminal CLI needs a moment, and its first event is the only sure sign it
 // is up; a chat starts on send.
 func (a *App) submitPromptWhenUp(sessionID, prompt string) error {
-	if !a.isChatView(sessionID) {
-		wait := quietAgentWait
-		if a.agentReports(sessionID) {
-			wait = agentStartWait
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), wait)
-		a.activity.Wait(ctx, sessionID, func(s activity.State) bool { return s.LastEventAt > 0 })
-		cancel()
+	if a.isChatView(sessionID) {
+		return a.submitPrompt(sessionID, prompt)
 	}
-	return a.submitPrompt(sessionID, prompt)
+	reports, wait := a.agentReports(sessionID), quietAgentWait
+	if reports {
+		wait = agentStartWait
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	a.activity.Wait(ctx, sessionID, hasReported)
+	cancel()
+	if reports && !a.waitPastTrust(sessionID) {
+		return errors.New("The agent is still asking whether this folder can be trusted.")
+	}
+	if err := a.submitPrompt(sessionID, prompt); err != nil {
+		return err
+	}
+	if reports {
+		a.confirmPrompt(sessionID, promptConfirmWait, func() { _ = a.pty.Write(sessionID, []byte("\r")) })
+	}
+	return nil
+}
+
+func hasReported(s activity.State) bool { return s.LastEventAt > 0 }
+
+// confirmPrompt makes sure a prompt that was typed was also sent. An agent says
+// it is up before its input takes keys, and then keeps the text and loses the
+// Return. Only one that has reported is pressed again: anything else could be
+// asking something, which Return would answer.
+func (a *App) confirmPrompt(sessionID string, each time.Duration, press func()) {
+	for range promptPresses {
+		ctx, cancel := context.WithTimeout(context.Background(), each)
+		_, started := a.activity.Wait(ctx, sessionID, activity.State.Busy)
+		cancel()
+		if started || !hasReported(a.activity.State(sessionID)) {
+			return
+		}
+		press()
+	}
+}
+
+// trustQuestion is an agent asking, before it starts, whether a folder new to
+// it may be worked in.
+var trustQuestion = regexp.MustCompile(`(?i)\btrust\b[^\n]{0,60}\b(?:folder|files|directory|workspace)\b`)
+
+// waitPastTrust leaves that question to the user, and reports whether the
+// agent came up. A prompt typed at it would pick an answer for them.
+func (a *App) waitPastTrust(sessionID string) bool {
+	if a.scrollback == nil || hasReported(a.activity.State(sessionID)) {
+		return true
+	}
+	shown, _ := a.scrollback.Snapshot(sessionID)
+	if !trustQuestion.MatchString(ansitext.Plain(shown[max(0, len(shown)-trustLookBack):])) {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), trustWait)
+	defer cancel()
+	_, up := a.activity.Wait(ctx, sessionID, hasReported)
+	return up
 }
 
 // agentReports is whether the session's agent has the hooks that say what it does.

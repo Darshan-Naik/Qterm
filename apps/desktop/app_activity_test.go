@@ -243,3 +243,40 @@ func TestStopKeyIsLeftToAnAgentThatReportsItsStops(t *testing.T) {
 		t.Fatalf("a stopped turn never ended: %v", err)
 	}
 }
+
+func TestAPromptTypedTooEarlyIsSentAgain(t *testing.T) {
+	a, _ := activityApp(t, func(cfg *config.AppConfig) {
+		cfg.Sessions = []config.SessionMeta{{ID: "s", AgentCLI: "claude"}}
+	})
+	const each = 20 * time.Millisecond
+	pressed := 0
+	// Nothing heard from it: it may be asking something.
+	a.confirmPrompt("s", each, func() { pressed++ })
+	if pressed != 0 {
+		t.Fatal("answered an agent that never said it was up")
+	}
+	hook(a, "SessionStart", nil)
+	a.confirmPrompt("s", each, func() {
+		if pressed++; pressed == 2 {
+			hook(a, "UserPromptSubmit", nil)
+		}
+	})
+	if pressed != 2 {
+		t.Fatalf("pressed %d times", pressed)
+	}
+	a.confirmPrompt("s", each, func() { t.Fatal("it is working") })
+}
+
+func TestTrustQuestions(t *testing.T) {
+	for text, want := range map[string]bool{
+		" Trust this folder?\n\n /tmp/x\n":                    true,
+		"Do you trust the files in this folder?":              true,
+		"Do you trust the contents of this directory? 1. Yes": true,
+		"Claude Code v2.1.358\n> count to three":              false,
+		"I trust you.\nThe folder is ready.":                  false,
+	} {
+		if got := trustQuestion.MatchString(text); got != want {
+			t.Errorf("%q: %v", text, got)
+		}
+	}
+}
