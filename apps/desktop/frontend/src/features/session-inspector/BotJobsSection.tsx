@@ -6,9 +6,9 @@ import {
   botJobsOf,
   isLiveJob,
   jobDetail,
-  useBotWorkerPane,
   type BotJobData,
 } from "@/features/bots";
+import { useSessionBeside } from "@/features/chat/useSessionBeside";
 import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { stripInlineMarkdown } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ import { rowIconButton } from "./styles";
 /** The jobs a bot has out; a job opens its worker beside the bot's chat. */
 export function BotJobsSection({ botId, botSessionId }: { botId: string; botSessionId: string }) {
   const { data } = useBotJobs();
-  const [, openWorker] = useBotWorkerPane(botSessionId);
+  const [, openWorker] = useSessionBeside(botSessionId);
   const jobs = useMemo(() => botJobsOf((data as BotJobData[] | undefined) ?? [], botId), [data, botId]);
 
   return (

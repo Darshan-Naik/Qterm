@@ -61,7 +61,7 @@ import { addProjectFolder, removeProjectById, renameProjectById } from "@/lib/me
 import { ProjectShortcuts } from "@/lib/menuShortcuts";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { PROJECT_COLORS, projectAccent } from "@/lib/projectColors";
-import { collectNodeIds, groupProjectSessions } from "./groupProjectSessions";
+import { collectNodeIds, groupProjectSessions, sessionsUnder } from "./groupProjectSessions";
 import { useSidebarContentMatches, useSidebarNow, useSidebarQuery } from "./SidebarFilter";
 import { AgentStatusOrb } from "./AgentStatusOrb";
 import { ROLLUP_LABEL, animForStatus, formatAge, latestActivity, rollupStatus } from "./sidebarStatus";
@@ -141,10 +141,14 @@ export function ProjectRow({
     () => new Set(sessions.map((s) => s.id).filter((sid) => layoutIds.has(sid))),
     [sessions, layoutIds]
   );
+  // The one being worked in keeps what it started in view: that is where its
+  // delegated work is followed.
+  const focusedId = useUI((s) => (s.collapsedProjects[id] ? s.focusedSessionId : null));
+  const under = useMemo(() => sessionsUnder(sessions, focusedId), [sessions, focusedId]);
   // Peek stays outside the collapsible so open/pinned never animate away on collapse.
   const peekSessions = useMemo(
-    () => sessions.filter((s) => openSessionIds.has(s.id) || s.pinned),
-    [sessions, openSessionIds]
+    () => sessions.filter((s) => openSessionIds.has(s.id) || s.pinned || under.has(s.id)),
+    [sessions, openSessionIds, under]
   );
   const peekIds = useMemo(() => new Set(peekSessions.map((s) => s.id)), [peekSessions]);
   const extraSessions = useMemo(

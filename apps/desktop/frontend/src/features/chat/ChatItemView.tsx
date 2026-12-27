@@ -1,7 +1,5 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
-import { CalendarClock, ChevronRight, MessagesSquare, Network, Wrench } from "lucide-react";
-import { Reveal } from "@/components/ui/reveal";
-import { cn } from "@/lib/utils";
+import { memo, useMemo, type ReactNode } from "react";
+import { Bot, CalendarClock, MessagesSquare, Network, Wrench } from "lucide-react";
 import type { ChatItem } from "./types";
 import {
   parseBotFollowMessage,
@@ -15,7 +13,7 @@ import {
 import { ChatAnsweredQuestions } from "./ChatAnsweredQuestions";
 import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFormCard } from "./ChatFormCard";
-import { ChatMarkdown } from "./ChatMarkdown";
+import { ChatFramedNotice } from "./ChatFramedNotice";
 import { ChatMermaidCard } from "./ChatMermaidCard";
 import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
@@ -29,6 +27,7 @@ import { ChatUserMessage } from "./ChatUserMessage";
 import { ChatTimelineContext, useChatTimeline, type ChatTimelineActions } from "./chatTimelineContext";
 import { isAnsweredQuestion } from "./timeline";
 import { isPlanLikeItem } from "./planSteps";
+import { ChatTaskReport, StartedSessionCard, parseTaskMessage, parseTaskReport, startsSession } from "./delegation";
 
 /**
  * One entry of the chat timeline. Memoised on the item itself: while a reply
@@ -73,7 +72,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   const scheduled = parseScheduledPrompt(raw);
   if (scheduled) {
     return (
-      <FramedNotice
+      <ChatFramedNotice
         icon={<CalendarClock className="size-3.5 shrink-0" />}
         label={
           <>
@@ -86,6 +85,25 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
       />
     );
   }
+  const task = parseTaskMessage(raw);
+  if (task) {
+    // It is what this whole conversation is about, so it is open.
+    return (
+      <ChatFramedNotice
+        icon={<Bot className="size-3.5 shrink-0" />}
+        label={
+          <>
+            Task from <span className="font-medium text-foreground/85">{task.fromName}</span>
+          </>
+        }
+        toggleLabel="task"
+        body={task.body}
+        defaultOpen
+      />
+    );
+  }
+  const result = parseTaskReport(raw);
+  if (result) return <ChatTaskReport report={result} />;
   const report = parseBotJobMessage(raw);
   if (report) {
     return <WorkerReportNotice report={report} />;
@@ -93,7 +111,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   const peer = parseBotPeerMessage(raw);
   if (peer) {
     return (
-      <FramedNotice
+      <ChatFramedNotice
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -108,7 +126,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   const asked = parseBotSessionMessage(raw);
   if (asked) {
     return (
-      <FramedNotice
+      <ChatFramedNotice
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -123,7 +141,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   const followed = parseBotFollowMessage(raw);
   if (followed) {
     return (
-      <FramedNotice
+      <ChatFramedNotice
         icon={<MessagesSquare className="size-3.5 shrink-0" />}
         label={
           <>
@@ -141,7 +159,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
   const orchestratorMsg = parseOrchestratorMessage(raw);
   if (orchestratorMsg) {
     return (
-      <FramedNotice
+      <ChatFramedNotice
         icon={<Network className="size-3.5 shrink-0" />}
         label={
           <>
@@ -159,7 +177,7 @@ function renderFramedUserItem(item: ChatItem): ReactNode | null {
 
 function renderItem(
   item: ChatItem,
-  { disabled, canRetry, retryItemId, onFix }: ChatTimelineActions,
+  { disabled, canRetry, retryItemId, onFix, onOpenStarted }: ChatTimelineActions,
   onPermission?: (itemId: string, approved: boolean) => void,
   onRecovery?: (itemId: string, action: string) => void,
   onForm?: (itemId: string, approved: boolean) => void
@@ -218,6 +236,7 @@ function renderItem(
   }
   if (isPlanLikeItem(item)) return <ChatPlanCard item={item} />;
   if (isAnsweredQuestion(item)) return <ChatAnsweredQuestions answers={item.answers!} />;
+  if (onOpenStarted && startsSession(item)) return <StartedSessionCard item={item} onOpen={onOpenStarted} />;
   if (item.kind === "tool") return <ChatToolCard item={item} />;
   return <div className="text-[12px] break-words text-muted-foreground">{item.text}</div>;
 }
@@ -236,7 +255,7 @@ const WORKER_STATUS_STYLE: Record<
 function WorkerReportNotice({ report }: { report: BotJobMessage }) {
   const word = WORKER_STATUS_STYLE[report.what];
   return (
-    <FramedNotice
+    <ChatFramedNotice
       icon={<Wrench className="size-3.5 shrink-0" />}
       label={
         <>
@@ -250,51 +269,5 @@ function WorkerReportNotice({ report }: { report: BotJobMessage }) {
       toggleLabel="report"
       body={report.body}
     />
-  );
-}
-
-function FramedNotice({
-  icon,
-  label,
-  toggleLabel,
-  body,
-  markdown = true,
-}: {
-  icon: ReactNode;
-  label: ReactNode;
-  toggleLabel: string;
-  body: string;
-  /** An agent wrote it, so it reads as a reply does; a prompt shows as it was typed. */
-  markdown?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="flex flex-col pt-1">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex items-center gap-2 text-left text-[11.5px] text-muted-foreground transition-colors hover:text-foreground"
-      >
-        {icon}
-        <span className="min-w-0 truncate">{label}</span>
-        <span className="h-px min-w-4 flex-1 bg-border/60" aria-hidden />
-        <span className="flex shrink-0 items-center gap-0.5">
-          {toggleLabel}
-          <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
-        </span>
-      </button>
-      {/* The gap above sits inside the fold, so it goes with it. */}
-      <Reveal open={open} className="pt-1.5">
-        <div
-          className={cn(
-            "break-words rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-[12px] leading-relaxed text-foreground/85",
-            !markdown && "whitespace-pre-wrap"
-          )}
-        >
-          {markdown ? <ChatMarkdown source={body} className="text-[12px] text-inherit" /> : body}
-        </div>
-      </Reveal>
-    </div>
   );
 }

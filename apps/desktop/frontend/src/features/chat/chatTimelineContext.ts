@@ -34,6 +34,8 @@ export type ChatTimelineActions = {
   branchBlocked?: string;
   /** Open what a background task has done, in a pane beside the chat. */
   onOpenTask?: (task: ChatBackgroundTask) => void;
+  /** Show a session the agent started beside the conversation. */
+  onOpenStarted?: (sessionId: string) => void;
   extensionBlocks: ChatExtensionBlock[];
   /** The agent's commands and skills, so a sent skill chip can say what it does. */
   commands?: ChatCommand[];

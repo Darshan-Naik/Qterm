@@ -521,6 +521,7 @@ func (a *App) onPtyExit(sessionID string, code int) {
 		return
 	}
 	a.closeACP(sessionID)
+	a.taskClosed(sessionID)
 	a.sessionEnded(sessionID)
 	a.removeSessionMeta(sessionID)
 	a.emit("sessions:changed")

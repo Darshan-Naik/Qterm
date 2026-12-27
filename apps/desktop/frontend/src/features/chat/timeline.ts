@@ -1,3 +1,4 @@
+import { startsSession } from "./delegation/taskMessages.ts";
 import { withoutBookkeeping } from "./turnCalls.ts";
 import type { ChatItem } from "./types.ts";
 
@@ -64,8 +65,8 @@ export function splitSubAgentSteps(items: ChatItem[]): {
 }
 
 /**
- * Groups consecutive tool calls and thoughts into step runs. Plan-like calls
- * and answered questions stay as their own rows.
+ * Groups consecutive tool calls and thoughts into step runs. Plan-like calls,
+ * answered questions and sessions the agent started stay as their own rows.
  */
 export function groupSteps(
   items: ChatItem[],
@@ -87,7 +88,8 @@ export function groupSteps(
 
   for (const it of items) {
     const step =
-      (it.kind === "tool" && !isPlanLike(it) && !isAnsweredQuestion(it)) || it.kind === "thinking";
+      (it.kind === "tool" && !isPlanLike(it) && !isAnsweredQuestion(it) && !startsSession(it)) ||
+      it.kind === "thinking";
     if (step) {
       buf.push(it);
       continue;

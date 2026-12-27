@@ -121,6 +121,11 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
       loadModels(id);
     },
 
+    /** What this chat says is shown somewhere else: read it, without starting its agent. */
+    follow(id: string) {
+      if (id) load(id, entryOf(id));
+    },
+
     /** Agents were added, removed or updated. A hidden chat asks when it is shown. */
     refreshModels() {
       for (const [id, entry] of entries) if (id && entry.listeners.size > 0) loadModels(id);

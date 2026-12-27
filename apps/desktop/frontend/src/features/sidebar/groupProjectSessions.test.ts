@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { compareSessions, groupProjectSessions, moveSessionId } from "./groupProjectSessions.ts";
+import { compareSessions, groupProjectSessions, moveSessionId, sessionsUnder } from "./groupProjectSessions.ts";
 import type { SessionInfo } from "../../store/types.ts";
 
 function s(partial: Partial<SessionInfo> & Pick<SessionInfo, "id" | "name" | "cwd">): SessionInfo {
@@ -114,5 +114,18 @@ describe("session order", () => {
     assert.deepEqual(moveSessionId(["a", "b", "c"], "a", "b", "after"), ["b", "a", "c"]);
     assert.deepEqual(moveSessionId(["a", "b"], "a", "a", "after"), ["a", "b"]);
     assert.deepEqual(moveSessionId(["a", "b"], "z", "a", "after"), ["a", "b"]);
+  });
+});
+
+describe("sessionsUnder", () => {
+  it("finds what a session started, and what those did, in any order", () => {
+    const list = [
+      { id: "c", parentSessionId: "b" },
+      { id: "a" },
+      { id: "b", parentSessionId: "a" },
+      { id: "x", parentSessionId: "gone" },
+    ];
+    assert.deepEqual([...sessionsUnder(list, "a")].sort(), ["b", "c"]);
+    assert.equal(sessionsUnder(list, null).size, 0);
   });
 });

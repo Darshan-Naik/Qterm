@@ -63,6 +63,7 @@ export function ChatTimeline({
   onRewind,
   onFork,
   onOpenTask,
+  onOpenStarted,
 }: {
   sessionId: string;
   paneId?: string;
@@ -90,6 +91,7 @@ export function ChatTimeline({
   onRewind?: (item: ChatItem) => void;
   onFork?: (item: ChatItem) => void;
   onOpenTask?: (task: ChatBackgroundTask) => void;
+  onOpenStarted?: (sessionId: string) => void;
 }) {
   const cwd = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.cwd || "");
   const projectId = useUI((s) => s.sessions.find((x) => x.id === sessionId)?.projectId || "");
@@ -290,6 +292,7 @@ export function ChatTimeline({
       onFork,
       branchBlocked,
       onOpenTask,
+      onOpenStarted,
       extensionBlocks,
       commands,
     }),
@@ -309,6 +312,7 @@ export function ChatTimeline({
       onFork,
       branchBlocked,
       onOpenTask,
+      onOpenStarted,
       extensionBlocks,
       commands,
     ]

@@ -14,7 +14,6 @@ export {
 export { botOfSchedule, botSchedulesOf } from "./schedules";
 export type { BotRowData } from "./types";
 export { BotWorkerPane } from "./BotWorkerPane";
-export { useBotWorkerPane } from "./useBotWorkerPane";
 export { BotEditorDialog } from "./BotEditorDialog";
 export { BotFace, type BotFaceBot, type BotFaceProps } from "./BotFace";
 export { BotListFace } from "./BotListFace";

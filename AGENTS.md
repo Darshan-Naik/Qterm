@@ -56,6 +56,18 @@ apps/desktop/internal/activity/
   # What every session's agent is doing (working, blocked, done, background
   # work). Ask it or subscribe; never work it out from the pty, chat or window.
 
+apps/desktop/internal/agentpick/
+  # Which agent work goes to when the user isn't picking: a named agent, model and
+  # effort checked, what is wrong with an agent now (learnt from failed turns), and
+  # that work handed on never runs with more permission than whoever handed it on.
+  # What there is to pick from is app_agent_choice.go.
+
+apps/desktop/app_delegation.go, internal/delegation/
+  # Work one session hands another: an ordinary sub-session with the task on it.
+  # Its result goes back as a message, so nobody polls.
+  # Why a turn failed, and who hears of it: internal/chat/failure.go, onTurnFailure.
+  # Waiting out a usage limit is kept on the session: app_limit_resume.go.
+
 apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.

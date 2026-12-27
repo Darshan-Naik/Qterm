@@ -146,6 +146,25 @@ export function groupProjectSessions(
   return { roots, worktrees };
 }
 
+/** Every session under one, however deep. */
+export function sessionsUnder(
+  sessions: readonly Pick<SessionInfo, "id" | "parentSessionId">[],
+  id: string | null
+): ReadonlySet<string> {
+  const under = new Set<string>();
+  if (!id) return under;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const s of sessions) {
+      const parent = s.parentSessionId;
+      if (s.id === id || under.has(s.id) || !parent || (parent !== id && !under.has(parent))) continue;
+      under.add(s.id);
+      grew = true;
+    }
+  }
+  return under;
+}
+
 /** Every session id in a forest, descendants included. */
 export function collectNodeIds(nodes: readonly SessionNode[], out: string[] = []): string[] {
   for (const node of nodes) {

@@ -114,3 +114,24 @@ export function useChatSession(sessionId: string) {
     loaded,
   };
 }
+
+const IGNORE = () => () => undefined;
+
+/**
+ * Another session's chat, for showing what it is up to outside its own panel.
+ * Undefined while there is nothing to follow.
+ */
+export function useFollowedChat(sessionId: string, enabled: boolean): ChatState | undefined {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      listen();
+      const off = chats.subscribe(sessionId, onChange);
+      chats.follow(sessionId);
+      return off;
+    },
+    [sessionId]
+  );
+  return useSyncExternalStore(enabled ? subscribe : IGNORE, () =>
+    enabled ? chats.view(sessionId).state : undefined
+  );
+}

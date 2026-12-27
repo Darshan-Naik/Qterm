@@ -24,6 +24,7 @@ describe("botMessages parsers", () => {
       typedMessages([
         user("1", " fix it "),
         user("2", "[Job done · Review PR 42 · Core · id job-1]\n\nAll tests pass."),
+        user("t", "[Delegated task done · Review · id t1]\n\nTwo bugs."),
         { kind: "assistant", id: "3", text: "Done" },
         user("4", ""),
         user("5", "one\ntwo"),

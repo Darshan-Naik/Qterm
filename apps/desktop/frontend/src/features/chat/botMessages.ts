@@ -1,3 +1,4 @@
+import { parseTaskMessage, parseTaskReport } from "./delegation/taskMessages.ts";
 import type { ChatItem } from "./types.ts";
 
 export type BotJobMessageKind =
@@ -176,7 +177,12 @@ export function typedMessages(items: ChatItem[]): string[] {
 const typedText = new WeakMap<ChatItem, string>();
 
 function readTyped(text: string): string {
-  const sent = parseScheduledPrompt(text) || parseOrchestratorMessage(text) || isBotInternalMessage(text);
+  const sent =
+    parseScheduledPrompt(text) ||
+    parseOrchestratorMessage(text) ||
+    parseTaskMessage(text) ||
+    parseTaskReport(text) ||
+    isBotInternalMessage(text);
   return sent ? "" : text.trim();
 }
 

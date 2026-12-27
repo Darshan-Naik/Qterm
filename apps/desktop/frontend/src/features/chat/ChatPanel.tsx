@@ -32,7 +32,7 @@ import {
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import { BotJobsPanel, BotWorkerPane, useBotWorkerPane } from "@/features/bots";
+import { BotJobsPanel, BotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
@@ -60,11 +60,13 @@ import {
 import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTaskPane } from "./ChatTaskPane";
 import { ChatTimeline } from "./ChatTimeline";
+import { DelegatesBar, StartedSessionPane } from "./delegation";
 import { useComposerActions } from "./composer/useComposerActions";
 import { LimitResumeBar } from "./LimitResumeBar";
 import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
 import { useNextStep } from "./useNextStep";
+import { toggleSessionBeside, useSessionBeside } from "./useSessionBeside";
 import type {
   ChatApprovalResponse,
   ChatBackgroundTask,
@@ -139,7 +141,16 @@ export function ChatPanel({
     return list.find((b) => b.sessionId === sessionId) ?? null;
   }, [botsData, sessionId]);
 
-  const [workerId, setWorkerId] = useBotWorkerPane(sessionId);
+  const [besideId, setBesideId] = useSessionBeside(sessionId);
+  // A bot's own worker is shown with its job; anything else an agent started, as it is.
+  const besideIsWorker = useUI((s) => !!ownBot && s.sessions.find((x) => x.id === besideId)?.createdBy !== "agent");
+  const openStarted = useCallback(
+    (id: string) => {
+      setOpenTask(null);
+      toggleSessionBeside(sessionId, id);
+    },
+    [sessionId]
+  );
   const canBranch = !!modelsSnap?.supportsFork;
 
   const openSide = useCallback(() => {
@@ -486,6 +497,7 @@ export function ChatPanel({
       ) : null}
       {approvalBanners}
       <LimitResumeBar sessionId={sessionId} />
+      <DelegatesBar sessionId={sessionId} openId={besideId} onOpen={openStarted} />
       {state.canUndoRewind && !locked ? (
         <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card/60 px-3 py-1.5 text-[12.5px] text-muted-foreground">
           <span>Conversation rewound.</span>
@@ -719,12 +731,13 @@ export function ChatPanel({
             onRewind={canBranch && !locked ? handleRewind : undefined}
             onFork={canBranch ? handleFork : undefined}
             onOpenTask={setOpenTask}
+            onOpenStarted={openStarted}
           />
           <ExtensionChatTimeline sessionId={sessionId} />
         </div>
 
         {ownBot ? (
-          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} onOpenWorker={setWorkerId} />
+          <BotJobsPanel botId={ownBot.id} botName={ownBot.name} onOpenWorker={setBesideId} />
         ) : null}
         {locked && readOnly ? (
           <div className="mx-auto w-full max-w-5xl space-y-2 px-6 pb-5 pt-1">
@@ -764,8 +777,10 @@ export function ChatPanel({
           readOnly={readOnly}
           onClose={() => setOpenTask(null)}
         />
-      ) : ownBot && workerId ? (
-        <BotWorkerPane sessionId={workerId} onClose={() => setWorkerId(null)} />
+      ) : besideId && besideIsWorker ? (
+        <BotWorkerPane sessionId={besideId} onClose={() => setBesideId(null)} />
+      ) : besideId ? (
+        <StartedSessionPane sessionId={besideId} onClose={() => setBesideId(null)} />
       ) : null}
 
       <ChatSidePanel
