@@ -18,6 +18,9 @@ const PROVIDER_ICONS: Record<string, string> = {
   cursor: cursorIcon,
 };
 
+/** Logos drawn in white only, which a light theme would hide. */
+const WHITE_ICONS = new Set(["gemini"]);
+
 export const agentLabel = providerLabel;
 export const normalizeAgentId = normalizeProviderId;
 
@@ -43,7 +46,11 @@ export function AgentIcon({ agent, className }: { agent?: string; className?: st
       src={src}
       alt=""
       draggable={false}
-      className={cn("size-4 shrink-0 rounded-[3px] object-contain", className)}
+      className={cn(
+        "size-4 shrink-0 rounded-[3px] object-contain",
+        WHITE_ICONS.has(id) && "invert dark:invert-0",
+        className
+      )}
     />
   );
 }
