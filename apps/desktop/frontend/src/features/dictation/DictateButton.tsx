@@ -11,7 +11,7 @@ export function DictateButton({
   disabled,
   className,
 }: {
-  inputRef: RefObject<HTMLTextAreaElement | HTMLInputElement | null>;
+  inputRef: RefObject<HTMLElement | null>;
   disabled?: boolean;
   className?: string;
 }) {

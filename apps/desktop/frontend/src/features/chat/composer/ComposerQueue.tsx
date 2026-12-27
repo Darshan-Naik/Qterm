@@ -1,10 +1,14 @@
-import { memo } from "react";
+import { memo, useCallback } from "react";
 import { Pencil, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { PromptText } from "@/features/prompt";
+import { openChatFile } from "../chatFileLinks";
 import type { ChatQueuedMessage } from "../types";
 
 type ComposerQueueProps = {
   queued: ChatQueuedMessage[];
+  /** Where the files it names are. */
+  cwd: string;
   onSendNow: (id: string) => void;
   onEdit: (id: string) => void;
   onRemove: (id: string) => void;
@@ -20,10 +24,12 @@ const ICON_BUTTON =
  */
 export const ComposerQueue = memo(function ComposerQueue({
   queued,
+  cwd,
   onSendNow,
   onEdit,
   onRemove,
 }: ComposerQueueProps) {
+  const onOpenFile = useCallback((path: string) => openChatFile(cwd, path), [cwd]);
   if (queued.length === 0) return null;
   return (
     <ul className="mb-2 flex flex-col gap-1">
@@ -35,7 +41,7 @@ export const ComposerQueue = memo(function ComposerQueue({
           <span className="shrink-0 pt-px text-[11px] text-muted-foreground">Queued</span>
           {/* Selectable and shown in full past one line, so it can be read back. */}
           <span className="max-h-24 min-w-0 flex-1 cursor-text select-text overflow-y-auto whitespace-pre-wrap break-words">
-            {message.text}
+            <PromptText text={message.text} onOpenFile={onOpenFile} />
           </span>
           {message.imageCount ? (
             <span className="shrink-0 pt-px text-[11px] text-muted-foreground">

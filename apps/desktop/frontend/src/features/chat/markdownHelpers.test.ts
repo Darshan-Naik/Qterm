@@ -5,7 +5,6 @@ import {
   computeTurnSummaries,
   parseInlineCodeFilePath,
   parseMarkdownFileHref,
-  tokenizeUserMessage,
 } from "./markdownHelpers.ts";
 import type { ChatItem } from "./types.ts";
 
@@ -28,31 +27,6 @@ describe("markdownHelpers file links", () => {
     });
     assert.equal(parseMarkdownFileHref("https://github.com/a/b"), null);
     assert.equal(parseMarkdownFileHref("#section"), null);
-  });
-});
-
-describe("tokenizeUserMessage", () => {
-  it("highlights /command, @file, and $skill tokens while preserving text", () => {
-    const tokens = tokenizeUserMessage('Please /review @src/app.ts, @"my dir/a.md" with $audit and me@example.com');
-    assert.deepEqual(tokens, [
-      { kind: "text", value: "Please " },
-      { kind: "command", value: "/review" },
-      { kind: "text", value: " " },
-      { kind: "file", value: "@src/app.ts", path: "src/app.ts" },
-      { kind: "text", value: ", " },
-      { kind: "file", value: '@"my dir/a.md"', path: "my dir/a.md" },
-      { kind: "text", value: " with " },
-      { kind: "skill", value: "$audit" },
-      { kind: "text", value: " and me@example.com" },
-    ]);
-  });
-
-  it("picks out MCP servers and leaves paths alone", () => {
-    assert.deepEqual(tokenizeUserMessage("ask @mcp:linear/list_issues, then look in /usr/bin"), [
-      { kind: "text", value: "ask " },
-      { kind: "mcp", value: "@mcp:linear/list_issues" },
-      { kind: "text", value: ", then look in /usr/bin" },
-    ]);
   });
 });
 

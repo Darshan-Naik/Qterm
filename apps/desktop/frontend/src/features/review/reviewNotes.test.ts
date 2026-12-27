@@ -3,8 +3,6 @@ import { describe, it } from "node:test";
 import {
   addReviewNote,
   clearReviewNotes,
-  formatNoteLocation,
-  formatReviewNotesPrompt,
   getReviewNotes,
   removeReviewNote,
 } from "./reviewNotes.ts";
@@ -46,31 +44,5 @@ describe("reviewNotes", () => {
 
     clearReviewNotes(scope);
     assert.equal(getReviewNotes(scope).length, 0);
-  });
-
-  it("formats locations and markdown prompts with safe code fences", () => {
-    assert.equal(
-      formatNoteLocation({ path: "a.ts", line: 7, side: "modified" }),
-      "a.ts:7",
-    );
-    assert.equal(
-      formatNoteLocation({ path: "a.ts", line: 7, endLine: 12, side: "original" }),
-      "a.ts:7-12 (before changes)",
-    );
-
-    const prompt = formatReviewNotesPrompt([
-      {
-        id: "1",
-        path: "docs/readme.md",
-        line: 5,
-        endLine: 8,
-        side: "modified",
-        text: "Fix fenced block example",
-        codeSnippet: "```ts\nconst a = 1;\n```",
-      },
-    ]);
-    assert.ok(prompt.includes("`docs/readme.md:5-8`"));
-    assert.ok(prompt.includes("````\n```ts"));
-    assert.ok(prompt.includes("Fix fenced block example"));
   });
 });

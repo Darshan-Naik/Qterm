@@ -27,7 +27,7 @@ export function isNewChatTab(id: string | null | undefined): boolean {
 function focusInput() {
   // The panel mounts on the next frame when the tab is new.
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(INPUT_SELECTOR)?.focus())
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(INPUT_SELECTOR)?.focus())
   );
 }
 

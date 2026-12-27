@@ -26,6 +26,8 @@ const notesByScope = new Map<string, ReviewNote[]>();
 const listeners = new Set<() => void>();
 let seq = 0;
 
+export const newNoteId = (): string => `rn-${Date.now()}-${++seq}`;
+
 function emit() {
   for (const fn of listeners) fn();
 }
@@ -54,7 +56,7 @@ export function addReviewNote(scopeKey: string, input: ReviewNoteInput): ReviewN
   const endLine =
     input.endLine != null && input.endLine > input.line ? input.endLine : undefined;
   const note: ReviewNote = {
-    id: `rn-${Date.now()}-${++seq}`,
+    id: newNoteId(),
     path: input.path,
     line: input.line,
     endLine,
@@ -115,37 +117,4 @@ export function clearReviewNotes(scopeKey: string, ids?: readonly string[]): voi
 export function noteLines(note: Pick<ReviewNote, "line" | "endLine" | "side">): string {
   const where = note.endLine && note.endLine > note.line ? `Lines ${note.line}–${note.endLine}` : `Line ${note.line}`;
   return note.side === "original" ? `${where} (before changes)` : where;
-}
-
-export function formatNoteLocation(note: Pick<ReviewNote, "path" | "line" | "endLine" | "side">): string {
-  const range =
-    note.endLine != null && note.endLine > note.line
-      ? `${note.line}-${note.endLine}`
-      : String(note.line);
-  const suffix = note.side === "original" ? " (before changes)" : "";
-  return `${note.path}:${range}${suffix}`;
-}
-
-function codeFenceFor(snippet: string): string {
-  let fence = "```";
-  while (snippet.includes(fence)) fence += "`";
-  return fence;
-}
-
-export function formatReviewNotesPrompt(notes: readonly ReviewNote[]): string {
-  if (notes.length === 0) return "";
-  const header =
-    (notes.length === 1 ? "Address this code review note." : "Address these code review notes.") +
-    " If you disagree with one, leave that code alone and say why.";
-  const sections = notes.map((note, idx) => {
-    const loc = formatNoteLocation(note);
-    const parts = [`${idx + 1}. \`${loc}\`${note.context ? `, in ${note.context}` : ""}`];
-    if (note.codeSnippet) {
-      const fence = codeFenceFor(note.codeSnippet);
-      parts.push(`${fence}\n${note.codeSnippet}\n${fence}`);
-    }
-    parts.push(note.text);
-    return parts.join("\n");
-  });
-  return `${header}\n\n${sections.join("\n\n")}`;
 }

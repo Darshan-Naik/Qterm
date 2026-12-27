@@ -1,4 +1,5 @@
 import type { ChatChoices } from "../chat/chatChoices.ts";
+import { readablePrompt } from "../prompt/readable.ts";
 
 /** What the New tab starts. */
 export type NewChatKind = "session" | "orchestrator" | "schedule" | "bot";
@@ -45,7 +46,7 @@ export function firstName(fullName: string | null | undefined): string {
 
 /** A short name from the brief, for an orchestrator or schedule left unnamed. */
 export function titleFromText(text: string, max = 48): string {
-  const line = text.trim().split(/\r?\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
+  const line = readablePrompt(text).split(/\r?\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
   if (line.length <= max) return line;
   const cut = line.slice(0, max - 1);
   const space = cut.lastIndexOf(" ");

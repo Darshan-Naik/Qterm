@@ -3,7 +3,7 @@ import { ChevronRight, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Reveal } from "@/components/ui/reveal";
 import { ChatOrb } from "@/features/orb";
-import { InvocationChip } from "@/features/prompt";
+import { PromptChip } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatDiffBlock } from "./ChatDiffBlock";
 import { ChatFileRead } from "./ChatFileRead";
@@ -88,7 +88,7 @@ export const ChatToolCard = memo(function ChatToolCard({
         )}
         <span className={cn("pointer-events-none shrink-0", isError && "text-status-error")}>{look.verb}</span>
         {invocation ? (
-          <InvocationChip {...invocation} inline className="pointer-events-none shrink-0" />
+          <PromptChip {...invocation} className="pointer-events-none shrink-0" />
         ) : null}
         {filePath && onOpenFile && summary ? (
           <>

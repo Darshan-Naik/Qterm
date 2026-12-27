@@ -14,7 +14,10 @@ export async function fetchChatDefaults(): Promise<Record<string, ChatChoices>> 
   return Object.fromEntries(Object.entries(all).map(([id, choices]) => [id, sanitizeChatChoices(choices)]));
 }
 
-export function useChatDefaults(adapterId: string): ChatChoices {
+const NO_DEFAULTS: Record<string, ChatChoices> = {};
+
+/** By adapter id. */
+export function useAllChatDefaults(): Record<string, ChatChoices> {
   useEffect(() => EventsOn("chat-defaults:changed", () => invalidateQuery(CHAT_DEFAULTS_KEY)), []);
   const { data } = useQuery<Record<string, ChatChoices>>(CHAT_DEFAULTS_KEY, {
     fetcher: fetchChatDefaults,
@@ -22,5 +25,9 @@ export function useChatDefaults(adapterId: string): ChatChoices {
     persist: true,
     refetchOnSubscribe: "always",
   });
-  return data?.[adapterId] ?? NONE;
+  return data ?? NO_DEFAULTS;
+}
+
+export function useChatDefaults(adapterId: string): ChatChoices {
+  return useAllChatDefaults()[adapterId] ?? NONE;
 }

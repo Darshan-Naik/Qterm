@@ -1,9 +1,7 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type ClipboardEvent,
   type DragEvent,
@@ -12,16 +10,16 @@ import {
 import { motion } from "motion/react";
 import { ArrowUp, Download, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { ChatModeChoice, ChatModelChoice } from "@/features/chat";
+import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
+import { ChatModeChoice } from "@/features/chat";
 import { runAgentInstaller } from "@/features/agent-installs";
 import { MODE_LOOKS } from "@/features/chat/composer/modeLooks";
 import { ComposerAttachments } from "@/features/chat/composer/ComposerAttachments";
 import { useComposerAttachments } from "@/features/chat/composer/useComposerAttachments";
 import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
 import { Doodle } from "@/features/doodle";
-import { usePromptMenu } from "@/features/prompt";
+import { PromptInput, usePromptInput, usePromptMenu, usePromptStash } from "@/features/prompt";
 import { timingFromDraft, useTimingPreview } from "@/features/schedules";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
@@ -44,9 +42,7 @@ import { OrchestratorSetup } from "./OrchestratorSetup";
 import { useNewChatAgent } from "./useNewChatAgent";
 import { useNewChatPlace } from "./useNewChatPlace";
 
-/** About ten lines, as in the chat's own box; past that it scrolls. */
-const MAX_TEXTAREA_HEIGHT = 224;
-
+const INPUT_ATTRIBUTES = { "data-new-chat": "input" } as const;
 const NO_WORKTREES: GitWorktree[] = [];
 const AUTO = MODE_LOOKS.auto;
 
@@ -71,12 +67,12 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   useEffect(() => onNewChatDraft(setDraftState), []);
   const [sending, setSending] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { inputRef, elementRef } = usePromptInput();
   const { kind } = draft;
   const look = NEW_CHAT_KIND_LOOKS[kind];
 
   const { projects, projectId, project, worktrees, worktree, folder, branch } = useNewChatPlace(draft);
-  const { options, agent, pick: pickAgent, defaultAdapterId, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft);
+  const { options, agent, pick, picked, defaults, choices, setChoices } = useNewChatAgent(draft, setDraft);
   const missing = agent && !agent.installed ? agent : undefined;
   // Some agents only have a terminal interface: their session opens in one.
   const inChat = Boolean(agent?.chat);
@@ -108,7 +104,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     },
     [setDraft]
   );
-  const { attachments, remove, attachFiles, pick } = useComposerAttachments({
+  const { attachments, add, setAttachments, remove, attachFiles, pick: pickFiles } = useComposerAttachments({
     initial: draft.attachments,
     projectRoot: folder,
     insertText,
@@ -116,6 +112,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   useEffect(() => {
     if (attachments !== readNewChatDraft().attachments) setDraft({ attachments });
   }, [attachments, setDraft]);
+  const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
     value: draft.text,
     onChange: (next) => setDraft({ text: next }),
@@ -123,17 +120,38 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     checkout: projectId ? checkoutId(projectId, picksWorktree ? worktree : "") : undefined,
     folder: picksWorktree ? folder : project?.path,
     adapterId: agent?.id,
+    onPickModel: agent ? modelPicker.show : undefined,
     // A bot's box holds who it is, not a prompt.
     enabled: kind !== "bot",
   });
-  const dictating = useInlineDictation(inputRef);
-  useLayoutEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(48, el.scrollHeight))}px`;
-  }, [draft.text, kind]);
+  const dictating = useInlineDictation(elementRef);
   const dictation = useDictation();
+
+  const stash = usePromptStash({
+    inputRef,
+    read: () => {
+      const { text, attachments } = readNewChatDraft();
+      if (!text.trim() && attachments.length === 0) return null;
+      return { text, attachments: attachments.map(({ name, mediaType, data }) => ({ name, mediaType, data })) };
+    },
+    clear: () => {
+      setDraft({ text: "" });
+      setAttachments([]);
+    },
+    restore: (stashed) => {
+      const { text } = readNewChatDraft();
+      const files = stashed.attachments.map((a) => ({ ...a, id: crypto.randomUUID() }));
+      // Comments that went with it stay as the text they are sent as: there is
+      // no session yet for them to be attached to. Only a session takes files.
+      setDraft({
+        text: text.trim() ? `${stashed.text}\n${text}` : stashed.text,
+        ...(files.length > 0 && !canAttach ? { kind: "session" } : {}),
+      });
+      add(files);
+      inputRef.current?.focus();
+    },
+    projectId: projectId ?? undefined,
+  });
 
   const text = draft.text.trim();
   const ready =
@@ -188,15 +206,15 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     }
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (menu.handleKey(e)) return;
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (menu.handleKey(e) || stash.handleKey(e)) return;
+    if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       void send();
     }
   };
 
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const onPaste = (e: ClipboardEvent<HTMLElement>) => {
     const files = [...e.clipboardData.files];
     if (!canAttach || files.length === 0) return;
     e.preventDefault();
@@ -297,23 +315,6 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               />
             </>
           )}
-          <ProviderPicker
-            className="ml-auto"
-            look="chip"
-            side="top"
-            align="end"
-            providers={options}
-            value={agent?.id ?? ""}
-            defaultId={defaultAdapterId}
-            onChange={pickAgent}
-            renderExtra={(a) =>
-              a.chat ? null : (
-                <span className="shrink-0 rounded bg-secondary px-1 py-0.5 text-[9.5px] font-medium uppercase tracking-wider text-muted-foreground">
-                  CLI
-                </span>
-              )
-            }
-          />
         </div>
 
         {/* On the box itself: takes back the column's gap. */}
@@ -328,46 +329,47 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
           onClick={() => inputRef.current?.focus()}
         >
           {menu.popup}
-          {menu.chips}
           {canAttach ? <ComposerAttachments attachments={attachments} onRemove={remove} /> : null}
           {dictating && dictation.phase !== "idle" ? (
             <DictationView phase={dictation.phase} text={dictation.text} before={draft.text} className="-ml-1.5 -mt-1" />
           ) : null}
-          <textarea
-            ref={inputRef}
-            data-new-chat="input"
-            autoFocus
-            value={draft.text}
-            onChange={(e) => {
-              setDraft({ text: e.target.value });
-              menu.track(e.target);
-            }}
-            onSelect={(e) => menu.track(e.currentTarget)}
-            {...menu.inputProps}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            rows={2}
-            placeholder={look.placeholder}
-            className={cn(
-              "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/70",
-              dictating && "sr-only"
-            )}
-          />
+          <div className={cn("flex", dictating && "sr-only")}>
+            <PromptInput
+              {...menu.inputProps}
+              ref={inputRef}
+              dataAttributes={INPUT_ATTRIBUTES}
+              autoFocus
+              value={draft.text}
+              onChange={(text, field) => {
+                setDraft({ text });
+                menu.track(field);
+              }}
+              onSelect={menu.track}
+              onKeyDown={onKeyDown}
+              onPaste={onPaste}
+              rows={2}
+              ariaLabel={look.label}
+              placeholder={look.placeholder}
+              // About ten lines, as in the chat's own box; past that it scrolls.
+              className="max-h-56 text-[13.5px] leading-relaxed text-foreground"
+            />
+          </div>
 
-          {/* Clicks on the controls shouldn't pull focus into the textarea. */}
-          <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          {/* Clicks on the controls shouldn't pull focus into the text. */}
+          <div className="@container flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
             {canAttach ? (
               <WithTooltip label="Attach images or files" side="top">
                 <button
                   type="button"
                   aria-label="Attach images or files"
-                  onClick={pick}
+                  onClick={pickFiles}
                   className={cn(ICON_BUTTON_CLASS, "-ml-1")}
                 >
                   <Plus className="size-4" />
                 </button>
               </WithTooltip>
             ) : null}
+            {stash.button}
             {kind === "bot" || kind === "orchestrator" ? (
               <span
                 title={kind === "bot" ? "A bot always runs in Auto" : "An orchestrator always runs in Auto"}
@@ -380,10 +382,15 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
               <ChatModeChoice value={choices} onChange={setChoices} />
             ) : null}
             <div className="flex-1" />
-            {inChat && agent ? (
-              <ChatModelChoice adapterId={agent.id} value={choices} onChange={setChoices} />
+            {agent ? (
+              <AgentModelPicker
+                control={modelPicker.control}
+                agents={options}
+                value={picked}
+                onChange={pick}
+              />
             ) : null}
-            <DictateButton inputRef={inputRef} className="ml-1" />
+            <DictateButton inputRef={elementRef} className="ml-1" />
             {missing ? (
               <WithTooltip label={missing.installCommand || `Install ${missing.name}`} side="top">
                 <button

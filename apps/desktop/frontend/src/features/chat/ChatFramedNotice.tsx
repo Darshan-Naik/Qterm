@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { Reveal } from "@/components/ui/reveal";
+import { PromptText } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { useChatTimeline } from "./chatTimelineContext";
 
 /**
  * Something in a chat that isn't part of the exchange (a schedule's prompt, a
@@ -29,6 +31,7 @@ export function ChatFramedNotice({
   action?: { label: string; run: () => void };
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const { onOpenFile } = useChatTimeline();
   return (
     <div className="flex flex-col pt-1">
       <div className="flex items-center gap-2">
@@ -64,7 +67,11 @@ export function ChatFramedNotice({
             !markdown && "whitespace-pre-wrap"
           )}
         >
-          {markdown ? <ChatMarkdown source={body} className="text-[12px] text-inherit" /> : body}
+          {markdown ? (
+            <ChatMarkdown source={body} className="text-[12px] text-inherit" />
+          ) : (
+            <PromptText text={body} onOpenFile={onOpenFile} />
+          )}
         </div>
       </Reveal>
     </div>

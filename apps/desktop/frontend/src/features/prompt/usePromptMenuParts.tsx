@@ -1,29 +1,34 @@
-import {
-  useDeferredValue,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { InvocationChips } from "./InvocationChips";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import type { PathIndex } from "@/lib/fuzzy";
+import type { ReviewNote } from "@/features/review/reviewNotes";
+import { namesOf, type NamedItem } from "./invocations";
+import type { PromptBoxField, PromptBoxProps } from "./PromptInput";
 import { PromptMenuList, type PromptMenuPlacement } from "./PromptMenuList";
-import { parseInvocations, removeInvocation, type Invocation, type NamedItem, type PromptNames } from "./invocations";
-import { replaceToken, wrapIndex } from "./promptMatch";
-import { commandMenuItems, mentionMenuItems, type PromptCommand } from "./promptMenuItems";
-import type { PromptNamesFound } from "./promptSources";
+import { replaceTyped, wrapIndex } from "./promptMatch";
+import {
+  commandMenuItems,
+  mentionMenuItems,
+  pullRequestMenuItems,
+  type PromptCommand,
+  type PromptMenuItem,
+} from "./promptMenuItems";
+import type { PromptNamesFound, PromptPullRequest, PromptTags } from "./promptSources";
+import { parseTokens, type ParseTokens } from "./tokens";
 import type { PromptTyping } from "./usePromptTyping";
 
 /** What a box gives its menu, whoever loads what it offers. */
 export type PromptBox = {
   value: string;
   onChange: (value: string) => void;
-  inputRef: RefObject<HTMLTextAreaElement | null>;
+  inputRef: RefObject<PromptBoxField | null>;
   /** What the running chat offers. Absent: what the agent is known to have in that folder. */
   commands?: readonly (NamedItem & { argumentHint?: string })[];
   /** Commands the app carries out itself, ahead of the agent's. */
   appCommands?: readonly PromptCommand[];
+  /** Opens the picker beside the box, searching for what is given: with it, the box offers "/model". */
+  onPickModel?: (search?: string) => void;
+  /** Comments on a diff the box may tag. */
+  notes?: readonly ReviewNote[];
   placement?: PromptMenuPlacement;
   /** Off: no menu and no chips (a box that isn't a prompt right now). */
   enabled?: boolean;
@@ -32,56 +37,79 @@ export type PromptBox = {
 type PromptMenuParts = PromptBox & {
   typing: PromptTyping;
   listed: PromptNamesFound;
-  files: readonly string[];
+  searchFiles: PathIndex<string>;
+  tags: PromptTags;
+  pullRequests: readonly PromptPullRequest[];
+  /** Draws a tag in the box. */
+  Chip: PromptBoxProps["Chip"];
+  iconOf?: (item: PromptMenuItem) => ReactNode;
 };
 
 export type PromptMenu = {
   /** Call first from the box's onKeyDown; true when the menu took the key. */
-  handleKey: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+  handleKey: (event: KeyboardEvent<HTMLElement>) => boolean;
   /** Call from the box's onChange and onSelect, so the menu follows the caret. */
-  track: (input: HTMLTextAreaElement) => void;
-  setCaret: (caret: number) => void;
+  track: (field: PromptBoxField) => void;
   open: boolean;
-  /** Spread on the box: an open menu closes on Escape before what is behind the box does. */
-  inputProps: { "data-keep-escape"?: string };
+  /** Spread on the PromptInput. */
+  inputProps: PromptBoxProps;
   popup: ReactNode;
-  /** Null without any, so a caller can leave its spacing out. */
-  chips: ReactNode;
 };
 
 const NO_COMMANDS: readonly PromptCommand[] = [];
+const NO_TOKENS: ParseTokens = () => [];
+const NO_ITEMS: PromptMenuItem[] = [];
+const LABELS = { "/": "Commands", "@": "Files, sessions and agents", "#": "Pull requests" } as const;
 
-const byName = <T extends NamedItem>(items: readonly T[]) =>
-  new Map(items.map((item) => [item.name.replace(/^\//, "").toLowerCase(), item]));
+// The app's, so it wins over an agent's command of the same name.
+const MODEL_COMMAND = { name: "model", description: "Choose the agent, model and effort", app: true };
+const TYPED_MODEL_COMMAND = /^\/model(?:\s+(.*))?$/;
 
 /**
- * The menu itself, given what it offers: "/" for the agent's commands, skills
- * and MCP servers, "@" for the project's files and those servers, and the
- * chips that show what a message calls. It needs nothing of the app around it;
- * a box inside the app uses `usePromptMenu`, which loads the rest.
+ * The menu every prompt box shares, given what it offers, opened by what is
+ * being typed:
+ *
+ *   /   the agent's commands and skills (and "/mcp:" its MCP servers)
+ *   @   the project's files, sessions, projects, agents and MCP servers
+ *   #   the repository's pull requests
+ *
+ * What is picked goes in as text and shows as a chip in place (see
+ * PromptInput). It needs nothing of the app around it; a box inside the app
+ * uses `usePromptMenu`, which loads the rest. A new thing to tag is a source of
+ * items (promptMenuItems.ts), a kind (tokens.ts) and a chip (TokenChip.tsx).
  */
 export function usePromptMenuParts({
   value,
   onChange,
   inputRef,
   commands: given,
-  appCommands = NO_COMMANDS,
+  appCommands: ownCommands = NO_COMMANDS,
+  onPickModel,
+  notes,
   placement = "above",
   enabled = true,
   typing,
   listed,
-  files,
+  searchFiles,
+  tags,
+  pullRequests,
+  Chip,
+  iconOf,
 }: PromptMenuParts): PromptMenu {
-  const { caret, setCaret, command: typedCommand, mention: typedMention } = typing;
+  const { caret, trigger } = typing;
+  const { sign, query = "" } = trigger ?? {};
   const [highlight, setHighlight] = useState(0);
   // Escape hides the menu for the text as it stands; typing brings it back.
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
   const keyboardMove = useRef(false);
-  const fileQuery = useDeferredValue(typedMention);
 
+  const appCommands = useMemo<readonly PromptCommand[]>(
+    () => (onPickModel ? [...ownCommands, { ...MODEL_COMMAND, run: () => onPickModel() }] : ownCommands),
+    [ownCommands, onPickModel]
+  );
   const commands = useMemo<readonly PromptCommand[]>(() => {
-    const own = byName(appCommands);
-    const known = byName(listed.commands);
+    const own = namesOf(appCommands).commands;
+    const known = namesOf(listed.commands).commands;
     const theirs = given?.length ? given : listed.commands;
     return [
       ...appCommands,
@@ -93,30 +121,25 @@ export function usePromptMenuParts({
     ];
   }, [appCommands, given, listed.commands]);
 
-  const names = useMemo<PromptNames>(
+  const names = useMemo(
     // The app's own commands go to no agent, so they are no chip.
-    () => ({ commands: byName(commands.filter((c) => !c.app)), servers: byName(listed.servers) }),
+    () => namesOf(commands.filter((c) => !c.app), listed.servers),
     [commands, listed.servers]
   );
-  const invocations = useMemo(
-    () => (enabled ? parseInvocations(value, names) : []),
-    [enabled, value, names]
-  );
+  const parse = useCallback<ParseTokens>((text) => parseTokens(text, { names, notes }), [names, notes]);
 
   const items = useMemo(() => {
-    if (typedCommand !== undefined) return commandMenuItems(typedCommand, commands, listed.servers);
-    if (typedMention !== undefined && fileQuery !== undefined) {
-      return mentionMenuItems(fileQuery, files, listed.servers);
-    }
-    return [];
-  }, [typedCommand, typedMention, fileQuery, commands, listed.servers, files]);
+    if (sign === "/") return commandMenuItems(query, commands, listed.servers);
+    if (sign === "@") return mentionMenuItems(query, searchFiles, listed.servers, tags);
+    if (sign === "#") return pullRequestMenuItems(query, pullRequests);
+    return NO_ITEMS;
+  }, [sign, query, commands, listed.servers, searchFiles, tags, pullRequests]);
 
   const open = items.length > 0 && dismissedFor !== value;
   const active = Math.min(highlight, Math.max(0, items.length - 1));
 
   const write = (next: { text: string; caret: number }) => {
     onChange(next.text);
-    setCaret(next.caret);
     setHighlight(0);
     // Once React has the new text in the box, put the caret after the pick.
     requestAnimationFrame(() => {
@@ -127,72 +150,85 @@ export function usePromptMenuParts({
 
   const pick = (index: number) => {
     const item = items[index];
-    const token = typedCommand ?? typedMention;
-    if (!item || token === undefined) return;
+    if (!item || !trigger) return;
     if (!item.run) {
-      write(replaceToken(value, caret, token, item.insert));
+      const space = /^\s/.test(value.slice(caret)) ? "" : " ";
+      write(replaceTyped(value, trigger, caret, item.insert + space));
       return;
     }
     // Done in the app: what was typed goes, the rest of the message stays.
-    const rest = replaceToken(value, caret, token, "");
+    const rest = replaceTyped(value, trigger, caret, "");
     const text = rest.text.trimStart();
-    write({ text, caret: Math.max(0, rest.caret - (rest.text.length - text.length)) });
+    onChange(text);
+    setHighlight(0);
     item.run();
   };
 
-  const handleKey = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    if (!open || event.nativeEvent.isComposing || event.metaKey || event.ctrlKey || event.altKey) return false;
+  /** "/model opus": past the space the menu is closed. */
+  const typedModel = (event: KeyboardEvent<HTMLElement>): boolean => {
+    if (!enabled || !onPickModel || event.key !== "Enter" || event.shiftKey) return false;
+    const typed = TYPED_MODEL_COMMAND.exec(value.trim());
+    if (!typed) return false;
+    onChange("");
+    onPickModel(typed[1]);
+    return true;
+  };
+
+  const menuKey = (event: KeyboardEvent<HTMLElement>): boolean => {
     switch (event.key) {
       case "ArrowDown":
       case "ArrowUp":
         keyboardMove.current = true;
         setHighlight(wrapIndex(active, event.key === "ArrowDown" ? 1 : -1, items.length));
-        break;
+        return true;
       case "Enter":
       case "Tab":
         if (event.shiftKey) return false;
         pick(active);
-        break;
+        return true;
       case "Escape":
         setDismissedFor(value);
-        break;
+        return true;
       default:
         return false;
     }
+  };
+
+  const handleKey = (event: KeyboardEvent<HTMLElement>): boolean => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return false;
+    if (!(open ? menuKey(event) : typedModel(event))) return false;
     event.preventDefault();
     // Not for the list, dialog or window behind the box as well.
     event.stopPropagation();
     return true;
   };
 
-  const track = (input: HTMLTextAreaElement) => {
-    typing.track(input);
-    setHighlight(0);
-  };
-
-  const remove = (invocation: Invocation) => {
-    const text = removeInvocation(value, invocation);
-    write({ text, caret: Math.min(invocation.start, text.length) });
-  };
+  const { track: follow } = typing;
+  const track = useCallback(
+    (field: PromptBoxField) => {
+      follow(field);
+      setHighlight(0);
+    },
+    [follow]
+  );
 
   return {
     handleKey,
     track,
-    setCaret,
     open,
-    inputProps: { "data-keep-escape": open ? "" : undefined },
-    popup: open ? (
-      <PromptMenuList
-        label={typedCommand !== undefined ? "Commands" : "Files"}
-        items={items}
-        active={active}
-        placement={placement}
-        keyboardMove={keyboardMove}
-        onHover={setHighlight}
-        onPick={pick}
-      />
-    ) : null,
-    chips:
-      invocations.length > 0 ? <InvocationChips invocations={invocations} onRemove={remove} /> : null,
+    inputProps: { parse: enabled ? parse : NO_TOKENS, Chip, keepEscape: open },
+    popup:
+      open && sign ? (
+        <PromptMenuList
+          label={LABELS[sign]}
+          items={items}
+          active={active}
+          placement={placement}
+          iconOf={iconOf}
+          keyboardMove={keyboardMove}
+          onHover={setHighlight}
+          onPick={pick}
+        />
+      ) : null,
   };
 }

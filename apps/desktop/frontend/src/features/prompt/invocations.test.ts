@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { mcpLabel, parseInvocations, parseMcpToolName, removeInvocation, type PromptNames } from "./invocations.ts";
+import { mcpLabel, parseInvocations, parseMcpToolName, type PromptNames } from "./invocations.ts";
 
 const names: PromptNames = {
   commands: new Map([
@@ -42,16 +42,6 @@ describe("parseInvocations", () => {
       ["mcp", "linear", "/mcp:linear"],
       ["mcp", "db · run query", "mcp__db__run-query"],
     ]);
-  });
-});
-
-describe("removeInvocation", () => {
-  const without = (text: string) => removeInvocation(text, parseInvocations(text, names)[0]);
-  it("leaves no double or stray space", () => {
-    assert.equal(without("please /review this"), "please this");
-    assert.equal(without("/review this"), "this");
-    assert.equal(without("run /review"), "run");
-    assert.equal(without("a\n/review b"), "a\nb");
   });
 });
 

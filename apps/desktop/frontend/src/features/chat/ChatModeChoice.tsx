@@ -5,17 +5,19 @@ type ChatModeChoiceProps = {
   value: ChatChoices;
   onChange: (next: ChatChoices) => void;
   disabled?: boolean;
+  /** Offers leaving it unset, and says what happens then. */
+  unsetLabel?: string;
 };
 
 /**
  * How much the agent may do without asking, for a chat not started yet.
- * Unset shows the agent's own starting mode.
  */
-export function ChatModeChoice({ value, onChange, disabled }: ChatModeChoiceProps) {
+export function ChatModeChoice({ value, onChange, disabled, unsetLabel }: ChatModeChoiceProps) {
   return (
     <ComposerModePicker
       mode={value.permissionMode}
       disabled={disabled}
+      unsetLabel={unsetLabel}
       onChange={(mode) => onChange(chooseField(value, "permissionMode", mode))}
     />
   );

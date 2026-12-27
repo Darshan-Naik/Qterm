@@ -1,14 +1,12 @@
+import { TAG_LEAD, tagMatches, type TextSpan } from "./references.ts";
+
 /** What a prompt calls by name: an agent command or skill, or an MCP server. */
 export type InvocationKind = "skill" | "command" | "mcp";
 
-export type Invocation = {
+export type Invocation = TextSpan & {
   kind: InvocationKind;
-  /** As written, sigil included. */
-  raw: string;
   label: string;
   description?: string;
-  start: number;
-  end: number;
 };
 
 export type NamedItem = { name: string; description?: string };
@@ -18,6 +16,18 @@ export type PromptNames = {
   commands: ReadonlyMap<string, NamedItem & { skill?: boolean }>;
   servers: ReadonlyMap<string, NamedItem>;
 };
+
+const nameKey = (name: string) => name.replace(/^\//, "").toLowerCase();
+
+export function namesOf(
+  commands: readonly (NamedItem & { skill?: boolean })[],
+  servers: readonly NamedItem[] = []
+): PromptNames {
+  return {
+    commands: new Map(commands.map((c) => [nameKey(c.name), { ...c, name: c.name.replace(/^\//, "") }])),
+    servers: new Map(servers.map((s) => [nameKey(s.name), s])),
+  };
+}
 
 /** `mcp__server__tool_name`, the way agents name a connected tool. */
 export function parseMcpToolName(name: string | undefined): { server: string; tool: string } | null {
@@ -37,13 +47,13 @@ export function mcpLabel(server: string, tool?: string): string {
 
 const NAME = "[A-Za-z0-9][A-Za-z0-9._:-]*";
 
-/** `/mcp:server`, `@mcp:server/tool`, `mcp__server__tool`: a server named outright. */
-export const MCP_MENTION = `(?:[/@]mcp:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)?|mcp__[A-Za-z0-9._-]+__[A-Za-z0-9._-]+)`;
+// `/mcp:server`, `@mcp:server/tool`, `mcp__server__tool`: a server named outright.
+const MCP_MENTION = `(?:[/@]mcp:[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)?|mcp__[A-Za-z0-9._-]+__[A-Za-z0-9._-]+)`;
 
-const TOKEN_RE = new RegExp(`(^|\\s)(${MCP_MENTION}|[/$@]${NAME})(?=$|[\\s.,;:!?)\\]])`, "g");
+const TOKEN_RE = new RegExp(`${TAG_LEAD}(${MCP_MENTION}|[/$@]${NAME})(?=$|[\\s.,;:!?)\\]}"'])`, "g");
 
 /** Reads one server mention; null for anything else. */
-export function readMcpMention(raw: string): { server: string; label: string } | null {
+function readMcpMention(raw: string): { server: string; label: string } | null {
   const prefixed = /^[/@]mcp:([^/]+)(?:\/(.+))?$/.exec(raw);
   if (prefixed) return { server: prefixed[1], label: mcpLabel(prefixed[1], prefixed[2]) };
   const tool = parseMcpToolName(raw);
@@ -51,7 +61,7 @@ export function readMcpMention(raw: string): { server: string; label: string } |
 }
 
 /** Reads `/name`, `$name` or `/skill:name`. The last names a skill outright. */
-export function readCommandMention(raw: string): { name: string; skill: boolean } {
+function readCommandMention(raw: string): { name: string; skill: boolean } {
   const outright = /^\/skill:(.+)$/.exec(raw);
   return outright ? { name: outright[1], skill: true } : { name: raw.slice(1), skill: false };
 }
@@ -59,15 +69,16 @@ export function readCommandMention(raw: string): { name: string; skill: boolean 
 const trimPunctuation = (token: string) => token.replace(/[.,;:!?]+$/, "");
 
 /**
- * The names a draft calls. Only those the agent has: "/tmp" or "$HOME" in a
- * sentence is just text. One written with its `mcp:` or `skill:` prefix always counts.
+ * The names a text calls. In a draft only those the agent has: "/tmp" or
+ * "$HOME" in a sentence is just text. One written with its `mcp:` or `skill:`
+ * prefix always counts. In a message that was `sent` any "/word" and "$word"
+ * does too, as what it called may be gone since.
  */
-export function parseInvocations(text: string, names: PromptNames): Invocation[] {
+export function parseInvocations(text: string, names: PromptNames, sent = false): Invocation[] {
   const out: Invocation[] = [];
-  for (const match of text.matchAll(TOKEN_RE)) {
+  for (const { match, span } of tagMatches(text, TOKEN_RE)) {
     const raw = trimPunctuation(match[2]);
-    const start = match.index + match[1].length;
-    const at = { raw, start, end: start + raw.length };
+    const at = { raw, start: span.start, end: span.start + raw.length };
     const mention = readMcpMention(raw);
     if (mention) {
       out.push({
@@ -86,22 +97,13 @@ export function parseInvocations(text: string, names: PromptNames): Invocation[]
     }
     const written = readCommandMention(raw);
     const command = names.commands.get(name) ?? names.commands.get(written.name.toLowerCase());
-    if (!command && !written.skill) continue;
+    if (!command && !written.skill && !(sent && /^[a-z]/i.test(name))) continue;
     out.push({
       ...at,
-      kind: written.skill || command?.skill ? "skill" : "command",
+      kind: written.skill || command?.skill || (!command && raw[0] === "$") ? "skill" : "command",
       label: command?.name ?? written.name,
       description: command?.description,
     });
   }
   return out;
-}
-
-/** Takes one name out of a draft without leaving a double space behind. */
-export function removeInvocation(draft: string, { start, end }: Pick<Invocation, "start" | "end">): string {
-  const before = draft.slice(0, start);
-  const after = draft.slice(end);
-  if (after.startsWith(" ") && (!before || /\s$/.test(before))) return before + after.slice(1);
-  if (!after && before.endsWith(" ")) return before.slice(0, -1);
-  return before + after;
 }

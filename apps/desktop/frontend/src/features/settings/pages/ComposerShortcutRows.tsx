@@ -14,7 +14,12 @@ const COMPOSER_SHORTCUTS: ComposerShortcut[] = [
     description: "Brings back the last message if it wasn't used yet",
     chords: [{ key: "Escape" }],
   },
-  { label: "Close the / or @ menu", description: "Keeps what you typed", chords: [{ key: "Escape" }] },
+  {
+    label: "Stash the prompt",
+    description: "With the box empty, brings one back",
+    chords: [{ key: "s", metaOrCtrl: true }],
+  },
+  { label: "Close the /, @ or # menu", description: "Keeps what you typed", chords: [{ key: "Escape" }] },
   { label: "Use the suggestion", description: "With the box empty", chords: [{ key: "Tab" }] },
   { label: "Earlier messages", chords: [{ key: "ArrowUp" }, { key: "ArrowDown" }] },
 ];

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown } from "lucide-react";
 import { ChatStopTask } from "../../../wailsjs/go/main/App";
 import { ChatOrb } from "@/features/orb";
+import { readablePrompt } from "@/features/prompt";
 import { openReview } from "@/features/review/openReview";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
@@ -211,7 +212,8 @@ export function ChatTimeline({
         }
       }
       const reply = closing ? closingReplyPreview(closing) : undefined;
-      next.push(reply ? { id: it.id, prompt: it.text.trim(), reply } : { id: it.id, prompt: it.text.trim() });
+      const prompt = readablePrompt(it.text);
+      next.push(reply ? { id: it.id, prompt, reply } : { id: it.id, prompt });
     }
     const prev = minimapRef.current;
     if (

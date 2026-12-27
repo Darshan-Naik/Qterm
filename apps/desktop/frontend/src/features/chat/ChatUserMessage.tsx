@@ -1,12 +1,11 @@
 import { memo, useMemo, useState } from "react";
 import { Check, Copy, GitFork, RotateCcw } from "lucide-react";
-import { InvocationChip, readCommandMention, readMcpMention } from "@/features/prompt";
+import { namesOf, PromptText } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { ChatExtensionActions } from "./ChatExtensionActions";
 import { ChatMessageAction } from "./ChatMessageAction";
 import { ChatSentImage } from "./ChatSentImage";
 import { useChatTimeline } from "./chatTimelineContext";
-import { tokenizeUserMessage } from "./markdownHelpers";
 import type { ChatItem } from "./types";
 
 /** The user's message, with copy and, where the agent can, rewind and fork beside it on hover. */
@@ -16,12 +15,8 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
   const text = item.text || "";
   const branchable = !disabled && !item.earlier && !!text.trim();
 
-  const tokens = useMemo(() => tokenizeUserMessage(text), [text]);
   // So a sent command or skill can say what it does.
-  const descriptions = useMemo(
-    () => new Map(commands?.map((c) => [c.name.replace(/^\//, "").toLowerCase(), c.description])),
-    [commands]
-  );
+  const names = useMemo(() => namesOf(commands ?? []), [commands]);
   const thumbnails = item.thumbnails ?? [];
   const unshownCount = Math.max(0, (item.imageCount || 0) - thumbnails.length);
 
@@ -79,41 +74,7 @@ export const ChatUserMessage = memo(function ChatUserMessage({ item }: { item: C
           </p>
         ) : null}
         <p className="whitespace-pre-wrap break-words">
-          {tokens.map((tok, i) => {
-            if (tok.kind === "text") return <span key={i}>{tok.value}</span>;
-            if (tok.kind === "mcp") {
-              const mention = readMcpMention(tok.value);
-              return <InvocationChip key={i} kind="mcp" label={mention?.label ?? tok.value} inline />;
-            }
-            if (tok.kind === "command" || tok.kind === "skill") {
-              const { name, skill } = readCommandMention(tok.value);
-              const description = descriptions.get(name.toLowerCase());
-              return (
-                <InvocationChip key={i} kind={skill ? "skill" : tok.kind} label={name} description={description} inline />
-              );
-            }
-            if (onOpenFile) {
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  title={`Open ${tok.path}`}
-                  onClick={() => onOpenFile(tok.path)}
-                  className="inline cursor-pointer rounded bg-accent/80 px-1 py-px font-mono text-[12.5px] text-foreground underline-offset-2 transition-colors hover:bg-accent hover:text-primary hover:underline"
-                >
-                  {tok.value}
-                </button>
-              );
-            }
-            return (
-              <span
-                key={i}
-                className="rounded bg-accent/80 px-1 py-px font-mono text-[12.5px] text-foreground"
-              >
-                {tok.value}
-              </span>
-            );
-          })}
+          <PromptText text={text} names={names} onOpenFile={onOpenFile} />
         </p>
         {item.pending ? (
           <p className="pt-1 text-[11.5px] text-muted-foreground">Goes in after the current step</p>

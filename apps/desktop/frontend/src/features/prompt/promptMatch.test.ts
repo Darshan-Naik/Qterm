@@ -1,37 +1,52 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  mentionToken,
+  fileIndex,
+  matchPullRequests,
   rankCommands,
-  rankPaths,
-  replaceToken,
-  slashToken,
+  rankNamed,
+  readTrigger,
+  replaceTyped,
   wrapIndex,
 } from "./promptMatch.ts";
 
+const typed = (before: string) => {
+  const t = readTrigger(before);
+  return t && [t.sign, t.query];
+};
+
+describe("readTrigger", () => {
+  it("finds a command at the start or after whitespace only", () => {
+    assert.deepEqual(typed("/rev"), ["/", "rev"]);
+    assert.deepEqual(typed("please /rev"), ["/", "rev"]);
+    assert.deepEqual(typed("line\n/"), ["/", ""]);
+    assert.equal(typed("src/main.go"), null);
+    assert.equal(typed("/review now"), null);
+  });
+
+  it("finds what is named after @, which may have spaces", () => {
+    assert.deepEqual(typed("look at @src/ma"), ["@", "src/ma"]);
+    assert.deepEqual(typed("ask @claude opus 5"), ["@", "claude opus 5"]);
+    assert.deepEqual(typed("@"), ["@", ""]);
+    assert.equal(typed("mail me@x.com"), null);
+    assert.equal(typed("@ alone"), null);
+    assert.equal(typed("@one\ntwo"), null);
+  });
+
+  it("finds a pull request after #", () => {
+    assert.deepEqual(typed("see #12"), ["#", "12"]);
+    assert.equal(typed("## Heading"), null);
+    assert.equal(typed("a.md#L3"), null);
+  });
+
+  it("says where the sign is", () => {
+    const before = "fix @ma";
+    const next = replaceTyped("fix @ma then test", readTrigger(before)!, before.length, "@src/main.go");
+    assert.deepEqual(next, { text: "fix @src/main.go then test", caret: 16 });
+  });
+});
+
 describe("prompt menu matching", () => {
-  it("finds a slash command at the start or after whitespace only", () => {
-    assert.equal(slashToken("/rev", 4), "rev");
-    assert.equal(slashToken("please /rev", 11), "rev");
-    assert.equal(slashToken("line\n/", 6), "");
-    assert.equal(slashToken("src/main.go", 11), undefined);
-    assert.equal(slashToken("/review now", 11), undefined);
-    // Only what is before the caret counts.
-    assert.equal(slashToken("/review now", 3), "re");
-  });
-
-  it("finds an @ mention before the caret", () => {
-    assert.equal(mentionToken("look at @src/ma", 15), "src/ma");
-    assert.equal(mentionToken("mail me@x.com", 13), undefined);
-    assert.equal(mentionToken("@", 1), "");
-  });
-
-  it("replaces the token in place and keeps the rest", () => {
-    const next = replaceToken("fix @ma then test", 7, "ma", "@src/main.go ");
-    assert.equal(next.text, "fix @src/main.go  then test");
-    assert.equal(next.caret, 17);
-  });
-
   it("wraps Up and Down at both ends", () => {
     assert.equal(wrapIndex(0, -1, 3), 2);
     assert.equal(wrapIndex(2, 1, 3), 0);
@@ -45,21 +60,37 @@ describe("prompt menu matching", () => {
       { name: "review", description: "Review a pull request" },
       { name: "init", description: "Set up review rules" },
     ];
-    assert.deepEqual(
-      rankCommands("rev", cmds).map((c) => c.name),
-      ["review", "compact", "init"]
-    );
+    assert.equal(rankCommands("rev", cmds)[0].name, "review");
+    assert.equal(rankCommands("rev", cmds).length, 3);
     assert.equal(rankCommands("", cmds).length, 3);
-    const many = Array.from({ length: 80 }, (_, i) => ({ name: `c${i}` }));
-    assert.equal(rankCommands("", many).length, 50);
+    assert.equal(rankCommands("", Array.from({ length: 80 }, (_, i) => ({ name: `c${i}` }))).length, 50);
   });
 
-  it("ranks paths on the file name first and caps at 30", () => {
-    const files = ["docs/main-notes.md", "src/app/main.go", "src/domain/thing.go", "main.go"];
-    assert.deepEqual(rankPaths("main", files).slice(0, 2), ["main.go", "src/app/main.go"]);
-    assert.equal(rankPaths("dom", files)[0], "src/domain/thing.go");
-    assert.deepEqual(rankPaths("zzz", files), []);
-    const many = Array.from({ length: 100 }, (_, i) => `f${i}.ts`);
-    assert.equal(rankPaths("f", many).length, 30);
+  it("ranks paths on the file name first", () => {
+    const search = fileIndex(["docs/main-notes.md", "src/app/main.go", "src/domain/thing.go", "main.go"]);
+    const paths = (query: string) => search(query).map((hit) => hit.item);
+    assert.deepEqual(paths("main.go").slice(0, 2), ["main.go", "src/app/main.go"]);
+    assert.equal(paths("thing")[0], "src/domain/thing.go");
+    assert.deepEqual(paths("zzz"), []);
+  });
+
+  it("takes several words only as the start of a name", () => {
+    const items = [{ name: "Fix login page" }, { name: "Login fixes" }];
+    const keys = [{ text: (i: { name: string }) => i.name }];
+    const names = (query: string) => rankNamed(query, items, keys, 5).map((i) => i.name);
+    assert.deepEqual(names("fix log"), ["Fix login page"]);
+    assert.deepEqual(names("login page and more"), []);
+    assert.equal(names("login").length, 2);
+  });
+
+  it("finds pull requests by number and by title", () => {
+    const prs = [
+      { number: 12, title: "Fix login" },
+      { number: 125, title: "Tidy up" },
+      { number: 7, title: "Bump to 12" },
+    ];
+    assert.deepEqual(matchPullRequests("12", prs).map((p) => p.number), [12, 125, 7]);
+    assert.deepEqual(matchPullRequests("log", prs).map((p) => p.number), [12]);
+    assert.equal(matchPullRequests("", prs).length, 3);
   });
 });

@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { ChevronDown, ChevronUp, Loader2, MessageSquareText, Send, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2, MessageSquarePlus, MessageSquareText, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AgentTargetPicker, useAgentTarget } from "@/components/agent/AgentTargetPicker";
 import { Button } from "@/components/ui/button";
+import { addNotesToChat, focusComposer } from "@/features/chat/composer/addNotesToChat";
+import { IN_PANEL_WINDOW } from "@/lib/panelWindow";
+import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { SendPromptToSession } from "../../../wailsjs/go/main/App";
+import { noteLocation, withReviewNotes } from "./noteText";
 import {
   clearReviewNotes,
-  formatNoteLocation,
-  formatReviewNotesPrompt,
   removeReviewNote,
   useReviewNotes,
 } from "./reviewNotes";
@@ -33,7 +35,7 @@ export function ReviewNotesTray({
     const snapshot = notes.slice();
     if (snapshot.length === 0 || sending) return;
 
-    const prompt = formatReviewNotesPrompt(snapshot);
+    const prompt = withReviewNotes("", snapshot);
     setSending(true);
     try {
       const destination = await agentTarget.resolveSession();
@@ -55,6 +57,15 @@ export function ReviewNotesTray({
     }
   };
 
+  // Only a chat has a box to put them in, and only the main window has chats.
+  const chat = agentTarget.currentSession?.view === "chat" && !IN_PANEL_WINDOW ? agentTarget.currentSession : null;
+  const addToChat = (sessionId: string) => {
+    addNotesToChat(sessionId, notes);
+    clearReviewNotes(scopeKey, notes.map((n) => n.id));
+    setExpanded(false);
+    void focusSession(sessionId).then(() => focusComposer(sessionId));
+  };
+
   return (
     <div
       className={cn(
@@ -72,7 +83,8 @@ export function ReviewNotesTray({
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-mono text-[10.5px] text-muted-foreground">
-                    {formatNoteLocation(note)}
+                    {noteLocation(note)}
+                    {note.side === "original" ? " (before changes)" : ""}
                   </p>
                   <p className="whitespace-pre-wrap break-words text-[12px] text-foreground">
                     {note.text}
@@ -138,6 +150,21 @@ export function ReviewNotesTray({
           <Trash2 className="size-3" />
           Clear
         </Button>
+
+        {chat ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={sending}
+            title="Add to the message box"
+            className="h-6 gap-1 px-2 text-[11px]"
+            onClick={() => addToChat(chat.id)}
+          >
+            <MessageSquarePlus className="size-3" />
+            Add to chat
+          </Button>
+        ) : null}
 
         <Button
           type="button"

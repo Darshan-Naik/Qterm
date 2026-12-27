@@ -1214,3 +1214,33 @@ html[data-transparent] #root {
   max-width: 100%;
   height: auto;
 }
+
+/* Prompt boxes (features/prompt/PromptInput). The editor's own element is the
+   text field; the class sits on what holds it. */
+.prompt-input {
+  cursor: text;
+}
+.prompt-input .ProseMirror {
+  position: relative;
+  min-height: calc(var(--prompt-rows, 1) * 1lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  font-variant-ligatures: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.prompt-input .ProseMirror p {
+  margin: 0;
+}
+/* Holds the caret where a line has nothing in it, or ends on a chip. */
+.prompt-input .ProseMirror-separator {
+  display: inline !important;
+  border: none !important;
+  margin: 0 !important;
+  width: 0;
+  height: 0;
+}
+.prompt-input .ProseMirror-selectednode > * {
+  box-shadow: 0 0 0 1.5px var(--ring);
+}

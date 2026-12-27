@@ -1,0 +1,52 @@
+import { Check } from "lucide-react";
+import { AgentIcon } from "@/features/sidebar/AgentIcon";
+import { cn } from "@/lib/utils";
+
+type ModelOptionProps = {
+  label: string;
+  description?: string;
+  /** Whose it is, where several agents' are listed together. */
+  agentId?: string;
+  selected: boolean;
+  highlighted?: boolean;
+  disabled?: boolean;
+  onHover?: () => void;
+  onPick: () => void;
+};
+
+/** One model in the picker. */
+export function ModelOption({
+  label,
+  description,
+  agentId,
+  selected,
+  highlighted = false,
+  disabled,
+  onHover,
+  onPick,
+}: ModelOptionProps) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      data-highlighted={highlighted}
+      disabled={disabled}
+      onMouseMove={onHover}
+      onClick={onPick}
+      className={cn(
+        "flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left transition-colors disabled:pointer-events-none disabled:opacity-45",
+        highlighted && "bg-accent",
+        // The highlight follows the pointer where there is one.
+        !onHover && "hover:bg-accent"
+      )}
+    >
+      {agentId ? <AgentIcon agent={agentId} className="mt-0.5 size-3.5 shrink-0" /> : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-xs font-medium">{label}</span>
+        {description ? <span className="truncate text-[11px] text-muted-foreground">{description}</span> : null}
+      </span>
+      {selected ? <Check className="mt-0.5 size-3.5 shrink-0 text-primary" /> : null}
+    </button>
+  );
+}

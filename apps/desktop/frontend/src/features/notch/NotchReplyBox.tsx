@@ -1,24 +1,13 @@
-import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import type { RefObject } from "react";
 import { ArrowUp } from "lucide-react";
-
-const MAX_HEIGHT = 96;
-
-/** What a prompt menu (commands, files) adds to the box. */
-export type ReplyMenu = {
-  /** Above the box: what was picked. */
-  chips?: ReactNode;
-  /** Below the box and in the flow, so the notch grows to fit it. */
-  popup?: ReactNode;
-  /** First look at a key. True when the menu took it. */
-  onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
-  /** The text or the caret moved. */
-  onCaret: (box: HTMLTextAreaElement) => void;
-};
+import { PromptInput, type PromptInputHandle } from "@/features/prompt/PromptInput";
+import type { PromptMenu } from "@/features/prompt/usePromptMenuParts";
 
 type NotchReplyBoxProps = {
-  inputRef: RefObject<HTMLTextAreaElement | null>;
+  inputRef: RefObject<PromptInputHandle | null>;
   text: string;
-  menu?: ReplyMenu;
+  /** Its list opens below the box and in the flow, so the notch grows to fit it. */
+  menu: PromptMenu;
   onChange: (text: string) => void;
   /** Pressed: it wants the keyboard. */
   onPress: () => void;
@@ -29,49 +18,41 @@ type NotchReplyBoxProps = {
 
 /** The box a reply is typed in. */
 export function NotchReplyBox({ inputRef, text, menu, onChange, onPress, onBlur, onSend, onEscape }: NotchReplyBoxProps) {
-  // As tall as the text, up to a point.
-  useLayoutEffect(() => {
-    const box = inputRef.current;
-    if (!box) return;
-    box.style.height = "auto";
-    box.style.height = `${Math.min(box.scrollHeight, MAX_HEIGHT)}px`;
-  }, [inputRef, text]);
-
   return (
     <div
       className="mt-2"
       // A press on Send or the menu leaves the keyboard with the box.
       onMouseDown={(e) => {
-        if (e.target !== inputRef.current) e.preventDefault();
+        if (!inputRef.current?.element?.contains(e.target as Node)) e.preventDefault();
       }}
     >
-      {menu?.chips ? <div className="pb-1.5">{menu.chips}</div> : null}
       <div className="flex items-end gap-1.5 rounded-xl border border-white/10 bg-white/10 p-1.5 focus-within:border-white/30">
-        <textarea
+        <PromptInput
+          {...menu.inputProps}
           ref={inputRef}
-          rows={1}
           value={text}
           placeholder="Reply to the agent"
-          aria-label="Reply to the agent"
-          onChange={(e) => {
-            onChange(e.target.value);
-            menu?.onCaret(e.target);
+          ariaLabel="Reply to the agent"
+          onChange={(next, field) => {
+            onChange(next);
+            menu.track(field);
           }}
-          onSelect={(e) => menu?.onCaret(e.currentTarget)}
-          // Not onFocus: that never fires in a window without the keyboard.
+          onSelect={menu.track}
+          // Not a focus: that never comes in a window without the keyboard.
           onPointerDown={onPress}
           onBlur={onBlur}
           onKeyDown={(e) => {
-            if (menu?.onKeyDown(e)) return;
+            if (menu.handleKey(e)) return;
             if (e.key === "Escape") {
               e.preventDefault();
               onEscape();
-            } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            } else if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               onSend();
             }
           }}
-          className="min-w-0 flex-1 select-text resize-none bg-transparent px-1.5 py-1 text-[12px] leading-4 text-white outline-none placeholder:text-white/40"
+          className="max-h-24 px-1.5 py-1 text-[12px] leading-4 text-white"
+          placeholderClassName="text-white/40"
         />
         <button
           type="button"
@@ -83,7 +64,7 @@ export function NotchReplyBox({ inputRef, text, menu, onChange, onPress, onBlur,
           <ArrowUp className="size-3.5" />
         </button>
       </div>
-      {menu?.popup}
+      {menu.popup}
     </div>
   );
 }

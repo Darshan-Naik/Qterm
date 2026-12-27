@@ -5,7 +5,7 @@ import { matchProviders, SEARCH_FROM } from "@/components/agent/matchProviders";
 import { ProjectDot } from "@/components/project";
 import { Button } from "@/components/ui/button";
 import type { ChatChoices } from "@/features/chat/chatChoices";
-import { effortLabel } from "@/features/chat/composer/ComposerEffortPicker";
+import { effortLabel } from "@/features/chat/composer/effortLabel";
 import { MODE_LOOKS, MODE_ORDER, type ModeId } from "@/features/chat/composer/modeLooks";
 import { fetchAgentModels, type AgentModels } from "@/features/chat/useAgentModels";
 import { fetchChatDefaults } from "@/features/chat/useChatDefaults";
@@ -18,7 +18,7 @@ import {
   useDictationEscape,
   useInlineDictation,
 } from "@/features/dictation";
-import { usePromptMenu } from "@/features/prompt";
+import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
 import { checkoutId } from "@/lib/checkout";
 import { fetchAgentInstalls, isAgentInstalled } from "@/lib/agentInstalls";
 import { agentStatus } from "@/lib/agentStatus";
@@ -112,7 +112,7 @@ export function QuickEntry() {
   const [pickerIdx, setPickerIdx] = useState(0);
   const [agentQuery, setAgentQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { inputRef, elementRef } = usePromptInput();
 
   const refresh = useCallback(async () => {
     // On its own: git is asked about every project, and the box needn't wait.
@@ -187,13 +187,6 @@ export function QuickEntry() {
   }, [refresh]);
 
   useLayoutEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(160, Math.max(48, el.scrollHeight))}px`;
-  }, [text]);
-
-  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     let lastHeight = 0;
@@ -227,7 +220,7 @@ export function QuickEntry() {
     // The window hugs the box, so a floating list would be cut off.
     placement: "inline",
   });
-  const dictating = useInlineDictation(inputRef);
+  const dictating = useInlineDictation(elementRef);
   const dictation = useDictation();
   useDictationEscape();
   const notInstalled = agent ? !agent.installed : false;
@@ -479,34 +472,33 @@ export function QuickEntry() {
         ) : null}
 
         <div className="px-3 py-2">
-          {menu.chips ? <div className="pb-1.5">{menu.chips}</div> : null}
           {dictating && dictation.phase !== "idle" ? (
             <DictationView phase={dictation.phase} text={dictation.text} before={text} />
           ) : null}
-          <textarea
-            ref={inputRef}
-            rows={2}
-            value={text}
-            disabled={busy || noProjects}
-            placeholder={noProjects ? "Add a project in Qterm first" : "Ask an agent…"}
-            className={cn(
-              "w-full resize-none overflow-y-auto bg-transparent text-[13.5px] leading-relaxed outline-none placeholder:text-muted-foreground/70 disabled:opacity-60",
-              dictating && "sr-only"
-            )}
-            {...menu.inputProps}
-            onChange={(e) => {
-              setText(e.target.value);
-              menu.track(e.target);
-            }}
-            onSelect={(e) => menu.track(e.currentTarget)}
-            onKeyDown={(e) => {
-              if (picker || menu.handleKey(e)) return;
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void submit();
-              }
-            }}
-          />
+          <div className={cn("flex", dictating && "sr-only")}>
+            <PromptInput
+              {...menu.inputProps}
+              ref={inputRef}
+              rows={2}
+              value={text}
+              disabled={busy || noProjects}
+              ariaLabel="Prompt"
+              placeholder={noProjects ? "Add a project in Qterm first" : "Ask an agent…"}
+              onChange={(next, field) => {
+                setText(next);
+                menu.track(field);
+              }}
+              onSelect={menu.track}
+              onKeyDown={(e) => {
+                if (picker || menu.handleKey(e)) return;
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
+              className={cn("max-h-40 text-[13.5px] leading-relaxed", (busy || noProjects) && "opacity-60")}
+            />
+          </div>
           {picker ? null : menu.popup}
           {screenshot ? (
             <div className="relative mt-2 w-fit">
@@ -581,7 +573,7 @@ export function QuickEntry() {
                   <ChevronDown className="size-3 shrink-0" />
                 </button>
               ) : null}
-              <DictateButton inputRef={inputRef} disabled={busy} />
+              <DictateButton inputRef={elementRef} disabled={busy} />
               <Button
                 type="button"
                 size="icon"

@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ShieldQuestion } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,8 @@ type ComposerModePickerProps = {
   disabled?: boolean;
   /** Mid-turn, and the agent only takes this up on its next one. */
   nextTurnOnly?: boolean;
+  /** Offers leaving it unset, and says what happens then. */
+  unsetLabel?: string;
   onChange: (mode: string) => void;
 };
 
@@ -26,6 +28,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
   modes,
   disabled,
   nextTurnOnly,
+  unsetLabel,
   onChange,
 }: ComposerModePickerProps) {
   const options = useMemo(() => {
@@ -38,24 +41,32 @@ export const ComposerModePicker = memo(function ComposerModePicker({
     }));
   }, [modes]);
   const current = options.find((o) => o.id === (mode || "ask")) || options[0];
+  const unset = !mode && unsetLabel !== undefined;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
         aria-label="How much the agent may do without asking"
-        title={nextTurnOnly ? `${current.hint} (applies to next turn)` : current.hint}
+        title={unset ? undefined : nextTurnOnly ? `${current.hint} (applies to next turn)` : current.hint}
         className={cn(
           "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] font-medium transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-          current.tone
+          unset ? "text-muted-foreground" : current.tone
         )}
       >
-        <current.Icon className="size-3.5 shrink-0" />
-        <span className="max-w-[7.5rem] truncate @max-[28rem]:sr-only">{current.label}</span>
+        {unset ? <ShieldQuestion className="size-3.5 shrink-0" /> : <current.Icon className="size-3.5 shrink-0" />}
+        <span className="max-w-[7.5rem] truncate @max-[28rem]:sr-only">{unset ? unsetLabel : current.label}</span>
         <ChevronDown className="size-3 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-72">
         {nextTurnOnly ? <NextTurnLabel /> : null}
+        {unsetLabel !== undefined ? (
+          <DropdownMenuItem onClick={() => onChange("")} className="gap-2 py-1.5">
+            <ShieldQuestion className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 text-[12px] font-medium text-foreground">{unsetLabel}</span>
+            {unset ? <Check className="size-3.5 shrink-0" /> : null}
+          </DropdownMenuItem>
+        ) : null}
         {options.map((option) => (
           <DropdownMenuItem
             key={option.id}
@@ -67,7 +78,7 @@ export const ComposerModePicker = memo(function ComposerModePicker({
               <span className="text-[12px] font-medium text-foreground">{option.label}</span>
               <span className="text-[11px] leading-snug text-muted-foreground">{option.hint}</span>
             </span>
-            {option.id === current.id ? <Check className="mt-0.5 size-3.5 shrink-0" /> : null}
+            {!unset && option.id === current.id ? <Check className="mt-0.5 size-3.5 shrink-0" /> : null}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

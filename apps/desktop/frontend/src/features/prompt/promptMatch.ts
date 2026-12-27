@@ -1,3 +1,5 @@
+import { createPathIndex, fuzzyRank, type FuzzyKey, type PathIndex } from "../../lib/fuzzy.ts";
+
 /** A command as the menu ranks it. */
 export type RankedCommand = { name: string; description?: string; argumentHint?: string };
 
@@ -5,33 +7,32 @@ export type RankedCommand = { name: string; description?: string; argumentHint?:
 export const MAX_COMMAND_MATCHES = 50;
 export const MAX_FILE_MATCHES = 30;
 
+/** The sign that opened the menu and what was typed after it. */
+export type Trigger = { sign: "/" | "@" | "#"; query: string; start: number };
+
 /**
- * "/" at the start or after whitespace, just before the caret and with no
- * space yet, is a command being chosen. Anywhere in the text, so a command
- * can go mid-message; a "/" inside a word (a path, a URL) is left alone.
- * Returns what was typed after the "/", or undefined.
+ * The sign just before the caret and what follows it so far. Only at the start
+ * of a word: a "/" in a path, an "@" in an address or a "#" in a link is left
+ * alone. A "/" or "#" ends at a space, where its arguments or the rest of the
+ * sentence begin. An "@" may go on ("@claude opus 5"), as names have spaces;
+ * past one only a name typed out from its start still counts (see `rankNamed`),
+ * or Enter at the end of a sentence would pick something instead of sending.
  */
-export function slashToken(text: string, caret: number): string | undefined {
-  return /(^|\s)\/([^\s/]*)$/.exec(text.slice(0, caret))?.[2];
+export function readTrigger(before: string): Trigger | null {
+  const match = /(?:^|\s)([/#])([^\s/#]*)$/.exec(before) ?? /(?:^|\s)(@)((?:[^\s@][^@\n]{0,48})?)$/.exec(before);
+  if (!match) return null;
+  const query = match[2];
+  return { sign: match[1] as Trigger["sign"], query, start: before.length - query.length - 1 };
 }
 
-/** "@" followed by the start of a path, just before the caret: a file mention. */
-export function mentionToken(text: string, caret: number): string | undefined {
-  return /(^|\s)@([^\s@]*)$/.exec(text.slice(0, caret))?.[2];
-}
-
-/** Puts `inserted` in place of the token (and its sigil) that ends at the caret. */
-export function replaceToken(
+/** Puts `inserted` in place of what was typed from the sign to the caret. */
+export function replaceTyped(
   text: string,
+  { start }: Pick<Trigger, "start">,
   caret: number,
-  token: string,
   inserted: string
 ): { text: string; caret: number } {
-  const start = caret - token.length - 1;
-  return {
-    text: `${text.slice(0, start)}${inserted}${text.slice(caret)}`,
-    caret: start + inserted.length,
-  };
+  return { text: text.slice(0, start) + inserted + text.slice(caret), caret: start + inserted.length };
 }
 
 /** Up/Down move through the menu and wrap at either end. */
@@ -40,61 +41,33 @@ export function wrapIndex(index: number, step: number, count: number): number {
   return (((index + step) % count) + count) % count;
 }
 
-/**
- * How well `query` matches `text`: higher is better, 0 is no match. A
- * prefix beats a word start, which beats a substring, which beats the
- * letters appearing in order.
- */
-function matchScore(query: string, text: string): number {
-  if (!query) return 1;
-  const t = text.toLowerCase();
-  if (t.startsWith(query)) return 4 - Math.min(0.9, (t.length - query.length) / 100);
-  const at = t.indexOf(query);
-  if (at > 0 && /[\s\-_./:]/.test(t[at - 1])) return 3;
-  if (at >= 0) return 2;
-  let i = 0;
-  for (const ch of t) {
-    if (ch === query[i]) i++;
-    if (i === query.length) return 1;
-  }
-  return 0;
-}
+// A command is found by its name first; what it says it does ranks under that.
+const COMMAND_KEYS: FuzzyKey<RankedCommand>[] = [
+  { text: (command) => command.name },
+  { text: (command) => command.description, weight: 0.4 },
+];
 
 /** Commands for what was typed after "/": by name first, then by description. */
-export function rankCommands<T extends RankedCommand>(
-  query: string,
-  commands: readonly T[],
-  limit = MAX_COMMAND_MATCHES
-): T[] {
-  const q = query.toLowerCase();
-  const scored: { cmd: T; score: number; order: number }[] = [];
-  commands.forEach((cmd, order) => {
-    const name = cmd.name.replace(/^\//, "");
-    const byName = matchScore(q, name);
-    const byDescription = q ? matchScore(q, cmd.description || "") * 0.4 : 0;
-    const score = Math.max(byName, byDescription);
-    if (score > 0) scored.push({ cmd, score, order });
-  });
-  scored.sort((a, b) => b.score - a.score || a.order - b.order);
-  return scored.slice(0, limit).map((s) => s.cmd);
+export function rankCommands<T extends RankedCommand>(query: string, commands: readonly T[]): T[] {
+  return fuzzyRank(query, commands, { keys: COMMAND_KEYS, limit: MAX_COMMAND_MATCHES });
 }
 
-/** Project files for what was typed after "@". */
-export function rankPaths(query: string, paths: readonly string[], limit = MAX_FILE_MATCHES): string[] {
-  const q = query.toLowerCase();
-  if (!q) return paths.slice(0, limit);
-  const scored: { path: string; score: number }[] = [];
-  for (const path of paths) {
-    const base = path.slice(path.lastIndexOf("/") + 1);
-    // A hit on the file's own name counts for more than one on its folders.
-    const score = Math.max(matchScore(q, base) * 2, matchScore(q, path));
-    if (score > 0) scored.push({ path, score });
-  }
-  scored.sort((a, b) => b.score - a.score || a.path.length - b.path.length);
-  return scored.slice(0, limit).map((s) => s.path);
+/** Searches a project's files for what was typed after "@". Made once per list. */
+export function fileIndex(files: readonly string[]): PathIndex<string> {
+  return createPathIndex(files, (path) => path);
 }
 
-/** A path's last segment, for the menu row. */
-export function baseName(path: string): string {
-  return path.slice(path.lastIndexOf("/") + 1);
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").trim();
+
+/** Named things for a query under "@": fuzzy for a single word, and for several only what starts with just those. */
+export function rankNamed<T>(query: string, items: readonly T[], keys: readonly FuzzyKey<T>[], limit: number): T[] {
+  if (!/\s/.test(query)) return fuzzyRank(query, items, { keys, limit });
+  const typed = plain(query);
+  return items.filter((item) => keys.some((key) => plain(key.text(item) ?? "").startsWith(typed))).slice(0, limit);
+}
+
+/** Pull requests for what was typed after "#": the start of a number, or part of a title. */
+export function matchPullRequests<T extends { number: number; title: string }>(query: string, prs: readonly T[]): T[] {
+  const typed = plain(query);
+  return prs.filter((pr) => String(pr.number).startsWith(query) || plain(pr.title).includes(typed));
 }

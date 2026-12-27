@@ -11,8 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { ProviderPicker } from "@/components/agent/ProviderPicker";
-import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
 import { hireableRoles } from "./orchestratorApproval";
 import { DEFAULT_ROSTER, rosterRoleIds, type OrchestratorRoster } from "./orchestratorRoster";
 import { OrchestratorRosterField } from "./OrchestratorRosterField";
@@ -54,10 +53,12 @@ export function OrchestratorEditorDialog({
   const [brief, setBrief] = useState("");
   const [title, setTitle] = useState("");
   const [projectId, setProjectId] = useState(initialProjectId);
-  const [pickedAdapterId, setAdapterId] = useState("");
-  const adapterId = pickedAdapterId || defaultAdapterId;
+  // The whole team's, unless a role has its own.
+  const [picked, setPicked] = useState<{ adapterId: string; model?: string; effort?: string } | null>(null);
+  const agent = picked ?? { adapterId: defaultAdapterId };
+  const { adapterId } = agent;
+  const modelPicker = useModelPicker();
   const [worktree, setWorktree] = useState("");
-  const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "" });
   const [approvalMode, setApprovalMode] = useState<"autonomous" | "gated">("autonomous");
   const [roster, setRoster] = useState<OrchestratorRoster>(DEFAULT_ROSTER);
   const [busy, setBusy] = useState(false);
@@ -73,8 +74,7 @@ export function OrchestratorEditorDialog({
     setWorktree("");
     setApprovalMode("autonomous");
     setRoster(DEFAULT_ROSTER);
-    setChoices({ model: "", effort: "" });
-    setAdapterId("");
+    setPicked(null);
     setBusy(false);
   }, [open, initialProjectId]);
 
@@ -97,8 +97,8 @@ export function OrchestratorEditorDialog({
         roleIds,
         rememberRoles: roster.remember,
         adapterId,
-        model: choices.model,
-        effort: choices.effort,
+        model: agent.model ?? "",
+        effort: agent.effort ?? "",
         lead: { role: "lead", name: "", adapterId },
         members: [],
       });
@@ -144,6 +144,7 @@ export function OrchestratorEditorDialog({
               onSubmit={() => void submit()}
               projectId={isUnbound(projectId) ? undefined : projectId}
               adapterId={adapterId}
+              onPickModel={modelPicker.show}
               placeholder="What should the team get done?"
             />
           </div>
@@ -174,15 +175,15 @@ export function OrchestratorEditorDialog({
           <div className="grid grid-cols-2 gap-3.5">
             <div className="space-y-1.5">
               <span className={fieldLabel}>Agent</span>
-              <ProviderPicker
-                className="h-9 w-full"
-                providers={adapters}
-                value={adapterId}
-                defaultId={defaultAdapterId}
-                onChange={(id) => {
-                  setAdapterId(id);
-                  setChoices({ model: "", effort: "" });
-                }}
+              <AgentModelPicker
+                control={modelPicker.control}
+                look="field"
+                align="start"
+                className="w-full"
+                agents={adapters}
+                value={agent}
+                withDefault
+                onChange={setPicked}
               />
             </div>
             <label className="block space-y-1.5">
@@ -213,13 +214,6 @@ export function OrchestratorEditorDialog({
               />
             </label>
           ) : null}
-
-          <AgentChoiceFields
-            adapterId={adapterId}
-            value={choices}
-            onChange={setChoices}
-            enabled={open}
-          />
 
           <div className="space-y-2">
             <span className={fieldLabel}>Roster</span>

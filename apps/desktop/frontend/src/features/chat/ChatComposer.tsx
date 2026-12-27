@@ -2,7 +2,6 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -16,18 +15,27 @@ import { ArrowUp, MessagesSquare, Plus, RotateCcw, Square } from "lucide-react";
 import { toast } from "sonner";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
+import { AgentModelPicker, useModelPicker, type AgentPick, type PickedPart } from "@/features/agent-choices";
 import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { Doodle, type DoodlePlace } from "@/features/doodle";
-import { usePromptMenu, type PromptCommand } from "@/features/prompt";
+import {
+  PromptInput,
+  usePromptInput,
+  usePromptMenu,
+  usePromptStash,
+  type PromptCommand,
+  type PromptDraft,
+} from "@/features/prompt";
+import { packReviewNotes, unpackReviewNotes } from "@/features/review/noteText";
+import { newNoteId, type ReviewNote } from "@/features/review/reviewNotes";
+import type { AgentAdapter } from "@/hooks/useAgentAdapters";
 import { sessionCheckout } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatContextMeter } from "./ChatContextMeter";
-import { ChatModelPicker } from "./ChatModelPicker";
 import { ComposerAttachments } from "./composer/ComposerAttachments";
 import { ComposerDictationView } from "./composer/ComposerDictationView";
-import { ComposerEffortPicker } from "./composer/ComposerEffortPicker";
 import { ComposerGlow } from "./composer/ComposerGlow";
 import { ComposerModePicker } from "./composer/ComposerModePicker";
 import { ComposerQueue } from "./composer/ComposerQueue";
@@ -41,18 +49,13 @@ import type {
   ChatMidTurnChanges,
   ChatModeOption,
   ChatModelOption,
-  ChatProviderModels,
   ChatQueuedMessage,
   ChatTakenMessage,
 } from "./types";
 
-/** About ten lines of text; past that the box scrolls. */
-const MAX_TEXTAREA_HEIGHT = 224;
 /** The box's rounding (rounded-2xl), for the glow to follow. */
 const BOX_RADIUS = 16;
 
-const PICKER_TRIGGER_CLASS =
-  "inline-flex h-7 min-w-0 items-center gap-1 rounded-md px-1.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
 const ICON_BUTTON_CLASS =
   "flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
@@ -65,6 +68,7 @@ const SIDE_CHAT_ITEM: PromptCommand = {
 };
 const CHROME_ITEM: PromptCommand = { name: "chrome", description: "Toggle the built-in browser panel", app: true };
 const NO_HISTORY: string[] = [];
+const NO_AGENTS: AgentAdapter[] = [];
 const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
 const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
@@ -72,7 +76,8 @@ export type ChatComposerHandle = {
   setText: (next: string) => void;
   getText: () => string;
   focus: () => void;
-  insertText: (inserted: string) => void;
+  /** With the comments on a diff its tags stand for, if any. */
+  insertText: (inserted: string, notes?: readonly ReviewNote[]) => void;
   attachPaths: (paths: string[]) => void;
   dropFiles: (files: File[]) => void;
 };
@@ -80,13 +85,14 @@ export type ChatComposerHandle = {
 const toImages = (attachments: ComposerAttachment[]): ChatImage[] =>
   attachments.map(({ mediaType, data }) => ({ mediaType, data }));
 
-const fromTaken = (taken: ChatTakenMessage): ComposerAttachment[] =>
-  (taken.images || []).map((img, i) => ({
-    id: crypto.randomUUID(),
+const fromTaken = (taken: ChatTakenMessage): PromptDraft => ({
+  text: taken.text,
+  attachments: (taken.images || []).map((img, i) => ({
     name: img.mediaType === "application/pdf" ? `document-${i + 1}.pdf` : "image",
     mediaType: img.mediaType,
     data: img.data,
-  }));
+  })),
+});
 
 type ChatComposerProps = {
   sessionKey?: string;
@@ -108,7 +114,8 @@ type ChatComposerProps = {
   effort?: string;
   modes?: ChatModeOption[];
   models?: ChatModelOption[];
-  providers?: ChatProviderModels[];
+  /** The agents it can run on: its own, and those it can be moved to. */
+  agents?: readonly AgentAdapter[];
   contextUsed?: number;
   contextMax?: number;
   /** Messages waiting for the turn to end. Given: sending while busy queues. */
@@ -171,7 +178,7 @@ export function ChatComposer({
   effort,
   modes,
   models = [],
-  providers = [],
+  agents = NO_AGENTS,
   contextUsed,
   contextMax,
   queued,
@@ -204,11 +211,12 @@ export function ChatComposer({
   onRetract,
 }: ChatComposerProps) {
   const [text, setText] = useState(() => readDraft(sessionKey).text);
+  // Comments on a diff that go with this message, each a tag in its text.
+  const [notes, setNotes] = useState(() => readDraft(sessionKey).notes);
   const [recallIdx, setRecallIdx] = useState(-1);
   const savedDraftRef = useRef("");
-  const areaRef = useRef<HTMLTextAreaElement>(null);
-  const fitRef = useRef(() => {});
-  const dictating = useInlineDictation(areaRef);
+  const { inputRef, elementRef } = usePromptInput();
+  const dictating = useInlineDictation(elementRef);
   const busy = working || waiting;
   const canQueue = queued !== undefined;
 
@@ -221,12 +229,27 @@ export function ChatComposer({
     return (session && sessionCheckout(session)) || projectId;
   });
 
-  const insertText = useCallback((inserted: string) => {
-    setText((cur) => appendText(cur, inserted));
-    areaRef.current?.focus();
-  }, []);
+  const insertText = useCallback(
+    (inserted: string, withNotes: readonly ReviewNote[] = []) => {
+      if (withNotes.length > 0) setNotes((cur) => [...cur, ...withNotes]);
+      setText((cur) => appendText(cur, inserted));
+      inputRef.current?.focus();
+    },
+    [inputRef]
+  );
 
-  const { attachments, setAttachments, remove, attachFiles, attachPaths, pick } = useComposerAttachments({
+  /** A message as it was sent, as a draft: its comments become tags again. */
+  const toDraft = useCallback(
+    (sent: string) =>
+      unpackReviewNotes(sent, (note) => {
+        const kept = { ...note, id: newNoteId() };
+        setNotes((cur) => [...cur, kept]);
+        return kept.id;
+      }),
+    []
+  );
+
+  const { attachments, setAttachments, add, remove, attachFiles, attachPaths, pick } = useComposerAttachments({
     initial: readDraft(sessionKey).attachments,
     projectRoot,
     insertText,
@@ -237,18 +260,23 @@ export function ChatComposer({
     if (compact) return NO_APP_COMMANDS;
     return onSideChat ? [SIDE_CHAT_ITEM, CHROME_ITEM] : [CHROME_ITEM];
   }, [compact, onSideChat]);
+  const canPickModel = !compact && !!onModel && !!adapterId && !disabled;
+  const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
     value: text,
     onChange: (next) => {
       setText(next);
       setRecallIdx(-1);
     },
-    inputRef: areaRef,
+    inputRef,
     checkout,
     folder: sessionCwd || undefined,
     adapterId,
+    sessionId: sessionKey,
     commands,
     appCommands,
+    onPickModel: canPickModel ? modelPicker.show : undefined,
+    notes,
     enabled: !disabled,
   });
 
@@ -259,6 +287,7 @@ export function ChatComposer({
     ownerRef.current = sessionKey;
     const draft = readDraft(sessionKey);
     setText(draft.text);
+    setNotes(draft.notes);
     setAttachments(draft.attachments);
     setRecallIdx(-1);
     savedDraftRef.current = "";
@@ -295,23 +324,22 @@ export function ChatComposer({
 
   useImperativeHandle(composerRef, () => ({
     setText: (next: string) => {
-      setText(next);
-      menu.setCaret(next.length);
+      setText(toDraft(next));
       setRecallIdx(-1);
     },
     getText: () => text,
-    focus: () => areaRef.current?.focus(),
+    focus: () => inputRef.current?.focus(),
     insertText,
     attachPaths,
     dropFiles,
   }));
 
   useEffect(() => {
-    if (autoFocus) areaRef.current?.focus();
-  }, [autoFocus]);
+    if (autoFocus) inputRef.current?.focus();
+  }, [autoFocus, inputRef]);
   useEffect(() => {
-    if (ownerRef.current === sessionKey) writeDraft(sessionKey, { text, attachments });
-  }, [sessionKey, text, attachments]);
+    if (ownerRef.current === sessionKey) writeDraft(sessionKey, { text, attachments, notes });
+  }, [sessionKey, text, attachments, notes]);
 
   // A file dropped on this chat: images and PDFs attach, the rest go as paths.
   useEffect(() => {
@@ -325,32 +353,6 @@ export function ChatComposer({
     return () => window.removeEventListener("qterm:chat-drop", onDrop);
   }, [sessionKey, canAttach, attachPaths]);
 
-  // The box grows with what is in it, up to a limit, then scrolls.
-  useLayoutEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    const fit = () => {
-      el.style.height = "auto";
-      el.style.height = `${Math.min(MAX_TEXTAREA_HEIGHT, Math.max(compact ? 24 : 48, el.scrollHeight))}px`;
-    };
-    fitRef.current = fit;
-    fit();
-  }, [text, compact]);
-
-  // The same text wraps differently when the panel changes width.
-  useEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    let width = el.clientWidth;
-    const observer = new ResizeObserver(() => {
-      if (el.clientWidth === width) return;
-      width = el.clientWidth;
-      fitRef.current();
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   // ── Sending ────────────────────────────────────────────────────────────
   const trimmedText = text.trim();
   const isChromeCommand = !compact && CHROME_COMMAND.test(trimmedText);
@@ -358,6 +360,14 @@ export function ChatComposer({
   const isLocalCommand = isChromeCommand || isSideCommand;
   const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
+
+  const empty = () => {
+    setText("");
+    setNotes([]);
+    setAttachments([]);
+    setRecallIdx(-1);
+    savedDraftRef.current = "";
+  };
 
   // While the agent works, a message joins its turn where it can take it
   // (it reads it after the step it is on); `queue` holds it for after.
@@ -367,7 +377,7 @@ export function ChatComposer({
       setText("");
       setRecallIdx(-1);
       savedDraftRef.current = "";
-      areaRef.current?.focus();
+      inputRef.current?.focus();
       const targetProjectId = projectId || browserProjectOf(uiStore.get());
       const wasOpen = uiStore.get().browserPanel?.projectId === targetProjectId;
       toggleBrowserPanel(targetProjectId);
@@ -380,28 +390,26 @@ export function ChatComposer({
         setText("");
         setRecallIdx(-1);
         savedDraftRef.current = "";
-        areaRef.current?.focus();
-        onSideChat((sideMatch[1] || "").trim());
+        inputRef.current?.focus();
+        onSideChat(packReviewNotes((sideMatch[1] || "").trim(), notes));
+        setNotes([]);
         return;
       }
     }
     if (busy && !canQueue) return;
     // An attachment needs words with it; without any, say what it is.
-    const body =
-      text.trim() || (attachments.length === 1 ? "See the attachment." : "See the attachments.");
+    const words = text.trim() || (attachments.length === 1 ? "See the attachment." : "See the attachments.");
+    const body = packReviewNotes(words, notes);
     const images = toImages(attachments);
-    const keptText = text;
-    const keptAttachments = attachments;
+    const kept = { text, notes, attachments };
     // Clear right away and keep the box live: a first send may wait on the agent starting.
-    setText("");
-    setAttachments([]);
-    setRecallIdx(-1);
-    savedDraftRef.current = "";
-    areaRef.current?.focus();
+    empty();
+    inputRef.current?.focus();
     Promise.resolve(onSend(body, images, { queue })).catch((err) => {
-      if (!areaRef.current?.value) {
-        setText(keptText);
-        setAttachments(keptAttachments);
+      if (!inputRef.current?.value) {
+        setText(kept.text);
+        setNotes(kept.notes);
+        setAttachments(kept.attachments);
       }
       toast.error(errorText(err, "Could not send message"));
     });
@@ -412,17 +420,33 @@ export function ChatComposer({
     send();
   };
 
-  const takeBack = useCallback(
-    (taken: ChatTakenMessage | null) => {
-      if (!taken) return;
-      // Anything already typed stays, after the message taken back.
-      setText((cur) => (cur.trim() ? `${taken.text}\n${cur}` : taken.text));
-      setAttachments((cur) => [...cur, ...fromTaken(taken)]);
+  /** Puts a message back in the box, from the queue or the stash, before anything already typed there. */
+  const putBack = useCallback(
+    (message: PromptDraft) => {
+      const restored = toDraft(message.text);
+      setText((cur) => (cur.trim() && restored ? `${restored}\n${cur}` : restored || cur));
+      add(message.attachments.map((a) => ({ ...a, id: crypto.randomUUID() })));
       setRecallIdx(-1);
-      areaRef.current?.focus();
+      inputRef.current?.focus();
     },
-    [setAttachments]
+    [add, inputRef, toDraft]
   );
+  const takeBack = useCallback((taken: ChatTakenMessage | null) => taken && putBack(fromTaken(taken)), [putBack]);
+
+  const stash = usePromptStash({
+    inputRef,
+    read: () => {
+      if (!canSend) return null;
+      return {
+        text: packReviewNotes(inputRef.current?.value ?? text, notes),
+        attachments: attachments.map(({ name, mediaType, data }) => ({ name, mediaType, data })),
+      };
+    },
+    clear: empty,
+    restore: putBack,
+    projectId,
+    disabled: disabled || compact,
+  });
 
   const editQueued = useCallback(
     (id: string) => {
@@ -436,7 +460,7 @@ export function ChatComposer({
   const sendQueuedNow = useCallback((id: string) => onSendQueuedNow?.(id), [onSendQueuedNow]);
   const removeQueued = useCallback((id: string) => onRemoveQueued?.(id), [onRemoveQueued]);
 
-  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+  const onPaste = (e: ClipboardEvent<HTMLElement>) => {
     if (!canAttach) return;
     const pasted = [...e.clipboardData.files];
     if (pasted.length === 0) return;
@@ -445,9 +469,8 @@ export function ChatComposer({
     attachFiles(pasted);
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
-    if (menu.handleKey(e)) return;
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (menu.handleKey(e) || stash.handleKey(e)) return;
     const keyState = { busy, canSend, queuedCount: queuedList.length };
 
     if (e.key === "Escape") {
@@ -464,21 +487,21 @@ export function ChatComposer({
     }
 
     if (userHistory.length > 0 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
-      const { selectionStart, selectionEnd } = e.currentTarget;
+      const { selectionStart = 0, selectionEnd = 0 } = inputRef.current ?? {};
       const step = recallAction({ key: e.key, text, selectionStart, selectionEnd, recalling: recallIdx >= 0 });
       if (step === "older" && recallIdx !== 0) {
         e.preventDefault();
         if (recallIdx < 0) savedDraftRef.current = text;
         const at = recallIdx < 0 ? userHistory.length - 1 : recallIdx - 1;
         setRecallIdx(at);
-        setText(userHistory[at] ?? "");
+        setText(toDraft(userHistory[at] ?? ""));
         return;
       }
       if (step === "newer") {
         e.preventDefault();
         const at = recallIdx + 1 < userHistory.length ? recallIdx + 1 : -1;
         setRecallIdx(at);
-        setText(at < 0 ? savedDraftRef.current : userHistory[at]);
+        setText(at < 0 ? savedDraftRef.current : toDraft(userHistory[at]));
         return;
       }
     }
@@ -489,7 +512,6 @@ export function ChatComposer({
       if (action === "suggest" && suggestion) {
         e.preventDefault();
         setText(suggestion);
-        menu.setCaret(suggestion.length);
         return;
       }
       // Tab while the agent works: after its turn, not into it.
@@ -512,11 +534,18 @@ export function ChatComposer({
   };
 
   // ── Toolbar ────────────────────────────────────────────────────────────
-  const activeModel = useMemo(() => {
-    if (!models.length) return undefined;
-    return model ? models.find((m) => m.id === model) : models[0];
-  }, [models, model]);
-  const efforts = activeModel?.efforts || [];
+  const pickAgent = useCallback(
+    (next: AgentPick, part: PickedPart) => {
+      if (part === "agent") onSwitchProvider?.(next.adapterId, next.model ?? "");
+      else if (part === "effort") onEffort?.(next.effort ?? "");
+      else onModel?.(next.model ?? "");
+    },
+    [onSwitchProvider, onEffort, onModel]
+  );
+  const picked = useMemo<AgentPick | null>(
+    () => (adapterId && adapterId !== "plain" ? { adapterId, model, effort } : null),
+    [adapterId, model, effort]
+  );
 
   const showStop = busy && !!onInterrupt && !canSend;
   const sendDisabled = !canSend || (busy && !canQueue && !isLocalCommand);
@@ -532,9 +561,9 @@ export function ChatComposer({
           : suggestion && !busy
           ? `Tab to use: ${suggestion}`
           : projectId
-            ? "Ask anything: / for commands, @ for files"
+            ? "Ask anything: / commands, @ files, sessions and agents, # pull requests"
             : commands.length > 0
-              ? "Ask anything: / for commands"
+              ? "Ask anything: / commands, @ sessions and agents"
               : "Ask anything");
 
   const box = (
@@ -545,36 +574,36 @@ export function ChatComposer({
         compact ? "gap-1 rounded-xl px-3 py-1.5" : "gap-2 rounded-2xl px-4 pb-2.5 pt-3.5",
         dictating && !glow && "border-[color:var(--color-status-waiting)]"
       )}
-      onClick={() => areaRef.current?.focus()}
+      onClick={() => inputRef.current?.focus()}
     >
-      {menu.chips}
       <ComposerAttachments attachments={attachments} onRemove={remove} />
       {dictating ? <ComposerDictationView before={text} /> : null}
-      <textarea
-        ref={areaRef}
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          menu.track(e.target);
-          // Editing a recalled message makes it the message being written.
-          setRecallIdx(-1);
-        }}
-        onSelect={(e) => menu.track(e.currentTarget)}
-        {...menu.inputProps}
-        onKeyDown={onKeyDown}
-        onPaste={onPaste}
-        disabled={disabled}
-        rows={compact ? 1 : 2}
-        placeholder={placeholderText}
-        className={cn(
-          "block w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-foreground outline-none",
-          "placeholder:text-muted-foreground/70",
-          disabled && "opacity-60",
-          dictating && "sr-only"
-        )}
-      />
+      {/* Hidden, not unmounted, while dictating: it keeps the focus and is
+          where the words are typed when listening ends. */}
+      <div className={cn("flex", dictating && "sr-only")}>
+        <PromptInput
+          {...menu.inputProps}
+          ref={inputRef}
+          value={text}
+          onChange={(next, field) => {
+            setText(next);
+            menu.track(field);
+            // Editing a recalled message makes it the message being written.
+            setRecallIdx(-1);
+          }}
+          onSelect={menu.track}
+          onKeyDown={onKeyDown}
+          onPaste={onPaste}
+          disabled={disabled}
+          rows={compact ? 1 : 2}
+          ariaLabel="Message the agent"
+          placeholder={placeholderText}
+          // About ten lines; past that it scrolls.
+          className={cn("max-h-56 text-[13.5px] leading-relaxed text-foreground", disabled && "opacity-60")}
+        />
+      </div>
 
-      {/* Clicks on the controls shouldn't pull focus into the textarea. */}
+      {/* Clicks on the controls shouldn't pull focus into the text. */}
       <div className="@container flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
         {canAttach ? (
           <WithTooltip label="Attach images or files" side="top">
@@ -589,6 +618,8 @@ export function ChatComposer({
             </button>
           </WithTooltip>
         ) : null}
+
+        {stash.button}
 
         {toolbarActions}
 
@@ -614,32 +645,20 @@ export function ChatComposer({
           />
         ) : null}
 
-        {!compact && onModel ? (
-          <ChatModelPicker
-            adapterId={adapterId}
+        {!compact && onModel && agents.length > 0 ? (
+          <AgentModelPicker
+            control={modelPicker.control}
+            agents={agents}
+            value={picked}
+            emptyLabel="Select agent"
             models={models}
-            providers={providers}
-            currentModelId={model}
             disabled={disabled}
-            allowSwitchProvider={!modeLocked}
-            hasConversation={hasConversation}
-            nextTurnOnly={busy && midTurn?.model === false}
-            switchBlocked={busy}
-            triggerClassName={cn(PICKER_TRIGGER_CLASS, "text-foreground")}
-            onSelectModel={onModel}
-            onSwitchProvider={onSwitchProvider}
-          />
-        ) : null}
-
-        {!compact && efforts.length > 0 && onEffort ? (
-          <ComposerEffortPicker
-            effort={effort}
-            efforts={efforts}
-            defaultEffort={activeModel?.defaultEffort}
-            disabled={disabled}
-            nextTurnOnly={busy && midTurn?.effort === false}
-            triggerClassName={PICKER_TRIGGER_CLASS}
-            onChange={onEffort}
+            onChange={pickAgent}
+            switchBlocked={busy ? "Stop the agent to switch to another" : undefined}
+            switchNote={hasConversation ? "Picking one hands the conversation over" : undefined}
+            note={
+              busy && (midTurn?.model === false || midTurn?.effort === false) ? "Applies to next turn" : undefined
+            }
           />
         ) : null}
 
@@ -671,7 +690,7 @@ export function ChatComposer({
           </WithTooltip>
         ) : null}
 
-        <DictateButton inputRef={areaRef} disabled={disabled} className="ml-1" />
+        <DictateButton inputRef={elementRef} disabled={disabled} className="ml-1" />
 
         {/* Mid-turn with nothing typed, the button stops the agent; once
             there is something to send it sends (into the turn, or queued). */}
@@ -712,6 +731,7 @@ export function ChatComposer({
       {canQueue ? (
         <ComposerQueue
           queued={queuedList}
+          cwd={projectRoot}
           onSendNow={sendQueuedNow}
           onEdit={editQueued}
           onRemove={removeQueued}

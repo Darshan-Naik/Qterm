@@ -81,7 +81,11 @@ const deliver = async (text: string): Promise<boolean> => {
   }
   if (element instanceof HTMLElement && element.isContentEditable) {
     element.focus();
-    return document.execCommand("insertText", false, text);
+    const { anchorNode: node, anchorOffset: at } = window.getSelection() ?? { anchorNode: null, anchorOffset: 0 };
+    // Between two nodes (after a chip) the offset counts nodes, not letters.
+    const before =
+      (node instanceof Text ? node.data.slice(0, at) : node?.childNodes[at - 1]?.textContent) ?? "";
+    return document.execCommand("insertText", false, before && !/\s$/.test(before) ? ` ${text}` : text);
   }
   return false;
 };

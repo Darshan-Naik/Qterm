@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { CreateSchedule, UpdateSchedule } from "../../../wailsjs/go/main/App";
-import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -19,7 +18,8 @@ import { useBots } from "@/queries";
 import { isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
 import { PromptField } from "@/features/prompt";
-import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
+import { AgentModelPicker, useModelPicker } from "@/features/agent-choices";
+import { ChatModeChoice, type ChatChoices } from "@/features/chat";
 import { TimingFields } from "./TimingFields";
 import {
   draftFromTiming,
@@ -71,7 +71,7 @@ export function ScheduleEditorDialog({
   const [notify, setNotify] = useState("on-alert");
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
   const [adapterId, setAdapterId] = useState("");
-  const [choices, setChoices] = useState<AgentChoices>({ model: "", effort: "", permissionMode: "" });
+  const [choices, setChoices] = useState<ChatChoices>({});
   const { adapters, defaultAdapterId } = useInstalledAdapters(open, "chat");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -102,6 +102,14 @@ export function ScheduleEditorDialog({
   const preview = kept ? null : checked;
   const once = timing.preset === "once";
 
+  // Whose models are on offer: the bot's or the session's own agent, else the one picked or the default.
+  const agentId = boundBot?.adapterId || adapterId || boundSession?.adapterId || defaultAdapterId;
+  const picked =
+    boundBot || adapterId || choices.model || choices.effort
+      ? { adapterId: agentId, model: choices.model || undefined, effort: choices.effort || undefined }
+      : null;
+  const modelPicker = useModelPicker();
+
   const timingInvalid = preview !== null && !preview.ok;
 
   const save = async () => {
@@ -111,8 +119,8 @@ export function ScheduleEditorDialog({
     try {
       const expiresAt = expiresAtFor(expiry, editing?.expiresAt ?? null);
       const chat = {
-        model: choices.model,
-        effort: choices.effort,
+        model: choices.model ?? "",
+        effort: choices.effort ?? "",
         permissionMode: choices.permissionMode ?? "",
       };
       if (editing) {
@@ -195,7 +203,7 @@ export function ScheduleEditorDialog({
                 projectId={isUnbound(projectId) ? undefined : projectId}
                 folder={(sessionMode === "same" && boundSession?.cwd) || undefined}
                 adapterId={(sessionMode === "same" && boundSession?.adapterId) || adapterId || defaultAdapterId}
-                className="min-h-[120px]"
+                onPickModel={modelPicker.show}
                 placeholder="What should the agent do?"
               />
             </div>
@@ -259,29 +267,35 @@ export function ScheduleEditorDialog({
               </p>
             ) : null}
 
-            {!boundBot && adapters.length > 0 ? (
+            {adapters.length > 0 ? (
               <div className="space-y-1.5">
                 <span className="text-[12px] font-medium text-muted-foreground">Agent</span>
-                <ProviderPicker
-                  className="h-9 w-full"
-                  providers={adapters}
-                  value={adapterId}
-                  unsetLabel="Default agent"
-                  defaultId={defaultAdapterId}
-                  onChange={(id) => {
-                    setAdapterId(id);
-                    setChoices((c) => ({ ...c, model: "", effort: "" }));
-                  }}
-                />
+                <div className="flex items-center gap-1.5">
+                  <AgentModelPicker
+                    control={modelPicker.control}
+                    look="field"
+                    align="start"
+                    // A bot's schedule runs under the bot's own agent.
+                    agents={boundBot ? adapters.filter((a) => a.id === boundBot.adapterId) : adapters}
+                    value={picked}
+                    withDefault
+                    onClear={
+                      boundBot
+                        ? undefined
+                        : () => {
+                            setAdapterId("");
+                            setChoices(({ permissionMode }) => ({ permissionMode }));
+                          }
+                    }
+                    onChange={(next) => {
+                      if (!boundBot) setAdapterId(next.adapterId);
+                      setChoices(({ permissionMode }) => ({ permissionMode, model: next.model, effort: next.effort }));
+                    }}
+                  />
+                  <ChatModeChoice value={choices} onChange={setChoices} unsetLabel="Session default" />
+                </div>
               </div>
             ) : null}
-            <AgentChoiceFields
-              adapterId={boundBot?.adapterId || adapterId || boundSession?.adapterId || defaultAdapterId}
-              value={choices}
-              onChange={setChoices}
-              withMode
-              enabled={open}
-            />
 
             {error ? <p className="text-[12.5px] text-destructive">{error}</p> : null}
           </div>

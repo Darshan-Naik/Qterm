@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CornerDownRight, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DictateButton } from "@/features/dictation";
+import { PromptInput, usePromptInput, usePromptMenu } from "@/features/prompt";
+import { sessionCheckout } from "@/lib/checkout";
+import { cn } from "@/lib/utils";
+import { useUI } from "@/store/ui";
 import type { OrchestratorRoleOpt } from "./OrchestratorEditorDialog";
 import type { TeamCanvasMember } from "./TeamNode";
 
@@ -33,7 +37,7 @@ export function OrchestratorMessageComposer({
   const [relay, setRelay] = useState("");
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const { inputRef, elementRef } = usePromptInput();
 
   // Follow the selected member while it is still on the team.
   useEffect(() => {
@@ -48,6 +52,19 @@ export function OrchestratorMessageComposer({
   useEffect(() => {
     if (relay === target) setRelay("");
   }, [relay, target]);
+
+  const off = members.length === 0 || sending;
+  const session = useUI((s) => s.sessions.find((x) => x.id === target));
+  const menu = usePromptMenu({
+    value: body,
+    onChange: setBody,
+    inputRef,
+    checkout: (session && sessionCheckout(session)) || undefined,
+    folder: session?.cwd,
+    adapterId: session?.adapterId,
+    sessionId: target,
+    enabled: !off,
+  });
 
   const relayOptions = members.filter((m) => m.sessionId !== target);
 
@@ -107,23 +124,35 @@ export function OrchestratorMessageComposer({
           </select>
         </label>
       </div>
-      <div className="flex items-end gap-1.5">
-        <textarea
+      <div className="relative flex items-end gap-1.5">
+        {menu.popup}
+        <PromptInput
+          {...menu.inputProps}
           ref={inputRef}
           rows={2}
           value={body}
-          disabled={members.length === 0 || sending}
-          onChange={(e) => setBody(e.target.value)}
+          disabled={off}
+          onChange={(next, field) => {
+            setBody(next);
+            menu.track(field);
+          }}
+          onSelect={menu.track}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (menu.handleKey(e)) return;
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               void submit();
             }
           }}
+          ariaLabel="Message"
           placeholder={relay ? "What to pass on" : "Message the member"}
-          className="max-h-[120px] min-h-[54px] flex-1 resize-none rounded-lg border border-input/90 bg-background/70 px-2.5 py-1.5 text-[12px] leading-snug text-foreground outline-none placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25 disabled:opacity-50"
+          className={cn(
+            "max-h-[120px] rounded-lg border border-input/90 bg-background/70 px-2.5 py-1.5 text-[12px] leading-snug text-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25",
+            off && "opacity-50"
+          )}
+          placeholderClassName="border-transparent bg-transparent"
         />
-        <DictateButton inputRef={inputRef} disabled={members.length === 0 || sending} className="size-8" />
+        <DictateButton inputRef={elementRef} disabled={off} className="size-8" />
         <Button
           type="submit"
           size="icon"

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { PlainTokenChip } from "@/features/prompt/PlainTokenChip";
+import type { PromptInputHandle } from "@/features/prompt/PromptInput";
 import { usePromptMenuParts } from "@/features/prompt/usePromptMenuParts";
 import { usePromptTyping } from "@/features/prompt/usePromptTyping";
 import { NotchReplyBox } from "./NotchReplyBox";
@@ -15,7 +17,7 @@ type NotchReplyProps = { displayId: number; alert: NotchAlert };
  * hands it back when the reply is sent, closed or left.
  */
 export function NotchReply({ displayId, alert }: NotchReplyProps) {
-  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const inputRef = useRef<PromptInputHandle>(null);
   const [draft] = useState(() => draftFor(alert));
   const [text, setText] = useState(draft.text);
 
@@ -30,13 +32,14 @@ export function NotchReply({ displayId, alert }: NotchReplyProps) {
 
   const typing = usePromptTyping(text);
   // Names are wanted for the chips too, so from the first word on.
-  const sources = useReplySources(alert.reply, text.trim() !== "", typing.mention !== undefined);
+  const sources = useReplySources(alert.reply, text.trim() !== "", typing.trigger);
   const menu = usePromptMenuParts({
     value: text,
     onChange: write,
     inputRef,
     placement: "inline",
     typing,
+    Chip: PlainTokenChip,
     ...sources,
   });
 
@@ -44,7 +47,7 @@ export function NotchReply({ displayId, alert }: NotchReplyProps) {
     <NotchReplyBox
       inputRef={inputRef}
       text={text}
-      menu={{ chips: menu.chips, popup: menu.popup, onKeyDown: menu.handleKey, onCaret: menu.track }}
+      menu={menu}
       onChange={write}
       onPress={() => void notchApi.setReply(displayId, "typing").then(() => inputRef.current?.focus())}
       onBlur={() => void notchApi.setReply(displayId, text.trim() ? "held" : "closed")}

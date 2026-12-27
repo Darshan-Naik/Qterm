@@ -61,6 +61,8 @@ import { ChatSidePanel } from "./ChatSidePanel";
 import { ChatTaskPane } from "./ChatTaskPane";
 import { ChatTimeline } from "./ChatTimeline";
 import { DelegatesBar, StartedSessionPane } from "./delegation";
+import type { ChatInsert } from "./composer/addNotesToChat";
+import { useChatAgents } from "./composer/useChatAgents";
 import { useComposerActions } from "./composer/useComposerActions";
 import { LimitResumeBar } from "./LimitResumeBar";
 import { findDockedPlan } from "./planSteps";
@@ -221,11 +223,11 @@ export function ChatPanel({
   // A snippet inserted (not sent) while this chat is in front.
   useEffect(() => {
     const onInsert = (e: Event) => {
-      const detail = (e as CustomEvent<{ sessionId?: string; text?: string }>).detail;
+      const detail = (e as CustomEvent<ChatInsert>).detail;
       if (detail?.sessionId !== sessionId || !detail.text || !composerRef.current) return;
       // Says to whoever asked that there was a composer to put it in.
       e.preventDefault();
-      composerRef.current?.insertText(detail.text);
+      composerRef.current?.insertText(detail.text, detail.notes);
       composerRef.current?.focus();
     };
     window.addEventListener("qterm:chat-insert", onInsert);
@@ -446,6 +448,7 @@ export function ChatPanel({
   const activeAdapterId = modelsSnap?.adapterId || sessionAdapterId;
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
+  const agents = useChatAgents(activeAdapterId, locked);
   const userHistory = useMemo(() => typedMessages(state.items), [state.items]);
 
   const hasConversation = useMemo(
@@ -543,7 +546,7 @@ export function ChatPanel({
         effort={state.effort || modelsSnap?.currentEffort}
         modes={modes}
         models={availableModels}
-        providers={availableProviders}
+        agents={agents}
         contextUsed={state.contextUsed}
         contextMax={state.contextMax}
         sideOpen={sideOpen && canBranch}

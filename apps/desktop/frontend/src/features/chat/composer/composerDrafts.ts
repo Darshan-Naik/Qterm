@@ -1,12 +1,18 @@
 import type { ComposerAttachment } from "./attachments";
+import type { ReviewNote } from "../../review/reviewNotes.ts";
 import { setUnsaved } from "../../../lib/unsavedWork.ts";
 
 /** What has been typed and attached but not sent in one session. */
-export type ComposerDraft = { text: string; attachments: ComposerAttachment[] };
+export type ComposerDraft = {
+  text: string;
+  attachments: ComposerAttachment[];
+  /** Comments on a diff its text tags. */
+  notes: ReviewNote[];
+};
 
 const unsavedKey = (key: string) => `chat:${key}`;
 
-const EMPTY: ComposerDraft = { text: "", attachments: [] };
+const EMPTY: ComposerDraft = { text: "", attachments: [], notes: [] };
 
 /**
  * Unsent drafts per session. Outside React because the composer unmounts

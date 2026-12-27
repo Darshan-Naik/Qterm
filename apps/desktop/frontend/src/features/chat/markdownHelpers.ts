@@ -1,4 +1,3 @@
-import { MCP_MENTION } from "../prompt/invocations.ts";
 import { isDelegateTool } from "./timeline.ts";
 import { describeToolInput, filePathOf, relativeTo } from "./toolInput.ts";
 import type { ChatItem } from "./types.ts";
@@ -213,74 +212,6 @@ export function parseInlineCodeFilePath(rawCode: string): FileTarget | null {
 /** Parses a `path:line` / `path#Lline` string passed to `onOpenFile`. */
 export function splitPathAndLine(raw: string): FileTarget {
   return stripLineSuffix(raw.trim());
-}
-
-// ── User Message Tokenization (/command, @file, $skill, MCP servers) ───────
-
-export type UserToken =
-  | { kind: "text"; value: string }
-  | { kind: "command"; value: string }
-  | { kind: "file"; value: string; path: string }
-  | { kind: "skill"; value: string }
-  | { kind: "mcp"; value: string };
-
-// Matches a named MCP server, /command, @"path with spaces", @path/to/file, or $skill preceded by
-// start or whitespace. "/usr/bin" is a path, not a command.
-const USER_TOKEN_RE = new RegExp(
-  [
-    String.raw`(^|[\s([{"'])(`,
-    `(${MCP_MENTION})`,
-    String.raw`|(\/[a-zA-Z][a-zA-Z0-9:_-]*(?![a-zA-Z0-9:_/-]))`,
-    String.raw`|(@"[^"\n]+"|@[A-Za-z0-9._~/-][A-Za-z0-9._~:/#-]*)`,
-    String.raw`|(\$[a-zA-Z][a-zA-Z0-9:_-]*))`,
-  ].join(""),
-  "g"
-);
-
-export function tokenizeUserMessage(text: string): UserToken[] {
-  if (!text) return [];
-  const out: UserToken[] = [];
-  let last = 0;
-  USER_TOKEN_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-
-  while ((m = USER_TOKEN_RE.exec(text))) {
-    const lead = m[1] || "";
-    const raw = m[2] || "";
-    const tokenStart = m.index + lead.length;
-
-    // Trim trailing sentence punctuation from unquoted @file and server tokens.
-    let cleaned = raw;
-    if (m[3] || (m[5] && !raw.startsWith('@"'))) {
-      cleaned = raw.replace(/[.,;:!?)\]]+$/, "");
-      if (cleaned.length <= 1) continue;
-    }
-
-    if (tokenStart > last) {
-      out.push({ kind: "text", value: text.slice(last, tokenStart) });
-    }
-
-    if (m[3]) {
-      out.push({ kind: "mcp", value: cleaned });
-    } else if (m[4]) {
-      out.push({ kind: "command", value: cleaned });
-    } else if (m[5]) {
-      const inner = cleaned.startsWith('@"') && cleaned.endsWith('"')
-        ? cleaned.slice(2, -1)
-        : cleaned.slice(1);
-      out.push({ kind: "file", value: cleaned, path: inner });
-    } else if (m[6]) {
-      out.push({ kind: "skill", value: cleaned });
-    }
-
-    last = tokenStart + cleaned.length;
-    USER_TOKEN_RE.lastIndex = last;
-  }
-
-  if (last < text.length) {
-    out.push({ kind: "text", value: text.slice(last) });
-  }
-  return out;
 }
 
 // ── Per-turn Summary & Minimap Reply Preview ───────────────────────────────

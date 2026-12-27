@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { scheduleTabId } from "@/lib/workspaceTabs";
 import { confirm } from "@/lib/confirm";
+import { PromptText } from "@/features/prompt";
 import { cn } from "@/lib/utils";
 import { invalidateSchedules } from "@/queries";
 import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
@@ -263,7 +264,7 @@ export function ScheduleDetail({
             </button>
           </div>
           <p className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/30 px-3.5 py-3 text-[12px] leading-relaxed text-foreground/90">
-            {schedule.prompt}
+            <PromptText text={schedule.prompt} />
           </p>
         </div>
 
