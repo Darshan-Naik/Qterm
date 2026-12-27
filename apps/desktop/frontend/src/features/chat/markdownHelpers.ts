@@ -1,4 +1,5 @@
 import { MCP_MENTION } from "../prompt/invocations.ts";
+import { isDelegateTool } from "./timeline.ts";
 import { describeToolInput, filePathOf, relativeTo } from "./toolInput.ts";
 import type { ChatItem } from "./types.ts";
 
@@ -324,8 +325,9 @@ function editedFilesFromItem(item: ChatItem, cwd: string): string[] {
 }
 
 /**
- * Computes per-turn file edit summaries for completed turns, keyed by the last
- * item id in each turn. Only turns that edited at least one file are included.
+ * What each finished turn came to, keyed by the last item it left on the main
+ * thread. A turn that changed no files and wasn't timed has nothing to say. A
+ * message steered into a turn is part of it, not the start of another.
  */
 export function computeTurnSummaries(
   items: readonly ChatItem[],
@@ -338,26 +340,25 @@ export function computeTurnSummaries(
   const finalize = (endExclusive: number, isFinal: boolean) => {
     if (turnStart < 0 || (isFinal && working)) return;
     const files = new Set<string>();
-    let durationMs = 0;
+    const took = items[turnStart].durationMs ?? 0;
     let anchorId: string | null = null;
 
     for (let i = turnStart + 1; i < endExclusive; i++) {
       const it = items[i];
-      if (!it) continue;
-      if (it.kind !== "user") anchorId = it.id;
-      if (typeof it.durationMs === "number" && it.durationMs > 0) {
-        durationMs += it.durationMs;
-      }
+      // A sub-agent's steps are drawn inside the call that started it.
+      const nested = !!it.agentId && !isDelegateTool(it);
+      if (it.kind !== "user" && !nested) anchorId = it.id;
       for (const f of editedFilesFromItem(it, cwd)) files.add(f);
     }
 
-    if (anchorId && files.size > 0) {
+    const durationMs = took >= 1000 ? took : 0;
+    if (anchorId && (files.size > 0 || durationMs > 0)) {
       out.set(anchorId, { files: [...files], durationMs });
     }
   };
 
   for (let i = 0; i < items.length; i++) {
-    if (items[i].kind === "user") {
+    if (items[i].kind === "user" && !items[i].steered) {
       finalize(i, false);
       turnStart = i;
     }

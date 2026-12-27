@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, FileDiff } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { ExtensionMessageActions } from "@/features/extensions";
 import type { ExtensionMessageAction } from "@/features/extensions/types";
 import { openAbsoluteFile } from "@/features/files/open";
 import { ChatOrb } from "@/features/orb";
 import { openReview } from "@/features/review/openReview";
-import { formatElapsed } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
 import { ChatBackgroundTasks } from "./ChatBackgroundTasks";
@@ -15,6 +14,7 @@ import { ChatItemView } from "./ChatItemView";
 import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
 import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatStepGroup } from "./ChatStepGroup";
+import { ChatTurnFooter } from "./ChatTurnFooter";
 import { ChatWorkingLine } from "./ChatWorkingLine";
 import { hideQuietBotTurns } from "./botMessages";
 import { openChatDiff, openChatFile } from "./chatFileLinks";
@@ -227,7 +227,7 @@ export function ChatTimeline({
     return next;
   }, [items]);
 
-  // Per-turn edited files & duration summary, keyed by the last item id of each completed turn.
+  // Files changed and time taken, keyed by the last item id of each completed turn.
   const turnSummaries = useMemo(
     () => computeTurnSummaries(items, state.working, cwd),
     [items, state.working, cwd]
@@ -393,28 +393,7 @@ export function ChatTimeline({
                   return (
                     <div key={entry.key} className={lazy} {...{ [ENTRY_ATTR]: entry.key }}>
                       <ChatStepGroup items={entry.items} live={entry.live} sub={entry.sub} />
-                      {summary ? (
-                        <div className="mt-1 flex items-center">
-                          <button
-                            type="button"
-                            onClick={() => openTurnChanges(summary.files[0])}
-                            title={summary.files.slice(0, 8).join("\n")}
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-                          >
-                            <FileDiff className="size-3 shrink-0 opacity-75" />
-                            <span>
-                              {summary.files.length === 1
-                                ? "1 file changed"
-                                : `${summary.files.length} files changed`}
-                            </span>
-                            {summary.durationMs >= 1000 ? (
-                              <span className="tabular-nums text-muted-foreground/75">
-                                · {formatElapsed(summary.durationMs)}
-                              </span>
-                            ) : null}
-                          </button>
-                        </div>
-                      ) : null}
+                      {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
                     </div>
                   );
                 }
@@ -428,28 +407,7 @@ export function ChatTimeline({
                       onRecovery={onRecovery}
                       onForm={onForm}
                     />
-                    {summary ? (
-                      <div className="mt-1.5 flex items-center">
-                        <button
-                          type="button"
-                          onClick={() => openTurnChanges(summary.files[0])}
-                          title={summary.files.slice(0, 8).join("\n")}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-                        >
-                          <FileDiff className="size-3 shrink-0 opacity-75" />
-                          <span>
-                            {summary.files.length === 1
-                              ? "1 file changed"
-                              : `${summary.files.length} files changed`}
-                          </span>
-                          {summary.durationMs >= 1000 ? (
-                            <span className="tabular-nums text-muted-foreground/75">
-                              · {formatElapsed(summary.durationMs)}
-                            </span>
-                          ) : null}
-                        </button>
-                      </div>
-                    ) : null}
+                    {summary ? <ChatTurnFooter summary={summary} onReview={openTurnChanges} /> : null}
                     {!readOnly && (item.kind === "user" || item.kind === "assistant") ? (
                       <ExtensionMessageActions
                         actions={messageActions}

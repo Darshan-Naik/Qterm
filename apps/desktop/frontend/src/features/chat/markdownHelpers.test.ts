@@ -57,9 +57,9 @@ describe("tokenizeUserMessage", () => {
 });
 
 describe("computeTurnSummaries & closingReplyPreview", () => {
-  it("summarizes edited files and duration per completed turn", () => {
+  it("summarizes edited files and time per completed turn", () => {
     const items: ChatItem[] = [
-      { kind: "user", id: "u1", text: "Fix bug" },
+      { kind: "user", id: "u1", text: "Fix bug", durationMs: 65_000 },
       { kind: "tool", id: "t1", name: "Edit", input: { file_path: "/repo/src/a.ts" }, durationMs: 1200 },
       { kind: "tool", id: "t2", name: "Edit", input: { file_path: "/repo/src/b.ts" }, durationMs: 2300 },
       { kind: "tool", id: "t3", name: "Edit", input: { file_path: "/repo/src/a.ts" } },
@@ -68,11 +68,25 @@ describe("computeTurnSummaries & closingReplyPreview", () => {
       { kind: "tool", id: "t4", name: "Write", input: { file_path: "/repo/src/c.ts" } },
     ];
     const whileWorking = computeTurnSummaries(items, true, "/repo");
-    assert.deepEqual(whileWorking.get("a1"), { files: ["src/a.ts", "src/b.ts"], durationMs: 3500 });
+    assert.deepEqual(whileWorking.get("a1"), { files: ["src/a.ts", "src/b.ts"], durationMs: 65_000 });
     assert.equal(whileWorking.has("t4"), false);
 
     const afterDone = computeTurnSummaries(items, false, "/repo");
     assert.deepEqual(afterDone.get("t4"), { files: ["src/c.ts"], durationMs: 0 });
+  });
+
+  it("times a turn that changed nothing, through what was steered into it", () => {
+    const items: ChatItem[] = [
+      { kind: "user", id: "u1", text: "Look around", durationMs: 9000 },
+      { kind: "assistant", id: "a1", text: "Looking." },
+      { kind: "user", id: "u2", text: "Tests too", steered: true },
+      { kind: "assistant", id: "a2", text: "All fine." },
+      { kind: "tool", id: "s1", name: "Read", agentId: "helper" },
+      { kind: "user", id: "u3", text: "Thanks", durationMs: 300 },
+      { kind: "assistant", id: "a3", text: "Any time." },
+    ];
+    const done = computeTurnSummaries(items, false, "/repo");
+    assert.deepEqual([...done], [["a2", { files: [], durationMs: 9000 }]]);
   });
 
   it("strips code fences and headings for minimap reply preview", () => {
