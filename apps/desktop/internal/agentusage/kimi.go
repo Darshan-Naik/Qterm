@@ -33,7 +33,7 @@ func kimiLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) 
 			}
 		}
 		if used, ok := detail.usedPercent(); ok {
-			windows = append(windows, Window{Label: label, UsedPercent: used, ResetsAt: detail.reset("resetTime", "resetAt"), Kind: kind})
+			windows = append(windows, Window{Label: label, UsedPercent: used, Kind: kind}.resets(detail.reset("resetTime", "resetAt")))
 		}
 	}
 	for _, entry := range doc.list("limits") {
@@ -50,7 +50,7 @@ func kimiLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) 
 	add("Weekly limit", KindWeekly, doc.object("usage"))
 	month := doc.object("usages").object("limit_month_total")
 	if ratio, ok := month.number("used_ratio"); ok {
-		windows = append(windows, Window{Label: "Monthly limit", UsedPercent: percent(ratio * 100), ResetsAt: month.reset("reset_time"), Kind: KindMonthly})
+		windows = append(windows, Window{Label: "Monthly limit", UsedPercent: percent(ratio * 100), Kind: KindMonthly}.resets(month.reset("reset_time")))
 	}
 	return limitsOf(windows, ""), nil
 }

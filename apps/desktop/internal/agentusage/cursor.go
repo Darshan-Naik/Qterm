@@ -25,11 +25,11 @@ func cursorLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error
 	resets := doc.reset("billingCycleEnd")
 	var windows []Window
 	if used, ok := plan.usedPercent("totalPercentUsed"); ok {
-		windows = append(windows, Window{Label: "Overall", UsedPercent: used, ResetsAt: resets, Kind: KindMonthly})
+		windows = append(windows, Window{Label: "Overall", UsedPercent: used, Kind: KindMonthly}.resets(resets))
 	}
 	for _, part := range []struct{ label, key string }{{"Auto / Cursor", "autoPercentUsed"}, {"API models", "apiPercentUsed"}} {
 		if used, ok := plan.number(part.key); ok {
-			windows = append(windows, Window{Label: part.label, UsedPercent: percent(used), ResetsAt: resets, Kind: KindMonthly, Scoped: true})
+			windows = append(windows, Window{Label: part.label, UsedPercent: percent(used), Kind: KindMonthly, Scoped: true}.resets(resets))
 		}
 	}
 	return limitsOf(windows, ""), nil

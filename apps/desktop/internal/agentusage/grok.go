@@ -22,17 +22,17 @@ func grokLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error) 
 		doc = cfg
 	}
 	resets := doc.object("currentPeriod").reset("end")
-	if resets == "" {
+	if resets.label == "" {
 		resets = doc.reset("billingPeriodEnd")
 	}
 	var windows []Window
 	if used, ok := doc.number("creditUsagePercent"); ok {
-		windows = append(windows, Window{Label: "Credit usage", UsedPercent: percent(used), ResetsAt: resets, Kind: KindMonthly})
+		windows = append(windows, Window{Label: "Credit usage", UsedPercent: percent(used), Kind: KindMonthly}.resets(resets))
 	}
 	limit, ok1 := doc.object("monthlyLimit").number("val")
 	used, ok2 := doc.object("used").number("val")
 	if ok1 && ok2 && limit > 0 {
-		windows = append(windows, Window{Label: "Monthly budget", UsedPercent: percent(used / limit * 100), ResetsAt: resets, Kind: KindMonthly})
+		windows = append(windows, Window{Label: "Monthly budget", UsedPercent: percent(used / limit * 100), Kind: KindMonthly}.resets(resets))
 	}
 	return limitsOf(windows, ""), nil
 }

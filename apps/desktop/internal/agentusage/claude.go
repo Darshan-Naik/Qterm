@@ -115,7 +115,7 @@ func claudeWindows(doc fields) []Window {
 		if !ok {
 			return
 		}
-		out = append(out, Window{Label: label, UsedPercent: percent(used), ResetsAt: claudeReset(w), Kind: kind, Scoped: scoped})
+		out = append(out, Window{Label: label, UsedPercent: percent(used), Kind: kind, Scoped: scoped}.resets(claudeReset(w)))
 	}
 	add("Current session", KindSession, false, doc.object("five_hour"))
 	add("Current week (all models)", KindWeekly, false, doc.object("seven_day"))
@@ -145,12 +145,12 @@ func claudeWindows(doc fields) []Window {
 }
 
 // claudeReset gives the day and the time, as the CLI's own report does.
-func claudeReset(w fields) string {
+func claudeReset(w fields) resetTime {
 	at := w.at("resets_at")
 	if at == 0 {
-		return ""
+		return resetTime{}
 	}
-	return time.UnixMilli(at).Format("Jan 2, 3:04 PM")
+	return resetTime{label: time.UnixMilli(at).Format("Jan 2, 3:04 PM"), ms: at}
 }
 
 func money(amount float64, currency string) string {

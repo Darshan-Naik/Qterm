@@ -104,13 +104,13 @@ func toNumber(v any) (float64, bool) {
 	return 0, false
 }
 
-func (f fields) reset(keys ...string) string {
+func (f fields) reset(keys ...string) resetTime {
 	for _, k := range keys {
-		if s := formatResetAny(f[k], 0); s != "" {
-			return s
+		if r := readReset(f[k], 0); r.label != "" {
+			return r
 		}
 	}
-	return ""
+	return resetTime{}
 }
 
 func percent(v float64) float64 { return clampPct(math.Round(v)) }
@@ -149,6 +149,6 @@ func planNote(plan string) string {
 
 // until is when something remaining runs out, for reports that say how long
 // is left.
-func until(left time.Duration) string {
-	return formatResetAny(float64(time.Now().Add(left).UnixMilli()), 0)
+func until(left time.Duration) resetTime {
+	return readReset(float64(time.Now().Add(left).UnixMilli()), 0)
 }

@@ -317,6 +317,41 @@ type RefreshOptions struct {
 	Fresh bool `json:"fresh,omitempty"`
 }
 
+// LimitResetAt is when an agent that just ran out can be used again, in unix
+// milliseconds: the last of its spent windows to reset. 0 when it doesn't say.
+func (s *Service) LimitResetAt(id string) int64 {
+	if !Reports(id) {
+		return 0
+	}
+	s.Refresh(RefreshOptions{AdapterID: id, Fresh: true})
+	s.mu.Lock()
+	limits := s.reports[id].Limits
+	s.mu.Unlock()
+	return spentUntil(limits, time.Now())
+}
+
+func spentUntil(limits *Limits, now time.Time) int64 {
+	if limits == nil {
+		return 0
+	}
+	var plan, scoped int64
+	for _, w := range limits.Windows {
+		// Rounded to whole percents, a spent window can read 99.
+		switch {
+		case w.Kind == KindExtra || w.UsedPercent < 99 || w.ResetsAtMs <= now.UnixMilli():
+		case w.Scoped:
+			scoped = max(scoped, w.ResetsAtMs)
+		default:
+			plan = max(plan, w.ResetsAtMs)
+		}
+	}
+	// One model's window is only it when the plan itself has some left.
+	if plan == 0 {
+		return scoped
+	}
+	return plan
+}
+
 // Refresh reads the agents side by side and returns the reading.
 func (s *Service) Refresh(opts RefreshOptions) Snapshot {
 	var wg sync.WaitGroup

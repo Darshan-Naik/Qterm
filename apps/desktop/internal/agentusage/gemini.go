@@ -46,7 +46,7 @@ func geminiLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error
 		} else if len(buckets) > 4 {
 			label = geminiFamily(label)
 		}
-		pools.add(Window{Label: label, UsedPercent: percent((1 - left) * 100), ResetsAt: b.reset("resetTime")})
+		pools.add(Window{Label: label, UsedPercent: percent((1 - left) * 100)}.resets(b.reset("resetTime")))
 	}
 	return limitsOf(pools.windows, assist.object("currentTier").text("name")), nil
 }

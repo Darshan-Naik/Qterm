@@ -70,7 +70,7 @@ func copilotWindows(doc fields) *Limits {
 		{"Completions", "completions", true},
 	} {
 		if used, ok := copilotUsed(quotas.object(q.key), !q.scoped); ok {
-			windows = append(windows, Window{Label: q.label, UsedPercent: used, ResetsAt: resets, Kind: KindMonthly, Scoped: q.scoped})
+			windows = append(windows, Window{Label: q.label, UsedPercent: used, Kind: KindMonthly, Scoped: q.scoped}.resets(resets))
 		}
 	}
 	note := doc.text("copilot_plan")

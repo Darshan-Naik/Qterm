@@ -35,7 +35,7 @@ func zcodeLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, error)
 			}
 			used = percent(now / total * 100)
 		}
-		w := Window{UsedPercent: used, ResetsAt: row.reset("nextResetTime", "resetTime", "resetsAt")}
+		w := Window{UsedPercent: used}.resets(row.reset("nextResetTime", "resetTime", "resetsAt"))
 		w.Label, w.Kind, w.Scoped = zcodeWindow(row)
 		windows = append(windows, w)
 	}

@@ -102,7 +102,7 @@ func antigravityWindows(doc fields) *Limits {
 		if collapse {
 			label = agyPoolForBucket(id, name)
 		}
-		pools.add(Window{Label: label, UsedPercent: percent((1 - left) * 100), ResetsAt: b.reset("reset_time", "resets_at")})
+		pools.add(Window{Label: label, UsedPercent: percent((1 - left) * 100)}.resets(b.reset("reset_time", "resets_at")))
 	}
 	return limitsOf(pools.windows, "")
 }

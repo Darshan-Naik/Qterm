@@ -16,7 +16,10 @@ type Window struct {
 	Label       string  `json:"label"`
 	UsedPercent float64 `json:"usedPercent"`
 	ResetsAt    string  `json:"resetsAt,omitempty"`
-	Detail      string  `json:"detail,omitempty"`
+	// ResetsAtMs is the same as a moment (unix milliseconds), where the
+	// provider gives one.
+	ResetsAtMs int64  `json:"resetsAtMs,omitempty"`
+	Detail     string `json:"detail,omitempty"`
 	// Kind is what the window measures (session, daily, weekly, monthly,
 	// extra); empty when the provider doesn't say.
 	Kind string `json:"kind,omitempty"`
@@ -117,15 +120,27 @@ func sortReports(list []Report) {
 
 // ── Shared helpers ──────────────────────────────────────────────────────────
 
-func formatResetAny(raw any, eventTsMs int64) string {
+// resetTime is when a window resets: as it is shown, and as a moment when the
+// provider gave one.
+type resetTime struct {
+	label string
+	ms    int64
+}
+
+func (w Window) resets(at resetTime) Window {
+	w.ResetsAt, w.ResetsAtMs = at.label, at.ms
+	return w
+}
+
+func readReset(raw any, eventTsMs int64) resetTime {
 	if raw == nil {
-		return ""
+		return resetTime{}
 	}
 	var ms int64
 	switch v := raw.(type) {
 	case float64:
 		if v == 0 || math.IsNaN(v) || math.IsInf(v, 0) {
-			return ""
+			return resetTime{}
 		}
 		if v > 1e12 {
 			ms = int64(v)
@@ -141,24 +156,24 @@ func formatResetAny(raw any, eventTsMs int64) string {
 	case string:
 		s := strings.TrimSpace(v)
 		if s == "" {
-			return ""
+			return resetTime{}
 		}
 		if n, err := strconv.ParseFloat(s, 64); err == nil {
-			return formatResetAny(n, eventTsMs)
+			return readReset(n, eventTsMs)
 		}
 		if ts := parseTS(s); ts > 0 {
 			ms = ts
 		} else {
-			return s
+			return resetTime{label: s}
 		}
 	default:
-		return ""
+		return resetTime{}
 	}
 	t := time.UnixMilli(ms).Local()
 	if time.Until(t) > 48*time.Hour {
-		return t.Format("Jan 2")
+		return resetTime{label: t.Format("Jan 2"), ms: ms}
 	}
-	return t.Format("Mon 3:04 PM")
+	return resetTime{label: t.Format("Mon 3:04 PM"), ms: ms}
 }
 
 func listJSONL(root string) []string {

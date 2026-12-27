@@ -60,7 +60,7 @@ func namedWindows(doc fields, known []namedWindow, listKeys ...string) *Limits {
 		if left, ok := w.number("resetInSec", "reset_in_sec"); ok && left > 0 {
 			resets = until(time.Duration(left) * time.Second)
 		}
-		windows = append(windows, Window{Label: label, UsedPercent: used, ResetsAt: resets, Kind: kind})
+		windows = append(windows, Window{Label: label, UsedPercent: used, Kind: kind}.resets(resets))
 	}
 	for _, k := range known {
 		read(k.label, k.kind, doc.object(k.keys...))

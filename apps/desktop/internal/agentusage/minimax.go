@@ -41,10 +41,10 @@ func miniMaxLimits(ctx context.Context, m *Machine, _ AdapterRef) (*Limits, erro
 			continue
 		}
 		resets := row.reset(w.end)
-		if left, ok := row.number(w.left); resets == "" && ok && left > 0 {
+		if left, ok := row.number(w.left); resets.label == "" && ok && left > 0 {
 			resets = until(time.Duration(left) * time.Millisecond)
 		}
-		windows = append(windows, Window{Label: w.label, UsedPercent: used, ResetsAt: resets, Kind: w.kind})
+		windows = append(windows, Window{Label: w.label, UsedPercent: used, Kind: w.kind}.resets(resets))
 	}
 	return limitsOf(windows, ""), nil
 }

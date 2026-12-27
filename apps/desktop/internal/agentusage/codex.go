@@ -94,12 +94,11 @@ func (p codexPlan) limits() *Limits {
 		}
 		used, _ := w.number("used_percent", "usedPercent")
 		if win := toCodexWindow(&codexRateWindow{UsedPercent: used, WindowMinutes: minutes}, 0); win != nil {
-			win.ResetsAt = w.reset("reset_at", "resetsAt")
-			windows = append(windows, *win)
+			windows = append(windows, win.resets(w.reset("reset_at", "resetsAt")))
 		}
 	}
 	if left, ok := p.cap.number("remaining_percent", "remainingPercent"); ok && p.cap.text("limit") != "unlimited" {
-		cap := Window{Label: p.capLabel, UsedPercent: percent(100 - left), ResetsAt: p.cap.reset("reset_at", "resetsAt"), Kind: KindExtra}
+		cap := Window{Label: p.capLabel, UsedPercent: percent(100 - left), Kind: KindExtra}.resets(p.cap.reset("reset_at", "resetsAt"))
 		if cap.Label == "" {
 			cap.Label = "Monthly credit limit"
 		}
@@ -334,12 +333,12 @@ func toCodexWindow(w *codexRateWindow, eventTsMs int64) *Window {
 	if resetsRaw == nil {
 		resetsRaw = w.ResetsAtCamel
 	}
-	return &Window{
+	win := Window{
 		Label:       codexWindowLabel(mins),
 		UsedPercent: clampPct(math.Round(used)),
-		ResetsAt:    formatResetAny(resetsRaw, eventTsMs),
 		Kind:        kindForMinutes(mins),
-	}
+	}.resets(readReset(resetsRaw, eventTsMs))
+	return &win
 }
 
 func buildCodexLimits(rl *codexRateLimits, eventTsMs int64) *Limits {
