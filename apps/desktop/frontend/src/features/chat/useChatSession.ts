@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatSessionModels, GetChatSideState, GetChatState } from "../../../wailsjs/go/main/App";
-import { createChatSessions } from "./chatSessions";
-import type { ChatApproval, ChatCommand, ChatEvent, ChatModelsSnap, ChatState } from "./types";
+import { createChatSessions, type OptimisticChoice } from "./chatSessions";
+import type { ChatApproval, ChatCommand, ChatEvent, ChatModelOption, ChatModelsSnap, ChatState } from "./types";
 
 const chats = createChatSessions({
   state: (id) => GetChatState(id) as Promise<ChatState>,
@@ -102,6 +102,12 @@ export function useChatSession(sessionId: string) {
     return sideDismissed.size ? list.filter((a) => !sideDismissed.has(a.id)) : list;
   }, [side.approvals, sideDismissed]);
 
+  const optimisticChoice = useCallback(
+    (patch: OptimisticChoice, modelsPatch?: { adapterId: string; models: ChatModelOption[] }) =>
+      chats.optimisticChoice(sessionId, patch, modelsPatch),
+    [sessionId]
+  );
+
   return {
     state,
     side,
@@ -111,6 +117,7 @@ export function useChatSession(sessionId: string) {
     modelsSnap,
     dismissApproval,
     dismissSideApproval,
+    optimisticChoice,
     loaded,
   };
 }

@@ -67,6 +67,8 @@ import { ChatTimeline } from "./ChatTimeline";
 import { DelegatesBar, StartedSessionPane } from "./delegation";
 import type { ChatInsert } from "./composer/addNotesToChat";
 import { errorMessage } from "@/lib/errorMessage";
+import { nearestEffort } from "@/lib/effort";
+import { modeInForce } from "@/lib/permissionModes";
 import { providerLabel } from "@/lib/providers";
 import { useChatAgents } from "./composer/useChatAgents";
 import { HandoffDivider } from "./HandoffDivider";
@@ -105,6 +107,7 @@ export function ChatPanel({
     modelsSnap,
     dismissApproval,
     dismissSideApproval,
+    optimisticChoice,
     loaded,
   } = useChatSession(sessionId);
   const chatParts = useExtensionChatParts();
@@ -510,29 +513,87 @@ export function ChatPanel({
         contextMax={state.contextMax}
         sideOpen={sideOpen && canBranch}
         onPermissionMode={(mode) => {
-          void ChatSetPermissionMode(sessionId, mode).catch((e) =>
-            toast.error(String((e as { message?: string })?.message || e || "Could not change mode"))
+          const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
+          const curModel = availableModels.find((m) => m.id === (state.model || modelsSnap?.currentModel));
+          const effective = modeInForce(mode, agentModes, curModel);
+          const settle = optimisticChoice({ permissionMode: effective });
+          void ChatSetPermissionMode(sessionId, mode).then(
+            (next) => settle(next as unknown as Partial<typeof state>),
+            (e) => {
+              settle();
+              toast.error(String((e as { message?: string })?.message || e || "Could not change mode"));
+            }
           );
         }}
         onModel={(model) => {
-          void ChatSetModel(sessionId, model).catch((e) =>
-            toast.error(String((e as { message?: string })?.message || e || "Could not change model"))
+          const pickedModel = availableModels.find((m) => m.id === model);
+          const agentModes = agents.find((a) => a.id === answeringId)?.permissionModes;
+          const nextEffort = pickedModel
+            ? pickedModel.efforts?.length
+              ? (state.effort ? nearestEffort(state.effort, pickedModel.efforts) : undefined) ??
+                pickedModel.defaultEffort ??
+                ""
+              : ""
+            : state.effort;
+          const nextMode = modeInForce(state.permissionMode, agentModes, pickedModel);
+          const settle = optimisticChoice({ model, effort: nextEffort, permissionMode: nextMode });
+          void ChatSetModel(sessionId, model).then(
+            (next) => settle(next as unknown as Partial<typeof state>),
+            (e) => {
+              settle();
+              toast.error(String((e as { message?: string })?.message || e || "Could not change model"));
+            }
           );
         }}
         onEffort={(effort) => {
-          void ChatSetEffort(sessionId, effort).catch((e) =>
-            toast.error(
-              String((e as { message?: string })?.message || e || "Could not change reasoning effort")
-            )
+          const settle = optimisticChoice({ effort });
+          void ChatSetEffort(sessionId, effort).then(
+            (next) => settle(next as unknown as Partial<typeof state>),
+            (e) => {
+              settle();
+              toast.error(
+                String((e as { message?: string })?.message || e || "Could not change reasoning effort")
+              );
+            }
           );
         }}
         onBoosts={(boosts) => {
-          void ChatSetBoosts(sessionId, boosts).catch((e) => toast.error(errorMessage(e, "Could not change that")));
+          const settle = optimisticChoice({ boosts });
+          void ChatSetBoosts(sessionId, boosts).then(
+            (next) => settle(next as unknown as Partial<typeof state>),
+            (e) => {
+              settle();
+              toast.error(errorMessage(e, "Could not change that"));
+            }
+          );
         }}
         onPickAgent={(pick) => {
           rememberSessionAgent(pick.adapterId);
-          void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").catch((e) =>
-            toast.error(errorMessage(e, "Could not switch agents"))
+          const targetProvider = availableProviders.find((p) => p.adapterId === pick.adapterId);
+          const targetModels = targetProvider?.models ?? [];
+          const pickedModel = targetModels.find((m) => m.id === pick.model) ?? targetModels[0];
+          const targetModes = agents.find((a) => a.id === pick.adapterId)?.permissionModes;
+          const nextMode = modeInForce(state.permissionMode, targetModes, pickedModel);
+          const returning = pick.adapterId === ownAdapterId;
+          const settle = optimisticChoice(
+            {
+              model: pick.model ?? "",
+              effort: pick.effort ?? "",
+              permissionMode: nextMode,
+              ...(returning
+                ? { nextAgent: undefined }
+                : !isChatUnstarted(state)
+                  ? { nextAgent: pick.adapterId }
+                  : {}),
+            },
+            targetProvider ? { adapterId: pick.adapterId, models: targetModels } : undefined
+          );
+          void ChatSwitchAdapter(sessionId, pick.adapterId, pick.model ?? "", pick.effort ?? "").then(
+            (snap) => settle(undefined, snap as unknown as typeof modelsSnap),
+            (e) => {
+              settle();
+              toast.error(errorMessage(e, "Could not switch agents"));
+            }
           );
         }}
         onToggleSide={canBranch ? handleToggleSide : undefined}

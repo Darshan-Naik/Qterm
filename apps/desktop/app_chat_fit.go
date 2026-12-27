@@ -73,19 +73,13 @@ func (a *App) boostsInForce(sessionID string) chat.Boosts {
 	return a.chat.Boosts(sessionID).On(a.knownModel(a.sessionAdapter(sessionID), a.chat.Model(sessionID)))
 }
 
-// applyBoosts tells the running agent what is on. again says it even where that
-// is what it was last told: a move to another model may have put it back.
-func (a *App) applyBoosts(sessionID string, again bool) error {
-	want := a.boostsInForce(sessionID)
-	a.acpMu.Lock()
-	s := a.acpSessions[sessionID]
-	if s == nil || s.conn == nil || (s.boosts == want && (!again || want == chat.Boosts{})) {
-		a.acpMu.Unlock()
-		return nil
+// applyBoosts tells the running agent what is on, through the session's
+// coalesced choice sync.
+func (a *App) applyBoosts(sessionID string, _ bool) error {
+	if s, ok := a.acpSession(sessionID); ok {
+		return a.syncConnChoices(sessionID, s, "")
 	}
-	s.boosts = want
-	a.acpMu.Unlock()
-	return core.SetChatBoosts(s.conn, want)
+	return nil
 }
 
 // ChatSetBoosts turns faster answers or ultracode on or off, for this chat only.
@@ -134,13 +128,16 @@ func (a *App) modelsListed(sessionID, adapterID string, conn core.ChatConnection
 	if a.chat == nil || conn == nil || a.sessionAdapter(sessionID) != adapterID {
 		return
 	}
-	if effort, changed := a.chat.CarryEffort(sessionID, a.levelsOf(adapterID, a.chat.Model(sessionID))); changed {
-		_ = conn.SetEffort(effort)
+	a.chat.CarryEffort(sessionID, a.levelsOf(adapterID, a.chat.Model(sessionID)))
+	a.fitMode(sessionID)
+	if s, ok := a.acpSession(sessionID); ok && s.conn == conn {
+		_ = a.syncConnChoices(sessionID, s, "")
+		return
 	}
-	_ = a.applyBoosts(sessionID, false)
-	if mode, changed := a.fitMode(sessionID); changed {
-		_ = conn.SetPermissionMode(mode)
-	}
+	now := a.chat.InForce(sessionID)
+	_ = conn.SetEffort(now.Effort)
+	_ = core.SetChatBoosts(conn, a.boostsInForce(sessionID))
+	_ = conn.SetPermissionMode(now.Mode)
 }
 
 // SetModels implements core.ChatModelsHost.

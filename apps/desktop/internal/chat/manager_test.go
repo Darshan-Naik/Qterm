@@ -263,7 +263,8 @@ func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
 	// and switching model again still replaces the earlier model notice.
 	m.SetPermissionMode("s1", ModePlan)
 	m.SetPermissionMode("s1", ModeAuto)
-	st := m.SetModel("s1", "gemini-helium", nil)
+	m.SetModel("s1", "gemini-helium", nil)
+	st := m.Snapshot("s1")
 
 	if len(st.Items) != 2 {
 		t.Fatalf("expected 2 choice notices, got %d: %+v", len(st.Items), st.Items)
@@ -281,7 +282,8 @@ func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
 	m.SetModel("s1", "sonnet", nil)
 	m.SetModel("s1", "opus", nil)
 	m.SetPermissionMode("s1", ModeAcceptEdits)
-	st = m.SetPermissionMode("s1", ModeFullAccess)
+	m.SetPermissionMode("s1", ModeFullAccess)
+	st = m.Snapshot("s1")
 
 	var modelNotices, modeNotices []Item
 	for _, it := range st.Items {

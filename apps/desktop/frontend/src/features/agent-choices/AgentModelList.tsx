@@ -106,7 +106,18 @@ export function AgentModelList({
     if (isPicked(row)) return onDone();
     const moves = row.adapterId !== value?.adapterId;
     onChange(pickRow(row, wantedFor(row.adapterId)), moves ? "agent" : "model");
-    onDone();
+    // Keep the picker open when the model has effort levels so picking model +
+    // effort happens in one open, moving keyboard focus straight to the levels.
+    if (!row.model?.efforts?.length) return onDone();
+    setShownId(row.adapterId);
+    setQuery("");
+    requestAnimationFrame(() => {
+      const levels = levelsRef.current;
+      const target =
+        levels?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)') ??
+        levels?.querySelector<HTMLElement>('[role="radio"]:not(:disabled)');
+      target?.focus({ preventScroll: true });
+    });
   };
 
   const onKeyDown = (event: KeyboardEvent) => {

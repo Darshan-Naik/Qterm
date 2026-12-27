@@ -1,6 +1,9 @@
 package main
 
 import (
+	"errors"
+	"slices"
+	"sync"
 	"testing"
 
 	"qterm/internal/chat"
@@ -197,5 +200,82 @@ func TestNextChatStartsWithWhatWasLastChosen(t *testing.T) {
 	}
 	if got := a.startingChoices(spec); got == nil || got.PermissionMode != "" {
 		t.Fatalf("asking again should be the start of the next chat: %+v", got)
+	}
+}
+
+func TestRapidModelSwitchesCoalesceConnRPCs(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	conn := prov.conn("c1")
+	startedFirst := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var once sync.Once
+	conn.mu.Lock()
+	conn.onSetModel = func(m string) {
+		if m == "m1" {
+			once.Do(func() { close(startedFirst) })
+			<-releaseFirst
+		}
+	}
+	conn.mu.Unlock()
+
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		_, _ = a.ChatSetModel("c1", "m1")
+	}()
+	<-startedFirst
+
+	// Queue two more switches while m1 is still in flight: m2 should be
+	// skipped completely and m3 should land cleanly after m1 finishes.
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		_, _ = a.ChatSetModel("c1", "m2")
+	}()
+	// Wait until m2 has updated chat state and bumped syncSeq.
+	for a.chat.Model("c1") != "m2" {
+	}
+	go func() {
+		defer wg.Done()
+		_, _ = a.ChatSetModel("c1", "m3")
+	}()
+	for a.chat.Model("c1") != "m3" {
+	}
+	close(releaseFirst)
+	wg.Wait()
+
+	conn.mu.Lock()
+	gotModels := append([]string(nil), conn.models...)
+	conn.mu.Unlock()
+	if !slices.Equal(gotModels, []string{"m1", "m3"}) {
+		t.Fatalf("expected superseded m2 to be skipped, got SetModel calls %v", gotModels)
+	}
+	if got := a.chat.Model("c1"); got != "m3" {
+		t.Fatalf("final model %q, want m3", got)
+	}
+}
+
+func TestRefusedPermissionModeRollsBack(t *testing.T) {
+	a, prov := newChatTestApp(t, chatSession("c1"))
+	if _, err := a.ensureACP("c1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModeAcceptEdits); err != nil {
+		t.Fatal(err)
+	}
+	conn := prov.conn("c1")
+	conn.mu.Lock()
+	conn.modeErr = errors.New("policy forbids auto")
+	conn.mu.Unlock()
+
+	if _, err := a.ChatSetPermissionMode("c1", chat.ModeAuto); err == nil {
+		t.Fatal("expected error when agent refuses mode")
+	}
+	if got := a.chat.PermissionMode("c1"); got != chat.ModeAcceptEdits {
+		t.Fatalf("expected rollback to accept-edits, got %q", got)
 	}
 }

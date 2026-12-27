@@ -477,9 +477,9 @@ func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 	c := m.get(sessionID)
 	c.mode, c.heldMode = mode, ""
 	m.putChoiceNoticeLocked(c, modeNoticePrefix, permissionNotice(mode))
-	st := m.snapshotLocked(c)
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	m.scheduleFlush()
 	return st
 }
@@ -505,9 +505,9 @@ func (m *Manager) SetModel(sessionID, model string, levels []string) State {
 		label = "Default"
 	}
 	m.putChoiceNoticeLocked(c, modelNoticePrefix, "Model: "+label)
-	st := m.snapshotLocked(c)
+	st := m.metaLocked(c)
 	m.mu.Unlock()
-	m.emitState(sessionID, st)
+	m.emitMeta(sessionID, st)
 	m.scheduleFlush()
 	return st
 }

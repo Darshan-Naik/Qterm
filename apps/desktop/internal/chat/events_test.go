@@ -77,3 +77,28 @@ func TestMetaLeavesTheTimelineOutAndIsNumbered(t *testing.T) {
 		t.Fatalf("snapshot: %+v", st)
 	}
 }
+
+func TestChoiceSwitchesEmitMetaInsteadOfFullState(t *testing.T) {
+	log := &eventLog{}
+	m := NewManager(log.add, nil)
+	m.UpsertItem("s1", Item{Kind: "assistant", ID: "a", Text: "long reply"})
+	m.SetPermissionMode("s1", ModeAuto)
+	m.SetModel("s1", "opus", []string{"low", "high"})
+	m.SetEffort("s1", "high")
+
+	metas := 0
+	for _, ev := range log.all() {
+		if ev.Type == "state" {
+			t.Fatalf("choice switch sent full state event: %+v", ev)
+		}
+		if ev.Type == "meta" {
+			metas++
+			if ev.State.Items != nil {
+				t.Fatalf("meta carried items: %+v", ev.State.Items)
+			}
+		}
+	}
+	if metas != 3 {
+		t.Fatalf("got %d meta events, want 3", metas)
+	}
+}

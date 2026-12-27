@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 
 	"github.com/google/uuid"
@@ -27,7 +28,11 @@ type acpSession struct {
 	adapter  string
 	cwd      string
 	resumeID string
-	boosts   chat.Boosts // last told to it; under acpMu
+	// Choice sync to conn is serialised and coalesced per session so rapid
+	// model/effort/mode clicks skip superseded RPCs.
+	syncMu  sync.Mutex
+	syncSeq atomic.Int64
+	applied chat.Choices // last choices applied to conn; guarded by syncMu
 }
 
 // ChatProviderModels groups the known models for one agent provider in the model picker.
@@ -198,26 +203,16 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 		}
 		return nil, nil, err
 	}
-	return conn, &acpSession{conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID, boosts: opts.Boosts}, nil
+	return conn, &acpSession{
+		conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID,
+		applied: chat.Choices{Mode: opts.PermissionMode, Model: opts.Model, Effort: opts.Effort, Boosts: opts.Boosts},
+	}, nil
 }
 
 // applyChoicesMadeWhileStarting: the pickers are usable while the agent comes
 // up, and a choice made in that window reached no one.
 func (a *App) applyChoicesMadeWhileStarting(sessionID string, sess *acpSession) {
-	if a.chat == nil {
-		return
-	}
-	now := a.chat.InForce(sessionID)
-	// Model first: the effort levels on offer belong to it.
-	if now.Model != "" && now.Model != sess.started.Model {
-		_ = a.moveToModel(sessionID, sess.conn, now.Model, false)
-	} else if now.Effort != sess.started.Effort {
-		_ = sess.conn.SetEffort(now.Effort)
-	}
-	_ = a.applyBoosts(sessionID, false)
-	if now.Mode != sess.started.PermissionMode {
-		_ = sess.conn.SetPermissionMode(now.Mode)
-	}
+	_ = a.syncConnChoices(sessionID, sess, "")
 }
 
 // keepModels records the models an agent lists, and returns them with what is
@@ -230,14 +225,15 @@ func (a *App) keepModels(adapterID string, list []core.ChatModel) []chat.ModelIn
 }
 
 // learnDefaultEffort keeps the effort an agent says it runs its model at with
-// none chosen, so a chat not started yet can name it.
-func (a *App) learnDefaultEffort(sessionID, reported string) {
+// none chosen, so a chat not started yet can name it. Reports whether that was news.
+func (a *App) learnDefaultEffort(sessionID, reported string) bool {
 	if reported == "" || a.chatCatalog == nil {
-		return
+		return false
 	}
 	if model, effort := a.chat.OwnEffort(sessionID); effort == reported {
-		a.chatCatalog.RememberDefaultEffort(a.sessionAdapter(sessionID), model, effort)
+		return a.chatCatalog.RememberDefaultEffort(a.sessionAdapter(sessionID), model, effort)
 	}
+	return false
 }
 
 func (a *App) syncACPCatalog(sessionID, adapterID, cwd string, conn core.ChatConnection) {
@@ -401,8 +397,8 @@ func (a *App) ChatSetEffort(sessionID, effort string) (chat.State, error) {
 	}
 	st := a.chat.SetEffort(sessionID, effort)
 	a.chooseForChat(sessionID)
-	if conn, ok := a.acpConn(sessionID); ok {
-		if err := conn.SetEffort(effort); err != nil {
+	if s, ok := a.acpSession(sessionID); ok {
+		if err := a.syncConnChoices(sessionID, s, ""); err != nil {
 			return st, err
 		}
 	}
@@ -520,14 +516,97 @@ func (a *App) closeAllACP() {
 	a.approvalMu.Unlock()
 }
 
-func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
+func (a *App) acpSession(sessionID string) (*acpSession, bool) {
 	a.acpMu.Lock()
 	defer a.acpMu.Unlock()
 	s := a.acpSessions[sessionID]
 	if s == nil || s.conn == nil {
 		return nil, false
 	}
+	return s, true
+}
+
+func (a *App) acpConn(sessionID string) (core.ChatConnection, bool) {
+	s, ok := a.acpSession(sessionID)
+	if !ok {
+		return nil, false
+	}
 	return s.conn, true
+}
+
+// syncConnChoices pushes the session's current choices to its live connection,
+// serialised per session and coalesced so rapid picks skip superseded RPCs.
+// prevMode, when non-empty, is restored if the agent refuses the new mode.
+func (a *App) syncConnChoices(sessionID string, s *acpSession, prevMode string) error {
+	if s == nil || s.conn == nil || a.chat == nil {
+		return nil
+	}
+	seq := s.syncSeq.Add(1)
+	s.syncMu.Lock()
+	defer s.syncMu.Unlock()
+	if s.syncSeq.Load() != seq {
+		return nil
+	}
+	want := a.chat.InForce(sessionID)
+	want.Boosts = a.boostsInForce(sessionID)
+	modelChanged := want.Model != "" && want.Model != s.applied.Model
+	modeChanged := want.Mode != s.applied.Mode
+
+	// Out of a mode the new model doesn't have before it is on it, and into one
+	// only it has after.
+	leaving := modeChanged && modelChanged && a.chat.Choices(sessionID).Mode != want.Mode
+	if modeChanged && (leaving || !modelChanged) {
+		if err := s.conn.SetPermissionMode(want.Mode); err != nil {
+			if prevMode != "" && s.syncSeq.Load() == seq {
+				a.chat.SyncMeta(sessionID, prevMode, "", "")
+				a.rememberChatChoices(sessionID)
+			}
+			return fmt.Errorf("The agent couldn't switch to that mode.")
+		}
+		s.applied.Mode = want.Mode
+	}
+	if s.syncSeq.Load() != seq {
+		return nil
+	}
+	if modelChanged {
+		if err := s.conn.SetModel(want.Model); err != nil {
+			return err
+		}
+		s.applied.Model = want.Model
+	}
+	if s.syncSeq.Load() != seq {
+		return nil
+	}
+	if modeChanged && modelChanged && !leaving {
+		if err := s.conn.SetPermissionMode(want.Mode); err != nil {
+			if prevMode != "" && s.syncSeq.Load() == seq {
+				a.chat.SyncMeta(sessionID, prevMode, "", "")
+				a.rememberChatChoices(sessionID)
+			}
+			return fmt.Errorf("The agent couldn't switch to that mode.")
+		}
+		s.applied.Mode = want.Mode
+	}
+	if s.syncSeq.Load() != seq {
+		return nil
+	}
+	// Some agents reset effort and boosts when changing models, so re-send on modelChanged.
+	if modelChanged || want.Effort != s.applied.Effort {
+		if err := s.conn.SetEffort(want.Effort); err != nil {
+			return err
+		}
+		s.applied.Effort = want.Effort
+	}
+	if s.syncSeq.Load() != seq {
+		return nil
+	}
+	if s.applied.Boosts != want.Boosts || (modelChanged && want.Boosts != (chat.Boosts{})) {
+		if err := core.SetChatBoosts(s.conn, want.Boosts); err != nil {
+			return err
+		}
+		s.applied.Boosts = want.Boosts
+	}
+	return nil
 }
 
 // liveConn is acpConn, waiting for an agent that is still starting: it was
@@ -630,12 +709,12 @@ func (h *chatHostBridge) SetMeta(meta core.ChatMeta) {
 		return
 	}
 	h.app.chat.ReportMeta(h.sessionID, meta.PermissionMode, meta.Model, meta.EffortInUse)
-	h.app.learnDefaultEffort(h.sessionID, meta.EffortInUse)
-	if meta.Model != "" || meta.EffortInUse != "" {
+	learned := h.app.learnDefaultEffort(h.sessionID, meta.EffortInUse)
+	if learned || (meta.Model != "" || meta.EffortInUse != "") {
 		h.app.acpMu.Lock()
 		s := h.app.acpSessions[h.sessionID]
 		h.app.acpMu.Unlock()
-		if s != nil && s.conn != nil {
+		if s != nil && s.conn != nil && (learned || (h.app.chatCatalog != nil && !h.app.chatCatalog.HasRun(s.adapter))) {
 			go h.app.syncACPCatalog(h.sessionID, s.adapter, s.cwd, s.conn)
 		}
 	}

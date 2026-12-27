@@ -1,5 +1,5 @@
 import { applyChatEvent, applyLoadedState, emptyChatState, mapChatState, upsertChatItem } from "./chatEvents.ts";
-import type { ChatApproval, ChatCommand, ChatEvent, ChatModelsSnap, ChatState } from "./types.ts";
+import type { ChatApproval, ChatCommand, ChatEvent, ChatModelOption, ChatModelsSnap, ChatState } from "./types.ts";
 
 /** A chat as this window last knew it. */
 export type ChatSessionView = {
@@ -17,7 +17,22 @@ type Sources = {
   models: (sessionId: string) => Promise<ChatModelsSnap | null | undefined>;
 };
 
+/** Fields the composer can show immediately while Go applies the pick. */
+export type OptimisticChoice = Partial<
+  Pick<ChatState, "permissionMode" | "model" | "effort" | "boosts" | "nextAgent">
+>;
+
+type PendingField = { token: number; value: unknown };
+type PendingModels = { token: number; adapterId: string; models: ChatModelOption[] };
+
 type Entry = {
+  /** Authoritative state as last heard from Go. */
+  baseState: ChatState;
+  /** Authoritative models snapshot as last heard from Go. */
+  baseModels: ChatModelsSnap | null;
+  pending: Partial<Record<keyof OptimisticChoice, PendingField>>;
+  pendingModels: PendingModels | null;
+  nextToken: number;
   view: ChatSessionView;
   listeners: Set<() => void>;
   /** The whole conversation was read, and every change since came as an event. */
@@ -39,11 +54,37 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
   // Least recently shown first.
   const entries = new Map<string, Entry>();
 
+  const withPendingState = (
+    base: ChatState,
+    pending: Partial<Record<keyof OptimisticChoice, PendingField>>
+  ): ChatState => {
+    const keys = Object.keys(pending) as (keyof OptimisticChoice)[];
+    if (keys.length === 0) return base;
+    const next: ChatState = { ...base };
+    for (const key of keys) {
+      (next as Record<string, unknown>)[key] = pending[key]?.value;
+    }
+    return next;
+  };
+
+  const withPendingModels = (
+    base: ChatModelsSnap | null,
+    pending: PendingModels | null
+  ): ChatModelsSnap | null => {
+    if (!pending || !base) return base;
+    return { ...base, adapterId: pending.adapterId, models: pending.models };
+  };
+
   const entryOf = (id: string): Entry => {
     let entry = entries.get(id);
     if (!entry) {
       const empty = emptyChatState(id);
       entry = {
+        baseState: empty,
+        baseModels: null,
+        pending: {},
+        pendingModels: null,
+        nextToken: 0,
         view: { state: empty, side: empty, commands: [], models: null, loaded: false },
         listeners: new Set(),
         whole: false,
@@ -55,11 +96,24 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
     return entry;
   };
 
-  const update = (id: string, change: (view: ChatSessionView) => Partial<ChatSessionView>) => {
+  const notify = (entry: Entry) => {
+    for (const listener of [...entry.listeners]) listener();
+  };
+
+  const update = (id: string, change: (view: ChatSessionView, entry: Entry) => Partial<ChatSessionView>) => {
     const entry = entries.get(id);
     if (!entry) return;
-    entry.view = { ...entry.view, ...change(entry.view) };
-    for (const listener of [...entry.listeners]) listener();
+    const patch = change(entry.view, entry);
+    if (patch.state !== undefined) {
+      entry.baseState = patch.state;
+      patch.state = withPendingState(entry.baseState, entry.pending);
+    }
+    if (patch.models !== undefined) {
+      entry.baseModels = patch.models;
+      patch.models = withPendingModels(entry.baseModels, entry.pendingModels);
+    }
+    entry.view = { ...entry.view, ...patch };
+    notify(entry);
   };
 
   const trim = () => {
@@ -85,7 +139,10 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
       .then((raw) => {
         if (entry.cleared !== cleared) raw = null;
         else entry.whole = true;
-        update(id, ({ state }) => ({ loaded: true, state: raw ? applyLoadedState(state, id, raw) : state }));
+        update(id, (_, cur) => ({
+          loaded: true,
+          state: raw ? applyLoadedState(cur.baseState, id, raw) : cur.baseState,
+        }));
       })
       .catch(() => update(id, () => ({ loaded: true })))
       .finally(() => {
@@ -140,14 +197,78 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
     },
 
     setContext(id: string, contextUsed?: number, contextMax?: number) {
-      update(id, ({ state }) => ({ state: { ...state, contextUsed, contextMax } }));
+      update(id, (_, cur) => ({ state: { ...cur.baseState, contextUsed, contextMax } }));
+    },
+
+    /**
+     * Shows a composer choice immediately while Go applies it. Rapid picks on
+     * the same field each get a newer token so an earlier settling call never
+     * clears a later pick; passing the returned meta state on settle avoids any
+     * frame gap before the matching `chat:event` arrives.
+     */
+    optimisticChoice(
+      id: string,
+      patch: OptimisticChoice,
+      modelsPatch?: { adapterId: string; models: ChatModelOption[] }
+    ): (settled?: Partial<ChatState> | null, settledModels?: ChatModelsSnap | null) => void {
+      const entry = entryOf(id);
+      const token = ++entry.nextToken;
+      const keys = Object.keys(patch) as (keyof OptimisticChoice)[];
+      for (const key of keys) {
+        entry.pending[key] = { token, value: patch[key] };
+      }
+      if (modelsPatch) {
+        entry.pendingModels = { token, adapterId: modelsPatch.adapterId, models: modelsPatch.models };
+      }
+      entry.view = {
+        ...entry.view,
+        state: withPendingState(entry.baseState, entry.pending),
+        models: withPendingModels(entry.baseModels, entry.pendingModels),
+      };
+      notify(entry);
+
+      let done = false;
+      return (settled, settledModels) => {
+        if (done) return;
+        done = true;
+        const cur = entries.get(id);
+        if (!cur) return;
+        if (settled) {
+          const seq = settled.seq;
+          const fresh =
+            seq !== undefined
+              ? cur.baseState.seq === undefined || seq >= cur.baseState.seq
+              : cur.baseState.seq === undefined;
+          if (fresh) {
+            cur.baseState = { ...mapChatState(id, settled), items: cur.baseState.items };
+          }
+        }
+        if (settledModels) {
+          cur.baseModels = settledModels;
+        }
+        for (const key of keys) {
+          if (cur.pending[key]?.token === token) delete cur.pending[key];
+        }
+        if (modelsPatch && cur.pendingModels?.token === token) {
+          cur.pendingModels = null;
+        }
+        cur.view = {
+          ...cur.view,
+          state: withPendingState(cur.baseState, cur.pending),
+          models: withPendingModels(cur.baseModels, cur.pendingModels),
+        };
+        notify(cur);
+      };
     },
 
     /** The state snapshot is the record; this only shows a new card before it lands. */
     addApproval(id: string, approval: ChatApproval) {
       const incoming = { ...approval, id: approval.id || "approval" };
-      update(id, ({ state }) => ({
-        state: { ...state, approvals: [...(state.approvals || []).filter((a) => a.id !== incoming.id), incoming] },
+      update(id, (_, cur) => ({
+        state: {
+          ...cur.baseState,
+          approvals: [...(cur.baseState.approvals || []).filter((a) => a.id !== incoming.id), incoming],
+        },
       }));
     },
 
@@ -159,16 +280,18 @@ export function createChatSessions(sources: Sources, keepHidden = KEPT_HIDDEN) {
         // Its conversation has to be read again if it is ever shown again.
         entry.whole = false;
         entry.cleared += 1;
+        entry.pending = {};
+        entry.pendingModels = null;
         if (entry.listeners.size === 0) {
           entries.delete(id);
           return;
         }
       }
-      update(id, (view) => {
+      update(id, (view, cur) => {
         const side = applySideEvent(view.side, id, ev);
         if (side) return { side };
         return {
-          state: applyChatEvent(view.state, id, ev),
+          state: applyChatEvent(cur.baseState, id, ev),
           loaded: view.loaded || (ev.type === "state" && !!ev.state),
         };
       });

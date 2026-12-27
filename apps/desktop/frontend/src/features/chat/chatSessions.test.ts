@@ -85,3 +85,51 @@ test("two panels on one chat read it once, and views change only with the chat",
   assert.equal(chats.view("a"), before);
   assert.deepEqual(reads, ["a"]);
 });
+
+test("optimistic choices apply immediately, survive stale meta events, coalesce rapid clicks, and roll back on error", async () => {
+  const { chats, show } = setup();
+  show("a");
+  await settle();
+  chats.apply({
+    type: "meta",
+    sessionId: "a",
+    seq: 2,
+    state: { sessionId: "a", seq: 2, items: [], working: false, model: "sonnet", effort: "medium", permissionMode: "ask" },
+  });
+
+  // First click: opus
+  const settleFirst = chats.optimisticChoice("a", { model: "opus", effort: "high" });
+  assert.equal(chats.view("a").state.model, "opus");
+  assert.equal(chats.view("a").state.effort, "high");
+
+  // Unrelated in-flight meta event from Go (still on sonnet) must not flash back.
+  chats.apply({
+    type: "meta",
+    sessionId: "a",
+    seq: 3,
+    state: { sessionId: "a", seq: 3, items: [], working: false, model: "sonnet", effort: "medium", permissionMode: "ask", contextUsed: 42 },
+  });
+  assert.equal(chats.view("a").state.model, "opus");
+  assert.equal(chats.view("a").state.contextUsed, 42);
+
+  // Rapid second click: haiku before first settles.
+  const settleSecond = chats.optimisticChoice("a", { model: "haiku", effort: "" });
+  assert.equal(chats.view("a").state.model, "haiku");
+  assert.equal(chats.view("a").state.effort, "");
+
+  // First click resolves late: must not overwrite or clear the newer pick.
+  settleFirst({ sessionId: "a", seq: 4, model: "opus", effort: "high", permissionMode: "ask" });
+  assert.equal(chats.view("a").state.model, "haiku");
+  assert.equal(chats.view("a").state.effort, "");
+
+  // Second click settles with Go's confirmed state.
+  settleSecond({ sessionId: "a", seq: 5, model: "haiku", effort: "", permissionMode: "ask" });
+  assert.equal(chats.view("a").state.model, "haiku");
+  assert.equal(chats.view("a").state.effort, "");
+
+  // Failed mode switch rolls back cleanly to baseState.
+  const settleFail = chats.optimisticChoice("a", { permissionMode: "auto" });
+  assert.equal(chats.view("a").state.permissionMode, "auto");
+  settleFail();
+  assert.equal(chats.view("a").state.permissionMode, "ask");
+});

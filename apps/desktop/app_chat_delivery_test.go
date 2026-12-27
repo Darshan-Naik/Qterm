@@ -18,7 +18,10 @@ import (
 type fakeConn struct {
 	effort      string
 	modes       []string
+	models      []string
 	boosts      []chat.Boosts
+	modeErr     error
+	onSetModel  func(string)
 	mu          sync.Mutex
 	sent        []string
 	interrupted int
@@ -38,9 +41,10 @@ func (c *fakeConn) Interrupt() error {
 }
 func (c *fakeConn) SetPermissionMode(mode string) error {
 	c.mu.Lock()
+	err := c.modeErr
 	c.modes = append(c.modes, mode)
 	c.mu.Unlock()
-	return nil
+	return err
 }
 func (c *fakeConn) SetBoosts(boosts chat.Boosts) error {
 	c.mu.Lock()
@@ -50,7 +54,16 @@ func (c *fakeConn) SetBoosts(boosts chat.Boosts) error {
 }
 func (c *fakeConn) ListModels() ([]core.ChatModel, error)     { return nil, nil }
 func (c *fakeConn) ListCommands() ([]core.ChatCommand, error) { return nil, nil }
-func (c *fakeConn) SetModel(string) error                     { return nil }
+func (c *fakeConn) SetModel(model string) error {
+	c.mu.Lock()
+	fn := c.onSetModel
+	c.models = append(c.models, model)
+	c.mu.Unlock()
+	if fn != nil {
+		fn(model)
+	}
+	return nil
+}
 func (c *fakeConn) Close()                                    { c.mu.Lock(); c.closed = true; c.mu.Unlock() }
 func (c *fakeConn) SetEffort(effort string) error {
 	c.mu.Lock()
