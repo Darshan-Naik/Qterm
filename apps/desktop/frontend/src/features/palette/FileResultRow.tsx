@@ -1,5 +1,4 @@
-import { getFileIcon } from "@/features/files";
-import { cn } from "@/lib/utils";
+import { FileIcon } from "@/features/files";
 import { MatchText } from "@/components/ui/match-text";
 
 /** A file result row: icon, file name, and optional parent directory with matched letters highlighted. */
@@ -21,12 +20,11 @@ export function FileResultRow({
   const slash = path.lastIndexOf("/");
   const base = path.slice(slash + 1);
   const dir = slash >= 0 ? path.slice(0, slash) : "";
-  const { Icon, className } = getFileIcon(path);
   const useSplit = baseIndexes !== undefined || dirIndexes !== undefined;
 
   return (
     <>
-      <Icon className={cn("size-4 shrink-0", className)} />
+      <FileIcon path={path} className="size-4" />
       <span className="min-w-0 flex-1 truncate">
         {useSplit ? (
           <MatchText text={base || path} indexes={baseIndexes} />

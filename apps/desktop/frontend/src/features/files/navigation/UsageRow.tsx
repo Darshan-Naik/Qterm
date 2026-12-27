@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { getFileIcon } from "../fileIcons";
+import { FileIcon } from "../FileIcon";
 import { previewParts, type Usage, type UsageKind } from "./usages";
 
 const BADGES: Partial<Record<UsageKind, { label: string; className: string }>> = {
@@ -10,12 +10,11 @@ const BADGES: Partial<Record<UsageKind, { label: string; className: string }>> =
 
 /** One usage: its line with the name marked, and where it is. */
 export function UsageRow({ usage }: { usage: Usage }) {
-  const { Icon, className } = getFileIcon(usage.label);
   const badge = BADGES[usage.kind];
   const { before, name, after } = previewParts(usage);
   return (
     <>
-      <Icon className={cn("size-4 shrink-0", className)} />
+      <FileIcon path={usage.label} className="size-4" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-mono text-[12px]">
           {before}

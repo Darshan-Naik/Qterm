@@ -1,6 +1,6 @@
 import { FileSymlink, Loader2 } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
-import { getFileIcon } from "@/features/files/fileIcons";
+import { FileIcon } from "@/features/files/FileIcon";
 import { openDiffViewer, openFileViewer } from "@/features/files/open";
 import { cn } from "@/lib/utils";
 import { useGitCommitDetail } from "@/queries";
@@ -46,7 +46,6 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
         </li>
       ) : null}
       {files.map((file) => {
-        const { Icon, className: iconClass } = getFileIcon(file.path);
         const slash = file.path.lastIndexOf("/");
         const name = slash === -1 ? file.path : file.path.slice(slash + 1);
         const dir = file.oldPath ? `${file.oldPath} →` : slash === -1 ? "" : file.path.slice(0, slash);
@@ -72,7 +71,7 @@ export function GitCommitFiles({ projectId, path, row }: { projectId: string; pa
                 })
               }
             >
-              <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+              <FileIcon path={file.path} />
               <span className="truncate">{name}</span>
               {dir ? <span className="min-w-0 truncate text-[10.5px] text-muted-foreground">{dir}</span> : null}
             </button>

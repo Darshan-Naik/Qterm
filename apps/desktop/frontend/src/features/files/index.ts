@@ -23,4 +23,5 @@ export { FileViewerOverlay } from "./FileViewerOverlay";
 export { FileTree } from "./FileTree";
 export { importDroppedFiles } from "./importDropped";
 export { languageOf, mediaKindOf, previewKindOf } from "./fileKinds";
-export { getFileIcon, getFolderIcon } from "./fileIcons";
+export { FileIcon } from "./FileIcon";
+export { FolderIcon } from "./FolderIcon";

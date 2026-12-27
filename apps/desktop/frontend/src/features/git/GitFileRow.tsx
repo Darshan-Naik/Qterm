@@ -1,5 +1,5 @@
 import { FileSymlink } from "lucide-react";
-import { getFileIcon } from "@/features/files/fileIcons";
+import { FileIcon } from "@/features/files/FileIcon";
 import { openFileViewer } from "@/features/files/open";
 import { cn } from "@/lib/utils";
 import { uiStore } from "@/store/ui";
@@ -32,7 +32,6 @@ export function GitFileRow({
 }) {
   const letter = statusLetter(file.code);
   const { dir, name } = fileParts(file.path);
-  const { Icon, className: iconClass } = getFileIcon(file.path);
   const spinning = busy === `file:${file.path}` || busy === `discard:${file.path}`;
   const canOpenFile = letter !== "D";
 
@@ -63,7 +62,7 @@ export function GitFileRow({
         title={file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
         onClick={onOpen}
       >
-        <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+        <FileIcon path={file.path} />
         <span className={cn("truncate text-foreground", letter === "D" && "line-through decoration-muted-foreground/60")}>
           {name}
         </span>

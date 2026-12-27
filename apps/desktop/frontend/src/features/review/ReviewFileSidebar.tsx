@@ -3,7 +3,8 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronRight, CircleCheck, List, ListTree, Search, X } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { DiffFileTree, NoteCount, type DiffFile } from "@/features/diff";
-import { getFileIcon, getFolderIcon } from "@/features/files/fileIcons";
+import { FileIcon } from "@/features/files/FileIcon";
+import { FolderIcon } from "@/features/files/FolderIcon";
 import { buildFileTree, compactTree, flattenTree } from "@/features/git/fileTree";
 import { readDevice, writeDevice } from "@/lib/deviceStore";
 import { fuzzyFilter } from "@/lib/fuzzy";
@@ -146,7 +147,6 @@ export function ReviewFileSidebar({
               const { node, depth } = row;
               if (node.kind === "dir") {
                 const open = !collapsed.has(node.path);
-                const { Icon: FolderIcon, className: folderClass } = getFolderIcon(open);
                 return (
                   <div
                     key={`dir:${node.path}`}
@@ -171,7 +171,7 @@ export function ReviewFileSidebar({
                           open && "rotate-90",
                         )}
                       />
-                      <FolderIcon className={cn("size-3.5 shrink-0", folderClass)} />
+                      <FolderIcon path={node.path} open={open} />
                       <span className="min-w-0 flex-1 truncate">{node.name}</span>
                       <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">
                         {node.files.length}
@@ -181,7 +181,6 @@ export function ReviewFileSidebar({
                 );
               }
               const { file } = node;
-              const { Icon, className: iconClass } = getFileIcon(file.path);
               const viewed = isViewed(file);
               return (
                 <div
@@ -204,7 +203,7 @@ export function ReviewFileSidebar({
                       activePath === file.path && "bg-accent text-accent-foreground",
                     )}
                   >
-                    <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+                    <FileIcon path={file.path} />
                     <span
                       className={cn(
                         "min-w-0 flex-1 truncate",

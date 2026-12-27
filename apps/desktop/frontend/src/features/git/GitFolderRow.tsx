@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { getFolderIcon } from "@/features/files/fileIcons";
+import { FolderIcon } from "@/features/files/FolderIcon";
 import { cn } from "@/lib/utils";
 import { GitRowActions } from "./GitRowActions";
 
@@ -26,7 +26,6 @@ export function GitFolderRow({
   onToggle: () => void;
   onDiscard: () => void;
 }) {
-  const { Icon, className: iconClass } = getFolderIcon(open);
   return (
     <div
       className="group/row relative flex min-w-0 items-center gap-1.5 py-1.5 pr-3 hover:bg-accent/60"
@@ -40,7 +39,7 @@ export function GitFolderRow({
         onClick={onToggleOpen}
       >
         <ChevronRight className={cn("-ml-1 size-3 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
-        <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+        <FolderIcon path={path} open={open} />
         <span className="truncate text-foreground">{name}</span>
       </button>
       <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{count}</span>

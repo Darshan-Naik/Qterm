@@ -12,7 +12,7 @@ import { focusSession, isUnbound } from "@/lib/sessions";
 import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib/fuzzy";
 import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
-import { getFileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol } from "@/features/files";
+import { FileIcon, openAbsoluteFile, openFileViewer, type ProjectSymbol } from "@/features/files";
 import { cn } from "@/lib/utils";
 import { SearchScrollback } from "../../../wailsjs/go/main/App";
 import { parseGlobs, splitLineSuffix } from "./fuzzy";
@@ -380,8 +380,6 @@ export function QuickOpen() {
     ) : viewMode === "tree" ? (
       treeRows.map((row, i) => {
         if (row.kind === "folder" || row.kind === "file") {
-          const fileIcon = row.kind === "file" ? getFileIcon(row.path) : null;
-          const FileIcon = fileIcon?.Icon;
           return (
             <Command.Item
               key={`${row.kind}:${row.path}`}
@@ -395,7 +393,7 @@ export function QuickOpen() {
               ) : (
                 <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
               )}
-              {FileIcon ? <FileIcon className={cn("size-3.5 shrink-0", fileIcon?.className)} /> : null}
+              {row.kind === "file" ? <FileIcon path={row.path} /> : null}
               <span
                 className={cn(
                   "min-w-0 flex-1 truncate",

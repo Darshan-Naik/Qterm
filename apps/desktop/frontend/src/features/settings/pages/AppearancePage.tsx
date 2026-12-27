@@ -12,7 +12,8 @@ import {
   useUI,
 } from "@/store/ui";
 import { editorAutoSave } from "@/features/files/autoSavePref";
-import { ThemePicker } from "@/features/themes";
+import { useIconThemes } from "@/features/extensions/iconThemes";
+import { IconThemePicker, ThemePicker } from "@/features/themes";
 import { GetOpenAtLogin, SetOpenAtLogin } from "../../../../wailsjs/go/main/App";
 import { PageTitle } from "../ui/PageTitle";
 import { SectionLabel } from "../ui/SectionLabel";
@@ -28,6 +29,7 @@ import { saveMotionLevel, useMotionLevel, type MotionLevel } from "@/lib/motion"
 export function AppearancePage() {
   const uiZoom = useUI((s) => s.uiZoom);
   const motion = useMotionLevel();
+  const hasIconThemes = useIconThemes().choices.length > 0;
   const composerGlow = useUI((s) => s.composerGlow);
   const botBubbles = useUI((s) => s.botBubbles);
   const menuBarIcon = useUI((s) => s.menuBarIcon);
@@ -62,6 +64,7 @@ export function AppearancePage() {
       <SectionLabel>Look</SectionLabel>
       <SettingCard>
         <SettingRow title="Color theme" control={<ThemePicker />} />
+        {hasIconThemes ? <SettingRow title="File icons" control={<IconThemePicker />} /> : null}
       </SettingCard>
 
       <div className="mt-6">

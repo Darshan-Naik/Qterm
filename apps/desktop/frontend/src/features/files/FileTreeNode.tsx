@@ -27,7 +27,8 @@ import {
 import { cn } from "@/lib/utils";
 import type { DirEntry } from "./types";
 import type { TreeAction, TreeDragPhase } from "./treeActionTypes";
-import { getFileIcon, getFolderIcon } from "./fileIcons";
+import { FileIcon } from "./FileIcon";
+import { FolderIcon } from "./FolderIcon";
 import { useLineBlameEnabled } from "./fileBlamePref";
 import { DROP_DIR_ATTR } from "./fileTreeDnd";
 import { parentOf } from "./treeModel";
@@ -68,7 +69,6 @@ export const FileTreeNode = memo(function FileTreeNode({
 }) {
   const isDir = entry.kind === "dir";
   const blameOn = useLineBlameEnabled();
-  const { Icon, className: iconClass } = isDir ? getFolderIcon(expanded) : getFileIcon(entry.path);
   const act = (action: TreeAction) => () => onAction(action, entry);
 
   const label = (
@@ -76,7 +76,7 @@ export const FileTreeNode = memo(function FileTreeNode({
       <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground">
         {isDir ? <ChevronRight className={cn("size-3.5 transition-transform", expanded && "rotate-90")} /> : null}
       </span>
-      <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+      {isDir ? <FolderIcon path={entry.path} open={expanded} /> : <FileIcon path={entry.path} />}
     </>
   );
 

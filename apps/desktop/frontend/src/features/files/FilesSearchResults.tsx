@@ -11,7 +11,7 @@ import {
   type SearchViewMode,
 } from "@/lib/textSearchTree";
 import { cn } from "@/lib/utils";
-import { getFileIcon } from "./fileIcons";
+import { FileIcon } from "./FileIcon";
 import type { SearchMatch } from "./types";
 
 const NAME_HITS_KEY = "name:";
@@ -280,14 +280,13 @@ export function FilesSearchResults({
               break;
             case "match-flat": {
               const m = row.match;
-              const { Icon, className } = getFileIcon(m.path);
               content = (
                 <button
                   type="button"
                   className="flex w-full cursor-pointer items-start gap-2 px-2.5 py-1.5 text-left hover:bg-sidebar-accent/60"
                   onClick={() => onOpenMatch(m.path, m.line)}
                 >
-                  <Icon className={cn("mt-0.5 size-3.5 shrink-0", className)} />
+                  <FileIcon path={m.path} className="mt-0.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-[11px] text-foreground/90">
                       {highlightQueryMatch(m.snippet.trim(), query, caseSensitive)}
@@ -343,7 +342,6 @@ function SidebarFileRow({
   const slash = path.lastIndexOf("/");
   const base = path.slice(slash + 1);
   const dir = slash >= 0 ? path.slice(0, slash) : "";
-  const { Icon, className } = getFileIcon(path);
   const useSplit = baseIndexes !== undefined || dirIndexes !== undefined;
 
   return (
@@ -356,7 +354,7 @@ function SidebarFileRow({
       )}
       onClick={onClick}
     >
-      <Icon className={cn("size-3.5 shrink-0", className)} />
+      <FileIcon path={path} />
       <span className="min-w-0 flex-1 truncate">
         {useSplit ? (
           <MatchText text={base} indexes={baseIndexes} />
@@ -416,8 +414,6 @@ function TreeHeaderRow({
   collapsed: boolean;
   onClick: () => void;
 }) {
-  const fileIcon = kind === "file" && path ? getFileIcon(path) : null;
-  const FileIcon = fileIcon?.Icon;
   return (
     <button
       type="button"
@@ -430,7 +426,7 @@ function TreeHeaderRow({
       ) : (
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       )}
-      {FileIcon ? <FileIcon className={cn("size-3.5 shrink-0", fileIcon?.className)} /> : null}
+      {kind === "file" && path ? <FileIcon path={path} /> : null}
       <span className="min-w-0 flex-1 truncate text-foreground/90">{label}</span>
       <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{count}</span>
     </button>

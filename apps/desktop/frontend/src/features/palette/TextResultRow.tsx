@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { SearchMatch } from "@/features/files";
-import { getFileIcon } from "@/features/files";
-import { cn } from "@/lib/utils";
+import { FileIcon } from "@/features/files";
 
 export function highlightQueryMatch(snippet: string, query: string, caseSensitive: boolean): ReactNode {
   const q = query.trim();
@@ -35,7 +34,6 @@ export function TextResultRow({
   caseSensitive: boolean;
   hidePath?: boolean;
 }) {
-  const { Icon, className } = getFileIcon(match.path);
   return (
     <>
       {hidePath ? (
@@ -43,7 +41,7 @@ export function TextResultRow({
           {match.line}
         </span>
       ) : (
-        <Icon className={cn("size-4 shrink-0", className)} />
+        <FileIcon path={match.path} className="size-4" />
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-mono text-[12px]">

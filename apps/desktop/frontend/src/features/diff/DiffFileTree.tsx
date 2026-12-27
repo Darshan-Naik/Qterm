@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleCheck } from "lucide-react";
-import { getFileIcon } from "@/features/files/fileIcons";
+import { FileIcon } from "@/features/files/FileIcon";
 import { cn } from "@/lib/utils";
 import { NoteCount } from "./NoteCount";
 import type { DiffFile } from "./parseDiff";
@@ -46,7 +46,6 @@ export function DiffFileTree({
           const file = files[vItem.index];
           if (!file) return null;
           const name = file.path.split("/").pop() || file.path;
-          const { Icon, className: iconClass } = getFileIcon(file.path);
           const viewed = isViewed?.(file) ?? false;
           return (
             <div
@@ -64,7 +63,7 @@ export function DiffFileTree({
                 )}
                 onClick={() => onJump(file.path)}
               >
-                <Icon className={cn("size-3.5 shrink-0", iconClass)} />
+                <FileIcon path={file.path} />
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate",
