@@ -65,6 +65,7 @@ type App struct {
 	scrollback       *scrollback.Store
 	ptyOut           *ptyemit.Coalescer
 	bridge           *bridge.Server
+	plugins          *pluginGate // agents whose plugin is being updated
 	control          *control.Server
 	activity         *activity.Tracker // what every session's agent is doing
 	trayLater        trayTimer

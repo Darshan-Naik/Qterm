@@ -143,6 +143,7 @@ func (a *App) writeResumeCommand(qtermID, cli, sessionID string) {
 		cmd += "\n"
 	}
 	go func(id, payload string) {
+		a.plugins.wait(cli, pluginGateWait)
 		time.Sleep(350 * time.Millisecond)
 		// The app typing it, not the user: managed sessions resume too.
 		_ = a.WriteSessionInternal(id, payload)

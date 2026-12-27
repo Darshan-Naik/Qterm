@@ -149,7 +149,7 @@ func (a *App) RunProviderUpdate(adapterID string) ProviderUpdate {
 	after := a.providerUpdates().Update(adapterID)
 	// A newer CLI may take hooks it was connected without. Others wait for the
 	// next launch.
-	go a.upgradeOutdatedAgentCLIs()
+	go a.upgradeOutdatedAgentCLIs(nil)
 	return after
 }
 

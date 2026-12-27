@@ -65,8 +65,11 @@ func (a *App) startAgentBridge() {
 	}
 	a.bridge = srv
 	agentcli.RefreshInstalledRelays(a.store.DataDir())
-	a.upgradeOutdatedAgentCLIs()
-	go a.autoConnectAvailableCLIs()
+	a.plugins = newPluginGate()
+	go func() {
+		a.upgradeOutdatedAgentCLIs(a.plugins)
+		a.autoConnectAvailableCLIs()
+	}()
 }
 
 func (a *App) ListAgentCLIs() []agentcli.CLIInfo {
@@ -290,19 +293,26 @@ func (a *App) providersChanged() {
 // upgradeOutdatedAgentCLIs runs on launch after an app update (or any time the
 // installed Qterm plugin is older than this build). Connected CLIs get a fresh
 // skills, hooks, and MCP package, including copies the CLI cached at install time.
-func (a *App) upgradeOutdatedAgentCLIs() {
-	if a == nil {
-		return
+// With a gate, each agent's sessions wait there until it is done.
+func (a *App) upgradeOutdatedAgentCLIs(gate *pluginGate) {
+	var behind []agentcli.CLIInfo
+	var ids []string
+	for _, cli := range a.ListAgentCLIs() {
+		if cli.Installed && (cli.Outdated || agentcli.PluginSnapshotsStale(cli.ID)) {
+			behind = append(behind, cli)
+			ids = append(ids, cli.ID)
+		}
+	}
+	if gate != nil {
+		gate.hold(ids)
 	}
 	var names []string
-	for _, cli := range a.ListAgentCLIs() {
-		if !cli.Installed {
-			continue
+	for _, cli := range behind {
+		_, err := a.InstallAgentCLI(cli.ID)
+		if gate != nil {
+			gate.release(cli.ID)
 		}
-		if !cli.Outdated && !agentcli.PluginSnapshotsStale(cli.ID) {
-			continue
-		}
-		if _, err := a.InstallAgentCLI(cli.ID); err != nil {
+		if err != nil {
 			println("agent plugin upgrade:", cli.ID, err.Error())
 			continue
 		}

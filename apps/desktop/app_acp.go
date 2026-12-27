@@ -153,6 +153,7 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 	if err := a.checkChatCLI(sessionID, adapterID); err != nil {
 		return nil, nil, err
 	}
+	a.plugins.wait(adapterID, pluginGateWait)
 	cwd := a.chatCwd(meta)
 	opts := core.ChatStartOptions{
 		SessionID:      sessionID,
