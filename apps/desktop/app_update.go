@@ -54,6 +54,9 @@ func (a *App) startAppUpdates() {
 			}
 		},
 	})
+	if canSelfUpdate() {
+		go func() { _ = update.RemoveInstalled(appmode.AppVersion) }()
+	}
 	if a.consumeAppUpdated() {
 		a.upd.NoteUpdated()
 	}

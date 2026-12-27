@@ -289,4 +289,16 @@ func TestFetchOffersOnlyWholeInstallers(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(dir, "*2.0.0*")); len(left) != 0 {
 		t.Fatalf("left behind %v", left)
 	}
+	if err := RemoveInstalled("2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := NewestReady(); !ok {
+		t.Fatal("removed one still to be installed")
+	}
+	if err := RemoveInstalled("2.1.0"); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.dmg*")); len(left) != 0 {
+		t.Fatalf("kept what is installed: %v", left)
+	}
 }

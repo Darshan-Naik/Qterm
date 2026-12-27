@@ -132,8 +132,19 @@ func cacheVersion(name string) string {
 
 // RemoveStaleCache deletes cached installers older than latest.
 func RemoveStaleCache(latest string) error {
-	latest = Normalize(latest)
-	if latest == "" {
+	return removeCached(latest, func(order int) bool { return order < 0 })
+}
+
+// RemoveInstalled deletes the installer of the version now running, and older
+// ones: they have done their job.
+func RemoveInstalled(current string) error {
+	return removeCached(current, func(order int) bool { return order <= 0 })
+}
+
+// removeCached deletes the installers whose order next to version is spent.
+func removeCached(version string, spent func(order int) bool) error {
+	version = Normalize(version)
+	if version == "" {
 		return nil
 	}
 	dir, err := CacheDir()
@@ -152,7 +163,7 @@ func RemoveStaleCache(latest string) error {
 			continue
 		}
 		ver := cacheVersion(e.Name())
-		if ver == "" || Compare(ver, latest) >= 0 {
+		if ver == "" || !spent(Compare(ver, version)) {
 			continue
 		}
 		_ = os.Remove(filepath.Join(dir, e.Name()))
