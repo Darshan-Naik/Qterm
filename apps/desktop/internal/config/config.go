@@ -671,11 +671,12 @@ type ScheduleChat struct {
 	PermissionMode string `json:"permissionMode,omitempty"`
 }
 
-// ScheduleTiming is when one runs: an interval or five-field cron.
+// ScheduleTiming is when one runs: an interval, five-field cron or one moment.
 type ScheduleTiming struct {
 	Kind         string `json:"kind"`
 	EveryMinutes int    `json:"everyMinutes,omitempty"`
 	Expr         string `json:"expr,omitempty"`
+	At           int64  `json:"at,omitempty"`
 }
 
 // ScheduleRunMeta is one past run.

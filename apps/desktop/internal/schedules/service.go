@@ -41,6 +41,9 @@ var errBusy = errors.New("Its session is in the middle of something. Try again w
 const (
 	tickMS      = 30 * time.Second
 	missedGrace = 30 * time.Minute
+	// A one-off has no next time, so it runs however late the app gets to it,
+	// up to a day.
+	onceGrace = 24 * time.Hour
 	// After a launch or a wake, before anything is started. macOS wakes
 	// briefly on its own and goes straight back to sleep: an agent started in
 	// one of those is frozen mid-turn seconds later.
@@ -65,6 +68,8 @@ type Service struct {
 	settledAt time.Time
 	lastTick  time.Time
 	running   map[string]*activeRun // schedule id → active run
+	// oncePoll is how often a one-off waiting for its session looks again.
+	oncePoll time.Duration
 }
 
 // NewService loads schedules, reconciles any stale running entries from a
@@ -95,6 +100,7 @@ func NewService(initial []Schedule, host Host) *Service {
 		stopCh:    make(chan struct{}),
 		settledAt: time.Now().Add(settleMS),
 		running:   map[string]*activeRun{},
+		oncePoll:  tickMS,
 	}
 	if reconciled && host != nil {
 		svc.persistLocked()
@@ -181,6 +187,17 @@ func (s *Service) tickAt(now time.Time) {
 		}
 		changed = true
 		scheduledFor := a.NextRunAt
+		if a.Timing.Kind == KindOnce {
+			if now.UnixMilli()-scheduledFor > onceGrace.Milliseconds() {
+				a.Enabled = false
+				s.pushRunLocked(a, endedRun(scheduledFor, now, StatusMissed, ""))
+				continue
+			}
+			// Stays on until its run begins, so one the app closes on is still due.
+			ctx, ar := s.claimLocked(a.ID)
+			go s.runOnce(ctx, ar, a.ID, scheduledFor)
+			continue
+		}
 		next, err := NextRunAfter(a.Timing, now)
 		if err != nil {
 			// A schedule that stopped making sense: stop trying.
@@ -191,22 +208,77 @@ func (s *Service) tickAt(now time.Time) {
 		// Moved on before the run starts, so a slow start isn't taken for a run
 		// that is still due.
 		a.NextRunAt = next.UnixMilli()
-		if a.Timing.Kind == "cron" && now.UnixMilli()-scheduledFor > missedGrace.Milliseconds() {
+		if a.Timing.Kind == KindCron && now.UnixMilli()-scheduledFor > missedGrace.Milliseconds() {
 			s.pushRunLocked(a, endedRun(scheduledFor, now, StatusMissed, ""))
 			continue
 		}
 		ctx, ar := s.claimLocked(a.ID)
-		go func(id string) {
-			if err := s.begin(ar, id); err != nil {
-				s.release(ar, id)
-				s.recordUnstarted(id, scheduledFor, err)
-				return
-			}
-			s.execute(ctx, ar, id, scheduledFor, TriggerScheduled)
-		}(a.ID)
+		go s.runDue(ctx, ar, a.ID, scheduledFor)
 	}
 	if changed {
 		s.persistLocked()
+	}
+}
+
+func (s *Service) runDue(ctx context.Context, ar *activeRun, id string, scheduledFor int64) {
+	if err := s.begin(ar, id); err != nil {
+		s.release(ar, id)
+		s.recordUnstarted(id, scheduledFor, err)
+		return
+	}
+	s.execute(ctx, ar, id, scheduledFor, TriggerScheduled)
+}
+
+// runOnce runs a one-off. One that finds its session at work waits for it:
+// there is no next slot to be the retry.
+func (s *Service) runOnce(ctx context.Context, ar *activeRun, id string, scheduledFor int64) {
+	poll := time.NewTicker(s.oncePoll)
+	defer poll.Stop()
+	deadline := time.Now().Add(MaxRunWait)
+	for {
+		a, ok := s.Get(id)
+		if !ok || !a.Enabled || a.NextRunAt != scheduledFor {
+			// Deleted, paused or moved to another time while it waited.
+			s.release(ar, id)
+			return
+		}
+		if a.SessionID == "" || s.host == nil || !s.host.IsBusy(a.SessionID) || time.Now().After(deadline) {
+			break
+		}
+		select {
+		case <-poll.C:
+		case <-ctx.Done():
+			if !s.stopping() {
+				s.turnOff(id)
+			}
+			s.release(ar, id)
+			return
+		}
+	}
+	s.turnOff(id)
+	s.runDue(ctx, ar, id, scheduledFor)
+}
+
+// stopping: the app is closing.
+func (s *Service) stopping() bool {
+	select {
+	case <-s.stopCh:
+		return true
+	default:
+		return false
+	}
+}
+
+// turnOff ends a one-off whose time has come.
+func (s *Service) turnOff(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.items {
+		if s.items[i].ID == id {
+			s.items[i].Enabled = false
+			s.persistLocked()
+			return
+		}
 	}
 }
 
@@ -557,6 +629,9 @@ func (s *Service) Create(in Input, createdBy string) (Schedule, error) {
 	if err != nil {
 		return Schedule{}, err
 	}
+	if in.Timing.Kind == KindOnce {
+		in.ExpiresAt = nil // over after its run anyway
+	}
 	enabled := true
 	if in.Enabled != nil {
 		enabled = *in.Enabled
@@ -606,6 +681,10 @@ func (s *Service) Update(id string, patch Patch) (Schedule, error) {
 			if err != nil {
 				return Schedule{}, err
 			}
+			// A one-off that is over runs again once it has a new time.
+			if a.over() && a.ArchivedAt == 0 {
+				a.Enabled = true
+			}
 			a.Timing = *patch.Timing
 			a.NextRunAt = at.UnixMilli()
 		}
@@ -632,6 +711,9 @@ func (s *Service) Update(id string, patch Patch) (Schedule, error) {
 		}
 		if patch.ExpiresAtSet {
 			a.ExpiresAt = patch.ExpiresAtVal
+		}
+		if a.Timing.Kind == KindOnce {
+			a.ExpiresAt = nil
 		}
 		if patch.Chat != nil {
 			a.Chat = cleanChoices(patch.Chat)

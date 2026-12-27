@@ -89,6 +89,9 @@ func TestAutoReviewOfCalls(t *testing.T) {
 		{"a terminal of the app's", tool("qterm", "create_terminal"), true},
 		{"typing into one", tool("qterm", "write_terminal"), false},
 		{"dropping a project", tool("qterm", "delete_project"), false},
+		{"scheduling", tool("qterm", "create_schedule"), true},
+		{"changing a schedule", tool("qterm", "update_schedule"), false},
+		{"the same by its former name", tool("qterm", "automations_update"), false},
 		{"a push", jsonValue{"kind": "execute", "rawInput": map[string]any{"CommandLine": "git push"}}, false},
 	}
 	for _, c := range cases {

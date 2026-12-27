@@ -295,7 +295,7 @@ var (
 	riskyAppToolRE = regexp.MustCompile(
 		`^(close_|remove_|delete_|interrupt_|computer_(click|drag|key|type|set_value|scroll|open_app)` +
 			`|write_terminal|clear_input|app_extension_install|create_bot|update_bot|bot_cancel_job` +
-			`|automations_(delete|update|cancel)|team_(dismiss|finish|interrupt))`)
+			`|update_schedule|cancel_schedule_run|automations_(delete|update|cancel)|team_(dismiss|finish|interrupt))`)
 	camelRE = regexp.MustCompile(`([a-z0-9])([A-Z])`)
 )
 

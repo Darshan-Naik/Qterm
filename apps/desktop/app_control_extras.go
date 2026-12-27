@@ -1,9 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
+	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/schedules"
 )
@@ -52,32 +54,33 @@ func anyFloat(v any) float64 {
 }
 
 func scheduleView(a schedules.Schedule) map[string]any {
-	var expires any
+	stamp := func(ms int64) string { return time.UnixMilli(ms).UTC().Format(time.RFC3339) }
+	var expires, last any
 	if a.ExpiresAt != nil {
-		expires = time.UnixMilli(*a.ExpiresAt).UTC().Format(time.RFC3339)
+		expires = stamp(*a.ExpiresAt)
 	}
-	var last any
 	if len(a.Runs) > 0 {
 		r := a.Runs[0]
-		last = map[string]any{
-			"status": r.Status, "at": time.UnixMilli(r.StartedAt).UTC().Format(time.RFC3339),
-			"summary": r.Summary, "error": r.Error,
-		}
+		last = map[string]any{"status": r.Status, "at": stamp(r.StartedAt), "summary": r.Summary, "error": r.Error}
+	}
+	var timing any = a.Timing
+	if a.Timing.Kind == schedules.KindOnce {
+		timing = map[string]any{"kind": a.Timing.Kind, "at": stamp(a.Timing.At)}
 	}
 	return map[string]any{
-		"automationId": a.ID,
-		"name":         a.Name,
-		"projectId":    a.ProjectID,
-		"prompt":       a.Prompt,
-		"schedule":     a.Timing,
-		"session":      a.SessionMode,
-		"sessionId":    a.SessionID,
-		"notify":       a.Notify,
-		"enabled":      a.Enabled,
-		"nextRunAt":    time.UnixMilli(a.NextRunAt).UTC().Format(time.RFC3339),
-		"runCount":     a.RunCount,
-		"expiresAt":    expires,
-		"lastRun":      last,
+		"scheduleId": a.ID,
+		"name":       a.Name,
+		"projectId":  a.ProjectID,
+		"prompt":     a.Prompt,
+		"schedule":   timing,
+		"session":    a.SessionMode,
+		"sessionId":  a.SessionID,
+		"notify":     a.Notify,
+		"enabled":    a.Enabled,
+		"nextRunAt":  stamp(a.NextRunAt),
+		"runCount":   a.RunCount,
+		"expiresAt":  expires,
+		"lastRun":    last,
 	}
 }
 
@@ -101,93 +104,122 @@ func (h *controlHost) SchedulesList(caller string, args map[string]any) (any, er
 	return out, nil
 }
 
-func timingFromArgs(args map[string]any) (schedules.Timing, error) {
-	cron, _ := args["cron"].(string)
-	every, hasEvery := args["everyMinutes"]
-	if cron != "" && hasEvery {
-		return schedules.Timing{}, control.Fail("Give either everyMinutes or cron, not both.")
-	}
-	if cron != "" {
-		return schedules.Timing{Kind: "cron", Expr: cron}, nil
-	}
-	if hasEvery {
-		mins := 0
-		switch v := every.(type) {
-		case float64:
-			mins = int(v)
-		case int:
-			mins = v
-		default:
-			return schedules.Timing{}, control.Fail("everyMinutes has to be a number.")
+// timingFromArgs is when to run, by whichever of the three ways to say it was
+// used; nil for none.
+func timingFromArgs(args map[string]any) (*schedules.Timing, error) {
+	cron, at := argString(args, "cron"), argString(args, "at")
+	every := args["everyMinutes"]
+	given := 0
+	for _, is := range []bool{cron != "", at != "", every != nil} {
+		if is {
+			given++
 		}
-		return schedules.Timing{Kind: "interval", EveryMinutes: mins}, nil
 	}
-	return schedules.Timing{}, control.Fail("Need everyMinutes or cron.")
+	switch {
+	case given == 0:
+		return nil, nil
+	case given > 1:
+		return nil, control.Fail("Give only one of everyMinutes, cron and at.")
+	case cron != "":
+		return &schedules.Timing{Kind: schedules.KindCron, Expr: cron}, nil
+	case at != "":
+		moment, ok := schedules.ParseMoment(at, time.Local)
+		if !ok {
+			return nil, control.Fail(`"at" has to be an ISO 8601 date and time.`)
+		}
+		return &schedules.Timing{Kind: schedules.KindOnce, At: moment.UnixMilli()}, nil
+	}
+	switch every.(type) {
+	case float64, int:
+		return &schedules.Timing{Kind: schedules.KindInterval, EveryMinutes: anyInt(every, 0)}, nil
+	}
+	return nil, control.Fail("everyMinutes has to be a number.")
 }
 
-// scheduleSession is where a schedule runs: the caller's own session, or a
-// fresh one each time. A session someone else runs can't be put on a schedule
-// of its own.
-func (h *controlHost) scheduleSession(caller, asked string) (mode, sessionID string, err error) {
+// expiryFromArgs is when a schedule stops by itself. Nil with ok is never.
+func expiryFromArgs(args map[string]any) (at *int64, ok bool, err error) {
+	days, ok := args["expiresInDays"].(float64)
+	switch {
+	case !ok:
+		return nil, false, nil
+	case days < 0:
+		return nil, false, control.Fail("expiresInDays must be 0 (never) or a positive number.")
+	case days == 0:
+		return nil, true, nil
+	}
+	return inDays(days), true, nil
+}
+
+func inDays(days float64) *int64 {
+	ms := time.Now().Add(time.Duration(days * float64(24*time.Hour))).UnixMilli()
+	return &ms
+}
+
+// scheduleSession is where a schedule runs: a session it continues in, the
+// caller's own unless another is named, or a fresh one each time (no id). A
+// session someone else runs can't be put on a schedule of its own.
+func (h *controlHost) scheduleSession(caller, asked string) (config.SessionMeta, error) {
+	id := asked
 	switch strings.ToLower(asked) {
 	case schedules.SessionFresh:
-		return schedules.SessionFresh, "", nil
+		return config.SessionMeta{}, nil
 	case "", "this", schedules.SessionSame:
-	default:
-		return "", "", control.Fail(`"session" has to be "this" or "fresh".`)
+		id = caller
 	}
-	if c := h.caller(caller); c.OnOrchestrator() || c.Role == control.RoleWorker {
-		return "", "", control.Fail(`This session is run by someone else, so it cannot be scheduled. Use session "fresh".`)
+	meta, ok := h.app.sessionMeta(id)
+	if !ok || meta.Archived || !runsAgent(meta) {
+		return config.SessionMeta{}, control.Fail(fmt.Sprintf(`No session %q. "session" is "this", "fresh" or an id from list_sessions.`, asked))
 	}
-	return schedules.SessionSame, caller, nil
+	switch c := h.caller(id); {
+	case c.OnOrchestrator() || c.Role == control.RoleWorker:
+		return config.SessionMeta{}, control.Fail(`That session is run by someone else, so it cannot be scheduled. Use session "fresh".`)
+	case c.Role == control.RoleBot && id != caller:
+		return config.SessionMeta{}, control.Fail("That is a bot's own conversation. Ask the bot with ask_bot instead.")
+	}
+	return meta, nil
 }
 
 func (h *controlHost) SchedulesCreate(caller string, args map[string]any) (any, error) {
 	if h.app.schedules == nil {
 		return nil, control.Fail("Schedules are not ready.")
 	}
-	name, _ := args["name"].(string)
-	prompt, _ := args["prompt"].(string)
-	projectID, _ := args["projectId"].(string)
-	if projectID == "" {
-		projectID = h.callerProjectID(caller)
-	}
-	sched, err := timingFromArgs(args)
+	timing, err := timingFromArgs(args)
 	if err != nil {
 		return nil, err
 	}
-	session, sessionID, err := h.scheduleSession(caller, argString(args, "session"))
+	if timing == nil {
+		return nil, control.Fail("Say when: everyMinutes, cron or at.")
+	}
+	in := schedules.Input{
+		Name: argString(args, "name"), Prompt: argString(args, "prompt"), Timing: *timing,
+		SessionMode: schedules.SessionFresh, Notify: argString(args, "notify"),
+	}
+	target, err := h.scheduleSession(caller, argString(args, "session"))
 	if err != nil {
 		return nil, err
 	}
-	adapterID := argString(args, "adapterId")
-	if me, ok := h.app.sessionMeta(caller); ok && (adapterID == "" || session == schedules.SessionSame) {
-		adapterID = sessionAdapterID(me.AdapterID, me.AgentCLI)
-	}
-	if session == schedules.SessionSame {
-		projectID = h.callerProjectID(caller)
-	}
-	notify, _ := args["notify"].(string)
-	if notify == "" {
-		notify = schedules.NotifyOnAlert
-	}
-	var expiresAt *int64
-	if days, ok := args["expiresInDays"].(float64); ok {
-		if days < 0 {
-			return nil, control.Fail("expiresInDays must be 0 (never) or a positive number.")
-		}
-		if days > 0 {
-			ms := time.Now().Add(time.Duration(days * float64(24*time.Hour))).UnixMilli()
-			expiresAt = &ms
-		}
+	if target.ID != "" {
+		in.SessionMode, in.SessionID = schedules.SessionSame, target.ID
+		in.ProjectID = normProjectID(target.ProjectID)
+		in.AdapterID = sessionAdapterID(target.AdapterID, target.AgentCLI)
 	} else {
-		ms := time.Now().Add(schedules.DefaultExpiryDays * 24 * time.Hour).UnixMilli()
-		expiresAt = &ms
+		me, _ := h.app.sessionMeta(caller)
+		if in.ProjectID = argString(args, "projectId"); in.ProjectID == "" {
+			in.ProjectID = normProjectID(me.ProjectID)
+		}
+		if in.AdapterID, err = h.spawnAdapterID(argString(args, "adapterId"), me); err != nil {
+			return nil, err
+		}
 	}
-	a, err := h.app.createSchedule(schedules.Input{
-		ProjectID: projectID, Name: name, Prompt: prompt, Timing: sched,
-		AdapterID: adapterID, SessionMode: session, SessionID: sessionID, Notify: notify, ExpiresAt: expiresAt,
-	}, createdByAgent)
+	expiry, given, err := expiryFromArgs(args)
+	if err != nil {
+		return nil, err
+	}
+	if !given {
+		expiry = inDays(schedules.DefaultExpiryDays)
+	}
+	in.ExpiresAt = expiry
+	a, err := h.app.createSchedule(in, createdByAgent)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
@@ -198,8 +230,6 @@ func (h *controlHost) SchedulesUpdate(caller string, args map[string]any) (any, 
 	if h.app.schedules == nil {
 		return nil, control.Fail("Schedules are not ready.")
 	}
-	id, _ := args["automationId"].(string)
-	id = strings.TrimSpace(id)
 	patch := schedules.Patch{}
 	if name, ok := args["name"].(string); ok {
 		patch.Name = &name
@@ -210,42 +240,32 @@ func (h *controlHost) SchedulesUpdate(caller string, args map[string]any) (any, 
 	if notify, ok := args["notify"].(string); ok {
 		patch.Notify = &notify
 	}
-	if session := argString(args, "session"); session != "" {
-		mode, sessionID, err := h.scheduleSession(caller, session)
+	switch session := strings.ToLower(argString(args, "session")); session {
+	case "":
+	case "this", schedules.SessionSame, schedules.SessionFresh:
+		target, err := h.scheduleSession(caller, session)
 		if err != nil {
 			return nil, err
 		}
-		patch.SessionMode, patch.SessionID = &mode, &sessionID
+		mode := schedules.SessionFresh
+		if target.ID != "" {
+			mode = schedules.SessionSame
+		}
+		patch.SessionMode, patch.SessionID = &mode, &target.ID
+	default:
+		return nil, control.Fail(`"session" has to be "this" or "fresh".`)
 	}
 	if enabled, ok := args["enabled"].(bool); ok {
 		patch.Enabled = &enabled
 	}
-	if days, ok := args["expiresInDays"].(float64); ok {
-		if days < 0 {
-			return nil, control.Fail("expiresInDays must be 0 (never) or a positive number.")
-		}
-		patch.ExpiresAtSet = true
-		if days > 0 {
-			ms := time.Now().Add(time.Duration(days * float64(24*time.Hour))).UnixMilli()
-			patch.ExpiresAtVal = &ms
-		} else {
-			patch.ExpiresAtVal = nil
-		}
+	var err error
+	if patch.ExpiresAtVal, patch.ExpiresAtSet, err = expiryFromArgs(args); err != nil {
+		return nil, err
 	}
-	if _, hasCron := args["cron"]; hasCron {
-		sched, err := timingFromArgs(args)
-		if err != nil {
-			return nil, err
-		}
-		patch.Timing = &sched
-	} else if _, hasEvery := args["everyMinutes"]; hasEvery {
-		sched, err := timingFromArgs(args)
-		if err != nil {
-			return nil, err
-		}
-		patch.Timing = &sched
+	if patch.Timing, err = timingFromArgs(args); err != nil {
+		return nil, err
 	}
-	a, err := h.app.schedules.Update(id, patch)
+	a, err := h.app.schedules.Update(argString(args, "scheduleId"), patch)
 	if err != nil {
 		return nil, control.Fail(err.Error())
 	}
@@ -257,26 +277,25 @@ func (h *controlHost) SchedulesDelete(caller string, args map[string]any) (any, 
 	if h.app.schedules == nil {
 		return nil, control.Fail("Schedules are not ready.")
 	}
-	id, _ := args["automationId"].(string)
-	if err := h.app.schedules.Delete(strings.TrimSpace(id)); err != nil {
+	id := argString(args, "scheduleId")
+	if err := h.app.schedules.Delete(id); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true}, nil
+	return map[string]any{"ok": true, "scheduleId": id}, nil
 }
 
 func (h *controlHost) SchedulesRunNow(caller string, args map[string]any) (any, error) {
 	if h.app.schedules == nil {
 		return nil, control.Fail("Schedules are not ready.")
 	}
-	id, _ := args["automationId"].(string)
-	id = strings.TrimSpace(id)
+	id := argString(args, "scheduleId")
 	if a, ok := h.app.schedules.Get(id); ok && a.SessionMode == schedules.SessionSame && a.SessionID == caller {
 		return nil, control.Fail("That schedule runs in this session, which is busy with this turn. Do the work now instead.")
 	}
 	if err := h.app.schedules.RunNow(id); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true, "automationId": id}, nil
+	return map[string]any{"ok": true, "scheduleId": id}, nil
 }
 
 func (h *controlHost) SchedulesCancel(caller string, args map[string]any) (any, error) {
@@ -284,10 +303,9 @@ func (h *controlHost) SchedulesCancel(caller string, args map[string]any) (any, 
 	if h.app.schedules == nil {
 		return nil, control.Fail("Schedules are not ready.")
 	}
-	id, _ := args["automationId"].(string)
-	id = strings.TrimSpace(id)
+	id := argString(args, "scheduleId")
 	if err := h.app.schedules.CancelRun(id); err != nil {
 		return nil, control.Fail(err.Error())
 	}
-	return map[string]any{"ok": true, "automationId": id, "status": schedules.StatusCancelled}, nil
+	return map[string]any{"ok": true, "scheduleId": id, "status": schedules.StatusCancelled}, nil
 }

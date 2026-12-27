@@ -203,9 +203,9 @@ func TestScheduleToolsPickTheirSession(t *testing.T) {
 		cfg.BotJobs = []config.BotJobMeta{{ID: "j1", BotID: "b1", SessionID: "other", Status: "running"}}
 	})
 	every := map[string]any{"name": "n", "prompt": "p", "everyMinutes": 30.0}
-	refusal(t, h, "automations_create", "builder-s", every, "run by someone else")
-	refusal(t, h, "automations_create", "other", every, "run by someone else")
-	out, err := control.RunTool(h, "automations_create", "me", every)
+	refusal(t, h, "create_schedule", "builder-s", every, "run by someone else")
+	refusal(t, h, "create_schedule", "other", every, "run by someone else")
+	out, err := control.RunTool(h, "create_schedule", "me", every)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,12 +213,12 @@ func TestScheduleToolsPickTheirSession(t *testing.T) {
 	if v["sessionId"] != "me" || v["projectId"] != "p1" {
 		t.Fatalf("view %#v", v)
 	}
-	got, ok := a.schedules.Get(v["automationId"].(string))
+	got, ok := a.schedules.Get(v["scheduleId"].(string))
 	if !ok || got.AdapterID != "claude" {
 		t.Fatalf("runs the caller's agent: %#v", got)
 	}
-	refusal(t, h, "automations_update", "me", map[string]any{"automationId": got.ID, "session": "both"}, `"this" or "fresh"`)
-	if _, err := control.RunTool(h, "automations_update", "me", map[string]any{"automationId": got.ID, "session": "fresh"}); err != nil {
+	refusal(t, h, "update_schedule", "me", map[string]any{"scheduleId": got.ID, "session": "both"}, `"this" or "fresh"`)
+	if _, err := control.RunTool(h, "update_schedule", "me", map[string]any{"scheduleId": got.ID, "session": "fresh"}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ = a.schedules.Get(got.ID); got.SessionID != "" || got.SessionMode != schedules.SessionFresh {

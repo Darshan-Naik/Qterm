@@ -135,7 +135,7 @@ func metaToSchedule(m config.ScheduleMeta) schedules.Schedule {
 	}
 	return schedules.Schedule{
 		ID: m.ID, ProjectID: m.ProjectID, Name: m.Name, Prompt: m.Prompt,
-		Timing:    schedules.Timing{Kind: m.Timing.Kind, EveryMinutes: m.Timing.EveryMinutes, Expr: m.Timing.Expr},
+		Timing:    schedules.Timing(m.Timing),
 		AdapterID: m.AdapterID, SessionMode: m.SessionMode, SessionID: m.SessionID, Notify: m.Notify,
 		Enabled: m.Enabled, NextRunAt: m.NextRunAt, LastRunAt: m.LastRunAt, ExpiresAt: m.ExpiresAt,
 		CreatedAt: m.CreatedAt, CreatedBy: m.CreatedBy, Runs: runs, RunCount: m.RunCount,
@@ -167,7 +167,7 @@ func scheduleToMeta(a schedules.Schedule) config.ScheduleMeta {
 	}
 	return config.ScheduleMeta{
 		ID: a.ID, ProjectID: a.ProjectID, Name: a.Name, Prompt: a.Prompt,
-		Timing:    config.ScheduleTiming{Kind: a.Timing.Kind, EveryMinutes: a.Timing.EveryMinutes, Expr: a.Timing.Expr},
+		Timing:    config.ScheduleTiming(a.Timing),
 		AdapterID: a.AdapterID, SessionMode: a.SessionMode, SessionID: a.SessionID, Notify: a.Notify,
 		Enabled: a.Enabled, NextRunAt: a.NextRunAt, LastRunAt: a.LastRunAt, ExpiresAt: a.ExpiresAt,
 		CreatedAt: a.CreatedAt, CreatedBy: a.CreatedBy, Runs: runs, RunCount: a.RunCount,

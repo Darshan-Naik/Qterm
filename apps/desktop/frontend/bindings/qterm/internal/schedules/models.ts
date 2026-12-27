@@ -99,11 +99,16 @@ export interface Schedule {
  */
 export interface Timing {
     /**
-     * interval | cron
+     * interval | cron | once
      */
     "kind": string;
     "everyMinutes"?: number;
     "expr"?: string;
+
+    /**
+     * At is the one moment a once timing names (unix ms); after it, it is over.
+     */
+    "at"?: number;
 }
 
 /**

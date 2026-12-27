@@ -36,12 +36,12 @@ var handOverTools = map[string]bool{
 	"send_prompt":         true,
 	"interrupt_session":   true,
 	"notify_user":         true,
-	"automations_create":  true,
-	"automations_list":    true,
-	"automations_update":  true,
-	"automations_run_now": true,
-	"automations_cancel":  true,
-	"automations_delete":  true,
+	"create_schedule":     true,
+	"list_schedules":      true,
+	"update_schedule":     true,
+	"run_schedule":        true,
+	"cancel_schedule_run": true,
+	"delete_schedule":     true,
 	"update_plan":         true,
 	"wrap_up":             true,
 	// The agent looking up a tool before it calls it.
@@ -59,7 +59,8 @@ func ToolName(name string) string {
 
 func isHandOver(tool string) bool {
 	name := ToolName(tool)
-	return strings.HasPrefix(name, "bot_") || handOverTools[name]
+	// automations_: the schedule tools' former names (see control's formerTools).
+	return strings.HasPrefix(name, "bot_") || strings.HasPrefix(name, "automations_") || handOverTools[name]
 }
 
 // TurnState is where a bot's own conversation stands.

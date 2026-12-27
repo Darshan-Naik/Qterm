@@ -799,12 +799,13 @@ export interface ScheduleRunMeta {
 }
 
 /**
- * ScheduleTiming is when one runs: an interval or five-field cron.
+ * ScheduleTiming is when one runs: an interval, five-field cron or one moment.
  */
 export interface ScheduleTiming {
     "kind": string;
     "everyMinutes"?: number;
     "expr"?: string;
+    "at"?: number;
 }
 
 export interface SessionMeta {

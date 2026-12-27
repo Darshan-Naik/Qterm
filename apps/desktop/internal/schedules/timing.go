@@ -11,7 +11,7 @@ import (
 // NextRunAfter returns the first run time after `from`.
 func NextRunAfter(timing Timing, from time.Time) (time.Time, error) {
 	switch timing.Kind {
-	case "interval":
+	case KindInterval:
 		mins := timing.EveryMinutes
 		if mins < MinIntervalMinutes {
 			return time.Time{}, fmt.Errorf("An interval has to be at least %d minute.", MinIntervalMinutes)
@@ -20,8 +20,17 @@ func NextRunAfter(timing Timing, from time.Time) (time.Time, error) {
 			return time.Time{}, fmt.Errorf("An interval cannot exceed one year.")
 		}
 		return from.Add(time.Duration(mins) * time.Minute), nil
-	case "cron":
+	case KindCron:
 		return nextCron(timing.Expr, from)
+	case KindOnce:
+		at := time.UnixMilli(timing.At)
+		if timing.At <= 0 {
+			return time.Time{}, fmt.Errorf("That time can't be read.")
+		}
+		if !at.After(from) {
+			return time.Time{}, fmt.Errorf("That time has already passed.")
+		}
+		return at, nil
 	default:
 		return time.Time{}, fmt.Errorf("Unknown schedule kind %q.", timing.Kind)
 	}
@@ -34,6 +43,22 @@ func PreviewTiming(timing Timing) TimingPreview {
 		return TimingPreview{OK: false, Error: err.Error()}
 	}
 	return TimingPreview{OK: true, NextRunAt: next.UnixMilli()}
+}
+
+var momentLayouts = []string{
+	time.RFC3339, "2006-01-02T15:04Z07:00",
+	"2006-01-02T15:04:05", "2006-01-02T15:04",
+	"2006-01-02 15:04:05", "2006-01-02 15:04",
+}
+
+// ParseMoment reads an ISO 8601 date and time, in loc unless it names a zone.
+func ParseMoment(text string, loc *time.Location) (time.Time, bool) {
+	for _, layout := range momentLayouts {
+		if at, err := time.ParseInLocation(layout, strings.TrimSpace(text), loc); err == nil {
+			return at, true
+		}
+	}
+	return time.Time{}, false
 }
 
 // nextCron supports five-field cron (minute hour dom month dow) in local time.

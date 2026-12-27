@@ -4,12 +4,18 @@ import "time"
 
 // Timing is when a schedule runs.
 type Timing struct {
-	Kind         string `json:"kind"` // interval | cron
+	Kind         string `json:"kind"` // interval | cron | once
 	EveryMinutes int    `json:"everyMinutes,omitempty"`
 	Expr         string `json:"expr,omitempty"`
+	// At is the one moment a once timing names (unix ms); after it, it is over.
+	At int64 `json:"at,omitempty"`
 }
 
 const (
+	KindInterval = "interval"
+	KindCron     = "cron"
+	KindOnce     = "once"
+
 	SessionSame  = "same"
 	SessionFresh = "fresh"
 
@@ -85,6 +91,11 @@ type Schedule struct {
 	Chat        *ChatChoices `json:"chat,omitempty"`
 	// ArchivedAt keeps it off the live list, paused (0 = not archived).
 	ArchivedAt int64 `json:"archivedAt,omitempty"`
+}
+
+// over reports a one-off whose time has been.
+func (s *Schedule) over() bool {
+	return s.Timing.Kind == KindOnce && !s.Enabled && s.NextRunAt <= time.Now().UnixMilli()
 }
 
 // Input is create payload from UI or control tools.

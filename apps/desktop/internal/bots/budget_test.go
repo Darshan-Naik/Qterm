@@ -36,7 +36,7 @@ func TestBudgetNudgesOnceThenRefuses(t *testing.T) {
 	if b.Refuse("s", "Bash") == "" {
 		t.Fatal("a step past the budget should be refused")
 	}
-	for _, tool := range []string{"bot_dispatch", "mcp__qterm__bot_dispatch", "mcp__qterm__spawn_session", "ToolSearch"} {
+	for _, tool := range []string{"bot_dispatch", "mcp__qterm__bot_dispatch", "mcp__qterm__spawn_session", "mcp__qterm__create_schedule", "automations_create", "ToolSearch"} {
 		if b.Refuse("s", tool) != "" {
 			t.Fatalf("%s hands work over, so it is never refused", tool)
 		}

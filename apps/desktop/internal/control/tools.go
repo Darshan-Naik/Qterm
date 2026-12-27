@@ -492,6 +492,7 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 	if args == nil {
 		args = map[string]any{}
 	}
+	tool, args = currentTool(tool, args)
 	opts := ToolOpts{ComputerUse: host.ComputerUseEnabled()}
 	if !Visible(c, tool, opts) {
 		if isComputerTool(tool) {
@@ -564,17 +565,17 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return host.BrowserAct(caller, args)
 	case "browser_annotate":
 		return host.BrowserAnnotate(caller, args)
-	case "automations_list":
+	case "list_schedules":
 		return host.SchedulesList(caller, args)
-	case "automations_create":
+	case "create_schedule":
 		return host.SchedulesCreate(caller, args)
-	case "automations_update":
+	case "update_schedule":
 		return host.SchedulesUpdate(caller, args)
-	case "automations_delete":
+	case "delete_schedule":
 		return host.SchedulesDelete(caller, args)
-	case "automations_run_now":
+	case "run_schedule":
 		return host.SchedulesRunNow(caller, args)
-	case "automations_cancel":
+	case "cancel_schedule_run":
 		return host.SchedulesCancel(caller, args)
 	case "get_session_status":
 		return host.GetSessionStatus(caller, args)
