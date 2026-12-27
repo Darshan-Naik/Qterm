@@ -435,20 +435,48 @@ func (m *Manager) Retry(sessionID string) error {
 	return m.tryAgain(sessionID, false)
 }
 
+const (
+	modeNoticePrefix  = "mode-"
+	modelNoticePrefix = "model-"
+)
+
+func isChoiceNotice(it Item) bool {
+	return it.Kind == "notice" && (strings.HasPrefix(it.ID, modelNoticePrefix) || strings.HasPrefix(it.ID, modeNoticePrefix))
+}
+
+// putChoiceNoticeLocked records a mode or model change on the timeline.
+// Switching again before anything else lands on the timeline replaces the
+// earlier notice of that kind instead of stacking another.
+func (m *Manager) putChoiceNoticeLocked(c *chat, prefix, text string) {
+	for i := len(c.items) - 1; i >= 0; i-- {
+		it := c.items[i]
+		if !isChoiceNotice(it) {
+			break
+		}
+		if strings.HasPrefix(it.ID, prefix) {
+			it.Text = text
+			c.items[i] = it
+			m.markDirty(c.sessionID, it)
+			return
+		}
+	}
+	notice := Item{
+		Kind: "notice",
+		ID:   prefix + shortID(),
+		Text: text,
+	}
+	c.index[notice.ID] = len(c.items)
+	c.items = append(c.items, notice)
+	m.markDirty(c.sessionID, notice)
+}
+
 // SetPermissionMode updates the session mode and notifies the UI.
 func (m *Manager) SetPermissionMode(sessionID, mode string) State {
 	mode = NormalizePermissionMode(mode)
 	m.mu.Lock()
 	c := m.get(sessionID)
 	c.mode, c.heldMode = mode, ""
-	notice := Item{
-		Kind: "notice",
-		ID:   "mode-" + shortID(),
-		Text: permissionNotice(mode),
-	}
-	c.index[notice.ID] = len(c.items)
-	c.items = append(c.items, notice)
-	m.markDirty(sessionID, notice)
+	m.putChoiceNoticeLocked(c, modeNoticePrefix, permissionNotice(mode))
 	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)
@@ -476,14 +504,7 @@ func (m *Manager) SetModel(sessionID, model string, levels []string) State {
 	if label == "" {
 		label = "Default"
 	}
-	notice := Item{
-		Kind: "notice",
-		ID:   "model-" + shortID(),
-		Text: "Model: " + label,
-	}
-	c.index[notice.ID] = len(c.items)
-	c.items = append(c.items, notice)
-	m.markDirty(sessionID, notice)
+	m.putChoiceNoticeLocked(c, modelNoticePrefix, "Model: "+label)
 	st := m.snapshotLocked(c)
 	m.mu.Unlock()
 	m.emitState(sessionID, st)

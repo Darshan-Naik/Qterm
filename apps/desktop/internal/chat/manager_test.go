@@ -250,3 +250,52 @@ func TestContextRecoveryRewindAndSideChat(t *testing.T) {
 		t.Fatalf("mermaid missing: %+v", st.Items)
 	}
 }
+
+func TestChoiceNoticesReplaceUntilNextPrompt(t *testing.T) {
+	m := NewManager(nil, func(string, string, Delivery) error { return nil })
+
+	// Switching models repeatedly without a prompt keeps one notice.
+	m.SetModel("s1", "gemini-helium", nil)
+	m.SetModel("s1", "gemini-4-carbon", nil)
+	m.SetModel("s1", "gemini-4-neon", nil)
+
+	// Switching permission modes repeatedly without a prompt keeps one notice,
+	// and switching model again still replaces the earlier model notice.
+	m.SetPermissionMode("s1", ModePlan)
+	m.SetPermissionMode("s1", ModeAuto)
+	st := m.SetModel("s1", "gemini-helium", nil)
+
+	if len(st.Items) != 2 {
+		t.Fatalf("expected 2 choice notices, got %d: %+v", len(st.Items), st.Items)
+	}
+	if st.Items[0].Text != "Model: gemini-helium" || st.Items[1].Text != "Permission mode: auto" {
+		t.Fatalf("unexpected choice notices: %+v", st.Items)
+	}
+	firstModelID, firstModeID := st.Items[0].ID, st.Items[1].ID
+
+	// Sending a prompt starts a new turn; later switches add fresh notices,
+	// which again replace in place if switched before the next prompt.
+	if err := m.Send("s1", "hello"); err != nil {
+		t.Fatal(err)
+	}
+	m.SetModel("s1", "sonnet", nil)
+	m.SetModel("s1", "opus", nil)
+	m.SetPermissionMode("s1", ModeAcceptEdits)
+	st = m.SetPermissionMode("s1", ModeFullAccess)
+
+	var modelNotices, modeNotices []Item
+	for _, it := range st.Items {
+		if strings.HasPrefix(it.ID, modelNoticePrefix) {
+			modelNotices = append(modelNotices, it)
+		}
+		if strings.HasPrefix(it.ID, modeNoticePrefix) {
+			modeNotices = append(modeNotices, it)
+		}
+	}
+	if len(modelNotices) != 2 || modelNotices[0].ID != firstModelID || modelNotices[0].Text != "Model: gemini-helium" || modelNotices[1].Text != "Model: opus" {
+		t.Fatalf("unexpected model notices: %+v", modelNotices)
+	}
+	if len(modeNotices) != 2 || modeNotices[0].ID != firstModeID || modeNotices[0].Text != "Permission mode: auto" || modeNotices[1].Text != "Permission mode: full access" {
+		t.Fatalf("unexpected mode notices: %+v", modeNotices)
+	}
+}
