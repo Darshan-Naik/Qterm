@@ -29,6 +29,9 @@ func (adapter) Chat() core.ChatProvider { return provider{} }
 
 type provider struct{}
 
+// ResumesAnywhere: threads are found by id, whatever folder they ran in.
+func (provider) ResumesAnywhere() bool { return true }
+
 // rpcClient is the slice of the stdio JSON-RPC client a conversation uses;
 // tests stand in a fake.
 type rpcClient interface {

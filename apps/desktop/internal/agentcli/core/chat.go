@@ -364,6 +364,12 @@ type ToollessChat interface {
 	WithoutAppTools()
 }
 
+// ChatResumesAnywhere is an optional ChatProvider surface for an agent that
+// keeps its conversations by id, not by folder.
+type ChatResumesAnywhere interface {
+	ResumesAnywhere() bool
+}
+
 // SkipPluginVersion is true for adapters with no installable plugin snapshot
 // (plain shell, etc.). They stay "connected" without outdated prompts.
 func SkipPluginVersion(a Adapter) bool {

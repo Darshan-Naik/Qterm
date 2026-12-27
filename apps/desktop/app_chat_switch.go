@@ -59,11 +59,25 @@ func (a *App) chatSwitchAdapter(sessionID, adapterID, model, customBrief string)
 	if a.chat.IsUnsettled(sessionID) {
 		return ChatModelsSnap{}, fmt.Errorf("The agent is still working. Stop it first.")
 	}
-	return a.moveChatToAgent(sessionID, adapterID, model, customBrief)
+	return a.moveChatToAgent(sessionID, agentMove{adapterID: adapterID, model: model, brief: customBrief})
+}
+
+// agentMove is a chat going over to another agent.
+type agentMove struct {
+	adapterID string
+	model     string
+	// effort left empty is the one the user last chose for that agent.
+	effort string
+	// brief is the hand-off to give it; empty writes one.
+	brief string
+	// to has it start over in another folder. The agent may then be the one it
+	// has, for one that can't resume a conversation elsewhere.
+	to *spawnPlace
 }
 
 // moveChatToAgent is the switch itself, for callers who may make it.
-func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (ChatModelsSnap, error) {
+func (a *App) moveChatToAgent(sessionID string, to agentMove) (ChatModelsSnap, error) {
+	adapterID, model := to.adapterID, to.model
 	if a.chat == nil {
 		return ChatModelsSnap{}, fmt.Errorf("chat is not ready")
 	}
@@ -75,7 +89,7 @@ func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (
 	a.loadChatHistory(sessionID)
 
 	// Written before anything changes, while it still names the old agent.
-	brief := strings.TrimSpace(customBrief)
+	brief := strings.TrimSpace(to.brief)
 	if brief == "" {
 		brief = a.briefFor(sessionID, sessionhandoff.Options{
 			Limit: sessionhandoff.MaxInlineChars, CanLookUp: a.hasControlTools(adapterID),
@@ -112,6 +126,9 @@ func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (
 			s.EarlierConversations = earlier
 			// Those rewinds were of the old agent's record.
 			s.RewoundFrom = nil
+			if to.to != nil {
+				s.ProjectID, s.Cwd = to.to.projectID, to.to.cwd
+			}
 			return
 		}
 	}); err != nil {
@@ -126,10 +143,14 @@ func (a *App) moveChatToAgent(sessionID, adapterID, model, customBrief string) (
 	a.chatCtxMu.Lock()
 	delete(a.chatContext, sessionID)
 	a.chatCtxMu.Unlock()
+	effort := to.effort
+	if effort == "" {
+		effort = a.savedEffort(meta, adapterID, model)
+	}
 	a.chat.SwitchAgent(sessionID, chat.AgentSwitch{
 		To:        chat.Handoff{AgentID: adapterID, AgentName: agentName(adapterID), Model: toModel},
 		Model:     model,
-		Effort:    a.savedEffort(meta, adapterID, model),
+		Effort:    effort,
 		HandsOver: brief != "",
 	})
 	a.rememberChatChoices(sessionID)

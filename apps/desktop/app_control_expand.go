@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,7 +14,6 @@ import (
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/git"
-	"qterm/internal/project"
 )
 
 func argString(args map[string]any, key string) string {
@@ -67,15 +65,8 @@ func (h *controlHost) resolveProjectID(caller, projectID string) string {
 }
 
 func (h *controlHost) projectPath(projectID string) (string, error) {
-	projectID = strings.TrimSpace(projectID)
-	if projectID == "" || projectID == project.HomeID {
-		return "", control.Fail("Pick a project (not Home) for worktrees.")
-	}
-	p, ok := h.app.projects.Get(projectID)
-	if !ok || strings.TrimSpace(p.Path) == "" {
-		return "", control.Fail("Project not found.")
-	}
-	return p.Path, nil
+	p, err := h.app.worktreeProject(projectID)
+	return p.Path, err
 }
 
 func (h *controlHost) projectMeta(projectID string) (config.ProjectMeta, bool) {
@@ -301,55 +292,20 @@ func (h *controlHost) SuggestWorktree(caller string, args map[string]any) (any, 
 
 func (h *controlHost) CreateWorktree(caller string, args map[string]any) (any, error) {
 	projectID := h.resolveProjectID(caller, argString(args, "projectId"))
-	path, err := h.projectPath(projectID)
+	made, err := h.app.createWorktree(caller, worktreeRequest{
+		ProjectID: projectID,
+		Branch:    argString(args, "branch"),
+		From:      argString(args, "commitish"),
+		Path:      argString(args, "path"),
+		NoSetup:   !argBool(args, "runSetup", true),
+	})
 	if err != nil {
 		return nil, err
 	}
-	meta, _ := h.projectMeta(projectID)
-	branch := argString(args, "branch")
-	rel := argString(args, "path")
-	commitish := argString(args, "commitish")
-	runSetup := argBool(args, "runSetup", true)
-
-	// A branch that exists is checked out; git refuses to create it again.
-	exists := branch != "" && slices.Contains(git.ListBranchSet(path).Local, branch)
-	if exists {
-		commitish = branch
-		branch = ""
-	}
-	opts := git.WorktreeAddOptions{
-		Path:        rel,
-		NewBranch:   branch,
-		Commitish:   commitish,
-		Shared:      meta.WorktreeShared,
-		SetupScript: "",
-	}
-	if runSetup {
-		opts.SetupScript = meta.WorktreeSetup
-	}
-	if opts.NewBranch == "" && opts.Path == "" && commitish == "" {
-		sug := git.SuggestWorktree(path)
-		opts.NewBranch = sug.Branch
-		opts.Path = sug.Path
-	}
-	res := h.app.GitCreateWorktree(path, opts)
-	if !res.OK {
-		msg := strings.TrimSpace(res.Stderr)
-		if msg == "" {
-			msg = "Could not create worktree."
-		}
-		return nil, control.Fail(msg)
-	}
-	if res.Setup != "" && res.Path != "" {
-		go runWorktreeSetup(res.Path, res.Setup)
-	}
-	if botID := h.botIDForCaller(caller); botID != "" && res.Path != "" {
-		h.app.noteBotWorktree(botID, res.Path)
-	}
 	return map[string]any{
-		"ok": true, "projectId": projectID, "path": res.Path, "branch": res.Branch,
-		"createdBranch": opts.NewBranch != "",
-		"copied":        res.Copied, "linked": res.Linked, "setupCommand": res.Setup,
+		"ok": true, "projectId": projectID, "path": made.Path, "branch": made.Branch,
+		"createdBranch": made.NewBranch,
+		"copied":        made.Copied, "linked": made.Linked, "setupCommand": made.Setup,
 	}, nil
 }
 

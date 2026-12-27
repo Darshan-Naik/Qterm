@@ -464,6 +464,17 @@ func RelocateHistory(cliID, fromCwd, toCwd, sessionID string) error {
 	return r.RelocateSession(fromCwd, toCwd, sessionID)
 }
 
+// ChatResumesAnywhere reports whether an agent's chat picks a conversation up in
+// any folder, with nothing to move first.
+func ChatResumesAnywhere(cliID string) bool {
+	provider, ok := ChatFor(cliID)
+	if !ok {
+		return false
+	}
+	r, ok := provider.(core.ChatResumesAnywhere)
+	return ok && r.ResumesAnywhere()
+}
+
 // Resume asks the CLI adapter for the shell command to continue a session.
 func Resume(cliID, sessionID string) (core.ResumeSpec, error) {
 	a, ok := Find(cliID)

@@ -139,34 +139,38 @@ func TestJobOfBot(t *testing.T) {
 	}
 }
 
-func TestMovable(t *testing.T) {
-	cfg := scopeConfig()
+func TestMayMove(t *testing.T) {
+	a, _ := newChatTestApp(t)
+	_ = a.store.Update(func(cfg *config.AppConfig) { *cfg = scopeConfig() })
+	h := &controlHost{app: a}
 	withConversation := func(id string) config.SessionMeta {
-		m, _ := sessionByID(cfg, id)
+		m, _ := a.sessionMeta(id)
 		m.AgentCLI, m.AgentSessionID = "codex", "conv-1"
 		return m
 	}
 	for _, bad := range []string{"member-s", "lead-s", "worker-s", "bot-s"} {
-		if err := movable(cfg, withConversation(bad)); err == nil {
+		if err := h.mayMove(withConversation(bad)); err == nil {
 			t.Errorf("%s should not move", bad)
 		}
 	}
-	plain, _ := sessionByID(cfg, "user-s")
-	if err := movable(cfg, plain); err == nil || !strings.Contains(err.Error(), "no conversation") {
+	plain, _ := a.sessionMeta("user-s")
+	if err := h.mayMove(plain); err == nil || !strings.Contains(err.Error(), "no conversation") {
 		t.Fatalf("no conversation yet: %v", err)
 	}
-	term, _ := sessionByID(cfg, "term-s")
-	if err := movable(cfg, term); err == nil {
+	term, _ := a.sessionMeta("term-s")
+	if err := h.mayMove(term); err == nil {
 		t.Fatal("a terminal moved")
 	}
+	// One whose agent can't resume elsewhere starts over there with a hand-off.
 	chat := withConversation("user-s")
-	chat.View = sessionlaunch.ViewChat
-	if err := movable(cfg, chat); err == nil {
-		t.Fatal("a chat moved whose agent can't carry its conversation")
+	chat.View, chat.AgentCLI = sessionlaunch.ViewChat, "grok"
+	if err := h.mayMove(chat); err != nil {
+		t.Fatalf("a chat: %v", err)
 	}
-	chat.AgentCLI = "claude"
-	if err := movable(cfg, chat); err != nil {
-		t.Fatalf("a chat whose agent can: %v", err)
+	pendingMoves.Store("user-s", struct{}{})
+	t.Cleanup(func() { pendingMoves.Delete("user-s") })
+	if err := h.mayMove(chat); err == nil {
+		t.Fatal("already on its way")
 	}
 }
 

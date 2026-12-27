@@ -17,6 +17,7 @@ type Host interface {
 	ReadHandoff(callerSessionID, handoffID string) (string, error)
 	SessionStatus(sessionID string) SessionStatus
 	MoveSession(callerSessionID string, args map[string]any) (any, error)
+	SwitchToWorktree(callerSessionID string, args map[string]any) (any, error)
 
 	TerminalHost
 

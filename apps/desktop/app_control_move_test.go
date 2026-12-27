@@ -1,10 +1,12 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/project"
@@ -70,5 +72,59 @@ func TestMoveSessionIntoAWorktree(t *testing.T) {
 	}
 	if out, err := move(map[string]any{"projectId": project.HomeID}); err != nil || out["cwd"] == "" {
 		t.Fatalf("home: %v %v", out, err)
+	}
+}
+
+func TestSwitchToWorktreeTakesTheConversationAlong(t *testing.T) {
+	repo := gitRepo(t)
+	s := chatSession("s1")
+	s.ProjectID, s.Cwd, s.AgentCLI, s.AgentSessionID = "p1", repo, "fake", "conv-1"
+	a, prov := newChatTestApp(t, s)
+	prov.history = []chat.Item{{Kind: "user", ID: "u", Text: "fix the parser"}, {Kind: "assistant", ID: "r", Text: "On it."}}
+	trackActivity(a)
+	_ = a.store.Update(func(cfg *config.AppConfig) {
+		cfg.Projects = []config.ProjectMeta{{ID: "p1", Name: "Core", Path: repo}}
+	})
+	a.projects = project.NewService(a.store)
+	h := &controlHost{app: a}
+	if err := os.WriteFile(filepath.Join(repo, "wip.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_ = a.submitPrompt("s1", "do it on a branch")
+	out, err := control.RunTool(h, "switch_to_worktree", "s1", map[string]any{"branch": "side", "prompt": "run the\ntests"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := out.(map[string]any)
+	wt := res["cwd"].(string)
+	if res["uncommittedLeftBehind"] != true || !isDir(wt) {
+		t.Fatalf("result %+v", res)
+	}
+	if m, _ := a.sessionMeta("s1"); m.Cwd != repo {
+		t.Fatal("moved in the middle of its turn")
+	}
+	if _, err := control.RunTool(h, "switch_to_worktree", "s1", map[string]any{"branch": "other"}); err == nil {
+		t.Fatal("one move at a time")
+	}
+	before := prov.conn("s1")
+	a.chat.SetWorking("s1", false)
+	waitFor(t, "the move", func() bool { c := prov.conn("s1"); return c != before && len(c.messages()) == 1 })
+
+	// This agent can't resume elsewhere, so it is handed what was said.
+	got := prov.conn("s1").messages()[0]
+	for _, want := range []string{"fix the parser", "running in " + wt + " (branch side)", "run the tests"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in %q", want, got)
+		}
+	}
+	m, _ := a.sessionMeta("s1")
+	if m.Cwd != wt || m.ProjectID != "p1" || prov.opts["s1"].Cwd != wt || prov.opts["s1"].ResumeID != "" || len(m.EarlierConversations) != 1 {
+		t.Fatalf("session %+v", m)
+	}
+	waitFor(t, "it to be settled", func() bool { return !isMoving("s1") })
+	a.chat.SetWorking("s1", false)
+	if _, err := control.RunTool(h, "switch_to_worktree", "s1", map[string]any{"branch": "side"}); err == nil || !strings.Contains(err.Error(), "already on") {
+		t.Fatalf("it is there: %v", err)
 	}
 }

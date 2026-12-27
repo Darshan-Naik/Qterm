@@ -14,6 +14,9 @@ func (stubHost) Caller(id string) (Caller, bool) {
 	}
 	return Caller{SessionID: id, Role: RoleSession, InChat: true}, true
 }
+func (stubHost) SwitchToWorktree(string, map[string]any) (any, error) {
+	return map[string]any{"ok": true}, nil
+}
 func (stubHost) MoveSession(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }

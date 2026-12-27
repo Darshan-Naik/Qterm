@@ -111,7 +111,7 @@ func coreTools() []Tool {
 		},
 		{
 			Name:        "move_session",
-			Description: "Move a session (by default your own) into another project or a worktree, keeping its conversation. When work you have started needs its own checkout, use create_worktree, then this with cwd. The move happens when its current turn ends: the agent restarts in the new folder on the same conversation and is prompted to continue. If you move yourself, end your turn right after calling this.",
+			Description: "Move a session (by default your own) into another project or a worktree, keeping its conversation. For a branch of your own in this project, switch_to_worktree does it in one step. The move happens when its current turn ends: the agent restarts in the new folder on the same conversation and is prompted to continue. If you move yourself, end your turn right after calling this.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -119,6 +119,18 @@ func coreTools() []Tool {
 					"cwd":       map[string]any{"type": "string", "description": "Folder to run in, such as a worktree from create_worktree. Defaults to the project's own."},
 					"sessionId": map[string]any{"type": "string", "description": "Session to move. Defaults to your own."},
 					"prompt":    map[string]any{"type": "string", "description": "What to do once it runs in the new place. Defaults to continuing the work."},
+				},
+			},
+		},
+		{
+			Name:        "switch_to_worktree",
+			Description: "Move your own session onto a branch of its own, in its own git worktree, keeping this conversation. Use it whenever your work should not touch the checkout you are in: someone else is working there, the change is risky or long, or the user wants it on a separate branch. It makes the worktree (or goes to the one that has the branch already) and restarts you there when this turn ends, prompted to continue, so call it last and end your turn. Uncommitted changes stay behind in the old checkout; the result says so when there are any.",
+			InputSchema: map[string]any{
+				"type":     "object",
+				"required": []any{"branch"},
+				"properties": map[string]any{
+					"branch": map[string]any{"type": "string", "description": "Branch to work on. Created from the current HEAD if it does not exist."},
+					"prompt": map[string]any{"type": "string", "description": "What to do once you are there. Defaults to continuing the work."},
 				},
 			},
 		},
@@ -525,6 +537,8 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 		return map[string]any{"ok": true}, host.CloseSession(caller, sid)
 	case "move_session":
 		return host.MoveSession(caller, args)
+	case "switch_to_worktree":
+		return host.SwitchToWorktree(caller, args)
 	case "rename_session":
 		sid, _ := args["sessionId"].(string)
 		if strings.TrimSpace(sid) == "" {
