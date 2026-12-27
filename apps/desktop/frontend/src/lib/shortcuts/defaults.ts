@@ -427,11 +427,11 @@ const modShift = (key: string, extra?: Partial<KeyChord>): KeyChord =>
 // Option changes e.key on macOS (Option+B types "∫"), so Alt letter chords
 // also list the physical key code.
 export const DEFAULT_BINDINGS: Record<ShortcutId, KeyChord[]> = {
-  commandPalette: [mod("k"), modShift("p")],
+  commandPalette: [modShift("p")],
   quickOpen: [mod("p")],
   projectPicker: [mod("o")],
   sessionPicker: [modShift("o", { alt: true, codes: ["KeyO"] })],
-  searchSessions: [mod("k", { alt: true, codes: ["KeyK"] })],
+  searchSessions: [mod("k")],
   openShortcuts: [mod("/", { codes: ["Slash"] })],
   toggleTerminal: [mod("j")],
   agentSessions: [modShift("a")],

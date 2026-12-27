@@ -441,7 +441,7 @@ export function handleAppShortcut(e: KeyboardEvent): boolean {
       shortcutDecisionCache.set(e, false);
       return false;
     }
-    // ⌘K clears the terminal while it has focus, whichever of the two it opens elsewhere.
+    // ⌘K clears the terminal while it has focus, whatever it opens elsewhere.
     if (isTerminalClearCmdK(e, id)) {
       shortcutDecisionCache.set(e, false);
       return false;

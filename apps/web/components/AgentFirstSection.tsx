@@ -73,7 +73,7 @@ export function AgentFirstSection() {
                 <div className="flex items-center justify-between border-b border-white/8 pb-2 font-mono text-[10.5px] text-foreground/85">
                   <span>checkout</span>
                   <span className="rounded bg-white/8 px-1.5 py-0.5 text-[9.5px] text-muted-foreground">
-                    ⌘K
+                    ⌘⇧P
                   </span>
                 </div>
                 <div className="mt-2 space-y-1.5 text-[11px]">
@@ -92,10 +92,10 @@ export function AgentFirstSection() {
                 </div>
               </div>
               <h3 className="mt-5 text-[16px] font-medium tracking-tight text-foreground">
-                Jump anywhere in two keystrokes
+                Jump anywhere from the keyboard
               </h3>
               <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
-                Jump across projects, worktrees, files, scripts, and settings with <code className="font-mono text-[12px] text-foreground/85">⌘K</code>, search every surface with <code className="font-mono text-[12px] text-foreground/85">⌘F</code>, and remap any global hotkey.
+                Jump across projects, worktrees, files, scripts, and settings with <code className="font-mono text-[12px] text-foreground/85">⌘⇧P</code>, search every surface with <code className="font-mono text-[12px] text-foreground/85">⌘F</code>, and remap any global hotkey.
               </p>
             </div>
           </article>

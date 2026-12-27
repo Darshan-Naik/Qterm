@@ -2,7 +2,8 @@ import { shortcutLabel } from "@/lib/shortcutLabel";
 import { SettingCard } from "@/features/settings/ui/SettingCard";
 
 const TIPS = [
-  { keys: shortcutLabel("mod", "K"), label: "Command palette" },
+  { keys: shortcutLabel("mod", "K"), label: "Search in sessions" },
+  { keys: shortcutLabel("mod", "shift", "P"), label: "Command palette" },
   { keys: shortcutLabel("mod", "T"), label: "New session" },
   { keys: shortcutLabel("mod", ","), label: "Settings" },
 ] as const;
