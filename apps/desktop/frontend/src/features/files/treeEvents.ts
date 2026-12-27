@@ -1,6 +1,6 @@
 // Tells mounted file trees that the disk changed under them (an import from
 // a Finder drop, a move made elsewhere) and what to reveal afterwards.
-export type FileTreeEvent = { projectId: string; reveal?: string };
+export type FileTreeEvent = { checkout: string; reveal?: string };
 
 const listeners = new Set<(ev: FileTreeEvent) => void>();
 

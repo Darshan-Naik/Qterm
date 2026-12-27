@@ -19,6 +19,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
 import { transitionIn, vtKey } from "@/lib/viewTransition";
 import { useUI } from "@/store/ui";
@@ -31,7 +32,7 @@ import { FileTreeNode } from "./FileTreeNode";
 import { TreeInputRow } from "./TreeInputRow";
 import { useFileTreeData } from "./useFileTreeData";
 import { onFileTree } from "./treeEvents";
-import { DROP_DIR_ATTR, DROP_PROJECT_ATTR, TREE_MOVE_MIME, isTreeMove, readTreeMove } from "./fileTreeDnd";
+import { DROP_DIR_ATTR, DROP_CHECKOUT_ATTR, TREE_MOVE_MIME, isTreeMove, readTreeMove } from "./fileTreeDnd";
 import { flattenVisible, folderFor, isAncestorOf, parentOf, rowIndex } from "./treeModel";
 import {
   copyPathText,
@@ -62,30 +63,31 @@ type TreeDisplayItem =
 let sharedClipboard: TreeClipboard | null = null;
 
 export function FileTree({
-  projectId,
+  checkout,
   selectedPath,
   onOpenFile,
   modifiedPaths,
   filter = "",
   handleRef,
 }: {
-  projectId: string;
+  /** Whose files (lib/checkout). */
+  checkout: string;
   /** The file open in the editor; the tree reveals and highlights it. */
   selectedPath: string | null;
   onOpenFile: (path: string, opts?: { preview?: boolean }) => void;
-  /** Project-relative paths of modified files and their ancestor folders. */
+  /** Paths, from the checkout's root, of modified files and their ancestor folders. */
   modifiedPaths?: ReadonlySet<string>;
   filter?: string;
   handleRef?: Ref<FileTreeHandle>;
 }) {
-  const { root, children, expanded, setExpanded, revealPath, refresh } = useFileTreeData(projectId);
+  const { root, children, expanded, setExpanded, revealPath, refresh } = useFileTreeData(checkout);
   const [activePath, setActivePath] = useState<string | null>(selectedPath);
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
   const [creating, setCreating] = useState<{ parent: string; kind: "file" | "dir" } | null>(null);
   const [clipboard, setClipboardState] = useState<TreeClipboard | null>(sharedClipboard);
   const [dropDir, setDropDir] = useState<string | null>(null);
   const [historyPath, setHistoryPath] = useState<string | null>(null);
-  const repoPath = useUI((s) => s.projects.find((p) => p.id === projectId)?.path ?? "");
+  const repoPath = useUI((s) => checkoutFolder(checkout, s.projects));
   const containerRef = useRef<HTMLDivElement>(null);
 
   const rows = useMemo(
@@ -164,9 +166,9 @@ export function FileTree({
   useEffect(
     () =>
       onFileTree((ev) => {
-        if (ev.projectId === projectId) void settle(ev.reveal);
+        if (ev.checkout === checkout) void settle(ev.reveal);
       }),
-    [projectId, settle],
+    [checkout, settle],
   );
 
   const startCreate = useCallback(
@@ -221,12 +223,12 @@ export function FileTree({
           setRenamingPath(entry.path);
           return;
         case "duplicate":
-          void duplicateEntry(projectId, entry).then((out) => {
+          void duplicateEntry(checkout, entry).then((out) => {
             if (out) void settle(out);
           });
           return;
         case "delete":
-          void deleteEntry(projectId, entry).then((ok) => {
+          void deleteEntry(checkout, entry).then((ok) => {
             focusTree();
             if (!ok) return;
             setActivePath(parentOf(entry.path) || null);
@@ -235,11 +237,11 @@ export function FileTree({
           return;
         case "copy":
         case "cut":
-          setClipboard({ projectId, mode: action, paths: [entry.path] });
+          setClipboard({ checkout, mode: action, paths: [entry.path] });
           return;
         case "paste": {
           const clip = clipboardRef.current;
-          if (!clip || clip.projectId !== projectId) return;
+          if (!clip || clip.checkout !== checkout) return;
           const dir = folderFor(entry);
           void pasteEntries(clip, dir).then((out) => {
             if (clip.mode === "cut") setClipboard(null);
@@ -250,16 +252,16 @@ export function FileTree({
         }
         case "copyPath":
         case "copyRelativePath":
-          copyPathText(projectId, entry.path, action === "copyRelativePath");
+          copyPathText(checkout, entry.path, action === "copyRelativePath");
           return;
         case "reveal":
-          revealEntry(projectId, entry.path);
+          revealEntry(checkout, entry.path);
           return;
         case "toggleBlame":
           toggleLineBlame();
           return;
         case "findUsages":
-          if (entry.kind === "file") void findFileUsages(projectId, entry.path);
+          if (entry.kind === "file") void findFileUsages(checkout, entry.path);
           return;
         case "history":
           if (entry.kind === "file" && repoPath) setHistoryPath(entry.path);
@@ -270,7 +272,7 @@ export function FileTree({
           return;
       }
     },
-    [projectId, repoPath, setExpanded, foldDir, onOpenFile, settle, setClipboard, startCreate, focusTree],
+    [checkout, repoPath, setExpanded, foldDir, onOpenFile, settle, setClipboard, startCreate, focusTree],
   );
 
   const onOpenPinned = useCallback(
@@ -287,11 +289,11 @@ export function FileTree({
       setRenamingPath(null);
       focusTree();
       if (name == null) return;
-      void renameEntry(projectId, entry, name).then((out) => {
+      void renameEntry(checkout, entry, name).then((out) => {
             if (out) void settle(out);
           });
     },
-    [projectId, settle, focusTree],
+    [checkout, settle, focusTree],
   );
 
   const commitCreate = useCallback(
@@ -300,13 +302,13 @@ export function FileTree({
       setCreating(null);
       focusTree();
       if (!draft) return;
-      void createEntry(projectId, draft.kind, draft.parent, name).then((out) => {
+      void createEntry(checkout, draft.kind, draft.parent, name).then((out) => {
         if (!out) return;
         void settle(out);
         if (draft.kind === "file") onOpenFile(out, { preview: false });
       });
     },
-    [creating, projectId, settle, onOpenFile, focusTree],
+    [creating, checkout, settle, onOpenFile, focusTree],
   );
 
   // ── Drag to move ──────────────────────────────────────────────────────
@@ -316,20 +318,20 @@ export function FileTree({
     (dir: string, e: DragEvent<HTMLElement>) => {
       setDropDir(null);
       const payload = readTreeMove(e);
-      if (!payload || payload.projectId !== projectId) return;
+      if (!payload || payload.checkout !== checkout) return;
       if (isAncestorOf(payload.path, dir) || parentOf(payload.path) === dir) return;
-      void moveEntries(projectId, [payload.path], dir).then((out) => {
+      void moveEntries(checkout, [payload.path], dir).then((out) => {
         if (dir) setExpanded(dir, true);
         void settle(out[0]);
       });
     },
-    [projectId, setExpanded, settle],
+    [checkout, setExpanded, settle],
   );
 
   const onDrag = useCallback(
     (phase: TreeDragPhase, entry: DirEntry, e: DragEvent<HTMLElement>) => {
       if (phase === "start") {
-        e.dataTransfer.setData(TREE_MOVE_MIME, JSON.stringify({ projectId, path: entry.path }));
+        e.dataTransfer.setData(TREE_MOVE_MIME, JSON.stringify({ checkout, path: entry.path }));
         e.dataTransfer.setData("text/plain", entry.path);
         e.dataTransfer.effectAllowed = "copyMove";
         setActivePath(entry.path);
@@ -346,7 +348,7 @@ export function FileTree({
         dropInto(dir, e);
       }
     },
-    [projectId, dropInto],
+    [checkout, dropInto],
   );
 
   // ── Keyboard ──────────────────────────────────────────────────────────
@@ -432,8 +434,8 @@ export function FileTree({
     [rows, activePath, startCreate, refresh],
   );
 
-  const canPaste = !!clipboard && clipboard.projectId === projectId;
-  const cutSet = clipboard?.mode === "cut" && clipboard.projectId === projectId ? new Set(clipboard.paths) : null;
+  const canPaste = !!clipboard && clipboard.checkout === checkout;
+  const cutSet = clipboard?.mode === "cut" && clipboard.checkout === checkout ? new Set(clipboard.paths) : null;
   const inputRow = (depth: number) =>
     creating ? (
       <TreeInputRow
@@ -449,7 +451,7 @@ export function FileTree({
     ) : null;
 
   let body: ReactNode = null;
-  // root === null is the first open of this project: rows arrive in a moment.
+  // root === null is the first open of this checkout: rows arrive in a moment.
   if (root !== null && displayItems.length === 0) {
     body = (
       <p className="px-3 py-2 text-[11px] text-muted-foreground">
@@ -506,7 +508,7 @@ export function FileTree({
           tabIndex={0}
           aria-label="Files"
           data-file-drop-target=""
-          {...{ [DROP_DIR_ATTR]: "", [DROP_PROJECT_ATTR]: projectId }}
+          {...{ [DROP_DIR_ATTR]: "", [DROP_CHECKOUT_ATTR]: checkout }}
           className={cn(
             "min-h-0 flex-1 overflow-y-auto py-1 outline-none",
             dropDir === "" && "bg-primary/5 ring-1 ring-inset ring-primary/30",
@@ -546,7 +548,7 @@ export function FileTree({
           Paste
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <ContextMenuItem onSelect={() => revealEntry(projectId, "")}>
+        <ContextMenuItem onSelect={() => revealEntry(checkout, "")}>
           <FolderOpen className="size-3.5 opacity-70" />
           Reveal in Finder
         </ContextMenuItem>
@@ -562,7 +564,7 @@ export function FileTree({
         onOpenChange={(next) => {
           if (!next) setHistoryPath(null);
         }}
-        projectId={projectId}
+        projectId={splitCheckoutId(checkout).projectId}
         repoPath={repoPath}
         path={historyPath}
       />

@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { Files, GitBranch, SquareStack } from "lucide-react";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { MOTION_SPRING_PILL } from "@/lib/motion";
-import { isUnbound } from "@/lib/sessions";
+import { gitFolder } from "@/lib/checkout";
 import { cn } from "@/lib/utils";
 import { useGitStatus } from "@/queries";
 import { useUI } from "@/store/ui";
@@ -35,13 +35,8 @@ export function ToolPanelTabs() {
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const projectId = useUI((s) => resolveToolsProjectId(s));
   const gitPath = useUI((s) => {
-    const session = s.sessions.find((x) => x.id === s.focusedSessionId);
-    if (session) {
-      if (isUnbound(session.projectId)) return "";
-      return session.cwd || s.projects.find((p) => p.id === session.projectId)?.path || "";
-    }
     const pid = resolveToolsProjectId(s);
-    return pid ? s.projects.find((p) => p.id === pid)?.path || "" : "";
+    return pid ? gitFolder(s, pid, s.focusedSessionId) : "";
   });
   const { data: gitData } = useGitStatus(gitPath || undefined);
   const isGit = !!(gitData as { isRepo?: boolean } | undefined)?.isRepo;

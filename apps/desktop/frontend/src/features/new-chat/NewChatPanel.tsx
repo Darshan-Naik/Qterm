@@ -26,6 +26,7 @@ import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
 import { hireableRoles, rosterRoleIds, useOrchestratorRolesOff, useOrchestratorsData } from "@/features/orchestrators";
+import { checkoutId } from "@/lib/checkout";
 import { errorMessage } from "@/lib/errorMessage";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -118,7 +119,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
     value: draft.text,
     onChange: (next) => setDraft({ text: next }),
     inputRef,
-    projectId: projectId || undefined,
+    checkout: projectId ? checkoutId(projectId, picksWorktree ? worktree : "") : undefined,
     folder: picksWorktree ? folder : project?.path,
     adapterId: agent?.id,
     // A bot's box holds who it is, not a prompt.

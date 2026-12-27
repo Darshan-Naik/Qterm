@@ -1,4 +1,4 @@
-import { DROP_DIR_ATTR, DROP_PROJECT_ATTR } from "./fileTreeDnd";
+import { DROP_DIR_ATTR, DROP_CHECKOUT_ATTR } from "./fileTreeDnd";
 import { importExternal } from "./treeActions";
 import { notifyFileTree } from "./treeEvents";
 
@@ -9,13 +9,13 @@ import { notifyFileTree } from "./treeEvents";
  */
 export function importDroppedFiles(el: Element | null, paths: string[]): boolean {
   const target = el?.closest(`[${DROP_DIR_ATTR}]`) as HTMLElement | null;
-  const projectId = (target?.closest(`[${DROP_PROJECT_ATTR}]`) as HTMLElement | null)?.getAttribute(
-    DROP_PROJECT_ATTR,
+  const checkout = (target?.closest(`[${DROP_CHECKOUT_ATTR}]`) as HTMLElement | null)?.getAttribute(
+    DROP_CHECKOUT_ATTR,
   );
-  if (!target || !projectId) return false;
+  if (!target || !checkout) return false;
   const dir = target.getAttribute(DROP_DIR_ATTR) || "";
-  void importExternal(projectId, dir, paths).then((added) => {
-    if (added.length) notifyFileTree({ projectId, reveal: added[added.length - 1] });
+  void importExternal(checkout, dir, paths).then((added) => {
+    if (added.length) notifyFileTree({ checkout, reveal: added[added.length - 1] });
   });
   return true;
 }

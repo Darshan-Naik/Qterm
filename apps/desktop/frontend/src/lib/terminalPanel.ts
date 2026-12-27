@@ -1,5 +1,6 @@
 import { Call } from "@wailsio/runtime";
 import { writeDevice } from "@/lib/deviceStore";
+import { shellFolder } from "@/lib/checkout";
 import { deleteSession } from "@/lib/panes";
 import { isUnbound } from "@/lib/sessions";
 import { randomTerminalName } from "@/lib/terminalNames";
@@ -55,6 +56,7 @@ type CreatedPanelTerminalDTO = {
   name: string;
   projectId?: string;
   cwd: string;
+  worktree?: string;
   createdBy?: string;
 };
 
@@ -75,6 +77,7 @@ export async function createPanelTerminalSession(
     name: created.name,
     projectId: created.projectId || projectId,
     cwd: created.cwd,
+    worktree: created.worktree,
     kind: "terminal",
     view: "cli",
     createdBy: created.createdBy || TERMINAL_PANEL_CREATED_BY,
@@ -123,9 +126,8 @@ export async function createDrawerTerminal(scopeArg?: string): Promise<SessionIn
   const s = uiStore.get();
   const scope = scopeArg ? drawerScopeKey(scopeArg) : resolveTerminalDrawerScope(s);
   const unbound = isUnbound(scope);
-  const project = unbound ? undefined : s.projects.find((p) => p.id === scope);
   const name = randomTerminalName(s.sessions.map((x) => x.name));
-  const info = await createPanelTerminalSession(unbound ? "" : scope, name, project?.path || "");
+  const info = await createPanelTerminalSession(unbound ? "" : scope, name, shellFolder(s, scope));
 
   // Re-read after await so concurrent state updates are preserved.
   const now = uiStore.get();
@@ -155,9 +157,8 @@ export async function splitDrawerTerminal(scopeArg?: string): Promise<SessionInf
   const s = uiStore.get();
   const scope = scopeArg ? drawerScopeKey(scopeArg) : resolveTerminalDrawerScope(s);
   const unbound = isUnbound(scope);
-  const project = unbound ? undefined : s.projects.find((p) => p.id === scope);
   const name = randomTerminalName(s.sessions.map((x) => x.name));
-  const info = await createPanelTerminalSession(unbound ? "" : scope, name, project?.path || "");
+  const info = await createPanelTerminalSession(unbound ? "" : scope, name, shellFolder(s, scope));
 
   const now = uiStore.get();
   const sessions = now.sessions.some((x) => x.id === info.id)

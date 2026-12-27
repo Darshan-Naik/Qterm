@@ -4,6 +4,7 @@
 import { toast } from "sonner";
 import { uiStore } from "@/store/store";
 import { confirm } from "@/lib/confirm";
+import { checkoutFolder, checkoutId } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import {
   FsCopy,
@@ -19,7 +20,7 @@ import { fileTabId } from "./open";
 import { moveUnsaved } from "./unsaved";
 import { baseName, invalidName, isAncestorOf, joinPath, parentOf, remapPath } from "./treeModel";
 
-export type TreeClipboard = { projectId: string; mode: "copy" | "cut"; paths: string[] };
+export type TreeClipboard = { checkout: string; mode: "copy" | "cut"; paths: string[] };
 
 async function run(call: () => Promise<MutateResult>, failure: string): Promise<string | null> {
   try {
@@ -32,25 +33,27 @@ async function run(call: () => Promise<MutateResult>, failure: string): Promise<
   return null;
 }
 
-function projectRoot(projectId: string): string {
-  return uiStore.get().projects.find((p) => p.id === projectId)?.path?.replace(/\/+$/, "") || "";
-}
+const rootOf = (checkout: string) => checkoutFolder(checkout, uiStore.get().projects);
+
+/** Whether an open file is one of this checkout's. */
+const isIn = (file: { projectId: string | null; repoPath?: string }, checkout: string) =>
+  !!file.projectId && checkoutId(file.projectId, file.repoPath) === checkout;
 
 /** Keep open file tabs and the active editor (and unsaved edits) on a file that moved. */
-function followOpenFile(projectId: string, from: string, to: string) {
-  const root = projectRoot(projectId);
+function followOpenFile(checkout: string, from: string, to: string) {
+  const root = rootOf(checkout);
   if (root) moveUnsaved(`${root}/${from}`, `${root}/${to}`);
   const cur = uiStore.get();
   let tabsChanged = false;
   const nextTabs = cur.openFileTabs.map((t) => {
-    if (t.projectId !== projectId || t.repoPath) return t;
+    if (!isIn(t, checkout)) return t;
     const next = remapPath(t.path, from, to);
     if (next === t.path) return t;
     tabsChanged = true;
     return { ...t, path: next, id: fileTabId({ projectId: t.projectId, repoPath: t.repoPath, path: next }) };
   });
   let nextOverlay = cur.editorOverlay;
-  if (nextOverlay?.kind === "file" && nextOverlay.projectId === projectId && !nextOverlay.repoPath) {
+  if (nextOverlay?.kind === "file" && isIn(nextOverlay, checkout)) {
     const next = remapPath(nextOverlay.path, from, to);
     if (next !== nextOverlay.path) nextOverlay = { ...nextOverlay, path: next };
   }
@@ -63,17 +66,16 @@ function followOpenFile(projectId: string, from: string, to: string) {
 }
 
 /** Close open file tabs and editor when the file they show was deleted. */
-function closeIfDeleted(projectId: string, path: string) {
+function closeIfDeleted(checkout: string, path: string) {
   const cur = uiStore.get();
   const nextTabs = cur.openFileTabs.filter(
-    (t) => !(t.projectId === projectId && !t.repoPath && isAncestorOf(path, t.path)),
+    (t) => !(isIn(t, checkout) && isAncestorOf(path, t.path)),
   );
   const tabsChanged = nextTabs.length !== cur.openFileTabs.length;
   let nextOverlay = cur.editorOverlay;
   if (
     nextOverlay?.kind === "file" &&
-    nextOverlay.projectId === projectId &&
-    !nextOverlay.repoPath &&
+    isIn(nextOverlay, checkout) &&
     isAncestorOf(path, nextOverlay.path)
   ) {
     nextOverlay = null;
@@ -87,7 +89,7 @@ function closeIfDeleted(projectId: string, path: string) {
 }
 
 export async function createEntry(
-  projectId: string,
+  checkout: string,
   kind: "file" | "dir",
   parent: string,
   name: string,
@@ -98,10 +100,10 @@ export async function createEntry(
     return null;
   }
   const fn = kind === "file" ? FsCreateFile : FsCreateDir;
-  return run(() => fn(projectId, parent, name.trim()), kind === "file" ? "Could not create file" : "Could not create folder");
+  return run(() => fn(checkout, parent, name.trim()), kind === "file" ? "Could not create file" : "Could not create folder");
 }
 
-export async function renameEntry(projectId: string, entry: DirEntry, name: string): Promise<string | null> {
+export async function renameEntry(checkout: string, entry: DirEntry, name: string): Promise<string | null> {
   const next = name.trim();
   if (next === entry.name) return entry.path;
   const bad = invalidName(next);
@@ -110,13 +112,13 @@ export async function renameEntry(projectId: string, entry: DirEntry, name: stri
     return null;
   }
   const target = joinPath(parentOf(entry.path), next);
-  const out = await run(() => FsRename(projectId, entry.path, target), "Could not rename");
-  if (out != null) followOpenFile(projectId, entry.path, out || target);
+  const out = await run(() => FsRename(checkout, entry.path, target), "Could not rename");
+  if (out != null) followOpenFile(checkout, entry.path, out || target);
   return out;
 }
 
 /** Move entries into a folder. Returns the new paths of those that moved. */
-export async function moveEntries(projectId: string, paths: string[], toDir: string): Promise<string[]> {
+export async function moveEntries(checkout: string, paths: string[], toDir: string): Promise<string[]> {
   const moved: string[] = [];
   for (const path of paths) {
     if (isAncestorOf(path, toDir)) {
@@ -125,52 +127,52 @@ export async function moveEntries(projectId: string, paths: string[], toDir: str
     }
     const target = joinPath(toDir, baseName(path));
     if (target === path) continue;
-    const out = await run(() => FsRename(projectId, path, target), `Could not move ${baseName(path)}`);
+    const out = await run(() => FsRename(checkout, path, target), `Could not move ${baseName(path)}`);
     if (out == null) continue;
-    followOpenFile(projectId, path, out || target);
+    followOpenFile(checkout, path, out || target);
     moved.push(out || target);
   }
   return moved;
 }
 
-export async function copyEntries(projectId: string, paths: string[], toDir: string): Promise<string[]> {
+export async function copyEntries(checkout: string, paths: string[], toDir: string): Promise<string[]> {
   const copied: string[] = [];
   for (const path of paths) {
-    const out = await run(() => FsCopy(projectId, path, toDir, ""), `Could not copy ${baseName(path)}`);
+    const out = await run(() => FsCopy(checkout, path, toDir, ""), `Could not copy ${baseName(path)}`);
     if (out) copied.push(out);
   }
   return copied;
 }
 
-export async function duplicateEntry(projectId: string, entry: DirEntry): Promise<string | null> {
-  return run(() => FsCopy(projectId, entry.path, parentOf(entry.path), ""), "Could not duplicate");
+export async function duplicateEntry(checkout: string, entry: DirEntry): Promise<string | null> {
+  return run(() => FsCopy(checkout, entry.path, parentOf(entry.path), ""), "Could not duplicate");
 }
 
 export async function pasteEntries(clip: TreeClipboard, toDir: string): Promise<string[]> {
   return clip.mode === "cut"
-    ? moveEntries(clip.projectId, clip.paths, toDir)
-    : copyEntries(clip.projectId, clip.paths, toDir);
+    ? moveEntries(clip.checkout, clip.paths, toDir)
+    : copyEntries(clip.checkout, clip.paths, toDir);
 }
 
-export async function deleteEntry(projectId: string, entry: DirEntry): Promise<boolean> {
+export async function deleteEntry(checkout: string, entry: DirEntry): Promise<boolean> {
   const ok = await confirm({
     title: `Move ${entry.name} to the Trash?`,
     confirmLabel: "Move to Trash",
     destructive: true,
   });
   if (!ok) return false;
-  const out = await run(() => FsDelete(projectId, entry.path), "Could not delete");
+  const out = await run(() => FsDelete(checkout, entry.path), "Could not delete");
   if (out == null) return false;
-  closeIfDeleted(projectId, entry.path);
+  closeIfDeleted(checkout, entry.path);
   return true;
 }
 
-export function revealEntry(projectId: string, path: string) {
-  void FsReveal(projectId, path).catch((e) => toast.error(errorText(e, "Could not reveal")));
+export function revealEntry(checkout: string, path: string) {
+  void FsReveal(checkout, path).catch((e) => toast.error(errorText(e, "Could not reveal")));
 }
 
-export function copyPathText(projectId: string, path: string, relative: boolean) {
-  const root = projectRoot(projectId);
+export function copyPathText(checkout: string, path: string, relative: boolean) {
+  const root = rootOf(checkout);
   const text = relative || !root ? path || "." : path ? `${root}/${path}` : root;
   void navigator.clipboard?.writeText(text).then(
     () => toast.success(relative ? "Relative path copied" : "Path copied"),
@@ -179,10 +181,10 @@ export function copyPathText(projectId: string, path: string, relative: boolean)
 }
 
 /** Copy files dropped from Finder into a project folder. Returns the new paths. */
-export async function importExternal(projectId: string, toDir: string, absPaths: string[]): Promise<string[]> {
+export async function importExternal(checkout: string, toDir: string, absPaths: string[]): Promise<string[]> {
   const added: string[] = [];
   for (const abs of absPaths) {
-    const out = await run(() => FsImportExternal(projectId, toDir, abs), `Could not import ${baseName(abs)}`);
+    const out = await run(() => FsImportExternal(checkout, toDir, abs), `Could not import ${baseName(abs)}`);
     if (out) added.push(out);
   }
   return added;

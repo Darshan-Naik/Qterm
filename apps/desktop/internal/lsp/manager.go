@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"os"
 	"path/filepath"
 	"strings"
@@ -300,20 +301,24 @@ func (m *Manager) Notify(projectID, projectPath, languageID, method string, para
 	return conn != nil && docs.notify(method, params) == nil
 }
 
-// ShutdownProject stops a project's servers and forgets its diagnostics.
-// Servers are disposed outside the manager lock: Dispose waits up to a
-// second for a polite shutdown.
-func (m *Manager) ShutdownProject(projectID string) {
+// Shutdown stops the servers of the projects picked and forgets their
+// diagnostics. Servers are disposed outside the manager lock: Dispose waits up
+// to a second for a polite shutdown.
+func (m *Manager) Shutdown(of func(projectID string) bool) {
 	m.mu.Lock()
 	var doomed []*entry
 	for key, e := range m.entries {
-		if e.projectID != projectID {
+		if !of(e.projectID) {
 			continue
 		}
 		doomed = append(doomed, e)
 		delete(m.entries, key)
 	}
-	delete(m.lastDiags, projectID)
+	for projectID := range m.lastDiags {
+		if of(projectID) {
+			delete(m.lastDiags, projectID)
+		}
+	}
 	m.mu.Unlock()
 	disposeEntries(doomed)
 }
@@ -444,16 +449,28 @@ func (m *Manager) KnownProblems(projectID string, paths []string) []DiagnosticsE
 	return out
 }
 
+// maxIDInDirName keeps the name of a worktree's data folder, whose id holds a
+// whole path, within what a disk takes.
+const maxIDInDirName = 100
+
+// safeDirName is id as a folder name. One that had to be changed says so with
+// a hash, or two worktrees could end up sharing a server's data.
 func safeDirName(id string) string {
-	var b strings.Builder
-	for _, r := range id {
+	safe := strings.Map(func(r rune) rune {
 		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte('_')
+			return r
 		}
+		return '_'
+	}, id)
+	if safe == id && len(safe) <= maxIDInDirName {
+		return safe
 	}
-	return b.String()
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(id))
+	if len(safe) > maxIDInDirName {
+		safe = safe[:maxIDInDirName]
+	}
+	return fmt.Sprintf("%s-%x", safe, h.Sum64())
 }
 
 // How long a file's check waits for the server's first word on it, and how

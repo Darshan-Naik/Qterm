@@ -13,7 +13,6 @@ export {
   toggleGitToolkit,
   closeGitToolkit,
   runScopedGit,
-  gitToolkitScope,
   isSessionWorktree,
   projectById,
   resolveGitTarget,

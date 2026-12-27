@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { gitFolder } from "@/lib/checkout";
 import { isUnbound } from "@/lib/sessions";
 import { useBots } from "@/queries";
 import { useUI, type ProjectInfo, type SessionInfo } from "@/store/ui";
@@ -9,7 +10,7 @@ export type WorkspacePlace = {
   session: SessionInfo | undefined;
   /** The project the window is in; none under Home or in a bot's own chat. */
   project: ProjectInfo | undefined;
-  /** The checkout in front: the session's folder, else the project's. */
+  /** The checkout in front, where git works. */
   gitPath: string;
   segments: CrumbSegment[];
 };
@@ -24,6 +25,7 @@ export function useWorkspacePlace(): WorkspacePlace {
     if (session) return inProject ? s.projects.find((p) => p.id === session.projectId) : undefined;
     return s.projects.find((p) => p.id === s.activeScope && !isUnbound(p.id));
   });
+  const folder = useUI((s) => (project ? gitFolder(s, project.id, s.focusedSessionId) : session?.cwd || ""));
   const activeScope = useUI((s) => s.activeScope);
   const group = useUI((s) => (project?.groupId ? s.projectGroups.find((g) => g.id === project.groupId) : undefined));
   const { data: bots } = useBots();
@@ -38,14 +40,15 @@ export function useWorkspacePlace(): WorkspacePlace {
     () => ({
       session,
       project,
-      gitPath: session?.cwd || project?.path || "",
+      gitPath: folder,
       segments: contextBreadcrumb({
         session: session ?? null,
+        folder,
         project: project ?? (isHome ? { name: "Home", path: "" } : null),
         group: group ?? null,
         tabTitle,
       }),
     }),
-    [session, project, group, isHome, tabTitle]
+    [session, project, folder, group, isHome, tabTitle]
   );
 }

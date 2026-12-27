@@ -21,10 +21,10 @@ type VersionedFilesRes = { version: number; files: string[] | null };
 
 const NO_FILES: string[] = [];
 
-/** The project's files. An unchanged list comes back as the one held, not a copy. */
-export async function fetchProjectFiles(projectId: string, held?: HeldFiles): Promise<HeldFiles> {
+/** A checkout's files. An unchanged list comes back as the one held, not a copy. */
+export async function fetchProjectFiles(checkout: string, held?: HeldFiles): Promise<HeldFiles> {
   const list = (version: number) =>
-    Call.ByName("main.App.FsListFilesVersioned", projectId, version) as Promise<VersionedFilesRes | null>;
+    Call.ByName("main.App.FsListFilesVersioned", checkout, version) as Promise<VersionedFilesRes | null>;
   const res = await list(held?.version ?? 0);
   if (!res) return held ?? { version: 0, items: NO_FILES };
   if (res.files) return { version: res.version, items: res.files };

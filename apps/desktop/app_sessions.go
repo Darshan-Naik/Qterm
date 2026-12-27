@@ -197,12 +197,15 @@ type SessionDTO struct {
 	SortOrder       int       `json:"sortOrder,omitempty"`
 	ExtensionID     string    `json:"extensionId,omitempty"`
 	Background      bool      `json:"background,omitempty"`
+	// Worktree is the worktree it works in, empty in the project's own checkout.
+	Worktree string `json:"worktree,omitempty"`
 }
 
 func (a *App) sessionDTO(s *ptymgr.Session) SessionDTO {
 	dto := SessionDTO{
 		ID: s.ID, Name: s.Name, ProjectID: s.ProjectID, Cwd: s.Cwd, Pinned: s.Pinned, CreatedAt: s.CreatedAt,
 		AgentCLI: a.sessionAgentCLI(s.ID),
+		Worktree: a.sessionWorktree(s.ProjectID, s.Cwd),
 	}
 	if meta, ok := a.sessionMeta(s.ID); ok {
 		dto.Kind = meta.Kind

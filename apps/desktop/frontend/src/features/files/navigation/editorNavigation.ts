@@ -98,13 +98,13 @@ async function findUsages(
   if (!model) return;
   const name = wordAt(model, at);
   const loadedByFile =
-    file.projectId !== null && isTsJs(model) && isDefaultExport(model.getValue(), model.getLineContent(at.lineNumber), name);
+    file.checkout !== null && isTsJs(model) && isDefaultExport(model.getValue(), model.getLineContent(at.lineNumber), name);
   const [answer, loads] = await Promise.all([
     askServer(model, "textDocument/references", {
       position: toLspPosition(at),
       context: { includeDeclaration: true },
     }),
-    loadedByFile ? importsOf(file.projectId!, file.root, file.path, serverIsLive(model)) : [],
+    loadedByFile ? importsOf(file.checkout!, file.root, file.path, serverIsLive(model)) : [],
   ]);
   if (!answer.ok && loads.length === 0) {
     serverMissing(answer.error);
@@ -172,10 +172,10 @@ async function goToDefinition(editor: Editor, file: EditorFile, at: monaco.IPosi
     return;
   }
   let to = { absPath, line: range.startLineNumber, column: range.startColumn };
-  if (file.projectId !== null && isTsJs(model)) {
+  if (file.checkout !== null && isTsJs(model)) {
     const unsaved = absPath === file.absPath ? model.getValue() : (takeUnsaved(absPath) ?? null);
     const lazy = await NavFollowLazy(
-      file.projectId,
+      file.checkout,
       { path: absPath, line: to.line, column: to.column },
       unsaved,
     ).catch(() => null);

@@ -21,6 +21,7 @@ import {
   renameFocusedTerminal,
   revealActiveProject,
 } from "@/lib/menuActions";
+import { shellFolder } from "@/lib/checkout";
 import { goToProject } from "@/lib/goToProject";
 import { IS_MAC } from "@/lib/platform";
 import { navigateBack as goNavBack, navigateForward as goNavForward } from "@/lib/navHistory";
@@ -170,7 +171,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   newPlainTerminal: () => {
     const scope = currentScope();
     if (scope === DEFAULT_SCOPE) void createDefaultTerminal();
-    else void createTerminal(scope);
+    else void createTerminal(scope, undefined, shellFolder(uiStore.get(), scope));
   },
   nextProject: () => void cycleProject(1),
   prevProject: () => void cycleProject(-1),

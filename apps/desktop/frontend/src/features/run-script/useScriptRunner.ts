@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { selectActiveProjectId } from "@/lib/activeProject";
+import { gitFolder } from "@/lib/checkout";
 import { useUI } from "@/store/ui";
 import { useBusyTerminals } from "./busyTerminals";
 import { runProjectScript, setPackageManager, stopScript } from "./runScript";
@@ -13,7 +14,7 @@ export function useScriptRunner(open: boolean) {
   const dir = useUI((s) => {
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
     if (session && session.projectId === projectId && session.cwd) return session.cwd;
-    return s.projects.find((p) => p.id === projectId)?.path || "";
+    return projectId ? gitFolder(s, projectId, null) : "";
   });
   const { data, isLoading, refetch } = useProjectScripts(projectId ?? "", dir, open);
   const busy = useBusyTerminals(open);

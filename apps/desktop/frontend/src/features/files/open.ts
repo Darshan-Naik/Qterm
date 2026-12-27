@@ -1,7 +1,7 @@
 import { uiStore } from "@/store/store";
 import type { EditorOverlayState, OpenFileTab } from "@/store/types";
 import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
-import { ownerOf } from "@/features/terminal/filePathLinks";
+import { checkoutOfFile, splitCheckoutId } from "@/lib/checkout";
 import { resolveFileGitTarget as resolveFileGitTargetCore, type FileGitTarget } from "./fileGitTarget";
 import { confirmDiscardUnsaved } from "./unsaved";
 
@@ -72,20 +72,10 @@ export function openFileViewer(opts: {
 }) {
   // Normalize project-owned absolute paths (e.g. opened from chat links) so the
   // tab inherits project color, git blame, file history, and LSP automatically.
-  let normalizedProjectId = opts.projectId;
-  let normalizedPath = opts.path;
-  if (!normalizedProjectId && !opts.repoPath && opts.path.startsWith("/")) {
-    const owner = ownerOf(opts.path, uiStore.get().projects);
-    if (owner) {
-      normalizedProjectId = owner.project.id;
-      normalizedPath = owner.rel;
-    }
-  }
-  const normalized = {
-    ...opts,
-    projectId: normalizedProjectId,
-    path: normalizedPath,
-  };
+  const normalized = { ...opts, ...(opts.projectId || opts.repoPath ? null : placeOf(opts.path)) };
+  // The project's own folder goes without saying: one tab, whoever opened it.
+  const own = uiStore.get().projects.find((p) => p.id === normalized.projectId)?.path;
+  if (own && normalized.repoPath?.replace(/\/+$/, "") === own.replace(/\/+$/, "")) normalized.repoPath = undefined;
 
   const id = fileTabId(normalized);
   const cur = uiStore.get();
@@ -260,12 +250,18 @@ export async function closeFileTab(id: string): Promise<boolean> {
   return true;
 }
 
+/** Where an absolute path is, as a tab names it: in a project or one of its worktrees, when it is in one. */
+function placeOf(abs: string): { projectId: string | null; repoPath?: string; path: string } {
+  const owner = abs.startsWith("/") ? checkoutOfFile(abs, uiStore.get()) : null;
+  if (!owner) return { projectId: null, path: abs };
+  const { projectId, worktree } = splitCheckoutId(owner.checkout);
+  return { projectId, repoPath: worktree || undefined, path: owner.path };
+}
+
 /** Open an absolute path in the viewer, in the project that owns it when there is one. */
 export function openAbsoluteFile(abs: string, line?: number, column?: number) {
-  const owner = ownerOf(abs, uiStore.get().projects);
   openFileViewer({
-    projectId: owner ? owner.project.id : null,
-    path: owner ? owner.rel : abs,
+    ...placeOf(abs),
     revealLine: line,
     revealColumn: column,
     revealToken: Date.now(),

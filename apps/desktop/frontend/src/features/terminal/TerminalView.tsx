@@ -27,7 +27,7 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
-import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
+import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import type { SessionManagerInfo } from "@/features/chat/types";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
@@ -209,11 +209,7 @@ export function TerminalView({ sessionId, paneId }: { sessionId: string; paneId:
     if (treeMove) {
       e.preventDefault();
       e.stopPropagation();
-      const project = uiStore.get().projects.find((p) => p.id === treeMove.projectId);
-      const absPath =
-        treeMove.path.startsWith("/") || !project?.path
-          ? treeMove.path
-          : `${project.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`;
+      const absPath = treeMovePath(treeMove, uiStore.get().projects);
       ensureFocus();
       focusTerminal(sessionId);
       void WriteSession(sessionId, formatDroppedPaths([absPath]));

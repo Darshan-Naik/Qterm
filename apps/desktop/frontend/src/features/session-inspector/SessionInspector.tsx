@@ -5,6 +5,7 @@ import { uiStore, useUI } from "@/store/ui";
 import { useBots, useGitStatus } from "@/queries";
 import { openChangesReview } from "@/features/files";
 import { openGitToolkitAt, projectById } from "@/features/git";
+import { gitFolder } from "@/lib/checkout";
 import { isUnbound } from "@/lib/sessions";
 import { InspectorSection } from "./InspectorSection";
 import { EnvironmentSection } from "./EnvironmentSection";
@@ -170,7 +171,7 @@ export function SessionInspector() {
   }
 
   const open = (id: InspectorSectionId) => !collapsed[id];
-  const repoPath = session.cwd && project?.path && session.cwd !== project.path ? session.cwd : undefined;
+  const repoPath = project ? gitFolder(uiStore.get(), project.id, session.id) : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-y-auto overscroll-contain">

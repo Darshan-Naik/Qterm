@@ -19,8 +19,8 @@ export type AgentPlan = {
 // versioned IPC: when the backend's list version still matches, the payload
 // is omitted and the held array reference stays untouched so fuzzy indexes
 // are not rebuilt.
-const filesByProject = new Map<string, HeldList<string>>();
-const symbolsByProject = new Map<string, HeldList<ProjectSymbol>>();
+const filesByCheckout = new Map<string, HeldList<string>>();
+const symbolsByCheckout = new Map<string, HeldList<ProjectSymbol>>();
 const textResults = new Map<string, SearchMatch[]>();
 
 const EMPTY: never[] = [];
@@ -106,22 +106,22 @@ export function useAgentPlans(open: boolean) {
   return { plans, loading };
 }
 
-/** The project's files: the last list at once, then a versioned check while open. */
-export function useProjectFiles(projectId: string | null, open: boolean) {
-  const [files, setFiles] = useState<string[]>(() => (projectId && filesByProject.get(projectId)?.items) || EMPTY);
+/** A checkout's files: the last list at once, then a versioned check while open. */
+export function useProjectFiles(checkout: string | null, open: boolean) {
+  const [files, setFiles] = useState<string[]>(() => (checkout && filesByCheckout.get(checkout)?.items) || EMPTY);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!projectId) {
+    if (!checkout) {
       setFiles(EMPTY);
       return;
     }
-    const held = filesByProject.get(projectId);
+    const held = filesByCheckout.get(checkout);
     setFiles(held?.items || EMPTY);
     if (!open) return;
     let alive = true;
     setLoading(true);
-    void (Call.ByName("main.App.FsListFilesVersioned", projectId, held?.version ?? 0) as Promise<VersionedFilesRes>)
+    void (Call.ByName("main.App.FsListFilesVersioned", checkout, held?.version ?? 0) as Promise<VersionedFilesRes>)
       .then((res) => {
         if (!alive || !res) return;
         if (res.files === null) {
@@ -130,7 +130,7 @@ export function useProjectFiles(projectId: string | null, open: boolean) {
           return;
         }
         const next = res.files || EMPTY;
-        filesByProject.set(projectId, { version: res.version, items: next });
+        filesByCheckout.set(checkout, { version: res.version, items: next });
         setFiles(next);
       })
       .catch(() => {})
@@ -140,30 +140,30 @@ export function useProjectFiles(projectId: string | null, open: boolean) {
     return () => {
       alive = false;
     };
-  }, [projectId, open]);
+  }, [checkout, open]);
 
   return { files, loading };
 }
 
-export function useProjectSymbols(projectId: string | null, enabled: boolean) {
+export function useProjectSymbols(checkout: string | null, enabled: boolean) {
   const [symbols, setSymbols] = useState<ProjectSymbol[]>(
-    () => (projectId && symbolsByProject.get(projectId)?.items) || EMPTY,
+    () => (checkout && symbolsByCheckout.get(checkout)?.items) || EMPTY,
   );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (!projectId) {
+    if (!checkout) {
       setSymbols(EMPTY);
       return;
     }
-    const held = symbolsByProject.get(projectId);
+    const held = symbolsByCheckout.get(checkout);
     setSymbols(held?.items || EMPTY);
     if (!enabled) return;
     let alive = true;
     setLoading(true);
     void (Call.ByName(
       "main.App.ListProjectSymbolsVersioned",
-      projectId,
+      checkout,
       held?.version ?? 0,
     ) as Promise<VersionedSymbolsRes>)
       .then((res) => {
@@ -173,7 +173,7 @@ export function useProjectSymbols(projectId: string | null, enabled: boolean) {
           return;
         }
         const next = (res.symbols || EMPTY) as ProjectSymbol[];
-        symbolsByProject.set(projectId, { version: res.version, items: next });
+        symbolsByCheckout.set(checkout, { version: res.version, items: next });
         setSymbols(next);
       })
       .catch(() => {})
@@ -183,23 +183,23 @@ export function useProjectSymbols(projectId: string | null, enabled: boolean) {
     return () => {
       alive = false;
     };
-  }, [projectId, enabled]);
+  }, [checkout, enabled]);
 
   return { symbols, loading };
 }
 
 const TEXT_DEBOUNCE_MS = 140;
 
-/** Text search over the project. Shows the last results for the same search at once. */
-export function useTextSearch(projectId: string | null, query: string, opts: SearchOptions, enabled: boolean) {
+/** Text search over a checkout. Shows the last results for the same search at once. */
+export function useTextSearch(checkout: string | null, query: string, opts: SearchOptions, enabled: boolean) {
   const q = query.trim();
-  const key = JSON.stringify([projectId, q, opts]);
+  const key = JSON.stringify([checkout, q, opts]);
   const [matches, setMatches] = useState<SearchMatch[]>(() => textResults.get(key) || EMPTY);
   const [loading, setLoading] = useState(false);
   const tooShort = q.length < 2;
 
   useEffect(() => {
-    if (!enabled || !projectId || tooShort) {
+    if (!enabled || !checkout || tooShort) {
       setLoading(false);
       if (tooShort) setMatches(EMPTY);
       return;
@@ -209,7 +209,7 @@ export function useTextSearch(projectId: string | null, query: string, opts: Sea
     let alive = true;
     setLoading(true);
     const timer = window.setTimeout(() => {
-      void FsSearchInFiles(projectId, q, opts)
+      void FsSearchInFiles(checkout, q, opts)
         .then((hits) => {
           if (!alive) return;
           const next = (hits || EMPTY) as SearchMatch[];
@@ -226,7 +226,7 @@ export function useTextSearch(projectId: string | null, query: string, opts: Sea
       alive = false;
       window.clearTimeout(timer);
     };
-    // key covers projectId, q and opts.
+    // key covers checkout, q and opts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, enabled, tooShort]);
 

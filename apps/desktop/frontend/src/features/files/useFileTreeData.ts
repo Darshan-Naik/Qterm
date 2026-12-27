@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLiveFolder } from "@/hooks/useLiveFolder";
+import { checkoutFolder } from "@/lib/checkout";
 import { useUI } from "@/store/ui";
 import { readDeviceList, writeDeviceJSON } from "@/lib/deviceStore";
 import { FsReadDir } from "../../../wailsjs/go/main/App";
@@ -11,17 +12,17 @@ type Listing = { root: DirEntry[] | null; children: Record<string, DirEntry[]> }
 /** How often an open tree re-reads where file changes can't be followed. */
 const POLL_MS = 10_000;
 
-// The last listing per project: a tree opens on it and refreshes behind it.
+// The last listing per checkout: a tree opens on it and refreshes behind it.
 const lastListing = new Map<string, Listing>();
 
-const expandedKey = (projectId: string) => `qterm.files.expanded.${projectId}`;
+const expandedKey = (checkout: string) => `qterm.files.expanded.${checkout}`;
 
-function readExpanded(projectId: string): Set<string> {
-  return new Set(readDeviceList(expandedKey(projectId)));
+function readExpanded(checkout: string): Set<string> {
+  return new Set(readDeviceList(expandedKey(checkout)));
 }
 
-function writeExpanded(projectId: string, expanded: Set<string>) {
-  writeDeviceJSON(expandedKey(projectId), [...expanded]);
+function writeExpanded(checkout: string, expanded: Set<string>) {
+  writeDeviceJSON(expandedKey(checkout), [...expanded]);
 }
 
 const sameEntries = (a: DirEntry[] | undefined, b: DirEntry[]) =>
@@ -29,41 +30,41 @@ const sameEntries = (a: DirEntry[] | undefined, b: DirEntry[]) =>
   a.length === b.length &&
   a.every((e, i) => e.path === b[i].path && e.kind === b[i].kind && !!e.ignored === !!b[i].ignored);
 
-async function readDir(projectId: string, path: string): Promise<DirEntry[]> {
+async function readDir(checkout: string, path: string): Promise<DirEntry[]> {
   try {
-    return ((await FsReadDir(projectId, path)) as DirEntry[]) || [];
+    return ((await FsReadDir(checkout, path)) as DirEntry[]) || [];
   } catch {
     return [];
   }
 }
 
 /**
- * A project's folder listings and which folders are open. Opens on the last
+ * A checkout's folder listings and which folders are open. Opens on the last
  * listing, re-reads every open folder on refresh (keeping them open), and
  * refreshes as files change and when the app comes back.
  */
-export function useFileTreeData(projectId: string) {
+export function useFileTreeData(checkout: string) {
   const [listing, setListing] = useState<Listing>(
-    () => lastListing.get(projectId) ?? { root: null, children: {} },
+    () => lastListing.get(checkout) ?? { root: null, children: {} },
   );
-  const [expanded, setExpandedState] = useState<Set<string>>(() => readExpanded(projectId));
+  const [expanded, setExpandedState] = useState<Set<string>>(() => readExpanded(checkout));
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
-  const projectRef = useRef(projectId);
+  const checkoutRef = useRef(checkout);
 
   useEffect(() => {
-    if (projectRef.current === projectId) return;
-    projectRef.current = projectId;
-    setListing(lastListing.get(projectId) ?? { root: null, children: {} });
-    setExpandedState(readExpanded(projectId));
-  }, [projectId]);
+    if (checkoutRef.current === checkout) return;
+    checkoutRef.current = checkout;
+    setListing(lastListing.get(checkout) ?? { root: null, children: {} });
+    setExpandedState(readExpanded(checkout));
+  }, [checkout]);
 
   const apply = useCallback(
-    (pid: string, update: (prev: Listing) => Listing) => {
-      if (pid !== projectRef.current) return;
+    (id: string, update: (prev: Listing) => Listing) => {
+      if (id !== checkoutRef.current) return;
       setListing((prev) => {
         const next = update(prev);
-        if (next !== prev) lastListing.set(pid, next);
+        if (next !== prev) lastListing.set(id, next);
         return next;
       });
     },
@@ -71,10 +72,10 @@ export function useFileTreeData(projectId: string) {
   );
 
   const refresh = useCallback(async () => {
-    const pid = projectRef.current;
+    const id = checkoutRef.current;
     const open = [...expandedRef.current];
-    const [root, ...lists] = await Promise.all([readDir(pid, ""), ...open.map((dir) => readDir(pid, dir))]);
-    apply(pid, (prev) => {
+    const [root, ...lists] = await Promise.all([readDir(id, ""), ...open.map((dir) => readDir(id, dir))]);
+    apply(id, (prev) => {
       const rootChanged = !sameEntries(prev.root ?? undefined, root);
       let changed = rootChanged;
       const children = { ...prev.children };
@@ -90,9 +91,9 @@ export function useFileTreeData(projectId: string) {
 
   const loadDir = useCallback(
     async (dir: string) => {
-      const pid = projectRef.current;
-      const list = await readDir(pid, dir);
-      apply(pid, (prev) => (sameEntries(prev.children[dir], list) ? prev : { ...prev, children: { ...prev.children, [dir]: list } }));
+      const id = checkoutRef.current;
+      const list = await readDir(id, dir);
+      apply(id, (prev) => (sameEntries(prev.children[dir], list) ? prev : { ...prev, children: { ...prev.children, [dir]: list } }));
     },
     [apply],
   );
@@ -104,7 +105,7 @@ export function useFileTreeData(projectId: string) {
         const next = new Set(prev);
         if (open) next.add(path);
         else next.delete(path);
-        writeExpanded(projectRef.current, next);
+        writeExpanded(checkoutRef.current, next);
         return next;
       });
       if (open) void loadDir(path);
@@ -124,9 +125,9 @@ export function useFileTreeData(projectId: string) {
 
   useEffect(() => {
     void refresh();
-  }, [projectId, refresh]);
-  const root = useUI((s) => s.projects.find((p) => p.id === projectId)?.path);
-  useLiveFolder(root, () => void refresh(), { pollMs: POLL_MS });
+  }, [checkout, refresh]);
+  const root = useUI((s) => checkoutFolder(checkout, s.projects));
+  useLiveFolder(root || undefined, () => void refresh(), { pollMs: POLL_MS });
 
   return {
     root: listing.root,

@@ -7,6 +7,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { MatchText } from "@/components/ui/match-text";
 import { SearchCommand } from "@/components/ui/search-command";
 import { uiStore, useUI, type SessionInfo } from "@/store/ui";
+import { checkoutInFront, pickedCheckout, splitCheckoutId } from "@/lib/checkout";
 import { focusSession, isUnbound } from "@/lib/sessions";
 import { createPathIndex, fuzzySearch, type FuzzyKey, type PathHit } from "@/lib/fuzzy";
 import { buildSearchTree, flattenSearchTree, type SearchViewMode } from "@/lib/textSearchTree";
@@ -92,7 +93,8 @@ export function QuickOpen() {
   const sessions = useUI((s) => s.sessions);
   const sessionAgents = useUI((s) => s.sessionAgents);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const activeScope = useUI((s) => s.activeScope);
+  // The one in front, else what the sidebar is on, else the first project.
+  const checkout = useUI((s) => checkoutInFront(s) ?? pickedCheckout(s) ?? s.projects[0]?.id ?? null);
   const [q, setQ] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
@@ -112,26 +114,18 @@ export function QuickOpen() {
   const deferredBody = useDeferredValue(body);
   const { query: fileQuery, line: fileLine } = splitLineSuffix(fileMode ? deferredBody : "");
 
-  // The project the focused terminal is in, else the active one, else the first.
-  const projectId = useMemo(() => {
-    const focused = sessions.find((s) => s.id === focusedSessionId);
-    if (focused && !isUnbound(focused.projectId) && projects.some((p) => p.id === focused.projectId)) {
-      return focused.projectId;
-    }
-    if (activeScope && !isUnbound(activeScope) && projects.some((p) => p.id === activeScope)) return activeScope;
-    return projects[0]?.id ?? null;
-  }, [sessions, focusedSessionId, activeScope, projects]);
+  const { projectId, worktree } = splitCheckoutId(checkout ?? "");
   const project = useMemo(() => projects.find((p) => p.id === projectId) ?? null, [projects, projectId]);
-  const projectName = project?.name ?? "";
+  const placeName = project ? [project.name, worktree.split("/").pop()].filter(Boolean).join(" · ") : "";
 
-  const { files, loading: filesLoading } = useProjectFiles(projectId, open);
+  const { files, loading: filesLoading } = useProjectFiles(checkout, open);
   const { plans } = useAgentPlans(open);
-  const { symbols, loading: symbolsLoading } = useProjectSymbols(projectId, open && symbolMode);
+  const { symbols, loading: symbolsLoading } = useProjectSymbols(checkout, open && symbolMode);
   const textOpts = useMemo(
     () => ({ caseSensitive, wholeWord, include: parseGlobs(include), exclude: parseGlobs(exclude) }),
     [caseSensitive, wholeWord, include, exclude],
   );
-  const text = useTextSearch(projectId, body, textOpts, open && textMode);
+  const text = useTextSearch(checkout, body, textOpts, open && textMode);
 
   const treeRows = useMemo(
     () => (textMode && viewMode === "tree" ? flattenSearchTree(buildSearchTree(text.matches), collapsed) : []),
@@ -297,7 +291,14 @@ export function QuickOpen() {
   const openFile = (path: string, line?: number) => {
     if (!projectId) return;
     close();
-    openFileViewer({ projectId, path, revealLine: line, revealToken: line ? Date.now() : undefined, preview: true });
+    openFileViewer({
+      projectId,
+      repoPath: worktree || undefined,
+      path,
+      revealLine: line,
+      revealToken: line ? Date.now() : undefined,
+      preview: true,
+    });
   };
 
   const openPlan = (path: string, line?: number) => {
@@ -309,12 +310,8 @@ export function QuickOpen() {
     close();
     if (raw.startsWith("./")) {
       const rel = raw.slice(2);
-      if (projectId && rel) {
-        openFileViewer({ projectId, path: rel, revealLine: line, revealToken: line ? Date.now() : undefined, preview: true });
-        return;
-      }
-      if (project?.path) {
-        openAbsoluteFile(`${project.path.replace(/\/+$/, "")}/${rel}`, line);
+      if (rel) {
+        openFile(rel, line);
         return;
       }
     }
@@ -453,7 +450,7 @@ export function QuickOpen() {
 
     const filesGroup =
       fileHits.length > 0 ? (
-        <Command.Group key="files" heading={projectName ? `Files in ${projectName}` : "Files"} className={groupClass}>
+        <Command.Group key="files" heading={placeName ? `Files in ${placeName}` : "Files"} className={groupClass}>
           {fileHits.map((hit) => {
             const isPlan = hit.item.kind === "plan";
             return (

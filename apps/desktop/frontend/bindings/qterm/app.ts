@@ -1107,6 +1107,14 @@ export function CheckProviderUpdates(adapterID: string, fresh: boolean): $Cancel
 }
 
 /**
+ * CheckoutAt is the checkout of a project that folder is in, or "" when it is
+ * in none of them.
+ */
+export function CheckoutAt(projectID: string, folder: string): $CancellablePromise<string> {
+    return $Call.ByID(3928598252, projectID, folder);
+}
+
+/**
  * ChooseAccountPhoto opens a file picker and stores a JPEG photo.
  */
 export function ChooseAccountPhoto(): $CancellablePromise<account$0.Result> {
@@ -1438,32 +1446,32 @@ export function ForkSessionFrom(sessionID: string, fromItemID: string): $Cancell
     return $Call.ByID(3002599239, sessionID, fromItemID);
 }
 
-export function FsCopy(projectID: string, fromPath: string, toParentPath: string, newName: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(2230388571, projectID, fromPath, toParentPath, newName);
+export function FsCopy(checkout: string, fromPath: string, toParentPath: string, newName: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(2230388571, checkout, fromPath, toParentPath, newName);
 }
 
-export function FsCreateDir(projectID: string, parentPath: string, name: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(1839682505, projectID, parentPath, name);
+export function FsCreateDir(checkout: string, parentPath: string, name: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(1839682505, checkout, parentPath, name);
 }
 
-export function FsCreateFile(projectID: string, parentPath: string, name: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(1080590436, projectID, parentPath, name);
+export function FsCreateFile(checkout: string, parentPath: string, name: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(1080590436, checkout, parentPath, name);
 }
 
-export function FsDelete(projectID: string, path: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(2683678305, projectID, path);
+export function FsDelete(checkout: string, path: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(2683678305, checkout, path);
 }
 
-export function FsImportExternal(projectID: string, parentPath: string, externalAbsPath: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(212184824, projectID, parentPath, externalAbsPath);
+export function FsImportExternal(checkout: string, parentPath: string, externalAbsPath: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(212184824, checkout, parentPath, externalAbsPath);
 }
 
-export function FsListFiles(projectID: string): $CancellablePromise<string[] | null> {
-    return $Call.ByID(3561846565, projectID);
+export function FsListFiles(checkout: string): $CancellablePromise<string[] | null> {
+    return $Call.ByID(3561846565, checkout);
 }
 
-export function FsListFilesVersioned(projectID: string, knownVersion: number): $CancellablePromise<fsx$0.VersionedFiles> {
-    return $Call.ByID(2313323286, projectID, knownVersion);
+export function FsListFilesVersioned(checkout: string, knownVersion: number): $CancellablePromise<fsx$0.VersionedFiles> {
+    return $Call.ByID(2313323286, checkout, knownVersion);
 }
 
 /**
@@ -1478,39 +1486,39 @@ export function FsReadAbsolute(path: string): $CancellablePromise<fsx$0.FileRead
     return $Call.ByID(3802018975, path);
 }
 
-export function FsReadDir(projectID: string, path: string): $CancellablePromise<fsx$0.DirEntry[] | null> {
-    return $Call.ByID(3848596949, projectID, path);
+export function FsReadDir(checkout: string, path: string): $CancellablePromise<fsx$0.DirEntry[] | null> {
+    return $Call.ByID(3848596949, checkout, path);
 }
 
-export function FsReadFile(projectID: string, path: string): $CancellablePromise<fsx$0.FileRead> {
-    return $Call.ByID(2169230200, projectID, path);
+export function FsReadFile(checkout: string, path: string): $CancellablePromise<fsx$0.FileRead> {
+    return $Call.ByID(2169230200, checkout, path);
 }
 
 /**
  * FsReadMedia reads an image, video, audio or PDF file for the viewer.
  */
-export function FsReadMedia(projectID: string, path: string): $CancellablePromise<fsx$0.MediaRead> {
-    return $Call.ByID(3182997278, projectID, path);
+export function FsReadMedia(checkout: string, path: string): $CancellablePromise<fsx$0.MediaRead> {
+    return $Call.ByID(3182997278, checkout, path);
 }
 
 export function FsReadMediaAbsolute(path: string): $CancellablePromise<fsx$0.MediaRead> {
     return $Call.ByID(1073792351, path);
 }
 
-export function FsRename(projectID: string, fromPath: string, toPath: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(345008640, projectID, fromPath, toPath);
+export function FsRename(checkout: string, fromPath: string, toPath: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(345008640, checkout, fromPath, toPath);
 }
 
 export function FsResolveExisting(cwd: string, paths: string[] | null): $CancellablePromise<string[] | null> {
     return $Call.ByID(175712167, cwd, paths);
 }
 
-export function FsReveal(projectID: string, path: string): $CancellablePromise<fsx$0.MutateResult> {
-    return $Call.ByID(4054621723, projectID, path);
+export function FsReveal(checkout: string, path: string): $CancellablePromise<fsx$0.MutateResult> {
+    return $Call.ByID(4054621723, checkout, path);
 }
 
-export function FsSearchInFiles(projectID: string, query: string, opts: fsx$0.SearchOptions): $CancellablePromise<fsx$0.SearchMatch[] | null> {
-    return $Call.ByID(3996141364, projectID, query, opts);
+export function FsSearchInFiles(checkout: string, query: string, opts: fsx$0.SearchOptions): $CancellablePromise<fsx$0.SearchMatch[] | null> {
+    return $Call.ByID(3996141364, checkout, query, opts);
 }
 
 /**
@@ -1525,8 +1533,8 @@ export function FsWriteAbsolute(path: string, content: string): $CancellableProm
     return $Call.ByID(2308149680, path, content);
 }
 
-export function FsWriteFile(projectID: string, path: string, content: string): $CancellablePromise<fsx$0.WriteResult> {
-    return $Call.ByID(1312764967, projectID, path, content);
+export function FsWriteFile(checkout: string, path: string, content: string): $CancellablePromise<fsx$0.WriteResult> {
+    return $Call.ByID(1312764967, checkout, path, content);
 }
 
 /**
@@ -2183,12 +2191,12 @@ export function ListProjectGroups(): $CancellablePromise<config$0.ProjectGroup[]
     return $Call.ByID(3448702674);
 }
 
-export function ListProjectSymbols(projectID: string): $CancellablePromise<symbols$0.Symbol[] | null> {
-    return $Call.ByID(2420817683, projectID);
+export function ListProjectSymbols(checkout: string): $CancellablePromise<symbols$0.Symbol[] | null> {
+    return $Call.ByID(2420817683, checkout);
 }
 
-export function ListProjectSymbolsVersioned(projectID: string, knownVersion: number): $CancellablePromise<symbols$0.VersionedSymbols> {
-    return $Call.ByID(1495876436, projectID, knownVersion);
+export function ListProjectSymbolsVersioned(checkout: string, knownVersion: number): $CancellablePromise<symbols$0.VersionedSymbols> {
+    return $Call.ByID(1495876436, checkout, knownVersion);
 }
 
 export function ListProjects(): $CancellablePromise<config$0.ProjectMeta[] | null> {
@@ -2218,8 +2226,8 @@ export function LookupPullRequest(path: string, force: boolean): $CancellablePro
     return $Call.ByID(2454215301, path, force);
 }
 
-export function LspEnsure(projectID: string, languageID: string): $CancellablePromise<lsp$0.ServerStatus> {
-    return $Call.ByID(4034554694, projectID, languageID);
+export function LspEnsure(checkout: string, languageID: string): $CancellablePromise<lsp$0.ServerStatus> {
+    return $Call.ByID(4034554694, checkout, languageID);
 }
 
 export function LspLanguageForPath(path: string): $CancellablePromise<string> {
@@ -2229,14 +2237,17 @@ export function LspLanguageForPath(path: string): $CancellablePromise<string> {
 /**
  * LspNotify reports whether a running server took the notification.
  */
-export function LspNotify(projectID: string, languageID: string, method: string, params: any): $CancellablePromise<boolean> {
-    return $Call.ByID(3324365433, projectID, languageID, method, params);
+export function LspNotify(checkout: string, languageID: string, method: string, params: any): $CancellablePromise<boolean> {
+    return $Call.ByID(3324365433, checkout, languageID, method, params);
 }
 
-export function LspRequest(projectID: string, languageID: string, method: string, params: any): $CancellablePromise<lsp$0.Response> {
-    return $Call.ByID(141090449, projectID, languageID, method, params);
+export function LspRequest(checkout: string, languageID: string, method: string, params: any): $CancellablePromise<lsp$0.Response> {
+    return $Call.ByID(141090449, checkout, languageID, method, params);
 }
 
+/**
+ * LspShutdown stops a project's servers, its worktrees' included.
+ */
 export function LspShutdown(projectID: string): $CancellablePromise<void> {
     return $Call.ByID(1672461626, projectID);
 }
@@ -2292,25 +2303,25 @@ export function MoveProjectToGroup(projectID: string, groupID: string): $Cancell
 /**
  * NavFileReferences is everywhere a project file is imported.
  */
-export function NavFileReferences(projectID: string, path: string, dynamicOnly: boolean): $CancellablePromise<codenav$0.Reference[] | null> {
-    return $Call.ByID(2389513926, projectID, path, dynamicOnly);
+export function NavFileReferences(checkout: string, path: string, dynamicOnly: boolean): $CancellablePromise<codenav$0.Reference[] | null> {
+    return $Call.ByID(2389513926, checkout, path, dynamicOnly);
 }
 
 /**
  * NavFollowLazy is where the lazy wrapper at a place really leads, or nil when
  * there is no wrapper there. text is the file's unsaved content, if any.
  */
-export function NavFollowLazy(projectID: string, at: codenav$0.Target, text: string | null): $CancellablePromise<codenav$0.Target | null> {
-    return $Call.ByID(2383467269, projectID, at, text);
+export function NavFollowLazy(checkout: string, at: codenav$0.Target, text: string | null): $CancellablePromise<codenav$0.Target | null> {
+    return $Call.ByID(2383467269, checkout, at, text);
 }
 
 /**
  * NavResolveImport finds where the import or name at a place leads without a
- * language server. path is project-relative, or absolute with no project for a
+ * language server. path is relative to the checkout, or absolute with no checkout for a
  * file outside of one.
  */
-export function NavResolveImport(projectID: string, path: string, text: string, line: number, column: number): $CancellablePromise<codenav$0.Target | null> {
-    return $Call.ByID(29419543, projectID, path, text, line, column);
+export function NavResolveImport(checkout: string, path: string, text: string, line: number, column: number): $CancellablePromise<codenav$0.Target | null> {
+    return $Call.ByID(29419543, checkout, path, text, line, column);
 }
 
 /**

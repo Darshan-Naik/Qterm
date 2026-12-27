@@ -79,6 +79,7 @@ export const uiStore = createStore<UIState>({
   sidebarOpen: true,
   sidebarWidth: SIDEBAR_DEFAULT,
   activeScope: DEFAULT_SCOPE,
+  activeCheckout: null,
   focusedPaneId: null,
   focusedSessionId: null,
   theme: "dark",

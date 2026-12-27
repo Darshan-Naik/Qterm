@@ -205,7 +205,7 @@ export function QuickEntry() {
     value: text,
     onChange: setText,
     inputRef,
-    projectId: projectId ?? undefined,
+    checkout: projectId ?? undefined,
     folder: project?.path,
     adapterId: agentId ?? undefined,
     // The window hugs the box, so a floating list would be cut off.

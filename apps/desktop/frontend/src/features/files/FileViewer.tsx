@@ -64,6 +64,7 @@ import { cachedCommitInfo, cachedCommitPR, ensureWebLinkOpener, loadBlameHover }
 import { FileHistoryDialog } from "./FileHistoryButton";
 import { formatBytes } from "@/lib/formatBytes";
 import { resolveFileGitTarget } from "./open";
+import { useFileCheckout } from "./useFileCheckout";
 
 function asFileRead(raw: unknown): FileRead {
   const r = (raw || {}) as Partial<FileRead>;
@@ -199,6 +200,7 @@ export function FileViewer({
     useAbs || path.startsWith("/")
       ? targetPath
       : `${(projectPath || "").replace(/\/+$/, "")}/${path}`;
+  const checkout = useFileCheckout(projectId, useAbs ? repoPath || "" : "", absPath);
   const dirtyRef = useRef(false);
   const savingRef = useRef(false);
   const diskMtimeRef = useRef<number | undefined>(undefined);
@@ -245,7 +247,7 @@ export function FileViewer({
     setResult(next);
     setValue(next.content || "");
   };
-  useLiveFolder(useAbs || !projectPath ? undefined : projectPath, () => void checkDisk(), {
+  useLiveFolder(checkout?.root, () => void checkDisk(), {
     enabled: result?.kind === "text",
     pollMs: DISK_CHECK_MS,
   });
@@ -326,11 +328,11 @@ export function FileViewer({
 
   useEffect(() => {
     const editor = editorRef.current;
-    if (!editor || !editorShown || !projectId || useAbs || modelPath !== fileUri) return;
+    if (!editor || !editorShown || !checkout || modelPath !== fileUri) return;
     const sub = attachLsp({
       editor,
-      projectId,
-      relPath: path,
+      checkout: checkout.id,
+      relPath: checkout.path,
       onNotice: setLspNotice,
       onDiagnostics: setDiagCount,
     });
@@ -338,21 +340,21 @@ export function FileViewer({
       sub.dispose();
       setLspNotice(null);
     };
-  }, [editorGen, editorShown, projectId, useAbs, path, modelPath, fileUri]);
+  }, [editorGen, editorShown, checkout, modelPath, fileUri]);
 
-  // A file outside the project (or in one of its other checkouts) has no
-  // language server here, but its imports can still be followed.
+  // A file outside any project has no language server, but its imports can
+  // still be followed.
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor || !editorShown || modelPath !== fileUri) return;
     const sub = attachNavigation(editor, {
-      projectId: useAbs ? null : projectId,
-      path: useAbs ? absPath : path,
+      checkout: checkout?.id ?? null,
+      path: checkout?.path ?? absPath,
       absPath,
-      root: projectPath || "",
+      root: checkout?.root ?? projectPath ?? "",
     });
     return () => sub.dispose();
-  }, [editorGen, editorShown, projectId, useAbs, path, absPath, projectPath, modelPath, fileUri]);
+  }, [editorGen, editorShown, checkout, absPath, projectPath, modelPath, fileUri]);
 
   // Back to where the file was left. The model is on its file by now, and
   // the editor still exists when this is cleaned up on unmount.

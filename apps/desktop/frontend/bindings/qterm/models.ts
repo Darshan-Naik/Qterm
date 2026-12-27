@@ -458,6 +458,11 @@ export interface SessionDTO {
     "sortOrder"?: number;
     "extensionId"?: string;
     "background"?: boolean;
+
+    /**
+     * Worktree is the worktree it works in, empty in the project's own checkout.
+     */
+    "worktree"?: string;
 }
 
 /**

@@ -72,6 +72,7 @@ import {
   isUnbound,
   promotePreviewSession,
 } from "@/lib/sessions";
+import { shellFolder } from "@/lib/checkout";
 import { errorMessage } from "@/lib/errorMessage";
 import { formatChord, shortcutLabelFor, type ShortcutId } from "@/lib/shortcuts";
 import { toggleSessionPin } from "@/lib/sessionPin";
@@ -611,7 +612,7 @@ export function usePaletteCommands(
         run: async () => {
           const scope = currentScope();
           if (scope === DEFAULT_SCOPE) await createDefaultTerminal();
-          else await createTerminal(scope);
+          else await createTerminal(scope, undefined, shellFolder(uiStore.get(), scope));
         },
       },
       {

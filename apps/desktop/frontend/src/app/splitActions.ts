@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import { createDefaultAgentChat, currentScope, DEFAULT_SCOPE, focusSession } from "@/lib/sessions";
+import { shellFolder } from "@/lib/checkout";
 import { errorMessage } from "@/lib/errorMessage";
 import { listedSessions } from "@/lib/listedSession";
 import { randomTerminalName } from "@/lib/terminalNames";
@@ -49,7 +50,8 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
   const name = randomTerminalName(before.sessions.map((s) => s.name));
   let sess: Awaited<ReturnType<typeof CreateSession>>;
   try {
-    sess = await CreateSession(projectId, name, "");
+    // Beside a session in a worktree, a shell there too.
+    sess = await CreateSession(projectId, name, projectId ? shellFolder(before, projectId) : "");
   } catch (e) {
     toast.error(errorMessage(e, "Could not split the pane"));
     return;
@@ -72,6 +74,7 @@ export async function splitFocused(direction: "horizontal" | "vertical") {
     name: sess.name,
     projectId: sess.projectId || "",
     cwd: sess.cwd,
+    worktree: sess.worktree || undefined,
     createdAt: new Date().toISOString(),
   };
 

@@ -31,7 +31,7 @@ export function clampTerminalDrawerHeight(px: number, viewportHeight?: number): 
   return Math.max(TERMINAL_DRAWER_MIN_HEIGHT, Math.min(max, Math.round(px)));
 }
 
-function isUnboundScope(scope: string): boolean {
+export function isUnboundScope(scope: string): boolean {
   return !scope || scope === "home" || scope === "quick" || scope === DEFAULT_SCOPE || scope === "__default__";
 }
 

@@ -89,6 +89,7 @@ type Action struct {
 
 // ReplyBox is what an alert's reply box needs to know about its session.
 type ReplyBox struct {
+	// ProjectID is whose files it offers: a project's, or one of its worktrees'.
 	ProjectID string `json:"projectId"`
 	AdapterID string `json:"adapterId"`
 	// Folder is where its agent runs, which may be a worktree.

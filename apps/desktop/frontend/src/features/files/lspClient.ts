@@ -20,7 +20,8 @@ import {
 } from "./lspConvert";
 
 type Doc = {
-  projectId: string;
+  /** Whose server it is with (lib/checkout). */
+  checkout: string;
   languageId: string;
   uri: string;
   model: monaco.editor.ITextModel;
@@ -48,7 +49,7 @@ const family = (languageId: string) =>
 function openDoc(doc: Doc): Promise<boolean> {
   if (doc.opened) return doc.opened;
   const version = doc.model.getVersionId();
-  const attempt = LspNotify(doc.projectId, doc.languageId, "textDocument/didOpen", {
+  const attempt = LspNotify(doc.checkout, doc.languageId, "textDocument/didOpen", {
     textDocument: { uri: doc.uri, languageId: doc.languageId, version, text: doc.model.getValue() },
   })
     .catch(() => false)
@@ -73,7 +74,7 @@ async function syncDoc(doc: Doc): Promise<boolean> {
   const version = doc.model.getVersionId();
   if (version === doc.synced) return true;
   doc.synced = version;
-  return LspNotify(doc.projectId, doc.languageId, "textDocument/didChange", {
+  return LspNotify(doc.checkout, doc.languageId, "textDocument/didChange", {
     textDocument: { uri: doc.uri, version },
     contentChanges: [{ text: doc.model.getValue() }],
   }).catch(() => false);
@@ -91,7 +92,7 @@ export async function askServer(
   if (!doc) return { ok: false, error: "" };
   await syncDoc(doc);
   // Asked even when the file wasn't taken: the refusal says why.
-  const res = await LspRequest(doc.projectId, doc.languageId, method, {
+  const res = await LspRequest(doc.checkout, doc.languageId, method, {
     textDocument: { uri: doc.uri },
     ...params,
   }).catch((e) => ({ ok: false, error: String(e), result: undefined }));
@@ -128,6 +129,7 @@ function dropWorkerMarkers(model: monaco.editor.ITextModel) {
   monaco.editor.setModelMarkers(model, owner, []);
 }
 
+// projectId is the checkout's id: servers are per checkout.
 type ServerStatusEvent = { projectId?: string; languageId?: string; state?: string; detail?: string };
 type DiagnosticsEvent = { projectId?: string; uri?: string; diagnostics?: LspDiagnostic[] };
 
@@ -143,7 +145,7 @@ const clearServerMarkers = (doc: Doc) => {
 /** A server that went away took its files with it; the one that replaces it is given them again. */
 function onServerStatus(st: ServerStatusEvent) {
   for (const doc of docs.values()) {
-    if (doc.projectId !== st.projectId || family(doc.languageId) !== family(st.languageId || "")) continue;
+    if (doc.checkout !== st.projectId || family(doc.languageId) !== family(st.languageId || "")) continue;
     if (st.state === "ready") void syncDoc(doc);
     else if (doc.live) {
       doc.live = false;
@@ -156,7 +158,7 @@ function onServerStatus(st: ServerStatusEvent) {
 function onServerDiagnostics(ev: DiagnosticsEvent) {
   const path = fileUriToPath(ev.uri || "");
   for (const doc of docs.values()) {
-    if (doc.projectId !== ev.projectId || doc.model.uri.path !== path || doc.model.isDisposed()) continue;
+    if (doc.checkout !== ev.projectId || doc.model.uri.path !== path || doc.model.isDisposed()) continue;
     if (isTsJs(doc.model)) {
       serverDiagnosed.add(doc.model);
       dropWorkerMarkers(doc.model);
@@ -248,12 +250,12 @@ function noticeFor(st: ServerStatusEvent | null): LspNotice | null {
  */
 export function attachLsp(opts: {
   editor: monaco.editor.IStandaloneCodeEditor;
-  projectId: string;
+  checkout: string;
   relPath: string;
   onNotice: (notice: LspNotice | null) => void;
   onDiagnostics: (count: number) => void;
 }): monaco.IDisposable {
-  const { editor, projectId } = opts;
+  const { editor, checkout } = opts;
   const model = editor.getModel();
   if (!model) return { dispose() {} };
   installProviders();
@@ -264,16 +266,16 @@ export function attachLsp(opts: {
 
   const offStatus = EventsOn("lsp:status", (raw: unknown) => {
     const st = payloadOf<ServerStatusEvent>(raw);
-    if (!doc || st?.projectId !== projectId || family(st.languageId || "") !== family(doc.languageId)) return;
+    if (!doc || st?.projectId !== checkout || family(st.languageId || "") !== family(doc.languageId)) return;
     opts.onNotice(noticeFor(st));
   });
 
   void (async () => {
     const languageId = (await LspLanguageForPath(opts.relPath).catch(() => "")) || "";
     if (disposed || !languageId || model.isDisposed()) return;
-    doc = { projectId, languageId, uri, model, opened: null, live: false, synced: 0, onDiagnostics: opts.onDiagnostics };
+    doc = { checkout, languageId, uri, model, opened: null, live: false, synced: 0, onDiagnostics: opts.onDiagnostics };
     docs.set(uri, doc);
-    const status = await LspEnsure(projectId, languageId).catch(() => null);
+    const status = await LspEnsure(checkout, languageId).catch(() => null);
     if (disposed) return;
     opts.onNotice(noticeFor(status));
     if (status?.state === "ready") void syncDoc(doc);
@@ -299,7 +301,7 @@ export function attachLsp(opts: {
     // After the open it undoes, should that still be on its way.
     void closing.opened?.then((open) => {
       if (open && !docs.has(uri)) {
-        void LspNotify(projectId, closing.languageId, "textDocument/didClose", { textDocument: { uri } });
+        void LspNotify(checkout, closing.languageId, "textDocument/didClose", { textDocument: { uri } });
       }
     });
   };

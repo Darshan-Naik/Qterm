@@ -2,6 +2,7 @@ import { toast } from "sonner";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
 import { openChangesReview } from "@/features/files/open";
+import { gitFolder } from "@/lib/checkout";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { invalidateGit } from "@/queries";
 import { uiStore, type GitPanelTarget, type GitPanelView, type ProjectInfo } from "@/store/ui";
@@ -21,13 +22,7 @@ export function projectById(id: string): ProjectInfo | undefined {
 }
 
 export function gitWorkingPath(projectId: string, sessionId: string | null): string | null {
-  const project = projectById(projectId);
-  if (!project?.path) return null;
-  if (!sessionId) return project.path;
-  const session = uiStore.get().sessions.find((s) => s.id === sessionId);
-  if (!session || session.projectId !== projectId) return project.path;
-  const cwd = (session.cwd || "").replace(/\/+$/, "");
-  return cwd || project.path;
+  return gitFolder(uiStore.get(), projectId, sessionId) || null;
 }
 
 export function isSessionWorktree(cwd: string, projectPath: string): boolean {
@@ -38,15 +33,6 @@ export function isSessionWorktree(cwd: string, projectPath: string): boolean {
 
 /** Main checkout vs a linked worktree folder. */
 export type GitToolkitScope = "root" | "worktree";
-
-export function gitToolkitScope(cwd: string, projectPath: string): GitToolkitScope {
-  return isSessionWorktree(cwd, projectPath) ? "worktree" : "root";
-}
-
-/** Branch switch + worktree admin always run on the main checkout. */
-export function isRootGitView(view: GitPanelView) {
-  return view === "branches" || view === "worktrees";
-}
 
 export function gitProjectForSession(sessionId: string | null): ProjectInfo | null {
   if (!sessionId) return null;
@@ -81,14 +67,11 @@ export async function openGitToolkitAt(
   target: GitPanelTarget,
   sessionId: string | null = uiStore.get().focusedSessionId
 ): Promise<GitPanelTarget | null> {
-  const project = projectById(target.projectId);
-  const working = gitWorkingPath(target.projectId, sessionId);
-  if (!project?.path || !working) {
+  const path = gitWorkingPath(target.projectId, sessionId);
+  if (!path) {
     toast.error("No git project");
     return null;
   }
-  const linked = isSessionWorktree(working, project.path);
-  const path = linked && isRootGitView(target.view) ? project.path : working;
   const st = asStatus(await GetGitStatus(path));
   if (!st?.isRepo) {
     toast.error("Not a git repository");

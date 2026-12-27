@@ -216,7 +216,7 @@ func TestShutdownProjectStopsServer(t *testing.T) {
 	if conn == nil {
 		t.Fatal("no connection")
 	}
-	m.ShutdownProject("p1")
+	m.Shutdown(func(projectID string) bool { return projectID == "p1" })
 	if conn.IsReady() {
 		t.Fatal("connection still ready after shutdown")
 	}
@@ -380,5 +380,18 @@ func TestDefinitionLendsTheFile(t *testing.T) {
 	}
 	if _, err := m.Definition("p1", root, filepath.Join(root, "gone.go"), Position{}, nil); err == nil {
 		t.Fatal("a missing file was asked about")
+	}
+}
+
+func TestSafeDirName(t *testing.T) {
+	if got := safeDirName("0b7c-41_x"); got != "0b7c-41_x" {
+		t.Fatalf("a project's folder was renamed: %q", got)
+	}
+	a, b := safeDirName("p:/w/feat-a/b"), safeDirName("p:/w/feat-a_b")
+	if a == b {
+		t.Fatalf("two worktrees share %q", a)
+	}
+	if long := safeDirName("p:/" + strings.Repeat("deep/", 100)); len(long) > 130 {
+		t.Fatalf("%d characters", len(long))
 	}
 }

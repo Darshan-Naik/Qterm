@@ -1,8 +1,9 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { MOTION_EASE } from "@/lib/motion";
+import { gitFolder, projectCheckout, splitCheckoutId } from "@/lib/checkout";
 import { useUI } from "@/store/ui";
-import { gitToolkitScope, projectById } from "@/features/git/gitScope";
+import { projectById } from "@/features/git/gitScope";
 import { useAppExtensions } from "@/features/extensions/store";
 import { resolveToolsProjectId } from "./toolsToggle";
 
@@ -21,35 +22,28 @@ export function ToolPanelHost() {
   const gitPanelProjectId = useUI((s) => s.gitPanel?.projectId ?? null);
   const filesPanelProjectId = useUI((s) => s.filesPanel?.projectId ?? null);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
-  const focusedSessionProjectId = useUI(
-    (s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.projectId ?? ""
-  );
-  const focusedSessionCwd = useUI(
-    (s) => s.sessions.find((x) => x.id === s.focusedSessionId)?.cwd ?? ""
-  );
   const fallbackProjectId = useUI((s) => resolveToolsProjectId(s));
+  const gitProjectId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
+  const gitPath = useUI((s) => (gitProjectId ? gitFolder(s, gitProjectId, s.focusedSessionId) : ""));
+  const gitWorktree = useUI((s) => (gitProjectId ? splitCheckoutId(projectCheckout(s, gitProjectId)).worktree : ""));
+  const filesProjectId = filesPanelProjectId || fallbackProjectId;
+  const filesCheckout = useUI((s) => (filesProjectId ? projectCheckout(s, filesProjectId) : null));
   const extensions = useAppExtensions();
 
   let content: ReactNode = null;
   if (view === "session") {
     content = <SessionInspector />;
   } else if (view === "files") {
-    const projectId = focusedSessionId ? fallbackProjectId : filesPanelProjectId || fallbackProjectId;
-    content = !projectId ? (
+    content = !filesCheckout ? (
       <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
         Select a project to browse files.
       </div>
     ) : (
-      <FilesPanel embedded projectIdOverride={projectId} />
+      <FilesPanel embedded checkout={filesCheckout} />
     );
   } else if (view === "git") {
-    const targetId = focusedSessionId ? fallbackProjectId : gitPanelProjectId || fallbackProjectId;
-    const project = targetId ? projectById(targetId) : undefined;
-    const path =
-      (project && focusedSessionProjectId === project.id && focusedSessionCwd) ||
-      project?.path ||
-      "";
-    content = !project || !path ? (
+    const project = gitProjectId ? projectById(gitProjectId) : undefined;
+    content = !project || !gitPath ? (
       <div className="px-3 py-4 text-[12.5px] text-muted-foreground">
         Select a project with Git to use this panel.
       </div>
@@ -57,11 +51,11 @@ export function ToolPanelHost() {
       <div className="flex h-full min-h-0 flex-col overflow-hidden">
         <GitPanel
           projectId={project.id}
-          path={path}
-          rootPath={project.path}
+          path={gitPath}
+          rootPath={gitWorktree ? project.path : gitPath}
           projectName={project.name}
           open
-          scope={gitToolkitScope(path, project.path)}
+          scope={gitWorktree ? "worktree" : "root"}
         />
       </div>
     );

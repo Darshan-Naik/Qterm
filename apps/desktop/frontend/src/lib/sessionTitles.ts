@@ -12,6 +12,7 @@ type SessionInput = {
   name: string;
   projectId?: string;
   cwd: string;
+  worktree?: string;
   pinned?: boolean;
   createdAt?: string;
   agentCli?: string;
@@ -45,6 +46,7 @@ export function mapLiveSessions(live: SessionInput[], prev: SessionInfo[] = []):
       name,
       projectId: s.projectId || "",
       cwd: s.cwd,
+      worktree: s.worktree || undefined,
       pinned: s.pinned,
       createdAt: s.createdAt || prior?.createdAt,
       kind: s.kind || prior?.kind,

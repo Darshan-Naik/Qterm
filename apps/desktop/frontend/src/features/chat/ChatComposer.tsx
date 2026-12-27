@@ -19,6 +19,7 @@ import { browserProjectOf, toggleBrowserPanel } from "@/features/browser";
 import { DictateButton, useInlineDictation } from "@/features/dictation";
 import { Doodle, type DoodlePlace } from "@/features/doodle";
 import { usePromptMenu, type PromptCommand } from "@/features/prompt";
+import { sessionCheckout } from "@/lib/checkout";
 import { errorMessage as errorText } from "@/lib/errorMessage";
 import { cn } from "@/lib/utils";
 import { uiStore, useUI } from "@/store/ui";
@@ -210,7 +211,14 @@ export function ChatComposer({
   const busy = working || waiting;
   const canQueue = queued !== undefined;
 
-  const projectRoot = useUI((s) => (projectId ? s.projects.find((p) => p.id === projectId)?.path || "" : ""));
+  const sessionCwd = useUI((s) => (sessionKey ? s.sessions.find((x) => x.id === sessionKey)?.cwd : undefined));
+  const projectPath = useUI((s) => (projectId ? s.projects.find((p) => p.id === projectId)?.path || "" : ""));
+  // What a file is mentioned from: where the agent runs, which may be a worktree.
+  const projectRoot = (projectId && sessionCwd) || projectPath;
+  const checkout = useUI((s) => {
+    const session = projectId && sessionKey ? s.sessions.find((x) => x.id === sessionKey) : undefined;
+    return (session && sessionCheckout(session)) || projectId;
+  });
 
   const insertText = useCallback((inserted: string) => {
     setText((cur) => appendText(cur, inserted));
@@ -228,7 +236,6 @@ export function ChatComposer({
     if (compact) return NO_APP_COMMANDS;
     return onSideChat ? [SIDE_CHAT_ITEM, CHROME_ITEM] : [CHROME_ITEM];
   }, [compact, onSideChat]);
-  const sessionCwd = useUI((s) => (sessionKey ? s.sessions.find((x) => x.id === sessionKey)?.cwd : undefined));
   const menu = usePromptMenu({
     value: text,
     onChange: (next) => {
@@ -236,7 +243,7 @@ export function ChatComposer({
       setRecallIdx(-1);
     },
     inputRef: areaRef,
-    projectId,
+    checkout,
     folder: sessionCwd || undefined,
     adapterId,
     commands,

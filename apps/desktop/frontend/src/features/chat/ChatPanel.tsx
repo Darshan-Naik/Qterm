@@ -34,7 +34,7 @@ import {
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import { BotJobsPanel, BotWorkerPane, useBotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
-import { TREE_MOVE_MIME, readTreeMove } from "@/features/files/fileTreeDnd";
+import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
 import {
   ExtensionChatTimeline,
@@ -624,12 +624,7 @@ export function ChatPanel({
       if (treeMove) {
         e.preventDefault();
         e.stopPropagation();
-        const sourceProject = uiStore.get().projects.find((p) => p.id === treeMove.projectId);
-        const absPath =
-          sourceProject?.path && !treeMove.path.startsWith("/")
-            ? `${sourceProject.path.replace(/\/+$/, "")}/${treeMove.path.replace(/^\/+/, "")}`
-            : treeMove.path;
-        composerRef.current?.attachPaths([absPath]);
+        composerRef.current?.attachPaths([treeMovePath(treeMove, uiStore.get().projects)]);
         composerRef.current?.focus();
         return;
       }

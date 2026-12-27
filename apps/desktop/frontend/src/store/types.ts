@@ -93,6 +93,8 @@ export type SessionInfo = {
   name: string;
   projectId: string;
   cwd: string;
+  /** The worktree it works in; unset in the project's own checkout. */
+  worktree?: string;
   pinned?: boolean;
   /** ISO start time — sidebar sorts oldest → newest. */
   createdAt?: string;
@@ -148,6 +150,8 @@ export type UIState = {
   sidebarOpen: boolean;
   sidebarWidth: number;
   activeScope: string;
+  /** The worktree picked in the active project, as a checkout id (lib/checkout); null for the project's own folder. */
+  activeCheckout: string | null;
   focusedPaneId: string | null;
   focusedSessionId: string | null;
   theme: ThemeMode;

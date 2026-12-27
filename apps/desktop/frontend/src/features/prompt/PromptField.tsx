@@ -41,7 +41,7 @@ export function PromptField({
     value,
     onChange,
     inputRef,
-    projectId,
+    checkout: projectId,
     folder,
     adapterId,
     // Pushes what is under it down: a floating one would be cut off by the dialog.

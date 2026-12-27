@@ -38,6 +38,10 @@ func (a *App) RemoveWorktree(path, worktreePath string, choice WorktreeRemoveCho
 		archived = a.stopWorkIn(wt.Path)
 		fsx.InvalidateFileCache(wt.Path)
 		symbols.Invalidate(wt.Path)
+		a.stopLanguageServers(func(checkout string) bool {
+			_, worktree := splitCheckoutID(checkout)
+			return worktree != "" && realPath(worktree) == realPath(wt.Path)
+		})
 	}
 	res := git.RemoveWorktree(path, worktreePath, opts)
 	if !res.OK {

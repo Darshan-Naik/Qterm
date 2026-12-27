@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WithTooltip } from "@/components/ui/tooltip";
+import { checkoutFolder, splitCheckoutId } from "@/lib/checkout";
 import { createPathIndex } from "@/lib/fuzzy";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -40,27 +41,25 @@ const MAX_FILE_HITS = 50;
 
 export function FilesPanel({
   embedded = false,
-  projectIdOverride,
+  checkout,
 }: {
   embedded?: boolean;
-  projectIdOverride?: string | null;
+  /** Whose files (lib/checkout). */
+  checkout: string;
 }) {
-  const filesPanel = useUI((s) => s.filesPanel);
-  const projectId = filesPanel?.projectId || projectIdOverride || null;
-  const project = useUI((s) =>
-    projectId ? s.projects.find((p) => p.id === projectId) ?? null : null
-  );
-  // The file open in the editor, when it belongs to this project.
+  const { projectId, worktree } = splitCheckoutId(checkout);
+  const project = useUI((s) => s.projects.find((p) => p.id === projectId) ?? null);
+  const folder = useUI((s) => checkoutFolder(checkout, s.projects));
+  // The file open in the editor, when it belongs to this checkout.
   const openPath = useUI((s) => {
     const o = s.editorOverlay;
-    return o?.kind === "file" && o.projectId === projectId && !o.repoPath ? o.path : null;
+    return o?.kind === "file" && o.projectId === projectId && (o.repoPath || "") === worktree ? o.path : null;
   });
   const treeRef = useRef<FileTreeHandle>(null);
-  const [search, updateSearch] = useFilesSearch(projectId);
+  const [search, updateSearch] = useFilesSearch(checkout);
   const { query: filter, caseSensitive, wholeWord, viewMode, filtersOpen, collapsed } = search;
   const setFilter = (query: string) => updateSearch({ query });
 
-  const title = useMemo(() => project?.name || "Files", [project?.name]);
   const query = filter.trim();
   const deferredQuery = useDeferredValue(query);
   const hasQuery = query.length > 0;
@@ -69,12 +68,12 @@ export function FilesPanel({
   const filtering = include.length > 0 || exclude.length > 0;
   const narrowed = caseSensitive || wholeWord || filtering;
 
-  const { files } = useProjectFiles(projectId, hasQuery);
-  const { data: gitStatusData } = useGitStatus(project?.path);
+  const { files } = useProjectFiles(checkout, hasQuery);
+  const { data: gitStatusData } = useGitStatus(folder || undefined);
   const gitStatus = asStatus(gitStatusData);
   const { data: gitSnapData } = useGitSnapshot(
-    project?.path,
-    Boolean(project?.path && gitStatus?.isRepo !== false),
+    folder || undefined,
+    Boolean(folder && gitStatus?.isRepo !== false),
   );
   const modifiedPaths = useMemo(() => {
     const snap = asSnapshot(gitSnapData);
@@ -82,7 +81,7 @@ export function FilesPanel({
     if (!snap?.isRepo || snap.files.length === 0) return out;
     // Git names files from the repo's root; the project may be a folder in it.
     const root = `${snap.path.replace(/\/+$/, "")}/`;
-    const own = `${(project?.path ?? "").replace(/\/+$/, "")}/`;
+    const own = `${folder}/`;
     const prefix = own.startsWith(root) ? own.slice(root.length) : "";
     for (const file of snap.files) {
       if (!file.path.startsWith(prefix)) continue;
@@ -96,7 +95,7 @@ export function FilesPanel({
       }
     }
     return out;
-  }, [gitSnapData, project?.path]);
+  }, [gitSnapData, folder]);
   const searchFiles = useMemo(() => createPathIndex(files, (p) => p), [files]);
   const fileHits = useMemo(
     () => (deferredQuery ? searchFiles(deferredQuery, MAX_FILE_HITS) : []),
@@ -107,9 +106,19 @@ export function FilesPanel({
     () => ({ caseSensitive, wholeWord, include, exclude }),
     [caseSensitive, wholeWord, include, exclude],
   );
-  const text = useTextSearch(projectId, query, searchOptions, hasQuery);
+  const text = useTextSearch(checkout, query, searchOptions, hasQuery);
 
-  if (!projectId) return null;
+  const title = project?.name || "Files";
+  const place = worktree ? gitStatus?.branch || worktree.split("/").pop() : "";
+  const open = (path: string, opts?: { preview?: boolean; line?: number }) =>
+    openFileViewer({
+      projectId,
+      repoPath: worktree || undefined,
+      path,
+      revealLine: opts?.line,
+      revealToken: opts?.line ? Date.now() : undefined,
+      preview: opts?.preview ?? true,
+    });
 
   const toggleCollapsed = (path: string) => {
     const next = new Set(collapsed);
@@ -154,6 +163,12 @@ export function FilesPanel({
         <span className="flex min-w-0 flex-1 items-center gap-1.5 px-1.5 text-[12px] font-medium">
           {project ? <ProjectDot color={project.color} /> : null}
           <span className="truncate">{title}</span>
+          {place ? (
+            <span title={worktree} className="flex min-w-0 items-center gap-1 font-normal text-muted-foreground">
+              <FolderTree className="size-3 shrink-0" />
+              <span className="truncate">{place}</span>
+            </span>
+          ) : null}
         </span>
         {iconButton("New file", () => create("file"), <FilePlus className="size-3.5" />)}
         {iconButton("New folder", () => create("dir"), <FolderPlus className="size-3.5" />)}
@@ -287,22 +302,18 @@ export function FilesPanel({
           viewMode={viewMode}
           collapsed={collapsed}
           onTogglePath={toggleCollapsed}
-          onOpenFile={(path) => openFileViewer({ projectId, path, preview: true })}
-          onOpenMatch={(path, line) =>
-            openFileViewer({ projectId, path, revealLine: line, revealToken: Date.now(), preview: true })
-          }
+          onOpenFile={(path) => open(path)}
+          onOpenMatch={(path, line) => open(path, { line })}
         />
       ) : (
         <FileTree
-          key={projectId}
+          key={checkout}
           handleRef={treeRef}
-          projectId={projectId}
+          checkout={checkout}
           selectedPath={openPath}
           modifiedPaths={modifiedPaths}
           filter=""
-          onOpenFile={(path, opts) =>
-            openFileViewer({ projectId, path, preview: opts?.preview ?? true })
-          }
+          onOpenFile={open}
         />
       )}
     </aside>

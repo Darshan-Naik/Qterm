@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { SearchViewMode } from "@/lib/textSearchTree";
 
-/** A project's search in the files panel. */
+/** A checkout's search in the files panel. */
 export type FilesSearch = {
   query: string;
   caseSensitive: boolean;
@@ -25,7 +25,7 @@ const EMPTY: FilesSearch = {
   collapsed: new Set(),
 };
 
-// One per project and outside the panel, which is unmounted whenever another
+// One per checkout and outside the panel, which is unmounted whenever another
 // sidebar tab is shown: coming back to Files finds the search as it was.
 const searches = new Map<string, FilesSearch>();
 const listeners = new Set<() => void>();
@@ -38,16 +38,15 @@ function subscribe(cb: () => void): () => void {
 }
 
 export function useFilesSearch(
-  projectId: string | null,
+  checkout: string,
 ): [FilesSearch, (patch: Partial<FilesSearch>) => void] {
-  const key = projectId ?? "";
-  const search = useSyncExternalStore(subscribe, () => searches.get(key) ?? EMPTY);
+  const search = useSyncExternalStore(subscribe, () => searches.get(checkout) ?? EMPTY);
   const update = useCallback(
     (patch: Partial<FilesSearch>) => {
-      searches.set(key, { ...(searches.get(key) ?? EMPTY), ...patch });
+      searches.set(checkout, { ...(searches.get(checkout) ?? EMPTY), ...patch });
       for (const cb of listeners) cb();
     },
-    [key],
+    [checkout],
   );
   return [search, update];
 }

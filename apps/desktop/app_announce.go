@@ -101,6 +101,7 @@ func (a *App) replyTo(sessionID string) (func(text string) error, notch.ReplyBox
 	if guard(sessionID) != nil {
 		return nil, notch.ReplyBox{}
 	}
+	files := checkoutID(meta.ProjectID, a.sessionWorktree(meta.ProjectID, meta.Cwd))
 	return func(text string) error {
 		if err := send(sessionID, text); err != nil {
 			return err
@@ -109,5 +110,5 @@ func (a *App) replyTo(sessionID string) (func(text string) error, notch.ReplyBox
 		a.activity.Typed(sessionID)
 		a.removeSessionBanners(sessionID)
 		return nil
-	}, notch.ReplyBox{ProjectID: meta.ProjectID, AdapterID: adapter, Folder: meta.Cwd}
+	}, notch.ReplyBox{ProjectID: files, AdapterID: adapter, Folder: meta.Cwd}
 }

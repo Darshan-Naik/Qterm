@@ -11,16 +11,8 @@ import (
 	"qterm/internal/symbols"
 )
 
-func (a *App) projectPath(projectID string) (string, bool) {
-	if a.projects == nil {
-		return "", false
-	}
-	p, ok := a.projects.Get(projectID)
-	if !ok || p.Path == "" {
-		return "", false
-	}
-	return p.Path, true
-}
+// Everything here that takes a checkout reads and writes inside it: a project's
+// own folder, or one of its worktrees (see app_checkouts.go).
 
 // FsWatch follows a folder: "fs:changed" {path} says when files in it, or its
 // git state, changed. False when changes can't be followed here.
@@ -28,16 +20,16 @@ func (a *App) FsWatch(path string) bool {
 	return fsx.Watch(strings.TrimSpace(path))
 }
 
-func (a *App) FsReadDir(projectID, path string) []fsx.DirEntry {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsReadDir(checkout, path string) []fsx.DirEntry {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return []fsx.DirEntry{}
 	}
 	return fsx.ReadDir(root, path)
 }
 
-func (a *App) FsReadFile(projectID, path string) fsx.FileRead {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsReadFile(checkout, path string) fsx.FileRead {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.FileRead{Path: path, Kind: "error", Error: "Project not found"}
 	}
@@ -49,8 +41,8 @@ func (a *App) FsReadAbsolute(path string) fsx.FileRead {
 }
 
 // FsReadMedia reads an image, video, audio or PDF file for the viewer.
-func (a *App) FsReadMedia(projectID, path string) fsx.MediaRead {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsReadMedia(checkout, path string) fsx.MediaRead {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MediaRead{Path: path, Error: "Project not found"}
 	}
@@ -61,8 +53,8 @@ func (a *App) FsReadMediaAbsolute(path string) fsx.MediaRead {
 	return fsx.ReadMediaAbsolute(path)
 }
 
-func (a *App) FsWriteFile(projectID, path, content string) fsx.WriteResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsWriteFile(checkout, path, content string) fsx.WriteResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.WriteResult{Error: "Project not found"}
 	}
@@ -83,92 +75,92 @@ func (a *App) FsMtimeAbsolute(path string) int64 {
 	return st.ModTime().UnixMilli()
 }
 
-func (a *App) FsListFiles(projectID string) []string {
-	if projectID == project.HomeID {
+func (a *App) FsListFiles(checkout string) []string {
+	if checkout == project.HomeID {
 		return []string{}
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return []string{}
 	}
 	return fsx.ListFiles(root)
 }
 
-func (a *App) FsListFilesVersioned(projectID string, knownVersion uint64) fsx.VersionedFiles {
-	if projectID == project.HomeID {
+func (a *App) FsListFilesVersioned(checkout string, knownVersion uint64) fsx.VersionedFiles {
+	if checkout == project.HomeID {
 		return fsx.VersionedFiles{Version: 0, Files: []string{}}
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.VersionedFiles{Version: 0, Files: []string{}}
 	}
 	return fsx.ListFilesVersioned(root, knownVersion)
 }
 
-func (a *App) FsSearchInFiles(projectID, query string, opts fsx.SearchOptions) []fsx.SearchMatch {
-	if projectID == project.HomeID {
+func (a *App) FsSearchInFiles(checkout, query string, opts fsx.SearchOptions) []fsx.SearchMatch {
+	if checkout == project.HomeID {
 		return []fsx.SearchMatch{}
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return []fsx.SearchMatch{}
 	}
 	return fsx.Search(root, query, opts)
 }
 
-func (a *App) FsRename(projectID, fromPath, toPath string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsRename(checkout, fromPath, toPath string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.Rename(root, fromPath, toPath)
 }
 
-func (a *App) FsDelete(projectID, path string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsDelete(checkout, path string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.Delete(root, path)
 }
 
-func (a *App) FsCreateFile(projectID, parentPath, name string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsCreateFile(checkout, parentPath, name string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.CreateFile(root, parentPath, name)
 }
 
-func (a *App) FsCreateDir(projectID, parentPath, name string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsCreateDir(checkout, parentPath, name string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.CreateDir(root, parentPath, name)
 }
 
-func (a *App) FsCopy(projectID, fromPath, toParentPath, newName string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsCopy(checkout, fromPath, toParentPath, newName string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.Copy(root, fromPath, toParentPath, newName)
 }
 
-func (a *App) FsImportExternal(projectID, parentPath, externalAbsPath string) fsx.MutateResult {
-	root, ok := a.projectPath(projectID)
+func (a *App) FsImportExternal(checkout, parentPath, externalAbsPath string) fsx.MutateResult {
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
 	return fsx.ImportExternal(root, parentPath, externalAbsPath)
 }
 
-func (a *App) FsReveal(projectID, path string) fsx.MutateResult {
-	if projectID == "" {
+func (a *App) FsReveal(checkout, path string) fsx.MutateResult {
+	if checkout == "" {
 		return fsx.RevealAbsolute(path)
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return fsx.MutateResult{Error: "Project not found"}
 	}
@@ -210,22 +202,22 @@ func (a *App) projectRootOf(dir string) string {
 	return ""
 }
 
-func (a *App) ListProjectSymbols(projectID string) []symbols.Symbol {
-	if projectID == project.HomeID {
+func (a *App) ListProjectSymbols(checkout string) []symbols.Symbol {
+	if checkout == project.HomeID {
 		return []symbols.Symbol{}
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return []symbols.Symbol{}
 	}
 	return symbols.List(root)
 }
 
-func (a *App) ListProjectSymbolsVersioned(projectID string, knownVersion uint64) symbols.VersionedSymbols {
-	if projectID == project.HomeID {
+func (a *App) ListProjectSymbolsVersioned(checkout string, knownVersion uint64) symbols.VersionedSymbols {
+	if checkout == project.HomeID {
 		return symbols.VersionedSymbols{Version: 0, Symbols: []symbols.Symbol{}}
 	}
-	root, ok := a.projectPath(projectID)
+	root, ok := a.checkoutRoot(checkout)
 	if !ok {
 		return symbols.VersionedSymbols{Version: 0, Symbols: []symbols.Symbol{}}
 	}

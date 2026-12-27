@@ -5,6 +5,8 @@ export type CrumbSegment = {
 
 export type ContextCrumbInput = {
   session?: { name?: string; cwd?: string } | null;
+  /** The checkout in front when no session is. */
+  folder?: string;
   project?: { name?: string; path?: string } | null;
   /** What the tab in front shows when it isn't a session: an orchestrator, an automation, New. */
   tabTitle?: string;
@@ -42,8 +44,8 @@ export function contextBreadcrumb(input: ContextCrumbInput): CrumbSegment[] {
   const projectName = clean(input.project?.name);
   if (projectName) segments.push({ kind: "project", label: projectName });
 
-  if (input.session && input.project) {
-    const worktree = worktreeCrumbLabel(input.session.cwd, input.project.path);
+  if (input.project) {
+    const worktree = worktreeCrumbLabel(input.session ? input.session.cwd : input.folder, input.project.path);
     if (worktree) segments.push({ kind: "worktree", label: worktree });
   }
 

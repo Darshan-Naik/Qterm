@@ -33,47 +33,55 @@ func (a *App) ensureLSP() *lsp.Manager {
 	return m
 }
 
-// codeRoot is the folder of a project whose code can be looked into. Home is
+// codeRoot is the folder of a checkout whose code can be looked into. Home is
 // not one: a language server started there would index everything in it.
-func (a *App) codeRoot(projectID string) (string, bool) {
-	if projectID == project.HomeID {
+func (a *App) codeRoot(checkout string) (string, bool) {
+	if checkout == project.HomeID {
 		return "", false
 	}
-	return a.projectPath(projectID)
+	return a.checkoutRoot(checkout)
 }
 
-func (a *App) LspEnsure(projectID, languageID string) lsp.ServerStatus {
+func (a *App) LspEnsure(checkout, languageID string) lsp.ServerStatus {
 	m := a.ensureLSP()
-	root, ok := a.codeRoot(projectID)
+	root, ok := a.codeRoot(checkout)
 	if !ok {
 		return lsp.ServerStatus{
-			ProjectID: projectID, LanguageID: languageID,
+			ProjectID: checkout, LanguageID: languageID,
 			State: lsp.StateUnavailable, Detail: "Project not found",
 		}
 	}
-	return m.Ensure(projectID, root, languageID)
+	return m.Ensure(checkout, root, languageID)
 }
 
-func (a *App) LspRequest(projectID, languageID, method string, params interface{}) lsp.Response {
+func (a *App) LspRequest(checkout, languageID, method string, params interface{}) lsp.Response {
 	m := a.ensureLSP()
-	root, ok := a.codeRoot(projectID)
+	root, ok := a.codeRoot(checkout)
 	if !ok {
 		return lsp.Response{Error: "Project not found"}
 	}
-	return m.Request(projectID, root, languageID, method, params)
+	return m.Request(checkout, root, languageID, method, params)
 }
 
 // LspNotify reports whether a running server took the notification.
-func (a *App) LspNotify(projectID, languageID, method string, params interface{}) bool {
+func (a *App) LspNotify(checkout, languageID, method string, params interface{}) bool {
 	m := a.ensureLSP()
-	root, ok := a.codeRoot(projectID)
+	root, ok := a.codeRoot(checkout)
 	if !ok {
 		return false
 	}
-	return m.Notify(projectID, root, languageID, method, params)
+	return m.Notify(checkout, root, languageID, method, params)
 }
 
+// LspShutdown stops a project's servers, its worktrees' included.
 func (a *App) LspShutdown(projectID string) {
+	a.stopLanguageServers(func(checkout string) bool {
+		id, _ := splitCheckoutID(checkout)
+		return id == projectID
+	})
+}
+
+func (a *App) stopLanguageServers(of func(checkout string) bool) {
 	lspInitMu.Lock()
 	m := a.lsp
 	lspInitMu.Unlock()
@@ -81,7 +89,7 @@ func (a *App) LspShutdown(projectID string) {
 		return
 	}
 	// Dispose can wait on a slow server; don't hold up the caller.
-	go m.ShutdownProject(projectID)
+	go m.Shutdown(of)
 }
 
 func (a *App) LspLanguageForPath(path string) string {

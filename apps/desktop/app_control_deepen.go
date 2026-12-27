@@ -187,7 +187,12 @@ func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, err
 	if projectID == "" || projectID == project.HomeID {
 		return nil, control.Fail("Open a project first; Home has no language servers.")
 	}
-	root, ok := h.app.projectPath(projectID)
+	// An agent in a worktree asks about the files it has in front of it.
+	checkout := projectID
+	if meta, ok := h.app.sessionMeta(caller); ok && meta.ProjectID == projectID {
+		checkout = checkoutID(projectID, h.app.sessionWorktree(projectID, meta.Cwd))
+	}
+	root, ok := h.app.checkoutRoot(checkout)
 	if !ok {
 		return nil, control.Fail("Project not found.")
 	}
@@ -210,7 +215,7 @@ func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, err
 		if h.app.lsp == nil {
 			return map[string]any{"files": []any{}}, nil
 		}
-		events := h.app.lsp.KnownProblems(projectID, nil)
+		events := h.app.lsp.KnownProblems(checkout, nil)
 		files := make([]map[string]any, 0, len(events))
 		for _, ev := range events {
 			view := problemsView(ev.Diagnostics)
@@ -238,7 +243,7 @@ func (h *controlHost) ReadProblems(caller string, args map[string]any) (any, err
 		if abs != root && !strings.HasPrefix(abs, root+string(os.PathSeparator)) {
 			return nil, control.Fail(`"` + p + `" is outside the project.`)
 		}
-		res := m.CheckFile(projectID, root, abs)
+		res := m.CheckFile(checkout, root, abs)
 		if !res.Checked {
 			files = append(files, map[string]any{"path": relative(abs), "checked": false, "reason": res.Reason})
 			continue
