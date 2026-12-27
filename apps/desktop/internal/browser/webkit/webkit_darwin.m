@@ -46,6 +46,7 @@ static NSString *originOf(WKSecurityOrigin *o) {
 @property(nonatomic, strong) QBWPopWindowDelegate *popDelegate;
 @property(nonatomic, strong) QBWAgentView *agentView;
 @property(nonatomic) BOOL observing;
+@property(nonatomic) BOOL backgroundRestored;
 // Pages waiting to hear whether they may use the camera or microphone.
 @property(nonatomic, strong) NSMutableDictionary<NSNumber *, void (^)(WKPermissionDecision)> *mediaAsks API_AVAILABLE(macos(12.0));
 @end
@@ -177,6 +178,14 @@ static void reportState(QBWEntry *e, int finished) {
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+	NSString *url = webView.URL.absoluteString ?: @"";
+	if (!self.backgroundRestored && url.length > 0 && ![url isEqualToString:@"about:blank"]) {
+		self.backgroundRestored = YES;
+		@try {
+			[webView setValue:@YES forKey:@"drawsBackground"];
+		} @catch (NSException *ex) {
+		}
+	}
 	reportState(self, 1);
 }
 
@@ -384,6 +393,15 @@ void QBWCreate(const char *tabID, const char *url, const char *userScript, const
 		config.userContentController = ucc;
 
 		WKWebView *wv = [[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 1024, 768) configuration:config];
+		// Stay transparent until the first real page finishes loading so opening a
+		// browser tab in dark theme shows the dark host instead of a white flash.
+		@try {
+			[wv setValue:@NO forKey:@"drawsBackground"];
+		} @catch (NSException *ex) {
+		}
+		if (@available(macOS 12.0, *)) {
+			wv.underPageBackgroundColor = [NSColor clearColor];
+		}
 		wv.navigationDelegate = e;
 		wv.UIDelegate = e;
 		wv.allowsBackForwardNavigationGestures = YES;
@@ -733,6 +751,8 @@ void QBWPopOut(const char *tabID, const char *title) {
 		win.title = t.length ? t : @"Browser";
 		win.minSize = NSMakeSize(360, 280);
 		if (host) {
+			win.appearance = host.effectiveAppearance;
+			win.backgroundColor = host.backgroundColor;
 			NSRect hf = host.frame;
 			[win setFrameOrigin:NSMakePoint(NSMinX(hf) + 40, NSMaxY(hf) - NSHeight(win.frame) - 60)];
 		} else {
