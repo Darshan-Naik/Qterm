@@ -233,15 +233,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     void import("@/features/session-inspector").then(({ openSessionInspector }) => openSessionInspector());
   },
   changesReview: () => {
-    void import("@/features/git").then(async ({ resolveGitTarget }) => {
-      const { openChangesReview } = await import("@/features/files");
-      const target = resolveGitTarget();
-      if (!target?.projectId) {
-        toast.message("Select a project first");
-        return;
-      }
-      openChangesReview(target.projectId);
-    });
+    void import("@/features/git").then((m) => m.openReviewInFront());
   },
   pullRequests: () => {
     void import("@/features/git").then(async ({ openGitToolkitAt, resolveGitTarget }) => {

@@ -33,9 +33,10 @@ const UsageModal = lazy(() =>
   import("@/features/usage/UsageModal").then((m) => ({ default: m.UsageModal })),
 );
 
+/** Another checkout of the project is another place, even at the same path. */
 function overlayKey(overlay: EditorOverlayState): string {
-  if ("path" in overlay) return overlay.path;
-  return overlay.projectId;
+  const at = "path" in overlay ? overlay.path : overlay.projectId;
+  return `${overlay.repoPath ?? ""}:${at}`;
 }
 
 export function WorkspaceLayout() {

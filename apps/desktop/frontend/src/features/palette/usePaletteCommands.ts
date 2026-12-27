@@ -89,6 +89,7 @@ import { requestDeleteSession } from "@/lib/panes";
 import {
   openGitToolkit,
   openGitToolkitAt,
+  openReviewInFront,
   resolveGitTarget,
   runScopedGit,
 } from "@/features/git";
@@ -465,15 +466,7 @@ export function usePaletteCommands(
         hotkey: key("changesReview"),
         keywords: ["diff", "git", "code review"],
         available: hasProject,
-        run: async () => {
-          const { openChangesReview } = await import("@/features/files");
-          const projectId = resolveProjectId();
-          if (!projectId) {
-            toast.error("Open a project first");
-            return;
-          }
-          openChangesReview(projectId);
-        },
+        run: () => openReviewInFront(),
       },
 
       // ── Git ───────────────────────────────────────────────────────────────

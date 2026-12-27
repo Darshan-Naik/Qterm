@@ -9,6 +9,7 @@ export { BranchBadge } from "./BranchBadge";
 export {
   openGitToolkit,
   openGitToolkitAt,
+  openReviewInFront,
   toggleGitToolkit,
   closeGitToolkit,
   runScopedGit,

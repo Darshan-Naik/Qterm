@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { rememberToolsView } from "@/features/sidebar/toolsViewMemory";
+import { openChangesReview } from "@/features/files/open";
 import { currentScope, isUnbound } from "@/lib/sessions";
 import { invalidateGit } from "@/queries";
 import { uiStore, type GitPanelTarget, type GitPanelView, type ProjectInfo } from "@/store/ui";
@@ -137,6 +138,17 @@ export function toggleGitToolkit() {
     return;
   }
   void openGitToolkit();
+}
+
+/** Review what changed in the checkout in front: the focused session's own, not the project's. */
+export function openReviewInFront() {
+  const target = resolveGitTarget();
+  if (!target) {
+    toast.message("Select a project first");
+    return;
+  }
+  const path = gitWorkingPath(target.projectId, uiStore.get().focusedSessionId);
+  openChangesReview(target.projectId, path ?? undefined);
 }
 
 export function runGitInTerminal(cmd: string) {
