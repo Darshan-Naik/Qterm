@@ -2552,6 +2552,14 @@ export function PromoteSession(id: string, projectID: string): $CancellablePromi
 }
 
 /**
+ * PromoteToOrchestrator is the user turning a chat into an orchestrator. An empty
+ * brief carries on with what the session was doing.
+ */
+export function PromoteToOrchestrator(sessionID: string, brief: string): $CancellablePromise<$models.OrchestratorDTO> {
+    return $Call.ByID(3339001914, sessionID, brief);
+}
+
+/**
  * PromptItems lists what a prompt can call by name in a folder, for a box with
  * no running chat: the commands the agent last listed there with any skill
  * installed since, and its MCP servers.
@@ -2973,7 +2981,7 @@ export function SaveConfirmQuitWhileWorking(enabled: boolean): $CancellablePromi
 
 /**
  * SaveCustomOrchestratorRole updates or inserts a full orchestrators.Role including icon,
- * required skills, and resource references.
+ * required skills, resource references and the agents it runs on.
  */
 export function SaveCustomOrchestratorRole(role: orchestrators$0.Role): $CancellablePromise<orchestrators$0.Role> {
     return $Call.ByID(2570203583, role);

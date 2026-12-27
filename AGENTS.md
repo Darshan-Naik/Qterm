@@ -75,6 +75,12 @@ apps/desktop/app_delegation.go, internal/delegation/
   # Why a turn failed, and who hears of it: internal/chat/failure.go, onTurnFailure.
   # Waiting out a usage limit is kept on the session: app_limit_resume.go.
 
+apps/desktop/app_orchestrator_*.go, internal/orchestrators/
+  # A lead and the team it hires. _agents.go is what each member runs on (the
+  # user's choice per role, else the lead's), _recovery.go what happens when that
+  # one can't go on (the team deals with it, not the user), _move.go a change of
+  # checkout, _promote.go a chat becoming a lead.
+
 apps/desktop/internal/notch/
   # what the notch shows and when (no windows); panel/ is its native windows.
   # Its page is frontend/notch.html + features/notch: it must not import the app.

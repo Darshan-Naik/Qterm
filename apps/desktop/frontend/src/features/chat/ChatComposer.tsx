@@ -66,10 +66,16 @@ const SIDE_CHAT_ITEM: PromptCommand = {
   description: "Ask a side question without interrupting",
   app: true,
 };
+const ORCHESTRATE_ITEM: PromptCommand = {
+  name: "orchestrate",
+  description: "Turn this chat into an orchestrator with a team",
+  app: true,
+};
 const CHROME_ITEM: PromptCommand = { name: "chrome", description: "Toggle the built-in browser panel", app: true };
 const NO_HISTORY: string[] = [];
 const NO_AGENTS: AgentAdapter[] = [];
 const SIDE_CHAT_COMMAND = /^\/btw(?:\s+([\s\S]*))?$/i;
+const ORCHESTRATE_COMMAND = /^\/orchestrate(?:\s+([\s\S]*))?$/i;
 const CHROME_COMMAND = /^\/chrome(?:\s+([\s\S]*))?$/i;
 
 export type ChatComposerHandle = {
@@ -148,6 +154,8 @@ type ChatComposerProps = {
   onToggleSide?: () => void;
   /** Ask a side question (/btw) — works even while the main agent is busy. */
   onSideChat?: (question: string) => void;
+  /** Turn the chat into an orchestrator (/orchestrate); without a goal it carries on with its work. */
+  onOrchestrate?: (goal: string) => void;
   /** queue: hold it for after the turn rather than steering it in. */
   onSend: (text: string, images: ChatImage[], opts?: { queue?: boolean }) => unknown;
   /** Sends the answer the agent recommends to its question: ⌘⏎ with nothing written. */
@@ -201,6 +209,7 @@ export function ChatComposer({
   onSwitchProvider,
   onToggleSide,
   onSideChat,
+  onOrchestrate,
   onSend,
   onSendRecommended,
   onInterrupt,
@@ -255,11 +264,12 @@ export function ChatComposer({
     insertText,
   });
 
+  const canOrchestrate = !!onOrchestrate;
   // The app's own commands, sent like the agent's but carried out here.
   const appCommands = useMemo(() => {
     if (compact) return NO_APP_COMMANDS;
-    return onSideChat ? [SIDE_CHAT_ITEM, CHROME_ITEM] : [CHROME_ITEM];
-  }, [compact, onSideChat]);
+    return [...(onSideChat ? [SIDE_CHAT_ITEM] : []), ...(canOrchestrate ? [ORCHESTRATE_ITEM] : []), CHROME_ITEM];
+  }, [compact, onSideChat, canOrchestrate]);
   const canPickModel = !compact && !!onModel && !!adapterId && !disabled;
   const modelPicker = useModelPicker(inputRef);
   const menu = usePromptMenu({
@@ -357,7 +367,7 @@ export function ChatComposer({
   const trimmedText = text.trim();
   const isChromeCommand = !compact && CHROME_COMMAND.test(trimmedText);
   const isSideCommand = !!onSideChat && SIDE_CHAT_COMMAND.test(trimmedText);
-  const isLocalCommand = isChromeCommand || isSideCommand;
+  const isLocalCommand = isChromeCommand || isSideCommand || (canOrchestrate && ORCHESTRATE_COMMAND.test(trimmedText));
   const canSend = !disabled && (!!trimmedText || attachments.length > 0);
   const queuedList = queued ?? [];
 
@@ -395,6 +405,15 @@ export function ChatComposer({
         setNotes([]);
         return;
       }
+    }
+    const orchestrate = onOrchestrate && ORCHESTRATE_COMMAND.exec(trimmedText);
+    if (orchestrate) {
+      setText("");
+      setRecallIdx(-1);
+      savedDraftRef.current = "";
+      onOrchestrate(packReviewNotes((orchestrate[1] || "").trim(), notes));
+      setNotes([]);
+      return;
     }
     if (busy && !canQueue) return;
     // An attachment needs words with it; without any, say what it is.

@@ -28,6 +28,7 @@ import {
   ChatSideRespondApproval,
   ChatSideSend,
   ChatUndoRewind,
+  PromoteToOrchestrator,
   SessionManager,
   SetFocusedSession,
 } from "../../../wailsjs/go/main/App";
@@ -36,6 +37,7 @@ import { BotJobsPanel, BotWorkerPane } from "@/features/bots";
 import { doodlePlace, useDoodle } from "@/features/doodle";
 import { TREE_MOVE_MIME, readTreeMove, treeMovePath } from "@/features/files/fileTreeDnd";
 import { ManagedBar } from "@/features/managed";
+import { useSessionViewLocked } from "@/features/panes/viewLock";
 import {
   ExtensionChatTimeline,
   ExtensionComposerActions,
@@ -449,6 +451,17 @@ export function ChatPanel({
   const availableModels = modelsSnap?.models || [];
   const availableProviders = modelsSnap?.providers || [];
   const agents = useChatAgents(activeAdapterId, locked);
+  // Any chat of the user's own can lead a team, if its agent can.
+  const ownedByOther = useSessionViewLocked(sessionId);
+  const canOrchestrate = !ownedByOther && !!agents.find((a) => a.id === activeAdapterId)?.appTools;
+  const handleOrchestrate = useCallback(
+    (goal: string) => {
+      void PromoteToOrchestrator(sessionId, goal).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Could not start an orchestrator"))
+      );
+    },
+    [sessionId]
+  );
   const userHistory = useMemo(() => typedMessages(state.items), [state.items]);
 
   const hasConversation = useMemo(
@@ -571,6 +584,7 @@ export function ChatPanel({
         onSwitchProvider={handleRequestSwitchProvider}
         onToggleSide={canBranch ? handleToggleSide : undefined}
         onSideChat={canBranch ? handleAskSide : undefined}
+        onOrchestrate={canOrchestrate ? handleOrchestrate : undefined}
         onSend={composerActions.send}
         onSendRecommended={recommended ? () => pickNextStep(recommended) : undefined}
         onSendQueuedNow={composerActions.sendQueuedNow}
