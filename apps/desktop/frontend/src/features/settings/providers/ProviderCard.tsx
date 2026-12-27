@@ -9,7 +9,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
-import { runAgentSignIn } from "@/features/agent-installs";
 import { useProviderUpdate } from "@/features/provider-updates";
 import { formatVersion, isBehind } from "@/features/provider-updates/providerUpdateModel";
 import { AgentIcon } from "@/features/sidebar/AgentIcon";
@@ -20,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { openSettings } from "@/store/ui";
 import { BrowserOpenURL } from "../../../../wailsjs/runtime/runtime";
 import { providerAbilities } from "./providerList";
+import { ProviderSignInLog } from "./ProviderSignInLog";
 import type { ProviderActions } from "./useProviderActions";
 
 type ProviderCardProps = {
@@ -88,6 +88,7 @@ export function ProviderCard({
             <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{cli.description}</p>
           ) : null}
           <p className="mt-0.5 text-[11.5px] text-muted-foreground/80">{providerAbilities(cli).join(" · ")}</p>
+          {actions.signIns[cli.id] ? <ProviderSignInLog run={actions.signIns[cli.id]} name={cli.name} /> : null}
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -97,7 +98,7 @@ export function ProviderCard({
               variant="secondary"
               className="h-7 gap-1.5 text-[11.5px]"
               title={cli.signInCommand}
-              onClick={() => void runAgentSignIn(cli.id)}
+              onClick={() => void actions.signIn(cli)}
             >
               <LogIn className="size-3" />
               Sign in
@@ -144,7 +145,7 @@ export function ProviderCard({
                   Tools
                 </DropdownMenuItem>
                 {cli.signInCommand && !signedOut ? (
-                  <DropdownMenuItem onSelect={() => void runAgentSignIn(cli.id)}>
+                  <DropdownMenuItem onSelect={() => void actions.signIn(cli)}>
                     <LogIn className="size-3.5 opacity-70" />
                     Sign in again
                   </DropdownMenuItem>

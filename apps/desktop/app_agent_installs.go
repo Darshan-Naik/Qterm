@@ -9,6 +9,7 @@ import (
 	"qterm/internal/agentcli"
 	"qterm/internal/agentcli/cli/acp"
 	"qterm/internal/chat"
+	"qterm/internal/config"
 )
 
 // AgentCLIInstall is one agent's own CLI: whether it is on this machine and
@@ -50,7 +51,7 @@ func (a *App) RunAgentCLIInstaller(adapterID string) (string, error) {
 	if !ok || row.Command == "" {
 		return "", fmt.Errorf("No installer for this agent.")
 	}
-	return a.runAgentSetup("Install", adapterID, row.Command, func() bool {
+	return a.runAgentSetup("Install", adapterID, row.Command, false, func() bool {
 		row, ok := agentcli.CLIInstallFor(adapterID)
 		return ok && row.Installed
 	})
@@ -68,12 +69,12 @@ func (a *App) RunAgentSignIn(adapterID string) (string, error) {
 	if command == "" {
 		return "", fmt.Errorf("Sign in from the agent’s own terminal.")
 	}
-	return a.runAgentSetup("Sign in to", adapterID, command, func() bool { return agentcli.SignedIn(adapterID) })
+	return a.runAgentSetup("Sign in to", adapterID, command, true, func() bool { return agentcli.SignedIn(adapterID) })
 }
 
 // runAgentSetup types a setup command into a new terminal and re-checks every
 // agent once it has done its job.
-func (a *App) runAgentSetup(verb, adapterID, command string, done func() bool) (string, error) {
+func (a *App) runAgentSetup(verb, adapterID, command string, background bool, done func() bool) (string, error) {
 	name := verb + " agent"
 	if ad, ok := agentcli.Find(adapterID); ok {
 		name = verb + " " + ad.Name()
@@ -81,6 +82,17 @@ func (a *App) runAgentSetup(verb, adapterID, command string, done func() bool) (
 	dto, err := a.createShellSession("", name, "", "", false)
 	if err != nil {
 		return "", err
+	}
+	if background {
+		_ = a.store.Update(func(cfg *config.AppConfig) {
+			for i := range cfg.Sessions {
+				if cfg.Sessions[i].ID == dto.ID {
+					cfg.Sessions[i].Background = true
+					break
+				}
+			}
+		})
+		dto.Background = true
 	}
 	installerWatch.mu.Lock()
 	installerWatch.terminals[dto.ID] = adapterID
