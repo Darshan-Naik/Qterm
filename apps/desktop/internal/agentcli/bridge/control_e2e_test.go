@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"encoding/json"
 	"strings"
 	"sync"
 	"testing"
@@ -87,8 +88,14 @@ func TestControlEndToEnd(t *testing.T) {
 	bot := startMCP(t, MCPConfig{SessionID: "bot-1", ControlSocket: srv.Path(), BridgeURL: "http://127.0.0.1:1"})
 	bot.send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
 	botTools := map[string]bool{}
-	for _, n := range toolNames(t, bot.reply(1)) {
+	listed := bot.reply(1)
+	for _, n := range toolNames(t, listed) {
 		botTools[n] = true
+	}
+	// Nobody would think to look bot_express up, so it asks to be given up front.
+	raw, _ := json.Marshal(listed)
+	if !strings.Contains(string(raw), `"_meta":{"anthropic/alwaysLoad":true}`) {
+		t.Fatal("bot_express isn't loaded up front")
 	}
 	if !botTools["write_terminal"] || !botTools["create_terminal"] || !botTools["delete_project"] || !botTools["bot_dispatch"] || !botTools["get_terminal_id"] || botTools["team_roster"] {
 		t.Fatalf("bot tools %v", botTools)

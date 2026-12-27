@@ -198,10 +198,10 @@ func (s *Server) handleLine(out *connWriter, line string) {
 }
 
 // listFor is the caller's tool list. A session the app doesn't know gets none.
-func (s *Server) listFor(callerID string) []map[string]any {
+func (s *Server) listFor(callerID string) []Tool {
 	c, ok := s.host.Caller(callerID)
 	if !ok {
-		return []map[string]any{}
+		return []Tool{}
 	}
 	opts := ToolOpts{ComputerUse: s.host.ComputerUseEnabled()}
 	tools := WithBrowserTools(ToolsForCaller(c, opts))
@@ -210,13 +210,7 @@ func (s *Server) listFor(callerID string) []map[string]any {
 			tools = append(tools, t)
 		}
 	}
-	out := make([]map[string]any, 0, len(tools))
-	for _, t := range tools {
-		out = append(out, map[string]any{
-			"name": t.Name, "description": t.Description, "inputSchema": t.InputSchema,
-		})
-	}
-	return out
+	return tools
 }
 
 func stringList(v any) []string {
