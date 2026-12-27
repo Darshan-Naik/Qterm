@@ -42,6 +42,15 @@ describe("schedule state", () => {
     assert.equal(scheduleHint(schedule("a", { nextRunAt: now + 18 * 60_000 }), now), "in 18m");
   });
 
+  it("is done once a one-off's time has been", () => {
+    const once = (over: Partial<Schedule>) => schedule("a", { timing: { kind: "once", at: 10 }, nextRunAt: 10, ...over });
+    assert.equal(scheduleState(once({ enabled: false }), 20), "done");
+    assert.equal(scheduleHint(once({ enabled: false }), 20), "Done");
+    assert.equal(scheduleState(once({ enabled: false }), 5), "paused");
+    assert.equal(scheduleState(once({}), 20), "scheduled");
+    assert.equal(scheduleState(once({ enabled: false, runs: [run({ status: "running" })] }), 20), "running");
+  });
+
   it("is dated by its latest run", () => {
     assert.equal(scheduleActivity(schedule("a")), 1);
     assert.equal(scheduleActivity(schedule("a", { runs: [run({ endedAt: 8 })] })), 8);

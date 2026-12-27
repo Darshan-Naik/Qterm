@@ -1,10 +1,10 @@
 import type { ScheduleTiming } from "./types";
 
-export type TimingPreset = "interval" | "daily" | "weekdays" | "weekly" | "cron";
+export type TimingPreset = "interval" | "daily" | "weekdays" | "weekly" | "once" | "cron";
 
 export type IntervalUnit = "minutes" | "hours";
 
-/** Schedule fields as typed: they stay text until used, so one can be cleared mid-edit. */
+/** Timing fields as typed: they stay text until used, so one can be cleared mid-edit. */
 export type TimingDraft = {
   preset: TimingPreset;
   /** How often, in `unit`. */
@@ -13,6 +13,8 @@ export type TimingDraft = {
   /** "HH:MM", 24-hour, as a time field holds it. */
   time: string;
   weekday: number;
+  /** "YYYY-MM-DD", the day a one-off runs at `time`. "" is tomorrow. */
+  date: string;
   cronExpr: string;
 };
 
@@ -21,6 +23,7 @@ export const TIMING_PRESETS: ReadonlyArray<readonly [TimingPreset, string]> = [
   ["daily", "Daily"],
   ["weekdays", "Weekdays"],
   ["weekly", "Weekly"],
+  ["once", "Once"],
   ["cron", "Cron"],
 ];
 
@@ -47,6 +50,7 @@ export const DEFAULT_TIMING_DRAFT: TimingDraft = {
   unit: "minutes",
   time: DEFAULT_TIME,
   weekday: 1,
+  date: "",
   cronExpr: DEFAULT_CRON,
 };
 
@@ -60,6 +64,18 @@ const everyOf = (draft: TimingDraft): number =>
   clampInt(draft.every, 1, MAX_MINUTES / UNIT_MINUTES[draft.unit], draft.unit === "hours" ? 1 : DEFAULT_EVERY);
 
 const timeOf = (draft: TimingDraft): string => (/^\d{2}:\d{2}$/.test(draft.time) ? draft.time : DEFAULT_TIME);
+
+const pad = (n: number): string => String(n).padStart(2, "0");
+
+/** A day as a date field holds it, in local time. */
+export const dateField = (at: Date): string =>
+  `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+
+/** The draft's day; tomorrow while none is picked, since today's 9:00 has most likely been. */
+export function dateOf(draft: TimingDraft, now = new Date()): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) return draft.date;
+  return dateField(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+}
 
 export function parseCronPreset(
   expr: string
@@ -101,15 +117,24 @@ export function draftFromTiming(timing: ScheduleTiming | null | undefined): Timi
     return {
       ...DEFAULT_TIMING_DRAFT,
       preset: parsed.preset,
-      time: [parsed.hour, parsed.minute].map((n) => String(n).padStart(2, "0")).join(":"),
+      time: `${pad(parsed.hour)}:${pad(parsed.minute)}`,
       weekday: parsed.weekday ?? DEFAULT_TIMING_DRAFT.weekday,
       cronExpr: expr,
+    };
+  }
+  if (timing?.kind === "once") {
+    const at = new Date(timing.at);
+    return {
+      ...DEFAULT_TIMING_DRAFT,
+      preset: "once",
+      date: dateField(at),
+      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
     };
   }
   return DEFAULT_TIMING_DRAFT;
 }
 
-/** The schedule a draft runs on, out-of-range numbers clamped. */
+/** The timing a draft runs on, out-of-range numbers clamped. */
 export function timingFromDraft(draft: TimingDraft): ScheduleTiming {
   const [hour, minute] = timeOf(draft).split(":").map(Number);
   switch (draft.preset) {
@@ -121,6 +146,9 @@ export function timingFromDraft(draft: TimingDraft): ScheduleTiming {
       return { kind: "cron", expr: `${minute} ${hour} * * 1-5` };
     case "weekly":
       return { kind: "cron", expr: `${minute} ${hour} * * ${draft.weekday}` };
+    case "once":
+      // No zone in the text, so it is read as the user's own time.
+      return { kind: "once", at: new Date(`${dateOf(draft)}T${timeOf(draft)}`).getTime() };
     default:
       return { kind: "cron", expr: draft.cronExpr.trim() };
   }
@@ -129,6 +157,11 @@ export function timingFromDraft(draft: TimingDraft): ScheduleTiming {
 /** Tidies the typed fields on blur, so they show what will run. */
 export function commitDraft(draft: TimingDraft): TimingDraft {
   return { ...draft, every: String(everyOf(draft)), time: timeOf(draft) };
+}
+
+/** Whether a draft still says what a timing does, as far as its fields can. */
+export function sameTiming(draft: TimingDraft, timing: ScheduleTiming): boolean {
+  return JSON.stringify(timingFromDraft(draft)) === JSON.stringify(timingFromDraft(draftFromTiming(timing)));
 }
 
 export type ExpiryChoice = "keep" | "never" | "1d" | "7d" | "30d";

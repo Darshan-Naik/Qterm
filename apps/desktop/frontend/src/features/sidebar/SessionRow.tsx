@@ -67,6 +67,7 @@ import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
 import { undockSession } from "@/features/panels";
 import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
 import { formatNextRun, formatRunTimestamp, timingLabel } from "@/features/schedules/format";
+import { isOver } from "@/features/schedules/scheduleRows";
 import type { Schedule } from "@/features/schedules/types";
 import { useOrchestratorsData } from "@/features/orchestrators";
 import { useSchedules, useBots, useGitStatus } from "@/queries";
@@ -190,7 +191,7 @@ export function SessionRow({
 
   const schedule = useMemo<Schedule | null>(() => {
     const list = (schedulesData as Schedule[] | undefined) || [];
-    const bound = list.filter((a) => a.sessionId === session.id && !a.archivedAt);
+    const bound = list.filter((a) => a.sessionId === session.id && !a.archivedAt && !isOver(a));
     return bound.find((a) => a.enabled) ?? bound[0] ?? null;
   }, [schedulesData, session.id]);
 

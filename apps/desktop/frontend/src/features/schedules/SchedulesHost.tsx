@@ -5,6 +5,7 @@ import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
 import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
 import { SchedulesManagerDialog } from "./SchedulesManagerDialog";
+import { isOver } from "./scheduleRows";
 import type { Schedule } from "./types";
 
 type Mode = "manage" | "create";
@@ -71,7 +72,7 @@ export function SchedulesHost() {
       if (!detail?.sessionId) return;
       const existing = detail.fresh
         ? null
-        : schedules.find((a) => a.sessionId === detail.sessionId) ?? null;
+        : schedules.find((a) => a.sessionId === detail.sessionId && !isOver(a)) ?? null;
       const session = sessions.find((s) => s.id === detail.sessionId);
       // A bot belongs to no project: its schedules are filed under Home, with it.
       const targetProjectId =

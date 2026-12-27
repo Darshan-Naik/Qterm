@@ -58,5 +58,7 @@ describe("schedules format helpers", () => {
     assert.equal(timingLabel({ kind: "cron", expr: "30 15 * * 1" }), "Mon 3:30 PM");
     assert.equal(timingLabel({ kind: "cron", expr: "0 9,17 * * *" }), "At 9:00 AM and 5:00 PM, every day");
     assert.equal(timingLabel({ kind: "cron", expr: "nonsense" }), "Cron nonsense");
+    const at = new Date(2026, 0, 4, 15, 0).getTime();
+    assert.equal(timingLabel({ kind: "once", at }, new Date(2026, 0, 2).getTime()), "Once, Jan 4, 3:00 PM");
   });
 });

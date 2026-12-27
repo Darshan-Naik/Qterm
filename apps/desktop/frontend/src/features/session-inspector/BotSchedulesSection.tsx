@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { Clock, Pause, Play, Plus } from "lucide-react";
+import { Check, Clock, Pause, Play, Plus } from "lucide-react";
 import { scheduleActions, openScheduleDetail, type Schedule } from "@/features/schedules";
 import { openSessionSchedule } from "@/features/schedules/SchedulesHost";
 import { formatNextRun, timingLabel } from "@/features/schedules/format";
+import { isOver } from "@/features/schedules/scheduleRows";
 import { botSchedulesOf } from "@/features/bots";
 import { cn } from "@/lib/utils";
 import { useSchedules } from "@/queries";
@@ -23,7 +24,8 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
       ) : (
         <ul className="flex flex-col">
           {schedules.map((a) => {
-            const Icon = a.enabled ? Clock : Pause;
+            const over = isOver(a);
+            const Icon = a.enabled ? Clock : over ? Check : Pause;
             return (
               <li
                 key={a.id}
@@ -38,18 +40,20 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
                   <span className="truncate">{a.name}</span>
                   <span className="truncate text-[11px] text-muted-foreground">
                     {timingLabel(a.timing)}
-                    {a.enabled ? ` · ${formatNextRun(a.nextRunAt)}` : " · paused"}
+                    {` · ${a.enabled ? formatNextRun(a.nextRunAt) : over ? "done" : "paused"}`}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  aria-label={a.enabled ? "Pause schedule" : "Resume schedule"}
-                  title={a.enabled ? "Pause" : "Resume"}
-                  className={rowIconButton}
-                  onClick={() => void scheduleActions.togglePaused(a)}
-                >
-                  {a.enabled ? <Pause className="size-3" /> : <Play className="size-3" />}
-                </button>
+                {over ? null : (
+                  <button
+                    type="button"
+                    aria-label={a.enabled ? "Pause schedule" : "Resume schedule"}
+                    title={a.enabled ? "Pause" : "Resume"}
+                    className={rowIconButton}
+                    onClick={() => void scheduleActions.togglePaused(a)}
+                  >
+                    {a.enabled ? <Pause className="size-3" /> : <Play className="size-3" />}
+                  </button>
+                )}
               </li>
             );
           })}

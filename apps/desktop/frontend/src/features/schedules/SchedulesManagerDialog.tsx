@@ -40,6 +40,7 @@ import {
   isScheduleRunning,
   timingLabel,
 } from "./format";
+import { isOver } from "./scheduleRows";
 import type { Schedule } from "./types";
 
 type Props = {
@@ -142,7 +143,7 @@ export function SchedulesManagerDialog({
           <DialogHeader className="border-b border-border/50 px-4 py-3 pr-10">
             <DialogTitle className="text-[14px]">Schedules</DialogTitle>
             <DialogDescription className="text-[12px]">
-              Schedule recurring agent prompts for your projects.
+              Prompts sent to the agent at set times, or once.
             </DialogDescription>
           </DialogHeader>
 
@@ -233,8 +234,8 @@ export function SchedulesManagerDialog({
                               </>
                             ) : null}
                             <span className="truncate">
-                              {timingLabel(item.timing)}
-                              {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · paused"}
+                              {timingLabel(item.timing, now)}
+                              {` · ${item.enabled ? formatNextRun(item.nextRunAt, now) : isOver(item, now) ? "done" : "paused"}`}
                             </span>
                           </div>
                           {lastRun?.status === "failed" && lastRun.error ? (
@@ -260,29 +261,31 @@ export function SchedulesManagerDialog({
                               </Button>
                             </WithTooltip>
                           ) : null}
-                          <WithTooltip label={item.enabled ? "Pause" : "Resume"}>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              aria-label={item.enabled ? "Pause schedule" : "Resume schedule"}
-                              className="size-6 text-muted-foreground"
-                              onClick={() =>
-                                void SetScheduleEnabled(item.id, !item.enabled)
-                                  .then(() => refresh())
-                                  .catch((e) =>
-                                    toast.error(
-                                      String((e as { message?: string })?.message || e || "Failed")
+                          {isOver(item, now) ? null : (
+                            <WithTooltip label={item.enabled ? "Pause" : "Resume"}>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                aria-label={item.enabled ? "Pause schedule" : "Resume schedule"}
+                                className="size-6 text-muted-foreground"
+                                onClick={() =>
+                                  void SetScheduleEnabled(item.id, !item.enabled)
+                                    .then(() => refresh())
+                                    .catch((e) =>
+                                      toast.error(
+                                        String((e as { message?: string })?.message || e || "Failed")
+                                      )
                                     )
-                                  )
-                              }
-                            >
-                              {item.enabled ? (
-                                <Pause className="size-3" />
-                              ) : (
-                                <Play className="size-3" />
-                              )}
-                            </Button>
-                          </WithTooltip>
+                                }
+                              >
+                                {item.enabled ? (
+                                  <Pause className="size-3" />
+                                ) : (
+                                  <Play className="size-3" />
+                                )}
+                              </Button>
+                            </WithTooltip>
+                          )}
                           {running ? (
                             <WithTooltip label="Stop run">
                               <Button

@@ -1,24 +1,37 @@
 import { formatNextRun } from "./format.ts";
 import type { Schedule, ScheduleRun } from "./types.ts";
 
-export type ScheduleState = "running" | "waiting" | "scheduled" | "paused";
+export type ScheduleState = "running" | "waiting" | "scheduled" | "paused" | "done";
 
-export function scheduleState(item: Pick<Schedule, "runs" | "enabled">): ScheduleState {
+type Clocked = Pick<Schedule, "enabled"> & Partial<Pick<Schedule, "timing" | "nextRunAt">>;
+
+/** A one-off whose time has been: there is nothing left to pause or resume. */
+export function isOver(item: Clocked, now = Date.now()): boolean {
+  return !item.enabled && item.timing?.kind === "once" && (item.nextRunAt ?? 0) <= now;
+}
+
+export function scheduleState(item: Pick<Schedule, "runs"> & Clocked, now = Date.now()): ScheduleState {
   const latest: ScheduleRun | undefined = item.runs?.[0];
   if (latest?.status === "running") return "running";
   if (latest?.status === "waiting") return "waiting";
+  if (isOver(item, now)) return "done";
   return item.enabled ? "scheduled" : "paused";
 }
 
 /** The short hint at the end of its row. */
-export function scheduleHint(item: Pick<Schedule, "runs" | "enabled" | "nextRunAt">, now: number): string {
-  switch (scheduleState(item)) {
+export function scheduleHint(
+  item: Pick<Schedule, "runs" | "enabled" | "nextRunAt"> & Clocked,
+  now: number
+): string {
+  switch (scheduleState(item, now)) {
     case "running":
       return "Running";
     case "waiting":
       return "Waiting";
     case "paused":
       return "Paused";
+    case "done":
+      return "Done";
     default:
       return formatNextRun(item.nextRunAt, now);
   }

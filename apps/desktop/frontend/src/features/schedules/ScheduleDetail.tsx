@@ -17,6 +17,7 @@ import { invalidateSchedules } from "@/queries";
 import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
 import { ScheduleRunRow } from "./ScheduleRunRow";
 import { ScheduleStat } from "./ScheduleStat";
+import { isOver } from "./scheduleRows";
 import { formatNextRun, formatRunTimestamp, isScheduleRunning, runStatusLabel, timingLabel } from "./format";
 import type { Schedule, ScheduleRun } from "./types";
 
@@ -70,6 +71,7 @@ export function ScheduleDetail({
   const runs = schedule.runs || [];
   const latest = runs[0];
   const running = isScheduleRunning(schedule);
+  const over = isOver(schedule, now);
 
   // A filter left on "Needs a look" would show the next schedule as empty.
   useEffect(() => setFilter("all"), [schedule.id]);
@@ -101,6 +103,12 @@ export function ScheduleDetail({
       .catch(fail("Could not delete schedule"));
   };
 
+  const stops =
+    schedule.timing.kind === "once"
+      ? "After its run"
+      : schedule.expiresAt
+        ? formatRunTimestamp(schedule.expiresAt, now)
+        : "Never";
   const setup: [string, string][] = [
     ["Runs in", SESSION_MODE[schedule.sessionMode] || schedule.sessionMode],
     ["Agent", agentName],
@@ -108,7 +116,7 @@ export function ScheduleDetail({
     ["Effort", schedule.chat?.effort || "Default"],
     ["Mode", schedule.chat?.permissionMode || "Session default"],
     ["Notifies", NOTIFY[schedule.notify] || schedule.notify],
-    ["Stops", schedule.expiresAt ? formatRunTimestamp(schedule.expiresAt, now) : "Never"],
+    ["Stops", stops],
     ["Created", formatRunTimestamp(schedule.createdAt, now)],
   ];
 
@@ -125,7 +133,7 @@ export function ScheduleDetail({
               running ? "text-sky-500" : schedule.enabled ? "text-emerald-500" : "text-muted-foreground"
             )}
           >
-            {running ? "Running" : schedule.archivedAt ? "Archived" : schedule.enabled ? "Active" : "Paused"}
+            {running ? "Running" : schedule.archivedAt ? "Archived" : schedule.enabled ? "Active" : over ? "Done" : "Paused"}
           </span>
           {schedule.createdBy === "agent" ? (
             <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
@@ -141,7 +149,7 @@ export function ScheduleDetail({
           />
           <span className="min-w-0 truncate">{projectName}</span>
           <span aria-hidden>·</span>
-          <span className="shrink-0">{timingLabel(schedule.timing)}</span>
+          <span className="shrink-0">{timingLabel(schedule.timing, now)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {running ? (
@@ -170,7 +178,7 @@ export function ScheduleDetail({
               <Play className="size-3.5" /> Run now
             </Button>
           )}
-          {!schedule.archivedAt ? (
+          {!schedule.archivedAt && !over ? (
             <Button
               size="sm"
               variant="ghost"
@@ -215,7 +223,7 @@ export function ScheduleDetail({
         <div className="grid grid-cols-4 gap-5 border-y border-border/40 py-4">
           <ScheduleStat
             label="Next run"
-            value={schedule.enabled ? formatNextRun(schedule.nextRunAt, now) : "Off"}
+            value={schedule.enabled ? formatNextRun(schedule.nextRunAt, now) : over ? "None" : "Off"}
             hint={schedule.enabled ? formatRunTimestamp(schedule.nextRunAt, now) : undefined}
           />
           <ScheduleStat

@@ -1,6 +1,7 @@
 export type ScheduleTiming =
-  | { kind: "interval"; everyMinutes: number; expr?: string }
-  | { kind: "cron"; expr: string; everyMinutes?: number };
+  | { kind: "interval"; everyMinutes: number; expr?: string; at?: number }
+  | { kind: "cron"; expr: string; everyMinutes?: number; at?: number }
+  | { kind: "once"; at: number; everyMinutes?: number; expr?: string };
 
 export type ScheduleRun = {
   id: string;

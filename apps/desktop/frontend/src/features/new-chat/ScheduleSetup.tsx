@@ -75,19 +75,22 @@ export function ScheduleSetup({ value, onChange, namePlaceholder, preview }: Sch
           <option value="never">Never</option>
         </NativeSelect>
       </SetupRow>
-      <SetupRow label="Stops">
-        <NativeSelect
-          wrapperClassName="max-w-xs"
-          value={value.expiry}
-          onChange={(e) => onChange({ expiry: e.target.value as ExpiryChoice })}
-          aria-label="Stops"
-        >
-          <option value="1d">After 1 day</option>
-          <option value="7d">In 7 days</option>
-          <option value="30d">In 30 days</option>
-          <option value="never">Never</option>
-        </NativeSelect>
-      </SetupRow>
+      {/* A one-off is over after its run. */}
+      {value.timing.preset === "once" ? null : (
+        <SetupRow label="Stops">
+          <NativeSelect
+            wrapperClassName="max-w-xs"
+            value={value.expiry}
+            onChange={(e) => onChange({ expiry: e.target.value as ExpiryChoice })}
+            aria-label="Stops"
+          >
+            <option value="1d">After 1 day</option>
+            <option value="7d">In 7 days</option>
+            <option value="30d">In 30 days</option>
+            <option value="never">Never</option>
+          </NativeSelect>
+        </SetupRow>
+      )}
     </div>
   );
 }

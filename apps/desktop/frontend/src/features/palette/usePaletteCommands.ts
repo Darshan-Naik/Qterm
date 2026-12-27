@@ -944,7 +944,7 @@ export function usePaletteCommands(
         group: "Agents",
         icon: Clock,
         hotkey: key("newSchedule"),
-        keywords: ["schedule", "cron", "recurring", "prompt"],
+        keywords: ["automation", "cron", "recurring", "once", "later", "prompt"],
         run: () => dispatchNewSchedule(resolveProjectId() || undefined),
       },
       {
@@ -952,7 +952,7 @@ export function usePaletteCommands(
         label: "Schedules",
         group: "Agents",
         icon: Clock,
-        keywords: ["schedule", "cron", "manage"],
+        keywords: ["automation", "cron", "manage"],
         run: () => dispatchManageSchedules(resolveProjectId() || undefined),
       },
 

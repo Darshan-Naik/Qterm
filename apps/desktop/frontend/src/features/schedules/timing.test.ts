@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import {
   DEFAULT_TIMING_DRAFT,
   commitDraft,
+  dateOf,
   draftFromTiming,
   expiresAtFor,
   parseCronPreset,
+  sameTiming,
   timingFromDraft,
 } from "./timing.ts";
 
@@ -27,6 +29,7 @@ describe("timing drafts", () => {
       { kind: "cron", expr: "0 9 * * 1-5" },
       { kind: "cron", expr: "0 12 * * 5" },
       { kind: "cron", expr: "*/10 * * * *" },
+      { kind: "once", at: new Date(2026, 0, 4, 15, 7).getTime() },
     ] as const) {
       assert.deepEqual(timingFromDraft(draftFromTiming(s)), s);
     }
@@ -44,6 +47,18 @@ describe("timing drafts", () => {
       kind: "interval",
       everyMinutes: 60,
     });
+  });
+
+  it("takes a one-off's day and time as the user's own, tomorrow until one is picked", () => {
+    const draft = { ...DEFAULT_TIMING_DRAFT, preset: "once" as const, date: "2026-03-01", time: "18:30" };
+    assert.deepEqual(timingFromDraft(draft), { kind: "once", at: new Date(2026, 2, 1, 18, 30).getTime() });
+    assert.equal(dateOf({ ...draft, date: "" }, new Date(2026, 11, 31, 23, 0)), "2027-01-01");
+  });
+
+  it("knows a draft nobody changed, whatever its fields can't hold", () => {
+    const timing = { kind: "once" as const, at: new Date(2026, 0, 4, 15, 7, 42).getTime() };
+    assert.equal(sameTiming(draftFromTiming(timing), timing), true);
+    assert.equal(sameTiming({ ...draftFromTiming(timing), time: "15:08" }, timing), false);
   });
 
   it("works out when a schedule stops", () => {

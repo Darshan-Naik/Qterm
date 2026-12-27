@@ -24,12 +24,17 @@ import { TimingFields } from "./TimingFields";
 import {
   draftFromTiming,
   expiresAtFor,
+  sameTiming,
   timingFromDraft,
   type ExpiryChoice,
   type TimingDraft,
 } from "./timing";
+import { isOver } from "./scheduleRows";
 import type { Schedule, ScheduleInput } from "./types";
 import { useTimingPreview } from "./useTimingPreview";
+
+/** Columns for the row of small fields, by how many there are. */
+const GRID = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3"];
 
 type Props = {
   open: boolean;
@@ -90,7 +95,11 @@ export function ScheduleEditorDialog({
   }, [open, editing, sessionId]);
 
   const finalTiming = useMemo(() => timingFromDraft(timing), [timing]);
-  const preview = useTimingPreview(finalTiming, open);
+  // A one-off that is over can still be renamed, say, at the time it had.
+  const kept = !!editing && isOver(editing) && sameTiming(timing, editing.timing);
+  const checked = useTimingPreview(finalTiming, open);
+  const preview = kept ? null : checked;
+  const once = timing.preset === "once";
 
   const timingInvalid = preview !== null && !preview.ok;
 
@@ -109,7 +118,7 @@ export function ScheduleEditorDialog({
         await UpdateSchedule(editing.id, {
           name: name.trim(),
           prompt,
-          timing: finalTiming,
+          ...(kept ? {} : { timing: finalTiming }),
           sessionMode,
           // A fresh run's last session is the app's to put away.
           ...(sessionMode === "same" ? { sessionId: boundSessionId } : {}),
@@ -155,7 +164,7 @@ export function ScheduleEditorDialog({
                 : "New schedule"}
           </DialogTitle>
           <DialogDescription>
-            A prompt Qterm delivers on a schedule. It survives session restarts.
+            Qterm sends this prompt to the agent at set times, or once.
           </DialogDescription>
         </DialogHeader>
 
@@ -191,11 +200,11 @@ export function ScheduleEditorDialog({
             </div>
 
             <div className="space-y-2.5">
-              <span className="block text-[12px] font-medium text-muted-foreground">Schedule</span>
+              <span className="block text-[12px] font-medium text-muted-foreground">Runs</span>
               <TimingFields draft={timing} onChange={setTiming} preview={preview} />
             </div>
 
-            <div className={cn("grid gap-3", boundBot ? "grid-cols-2" : "grid-cols-3")}>
+            <div className={cn("grid gap-3", GRID[(boundBot ? 1 : 2) + (once ? 0 : 1)])}>
               {boundBot ? null : (
                 <label className="block space-y-1.5">
                   <span className="text-[12px] font-medium text-muted-foreground">Session</span>
@@ -221,23 +230,26 @@ export function ScheduleEditorDialog({
                   <option value="never">Never</option>
                 </NativeSelect>
               </label>
-              <label className="block space-y-1.5">
-                <span className="text-[12px] font-medium text-muted-foreground">Expires</span>
-                <NativeSelect
-                  value={expiry}
-                  onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}
-                >
-                  {editing?.expiresAt ? (
-                    <option value="keep">
-                      {new Date(editing.expiresAt).toLocaleDateString()}
-                    </option>
-                  ) : null}
-                  <option value="1d">After 1 day</option>
-                  <option value="7d">In 7 days</option>
-                  <option value="30d">In 30 days</option>
-                  <option value="never">Never</option>
-                </NativeSelect>
-              </label>
+              {/* A one-off is over after its run. */}
+              {once ? null : (
+                <label className="block space-y-1.5">
+                  <span className="text-[12px] font-medium text-muted-foreground">Expires</span>
+                  <NativeSelect
+                    value={expiry}
+                    onChange={(e) => setExpiry(e.target.value as ExpiryChoice)}
+                  >
+                    {editing?.expiresAt ? (
+                      <option value="keep">
+                        {new Date(editing.expiresAt).toLocaleDateString()}
+                      </option>
+                    ) : null}
+                    <option value="1d">After 1 day</option>
+                    <option value="7d">In 7 days</option>
+                    <option value="30d">In 30 days</option>
+                    <option value="never">Never</option>
+                  </NativeSelect>
+                </label>
+              )}
             </div>
             {boundSession && !boundBot && sessionMode === "same" ? (
               <p className="text-[11.5px] text-muted-foreground">

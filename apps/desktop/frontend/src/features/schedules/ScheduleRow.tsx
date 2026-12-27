@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Archive, CalendarClock, CircleStop, Clock, Loader2, Pause, Pencil, Play, Trash2 } from "lucide-react";
+import { Archive, CalendarClock, Check, CircleStop, Clock, Loader2, Pause, Pencil, Play, Trash2 } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -14,7 +14,7 @@ import { vtKey } from "@/lib/viewTransition";
 import { scheduleTabId } from "@/lib/workspaceTabs";
 import { useUI } from "@/store/ui";
 import { scheduleActions } from "./scheduleActions";
-import { scheduleHint, scheduleState, type ScheduleState } from "./scheduleRows";
+import { isOver, scheduleHint, scheduleState, type ScheduleState } from "./scheduleRows";
 import { editSchedule } from "./SchedulesHost";
 import { formatRunTimestamp, timingLabel } from "./format";
 import { openScheduleDetail } from "./openScheduleDetail";
@@ -25,6 +25,7 @@ const ICONS: Record<ScheduleState, typeof Clock> = {
   waiting: Clock,
   scheduled: Clock,
   paused: Pause,
+  done: Check,
 };
 
 /** One schedule in the sidebar, under its project or the bot it runs in. */
@@ -43,7 +44,7 @@ export function ScheduleRow({
 }) {
   const now = useSidebarNow();
   const active = useUI((s) => s.focusedSessionId === scheduleTabId(schedule.id));
-  const state = scheduleState(schedule);
+  const state = scheduleState(schedule, now);
   const inRun = state === "running" || state === "waiting";
   const Icon = ICONS[state];
   const open = () => openScheduleDetail(schedule.id, schedule.projectId);
@@ -56,8 +57,8 @@ export function ScheduleRow({
             type="button"
             data-nav-row=""
             onClick={open}
-            title={`${schedule.name} · ${timingLabel(schedule.timing)} · ${
-              schedule.enabled ? `next ${formatRunTimestamp(schedule.nextRunAt, now)}` : "paused"
+            title={`${schedule.name} · ${timingLabel(schedule.timing, now)} · ${
+              schedule.enabled ? `next ${formatRunTimestamp(schedule.nextRunAt, now)}` : state
             }`}
             className={cn(
               "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
@@ -67,7 +68,7 @@ export function ScheduleRow({
                 : state === "waiting"
                   ? "text-[color:var(--color-status-waiting)]"
                   : "text-foreground/75 hover:text-foreground",
-              state === "paused" && !active && "opacity-65",
+              (state === "paused" || state === "done") && !active && "opacity-65",
               className
             )}
           >
@@ -113,10 +114,12 @@ export function ScheduleRow({
             Run now
           </ContextMenuItem>
         )}
-        <ContextMenuItem onClick={() => void scheduleActions.togglePaused(schedule)}>
-          {schedule.enabled ? <Pause className="size-3.5 opacity-70" /> : <Play className="size-3.5 opacity-70" />}
-          {schedule.enabled ? "Pause" : "Resume"}
-        </ContextMenuItem>
+        {isOver(schedule, now) ? null : (
+          <ContextMenuItem onClick={() => void scheduleActions.togglePaused(schedule)}>
+            {schedule.enabled ? <Pause className="size-3.5 opacity-70" /> : <Play className="size-3.5 opacity-70" />}
+            {schedule.enabled ? "Pause" : "Resume"}
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onClick={() => editSchedule(schedule)}>
           <Pencil className="size-3.5 opacity-70" />
           Edit…

@@ -2,7 +2,15 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { cronInWords } from "./cronWords";
-import { TIMING_PRESETS, WEEKDAYS, commitDraft, type IntervalUnit, type TimingDraft } from "./timing";
+import {
+  TIMING_PRESETS,
+  WEEKDAYS,
+  commitDraft,
+  dateField,
+  dateOf,
+  type IntervalUnit,
+  type TimingDraft,
+} from "./timing";
 import type { TimingPreview } from "./useTimingPreview";
 
 type TimingFieldsProps = {
@@ -17,7 +25,7 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
   const set = (patch: Partial<TimingDraft>) => onChange({ ...draft, ...patch });
   const commit = () => onChange(commitDraft(draft));
   const words = draft.preset === "cron" && preview?.ok ? cronInWords(draft.cronExpr) : null;
-  const timed = draft.preset === "daily" || draft.preset === "weekdays" || draft.preset === "weekly";
+  const timed = draft.preset !== "interval" && draft.preset !== "cron";
 
   return (
     <div className={cn("space-y-2.5", className)}>
@@ -74,6 +82,16 @@ export function TimingFields({ draft, onChange, preview, className }: TimingFiel
                 </option>
               ))}
             </NativeSelect>
+          ) : null}
+          {draft.preset === "once" ? (
+            <Input
+              type="date"
+              value={dateOf(draft)}
+              min={dateField(new Date())}
+              onChange={(e) => set({ date: e.target.value || draft.date })}
+              className="w-40"
+              aria-label="Date"
+            />
           ) : null}
           <span className="text-muted-foreground">at</span>
           <Input

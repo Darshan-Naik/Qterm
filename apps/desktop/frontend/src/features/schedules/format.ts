@@ -72,10 +72,11 @@ export function isScheduleRunning(item: Pick<Schedule, "runs">): boolean {
   return latest?.status === "running" || latest?.status === "waiting";
 }
 
-type TimingLike = { kind: string; everyMinutes?: number; expr?: string };
+type TimingLike = { kind: string; everyMinutes?: number; expr?: string; at?: number };
 
-/** A schedule in a word or two, for a row: "Daily 9:00 AM", "Every 2 hours". */
-export function timingLabel(timing: TimingLike): string {
+/** A timing in a word or two, for a row: "Daily 9:00 AM", "Every 2 hours", "Once, Jan 4, 3:00 PM". */
+export function timingLabel(timing: TimingLike, now = Date.now()): string {
+  if (timing.kind === "once") return `Once, ${formatRunTimestamp(timing.at ?? 0, now)}`;
   if (timing.kind === "interval") {
     const m = timing.everyMinutes || 0;
     if (m === 60) return "Every hour";

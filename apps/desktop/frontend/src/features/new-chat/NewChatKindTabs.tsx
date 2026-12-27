@@ -18,7 +18,7 @@ export const NEW_CHAT_KIND_LOOKS: Record<
   schedule: {
     label: "Schedule",
     Icon: CalendarClock,
-    blurb: "Sends this prompt to the agent on a schedule.",
+    blurb: "Sends this prompt to the agent at set times, or once.",
     placeholder: "What to do on each run",
   },
   bot: {
