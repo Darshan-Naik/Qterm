@@ -461,10 +461,10 @@ export function BrowserNavigate(tabID: string, input: string): $CancellablePromi
 }
 
 /**
- * BrowserNotes lists the notes on a tab.
+ * BrowserNotes lists a project's unsent notes, whichever tab they were left in.
  */
-export function BrowserNotes(tabID: string): $CancellablePromise<browser$0.Note[] | null> {
-    return $Call.ByID(2373515740, tabID);
+export function BrowserNotes(projectID: string): $CancellablePromise<browser$0.Note[] | null> {
+    return $Call.ByID(2373515740, projectID);
 }
 
 /**
@@ -560,11 +560,11 @@ export function BrowserPopOut(tabID: string): $CancellablePromise<void> {
 }
 
 /**
- * BrowserReadNoteImages returns base64-encoded PNG data for notes on tabID that
- * have a saved screenshot inside the browser screenshot directory.
+ * BrowserReadNoteImages returns base64-encoded PNG data for a project's notes
+ * that have a saved screenshot inside the browser screenshot directory.
  */
-export function BrowserReadNoteImages(tabID: string, noteIDs: string[] | null): $CancellablePromise<{ [_ in string]?: string } | null> {
-    return $Call.ByID(1874529065, tabID, noteIDs);
+export function BrowserReadNoteImages(projectID: string, noteIDs: string[] | null): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(1874529065, projectID, noteIDs);
 }
 
 /**
@@ -589,10 +589,11 @@ export function BrowserRemoveExtension(key: string): $CancellablePromise<void> {
 }
 
 /**
- * BrowserRemoveNote deletes a note ("" clears every note on the tab).
+ * BrowserRemoveNotes deletes notes from a project's queue: the ones named, or
+ * every one when none are.
  */
-export function BrowserRemoveNote(tabID: string, noteID: string): $CancellablePromise<void> {
-    return $Call.ByID(3040659355, tabID, noteID);
+export function BrowserRemoveNotes(projectID: string, noteIDs: string[] | null): $CancellablePromise<void> {
+    return $Call.ByID(917418552, projectID, noteIDs);
 }
 
 /**

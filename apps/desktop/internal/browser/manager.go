@@ -68,7 +68,7 @@ type Manager struct {
 	tabs     map[string]*Tab
 	order    []string
 	marks    map[string][]AnnotationView
-	notes    map[string][]Note
+	notes    []Note
 	logs     map[string]*tabLogs
 	loads    map[string]chan struct{}
 	surface  Surface
@@ -82,7 +82,6 @@ func NewManager(hist *History, external OpenExternalFunc) *Manager {
 	m := &Manager{
 		tabs:     make(map[string]*Tab),
 		marks:    make(map[string][]AnnotationView),
-		notes:    make(map[string][]Note),
 		logs:     make(map[string]*tabLogs),
 		loads:    make(map[string]chan struct{}),
 		external: external,
@@ -365,7 +364,6 @@ func (m *Manager) forget(tabID string) bool {
 	}
 	delete(m.tabs, tabID)
 	delete(m.marks, tabID)
-	delete(m.notes, tabID)
 	delete(m.logs, tabID)
 	if ch := m.loads[tabID]; ch != nil {
 		close(ch)

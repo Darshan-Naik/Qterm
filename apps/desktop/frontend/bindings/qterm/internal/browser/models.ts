@@ -183,7 +183,9 @@ export interface NetworkEntry {
 }
 
 /**
- * Note is a comment the user left on a page element.
+ * Note is a comment the user left on a page element. A project's notes are one
+ * queue, gathered across its pages and tabs until they are sent, so they stay
+ * when their tab closes.
  */
 export interface Note {
     "id": string;
@@ -208,6 +210,13 @@ export interface NoteElement {
     "html"?: string;
     "styles"?: { [_ in string]?: string } | null;
     "rect"?: Rect | null;
+
+    /**
+     * Component is what drew it, innermost first ("Button < Toolbar"), and
+     * Source where, when the page is a development build that says so.
+     */
+    "component"?: string;
+    "source"?: string;
 }
 
 /**

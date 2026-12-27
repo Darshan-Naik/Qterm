@@ -65,5 +65,16 @@ describe("annotationBrief", () => {
     assert.match(brief, /## 2\. Marked screenshot/);
     assert.match(brief, /Align these two cards/);
     assert.match(brief, /\/tmp\/qterm\/sketch-2\.png/);
+    assert.doesNotMatch(brief, /- Component:|- Source:/);
+  });
+
+  it("says which component to change when the page did", () => {
+    const base = makeNote();
+    const note = makeNote({
+      element: { ...base.element, component: "SaveButton < Toolbar < App", source: "/src/SaveButton.tsx:12" },
+    });
+    assert.equal(annotationTarget(note), "SaveButton “Save changes”");
+    const brief = buildAnnotationsBrief([note]);
+    assert.match(brief, /- Component: SaveButton < Toolbar < App\n- Source: \/src\/SaveButton\.tsx:12/);
   });
 });

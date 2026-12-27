@@ -27,7 +27,8 @@ export function isSketchNote(note: Pick<BrowserNote, "element">): boolean {
 /** Short label describing what an annotation targets. */
 export function annotationTarget(note: Pick<BrowserNote, "element">): string {
   if (isSketchNote(note)) return "Marked screenshot";
-  const name = note.element.label?.trim() || note.element.selector.trim() || "Element";
+  const component = note.element.component?.split(" < ")[0];
+  const name = component || note.element.label?.trim() || note.element.selector.trim() || "Element";
   const text = (note.element.text || "").replace(/\s+/g, " ").trim().slice(0, 40);
   return text ? `${name} “${text}”` : name;
 }
@@ -69,6 +70,8 @@ export function buildAnnotationsBrief(notes: BrowserNote[]): string {
     out.push(`- Page: ${note.pageUrl}`);
     out.push(`- Selector: \`${el.selector}\``);
     if (el.label && el.label !== el.selector) out.push(`- Label: \`${el.label}\``);
+    if (el.component) out.push(`- Component: ${el.component}`);
+    if (el.source) out.push(`- Source: ${el.source}`);
     if (note.screenshotPath) out.push(`- Screenshot: ${note.screenshotPath}`);
     out.push("");
 

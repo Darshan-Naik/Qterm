@@ -364,14 +364,15 @@ func (h *controlHost) BrowserGetAnnotations(caller string, args map[string]any) 
 		if _, _, err := h.scopedTab(caller, args); err != nil {
 			return nil, err
 		}
-		notes = m.Notes(tabID)
+		notes = m.TabNotes(tabID)
 	} else {
-		notes = m.NotesFor([]string{h.resolveProjectID(caller, asString(args["projectId"]))})
+		notes = m.Notes(strings.TrimSpace(asString(args["projectId"])))
 	}
 	out := make([]map[string]any, 0, len(notes))
 	for _, n := range notes {
 		out = append(out, map[string]any{
 			"tabId":          n.TabID,
+			"projectId":      n.ProjectID,
 			"pageUrl":        n.PageURL,
 			"pageTitle":      n.PageTitle,
 			"comment":        n.Comment,

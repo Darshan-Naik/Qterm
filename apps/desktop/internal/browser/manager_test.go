@@ -291,9 +291,10 @@ func TestPageMessagesFillRingBuffers(t *testing.T) {
 	}
 }
 
-func TestNotesAreScopedToProjects(t *testing.T) {
-	m, _ := newTestManager(t)
+func TestNotesQueuePerProjectAcrossTabs(t *testing.T) {
+	m, surface := newTestManager(t)
 	a, _ := m.Open("p1", "a.com", true)
+	a2, _ := m.Open("p1", "a.com/two", true)
 	b, _ := m.Open("p2", "b.com", true)
 	if _, err := m.AddNote(a.ID, "  ", NoteElement{}); err == nil {
 		t.Fatal("empty comment refused")
@@ -302,17 +303,55 @@ func TestNotesAreScopedToProjects(t *testing.T) {
 	if err != nil || n.ProjectID != "p1" {
 		t.Fatalf("note %#v %v", n, err)
 	}
+	second, _ := m.AddNote(a2.ID, "Too dark", NoteElement{Selector: "footer"})
 	_, _ = m.AddNote(b.ID, "Wrong colour", NoteElement{Selector: "h1"})
-	if got := m.NotesFor([]string{"p1"}); len(got) != 1 || got[0].Comment != "Make this bigger" {
+	if got := m.Notes("p1"); len(got) != 2 || got[0].ID != n.ID || got[1].ID != second.ID {
 		t.Fatalf("p1 notes %#v", got)
 	}
-	m.RemoveNote(a.ID, n.ID)
-	if len(m.Notes(a.ID)) != 0 {
-		t.Fatal("removed")
+	if got := m.Notes(""); len(got) != 3 {
+		t.Fatalf("every project's: %#v", got)
 	}
-	_ = m.Close(b.ID)
-	if len(m.NotesFor([]string{"p2"})) != 0 {
-		t.Fatal("notes go with their tab")
+
+	// Pins carry the queue's numbers, on the page they were left on.
+	surface.evals = nil
+	if err := m.SyncPins(a2.ID); err != nil || !strings.Contains(surface.evals[0], `[{"n":2,"selector":"footer"`) {
+		t.Fatalf("pins %v %.200s", err, surface.evals)
+	}
+
+	_ = m.Close(a.ID)
+	if got := m.Notes("p1"); len(got) != 2 {
+		t.Fatalf("notes outlive their tab: %#v", got)
+	}
+	m.SetNoteScreenshot(n.ID, "/tmp/late.png")
+	if got := m.Notes("p1")[0].ScreenshotPath; got != "/tmp/late.png" {
+		t.Fatalf("a picture that came late: %q", got)
+	}
+	m.RemoveNotes("p1", n.ID)
+	if got := m.Notes("p1"); len(got) != 1 || got[0].ID != second.ID {
+		t.Fatalf("removed one: %#v", got)
+	}
+	m.RemoveNotes("p1")
+	if len(m.Notes("p1")) != 0 || len(m.Notes("p2")) != 1 {
+		t.Fatal("cleared one project's")
+	}
+}
+
+func TestReadComponent(t *testing.T) {
+	m, surface := newTestManager(t)
+	tab, _ := m.Open("p1", "a.com", true)
+	surface.answer = func(string) json.RawMessage {
+		return json.RawMessage(`{"component":"Button < Toolbar < App","source":"/src/Button.tsx:12"}`)
+	}
+	el := NoteElement{Selector: "button"}
+	m.ReadComponent(tab.ID, &el)
+	if el.Component != "Button < Toolbar < App" || el.Source != "/src/Button.tsx:12" {
+		t.Fatalf("got %+v", el)
+	}
+	surface.answer = func(string) json.RawMessage { return json.RawMessage(`null`) }
+	el = NoteElement{Selector: "button"}
+	m.ReadComponent(tab.ID, &el)
+	if el.Component != "" || el.Source != "" {
+		t.Fatalf("a page that doesn't say: %+v", el)
 	}
 }
 
@@ -326,7 +365,7 @@ func TestAddSketchNoteAllowsEmptyComment(t *testing.T) {
 	if err != nil || n.ScreenshotPath != "/tmp/sketch-1.png" || n.Element.Label != "Marked screenshot" {
 		t.Fatalf("sketch note %#v %v", n, err)
 	}
-	if got := m.Notes(tab.ID); len(got) != 1 || got[0].ID != n.ID {
+	if got := m.TabNotes(tab.ID); len(got) != 1 || got[0].ID != n.ID {
 		t.Fatalf("notes %#v", got)
 	}
 }

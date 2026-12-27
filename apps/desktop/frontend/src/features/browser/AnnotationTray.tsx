@@ -31,7 +31,8 @@ import type { BrowserNote } from "./types";
 type TargetChoice = "new" | string;
 
 type AnnotationTrayProps = {
-  tabId: string;
+  /** The tab on screen, which menus are drawn over. The notes may be from any. */
+  tabId: string | null;
   projectId: string;
   notes: BrowserNote[];
   onRemove: (noteId: string) => void;
@@ -115,7 +116,7 @@ export function AnnotationTray({
       return;
     }
     let cancelled = false;
-    void Call.ByName("main.App.BrowserReadNoteImages", tabId, ids)
+    void Call.ByName("main.App.BrowserReadNoteImages", projectId, ids)
       .then((res) => {
         if (cancelled) return;
         const map = (res as Record<string, string> | null) ?? {};
@@ -125,7 +126,7 @@ export function AnnotationTray({
     return () => {
       cancelled = true;
     };
-  }, [expanded, tabId, shotKey, notes.length]);
+  }, [expanded, projectId, shotKey, notes.length]);
 
   if (notes.length === 0) return null;
 
@@ -143,7 +144,7 @@ export function AnnotationTray({
       let imageMap: Record<string, string> = {};
       try {
         imageMap =
-          ((await Call.ByName("main.App.BrowserReadNoteImages", tabId, ids)) as Record<string, string> | null) ??
+          ((await Call.ByName("main.App.BrowserReadNoteImages", projectId, ids)) as Record<string, string> | null) ??
           {};
       } catch {
         imageMap = {};
@@ -216,7 +217,7 @@ export function AnnotationTray({
                   </div>
                   <div
                     className="mt-0.5 truncate text-[10px] text-muted-foreground/80"
-                    title={note.element.selector || note.pageUrl}
+                    title={note.element.source || note.element.selector || note.pageUrl}
                   >
                     {meta}
                   </div>
@@ -266,7 +267,9 @@ export function AnnotationTray({
               type="button"
               aria-label="Choose session to receive annotations"
               title="Session that receives these annotations"
-              onPointerDown={() => void captureTabSnapshot(tabId, { force: true })}
+              onPointerDown={() => {
+                if (tabId) void captureTabSnapshot(tabId, { force: true });
+              }}
               className="inline-flex h-6 min-w-0 max-w-[11rem] items-center gap-1 rounded-md px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
             >
               <span className="shrink-0">Session:</span>

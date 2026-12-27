@@ -7,14 +7,14 @@ import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
   BrowserAddNote,
   BrowserNotes,
-  BrowserRemoveNote,
+  BrowserRemoveNotes,
   BrowserStartPick,
   BrowserStopPick,
 } from "../../../wailsjs/go/main/App";
 import { registerFindHandler } from "@/lib/findController";
 import { useDragResize } from "@/hooks/useDragResize";
 import { projectAccent } from "@/lib/projectColors";
-import { isUnbound } from "@/lib/sessions";
+import { isUnbound, scopeKey } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { redockPanel } from "@/features/panels";
 import { useUI } from "@/store/ui";
@@ -145,22 +145,30 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
     setPendingDiscardAction(null);
   }, []);
 
-  const loadNotes = useCallback((tabId: string | null) => {
-    if (!tabId) {
-      setNotes([]);
-      return;
-    }
-    void BrowserNotes(tabId).then((list) => setNotes(((list as BrowserNote[] | null) ?? []).slice()));
-  }, []);
+  // One queue for the project's tabs, which outlives them.
+  useEffect(() => {
+    let current = true;
+    const load = () =>
+      void BrowserNotes(projectId ?? "").then((list) => {
+        if (current) setNotes(((list as BrowserNote[] | null) ?? []).slice());
+      });
+    load();
+    const off = EventsOn("browser:notes", (p: { projectId?: string }) => {
+      if (scopeKey(p?.projectId ?? "") === scopeKey(projectId ?? "")) load();
+    });
+    return () => {
+      current = false;
+      off?.();
+    };
+  }, [projectId]);
 
   useEffect(() => {
-    loadNotes(activeId);
     setFindOpen(false);
     setPicked(null);
     resetSketch();
     setTool("pick");
     setAnnotatingTabId((cur) => (cur === activeId ? cur : null));
-  }, [activeId, loadNotes, resetSketch]);
+  }, [activeId, resetSketch]);
 
   // Keep native element picker synchronized with annotating + tool === "pick".
   useEffect(() => {
@@ -176,9 +184,6 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
   }, [activeId, annotating, tool, picked]);
 
   useEffect(() => {
-    const offNotes = EventsOn("browser:notes", (p: { tabId?: string }) => {
-      if (p?.tabId === activeId) loadNotes(activeId);
-    });
     const offPicked = EventsOn("browser:picked", (p: { tabId?: string; element?: BrowserNoteElement }) => {
       if (p?.tabId && p.element) {
         setPicked({ tabId: p.tabId, element: p.element });
@@ -191,11 +196,10 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
       }
     });
     return () => {
-      offNotes?.();
       offPicked?.();
       offCancel?.();
     };
-  }, [activeId, annotatingTabId, loadNotes]);
+  }, [annotatingTabId]);
 
   const commitShapes = useCallback((next: SketchShape[], before: SketchShape[]) => {
     setPast((p) => [...p, before]);
@@ -542,22 +546,14 @@ export function BrowserPanel({ embedded = false, undocked = false }: BrowserPane
           )}
         </div>
       ) : null}
-      {active ? (
-        <AnnotationTray
-          tabId={active.id}
-          projectId={projectId}
-          notes={notes}
-          onRemove={(id) => BrowserRemoveNote(active.id, id)}
-          onClear={() => BrowserRemoveNote(active.id, "")}
-          onSent={(sentIds) => {
-            if (sentIds.length === notes.length) {
-              void BrowserRemoveNote(active.id, "");
-            } else {
-              for (const id of sentIds) void BrowserRemoveNote(active.id, id);
-            }
-          }}
-        />
-      ) : null}
+      <AnnotationTray
+        tabId={activeId}
+        projectId={projectId}
+        notes={notes}
+        onRemove={(id) => void BrowserRemoveNotes(projectId, [id])}
+        onClear={() => void BrowserRemoveNotes(projectId, [])}
+        onSent={(sentIds) => void BrowserRemoveNotes(projectId, sentIds)}
+      />
     </aside>
   );
 }

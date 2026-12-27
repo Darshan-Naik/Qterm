@@ -286,12 +286,16 @@ func (m *Manager) StopPick(tabID string) error {
 	return err
 }
 
-// SyncPins renders numbered badges on the page for every element note on tabID.
+// SyncPins renders numbered badges for the element notes left on the page a tab
+// is showing, numbered as in the project's queue.
 func (m *Manager) SyncPins(tabID string) error {
-	notes := m.Notes(tabID)
-	pins := make([]notePin, 0, len(notes))
-	for i, n := range notes {
-		if strings.TrimSpace(n.Element.Selector) == "" {
+	tab, ok := m.Get(tabID)
+	if !ok {
+		return errNoTab(tabID)
+	}
+	pins := []notePin{}
+	for i, n := range m.Notes(normProject(tab.ProjectID)) {
+		if n.TabID != tabID || n.PageURL != tab.URL || strings.TrimSpace(n.Element.Selector) == "" {
 			continue
 		}
 		pins = append(pins, notePin{

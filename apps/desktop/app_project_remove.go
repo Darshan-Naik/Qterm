@@ -44,6 +44,7 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 		for _, tab := range a.browser.List([]string{id}) {
 			_ = a.BrowserClose(tab.ID)
 		}
+		a.browser.RemoveNotes(id)
 	}
 	a.emit("sessions:changed")
 	a.emit("bots:changed")

@@ -352,11 +352,14 @@ const pickJS = `
     for (const k of styleKeys) styles[k] = cs.getPropertyValue(k);
     const r = el.getBoundingClientRect();
     stop(true);
+    const html = el.outerHTML.slice(0, 1200);
+    // For componentJS, which can see this element only through the DOM.
+    el.setAttribute('data-qterm-picked', '');
     post({ k: 'pick', element: {
       selector: selectorOf(el),
       label: label(el),
       text: (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 300),
-      html: el.outerHTML.slice(0, 1200),
+      html,
       styles,
       rect: { x: r.left, y: r.top, w: r.width, h: r.height },
     } });
@@ -381,6 +384,40 @@ const pickJS = `
   document.addEventListener('keydown', onKey, true);
   w.__qtermPick = { stop };
   return { ok: true };
+`
+
+// componentJS says which component drew the element just picked, and the file it
+// is in. That is on the page's own objects, so it runs in the page's world,
+// where a development build of React keeps both.
+const componentJS = `
+  const el = document.querySelector('[data-qterm-picked]');
+  if (!el) return null;
+  el.removeAttribute('data-qterm-picked');
+  const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$') || k.startsWith('__reactInternalInstance$'));
+  if (!key) return null;
+  const nameOf = (type) => {
+    if (!type || typeof type === 'string') return '';
+    return type.displayName || type.name || nameOf(type.render || type.type);
+  };
+  // The first frame outside React and the packages: "at App (http://…/App.tsx:12:5)"
+  // or "App@http://…/App.tsx:12:5".
+  const frameOf = (stack) => {
+    for (const line of stack.split('\n')) {
+      if (/node_modules|react-dom|react_jsx|jsx-dev-runtime|chunk-/.test(line)) continue;
+      const at = line.match(/((?:https?|file|webpack-internal):[^)\s]+)\)?\s*$/);
+      if (at) return at[1].replace(/\?[^:]*/, '');
+    }
+    return '';
+  };
+  const names = [];
+  let source = '';
+  for (let fiber = el[key]; fiber && names.length < 3; fiber = fiber.return) {
+    if (!source && fiber._debugSource && fiber._debugSource.fileName) source = fiber._debugSource.fileName + ':' + fiber._debugSource.lineNumber;
+    if (!source && fiber._debugStack && typeof fiber._debugStack.stack === 'string') source = frameOf(fiber._debugStack.stack);
+    const name = nameOf(fiber.type);
+    if (/^[A-Z]/.test(name)) names.push(name);
+  }
+  return names.length ? { component: names.join(' < '), source } : null;
 `
 
 // stopPickJS ends pick mode and drops the highlight of the last pick.

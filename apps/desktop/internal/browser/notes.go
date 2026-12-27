@@ -1,9 +1,11 @@
 package browser
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,6 +21,10 @@ type NoteElement struct {
 	HTML     string            `json:"html,omitempty"`
 	Styles   map[string]string `json:"styles,omitempty"`
 	Rect     *Rect             `json:"rect,omitempty"`
+	// Component is what drew it, innermost first ("Button < Toolbar"), and
+	// Source where, when the page is a development build that says so.
+	Component string `json:"component,omitempty"`
+	Source    string `json:"source,omitempty"`
 }
 
 // Rect is an element box in page CSS pixels.
@@ -29,7 +35,9 @@ type Rect struct {
 	H float64 `json:"h"`
 }
 
-// Note is a comment the user left on a page element.
+// Note is a comment the user left on a page element. A project's notes are one
+// queue, gathered across its pages and tabs until they are sent, so they stay
+// when their tab closes.
 type Note struct {
 	ID             string      `json:"id"`
 	TabID          string      `json:"tabId"`
@@ -42,7 +50,11 @@ type Note struct {
 	CreatedAt      int64       `json:"createdAt"`
 }
 
-const maxNoteComment = 4000
+const (
+	maxNoteComment = 4000
+	// componentTimeout is all a slow page may hold a pick up for.
+	componentTimeout = time.Second
+)
 
 // AddNote stores a comment on an element of a tab's current page.
 func (m *Manager) AddNote(tabID, comment string, el NoteElement) (Note, error) {
@@ -68,7 +80,7 @@ func (m *Manager) AddNote(tabID, comment string, el NoteElement) (Note, error) {
 		Element:   el,
 		CreatedAt: time.Now().UnixMilli(),
 	}
-	m.notes[tabID] = append(m.notes[tabID], note)
+	m.notes = append(m.notes, note)
 	return note, nil
 }
 
@@ -95,7 +107,7 @@ func (m *Manager) AddSketchNote(tabID, comment, screenshotPath string) (Note, er
 		ScreenshotPath: screenshotPath,
 		CreatedAt:      time.Now().UnixMilli(),
 	}
-	m.notes[tabID] = append(m.notes[tabID], note)
+	m.notes = append(m.notes, note)
 	return note, nil
 }
 
@@ -116,59 +128,65 @@ func (m *Manager) SaveSketchImage(tabID string, pngBytes []byte) (string, error)
 }
 
 // SetNoteScreenshot attaches a captured image to a note.
-func (m *Manager) SetNoteScreenshot(tabID, noteID, path string) {
+func (m *Manager) SetNoteScreenshot(noteID, path string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for i := range m.notes[tabID] {
-		if m.notes[tabID][i].ID == noteID {
-			m.notes[tabID][i].ScreenshotPath = path
+	for i := range m.notes {
+		if m.notes[i].ID == noteID {
+			m.notes[i].ScreenshotPath = path
 		}
 	}
 }
 
-// RemoveNote deletes one note; an empty noteID clears the tab's notes.
-func (m *Manager) RemoveNote(tabID, noteID string) {
+// RemoveNotes deletes a project's notes with these ids, or all of them when
+// none are given.
+func (m *Manager) RemoveNotes(projectID string, noteIDs ...string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if noteID == "" {
-		delete(m.notes, tabID)
-		return
-	}
-	list := m.notes[tabID]
-	next := list[:0]
-	for _, n := range list {
-		if n.ID != noteID {
-			next = append(next, n)
-		}
-	}
-	m.notes[tabID] = next
+	m.notes = slices.DeleteFunc(m.notes, func(n Note) bool {
+		return SameProject(n.ProjectID, projectID) && (len(noteIDs) == 0 || slices.Contains(noteIDs, n.ID))
+	})
 }
 
-// Notes returns a tab's notes, oldest first.
-func (m *Manager) Notes(tabID string) []Note {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return append([]Note(nil), m.notes[tabID]...)
+// Notes returns the unsent notes of a project, or of every project when none is
+// named, oldest first.
+func (m *Manager) Notes(projectID string) []Note {
+	return m.notesWhere(func(n Note) bool { return projectID == "" || SameProject(n.ProjectID, projectID) })
 }
 
-// NotesFor returns the notes on tabs in the given projects, in tab order.
-func (m *Manager) NotesFor(projectIDs []string) []Note {
-	allow := make(map[string]struct{}, len(projectIDs))
-	for _, id := range projectIDs {
-		allow[normProject(id)] = struct{}{}
-	}
+// TabNotes returns the unsent notes left in one tab.
+func (m *Manager) TabNotes(tabID string) []Note {
+	return m.notesWhere(func(n Note) bool { return n.TabID == tabID })
+}
+
+func (m *Manager) notesWhere(keep func(Note) bool) []Note {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []Note
-	for _, tabID := range m.order {
-		t := m.tabs[tabID]
-		if t == nil {
-			continue
+	for _, n := range m.notes {
+		if keep(n) {
+			out = append(out, n)
 		}
-		if _, ok := allow[normProject(t.ProjectID)]; !ok {
-			continue
-		}
-		out = append(out, m.notes[tabID]...)
 	}
 	return out
+}
+
+// ReadComponent asks the page which component drew the element just picked and
+// from which file. Only a development build knows; anything else says nothing.
+func (m *Manager) ReadComponent(tabID string, el *NoteElement) {
+	surface, err := m.surfaceFor(tabID)
+	if err != nil {
+		return
+	}
+	raw, err := surface.Eval(tabID, componentJS, true, componentTimeout)
+	if err != nil {
+		return
+	}
+	var found struct {
+		Component string `json:"component"`
+		Source    string `json:"source"`
+	}
+	if json.Unmarshal(raw, &found) == nil {
+		el.Component, el.Source = clip(found.Component, 200), clip(found.Source, 500)
+	}
 }

@@ -160,6 +160,7 @@ func (e browserEvents) State(tabID string, st webkit.State) {
 	if m == nil {
 		return
 	}
+	before, _ := m.Get(tabID)
 	tab, changed := m.ApplyState(tabID, browser.PageState{
 		URL: st.URL, Title: st.Title, Loading: st.Loading, Progress: st.Progress,
 		CanGoBack: st.CanGoBack, CanGoForward: st.CanGoForward, Finished: st.Finished,
@@ -169,6 +170,10 @@ func (e browserEvents) State(tabID string, st webkit.State) {
 	}
 	if st.Finished {
 		e.app.browserPageSettled(tabID)
+	}
+	// A new page knows nothing of the notes left on it.
+	if (st.Finished || before.URL != tab.URL) && len(m.TabNotes(tabID)) > 0 {
+		go func() { _ = m.SyncPins(tabID) }()
 	}
 }
 
@@ -190,7 +195,11 @@ func (e browserEvents) Message(tabID string, trusted bool, raw string) {
 			e.app.emit("browser:tab", tab)
 		}
 	case "pick":
-		e.app.emit("browser:picked", map[string]any{"tabId": tabID, "element": ev.Element})
+		// The page answers on the thread this is told on.
+		go func() {
+			m.ReadComponent(tabID, ev.Element)
+			e.app.emit("browser:picked", map[string]any{"tabId": tabID, "element": ev.Element})
+		}()
 	case "pick-cancel":
 		e.app.emit("browser:pick-cancel", map[string]any{"tabId": tabID})
 	}

@@ -326,13 +326,13 @@ func (a *App) BrowserAddNote(tabID, comment string, element browser.NoteElement)
 		return browser.Note{}, err
 	}
 	_ = m.StopPick(tabID)
-	a.emit("browser:notes", map[string]any{"tabId": tabID})
+	a.browserNotesChanged(note.ProjectID)
 	// A picture of the element helps an agent read the note; best effort.
 	go func() {
 		path, err := m.Screenshot(tabID, browser.ScreenshotOptions{Selector: element.Selector})
 		if err == nil {
-			m.SetNoteScreenshot(tabID, note.ID, path)
-			a.emit("browser:notes", map[string]any{"tabId": tabID})
+			m.SetNoteScreenshot(note.ID, path)
+			a.browserNotesChanged(note.ProjectID)
 		}
 		_ = m.SyncPins(tabID)
 	}()
@@ -368,14 +368,14 @@ func (a *App) BrowserAddSketchNote(tabID, comment, imageBase64 string) (browser.
 		return browser.Note{}, err
 	}
 	_ = m.StopPick(tabID)
-	a.emit("browser:notes", map[string]any{"tabId": tabID})
+	a.browserNotesChanged(note.ProjectID)
 	go func() { _ = m.SyncPins(tabID) }()
 	return note, nil
 }
 
-// BrowserReadNoteImages returns base64-encoded PNG data for notes on tabID that
-// have a saved screenshot inside the browser screenshot directory.
-func (a *App) BrowserReadNoteImages(tabID string, noteIDs []string) (map[string]string, error) {
+// BrowserReadNoteImages returns base64-encoded PNG data for a project's notes
+// that have a saved screenshot inside the browser screenshot directory.
+func (a *App) BrowserReadNoteImages(projectID string, noteIDs []string) (map[string]string, error) {
 	m, err := a.browserManager()
 	if err != nil {
 		return nil, err
@@ -386,7 +386,7 @@ func (a *App) BrowserReadNoteImages(tabID string, noteIDs []string) (map[string]
 	}
 	root := filepath.Clean(browser.ScreenshotDir()) + string(filepath.Separator)
 	out := make(map[string]string)
-	for _, note := range m.Notes(tabID) {
+	for _, note := range m.Notes(normProjectID(projectID)) {
 		if len(want) > 0 {
 			if _, ok := want[note.ID]; !ok {
 				continue
@@ -409,22 +409,34 @@ func (a *App) BrowserReadNoteImages(tabID string, noteIDs []string) (map[string]
 	return out, nil
 }
 
-// BrowserRemoveNote deletes a note ("" clears every note on the tab).
-func (a *App) BrowserRemoveNote(tabID, noteID string) {
+// BrowserRemoveNotes deletes notes from a project's queue: the ones named, or
+// every one when none are.
+func (a *App) BrowserRemoveNotes(projectID string, noteIDs []string) {
 	if a.browser == nil {
 		return
 	}
-	a.browser.RemoveNote(tabID, noteID)
-	a.emit("browser:notes", map[string]any{"tabId": tabID})
-	go func() { _ = a.browser.SyncPins(tabID) }()
+	projectID = normProjectID(projectID)
+	a.browser.RemoveNotes(projectID, noteIDs...)
+	a.browserNotesChanged(projectID)
+	go func() {
+		for _, tab := range a.browser.List(nil) {
+			if browser.SameProject(tab.ProjectID, projectID) {
+				_ = a.browser.SyncPins(tab.ID)
+			}
+		}
+	}()
 }
 
-// BrowserNotes lists the notes on a tab.
-func (a *App) BrowserNotes(tabID string) []browser.Note {
+// BrowserNotes lists a project's unsent notes, whichever tab they were left in.
+func (a *App) BrowserNotes(projectID string) []browser.Note {
 	if a.browser == nil {
 		return nil
 	}
-	return a.browser.Notes(tabID)
+	return a.browser.Notes(normProjectID(projectID))
+}
+
+func (a *App) browserNotesChanged(projectID string) {
+	a.emit("browser:notes", map[string]any{"projectId": normProjectID(projectID)})
 }
 
 // BrowserOpenExternal opens a URL in the system browser.
