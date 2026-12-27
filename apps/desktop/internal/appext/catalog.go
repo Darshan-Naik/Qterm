@@ -2,18 +2,13 @@ package appext
 
 import (
 	"context"
-	"crypto/sha1"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
+	"qterm/internal/repofiles"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,23 +21,17 @@ import (
 // their next look, no app release needed. Nothing in it is installed until
 // the user picks it.
 //
-// One call lists it (the folder's tree, by ETag so an unchanged catalog costs
-// no quota); manifests are fetched by blob sha and kept, since a sha's
-// content never changes. The user's `gh` login is used when there is one;
-// without it the public API's 60 calls an hour are enough, and files come
-// from raw.githubusercontent.com checked against their blob sha.
+// Manifests are fetched by blob sha and kept, since a sha's content never
+// changes. How it is read is internal/repofiles.
 
 const (
-	CatalogRepo   = "Darshan-Naik/Qterm"
-	CatalogBranch = "main"
-	CatalogPath   = "apps/extensions"
+	CatalogPath = "apps/extensions"
 
 	catalogFresh    = 30 * time.Second
-	catalogTimeout  = 20 * time.Second
+	catalogTimeout  = repofiles.Timeout
 	catalogMaxFiles = 400
 	catalogMaxBytes = 40 * 1024 * 1024
 	catalogParallel = 6
-	ghTokenFresh    = 10 * time.Minute
 	// CatalogImagePrefix is where the asset server serves catalog screenshots.
 	CatalogImagePrefix = "/catalog/"
 )
@@ -87,18 +76,9 @@ type catalogFolder struct {
 	Files  []catalogFile
 }
 
-type etagged struct {
-	etag string
-	body []byte
-}
-
 // Catalog reads and downloads the extension catalog.
 type Catalog struct {
-	API    string // https://api.github.com/repos/<repo>
-	Raw    string // https://raw.githubusercontent.com/<repo>/<branch>/<path>
-	Tree   string // tree-ish listed: <branch>:<path>
-	client *http.Client
-	token  func() string
+	repo *repofiles.Client
 
 	mu        sync.Mutex
 	lastAt    time.Time
@@ -109,211 +89,39 @@ type Catalog struct {
 	inflightR CatalogList
 	manifests map[string]Manifest
 	images    map[string]string // served name → blob sha
-	etags     map[string]etagged
 }
 
-// NewCatalog reads Darshan-Naik/Qterm's apps/extensions on main.
+// NewCatalog reads apps/extensions in the app's repo.
 func NewCatalog() *Catalog {
 	return &Catalog{
-		API:       "https://api.github.com/repos/" + CatalogRepo,
-		Raw:       "https://raw.githubusercontent.com/" + CatalogRepo + "/" + CatalogBranch + "/" + CatalogPath,
-		Tree:      CatalogBranch + ":" + CatalogPath,
-		client:    &http.Client{Timeout: catalogTimeout},
-		token:     ghTokenCached(),
+		repo:      repofiles.New(),
 		manifests: map[string]Manifest{},
 		images:    map[string]string{},
-		etags:     map[string]etagged{},
 	}
 }
 
-// ghTokenCached is the GitHub CLI's token, asked for at most every ten
-// minutes; "" when gh is missing or signed out.
-func ghTokenCached() func() string {
-	var mu sync.Mutex
-	var at time.Time
-	var token string
-	return func() string {
-		mu.Lock()
-		defer mu.Unlock()
-		if !at.IsZero() && time.Since(at) < ghTokenFresh {
-			return token
-		}
-		at = time.Now()
-		token = ""
-		bin, err := exec.LookPath("gh")
-		if err != nil {
-			return ""
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		cmd := exec.CommandContext(ctx, bin, "auth", "token")
-		cmd.Env = append(os.Environ(), "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1")
-		out, err := cmd.Output()
-		if err == nil {
-			token = strings.TrimSpace(string(out))
-		}
-		return token
-	}
-}
-
-func (c *Catalog) request(ctx context.Context, rawURL, accept string, api bool) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "Qterm-Extensions/1")
-	if accept != "" {
-		req.Header.Set("Accept", accept)
-	}
-	if api {
-		req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-		if c.token != nil {
-			if t := c.token(); t != "" {
-				req.Header.Set("Authorization", "Bearer "+t)
-			}
-		}
-	}
-	return req, nil
-}
-
-func githubError(resp *http.Response, doing string) error {
-	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
-		if resp.Header.Get("X-RateLimit-Remaining") == "0" {
-			return fmt.Errorf("GitHub's hourly limit is used up. Sign in with gh auth login, or try again later.")
-		}
-	}
-	if resp.StatusCode == http.StatusNotFound {
-		return fmt.Errorf("Couldn't %s: not found on GitHub.", doing)
-	}
-	return fmt.Errorf("Couldn't %s (%s).", doing, resp.Status)
-}
-
-// getJSON reads an API URL, sending the last ETag so an unchanged answer
-// costs nothing.
-func (c *Catalog) getJSON(ctx context.Context, rawURL string, into any) error {
-	req, err := c.request(ctx, rawURL, "application/vnd.github+json", true)
-	if err != nil {
-		return err
-	}
-	c.mu.Lock()
-	prev, had := c.etags[rawURL]
-	c.mu.Unlock()
-	if had && prev.etag != "" {
-		req.Header.Set("If-None-Match", prev.etag)
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return fmt.Errorf("Couldn't reach GitHub to read the extension catalog.")
-	}
-	defer resp.Body.Close()
-	var body []byte
-	switch {
-	case resp.StatusCode == http.StatusNotModified && had:
-		body = prev.body
-	case resp.StatusCode >= 200 && resp.StatusCode < 300:
-		body, err = io.ReadAll(io.LimitReader(resp.Body, 8*1024*1024))
-		if err != nil {
-			return err
-		}
-		if tag := resp.Header.Get("ETag"); tag != "" {
-			c.mu.Lock()
-			c.etags[rawURL] = etagged{etag: tag, body: body}
-			c.mu.Unlock()
-		}
-	default:
-		return githubError(resp, "read the extension catalog")
-	}
-	return json.Unmarshal(body, into)
-}
-
-// blobSha is git's object id for content, to check a raw download.
-func blobSha(data []byte) string {
-	h := sha1.New()
-	fmt.Fprintf(h, "blob %d\x00", len(data))
-	h.Write(data)
-	return hex.EncodeToString(h.Sum(nil))
-}
-
-// blob fetches one file of the catalog: raw first when signed out (no API
-// quota), checked against its sha, else the API's blob by sha.
+// blob fetches one file of the catalog.
 func (c *Catalog) blob(ctx context.Context, folder string, file catalogFile) ([]byte, error) {
-	signedIn := c.token != nil && c.token() != ""
-	if !signedIn && c.Raw != "" {
-		if data, err := c.raw(ctx, folder, file); err == nil {
-			return data, nil
-		}
-	}
-	req, err := c.request(ctx, c.API+"/git/blobs/"+file.Sha, "application/vnd.github.raw+json", true)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("Couldn't reach GitHub to download the extension.")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, githubError(resp, "download the extension")
-	}
-	return io.ReadAll(io.LimitReader(resp.Body, catalogMaxBytes+1))
-}
-
-func (c *Catalog) raw(ctx context.Context, folder string, file catalogFile) ([]byte, error) {
-	parts := strings.Split(folder+"/"+file.Path, "/")
-	for i, p := range parts {
-		parts[i] = url.PathEscape(p)
-	}
-	req, err := c.request(ctx, c.Raw+"/"+strings.Join(parts, "/"), "", false)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := c.client.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("raw %s", resp.Status)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, catalogMaxBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	// The branch may have moved since the tree was read.
-	if blobSha(data) != file.Sha {
-		return nil, errors.New("raw content changed")
-	}
-	return data, nil
-}
-
-type treeEntry struct {
-	Path string `json:"path"`
-	Mode string `json:"mode"`
-	Type string `json:"type"`
-	Sha  string `json:"sha"`
-	Size int64  `json:"size"`
+	return c.repo.Read(ctx, CatalogPath+"/"+folder+"/"+file.Path, file.Sha, catalogMaxBytes, "download the extension")
 }
 
 // readFolders lists every folder in the catalog with its files. Links and
 // submodules are left out: nothing installed may point outside itself.
 func (c *Catalog) readFolders(ctx context.Context) ([]catalogFolder, error) {
-	var tree struct {
-		Tree      []treeEntry `json:"tree"`
-		Truncated bool        `json:"truncated"`
-	}
-	if err := c.getJSON(ctx, c.API+"/git/trees/"+url.PathEscape(c.Tree)+"?recursive=1", &tree); err != nil {
+	tree, err := c.repo.List(ctx, CatalogPath, true, "read the extension catalog")
+	if err != nil {
 		return nil, err
 	}
 	byName := map[string]*catalogFolder{}
 	var order []string
-	for _, e := range tree.Tree {
+	for _, e := range tree {
 		if e.Type == "tree" && !strings.Contains(e.Path, "/") && !strings.HasPrefix(e.Path, ".") {
 			byName[e.Path] = &catalogFolder{Folder: e.Path, Sha: e.Sha}
 			order = append(order, e.Path)
 		}
 	}
-	for _, e := range tree.Tree {
-		if e.Type != "blob" || e.Mode == "120000" {
+	for _, e := range tree {
+		if !e.IsFile() {
 			continue
 		}
 		top, rest, ok := strings.Cut(e.Path, "/")

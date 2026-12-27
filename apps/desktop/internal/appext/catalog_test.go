@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"qterm/internal/repofiles"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,7 +19,7 @@ func fakeCatalog(t *testing.T, files map[string]string) (*Catalog, *int32) {
 	var tree []map[string]any
 	folders := map[string]bool{}
 	for p, content := range files {
-		sha := blobSha([]byte(content))
+		sha := repofiles.BlobSha([]byte(content))
 		blobs[sha] = content
 		tree = append(tree, map[string]any{"path": p, "mode": "100644", "type": "blob", "sha": sha, "size": len(content)})
 		top := strings.SplitN(p, "/", 2)[0]
@@ -54,9 +55,9 @@ func fakeCatalog(t *testing.T, files map[string]string) (*Catalog, *int32) {
 	}))
 	t.Cleanup(srv.Close)
 	c := NewCatalog()
-	c.API = srv.URL
-	c.Raw = ""
-	c.token = func() string { return "" }
+	c.repo.API = srv.URL
+	c.repo.Raw = ""
+	c.repo.Token = func() string { return "" }
 	return c, &treeCalls
 }
 
@@ -122,7 +123,7 @@ func TestCatalogKeepsLastGoodOnError(t *testing.T) {
 	if l := c.List(false); len(l.Entries) != 1 {
 		t.Fatalf("list %+v", l)
 	}
-	c.API = "http://127.0.0.1:1"
+	c.repo.API = "http://127.0.0.1:1"
 	c.lastAt = time.Time{}
 	l := c.List(false)
 	if l.Error == "" || len(l.Entries) != 1 {
