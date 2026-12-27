@@ -5,9 +5,9 @@ import type { BarLayout } from "@/features/bars/barLayout";
 
 export type { SidebarGroupBy, SidebarLayout } from "./defaults";
 
-export type ThemeMode = "system" | "dark" | "modern-dark" | "light";
+export type ThemeMode = "system" | "dark" | "modern-dark" | "high-contrast" | "light";
 
-export const THEME_MODES: ThemeMode[] = ["system", "dark", "modern-dark", "light"];
+export const THEME_MODES: ThemeMode[] = ["system", "dark", "modern-dark", "high-contrast", "light"];
 
 export function isThemeMode(value: string): value is ThemeMode {
   return (THEME_MODES as string[]).includes(value);

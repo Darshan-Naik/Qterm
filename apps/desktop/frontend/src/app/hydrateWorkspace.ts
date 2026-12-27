@@ -2,7 +2,6 @@ import { DEFAULT_SCOPE, loadScopeLayout, isUnbound } from "@/lib/sessions";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   applyConfigChrome,
-  applyTheme,
   clampFontSize,
   COMPOSER_GLOW_DEFAULT,
   SHOW_LIVE_USAGE_DEFAULT,
@@ -14,7 +13,7 @@ import {
   uiStore,
   type ThemeMode,
 } from "@/store/ui";
-import { getActiveExtensionThemeKey } from "@/features/extensions/themes";
+import { markThemeRead } from "@/features/themes/bootTheme";
 import { sanitizeSnippets } from "@/lib/snippets";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { registerAgentCLIs, type AgentCLI } from "@/lib/providers";
@@ -29,12 +28,11 @@ export async function hydrateWorkspace() {
     cfg = await GetConfig();
   } catch {
     uiStore.set({ uiReady: true });
+    markThemeRead();
     return;
   }
 
   const themeMode: ThemeMode = isThemeMode(cfg.theme) ? cfg.theme : "system";
-  // An extension theme already on brings its own light or dark.
-  if (!getActiveExtensionThemeKey()) applyTheme(themeMode);
   applyConfigChrome(cfg);
 
   const rawProjects = Array.isArray(cfg.projects) ? cfg.projects : [];
@@ -67,6 +65,7 @@ export async function hydrateWorkspace() {
     composerGlow: typeof cfg.composerGlow === "boolean" ? cfg.composerGlow : COMPOSER_GLOW_DEFAULT,
     showLiveUsage: typeof cfg.showLiveUsage === "boolean" ? cfg.showLiveUsage : SHOW_LIVE_USAGE_DEFAULT,
   });
+  markThemeRead();
   // Persist chrome after seed — never before, and never block listing.
   void persistUIPrefs();
 

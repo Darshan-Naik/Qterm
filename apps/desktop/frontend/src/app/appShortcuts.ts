@@ -49,6 +49,7 @@ import { errorMessage } from "@/lib/errorMessage";
 import { listedSessions } from "@/lib/listedSession";
 import { isWorkspaceTab } from "@/lib/workspaceTabs";
 import { applyThemeChoice } from "@/features/themes";
+import { isDarkTheme } from "@/store/theme";
 import { OPEN_RUN_SCRIPT_EVENT } from "@/features/run-script";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { projectsInOrder, sessionsInOrder } from "@/features/sidebar/projectBuckets";
@@ -133,7 +134,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
   openSettings: () => openSettings(),
   toggleTheme: () => {
     const current = uiStore.get().theme;
-    const next = current === "dark" || current === "modern-dark" ? "light" : "dark";
+    const next = current !== "system" && isDarkTheme(current) ? "light" : "dark";
     applyThemeChoice(next);
   },
   zoomIn: () => void adjustUiZoom(1),

@@ -1,4 +1,4 @@
-import { Monitor, Moon, MoonStar, Sun, type LucideIcon } from "lucide-react";
+import { Contrast, Monitor, Moon, MoonStar, Sun, type LucideIcon } from "lucide-react";
 import type { ThemeMode } from "@/store/types";
 
 export type BuiltinTheme = {
@@ -20,6 +20,13 @@ export const BUILTIN_THEMES: BuiltinTheme[] = [
     hint: "VS Code dark",
     icon: MoonStar,
     keywords: ["appearance", "color", "dark"],
+  },
+  {
+    id: "high-contrast",
+    label: "High Contrast Dark",
+    hint: "Black, white and bold",
+    icon: Contrast,
+    keywords: ["appearance", "color", "dark", "accessibility"],
   },
   { id: "light", label: "Light", hint: "Bright and clean", icon: Sun, keywords: ["appearance", "color", "day"] },
 ];

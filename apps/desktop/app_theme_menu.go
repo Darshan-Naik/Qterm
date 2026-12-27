@@ -43,6 +43,7 @@ var builtinMenuThemes = []MenuTheme{
 	{Key: "system", Label: "System"},
 	{Key: "dark", Label: "Dark"},
 	{Key: "modern-dark", Label: "Modern Dark"},
+	{Key: "high-contrast", Label: "High Contrast Dark"},
 	{Key: "light", Label: "Light"},
 }
 

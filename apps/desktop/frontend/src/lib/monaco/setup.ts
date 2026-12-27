@@ -214,7 +214,7 @@ function buildEditorColors(dark: boolean): monaco.editor.IColors {
 
 export function monacoThemeFor(theme: ThemeMode, extThemeKey = getActiveExtensionThemeKey()): string {
   if (extThemeKey) return "qterm-ext";
-  if (theme === "modern-dark") return "qterm-modern-dark";
+  if (theme === "modern-dark" || theme === "high-contrast") return `qterm-${theme}`;
   return isDarkTheme(theme) ? "qterm-dark" : "qterm-light";
 }
 

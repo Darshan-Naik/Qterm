@@ -224,6 +224,64 @@ html[data-fullscreen] {
   --sidebar-ring: #0078d4;
 }
 
+/* Pure black, white text and a coloured edge on everything. */
+.dark.theme-high-contrast {
+  --titlebar: #000000;
+  --rail: #000000;
+  --panel: #000000;
+  --background: #000000;
+  --foreground: #ffffff;
+  --card: #0a0a0a;
+  --card-foreground: #ffffff;
+  --popover: #000000;
+  --popover-foreground: #ffffff;
+  --primary: #f38518;
+  --primary-foreground: #000000;
+  --secondary: #0f4a85;
+  --secondary-foreground: #ffffff;
+  --muted: #141414;
+  --muted-foreground: #d4d4d4;
+  --accent: #0f4a85;
+  --accent-foreground: #ffffff;
+  --destructive: #f48771;
+  --border: #5a9fb5;
+  --input: #5a9fb5;
+  --ring: #f38518;
+  --status-idle: #d0d0d0;
+  --status-running: #6fc3df;
+  --status-waiting: #ffba00;
+  --status-error: #f48771;
+  --status-success: #b5cea8;
+  --sidebar: #000000;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #f38518;
+  --sidebar-primary-foreground: #000000;
+  --sidebar-accent: #0f4a85;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #5a9fb5;
+  --sidebar-ring: #f38518;
+  --terminal-cursor: #ffffff;
+  --terminal-cursorAccent: #000000;
+  --terminal-selectionBackground: #ffffff;
+  --terminal-selectionForeground: #000000;
+  --terminal-black: #000000;
+  --terminal-red: #cd0000;
+  --terminal-green: #00cd00;
+  --terminal-yellow: #cdcd00;
+  --terminal-blue: #5c5cff;
+  --terminal-magenta: #cd00cd;
+  --terminal-cyan: #00cdcd;
+  --terminal-white: #e5e5e5;
+  --terminal-brightBlack: #7f7f7f;
+  --terminal-brightRed: #ff0000;
+  --terminal-brightGreen: #00ff00;
+  --terminal-brightYellow: #ffff00;
+  --terminal-brightBlue: #8f8fff;
+  --terminal-brightMagenta: #ff00ff;
+  --terminal-brightCyan: #00ffff;
+  --terminal-brightWhite: #ffffff;
+}
+
 html,
 body,
 #root {

@@ -14,7 +14,7 @@ import { useUsagesPanelOpen } from "@/features/files/navigation";
 import { useExtensionRuntime } from "@/features/extensions";
 import { ExtensionDialogHost } from "@/features/extensions/ExtensionDialogHost";
 import { ExtensionMenuHost } from "@/features/extensions/ExtensionMenuHost";
-import { useThemeFollow, useThemeSync } from "@/features/themes";
+import { markThemeRead, useThemeFollow, useThemeSync } from "@/features/themes";
 import { ExclusiveMenuDismiss } from "@/hooks/ExclusiveMenuDismiss";
 import { useMotionSync } from "@/hooks/useMotionSync";
 import { MotionProvider } from "./MotionProvider";
@@ -113,7 +113,8 @@ export function BaseProviders({ children }: { children: ReactNode }) {
           uiStore.set({ theme: mode });
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(markThemeRead);
     return () => {
       alive = false;
     };

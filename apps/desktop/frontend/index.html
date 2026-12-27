@@ -6,6 +6,28 @@
     <title>Qterm</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
+    <script>
+      // The theme as it was last drawn, on before the first frame. Saved by
+      // features/themes/bootTheme.ts, which takes over once the pick is read.
+      (function () {
+        try {
+          var t = JSON.parse(localStorage.getItem("qterm.bootTheme"));
+          if (!t) return;
+          var root = document.documentElement;
+          var dark = t.system ? matchMedia("(prefers-color-scheme: dark)").matches : !!t.dark;
+          root.classList.toggle("dark", dark);
+          if (t.look) root.classList.add(t.look);
+          root.style.colorScheme = dark ? "dark" : "light";
+          if (t.css) {
+            var style = document.createElement("style");
+            style.id = "qterm-ext-theme-vars";
+            style.textContent = t.css;
+            document.head.appendChild(style);
+          }
+          root.dataset.themeBooted = t.css ? "extension" : "own";
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { LucideIcon } from "lucide-react";
-import { getExtensions, useAppExtensions } from "@/features/extensions/store";
+import { getActiveExtensions, useActiveExtensions } from "@/features/extensions/store";
+import { pickExtensionTheme } from "@/features/extensions/pickTheme";
 import { applyExtensionTheme, listExtensionThemes, useActiveExtensionThemeKey } from "@/features/extensions/themes";
 import { uiStore, useUI } from "@/store/store";
 import { isThemeMode } from "@/store/types";
@@ -32,7 +33,7 @@ const BUILTIN_CHOICES: ThemeChoice[] = BUILTIN_THEMES.map(({ id, label, icon, ke
 export function useThemeChoices(): { current: string; builtin: ThemeChoice[]; extensions: ThemeChoice[] } {
   const theme = useUI((s) => s.theme);
   const activeKey = useActiveExtensionThemeKey();
-  const installed = useAppExtensions();
+  const installed = useActiveExtensions();
   return useMemo(() => {
     const extensions = listExtensionThemes(installed).map((t) => ({
       key: t.key,
@@ -44,15 +45,19 @@ export function useThemeChoices(): { current: string; builtin: ThemeChoice[]; ex
   }, [theme, activeKey, installed]);
 }
 
-/** Puts a theme on in this window without saving it. False when there is no such theme. */
-export function showThemeChoice(key: string): boolean {
+/**
+ * Puts a theme on in this window without saving it. False when there is no
+ * such theme. `following` another window: an extension's theme that went off
+ * with its extension stays the pick, to go back on with it.
+ */
+export function showThemeChoice(key: string, following = false): boolean {
   if (isThemeMode(key)) {
-    applyExtensionTheme(null);
+    applyExtensionTheme(null, following);
     // useThemeSync draws it.
     uiStore.set({ theme: key });
     return true;
   }
-  const found = listExtensionThemes(getExtensions()).find((t) => t.key === key);
+  const found = listExtensionThemes(getActiveExtensions()).find((t) => t.key === key);
   if (!found) return false;
   applyExtensionTheme(found);
   return true;
@@ -60,5 +65,7 @@ export function showThemeChoice(key: string): boolean {
 
 /** The user's pick. A built-in theme takes an extension's off. */
 export function applyThemeChoice(key: string) {
-  if (showThemeChoice(key) && isThemeMode(key)) void SaveTheme(key).catch(() => undefined);
+  const extensionTheme = listExtensionThemes(getActiveExtensions()).find((t) => t.key === key);
+  if (extensionTheme) pickExtensionTheme(extensionTheme);
+  else if (showThemeChoice(key) && isThemeMode(key)) void SaveTheme(key).catch(() => undefined);
 }

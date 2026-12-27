@@ -9,6 +9,7 @@ describe("theme modes", () => {
 
   it("accepts known theme ids", () => {
     assert.equal(isThemeMode("modern-dark"), true);
+    assert.equal(isThemeMode("high-contrast"), true);
     assert.equal(isThemeMode("dark"), true);
     assert.equal(isThemeMode("light"), true);
     assert.equal(isThemeMode("system"), true);

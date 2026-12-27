@@ -15,10 +15,17 @@ export function OnboardingThemeCard({
 }) {
   const isLight = id === "light";
   const isModern = id === "modern-dark";
-  const paneBg = isLight ? "bg-[#f7f7f5]" : isModern ? "bg-[#1f1f1f]" : "bg-[#1c1c1b]";
-  const sideBg = isLight ? "bg-[#ecece8]" : isModern ? "bg-[#181818]" : "bg-[#141413]";
-  const sideBorder = isLight ? "border-black/8" : isModern ? "border-[#2b2b2b]" : "border-white/8";
-  const lineStrong = isLight ? "bg-black/20" : isModern ? "bg-[#cccccc]/50" : "bg-white/20";
+  const isContrast = id === "high-contrast";
+  const paneBg = isLight ? "bg-[#f7f7f5]" : isModern ? "bg-[#1f1f1f]" : isContrast ? "bg-black" : "bg-[#1c1c1b]";
+  const sideBg = isLight ? "bg-[#ecece8]" : isModern ? "bg-[#181818]" : isContrast ? "bg-black" : "bg-[#141413]";
+  const sideBorder = isLight
+    ? "border-black/8"
+    : isModern
+      ? "border-[#2b2b2b]"
+      : isContrast
+        ? "border-[#5a9fb5]"
+        : "border-white/8";
+  const lineStrong = isLight ? "bg-black/20" : isContrast ? "bg-white/80" : isModern ? "bg-[#cccccc]/50" : "bg-white/20";
   const lineSoft = isLight ? "bg-black/10" : isModern ? "bg-[#9d9d9d]/40" : "bg-white/10";
   const lineMid = isLight ? "bg-black/18" : isModern ? "bg-[#cccccc]/35" : "bg-white/18";
 
@@ -40,6 +47,7 @@ export function OnboardingThemeCard({
           id === "light" && "border-black/10 bg-[#f7f7f5]",
           id === "dark" && "border-white/10 bg-[#1c1c1b]",
           id === "modern-dark" && "border-[#2b2b2b] bg-[#1f1f1f]",
+          isContrast && "border-[#5a9fb5] bg-black",
           id === "system" && "border-black/10 dark:border-white/10",
           selected && "border-primary/40",
         )}
@@ -69,6 +77,9 @@ export function OnboardingThemeCard({
               <span className={cn("mx-1 mt-1 block h-1 w-2/3 rounded-full", lineSoft)} />
               {isModern ? (
                 <span className="absolute bottom-2 left-1 right-1 h-0.5 rounded-full bg-[#0078d4]" />
+              ) : null}
+              {isContrast ? (
+                <span className="absolute bottom-2 left-1 right-1 h-0.5 rounded-full bg-[#f38518]" />
               ) : null}
             </span>
             <span className={cn("absolute inset-y-0 left-[28%] right-0 px-1.5 pt-4", paneBg)}>
