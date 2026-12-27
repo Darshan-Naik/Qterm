@@ -165,6 +165,9 @@ func (a *fakeAgent) run(prompt string) {
 	case "slow":
 		time.Sleep(300 * time.Millisecond)
 	}
+	if strings.Contains(prompt, "You are the lead.") {
+		a.say(parentID, "agent_message_chunk", "told;")
+	}
 }
 
 // fakeChildren finds the one sub-agent the stand-in starts.
@@ -358,6 +361,24 @@ func TestAModelPickedMidTurnWaitsForIt(t *testing.T) {
 	steers := &connection{agent: Agent{Steers: true}, turnsOpen: 1}
 	if ch := steers.MidTurnChanges(); !ch.PermissionMode || !ch.Model || !ch.Effort || steers.waitsForTurnLocked() {
 		t.Fatalf("an agent that takes messages mid-turn takes these too: %+v", ch)
+	}
+}
+
+func TestAResumedConversationIsToldNewInstructions(t *testing.T) {
+	for _, changed := range []bool{true, false} {
+		host := &fakeHost{log: newItemLog()}
+		conn, err := fakeProvider(Agent{}).StartChat(core.ChatStartOptions{
+			SessionID: "s", Cwd: t.TempDir(), ResumeID: parentID, Instructions: "You are the lead.", NewInstructions: changed,
+		}, host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(conn.Close)
+		runPrompt(t, conn, host, "go on")
+		runPrompt(t, conn, host, "and on")
+		if got := strings.Count(host.said(), "told;"); got != map[bool]int{true: 1, false: 0}[changed] {
+			t.Fatalf("changed %v: told %d times", changed, got)
+		}
 	}
 }
 

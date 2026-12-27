@@ -270,6 +270,10 @@ func (c *connection) openSession() error {
 				return err
 			}
 			c.notice("info", "The earlier conversation couldn’t be continued, so this is a new one.")
+		} else if c.opts.NewInstructions && strings.TrimSpace(c.opts.Instructions) != "" {
+			c.mu.Lock()
+			c.instrPending = true
+			c.mu.Unlock()
 		}
 	} else {
 		opened, err = openNew()

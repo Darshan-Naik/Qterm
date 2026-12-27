@@ -187,8 +187,12 @@ func (a *App) startACP(sessionID string, host *chatHostBridge) (core.ChatConnect
 		opts.DisallowedTools = core.HelperTools
 		opts.StepGate = a.botStepGate(sessionID)
 	}
+	_, opts.NewInstructions = a.newRoles.LoadAndDelete(sessionID)
 	conn, err := provider.StartChat(opts, host)
 	if err != nil {
+		if opts.NewInstructions {
+			a.newRoles.Store(sessionID, struct{}{}) // for the next try
+		}
 		return nil, nil, err
 	}
 	return conn, &acpSession{conn: conn, host: host, started: opts, adapter: adapterID, cwd: cwd, resumeID: opts.ResumeID}, nil

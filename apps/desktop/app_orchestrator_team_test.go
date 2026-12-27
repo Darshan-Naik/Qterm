@@ -128,7 +128,7 @@ func TestASessionBecomesAnOrchestrator(t *testing.T) {
 	if got := prov.conn("lead").messages()[0]; !strings.Contains(got, "now the lead") || !strings.Contains(got, "Make the parser fast.") {
 		t.Fatalf("told %q", got)
 	}
-	if !strings.Contains(opts.Instructions, "Which agents they run on") || opts.ResumeID != "conv-1" || opts.PermissionMode != chat.ModeAuto || !opts.ReadOnly {
+	if !strings.Contains(opts.Instructions, "Which agents they run on") || !opts.NewInstructions || opts.ResumeID != "conv-1" || opts.PermissionMode != chat.ModeAuto || !opts.ReadOnly {
 		t.Fatalf("started as %+v", opts)
 	}
 	o := a.ListOrchestrators()[0]

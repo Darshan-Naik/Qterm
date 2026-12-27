@@ -173,6 +173,7 @@ type App struct {
 	stash            *promptstash.Store
 	stashOnce        sync.Once
 	instrOnce        sync.Map // sessionID → struct{} once standing instructions injected
+	newRoles         sync.Map // sessionID → struct{} whose standing instructions changed since its conversation began
 	namesShared      sync.Map // sessionID → conversation and name its agent was last given
 	tray             *appTray
 	quitMu           sync.Mutex

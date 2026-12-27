@@ -51,6 +51,9 @@ type ChatStartOptions struct {
 	Model          string
 	Effort         string
 	Instructions   string
+	// NewInstructions: they changed since the conversation being continued
+	// began. An agent only told them at its start is told again.
+	NewInstructions bool
 	// SideChat marks an ephemeral side conversation forked from a session.
 	SideChat bool
 	// AskWhenBlocked asks the user when auto-mode's safety check denies a call.

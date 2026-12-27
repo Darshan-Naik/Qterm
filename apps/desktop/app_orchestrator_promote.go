@@ -76,6 +76,7 @@ func (a *App) promoteToOrchestrator(in promoteInput) (config.OrchestratorMeta, e
 			return
 		}
 		a.closeACP(meta.ID)
+		a.newRoles.Store(meta.ID, struct{}{})
 		_ = a.submitPrompt(meta.ID, "You are now the lead of an orchestrator, with a team to hire. Everything above is yours to build on.\n\n"+
 			o.Brief+"\n\nWork out what is left to do, then hire the team you need. You no longer do the work yourself.")
 	}()
