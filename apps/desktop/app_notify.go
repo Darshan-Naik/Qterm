@@ -247,12 +247,18 @@ func (a *App) sessionNotifyName(id string) string {
 	return "Qterm"
 }
 
-// focusSessionInApp brings the main window forward and focuses the target session.
+// focusSessionInApp brings the main window forward and focuses the target
+// session, or the orchestrator whose tab id this is.
 func (a *App) focusSessionInApp(sessionID string) {
 	a.revealWindow()
-	if sessionID != "" && a.app != nil {
-		a.emit("app:focus-session", sessionID)
+	if sessionID == "" || a.app == nil {
+		return
 	}
+	if t, ok := a.orchestratorByTab(sessionID); ok {
+		a.emit("app:open-orchestrator", map[string]any{"id": t.ID, "projectId": t.ProjectID})
+		return
+	}
+	a.emit("app:focus-session", sessionID)
 }
 
 // noteAttention marks a pane as needing attention and updates sidebar notice text.

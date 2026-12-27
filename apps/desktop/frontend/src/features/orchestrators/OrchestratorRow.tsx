@@ -391,6 +391,7 @@ export function OrchestratorRow({
       {orchestrator.openGate ? (
         <div className="ml-4 mt-1 min-w-0 pr-1">
           <OrchestratorGateBar
+            key={orchestrator.openGate.id}
             gate={orchestrator.openGate}
             memberLabel={
               orchestrator.members.find((m) => m.sessionId === orchestrator.openGate?.sessionId)?.name || undefined

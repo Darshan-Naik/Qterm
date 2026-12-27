@@ -410,6 +410,7 @@ func (a *App) PauseOrchestrator(orchestratorID string) error {
 		return fmt.Errorf("orchestrator is not running")
 	}
 	a.releaseGateWaiters(gateIDs, orchestrators.GateRejected, "The orchestrator was paused.")
+	a.gateSettled(orchestratorID)
 	for _, sid := range sessionIDs {
 		_ = a.interruptAgent(sid)
 	}
@@ -500,12 +501,6 @@ func (a *App) RequestOrchestratorGate(orchestratorID, sessionID, checkpoint, sum
 			cfg.OrchestratorGates = append(cfg.OrchestratorGates, gate)
 			return
 		}
-		for _, g := range cfg.OrchestratorGates {
-			if g.OrchestratorID == orchestratorID && g.Decision == "" {
-				errMsg = "this orchestrator already has an open gate"
-				return
-			}
-		}
 		id := uuid.NewString()
 		if len(id) > 8 {
 			id = id[:8]
@@ -575,15 +570,17 @@ func (a *App) decideOrchestratorGate(gateID, decision, note string) error {
 			g.Note = note
 			g.DecidedAt = time.Now().UnixMilli()
 			gate = *g
-			// Back to running only from awaiting-approval: a gate answered
-			// after the orchestrator was paused or cancelled must not revive it.
+			// Back to running only from awaiting-approval, once no gate is left: one
+			// answered after the orchestrator was paused or cancelled must not
+			// revive it.
 			for j := range cfg.Orchestrators {
-				if cfg.Orchestrators[j].ID == g.OrchestratorID && cfg.Orchestrators[j].Status == orchestrators.StatusAwaitingApproval {
+				if cfg.Orchestrators[j].ID == g.OrchestratorID && cfg.Orchestrators[j].Status == orchestrators.StatusAwaitingApproval &&
+					!orchestrators.Gated(cfg.OrchestratorGates, g.OrchestratorID) {
 					cfg.Orchestrators[j].Status = orchestrators.StatusActive
 					break
 				}
 			}
-			if g.SessionID != "" {
+			if g.SessionID != "" && !orchestrators.AtGate(cfg.OrchestratorGates, g.OrchestratorID, g.SessionID) {
 				for j := range cfg.OrchestratorMembers {
 					m := &cfg.OrchestratorMembers[j]
 					if m.OrchestratorID == g.OrchestratorID && m.SessionID == g.SessionID && m.State == "blocked" {
@@ -610,6 +607,7 @@ func (a *App) decideOrchestratorGate(gateID, decision, note string) error {
 	} else if gate.SessionID != "" {
 		a.tellMember(gate.OrchestratorID, gate.SessionID, msg)
 	}
+	a.gateSettled(gate.OrchestratorID)
 	if a.app != nil {
 		a.emit("orchestrators:changed")
 	}
@@ -650,6 +648,7 @@ func (a *App) DeleteOrchestrator(orchestratorID string) error {
 		return fmt.Errorf("orchestrator not found")
 	}
 	_ = a.cancelOrchestrator(orchestratorID, "Deleted by the user.")
+	a.withdraw(orchestratorTabID(orchestratorID))
 	var sessionIDs []string
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		keptOrchestrators := cfg.Orchestrators[:0]

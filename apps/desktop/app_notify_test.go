@@ -27,6 +27,11 @@ func (p *badgePoster) Post(n notify.Note) {
 	defer p.mu.Unlock()
 	p.posted = append(p.posted, n)
 }
+func (p *badgePoster) sent() []notify.Note {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]notify.Note(nil), p.posted...)
+}
 func (p *badgePoster) Remove(ids ...string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()

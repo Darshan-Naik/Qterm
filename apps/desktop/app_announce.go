@@ -13,10 +13,11 @@ import (
 // announcement is news for the user, wherever it ends up being shown.
 type announcement struct {
 	// tag replaces an earlier announcement with the same one.
-	tag       string
-	kind      notch.Kind
-	title     string
-	body      string
+	tag   string
+	kind  notch.Kind
+	title string
+	body  string
+	// sessionID is who it is about: a session, or an orchestrator by its tab.
 	sessionID string
 	// approvalID can be allowed or denied on the spot.
 	approvalID string
@@ -59,6 +60,9 @@ func (a *App) noticeFor(n announcement) notch.Notice {
 		return out
 	}
 	row := a.trayRowForSession(n.sessionID)
+	if t, ok := a.orchestratorByTab(n.sessionID); ok {
+		row = a.orchestratorRow(t)
+	}
 	out.Name, out.Project, out.Color = row.Name, row.Project, row.Color
 	if n.approvalID != "" {
 		out.Actions = approvalActions(func(decision string) {

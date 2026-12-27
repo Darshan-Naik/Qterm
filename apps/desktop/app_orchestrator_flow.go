@@ -470,6 +470,7 @@ func (a *App) finishOrchestrator(orchestratorID, bySession, summary string) (int
 		ids = a.rejectOpenGatesLocked(cfg, orchestratorID, "The orchestrator finished.")
 	})
 	a.releaseGateWaiters(ids, orchestrators.GateRejected, "The orchestrator finished.")
+	a.announceOrchestratorDone(orchestratorID, summary)
 	by, _ := seatBySession(a.orchestratorSeats(orchestratorID), bySession)
 	a.logOrchestrator(orchestratorID, orchestrators.MessageKindResult, &by, nil, summary, nil)
 	if a.app != nil {
@@ -503,6 +504,7 @@ func (a *App) cancelOrchestrator(orchestratorID, reason string) error {
 		ids = a.rejectOpenGatesLocked(cfg, orchestratorID, note)
 	})
 	a.releaseGateWaiters(ids, orchestrators.GateRejected, note)
+	a.gateSettled(orchestratorID)
 	for _, m := range a.orchestratorSeats(orchestratorID) {
 		if isLeadSeat(m) || m.State == "dismissed" {
 			continue
@@ -586,6 +588,16 @@ func (w *orchestratorGateWaiters) take(id string) (chan orchestratorGateAnswer, 
 	return ch, ok
 }
 
+// openGate is the approval an orchestrator has waited on longest.
+func (a *App) openGate(orchestratorID string) (config.OrchestratorGateMeta, bool) {
+	for _, g := range a.store.Get().OrchestratorGates {
+		if g.OrchestratorID == orchestratorID && g.Decision == "" {
+			return g, true
+		}
+	}
+	return config.OrchestratorGateMeta{}, false
+}
+
 // releaseGateWaiters answers the tool calls held open on these gates.
 func (a *App) releaseGateWaiters(ids []string, decision, note string) {
 	for _, id := range ids {
@@ -607,6 +619,7 @@ func (a *App) awaitOrchestratorGate(orchestratorID, sessionID, checkpoint, summa
 		return gate, orchestratorGateAnswer{Decision: gate.Decision, Note: gate.Note}, nil
 	}
 	ch := a.gateWaiters.add(gate.ID)
+	a.announceGate(gate)
 	timeout := a.gateTimeout
 	if timeout <= 0 {
 		timeout = orchestratorGateTimeout

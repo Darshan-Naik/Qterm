@@ -152,6 +152,8 @@ func (a *App) announceActivity(c activity.Change) {
 			kind: notify.KindTaskComplete, sessionID: id, suffix: "stopped",
 			body: "The agent hit an error. It may need a retry.", failed: true,
 		})
+	case a.finishedIn(id, c.Before.Since):
+		// The orchestrator's own word that it is done was the news.
 	default:
 		a.announceTurnEnd(id, a.lastTurnReply(id))
 	}

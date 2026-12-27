@@ -45,6 +45,13 @@ func AtGate(gates []config.OrchestratorGateMeta, orchestratorID, sessionID strin
 	})
 }
 
+// Gated reports whether anyone on an orchestrator waits on an unanswered gate.
+func Gated(gates []config.OrchestratorGateMeta, orchestratorID string) bool {
+	return slices.ContainsFunc(gates, func(g config.OrchestratorGateMeta) bool {
+		return g.OrchestratorID == orchestratorID && g.Decision == ""
+	})
+}
+
 // PauseAtLaunch puts right what the last run of the app left behind: its
 // agents went down with it, so an orchestrator that was at work is paused rather than
 // shown working with nobody in it. The user picks it up again with resume. A

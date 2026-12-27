@@ -5,6 +5,7 @@ import { followDoodleMenu, toggleDoodle } from "@/features/doodle";
 import { routeAppFind } from "@/features/sidebar/appFind";
 import { releaseDraft } from "@/features/chat/composer/composerDrafts";
 import { isKeybindingCapturing } from "@/lib/shortcuts/capture";
+import { openOrchestratorView } from "@/features/orchestrators/openOrchestratorView";
 import { refreshExtensions } from "@/features/extensions";
 import { refreshArchivedSessions } from "@/lib/sessionArchive";
 import { focusSession, panelUpdatesForScope, scopeKey } from "@/lib/sessions";
@@ -214,6 +215,10 @@ export function subscribeAppEvents(): () => void {
 
     on("app:focus-session", (sessionId?: string) => {
       if (sessionId) void focusSession(sessionId);
+    }),
+
+    on("app:open-orchestrator", (target?: { id?: string; projectId?: string }) => {
+      if (target?.id) openOrchestratorView(target.id, target.projectId || "");
     }),
 
     on("app:toggle-zen", () => {

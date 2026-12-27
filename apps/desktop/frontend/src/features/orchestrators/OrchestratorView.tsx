@@ -255,6 +255,7 @@ export function OrchestratorView({ orchestrator, paneId }: { orchestrator: Orche
       {orchestrator.openGate ? (
         <div className="shrink-0 border-b border-border/60 px-4 py-2">
           <OrchestratorGateBar
+            key={orchestrator.openGate.id}
             gate={orchestrator.openGate}
             memberLabel={members.find((m) => m.sessionId === orchestrator.openGate?.sessionId)?.name || undefined}
             onResolved={() => void refreshOrchestrators()}
