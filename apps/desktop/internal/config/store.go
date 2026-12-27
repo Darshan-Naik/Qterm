@@ -2,10 +2,12 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -128,6 +130,10 @@ func (s *Store) HooksDir() string {
 	return dir
 }
 
+func unreadablePath(path string) string {
+	return strings.TrimSuffix(path, ".json") + ".unreadable.json"
+}
+
 func (s *Store) Load() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -141,7 +147,9 @@ func (s *Store) Load() error {
 	data, left := migrate(data, s.path, migrations)
 	var cfg AppConfig
 	if err := json.Unmarshal(data, &cfg); err != nil {
-		return err
+		// The launch saves defaults over a file it can't read, so what was in
+		// it is kept beside it first.
+		return errors.Join(err, os.WriteFile(unreadablePath(s.path), data, 0o600))
 	}
 	if cfg.Layouts == nil {
 		cfg.Layouts = LayoutStore{}
