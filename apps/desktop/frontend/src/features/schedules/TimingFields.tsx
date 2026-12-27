@@ -2,19 +2,19 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
 import { cronInWords } from "./cronWords";
-import { SCHEDULE_PRESETS, WEEKDAYS, commitDraft, type IntervalUnit, type ScheduleDraft } from "./schedule";
-import type { SchedulePreview } from "./useSchedulePreview";
+import { TIMING_PRESETS, WEEKDAYS, commitDraft, type IntervalUnit, type TimingDraft } from "./timing";
+import type { TimingPreview } from "./useTimingPreview";
 
-type AutomationScheduleFieldsProps = {
-  draft: ScheduleDraft;
-  onChange: (draft: ScheduleDraft) => void;
-  preview: SchedulePreview | null;
+type TimingFieldsProps = {
+  draft: TimingDraft;
+  onChange: (draft: TimingDraft) => void;
+  preview: TimingPreview | null;
   className?: string;
 };
 
 /** Preset pills plus the fields each preset needs, and the next-run line. */
-export function AutomationScheduleFields({ draft, onChange, preview, className }: AutomationScheduleFieldsProps) {
-  const set = (patch: Partial<ScheduleDraft>) => onChange({ ...draft, ...patch });
+export function TimingFields({ draft, onChange, preview, className }: TimingFieldsProps) {
+  const set = (patch: Partial<TimingDraft>) => onChange({ ...draft, ...patch });
   const commit = () => onChange(commitDraft(draft));
   const words = draft.preset === "cron" && preview?.ok ? cronInWords(draft.cronExpr) : null;
   const timed = draft.preset === "daily" || draft.preset === "weekdays" || draft.preset === "weekly";
@@ -22,7 +22,7 @@ export function AutomationScheduleFields({ draft, onChange, preview, className }
   return (
     <div className={cn("space-y-2.5", className)}>
       <div className="flex flex-wrap gap-1.5">
-        {SCHEDULE_PRESETS.map(([id, label]) => (
+        {TIMING_PRESETS.map(([id, label]) => (
           <button
             key={id}
             type="button"

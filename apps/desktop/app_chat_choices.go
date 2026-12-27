@@ -65,7 +65,7 @@ func (a *App) ChatDefaults() map[string]config.ChatChoices {
 }
 
 // startingChoices is what a session the user starts begins with. One made for
-// a bot, an orchestrator, an automation or an extension is set up by whoever made it,
+// a bot, an orchestrator, a schedule or an extension is set up by whoever made it,
 // and one that carries a conversation on keeps to that.
 func (a *App) startingChoices(spec sessionlaunch.Spec) *config.ChatChoices {
 	if a.store == nil || spec.CreatedBy != "" || spec.BotID != "" || spec.ExtensionID != "" || spec.ResumeID != "" {

@@ -4,7 +4,7 @@ import {
   CreateSession,
   DefaultAdapterID,
   GetLayout,
-  ListAutomations,
+  ListSchedules,
   ListOrchestrators,
   SaveActiveScope,
   SaveLayout,
@@ -121,7 +121,7 @@ export function firstSessionIn(tree: SplitNode | null): string | null {
   return collectSessionIds(tree).find((id) => live.has(id)) ?? null;
 }
 
-/** The tabs that aren't sessions a restored layout keeps: those whose orchestrator, automation or project is still there. */
+/** The tabs that aren't sessions a restored layout keeps: those whose orchestrator, schedule or project is still there. */
 export async function restorableWorkspaceTabs(layout: SplitNode | null): Promise<Iterable<string>> {
   const tabs = collectSessionIds(layout?.type ? layout : null).filter(isWorkspaceTab);
   const projects = uiStore.get().projects.map((p) => p.id);
@@ -129,8 +129,8 @@ export async function restorableWorkspaceTabs(layout: SplitNode | null): Promise
   const listed = tabs.filter((id) => !isPanelTab(id));
   if (!listed.length) return panels;
   try {
-    const [orchestrators, automations] = await Promise.all([ListOrchestrators(), ListAutomations()]);
-    return [...panels, ...liveWorkspaceTabIds(orchestrators || [], automations || [])];
+    const [orchestrators, schedules] = await Promise.all([ListOrchestrators(), ListSchedules()]);
+    return [...panels, ...liveWorkspaceTabIds(orchestrators || [], schedules || [])];
   } catch {
     // Can't tell: keep them, and a gone one says so in its tab.
     return [...panels, ...listed];

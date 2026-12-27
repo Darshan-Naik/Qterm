@@ -32,10 +32,10 @@ import { useKeptTabs } from "./useKeptTabs";
 const NewChatPanel = lazy(() =>
   import("@/features/new-chat/NewChatPanel").then((m) => ({ default: m.NewChatPanel }))
 );
-// Orchestrator and automation tabs load the first time one is shown.
+// Orchestrator and schedule tabs load the first time one is shown.
 const OrchestratorTab = lazy(() => import("@/features/orchestrators/OrchestratorTab").then((m) => ({ default: m.OrchestratorTab })));
-const AutomationTab = lazy(() =>
-  import("@/features/automations/AutomationTab").then((m) => ({ default: m.AutomationTab }))
+const ScheduleTab = lazy(() =>
+  import("@/features/schedules/ScheduleTab").then((m) => ({ default: m.ScheduleTab }))
 );
 
 export function PaneLeaf({
@@ -169,7 +169,7 @@ export function PaneLeaf({
                   {workspaceTab.kind === "orchestrator" ? (
                     <OrchestratorTab key={workspaceTab.id} orchestratorId={workspaceTab.id} paneId={paneId} />
                   ) : (
-                    <AutomationTab key={workspaceTab.id} automationId={workspaceTab.id} paneId={paneId} />
+                    <ScheduleTab key={workspaceTab.id} scheduleId={workspaceTab.id} paneId={paneId} />
                   )}
                 </Suspense>
               </div>

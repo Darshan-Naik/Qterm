@@ -204,7 +204,7 @@ export type UIState = {
   sessionStates: Record<string, SessionState>;
   /** sessionId → agent CLI source (claude/codex/…) while hooks are active */
   sessionAgents: Record<string, string>;
-  /** Orchestrator or automation tab id → its project id ("" for Home), from the live lists. */
+  /** Orchestrator or schedule tab id → its project id ("" for Home), from the live lists. */
   workspaceTabProjects: Record<string, string>;
   /** sessionId → latest attention notice (notify / needs-input) */
   sessionNotices: Record<string, string>;

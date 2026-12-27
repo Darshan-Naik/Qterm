@@ -1,7 +1,7 @@
 import type { ChatChoices } from "../chat/chatChoices.ts";
 
 /** What the New tab starts. */
-export type NewChatKind = "session" | "orchestrator" | "automation" | "bot";
+export type NewChatKind = "session" | "orchestrator" | "schedule" | "bot";
 
 export function choiceKey(kind: NewChatKind, adapterId: string): string {
   return `${kind}:${adapterId}`;
@@ -14,11 +14,11 @@ export function storedSessionAgent(raw: unknown): string {
 }
 
 /**
- * What the mode, model and effort pickers start on. An automation runs with
+ * What the mode, model and effort pickers start on. A schedule runs with
  * nobody there to answer, so it starts on Full access.
  */
 export function startingChoices(kind: NewChatKind, defaults: ChatChoices): ChatChoices {
-  return kind === "automation" ? { ...defaults, permissionMode: "full-access" } : defaults;
+  return kind === "schedule" ? { ...defaults, permissionMode: "full-access" } : defaults;
 }
 
 /** The greeting's question, one picked at random each time the tab opens. */
@@ -43,7 +43,7 @@ export function firstName(fullName: string | null | undefined): string {
   return (fullName || "").trim().split(/\s+/)[0] ?? "";
 }
 
-/** A short name from the brief, for an orchestrator or automation left unnamed. */
+/** A short name from the brief, for an orchestrator or schedule left unnamed. */
 export function titleFromText(text: string, max = 48): string {
   const line = text.trim().split(/\r?\n/)[0]?.replace(/\s+/g, " ").trim() ?? "";
   if (line.length <= max) return line;

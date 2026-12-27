@@ -11,7 +11,7 @@ export {
   jobDetail,
   type BotJobData,
 } from "./jobs";
-export { botOfAutomation, botSchedulesOf } from "./schedules";
+export { botOfSchedule, botSchedulesOf } from "./schedules";
 export type { BotRowData } from "./types";
 export { BotWorkerPane } from "./BotWorkerPane";
 export { useBotWorkerPane } from "./useBotWorkerPane";

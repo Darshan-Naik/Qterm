@@ -2,23 +2,23 @@ import { useEffect, useMemo, useState } from "react";
 import { Archive, Copy, Pause, Pencil, Play, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  CancelAutomationRun,
-  DeleteAutomation,
-  RunAutomationNow,
-  SetAutomationArchived,
-  SetAutomationEnabled,
+  CancelScheduleRun,
+  DeleteSchedule,
+  RunScheduleNow,
+  SetScheduleArchived,
+  SetScheduleEnabled,
 } from "../../../wailsjs/go/main/App";
 import { Button } from "@/components/ui/button";
 import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
-import { automationTabId } from "@/lib/workspaceTabs";
+import { scheduleTabId } from "@/lib/workspaceTabs";
 import { confirm } from "@/lib/confirm";
 import { cn } from "@/lib/utils";
-import { invalidateAutomations } from "@/queries";
-import { AutomationEditorDialog } from "./AutomationEditorDialog";
-import { AutomationRunRow } from "./AutomationRunRow";
-import { AutomationStat } from "./AutomationStat";
-import { formatNextRun, formatRunTimestamp, isAutomationRunning, runStatusLabel, scheduleLabel } from "./format";
-import type { Automation, AutomationRun } from "./types";
+import { invalidateSchedules } from "@/queries";
+import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
+import { ScheduleRunRow } from "./ScheduleRunRow";
+import { ScheduleStat } from "./ScheduleStat";
+import { formatNextRun, formatRunTimestamp, isScheduleRunning, runStatusLabel, timingLabel } from "./format";
+import type { Schedule, ScheduleRun } from "./types";
 
 type RunFilter = "all" | "problems";
 
@@ -26,8 +26,8 @@ const fail = (fallback: string) => (e: unknown) =>
   toast.error(String((e as { message?: string })?.message || e || fallback));
 
 /** A run that didn't simply finish: what "Needs a look" narrows to. */
-const isProblem = (run: AutomationRun) => run.status !== "completed" && run.status !== "running";
-const isStarted = (run: AutomationRun) => run.status !== "skipped-busy" && run.status !== "missed";
+const isProblem = (run: ScheduleRun) => run.status !== "completed" && run.status !== "running";
+const isStarted = (run: ScheduleRun) => run.status !== "skipped-busy" && run.status !== "missed";
 
 const SESSION_MODE: Record<string, string> = {
   same: "One session, continued",
@@ -47,9 +47,9 @@ function SectionLabel({ children }: { children: string }) {
   );
 }
 
-/** One automation in full: controls, stats, prompt, setup and every run kept. */
-export function AutomationDetail({
-  automation,
+/** One schedule in full: controls, stats, prompt, setup and every run kept. */
+export function ScheduleDetail({
+  schedule,
   projectName,
   projectColor,
   agentName,
@@ -57,7 +57,7 @@ export function AutomationDetail({
   selectedSessionId,
   onSelectSession,
 }: {
-  automation: Automation;
+  schedule: Schedule;
   projectName: string;
   projectColor?: string;
   agentName: string;
@@ -67,12 +67,12 @@ export function AutomationDetail({
 }) {
   const [filter, setFilter] = useState<RunFilter>("all");
   const [editing, setEditing] = useState(false);
-  const runs = automation.runs || [];
+  const runs = schedule.runs || [];
   const latest = runs[0];
-  const running = isAutomationRunning(automation);
+  const running = isScheduleRunning(schedule);
 
-  // A filter left on "Needs a look" would show the next automation as empty.
-  useEffect(() => setFilter("all"), [automation.id]);
+  // A filter left on "Needs a look" would show the next schedule as empty.
+  useEffect(() => setFilter("all"), [schedule.id]);
 
   const { started, finished, problems } = useMemo(() => {
     const s = runs.filter(isStarted);
@@ -82,34 +82,34 @@ export function AutomationDetail({
       problems: runs.filter(isProblem).length,
     };
   }, [runs]);
-  const total = Math.max(automation.runCount || 0, runs.length);
+  const total = Math.max(schedule.runCount || 0, runs.length);
   const shown = filter === "all" ? runs : runs.filter(isProblem);
 
   const onDelete = async () => {
     const ok = await confirm({
-      title: `Delete "${automation.name}"?`,
-      description: "The automation and its run history will be removed.",
+      title: `Delete "${schedule.name}"?`,
+      description: "The schedule and its run history will be removed.",
       confirmLabel: "Delete",
       destructive: true,
     });
     if (!ok) return;
-    void DeleteAutomation(automation.id)
+    void DeleteSchedule(schedule.id)
       .then(() => {
-        void closeWorkspaceTab(automationTabId(automation.id));
-        invalidateAutomations();
+        void closeWorkspaceTab(scheduleTabId(schedule.id));
+        invalidateSchedules();
       })
-      .catch(fail("Could not delete automation"));
+      .catch(fail("Could not delete schedule"));
   };
 
   const setup: [string, string][] = [
-    ["Runs in", SESSION_MODE[automation.sessionMode] || automation.sessionMode],
+    ["Runs in", SESSION_MODE[schedule.sessionMode] || schedule.sessionMode],
     ["Agent", agentName],
-    ["Model", automation.chat?.model || "Default"],
-    ["Effort", automation.chat?.effort || "Default"],
-    ["Mode", automation.chat?.permissionMode || "Session default"],
-    ["Notifies", NOTIFY[automation.notify] || automation.notify],
-    ["Stops", automation.expiresAt ? formatRunTimestamp(automation.expiresAt, now) : "Never"],
-    ["Created", formatRunTimestamp(automation.createdAt, now)],
+    ["Model", schedule.chat?.model || "Default"],
+    ["Effort", schedule.chat?.effort || "Default"],
+    ["Mode", schedule.chat?.permissionMode || "Session default"],
+    ["Notifies", NOTIFY[schedule.notify] || schedule.notify],
+    ["Stops", schedule.expiresAt ? formatRunTimestamp(schedule.expiresAt, now) : "Never"],
+    ["Created", formatRunTimestamp(schedule.createdAt, now)],
   ];
 
   return (
@@ -117,17 +117,17 @@ export function AutomationDetail({
       <div className="flex shrink-0 flex-col gap-3 px-7 pb-4 pt-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="min-w-0 truncate text-[16px] font-semibold leading-tight">
-            {automation.name}
+            {schedule.name}
           </span>
           <span
             className={cn(
               "shrink-0 rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[10.5px] font-medium",
-              running ? "text-sky-500" : automation.enabled ? "text-emerald-500" : "text-muted-foreground"
+              running ? "text-sky-500" : schedule.enabled ? "text-emerald-500" : "text-muted-foreground"
             )}
           >
-            {running ? "Running" : automation.archivedAt ? "Archived" : automation.enabled ? "Active" : "Paused"}
+            {running ? "Running" : schedule.archivedAt ? "Archived" : schedule.enabled ? "Active" : "Paused"}
           </span>
-          {automation.createdBy === "agent" ? (
+          {schedule.createdBy === "agent" ? (
             <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] text-muted-foreground">
               set up by the agent
             </span>
@@ -141,7 +141,7 @@ export function AutomationDetail({
           />
           <span className="min-w-0 truncate">{projectName}</span>
           <span aria-hidden>·</span>
-          <span className="shrink-0">{scheduleLabel(automation.schedule)}</span>
+          <span className="shrink-0">{timingLabel(schedule.timing)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {running ? (
@@ -149,8 +149,8 @@ export function AutomationDetail({
               size="sm"
               variant="secondary"
               onClick={() =>
-                void CancelAutomationRun(automation.id)
-                  .then(() => invalidateAutomations())
+                void CancelScheduleRun(schedule.id)
+                  .then(() => invalidateSchedules())
                   .catch(fail("Could not stop run"))
               }
             >
@@ -160,28 +160,28 @@ export function AutomationDetail({
             <Button
               size="sm"
               variant="secondary"
-              disabled={!!automation.archivedAt}
+              disabled={!!schedule.archivedAt}
               onClick={() =>
-                void RunAutomationNow(automation.id)
-                  .then(() => invalidateAutomations())
+                void RunScheduleNow(schedule.id)
+                  .then(() => invalidateSchedules())
                   .catch(fail("Run failed"))
               }
             >
               <Play className="size-3.5" /> Run now
             </Button>
           )}
-          {!automation.archivedAt ? (
+          {!schedule.archivedAt ? (
             <Button
               size="sm"
               variant="ghost"
               onClick={() =>
-                void SetAutomationEnabled(automation.id, !automation.enabled)
-                  .then(() => invalidateAutomations())
+                void SetScheduleEnabled(schedule.id, !schedule.enabled)
+                  .then(() => invalidateSchedules())
                   .catch(fail("Failed"))
               }
             >
-              {automation.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-              {automation.enabled ? "Pause" : "Resume"}
+              {schedule.enabled ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+              {schedule.enabled ? "Pause" : "Resume"}
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
@@ -193,12 +193,12 @@ export function AutomationDetail({
             variant="ghost"
             className="text-muted-foreground"
             onClick={() =>
-              void SetAutomationArchived(automation.id, !automation.archivedAt)
-                .then(() => invalidateAutomations())
+              void SetScheduleArchived(schedule.id, !schedule.archivedAt)
+                .then(() => invalidateSchedules())
                 .catch(fail("Failed"))
             }
           >
-            <Archive className="size-3.5" /> {automation.archivedAt ? "Restore" : "Archive"}
+            <Archive className="size-3.5" /> {schedule.archivedAt ? "Restore" : "Archive"}
           </Button>
           <Button
             size="sm"
@@ -213,23 +213,23 @@ export function AutomationDetail({
 
       <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-7 pb-8">
         <div className="grid grid-cols-4 gap-5 border-y border-border/40 py-4">
-          <AutomationStat
+          <ScheduleStat
             label="Next run"
-            value={automation.enabled ? formatNextRun(automation.nextRunAt, now) : "Off"}
-            hint={automation.enabled ? formatRunTimestamp(automation.nextRunAt, now) : undefined}
+            value={schedule.enabled ? formatNextRun(schedule.nextRunAt, now) : "Off"}
+            hint={schedule.enabled ? formatRunTimestamp(schedule.nextRunAt, now) : undefined}
           />
-          <AutomationStat
+          <ScheduleStat
             label="Last run"
-            value={automation.lastRunAt ? formatRunTimestamp(automation.lastRunAt, now) : "None"}
+            value={schedule.lastRunAt ? formatRunTimestamp(schedule.lastRunAt, now) : "None"}
             hint={latest ? runStatusLabel(latest.status) : "Not run yet"}
             tone={latest?.status === "failed" ? "text-destructive" : undefined}
           />
-          <AutomationStat
+          <ScheduleStat
             label="Total runs"
             value={total}
             hint={total > runs.length ? `last ${runs.length} kept` : undefined}
           />
-          <AutomationStat
+          <ScheduleStat
             label="Finished"
             value={started === 0 ? "None" : `${finished} of ${started}`}
             hint={started === 0 ? undefined : problems > 0 ? `${problems} need a look` : "no problems"}
@@ -246,7 +246,7 @@ export function AutomationDetail({
               className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               onClick={() =>
                 void navigator.clipboard
-                  .writeText(automation.prompt)
+                  .writeText(schedule.prompt)
                   .then(() => toast.success("Prompt copied"))
                   .catch(() => toast.error("Could not copy"))
               }
@@ -255,7 +255,7 @@ export function AutomationDetail({
             </button>
           </div>
           <p className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/30 px-3.5 py-3 text-[12px] leading-relaxed text-foreground/90">
-            {automation.prompt}
+            {schedule.prompt}
           </p>
         </div>
 
@@ -304,7 +304,7 @@ export function AutomationDetail({
           ) : (
             <div className="flex flex-col">
               {shown.map((run) => (
-                <AutomationRunRow
+                <ScheduleRunRow
                   key={run.id}
                   run={run}
                   now={now}
@@ -317,13 +317,13 @@ export function AutomationDetail({
         </div>
       </div>
 
-      <AutomationEditorDialog
+      <ScheduleEditorDialog
         open={editing}
-        projectId={automation.projectId}
-        editing={automation}
+        projectId={schedule.projectId}
+        editing={schedule}
         onClose={() => setEditing(false)}
         onSaved={() => {
-          invalidateAutomations();
+          invalidateSchedules();
           setEditing(false);
         }}
       />

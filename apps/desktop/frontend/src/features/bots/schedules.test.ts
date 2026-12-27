@@ -1,14 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import type { Automation } from "../automations/types.ts";
-import { botOfAutomation, botSchedulesOf } from "./schedules.ts";
+import type { Schedule } from "../schedules/types.ts";
+import { botOfSchedule, botSchedulesOf } from "./schedules.ts";
 
-const auto = (id: string, extra: Partial<Automation> = {}): Automation => ({
+const auto = (id: string, extra: Partial<Schedule> = {}): Schedule => ({
   id,
   projectId: "home",
   name: id,
   prompt: "",
-  schedule: { kind: "interval", everyMinutes: 5 },
+  timing: { kind: "interval", everyMinutes: 5 },
   sessionMode: "same",
   notify: "never",
   enabled: true,
@@ -23,10 +23,10 @@ const bots = [{ id: "b1", sessionId: "s1" }, { id: "b2", sessionId: "s2" }];
 
 describe("bot schedules", () => {
   it("belong to the bot whose chat they run in", () => {
-    assert.equal(botOfAutomation(bots, auto("a", { sessionId: "s2" }))?.id, "b2");
-    assert.equal(botOfAutomation(bots, auto("a", { sessionId: "s2", sessionMode: "fresh" })), undefined);
-    assert.equal(botOfAutomation(bots, auto("a")), undefined);
-    assert.equal(botOfAutomation([{ sessionId: "" }], auto("a", { sessionId: "" })), undefined);
+    assert.equal(botOfSchedule(bots, auto("a", { sessionId: "s2" }))?.id, "b2");
+    assert.equal(botOfSchedule(bots, auto("a", { sessionId: "s2", sessionMode: "fresh" })), undefined);
+    assert.equal(botOfSchedule(bots, auto("a")), undefined);
+    assert.equal(botOfSchedule([{ sessionId: "" }], auto("a", { sessionId: "" })), undefined);
   });
 
   it("lists a bot's soonest first, paused last, archived never", () => {

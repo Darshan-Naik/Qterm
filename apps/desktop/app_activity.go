@@ -151,8 +151,8 @@ func (a *App) noteBlockedChange(sessionID string, blocked bool) {
 		a.botTurn(sessionID, bots.TurnWorking)
 	}
 	a.workerWaiting(sessionID, blocked)
-	if a.automations != nil {
-		a.automations.NoteWaiting(sessionID, blocked)
+	if a.schedules != nil {
+		a.schedules.NoteWaiting(sessionID, blocked)
 	}
 	if blocked {
 		go a.reportToFollowers(sessionID, bots.FollowNeedsInput, state.Notice)

@@ -597,8 +597,8 @@ type AppConfig struct {
 	ExtensionsPaused bool `json:"extensionsPaused,omitempty"`
 	// AppExtensions stores enable/grant records for installed app extensions.
 	AppExtensions []AppExtensionRecord `json:"appExtensions,omitempty"`
-	// Automations are scheduled prompts the app delivers to agent sessions.
-	Automations []AutomationMeta `json:"automations,omitempty"`
+	// Schedules are prompts the app sends to agent sessions at set times.
+	Schedules []ScheduleMeta `json:"automations,omitempty"`
 	// AgentInstructions are standing notes added to new agent sessions.
 	AgentInstructions *AgentInstructions `json:"agentInstructions,omitempty"`
 	// ComputerUse: nil/false means off. Agents may drive other apps when on (macOS helper).
@@ -638,45 +638,45 @@ type AgentInstructions struct {
 	ByAgent map[string]string `json:"byAgent,omitempty"`
 }
 
-// AutomationMeta is one scheduled prompt (mirrors internal/automations.Automation).
-type AutomationMeta struct {
-	ID          string              `json:"id"`
-	ProjectID   string              `json:"projectId"`
-	Name        string              `json:"name"`
-	Prompt      string              `json:"prompt"`
-	Schedule    AutomationSchedule  `json:"schedule"`
-	AdapterID   string              `json:"adapterId,omitempty"`
-	SessionMode string              `json:"sessionMode"`
-	SessionID   string              `json:"sessionId,omitempty"`
-	Notify      string              `json:"notify"`
-	Enabled     bool                `json:"enabled"`
-	NextRunAt   int64               `json:"nextRunAt"`
-	LastRunAt   int64               `json:"lastRunAt,omitempty"`
-	ExpiresAt   *int64              `json:"expiresAt"`
-	CreatedAt   int64               `json:"createdAt"`
-	CreatedBy   string              `json:"createdBy,omitempty"`
-	Runs        []AutomationRunMeta `json:"runs"`
-	RunCount    int                 `json:"runCount,omitempty"`
-	Chat        *AutomationChat     `json:"chat,omitempty"`
-	ArchivedAt  int64               `json:"archivedAt,omitempty"`
+// ScheduleMeta is one of them (mirrors internal/schedules.Schedule).
+type ScheduleMeta struct {
+	ID          string            `json:"id"`
+	ProjectID   string            `json:"projectId"`
+	Name        string            `json:"name"`
+	Prompt      string            `json:"prompt"`
+	Timing      ScheduleTiming    `json:"schedule"`
+	AdapterID   string            `json:"adapterId,omitempty"`
+	SessionMode string            `json:"sessionMode"`
+	SessionID   string            `json:"sessionId,omitempty"`
+	Notify      string            `json:"notify"`
+	Enabled     bool              `json:"enabled"`
+	NextRunAt   int64             `json:"nextRunAt"`
+	LastRunAt   int64             `json:"lastRunAt,omitempty"`
+	ExpiresAt   *int64            `json:"expiresAt"`
+	CreatedAt   int64             `json:"createdAt"`
+	CreatedBy   string            `json:"createdBy,omitempty"`
+	Runs        []ScheduleRunMeta `json:"runs"`
+	RunCount    int               `json:"runCount,omitempty"`
+	Chat        *ScheduleChat     `json:"chat,omitempty"`
+	ArchivedAt  int64             `json:"archivedAt,omitempty"`
 }
 
-// AutomationChat is the model, effort and mode a run's chat uses.
-type AutomationChat struct {
+// ScheduleChat is the model, effort and mode a run's chat uses.
+type ScheduleChat struct {
 	Model          string `json:"model,omitempty"`
 	Effort         string `json:"effort,omitempty"`
 	PermissionMode string `json:"permissionMode,omitempty"`
 }
 
-// AutomationSchedule is interval or five-field cron.
-type AutomationSchedule struct {
+// ScheduleTiming is when one runs: an interval or five-field cron.
+type ScheduleTiming struct {
 	Kind         string `json:"kind"`
 	EveryMinutes int    `json:"everyMinutes,omitempty"`
 	Expr         string `json:"expr,omitempty"`
 }
 
-// AutomationRunMeta is one past run.
-type AutomationRunMeta struct {
+// ScheduleRunMeta is one past run.
+type ScheduleRunMeta struct {
 	ID           string `json:"id"`
 	ScheduledFor int64  `json:"scheduledFor"`
 	StartedAt    int64  `json:"startedAt"`

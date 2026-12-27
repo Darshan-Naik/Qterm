@@ -43,7 +43,7 @@ import { formatTime } from "@/lib/formatTime";
 import { useGitStatus, useGitWorktrees } from "@/queries";
 import { GitDirtyDot, GitToolkitPopover, GitWorktreePicker } from "@/features/git";
 import { asWorktrees } from "@/features/git/types";
-import { AutomationRow, openNewAutomation, useSidebarAutomations } from "@/features/automations";
+import { ScheduleRow, openNewSchedule, useSidebarSchedules } from "@/features/schedules";
 import {
   OrchestratorRow,
   collectOrchestratorSessionIds,
@@ -182,14 +182,14 @@ export function ProjectRow({
     );
   }, [filtering, projectHit, projectOrchestrators, query]);
 
-  const automations = useSidebarAutomations();
-  const shownAutomations = useMemo(
+  const schedules = useSidebarSchedules();
+  const shownSchedules = useMemo(
     () =>
-      automations.filter(
+      schedules.filter(
         (a) =>
           (isHome ? isUnbound(a.projectId) : a.projectId === id) && (projectHit || textMatchesQuery(a.name, query))
       ),
-    [automations, id, isHome, projectHit, query]
+    [schedules, id, isHome, projectHit, query]
   );
 
   const { data: gitData } = useGitStatus(isHome ? undefined : path);
@@ -254,7 +254,7 @@ export function ProjectRow({
     !projectHit &&
     shownSessions.length === 0 &&
     shownOrchestrators.length === 0 &&
-    shownAutomations.length === 0
+    shownSchedules.length === 0
   ) {
     return null;
   }
@@ -282,7 +282,7 @@ export function ProjectRow({
   const totalPlainOrOrchestrator =
     shownSessions.length +
     shownOrchestrators.length +
-    shownAutomations.length +
+    shownSchedules.length +
     tree.worktrees.length +
     extensionRuns.length;
   const hasAnySessions = sessions.length > 0;
@@ -489,9 +489,9 @@ export function ProjectRow({
               <Network className="size-3.5 opacity-70" />
               New orchestrator…
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => openNewAutomation(isHome ? "" : id)}>
+            <ContextMenuItem onClick={() => openNewSchedule(isHome ? "" : id)}>
               <Clock className="size-3.5 opacity-70" />
-              New automation…
+              New schedule…
             </ContextMenuItem>
             <ContextMenuSeparator />
             {!isHome ? (
@@ -626,7 +626,7 @@ export function ProjectRow({
               openIds={openSessionIds}
               color={accent}
               orchestrators={
-                expanded && shownOrchestrators.length + shownAutomations.length + extensionRuns.length > 0 ? (
+                expanded && shownOrchestrators.length + shownSchedules.length + extensionRuns.length > 0 ? (
                   <div className="mt-0.5 min-w-0 space-y-0.5">
                     {shownOrchestrators.map((orchestrator) => (
                       <OrchestratorRow
@@ -637,8 +637,8 @@ export function ProjectRow({
                         clis={orchestratorClis}
                       />
                     ))}
-                    {shownAutomations.map((automation) => (
-                      <AutomationRow key={automation.id} automation={automation} color={accent} />
+                    {shownSchedules.map((schedule) => (
+                      <ScheduleRow key={schedule.id} schedule={schedule} color={accent} />
                     ))}
                     {extensionRuns.map(([extensionId, runs]) => (
                       <ExtensionRunsRow

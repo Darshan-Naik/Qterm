@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  automationHasTab,
-  automationTabId,
+  scheduleHasTab,
+  scheduleTabId,
   isWorkspaceTab,
   liveWorkspaceTabIds,
   parseWorkspaceTab,
@@ -14,9 +14,9 @@ import {
 } from "./workspaceTabs.ts";
 
 describe("workspace tab ids", () => {
-  it("round-trips orchestrator and automation ids", () => {
+  it("round-trips orchestrator and schedule ids", () => {
     assert.deepEqual(parseWorkspaceTab(orchestratorTabId("t1")), { kind: "orchestrator", id: "t1" });
-    assert.deepEqual(parseWorkspaceTab(automationTabId("a1")), { kind: "automation", id: "a1" });
+    assert.deepEqual(parseWorkspaceTab(scheduleTabId("a1")), { kind: "schedule", id: "a1" });
   });
 
   it("keeps ids that contain the separator", () => {
@@ -35,7 +35,7 @@ describe("workspace tab ids", () => {
 });
 
 describe("liveWorkspaceTabIds", () => {
-  it("keeps listed orchestrators and automations that are not archived", () => {
+  it("keeps listed orchestrators and schedules that are not archived", () => {
     const ids = liveWorkspaceTabIds(
       [
         { id: "t1", status: "active" },
@@ -47,13 +47,13 @@ describe("liveWorkspaceTabIds", () => {
     );
     assert.deepEqual(
       [...ids].sort(),
-      [automationTabId("a1"), orchestratorTabId("t1"), orchestratorTabId("t2")].sort()
+      [scheduleTabId("a1"), orchestratorTabId("t1"), orchestratorTabId("t2")].sort()
     );
   });
 });
 
 describe("staleWorkspaceTabs", () => {
-  const open = [orchestratorTabId("t1"), orchestratorTabId("t2"), orchestratorTabId("t3"), automationTabId("t1"), "s1"];
+  const open = [orchestratorTabId("t1"), orchestratorTabId("t2"), orchestratorTabId("t3"), scheduleTabId("t1"), "s1"];
 
   it("drops archived and deleted tabs of its kind only", () => {
     const listed = new Set(["t1", "t2"]);
@@ -71,10 +71,10 @@ describe("staleWorkspaceTabs", () => {
     assert.deepEqual(staleWorkspaceTabs(open, "orchestrator", listed, listed, new Set(["t1"])), []);
   });
 
-  it("checks automations against their own list", () => {
+  it("checks schedules against their own list", () => {
     const empty = new Set<string>();
-    assert.deepEqual(staleWorkspaceTabs(open, "automation", empty, empty, new Set(["t1"])), [
-      automationTabId("t1"),
+    assert.deepEqual(staleWorkspaceTabs(open, "schedule", empty, empty, new Set(["t1"])), [
+      scheduleTabId("t1"),
     ]);
   });
 });
@@ -88,8 +88,8 @@ describe("tab projects", () => {
   });
 
   it("returns prev itself when nothing changed", () => {
-    const prev = { [automationTabId("a1")]: "p1" };
-    assert.equal(withTabProjects(prev, "automation", [{ id: "a1", projectId: "p1" }], automationHasTab), prev);
+    const prev = { [scheduleTabId("a1")]: "p1" };
+    assert.equal(withTabProjects(prev, "schedule", [{ id: "a1", projectId: "p1" }], scheduleHasTab), prev);
   });
 
   it("follows a move, drops an archived item and keeps unlisted ones", () => {
@@ -97,7 +97,7 @@ describe("tab projects", () => {
       [orchestratorTabId("moved")]: "p1",
       [orchestratorTabId("archived")]: "p1",
       [orchestratorTabId("new")]: "p2",
-      [automationTabId("moved")]: "p1",
+      [scheduleTabId("moved")]: "p1",
     };
     const next = withTabProjects(
       prev,
@@ -111,17 +111,17 @@ describe("tab projects", () => {
     assert.deepEqual(next, {
       [orchestratorTabId("moved")]: "p3",
       [orchestratorTabId("new")]: "p2",
-      [automationTabId("moved")]: "p1",
+      [scheduleTabId("moved")]: "p1",
     });
   });
 
-  it("resolves sessions, orchestrator and automation tabs, and unknown ids", () => {
+  it("resolves sessions, orchestrator and schedule tabs, and unknown ids", () => {
     const sessions = [{ id: "s1", projectId: "p1" }, { id: "s2", projectId: "" }];
-    const tabs = { [orchestratorTabId("t1")]: "p2", [automationTabId("a1")]: "" };
+    const tabs = { [orchestratorTabId("t1")]: "p2", [scheduleTabId("a1")]: "" };
     assert.equal(tabProjectId("s1", sessions, tabs), "p1");
     assert.equal(tabProjectId("s2", sessions, tabs), "");
     assert.equal(tabProjectId(orchestratorTabId("t1"), sessions, tabs), "p2");
-    assert.equal(tabProjectId(automationTabId("a1"), sessions, tabs), "");
+    assert.equal(tabProjectId(scheduleTabId("a1"), sessions, tabs), "");
     assert.equal(tabProjectId(orchestratorTabId("unknown"), sessions, tabs), undefined);
     assert.equal(tabProjectId("qterm-new-chat", sessions, tabs), undefined);
   });

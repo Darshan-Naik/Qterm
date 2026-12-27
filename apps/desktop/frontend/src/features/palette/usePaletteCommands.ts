@@ -77,8 +77,8 @@ import { errorMessage } from "@/lib/errorMessage";
 import { formatChord, shortcutLabelFor, type ShortcutId } from "@/lib/shortcuts";
 import { toggleSessionPin } from "@/lib/sessionPin";
 import {
-  dispatchManageAutomations,
-  dispatchNewAutomation,
+  dispatchManageSchedules,
+  dispatchNewSchedule,
   dispatchNewBot,
   dispatchNewOrchestrator,
 } from "@/lib/workspaceEvents";
@@ -214,7 +214,7 @@ export function usePaletteCommands(
         group: "Session",
         icon: SquarePen,
         hotkey: key("newChat"),
-        keywords: ["session", "orchestrator", "automation", "bot", "prompt", "start"],
+        keywords: ["session", "orchestrator", "schedule", "bot", "prompt", "start"],
         pinned: true,
         run: () => openNewChat(),
       },
@@ -887,7 +887,7 @@ export function usePaletteCommands(
         },
       },
 
-      // ── Agents, Orchestrators, Bots & Automations ─────────────────────────────────
+      // ── Agents, Orchestrators, Bots & Schedules ─────────────────────────────────
       {
         id: "new-orchestrator",
         label: "New Orchestrator",
@@ -939,21 +939,21 @@ export function usePaletteCommands(
         },
       },
       {
-        id: "new-automation",
-        label: "New Automation",
+        id: "new-schedule",
+        label: "New Schedule",
         group: "Agents",
         icon: Clock,
         hotkey: key("newAutomation"),
         keywords: ["schedule", "cron", "recurring", "prompt"],
-        run: () => dispatchNewAutomation(resolveProjectId() || undefined),
+        run: () => dispatchNewSchedule(resolveProjectId() || undefined),
       },
       {
-        id: "manage-automations",
-        label: "Automations",
+        id: "manage-schedules",
+        label: "Schedules",
         group: "Agents",
         icon: Clock,
         keywords: ["schedule", "cron", "manage"],
-        run: () => dispatchManageAutomations(resolveProjectId() || undefined),
+        run: () => dispatchManageSchedules(resolveProjectId() || undefined),
       },
 
       // ── Settings pages ────────────────────────────────────────────────────

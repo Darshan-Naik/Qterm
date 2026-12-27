@@ -7,23 +7,23 @@ import (
 	"time"
 
 	"qterm/internal/agentcli"
-	"qterm/internal/automations"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/project"
+	"qterm/internal/schedules"
 	"qterm/internal/sessionlaunch"
 )
 
-// createdByAutomation marks sessions a schedule started for its own runs.
-const createdByAutomation = "automation"
+// createdBySchedule marks sessions a schedule started for its own runs.
+const createdBySchedule = "automation"
 
-type automationHost struct{ app *App }
+type scheduleHost struct{ app *App }
 
-func (h *automationHost) IsBusy(sessionID string) bool {
+func (h *scheduleHost) IsBusy(sessionID string) bool {
 	return h.app.activity.State(sessionID).Busy()
 }
 
-func (h *automationHost) OpenSession(sessionID string) bool {
+func (h *scheduleHost) OpenSession(sessionID string) bool {
 	meta, ok := h.app.sessionMeta(sessionID)
 	if !ok {
 		return false
@@ -35,15 +35,15 @@ func (h *automationHost) OpenSession(sessionID string) bool {
 	return true
 }
 
-func (h *automationHost) RetireSession(sessionID string) {
+func (h *scheduleHost) RetireSession(sessionID string) {
 	meta, ok := h.app.sessionMeta(sessionID)
-	if !ok || meta.Archived || meta.Pinned || meta.CreatedBy != createdByAutomation {
+	if !ok || meta.Archived || meta.Pinned || meta.CreatedBy != createdBySchedule {
 		return
 	}
 	_ = h.app.ArchiveSession(sessionID)
 }
 
-func (h *automationHost) StartSession(a automations.Automation) (string, error) {
+func (h *scheduleHost) StartSession(a schedules.Schedule) (string, error) {
 	adapter := a.AdapterID
 	if adapter == "" {
 		adapter = h.app.DefaultAdapterID()
@@ -51,16 +51,16 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 	// Only a chat says when a run has finished and what it had to say.
 	if ad, ok := agentcli.Find(adapter); ok {
 		if _, chats := h.app.chatProvider(adapter); !chats {
-			return "", fmt.Errorf("%s has no chat, so automations can’t run on it.", ad.Name())
+			return "", fmt.Errorf("%s has no chat, so schedules can’t run on it.", ad.Name())
 		}
 	}
 	dto, err := h.app.createAgentSession(sessionlaunch.Spec{
-		ProjectID:    a.ProjectID,
-		Name:         a.Name,
-		AdapterID:    adapter,
-		View:         sessionlaunch.ViewChat,
-		CreatedBy:    createdByAutomation,
-		AutomationID: a.ID,
+		ProjectID:  a.ProjectID,
+		Name:       a.Name,
+		AdapterID:  adapter,
+		View:       sessionlaunch.ViewChat,
+		CreatedBy:  createdBySchedule,
+		ScheduleID: a.ID,
 	})
 	if err != nil {
 		return "", err
@@ -68,74 +68,74 @@ func (h *automationHost) StartSession(a automations.Automation) (string, error) 
 	return dto.ID, nil
 }
 
-func (h *automationHost) Deliver(sessionID, prompt string) error {
+func (h *scheduleHost) Deliver(sessionID, prompt string) error {
 	h.app.noteBotPrompt(sessionID)
 	return h.app.submitPromptWhenUp(sessionID, prompt)
 }
 
-func (h *automationHost) WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error) {
+func (h *scheduleHost) WaitTurn(ctx context.Context, sessionID string, since time.Time, timeout time.Duration) (string, error) {
 	return h.app.waitTurnEndCtx(ctx, sessionID, since, timeout)
 }
 
-func (h *automationHost) Interrupt(sessionID string) error {
+func (h *scheduleHost) Interrupt(sessionID string) error {
 	return h.app.interruptAgent(sessionID)
 }
 
-func (h *automationHost) ApplyChoices(sessionID string, c automations.ChatChoices) {
+func (h *scheduleHost) ApplyChoices(sessionID string, c schedules.ChatChoices) {
 	h.app.applyChatChoices(sessionID, c.Model, c.Effort, c.PermissionMode)
 }
 
-func (h *automationHost) Persist(list []automations.Automation) {
+func (h *scheduleHost) Persist(list []schedules.Schedule) {
 	if h.app.store == nil {
 		return
 	}
-	meta := make([]config.AutomationMeta, 0, len(list))
+	meta := make([]config.ScheduleMeta, 0, len(list))
 	for _, a := range list {
-		meta = append(meta, automationToMeta(a))
+		meta = append(meta, scheduleToMeta(a))
 	}
 	_ = h.app.store.Update(func(cfg *config.AppConfig) {
-		cfg.Automations = meta
+		cfg.Schedules = meta
 	})
 }
 
-func (h *automationHost) EmitChanged() {
+func (h *scheduleHost) EmitChanged() {
 	if !h.app.shuttingDown {
-		h.app.emit("automations:changed", nil)
+		h.app.emit("schedules:changed", nil)
 	}
 }
 
-func init() { control.AutomationExpiryDays = automations.DefaultExpiryDays }
+func init() { control.ScheduleExpiryDays = schedules.DefaultExpiryDays }
 
-func (a *App) startAutomations() {
+func (a *App) startSchedules() {
 	if a.store == nil {
 		return
 	}
 	cfg := a.store.Get()
-	initial := make([]automations.Automation, 0, len(cfg.Automations))
-	for _, m := range cfg.Automations {
-		initial = append(initial, metaToAutomation(m))
+	initial := make([]schedules.Schedule, 0, len(cfg.Schedules))
+	for _, m := range cfg.Schedules {
+		initial = append(initial, metaToSchedule(m))
 	}
-	a.automations = automations.NewService(initial, &automationHost{app: a})
-	a.automations.Start()
+	a.schedules = schedules.NewService(initial, &scheduleHost{app: a})
+	a.schedules.Start()
 }
 
-func (a *App) stopAutomations() {
-	if a.automations != nil {
-		a.automations.Stop()
+func (a *App) stopSchedules() {
+	if a.schedules != nil {
+		a.schedules.Stop()
 	}
 }
 
-func metaToAutomation(m config.AutomationMeta) automations.Automation {
-	runs := make([]automations.Run, 0, len(m.Runs))
+func metaToSchedule(m config.ScheduleMeta) schedules.Schedule {
+	runs := make([]schedules.Run, 0, len(m.Runs))
 	for _, r := range m.Runs {
-		runs = append(runs, automations.Run{
+		runs = append(runs, schedules.Run{
 			ID: r.ID, ScheduledFor: r.ScheduledFor, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
 			Status: r.Status, Trigger: r.Trigger, SessionID: r.SessionID, Summary: r.Summary, Error: r.Error,
 		})
 	}
-	return automations.Automation{
+	return schedules.Schedule{
 		ID: m.ID, ProjectID: m.ProjectID, Name: m.Name, Prompt: m.Prompt,
-		Schedule:  automations.Schedule{Kind: m.Schedule.Kind, EveryMinutes: m.Schedule.EveryMinutes, Expr: m.Schedule.Expr},
+		Timing:    schedules.Timing{Kind: m.Timing.Kind, EveryMinutes: m.Timing.EveryMinutes, Expr: m.Timing.Expr},
 		AdapterID: m.AdapterID, SessionMode: m.SessionMode, SessionID: m.SessionID, Notify: m.Notify,
 		Enabled: m.Enabled, NextRunAt: m.NextRunAt, LastRunAt: m.LastRunAt, ExpiresAt: m.ExpiresAt,
 		CreatedAt: m.CreatedAt, CreatedBy: m.CreatedBy, Runs: runs, RunCount: m.RunCount,
@@ -143,31 +143,31 @@ func metaToAutomation(m config.AutomationMeta) automations.Automation {
 	}
 }
 
-func metaToChoices(c *config.AutomationChat) *automations.ChatChoices {
+func metaToChoices(c *config.ScheduleChat) *schedules.ChatChoices {
 	if c == nil {
 		return nil
 	}
-	return &automations.ChatChoices{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
+	return &schedules.ChatChoices{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
 }
 
-func choicesToMeta(c *automations.ChatChoices) *config.AutomationChat {
+func choicesToMeta(c *schedules.ChatChoices) *config.ScheduleChat {
 	if c == nil {
 		return nil
 	}
-	return &config.AutomationChat{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
+	return &config.ScheduleChat{Model: c.Model, Effort: c.Effort, PermissionMode: c.PermissionMode}
 }
 
-func automationToMeta(a automations.Automation) config.AutomationMeta {
-	runs := make([]config.AutomationRunMeta, 0, len(a.Runs))
+func scheduleToMeta(a schedules.Schedule) config.ScheduleMeta {
+	runs := make([]config.ScheduleRunMeta, 0, len(a.Runs))
 	for _, r := range a.Runs {
-		runs = append(runs, config.AutomationRunMeta{
+		runs = append(runs, config.ScheduleRunMeta{
 			ID: r.ID, ScheduledFor: r.ScheduledFor, StartedAt: r.StartedAt, EndedAt: r.EndedAt,
 			Status: r.Status, Trigger: r.Trigger, SessionID: r.SessionID, Summary: r.Summary, Error: r.Error,
 		})
 	}
-	return config.AutomationMeta{
+	return config.ScheduleMeta{
 		ID: a.ID, ProjectID: a.ProjectID, Name: a.Name, Prompt: a.Prompt,
-		Schedule:  config.AutomationSchedule{Kind: a.Schedule.Kind, EveryMinutes: a.Schedule.EveryMinutes, Expr: a.Schedule.Expr},
+		Timing:    config.ScheduleTiming{Kind: a.Timing.Kind, EveryMinutes: a.Timing.EveryMinutes, Expr: a.Timing.Expr},
 		AdapterID: a.AdapterID, SessionMode: a.SessionMode, SessionID: a.SessionID, Notify: a.Notify,
 		Enabled: a.Enabled, NextRunAt: a.NextRunAt, LastRunAt: a.LastRunAt, ExpiresAt: a.ExpiresAt,
 		CreatedAt: a.CreatedAt, CreatedBy: a.CreatedBy, Runs: runs, RunCount: a.RunCount,
@@ -175,101 +175,101 @@ func automationToMeta(a automations.Automation) config.AutomationMeta {
 	}
 }
 
-// ListAutomations returns all scheduled automations.
-func (a *App) ListAutomations() []automations.Automation {
-	if a.automations == nil {
+// ListSchedules returns every schedule.
+func (a *App) ListSchedules() []schedules.Schedule {
+	if a.schedules == nil {
 		return nil
 	}
-	return a.automations.List()
+	return a.schedules.List()
 }
 
-// CreateAutomation adds a user-authored automation.
-func (a *App) CreateAutomation(input automations.Input) (automations.Automation, error) {
-	return a.createAutomation(input, "")
+// CreateSchedule adds a user-authored schedule.
+func (a *App) CreateSchedule(input schedules.Input) (schedules.Schedule, error) {
+	return a.createSchedule(input, "")
 }
 
-// createAutomation is CreateAutomation for whoever asks, once what it names is
+// createSchedule is CreateSchedule for whoever asks, once what it names is
 // known to be there.
-func (a *App) createAutomation(input automations.Input, by string) (automations.Automation, error) {
-	if a.automations == nil {
-		return automations.Automation{}, fmt.Errorf("Automations are not ready.")
+func (a *App) createSchedule(input schedules.Input, by string) (schedules.Schedule, error) {
+	if a.schedules == nil {
+		return schedules.Schedule{}, fmt.Errorf("Schedules are not ready.")
 	}
 	if id := strings.TrimSpace(input.ProjectID); id != "" && id != project.HomeID && a.projects != nil {
 		if _, ok := a.projects.Get(id); !ok {
-			return automations.Automation{}, fmt.Errorf("That project is no longer in the app.")
+			return schedules.Schedule{}, fmt.Errorf("That project is no longer in the app.")
 		}
 	}
 	if input.SessionID != "" {
 		meta, ok := a.sessionMeta(input.SessionID)
 		if !ok || meta.Archived || !runsAgent(meta) {
-			return automations.Automation{}, fmt.Errorf("That session is no longer open.")
+			return schedules.Schedule{}, fmt.Errorf("That session is no longer open.")
 		}
 	}
-	return a.automations.Create(input, by)
+	return a.schedules.Create(input, by)
 }
 
-// UpdateAutomation patches an automation.
-func (a *App) UpdateAutomation(id string, patch automations.Patch) (automations.Automation, error) {
-	if a.automations == nil {
-		return automations.Automation{}, fmt.Errorf("Automations are not ready.")
+// UpdateSchedule patches a schedule.
+func (a *App) UpdateSchedule(id string, patch schedules.Patch) (schedules.Schedule, error) {
+	if a.schedules == nil {
+		return schedules.Schedule{}, fmt.Errorf("Schedules are not ready.")
 	}
-	return a.automations.Update(strings.TrimSpace(id), patch)
+	return a.schedules.Update(strings.TrimSpace(id), patch)
 }
 
-// DeleteAutomation removes an automation.
-func (a *App) DeleteAutomation(id string) error {
-	if a.automations == nil {
-		return fmt.Errorf("Automations are not ready.")
+// DeleteSchedule removes a schedule.
+func (a *App) DeleteSchedule(id string) error {
+	if a.schedules == nil {
+		return fmt.Errorf("Schedules are not ready.")
 	}
-	return a.automations.Delete(strings.TrimSpace(id))
+	return a.schedules.Delete(strings.TrimSpace(id))
 }
 
-// RunAutomationNow triggers a manual run.
-func (a *App) RunAutomationNow(id string) error {
-	if a.automations == nil {
-		return fmt.Errorf("Automations are not ready.")
+// RunScheduleNow triggers a manual run.
+func (a *App) RunScheduleNow(id string) error {
+	if a.schedules == nil {
+		return fmt.Errorf("Schedules are not ready.")
 	}
-	return a.automations.RunNow(strings.TrimSpace(id))
+	return a.schedules.RunNow(strings.TrimSpace(id))
 }
 
-// CancelAutomationRun stops an in-flight run for an automation.
-func (a *App) CancelAutomationRun(id string) error {
-	if a.automations == nil {
-		return fmt.Errorf("Automations are not ready.")
+// CancelScheduleRun stops an in-flight run for a schedule.
+func (a *App) CancelScheduleRun(id string) error {
+	if a.schedules == nil {
+		return fmt.Errorf("Schedules are not ready.")
 	}
-	return a.automations.CancelRun(strings.TrimSpace(id))
+	return a.schedules.CancelRun(strings.TrimSpace(id))
 }
 
-// PreviewAutomationSchedule returns the next run time for a schedule draft.
-func (a *App) PreviewAutomationSchedule(schedule automations.Schedule) automations.SchedulePreview {
-	return automations.PreviewSchedule(schedule)
+// PreviewScheduleTiming returns the next run time for a timing being edited.
+func (a *App) PreviewScheduleTiming(timing schedules.Timing) schedules.TimingPreview {
+	return schedules.PreviewTiming(timing)
 }
 
-// SetAutomationArchived archives an automation (pausing it) or restores it.
-func (a *App) SetAutomationArchived(id string, archived bool) (automations.Automation, error) {
-	return a.UpdateAutomation(id, automations.Patch{Archived: &archived})
+// SetScheduleArchived archives a schedule (pausing it) or restores it.
+func (a *App) SetScheduleArchived(id string, archived bool) (schedules.Schedule, error) {
+	return a.UpdateSchedule(id, schedules.Patch{Archived: &archived})
 }
 
-// SetAutomationEnabled pauses or resumes an automation.
-func (a *App) SetAutomationEnabled(id string, enabled bool) (automations.Automation, error) {
-	return a.UpdateAutomation(id, automations.Patch{Enabled: &enabled})
+// SetScheduleEnabled pauses or resumes a schedule.
+func (a *App) SetScheduleEnabled(id string, enabled bool) (schedules.Schedule, error) {
+	return a.UpdateSchedule(id, schedules.Patch{Enabled: &enabled})
 }
 
-// automationRunIn is the latest run of an automation in a session, if one
+// scheduleRunIn is the latest run of a schedule in a session, if one
 // started its turn.
-func (a *App) automationRunIn(sessionID string) (automations.Run, bool) {
-	_, run, ok := a.automationOf(sessionID)
+func (a *App) scheduleRunIn(sessionID string) (schedules.Run, bool) {
+	_, run, ok := a.scheduleOf(sessionID)
 	return run, ok
 }
 
-func (a *App) automationOf(sessionID string) (automations.Automation, automations.Run, bool) {
-	if a.automations == nil {
-		return automations.Automation{}, automations.Run{}, false
+func (a *App) scheduleOf(sessionID string) (schedules.Schedule, schedules.Run, bool) {
+	if a.schedules == nil {
+		return schedules.Schedule{}, schedules.Run{}, false
 	}
-	for _, item := range a.automations.List() {
+	for _, item := range a.schedules.List() {
 		if len(item.Runs) > 0 && item.Runs[0].SessionID == sessionID {
 			return item, item.Runs[0], true
 		}
 	}
-	return automations.Automation{}, automations.Run{}, false
+	return schedules.Schedule{}, schedules.Run{}, false
 }

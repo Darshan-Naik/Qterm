@@ -15,8 +15,8 @@ export const NEW_CHAT_KIND_LOOKS: Record<
     blurb: "A lead agent reads the brief and hires the team it needs.",
     placeholder: "What needs doing? Describe the outcome, not the steps",
   },
-  automation: {
-    label: "Automation",
+  schedule: {
+    label: "Schedule",
     Icon: CalendarClock,
     blurb: "Sends this prompt to the agent on a schedule.",
     placeholder: "What to do on each run",
@@ -29,7 +29,7 @@ export const NEW_CHAT_KIND_LOOKS: Record<
   },
 };
 
-const ORDER: NewChatKind[] = ["session", "orchestrator", "automation", "bot"];
+const ORDER: NewChatKind[] = ["session", "orchestrator", "schedule", "bot"];
 
 type NewChatKindTabsProps = {
   kind: NewChatKind;

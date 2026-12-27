@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { automationActivity, automationHint, automationState } from "./automationRows.ts";
-import type { Automation, AutomationRun } from "./types.ts";
+import { scheduleActivity, scheduleHint, scheduleState } from "./scheduleRows.ts";
+import type { Schedule, ScheduleRun } from "./types.ts";
 
-const automation = (id: string, over: Partial<Automation> = {}): Automation => ({
+const schedule = (id: string, over: Partial<Schedule> = {}): Schedule => ({
   id,
   projectId: "p",
   name: id,
   prompt: "",
-  schedule: { kind: "interval", everyMinutes: 60 },
+  timing: { kind: "interval", everyMinutes: 60 },
   sessionMode: "fresh",
   notify: "never",
   enabled: true,
@@ -18,7 +18,7 @@ const automation = (id: string, over: Partial<Automation> = {}): Automation => (
   runs: [],
   ...over,
 });
-const run = (over: Partial<AutomationRun>): AutomationRun => ({
+const run = (over: Partial<ScheduleRun>): ScheduleRun => ({
   id: "r",
   scheduledFor: 0,
   startedAt: 5,
@@ -27,23 +27,23 @@ const run = (over: Partial<AutomationRun>): AutomationRun => ({
   ...over,
 });
 
-describe("automation state", () => {
+describe("schedule state", () => {
   it("is the latest run's while there is one going", () => {
-    assert.equal(automationState(automation("a", { runs: [run({ status: "running" })] })), "running");
-    assert.equal(automationState(automation("a", { enabled: false, runs: [run({ status: "waiting" })] })), "waiting");
-    assert.equal(automationState(automation("a", { runs: [run({ status: "failed" })] })), "scheduled");
-    assert.equal(automationState(automation("a", { enabled: false })), "paused");
+    assert.equal(scheduleState(schedule("a", { runs: [run({ status: "running" })] })), "running");
+    assert.equal(scheduleState(schedule("a", { enabled: false, runs: [run({ status: "waiting" })] })), "waiting");
+    assert.equal(scheduleState(schedule("a", { runs: [run({ status: "failed" })] })), "scheduled");
+    assert.equal(scheduleState(schedule("a", { enabled: false })), "paused");
   });
 
   it("says what a run is doing, else when the next one is", () => {
     const now = 1_700_000_000_000;
-    assert.equal(automationHint(automation("a", { runs: [run({ status: "running" })] }), now), "Running");
-    assert.equal(automationHint(automation("a", { enabled: false }), now), "Paused");
-    assert.equal(automationHint(automation("a", { nextRunAt: now + 18 * 60_000 }), now), "in 18m");
+    assert.equal(scheduleHint(schedule("a", { runs: [run({ status: "running" })] }), now), "Running");
+    assert.equal(scheduleHint(schedule("a", { enabled: false }), now), "Paused");
+    assert.equal(scheduleHint(schedule("a", { nextRunAt: now + 18 * 60_000 }), now), "in 18m");
   });
 
   it("is dated by its latest run", () => {
-    assert.equal(automationActivity(automation("a")), 1);
-    assert.equal(automationActivity(automation("a", { runs: [run({ endedAt: 8 })] })), 8);
+    assert.equal(scheduleActivity(schedule("a")), 1);
+    assert.equal(scheduleActivity(schedule("a", { runs: [run({ endedAt: 8 })] })), 8);
   });
 });

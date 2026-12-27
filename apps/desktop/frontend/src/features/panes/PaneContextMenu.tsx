@@ -89,7 +89,7 @@ export function PaneContextMenu({
     );
   }
 
-  // The New tab and orchestrator or automation tabs aren't sessions: they only close.
+  // The New tab and orchestrator or schedule tabs aren't sessions: they only close.
   if (isNewChatTab(sessionId) || isWorkspaceTab(sessionId)) {
     return (
       <ContextMenu onOpenChange={handleOpenChange}>

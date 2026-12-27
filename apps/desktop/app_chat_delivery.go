@@ -16,7 +16,7 @@ import (
 )
 
 // Everything that reaches an agent without the user typing it (bots, orchestrators,
-// automations, control tools, hand-offs, quick entry) goes through
+// schedules, control tools, hand-offs, quick entry) goes through
 // submitPrompt and interruptAgent. A chat-view session gets it in its chat;
 // a terminal session gets it typed into the PTY. These are internal paths:
 // the user's managed-session guards sit on the user-facing bindings only.

@@ -1,4 +1,4 @@
-package automations
+package schedules
 
 import (
 	"fmt"
@@ -14,7 +14,7 @@ func FormatScheduledPrompt(name, prompt, notify string) string {
 		return r
 	}, name))
 	if label == "" {
-		label = "Automation"
+		label = "Schedule"
 	}
 	body := strings.TrimSpace(prompt)
 	note := ""

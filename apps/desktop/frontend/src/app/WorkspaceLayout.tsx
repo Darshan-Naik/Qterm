@@ -7,7 +7,7 @@ import { WorkspaceBottomBar, WorkspaceTopBar, ZenTitleBar } from "@/features/chr
 import { RunScriptPaletteHost } from "@/features/run-script/RunScriptPaletteHost";
 import { SplitGrid, WorkspaceTabSync } from "@/features/panes";
 import { TerminalDrawer } from "@/features/terminal";
-import { AutomationsHost } from "@/features/automations";
+import { SchedulesHost } from "@/features/schedules";
 import {
   ExtensionPanelHost,
   ExtensionSidebar,
@@ -60,7 +60,7 @@ export function WorkspaceLayout() {
             <UsageModal />
           </Suspense>
         ) : null}
-        <AutomationsHost />
+        <SchedulesHost />
         <RunScriptPaletteHost />
         <WorkspaceTabSync />
       </div>

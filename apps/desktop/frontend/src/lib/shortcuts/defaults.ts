@@ -108,7 +108,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   {
     id: "newChat",
     label: "New",
-    description: "Start a session, orchestrator, automation, or bot from one prompt",
+    description: "Start a session, orchestrator, schedule, or bot from one prompt",
     group: "Agents",
     whenSettings: "allow",
   },
@@ -346,7 +346,7 @@ export const SHORTCUT_META: ShortcutMeta[] = [
   },
   {
     id: "newAutomation",
-    label: "New automation",
+    label: "New schedule",
     description: "Create a scheduled prompt for the active project",
     group: "Agents",
     whenSettings: "block",

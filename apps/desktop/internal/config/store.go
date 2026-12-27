@@ -525,18 +525,18 @@ func cloneConfig(cfg AppConfig) AppConfig {
 		}
 		cfg.AppExtensions = exts
 	}
-	if cfg.Automations != nil {
-		autos := make([]AutomationMeta, len(cfg.Automations))
-		for i, a := range cfg.Automations {
+	if cfg.Schedules != nil {
+		scheds := make([]ScheduleMeta, len(cfg.Schedules))
+		for i, a := range cfg.Schedules {
 			a.ExpiresAt = cloneInt64Ptr(a.ExpiresAt)
 			a.Runs = slices.Clone(a.Runs)
 			if a.Chat != nil {
 				c := *a.Chat
 				a.Chat = &c
 			}
-			autos[i] = a
+			scheds[i] = a
 		}
-		cfg.Automations = autos
+		cfg.Schedules = scheds
 	}
 	if cfg.AgentInstructions != nil {
 		cfg.AgentInstructions = &AgentInstructions{

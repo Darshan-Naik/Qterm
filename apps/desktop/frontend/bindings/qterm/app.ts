@@ -25,9 +25,6 @@ import * as appext$0 from "./internal/appext/models.js";
 import * as appmode$0 from "./internal/appmode/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as automations$0 from "./internal/automations/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as bots$0 from "./internal/bots/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -89,6 +86,9 @@ import * as projectscripts$0 from "./internal/projectscripts/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as pullrequest$0 from "./internal/pullrequest/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as schedules$0 from "./internal/schedules/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as symbols$0 from "./internal/symbols/models.js";
@@ -677,13 +677,6 @@ export function CallAppExtension(extensionID: string, method: string, paramsJSON
 }
 
 /**
- * CancelAutomationRun stops an in-flight run for an automation.
- */
-export function CancelAutomationRun(id: string): $CancellablePromise<void> {
-    return $Call.ByID(1580194865, id);
-}
-
-/**
  * CancelBotJob stops a live job at the user's request and keeps its session
  * readable.
  */
@@ -698,6 +691,13 @@ export function CancelBotJob(jobID: string): $CancellablePromise<void> {
  */
 export function CancelOrchestrator(orchestratorID: string): $CancellablePromise<void> {
     return $Call.ByID(1049324259, orchestratorID);
+}
+
+/**
+ * CancelScheduleRun stops an in-flight run for a schedule.
+ */
+export function CancelScheduleRun(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2247485867, id);
 }
 
 /**
@@ -1197,13 +1197,6 @@ export function CreateAgentSessionInDir(projectID: string, name: string, adapter
 }
 
 /**
- * CreateAutomation adds a user-authored automation.
- */
-export function CreateAutomation(input: automations$0.Input): $CancellablePromise<automations$0.Automation> {
-    return $Call.ByID(526787978, input);
-}
-
-/**
  * CreateBot registers a bot and opens its chat session in Home.
  */
 export function CreateBot(input: bots$0.Input): $CancellablePromise<config$0.BotMeta> {
@@ -1242,6 +1235,13 @@ export function CreatePullRequest(path: string, opts: pullrequest$0.CreateOption
     return $Call.ByID(1615550643, path, opts);
 }
 
+/**
+ * CreateSchedule adds a user-authored schedule.
+ */
+export function CreateSchedule(input: schedules$0.Input): $CancellablePromise<schedules$0.Schedule> {
+    return $Call.ByID(663279660, input);
+}
+
 export function CreateSession(projectID: string, name: string, cwd: string): $CancellablePromise<$models.SessionDTO> {
     return $Call.ByID(2952361431, projectID, name, cwd);
 }
@@ -1277,13 +1277,6 @@ export function DeleteArchivedSession(id: string): $CancellablePromise<void> {
 }
 
 /**
- * DeleteAutomation removes an automation.
- */
-export function DeleteAutomation(id: string): $CancellablePromise<void> {
-    return $Call.ByID(551910605, id);
-}
-
-/**
  * DeleteBot removes a bot with its jobs, archived ones too, its workers'
  * sessions and its schedules. Its folder (and memory) stays on disk: deleting a
  * bot by accident should not also lose what it had learned.
@@ -1316,6 +1309,13 @@ export function DeleteOrchestratorRole(id: string): $CancellablePromise<void> {
 
 export function DeletePullRequestComment(path: string, $number: number, commentID: string, kind: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1537053267, path, $number, commentID, kind);
+}
+
+/**
+ * DeleteSchedule removes a schedule.
+ */
+export function DeleteSchedule(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3928091207, id);
 }
 
 /**
@@ -2130,13 +2130,6 @@ export function ListArchivedSessions(): $CancellablePromise<$models.SessionDTO[]
 }
 
 /**
- * ListAutomations returns all scheduled automations.
- */
-export function ListAutomations(): $CancellablePromise<automations$0.Automation[] | null> {
-    return $Call.ByID(3861691375);
-}
-
-/**
  * ListBotJobs returns the jobs on every bot's list.
  */
 export function ListBotJobs(): $CancellablePromise<config$0.BotJobMeta[] | null> {
@@ -2242,6 +2235,13 @@ export function ListPullRequests(path: string, query: string, state: string, for
  */
 export function ListPutAwayBots(): $CancellablePromise<string[] | null> {
     return $Call.ByID(3676929050);
+}
+
+/**
+ * ListSchedules returns every schedule.
+ */
+export function ListSchedules(): $CancellablePromise<schedules$0.Schedule[] | null> {
+    return $Call.ByID(1403163153);
 }
 
 export function ListSessions(): $CancellablePromise<$models.SessionDTO[] | null> {
@@ -2496,17 +2496,17 @@ export function PluginAutoUpdate(): $CancellablePromise<$models.PluginAutoUpdate
 }
 
 /**
- * PreviewAutomationSchedule returns the next run time for a schedule draft.
- */
-export function PreviewAutomationSchedule(schedule: automations$0.Schedule): $CancellablePromise<automations$0.SchedulePreview> {
-    return $Call.ByID(2002295093, schedule);
-}
-
-/**
  * PreviewNotch shows a sample approval in the notch, Qterm in front or not.
  */
 export function PreviewNotch(): $CancellablePromise<void> {
     return $Call.ByID(739583251);
+}
+
+/**
+ * PreviewScheduleTiming returns the next run time for a timing being edited.
+ */
+export function PreviewScheduleTiming(timing: schedules$0.Timing): $CancellablePromise<schedules$0.TimingPreview> {
+    return $Call.ByID(243661888, timing);
 }
 
 /**
@@ -2859,13 +2859,6 @@ export function RunAppExtensionCommand(extensionID: string, commandID: string, a
 }
 
 /**
- * RunAutomationNow triggers a manual run.
- */
-export function RunAutomationNow(id: string): $CancellablePromise<void> {
-    return $Call.ByID(2456826495, id);
-}
-
-/**
  * RunNotchAction presses one of an alert's buttons.
  */
 export function RunNotchAction(alertID: string, actionID: string): $CancellablePromise<void> {
@@ -2877,6 +2870,13 @@ export function RunNotchAction(alertID: string, actionID: string): $CancellableP
  */
 export function RunProviderUpdate(adapterID: string): $CancellablePromise<$models.ProviderUpdate> {
     return $Call.ByID(4161672510, adapterID);
+}
+
+/**
+ * RunScheduleNow triggers a manual run.
+ */
+export function RunScheduleNow(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1528525745, id);
 }
 
 export function SaveActiveScope(scope: string): $CancellablePromise<void> {
@@ -3200,20 +3200,6 @@ export function SetAppExtensionsPaused(on: boolean): $CancellablePromise<void> {
 }
 
 /**
- * SetAutomationArchived archives an automation (pausing it) or restores it.
- */
-export function SetAutomationArchived(id: string, archived: boolean): $CancellablePromise<automations$0.Automation> {
-    return $Call.ByID(1269163698, id, archived);
-}
-
-/**
- * SetAutomationEnabled pauses or resumes an automation.
- */
-export function SetAutomationEnabled(id: string, enabled: boolean): $CancellablePromise<automations$0.Automation> {
-    return $Call.ByID(592276589, id, enabled);
-}
-
-/**
  * SetBotExpression puts a temporary mood on a bot's face.
  * durationMs <= 0 clears the expression. Unknown moods are rejected.
  */
@@ -3335,6 +3321,20 @@ export function SetProviderEnabled(id: string, enabled: boolean): $CancellablePr
  */
 export function SetProviderReleaseChannel(adapterID: string, channel: string): $CancellablePromise<$models.ProviderUpdate> {
     return $Call.ByID(2217027298, adapterID, channel);
+}
+
+/**
+ * SetScheduleArchived archives a schedule (pausing it) or restores it.
+ */
+export function SetScheduleArchived(id: string, archived: boolean): $CancellablePromise<schedules$0.Schedule> {
+    return $Call.ByID(2006709716, id, archived);
+}
+
+/**
+ * SetScheduleEnabled pauses or resumes a schedule.
+ */
+export function SetScheduleEnabled(id: string, enabled: boolean): $CancellablePromise<schedules$0.Schedule> {
+    return $Call.ByID(1388098063, id, enabled);
 }
 
 /**
@@ -3618,13 +3618,6 @@ export function UpdateAppExtension(id: string): $CancellablePromise<{ [_ in stri
 }
 
 /**
- * UpdateAutomation patches an automation.
- */
-export function UpdateAutomation(id: string, patch: automations$0.Patch): $CancellablePromise<automations$0.Automation> {
-    return $Call.ByID(3776657923, id, patch);
-}
-
-/**
  * UpdateBot changes a bot's standing fields. Who it is lives in its agent's
  * instructions, which are only read at start: when that changes its chat is
  * closed, and the next message starts it under the new ones, conversation kept.
@@ -3639,6 +3632,13 @@ export function UpdateProjectWorktreePrefs(id: string, setup: string, cleanup: s
 
 export function UpdatePullRequestBranch(path: string, $number: number, headOid: string): $CancellablePromise<pullrequest$0.ActionResult> {
     return $Call.ByID(1514880804, path, $number, headOid);
+}
+
+/**
+ * UpdateSchedule patches a schedule.
+ */
+export function UpdateSchedule(id: string, patch: schedules$0.Patch): $CancellablePromise<schedules$0.Schedule> {
+    return $Call.ByID(1335665185, id, patch);
 }
 
 /**

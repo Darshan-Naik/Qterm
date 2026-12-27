@@ -13,7 +13,7 @@ import { openPullRequest } from "@/features/pull-request/openPullRequest";
 import { openTabFromWindow } from "@/features/panels/moveTab";
 import { pruneTabStates } from "@/lib/panelTabs";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
-import { automationHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
+import { scheduleHasTab, tabProjectId, orchestratorHasTab } from "@/lib/workspaceTabs";
 import { agentsFromLiveSessions, mapLiveSessions, sortSessionsByStart } from "@/lib/sessionTitles";
 import {
   adjustUiZoom,
@@ -30,7 +30,7 @@ import {
   leaf,
 } from "@/store/ui";
 import { sessionCheckout, tabCheckout } from "@/lib/checkout";
-import { ListAutomations, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
+import { ListSchedules, ListProjects, ListSessions, OpenPanelWindows, SaveActiveScope, SaveLayout } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 type Off = (() => void) | undefined;
@@ -42,7 +42,7 @@ function on(event: string, handler: (...args: any[]) => void): Off {
 /** Wails / menu events that keep the UI in sync after bootstrap. */
 export function subscribeAppEvents(): () => void {
   // Focusing a tab, however it happens (click, keys, back/forward, a close),
-  // moves the active scope to its project. Orchestrator and automation tabs too.
+  // moves the active scope to its project. Orchestrator and schedule tabs too.
   const offFocusScope = uiStore.subscribe((s, prev) => {
     if (!s.uiReady || !s.focusedSessionId || s.focusedSessionId === prev.focusedSessionId) return;
     const session = s.sessions.find((x) => x.id === s.focusedSessionId);
@@ -173,13 +173,13 @@ export function subscribeAppEvents(): () => void {
       );
     }),
 
-    on("deeplink:automation", (payload?: { id?: string }) => {
+    on("deeplink:schedule", (payload?: { id?: string }) => {
       const id = String(payload?.id || "").trim();
       if (!id) return;
-      void Promise.all([ListAutomations(), import("@/features/automations/openAutomationDetail")]).then(
-        ([list, { openAutomationDetail }]) => {
-          const automation = (list || []).find((a) => a.id === id);
-          if (automation && automationHasTab(automation)) openAutomationDetail(automation.id, automation.projectId || "");
+      void Promise.all([ListSchedules(), import("@/features/schedules/openScheduleDetail")]).then(
+        ([list, { openScheduleDetail }]) => {
+          const schedule = (list || []).find((a) => a.id === id);
+          if (schedule && scheduleHasTab(schedule)) openScheduleDetail(schedule.id, schedule.projectId || "");
         }
       );
     }),
@@ -295,8 +295,8 @@ export function subscribeAppEvents(): () => void {
             terminalFindOpen: false,
           });
           break;
-        case "new-automation":
-          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewAutomation(""));
+        case "new-schedule":
+          void import("@/lib/workspaceEvents").then((m) => m.dispatchNewSchedule(""));
           break;
         case "new-bot":
           void import("@/lib/workspaceEvents").then((m) => m.dispatchNewBot());

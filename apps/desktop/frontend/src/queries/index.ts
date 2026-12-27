@@ -6,7 +6,7 @@ import {
   ListSessions,
   ListAgentCLIs,
   ListArchivedBotJobs,
-  ListAutomations,
+  ListSchedules,
   ListBots,
   ListBotJobs,
   GetGitStatus,
@@ -189,15 +189,15 @@ export function useInstalledIDEs() {
 
 let botsLive = false;
 
-/** Keeps bots, their jobs and automations in step with the app, whoever shows them. */
+/** Keeps bots, their jobs and schedules in step with the app, whoever shows them. */
 function ensureBotsFocusRefresh() {
   if (botsLive) return;
   botsLive = true;
   window.addEventListener("focus", () => {
     invalidateBots();
-    invalidateAutomations();
+    invalidateSchedules();
   });
-  EventsOn("automations:changed", invalidateAutomations);
+  EventsOn("schedules:changed", invalidateSchedules);
   EventsOn("bots:changed", invalidateBots);
 }
 
@@ -268,19 +268,19 @@ export function invalidateBots() {
   invalidateQuery(["bot-jobs-archived"]);
 }
 
-/** Automations with focus + subscribe refresh. */
-export function useAutomations() {
+/** Schedules with focus + subscribe refresh. */
+export function useSchedules() {
   useEffect(() => {
     ensureBotsFocusRefresh();
   }, []);
-  return useQuery(["automations"], {
-    fetcher: () => ListAutomations(),
+  return useQuery(["schedules"], {
+    fetcher: () => ListSchedules(),
     staleTime: 3_000,
     persist: false,
     refetchOnSubscribe: "always",
   });
 }
 
-export function invalidateAutomations() {
-  invalidateQuery(["automations"]);
+export function invalidateSchedules() {
+  invalidateQuery(["schedules"]);
 }

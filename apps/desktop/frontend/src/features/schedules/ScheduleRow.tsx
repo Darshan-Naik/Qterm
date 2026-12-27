@@ -11,30 +11,30 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { useSidebarNow } from "@/features/sidebar/SidebarFilter";
 import { cn } from "@/lib/utils";
 import { vtKey } from "@/lib/viewTransition";
-import { automationTabId } from "@/lib/workspaceTabs";
+import { scheduleTabId } from "@/lib/workspaceTabs";
 import { useUI } from "@/store/ui";
-import { automationActions } from "./automationActions";
-import { automationHint, automationState, type AutomationState } from "./automationRows";
-import { editAutomation } from "./AutomationsHost";
-import { formatRunTimestamp, scheduleLabel } from "./format";
-import { openAutomationDetail } from "./openAutomationDetail";
-import type { Automation } from "./types";
+import { scheduleActions } from "./scheduleActions";
+import { scheduleHint, scheduleState, type ScheduleState } from "./scheduleRows";
+import { editSchedule } from "./SchedulesHost";
+import { formatRunTimestamp, timingLabel } from "./format";
+import { openScheduleDetail } from "./openScheduleDetail";
+import type { Schedule } from "./types";
 
-const ICONS: Record<AutomationState, typeof Clock> = {
+const ICONS: Record<ScheduleState, typeof Clock> = {
   running: Loader2,
   waiting: Clock,
   scheduled: Clock,
   paused: Pause,
 };
 
-/** One automation in the sidebar, under its project or the bot it runs in. */
-export function AutomationRow({
-  automation,
+/** One schedule in the sidebar, under its project or the bot it runs in. */
+export function ScheduleRow({
+  schedule,
   color,
   className,
   children,
 }: {
-  automation: Automation;
+  schedule: Schedule;
   /** Its project's colour, or its bot's. */
   color?: string;
   className?: string;
@@ -42,22 +42,22 @@ export function AutomationRow({
   children?: ReactNode;
 }) {
   const now = useSidebarNow();
-  const active = useUI((s) => s.focusedSessionId === automationTabId(automation.id));
-  const state = automationState(automation);
+  const active = useUI((s) => s.focusedSessionId === scheduleTabId(schedule.id));
+  const state = scheduleState(schedule);
   const inRun = state === "running" || state === "waiting";
   const Icon = ICONS[state];
-  const open = () => openAutomationDetail(automation.id, automation.projectId);
+  const open = () => openScheduleDetail(schedule.id, schedule.projectId);
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div className="group/auto relative min-w-0" {...vtKey(`automation-${automation.id}`)}>
+        <div className="group/auto relative min-w-0" {...vtKey(`schedule-${schedule.id}`)}>
           <button
             type="button"
             data-nav-row=""
             onClick={open}
-            title={`${automation.name} · ${scheduleLabel(automation.schedule)} · ${
-              automation.enabled ? `next ${formatRunTimestamp(automation.nextRunAt, now)}` : "paused"
+            title={`${schedule.name} · ${timingLabel(schedule.timing)} · ${
+              schedule.enabled ? `next ${formatRunTimestamp(schedule.nextRunAt, now)}` : "paused"
             }`}
             className={cn(
               "flex min-h-7 w-full min-w-0 items-center gap-2 rounded-md px-3 py-1 text-left text-xs transition-colors",
@@ -77,19 +77,19 @@ export function AutomationRow({
               style={{ color: state === "running" ? "var(--color-status-running)" : color }}
             />
             <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate">{automation.name}</span>
+              <span className="truncate">{schedule.name}</span>
               {children}
             </span>
             <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground transition-opacity delay-150 duration-200 group-focus-within/auto:opacity-0 group-hover/auto:opacity-0">
-              {automationHint(automation, now)}
+              {scheduleHint(schedule, now)}
             </span>
           </button>
           <WithTooltip label="Archive">
             <button
               type="button"
               tabIndex={-1}
-              aria-label="Archive automation"
-              onClick={() => void automationActions.archive(automation)}
+              aria-label="Archive schedule"
+              onClick={() => void scheduleActions.archive(schedule)}
               className="pointer-events-none absolute right-3 top-1/2 flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground opacity-0 transition-opacity delay-150 duration-200 hover:text-foreground group-focus-within/auto:pointer-events-auto group-focus-within/auto:opacity-100 group-hover/auto:pointer-events-auto group-hover/auto:opacity-100"
             >
               <Archive className="size-3" />
@@ -103,32 +103,32 @@ export function AutomationRow({
           Open
         </ContextMenuItem>
         {inRun ? (
-          <ContextMenuItem onClick={() => void automationActions.stop(automation)}>
+          <ContextMenuItem onClick={() => void scheduleActions.stop(schedule)}>
             <CircleStop className="size-3.5 opacity-70" />
             Stop run
           </ContextMenuItem>
         ) : (
-          <ContextMenuItem onClick={() => void automationActions.runNow(automation)}>
+          <ContextMenuItem onClick={() => void scheduleActions.runNow(schedule)}>
             <Play className="size-3.5 opacity-70" />
             Run now
           </ContextMenuItem>
         )}
-        <ContextMenuItem onClick={() => void automationActions.togglePaused(automation)}>
-          {automation.enabled ? <Pause className="size-3.5 opacity-70" /> : <Play className="size-3.5 opacity-70" />}
-          {automation.enabled ? "Pause" : "Resume"}
+        <ContextMenuItem onClick={() => void scheduleActions.togglePaused(schedule)}>
+          {schedule.enabled ? <Pause className="size-3.5 opacity-70" /> : <Play className="size-3.5 opacity-70" />}
+          {schedule.enabled ? "Pause" : "Resume"}
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => editAutomation(automation)}>
+        <ContextMenuItem onClick={() => editSchedule(schedule)}>
           <Pencil className="size-3.5 opacity-70" />
           Edit…
         </ContextMenuItem>
-        <ContextMenuItem onClick={() => void automationActions.archive(automation)}>
+        <ContextMenuItem onClick={() => void scheduleActions.archive(schedule)}>
           <Archive className="size-3.5 opacity-70" />
           Archive
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
           className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-          onClick={() => void automationActions.remove(automation)}
+          onClick={() => void scheduleActions.remove(schedule)}
         >
           <Trash2 className="size-3.5 opacity-70" />
           Delete…

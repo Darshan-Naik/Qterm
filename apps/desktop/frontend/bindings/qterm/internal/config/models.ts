@@ -290,9 +290,9 @@ export interface AppConfig {
     "appExtensions"?: AppExtensionRecord[] | null;
 
     /**
-     * Automations are scheduled prompts the app delivers to agent sessions.
+     * Schedules are prompts the app sends to agent sessions at set times.
      */
-    "automations"?: AutomationMeta[] | null;
+    "automations"?: ScheduleMeta[] | null;
 
     /**
      * AgentInstructions are standing notes added to new agent sessions.
@@ -425,64 +425,6 @@ export interface ArchivedBotJobMeta {
     "restoredAt"?: number;
     "archivedAt": number;
     "session"?: SessionMeta | null;
-}
-
-/**
- * AutomationChat is the model, effort and mode a run's chat uses.
- */
-export interface AutomationChat {
-    "model"?: string;
-    "effort"?: string;
-    "permissionMode"?: string;
-}
-
-/**
- * AutomationMeta is one scheduled prompt (mirrors internal/automations.Automation).
- */
-export interface AutomationMeta {
-    "id": string;
-    "projectId": string;
-    "name": string;
-    "prompt": string;
-    "schedule": AutomationSchedule;
-    "adapterId"?: string;
-    "sessionMode": string;
-    "sessionId"?: string;
-    "notify": string;
-    "enabled": boolean;
-    "nextRunAt": number;
-    "lastRunAt"?: number;
-    "expiresAt": number | null;
-    "createdAt": number;
-    "createdBy"?: string;
-    "runs": AutomationRunMeta[] | null;
-    "runCount"?: number;
-    "chat"?: AutomationChat | null;
-    "archivedAt"?: number;
-}
-
-/**
- * AutomationRunMeta is one past run.
- */
-export interface AutomationRunMeta {
-    "id": string;
-    "scheduledFor": number;
-    "startedAt": number;
-    "endedAt"?: number;
-    "status": string;
-    "trigger": string;
-    "sessionId"?: string;
-    "summary"?: string;
-    "error"?: string;
-}
-
-/**
- * AutomationSchedule is interval or five-field cron.
- */
-export interface AutomationSchedule {
-    "kind": string;
-    "everyMinutes"?: number;
-    "expr"?: string;
 }
 
 /**
@@ -801,6 +743,64 @@ export interface ProjectMeta {
      * its scripts. Empty uses the detected one.
      */
     "packageManager"?: string;
+}
+
+/**
+ * ScheduleChat is the model, effort and mode a run's chat uses.
+ */
+export interface ScheduleChat {
+    "model"?: string;
+    "effort"?: string;
+    "permissionMode"?: string;
+}
+
+/**
+ * ScheduleMeta is one of them (mirrors internal/schedules.Schedule).
+ */
+export interface ScheduleMeta {
+    "id": string;
+    "projectId": string;
+    "name": string;
+    "prompt": string;
+    "schedule": ScheduleTiming;
+    "adapterId"?: string;
+    "sessionMode": string;
+    "sessionId"?: string;
+    "notify": string;
+    "enabled": boolean;
+    "nextRunAt": number;
+    "lastRunAt"?: number;
+    "expiresAt": number | null;
+    "createdAt": number;
+    "createdBy"?: string;
+    "runs": ScheduleRunMeta[] | null;
+    "runCount"?: number;
+    "chat"?: ScheduleChat | null;
+    "archivedAt"?: number;
+}
+
+/**
+ * ScheduleRunMeta is one past run.
+ */
+export interface ScheduleRunMeta {
+    "id": string;
+    "scheduledFor": number;
+    "startedAt": number;
+    "endedAt"?: number;
+    "status": string;
+    "trigger": string;
+    "sessionId"?: string;
+    "summary"?: string;
+    "error"?: string;
+}
+
+/**
+ * ScheduleTiming is when one runs: an interval or five-field cron.
+ */
+export interface ScheduleTiming {
+    "kind": string;
+    "everyMinutes"?: number;
+    "expr"?: string;
 }
 
 export interface SessionMeta {

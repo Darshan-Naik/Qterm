@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"qterm/internal/automations"
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/project"
+	"qterm/internal/schedules"
 	"qterm/internal/sessionlaunch"
 
 	"github.com/google/uuid"
@@ -247,12 +247,12 @@ func (a *App) DeleteBot(botID string) error {
 
 // deleteBotSchedules drops the schedules that run in a bot's conversation.
 func (a *App) deleteBotSchedules(sessionID string) {
-	if a.automations == nil || sessionID == "" {
+	if a.schedules == nil || sessionID == "" {
 		return
 	}
-	for _, auto := range a.automations.List() {
-		if auto.SessionID == sessionID && auto.SessionMode == automations.SessionSame {
-			_ = a.automations.Delete(auto.ID)
+	for _, sched := range a.schedules.List() {
+		if sched.SessionID == sessionID && sched.SessionMode == schedules.SessionSame {
+			_ = a.schedules.Delete(sched.ID)
 		}
 	}
 }

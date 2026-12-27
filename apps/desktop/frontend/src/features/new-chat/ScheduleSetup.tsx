@@ -1,40 +1,40 @@
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
-  AutomationScheduleFields,
-  DEFAULT_SCHEDULE_DRAFT,
+  TimingFields,
+  DEFAULT_TIMING_DRAFT,
   type ExpiryChoice,
-  type ScheduleDraft,
-  type SchedulePreview,
-} from "@/features/automations";
+  type TimingDraft,
+  type TimingPreview,
+} from "@/features/schedules";
 import { SetupRow } from "./SetupRow";
 
-export type AutomationSetupState = {
+export type ScheduleSetupState = {
   name: string;
-  schedule: ScheduleDraft;
+  timing: TimingDraft;
   sessionMode: string;
   notify: string;
   expiry: ExpiryChoice;
 };
 
-export const DEFAULT_AUTOMATION_SETUP: AutomationSetupState = {
+export const DEFAULT_SCHEDULE_SETUP: ScheduleSetupState = {
   name: "",
-  schedule: DEFAULT_SCHEDULE_DRAFT,
+  timing: DEFAULT_TIMING_DRAFT,
   sessionMode: "same",
   notify: "on-alert",
   expiry: "7d",
 };
 
-type AutomationSetupProps = {
-  value: AutomationSetupState;
-  onChange: (patch: Partial<AutomationSetupState>) => void;
+type ScheduleSetupProps = {
+  value: ScheduleSetupState;
+  onChange: (patch: Partial<ScheduleSetupState>) => void;
   /** What the name falls back to when left empty. */
   namePlaceholder: string;
-  preview: SchedulePreview | null;
+  preview: TimingPreview | null;
 };
 
-/** An automation's settings the prompt box doesn't cover. */
-export function AutomationSetup({ value, onChange, namePlaceholder, preview }: AutomationSetupProps) {
+/** A schedule's settings the prompt box doesn't cover. */
+export function ScheduleSetup({ value, onChange, namePlaceholder, preview }: ScheduleSetupProps) {
   return (
     <div className="flex flex-col gap-3">
       <SetupRow label="Name">
@@ -46,9 +46,9 @@ export function AutomationSetup({ value, onChange, namePlaceholder, preview }: A
         />
       </SetupRow>
       <SetupRow label="Runs">
-        <AutomationScheduleFields
-          draft={value.schedule}
-          onChange={(schedule) => onChange({ schedule })}
+        <TimingFields
+          draft={value.timing}
+          onChange={(timing) => onChange({ timing })}
           preview={preview}
         />
       </SetupRow>

@@ -22,7 +22,7 @@ import { useComposerAttachments } from "@/features/chat/composer/useComposerAtta
 import { DictateButton, DictationView, useDictation, useInlineDictation } from "@/features/dictation";
 import { Doodle } from "@/features/doodle";
 import { usePromptMenu } from "@/features/prompt";
-import { scheduleFromDraft, useSchedulePreview } from "@/features/automations";
+import { timingFromDraft, useTimingPreview } from "@/features/schedules";
 import { BOT_TEMPLATES } from "@/features/bots";
 import type { GitWorktree } from "@/features/git/types";
 import { hireableRoles, rosterRoleIds, useOrchestratorRolesOff, useOrchestratorsData } from "@/features/orchestrators";
@@ -30,7 +30,7 @@ import { checkoutId } from "@/lib/checkout";
 import { errorMessage } from "@/lib/errorMessage";
 import { MOTION_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { AutomationSetup } from "./AutomationSetup";
+import { ScheduleSetup } from "./ScheduleSetup";
 import { BotSetup } from "./BotSetup";
 import { NewChatGreeting } from "./NewChatGreeting";
 import { NEW_CHAT_KIND_LOOKS, NewChatKindTabs } from "./NewChatKindTabs";
@@ -39,7 +39,7 @@ import { NewChatWorktreePicker } from "./NewChatWorktreePicker";
 import { clearNewChatDraft, onNewChatDraft, readNewChatDraft, writeNewChatDraft, type NewChatDraft } from "./newChatDraft";
 import { titleFromText, type NewChatKind } from "./newChatMemory";
 import { openNewChatTab } from "./newChatTab";
-import { createAutomation, createBot, startSession, startOrchestrator } from "./sendNewChat";
+import { createSchedule, createBot, startSession, startOrchestrator } from "./sendNewChat";
 import { OrchestratorSetup } from "./OrchestratorSetup";
 import { useNewChatAgent } from "./useNewChatAgent";
 import { useNewChatPlace } from "./useNewChatPlace";
@@ -54,7 +54,7 @@ const ICON_BUTTON_CLASS =
   "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:opacity-40";
 
 /**
- * The New tab: a prompt box that starts a session, orchestrator, automation or bot
+ * The New tab: a prompt box that starts a session, orchestrator, schedule or bot
  * in a picked project and agent. Nothing is made until it is sent; then what
  * it made takes this tab's place. The workspace shows it too while no tab is
  * open, and then it has no pane.
@@ -81,15 +81,15 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
   // Some agents only have a terminal interface: their session opens in one.
   const inChat = Boolean(agent?.chat);
   const canAttach = kind === "session" && inChat;
-  // An automation runs in the project itself, whichever checkouts it has.
+  // A schedule runs in the project itself, whichever checkouts it has.
   const picksWorktree = kind === "session" || kind === "orchestrator";
 
   // ── Each kind's settings ──────────────────────────────────────────────
   const { roles } = useOrchestratorsData();
   const hireable = useMemo(() => hireableRoles(roles), [roles]);
   const roleIds = rosterRoleIds(draft.orchestrator.roster, hireable, useOrchestratorRolesOff(projectId, kind === "orchestrator"));
-  const schedule = useMemo(() => scheduleFromDraft(draft.automation.schedule), [draft.automation.schedule]);
-  const preview = useSchedulePreview(schedule, kind === "automation");
+  const timing = useMemo(() => timingFromDraft(draft.schedule.timing), [draft.schedule.timing]);
+  const preview = useTimingPreview(timing, kind === "schedule");
 
   const applyTemplate = (templateId: string) => {
     const t = BOT_TEMPLATES.find((x) => x.id === templateId);
@@ -141,7 +141,7 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
       ? Boolean(agent) && (text.length > 0 || (canAttach && attachments.length > 0))
       : kind === "orchestrator"
         ? Boolean(agent) && text.length > 0 && hireable.length > 0
-        : kind === "automation"
+        : kind === "schedule"
           ? Boolean(agent) && text.length > 0 && preview?.ok === true
           : draft.bot.name.trim().length > 0;
   const canSend = ready && !sending && !missing;
@@ -164,8 +164,8 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
         });
       } else if (kind === "orchestrator") {
         await startOrchestrator({ projectId, worktree, adapterId, brief: text, roleIds, setup: draft.orchestrator, choices });
-      } else if (kind === "automation") {
-        await createAutomation({ projectId, adapterId, prompt: text, setup: draft.automation, choices });
+      } else if (kind === "schedule") {
+        await createSchedule({ projectId, adapterId, prompt: text, setup: draft.schedule, choices });
       } else {
         await createBot({ adapterId, soul: draft.text, setup: draft.bot, choices });
       }
@@ -257,10 +257,10 @@ export function NewChatPanel({ paneId }: { paneId?: string }) {
                   value={draft.orchestrator}
                   onChange={(patch) => setDraft({ orchestrator: { ...draft.orchestrator, ...patch } })}
                 />
-              ) : kind === "automation" ? (
-                <AutomationSetup
-                  value={draft.automation}
-                  onChange={(patch) => setDraft({ automation: { ...draft.automation, ...patch } })}
+              ) : kind === "schedule" ? (
+                <ScheduleSetup
+                  value={draft.schedule}
+                  onChange={(patch) => setDraft({ schedule: { ...draft.schedule, ...patch } })}
                   namePlaceholder={titleFromText(text)}
                   preview={preview}
                 />

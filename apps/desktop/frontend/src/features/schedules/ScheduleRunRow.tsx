@@ -3,7 +3,7 @@ import { InlineMarkdown } from "@/components/markdown/InlineMarkdown";
 import { firstMarkdownLine } from "@/lib/inlineMarkdown";
 import { cn } from "@/lib/utils";
 import { formatRunDuration, formatRunTimestamp, runStatusLabel } from "./format";
-import type { AutomationRun } from "./types";
+import type { ScheduleRun } from "./types";
 
 const RUN_TONE: Record<string, string> = {
   running: "text-sky-500",
@@ -23,13 +23,13 @@ function RunIcon({ status }: { status: string }) {
 }
 
 /** One run in the history: how it went, when, and the session it ran in. */
-export function AutomationRunRow({
+export function ScheduleRunRow({
   run,
   now,
   selected,
   onSelect,
 }: {
-  run: AutomationRun;
+  run: ScheduleRun;
   now: number;
   selected: boolean;
   onSelect: (sessionId: string) => void;

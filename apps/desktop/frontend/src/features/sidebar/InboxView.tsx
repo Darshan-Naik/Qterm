@@ -5,7 +5,7 @@ import { isUnbound } from "@/lib/sessions";
 import { isPanelTerminal } from "@/lib/terminalDrawerState";
 import { projectAccent } from "@/lib/projectColors";
 import { isSessionWorktree } from "@/features/git";
-import { AutomationRow, useSidebarAutomations, type Automation } from "@/features/automations";
+import { ScheduleRow, useSidebarSchedules, type Schedule } from "@/features/schedules";
 import {
   OrchestratorRow,
   collectOrchestratorSessionIds,
@@ -51,7 +51,7 @@ import { matchedOnlyInConversation, sessionMatchesQuery, textMatchesQuery } from
 /** While a menu holds the list, look again this often: closing one fires nothing we hear. */
 const MENU_RECHECK_MS = 300;
 
-type Entry = InboxEntry<OrchestratorItem, Automation>;
+type Entry = InboxEntry<OrchestratorItem, Schedule>;
 
 function basename(path: string): string {
   const n = (path || "").replace(/\/+$/, "");
@@ -113,18 +113,18 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     [listed]
   );
 
-  const automations = useSidebarAutomations();
+  const schedules = useSidebarSchedules();
   // As the project tree lists them: in a known project, or Home.
-  const scopedAutomations = useMemo(
+  const scopedSchedules = useMemo(
     () =>
-      automations.filter(
+      schedules.filter(
         ({ projectId: pid }) => inScope(pid) && (isUnbound(pid) || projects.some((p) => p.id === pid))
       ),
-    [automations, inScope, projects]
+    [schedules, inScope, projects]
   );
   const entries = useMemo(
-    () => buildInboxEntries(listed, scopedOrchestrators, scopedAutomations),
-    [listed, scopedOrchestrators, scopedAutomations]
+    () => buildInboxEntries(listed, scopedOrchestrators, scopedSchedules),
+    [listed, scopedOrchestrators, scopedSchedules]
   );
   const entryByKey = useMemo(() => new Map(entries.map((e) => [e.key, e] as const)), [entries]);
 
@@ -237,12 +237,12 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
           </div>,
         ];
       }
-      if (entry.kind === "automation") {
+      if (entry.kind === "schedule") {
         const line = lineFor(entry.projectId);
         return [
-          <AutomationRow key={entry.key} automation={entry.automation} color={line?.color}>
+          <ScheduleRow key={entry.key} schedule={entry.schedule} color={line?.color}>
             {line ? <SessionProjectLine line={line} /> : null}
-          </AutomationRow>,
+          </ScheduleRow>,
         ];
       }
       if (entry.kind === "extension") {
@@ -325,14 +325,14 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
     const byConversation = listed.filter(
       (s) => !titled.has(s.id) && matchedOnlyInConversation(s, query, contentIds)
     );
-    const automationHits = scopedAutomations.filter((a) => textMatchesQuery(a.name, query));
-    return { orchestratorHits, automationHits, byTitle, byConversation };
+    const scheduleHits = scopedSchedules.filter((a) => textMatchesQuery(a.name, query));
+    return { orchestratorHits, scheduleHits, byTitle, byConversation };
     // activityAt is read for order only; a status flip shouldn't reshuffle results.
-  }, [query, scopedOrchestrators, scopedAutomations, listed, contentIds, projectById, startedAt]);
+  }, [query, scopedOrchestrators, scopedSchedules, listed, contentIds, projectById, startedAt]);
 
   const hitCount = searchHits
     ? searchHits.orchestratorHits.length +
-      searchHits.automationHits.length +
+      searchHits.scheduleHits.length +
       searchHits.byTitle.length +
       searchHits.byConversation.length
     : 0;
@@ -352,13 +352,13 @@ export function InboxView({ groupBy, projectId }: { groupBy: InboxGroupBy; proje
             pinned: false,
           })
         )}
-        {searchHits.automationHits.map((automation) =>
+        {searchHits.scheduleHits.map((schedule) =>
           renderEntry({
-            kind: "automation",
-            key: `automation:${automation.id}`,
-            automation,
+            kind: "schedule",
+            key: `schedule:${schedule.id}`,
+            schedule,
             ids: [],
-            projectId: automation.projectId,
+            projectId: schedule.projectId,
             pinned: false,
           })
         )}

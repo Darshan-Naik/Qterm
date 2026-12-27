@@ -1,7 +1,7 @@
 import { clock12 } from "./clock.ts";
 import { cronInWords } from "./cronWords.ts";
-import { WEEKDAYS, parseCronPreset } from "./schedule.ts";
-import type { Automation, AutomationRun } from "./types";
+import { WEEKDAYS, parseCronPreset } from "./timing.ts";
+import type { Schedule, ScheduleRun } from "./types";
 
 export function formatNextRun(nextRunAt: number, now = Date.now()): string {
   if (!nextRunAt) return "Not scheduled";
@@ -67,26 +67,26 @@ export function runStatusLabel(status: string): string {
   }
 }
 
-export function isAutomationRunning(item: Pick<Automation, "runs">): boolean {
-  const latest: AutomationRun | undefined = item.runs?.[0];
+export function isScheduleRunning(item: Pick<Schedule, "runs">): boolean {
+  const latest: ScheduleRun | undefined = item.runs?.[0];
   return latest?.status === "running" || latest?.status === "waiting";
 }
 
-type ScheduleLike = { kind: string; everyMinutes?: number; expr?: string };
+type TimingLike = { kind: string; everyMinutes?: number; expr?: string };
 
 /** A schedule in a word or two, for a row: "Daily 9:00 AM", "Every 2 hours". */
-export function scheduleLabel(schedule: ScheduleLike): string {
-  if (schedule.kind === "interval") {
-    const m = schedule.everyMinutes || 0;
+export function timingLabel(timing: TimingLike): string {
+  if (timing.kind === "interval") {
+    const m = timing.everyMinutes || 0;
     if (m === 60) return "Every hour";
     if (m === 1440) return "Every day";
     if (m > 0 && m % 1440 === 0) return `Every ${m / 1440} days`;
     if (m > 0 && m % 60 === 0) return `Every ${m / 60} hours`;
     return `Every ${m}m`;
   }
-  if (!schedule.expr) return "Custom";
-  const preset = parseCronPreset(schedule.expr);
-  if (!preset) return cronInWords(schedule.expr) ?? `Cron ${schedule.expr}`;
+  if (!timing.expr) return "Custom";
+  const preset = parseCronPreset(timing.expr);
+  if (!preset) return cronInWords(timing.expr) ?? `Cron ${timing.expr}`;
   const at = clock12(preset.hour, preset.minute);
   if (preset.preset === "daily") return `Daily ${at}`;
   if (preset.preset === "weekdays") return `Weekdays ${at}`;

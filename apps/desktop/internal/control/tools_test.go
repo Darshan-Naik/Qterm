@@ -41,21 +41,21 @@ func (stubHost) RenameSession(string, string, string) error               { retu
 func (stubHost) NotifyUser(string, string, string, bool) (Delivery, error) {
 	return Delivery{OK: true}, nil
 }
-func (stubHost) ReadHandoff(string, string) (string, error)            { return "hi", nil }
-func (stubHost) SessionStatus(string) SessionStatus                    { return SessionStatus{} }
-func (stubHost) BrowserOpen(string, map[string]any) (any, error)       { return nil, nil }
-func (stubHost) BrowserListTabs(string, map[string]any) (any, error)   { return nil, nil }
-func (stubHost) BrowserNavigate(string, map[string]any) (any, error)   { return nil, nil }
-func (stubHost) BrowserClose(string, map[string]any) (any, error)      { return nil, nil }
-func (stubHost) BrowserSnapshot(string, map[string]any) (any, error)   { return nil, nil }
-func (stubHost) BrowserAct(string, map[string]any) (any, error)        { return nil, nil }
-func (stubHost) BrowserAnnotate(string, map[string]any) (any, error)   { return nil, nil }
-func (stubHost) AutomationsList(string, map[string]any) (any, error)   { return nil, nil }
-func (stubHost) AutomationsCreate(string, map[string]any) (any, error) { return nil, nil }
-func (stubHost) AutomationsUpdate(string, map[string]any) (any, error) { return nil, nil }
-func (stubHost) AutomationsDelete(string, map[string]any) (any, error) { return nil, nil }
-func (stubHost) AutomationsRunNow(string, map[string]any) (any, error) { return nil, nil }
-func (stubHost) AutomationsCancel(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) ReadHandoff(string, string) (string, error)          { return "hi", nil }
+func (stubHost) SessionStatus(string) SessionStatus                  { return SessionStatus{} }
+func (stubHost) BrowserOpen(string, map[string]any) (any, error)     { return nil, nil }
+func (stubHost) BrowserListTabs(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) BrowserNavigate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) BrowserClose(string, map[string]any) (any, error)    { return nil, nil }
+func (stubHost) BrowserSnapshot(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) BrowserAct(string, map[string]any) (any, error)      { return nil, nil }
+func (stubHost) BrowserAnnotate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) SchedulesList(string, map[string]any) (any, error)   { return nil, nil }
+func (stubHost) SchedulesCreate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) SchedulesUpdate(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) SchedulesDelete(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) SchedulesRunNow(string, map[string]any) (any, error) { return nil, nil }
+func (stubHost) SchedulesCancel(string, map[string]any) (any, error) { return nil, nil }
 func (stubHost) GetSessionStatus(string, map[string]any) (any, error) {
 	return map[string]any{"ok": true}, nil
 }

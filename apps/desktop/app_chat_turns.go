@@ -15,7 +15,7 @@ import (
 
 // What happens when an agent finishes a turn or its session goes: a bot's
 // worker reports to its bot, followed sessions tell their bots, and
-// anything waiting on the turn (an automation run) wakes.
+// anything waiting on the turn (a scheduled run) wakes.
 
 var errSessionClosed = errors.New("The session closed.")
 

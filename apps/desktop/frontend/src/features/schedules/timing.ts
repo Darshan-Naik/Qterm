@@ -1,12 +1,12 @@
-import type { AutomationSchedule } from "./types";
+import type { ScheduleTiming } from "./types";
 
-export type SchedulePreset = "interval" | "daily" | "weekdays" | "weekly" | "cron";
+export type TimingPreset = "interval" | "daily" | "weekdays" | "weekly" | "cron";
 
 export type IntervalUnit = "minutes" | "hours";
 
 /** Schedule fields as typed: they stay text until used, so one can be cleared mid-edit. */
-export type ScheduleDraft = {
-  preset: SchedulePreset;
+export type TimingDraft = {
+  preset: TimingPreset;
   /** How often, in `unit`. */
   every: string;
   unit: IntervalUnit;
@@ -16,7 +16,7 @@ export type ScheduleDraft = {
   cronExpr: string;
 };
 
-export const SCHEDULE_PRESETS: ReadonlyArray<readonly [SchedulePreset, string]> = [
+export const TIMING_PRESETS: ReadonlyArray<readonly [TimingPreset, string]> = [
   ["interval", "Every…"],
   ["daily", "Daily"],
   ["weekdays", "Weekdays"],
@@ -41,7 +41,7 @@ const DEFAULT_CRON = "0 9 * * 1-5";
 const MAX_MINUTES = 365 * 24 * 60;
 const UNIT_MINUTES: Record<IntervalUnit, number> = { minutes: 1, hours: 60 };
 
-export const DEFAULT_SCHEDULE_DRAFT: ScheduleDraft = {
+export const DEFAULT_TIMING_DRAFT: TimingDraft = {
   preset: "interval",
   every: String(DEFAULT_EVERY),
   unit: "minutes",
@@ -56,14 +56,14 @@ export function clampInt(raw: string, min: number, max: number, fallback: number
   return Math.min(max, Math.max(min, n));
 }
 
-const everyOf = (draft: ScheduleDraft): number =>
+const everyOf = (draft: TimingDraft): number =>
   clampInt(draft.every, 1, MAX_MINUTES / UNIT_MINUTES[draft.unit], draft.unit === "hours" ? 1 : DEFAULT_EVERY);
 
-const timeOf = (draft: ScheduleDraft): string => (/^\d{2}:\d{2}$/.test(draft.time) ? draft.time : DEFAULT_TIME);
+const timeOf = (draft: TimingDraft): string => (/^\d{2}:\d{2}$/.test(draft.time) ? draft.time : DEFAULT_TIME);
 
 export function parseCronPreset(
   expr: string
-): { preset: SchedulePreset; hour: number; minute: number; weekday?: number } | null {
+): { preset: TimingPreset; hour: number; minute: number; weekday?: number } | null {
   const normalized = expr.trim().replace(/\s+/g, " ");
   const valid = (minute: number, hour: number) =>
     minute >= 0 && minute <= 59 && hour >= 0 && hour <= 23;
@@ -88,29 +88,29 @@ export function parseCronPreset(
 }
 
 /** The draft an existing schedule edits as; none gives the default. */
-export function draftFromSchedule(schedule: AutomationSchedule | null | undefined): ScheduleDraft {
-  if (schedule?.kind === "interval") {
-    const minutes = Math.max(1, schedule.everyMinutes || DEFAULT_EVERY);
+export function draftFromTiming(timing: ScheduleTiming | null | undefined): TimingDraft {
+  if (timing?.kind === "interval") {
+    const minutes = Math.max(1, timing.everyMinutes || DEFAULT_EVERY);
     const unit: IntervalUnit = minutes % 60 === 0 ? "hours" : "minutes";
-    return { ...DEFAULT_SCHEDULE_DRAFT, every: String(minutes / UNIT_MINUTES[unit]), unit };
+    return { ...DEFAULT_TIMING_DRAFT, every: String(minutes / UNIT_MINUTES[unit]), unit };
   }
-  if (schedule?.kind === "cron") {
-    const expr = schedule.expr || DEFAULT_CRON;
+  if (timing?.kind === "cron") {
+    const expr = timing.expr || DEFAULT_CRON;
     const parsed = parseCronPreset(expr);
-    if (!parsed) return { ...DEFAULT_SCHEDULE_DRAFT, preset: "cron", cronExpr: expr };
+    if (!parsed) return { ...DEFAULT_TIMING_DRAFT, preset: "cron", cronExpr: expr };
     return {
-      ...DEFAULT_SCHEDULE_DRAFT,
+      ...DEFAULT_TIMING_DRAFT,
       preset: parsed.preset,
       time: [parsed.hour, parsed.minute].map((n) => String(n).padStart(2, "0")).join(":"),
-      weekday: parsed.weekday ?? DEFAULT_SCHEDULE_DRAFT.weekday,
+      weekday: parsed.weekday ?? DEFAULT_TIMING_DRAFT.weekday,
       cronExpr: expr,
     };
   }
-  return DEFAULT_SCHEDULE_DRAFT;
+  return DEFAULT_TIMING_DRAFT;
 }
 
 /** The schedule a draft runs on, out-of-range numbers clamped. */
-export function scheduleFromDraft(draft: ScheduleDraft): AutomationSchedule {
+export function timingFromDraft(draft: TimingDraft): ScheduleTiming {
   const [hour, minute] = timeOf(draft).split(":").map(Number);
   switch (draft.preset) {
     case "interval":
@@ -127,7 +127,7 @@ export function scheduleFromDraft(draft: ScheduleDraft): AutomationSchedule {
 }
 
 /** Tidies the typed fields on blur, so they show what will run. */
-export function commitDraft(draft: ScheduleDraft): ScheduleDraft {
+export function commitDraft(draft: TimingDraft): TimingDraft {
   return { ...draft, every: String(everyOf(draft)), time: timeOf(draft) };
 }
 
@@ -135,7 +135,7 @@ export type ExpiryChoice = "keep" | "never" | "1d" | "7d" | "30d";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** When an automation stops; `keep` keeps the one it had. */
+/** When a schedule stops; `keep` keeps the one it had. */
 export function expiresAtFor(choice: ExpiryChoice, kept: number | null = null, now = Date.now()): number | null {
   switch (choice) {
     case "keep":

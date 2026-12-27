@@ -66,10 +66,10 @@ import {
 import { ProjectShortcuts, TerminalShortcuts } from "@/lib/menuShortcuts";
 import { undockSession } from "@/features/panels";
 import { GitMenuLabel, GitToolkitPopover, isSessionWorktree, openGitToolkitAt } from "@/features/git";
-import { formatNextRun, formatRunTimestamp, scheduleLabel } from "@/features/automations/format";
-import type { Automation } from "@/features/automations/types";
+import { formatNextRun, formatRunTimestamp, timingLabel } from "@/features/schedules/format";
+import type { Schedule } from "@/features/schedules/types";
 import { useOrchestratorsData } from "@/features/orchestrators";
-import { useAutomations, useBots, useGitStatus } from "@/queries";
+import { useSchedules, useBots, useGitStatus } from "@/queries";
 import { RENAME_SESSION_EVENT } from "@/features/panes/PaneTitle";
 import { dismissExclusiveMenus } from "@/hooks/useExclusiveMenu";
 import { AgentMark } from "./AgentMark";
@@ -184,15 +184,15 @@ export function SessionRow({
   const lock = useSessionLock(session.id);
   const hasHistory = useHasAgentHistory(session);
   const { data: botsData } = useBots();
-  const { data: automationsData } = useAutomations();
+  const { data: schedulesData } = useSchedules();
   const { orchestrators } = useOrchestratorsData();
   const [backendManager, setBackendManager] = useState<ManagedOwner | null | undefined>(undefined);
 
-  const automation = useMemo<Automation | null>(() => {
-    const list = (automationsData as Automation[] | undefined) || [];
+  const schedule = useMemo<Schedule | null>(() => {
+    const list = (schedulesData as Schedule[] | undefined) || [];
     const bound = list.filter((a) => a.sessionId === session.id && !a.archivedAt);
     return bound.find((a) => a.enabled) ?? bound[0] ?? null;
-  }, [automationsData, session.id]);
+  }, [schedulesData, session.id]);
 
   const inferredManager = useMemo<ManagedOwner | null>(() => {
     const bots = (botsData as BotMetaLite[] | undefined) || [];
@@ -543,12 +543,12 @@ export function SessionRow({
                 ) : null}
                 <SessionPullRequestMark session={session} />
                 {/* The orb already says the session is live, so its time would only repeat it. */}
-                {automation?.enabled && !live && !editing ? (
+                {schedule?.enabled && !live && !editing ? (
                   <NextRunTail
-                    nextRunAt={automation.nextRunAt}
+                    nextRunAt={schedule.nextRunAt}
                     now={sidebarNow}
                     hidden={rowActive}
-                    title={`${automation.name} · ${scheduleLabel(automation.schedule)} · next ${formatRunTimestamp(automation.nextRunAt, sidebarNow)}`}
+                    title={`${schedule.name} · ${timingLabel(schedule.timing)} · next ${formatRunTimestamp(schedule.nextRunAt, sidebarNow)}`}
                   />
                 ) : age && !live && !editing ? (
                   <span
@@ -636,14 +636,14 @@ export function SessionRow({
                     detail: {
                       sessionId: session.id,
                       projectId: session.projectId,
-                      automationId: automation?.id,
+                      scheduleId: schedule?.id,
                     },
                   })
                 );
               }}
             >
               <CalendarClock className="size-3.5 opacity-70" />
-              {automation ? "Edit schedule…" : "Schedule this session…"}
+              {schedule ? "Edit schedule…" : "Schedule this session…"}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => void switchSessionView(session.id, isChat ? "cli" : "chat")}

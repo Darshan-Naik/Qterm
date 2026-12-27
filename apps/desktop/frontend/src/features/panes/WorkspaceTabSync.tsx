@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { Automation } from "@/features/automations/types";
+import type { Schedule } from "@/features/schedules/types";
 import { useOrchestratorsData } from "@/features/orchestrators/useOrchestrators";
 import { closeWorkspaceTab } from "@/lib/openWorkspaceTab";
 import {
-  automationHasTab,
+  scheduleHasTab,
   staleWorkspaceTabs,
   orchestratorHasTab,
   withTabProjects,
   type WorkspaceTabKind,
 } from "@/lib/workspaceTabs";
-import { useAutomations } from "@/queries";
+import { useSchedules } from "@/queries";
 import { collectSessionIds, uiStore } from "@/store/ui";
 
 /** Keeps each tab's project (for its scope and colour) in step with its list. Null items: not loaded yet. */
@@ -26,7 +26,7 @@ function useTabProjects<T extends { id: string; projectId?: string }>(
   }, [kind, items, hasTab]);
 }
 
-/** Closes the open tabs of one kind whose orchestrator or automation went away. Null items: not loaded yet. */
+/** Closes the open tabs of one kind whose orchestrator or schedule went away. Null items: not loaded yet. */
 function useCloseStaleTabs<T extends { id: string }>(
   kind: WorkspaceTabKind,
   items: readonly T[] | null,
@@ -45,20 +45,20 @@ function useCloseStaleTabs<T extends { id: string }>(
 }
 
 /**
- * Deleting or archiving an orchestrator or automation, from anywhere (a row, its own
+ * Deleting or archiving an orchestrator or schedule, from anywhere (a row, its own
  * tab, an agent), closes its tab once the list says so. It also keeps which
  * project each tab belongs to.
  */
 export function WorkspaceTabSync() {
   const { orchestrators, loaded } = useOrchestratorsData();
-  const { data } = useAutomations();
-  const automations = useMemo(
-    () => (data === undefined ? null : ((data as Automation[] | null) ?? [])),
+  const { data } = useSchedules();
+  const schedules = useMemo(
+    () => (data === undefined ? null : ((data as Schedule[] | null) ?? [])),
     [data]
   );
   useTabProjects("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
-  useTabProjects("automation", automations, automationHasTab);
+  useTabProjects("schedule", schedules, scheduleHasTab);
   useCloseStaleTabs("orchestrator", loaded ? orchestrators : null, orchestratorHasTab);
-  useCloseStaleTabs("automation", automations, automationHasTab);
+  useCloseStaleTabs("schedule", schedules, scheduleHasTab);
   return null;
 }

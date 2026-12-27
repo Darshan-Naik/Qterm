@@ -1,8 +1,8 @@
-export type AutomationSchedule =
+export type ScheduleTiming =
   | { kind: "interval"; everyMinutes: number; expr?: string }
   | { kind: "cron"; expr: string; everyMinutes?: number };
 
-export type AutomationRun = {
+export type ScheduleRun = {
   id: string;
   scheduledFor: number;
   startedAt: number;
@@ -15,14 +15,14 @@ export type AutomationRun = {
 };
 
 /** Model, effort and mode a run's chat uses, for that run only. */
-export type AutomationChat = { model?: string; effort?: string; permissionMode?: string };
+export type ScheduleChat = { model?: string; effort?: string; permissionMode?: string };
 
-export type Automation = {
+export type Schedule = {
   id: string;
   projectId: string;
   name: string;
   prompt: string;
-  schedule: AutomationSchedule;
+  timing: ScheduleTiming;
   adapterId?: string;
   sessionMode: string;
   sessionId?: string;
@@ -33,22 +33,22 @@ export type Automation = {
   expiresAt: number | null;
   createdAt: number;
   createdBy?: string;
-  runs: AutomationRun[];
+  runs: ScheduleRun[];
   runCount?: number;
-  chat?: AutomationChat | null;
+  chat?: ScheduleChat | null;
   archivedAt?: number;
 };
 
-export type AutomationInput = {
+export type ScheduleInput = {
   projectId: string;
   name: string;
   prompt: string;
-  schedule: AutomationSchedule;
+  timing: ScheduleTiming;
   adapterId?: string;
   sessionMode: string;
   sessionId?: string;
   notify: string;
   expiresAt: number | null;
   enabled?: boolean;
-  chat?: AutomationChat;
+  chat?: ScheduleChat;
 };

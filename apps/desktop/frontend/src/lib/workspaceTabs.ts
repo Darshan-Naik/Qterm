@@ -1,16 +1,16 @@
 import { isPanelTab, parsePanelTab } from "./panelTabs.ts";
 
-// An orchestrator's or an automation's view opens as a tab in the pane tree, beside
+// An orchestrator's or a schedule's view opens as a tab in the pane tree, beside
 // session tabs, under an id no session can have. Pure helpers only, so the
 // tab ids and the restore rules can be tested without the store.
 
-export type WorkspaceTabKind = "orchestrator" | "automation";
+export type WorkspaceTabKind = "orchestrator" | "schedule";
 
 export type WorkspaceTab = { kind: WorkspaceTabKind; id: string };
 
 const PREFIX: Record<WorkspaceTabKind, string> = {
   orchestrator: "qterm-orchestrator:",
-  automation: "qterm-automation:",
+  schedule: "qterm-automation:",
 };
 
 export function workspaceTabId(kind: WorkspaceTabKind, id: string): string {
@@ -19,10 +19,10 @@ export function workspaceTabId(kind: WorkspaceTabKind, id: string): string {
 
 export const orchestratorTabId = (orchestratorId: string): string => workspaceTabId("orchestrator", orchestratorId);
 
-export const automationTabId = (automationId: string): string =>
-  workspaceTabId("automation", automationId);
+export const scheduleTabId = (scheduleId: string): string =>
+  workspaceTabId("schedule", scheduleId);
 
-/** The orchestrator or automation a tab id points at, or null for a session (or any other) tab. */
+/** The orchestrator or schedule a tab id points at, or null for a session (or any other) tab. */
 export function parseWorkspaceTab(tabId: string | null | undefined): WorkspaceTab | null {
   if (!tabId) return null;
   for (const kind of Object.keys(PREFIX) as WorkspaceTabKind[]) {
@@ -33,28 +33,28 @@ export function parseWorkspaceTab(tabId: string | null | undefined): WorkspaceTa
   return null;
 }
 
-/** A tab that isn't a session: an orchestrator, an automation, or one of lib/panelTabs. */
+/** A tab that isn't a session: an orchestrator, a schedule, or one of lib/panelTabs. */
 export function isWorkspaceTab(tabId: string | null | undefined): boolean {
   return parseWorkspaceTab(tabId) !== null || isPanelTab(tabId);
 }
 
 type OrchestratorLike = { id: string; archivedAt?: number; status?: string };
-type AutomationLike = { id: string; archivedAt?: number };
+type ScheduleLike = { id: string; archivedAt?: number };
 
 /** An orchestrator that may hold a tab: still listed and not archived. */
 export const orchestratorHasTab = (t: OrchestratorLike): boolean => !t.archivedAt && t.status !== "archived";
 
-/** An automation that may hold a tab: still listed and not archived. */
-export const automationHasTab = (a: AutomationLike): boolean => !a.archivedAt;
+/** A schedule that may hold a tab: still listed and not archived. */
+export const scheduleHasTab = (a: ScheduleLike): boolean => !a.archivedAt;
 
-/** Tab ids a restored layout may keep for these orchestrators and automations. */
+/** Tab ids a restored layout may keep for these orchestrators and schedules. */
 export function liveWorkspaceTabIds(
   orchestrators: readonly OrchestratorLike[],
-  automations: readonly AutomationLike[]
+  schedules: readonly ScheduleLike[]
 ): Set<string> {
   const out = new Set<string>();
   for (const t of orchestrators) if (t.id && orchestratorHasTab(t)) out.add(orchestratorTabId(t.id));
-  for (const a of automations) if (a.id && automationHasTab(a)) out.add(automationTabId(a.id));
+  for (const a of schedules) if (a.id && scheduleHasTab(a)) out.add(scheduleTabId(a.id));
   return out;
 }
 

@@ -279,7 +279,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
     });
   },
   newAutomation: () => {
-    window.dispatchEvent(new CustomEvent("qterm:new-automation"));
+    window.dispatchEvent(new CustomEvent("qterm:new-schedule"));
   },
   toggleZenMode: () => {
     toggleZenMode();
@@ -316,7 +316,7 @@ const HANDLERS: Record<ShortcutId, () => void | Promise<void>> = {
           await undockBrowserPanel();
           return;
         }
-        // Orchestrator and automation tabs stay in the panes.
+        // Orchestrator and schedule tabs stay in the panes.
         if (front && !isWorkspaceTab(front)) {
           await undockSession(front);
           return;

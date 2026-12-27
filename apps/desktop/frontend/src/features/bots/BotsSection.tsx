@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
-import type { Automation } from "@/features/automations";
+import type { Schedule } from "@/features/schedules";
 import { ListPutAwayBots } from "@/features/bot-overlay";
 import { useReportSidebarHit, useSidebarQuery } from "@/features/sidebar/SidebarFilter";
 import { textMatchesQuery } from "@/features/sidebar/sidebarQuery";
 import { cn } from "@/lib/utils";
-import { invalidateBots, useAutomations, useBotJobs, useBots } from "@/queries";
+import { invalidateBots, useSchedules, useBotJobs, useBots } from "@/queries";
 import { BotEditorDialog, type BotEditorTarget } from "./BotEditorDialog";
 import { BotRow } from "./BotRow";
 import { botJobsOf, type BotJobData } from "./jobs";
@@ -16,7 +16,7 @@ import type { BotRowData } from "./types";
 export function BotsSection() {
   const { data: botsData } = useBots();
   const { data: jobsData } = useBotJobs();
-  const { data: automationsData } = useAutomations();
+  const { data: schedulesData } = useSchedules();
   const [editor, setEditor] = useState<BotEditorTarget | null>(null);
   const [putAwayIds, setPutAwayIds] = useState<Set<string>>(() => new Set());
 
@@ -39,13 +39,13 @@ export function BotsSection() {
 
   const rows = useMemo(() => {
     const jobs = (jobsData as BotJobData[] | undefined) ?? [];
-    const automations = (automationsData as Automation[] | undefined) ?? [];
+    const schedules = (schedulesData as Schedule[] | undefined) ?? [];
     return ((botsData as BotRowData[] | undefined) ?? []).map((bot) => ({
       bot,
       jobs: botJobsOf(jobs, bot.id),
-      schedules: botSchedulesOf(automations, bot.sessionId),
+      schedules: botSchedulesOf(schedules, bot.sessionId),
     }));
-  }, [botsData, jobsData, automationsData]);
+  }, [botsData, jobsData, schedulesData]);
 
   const query = useSidebarQuery();
   const shown = useMemo(() => {

@@ -1,4 +1,4 @@
-package automations
+package schedules
 
 import (
 	"fmt"
@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-// NextRunAfter returns the first run time after `from` for a schedule.
-func NextRunAfter(schedule Schedule, from time.Time) (time.Time, error) {
-	switch schedule.Kind {
+// NextRunAfter returns the first run time after `from`.
+func NextRunAfter(timing Timing, from time.Time) (time.Time, error) {
+	switch timing.Kind {
 	case "interval":
-		mins := schedule.EveryMinutes
+		mins := timing.EveryMinutes
 		if mins < MinIntervalMinutes {
 			return time.Time{}, fmt.Errorf("An interval has to be at least %d minute.", MinIntervalMinutes)
 		}
@@ -21,19 +21,19 @@ func NextRunAfter(schedule Schedule, from time.Time) (time.Time, error) {
 		}
 		return from.Add(time.Duration(mins) * time.Minute), nil
 	case "cron":
-		return nextCron(schedule.Expr, from)
+		return nextCron(timing.Expr, from)
 	default:
-		return time.Time{}, fmt.Errorf("Unknown schedule kind %q.", schedule.Kind)
+		return time.Time{}, fmt.Errorf("Unknown schedule kind %q.", timing.Kind)
 	}
 }
 
-// PreviewSchedule checks a schedule and returns the next run.
-func PreviewSchedule(schedule Schedule) SchedulePreview {
-	next, err := NextRunAfter(schedule, time.Now())
+// PreviewTiming checks a timing and returns the next run.
+func PreviewTiming(timing Timing) TimingPreview {
+	next, err := NextRunAfter(timing, time.Now())
 	if err != nil {
-		return SchedulePreview{OK: false, Error: err.Error()}
+		return TimingPreview{OK: false, Error: err.Error()}
 	}
-	return SchedulePreview{OK: true, NextRunAt: next.UnixMilli()}
+	return TimingPreview{OK: true, NextRunAt: next.UnixMilli()}
 }
 
 // nextCron supports five-field cron (minute hour dom month dow) in local time.

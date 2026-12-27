@@ -10,12 +10,12 @@ import (
 	"qterm/internal/agentupdate"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
-	"qterm/internal/automations"
 	"qterm/internal/bots"
 	"qterm/internal/config"
 	"qterm/internal/orchestrators"
 	"qterm/internal/procs"
 	"qterm/internal/relaunch"
+	"qterm/internal/schedules"
 	"qterm/internal/sysidle"
 	"qterm/internal/update"
 )
@@ -154,9 +154,9 @@ func (a *App) workUnderWay() bool {
 			return true
 		}
 	}
-	if a.automations != nil {
-		for _, item := range a.automations.List() {
-			if len(item.Runs) > 0 && item.Runs[0].Status == automations.StatusRunning {
+	if a.schedules != nil {
+		for _, item := range a.schedules.List() {
+			if len(item.Runs) > 0 && item.Runs[0].Status == schedules.StatusRunning {
 				return true
 			}
 		}

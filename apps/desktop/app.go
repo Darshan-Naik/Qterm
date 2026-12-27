@@ -15,7 +15,6 @@ import (
 	"qterm/internal/appext"
 	"qterm/internal/appmode"
 	"qterm/internal/appwin"
-	"qterm/internal/automations"
 	"qterm/internal/bots"
 	"qterm/internal/browser"
 	"qterm/internal/chat"
@@ -41,6 +40,7 @@ import (
 	ptymgr "qterm/internal/pty"
 	"qterm/internal/ptyemit"
 	"qterm/internal/relaunch"
+	"qterm/internal/schedules"
 	"qterm/internal/scrollback"
 	"qterm/internal/sessionhandoff"
 	"qterm/internal/sessionlaunch"
@@ -146,7 +146,7 @@ type App struct {
 	browserExt             *browser.ExtensionManager
 	browserLogs            logNews
 	browserPerms           *browser.Permissions
-	automations            *automations.Service
+	schedules              *schedules.Service
 	accounts               *account.Store
 	orchestratorMessagesMu sync.Mutex
 	orchestratorMessages   *orchestrators.MessageStore
@@ -239,7 +239,7 @@ func (a *App) startup() {
 	a.startAgentBridge()
 	a.startHarness()
 	a.startBrowser()
-	a.startAutomations()
+	a.startSchedules()
 	a.startComputerUse()
 	a.startDictation()
 	sysperm.ConfigureTCC(store.DataDir(), appmode.AppVersion)
@@ -343,7 +343,7 @@ func (a *App) shutdown() {
 			a.ptyOut.FlushAll()
 		}
 		a.activity.Close()
-		a.stopAutomations()
+		a.stopSchedules()
 		a.stopProviderUpdates()
 		a.stopPluginUpkeep()
 		a.stopUsage()

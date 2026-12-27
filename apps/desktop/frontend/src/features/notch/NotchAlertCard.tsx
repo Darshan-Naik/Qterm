@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { formatClock12 } from "@/features/automations/format";
+import { formatClock12 } from "@/features/schedules/format";
 import { NotchActions } from "./NotchActions";
 import { NotchAlertGlyph } from "./NotchAlertGlyph";
 import { NotchIconButton } from "./NotchIconButton";

@@ -15,7 +15,7 @@ import {
 import { addProjectFolder } from "@/lib/menuActions";
 import { dispatchNewBot } from "@/lib/workspaceEvents";
 import { applyThemeChoice, useThemeChoices } from "@/features/themes";
-import { openNewAutomation } from "@/features/automations";
+import { openNewSchedule } from "@/features/schedules";
 import {
   openSettings,
   setSidebarGroupBy,
@@ -91,10 +91,10 @@ export function useAppMenuEntries(): AppMenuEntry[] {
       { kind: "item", id: "new-bot", label: "New bot…", icon: Bot, onSelect: () => dispatchNewBot() },
       {
         kind: "item",
-        id: "new-automation",
-        label: "New automation…",
+        id: "new-schedule",
+        label: "New schedule…",
         icon: Clock,
-        onSelect: () => openNewAutomation(""),
+        onSelect: () => openNewSchedule(""),
       },
       {
         kind: "item",

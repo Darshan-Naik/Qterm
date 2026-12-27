@@ -1,7 +1,7 @@
 import { BellOff, CalendarClock, CircleStop, Eye, EyeOff, MessagesSquare, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
-import { openSessionSchedule } from "@/features/automations/AutomationsHost";
+import { openSessionSchedule } from "@/features/schedules/SchedulesHost";
 import { PutAwayBotBubble, SetBotShowBubble, ShowBotBubbleNow } from "@/features/bot-overlay";
 import { errorMessage } from "@/lib/errorMessage";
 import { botActions } from "./botActions";

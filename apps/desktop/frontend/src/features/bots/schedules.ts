@@ -1,27 +1,27 @@
-import type { Automation } from "../automations/types.ts";
+import type { Schedule } from "../schedules/types.ts";
 
-// A bot's schedule is an automation whose runs arrive in the bot's own chat.
+// A schedule is a bot's when its runs arrive in the bot's own chat.
 // It belongs with the bot, not with the project it is filed under.
 
-type ScheduleLike = Pick<Automation, "sessionMode" | "sessionId">;
+type ScheduleLike = Pick<Schedule, "sessionMode" | "sessionId">;
 
-export const isScheduleOf = (automation: ScheduleLike, botSessionId: string): boolean =>
-  !!botSessionId && automation.sessionMode === "same" && automation.sessionId === botSessionId;
+export const isScheduleOf = (schedule: ScheduleLike, botSessionId: string): boolean =>
+  !!botSessionId && schedule.sessionMode === "same" && schedule.sessionId === botSessionId;
 
-/** The bot an automation runs in, if it runs in one's chat. */
-export function botOfAutomation<B extends { sessionId?: string }>(
+/** The bot a schedule runs in, if it runs in one's chat. */
+export function botOfSchedule<B extends { sessionId?: string }>(
   bots: readonly B[],
-  automation: ScheduleLike
+  schedule: ScheduleLike
 ): B | undefined {
-  return bots.find((bot) => isScheduleOf(automation, bot.sessionId ?? ""));
+  return bots.find((bot) => isScheduleOf(schedule, bot.sessionId ?? ""));
 }
 
 /** Soonest first, paused ones last. */
 export const bySchedule = (
-  a: Pick<Automation, "enabled" | "nextRunAt">,
-  b: Pick<Automation, "enabled" | "nextRunAt">
+  a: Pick<Schedule, "enabled" | "nextRunAt">,
+  b: Pick<Schedule, "enabled" | "nextRunAt">
 ): number => Number(b.enabled) - Number(a.enabled) || a.nextRunAt - b.nextRunAt;
 
-export function botSchedulesOf(automations: readonly Automation[], botSessionId: string): Automation[] {
-  return automations.filter((a) => !a.archivedAt && isScheduleOf(a, botSessionId)).sort(bySchedule);
+export function botSchedulesOf(schedules: readonly Schedule[], botSessionId: string): Schedule[] {
+  return schedules.filter((a) => !a.archivedAt && isScheduleOf(a, botSessionId)).sort(bySchedule);
 }

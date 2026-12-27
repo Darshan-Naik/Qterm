@@ -4,9 +4,9 @@ import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { projectAccent } from "@/lib/projectColors";
 import { cn } from "@/lib/utils";
 import { useUI, type SessionInfo } from "@/store/ui";
-import { ArchivedAutomationRow, type Automation } from "@/features/automations";
+import { ArchivedScheduleRow, type Schedule } from "@/features/schedules";
 import { ArchivedOrchestratorRow, useOrchestratorsData, type OrchestratorItem } from "@/features/orchestrators";
-import { useAutomations } from "@/queries";
+import { useSchedules } from "@/queries";
 import { ArchiveDeleteAllMenu } from "./ArchiveDeleteAllMenu";
 import { ArchivedSessionRow } from "./ArchivedSessionRow";
 import { useReportSidebarHit, useSidebarContentMatches, useSidebarQuery } from "./SidebarFilter";
@@ -18,15 +18,15 @@ type ArchiveGroup = {
   color?: string;
   sessions: SessionInfo[];
   orchestrators: OrchestratorItem[];
-  automations: Automation[];
+  schedules: Schedule[];
 };
 
-/** Archived sessions, orchestrators and automations docked under the tree, grouped by project in sidebar order. */
+/** Archived sessions, orchestrators and schedules docked under the tree, grouped by project in sidebar order. */
 export function ArchivedSessionsSection() {
   const archived = useUI((s) => s.archivedSessions);
   const projects = useUI((s) => s.projects);
   const { orchestrators } = useOrchestratorsData();
-  const { data: automationsData } = useAutomations();
+  const { data: schedulesData } = useSchedules();
   const query = useSidebarQuery();
   const contentIds = useSidebarContentMatches().ids;
   const [open, setOpen] = useState(false);
@@ -46,15 +46,15 @@ export function ArchivedSessionsSection() {
       const key = project ? project.id : "";
       let g = byProject.get(key);
       if (!g) {
-        g = { key, name: "", sessions: [], orchestrators: [], automations: [] };
+        g = { key, name: "", sessions: [], orchestrators: [], schedules: [] };
         byProject.set(key, g);
       }
       return g;
     };
     for (const s of archived) slot(s.projectId, s.name, s.id)?.sessions.push(s);
     for (const t of orchestrators) if (t.archivedAt) slot(t.projectId || "", t.title)?.orchestrators.push(t);
-    for (const a of (automationsData as Automation[] | undefined) || []) {
-      if (a.archivedAt) slot(a.projectId, a.name)?.automations.push(a);
+    for (const a of (schedulesData as Schedule[] | undefined) || []) {
+      if (a.archivedAt) slot(a.projectId, a.name)?.schedules.push(a);
     }
     const out: ArchiveGroup[] = [];
     for (const p of projects) {
@@ -64,9 +64,9 @@ export function ArchivedSessionsSection() {
     const loose = byProject.get("");
     if (loose) out.push({ ...loose, name: "Home" });
     return out;
-  }, [archived, orchestrators, automationsData, projects, query, contentIds]);
+  }, [archived, orchestrators, schedulesData, projects, query, contentIds]);
 
-  const size = (g: ArchiveGroup) => g.sessions.length + g.orchestrators.length + g.automations.length;
+  const size = (g: ArchiveGroup) => g.sessions.length + g.orchestrators.length + g.schedules.length;
   const total = groups.reduce((sum, g) => sum + size(g), 0);
   // The whole archive, for the heading's bin (shown only unfiltered, so the
   // groups hold all of it).
@@ -74,7 +74,7 @@ export function ArchivedSessionsSection() {
     () => ({
       sessions: groups.flatMap((g) => g.sessions),
       orchestrators: groups.flatMap((g) => g.orchestrators),
-      automations: groups.flatMap((g) => g.automations),
+      schedules: groups.flatMap((g) => g.schedules),
     }),
     [groups]
   );
@@ -132,8 +132,8 @@ export function ArchivedSessionsSection() {
                 {group.orchestrators.map((orchestrator) => (
                   <ArchivedOrchestratorRow key={orchestrator.id} orchestrator={orchestrator} />
                 ))}
-                {group.automations.map((automation) => (
-                  <ArchivedAutomationRow key={automation.id} automation={automation} />
+                {group.schedules.map((schedule) => (
+                  <ArchivedScheduleRow key={schedule.id} schedule={schedule} />
                 ))}
               </div>
             ))}

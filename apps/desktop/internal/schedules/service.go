@@ -1,4 +1,4 @@
-package automations
+package schedules
 
 import (
 	"context"
@@ -20,9 +20,9 @@ type Host interface {
 	// OpenSession reports whether the session can take a run, bringing one
 	// back that was archived since the last.
 	OpenSession(sessionID string) bool
-	StartSession(a Automation) (sessionID string, err error)
+	StartSession(a Schedule) (sessionID string, err error)
 	// RetireSession puts away the session a finished run had to itself. One
-	// the user pinned, or pointed the automation at, stays.
+	// the user pinned, or pointed the schedule at, stays.
 	RetireSession(sessionID string)
 	Deliver(sessionID, prompt string) error
 	// WaitTurn waits for the session's agent to finish the turn started
@@ -32,7 +32,7 @@ type Host interface {
 	Interrupt(sessionID string) error
 	// ApplyChoices puts a run's model, effort and mode on its session's chat.
 	ApplyChoices(sessionID string, choices ChatChoices)
-	Persist(list []Automation)
+	Persist(list []Schedule)
 	EmitChanged()
 }
 
@@ -56,21 +56,21 @@ type activeRun struct {
 	quiet bool
 }
 
-// Service owns automations and the slow schedule clock.
+// Service owns schedules and the slow clock they run on.
 type Service struct {
 	mu        sync.Mutex
-	items     []Automation
+	items     []Schedule
 	host      Host
 	stopCh    chan struct{}
 	settledAt time.Time
 	lastTick  time.Time
-	running   map[string]*activeRun // automation id → active run
+	running   map[string]*activeRun // schedule id → active run
 }
 
-// NewService loads automations, reconciles any stale running entries from a
+// NewService loads schedules, reconciles any stale running entries from a
 // previous exit, and starts the clock when Start is called.
-func NewService(initial []Automation, host Host) *Service {
-	items := make([]Automation, len(initial))
+func NewService(initial []Schedule, host Host) *Service {
+	items := make([]Schedule, len(initial))
 	reconciled := false
 	now := time.Now().UnixMilli()
 	for i, a := range initial {
@@ -181,7 +181,7 @@ func (s *Service) tickAt(now time.Time) {
 		}
 		changed = true
 		scheduledFor := a.NextRunAt
-		next, err := NextRunAfter(a.Schedule, now)
+		next, err := NextRunAfter(a.Timing, now)
 		if err != nil {
 			// A schedule that stopped making sense: stop trying.
 			a.Enabled = false
@@ -191,7 +191,7 @@ func (s *Service) tickAt(now time.Time) {
 		// Moved on before the run starts, so a slow start isn't taken for a run
 		// that is still due.
 		a.NextRunAt = next.UnixMilli()
-		if a.Schedule.Kind == "cron" && now.UnixMilli()-scheduledFor > missedGrace.Milliseconds() {
+		if a.Timing.Kind == "cron" && now.UnixMilli()-scheduledFor > missedGrace.Milliseconds() {
 			s.pushRunLocked(a, endedRun(scheduledFor, now, StatusMissed, ""))
 			continue
 		}
@@ -217,7 +217,7 @@ func endedRun(scheduledFor int64, now time.Time, status, why string) Run {
 	}
 }
 
-// claimLocked marks an automation as running.
+// claimLocked marks a schedule as running.
 func (s *Service) claimLocked(id string) (context.Context, *activeRun) {
 	ctx, cancel := context.WithCancel(context.Background())
 	ar := &activeRun{cancel: cancel}
@@ -256,10 +256,10 @@ func (s *Service) recordUnstarted(id string, scheduledFor int64, why error) {
 func (s *Service) begin(ar *activeRun, id string) error {
 	a, ok := s.Get(id)
 	if !ok {
-		return fmt.Errorf("Automation not found.")
+		return fmt.Errorf("Schedule not found.")
 	}
 	if s.host == nil {
-		return fmt.Errorf("Automations are not ready.")
+		return fmt.Errorf("Schedules are not ready.")
 	}
 	if a.SessionID != "" && s.host.IsBusy(a.SessionID) {
 		return errBusy
@@ -379,13 +379,13 @@ func (s *Service) NoteWaiting(sessionID string, waiting bool) {
 
 func inFlight(status string) bool { return status == StatusRunning || status == StatusWaiting }
 
-// CancelRun stops an in-flight run for automation id.
+// CancelRun stops an in-flight run for schedule id.
 func (s *Service) CancelRun(id string) error {
 	s.mu.Lock()
 	ar := s.running[id]
 	if ar == nil {
 		s.mu.Unlock()
-		return fmt.Errorf("That automation is not running.")
+		return fmt.Errorf("That schedule is not running.")
 	}
 	ar.cancelled = true
 	runID := ar.runID
@@ -419,7 +419,7 @@ func (s *Service) CancelRun(id string) error {
 	return nil
 }
 
-// IsRunning reports whether automation id currently has a run in flight.
+// IsRunning reports whether schedule id currently has a run in flight.
 func (s *Service) IsRunning(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -461,7 +461,7 @@ func (s *Service) recordRun(id string, run Run) {
 	}
 }
 
-func (s *Service) pushRunLocked(a *Automation, run Run) {
+func (s *Service) pushRunLocked(a *Schedule, run Run) {
 	if isStarted(run) {
 		a.RunCount++
 	}
@@ -484,7 +484,7 @@ func (s *Service) persistLocked() {
 	if s.host == nil {
 		return
 	}
-	out := make([]Automation, len(s.items))
+	out := make([]Schedule, len(s.items))
 	for i, a := range s.items {
 		runs := make([]Run, len(a.Runs))
 		copy(runs, a.Runs)
@@ -495,11 +495,11 @@ func (s *Service) persistLocked() {
 	s.host.EmitChanged()
 }
 
-// List returns a deep copy of all automations and their run histories.
-func (s *Service) List() []Automation {
+// List returns a deep copy of all schedules and their run histories.
+func (s *Service) List() []Schedule {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Automation, len(s.items))
+	out := make([]Schedule, len(s.items))
 	for i, a := range s.items {
 		runs := make([]Run, len(a.Runs))
 		copy(runs, a.Runs)
@@ -509,8 +509,8 @@ func (s *Service) List() []Automation {
 	return out
 }
 
-// Get returns one automation.
-func (s *Service) Get(id string) (Automation, bool) {
+// Get returns one schedule.
+func (s *Service) Get(id string) (Schedule, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, a := range s.items {
@@ -521,28 +521,28 @@ func (s *Service) Get(id string) (Automation, bool) {
 			return a, true
 		}
 	}
-	return Automation{}, false
+	return Schedule{}, false
 }
 
-// Create adds an automation.
-func (s *Service) Create(in Input, createdBy string) (Automation, error) {
+// Create adds a schedule.
+func (s *Service) Create(in Input, createdBy string) (Schedule, error) {
 	name := strings.TrimSpace(in.Name)
 	prompt := strings.TrimSpace(in.Prompt)
 	if name == "" {
-		return Automation{}, fmt.Errorf("Need a name.")
+		return Schedule{}, fmt.Errorf("Need a name.")
 	}
 	if prompt == "" {
-		return Automation{}, fmt.Errorf("Need a prompt.")
+		return Schedule{}, fmt.Errorf("Need a prompt.")
 	}
 	if strings.TrimSpace(in.ProjectID) == "" {
-		return Automation{}, fmt.Errorf("Need a project.")
+		return Schedule{}, fmt.Errorf("Need a project.")
 	}
 	mode := in.SessionMode
 	if mode == "" {
 		mode = SessionSame
 	}
 	if mode != SessionSame && mode != SessionFresh {
-		return Automation{}, fmt.Errorf("Session mode must be same or fresh.")
+		return Schedule{}, fmt.Errorf("Session mode must be same or fresh.")
 	}
 	notify := in.Notify
 	if notify == "" {
@@ -551,20 +551,20 @@ func (s *Service) Create(in Input, createdBy string) (Automation, error) {
 	switch notify {
 	case NotifyAlways, NotifyOnAlert, NotifyNever:
 	default:
-		return Automation{}, fmt.Errorf("Notify must be always, on-alert, or never.")
+		return Schedule{}, fmt.Errorf("Notify must be always, on-alert, or never.")
 	}
-	next, err := NextRunAfter(in.Schedule, time.Now())
+	next, err := NextRunAfter(in.Timing, time.Now())
 	if err != nil {
-		return Automation{}, err
+		return Schedule{}, err
 	}
 	enabled := true
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
 	now := time.Now().UnixMilli()
-	a := Automation{
+	a := Schedule{
 		ID: uuid.NewString(), ProjectID: in.ProjectID, Name: name, Prompt: prompt,
-		Schedule: in.Schedule, AdapterID: in.AdapterID, SessionMode: mode,
+		Timing: in.Timing, AdapterID: in.AdapterID, SessionMode: mode,
 		SessionID: in.SessionID, Notify: notify, Enabled: enabled,
 		NextRunAt: next.UnixMilli(), ExpiresAt: in.ExpiresAt, CreatedAt: now,
 		CreatedBy: createdBy, Runs: []Run{}, Chat: cleanChoices(in.Chat),
@@ -576,8 +576,8 @@ func (s *Service) Create(in Input, createdBy string) (Automation, error) {
 	return a, nil
 }
 
-// Update patches an automation.
-func (s *Service) Update(id string, patch Patch) (Automation, error) {
+// Update patches a schedule.
+func (s *Service) Update(id string, patch Patch) (Schedule, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i := range s.items {
@@ -590,23 +590,23 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 		if patch.Name != nil {
 			name := strings.TrimSpace(*patch.Name)
 			if name == "" {
-				return Automation{}, fmt.Errorf("Need a name.")
+				return Schedule{}, fmt.Errorf("Need a name.")
 			}
 			a.Name = name
 		}
 		if patch.Prompt != nil {
 			prompt := strings.TrimSpace(*patch.Prompt)
 			if prompt == "" {
-				return Automation{}, fmt.Errorf("Need a prompt.")
+				return Schedule{}, fmt.Errorf("Need a prompt.")
 			}
 			a.Prompt = prompt
 		}
-		if patch.Schedule != nil {
-			at, err := NextRunAfter(*patch.Schedule, time.Now())
+		if patch.Timing != nil {
+			at, err := NextRunAfter(*patch.Timing, time.Now())
 			if err != nil {
-				return Automation{}, err
+				return Schedule{}, err
 			}
-			a.Schedule = *patch.Schedule
+			a.Timing = *patch.Timing
 			a.NextRunAt = at.UnixMilli()
 		}
 		if patch.AdapterID != nil {
@@ -615,7 +615,7 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 		if patch.SessionMode != nil {
 			mode := *patch.SessionMode
 			if mode != SessionSame && mode != SessionFresh {
-				return Automation{}, fmt.Errorf("Session mode must be same or fresh.")
+				return Schedule{}, fmt.Errorf("Session mode must be same or fresh.")
 			}
 			a.SessionMode = mode
 		}
@@ -627,7 +627,7 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 			case NotifyAlways, NotifyOnAlert, NotifyNever:
 				a.Notify = *patch.Notify
 			default:
-				return Automation{}, fmt.Errorf("Notify must be always, on-alert, or never.")
+				return Schedule{}, fmt.Errorf("Notify must be always, on-alert, or never.")
 			}
 		}
 		if patch.ExpiresAtSet {
@@ -650,9 +650,9 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 			a.Enabled = *patch.Enabled
 			if resumed {
 				// Counts from now: a slot long gone mustn't fire at once.
-				at, err := NextRunAfter(a.Schedule, time.Now())
+				at, err := NextRunAfter(a.Timing, time.Now())
 				if err != nil {
-					return Automation{}, err
+					return Schedule{}, err
 				}
 				a.NextRunAt = at.UnixMilli()
 				// One that paused itself on expiry would pause again at once.
@@ -665,10 +665,10 @@ func (s *Service) Update(id string, patch Patch) (Automation, error) {
 		s.persistLocked()
 		return next, nil
 	}
-	return Automation{}, fmt.Errorf("Automation not found.")
+	return Schedule{}, fmt.Errorf("Schedule not found.")
 }
 
-// Delete removes an automation and cancels any active run for it.
+// Delete removes a schedule and cancels any active run for it.
 func (s *Service) Delete(id string) error {
 	s.mu.Lock()
 	next := s.items[:0]
@@ -682,7 +682,7 @@ func (s *Service) Delete(id string) error {
 	}
 	if !found {
 		s.mu.Unlock()
-		return fmt.Errorf("Automation not found.")
+		return fmt.Errorf("Schedule not found.")
 	}
 	s.items = next
 	ar := s.running[id]
@@ -711,11 +711,11 @@ func (s *Service) RunNow(id string) error {
 	s.mu.Lock()
 	if _, ok := s.GetUnlocked(id); !ok {
 		s.mu.Unlock()
-		return fmt.Errorf("Automation not found.")
+		return fmt.Errorf("Schedule not found.")
 	}
 	if s.running[id] != nil {
 		s.mu.Unlock()
-		return fmt.Errorf("That automation is already running.")
+		return fmt.Errorf("That schedule is already running.")
 	}
 	ctx, ar := s.claimLocked(id)
 	s.mu.Unlock()
@@ -743,11 +743,11 @@ func cleanChoices(c *ChatChoices) *ChatChoices {
 }
 
 // GetUnlocked is for callers that already hold s.mu.
-func (s *Service) GetUnlocked(id string) (Automation, bool) {
+func (s *Service) GetUnlocked(id string) (Schedule, bool) {
 	for _, a := range s.items {
 		if a.ID == id {
 			return a, true
 		}
 	}
-	return Automation{}, false
+	return Schedule{}, false
 }

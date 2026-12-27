@@ -1,12 +1,12 @@
 import type { AnimateState, SessionInfo } from "../../store/types.ts";
-import { automationActivity, automationState } from "../automations/automationRows.ts";
-import type { AutomationRun } from "../automations/types.ts";
+import { scheduleActivity, scheduleState } from "../schedules/scheduleRows.ts";
+import type { ScheduleRun } from "../schedules/types.ts";
 import { compareSessions, type SessionNode } from "./groupProjectSessions.ts";
 import { bucketOfAnim, loudestBucket, type InboxBucket } from "./inboxPlacement.ts";
 
 /**
  * What the status / recent lists show at their top level: an orchestrator (its lead
- * and members inside), an automation, one extension's background runs in a
+ * and members inside), a schedule, one extension's background runs in a
  * project, or a session with its sub-sessions nested under it.
  * An entry is filed by the loudest state anywhere inside it and dated by the
  * latest activity inside it.
@@ -21,11 +21,11 @@ export type InboxOrchestratorLike = {
   openGate?: unknown;
 };
 
-export type InboxAutomationLike = {
+export type InboxScheduleLike = {
   id: string;
   projectId: string;
   enabled: boolean;
-  runs: AutomationRun[];
+  runs: ScheduleRun[];
   lastRunAt?: number;
   createdAt: number;
 };
@@ -34,12 +34,12 @@ type EntryBase = { key: string; ids: string[]; projectId: string; pinned: boolea
 
 export type InboxEntry<
   T extends InboxOrchestratorLike = InboxOrchestratorLike,
-  A extends InboxAutomationLike = InboxAutomationLike,
+  A extends InboxScheduleLike = InboxScheduleLike,
 > = EntryBase &
   (
     | { kind: "session"; node: SessionNode }
     | { kind: "orchestrator"; orchestrator: T }
-    | { kind: "automation"; automation: A }
+    | { kind: "schedule"; schedule: A }
     | { kind: "extension"; extensionId: string; sessions: SessionInfo[] }
   );
 
@@ -74,8 +74,8 @@ export function isOrchestratorEnded(orchestrator: InboxOrchestratorLike): boolea
 
 export function buildInboxEntries<
   T extends InboxOrchestratorLike,
-  A extends InboxAutomationLike = InboxAutomationLike,
->(sessions: readonly SessionInfo[], orchestrators: readonly T[], automations: readonly A[] = []): InboxEntry<T, A>[] {
+  A extends InboxScheduleLike = InboxScheduleLike,
+>(sessions: readonly SessionInfo[], orchestrators: readonly T[], schedules: readonly A[] = []): InboxEntry<T, A>[] {
   const out: InboxEntry<T, A>[] = [];
   for (const orchestrator of orchestrators) {
     if (orchestrator.status === "archived") continue;
@@ -83,13 +83,13 @@ export function buildInboxEntries<
     if (orchestrator.leadSessionId && !ids.includes(orchestrator.leadSessionId)) ids.unshift(orchestrator.leadSessionId);
     out.push({ kind: "orchestrator", key: `orchestrator:${orchestrator.id}`, orchestrator, ids, projectId: orchestrator.projectId || "", pinned: false });
   }
-  for (const automation of automations) {
+  for (const schedule of schedules) {
     out.push({
-      kind: "automation",
-      key: `automation:${automation.id}`,
-      automation,
+      kind: "schedule",
+      key: `schedule:${schedule.id}`,
+      schedule,
       ids: [],
-      projectId: automation.projectId,
+      projectId: schedule.projectId,
       pinned: false,
     });
   }
@@ -132,8 +132,8 @@ export function entryBucket(
     if (isOrchestratorEnded(entry.orchestrator)) return "idle";
     if (entry.orchestrator.openGate || entry.orchestrator.status === "awaiting-approval") return "needs-you";
   }
-  if (entry.kind === "automation") {
-    const state = automationState(entry.automation);
+  if (entry.kind === "schedule") {
+    const state = scheduleState(entry.schedule);
     return state === "running" ? "working" : state === "waiting" ? "needs-you" : "idle";
   }
   return loudestBucket(entry.ids.map((id) => bucketOfAnim(anims[id])));
@@ -145,7 +145,7 @@ export function entryActivity(
   activityAt: Readonly<Record<string, number | undefined>>,
   startedAt: ReadonlyMap<string, number>
 ): number {
-  if (entry.kind === "automation") return automationActivity(entry.automation);
+  if (entry.kind === "schedule") return scheduleActivity(entry.schedule);
   let at = 0;
   for (const id of entry.ids) {
     const t = activityAt[id] || startedAt.get(id) || 0;

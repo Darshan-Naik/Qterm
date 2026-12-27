@@ -291,7 +291,7 @@ var (
 		"approve", "reject", "transition", "execute", "run", "apply", "add", "set", "upload", "certify",
 		"schedule", "respond", "mark")
 	// The app's own tools: everything but what ends someone's work, drives
-	// the mouse and keyboard, or changes a bot, automation or extension.
+	// the mouse and keyboard, or changes a bot, schedule or extension.
 	riskyAppToolRE = regexp.MustCompile(
 		`^(close_|remove_|delete_|interrupt_|computer_(click|drag|key|type|set_value|scroll|open_app)` +
 			`|write_terminal|clear_input|app_extension_install|create_bot|update_bot|bot_cancel_job` +

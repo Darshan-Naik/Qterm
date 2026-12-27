@@ -102,7 +102,7 @@ export function ChatPanel({
 }: {
   sessionId: string;
   paneId?: string;
-  /** The tab a click focuses, when this chat sits inside another tab (an orchestrator's, an automation's). */
+  /** The tab a click focuses, when this chat sits inside another tab (an orchestrator's, a schedule's). */
   focusId?: string;
 }) {
   const {

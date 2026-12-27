@@ -4,25 +4,25 @@ import { ChatPanel } from "@/features/chat/ChatPanel";
 import { projectAccent } from "@/lib/projectColors";
 import { providerLabel } from "@/lib/providers";
 import { focusSession, isUnbound } from "@/lib/sessions";
-import { automationTabId } from "@/lib/workspaceTabs";
-import { botOfAutomation } from "@/features/bots/schedules";
-import { useAutomations, useBots } from "@/queries";
+import { scheduleTabId } from "@/lib/workspaceTabs";
+import { botOfSchedule } from "@/features/bots/schedules";
+import { useSchedules, useBots } from "@/queries";
 import { useUI } from "@/store/ui";
-import { AutomationDetail } from "./AutomationDetail";
-import type { Automation } from "./types";
+import { ScheduleDetail } from "./ScheduleDetail";
+import type { Schedule } from "./types";
 
 /**
- * One automation's tab: its detail on the left and, beside it, the chat of
+ * One schedule's tab: its detail on the left and, beside it, the chat of
  * the run picked in its history.
  */
-export function AutomationTab({ automationId, paneId }: { automationId: string; paneId: string }) {
-  const { data } = useAutomations();
+export function ScheduleTab({ scheduleId, paneId }: { scheduleId: string; paneId: string }) {
+  const { data } = useSchedules();
   const { data: bots } = useBots();
-  const automation = useMemo(
-    () => ((data as Automation[] | undefined) || []).find((a) => a.id === automationId),
-    [data, automationId]
+  const schedule = useMemo(
+    () => ((data as Schedule[] | undefined) || []).find((a) => a.id === scheduleId),
+    [data, scheduleId]
   );
-  const project = useUI((s) => s.projects.find((p) => p.id === automation?.projectId));
+  const project = useUI((s) => s.projects.find((p) => p.id === schedule?.projectId));
   const sessions = useUI((s) => s.sessions);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
@@ -32,33 +32,33 @@ export function AutomationTab({ automationId, paneId }: { automationId: string; 
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => setPicked(null), [automationId]);
+  useEffect(() => setPicked(null), [scheduleId]);
 
-  if (!automation) {
+  if (!schedule) {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-3 bg-panel text-center">
         {data ? (
           <>
             <CalendarClock className="size-7 text-muted-foreground/50" />
-            <p className="text-[12.5px] text-muted-foreground">This automation is gone.</p>
+            <p className="text-[12.5px] text-muted-foreground">This schedule is gone.</p>
           </>
         ) : null}
       </div>
     );
   }
 
-  const sessionId = picked || automation.sessionId || automation.runs?.[0]?.sessionId || null;
+  const sessionId = picked || schedule.sessionId || schedule.runs?.[0]?.sessionId || null;
   const session = sessionId ? sessions.find((s) => s.id === sessionId) : undefined;
-  const bot = botOfAutomation(bots ?? [], automation);
-  const projectName = bot?.name || project?.name || (isUnbound(automation.projectId) ? "Home" : "Project");
+  const bot = botOfSchedule(bots ?? [], schedule);
+  const projectName = bot?.name || project?.name || (isUnbound(schedule.projectId) ? "Home" : "Project");
 
-  const agentId = bot?.adapterId || automation.adapterId;
+  const agentId = bot?.adapterId || schedule.adapterId;
 
   return (
     <div className="flex size-full min-h-0 bg-panel">
       <div className="flex min-h-0 w-[min(46rem,55%)] shrink-0 flex-col border-r border-border/70">
-        <AutomationDetail
-          automation={automation}
+        <ScheduleDetail
+          schedule={schedule}
           projectName={projectName}
           projectColor={bot?.color || (project ? projectAccent(project.color) : undefined)}
           agentName={agentId ? providerLabel(agentId) : "Default agent"}
@@ -88,7 +88,7 @@ export function AutomationTab({ automationId, paneId }: { automationId: string; 
                   key={session.id}
                   sessionId={session.id}
                   paneId={paneId}
-                  focusId={automationTabId(automation.id)}
+                  focusId={scheduleTabId(schedule.id)}
                 />
               ) : (
                 <div className="flex size-full items-center justify-center text-[12px] text-muted-foreground">

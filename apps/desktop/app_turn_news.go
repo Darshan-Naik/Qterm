@@ -10,7 +10,7 @@ import "qterm/internal/bots"
 // and a scheduled run says by itself when it matters.
 func (a *App) turnIsNews(sessionID, reply string) bool {
 	return !bots.QuietTurnEnd(a.sessionPart(sessionID), reply) &&
-		(a.automations == nil || !a.automations.QuietRunIn(sessionID))
+		(a.schedules == nil || !a.schedules.QuietRunIn(sessionID))
 }
 
 // quietTurn is the same for a turn end an agent's hooks report, which don't say

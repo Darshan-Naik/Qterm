@@ -1,4 +1,4 @@
-package automations
+package schedules
 
 import (
 	"context"
@@ -21,7 +21,7 @@ type fakeAutoHost struct {
 	interrupted  []string
 	retired      []string
 	started      int
-	persisted    []Automation
+	persisted    []Schedule
 	changedCount int
 	choices      []ChatChoices
 }
@@ -43,7 +43,7 @@ func (f *fakeAutoHost) RetireSession(sid string) {
 	defer f.mu.Unlock()
 	f.retired = append(f.retired, sid)
 }
-func (f *fakeAutoHost) StartSession(a Automation) (string, error) {
+func (f *fakeAutoHost) StartSession(a Schedule) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -86,7 +86,7 @@ func (f *fakeAutoHost) Interrupt(sid string) error {
 	f.interrupted = append(f.interrupted, sid)
 	return nil
 }
-func (f *fakeAutoHost) Persist(list []Automation) {
+func (f *fakeAutoHost) Persist(list []Schedule) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.persisted = list
@@ -111,10 +111,10 @@ func waitUntil(t *testing.T, fn func() bool) {
 
 func TestServiceReconcilesStaleRunningOnStartup(t *testing.T) {
 	host := &fakeAutoHost{}
-	svc := NewService([]Automation{{
+	svc := NewService([]Schedule{{
 		ID: "a1", ProjectID: "p1", Name: "Nightly", Prompt: "Check",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 60},
-		Runs:     []Run{{ID: "r1", Status: StatusRunning, StartedAt: 1000}},
+		Timing: Timing{Kind: "interval", EveryMinutes: 60},
+		Runs:   []Run{{ID: "r1", Status: StatusRunning, StartedAt: 1000}},
 	}}, host)
 	got, ok := svc.Get("a1")
 	if !ok || len(got.Runs) != 1 || got.Runs[0].Status != StatusFailed || got.Runs[0].Error == "" {
@@ -127,8 +127,8 @@ func TestServiceManualRun(t *testing.T) {
 	svc := NewService(nil, host)
 	a, err := svc.Create(Input{
 		ProjectID: "p1", Name: "Check CI", Prompt: "Check builds",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
-		Notify:   NotifyAlways,
+		Timing: Timing{Kind: "interval", EveryMinutes: 30},
+		Notify: NotifyAlways,
 	}, "user")
 	if err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestServiceCancelRun(t *testing.T) {
 	svc := NewService(nil, host)
 	a, err := svc.Create(Input{
 		ProjectID: "p1", Name: "Long scan", Prompt: "Scan repo",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 60},
+		Timing: Timing{Kind: "interval", EveryMinutes: 60},
 	}, "user")
 	if err != nil {
 		t.Fatal(err)
@@ -191,20 +191,20 @@ func TestServiceTickMissedBusyExpiryAndErrors(t *testing.T) {
 	now := time.Now()
 	expired := now.Add(-time.Minute).UnixMilli()
 	host := &fakeAutoHost{alive: true, busy: true}
-	svc := NewService([]Automation{
+	svc := NewService([]Schedule{
 		{
 			ID: "missed", ProjectID: "p1", Name: "Missed Cron", Prompt: "p",
-			Schedule: Schedule{Kind: "cron", Expr: "0 9 * * *"}, Enabled: true,
+			Timing: Timing{Kind: "cron", Expr: "0 9 * * *"}, Enabled: true,
 			NextRunAt: now.Add(-2 * time.Hour).UnixMilli(),
 		},
 		{
 			ID: "busy", ProjectID: "p1", Name: "Busy Interval", Prompt: "p",
-			Schedule: Schedule{Kind: "interval", EveryMinutes: 10}, SessionMode: SessionSame,
+			Timing: Timing{Kind: "interval", EveryMinutes: 10}, SessionMode: SessionSame,
 			SessionID: "s1", Enabled: true, NextRunAt: now.Add(-time.Minute).UnixMilli(),
 		},
 		{
 			ID: "exp", ProjectID: "p1", Name: "Expired", Prompt: "p",
-			Schedule: Schedule{Kind: "interval", EveryMinutes: 10}, Enabled: true,
+			Timing: Timing{Kind: "interval", EveryMinutes: 10}, Enabled: true,
 			ExpiresAt: &expired, NextRunAt: now.Add(-time.Minute).UnixMilli(),
 		},
 	}, host)
@@ -217,7 +217,7 @@ func TestServiceTickMissedBusyExpiryAndErrors(t *testing.T) {
 	}
 	exp, _ := svc.Get("exp")
 	if exp.Enabled {
-		t.Fatal("expected expired automation to auto-pause")
+		t.Fatal("expected expired schedule to auto-pause")
 	}
 	waitUntil(t, func() bool {
 		b, _ := svc.Get("busy")
@@ -229,7 +229,7 @@ func TestServiceTickMissedBusyExpiryAndErrors(t *testing.T) {
 	errSvc := NewService(nil, errHost)
 	a, err := errSvc.Create(Input{
 		ProjectID: "p1", Name: "Fail test", Prompt: "Check",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 15},
+		Timing: Timing{Kind: "interval", EveryMinutes: 15},
 	}, "user")
 	if err != nil {
 		t.Fatal(err)
@@ -252,8 +252,8 @@ func TestServiceAppliesChatChoicesPerRun(t *testing.T) {
 	svc := NewService(nil, host)
 	a, err := svc.Create(Input{
 		ProjectID: "p1", Name: "Review", Prompt: "Review PRs",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
-		Chat:     &ChatChoices{Model: " opus ", Effort: "high", PermissionMode: "plan"},
+		Timing: Timing{Kind: "interval", EveryMinutes: 30},
+		Chat:   &ChatChoices{Model: " opus ", Effort: "high", PermissionMode: "plan"},
 	}, "user")
 	if err != nil {
 		t.Fatal(err)
@@ -284,7 +284,7 @@ func TestServiceAppliesChatChoicesPerRun(t *testing.T) {
 func TestServiceArchivePauses(t *testing.T) {
 	svc := NewService(nil, &fakeAutoHost{})
 	a, _ := svc.Create(Input{
-		ProjectID: "p1", Name: "x", Prompt: "y", Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+		ProjectID: "p1", Name: "x", Prompt: "y", Timing: Timing{Kind: "interval", EveryMinutes: 30},
 	}, "user")
 	yes, no := true, false
 	got, _ := svc.Update(a.ID, Patch{Archived: &yes})
@@ -304,7 +304,7 @@ func TestServiceManualRunRefusedWhileBusy(t *testing.T) {
 	svc := NewService(nil, host)
 	a, _ := svc.Create(Input{
 		ProjectID: "p1", Name: "x", Prompt: "y", SessionID: "s1",
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+		Timing: Timing{Kind: "interval", EveryMinutes: 30},
 	}, "user")
 	if err := svc.RunNow(a.ID); err == nil {
 		t.Fatal("a busy session can't take a manual run")
@@ -319,7 +319,7 @@ func TestServiceFreshRunRetiresTheLastSession(t *testing.T) {
 	svc := NewService(nil, host)
 	a, _ := svc.Create(Input{
 		ProjectID: "p1", Name: "x", Prompt: "y", SessionMode: SessionFresh,
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+		Timing: Timing{Kind: "interval", EveryMinutes: 30},
 	}, "user")
 	for i := 0; i < 2; i++ {
 		if err := svc.RunNow(a.ID); err != nil {
@@ -339,7 +339,7 @@ func TestServiceWaitingAndQuietRuns(t *testing.T) {
 	svc := NewService(nil, host)
 	a, _ := svc.Create(Input{
 		ProjectID: "p1", Name: "x", Prompt: "y", Notify: NotifyOnAlert,
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 30},
+		Timing: Timing{Kind: "interval", EveryMinutes: 30},
 	}, "user")
 	if err := svc.RunNow(a.ID); err != nil {
 		t.Fatal(err)
@@ -367,9 +367,9 @@ func TestServiceWaitingAndQuietRuns(t *testing.T) {
 
 func TestServiceMissedSlotsReadAsOne(t *testing.T) {
 	now := time.Now()
-	svc := NewService([]Automation{{
+	svc := NewService([]Schedule{{
 		ID: "m", ProjectID: "p1", Name: "x", Prompt: "p", Enabled: true,
-		Schedule:  Schedule{Kind: "cron", Expr: "0 9 * * *"},
+		Timing:    Timing{Kind: "cron", Expr: "0 9 * * *"},
 		NextRunAt: now.Add(-2 * time.Hour).UnixMilli(),
 		Runs:      []Run{{ID: "old", Status: StatusMissed}, {ID: "ok", Status: StatusCompleted}},
 	}}, &fakeAutoHost{})
@@ -382,9 +382,9 @@ func TestServiceMissedSlotsReadAsOne(t *testing.T) {
 
 func TestServiceStopsABrokenSchedule(t *testing.T) {
 	now := time.Now()
-	svc := NewService([]Automation{{
+	svc := NewService([]Schedule{{
 		ID: "b", ProjectID: "p1", Name: "x", Prompt: "p", Enabled: true,
-		Schedule: Schedule{Kind: "cron", Expr: "nope"}, NextRunAt: now.Add(-time.Minute).UnixMilli(),
+		Timing: Timing{Kind: "cron", Expr: "nope"}, NextRunAt: now.Add(-time.Minute).UnixMilli(),
 	}}, &fakeAutoHost{})
 	svc.tickAt(now)
 	b, _ := svc.Get("b")
@@ -395,9 +395,9 @@ func TestServiceStopsABrokenSchedule(t *testing.T) {
 
 func TestServiceResumePastExpiry(t *testing.T) {
 	past := time.Now().Add(-time.Hour).UnixMilli()
-	svc := NewService([]Automation{{
+	svc := NewService([]Schedule{{
 		ID: "e", ProjectID: "p1", Name: "x", Prompt: "p", ExpiresAt: &past,
-		Schedule: Schedule{Kind: "interval", EveryMinutes: 5},
+		Timing: Timing{Kind: "interval", EveryMinutes: 5},
 	}}, &fakeAutoHost{})
 	on := true
 	got, err := svc.Update("e", Patch{Enabled: &on})
@@ -407,7 +407,7 @@ func TestServiceResumePastExpiry(t *testing.T) {
 }
 
 func TestServiceRefusedPatchChangesNothing(t *testing.T) {
-	svc := NewService([]Automation{{ID: "e", Name: "Old", Prompt: "p", Schedule: Schedule{Kind: "interval", EveryMinutes: 5}}}, &fakeAutoHost{})
+	svc := NewService([]Schedule{{ID: "e", Name: "Old", Prompt: "p", Timing: Timing{Kind: "interval", EveryMinutes: 5}}}, &fakeAutoHost{})
 	name, prompt := "New", " "
 	if _, err := svc.Update("e", Patch{Name: &name, Prompt: &prompt}); err == nil {
 		t.Fatal("expected a refusal")

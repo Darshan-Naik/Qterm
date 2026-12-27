@@ -4,12 +4,12 @@ import {
   formatClock12,
   formatNextRun,
   formatRunDuration,
-  isAutomationRunning,
+  isScheduleRunning,
   runStatusLabel,
-  scheduleLabel,
+  timingLabel,
 } from "./format.ts";
 
-describe("automations format helpers", () => {
+describe("schedules format helpers", () => {
   it("formats relative next-run times", () => {
     const now = 1_700_000_000_000;
     assert.equal(formatNextRun(0, now), "Not scheduled");
@@ -33,30 +33,30 @@ describe("automations format helpers", () => {
     assert.equal(formatRunDuration(1000, 126_000), "2m 5s");
   });
 
-  it("maps run statuses and detects running automations", () => {
+  it("maps run statuses and detects running schedules", () => {
     assert.equal(runStatusLabel("running"), "Running");
     assert.equal(runStatusLabel("cancelled"), "Stopped");
     assert.equal(runStatusLabel("skipped-busy"), "Skipped (busy)");
     assert.equal(
-      isAutomationRunning({
+      isScheduleRunning({
         runs: [{ id: "1", scheduledFor: 1, startedAt: 1, status: "running", trigger: "manual" }],
       }),
       true
     );
     assert.equal(
-      isAutomationRunning({
+      isScheduleRunning({
         runs: [{ id: "1", scheduledFor: 1, startedAt: 1, status: "completed", trigger: "manual" }],
       }),
       false
     );
-    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 60 }), "Every hour");
-    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 45 }), "Every 45m");
-    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 120 }), "Every 2 hours");
-    assert.equal(scheduleLabel({ kind: "interval", everyMinutes: 2880 }), "Every 2 days");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9 * * *" }), "Daily 9:00 AM");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9 * * 1-5" }), "Weekdays 9:00 AM");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "30 15 * * 1" }), "Mon 3:30 PM");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "0 9,17 * * *" }), "At 9:00 AM and 5:00 PM, every day");
-    assert.equal(scheduleLabel({ kind: "cron", expr: "nonsense" }), "Cron nonsense");
+    assert.equal(timingLabel({ kind: "interval", everyMinutes: 60 }), "Every hour");
+    assert.equal(timingLabel({ kind: "interval", everyMinutes: 45 }), "Every 45m");
+    assert.equal(timingLabel({ kind: "interval", everyMinutes: 120 }), "Every 2 hours");
+    assert.equal(timingLabel({ kind: "interval", everyMinutes: 2880 }), "Every 2 days");
+    assert.equal(timingLabel({ kind: "cron", expr: "0 9 * * *" }), "Daily 9:00 AM");
+    assert.equal(timingLabel({ kind: "cron", expr: "0 9 * * 1-5" }), "Weekdays 9:00 AM");
+    assert.equal(timingLabel({ kind: "cron", expr: "30 15 * * 1" }), "Mon 3:30 PM");
+    assert.equal(timingLabel({ kind: "cron", expr: "0 9,17 * * *" }), "At 9:00 AM and 5:00 PM, every day");
+    assert.equal(timingLabel({ kind: "cron", expr: "nonsense" }), "Cron nonsense");
   });
 });

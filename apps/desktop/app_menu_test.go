@@ -16,7 +16,7 @@ func TestBuildAppMenuMatchesStructure(t *testing.T) {
 		"Settings",
 		"Add Project",
 		"Session History",
-		"New Automation",
+		"New Schedule",
 		"New Bot",
 		"Quit " + appmode.AppTitle,
 		"Reload",

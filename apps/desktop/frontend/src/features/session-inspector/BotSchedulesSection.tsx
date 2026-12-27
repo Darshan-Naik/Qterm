@@ -1,18 +1,18 @@
 import { useMemo } from "react";
 import { Clock, Pause, Play, Plus } from "lucide-react";
-import { automationActions, openAutomationDetail, type Automation } from "@/features/automations";
-import { openSessionSchedule } from "@/features/automations/AutomationsHost";
-import { formatNextRun, scheduleLabel } from "@/features/automations/format";
+import { scheduleActions, openScheduleDetail, type Schedule } from "@/features/schedules";
+import { openSessionSchedule } from "@/features/schedules/SchedulesHost";
+import { formatNextRun, timingLabel } from "@/features/schedules/format";
 import { botSchedulesOf } from "@/features/bots";
 import { cn } from "@/lib/utils";
-import { useAutomations } from "@/queries";
+import { useSchedules } from "@/queries";
 import { rowIconButton } from "./styles";
 
-/** Automations whose runs arrive in this bot's own chat. */
+/** Schedules whose runs arrive in this bot's own chat. */
 export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
-  const { data } = useAutomations();
+  const { data } = useSchedules();
   const schedules = useMemo(
-    () => botSchedulesOf((data as Automation[] | undefined) ?? [], sessionId),
+    () => botSchedulesOf((data as Schedule[] | undefined) ?? [], sessionId),
     [data, sessionId]
   );
 
@@ -33,11 +33,11 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
                 <button
                   type="button"
                   className={cn("flex min-w-0 flex-1 flex-col text-left text-[12px]", !a.enabled && "opacity-65")}
-                  onClick={() => openAutomationDetail(a.id, a.projectId)}
+                  onClick={() => openScheduleDetail(a.id, a.projectId)}
                 >
                   <span className="truncate">{a.name}</span>
                   <span className="truncate text-[11px] text-muted-foreground">
-                    {scheduleLabel(a.schedule)}
+                    {timingLabel(a.timing)}
                     {a.enabled ? ` · ${formatNextRun(a.nextRunAt)}` : " · paused"}
                   </span>
                 </button>
@@ -46,7 +46,7 @@ export function BotSchedulesSection({ sessionId }: { sessionId: string }) {
                   aria-label={a.enabled ? "Pause schedule" : "Resume schedule"}
                   title={a.enabled ? "Pause" : "Resume"}
                   className={rowIconButton}
-                  onClick={() => void automationActions.togglePaused(a)}
+                  onClick={() => void scheduleActions.togglePaused(a)}
                 >
                   {a.enabled ? <Pause className="size-3" /> : <Play className="size-3" />}
                 </button>

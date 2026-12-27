@@ -1,7 +1,7 @@
 import { clock12 } from "./clock.ts";
 
 // A cron expression as a person would say it: "At 9:00 AM, Monday through
-// Friday". It covers what the scheduler runs (see internal/automations); null
+// Friday". It covers what the scheduler runs (see internal/schedules); null
 // for anything it can't read, which is then shown as written.
 
 const MONTHS = [

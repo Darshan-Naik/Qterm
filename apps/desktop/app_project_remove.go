@@ -8,7 +8,7 @@ import (
 )
 
 // removeProjectWork takes a project off the app with everything that only
-// means something in it: its orchestrators, bot jobs, automations, browser tabs and
+// means something in it: its orchestrators, bot jobs, schedules, browser tabs and
 // the agents and shells running there. remove drops the project itself.
 func (a *App) removeProjectWork(id string, remove func() error) error {
 	if a.store == nil {
@@ -33,10 +33,10 @@ func (a *App) removeProjectWork(id string, remove func() error) error {
 			a.stopSession(s.ID)
 		}
 	}
-	if a.automations != nil {
-		for _, auto := range a.automations.List() {
-			if auto.ProjectID == id {
-				_ = a.automations.Delete(auto.ID)
+	if a.schedules != nil {
+		for _, sched := range a.schedules.List() {
+			if sched.ProjectID == id {
+				_ = a.schedules.Delete(sched.ID)
 			}
 		}
 	}

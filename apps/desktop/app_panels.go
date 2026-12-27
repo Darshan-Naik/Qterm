@@ -122,7 +122,7 @@ func (a *App) HandleDeepLink(raw string) bool {
 		a.emit("deeplink:project", map[string]any{"projectId": action.ProjectID})
 		_ = a.ShowNamedWindow(appwin.Main)
 		return true
-	case "orchestrator", "automation":
+	case "orchestrator", "schedule":
 		if action.Target == "" {
 			return false
 		}

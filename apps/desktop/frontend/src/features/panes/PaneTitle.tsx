@@ -8,7 +8,7 @@ import { WithTooltip } from "@/components/ui/tooltip";
 import { AgentIcon, agentLabel } from "@/features/sidebar/AgentIcon";
 import { NewChatTabTitle } from "@/features/new-chat/NewChatTabTitle";
 import { isNewChatTab } from "@/features/new-chat/newChatTab";
-import { AutomationTabTitle } from "@/features/automations/AutomationTabTitle";
+import { ScheduleTabTitle } from "@/features/schedules/ScheduleTabTitle";
 import { OrchestratorTabTitle } from "@/features/orchestrators/OrchestratorTabTitle";
 import { parsePanelTab } from "@/lib/panelTabs";
 import { parseWorkspaceTab } from "@/lib/workspaceTabs";
@@ -79,7 +79,7 @@ export function PaneTitle({
   if (isNewChatTab(sessionId)) return <NewChatTabTitle />;
   const workspaceTab = parseWorkspaceTab(sessionId);
   if (workspaceTab?.kind === "orchestrator") return <OrchestratorTabTitle orchestratorId={workspaceTab.id} />;
-  if (workspaceTab?.kind === "automation") return <AutomationTabTitle automationId={workspaceTab.id} />;
+  if (workspaceTab?.kind === "schedule") return <ScheduleTabTitle scheduleId={workspaceTab.id} />;
   const panelTab = parsePanelTab(sessionId);
   if (panelTab) return <PanelTabTitle tabId={sessionId} tab={panelTab} />;
 

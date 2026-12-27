@@ -47,7 +47,7 @@ func TestCLIInstalls(t *testing.T) {
 }
 
 func TestRegistryKeepsKnownIDs(t *testing.T) {
-	// Saved sessions, bots and automations name these.
+	// Saved sessions, bots and schedules name these.
 	for _, id := range []string{"claude", "codex", "gemini", "grok", "agy", "cursor", "plain"} {
 		if _, ok := Find(id); !ok {
 			t.Errorf("%s is gone", id)

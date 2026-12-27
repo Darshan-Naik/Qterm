@@ -4,7 +4,7 @@ import { isUnbound } from "@/lib/sessions";
 import { tabProjectId } from "@/lib/workspaceTabs";
 import { useUI } from "@/store/ui";
 
-/** The project colour of each tab that has one: a session's, or its orchestrator's or automation's. */
+/** The project colour of each tab that has one: a session's, or its orchestrator's or schedule's. */
 export function useTabColors(tabIds: readonly string[]): ReadonlyMap<string, string> {
   const sessions = useUI((s) => s.sessions);
   const projects = useUI((s) => s.projects);

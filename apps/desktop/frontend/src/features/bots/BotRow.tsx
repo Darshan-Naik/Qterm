@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { AutomationRow, type Automation } from "@/features/automations";
+import { ScheduleRow, type Schedule } from "@/features/schedules";
 import { focusSession } from "@/lib/sessions";
 import { cn } from "@/lib/utils";
 import { useUI } from "@/store/ui";
@@ -32,7 +32,7 @@ export function BotRow({
 }: {
   bot: BotRowData;
   jobs: BotJobData[];
-  schedules: Automation[];
+  schedules: Schedule[];
   putAway: boolean;
   /** The search matched something under it. */
   forceOpen: boolean;
@@ -118,8 +118,8 @@ export function BotRow({
       {children ? (
         <Collapsible open={open}>
           <CollapsibleContent>
-            {schedules.map((automation) => (
-              <AutomationRow key={automation.id} automation={automation} color={bot.color} className={CHILD_INDENT} />
+            {schedules.map((schedule) => (
+              <ScheduleRow key={schedule.id} schedule={schedule} color={bot.color} className={CHILD_INDENT} />
             ))}
             {workers.map((job) => (
               <BotWorkerRow key={job.id} botName={bot.name} job={job} className={CHILD_INDENT} />

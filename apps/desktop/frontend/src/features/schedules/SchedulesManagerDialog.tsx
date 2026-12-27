@@ -12,11 +12,11 @@ import {
 import { toast } from "sonner";
 import { EventsOn } from "../../../wailsjs/runtime/runtime";
 import {
-  CancelAutomationRun,
-  DeleteAutomation,
-  RunAutomationNow,
-  SetAutomationArchived,
-  SetAutomationEnabled,
+  CancelScheduleRun,
+  DeleteSchedule,
+  RunScheduleNow,
+  SetScheduleArchived,
+  SetScheduleEnabled,
 } from "../../../wailsjs/go/main/App";
 import { confirm } from "@/lib/confirm";
 import { focusSession } from "@/lib/sessions";
@@ -31,16 +31,16 @@ import {
 } from "@/components/ui/dialog";
 import { WithTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { invalidateAutomations, useAutomations } from "@/queries";
+import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
-import { AutomationEditorDialog } from "./AutomationEditorDialog";
-import { openAutomationDetail } from "./openAutomationDetail";
+import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
+import { openScheduleDetail } from "./openScheduleDetail";
 import {
   formatNextRun,
-  isAutomationRunning,
-  scheduleLabel,
+  isScheduleRunning,
+  timingLabel,
 } from "./format";
-import type { Automation } from "./types";
+import type { Schedule } from "./types";
 
 type Props = {
   open: boolean;
@@ -51,16 +51,16 @@ type Props = {
 };
 
 /** Project/palette surface for scheduled prompts, live status, and run history. */
-export function AutomationsManagerDialog({
+export function SchedulesManagerDialog({
   open,
   projectId: preferredProjectId,
   onClose,
   createOnOpen = false,
 }: Props) {
-  const { data } = useAutomations();
-  const items = useMemo(() => ((data as Automation[]) || []).filter((a) => !a.archivedAt), [data]);
+  const { data } = useSchedules();
+  const items = useMemo(() => ((data as Schedule[]) || []).filter((a) => !a.archivedAt), [data]);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [editing, setEditing] = useState<Automation | null>(null);
+  const [editing, setEditing] = useState<Schedule | null>(null);
   const [now, setNow] = useState(Date.now());
   const createOnceRef = useRef(false);
   const projects = useUI((s) => s.projects);
@@ -81,7 +81,7 @@ export function AutomationsManagerDialog({
   }, [items, preferredProjectId]);
 
   const refresh = useCallback(() => {
-    invalidateAutomations();
+    invalidateSchedules();
   }, []);
 
   const onCreate = useCallback(() => {
@@ -100,7 +100,7 @@ export function AutomationsManagerDialog({
       setEditing(null);
       return;
     }
-    const off = EventsOn("automations:changed", () => refresh());
+    const off = EventsOn("schedules:changed", () => refresh());
     const tick = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => {
       off?.();
@@ -114,19 +114,19 @@ export function AutomationsManagerDialog({
     onCreate();
   }, [open, createOnOpen, onCreate]);
 
-  const removeItem = async (item: Automation) => {
+  const removeItem = async (item: Schedule) => {
     const ok = await confirm({
       title: `Delete “${item.name}”?`,
-      description: "This scheduled automation and its run history will be removed.",
+      description: "The schedule and its run history will be removed.",
       confirmLabel: "Delete",
       destructive: true,
     });
     if (!ok) return;
     try {
-      await DeleteAutomation(item.id);
+      await DeleteSchedule(item.id);
       refresh();
     } catch (e) {
-      toast.error(String((e as { message?: string })?.message || e || "Could not delete automation"));
+      toast.error(String((e as { message?: string })?.message || e || "Could not delete schedule"));
     }
   };
 
@@ -140,7 +140,7 @@ export function AutomationsManagerDialog({
       >
         <DialogContent size="lg" className="gap-0 p-0" showClose>
           <DialogHeader className="border-b border-border/50 px-4 py-3 pr-10">
-            <DialogTitle className="text-[14px]">Automations</DialogTitle>
+            <DialogTitle className="text-[14px]">Schedules</DialogTitle>
             <DialogDescription className="text-[12px]">
               Schedule recurring agent prompts for your projects.
             </DialogDescription>
@@ -172,7 +172,7 @@ export function AutomationsManagerDialog({
                 disabled={!projectId}
               >
                 <CalendarClock className="size-4 shrink-0 opacity-60" />
-                <span>New automation</span>
+                <span>New schedule</span>
               </button>
             ) : (
               <ul className="space-y-1">
@@ -180,7 +180,7 @@ export function AutomationsManagerDialog({
                   const project = projects.find((p) => p.id === item.projectId);
                   const runs = item.runs || [];
                   const lastRun = runs[0];
-                  const running = isAutomationRunning(item);
+                  const running = isScheduleRunning(item);
                   const targetSessionId = item.sessionId || lastRun?.sessionId;
                   return (
                     <li key={item.id} className="rounded-lg">
@@ -194,7 +194,7 @@ export function AutomationsManagerDialog({
                           type="button"
                           className="min-w-0 flex-1 text-left"
                           onClick={() => {
-                            openAutomationDetail(item.id, item.projectId);
+                            openScheduleDetail(item.id, item.projectId);
                             onClose();
                           }}
                         >
@@ -233,7 +233,7 @@ export function AutomationsManagerDialog({
                               </>
                             ) : null}
                             <span className="truncate">
-                              {scheduleLabel(item.schedule)}
+                              {timingLabel(item.timing)}
                               {item.enabled ? ` · ${formatNextRun(item.nextRunAt, now)}` : " · paused"}
                             </span>
                           </div>
@@ -264,10 +264,10 @@ export function AutomationsManagerDialog({
                             <Button
                               size="icon"
                               variant="ghost"
-                              aria-label={item.enabled ? "Pause automation" : "Resume automation"}
+                              aria-label={item.enabled ? "Pause schedule" : "Resume schedule"}
                               className="size-6 text-muted-foreground"
                               onClick={() =>
-                                void SetAutomationEnabled(item.id, !item.enabled)
+                                void SetScheduleEnabled(item.id, !item.enabled)
                                   .then(() => refresh())
                                   .catch((e) =>
                                     toast.error(
@@ -291,7 +291,7 @@ export function AutomationsManagerDialog({
                                 aria-label="Stop run"
                                 className="size-6 text-destructive hover:text-destructive"
                                 onClick={() =>
-                                  void CancelAutomationRun(item.id)
+                                  void CancelScheduleRun(item.id)
                                     .then(() => {
                                       toast.success(`Stopped “${item.name}”`);
                                       refresh();
@@ -316,7 +316,7 @@ export function AutomationsManagerDialog({
                                 aria-label="Run now"
                                 className="size-6 text-muted-foreground"
                                 onClick={() =>
-                                  void RunAutomationNow(item.id)
+                                  void RunScheduleNow(item.id)
                                     .then(() => {
                                       toast.success(`Triggered “${item.name}”`);
                                       refresh();
@@ -338,10 +338,10 @@ export function AutomationsManagerDialog({
                             <Button
                               size="icon"
                               variant="ghost"
-                              aria-label="Archive automation"
+                              aria-label="Archive schedule"
                               className="size-6 text-muted-foreground"
                               onClick={() =>
-                                void SetAutomationArchived(item.id, true)
+                                void SetScheduleArchived(item.id, true)
                                   .then(() => refresh())
                                   .catch((e) =>
                                     toast.error(
@@ -357,7 +357,7 @@ export function AutomationsManagerDialog({
                             <Button
                               size="icon"
                               variant="ghost"
-                              aria-label="Delete automation"
+                              aria-label="Delete schedule"
                               className="size-6 text-muted-foreground hover:text-destructive"
                               onClick={() => void removeItem(item)}
                             >
@@ -376,7 +376,7 @@ export function AutomationsManagerDialog({
         </DialogContent>
       </Dialog>
 
-      <AutomationEditorDialog
+      <ScheduleEditorDialog
         open={editorOpen}
         projectId={editing?.projectId || projectId}
         editing={editing}

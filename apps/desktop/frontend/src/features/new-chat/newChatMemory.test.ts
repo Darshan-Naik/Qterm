@@ -17,10 +17,10 @@ describe("what the New tab starts on", () => {
     assert.equal(storedSessionAgent(null), "");
   });
 
-  it("starts from the agent's own choices, and an automation on Full access", () => {
+  it("starts from the agent's own choices, and a schedule on Full access", () => {
     const defaults = { model: "big", permissionMode: "plan" };
     assert.deepEqual(startingChoices("session", defaults), defaults);
-    assert.deepEqual(startingChoices("automation", defaults), { model: "big", permissionMode: "full-access" });
+    assert.deepEqual(startingChoices("schedule", defaults), { model: "big", permissionMode: "full-access" });
   });
 });
 

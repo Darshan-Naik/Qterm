@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CreateAutomation, UpdateAutomation } from "../../../wailsjs/go/main/App";
+import { CreateSchedule, UpdateSchedule } from "../../../wailsjs/go/main/App";
 import { ProviderPicker } from "@/components/agent/ProviderPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,27 +20,27 @@ import { isUnbound } from "@/lib/sessions";
 import { useUI } from "@/store/ui";
 import { PromptField } from "@/features/prompt";
 import { AgentChoiceFields, type AgentChoices } from "@/features/agent-choices";
-import { AutomationScheduleFields } from "./AutomationScheduleFields";
+import { TimingFields } from "./TimingFields";
 import {
-  draftFromSchedule,
+  draftFromTiming,
   expiresAtFor,
-  scheduleFromDraft,
+  timingFromDraft,
   type ExpiryChoice,
-  type ScheduleDraft,
-} from "./schedule";
-import type { Automation, AutomationInput } from "./types";
-import { useSchedulePreview } from "./useSchedulePreview";
+  type TimingDraft,
+} from "./timing";
+import type { Schedule, ScheduleInput } from "./types";
+import { useTimingPreview } from "./useTimingPreview";
 
 type Props = {
   open: boolean;
   projectId: string;
-  editing: Automation | null;
+  editing: Schedule | null;
   sessionId?: string;
   onClose: () => void;
   onSaved: () => void;
 };
 
-export function AutomationEditorDialog({
+export function ScheduleEditorDialog({
   open,
   projectId,
   editing,
@@ -61,7 +61,7 @@ export function AutomationEditorDialog({
 
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [schedule, setSchedule] = useState<ScheduleDraft>(() => draftFromSchedule(null));
+  const [timing, setTiming] = useState<TimingDraft>(() => draftFromTiming(null));
   const [sessionMode, setSessionMode] = useState("same");
   const [notify, setNotify] = useState("on-alert");
   const [expiry, setExpiry] = useState<ExpiryChoice>("never");
@@ -80,7 +80,7 @@ export function AutomationEditorDialog({
     setAdapterId(editing?.adapterId ?? "");
     setExpiry(editing ? (editing.expiresAt ? "keep" : "never") : "never");
     setError(null);
-    setSchedule(draftFromSchedule(editing?.schedule));
+    setTiming(draftFromTiming(editing?.timing));
     setChoices({
       model: editing?.chat?.model ?? "",
       effort: editing?.chat?.effort ?? "",
@@ -89,13 +89,13 @@ export function AutomationEditorDialog({
     });
   }, [open, editing, sessionId]);
 
-  const finalSchedule = useMemo(() => scheduleFromDraft(schedule), [schedule]);
-  const preview = useSchedulePreview(finalSchedule, open);
+  const finalTiming = useMemo(() => timingFromDraft(timing), [timing]);
+  const preview = useTimingPreview(finalTiming, open);
 
-  const scheduleInvalid = preview !== null && !preview.ok;
+  const timingInvalid = preview !== null && !preview.ok;
 
   const save = async () => {
-    if (busy || !name.trim() || !prompt.trim() || scheduleInvalid) return;
+    if (busy || !name.trim() || !prompt.trim() || timingInvalid) return;
     setBusy(true);
     setError(null);
     try {
@@ -106,10 +106,10 @@ export function AutomationEditorDialog({
         permissionMode: choices.permissionMode ?? "",
       };
       if (editing) {
-        await UpdateAutomation(editing.id, {
+        await UpdateSchedule(editing.id, {
           name: name.trim(),
           prompt,
-          schedule: finalSchedule,
+          timing: finalTiming,
           sessionMode,
           // A fresh run's last session is the app's to put away.
           ...(sessionMode === "same" ? { sessionId: boundSessionId } : {}),
@@ -120,11 +120,11 @@ export function AutomationEditorDialog({
           expiresAtSet: true,
         });
       } else {
-        const input: AutomationInput = {
+        const input: ScheduleInput = {
           projectId,
           name: name.trim(),
           prompt,
-          schedule: finalSchedule,
+          timing: finalTiming,
           sessionMode,
           sessionId: sessionMode === "same" && boundSessionId ? boundSessionId : undefined,
           notify,
@@ -132,7 +132,7 @@ export function AutomationEditorDialog({
           chat,
           expiresAt,
         };
-        await CreateAutomation(input);
+        await CreateSchedule(input);
       }
       onSaved();
       onClose();
@@ -151,8 +151,8 @@ export function AutomationEditorDialog({
             {boundBot
               ? `${editing ? "Edit" : "New"} schedule for ${boundBot.name}`
               : editing
-                ? "Edit automation"
-                : "New automation"}
+                ? "Edit schedule"
+                : "New schedule"}
           </DialogTitle>
           <DialogDescription>
             A prompt Qterm delivers on a schedule. It survives session restarts.
@@ -192,7 +192,7 @@ export function AutomationEditorDialog({
 
             <div className="space-y-2.5">
               <span className="block text-[12px] font-medium text-muted-foreground">Schedule</span>
-              <AutomationScheduleFields draft={schedule} onChange={setSchedule} preview={preview} />
+              <TimingFields draft={timing} onChange={setTiming} preview={preview} />
             </div>
 
             <div className={cn("grid gap-3", boundBot ? "grid-cols-2" : "grid-cols-3")}>
@@ -279,7 +279,7 @@ export function AutomationEditorDialog({
             </Button>
             <Button
               type="submit"
-              disabled={busy || !name.trim() || !prompt.trim() || scheduleInvalid}
+              disabled={busy || !name.trim() || !prompt.trim() || timingInvalid}
             >
               {busy ? "Saving…" : editing ? "Save" : "Create"}
             </Button>

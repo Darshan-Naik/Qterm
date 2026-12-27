@@ -3,16 +3,16 @@ import { toast } from "sonner";
 import { ChatSend, CreateBot, SendFirstPrompt } from "../../../wailsjs/go/main/App";
 import { applyChatChoices, hasChatChoices, type ChatChoices } from "@/features/chat";
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
-import { expiresAtFor, openAutomationsManager, scheduleFromDraft } from "@/features/automations";
+import { expiresAtFor, openSchedulesManager, timingFromDraft } from "@/features/schedules";
 import { resolveBotFace } from "@/features/bots/resolveBotFace";
 import { refreshOrchestrators } from "@/features/orchestrators";
 import { errorMessage } from "@/lib/errorMessage";
 import { openWorkspaceTab } from "@/lib/openWorkspaceTab";
 import { revealSessionInSidebar } from "@/lib/revealSession";
 import { createAgentChat } from "@/lib/sessions";
-import { automationTabId, orchestratorTabId } from "@/lib/workspaceTabs";
-import { invalidateAutomations, invalidateBots } from "@/queries";
-import type { AutomationSetupState } from "./AutomationSetup";
+import { scheduleTabId, orchestratorTabId } from "@/lib/workspaceTabs";
+import { invalidateSchedules, invalidateBots } from "@/queries";
+import type { ScheduleSetupState } from "./ScheduleSetup";
 import type { BotSetupState } from "./BotSetup";
 import { titleFromText } from "./newChatMemory";
 import { closeNewChat, NEW_CHAT_TAB_ID, replaceNewChatTab } from "./newChatTab";
@@ -98,34 +98,34 @@ export async function startOrchestrator(opts: {
   return true;
 }
 
-/** An automation; it has no session until its first run. Its tab takes the New tab's place. */
-export async function createAutomation(opts: {
+/** A schedule; it has no session until its first run. Its tab takes the New tab's place. */
+export async function createSchedule(opts: {
   projectId: string;
   adapterId: string;
   prompt: string;
-  setup: AutomationSetupState;
+  setup: ScheduleSetupState;
   choices: ChatChoices;
 }): Promise<boolean> {
-  const name = opts.setup.name.trim() || titleFromText(opts.prompt) || "Automation";
-  const automation = (await Call.ByName("main.App.CreateAutomation", {
+  const name = opts.setup.name.trim() || titleFromText(opts.prompt) || "Schedule";
+  const schedule = (await Call.ByName("main.App.CreateSchedule", {
     projectId: opts.projectId,
     name,
     prompt: opts.prompt,
-    schedule: scheduleFromDraft(opts.setup.schedule),
+    timing: timingFromDraft(opts.setup.timing),
     sessionMode: opts.setup.sessionMode,
     notify: opts.setup.notify,
     adapterId: opts.adapterId || undefined,
     expiresAt: expiresAtFor(opts.setup.expiry),
     ...(hasChatChoices(opts.choices) ? { chat: opts.choices } : {}),
   })) as { id?: string } | null;
-  invalidateAutomations();
-  if (automation?.id) {
+  invalidateSchedules();
+  if (schedule?.id) {
     toast.success(`Scheduled "${name}"`);
-    openWorkspaceTab(automationTabId(automation.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
+    openWorkspaceTab(scheduleTabId(schedule.id), opts.projectId, { replaceTabId: NEW_CHAT_TAB_ID });
     return true;
   }
   toast.success(`Scheduled "${name}"`, {
-    action: { label: "View", onClick: () => openAutomationsManager(opts.projectId) },
+    action: { label: "View", onClick: () => openSchedulesManager(opts.projectId) },
   });
   await closeNewChat();
   return true;

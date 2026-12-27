@@ -61,8 +61,8 @@ func (a *App) buildAppMenu() *application.Menu {
 	appMenu.Add("Session History").OnClick(func(_ *application.Context) {
 		a.sendMenuCommand("session-history")
 	})
-	appMenu.Add("New Automation").OnClick(func(_ *application.Context) {
-		a.sendMenuCommand("new-automation")
+	appMenu.Add("New Schedule").OnClick(func(_ *application.Context) {
+		a.sendMenuCommand("new-schedule")
 	})
 	appMenu.Add("New Bot").OnClick(func(_ *application.Context) {
 		a.sendMenuCommand("new-bot")

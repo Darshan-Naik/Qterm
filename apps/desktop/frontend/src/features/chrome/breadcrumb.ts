@@ -8,7 +8,7 @@ export type ContextCrumbInput = {
   /** The checkout in front when no session is. */
   folder?: string;
   project?: { name?: string; path?: string } | null;
-  /** What the tab in front shows when it isn't a session: an orchestrator, an automation, New. */
+  /** What the tab in front shows when it isn't a session: an orchestrator, a schedule, New. */
   tabTitle?: string;
   /** The project's sidebar group, when it has one. */
   group?: { name?: string } | null;

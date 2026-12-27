@@ -28,12 +28,12 @@ type Host interface {
 	BrowserAct(callerSessionID string, args map[string]any) (any, error)
 	BrowserAnnotate(callerSessionID string, args map[string]any) (any, error)
 
-	AutomationsList(callerSessionID string, args map[string]any) (any, error)
-	AutomationsCreate(callerSessionID string, args map[string]any) (any, error)
-	AutomationsUpdate(callerSessionID string, args map[string]any) (any, error)
-	AutomationsDelete(callerSessionID string, args map[string]any) (any, error)
-	AutomationsRunNow(callerSessionID string, args map[string]any) (any, error)
-	AutomationsCancel(callerSessionID string, args map[string]any) (any, error)
+	SchedulesList(callerSessionID string, args map[string]any) (any, error)
+	SchedulesCreate(callerSessionID string, args map[string]any) (any, error)
+	SchedulesUpdate(callerSessionID string, args map[string]any) (any, error)
+	SchedulesDelete(callerSessionID string, args map[string]any) (any, error)
+	SchedulesRunNow(callerSessionID string, args map[string]any) (any, error)
+	SchedulesCancel(callerSessionID string, args map[string]any) (any, error)
 
 	// Follow / status helpers
 	GetSessionStatus(callerSessionID string, args map[string]any) (any, error)

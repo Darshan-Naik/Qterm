@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
-import { PreviewAutomationSchedule } from "../../../wailsjs/go/main/App";
+import { PreviewScheduleTiming } from "../../../wailsjs/go/main/App";
 import { formatRunTimestamp } from "./format";
-import type { AutomationSchedule } from "./types";
+import type { ScheduleTiming } from "./types";
 
-export type SchedulePreview = { ok: boolean; text: string };
+export type TimingPreview = { ok: boolean; text: string };
 
-/** When the schedule next runs, or why it can't, checked as it is edited. */
-export function useSchedulePreview(schedule: AutomationSchedule, enabled = true): SchedulePreview | null {
-  const [preview, setPreview] = useState<SchedulePreview | null>(null);
-  const key = JSON.stringify(schedule);
+/** When it next runs, or why it can't, checked as it is edited. */
+export function useTimingPreview(timing: ScheduleTiming, enabled = true): TimingPreview | null {
+  const [preview, setPreview] = useState<TimingPreview | null>(null);
+  const key = JSON.stringify(timing);
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
-      void PreviewAutomationSchedule(JSON.parse(key) as AutomationSchedule)
+      void PreviewScheduleTiming(JSON.parse(key) as ScheduleTiming)
         .then((result) => {
           if (cancelled) return;
           const r = result as { ok: boolean; nextRunAt?: number; error?: string };

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"qterm/internal/activity"
 	"qterm/internal/agentcli"
-	"qterm/internal/automations"
 	"qterm/internal/chat"
 	"qterm/internal/config"
 	"qterm/internal/notch"
@@ -12,6 +11,7 @@ import (
 	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	"qterm/internal/oscnotify"
+	"qterm/internal/schedules"
 	"strings"
 	"time"
 )
@@ -347,7 +347,7 @@ const (
 // worker reports to its bot and a hired member to its lead, so a banner each
 // is noise nobody can act on. The lead has nobody above it: its questions
 // reach the user, its routine turn ends don't, and the orchestrator says when it is
-// done. A scheduled run is announced by its automation.
+// done. A scheduled run is announced by its schedule.
 func (a *App) notifyRuleFor(sessionID string) notifyRule {
 	if _, _, worker := a.jobForSession(sessionID); worker {
 		return notifyNothing
@@ -377,7 +377,7 @@ func (a *App) notifyRuleFor(sessionID string) notifyRule {
 			return notifyNothing
 		}
 	}
-	if run, ok := a.automationRunIn(sessionID); ok && run.Status == automations.StatusRunning {
+	if run, ok := a.scheduleRunIn(sessionID); ok && run.Status == schedules.StatusRunning {
 		return notifyBlocks
 	}
 	return notifyEverything

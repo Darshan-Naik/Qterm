@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"qterm/internal/automations"
 	"qterm/internal/config"
 	"qterm/internal/control"
 	"qterm/internal/orchestrators"
 	"qterm/internal/osc133"
 	ptymgr "qterm/internal/pty"
+	"qterm/internal/schedules"
 	"qterm/internal/sessionlaunch"
 )
 
@@ -196,9 +196,9 @@ func TestOrchestratorsPausedAtLaunchResumeWhenSpokenTo(t *testing.T) {
 	}
 }
 
-func TestAutomationToolsPickTheirSession(t *testing.T) {
+func TestScheduleToolsPickTheirSession(t *testing.T) {
 	a, h, _ := newTestControl(t)
-	a.automations = automations.NewService(nil, &automationHost{app: a})
+	a.schedules = schedules.NewService(nil, &scheduleHost{app: a})
 	_ = a.store.Update(func(cfg *config.AppConfig) {
 		cfg.BotJobs = []config.BotJobMeta{{ID: "j1", BotID: "b1", SessionID: "other", Status: "running"}}
 	})
@@ -213,7 +213,7 @@ func TestAutomationToolsPickTheirSession(t *testing.T) {
 	if v["sessionId"] != "me" || v["projectId"] != "p1" {
 		t.Fatalf("view %#v", v)
 	}
-	got, ok := a.automations.Get(v["automationId"].(string))
+	got, ok := a.schedules.Get(v["automationId"].(string))
 	if !ok || got.AdapterID != "claude" {
 		t.Fatalf("runs the caller's agent: %#v", got)
 	}
@@ -221,7 +221,7 @@ func TestAutomationToolsPickTheirSession(t *testing.T) {
 	if _, err := control.RunTool(h, "automations_update", "me", map[string]any{"automationId": got.ID, "session": "fresh"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = a.automations.Get(got.ID); got.SessionID != "" || got.SessionMode != automations.SessionFresh {
+	if got, _ = a.schedules.Get(got.ID); got.SessionID != "" || got.SessionMode != schedules.SessionFresh {
 		t.Fatalf("still tied to a session: %#v", got)
 	}
 	refusal(t, h, "reopen_session", "me", map[string]any{"conversationId": "nope"}, "No conversation")

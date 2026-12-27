@@ -1,7 +1,7 @@
 import type { ComposerAttachment } from "@/features/chat/composer/attachments";
 import type { ChatChoices } from "@/features/chat";
 import { setUnsaved } from "@/lib/unsavedWork";
-import { DEFAULT_AUTOMATION_SETUP, type AutomationSetupState } from "./AutomationSetup";
+import { DEFAULT_SCHEDULE_SETUP, type ScheduleSetupState } from "./ScheduleSetup";
 import { DEFAULT_BOT_SETUP, type BotSetupState } from "./BotSetup";
 import type { NewChatKind } from "./newChatMemory";
 import { DEFAULT_ORCHESTRATOR_SETUP, type OrchestratorSetupState } from "./OrchestratorSetup";
@@ -20,7 +20,7 @@ export type NewChatDraft = {
   text: string;
   attachments: ComposerAttachment[];
   orchestrator: OrchestratorSetupState;
-  automation: AutomationSetupState;
+  schedule: ScheduleSetupState;
   bot: BotSetupState;
 };
 
@@ -33,7 +33,7 @@ export const EMPTY_NEW_CHAT_DRAFT: NewChatDraft = {
   text: "",
   attachments: [],
   orchestrator: DEFAULT_ORCHESTRATOR_SETUP,
-  automation: DEFAULT_AUTOMATION_SETUP,
+  schedule: DEFAULT_SCHEDULE_SETUP,
   bot: DEFAULT_BOT_SETUP,
 };
 

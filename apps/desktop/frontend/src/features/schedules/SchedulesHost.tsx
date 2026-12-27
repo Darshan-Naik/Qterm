@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { HOME_PROJECT_ID, isUnbound } from "@/lib/sessions";
-import { invalidateAutomations, useAutomations } from "@/queries";
+import { invalidateSchedules, useSchedules } from "@/queries";
 import { useUI } from "@/store/ui";
-import { AutomationEditorDialog } from "./AutomationEditorDialog";
-import { AutomationsManagerDialog } from "./AutomationsManagerDialog";
-import type { Automation } from "./types";
+import { ScheduleEditorDialog } from "./ScheduleEditorDialog";
+import { SchedulesManagerDialog } from "./SchedulesManagerDialog";
+import type { Schedule } from "./types";
 
 type Mode = "manage" | "create";
 
@@ -19,11 +19,11 @@ export type ScheduleSessionDetail = {
 type SessionEditorState = {
   sessionId: string;
   projectId: string;
-  editing: Automation | null;
+  editing: Schedule | null;
 };
 
-/** Global host for automation dialogs (palette, project menu, session menu, shortcuts). */
-export function AutomationsHost() {
+/** Global host for schedule dialogs (palette, project menu, session menu, shortcuts). */
+export function SchedulesHost() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("manage");
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -32,10 +32,10 @@ export function AutomationsHost() {
   const sessions = useUI((s) => s.sessions);
   const focusedSessionId = useUI((s) => s.focusedSessionId);
   const activeScope = useUI((s) => s.activeScope);
-  const { data: automationsData } = useAutomations();
-  const automations = useMemo(
-    () => ((automationsData as Automation[] | undefined) || []).filter((a) => !a.archivedAt),
-    [automationsData]
+  const { data: schedulesData } = useSchedules();
+  const schedules = useMemo(
+    () => ((schedulesData as Schedule[] | undefined) || []).filter((a) => !a.archivedAt),
+    [schedulesData]
   );
 
   const resolveProjectId = useCallback(
@@ -71,7 +71,7 @@ export function AutomationsHost() {
       if (!detail?.sessionId) return;
       const existing = detail.fresh
         ? null
-        : automations.find((a) => a.sessionId === detail.sessionId) ?? null;
+        : schedules.find((a) => a.sessionId === detail.sessionId) ?? null;
       const session = sessions.find((s) => s.id === detail.sessionId);
       // A bot belongs to no project: its schedules are filed under Home, with it.
       const targetProjectId =
@@ -91,39 +91,39 @@ export function AutomationsHost() {
       });
     };
     const onEdit = (e: Event) => {
-      const editing = (e as CustomEvent<Automation>).detail;
+      const editing = (e as CustomEvent<Schedule>).detail;
       if (!editing?.id) return;
       setOpen(false);
       setSessionEditor({ sessionId: editing.sessionId ?? "", projectId: editing.projectId, editing });
     };
-    window.addEventListener("qterm:edit-automation", onEdit);
-    window.addEventListener("qterm:new-automation", onNew);
-    window.addEventListener("qterm:manage-automations", onManage);
+    window.addEventListener("qterm:edit-schedule", onEdit);
+    window.addEventListener("qterm:new-schedule", onNew);
+    window.addEventListener("qterm:manage-schedules", onManage);
     window.addEventListener("qterm:schedule-session", onScheduleSession);
     return () => {
-      window.removeEventListener("qterm:edit-automation", onEdit);
-      window.removeEventListener("qterm:new-automation", onNew);
-      window.removeEventListener("qterm:manage-automations", onManage);
+      window.removeEventListener("qterm:edit-schedule", onEdit);
+      window.removeEventListener("qterm:new-schedule", onNew);
+      window.removeEventListener("qterm:manage-schedules", onManage);
       window.removeEventListener("qterm:schedule-session", onScheduleSession);
     };
-  }, [resolveProjectId, automations, sessions, projects]);
+  }, [resolveProjectId, schedules, sessions, projects]);
 
   return (
     <>
-      <AutomationsManagerDialog
+      <SchedulesManagerDialog
         open={open}
         projectId={projectId}
         createOnOpen={mode === "create"}
         onClose={() => setOpen(false)}
       />
-      <AutomationEditorDialog
+      <ScheduleEditorDialog
         open={sessionEditor !== null}
         projectId={sessionEditor?.projectId || ""}
         editing={sessionEditor?.editing ?? null}
         sessionId={sessionEditor?.sessionId}
         onClose={() => setSessionEditor(null)}
         onSaved={() => {
-          invalidateAutomations();
+          invalidateSchedules();
           setSessionEditor(null);
         }}
       />
@@ -131,19 +131,19 @@ export function AutomationsHost() {
   );
 }
 
-export function openAutomationsManager(projectId?: string) {
+export function openSchedulesManager(projectId?: string) {
   window.dispatchEvent(
-    new CustomEvent("qterm:manage-automations", { detail: { projectId } })
+    new CustomEvent("qterm:manage-schedules", { detail: { projectId } })
   );
 }
 
-export function openNewAutomation(projectId?: string) {
-  window.dispatchEvent(new CustomEvent("qterm:new-automation", { detail: { projectId } }));
+export function openNewSchedule(projectId?: string) {
+  window.dispatchEvent(new CustomEvent("qterm:new-schedule", { detail: { projectId } }));
 }
 
-/** Opens an automation's editor from any list of them. */
-export function editAutomation(automation: Automation) {
-  window.dispatchEvent(new CustomEvent("qterm:edit-automation", { detail: automation }));
+/** Opens a schedule's editor from any list of them. */
+export function editSchedule(schedule: Schedule) {
+  window.dispatchEvent(new CustomEvent("qterm:edit-schedule", { detail: schedule }));
 }
 
 export function openSessionSchedule(detail: ScheduleSessionDetail) {

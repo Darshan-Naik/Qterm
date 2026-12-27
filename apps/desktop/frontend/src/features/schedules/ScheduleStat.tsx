@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** One figure on the automation's stats line. */
-export function AutomationStat({
+/** One figure on the schedule's stats line. */
+export function ScheduleStat({
   label,
   value,
   hint,

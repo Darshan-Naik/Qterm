@@ -19,7 +19,7 @@ func builtinTools() []Tool {
 	allToolsOnce.Do(func() {
 		allTools = append(allTools, coreTools()...)
 		allTools = append(allTools, terminalTools()...)
-		allTools = append(allTools, automationTools()...)
+		allTools = append(allTools, scheduleTools()...)
 		allTools = append(allTools, deepenTools()...)
 		allTools = append(allTools, computerTools()...)
 	})
@@ -565,17 +565,17 @@ func RunTool(host Host, tool, callerID string, args map[string]any) (any, error)
 	case "browser_annotate":
 		return host.BrowserAnnotate(caller, args)
 	case "automations_list":
-		return host.AutomationsList(caller, args)
+		return host.SchedulesList(caller, args)
 	case "automations_create":
-		return host.AutomationsCreate(caller, args)
+		return host.SchedulesCreate(caller, args)
 	case "automations_update":
-		return host.AutomationsUpdate(caller, args)
+		return host.SchedulesUpdate(caller, args)
 	case "automations_delete":
-		return host.AutomationsDelete(caller, args)
+		return host.SchedulesDelete(caller, args)
 	case "automations_run_now":
-		return host.AutomationsRunNow(caller, args)
+		return host.SchedulesRunNow(caller, args)
 	case "automations_cancel":
-		return host.AutomationsCancel(caller, args)
+		return host.SchedulesCancel(caller, args)
 	case "get_session_status":
 		return host.GetSessionStatus(caller, args)
 	case "follow_session":

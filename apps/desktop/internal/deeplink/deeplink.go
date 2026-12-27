@@ -63,7 +63,7 @@ func init() {
 	Register("project", idRoute("project", func(a *Action, id string) { a.ProjectID = id }))
 	Register("panel", parsePanel)
 	Register("orchestrator", idRoute("orchestrator", func(a *Action, id string) { a.Target = id }))
-	Register("automation", idRoute("automation", func(a *Action, id string) { a.Target = id }))
+	Register("automation", idRoute("schedule", func(a *Action, id string) { a.Target = id }))
 	Register("extension", parseExtension)
 	Register("open", func(u *url.URL, _ []string) (Action, bool) {
 		path := ExpandPath(u.Query().Get("path"))

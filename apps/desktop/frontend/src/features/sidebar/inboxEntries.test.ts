@@ -74,7 +74,7 @@ test("activity is the latest inside, falling back to start time", () => {
   assert.equal(entryHolds(entry, null), false);
 });
 
-test("an automation is filed by its latest run and dated by it", () => {
+test("a schedule is filed by its latest run and dated by it", () => {
   const base = { projectId: "p1", enabled: true, createdAt: 42 };
   const run = { id: "r", scheduledFor: 0, trigger: "schedule" };
   const [running, waiting, idle] = buildInboxEntries(
@@ -90,8 +90,8 @@ test("an automation is filed by its latest run and dated by it", () => {
   assert.deepEqual([running, waiting, idle].map((e) => entryActivity(e, {}, new Map())), [200, 9, 42]);
 });
 
-test("automations and an extension's background runs are entries of their own", () => {
-  const automation = {
+test("schedules and an extension's background runs are entries of their own", () => {
+  const schedule = {
     id: "nightly",
     projectId: "p1",
     enabled: true,
@@ -106,12 +106,12 @@ test("automations and an extension's background runs are entries of their own", 
       s("y", { background: true, extensionId: "ext", projectId: "p2" }),
     ],
     [],
-    [automation]
+    [schedule]
   );
   assert.deepEqual(
     entries.map((e) => [e.key, e.ids]),
     [
-      ["automation:nightly", []],
+      ["schedule:nightly", []],
       ["extension:ext:p1", ["x1", "x2"]],
       ["extension:ext:p2", ["y"]],
       ["a", ["a"]],

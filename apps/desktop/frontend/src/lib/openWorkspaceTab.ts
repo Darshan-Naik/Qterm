@@ -29,7 +29,7 @@ export type OpenTabOptions = {
 };
 
 /**
- * Opens a tab that isn't a session (an orchestrator, an automation, a file, a
+ * Opens a tab that isn't a session (an orchestrator, a schedule, a file, a
  * diff, a review, a pull request) in its project's workspace, or brings it to
  * the front when it is already open anywhere in the panes. A null project
  * leaves the active one as it is. A tab in a window of its own is shown there.
@@ -114,7 +114,7 @@ function openedStates(
   return next;
 }
 
-/** Closes the view only: the orchestrator or automation itself stays. */
+/** Closes the view only: the orchestrator or schedule itself stays. */
 export function closeWorkspaceTab(tabId: string) {
   return closeSessionPanes(tabId);
 }

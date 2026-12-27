@@ -1,9 +1,9 @@
-package automations
+package schedules
 
 import "time"
 
-// Schedule is when an automation runs.
-type Schedule struct {
+// Timing is when a schedule runs.
+type Timing struct {
 	Kind         string `json:"kind"` // interval | cron
 	EveryMinutes int    `json:"everyMinutes,omitempty"`
 	Expr         string `json:"expr,omitempty"`
@@ -63,13 +63,13 @@ func (c *ChatChoices) IsZero() bool {
 	return c == nil || (c.Model == "" && c.Effort == "" && c.PermissionMode == "")
 }
 
-// Automation is a prompt the app sends on a schedule.
-type Automation struct {
+// Schedule is a prompt the app sends at set times.
+type Schedule struct {
 	ID          string       `json:"id"`
 	ProjectID   string       `json:"projectId"`
 	Name        string       `json:"name"`
 	Prompt      string       `json:"prompt"`
-	Schedule    Schedule     `json:"schedule"`
+	Timing      Timing       `json:"timing"`
 	AdapterID   string       `json:"adapterId,omitempty"`
 	SessionMode string       `json:"sessionMode"`
 	SessionID   string       `json:"sessionId,omitempty"`
@@ -92,7 +92,7 @@ type Input struct {
 	ProjectID   string       `json:"projectId"`
 	Name        string       `json:"name"`
 	Prompt      string       `json:"prompt"`
-	Schedule    Schedule     `json:"schedule"`
+	Timing      Timing       `json:"timing"`
 	AdapterID   string       `json:"adapterId,omitempty"`
 	SessionMode string       `json:"sessionMode"`
 	SessionID   string       `json:"sessionId,omitempty"`
@@ -106,7 +106,7 @@ type Input struct {
 type Patch struct {
 	Name         *string      `json:"name,omitempty"`
 	Prompt       *string      `json:"prompt,omitempty"`
-	Schedule     *Schedule    `json:"schedule,omitempty"`
+	Timing       *Timing      `json:"timing,omitempty"`
 	AdapterID    *string      `json:"adapterId,omitempty"`
 	SessionMode  *string      `json:"sessionMode,omitempty"`
 	SessionID    *string      `json:"sessionId,omitempty"`
@@ -120,8 +120,8 @@ type Patch struct {
 	Archived *bool `json:"archived,omitempty"`
 }
 
-// SchedulePreview is next-run arithmetic from the scheduler.
-type SchedulePreview struct {
+// TimingPreview is next-run arithmetic from the scheduler.
+type TimingPreview struct {
 	OK        bool   `json:"ok"`
 	NextRunAt int64  `json:"nextRunAt,omitempty"`
 	Error     string `json:"error,omitempty"`

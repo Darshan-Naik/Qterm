@@ -1,19 +1,19 @@
 import { useMemo } from "react";
-import { botOfAutomation, bySchedule } from "@/features/bots/schedules";
-import { useAutomations, useBots } from "@/queries";
-import type { Automation } from "./types";
+import { botOfSchedule, bySchedule } from "@/features/bots/schedules";
+import { useSchedules, useBots } from "@/queries";
+import type { Schedule } from "./types";
 
 /**
- * The automations the sidebar lists on rows of their own, every project's:
+ * The schedules the sidebar lists on rows of their own, every project's:
  * soonest first, paused last. Archived ones are in the archive, a bot's under the bot.
  */
-export function useSidebarAutomations(): Automation[] {
-  const { data } = useAutomations();
+export function useSidebarSchedules(): Schedule[] {
+  const { data } = useSchedules();
   const { data: bots } = useBots();
   return useMemo(
     () =>
-      ((data as Automation[] | undefined) ?? [])
-        .filter((a) => !a.archivedAt && !botOfAutomation(bots ?? [], a))
+      ((data as Schedule[] | undefined) ?? [])
+        .filter((a) => !a.archivedAt && !botOfSchedule(bots ?? [], a))
         .sort(bySchedule),
     [data, bots]
   );
