@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"qterm/internal/procs"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +22,7 @@ var workerScript []byte
 const (
 	readyTimeout   = 20 * time.Second
 	stopGrace      = 1500 * time.Millisecond
+	quitGrace      = time.Second
 	CommandTimeout = 60 * time.Second
 	ToolTimeout    = 180 * time.Second
 )
@@ -92,6 +96,9 @@ type Workers struct {
 	// asking reports whether the extension has a question up for the user:
 	// its answer to us can't come before theirs to it.
 	asking func(extensionID string) bool
+
+	leavingMu sync.Mutex
+	leaving   map[*Worker]struct{} // told to stop, and not gone yet
 }
 
 // setState records how a script is doing and tells whoever shows it.
@@ -117,12 +124,14 @@ func NewWorkers(registry *Registry, scriptDir string, callHost hostCaller) (*Wor
 	} else if p, err := exec.LookPath("nodejs"); err == nil {
 		node = p
 	}
-	return &Workers{
+	w := &Workers{
 		registry: registry,
 		callHost: callHost,
 		nodeBin:  node,
 		script:   script,
-	}, nil
+	}
+	go w.killLeftovers()
+	return w, nil
 }
 
 func (w *Workers) rejectAll(worker *Worker, reason string) {
@@ -150,24 +159,63 @@ func (w *Workers) Stop(id string) {
 	w.rejectAll(worker, "The extension was stopped.")
 	_ = worker.write(map[string]any{"type": "stop"})
 	worker.out.close()
+	w.leavingMu.Lock()
+	if w.leaving == nil {
+		w.leaving = map[*Worker]struct{}{}
+	}
+	w.leaving[worker] = struct{}{}
+	w.leavingMu.Unlock()
 	go func() {
-		timer := time.NewTimer(stopGrace)
-		defer timer.Stop()
-		select {
-		case <-worker.done:
-			return
-		case <-timer.C:
-		}
-		if worker.cmd != nil && worker.cmd.Process != nil {
-			_ = worker.cmd.Process.Kill()
-		}
+		worker.end(stopGrace)
+		w.leavingMu.Lock()
+		delete(w.leaving, worker)
+		w.leavingMu.Unlock()
 	}()
 }
 
-// StopAll stops every worker.
+// end waits for the script to go by itself, and sees to it when it doesn't.
+func (worker *Worker) end(grace time.Duration) {
+	timer := time.NewTimer(grace)
+	defer timer.Stop()
+	select {
+	case <-worker.done:
+		return
+	case <-timer.C:
+	}
+	if worker.cmd != nil && worker.cmd.Process != nil {
+		_ = worker.cmd.Process.Kill()
+	}
+}
+
+// StopAll stops every worker, and returns once they are gone: the app may be
+// quitting, and a script stuck in a loop would go on without it for good.
 func (w *Workers) StopAll() {
 	for _, ext := range w.registry.All() {
 		w.Stop(ext.ID)
+	}
+	w.leavingMu.Lock()
+	leaving := slices.Collect(maps.Keys(w.leaving))
+	w.leavingMu.Unlock()
+	var wg sync.WaitGroup
+	for _, worker := range leaving {
+		wg.Go(func() { worker.end(quitGrace) })
+	}
+	wg.Wait()
+}
+
+// killLeftovers ends scripts a crash of the app left running. One stuck in a
+// loop never notices that the app is gone.
+func (w *Workers) killLeftovers() {
+	all, err := procs.List()
+	if err != nil {
+		return
+	}
+	for _, p := range all {
+		if p.PPID == 1 && strings.HasSuffix(strings.TrimSpace(p.Args), " "+w.script) {
+			if proc, err := os.FindProcess(p.PID); err == nil {
+				_ = proc.Kill()
+			}
+		}
 	}
 }
 

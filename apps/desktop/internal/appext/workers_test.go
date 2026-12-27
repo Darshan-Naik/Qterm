@@ -121,6 +121,37 @@ func TestAStuckScriptHoldsNobodyUp(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("waited on a script that isn't reading")
 	}
+	// Quitting now mustn't leave it spinning with the app gone.
+	m.workers.StopAll()
+	if out, _ := exec.Command("pgrep", "-f", m.workers.script).Output(); len(out) > 0 {
+		t.Fatalf("still running: %s", out)
+	}
+}
+
+func TestScriptsACrashLeftBehindAreEnded(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	w := &Workers{script: filepath.Join(t.TempDir(), "worker.mjs")}
+	if err := os.WriteFile(w.script, []byte("for (;;);"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Started by a shell that is gone at once, as after a crash.
+	if err := exec.Command("/bin/sh", "-c", `"$0" "$1" >/dev/null 2>&1 &`, node, w.script).Run(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = exec.Command("pkill", "-9", "-f", w.script).Run() })
+	running := func() bool { return exec.Command("pgrep", "-f", w.script).Run() == nil }
+	for deadline := time.Now().Add(3 * time.Second); !running() && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+	}
+	w.killLeftovers()
+	for deadline := time.Now().Add(3 * time.Second); running(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("still running")
+		}
+	}
 }
 
 func TestReadLinesSkipsOnlyTheLongOne(t *testing.T) {
