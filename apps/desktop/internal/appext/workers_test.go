@@ -1,6 +1,8 @@
 package appext
 
 import (
+	"bufio"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,5 +130,50 @@ func TestReadLinesSkipsOnlyTheLongOne(t *testing.T) {
 	readLines(strings.NewReader(in), 200_000, func(b []byte) { got = append(got, strings.TrimSpace(string(b))) }, func() { long++ })
 	if long != 1 || strings.Join(got, ",") != "one,two,three" {
 		t.Fatalf("got %v, %d too long", got, long)
+	}
+}
+
+func TestAWorkerDoesNotOutliveTheApp(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	dir := t.TempDir()
+	script, tidied := filepath.Join(dir, "main.mjs"), filepath.Join(dir, "tidied")
+	// One that keeps itself busy, and puts its things away when stopped.
+	if err := os.WriteFile(script, []byte(`import { writeFileSync } from "node:fs";
+export default () => { setInterval(() => {}, 1000); };
+export const deactivate = () => writeFileSync(new URL("./tidied", import.meta.url), "");
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, "worker.mjs")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(stdin, "{\"type\":\"init\",\"extensionId\":\"x\",\"version\":\"1\",\"dir\":%q,\"main\":%q}\n", dir, script)
+	if line, err := bufio.NewReader(stdout).ReadString('\n'); err != nil || !strings.Contains(line, "ready") {
+		t.Fatalf("got %q %v", line, err)
+	}
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(done) }()
+	// What a crash looks like from here: the other end is just gone.
+	_ = stdin.Close()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		_ = cmd.Process.Kill()
+		t.Fatal("still running with nobody to talk to")
+	}
+	if _, err := os.Stat(tidied); err != nil {
+		t.Fatal("had no chance to put its things away")
 	}
 }

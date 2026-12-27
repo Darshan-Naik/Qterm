@@ -163,15 +163,29 @@ const handle = (data) => {
       return;
     }
     case 'stop':
-      void Promise.resolve()
-        .then(() => (typeof deactivate === 'function' ? deactivate() : undefined))
-        .catch((err) => log('error', [err]))
-        .finally(() => process.exit(0));
+      stop();
       return;
   }
 };
 
+const STOP_WITHIN_MS = 2000;
+let stopping = false;
+
+// Lets the script put its things away, for as long as that is reasonable.
+function stop() {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(0), STOP_WITHIN_MS);
+  void Promise.resolve()
+    .then(() => (typeof deactivate === 'function' ? deactivate() : undefined))
+    .catch((err) => log('error', [err]))
+    .finally(() => process.exit(0));
+}
+
 const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+// The app is gone, however it went: a script's own timers would keep this
+// process running for good.
+rl.on('close', () => stop());
 rl.on('line', (line) => {
   const trimmed = line.trim();
   if (!trimmed) return;
