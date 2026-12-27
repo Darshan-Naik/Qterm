@@ -1,4 +1,5 @@
-import type { ChatItem } from "./types";
+import { withoutBookkeeping } from "./turnCalls.ts";
+import type { ChatItem } from "./types.ts";
 
 /** One row of the rendered timeline: a single item, or a run of steps folded together. */
 export type TimelineEntry =
@@ -139,7 +140,7 @@ export function buildTimeline(
   isPlanLike: (item: ChatItem) => boolean,
   prev?: Timeline | null
 ): Timeline {
-  const { main, subSteps } = splitSubAgentSteps(items);
+  const { main, subSteps } = splitSubAgentSteps(withoutBookkeeping(items));
   if (prev) {
     for (const [id, list] of subSteps) {
       const was = prev.subSteps.get(id);

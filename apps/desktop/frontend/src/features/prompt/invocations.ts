@@ -25,6 +25,11 @@ export function parseMcpToolName(name: string | undefined): { server: string; to
   return match ? { server: match[1], tool: match[2] } : null;
 }
 
+/** The app's own tool a call went to ("wrap_up"), or null for anyone else's. */
+export function appToolName(name: string | undefined): string | null {
+  return /^mcp__.*qterm.*__(.+)$/.exec(name ?? "")?.[1] ?? null;
+}
+
 /** "server" or "server · tool name". */
 export function mcpLabel(server: string, tool?: string): string {
   return tool ? `${server} · ${tool.replace(/[_-]+/g, " ").trim()}` : server;

@@ -22,11 +22,13 @@ import {
 import { BrowserOpenURL, EventsOn } from "../../../wailsjs/runtime/runtime";
 import { ChatApprovalBanner } from "@/features/chat/ChatApprovalBanner";
 import { ChatItemView } from "@/features/chat/ChatItemView";
+import { ChatNextStepCard } from "@/features/chat/ChatNextStepCard";
 import { ChatPlanCard } from "@/features/chat/ChatPlanCard";
 import { showsInBotPopover } from "@/features/chat/botMessages";
 import { findDockedPlan } from "@/features/chat/planSteps";
 import type { ChatApprovalResponse } from "@/features/chat/types";
 import { useChatSession } from "@/features/chat/useChatSession";
+import { useNextStep } from "@/features/chat/useNextStep";
 import { Button } from "@/components/ui/button";
 import {
   DictateButton,
@@ -189,6 +191,11 @@ export function BotOverlayChat() {
   const dictation = useDictation();
   useDictationEscape();
   const dockedPlan = useMemo(() => findDockedPlan(state.items), [state.items]);
+  const { nextStep, dismissNextStep } = useNextStep(
+    sessionId,
+    state.items,
+    state.working || approvals.length > 0
+  );
   const messages = useMemo(() => state.items.filter(showsInBotPopover), [state.items]);
   const visibleItems = messages.length > MAX_MESSAGES ? messages.slice(-MAX_MESSAGES) : messages;
 
@@ -320,6 +327,18 @@ export function BotOverlayChat() {
             }}
           />
         ))}
+        {nextStep ? (
+          <ChatNextStepCard
+            item={nextStep}
+            onPick={(answer) => {
+              following.current = true;
+              void ChatSteer(sessionId, answer, []).catch((e) =>
+                toast.error(String((e as { message?: string })?.message || e || "Could not send message"))
+              );
+            }}
+            onDismiss={dismissNextStep}
+          />
+        ) : null}
         {state.error ? <p className="text-[12px] text-destructive">{state.error}</p> : null}
         {/* With its steps out of sight, this is what says it is at work. */}
         {state.working && approvals.length === 0 ? (

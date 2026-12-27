@@ -1,4 +1,5 @@
-import type { ChatItem, ChatPlanStep } from "./types";
+import { appToolName } from "../prompt/invocations.ts";
+import type { ChatItem, ChatPlanStep } from "./types.ts";
 
 export type NormalizedPlanStatus = "done" | "in_progress" | "pending" | "failed" | "skipped";
 
@@ -30,7 +31,7 @@ function compactName(name?: string): string {
 
 /** Whether a tool call is the agent updating its checklist. */
 export function isPlanToolName(name?: string): boolean {
-  const n = compactName(name);
+  const n = compactName(appToolName(name) ?? name);
   return (
     n === "todowrite" ||
     n === "updatetodos" ||

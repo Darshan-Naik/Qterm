@@ -13,6 +13,7 @@ import { ChatEmptyState } from "./ChatEmptyState";
 import { ChatFindBar } from "./ChatFindBar";
 import { ChatItemView } from "./ChatItemView";
 import { ChatMinimap, userMessageElement, type ChatMinimapEntry } from "./ChatMinimap";
+import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatStepGroup } from "./ChatStepGroup";
 import { ChatWorkingLine } from "./ChatWorkingLine";
 import { hideQuietBotTurns } from "./botMessages";
@@ -31,6 +32,7 @@ import {
 } from "./markdownHelpers";
 import { isPlanLikeItem } from "./planSteps";
 import { buildTimeline, type Timeline } from "./timeline";
+import { withoutBookkeeping } from "./turnCalls";
 import { useChatFind } from "./useChatFind";
 import { useChatFixes } from "./useChatFixes";
 import { ENTRY_ATTR, useReaderScroll } from "./useReaderScroll";
@@ -61,7 +63,9 @@ export function ChatTimeline({
   onRecovery,
   onForm,
   onRunShell,
-  onSendReply,
+  nextStep,
+  onPickNextStep,
+  onDismissNextStep,
   onRewind,
   onFork,
   onOpenTask,
@@ -86,7 +90,10 @@ export function ChatTimeline({
   onRecovery: (itemId: string, action: string) => void;
   onForm: (itemId: string, approved: boolean) => void;
   onRunShell: (command: string) => void | Promise<void>;
-  onSendReply?: (text: string) => void;
+  /** The question the last turn ended on, while it is to be answered. */
+  nextStep: ChatItem | null;
+  onPickNextStep: (answer: string) => void;
+  onDismissNextStep: () => void;
   onRewind?: (item: ChatItem) => void;
   onFork?: (item: ChatItem) => void;
   onOpenTask?: (task: ChatBackgroundTask) => void;
@@ -115,16 +122,17 @@ export function ChatTimeline({
 
   const lastItem = state.items[state.items.length - 1];
 
-  // A bot's own chat leaves out the turns that came to nothing for the user.
-  const items = useMemo(
-    () => (botChat ? hideQuietBotTurns(state.items) : state.items),
-    [botChat, state.items]
-  );
+  // What is drawn here: not what shows elsewhere, and in a bot's own chat not
+  // the turns that came to nothing for the user.
+  const items = useMemo(() => {
+    const shown = withoutBookkeeping(botChat ? hideQuietBotTurns(state.items) : state.items);
+    return hiddenItemId ? shown.filter((i) => i.id !== hiddenItemId) : shown;
+  }, [botChat, state.items, hiddenItemId]);
   const hiddenCount = Math.max(0, items.length - mountTail);
-  const visibleItems = useMemo(() => {
-    const sliced = hiddenCount > 0 ? items.slice(hiddenCount) : items;
-    return hiddenItemId ? sliced.filter((i) => i.id !== hiddenItemId) : sliced;
-  }, [items, hiddenCount, hiddenItemId]);
+  const visibleItems = useMemo(
+    () => (hiddenCount > 0 ? items.slice(hiddenCount) : items),
+    [items, hiddenCount]
+  );
 
   // Rebuilt per update, reusing every entry that didn't change, so memoised
   // rows above a streaming reply skip rendering.
@@ -298,7 +306,6 @@ export function ChatTimeline({
       retryItemId: tailError ?? undefined,
       onFix: readOnly ? undefined : onFix,
       onRunShell: readOnly ? undefined : onRunShell,
-      onSendReply: readOnly ? undefined : onSendReply,
       onOpenFile,
       onOpenDiff,
       onRewind: readOnly ? undefined : onRewind,
@@ -318,7 +325,6 @@ export function ChatTimeline({
       tailError,
       onFix,
       onRunShell,
-      onSendReply,
       onOpenFile,
       onOpenDiff,
       onRewind,
@@ -453,6 +459,10 @@ export function ChatTimeline({
                   </div>
                 );
               })}
+
+              {nextStep ? (
+                <ChatNextStepCard item={nextStep} shortcut onPick={onPickNextStep} onDismiss={onDismissNextStep} />
+              ) : null}
 
               <ChatBackgroundTasks tasks={backgroundTasks} onOpen={onOpenTask} />
 

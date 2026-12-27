@@ -141,6 +141,8 @@ type ChatComposerProps = {
   onSideChat?: (question: string) => void;
   /** queue: hold it for after the turn rather than steering it in. */
   onSend: (text: string, images: ChatImage[], opts?: { queue?: boolean }) => unknown;
+  /** Sends the answer the agent recommends to its question: ⌘⏎ with nothing written. */
+  onSendRecommended?: () => void;
   onInterrupt?: () => void;
   onRetry?: () => void;
   onSendQueuedNow?: (id: string) => void;
@@ -191,6 +193,7 @@ export function ChatComposer({
   onToggleSide,
   onSideChat,
   onSend,
+  onSendRecommended,
   onInterrupt,
   onRetry,
   onSendQueuedNow,
@@ -486,7 +489,9 @@ export function ChatComposer({
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       const action = enterAction(keyState);
-      if (action === "send") send();
+      if ((e.metaKey || e.ctrlKey) && !canSend && onSendRecommended) {
+        if (!e.repeat) onSendRecommended();
+      } else if (action === "send") send();
       // One press, one message: a held key would empty the queue unread.
       else if (action === "send-queued" && !e.repeat && onSendQueuedNow) onSendQueuedNow(queuedList[0].id);
     }

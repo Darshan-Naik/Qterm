@@ -225,7 +225,6 @@ export function showsInBotPopover(item: ChatItem): boolean {
     case "recovery":
     case "permission":
     case "form":
-    case "nextstep":
       return true;
     default:
       return false;

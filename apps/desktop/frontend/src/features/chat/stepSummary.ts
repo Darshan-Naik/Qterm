@@ -1,6 +1,6 @@
-import { isPlanToolName } from "./planSteps.ts";
 import { filePathOf } from "./toolInput.ts";
 import { connectedToolName, isShellTool } from "./toolLook.ts";
+import { isBookkeepingCall } from "./turnCalls.ts";
 import type { ChatFix, ChatItem } from "./types.ts";
 
 type StepGroup = "read" | "edit" | "command" | "search" | "web" | "agent" | "skill" | "other";
@@ -82,8 +82,8 @@ export function liveActivity(item: ChatItem | undefined): string | null {
     return item.streaming && item.id.startsWith("compact:") ? "Compacting context" : null;
   }
   if (item.kind !== "tool" || item.status !== "running") return null;
-  // Updating the checklist is bookkeeping, not something to announce.
-  if (isPlanToolName(item.name) || item.name === "wrap_up" || item.name?.endsWith("__wrap_up")) return null;
+  // Not a step, so nothing to announce.
+  if (isBookkeepingCall(item)) return null;
   const name = item.name || "";
   const path = filePathOf(item.input);
   const file = path ? ` ${baseName(path)}` : " a file";

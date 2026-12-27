@@ -17,7 +17,6 @@ import { ChatAssistantCard } from "./ChatAssistantCard";
 import { ChatFormCard } from "./ChatFormCard";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMermaidCard } from "./ChatMermaidCard";
-import { ChatNextStepCard } from "./ChatNextStepCard";
 import { ChatNotice } from "./ChatNotice";
 import { ChatPermissionCard } from "./ChatPermissionCard";
 import { ChatPlanCard } from "./ChatPlanCard";
@@ -213,8 +212,9 @@ function renderItem(
           onRespond={onForm ? (approved) => onForm(item.id, approved) : undefined}
         />
       );
+    // Offered under the conversation while it is the one to answer (see useNextStep).
     case "nextstep":
-      return <ChatNextStepCard item={item} />;
+      return null;
   }
   if (isPlanLikeItem(item)) return <ChatPlanCard item={item} />;
   if (isAnsweredQuestion(item)) return <ChatAnsweredQuestions answers={item.answers!} />;

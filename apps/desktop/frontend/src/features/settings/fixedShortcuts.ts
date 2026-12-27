@@ -51,6 +51,18 @@ export const GROUP_ROWS: Partial<Record<ShortcutGroup, InfoRow[]>> = {
 /** Groups with nothing to rebind. */
 export const FIXED_GROUPS: { title: string; rows: InfoRow[] }[] = [
   {
+    title: "Chat",
+    rows: [
+      {
+        id: "chat-recommended",
+        label: "Send the recommended answer",
+        description: "With nothing written",
+        keys: [mod, "↵"],
+        searchExtra: "next step enter agent question",
+      },
+    ],
+  },
+  {
     title: "Editor",
     rows: [
       { id: "editor-save", label: "Save file", keys: [mod, "S"], searchExtra: "Mod+S" },

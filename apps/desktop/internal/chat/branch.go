@@ -39,6 +39,7 @@ func (m *Manager) IsUnsettled(sessionID string) bool {
 // slice, such as rewinding to before the first message) and emits a fresh state.
 // Permission mode, model and effort are preserved.
 func (m *Manager) ResetTimeline(sessionID string, items []Item, canUndoRewind bool) State {
+	items = withTurnCards(items)
 	m.mu.Lock()
 	c := m.get(sessionID)
 	copied := make([]Item, 0, len(items))

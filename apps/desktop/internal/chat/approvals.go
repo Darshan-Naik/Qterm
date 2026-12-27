@@ -84,6 +84,7 @@ func (m *Manager) MergeHistory(sessionID string, history []Item) State {
 		m.mu.Unlock()
 		return st
 	}
+	history = withTurnCards(history)
 	merged := make([]Item, 0, len(history)+len(c.items))
 	seen := make(map[string]struct{}, len(history))
 	// A message shown live is in the record too, under its own item id; the

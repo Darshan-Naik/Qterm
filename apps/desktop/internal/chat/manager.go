@@ -662,6 +662,7 @@ func (m *Manager) UpsertItem(sessionID string, item Item) {
 		}
 	}
 	m.markDirty(c.sessionID, item)
+	m.showOwnPlanLocked(c, item)
 	m.stepEndedLocked(c, item)
 	m.scheduleFlush()
 	if look && m.onServerCallFailed != nil {

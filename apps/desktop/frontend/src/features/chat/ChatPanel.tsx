@@ -62,6 +62,7 @@ import { ChatTimeline } from "./ChatTimeline";
 import { useComposerActions } from "./composer/useComposerActions";
 import { findDockedPlan } from "./planSteps";
 import { useChatSession } from "./useChatSession";
+import { useNextStep } from "./useNextStep";
 import type {
   ChatApprovalResponse,
   ChatBackgroundTask,
@@ -263,6 +264,23 @@ export function ChatPanel({
   );
 
   const composerActions = useComposerActions(sessionId);
+
+  // An extension's timeline draws the conversation its own way, without the box.
+  const { nextStep: askedNext, dismissNextStep } = useNextStep(
+    sessionId,
+    state.items,
+    state.working || approvals.length > 0
+  );
+  const nextStep = readOnly || chatParts.timeline ? null : askedNext;
+  const recommended = nextStep?.actions?.[0]?.label;
+  const pickNextStep = useCallback(
+    (answer: string) => {
+      void composerActions.send(answer, []).catch((e) =>
+        toast.error(String((e as { message?: string })?.message || e || "Could not send message"))
+      );
+    },
+    [composerActions]
+  );
 
   const answerSideApproval = useCallback(
     async (approvalId: string, resp: ChatApprovalResponse) => {
@@ -538,6 +556,7 @@ export function ChatPanel({
         onToggleSide={canBranch ? handleToggleSide : undefined}
         onSideChat={canBranch ? handleAskSide : undefined}
         onSend={composerActions.send}
+        onSendRecommended={recommended ? () => pickNextStep(recommended) : undefined}
         onSendQueuedNow={composerActions.sendQueuedNow}
         onRemoveQueued={composerActions.removeQueued}
         onTakeQueued={composerActions.takeQueued}
@@ -705,7 +724,9 @@ export function ChatPanel({
             onRecovery={handleRecovery}
             onForm={handleForm}
             onRunShell={handleRunShell}
-            onSendReply={readOnly ? undefined : (text) => composerActions.send(text, [])}
+            nextStep={nextStep}
+            onPickNextStep={pickNextStep}
+            onDismissNextStep={dismissNextStep}
             onRewind={canBranch && !locked ? handleRewind : undefined}
             onFork={canBranch ? handleFork : undefined}
             onOpenTask={setOpenTask}
